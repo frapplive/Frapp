@@ -185,52 +185,59 @@ export function PickerList<T extends string>({
           <SearchField value={query} onChange={setQuery} size="small" />
         </View>
       ) : null}
-      {shown.length === 0 ? (
-        <EmptyLine line={nothingMatchesLine(query)} />
-      ) : null}
-      <FlatList
-        data={shown}
-        keyExtractor={(option) => option.value}
-        keyboardShouldPersistTaps="handled"
-        accessibilityRole="radiogroup"
-        initialNumToRender={12}
-        renderItem={({ item }) => {
-          const picked = item.value === value;
-          return (
-            <Pressable
-              accessibilityRole="radio"
-              accessibilityLabel={
-                item.detail ? `${item.label}. ${item.detail}` : item.label
-              }
-              accessibilityState={{ checked: picked }}
-              onPress={() => {
-                selectionHaptic();
-                onPick(item.value);
-              }}
-              style={({ pressed }) => [
-                styles.option,
-                pressed && styles.optionHeld,
-              ]}
-            >
-              {item.lead}
-              <View style={styles.optionWords}>
-                <Text
-                  numberOfLines={1}
-                  style={picked ? styles.optionPicked : styles.optionLabel}
+      {/* With a search line the list keeps one height, so the sheet holds
+          still while what is typed narrows it (P4.4). */}
+      <View style={searches ? styles.listSearched : undefined}>
+        {shown.length === 0 ? (
+          <View style={styles.none}>
+            <EmptyLine line={nothingMatchesLine(query)} />
+          </View>
+        ) : (
+          <FlatList
+            data={shown}
+            keyExtractor={(option) => option.value}
+            keyboardShouldPersistTaps="handled"
+            accessibilityRole="radiogroup"
+            initialNumToRender={12}
+            renderItem={({ item }) => {
+              const picked = item.value === value;
+              return (
+                <Pressable
+                  accessibilityRole="radio"
+                  accessibilityLabel={
+                    item.detail ? `${item.label}. ${item.detail}` : item.label
+                  }
+                  accessibilityState={{ checked: picked }}
+                  onPress={() => {
+                    selectionHaptic();
+                    onPick(item.value);
+                  }}
+                  style={({ pressed }) => [
+                    styles.option,
+                    pressed && styles.optionHeld,
+                  ]}
                 >
-                  {item.label}
-                </Text>
-                {item.detail ? (
-                  <Text numberOfLines={1} style={styles.optionDetail}>
-                    {item.detail}
-                  </Text>
-                ) : null}
-              </View>
-              {picked ? <Symbol name="check" tint={accent.text} /> : null}
-            </Pressable>
-          );
-        }}
-      />
+                  {item.lead}
+                  <View style={styles.optionWords}>
+                    <Text
+                      numberOfLines={1}
+                      style={picked ? styles.optionPicked : styles.optionLabel}
+                    >
+                      {item.label}
+                    </Text>
+                    {item.detail ? (
+                      <Text numberOfLines={1} style={styles.optionDetail}>
+                        {item.detail}
+                      </Text>
+                    ) : null}
+                  </View>
+                  {picked ? <Symbol name="check" tint={accent.text} /> : null}
+                </Pressable>
+              );
+            }}
+          />
+        )}
+      </View>
     </>
   );
 }
@@ -269,6 +276,8 @@ const styles = StyleSheet.create({
     paddingTop: space[1],
     paddingBottom: space[2],
   },
+  none: { paddingLeft: space[2.5] },
+  listSearched: { height: size.pickerList },
   option: {
     flexDirection: "row",
     alignItems: "center",

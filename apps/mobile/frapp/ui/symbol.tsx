@@ -50,6 +50,7 @@ const GLYPH = {
   copy: "copy",
   link: "link",
   remind: "clock",
+  pin: "bookmark",
   report: "flag",
   delete: "trash-2",
   retry: "refresh-cw",

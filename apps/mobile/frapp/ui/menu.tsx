@@ -194,13 +194,19 @@ type MenuProps = {
 export function Menu({ at, entries, onClose }: MenuProps) {
   const frame = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const [height, setHeight] = useState(0);
+  const [box, setBox] = useState<{ width: number; height: number }>({
+    width: size.menu,
+    height: 0,
+  });
   if (!at) return null;
-  const place = menuPosition(at, { width: size.menu, height }, frame, {
+  const place = menuPosition(at, box, frame, {
     top: insets.top + space[2],
     bottom: insets.bottom + space[2],
     side: size.screenInset,
   });
+  // As wide as its longest row needs, from the boards' width up to the
+  // screen's, so a real label ("Pin for the chapter") is never cut short.
+  const widest = frame.width - size.screenInset - size.screenInset;
   return (
     <Layer onBack={onClose}>
       <Pressable
@@ -212,13 +218,14 @@ export function Menu({ at, entries, onClose }: MenuProps) {
       <Animated.View
         entering={FadeIn.duration(motion.micro.duration)}
         exiting={FadeOut.duration(motion.micro.duration)}
-        style={[styles.menu, place]}
+        style={[styles.menu, { maxWidth: widest }, place]}
         accessibilityRole="menu"
         accessibilityViewIsModal
         onAccessibilityEscape={onClose}
-        onLayout={(event: LayoutChangeEvent) =>
-          setHeight(event.nativeEvent.layout.height)
-        }
+        onLayout={(event: LayoutChangeEvent) => {
+          const { width, height } = event.nativeEvent.layout;
+          setBox({ width, height });
+        }}
       >
         <Rows entries={entries} onClose={onClose} />
       </Animated.View>
@@ -390,7 +397,7 @@ export function LongPress({
 const styles = StyleSheet.create({
   menu: {
     position: "absolute",
-    width: size.menu,
+    minWidth: size.menu,
     padding: space[1.5],
     borderRadius: radius.pane,
     borderWidth: 1,
@@ -414,7 +421,8 @@ const styles = StyleSheet.create({
     borderRadius: 0,
   },
   rowHeld: { backgroundColor: color.fillActive },
-  words: { flex: 1 },
+  // Grows and shrinks from its own width, so the menu can size to its rows.
+  words: { flexGrow: 1, flexShrink: 1 },
   label: { ...text("bodyLarge", "medium") },
   detail: { ...text("meta"), color: color.textMuted },
   line: {

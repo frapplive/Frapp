@@ -811,7 +811,7 @@ export function Layers({ say }: { say: Say }) {
     },
     {
       label: "Pin for the chapter",
-      icon: "check",
+      icon: "pin",
       checked: true,
       onSelect: () => say("Pin for the chapter"),
     },
