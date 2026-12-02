@@ -876,6 +876,30 @@ and an invite link opened on a phone then walks the tester from getting the app 
 invite in it
 ([`spec/behavior/onboarding.md` § Invite Token Rules](../../../spec/behavior/onboarding.md#invite-token-rules)).
 
+**Phones left on an old runtime (#6487).** A binary takes updates only while its runtime is the one
+the workflow publishes for, so a native change leaves every older binary on the last update it got,
+with nothing telling its member (Sentry FRAPP-MOBILE-1N / 1P: an iPhone a week behind froze on a
+screen `main` had already fixed). So staging has an automatic minimum for Frapp Staging. The
+workflow's `record` job writes the runtime each published update was for, and each binary a tester
+can install, to staging's `staging_app_runtime` and `staging_app_builds`; the staging API reads them
+live (`stagingFloor` in `apps/api/src/domain/utils/staging-floor.ts`, cached five minutes). It
+blocks a build at or below the newest recorded build of a retired runtime, and sends the member to
+the install link, but only while the current runtime has a recorded build to send them to, and
+never past that build. It follows the runtime actually published, so a revert back to an earlier
+runtime moves it back too. Anything it can't prove is stranded, such as a build missing from the
+record, it lets through. It applies only where the platform has an install link, only to Frapp
+Staging (native builds name their app in `X-Client-App`, so an `e2e` or `preview` build of the store
+app talking to staging is left alone; a binary too old to send it is taken for Frapp Staging), and
+a hand-set `MOBILE_MIN_VERSION_*` in Infisical `staging` still applies where it is higher. Today it
+blocks nothing yet:
+
+- **iOS** builds are not recorded: a new build reaches the public link only once it is added to
+  the external group, which CI can't see, so iOS keeps the hand-set minimum until Paul decides how
+  CI learns it ([#6622](https://github.com/frapplive/Frapp/issues/6622)).
+- **Android** builds are recorded, but Frapp Staging has no Android install link yet (`installUrls`
+  in `packages/validation/src/native-app.ts`), and a block with nowhere to go would strand the
+  member, so the floor takes effect once the link is set.
+
 Known limits: a staging binary's native crashes are not symbolicated in Sentry, because a local
 build can't read the Secret EAS variable the upload needs; and a native change takes about an hour
 and a half to reach a phone (build, Expo's queue, the store's processing).

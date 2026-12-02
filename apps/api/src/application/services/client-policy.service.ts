@@ -5,6 +5,7 @@ import {
   isBelowMinimum,
   parseClientVersionHeader,
   parseVersionWithBuild,
+  type VersionWithBuild,
 } from '#domain/constants/client-version';
 import { type NativeApp, PRODUCTION_NATIVE_APP } from '@repo/validation';
 import { type Env, envValue } from '#domain/utils/env-value';
@@ -96,6 +97,11 @@ export function validateClientPolicyEnv(env: Env): string[] {
  * deployment serves (Frapp Staging talks only to staging), and its links are
  * the default update link.
  *
+ * `floor` is Frapp Staging's automatic minimum for the caller's platform
+ * (#6487, `StagingAppFloorService`), or null. It applies only when there is
+ * a link to send the member to: unlike the hand-set minimum, nobody chose to
+ * block that platform, and a blocking screen with no button is a dead end.
+ *
  * Every doubt resolves to "supported": a missing or malformed header, an
  * unknown platform, an unset or (past boot, impossible) malformed minimum. A
  * wrong "update required" strands a member on a screen they cannot leave;
@@ -105,6 +111,7 @@ export function resolveClientPolicy(
   header: string | string[] | undefined,
   env: Env,
   app: NativeApp = PRODUCTION_NATIVE_APP,
+  floor: VersionWithBuild | null = null,
 ): ClientPolicy {
   const client = parseClientVersionHeader(header);
   if (!client) return { updateRequired: false, updateUrl: null };
@@ -119,18 +126,27 @@ export function resolveClientPolicy(
   const minimum =
     rawMinimum === undefined ? null : parseVersionWithBuild(rawMinimum);
 
+  const automatic = updateUrl === null ? null : floor;
+
   return {
-    updateRequired: minimum !== null && isBelowMinimum(client, minimum),
+    updateRequired:
+      (minimum !== null && isBelowMinimum(client, minimum)) ||
+      (automatic !== null && isBelowMinimum(client, automatic)),
     updateUrl,
   };
 }
 
 @Injectable()
 export class ClientPolicyService {
+  /**
+   * `floor` is Frapp Staging's automatic minimum for the caller's platform,
+   * from `StagingAppFloorService`; the store app passes none.
+   */
   resolve(
     header: string | string[] | undefined,
     app: NativeApp = PRODUCTION_NATIVE_APP,
+    floor: VersionWithBuild | null = null,
   ): ClientPolicy {
-    return resolveClientPolicy(header, process.env, app);
+    return resolveClientPolicy(header, process.env, app, floor);
   }
 }

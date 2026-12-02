@@ -27,6 +27,17 @@ export function formatClientVersion(parts: {
     : `${parts.platform}/${version}`;
 }
 
+/**
+ * The `X-Client-App` value (#6487): this binary's application id, so the
+ * staging API can tell Frapp Staging from a store-identity test build talking
+ * to staging. Omitted where `readClientVersion` is, for the same reasons.
+ */
+export function readClientApp(): string | undefined {
+  if (Platform.OS !== "ios" && Platform.OS !== "android") return undefined;
+  if (isExpoGo()) return undefined;
+  return Application.applicationId?.trim() || undefined;
+}
+
 export function readClientVersion(): string | undefined {
   if (Platform.OS !== "ios" && Platform.OS !== "android") return undefined;
   if (isExpoGo()) return undefined;
