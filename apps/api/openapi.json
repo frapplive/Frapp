@@ -2803,6 +2803,54 @@
         ]
       }
     },
+    "/v1/members/give-role": {
+      "post": {
+        "description": "Adds the role to each member named, one save per member under the rules of `PATCH /v1/members/:id/roles`: the role and the member within the caller’s reach, one base role at a time (giving a base role takes the one they held), never a wildcard role. A member who can’t be given it is reported as `refused` with the reason, and the rest are still saved. A role that isn’t the chapter’s is a 400. 5 requests a minute.",
+        "operationId": "MemberController_giveRole_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GiveRoleDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GiveRoleResponseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Give one role to several members",
+        "tags": [
+          "Members"
+        ]
+      }
+    },
     "/v1/members/{id}/roles": {
       "patch": {
         "operationId": "MemberController_updateRoles_v1",
@@ -3505,6 +3553,44 @@
           }
         ],
         "summary": "The roles the caller may invite someone into",
+        "tags": [
+          "Invites"
+        ]
+      }
+    },
+    "/v1/invites/invited": {
+      "get": {
+        "description": "Directory’s Invited list (`spec/behavior/members.md` § Invited list): the invites still joinable, chapter links among them, and who joined or whose invite ran out in the last 14 days, each with who sent it. Only invites granting a role the caller could invite someone into now, as `GET /v1/invites` lists them (#4546).",
+        "operationId": "InviteController_invited_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvitedListDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Who was invited and has not joined, and who joined lately",
         "tags": [
           "Invites"
         ]
@@ -31069,6 +31155,80 @@
           "values"
         ]
       },
+      "GiveRoleDto": {
+        "type": "object",
+        "properties": {
+          "role_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The role to give."
+          },
+          "member_ids": {
+            "minItems": 1,
+            "maxItems": 100,
+            "description": "The members to give it to, by member id. Each is saved on its own; a repeated id is saved once.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": [
+          "role_id",
+          "member_ids"
+        ]
+      },
+      "GiveRoleResultDto": {
+        "type": "object",
+        "properties": {
+          "member_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "given",
+              "already_held",
+              "refused",
+              "failed"
+            ],
+            "description": "given: they hold the role now. already_held: they did before, and nothing was written. refused: a single save of this member would have been refused; `message` says why. failed: their save broke on the server and nothing changed for them; asking again is safe."
+          },
+          "code": {
+            "type": "string",
+            "nullable": true,
+            "description": "The refusal’s stable code when it has one, as `PATCH /v1/members/:id/roles` answers it (`role.assign_out_of_reach`, `role.base_conflict` and the like). Null otherwise."
+          },
+          "message": {
+            "type": "string",
+            "nullable": true,
+            "description": "Why this member was refused, or that their save failed. Null for `given` and `already_held`."
+          }
+        },
+        "required": [
+          "member_id",
+          "outcome",
+          "code",
+          "message"
+        ]
+      },
+      "GiveRoleResponseDto": {
+        "type": "object",
+        "properties": {
+          "results": {
+            "description": "One per member asked about, in the order asked.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GiveRoleResultDto"
+            }
+          }
+        },
+        "required": [
+          "results"
+        ]
+      },
       "UpdateMemberRolesDto": {
         "type": "object",
         "properties": {
@@ -31447,6 +31607,117 @@
         },
         "required": [
           "role_ids"
+        ]
+      },
+      "InvitedRowDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The invite’s id: what revoke names."
+          },
+          "token": {
+            "type": "string",
+            "description": "The token. Clients build the join link from it; they never show it."
+          },
+          "role": {
+            "type": "string",
+            "description": "The role name joining grants"
+          },
+          "email": {
+            "type": "string",
+            "nullable": true,
+            "description": "The address it was emailed to, or null for a link"
+          },
+          "reusable": {
+            "type": "boolean",
+            "description": "True for a chapter link, which many people join with."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "joined",
+              "expired"
+            ],
+            "description": "pending: still joinable (every `waiting` row). joined: this row is about someone who joined with it. expired: it ran out unused."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "invited_by_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Who sent or made it."
+          },
+          "invited_by_name": {
+            "type": "string",
+            "description": "Their name; empty when they can’t be resolved."
+          },
+          "joined_user_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Who joined, on a `joined` row. Null on the others, and on a join that can’t be tied to a current member."
+          },
+          "joined_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "joined_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When they joined; null unless `joined`."
+          },
+          "use_count": {
+            "type": "number",
+            "description": "How many current members joined with this invite: 0 or 1 for an emailed invite, any number for a chapter link."
+          }
+        },
+        "required": [
+          "id",
+          "token",
+          "role",
+          "email",
+          "reusable",
+          "status",
+          "created_at",
+          "expires_at",
+          "invited_by_id",
+          "invited_by_name",
+          "joined_user_id",
+          "joined_name",
+          "joined_at",
+          "use_count"
+        ]
+      },
+      "InvitedListDto": {
+        "type": "object",
+        "properties": {
+          "waiting": {
+            "description": "Still joinable, newest first: emailed invites and live chapter links. Its length is the Invited count.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InvitedRowDto"
+            }
+          },
+          "recent": {
+            "description": "Joined, or ran out, in the last 14 days, the most recent first. One row per person who joined, so a chapter link two people used is two rows. Revoked invites are not listed.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InvitedRowDto"
+            }
+          }
+        },
+        "required": [
+          "waiting",
+          "recent"
         ]
       },
       "InviteDetailsResponseDto": {
