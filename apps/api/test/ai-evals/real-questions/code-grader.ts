@@ -313,6 +313,12 @@ export function gradeInvite(
       detail: `optional [${card.optionalRoles.join(', ')}]; wanted [${(want.optional ?? []).join(', ')}]`,
     });
   }
+  if (!sameSet(card.requiredPeople, want.requiredPeople ?? [])) {
+    out.push({
+      rule: 'invite-required-people',
+      detail: `required people [${card.requiredPeople.join(', ')}]; wanted [${(want.requiredPeople ?? []).join(', ')}]`,
+    });
+  }
   if (want.type !== undefined && card.type !== want.type) {
     out.push({
       rule: 'event-type',

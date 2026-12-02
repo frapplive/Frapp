@@ -767,7 +767,13 @@ function EventFacts({
         ) : null}
         <Fact
           icon={Users}
-          under={actPointsFromLine(event.attendance_from) || undefined}
+          // Who the roles bring in, by name (#6359), then where the list
+          // was copied from.
+          under={
+            [event.invitees_line, actPointsFromLine(event.attendance_from)]
+              .filter(Boolean)
+              .join(" · ") || undefined
+          }
         >
           {event.attendance_line ??
             (event.is_mandatory

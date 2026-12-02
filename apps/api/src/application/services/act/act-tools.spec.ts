@@ -12,7 +12,11 @@ import { TaskSuggestionKind } from '../ai-suggestion-task-kind';
 import type { TaskAudienceService } from '../task-audience.service';
 import type { AgentToolContext } from '../ask/agent/agent-tool';
 import { actProposeTools } from './act-agent-tools';
-import type { ActAudienceResolver, AudienceOptions } from './act-audience';
+import type {
+  ActAudienceResolver,
+  AudienceMember,
+  AudienceOptions,
+} from './act-audience';
 import type { ActInvite, ActPlan, ActTaskPlan } from './act-prompt';
 import type { ActPeopleResolver } from './act-people';
 import type { ActOutcome } from './act-tool';
@@ -31,7 +35,13 @@ import {
   CreateEventActTool,
   CreateTaskActTool,
   GivePointsActTool,
+  inviteesLine,
 } from './act-tools';
+
+/** A people resolver for an event card that names nobody one by one. */
+const NO_PEOPLE = {
+  resolve: jest.fn().mockResolvedValue({ userIds: [], notes: [] }),
+};
 
 const CHAPTER_MEETING = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1';
 const STUDY_NIGHT = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa2';
@@ -756,6 +766,8 @@ describe('CreateEventActTool', () => {
       types?: unknown[];
       events?: Event[];
       audience?: AudienceOptions;
+      roster?: AudienceMember[];
+      people?: { resolve: jest.Mock };
     } = {},
   ) {
     const events = {
@@ -768,7 +780,8 @@ describe('CreateEventActTool', () => {
       tool: new CreateEventActTool(
         events as unknown as EventService,
         eventTypes as unknown as EventTypeService,
-        audienceOver(options.audience),
+        audienceOver(options.audience, options.roster),
+        (options.people ?? NO_PEOPLE) as unknown as ActPeopleResolver,
       ),
       events,
       eventTypes,
@@ -797,6 +810,7 @@ describe('CreateEventActTool', () => {
         attendance: { everyone: 'optional', roles: {} },
         attendance_from: null,
         attendance_line: 'Optional for everyone',
+        invitees_line: null,
         event_type_id: null,
         is_mandatory: false,
         recurrence_rule: null,
@@ -936,6 +950,7 @@ describe('CreateEventActTool', () => {
           list: jest.fn().mockRejectedValue(new Error('down')),
         } as unknown as EventTypeService,
         audienceOver(),
+        NO_PEOPLE as unknown as ActPeopleResolver,
       );
       expect(
         await failing.draft(said({ title: 'Study hours' }), context),
@@ -1081,6 +1096,7 @@ describe('CreateEventActTool: who it invites (#5853)', () => {
         list: jest.fn().mockResolvedValue([FSL]),
       } as unknown as EventTypeService,
       audienceOver(options),
+      NO_PEOPLE as unknown as ActPeopleResolver,
     );
   const lastYearWith = (required: string[]) =>
     ({
@@ -1372,5 +1388,204 @@ describe('CreateEventActTool: who it invites (#5853)', () => {
         point_value: 0,
       },
     });
+  });
+});
+
+describe('CreateEventActTool: people named one by one (#6359)', () => {
+  const CABINET = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeee61';
+  const HISTORIAN = 'ffffffff-ffff-4fff-8fff-ffffffffff61';
+  const SECRETARY = 'ffffffff-ffff-4fff-8fff-ffffffffff62';
+  const MEMBER = 'ffffffff-ffff-4fff-8fff-ffffffffff63';
+  const STEVEN = '88888888-8888-4888-8888-888888888861';
+  const COLE = '88888888-8888-4888-8888-888888888862';
+  const WINSTON = '88888888-8888-4888-8888-888888888863';
+  const SEAN = '88888888-8888-4888-8888-888888888864';
+  const role = (id: string, name: string) => ({
+    id,
+    name,
+    holders: 0,
+    systemKey: null,
+  });
+  const audience: AudienceOptions = {
+    tiers: [
+      {
+        id: CABINET,
+        name: 'Cabinet',
+        roles: [role(HISTORIAN, 'Historian'), role(SECRETARY, 'Secretary')],
+      },
+    ],
+    untiered: [role(MEMBER, 'Member')],
+    groups: [],
+  };
+  // Two members hold Historian: the one meant, and one who wasn't.
+  const roster: AudienceMember[] = [
+    { userId: STEVEN, name: 'Steven Golden', roleIds: [HISTORIAN] },
+    { userId: COLE, name: 'Cole Martin', roleIds: [HISTORIAN] },
+    { userId: WINSTON, name: 'Winston Hewitt', roleIds: [SECRETARY] },
+    { userId: SEAN, name: 'Sean Mchugh', roleIds: [MEMBER] },
+  ];
+  const build = (people: { resolve: jest.Mock } = NO_PEOPLE) =>
+    new CreateEventActTool(
+      {
+        findByChapter: jest.fn().mockResolvedValue([]),
+      } as unknown as EventService,
+      { list: jest.fn().mockResolvedValue([]) } as unknown as EventTypeService,
+      audienceOver(audience, roster),
+      people as unknown as ActPeopleResolver,
+    );
+  const officer = toolContext(['events:create', 'events:update']);
+  const meeting = (invite: Partial<ActInvite>) =>
+    plan({
+      title: 'Cabinet meeting',
+      date: '2026-12-06',
+      start_time: '19:00',
+      invite: {
+        required: [],
+        optional: [],
+        not_invited: [],
+        everyone_else: 'not_invited',
+        ...invite,
+      },
+    });
+
+  it('invites the people named, never the roles they hold', async () => {
+    const people = {
+      resolve: jest
+        .fn()
+        .mockResolvedValue({ userIds: [STEVEN, WINSTON], notes: [] }),
+    };
+    const draft = await build(people).draft(
+      meeting({
+        people: {
+          required: ['Steven Golden', 'Winston Hewitt'],
+          optional: [],
+          not_invited: [],
+        },
+      }),
+      officer,
+    );
+    expect(draft).toMatchObject({
+      status: 'draft',
+      payload: {
+        attendance: {
+          everyone: 'not_invited',
+          roles: {},
+          people: { [STEVEN]: 'required', [WINSTON]: 'required' },
+        },
+        attendance_line:
+          'Steven Golden and Winston Hewitt required, nobody else invited',
+        // The line already names both.
+        invitees_line: null,
+      },
+      notes: [],
+    });
+    expect(people.resolve).toHaveBeenCalledWith(
+      ['Steven Golden', 'Winston Hewitt'],
+      officer,
+      { roles: false },
+    );
+  });
+
+  it("sends a person who isn't one member back, rather than guess", async () => {
+    const people = {
+      resolve: jest.fn().mockResolvedValue({
+        userIds: [],
+        notes: [{ type: 'ambiguous_name', name: 'Steve', user_ids: [] }],
+      }),
+    };
+    expect(
+      await build(people).draft(
+        meeting({
+          people: { required: ['Steve'], optional: [], not_invited: [] },
+        }),
+        officer,
+      ),
+    ).toEqual({ status: 'unclear', missing: 'invitees' });
+  });
+
+  it('keeps a name the model placed, for the member to check', async () => {
+    const matched = {
+      type: 'matched_name',
+      name: 'Stevie',
+      user_ids: [STEVEN],
+    };
+    const people = {
+      resolve: jest
+        .fn()
+        .mockResolvedValue({ userIds: [STEVEN], notes: [matched] }),
+    };
+    expect(
+      await build(people).draft(
+        meeting({
+          people: { required: ['Stevie'], optional: [], not_invited: [] },
+        }),
+        officer,
+      ),
+    ).toMatchObject({ status: 'draft', notes: [matched] });
+  });
+
+  it('lists everyone a role brings in, so a second holder shows before Confirm', async () => {
+    const draft = await build().draft(
+      meeting({ required: ['Historian'], optional: ['Secretary'] }),
+      officer,
+    );
+    expect(draft).toMatchObject({
+      status: 'draft',
+      payload: {
+        attendance_line:
+          'Historian required, Secretary optional, nobody else invited',
+        invitees_line:
+          '2 required: Cole Martin, Steven Golden; 1 optional: Winston Hewitt',
+      },
+    });
+  });
+
+  it('spells a tier out as the people in it, and a named person beats their role', async () => {
+    const people = {
+      resolve: jest.fn().mockResolvedValue({ userIds: [COLE], notes: [] }),
+    };
+    const draft = await build(people).draft(
+      meeting({
+        required: ['Cabinet'],
+        people: { required: [], optional: [], not_invited: ['Cole Martin'] },
+      }),
+      officer,
+    );
+    expect(draft).toMatchObject({
+      status: 'draft',
+      payload: {
+        invitees_line: '2 required: Steven Golden, Winston Hewitt',
+      },
+    });
+  });
+});
+
+describe('inviteesLine (#6359)', () => {
+  const ROLE = 'ffffffff-ffff-4fff-8fff-ffffffffff71';
+  const many: AudienceMember[] = Array.from({ length: 14 }, (_, index) => ({
+    userId: `member-${index}`,
+    name: `Member ${String(index).padStart(2, '0')}`,
+    roleIds: [ROLE],
+  }));
+
+  it('names a dozen and counts the rest', () => {
+    expect(
+      inviteesLine(
+        { everyone: 'optional', roles: { [ROLE]: 'required' } },
+        new Map(),
+        many,
+      ),
+    ).toBe(
+      `14 required: ${many
+        .slice(0, 12)
+        .map((one) => one.name)
+        .join(', ')} +2`,
+    );
+  });
+
+  it('is empty when nothing is set apart', () => {
+    expect(
+      inviteesLine({ everyone: 'required', roles: {} }, new Map(), many),
+    ).toBeNull();
   });
 });

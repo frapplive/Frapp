@@ -69,7 +69,8 @@ export const ActPlanSchema = z.object({
   repeats: z.enum(ACT_REPEATS).nullable(),
 });
 /**
- * Who an event invites, by the chapter's own role and tier names (#5853).
+ * Who an event invites, by the chapter's own role and tier names (#5853),
+ * and by the people named one by one (#6359).
  * Only the tool loop sets it (`act-agent-tools.ts`), after reading the
  * chapter's roles: the planning call above is never shown them, so it never
  * writes one.
@@ -78,6 +79,16 @@ export interface ActInvite {
   required: string[];
   optional: string[];
   not_invited: string[];
+  /**
+   * Members named one by one, by the name the member asking used (#6359):
+   * "a meeting with A, B and C" invites those three, never the roles they
+   * hold, which would bring in everyone else holding them too. Absent: none.
+   */
+  people?: {
+    required: string[];
+    optional: string[];
+    not_invited: string[];
+  };
   /** Members holding none of the named roles; null keeps the default. */
   everyone_else: 'required' | 'optional' | 'not_invited' | null;
 }

@@ -13319,6 +13319,8 @@ export interface components {
             attendance: components["schemas"]["NewEventAttendanceDto"] | null;
             /** @description One line for who is invited, in the chapter's names when the card was made ("Cabinet required, nobody else invited"). */
             attendance_line: string | null;
+            /** @description Who the roles and tiers on the card bring in, as people, by answer ("3 required: Alex Kim, Jordan Pike, Sam Lee"), so a role that brings in more people than meant shows before Confirm (#6359). A dozen names per answer, then "+N". Null when `attendance_line` already names everyone set apart, or on a card made before it. */
+            invitees_line: string | null;
             /** @description The earlier event the invite list was copied from (`kind` is `event`), when nobody chose one. */
             attendance_from: components["schemas"]["NewEventPointsFromDto"] | null;
             /** @description The repeat the series is made with (the `recurrence_rule` format of `POST /v1/events`), or null for one event. */

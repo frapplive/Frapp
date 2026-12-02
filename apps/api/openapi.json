@@ -41398,6 +41398,11 @@
             "nullable": true,
             "description": "One line for who is invited, in the chapter's names when the card was made (\"Cabinet required, nobody else invited\")."
           },
+          "invitees_line": {
+            "type": "string",
+            "nullable": true,
+            "description": "Who the roles and tiers on the card bring in, as people, by answer (\"3 required: Alex Kim, Jordan Pike, Sam Lee\"), so a role that brings in more people than meant shows before Confirm (#6359). A dozen names per answer, then \"+N\". Null when `attendance_line` already names everyone set apart, or on a card made before it."
+          },
           "attendance_from": {
             "nullable": true,
             "description": "The earlier event the invite list was copied from (`kind` is `event`), when nobody chose one.",
@@ -41426,6 +41431,7 @@
           "is_mandatory",
           "attendance",
           "attendance_line",
+          "invitees_line",
           "attendance_from",
           "recurrence_rule"
         ]

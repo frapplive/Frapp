@@ -268,6 +268,7 @@ function build(
         events as never,
         { list: async () => [] } as never,
         audience,
+        people as never,
       ),
       new CreateTaskActTool(people as never, audience, {
         followEntriesOf: async () => [],

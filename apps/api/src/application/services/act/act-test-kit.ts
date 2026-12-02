@@ -2,6 +2,7 @@ import {
   resolveAudience,
   type ActAudienceResolver,
   type AudienceKind,
+  type AudienceMember,
   type AudienceOptions,
 } from './act-audience';
 import type { ActPlan } from './act-prompt';
@@ -81,9 +82,13 @@ export function profile(
  */
 export function audienceOver(
   options: AudienceOptions = { tiers: [], untiered: [], groups: [] },
+  roster: readonly AudienceMember[] = [],
 ): ActAudienceResolver {
   return {
     options: () => Promise.resolve(options),
+    roster: () => Promise.resolve([...roster]),
+    memberNames: () =>
+      Promise.resolve(new Map(roster.map((one) => [one.userId, one.name]))),
     resolve: (
       names: readonly string[],
       _chapterId: string,

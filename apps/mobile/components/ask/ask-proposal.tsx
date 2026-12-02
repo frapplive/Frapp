@@ -497,7 +497,13 @@ function EventFacts({
       ) : null}
       <Fact
         glyph="people"
-        under={actPointsFromLine(event.attendance_from) || undefined}
+        // Who the roles bring in, by name (#6359), then where the list
+        // was copied from.
+        under={
+          [event.invitees_line, actPointsFromLine(event.attendance_from)]
+            .filter(Boolean)
+            .join(" · ") || undefined
+        }
         styles={styles}
       >
         {event.attendance_line ??

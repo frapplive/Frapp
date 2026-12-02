@@ -76,6 +76,12 @@ export interface NewEventSuggestionPayload {
    * written with the chapter's names when the card was made.
    */
   attendance_line: string | null;
+  /**
+   * Who the roles and tiers bring in, as people (#6359): "3 required: Alex
+   * Kim, Jordan Pike, Sam Lee". Null when the line names everyone set apart,
+   * or on a card made before it.
+   */
+  invitees_line: string | null;
   /** The earlier event the list was copied from, when nobody chose one. */
   attendance_from: NewEventPointsFrom | null;
   /**
@@ -106,6 +112,8 @@ const ATTENDANCE_ENTRIES_MAX = 100;
 const ATTENDANCE_KEY =
   /^(tier:)?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ATTENDANCE_LINE_MAX = 300;
+/** Two answers of a dozen names each, and their counts. */
+const INVITEES_LINE_MAX = 800;
 /** A person an invite names one by one (#6304): a `users.id`. */
 const PERSON_KEY =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -213,6 +221,7 @@ export function readNewEventPayload(
     is_mandatory: payload.is_mandatory === true,
     attendance: attendanceOrNull(payload.attendance),
     attendance_line: text(payload.attendance_line, ATTENDANCE_LINE_MAX),
+    invitees_line: text(payload.invitees_line, INVITEES_LINE_MAX),
     attendance_from: pointsFromOrNull(payload.attendance_from),
     recurrence_rule: ruleOrNull(payload.recurrence_rule),
   };
@@ -384,6 +393,7 @@ export class NewEventSuggestionKind implements AiSuggestionKindHandler {
       is_mandatory: input.is_mandatory === true,
       attendance: attendanceOrNull(input.attendance),
       attendance_line: text(input.attendance_line, ATTENDANCE_LINE_MAX),
+      invitees_line: text(input.invitees_line, INVITEES_LINE_MAX),
       attendance_from: pointsFromOrNull(input.attendance_from),
       recurrence_rule: ruleOrNull(input.recurrence_rule),
     };

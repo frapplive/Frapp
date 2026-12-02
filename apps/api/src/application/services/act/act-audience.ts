@@ -40,6 +40,14 @@ export interface AudienceRole {
   systemKey: string | null;
 }
 
+/** A member as an invite reaches them: by the roles they hold. */
+export interface AudienceMember {
+  userId: string;
+  /** Their display name. */
+  name: string;
+  roleIds: string[];
+}
+
 /** What the chapter can invite or assign by, as a model is shown it. */
 export interface AudienceOptions {
   /** Highest first, each with its roles. */
@@ -148,10 +156,26 @@ export class ActAudienceResolver {
    * names the people an invite sets apart one by one (#6304).
    */
   async memberNames(chapterId: string): Promise<Map<string, string>> {
+    const roster = await this.roster(chapterId);
+    return new Map(roster.map((member) => [member.userId, member.name]));
+  }
+
+  /**
+   * The chapter's members with the roles each holds: how an event card
+   * names the people its roles bring in (#6359).
+   */
+  async roster(chapterId: string): Promise<AudienceMember[]> {
     const profiles = await this.members.findProfilesByChapter(chapterId);
-    return new Map(
-      profiles.map((profile) => [profile.user_id, profile.display_name]),
-    );
+    return profiles.map((profile) => ({
+      userId: profile.user_id,
+      name: profile.display_name,
+      roleIds: [
+        ...new Set([
+          ...(profile.role_ids ?? []),
+          ...(profile.custom_role_ids ?? []),
+        ]),
+      ],
+    }));
   }
 
   /**

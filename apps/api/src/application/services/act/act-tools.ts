@@ -16,6 +16,7 @@ import {
   attendanceToWire,
   describeAttendance,
   EVENT_ATTENDANCE_LABELS,
+  eventAttendanceFor,
   eventSetsRolesApart,
   formatRepeatRule,
   isModuleEnabled,
@@ -46,6 +47,7 @@ import {
   attendanceKeyOf,
   entriesNamed,
   type AudienceEntry,
+  type AudienceMember,
 } from './act-audience';
 import { ActPeopleResolver } from './act-people';
 import type { ActInvite, ActPlan, ActRepeat } from './act-prompt';
@@ -174,6 +176,63 @@ function withoutRequired(draft: EventAttendanceDraft): EventAttendanceDraft {
 
 interface ActDraftInvite {
   draft: EventAttendanceDraft;
+  /** Names the model placed in the roster, for the member to check. */
+  notes: ActNote[];
+}
+
+/** Names the card lists for each answer before it says "+N". */
+const INVITEES_SHOWN = 12;
+
+/**
+ * Who the invite brings in, as people (#6359): each answer set apart from
+ * everyone else's, by how many and by name ("3 required: Alex Kim, Jordan
+ * Pike, Sam Lee"). A role brings in everyone who holds it, which its name on
+ * the card does not show; this does, before the member confirms. Null when
+ * nobody is set apart, or only people the card's line already names in
+ * full. `tierRoles` spells a tier out as its roles; `roster` is the
+ * chapter's members with their roles.
+ */
+export function inviteesLine(
+  attendance: EventAttendanceDraft,
+  tierRoles: ReadonlyMap<string, readonly string[]>,
+  roster: readonly AudienceMember[],
+): string | null {
+  const setApart = Object.entries(attendance.roles).filter(
+    ([, status]) => status !== attendance.everyone,
+  );
+  const named = Object.keys(attendance.people ?? {}).length;
+  if (attendance.calendarOnly || (setApart.length === 0 && named <= 2)) {
+    return null;
+  }
+  const wire = attendanceToWire(attendance);
+  const asRoles = (keys: readonly string[]) => [
+    ...new Set(keys.flatMap((key) => tierRoles.get(key) ?? [key])),
+  ];
+  const fields = {
+    ...wire,
+    required_role_ids: asRoles(wire.required_role_ids),
+    optional_role_ids: asRoles(wire.optional_role_ids),
+    excluded_role_ids: asRoles(wire.excluded_role_ids),
+  };
+  const parts: string[] = [];
+  for (const status of ['required', 'optional'] as const) {
+    if (status === attendance.everyone) continue;
+    const names = roster
+      .filter(
+        (member) =>
+          eventAttendanceFor(fields, member.roleIds, member.userId).status ===
+          status,
+      )
+      .map((member) => member.name)
+      .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
+    if (names.length === 0) continue;
+    const shown = names.slice(0, INVITEES_SHOWN).join(', ');
+    const more = names.length - INVITEES_SHOWN;
+    parts.push(
+      `${names.length} ${EVENT_ATTENDANCE_LABELS[status].toLowerCase()}: ${shown}${more > 0 ? ` +${more}` : ''}`,
+    );
+  }
+  return parts.length > 0 ? parts.join('; ') : null;
 }
 
 const ATTENDANCE_STRENGTH: Record<EventAttendanceStatus, number> = {
@@ -722,6 +781,7 @@ export class CreateEventActTool implements ActTool {
     private readonly events: EventService,
     private readonly eventTypes: EventTypeService,
     private readonly audience: ActAudienceResolver,
+    private readonly people: ActPeopleResolver,
   ) {}
 
   async draft(plan: ActPlan, context: ActToolContext): Promise<ActDraft> {
@@ -819,11 +879,17 @@ export class CreateEventActTool implements ActTool {
     if (attendanceInvitesNobody(attendanceToWire(attendance))) {
       return { status: 'unclear', missing: 'invitees' };
     }
-    // People copied from an earlier event read by name (#6304).
-    const personNames =
-      Object.keys(attendance.people ?? {}).length > 0
-        ? await this.audience.memberNames(context.chapterId)
-        : new Map<string, string>();
+    // People named, or copied from an earlier event, read by name (#6304);
+    // the roster also says who the roles bring in (#6359).
+    const setsApart =
+      Object.keys(attendance.people ?? {}).length > 0 ||
+      Object.keys(attendance.roles).length > 0;
+    const roster = setsApart
+      ? await this.audience.roster(context.chapterId)
+      : [];
+    const personNames = new Map(
+      roster.map((member) => [member.userId, member.name]),
+    );
     if (attendance.people) {
       // Someone who has left since isn't carried over: the create would
       // refuse a name that is no longer a member.
@@ -841,10 +907,12 @@ export class CreateEventActTool implements ActTool {
       () => undefined,
       (id) => personNames.get(id),
     );
+    let tierRoles = new Map<string, string[]>();
     if (Object.keys(attendance.roles).length > 0) {
       // A failed read fails the card rather than telling the loop that a
       // name it read from chapter_roles is wrong.
       const read = await this.entryNames(context);
+      tierRoles = read.tierRoles;
       line = attendanceLine(
         attendance,
         read.tierRoles,
@@ -875,19 +943,22 @@ export class CreateEventActTool implements ActTool {
         is_mandatory: attendance.everyone === 'required',
         attendance,
         attendance_line: line,
+        invitees_line: inviteesLine(attendance, tierRoles, roster),
         attendance_from: attendanceFrom,
         recurrence_rule: plan.repeats
           ? proposedRepeatRule(plan.repeats, plan.date, context.timeZone)
           : null,
       },
-      notes: [],
+      notes: invite?.notes ?? [],
     };
   }
 
   /**
-   * The invite list the loop wrote, as the chapter's roles and tiers. Null
-   * when a name is none of them, or could be two: the model is told to read
-   * the list and try again, rather than a card guessing.
+   * The invite list the loop wrote, as the chapter's roles and tiers and the
+   * people it names one by one (#6359). Null when a role name is none of
+   * them, or could be two, or a person's name is no member or could be two:
+   * the model is told to read the list, or ask, and try again, rather than
+   * a card guessing.
    */
   private async inviteOf(
     invite: ActInvite,
@@ -905,6 +976,28 @@ export class CreateEventActTool implements ActTool {
       'tier',
     ]);
     if (resolved.notes.length > 0) return null;
+    // A person named is invited as a person, never through a role they hold,
+    // which would bring in everyone else holding it too (#6359).
+    const people: Record<string, EventAttendanceStatus> = {};
+    const notes: ActNote[] = [];
+    // Lowest first, so a person named twice keeps the stronger status.
+    for (const status of ['not_invited', 'optional', 'required'] as const) {
+      const names = invite.people?.[status] ?? [];
+      if (names.length === 0) continue;
+      const found = await this.people.resolve(names, context, {
+        roles: false,
+      });
+      if (
+        found.notes.some(
+          (note) =>
+            note.type === 'unmatched_name' || note.type === 'ambiguous_name',
+        )
+      ) {
+        return null;
+      }
+      notes.push(...found.notes);
+      for (const id of found.userIds) people[id] = status;
+    }
     const everyone: EventAttendanceStatus =
       invite.everyone_else ?? (type?.is_mandatory ? 'required' : 'optional');
     const roles: Record<string, EventAttendanceStatus> = {};
@@ -918,7 +1011,7 @@ export class CreateEventActTool implements ActTool {
         if (key) roles[key] = status;
       }
     }
-    return { draft: { everyone, roles } };
+    return { draft: { everyone, roles, people }, notes };
   }
 
   /**
