@@ -84,7 +84,7 @@ describe('buildMinutesDraftPrompt', () => {
   it('carries the notes whole, between markers, and reads them back', () => {
     const prompt = buildMinutesDraftPrompt(request());
     expect(notesInPrompt(prompt.messages[0].content)).toBe(NOTES);
-    expect(prompt.promptVersion).toBe('minutes-draft@v12');
+    expect(prompt.promptVersion).toBe('minutes-draft@v13');
   });
 
   it('says the day of the week, so "by Wednesday" resolves', () => {
@@ -1067,7 +1067,6 @@ describe('several sources (#4935)', () => {
                   'Priya will email the 6 by Wednesday',
                   '2026-10-21',
                 ),
-                details: 'The six still owe fall dues.',
                 vote: null,
                 source: 'S1',
               },
@@ -1077,11 +1076,12 @@ describe('several sources (#4935)', () => {
       }),
       request({ sources: [AUTHOR, CHAIR] }),
     );
-    // A contested item keeps its context, in the minutes and its versions.
+    // A contested item's versions carry no context: with it, the reply
+    // format grew past the provider's limit (2026-12-01).
     expect(content.action_items).toEqual([
       {
         text: 'Email the six.',
-        details: 'The six still owe fall dues.',
+        details: null,
         owner_user_id: 'u-priya',
         due_date: '2026-10-21',
       },
@@ -1092,7 +1092,7 @@ describe('several sources (#4935)', () => {
     ]);
     expect(review.conflicts[0].versions.map((v) => v.details)).toEqual([
       null,
-      'The six still owe fall dues.',
+      null,
     ]);
   });
 

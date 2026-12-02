@@ -22,13 +22,14 @@ export const IMPORTANT_JUMP_MAX_OLDER_PAGES = 10;
  * Kept out of `app/(app)/chat-thread.tsx` so it can be tested.
  */
 /** Why a jump gave up: web's `UnreachableReason`, less what a phone can't tell. */
-export type JumpMissReason = "far" | "missing" | "error";
+export type JumpMissReason = "far" | "missing" | "error" | "deleted";
 
 /** What a phone says when a jump gives up (`spec/ui/design-system/writing.md`). */
 export const JUMP_MISS_COPY: Record<JumpMissReason, string> = {
   far: "That message is further back than the history loaded here. Scroll up to load more.",
   missing: "That message isn't in this channel anymore.",
   error: "Couldn't load the messages needed to reach that message.",
+  deleted: "That message was deleted.",
 };
 
 export function useJumpToImportant({
@@ -39,8 +40,15 @@ export function useJumpToImportant({
   olderError,
   loadOlder,
   jumpToMessage,
+  deletedIds,
 }: {
   rows: readonly { message: { id: string } }[];
+  /**
+   * Loaded messages the conversation leaves out because they were deleted
+   * (`drawnInConversation`): a jump to one says so at once rather than paging
+   * history for a row that will never be drawn.
+   */
+  deletedIds?: ReadonlySet<string>;
   resetKey: string | null;
   hasOlder: boolean;
   isLoadingOlder: boolean;
@@ -71,6 +79,11 @@ export function useJumpToImportant({
       jumpToMessage(current.id);
       return;
     }
+    if (deletedIds?.has(current.id)) {
+      target.current = null;
+      current.onMiss?.("deleted");
+      return;
+    }
     if (isLoadingOlder) return;
     if (
       !hasOlder ||
@@ -92,6 +105,7 @@ export function useJumpToImportant({
     olderError,
     loadOlder,
     jumpToMessage,
+    deletedIds,
   ]);
 
   const jumpToImportant = useCallback(

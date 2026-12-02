@@ -79,6 +79,12 @@ Paul's later decisions, each never to be re-asked. Where one disagrees with a bo
 - A yes to a bid goes straight to the seat, with no second invite email (4:48 PM).
 - On a new phone, sign-in comes first and the old phone's code sits below it (4:55 PM).
 - Screens are drawn in full detail, both sides of every code; bare screens are "past that degree" of simplicity (4:28 PM).
+- The house of rooms carries across every onboarding screen and the officer checklist (5:25 PM). Each flow was called good on the canvas: joining 6:54 PM, founding 6:58 PM, a bid 7:06 PM, a new phone 7:08 PM, the officer checklist 7:15 PM and the invite cases 7:22 PM, all on 2026-11-30. The new phone, bid, web and desktop cases and the walkthrough were accepted with the rest when the concept was called done (below).
+- Alumni move out of the house; graduates stay in Directory (7:06 PM, 2026-11-30).
+- The front door opens by itself after a short beat, Go inside skips the wait, and it shows once per member, never on a new phone or in a second chapter (2026-12-01, 7:41 PM). On the canvas M-Join and M-Bid play it that way; their first screens here are unchanged by it.
+- Counts and dates tell one story: Jordan joins in November as 31 of 47; Leo's bid is in February (open until February 15), so Leo makes 37 of 47; the invite case for someone joining months later shows 3 of 5 in Leo's class (2026-12-01, 7:41 PM). Built, every count comes from the chapter.
+- The desktop app's first launch puts the phone code inside the gold outline of the house, with the countdown running round the outline (2026-12-01, 7:41 PM).
+- The onboarding concept is done (2026-12-01, 8:21 PM). It is built as Stage 4 of the cutover, which starts once Stage 3 (the web and phone app) is done (2026-12-01, 8:28 PM).
 
 ## The app canvas
 
@@ -3003,7 +3009,7 @@ _Every board in this row is not exported; see [Not exported](#not-exported-not-p
 
 ## The onboarding canvas
 
-Paul's "Frapp onboarding concepts" canvas (https://claude.ai/artifact/PhKfuX5or5JTtKJZWEUhDf, private), November 30, 2026. Boards marked "plays" are interactive on the canvas; the copy here is their first screen, drawn statically. [O-Paths](onboarding/O-Paths.html) walks every flow screen by screen.
+Paul's "Frapp onboarding concepts" canvas (https://claude.ai/artifact/PhKfuX5or5JTtKJZWEUhDf, private), November 30 to December 1, 2026. Boards marked "plays" are interactive on the canvas; the copy here is their first screen, drawn statically. [O-Paths](onboarding/O-Paths.html) walks every flow screen by screen.
 
 ### Round 1: the overview
 
@@ -3321,7 +3327,7 @@ _Every board in this row is not exported; see [Not exported](#not-exported-not-p
 > Where it is weak
 > 1. Signing in on the web with the phone as the key is new work; today the web signs in by Apple, Google or email only.
 > 2. The web Your room dialog lets the member type a class. It should probably be read-only and come from the invite, with a Wrong class? link to an officer.
-> 3. The desktop first launch has no house, only the code and sign-in. It could show the gold outline beside the heading, at the cost of a busier first screen.
+> 3. Fixed 12-01: the desktop code now sits inside the gold outline of the house, with the countdown running round the outline. The cost: the outline only reads as a house at this size, so a small window would drop it.
 > 4. Frames are drawn at 1000 by 625; real laptop screens are wider, which leaves more empty sky on each side.
 
 ### Pulling it together: every path, start to finish (go 7:50 PM)
@@ -3332,12 +3338,15 @@ _Every board in this row is not exported; see [Not exported](#not-exported-not-p
 
 **Note** (canvas note `nO`)
 
-> Where it is weak, seen end to end
-> 1. A joining member taps through 6 screens before chat. The door is the one tap that is only for feeling; it shows once, but it is still a tap.
-> 2. The counts don't agree across paths: Leo's screens say 31 of 47 home, the same as Jordan's. Built, the count comes from the chapter, so this fixes itself, but the drawings should match.
-> 3. Motion is described here, not played. The flow boards above play it.
-> 4. No real member has walked any of it yet. Before building, Evan could walk a brother through the joining path on a phone and time it.
-> 5. The founder's path ends on a share sheet. If nobody taps the link that night, the house stays nearly empty the next day, which is why Bring them in stays the first line of the officer checklist.
+> Fixed 12-01 (your pick, "Fix the weak spots first")
+> 1. The door no longer costs a tap: it opens by itself after a short beat, Go inside skips the wait, and it shows once per member (never on a new phone or in a second chapter). Plays that way on the Join and Bid boards.
+> 2. Counts and dates now tell one story. Jordan joins in November as 31 of 47. Leo's bid is in February (open until February 15), when six more brothers are home, so Leo makes 37 of 47. The invite case for someone joining in March shows Leo's lit room and 3 of 5.
+> 3. The desktop first launch now has the house: the code sits in its gold outline.
+>
+> Still weak
+> 4. Motion is described here, not played. The flow boards above play it.
+> 5. No real member has walked any of it yet. Before building, Evan could walk a brother through the joining path on a phone and time it.
+> 6. The founder's path ends on a share sheet. If nobody taps the link that night, the house stays nearly empty the next day, which is why Bring them in stays the first line of the officer checklist.
 
 ## Not exported, not picked
 

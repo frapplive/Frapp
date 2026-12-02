@@ -205,6 +205,55 @@ describe("ChatComposer + (#3865)", () => {
   });
 });
 
+describe("ChatComposer camera, in the field beside the mic (#6464)", () => {
+  const CAMERA = "Take a photo";
+
+  it("opens the camera from the empty field", () => {
+    const onCamera = vi.fn();
+    const { tree } = renderComposer({ onCamera });
+    const button = byLabel(tree, CAMERA);
+    expect(button.props.disabled).toBe(false);
+    act(() => button.props.onPress());
+    expect(onCamera).toHaveBeenCalledTimes(1);
+  });
+
+  it("stays out of the way once someone types, as WhatsApp's does", () => {
+    const { tree } = renderComposer({ onCamera: vi.fn(), value: "hi" });
+    expect(byLabel(tree, CAMERA)).toBeUndefined();
+  });
+
+  it("shows beside photos already in the tray, for another shot", () => {
+    const { tree } = renderComposer({
+      onCamera: vi.fn(),
+      photos: [photo()],
+    });
+    expect(byLabel(tree, CAMERA).props.disabled).toBe(false);
+  });
+
+  it("renders nothing without a handler, as while editing", () => {
+    const { tree } = renderComposer();
+    expect(byLabel(tree, CAMERA)).toBeUndefined();
+  });
+
+  it("greys, still visible, when it can't take a photo or while one is open", () => {
+    for (const overrides of [
+      { cameraDisabled: true },
+      { isPicking: true },
+    ] satisfies Partial<ChatComposerProps>[]) {
+      const { tree } = renderComposer({ onCamera: vi.fn(), ...overrides });
+      const button = byLabel(tree, CAMERA);
+      expect(button.props.disabled).toBe(true);
+      expect(button.props.accessibilityState).toEqual({ disabled: true });
+      act(() => tree.unmount());
+    }
+  });
+
+  it("is gone while the composer can't send at all", () => {
+    const { tree } = renderComposer({ onCamera: vi.fn(), canSend: false });
+    expect(byLabel(tree, CAMERA)).toBeUndefined();
+  });
+});
+
 describe("ChatComposer staged photos", () => {
   it("sends with photos and no text — a photo-only message is real", () => {
     // Web shipped this bug once: `!body` returned early, so the send silently

@@ -2,6 +2,9 @@
 import React from "react";
 import { act } from "react";
 import { Alert } from "react-native";
+import * as ImagePicker from "expo-image-picker";
+import { CAMERA_COPY } from "@/lib/chat/attachment-upload";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as expoRouter from "expo-router";
 import {
   create,
@@ -113,6 +116,12 @@ const importantState = vi.hoisted(() => ({
 }));
 /** The actions sheet's `dismiss`, as the screen calls it through its ref. */
 const dismissSheet = vi.hoisted(() => vi.fn());
+// The camera's Settings alert (#6464), observed rather than drawn.
+const offerCameraSettings = vi.fn();
+vi.mock("@/lib/camera-settings", () => ({
+  offerCameraSettings: (reason: string) => offerCameraSettings(reason),
+}));
+
 vi.mock("@/lib/haptics", () => ({
   selectionHaptic: () => selectionHaptic(),
   successHaptic: vi.fn(),
@@ -2290,7 +2299,9 @@ describe("chat thread jump to latest", () => {
       ],
     };
     rerender(tree);
-    expect(rows(tree)).toHaveLength(4);
+    // The blocked member's row draws as a tombstone; the deleted one draws no
+    // row at all (a deleted message leaves the conversation, 2026-12-01).
+    expect(rows(tree)).toHaveLength(3);
     expect(jumpButtons(tree)).toHaveLength(0);
     act(() => tree.unmount());
   });
@@ -2858,6 +2869,93 @@ describe("chat thread claims the viewed channel while focused (#3698)", () => {
 
     act(() => tree.unmount());
     expect(viewedChannelId()).toBeNull();
+  });
+});
+
+describe("chat thread composer: the camera beside the mic (#6464)", () => {
+  const camera = (tree: ReactTestRenderer) =>
+    tree.root.findByType(ChatComposer).props.onCamera as () => void;
+  const picker = vi.mocked(ImagePicker);
+
+  beforeEach(() => {
+    offerCameraSettings.mockReset();
+    picker.launchImageLibraryAsync.mockClear();
+    picker.launchCameraAsync.mockReset().mockResolvedValue({
+      canceled: true,
+    } as never);
+    picker.requestCameraPermissionsAsync
+      .mockReset()
+      .mockResolvedValue({ granted: false, canAskAgain: true } as never);
+  });
+
+  it("opens the camera, not the library, and offers Settings when it's off", async () => {
+    picker.getCameraPermissionsAsync
+      .mockReset()
+      .mockResolvedValue({ granted: false, canAskAgain: false } as never);
+    const tree = render();
+    await act(async () => camera(tree)());
+    expect(offerCameraSettings).toHaveBeenCalledWith(
+      CAMERA_COPY.settingsAccess,
+    );
+    expect(picker.launchImageLibraryAsync).not.toHaveBeenCalled();
+    act(() => tree.unmount());
+  });
+
+  it("says a just-declined camera in the composer hint", async () => {
+    picker.getCameraPermissionsAsync
+      .mockReset()
+      .mockResolvedValue({ granted: false, canAskAgain: true } as never);
+    const tree = render();
+    await act(async () => camera(tree)());
+    expect(offerCameraSettings).not.toHaveBeenCalled();
+    expect(tree.root.findByType(ChatComposer).props.disabledHint).toBe(
+      CAMERA_COPY.askAccess,
+    );
+    act(() => tree.unmount());
+  });
+
+  it("puts the camera in the field, not the + sheet, ready to use", () => {
+    const tree = render();
+    const composer = tree.root.findByType(ChatComposer);
+    expect(composer.props.onCamera).toEqual(expect.any(Function));
+    expect(composer.props.cameraDisabled).toBe(false);
+    expect(
+      tree.root.findByType("ComposerPlusSheet" as never).props,
+    ).not.toHaveProperty("onCamera");
+    act(() => tree.unmount());
+  });
+
+  it("puts a shot Android stranded behind chat's camera back in its channel's tray", async () => {
+    vi.mocked(AsyncStorage.getItem).mockResolvedValueOnce(
+      JSON.stringify({ channelId: CHANNEL, at: Date.now() }),
+    );
+    picker.getPendingResultAsync.mockResolvedValueOnce({
+      canceled: false,
+      assets: [{ uri: "file:///stranded.jpg", width: 4032, height: 3024 }],
+    } as never);
+    const tree = render();
+    await act(async () => {});
+    expect(channel.addPhotos).toHaveBeenCalledWith([
+      expect.objectContaining({ previewUri: "file:///stranded.jpg" }),
+    ]);
+    act(() => tree.unmount());
+  });
+
+  it("stages a shot in the tray", async () => {
+    picker.getCameraPermissionsAsync
+      .mockReset()
+      .mockResolvedValue({ granted: true, canAskAgain: true } as never);
+    picker.launchCameraAsync.mockResolvedValue({
+      canceled: false,
+      assets: [{ uri: "file:///shot.jpg", width: 4032, height: 3024 }],
+    } as never);
+    const tree = render();
+    await act(async () => camera(tree)());
+    expect(picker.launchCameraAsync).toHaveBeenCalledTimes(1);
+    expect(channel.addPhotos).toHaveBeenCalledWith([
+      expect.objectContaining({ previewUri: "file:///shot.jpg" }),
+    ]);
+    act(() => tree.unmount());
   });
 });
 
