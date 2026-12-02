@@ -24,7 +24,10 @@ describe('ActivityController', () => {
     markRead: jest.fn(),
     startUnread: jest.fn(),
   };
-  const standingService = { getStanding: jest.fn() };
+  const standingService = {
+    getStanding: jest.fn(),
+    listRequiredEvents: jest.fn(),
+  };
   const recapService = { getRecap: jest.fn() };
   const linkService = {
     setState: jest.fn(),
@@ -150,6 +153,30 @@ describe('ActivityController', () => {
         extensions: true,
       },
     );
+  });
+
+  describe('required events', () => {
+    it('hands the service the chapter, the caller, the toggles and the time', async () => {
+      const rows = [
+        { event: { id: 'event-1' }, status: null, marked_by: null },
+      ];
+      standingService.listRequiredEvents.mockResolvedValue(rows);
+      const enabledModules = { events: true };
+
+      const result = await controller.listRequiredEvents(
+        'chapter-1',
+        'user-1',
+        enabledModules,
+      );
+
+      expect(standingService.listRequiredEvents).toHaveBeenCalledWith(
+        'chapter-1',
+        'user-1',
+        enabledModules,
+        expect.any(Date),
+      );
+      expect(result).toBe(rows);
+    });
   });
 
   describe('standing', () => {

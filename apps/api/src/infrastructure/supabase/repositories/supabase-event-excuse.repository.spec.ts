@@ -77,6 +77,20 @@ describe('SupabaseEventExcuseRepository — tenant scope', () => {
     expect(ids).toEqual([USER_SHARED]);
   });
 
+  it('findPendingEventIdsByUser stays in the chapter', async () => {
+    const ids = await harness.expectTenantScoped(CHAPTER_B, () =>
+      repo.findPendingEventIdsByUser(CHAPTER_B, USER_SHARED, [EVENT]),
+    );
+
+    expect(ids).toEqual([EVENT]);
+  });
+
+  it('findPendingEventIdsByUser reads nothing for no events', async () => {
+    expect(
+      await repo.findPendingEventIdsByUser(CHAPTER_B, USER_SHARED, []),
+    ).toEqual([]);
+  });
+
   it('create writes into the chapter it is given', async () => {
     const created = await repo.create({
       chapter_id: CHAPTER_A,

@@ -9,9 +9,7 @@ import type {
 import { IAttendanceRepository } from '#domain/repositories/attendance.repository.interface';
 import { EventAttendance } from '#domain/entities/event-attendance.entity';
 import { SupabaseQueryError } from '../supabase-query-error';
-
-/** Event ids per `.in()` filter: 100 UUIDs keep the URL near 4 KB. */
-const IN_CHUNK = 100;
+import { IN_CHUNK } from '../in-chunk';
 
 @Injectable()
 export class SupabaseAttendanceRepository implements IAttendanceRepository {
