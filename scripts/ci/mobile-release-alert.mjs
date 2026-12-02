@@ -73,6 +73,7 @@ export const STAGING_APP_CONFIG = {
     ios: "build Frapp Staging for iOS and upload it to TestFlight",
     android: "build Frapp Staging for Android and upload it to the Play internal track",
     confirm: "confirm the store uploads finished",
+    record: "record the installable builds for the staging update check (#6487)",
   },
   alert: defineAlert({
     title: "Staging app updates are failing — phones with Frapp Staging are not getting merges",

@@ -29,6 +29,12 @@ name: Staging app
 #      `apps/mobile/eas.json`). Never released by a machine.
 #   4. `confirm` waits out Expo's submission queue and records each upload
 #      that finished, so the next run sends that runtime an update instead.
+#   5. `record` writes each finished upload a tester can already install to
+#      staging's `staging_app_builds` (`scripts/ci/record-staging-app-builds.mjs`),
+#      from which the staging API tells a phone on an older runtime, which no
+#      longer gets updates, to install the new build (#6487). Android only
+#      for now: a TestFlight build reaches the public link only once someone
+#      adds it to the external group, which CI can't see (#6622).
 #
 # ── Why GitHub's runners, not Expo's (Paul, 2026-11-13) ─────────────────────
 # Expo's free plan meters builds, and the store app needs them. A spike
@@ -246,6 +252,8 @@ jobs:
     outputs:
       upload: ${{ steps.upload.outcome }}
       submission: ${{ steps.upload.outputs.submission }}
+      version: ${{ steps.build.outputs.version }}
+      build: ${{ steps.build.outputs.build }}
     env:
       CI: "1"
       EXPO_NO_TELEMETRY: "1"
@@ -300,14 +308,28 @@ jobs:
           fi
           echo "FRAPP_STAGING_RUNTIME=$RUNTIME" >> "$GITHUB_ENV"
 
+      # eas-cli prints the build number it took from EAS ("Incremented
+      # buildNumber from N to M"), the only place a local build reports it;
+      # `record` writes it with the version for the staging update check
+      # (#6487). Read as the store build reads it (`_mobile-build.yml`).
       - name: Build (Release, signed with EAS's credentials)
+        id: build
         timeout-minutes: 70
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: |
           set -euo pipefail
           npm run eas -- build --local --platform ios --profile staging --non-interactive \
-            --output "$RUNNER_TEMP/frapp-staging.ipa"
+            --output "$RUNNER_TEMP/frapp-staging.ipa" 2>&1 | tee "$RUNNER_TEMP/eas-build.log"
+          NUMBERS="$(perl -pe 's/\e\[[0-9;]*[A-Za-z]//g' "$RUNNER_TEMP/eas-build.log" \
+            | grep -oE '(Incremented (buildNumber|versionCode) from [0-9]+ to|Initialized (buildNumber|versionCode) with) [0-9]+' \
+            | grep -oE '[0-9]+$' || true)"
+          if [ "$(printf '%s' "$NUMBERS" | grep -c .)" -eq 1 ]; then
+            echo "version=$(node -p 'require("./apps/mobile/app.json").expo.version')" >> "$GITHUB_OUTPUT"
+            echo "build=$NUMBERS" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Couldn't read the one build number eas-cli set from its log (found: ${NUMBERS:-none}), so the staging update check won't learn about this binary."
+          fi
 
       # `--no-wait`: the step ends once EAS accepts the submission, and
       # `confirm` waits out Expo's queue. `--no-auto-testflight-setup`: who
@@ -339,6 +361,8 @@ jobs:
     outputs:
       upload: ${{ steps.upload.outcome }}
       submission: ${{ steps.upload.outputs.submission }}
+      version: ${{ steps.build.outputs.version }}
+      build: ${{ steps.build.outputs.build }}
     env:
       CI: "1"
       EXPO_NO_TELEMETRY: "1"
@@ -429,14 +453,25 @@ jobs:
           fi
           echo "FRAPP_STAGING_RUNTIME=$RUNTIME" >> "$GITHUB_ENV"
 
+      # The build number, as the iOS job reads it.
       - name: Build (Release bundle, signed with EAS's keystore)
+        id: build
         timeout-minutes: 60
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: |
           set -euo pipefail
           npm run eas -- build --local --platform android --profile staging --non-interactive \
-            --output "$RUNNER_TEMP/frapp-staging.aab"
+            --output "$RUNNER_TEMP/frapp-staging.aab" 2>&1 | tee "$RUNNER_TEMP/eas-build.log"
+          NUMBERS="$(perl -pe 's/\e\[[0-9;]*[A-Za-z]//g' "$RUNNER_TEMP/eas-build.log" \
+            | grep -oE '(Incremented (buildNumber|versionCode) from [0-9]+ to|Initialized (buildNumber|versionCode) with) [0-9]+' \
+            | grep -oE '[0-9]+$' || true)"
+          if [ "$(printf '%s' "$NUMBERS" | grep -c .)" -eq 1 ]; then
+            echo "version=$(node -p 'require("./apps/mobile/app.json").expo.version')" >> "$GITHUB_OUTPUT"
+            echo "build=$NUMBERS" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Couldn't read the one build number eas-cli set from its log (found: ${NUMBERS:-none}), so the staging update check won't learn about this binary."
+          fi
 
       - name: Send it to the Play internal track
         id: upload
@@ -463,6 +498,9 @@ jobs:
       deployment: false
     permissions:
       contents: read
+    outputs:
+      ios: ${{ steps.wait.outputs.ios }}
+      android: ${{ steps.wait.outputs.android }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -534,6 +572,51 @@ jobs:
           retention-days: 90
           overwrite: true
 
+  record:
+    name: Record installable binaries for the staging update check
+    needs: [plan, ios, android, confirm]
+    # After a red `confirm` too: one platform may have finished.
+    if: ${{ !cancelled() && (needs.confirm.outputs.ios == 'true' || needs.confirm.outputs.android == 'true') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Staging's Supabase key comes from Infisical `staging`, whose machine
+    # identity the `staging` environment holds (`main` only). Nothing here
+    # installs a package: the script uses fetch and Node built-ins, and runs
+    # the workflow's own ref.
+    environment:
+      name: staging
+      deployment: false
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Setup Node
+        uses: ./.github/actions/node-setup
+        with:
+          install: none
+      - name: Inject staging secrets from Infisical
+        uses: ./.github/actions/infisical-secrets
+        with:
+          env-slug: "staging"
+          client-id: ${{ secrets.INFISICAL_MACHINE_IDENTITY_ID }}
+          client-secret: ${{ secrets.INFISICAL_CLIENT_SECRET }}
+      # `scripts/ci/record-staging-app-builds.mjs` says which platforms count
+      # as installable once uploaded (Android; iOS waits on #6622).
+      - name: Record them
+        env:
+          RUNTIME: ${{ needs.plan.outputs.runtime }}
+          SHA: ${{ needs.plan.outputs.sha }}
+          IOS_UPLOADED: ${{ needs.confirm.outputs.ios }}
+          IOS_VERSION: ${{ needs.ios.outputs.version }}
+          IOS_BUILD: ${{ needs.ios.outputs.build }}
+          ANDROID_UPLOADED: ${{ needs.confirm.outputs.android }}
+          ANDROID_VERSION: ${{ needs.android.outputs.version }}
+          ANDROID_BUILD: ${{ needs.android.outputs.build }}
+        run: node scripts/ci/record-staging-app-builds.mjs
+
   # Emails the owner when this run fails to release the app (Paul,
   # 2026-11-18): a `workflow_run` run that fails notifies only its actor, the
   # merge queue bot, so a broken build used to go unheard for hours. One
@@ -543,7 +626,7 @@ jobs:
   # proves nothing about `main`, and not on a run a person cancelled.
   alert:
     name: Email the owner if the app release failed
-    needs: [plan, update, ios, android, confirm]
+    needs: [plan, update, ios, android, confirm, record]
     if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.plan.result != 'skipped' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5

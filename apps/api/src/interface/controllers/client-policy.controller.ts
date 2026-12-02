@@ -12,6 +12,7 @@ import {
 } from '@repo/validation';
 import { CLIENT_VERSION_HEADER } from '#domain/constants/client-version';
 import { ClientPolicyService } from '../../application/services/client-policy.service';
+import { StagingAppFloorService } from '../../application/services/staging-app-floor.service';
 import { ClientPolicyDto } from '../dtos/client-policy.dto';
 import {
   type DeploymentEnvironment,
@@ -40,7 +41,10 @@ export function servedNativeApp(
 @ApiTags('Client policy')
 @Controller('client-policy')
 export class ClientPolicyController {
-  constructor(private readonly clientPolicy: ClientPolicyService) {}
+  constructor(
+    private readonly clientPolicy: ClientPolicyService,
+    private readonly stagingFloor: StagingAppFloorService,
+  ) {}
 
   @Get()
   // The answer depends on a request header, so no shared cache may store it
@@ -60,8 +64,17 @@ export class ClientPolicyController {
       'The calling build, as `<ios|android>/<version>+<build>` (for example `ios/0.9.0+12`). Mobile sends it on every request.',
   })
   @ApiOkResponse({ type: ClientPolicyDto })
-  get(@Headers(CLIENT_VERSION_HEADER) clientVersion?: string): ClientPolicyDto {
-    const policy = this.clientPolicy.resolve(clientVersion, servedNativeApp());
+  async get(
+    @Headers(CLIENT_VERSION_HEADER) clientVersion?: string,
+  ): Promise<ClientPolicyDto> {
+    const app = servedNativeApp();
+    // Only Frapp Staging has an automatic floor (#6487); the store app keeps
+    // its hand-set minimum alone and reads no table.
+    const floor =
+      app === STAGING_NATIVE_APP
+        ? await this.stagingFloor.forHeader(clientVersion)
+        : null;
+    const policy = this.clientPolicy.resolve(clientVersion, app, floor);
     return {
       update_required: policy.updateRequired,
       update_url: policy.updateUrl,

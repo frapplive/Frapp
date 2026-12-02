@@ -156,6 +156,7 @@ import type {
   SchoolSlug,
   SemesterArchive,
   ServiceEntry,
+  StagingAppBuild,
   ServiceLeaderboardRow,
   StripeWebhookEvent,
   StudyGeofence,
@@ -381,6 +382,8 @@ export interface Database {
       schools: TableDefinition<School>;
       semester_archives: TableDefinition<SemesterArchive>;
       service_entries: TableDefinition<ServiceEntry>;
+      /** `20261202205044` (#6487): Frapp Staging binaries a tester can install. */
+      staging_app_builds: TableDefinition<StagingAppBuild>;
       stripe_webhook_events: TableDefinition<StripeWebhookEvent>;
       study_geofences: TableDefinition<StudyGeofence>;
       study_sessions: TableDefinition<StudySession>;
