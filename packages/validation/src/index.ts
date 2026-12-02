@@ -78,6 +78,8 @@ export * from "./check-in-zone-copy";
 export * from "./client-headers";
 // What already tracks each Coming up date: its event and its tasks (#5672).
 export * from "./coming-up-tracking";
+// The words the new Frapp's shared components show on both apps (#6445, #6446).
+export * from "./component-words";
 // Connection state machine (`spec/ui/resilience/connection-state.md`). Shared so web and
 // mobile cannot disagree about ONLINE / DEGRADED / OFFLINE. Each app owns
 // the effects that feed it; this package owns the rule.

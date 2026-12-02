@@ -1,0 +1,47 @@
+import type { CSSProperties, ReactNode } from "react";
+import { cn } from "./cn";
+import { HoverWords } from "./hover-word";
+import { LayerHost } from "./layer-host";
+import { Toaster } from "./toast";
+import { Wash } from "./wash";
+
+/**
+ * The window: the near-black ground with Frapp's wash at the top, and the
+ * floating layout on it. Everything in it (the glass sidebar, each pane)
+ * keeps the window's inset from the edge and a gap from its neighbour, which
+ * is what separates them; no two panes share a line (principle 23).
+ *
+ * It is also where the chapter's colour is set: `accent` takes the palette's
+ * variables (`chapterAccentVars`), and every floating layer portals into the
+ * layer host inside this element, so a menu or a dialog draws in the
+ * chapter's colour too. The one toaster and the hover words' timing live
+ * here as well.
+ */
+export function Window({
+  accent,
+  children,
+  className,
+}: {
+  /** The chapter's palette as CSS variables; the house default without it. */
+  accent?: CSSProperties;
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <div
+      style={accent}
+      className={cn(
+        "fr:fixed fr:inset-0 fr:isolate fr:flex fr:gap-pane-gap fr:overflow-hidden fr:bg-ground fr:p-window-inset fr:font-sans fr:text-body fr:text-text fr:antialiased",
+        className,
+      )}
+    >
+      <Wash />
+      <LayerHost>
+        <HoverWords>
+          {children}
+          <Toaster />
+        </HoverWords>
+      </LayerHost>
+    </div>
+  );
+}

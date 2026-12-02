@@ -90,6 +90,20 @@ export const color = {
   /** The one main action on a screen, and the unread count. */
   mainButton: "#f5f5f5",
   onMainButton: "#0b0a0d",
+  /** The main button under the pointer, and held down. */
+  mainButtonHover: "#e6e6e9",
+  mainButtonPressed: "#d3d3d8",
+  /**
+   * A filled button that can't be pressed yet. The boards draw it as the
+   * button at 38%; it is a solid here so the button's focus ring stays
+   * whole, and a step lighter than that 38% so its words still clear 4.5:1,
+   * because a button whose work is in flight is still read.
+   */
+  mainButtonOff: "#7c7b80",
+  /** A danger button under the pointer and held down, and the words on it. */
+  badHover: "#ff8a8a",
+  badPressed: "#f47c7c",
+  onBad: "#0b0a0d",
 
   /** Frapp's own gold, only where Frapp speaks as itself (principle 25). */
   houseGold: "#e7c86b",
@@ -310,6 +324,22 @@ export const size = {
   faceLarge: 40,
   /** The chapter's mark in the sidebar. */
   mark: 30,
+
+  /** A menu, a popover, and a hover word at its widest. */
+  menu: 236,
+  popover: 340,
+  hoverWord: 280,
+  /** A dialog that asks a short question, and one that holds a small form. */
+  dialog: 420,
+  dialogWide: 580,
+  /** A toast. */
+  toast: 360,
+  /** A text area before it grows. */
+  fieldArea: 96,
+  /** The tallest a picker's list grows before it scrolls: eight rows. */
+  pickerList: 288,
+  /** The button around a status symbol. */
+  statusButton: 28,
 } as const;
 
 export type SizeToken = keyof typeof size;
@@ -424,6 +454,8 @@ export type ShadowToken = keyof typeof shadow;
 
 /** Stacking order, bottom to top. */
 export const layer = {
+  /** Behind everything in the window: the wash. */
+  wash: -1,
   /** Something stuck to the top of a scrolling pane. */
   sticky: 10,
   /** Floating chrome: the sidebar, the tab bar, an action bar. */
@@ -439,6 +471,8 @@ export const layer = {
 export type LayerToken = keyof typeof layer;
 
 export const opacity = {
+  /** Where a layer that fades in starts from. */
+  hidden: 0,
   /** A main action that cannot be pressed yet, and anything else disabled. */
   disabled: 0.38,
   /** Someone who is away: their face, dimmed. */

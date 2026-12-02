@@ -2092,6 +2092,98 @@ describe('InviteService', () => {
     expect(mockMemberRepo.create).not.toHaveBeenCalled();
   });
 
+  describe('findInvited (#6449)', () => {
+    const NOW = new Date('2026-12-02T12:00:00.000Z');
+
+    it('reads the invites, the members and the names, and builds the list', async () => {
+      mockInviteRepo.findByChapter.mockResolvedValue([
+        inviteRow({
+          id: 'inv-waiting',
+          email: 'owen.reid@example.edu',
+          created_by: 'user-1',
+          created_at: '2026-12-01T00:00:00.000Z',
+          expires_at: '2026-12-08T00:00:00.000Z',
+        }),
+        inviteRow({
+          id: 'inv-joined',
+          created_by: 'user-1',
+          created_at: '2026-11-27T00:00:00.000Z',
+          used_at: '2026-11-28T00:00:00.000Z',
+          expires_at: '2026-12-04T00:00:00.000Z',
+        }),
+      ]);
+      mockMemberRepo.findByChapter.mockResolvedValue([
+        {
+          user_id: 'user-grant',
+          joined_via_invite_id: 'inv-joined',
+          created_at: '2026-11-28T00:00:00.000Z',
+        } as Member,
+      ]);
+      mockUserRepo.findDisplayIdentitiesByIds.mockResolvedValue([
+        { id: 'user-1', display_name: 'Cole Hartman', avatar_url: null },
+        { id: 'user-grant', display_name: 'Grant Pruitt', avatar_url: null },
+      ]);
+
+      const list = await service.findInvited('ch-1', 'user-1', NOW);
+
+      expect(mockInviteRepo.findByChapter).toHaveBeenCalledWith('ch-1');
+      expect(mockMemberRepo.findByChapter).toHaveBeenCalledWith('ch-1');
+      expect(list.waiting).toEqual([
+        expect.objectContaining({
+          id: 'inv-waiting',
+          status: 'pending',
+          invited_by_name: 'Cole Hartman',
+        }),
+      ]);
+      expect(list.recent).toEqual([
+        expect.objectContaining({
+          id: 'inv-joined',
+          status: 'joined',
+          joined_name: 'Grant Pruitt',
+          invited_by_name: 'Cole Hartman',
+        }),
+      ]);
+    });
+
+    it("leaves out an invite into a role the caller couldn't invite into, and who joined with it", async () => {
+      mockRoleRepo.findByChapter.mockResolvedValue(tieredChapterRoles());
+      mockRbac.getRankContext.mockResolvedValue(
+        tieredRankContext(USER.riskChair),
+      );
+      mockInviteRepo.findByChapter.mockResolvedValue([
+        inviteRow({
+          id: 'inv-officer',
+          role: 'Vice President',
+          created_by: USER.president,
+          expires_at: '2026-12-08T00:00:00.000Z',
+        }),
+        inviteRow({
+          id: 'inv-pledge',
+          role: 'Associate',
+          created_by: USER.riskChair,
+          expires_at: '2026-12-08T00:00:00.000Z',
+        }),
+      ]);
+      mockMemberRepo.findByChapter.mockResolvedValue([
+        {
+          user_id: 'user-new-officer',
+          joined_via_invite_id: 'inv-officer',
+          created_at: '2026-12-01T00:00:00.000Z',
+        } as Member,
+      ]);
+      mockUserRepo.findDisplayIdentitiesByIds.mockResolvedValue([]);
+
+      const list = await service.findInvited(CHAPTER_ID, USER.riskChair, NOW);
+
+      expect(list.waiting.map((row) => row.id)).toEqual(['inv-pledge']);
+      expect(list.recent).toEqual([]);
+      // No name is read for an invite the caller can't see.
+      expect(mockUserRepo.findDisplayIdentitiesByIds).toHaveBeenCalledWith([
+        USER.riskChair,
+      ]);
+    });
+  });
+
   it('should list invites by chapter', async () => {
     const invites: Invite[] = [
       inviteRow({ token: 'token-1', expires_at: '2024-01-02' }),

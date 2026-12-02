@@ -1,0 +1,188 @@
+"use client";
+
+import { useState } from "react";
+import { Button } from "../ui/button";
+import { DateField } from "../ui/date-field";
+import { Dialog } from "../ui/dialog";
+import { Field, SearchField, TextArea, TextField } from "../ui/field";
+import { Picker } from "../ui/picker";
+import { TimeField } from "../ui/time-field";
+import type { GallerySection } from "./gallery-sections";
+import { Sample, Samples } from "./gallery-kit";
+
+/**
+ * The gallery's field set and pickers (#6445): text, area, search, date and
+ * time, and the Picker. No native date, time or select anywhere.
+ */
+const ROLES = [
+  "President",
+  "Vice President",
+  "Treasurer",
+  "Recording Secretary",
+  "Corresponding Secretary",
+  "Recruitment Chair",
+  "Stewardship Chair",
+  "Scholarship and Academic Affairs Chair",
+  "Philanthropy Chair",
+  "Risk Management Chair",
+  "Social Chair",
+  "Historian",
+].map((label) => ({ value: label, label }));
+
+function Fields() {
+  const [name, setName] = useState("Maya Kim");
+  const [phone, setPhone] = useState("");
+  const [phoneLeft, setPhoneLeft] = useState(false);
+  const [bio, setBio] = useState(
+    "Sophomore from Rochester. I play intramural soccer and help run the recruitment dinners.",
+  );
+  const [query, setQuery] = useState("");
+  const [typed, setTyped] = useState("de");
+  // The error waits for blur: nothing is said while it is being typed (P4.5).
+  const phoneError =
+    phoneLeft && phone.replace(/\D/g, "").length !== 10
+      ? "Enter the ten digits of a phone number."
+      : undefined;
+  return (
+    <div className="fr:flex fr:flex-col fr:gap-5">
+      <div className="fr:grid fr:grid-cols-2 fr:gap-5 fr:px-1">
+        <Sample stack label="Field with a TextField: filled">
+          <Field label="Name">
+            <TextField value={name} onChange={(event) => setName(event.target.value)} />
+          </Field>
+        </Sample>
+        <Sample stack label="its error shows when you leave it, not while you type">
+          <Field label="Phone" error={phoneError}>
+            <TextField
+              value={phone}
+              placeholder="(518) 555-0117"
+              inputMode="tel"
+              onChange={(event) => setPhone(event.target.value)}
+              onFocus={() => setPhoneLeft(false)}
+              onBlur={() => setPhoneLeft(true)}
+            />
+          </Field>
+        </Sample>
+        <Sample stack label="small, as in a dialog">
+          <Field label="Folder name">
+            <TextField size="small" defaultValue="Minutes" />
+          </Field>
+        </Sample>
+        <Sample stack label="disabled">
+          <Field label="School">
+            <TextField disabled defaultValue="State University" />
+          </Field>
+        </Sample>
+      </div>
+      <Sample stack label="TextArea">
+        <Field label="Bio">
+          <TextArea value={bio} onChange={(event) => setBio(event.target.value)} />
+        </Field>
+      </Sample>
+      <div className="fr:grid fr:grid-cols-2 fr:gap-5 fr:px-1">
+        <Sample stack label="SearchField: empty">
+          <SearchField value={query} onChange={setQuery} placeholder="Search 47 actives" />
+        </Sample>
+        <Sample stack label="with text: the X, or Escape, clears it">
+          <SearchField value={typed} onChange={setTyped} placeholder="Search 47 actives" />
+        </Sample>
+      </div>
+    </div>
+  );
+}
+
+function Pickers() {
+  const [sort, setSort] = useState<"name" | "new" | "class">("name");
+  const [role, setRole] = useState<string | null>(null);
+  const [day, setDay] = useState<string | null>("2026-12-12");
+  const [due, setDue] = useState<string | null>(null);
+  const [start, setStart] = useState<string | null>("18:30");
+  const [time, setTime] = useState<string | null>(null);
+  const [excuse, setExcuse] = useState(false);
+  const [reason, setReason] = useState("");
+  return (
+    <Samples>
+      <Sample label="Picker: a few options, a check on the current one">
+        <Picker
+          label="Sort"
+          value={sort}
+          onChange={setSort}
+          options={[
+            { value: "name", label: "Sorted by name" },
+            { value: "new", label: "Newest first" },
+            { value: "class", label: "By class" },
+          ]}
+        />
+      </Sample>
+      <Sample label="Picker: nothing picked, and a search line past 8 options">
+        <Picker
+          label="Role"
+          value={role}
+          onChange={setRole}
+          options={ROLES}
+          placeholder="Add a role"
+        />
+      </Sample>
+      <Sample label="Picker, small and disabled">
+        <Picker
+          label="Ends"
+          size="small"
+          value="never"
+          onChange={() => {}}
+          options={[{ value: "never", label: "Never" }]}
+        />
+        <Picker
+          label="Repeats"
+          disabled
+          value="none"
+          onChange={() => {}}
+          options={[{ value: "none", label: "Does not repeat" }]}
+        />
+      </Sample>
+      <Sample label="DateField: a date written out, and none yet">
+        <DateField label="When" value={day} onChange={setDay} />
+        <DateField label="Due" value={due} onChange={setDue} placeholder="Add a date" />
+      </Sample>
+      <Sample label="TimeField: type any time, such as 6:48 pm">
+        <TimeField label="Starts" value={start} onChange={setStart} />
+        <TimeField label="Due time" value={time} onChange={setTime} placeholder="Add a time" />
+      </Sample>
+      <Sample label="in a dialog: Send is greyed until there is a reason">
+        <Button size="small" onClick={() => setExcuse(true)}>Ask to be excused</Button>
+        <Dialog
+          open={excuse}
+          onOpenChange={setExcuse}
+          title="Ask to be excused"
+          line="Chapter · Sunday, December 13, 6:45 PM"
+          actions={
+            <>
+              <Button size="small" onClick={() => setExcuse(false)}>Cancel</Button>
+              <Button
+                size="small"
+                variant="main"
+                unmet={reason.trim() ? null : "Add a reason first"}
+                onClick={() => {
+                  setExcuse(false);
+                  setReason("");
+                }}
+              >
+                Send
+              </Button>
+            </>
+          }
+        >
+          <TextArea
+            aria-label="Reason"
+            value={reason}
+            onChange={(event) => setReason(event.target.value)}
+          />
+        </Dialog>
+      </Sample>
+    </Samples>
+  );
+}
+
+export const GALLERY_FIELD_SECTIONS: readonly GallerySection[] = [
+  { name: "Field set: text, area and search", body: <Fields /> },
+  { name: "Picker, and the date and time fields", body: <Pickers /> },
+];

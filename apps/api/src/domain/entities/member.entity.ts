@@ -28,9 +28,11 @@ export interface Member {
   order_number: number | null;
   /**
    * The invite this membership was redeemed from (#5627), kept so the
-   * "<name> joined" notices can wait until the member has given their name.
-   * Null for a founder, a member added another way, and memberships from
-   * before the column.
+   * "<name> joined" notices can wait until the member has given their name,
+   * and read from then on by Directory's Invited list for who joined with
+   * each invite and how many joined with a chapter link (#6449,
+   * `invited-list.ts`). Null for a founder, a member added another way, and
+   * memberships from before the column.
    */
   joined_via_invite_id: string | null;
   /**
