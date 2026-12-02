@@ -2688,7 +2688,7 @@ export class ActivityService {
    *   marked present: check-in refuses them (`toEventRows`), so the event is
    *   never theirs to do.
    * - A required event from before the member joined does not hold them, as
-   *   the standing has it (`ActivityStandingService.readRequiredEvents`).
+   *   the standing has it (`readRequiredEvents` in `required-events.ts`).
    */
   private async readWeekEvents(
     userId: string,

@@ -1358,10 +1358,16 @@ export interface Database {
       };
       /**
        * `20261129223009` (#6263). Every album of the chapter with the photo
-       * count and cover the reader sees; service role only.
+       * count and cover the reader sees; service role only. `20261201193846`
+       * (#6438): an album linked to a channel shows only for a channel open
+       * to the whole chapter or one in `p_readable_channel_ids`.
        */
       photo_album_summaries: {
-        Args: { p_chapter_id: string; p_hidden_user_ids: string[] };
+        Args: {
+          p_chapter_id: string;
+          p_hidden_user_ids: string[];
+          p_readable_channel_ids?: string[];
+        };
         Returns: PhotoAlbumSummary[];
       };
       /** `20261116135639` (#5133) — one stake, locked on the staker then the market. */
@@ -2009,12 +2015,17 @@ export interface Database {
        * (every album's with `p_album_id` null): uploads, and pulled photos
        * whose message stands in a channel still open to the whole chapter;
        * none by an author in `p_hidden_user_ids`. Service role only.
+       * `20261201193846` (#6438): an album linked to a channel shows only for
+       * a channel open to the whole chapter or one in
+       * `p_readable_channel_ids`, and a photo from a channel that isn't open
+       * only in that channel's own album.
        */
       visible_photo_album_photos: {
         Args: {
           p_chapter_id: string;
           p_album_id: string | null;
           p_hidden_user_ids: string[];
+          p_readable_channel_ids?: string[];
         };
         Returns: VisibleAlbumPhoto[];
       };

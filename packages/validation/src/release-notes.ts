@@ -131,11 +131,19 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "TikTok links copied from the app now play right in chat, like full TikTok links.",
       "Meeting agendas take sub-items, Tabled marks that feed the minutes, and a New business section open all meeting.",
       "Plan an event with Find a time in chat: propose a few times and everyone marks Yes, If needed or No.",
+      "An album can keep a channel's photos: turn on Keep a photo album in the channel's settings.",
+      "Documents now shows every folder, even in a chapter with more than 1,000 of them.",
+      "Deleted chat messages now disappear instead of leaving a \"[message deleted]\" line.",
+      "Chat: type + to mention a task, which reminds whoever has it, and tasks show how many times they were reminded.",
+      "During Hanukkah, chat shows a menorah lit night by night after names and a blue-and-silver background.",
     ],
     web: [
       "Links pasted into a chat message are now clickable on the web and in the desktop app.",
       "The desktop app icon shows a speech bubble for new messages and a count when someone mentions you.",
       "In a browser, the desktop app bar offers Open in the desktop app once you use the app on that computer.",
+    ],
+    phone: [
+      "Take a photo with your camera right from the message field in chat, or into an album from Add photos.",
     ],
   },
   {

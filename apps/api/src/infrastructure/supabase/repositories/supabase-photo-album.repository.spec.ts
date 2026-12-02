@@ -267,10 +267,10 @@ describe('SupabasePhotoAlbumRepository — tenant scope', () => {
     });
 
     await harness.expectTenantScoped(CHAPTER_B, () =>
-      repo.listSummaries(CHAPTER_B, [USER_SHARED]),
+      repo.listSummaries(CHAPTER_B, [USER_SHARED], [CHANNEL_B]),
     );
     await harness.expectTenantScoped(CHAPTER_B, () =>
-      repo.findVisiblePhotos(CHAPTER_B, ALBUM_B, []),
+      repo.findVisiblePhotos(CHAPTER_B, ALBUM_B, [], [CHANNEL_B]),
     );
     await harness.expectTenantScoped(CHAPTER_B, () =>
       repo.findChannelPhotos(
@@ -288,6 +288,13 @@ describe('SupabasePhotoAlbumRepository — tenant scope', () => {
       CHAPTER_B,
     ]);
     expect(harness.rpcCalls[0].args.p_hidden_user_ids).toEqual([USER_SHARED]);
+    // The linked channels the reader may read (#6438, #6439 A).
+    expect(harness.rpcCalls[0].args.p_readable_channel_ids).toEqual([
+      CHANNEL_B,
+    ]);
+    expect(harness.rpcCalls[1].args.p_readable_channel_ids).toEqual([
+      CHANNEL_B,
+    ]);
     expect(harness.rpcCalls[2].args).toMatchObject({
       p_before: '2026-11-01T00:00:00.000Z',
       p_before_id: ATTACHMENT_B,
@@ -299,6 +306,14 @@ describe('SupabasePhotoAlbumRepository — tenant scope', () => {
       repo.findChannelAlbum(CHAPTER_B, LINKED_CHANNEL),
     );
     expect(found?.id).toBe(ALBUM_B);
+  });
+
+  it("findLinkedChannelIds reads only the caller chapter's linked channels (#6438)", async () => {
+    const found = await harness.expectTenantScoped(CHAPTER_B, () =>
+      repo.findLinkedChannelIds(CHAPTER_B),
+    );
+    // One album in B links LINKED_CHANNEL; A's twin would make it two.
+    expect(found).toEqual([LINKED_CHANNEL]);
   });
 
   it('setChannelAlbum passes the chapter, and reads a refusal as closed (#6438)', async () => {

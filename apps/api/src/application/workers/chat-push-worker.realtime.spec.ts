@@ -780,6 +780,20 @@ describe('ChatPushWorkerService — recipient filter over the Realtime payload p
       // reaches this point at all rather than dying in the catch.
       service.__setChannelForTest(PUBLIC_CHANNEL);
       setMembers(['sender', 'other']);
+      // On "Each channel's default", so the channel stays at `mentions`; with
+      // no rows the member would be on Every message (2026-12-02).
+      setPrefs({
+        other: [
+          {
+            user_id: 'other',
+            chapter_id: 'chap-1',
+            scope: 'chapter',
+            scope_id: null,
+            scope_kind: null,
+            level: 'default',
+          },
+        ],
+      });
 
       await emitRow({
         id: 'm-null-mentions-tier',

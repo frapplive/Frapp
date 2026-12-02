@@ -95,6 +95,7 @@ const {
       channel_id: string;
       level: string;
       from_chapter_level?: boolean;
+      set_on_channel?: boolean;
     }[],
   },
   // `GET /v1/channels/latest` (2026-11-06): each channel's latest message.
@@ -1173,18 +1174,28 @@ describe("Chat home sidebar arrangement (#2877)", () => {
     });
   });
 
-  it('marks a level from Settings → Chat messages "(your default)" (#3840)', () => {
+  it("offers Follow my setting, selected unless the member set the channel (2026-12-02)", () => {
     channelsData.value = [general];
     levelsData.value = [
-      { channel_id: general.id, level: "mentions", from_chapter_level: true },
+      {
+        channel_id: general.id,
+        level: "mentions",
+        from_chapter_level: true,
+        set_on_channel: false,
+      },
     ];
     const tree = render();
 
     longPress(tree, "general");
     pressItem(tree, "Notifications, Mentions");
     expect(menuLabels(tree)).toContain(
-      "Only @mentions (your default). Notify me when someone addresses me.",
+      "Follow my setting. Only @mentions, from Settings",
     );
+    pressItem(tree, "Only @mentions. Notify me when someone addresses me.");
+    expect(setLevelMutate).toHaveBeenCalledWith({
+      channelId: general.id,
+      level: "mentions",
+    });
   });
 
   it("locks Notifications while the level is unknown, and while offline", () => {

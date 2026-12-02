@@ -25,12 +25,16 @@ describe('desktopReleaseObject', () => {
     'latest-mac.yml',
     'beta.yml',
     'beta-mac.yml',
+    'latest-linux.yml',
+    'beta-linux.yml',
     'Frapp-Setup-0.2.0.exe',
     'Frapp-0.2.0-universal.dmg',
     'Frapp-0.2.0-universal-mac.zip',
     'Frapp-Staging-Setup-0.2.0.exe',
     'Frapp-Staging-0.2.0-universal.dmg',
     'Frapp-Staging-0.2.0-universal-mac.zip',
+    'Frapp-0.2.0.AppImage',
+    'Frapp-Staging-0.2.0.AppImage',
   ])('serves %s from the releases prefix', (file) => {
     expect(desktopReleaseObject(file)).toBe(`desktop/${file}`);
   });
@@ -111,7 +115,19 @@ describe('desktopInstallerInFeed', () => {
   it('reads the latest channel, per platform', () => {
     expect(desktopLatestFeed('windows')).toBe('latest.yml');
     expect(desktopLatestFeed('mac')).toBe('latest-mac.yml');
+    expect(desktopLatestFeed('linux')).toBe('latest-linux.yml');
     expect(isDesktopPlatform('mac')).toBe(true);
-    expect(isDesktopPlatform('linux')).toBe(false);
+    expect(isDesktopPlatform('linux')).toBe(true);
+    expect(isDesktopPlatform('android')).toBe(false);
+  });
+
+  it('finds the Linux AppImage in its feed', () => {
+    const feed =
+      'version: 0.1.3100\nfiles:\n  - url: Frapp-Staging-0.1.3100.AppImage\npath: Frapp-Staging-0.1.3100.AppImage\n';
+    expect(desktopInstallerInFeed(feed, 'linux')).toEqual({
+      version: '0.1.3100',
+      file: 'Frapp-Staging-0.1.3100.AppImage',
+    });
+    expect(desktopInstallerInFeed(feed, 'windows')).toBeNull();
   });
 });

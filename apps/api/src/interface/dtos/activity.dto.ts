@@ -52,6 +52,11 @@ import type {
 } from '../../application/services/activity-given.service';
 import { OpenTaskDto } from './open-task.dto';
 import { STANDING_SECTIONS } from '../../application/services/activity-standing.service';
+import type {
+  RequiredEventMark,
+  RequiredEventOfMember,
+} from '../../application/services/required-events';
+import { EventResponseDto } from './event.dto';
 import { RECAP_PARTS } from '../../application/services/activity-recap.service';
 import type {
   ActivityRecap,
@@ -1402,6 +1407,35 @@ export class StandingRequiredEventsDto implements StandingRequiredEvents {
 
   @ApiProperty({ description: 'Required events the caller was excused from.' })
   excused: number;
+}
+
+export class RequiredEventDto implements RequiredEventOfMember {
+  @ApiProperty({ type: () => EventResponseDto })
+  event: EventResponseDto;
+
+  @ApiProperty({
+    type: String,
+    enum: ['PRESENT', 'LATE', 'EXCUSED', 'ABSENT'],
+    nullable: true,
+    description:
+      'How the event went for the caller. Present, late and excused stand as soon as they are written. `ABSENT` is a miss: check-in has closed and they were not marked present, late or excused. Null while the event is not held against them yet: it has not happened, its check-in is still open, or their excuse is still pending (`excuse_pending`).',
+  })
+  status: RequiredEventMark;
+
+  @ApiProperty({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description:
+      'Who set the mark, when a person did: an officer marking by hand, or whoever decided the caller’s excuse. Null for the caller’s own check-in, for the absence sweep, and while `status` is null.',
+  })
+  marked_by: string | null;
+
+  @ApiProperty({
+    description:
+      'Whether the caller asked to be excused and nobody has decided yet. While true and nothing says they came, `status` is null even after check-in closes: it is not a miss until the excuse is decided.',
+  })
+  excuse_pending: boolean;
 }
 
 export class StandingServiceDto implements StandingService {

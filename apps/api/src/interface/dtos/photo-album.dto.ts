@@ -203,8 +203,9 @@ export class ChannelAlbumRefDto {
 }
 
 /**
- * A channel's "Keep a photo album" switch (#6438): whether it can be on (the
- * channel is open to the whole chapter), whether it is, and the album.
+ * A channel's "Keep a photo album" switch (#6438): whether it can be on,
+ * whether it is, and the album. The album's readers are exactly the
+ * channel's readers (#6439 A).
  */
 export class ChannelAlbumDto {
   @ApiProperty({ format: 'uuid' })
@@ -212,9 +213,15 @@ export class ChannelAlbumDto {
 
   @ApiProperty({
     description:
-      'Whether the whole chapter can read the channel. Only such a channel can keep an album.',
+      "Whether the whole chapter can read the channel. When it can't, the album shows only to the channel's readers.",
   })
   open: boolean;
+
+  @ApiProperty({
+    description:
+      'Whether the channel can keep an album: any channel but a DM, a group DM or the audit log.',
+  })
+  can_keep: boolean;
 
   @ApiProperty({
     description:

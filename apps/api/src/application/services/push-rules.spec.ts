@@ -70,8 +70,21 @@ describe('resolveLevel', () => {
     expect(r).toBe('all');
   });
 
-  it('falls back to default when both arms are absent', () => {
-    expect(resolveLevel(ch('random'), 'text', [])).toBe('mentions');
+  it('with no rows at all, raises an ordinary channel to Every message (2026-12-02)', () => {
+    expect(resolveLevelWithSource(ch('random'), 'text', [])).toEqual({
+      level: 'all',
+      source: 'chapter',
+    });
+  });
+
+  it('falls back to the channel default under "Each channel\'s default"', () => {
+    expect(
+      resolveLevelWithSource(
+        ch('random'),
+        'text',
+        prefs([{ scope: 'chapter', level: 'default' }]),
+      ),
+    ).toEqual({ level: 'mentions', source: 'default' });
   });
 });
 
@@ -226,13 +239,25 @@ describe('decidePush', () => {
   });
 
   it('mentions level requires hasMention', () => {
+    // A member on "Each channel's default", so #random stays at its built-in
+    // `mentions` (with no rows it would be Every message).
+    const preferences: ChatNotificationPreferenceRow[] = [
+      {
+        user_id: 'u',
+        chapter_id: 'c',
+        scope: 'chapter',
+        scope_id: null,
+        scope_kind: null,
+        level: 'default',
+      },
+    ];
     expect(
       decidePush({
         channel: ch('random'),
         messageKind: 'text',
         recipientIsPresent: false,
         hasMention: false,
-        preferences: [],
+        preferences,
       }),
     ).toBe('skip-level');
     expect(
@@ -241,7 +266,7 @@ describe('decidePush', () => {
         messageKind: 'text',
         recipientIsPresent: false,
         hasMention: true,
-        preferences: [],
+        preferences,
       }),
     ).toBe('send');
   });
@@ -654,11 +679,24 @@ describe('resolveLevel: the chapter-wide "Every message" row (#6372)', () => {
     });
   });
 
-  it("outranks an officer's quieter channel default", () => {
-    for (const level of ['mentions', 'off'] as const) {
-      const rush = ch('rush', { default_notification_level: level });
-      expect(resolveLevel(rush, 'text', [everyRow])).toBe('all');
-      expect(send(rush)).toBe('send');
+  it("outranks an officer's mentions default", () => {
+    const rush = ch('rush', { default_notification_level: 'mentions' });
+    for (const preferences of [[everyRow], []]) {
+      expect(resolveLevel(rush, 'text', preferences)).toBe('all');
+      expect(send(rush, { preferences })).toBe('send');
+    }
+  });
+
+  it('leaves a channel an officer muted, and #chapter-audit, off (2026-12-02)', () => {
+    const muted = ch('rush', { default_notification_level: 'off' });
+    for (const channel of [muted, ch('chapter-audit')]) {
+      for (const preferences of [[everyRow], []]) {
+        expect(resolveLevelWithSource(channel, 'text', preferences)).toEqual({
+          level: 'off',
+          source: 'default',
+        });
+        expect(send(channel, { preferences })).toBe('skip-level');
+      }
     }
   });
 

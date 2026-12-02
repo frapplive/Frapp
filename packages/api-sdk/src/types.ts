@@ -2127,7 +2127,8 @@ export interface paths {
         /** Set the caller's notification level for a channel */
         put: operations["ChatController_setChannelNotificationLevel_v1"];
         post?: never;
-        delete?: never;
+        /** Clear the caller's own level for a channel, so it follows their chapter-wide chat level again */
+        delete: operations["ChatController_clearChannelNotificationLevel_v1"];
         options?: never;
         head?: never;
         patch?: never;
@@ -4747,9 +4748,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** A channel's "Keep a photo album" switch: whether it can be on, whether it is, and its album */
+        /** A channel's "Keep a photo album" switch: whether it can be on, whether it is, and its album. 404 for a channel the caller can't read */
         get: operations["PhotoAlbumController_channelAlbum_v1"];
-        /** Turn a channel's "Keep a photo album" on or off: `channels:manage`. On is refused for a channel the whole chapter can't read */
+        /** Turn a channel's "Keep a photo album" on or off: `channels:manage`, and the caller must read the channel (404 otherwise). On is refused for a DM, a group DM or the audit log. The album's readers are exactly the channel's readers */
         put: operations["PhotoAlbumController_setChannelAlbum_v1"];
         post?: never;
         delete?: never;
@@ -6504,6 +6505,26 @@ export interface paths {
          * @description The standing at the top of the Activity page (`spec/behavior/activity.md` § Standing): the caller’s points this semester and their place on the board, the required events they attended, their approved and pending service hours this semester, and their study time this week. Each part is the caller’s own, read through the module that owns it; a module the chapter has off is served null, and a part that fails is served null and named in `unavailable`.
          */
         get: operations["ActivityController_getStanding_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/activity/required-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the caller’s required events this semester
+         * @description The events that hold the caller to them since the semester began (or since they joined, if later), oldest first, each with their own mark (`spec/behavior/activity.md` § Required events). The list behind the standing’s `required_events` count, under the same rule, and what the Calendar’s Required filter shows: the ones still to come carry no mark, the ones that have closed say present, late, excused or absent. Empty when the chapter has Events off.
+         */
+        get: operations["ActivityController_listRequiredEvents_v1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -10505,6 +10526,8 @@ export interface components {
             level: "all" | "mentions" | "off";
             /** @description True when the level comes from the member's chapter-wide chat level (GET /v1/channels/notification-preferences/chapter), not from this channel's own setting or default, so a client can label it "your default". */
             from_chapter_level?: boolean;
+            /** @description True when the member set this channel themselves; false when it follows their chapter-wide chat level or the channel default. DELETE /v1/channels/{id}/notification-preference clears it ("Follow my setting"). */
+            set_on_channel?: boolean;
         };
         KindNotificationPreferenceDto: {
             /**
@@ -10543,7 +10566,7 @@ export interface components {
         };
         SetChapterChatLevelDto: {
             /**
-             * @description every = "Every message": every ordinary channel acts as all, above an officer-set channel default; the system_audit, imported and ask_answer kinds stay off. all = "Each channel's default": each channel at its own default. mentions = "Mentions and DMs only": every ordinary channel acts as mentions, while DMs, group DMs and the announcements channel keep notifying. A level the member set on one channel, or on a message kind, still wins.
+             * @description every = "Every message", where every member starts: every ordinary channel acts as all, above an officer-set channel default; the system_audit, imported and ask_answer kinds stay off. all = "Each channel's default": each channel at its own default. mentions = "Mentions and DMs only": every ordinary channel acts as mentions, while DMs, group DMs and the announcements channel keep notifying. A level the member set on one channel, or on a message kind, still wins.
              * @enum {string}
              */
             level: "every" | "all" | "mentions";
@@ -10958,6 +10981,10 @@ export interface components {
              * @enum {string}
              */
             level: "all" | "mentions" | "off";
+        };
+        ClearedChannelNotificationPreferenceDto: {
+            /** Format: uuid */
+            channel_id: string;
         };
         FormResponseDto: {
             answers: {
@@ -13583,8 +13610,10 @@ export interface components {
         ChannelAlbumDto: {
             /** Format: uuid */
             channel_id: string;
-            /** @description Whether the whole chapter can read the channel. Only such a channel can keep an album. */
+            /** @description Whether the whole chapter can read the channel. When it can't, the album shows only to the channel's readers. */
             open: boolean;
+            /** @description Whether the channel can keep an album: any channel but a DM, a group DM or the audit log. */
+            can_keep: boolean;
             /** @description On: every photo posted in the channel joins `album` as it is posted. */
             following: boolean;
             /** @description The album made for this channel, kept while the switch is off; null when it never had one or it was deleted. */
@@ -14654,6 +14683,7 @@ export interface components {
         DesktopDownloadsDto: {
             windows: components["schemas"]["DesktopDownloadDto"] | null;
             mac: components["schemas"]["DesktopDownloadDto"] | null;
+            linux: components["schemas"]["DesktopDownloadDto"] | null;
         };
         CreatePollDto: {
             /** @description Poll question */
@@ -15634,6 +15664,21 @@ export interface components {
             study: components["schemas"]["StandingStudyDto"] | null;
             /** @description Parts that could not be read this time. Each is served null; the others are unaffected. */
             unavailable: ("points" | "required_events" | "service" | "study")[];
+        };
+        RequiredEventDto: {
+            event: components["schemas"]["EventResponseDto"];
+            /**
+             * @description How the event went for the caller. Present, late and excused stand as soon as they are written. `ABSENT` is a miss: check-in has closed and they were not marked present, late or excused. Null while the event is not held against them yet: it has not happened, its check-in is still open, or their excuse is still pending (`excuse_pending`).
+             * @enum {string|null}
+             */
+            status: "PRESENT" | "LATE" | "EXCUSED" | "ABSENT" | null;
+            /**
+             * Format: uuid
+             * @description Who set the mark, when a person did: an officer marking by hand, or whoever decided the caller’s excuse. Null for the caller’s own check-in, for the absence sweep, and while `status` is null.
+             */
+            marked_by: string | null;
+            /** @description Whether the caller asked to be excused and nobody has decided yet. While true and nothing says they came, `status` is null even after check-in closes: it is not a miss until the excuse is decided. */
+            excuse_pending: boolean;
         };
         ActivityRecapDto: {
             /**
@@ -22171,6 +22216,36 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ChannelNotificationPreferenceDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    ChatController_clearChannelNotificationLevel_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClearedChannelNotificationPreferenceDto"];
                 };
             };
             /** @description Error */
@@ -31338,7 +31413,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                platform: "windows" | "mac";
+                platform: "windows" | "mac" | "linux";
             };
             cookie?: never;
         };
@@ -32248,6 +32323,34 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    ActivityController_listRequiredEvents_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequiredEventDto"][];
+                };
             };
             /** @description Error */
             default: {

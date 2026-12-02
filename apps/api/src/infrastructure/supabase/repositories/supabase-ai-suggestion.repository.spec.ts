@@ -68,6 +68,21 @@ const seed = () => ({
     inA({ id: SUG_A_DONE, ...lapsed(BATCH_A) }),
     inB({ id: SUG_B_DONE, ...lapsed(BATCH_B) }),
   ],
+  ai_suggestion_changes: [
+    // The same suggestion id in both: only the chapter filter tells them
+    // apart.
+    inA({ id: 'chg-a', ...decided() }),
+    inB({ id: 'chg-b', ...decided() }),
+  ],
+});
+
+const decided = () => ({
+  suggestion_id: SUG_A,
+  decision: 'dismissed',
+  fields: { title: { verdict: 'kept' } },
+  reason: 'not_a_task',
+  words_sealed: null,
+  decided_at: NOW,
 });
 
 describe('SupabaseAiSuggestionRepository — tenant scope', () => {
@@ -112,6 +127,15 @@ describe('SupabaseAiSuggestionRepository — tenant scope', () => {
       ),
     );
     expect(rows.map((row) => row.id)).toEqual([SUG_A]);
+  });
+
+  it('listChangeCodes stays in the chapter (#6492)', async () => {
+    const rows = await harness.expectTenantScoped(CHAPTER_A, () =>
+      repo.listChangeCodes(CHAPTER_A, [SUG_A]),
+    );
+    expect(rows.map((row) => [row.suggestion_id, row.reason])).toEqual([
+      [SUG_A, 'not_a_task'],
+    ]);
   });
 
   it('deletePending stays in the chapter and leaves a row mid-accept alone (#4313)', async () => {
