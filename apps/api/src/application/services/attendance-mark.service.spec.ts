@@ -51,7 +51,11 @@ describe('AttendanceMarkService', () => {
   let memberRepo: { findByUserAndChapter: jest.Mock; findByChapter: jest.Mock };
   let excuseRepo: { findByEvent: jest.Mock; findByEventAndUser: jest.Mock };
   let userRepo: { findDisplayIdentitiesByIds: jest.Mock };
-  let rbac: { memberHasAnyPermission: jest.Mock; getAlumniRoleId: jest.Mock };
+  let rbac: {
+    memberHasAnyPermission: jest.Mock;
+    getAlumniRoleId: jest.Mock;
+    findUserIdsWithPermissions: jest.Mock;
+  };
   let excuses: { notifyDecision: jest.Mock };
 
   /** An event that started `startedMinutesAgo` ago and runs an hour. */
@@ -200,6 +204,8 @@ describe('AttendanceMarkService', () => {
     rbac = {
       memberHasAnyPermission: jest.fn().mockResolvedValue(false),
       getAlumniRoleId: jest.fn().mockResolvedValue('role-alumni'),
+      // The chapter has officers who can take any event's attendance.
+      findUserIdsWithPermissions: jest.fn().mockResolvedValue(['organizer']),
     };
     // The organizer made the event and holds events:update, as whoever makes
     // a chapter meeting worth points does.
@@ -256,6 +262,30 @@ describe('AttendanceMarkService', () => {
         expect(attendanceRepo.markHereAtomic).not.toHaveBeenCalled();
       },
     );
+
+    it('lets that creator take a points event when nobody in the chapter holds events:update', async () => {
+      // Paul, 2026-12-02: "you never want an event with nobody able to take
+      // attendance".
+      eventRepo.findById.mockResolvedValue(chairsEvent({ point_value: 10 }));
+      rbac.findUserIdsWithPermissions.mockResolvedValue([]);
+
+      await expect(
+        service.setMark('evt-1', 'ch-1', 'ben', 'PRESENT', 'chair'),
+      ).resolves.toMatchObject({ status: 'PRESENT' });
+      expect(rbac.findUserIdsWithPermissions).toHaveBeenCalledWith('ch-1', [
+        SystemPermissions.EVENTS_UPDATE,
+      ]);
+      expect(attendanceRepo.setMarkAtomic).toHaveBeenCalledWith(
+        expect.objectContaining({ markedBy: 'chair', pointValue: 10 }),
+      );
+    });
+
+    it("doesn't look for officers on the usual paths: an officer's tap, or a creator's own no-points event", async () => {
+      await service.setMark('evt-1', 'ch-1', 'ben', 'PRESENT', 'organizer');
+      eventRepo.findById.mockResolvedValue(chairsEvent());
+      await service.setMark('evt-1', 'ch-1', 'ben', 'PRESENT', 'chair');
+      expect(rbac.findUserIdsWithPermissions).not.toHaveBeenCalled();
+    });
 
     it("lets an events:update holder who didn't make the event", async () => {
       officerIs('officer');
