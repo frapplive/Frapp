@@ -992,7 +992,7 @@ WhatsApp marks the copy "Forwarded".
   On the phone, Forward sits on a message's long-press sheet after Reply and Start thread, in the channel and in a message thread.
   It opens a picker titled Forward to, which searches the viewer's channels and direct messages, offers only those whose `can_post` isn't false (the current channel included), leaves out hidden DMs and the audit log, and has an optional comment field.
   Typing `@` in the comment shows the composer's member and role list in the conversations' place (Frapp is not offered, since a forward can't ask), and a member picked there is sent as a `mention_picks` entry, so the comment reaches them as a post's mention does (#4907).
-  On web, Forward is the first item in a message's More menu (the `…` on its action bar), on the viewer's own messages too, as on Discord's and Slack's desktop menus;
+  On web, Forward leads the sharing group of a message's More menu (the `…` on its action bar), after the actions on the message itself (Save message to Delete, #6637), on the viewer's own messages too, as on Discord's and Slack's desktop menus;
   it opens a Forward to dialog with the same search, the same destinations and an optional message.
   The message is the chat's own editor, the one Edit uses: `@` opens the composer's member and role list (Frapp is not offered), a pick is the same chip, and the picks are sent as `mention_picks`, as on the phone; the list mounts inside the dialog, and Escape with it open closes the list only (#6525; before it, the message was plain text whose `@` mentions resolved only by the server's text match, #4907).
   Both pickers read their destinations from `@repo/hooks/forward-destinations`.
@@ -1041,7 +1041,7 @@ WhatsApp marks the copy "Forwarded".
 
 **Reminders (personal)** (#4957, Shawn, 2026-11-13):
 
-- "Remind me about this" on a message, as Slack's message menu has it: on web's hover bar beside Save, and on the phone's long-press sheet beside Save message.
+- "Remind me about this" on a message, as Slack's message menu has it: on web, in the hover bar's More menu after Save message (#6637), and on the phone's long-press sheet beside Save message.
   It offers Slack's presets (in 20 minutes, in 1 hour, in 3 hours, tomorrow, next week; tomorrow and next week land at 9:00 AM in the member's own time zone, next week on Monday) and a custom date and time (`MESSAGE_REMINDER_PRESETS` in `@repo/hooks`).
 - **Private to the member,** held up exactly as bookmarks are (above): its own `chat_message_reminders` table with RLS on and no policies, no route that takes a user id, and no by-message query.
   Any member can set one on any message they can read (authorized at `read`, as a bookmark is), including in a read-only channel.

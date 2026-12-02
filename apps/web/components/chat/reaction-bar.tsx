@@ -142,6 +142,9 @@ export function ReactionQuickPick({
           <button
             key={emoji}
             type="button"
+            // `fitActionBar` drops these from the right where the bar
+            // would not fit on one line (#6637).
+            data-quick-reaction=""
             className={cn(ACTION_BAR_BUTTON, mine && ACTION_BAR_BUTTON_ON)}
             aria-pressed={mine}
             aria-label={`React with ${emoji}`}

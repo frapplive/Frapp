@@ -180,6 +180,37 @@ function renderItemWithProps(overrides: Partial<MessageItemProps> = {}) {
   );
 }
 
+/**
+ * Save, Remind me, Flag, Edit and Delete live in the row's More menu, not on
+ * the action bar (#6637). Opens it and chooses `name`.
+ */
+async function chooseFromMore(
+  name: string | RegExp,
+  user: ReturnType<typeof userEvent.setup> = userEvent.setup(),
+) {
+  await user.click(screen.getByRole("button", { name: "More actions" }));
+  await user.click(await screen.findByRole("menuitem", { name }));
+}
+
+/**
+ * The More menu's top-level items, in order, or `[]` where the row draws no
+ * More at all; closes the menu again. A "not offered" check reads this rather
+ * than the bar's buttons, which no longer hold these actions (#6637) and so
+ * would pass whether or not the action leaked into the menu.
+ */
+async function moreItems(): Promise<string[]> {
+  const more = screen.queryByRole("button", { name: "More actions" });
+  if (!more) return [];
+  const user = userEvent.setup();
+  await user.click(more);
+  await screen.findAllByRole("menuitem");
+  const names = screen
+    .getAllByRole("menuitem")
+    .map((item) => item.textContent ?? "");
+  await user.keyboard("{Escape}");
+  return names;
+}
+
 describe("MessageItem author rendering", () => {
   it("renders the resolved display name", () => {
     renderItem(message());
@@ -521,12 +552,16 @@ describe("MessageItem compact layout (#2873)", () => {
     );
   });
 
-  it("wraps the action bar inside the row rather than spilling past it", () => {
+  it("keeps the action bar on one line rather than wrapping it (#6637)", () => {
     const { container } = renderItem(message({ sender_id: VIEWER }));
     const bar = container.querySelector('[aria-label="Message actions"]')!;
     const tokens = bar.className.split(/\s+/);
-    expect(tokens).toContain("flex-wrap");
-    expect(tokens).toContain("max-w-full");
+    // One line that keeps its width: `fitActionBar` drops quick reactions
+    // where it would not fit, instead of the bar wrapping onto a second row.
+    expect(tokens).toContain("flex-nowrap");
+    expect(tokens).toContain("shrink-0");
+    expect(tokens).not.toContain("flex-wrap");
+    expect(tokens).not.toContain("max-w-full");
   });
 
   it("draws no gutter time on the row that starts a run", () => {
@@ -652,7 +687,7 @@ describe("MessageItem action bar", () => {
     return found;
   }
 
-  it("rides a sticky track over the message, centred on the row's top edge, and reserves no height", () => {
+  it("rides a sticky track over the message, sits above the row's top edge, and reserves no height", () => {
     for (const sender of [VIEWER, OTHER]) {
       const { container, unmount } = renderItem(message({ sender_id: sender }));
       const className = bar(container).className;
@@ -666,9 +701,11 @@ describe("MessageItem action bar", () => {
       expect(track.dataset.slot, sender).toBe("action-track");
       expect(track.className.split(/\s+/), sender).toEqual(
         expect.arrayContaining([
-          // A sticky box with no inset never sticks.
-          "top-[calc(var(--row-pt)+1.5rem)]",
-          "pointer-coarse:top-[calc(var(--row-pt)+2rem)]",
+          // A sticky box with no inset never sticks. The inset is the bar's
+          // full height plus a margin, since the bar now sits wholly above
+          // the row (#6637).
+          "top-[calc(var(--row-pt)+2.25rem)]",
+          "pointer-coarse:top-[calc(var(--row-pt)+3.25rem)]",
           "sticky",
           "h-0",
           // A zero-height flex row would stretch the bar to zero height.
@@ -678,43 +715,75 @@ describe("MessageItem action bar", () => {
         ]),
       );
       expect(extent.parentElement, sender).toBe(track.parentElement);
-      // The message is as wide as it draws, which is what the bar is placed
-      // beside.
+      // The message is as wide as it draws.
       expect(extent.className.split(/\s+/), sender).toContain("w-fit");
-      // Centred on the row's top edge, past the row's own top padding.
+      // Above the row's top edge, at its right (#6637): up its own height and
+      // the row's top padding less 4px, so its foot just meets the row.
       expect(className, sender).toContain(
+        "-translate-y-[calc(100%_+_max(var(--row-pt)_-_4px,_0px))]",
+      );
+      expect(className, sender).not.toContain(
         "-translate-y-[calc(50%+var(--row-pt))]",
       );
+      expect(className.split(/\s+/), sender).toContain("ml-auto");
       // Opaque, because it overlaps the text it floats over.
       expect(className, sender).toContain("bg-card");
       unmount();
     }
   });
 
-  it("sits beside the message, or flush with the row edge when that won't fit", () => {
+  it("drops quick reactions from the right until the bar fits its track, keeping one (#6637)", () => {
     const { container } = renderItem(message());
     const row = container.querySelector<HTMLElement>('[role="listitem"]')!;
-    const extent = container.querySelector<HTMLElement>(
-      '[data-slot="message-extent"]',
-    )!;
     const barEl = bar(container);
     const track = barEl.parentElement!;
-    // jsdom lays nothing out, so the three widths the placement reads are
-    // stubbed: a 900px row, a 34px-tall bar 280px wide.
-    const size = (el: HTMLElement, prop: string, value: number) =>
-      Object.defineProperty(el, prop, { configurable: true, value });
-    size(track, "clientWidth", 900);
-    size(barEl, "offsetWidth", 280);
+    const quick = Array.from(
+      barEl.querySelectorAll<HTMLElement>("[data-quick-reaction]"),
+    );
+    expect(quick).toHaveLength(4);
+    expect(quick.map((b) => b.getAttribute("aria-label"))).toEqual(
+      quick.map((b) => expect.stringMatching(/^React with /)),
+    );
+    const shownNames = () =>
+      quick.filter((b) => !b.hidden).map((b) => b.getAttribute("aria-label"));
+    const allNames = quick.map((b) => b.getAttribute("aria-label"));
 
-    // A short message: beside its right edge, 8px clear of it, not over it.
-    size(extent, "offsetWidth", 300);
+    // jsdom lays nothing out, so the two widths `fitActionBar` reads are
+    // stubbed: the track's, and the bar's, which shrinks by 32px for every
+    // quick reaction hidden.
+    Object.defineProperty(barEl, "offsetWidth", {
+      configurable: true,
+      get: () => 300 - 32 * quick.filter((b) => b.hidden).length,
+    });
+    const trackWidth = (value: number) =>
+      Object.defineProperty(track, "clientWidth", {
+        configurable: true,
+        value,
+      });
+
+    // Room for all of it: every quick reaction stays.
+    trackWidth(900);
     fireEvent.pointerEnter(row);
-    expect(barEl.style.marginLeft).toBe("308px");
+    expect(shownNames()).toEqual(allNames);
 
-    // A long one: flush with the row's right edge, where it always sat.
-    size(extent, "offsetWidth", 800);
+    // 40px short: the two rightmost go, the first two stay, in order.
+    trackWidth(260);
+    fireEvent.pointerEnter(row);
+    expect(shownNames()).toEqual(allNames.slice(0, 2));
+    expect(quick[2]!.hidden).toBe(true);
+    expect(quick[3]!.hidden).toBe(true);
+
+    // Far too narrow: still one left, never none.
+    trackWidth(100);
     fireEvent.focusIn(row);
-    expect(barEl.style.marginLeft).toBe("620px");
+    expect(shownNames()).toEqual(allNames.slice(0, 1));
+
+    // Widened again (a pane resized), the next reveal brings them all back.
+    trackWidth(900);
+    fireEvent.pointerEnter(row);
+    expect(shownNames()).toEqual(allNames);
+    // Nothing is placed by an inline margin any more.
+    expect(barEl.style.marginLeft).toBe("");
   });
 
   it("pads the row from the same value the bar centres on", () => {
@@ -740,7 +809,7 @@ describe("MessageItem action bar", () => {
       message: message({ sender_id: VIEWER }),
       onEdit: vi.fn(),
     });
-    await user.click(screen.getByRole("button", { name: "Edit" }));
+    await chooseFromMore("Edit", user);
     const extent = container.querySelector<HTMLElement>(
       '[data-slot="message-extent"]',
     )!;
@@ -797,14 +866,52 @@ describe("MessageItem action bar", () => {
       onDelete: vi.fn(),
     });
 
-    for (const name of ["Reply", "Save", "Edit", "Delete"]) {
+    for (const name of ["Reply", "Open emoji picker", "More actions"]) {
       const button = screen.getByRole("button", { name });
       expect(button, name).toHaveAttribute("title");
       expect(button.textContent?.trim(), name).toBe("");
     }
-    expect(
-      screen.getByRole("button", { name: "Open emoji picker" }),
-    ).toHaveAttribute("title");
+  });
+
+  it("holds only reactions, Reply, Start thread and More, and keeps the rest in More (#6637)", async () => {
+    // A message where every one of the moved actions applies, plus Forward.
+    const { container } = renderItemWithProps({
+      message: message({ sender_id: VIEWER }),
+      onReply: vi.fn(),
+      onToggleBookmark: vi.fn(),
+      onRemind: vi.fn(),
+      onFlag: vi.fn(),
+      onEdit: vi.fn(),
+      onDelete: vi.fn(),
+      onForward: vi.fn(),
+    });
+    const barEl = bar(container);
+    const inBar = Array.from(barEl.querySelectorAll("button")).map(
+      (button) => button.getAttribute("aria-label") ?? "",
+    );
+    for (const moved of [
+      "Save",
+      "Save message",
+      "Remind me about this",
+      "Flag",
+      "Edit",
+      "Delete",
+    ]) {
+      expect(inBar, moved).not.toContain(moved);
+    }
+    expect(inBar.filter((name) => !name.startsWith("React with "))).toEqual(
+      expect.arrayContaining(["Open emoji picker", "Reply", "More actions"]),
+    );
+
+    // In the More menu instead, in the bar's old order, before Forward.
+    expect(await moreItems()).toEqual([
+      "Save message",
+      "Remind me about this",
+      "Flag",
+      "Edit",
+      "Delete",
+      "Forward",
+    ]);
   });
 });
 
@@ -1249,16 +1356,16 @@ describe("MessageItem edited marker", () => {
 });
 
 describe("MessageItem edit and delete", () => {
-  it("offers Edit on the viewer's own text message when onEdit is provided", () => {
+  it("offers Edit on the viewer's own text message when onEdit is provided", async () => {
     renderItemWithProps({
       message: message({ sender_id: VIEWER }),
       onEdit: vi.fn(),
     });
 
-    expect(screen.getByRole("button", { name: /edit/i })).toBeInTheDocument();
+    expect(await moreItems()).toContain("Edit");
   });
 
-  it("does not offer Edit on someone else's message", () => {
+  it("does not offer Edit on someone else's message", async () => {
     renderItemWithProps({
       message: message({ sender_id: OTHER }),
       onEdit: vi.fn(),
@@ -1266,49 +1373,44 @@ describe("MessageItem edit and delete", () => {
       canManageChannel: true,
     });
 
-    expect(
-      screen.queryByRole("button", { name: /edit/i }),
-    ).not.toBeInTheDocument();
+    // More is there (Delete, under channels:manage), but holds no Edit.
+    const items = await moreItems();
+    expect(items).toContain("Delete");
+    expect(items).not.toContain("Edit");
   });
 
-  it("does not offer Edit on the viewer's own card message (no free-text content)", () => {
+  it("does not offer Edit on the viewer's own card message (no free-text content)", async () => {
     renderItemWithProps({
       message: message({ sender_id: VIEWER, kind: "announcement" }),
       onEdit: vi.fn(),
     });
 
-    expect(
-      screen.queryByRole("button", { name: /edit/i }),
-    ).not.toBeInTheDocument();
+    expect(await moreItems()).not.toContain("Edit");
   });
 
-  it("does not offer Edit when no onEdit handler is given", () => {
+  it("does not offer Edit when no onEdit handler is given", async () => {
     renderItemWithProps({ message: message({ sender_id: VIEWER }) });
 
-    expect(
-      screen.queryByRole("button", { name: /edit/i }),
-    ).not.toBeInTheDocument();
+    expect(await moreItems()).not.toContain("Edit");
   });
 
-  it("offers Delete on the viewer's own message when onDelete is provided", () => {
+  it("offers Delete on the viewer's own message when onDelete is provided", async () => {
     renderItemWithProps({
       message: message({ sender_id: VIEWER }),
       onDelete: vi.fn(),
     });
 
-    expect(screen.getByRole("button", { name: /delete/i })).toBeInTheDocument();
+    expect(await moreItems()).toContain("Delete");
   });
 
-  it("offers Delete on someone else's message only with channels:manage", () => {
+  it("offers Delete on someone else's message only with channels:manage", async () => {
     const onDelete = vi.fn();
     const { rerender } = renderItemWithProps({
       message: message({ sender_id: OTHER }),
       onDelete,
       canManageChannel: false,
     });
-    expect(
-      screen.queryByRole("button", { name: /delete/i }),
-    ).not.toBeInTheDocument();
+    expect(await moreItems()).not.toContain("Delete");
 
     rerender(
       <div role="list">
@@ -1327,7 +1429,7 @@ describe("MessageItem edit and delete", () => {
         />
       </div>,
     );
-    expect(screen.getByRole("button", { name: /delete/i })).toBeInTheDocument();
+    expect(await moreItems()).toContain("Delete");
   });
 
   it("calls onDelete with the message id directly — MessageItem does not confirm on its own", async () => {
@@ -1338,7 +1440,7 @@ describe("MessageItem edit and delete", () => {
       onDelete,
     });
 
-    await user.click(screen.getByRole("button", { name: /delete/i }));
+    await chooseFromMore("Delete", user);
 
     expect(onDelete).toHaveBeenCalledWith("msg-9");
   });
@@ -1351,7 +1453,7 @@ describe("MessageItem edit and delete", () => {
       onEdit,
     });
 
-    await user.click(screen.getByRole("button", { name: /edit/i }));
+    await chooseFromMore("Edit", user);
 
     const textbox = screen.getByRole("textbox");
     expect(textbox).toHaveValue("hello");
@@ -1372,7 +1474,7 @@ describe("MessageItem edit and delete", () => {
       onEdit: vi.fn(),
     });
 
-    await user.click(screen.getByRole("button", { name: /edit/i }));
+    await chooseFromMore("Edit", user);
 
     expect(screen.getByRole("textbox")).toHaveAttribute("data-chips", "passed");
   });
@@ -1385,7 +1487,7 @@ describe("MessageItem edit and delete", () => {
       onEdit,
     });
 
-    await user.click(screen.getByRole("button", { name: /edit/i }));
+    await chooseFromMore("Edit", user);
     await user.type(screen.getByRole("textbox"), " world");
     await user.click(screen.getByRole("button", { name: /cancel/i }));
 
@@ -1405,7 +1507,7 @@ describe("MessageItem edit and delete", () => {
       message: message({ id: "msg-1", sender_id: VIEWER, content: "hello" }),
       onEdit,
     });
-    await user.click(screen.getByRole("button", { name: /edit/i }));
+    await chooseFromMore("Edit", user);
     expect(screen.getByRole("textbox")).toHaveValue("hello");
 
     rerender(
@@ -1439,7 +1541,7 @@ describe("MessageItem edit and delete", () => {
       message: message({ id: "msg-1", sender_id: VIEWER, content: "hello" }),
       onEdit,
     });
-    await user.click(screen.getByRole("button", { name: /edit/i }));
+    await chooseFromMore("Edit", user);
     await user.type(screen.getByRole("textbox"), " there");
     expect(screen.getByRole("textbox")).toHaveValue("hello there");
 
@@ -1473,7 +1575,7 @@ describe("MessageItem edit and delete", () => {
       message: message({ id: "msg-1", sender_id: VIEWER, content: "hello" }),
       onEdit: vi.fn(),
     });
-    await user.click(screen.getByRole("button", { name: /edit/i }));
+    await chooseFromMore("Edit", user);
     expect(screen.getByRole("textbox")).toBeInTheDocument();
 
     // The channel was made read-only, or the member became an alumnus: the
@@ -1509,7 +1611,7 @@ describe("MessageItem edit and delete", () => {
       onEdit,
     });
 
-    await user.click(screen.getByRole("button", { name: /edit/i }));
+    await chooseFromMore("Edit", user);
     await user.type(screen.getByRole("textbox"), " world");
     await user.click(screen.getByRole("button", { name: /save/i }));
 
@@ -1597,7 +1699,7 @@ describe("MessageItem edit and delete", () => {
       message: message({ id: "msg-1", sender_id: VIEWER, content: "hello" }),
       onEdit,
     });
-    await user.click(screen.getByRole("button", { name: /edit/i }));
+    await chooseFromMore("Edit", user);
     expect(screen.getByRole("textbox")).toBeInTheDocument();
 
     // A `channels:manage` holder (or the sender from another tab) deletes it
@@ -1630,47 +1732,56 @@ describe("MessageItem edit and delete", () => {
 });
 
 describe("MessageItem bookmark toggle (#462)", () => {
-  it("renders no bookmark control when the surface does not wire one", () => {
+  it("renders no bookmark control when the surface does not wire one", async () => {
     // A control that silently does nothing is the dead end
     // spec/ui/design-system/README.md §5 rule 2 bans — the pins panel already
     // had to be rescued from exactly that. A
     // surface without `onToggleBookmark` hides the affordance instead.
     renderItemWithProps();
 
+    expect(await moreItems()).not.toEqual(
+      expect.arrayContaining([expect.stringMatching(/Save/)]),
+    );
     expect(
       screen.queryByRole("button", { name: /^Save$|^Saved$/ }),
     ).not.toBeInTheDocument();
   });
 
-  it("offers Save on an unbookmarked message and reports pressed state", async () => {
+  it("offers Save message in More on an unbookmarked message, not on the bar (#6637)", async () => {
     renderItemWithProps({ onToggleBookmark: vi.fn(), isBookmarked: false });
 
-    const button = screen.getByRole("button", { name: "Save" });
-    expect(button).toHaveAttribute("aria-pressed", "false");
+    expect(
+      screen.queryByRole("button", { name: /^Save$|^Saved$/ }),
+    ).not.toBeInTheDocument();
+    expect(await moreItems()).toEqual(["Save message"]);
   });
 
-  it("reads pressed once bookmarked, under the same name", () => {
-    // `aria-pressed` carries the state, and the name stays "Save": a toggle
-    // whose name flips announces to a screen reader as one button disappearing
-    // and a different one arriving in the same slot. Only the tooltip says
-    // "Saved".
+  it("names the item Remove from Saved once bookmarked", async () => {
+    // A menu item, not a toggle button, so it says what choosing it does
+    // rather than carrying `aria-pressed` under a fixed name (#6637; the
+    // phone's long-press sheet uses the same two labels, `save-copy.ts`).
     renderItemWithProps({ onToggleBookmark: vi.fn(), isBookmarked: true });
 
-    const button = screen.getByRole("button", { name: "Save" });
-    expect(button).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(screen.getByRole("button", { name: "More actions" }));
+    const item = await screen.findByRole("menuitem", {
+      name: "Remove from Saved",
+    });
+    expect(item).not.toHaveAttribute("aria-pressed");
+    expect(
+      screen.queryByRole("menuitem", { name: "Save message" }),
+    ).not.toBeInTheDocument();
     // The ribbon reads as on: solid, not the outline (#4292).
-    expect(button.querySelector("svg path")).toHaveAttribute(
+    expect(item.querySelector("svg path")).toHaveAttribute(
       "fill-opacity",
       "1",
     );
-    expect(button).toHaveAttribute("title", "Saved");
   });
 
   it("asks for the opposite of the current state, not a blind toggle", async () => {
     const onToggleBookmark = vi.fn();
     renderItemWithProps({ onToggleBookmark, isBookmarked: true });
 
-    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await chooseFromMore("Remove from Saved");
 
     expect(onToggleBookmark).toHaveBeenCalledWith("msg-1", false);
   });
@@ -1679,7 +1790,7 @@ describe("MessageItem bookmark toggle (#462)", () => {
     const onToggleBookmark = vi.fn();
     renderItemWithProps({ onToggleBookmark, isBookmarked: false });
 
-    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await chooseFromMore("Save message");
 
     expect(onToggleBookmark).toHaveBeenCalledWith("msg-1", true);
   });
@@ -1694,6 +1805,10 @@ describe("MessageItem bookmark toggle (#462)", () => {
       onToggleBookmark: vi.fn(),
     });
 
+    // No bar, so no More to find Save message in either.
+    expect(
+      screen.queryByRole("button", { name: "More actions" }),
+    ).not.toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: /^Save$|^Saved$/ }),
     ).not.toBeInTheDocument();
@@ -1701,13 +1816,15 @@ describe("MessageItem bookmark toggle (#462)", () => {
 });
 
 /**
- * "Remind me about this" (#4957): Slack's presets and Custom… beside Save.
- * The menu itself is `message-reminder-menu.spec.tsx`'s; the row owes the
- * control, gated on its callback, and the message id with the pick.
+ * "Remind me about this" (#4957): Slack's presets and Custom…, a submenu of
+ * More after Save (#6637). The submenu itself is
+ * `message-reminder-menu.spec.tsx`'s; the row owes the item, gated on its
+ * callback, the message id with the pick, and the Custom… dialog it holds.
  */
 describe("MessageItem reminder (#4957)", () => {
-  it("offers no reminder control on a surface that doesn't wire one", () => {
+  it("offers no reminder control on a surface that doesn't wire one", async () => {
     renderItemWithProps();
+    expect(await moreItems()).not.toContain("Remind me about this");
     expect(
       screen.queryByRole("button", { name: "Remind me about this" }),
     ).not.toBeInTheDocument();
@@ -1717,14 +1834,26 @@ describe("MessageItem reminder (#4957)", () => {
     const onRemind = vi.fn();
     renderItemWithProps({ onRemind });
 
-    await userEvent.click(
-      screen.getByRole("button", { name: "Remind me about this" }),
-    );
+    await chooseFromMore("Remind me about this");
     await userEvent.click(
       await screen.findByRole("menuitem", { name: "In 1 hour" }),
     );
 
     expect(onRemind).toHaveBeenCalledWith("msg-1", expect.any(Date));
+  });
+
+  it("opens Custom… as a dialog that outlives the menu it was chosen from", async () => {
+    const onRemind = vi.fn();
+    renderItemWithProps({ onRemind });
+
+    await chooseFromMore("Remind me about this");
+    await userEvent.click(
+      await screen.findByRole("menuitem", { name: "Custom…" }),
+    );
+
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem")).not.toBeInTheDocument();
+    expect(onRemind).not.toHaveBeenCalled();
   });
 });
 
@@ -2069,7 +2198,7 @@ describe("MessageItem inline editor", () => {
       message: message({ sender_id: VIEWER, content }),
       onEdit: vi.fn().mockResolvedValue(undefined),
     });
-    await user.click(screen.getByRole("button", { name: /edit/i }));
+    await chooseFromMore("Edit", user);
     return { user, ...rendered };
   }
 
@@ -2125,7 +2254,7 @@ describe("MessageItem inline editor", () => {
     });
     expect(screen.getByText("the original")).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: /edit/i }));
+    await chooseFromMore("Edit", user);
 
     // Only the *body* becomes editable. A quote is a property of the message,
     // not of how its text is drawn, and it is not what is being edited —
@@ -2164,7 +2293,7 @@ describe("MessageItem inline editor keyboard", () => {
       message: message({ id: "msg-kb", sender_id: VIEWER, content }),
       onEdit,
     });
-    await user.click(screen.getByRole("button", { name: /edit/i }));
+    await chooseFromMore("Edit", user);
     return { user, onEdit, ...rendered };
   }
 
@@ -2179,18 +2308,19 @@ describe("MessageItem inline editor keyboard", () => {
     expect(screen.getByText("hello")).toBeInTheDocument();
   });
 
-  it("returns focus to Edit when the editor is dismissed from the keyboard", async () => {
+  it("returns focus to More, which holds Edit, when the editor is dismissed from the keyboard", async () => {
     const { user } = await openEditor();
 
     await user.keyboard("{Escape}");
 
     // The cluster is unmounted for the whole time the editor is open, so the
     // button being focused here did not exist at the moment Escape fired — the
-    // hand-back has to survive that commit and land after the remount.
-    expect(screen.getByRole("button", { name: /edit/i })).toHaveFocus();
+    // hand-back has to survive that commit and land after the remount. Edit
+    // is a More menu item now (#6637), so the hand-back lands on More.
+    expect(screen.getByRole("button", { name: "More actions" })).toHaveFocus();
   });
 
-  it("returns focus to Edit after a keyboard save too", async () => {
+  it("returns focus to More, which holds Edit, after a keyboard save too", async () => {
     const { user, onEdit } = await openEditor();
 
     await user.keyboard("{Enter}");
@@ -2200,7 +2330,7 @@ describe("MessageItem inline editor keyboard", () => {
     // `disabled` drops focus to the body while the request is in flight, and
     // the next Tab then restarts at the top of a 200-row timeline.
     expect(onEdit).toHaveBeenCalled();
-    expect(screen.getByRole("button", { name: /edit/i })).toHaveFocus();
+    expect(screen.getByRole("button", { name: "More actions" })).toHaveFocus();
   });
 
   it("does not pin the hover cluster open when the mouse dismissed the editor", async () => {
@@ -2209,13 +2339,15 @@ describe("MessageItem inline editor keyboard", () => {
     await user.click(screen.getByRole("button", { name: /cancel/i }));
 
     // The action cluster is revealed by a `:focus-visible` in the row, and a
-    // script focus right after a keyboard event can match it, so focusing Edit
-    // can hold it open. That is what a keyboard user wants and the opposite of
+    // script focus right after a keyboard event can match it, so focusing More
+    // (Edit's trigger, #6637) can hold it open. That is what a keyboard user wants and the opposite of
     // what a member who just clicked Cancel wants — their pointer is somewhere
     // else, and they would be left with four controls painted over the message
     // until focus happened to move again. A real click reports `detail >= 1`;
     // keyboard activation of a button reports 0.
-    expect(screen.getByRole("button", { name: /edit/i })).not.toHaveFocus();
+    expect(
+      screen.getByRole("button", { name: "More actions" }),
+    ).not.toHaveFocus();
     expect(document.body).toHaveFocus();
   });
 
@@ -2226,7 +2358,7 @@ describe("MessageItem inline editor keyboard", () => {
       message: message({ sender_id: VIEWER, content: "hello" }),
       onEdit,
     });
-    await user.click(screen.getByRole("button", { name: /edit/i }));
+    await chooseFromMore("Edit", user);
     await user.type(screen.getByRole("textbox"), " world");
     await user.click(screen.getByRole("button", { name: /save/i }));
 
@@ -2344,36 +2476,32 @@ describe("MessageItem in the audit log (#3909)", () => {
       content: "Role updated",
     });
 
-  it("offers no Delete on Frapp's entries, even with channels:manage", () => {
+  it("offers no Delete on Frapp's entries, even with channels:manage", async () => {
     renderItemWithProps({
       message: entry(),
       onDelete: vi.fn(),
       canManageChannel: true,
       inAuditLog: true,
     });
-    expect(
-      screen.queryByRole("button", { name: /delete/i }),
-    ).not.toBeInTheDocument();
+    expect(await moreItems()).not.toContain("Delete");
   });
 
-  it("keeps Delete on a member's own post there", () => {
+  it("keeps Delete on a member's own post there", async () => {
     renderItemWithProps({
       message: message({ sender_id: VIEWER }),
       onDelete: vi.fn(),
       inAuditLog: true,
     });
-    expect(screen.getByRole("button", { name: /delete/i })).toBeInTheDocument();
+    expect(await moreItems()).toContain("Delete");
   });
 
-  it("offers no Flag on a line with no flag", () => {
+  it("offers no Flag on a line with no flag", async () => {
     renderItemWithProps({
       message: message({ sender_id: VIEWER }),
       onFlag: vi.fn(),
       inAuditLog: true,
     });
-    expect(
-      screen.queryByRole("button", { name: "Flag" }),
-    ).not.toBeInTheDocument();
+    expect(await moreItems()).not.toContain("Flag");
   });
 
   it("offers only Remove flag on a flagged line", async () => {
@@ -2384,9 +2512,14 @@ describe("MessageItem in the audit log (#3909)", () => {
       canManageChannel: true,
       inAuditLog: true,
     });
-    await userEvent.click(screen.getByRole("button", { name: "Flag" }));
+    await chooseFromMore("Flag");
+    await screen.findByRole("menuitem", { name: "Remove flag" });
+    // The submenu's items, past the More menu's own Flag trigger.
     expect(
-      screen.getAllByRole("menuitem").map((item) => item.textContent),
+      screen
+        .getAllByRole("menuitem")
+        .map((item) => item.textContent)
+        .filter((text) => text !== "Flag"),
     ).toEqual(["Remove flag"]);
     await userEvent.click(
       screen.getByRole("menuitem", { name: "Remove flag" }),
