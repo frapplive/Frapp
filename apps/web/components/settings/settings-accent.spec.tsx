@@ -234,7 +234,7 @@ describe("the three things the copy promises never change", () => {
   });
 
   it("Ask's source markers: --gold-ask-* is not in the bridge's output", () => {
-    // `tokens.md` L-01 names the merge trap: the board's Ask family and its
+    // The deleted web token record's L-01 names the merge trap: the board's Ask family and its
     // accent family are identical *only* because its demo tenant is the house
     // tenant. Merging them on that evidence breaks every other chapter.
     for (const token of [

@@ -5,6 +5,7 @@ import {
   can,
   isDirectChannel,
   type ChatChapterLevel,
+  type ChannelNotificationPick,
   type ChatNotificationLevel,
   type MentionPick,
 } from "@repo/validation";
@@ -315,6 +316,12 @@ interface ChannelNotificationPreference {
    * control can say "your default". Absent from a server older than #3840.
    */
   from_chapter_level?: boolean;
+  /**
+   * The member set this channel themselves, so its menu selects that level
+   * rather than "Follow my setting". Absent from a server older than
+   * 2026-12-02. `channelLevelSource` in `@repo/validation` reads both flags.
+   */
+  set_on_channel?: boolean;
 }
 
 /**
@@ -443,14 +450,23 @@ export function useSetChannelNotificationLevel() {
       level,
     }: {
       channelId: string;
-      level: ChatNotificationLevel;
+      /** `follow` clears the channel's own level ("Follow my setting"). */
+      level: ChannelNotificationPick;
     }) => {
+      if (level === "follow") {
+        const { error } = await client.DELETE(
+          "/v1/channels/{id}/notification-preference",
+          { params: { path: { id: channelId } } },
+        );
+        if (error) throw error;
+        return { channel_id: channelId };
+      }
       const { data, error } = await client.PUT(
         "/v1/channels/{id}/notification-preference",
         { params: { path: { id: channelId } }, body: { level } },
       );
       if (error) throw error;
-      return data as ChannelNotificationPreference;
+      return data as { channel_id: string };
     },
     onSuccess: () => {
       queryClient.invalidateQueries({

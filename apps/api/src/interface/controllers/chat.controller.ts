@@ -80,6 +80,7 @@ import {
   MentionRoleDto,
   ChannelAccessOptionDto,
   SetChannelNotificationLevelDto,
+  ClearedChannelNotificationPreferenceDto,
   SetChapterChatLevelDto,
   ChapterChatLevelDto,
   ChannelNotificationPreferenceDto,
@@ -1289,6 +1290,25 @@ export class ChatController {
       chapterId,
       userId,
       dto.level,
+    );
+  }
+
+  /** "Follow my setting": the channel follows the caller's chapter-wide level again. */
+  @Delete(':id/notification-preference')
+  @ApiOperation({
+    summary:
+      "Clear the caller's own level for a channel, so it follows their chapter-wide chat level again",
+  })
+  @ApiOkResponse({ type: ClearedChannelNotificationPreferenceDto })
+  async clearChannelNotificationLevel(
+    @Param('id', ParseUUIDPipe) channelId: string,
+    @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') userId: string,
+  ): Promise<ClearedChannelNotificationPreferenceDto> {
+    return this.notificationPreferences.clearChannelNotificationLevel(
+      channelId,
+      chapterId,
+      userId,
     );
   }
 }

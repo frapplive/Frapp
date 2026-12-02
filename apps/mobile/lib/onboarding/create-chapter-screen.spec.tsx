@@ -1168,9 +1168,7 @@ describe("chapter setup — push primer for the founder", () => {
     await createFromMatch(root);
     await leaveLive(root);
     expect(title(root)).toBe("Turn on notifications");
-    expect(allText(root)).toContain(
-      "DMs, mentions, #general, and #announcements",
-    );
+    expect(allText(root)).toContain("Messages in your channels and DMs");
     expect(control(root, "Turn on notifications")).toBeDefined();
     expect(control(root, "Not now")).toBeDefined();
   });

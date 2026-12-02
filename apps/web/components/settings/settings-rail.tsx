@@ -16,7 +16,7 @@ import { SettingsSearch } from "@/components/settings/settings-search";
 //
 // **The fill is the chapter accent, not `--gold-ask-*`.** The board paints the
 // Ask family and the active tab at the same hexes only because the demo tenant's
-// seed and the house gold coincide — the trap `tokens.md` §L-01 names and
+// seed and the house gold coincide — the trap the deleted web token record's L-01 names and
 // `pro-chip.tsx` already refused once in this lane. Ask is fixed; a settings
 // tab is product UI and retints.
 //
