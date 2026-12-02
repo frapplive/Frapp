@@ -1067,13 +1067,46 @@ describe("ChatComposer clears the box on send", () => {
     }
   });
 
-  it("takes the same text typed again once the moment has passed", () => {
+  it("takes the same text typed again once the minute has passed", () => {
     vi.useFakeTimers();
     try {
       const { props, type } = sendFrom("hello");
-      act(() => vi.advanceTimersByTime(3500));
+      act(() => vi.advanceTimersByTime(61_000));
       type("hello");
       expect(props.onChangeText).toHaveBeenLastCalledWith("hello");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  // A member's report, 2026-12-02 (iOS staging): "Big marcus" went out with
+  // "marcus" waiting to be capitalised, and the box later held "Big Marcus"
+  // with Send lit, the copy having come after the old three-second window.
+  it("turns away a copy iOS puts back long after the send", () => {
+    vi.useFakeTimers();
+    try {
+      const { props, clear, type } = sendFrom("Big marcus");
+      act(() => vi.advanceTimersByTime(20_000));
+      const before = clear.mock.calls.length;
+      type("Big Marcus");
+      expect(props.onChangeText).not.toHaveBeenCalled();
+      // And clears again behind it, in case the field drops the resend.
+      act(() => vi.advanceTimersByTime(20));
+      expect(clear.mock.calls.length).toBeGreaterThan(before);
+      type("O");
+      expect(props.onChangeText).toHaveBeenLastCalledWith("O");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps watching for the copy through an empty change", () => {
+    vi.useFakeTimers();
+    try {
+      const { props, type } = sendFrom("Big marcus");
+      type("");
+      type("Big Marcus");
+      expect(props.onChangeText).not.toHaveBeenCalledWith("Big Marcus");
     } finally {
       vi.useRealTimers();
     }

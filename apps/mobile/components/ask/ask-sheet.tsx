@@ -5,6 +5,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type ComponentProps,
   type RefObject,
 } from "react";
 import {
@@ -14,6 +15,7 @@ import {
   View,
   type NativeScrollEvent,
   type ScrollView,
+  type TextInput,
   type NativeSyntheticEvent,
 } from "react-native";
 import {
@@ -75,6 +77,7 @@ import { useFieldDictation } from "@/components/dictation/use-field-dictation";
 import { fontFamilyFor, tint, typeRole, useFrappTheme } from "@/lib/theme";
 import { BottomSheetScrollView } from "@/lib/sheet-scrollables";
 import { ASK_STARTER_STORE } from "@/lib/ask/starter-seen";
+import { useClearedOnSend } from "@/lib/use-cleared-on-send";
 import {
   HostScrollLockProvider,
   ScrollRevealProvider,
@@ -296,6 +299,10 @@ export const AskSheet = forwardRef<
   });
 
   const [draft, setDraft] = useState(initialDraft ?? "");
+  // The box on screen empties with the draft on a send, as the chat
+  // composer's does: iOS can put the question back after the clear.
+  const inputRef = useRef<TextInput>(null);
+  const { markSent, isStaleEcho } = useClearedOnSend(inputRef, draft);
   // Dictation (#5276): the room, the joining and the Original chip are the
   // chat composer's too (`useFieldDictation`).
   const cleanDictation = useCleanDictation();
@@ -412,13 +419,14 @@ export const AskSheet = forwardRef<
   const submit = useCallback(
     (text: string) => {
       if (!text.trim() || workingRef.current) return;
+      markSent();
       setDraft("");
       clearOriginal();
       dismissDictation();
       clearNotice();
       void ask(text, options());
     },
-    [ask, options, clearNotice, dismissDictation, clearOriginal],
+    [ask, options, clearNotice, dismissDictation, clearOriginal, markSent],
   );
 
   const pick = useCallback(
@@ -595,8 +603,18 @@ export const AskSheet = forwardRef<
                       (`patterns.md` § Bottom sheets). Multiline, so a
                       dictated paragraph shows whole, up to five lines. */}
                   <BottomSheetTextInput
+                    // The library types its ref as gesture-handler's input;
+                    // the instance is React Native's (`SheetAwareTextInput`).
+                    ref={
+                      inputRef as unknown as ComponentProps<
+                        typeof BottomSheetTextInput
+                      >["ref"]
+                    }
                     value={draft}
-                    onChangeText={setDraft}
+                    onChangeText={(next) => {
+                      if (isStaleEcho(next)) return;
+                      setDraft(next);
+                    }}
                     onSubmitEditing={() => submit(draft)}
                     multiline
                     submitBehavior="submit"
