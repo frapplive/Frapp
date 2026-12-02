@@ -189,11 +189,14 @@ interface HostRow {
  *
  * A card that only left the loaded rows (a reconnect backfill that came back
  * full trims every older row) still exists, so the page keeps the last copy
- * it saw rather than throwing away what the member typed.
+ * it saw rather than throwing away what the member typed. A deleted card
+ * draws no row either (`drawnInConversation`), so `deletedIds`, the loaded
+ * messages the conversation leaves out as deleted, tells the two apart.
  */
 export function useFormFillHost(
   rows: readonly HostRow[],
   scope: string | null | undefined,
+  deletedIds?: ReadonlySet<string>,
 ): { state: FormFillState; message: ChatMessage | undefined } {
   const state = useFormFill();
   const { messageId, close } = state;
@@ -215,6 +218,8 @@ export function useFormFillHost(
       } else {
         gone = true;
       }
+    } else if (deletedIds?.has(messageId)) {
+      gone = true;
     } else if (lastSeen?.id === messageId) {
       message = lastSeen;
     } else {

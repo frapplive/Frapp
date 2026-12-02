@@ -25,10 +25,11 @@ import { replyPreviewText } from "./reply-quote";
  * predicate drifts the first time the rule gains a clause — a tombstoned
  * message keeps `is_pinned`, so the obvious next clause is excluding deleted
  * ones, and a menu row reading "Pinned, 3" over a panel listing 2 is the shape
- * that bug takes.
+ * that bug takes. A deleted message leaves the conversation, its pin with it
+ * (a deleted thread parent still drawn for its replies keeps `is_pinned`).
  */
 export function pinnedMessages(messages: ChatMessage[]): ChatMessage[] {
-  return messages.filter((message) => message.is_pinned);
+  return messages.filter((message) => message.is_pinned && !message.is_deleted);
 }
 
 /** Pins the viewer's block list keeps off the panel (#2313). */
@@ -46,10 +47,7 @@ const NO_HIDDEN_PINS: HiddenPins = { blocked: 0, held: 0 };
  * the list, and held ones are waiting on it — the same words the timeline's
  * jump notice uses for a held message, so one state never reads two ways.
  */
-function hiddenPinsText(
-  count: number,
-  reason: keyof HiddenPins,
-): string {
+function hiddenPinsText(count: number, reason: keyof HiddenPins): string {
   const subject =
     count === 1 ? "1 pinned message is" : `${count} pinned messages are`;
   return reason === "blocked"
