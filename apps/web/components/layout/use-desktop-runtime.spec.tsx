@@ -30,6 +30,8 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useUserSettings: () => ({ data: state.settings }),
   useUpdateUserSettings: () => ({ mutate: state.updateSettings }),
 }));
+const sentry = vi.hoisted(() => ({ setTag: vi.fn() }));
+vi.mock("@sentry/nextjs", () => sentry);
 vi.mock("@tanstack/react-query", () => ({
   useQueryClient: () => ({ invalidateQueries: state.invalidateQueries }),
 }));
@@ -274,6 +276,18 @@ describe("recording that the member uses the desktop app (#6491)", () => {
   const inApp = (platform: string) => {
     (window as { frappDesktop?: unknown }).frappDesktop = { ...bridge, platform };
   };
+
+  it("names the desktop app's version and computer on what the page reports (#6593)", () => {
+    (window as { frappDesktop?: unknown }).frappDesktop = {
+      ...bridge,
+      platform: "win32",
+      version: "0.1.3038",
+    };
+    sentry.setTag.mockClear();
+    renderHook(() => useDesktopRuntime());
+    expect(sentry.setTag).toHaveBeenCalledWith("desktop.version", "0.1.3038");
+    expect(sentry.setTag).toHaveBeenCalledWith("desktop.platform", "win32");
+  });
 
   it("tells the account once on Windows, and not before the settings are read", () => {
     inApp("win32");

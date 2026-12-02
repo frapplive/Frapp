@@ -62,6 +62,7 @@ import { WelcomeGate } from "@/components/onboarding/welcome-gate";
 import { WhatsNewHost } from "@/components/whats-new/whats-new-host";
 import { GetTheAppCard } from "@/components/layout/get-the-app-card";
 import { GetTheDesktopAppBar } from "@/components/layout/get-the-desktop-app-bar";
+import { UpdateTheDesktopAppBar } from "@/components/layout/update-the-desktop-app-bar";
 import { RolePreviewBanner } from "@/components/roles/role-preview-banner";
 import { useAskEntry, useAskPending } from "@/components/ask/ask-host";
 import { useChatRealtimeBinding } from "@/lib/chat/use-chat-realtime-binding";
@@ -559,6 +560,9 @@ function Shell({
         {/* In a browser on a Windows or Mac computer only, once a desktop
             version is out, until dismissed (#6423). */}
         <GetTheDesktopAppBar />
+        {/* Inside the desktop app only, while it is older than the version
+            everyone is offered (#6593). */}
+        <UpdateTheDesktopAppBar />
         {/*
           `<main>` is the whole row right of the nav: the tool page, the
           divider and chat (#3779; that order since #5575). One landmark for everything the member came

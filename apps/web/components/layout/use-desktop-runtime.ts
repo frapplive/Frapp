@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
+import * as Sentry from "@sentry/nextjs";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   addressedUnreadTotal,
@@ -69,6 +70,16 @@ export function useDesktopRuntime(): void {
   const queryClient = useQueryClient();
   const router = useRouter();
   const chapterId = useActiveChapterId();
+
+  // Which desktop app this is, on everything this page reports (#6593): the
+  // shell reports nothing itself, so this is how the versions in use, and an
+  // install that never updated, can be seen at all.
+  useEffect(() => {
+    const bridge = desktopBridge();
+    if (!bridge) return;
+    Sentry.setTag("desktop.version", bridge.version ?? "unknown");
+    Sentry.setTag("desktop.platform", bridge.platform ?? "unknown");
+  }, []);
 
   // The icon's count: the phone app icon's sum.
   useEffect(() => {
