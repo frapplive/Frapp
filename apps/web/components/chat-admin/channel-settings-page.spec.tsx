@@ -795,6 +795,21 @@ describe("ChannelSettingsPage — Photos (#6438)", () => {
     ).toBeInTheDocument();
   });
 
+  it("says a private channel's album is just as private (#6439 A)", () => {
+    albumRow.current = {
+      ...albumRow.current,
+      following: true,
+      open: false,
+      album: { id: "al-1", title: "inner circle" },
+    };
+    render(page("ch-1"));
+    expect(
+      screen.getByText(
+        "Photos posted here go to “inner circle”. Only people in this channel see it.",
+      ),
+    ).toBeInTheDocument();
+  });
+
   it("says why the album couldn't change", async () => {
     albumRow.set.mockResolvedValue(new Error("boom"));
     render(page("ch-1"));
@@ -806,7 +821,7 @@ describe("ChannelSettingsPage — Photos (#6438)", () => {
     );
   });
 
-  it("offers no album for a channel the whole chapter can't see", () => {
+  it("offers no album for a channel that can't keep one", () => {
     albumRow.current = { ...albumRow.current, shown: false, open: false };
     render(page("ch-1"));
     expect(

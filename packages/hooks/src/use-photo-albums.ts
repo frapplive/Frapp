@@ -139,7 +139,9 @@ export function useChannelPhotos(
 
 /**
  * A channel's "Keep a photo album" switch (#6438): whether the channel can
- * keep one (the whole chapter reads it), whether it does, and the album.
+ * keep one (any channel but a DM, a group DM or the audit log), whether it
+ * does, and the album, whose readers are the channel's readers (#6439 A).
+ * 404 for a channel the caller can't read.
  */
 export function useChannelAlbum(
   channelId: string | null | undefined,
@@ -204,13 +206,14 @@ export function useSetChannelAlbum() {
 /** What the "Keep a photo album" row draws (#6438). */
 export interface ChannelAlbumRowState {
   /**
-   * False until the switch is read, and for a channel the whole chapter
-   * can't see unless it already keeps an album, so an officer can still
-   * turn that one off.
+   * False until the switch is read, and for a channel that can't keep an
+   * album (a DM, a group DM, the audit log) unless it already keeps one, so
+   * an officer can still turn that one off.
    */
   shown: boolean;
   /** Where the switch is, or where it is going while a change is in flight. */
   following: boolean;
+  /** Whether the whole chapter reads the channel, and so sees its album. */
   open: boolean;
   album: { id: string; title: string } | null;
 }
@@ -221,7 +224,7 @@ export function channelAlbumRowState(
   pending: { following: boolean } | null,
 ): ChannelAlbumRowState {
   return {
-    shown: !!data && (data.open || data.following),
+    shown: !!data && (data.can_keep || data.following),
     following: pending ? pending.following : data?.following === true,
     open: data?.open === true,
     album: data?.album ?? null,

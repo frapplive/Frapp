@@ -4747,9 +4747,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** A channel's "Keep a photo album" switch: whether it can be on, whether it is, and its album */
+        /** A channel's "Keep a photo album" switch: whether it can be on, whether it is, and its album. 404 for a channel the caller can't read */
         get: operations["PhotoAlbumController_channelAlbum_v1"];
-        /** Turn a channel's "Keep a photo album" on or off: `channels:manage`. On is refused for a channel the whole chapter can't read */
+        /** Turn a channel's "Keep a photo album" on or off: `channels:manage`, and the caller must read the channel (404 otherwise). On is refused for a DM, a group DM or the audit log. The album's readers are exactly the channel's readers */
         put: operations["PhotoAlbumController_setChannelAlbum_v1"];
         post?: never;
         delete?: never;
@@ -13563,8 +13563,10 @@ export interface components {
         ChannelAlbumDto: {
             /** Format: uuid */
             channel_id: string;
-            /** @description Whether the whole chapter can read the channel. Only such a channel can keep an album. */
+            /** @description Whether the whole chapter can read the channel. When it can't, the album shows only to the channel's readers. */
             open: boolean;
+            /** @description Whether the channel can keep an album: any channel but a DM, a group DM or the audit log. */
+            can_keep: boolean;
             /** @description On: every photo posted in the channel joins `album` as it is posted. */
             following: boolean;
             /** @description The album made for this channel, kept while the switch is off; null when it never had one or it was deleted. */
