@@ -25,7 +25,10 @@ import { unreadNonChatNotificationCount } from "@repo/hooks/notification-rows";
 import { isDirectChannel } from "@repo/validation";
 import { deepLinkFor } from "@/components/layout/notifications-popover";
 import { desktopBridge } from "@/lib/desktop/bridge";
-import { desktopAppSettingForShell } from "@/lib/desktop/get-the-desktop-app";
+import {
+  desktopAppSettingForShell,
+  desktopPlatform,
+} from "@/lib/desktop/get-the-desktop-app";
 import {
   type DesktopNotice,
   type NoticeRow,
@@ -151,6 +154,23 @@ export function useDesktopRuntime(): void {
     recording.current = true;
     updateSettings({ [desktopAppSetting]: true });
   }, [desktopAppSetting, alreadyRecorded, updateSettings]);
+
+  // Tell the account which copy this is (#6614), once per load: its version
+  // and kind of computer, so installs can be counted and a stale one seen.
+  // The web app says it, not the shell, so the oldest copies report too.
+  const reported = useRef(false);
+  useEffect(() => {
+    if (reported.current) return;
+    const version = desktopBridge()?.version;
+    // A shell from before #6413 names no platform; its browser engine does.
+    const platform = desktopPlatform(navigator.userAgent, 0);
+    if (!version || !/^\d+\.\d+\.\d+$/.test(version) || platform === null) return;
+    reported.current = true;
+    updateSettings({
+      desktop_app_version: version,
+      desktop_app_platform: platform,
+    });
+  }, [updateSettings]);
 
   // Signing out or closing the dashboard clears it: the count is this
   // member's, and nothing is left running to keep it true.

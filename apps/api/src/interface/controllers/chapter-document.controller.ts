@@ -30,10 +30,7 @@ import { ChapterDocumentTypeService } from '../../application/services/chapter-d
 import { SupabaseAuthGuard } from '../guards/supabase-auth.guard';
 import { ChapterGuard } from '../guards/chapter.guard';
 import { PermissionsGuard } from '../guards/permissions.guard';
-import {
-  RequireAnyOfPermissions,
-  RequirePermissions,
-} from '../decorators/permissions.decorator';
+import { RequirePermissions } from '../decorators/permissions.decorator';
 import { RequireModule } from '../decorators/module.decorator';
 import { ThrottleFanOutWrite } from '../decorators/throttle-profiles.decorator';
 import {
@@ -69,6 +66,8 @@ import {
   UpdateDocumentDto,
   MoveDocumentsDto,
   ReplaceDocumentFileDto,
+  SetDocumentFolderAccessDto,
+  DocumentFolderAccessSavedDto,
 } from '../dtos/chapter-document.dto';
 
 @ApiTags('Documents')
@@ -83,34 +82,42 @@ export class ChapterDocumentController {
     private readonly chapterDocumentTypeService: ChapterDocumentTypeService,
   ) {}
 
+  // Adding a file (#6449): `chapter_docs:upload`, or Can edit in the folder it
+  // goes to. A link is minted before its file has a folder, so these two ask
+  // only that the member may add somewhere, and filing asks the folder. The
+  // service checks both, since a level is a folder's and no route decorator
+  // can read one.
   @Post('upload-url')
   @ThrottleFanOutWrite()
-  @RequirePermissions(SystemPermissions.CHAPTER_DOCS_UPLOAD)
   @ApiOperation({ summary: 'Get signed upload URL' })
   @ApiCreatedResponse({ type: DocumentUploadUrlResponseDto })
   async requestUploadUrl(
     @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') userId: string,
     @Body() dto: RequestDocumentUploadUrlDto,
   ): Promise<DocumentUploadUrlResponseDto> {
     return toUploadUrlResponse(
-      await this.chapterDocumentService.requestUploadUrl({
-        chapterId,
-        filename: dto.filename,
-        contentType: dto.content_type,
-        sizeBytes: dto.size_bytes,
-      }),
+      await this.chapterDocumentService.requestUploadUrl(
+        {
+          chapterId,
+          filename: dto.filename,
+          contentType: dto.content_type,
+          sizeBytes: dto.size_bytes,
+        },
+        userId,
+      ),
     );
   }
 
   @Post('upload-urls')
   @ThrottleFanOutWrite()
-  @RequirePermissions(SystemPermissions.CHAPTER_DOCS_UPLOAD)
   @ApiOperation({
     summary: 'Get signed upload URLs for up to 25 files (folder import)',
   })
   @ApiCreatedResponse({ type: DocumentUploadUrlsResponseDto })
   async requestUploadUrls(
     @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') userId: string,
     @Body() dto: RequestDocumentUploadUrlsDto,
   ): Promise<DocumentUploadUrlsResponseDto> {
     const tickets = await this.chapterDocumentService.requestUploadUrls(
@@ -120,6 +127,7 @@ export class ChapterDocumentController {
         contentType: file.content_type,
         sizeBytes: file.size_bytes,
       })),
+      userId,
     );
     if (tickets.some((ticket) => !ticket.signedUrl || !ticket.storagePath)) {
       throw new InternalServerErrorException(
@@ -137,7 +145,6 @@ export class ChapterDocumentController {
 
   @Post('batch')
   @ThrottleFanOutWrite()
-  @RequirePermissions(SystemPermissions.CHAPTER_DOCS_UPLOAD)
   @ApiOperation({
     summary:
       'Confirm up to 25 uploads with metadata (folder import); each succeeds or fails on its own',
@@ -187,7 +194,6 @@ export class ChapterDocumentController {
   }
 
   @Post()
-  @RequirePermissions(SystemPermissions.CHAPTER_DOCS_UPLOAD)
   @ApiOperation({ summary: 'Confirm upload with metadata' })
   @FeatureEvent(
     'document-uploaded',
@@ -218,7 +224,7 @@ export class ChapterDocumentController {
   }
 
   // Before `:id` routes, though no other POST would take it. The service
-  // checks each file: its uploader, or a member who manages documents.
+  // checks each file: its uploader, or someone who can edit its folder.
   @Post('move')
   @HttpCode(200)
   @ThrottleFanOutWrite()
@@ -385,17 +391,13 @@ export class ChapterDocumentController {
   }
 
   // Who can see (#3642 piece 1): what the picker offers, for anyone who sets
-  // a list: an uploader (a file's list is theirs) or whoever manages
-  // documents (a folder's list, and any file's), who need not hold upload.
+  // a list: an uploader (a file's list is theirs) or whoever edits or manages
+  // a folder (#6449), which the service checks.
   // Before `:id` like the folder routes, so it isn't read as a document id.
   @Get('access-options')
-  @RequireAnyOfPermissions(
-    SystemPermissions.CHAPTER_DOCS_UPLOAD,
-    SystemPermissions.CHAPTER_DOCS_MANAGE,
-  )
   @ApiOperation({
     summary:
-      "What a who-can-see list may hold, and the tiers the caller's lists always keep",
+      "What a who-can-see list may hold, the tiers the caller's lists always keep, and the tiers and roles that outrank them",
   })
   @ApiOkResponse({ type: DocumentAccessOptionsDto })
   async accessOptions(
@@ -405,9 +407,10 @@ export class ChapterDocumentController {
     return this.chapterDocumentService.accessOptions(chapterId, userId);
   }
 
-  // Pins are chapter-wide and need `chapter_docs:manage`, the permission that
-  // already creates, renames and reorders folders. Stars are each member's
-  // own and need only the class-level read permission (#3934).
+  // Pins are chapter-wide and need Can manage in the folder (#6449; until
+  // then `chapter_docs:manage`, which is that wherever its holder sees). The
+  // service checks it, as it checks every folder write below. Stars are each
+  // member's own and need only the class-level read permission (#3934).
 
   @Get('stars')
   @ApiOperation({
@@ -422,33 +425,38 @@ export class ChapterDocumentController {
   }
 
   @Post('folders')
-  @RequirePermissions(SystemPermissions.CHAPTER_DOCS_MANAGE)
-  @ApiOperation({ summary: 'Create a document folder' })
+  @ApiOperation({
+    summary:
+      'Create a document folder: at the top level (chapter_docs:manage), or inside a folder the caller may add to',
+  })
+  @ApiCreatedResponse({ type: DocumentFolderDto })
   async createFolder(
     @CurrentChapterId() chapterId: string,
     @CurrentUser('id') userId: string,
     @Body() dto: CreateDocumentFolderDto,
-  ) {
+  ): Promise<DocumentFolderDto> {
     return this.chapterDocumentService.createFolder(
       chapterId,
       dto.name,
       dto.sort_order,
       userId,
       dto.who_can_see,
+      dto.inside_folder_id,
     );
   }
 
   @Patch('folders/:id')
-  @RequirePermissions(SystemPermissions.CHAPTER_DOCS_MANAGE)
   @ApiOperation({
-    summary: 'Rename or reorder a document folder, or set who can see it',
+    summary:
+      'Rename or reorder a document folder, or set who can see it (Can manage; reordering needs chapter_docs:manage)',
   })
+  @ApiOkResponse({ type: DocumentFolderDto })
   async updateFolder(
     @CurrentChapterId() chapterId: string,
     @CurrentUser('id') userId: string,
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateDocumentFolderDto,
-  ) {
+  ): Promise<DocumentFolderDto> {
     return this.chapterDocumentService.updateFolder(id, chapterId, userId, {
       name: dto.name,
       sort_order: dto.sort_order,
@@ -457,9 +465,9 @@ export class ChapterDocumentController {
   }
 
   @Delete('folders/:id')
-  @RequirePermissions(SystemPermissions.CHAPTER_DOCS_MANAGE)
   @ApiOperation({
-    summary: 'Delete a folder (its documents move to the root level)',
+    summary:
+      'Delete a folder (its documents move to the root level); for someone who can manage it',
   })
   async deleteFolder(
     @CurrentChapterId() chapterId: string,
@@ -470,8 +478,29 @@ export class ChapterDocumentController {
     return { success: true };
   }
 
+  // The three lists together (#6449): who sees a folder, who edits in it and
+  // who manages it, for someone who can manage it.
+  @Put('folders/:id/access')
+  @ApiOperation({
+    summary:
+      'Set who can see, edit and manage a folder, and optionally the folders inside it that held the same lists',
+  })
+  @ApiOkResponse({ type: DocumentFolderAccessSavedDto })
+  async setFolderAccess(
+    @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') userId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: SetDocumentFolderAccessDto,
+  ): Promise<DocumentFolderAccessSavedDto> {
+    return this.chapterDocumentService.setFolderAccess(id, chapterId, userId, {
+      who_can_see: dto.who_can_see,
+      can_edit: dto.can_edit,
+      can_manage: dto.can_manage,
+      inside: dto.include_folders_inside,
+    });
+  }
+
   @Put('folders/:id/pin')
-  @RequirePermissions(SystemPermissions.CHAPTER_DOCS_MANAGE)
   @ApiOperation({ summary: 'Pin a folder for the whole chapter (idempotent)' })
   @ApiOkResponse({ type: DocumentFolderDto })
   async pinFolder(
@@ -488,7 +517,6 @@ export class ChapterDocumentController {
   }
 
   @Delete('folders/:id/pin')
-  @RequirePermissions(SystemPermissions.CHAPTER_DOCS_MANAGE)
   @ApiOperation({ summary: 'Unpin a folder (idempotent)' })
   @ApiOkResponse({ type: DocumentFolderDto })
   async unpinFolder(
@@ -549,8 +577,8 @@ export class ChapterDocumentController {
     return this.chapterDocumentService.findById(id, chapterId, userId);
   }
 
+  // Deleting is Can edit in the file's folder (#6449); the service checks it.
   @Delete(':id')
-  @RequirePermissions(SystemPermissions.CHAPTER_DOCS_MANAGE)
   @ApiOperation({ summary: 'Delete a document' })
   async delete(
     @CurrentChapterId() chapterId: string,
@@ -561,8 +589,8 @@ export class ChapterDocumentController {
     return { success: true };
   }
 
-  // Like who sees it, a file is renamed and refiled by its uploader or by
-  // whoever manages documents; the service checks which.
+  // A file is renamed and refiled by its uploader or by someone who can edit
+  // its folder; the service checks which.
   @Patch(':id')
   @ApiOperation({
     summary:
@@ -581,9 +609,10 @@ export class ChapterDocumentController {
     });
   }
 
-  // A file's own list is set by its uploader within its folder, or by whoever
-  // manages documents (Paul's pick 5); the service checks which, since the
-  // uploader needs no permission beyond seeing the file.
+  // A file's own list is set by its uploader within its folder, or by someone
+  // who can manage that folder (Paul's pick 5, by level since #6449); the
+  // service checks which, since the uploader needs no permission beyond
+  // seeing the file.
   @Put(':id/access')
   @ApiOperation({ summary: 'Set who can see one document' })
   @ApiOkResponse({ type: ChapterDocumentDto })
@@ -601,18 +630,12 @@ export class ChapterDocumentController {
     );
   }
 
-  // A new version (#6055): like who sees it, for the file's uploader or
-  // whoever manages documents; the service checks which. Never a file from
-  // Google Drive or a meeting's minutes. Storing a new file is an upload, so
-  // the member must still hold upload or manage, as making a new folder
-  // does (`checkedMove`): an uploader who lost upload keeps their file but
-  // stores no new one.
+  // A new version (#6055): for someone who can edit the file's folder
+  // (#6449), or its uploader while they still hold `chapter_docs:upload`,
+  // since storing a new file is an upload; the service checks which. Never a
+  // file from Google Drive or a meeting's minutes.
   @Post(':id/version-upload-url')
   @ThrottleFanOutWrite()
-  @RequireAnyOfPermissions(
-    SystemPermissions.CHAPTER_DOCS_UPLOAD,
-    SystemPermissions.CHAPTER_DOCS_MANAGE,
-  )
   @ApiOperation({
     summary:
       'Get a signed upload URL for a new version of an uploaded document (not a Google Drive file or minutes); confirm it with PUT /v1/documents/{id}/file',
@@ -639,10 +662,6 @@ export class ChapterDocumentController {
   }
 
   @Put(':id/file')
-  @RequireAnyOfPermissions(
-    SystemPermissions.CHAPTER_DOCS_UPLOAD,
-    SystemPermissions.CHAPTER_DOCS_MANAGE,
-  )
   @ApiOperation({
     summary:
       'Replace a document’s file with a new version, keeping its id, folder, who can see it, pin and stars (the earlier file is deleted)',
@@ -663,7 +682,6 @@ export class ChapterDocumentController {
   }
 
   @Put(':id/pin')
-  @RequirePermissions(SystemPermissions.CHAPTER_DOCS_MANAGE)
   @ApiOperation({
     summary: 'Pin a document for the whole chapter (idempotent)',
   })
@@ -682,7 +700,6 @@ export class ChapterDocumentController {
   }
 
   @Delete(':id/pin')
-  @RequirePermissions(SystemPermissions.CHAPTER_DOCS_MANAGE)
   @ApiOperation({ summary: 'Unpin a document (idempotent)' })
   @ApiOkResponse({ type: ChapterDocumentDto })
   async unpinDocument(

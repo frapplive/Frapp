@@ -7,7 +7,11 @@
  * Every suggestion is a starting value the officer reviews and can change
  * before Apply; nothing here files anything.
  */
-import { inspectUploadFile, MAX_UPLOAD_LABEL } from "@repo/validation";
+import {
+  DOCUMENT_FOLDER_NAME_MAX,
+  inspectUploadFile,
+  MAX_UPLOAD_LABEL,
+} from "@repo/validation";
 import {
   guessDocumentType,
   suggestFolder,
@@ -135,7 +139,7 @@ function holdsWords(folder: string, segment: string): boolean {
 }
 
 /** `CreateDocumentFolderDto.name`'s limit. */
-const FOLDER_NAME_MAX = 100;
+const FOLDER_NAME_MAX = DOCUMENT_FOLDER_NAME_MAX;
 
 export type ImportSuggestion = {
   title: string;

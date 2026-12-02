@@ -114,6 +114,15 @@ export interface ChapterDocumentFolder {
    */
   who_can_see: string[] | null;
   /**
+   * Who may add, rename, move and delete files here and upload new versions
+   * (#6449, `spec/behavior/chapter-docs.md` § Folder levels): `tier:` and
+   * `role:` entries. The database keeps it inside `who_can_see` and apart
+   * from `can_manage`, so an entry holds one level.
+   */
+  can_edit: string[];
+  /** Who may also pin here and change the folder's lists (#6449). */
+  can_manage: string[];
+  /**
    * Set on a folder the minutes flow files into (#5949): `root` for the
    * chapter's Minutes folder, or a repeating meeting's series (its first
    * event's id) for that series' folder. Filing finds the folder by it, so a
@@ -123,6 +132,39 @@ export interface ChapterDocumentFolder {
    */
   minutes_series_key: string | null;
 }
+
+/** A folder's three lists: who sees it, who edits in it, who manages it. */
+export type ChapterDocumentFolderAccess = Pick<
+  ChapterDocumentFolder,
+  'who_can_see' | 'can_edit' | 'can_manage'
+>;
+
+/**
+ * What saving a folder's lists did (`set_document_folder_access`, #6449):
+ * `saved` with the folder as stored and how many of the folders inside it
+ * took the lists or kept their own; `stale` when the folder's lists were no
+ * longer the ones the caller read; `missing` when it isn't in the chapter.
+ */
+export type ChapterDocumentFolderAccessResult =
+  | {
+      status: 'saved';
+      folder: ChapterDocumentFolder;
+      inside_changed: number;
+      inside_kept: number;
+    }
+  | { status: 'stale' }
+  | { status: 'missing' };
+
+/**
+ * What making a folder inside another did (`create_document_folder_inside`,
+ * #6449): `created` with the folder; `too_long` when its name under the
+ * parent's (as it is now) passes the limit; `missing` when the parent isn't
+ * in the chapter.
+ */
+export type ChapterDocumentFolderInsideResult =
+  | { status: 'created'; folder: ChapterDocumentFolder }
+  | { status: 'too_long'; parent_name: string }
+  | { status: 'missing' };
 
 /** `ChapterDocumentFolder.minutes_series_key` of the chapter's Minutes folder. */
 export const MINUTES_ROOT_FOLDER_KEY = 'root';

@@ -432,6 +432,26 @@ export class UpdateUserSettingsDto {
   @IsOptional()
   @IsStrictBoolean()
   desktop_app_mac?: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      'The version of the desktop app the member is running, such as `0.1.3061`. The web app inside the desktop app sends it with `desktop_app_platform` each time it loads, so installs can be counted; the API records when. Both or neither. Never answered by `GET /v1/settings`.',
+    type: String,
+    example: '0.1.3061',
+  })
+  @IsOptional()
+  @IsString()
+  @Matches(/^\d{1,5}\.\d{1,5}\.\d{1,7}$/)
+  desktop_app_version?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'The kind of computer that desktop app runs on. Sent with `desktop_app_version`.',
+    enum: ['windows', 'mac', 'linux'],
+  })
+  @IsOptional()
+  @IsIn(['windows', 'mac', 'linux'])
+  desktop_app_platform?: 'windows' | 'mac' | 'linux';
 }
 
 /**

@@ -5898,7 +5898,7 @@ export interface paths {
         /** List document folders in display order */
         get: operations["ChapterDocumentController_listFolders_v1"];
         put?: never;
-        /** Create a document folder */
+        /** Create a document folder: at the top level (chapter_docs:manage), or inside a folder the caller may add to */
         post: operations["ChapterDocumentController_createFolder_v1"];
         delete?: never;
         options?: never;
@@ -5913,7 +5913,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** What a who-can-see list may hold, and the tiers the caller's lists always keep */
+        /** What a who-can-see list may hold, the tiers the caller's lists always keep, and the tiers and roles that outrank them */
         get: operations["ChapterDocumentController_accessOptions_v1"];
         put?: never;
         post?: never;
@@ -5950,12 +5950,29 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Delete a folder (its documents move to the root level) */
+        /** Delete a folder (its documents move to the root level); for someone who can manage it */
         delete: operations["ChapterDocumentController_deleteFolder_v1"];
         options?: never;
         head?: never;
-        /** Rename or reorder a document folder, or set who can see it */
+        /** Rename or reorder a document folder, or set who can see it (Can manage; reordering needs chapter_docs:manage) */
         patch: operations["ChapterDocumentController_updateFolder_v1"];
+        trace?: never;
+    };
+    "/v1/documents/folders/{id}/access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set who can see, edit and manage a folder, and optionally the folders inside it that held the same lists */
+        put: operations["ChapterDocumentController_setFolderAccess_v1"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/documents/folders/{id}/pin": {
@@ -10081,6 +10098,16 @@ export interface components {
             desktop_app_windows?: boolean;
             /** @description The member uses the Mac desktop app. The app sets it the first time it runs for them. Null or absent leaves it as it is. */
             desktop_app_mac?: boolean;
+            /**
+             * @description The version of the desktop app the member is running, such as `0.1.3061`. The web app inside the desktop app sends it with `desktop_app_platform` each time it loads, so installs can be counted; the API records when. Both or neither. Never answered by `GET /v1/settings`.
+             * @example 0.1.3061
+             */
+            desktop_app_version?: string;
+            /**
+             * @description The kind of computer that desktop app runs on. Sent with `desktop_app_version`.
+             * @enum {string}
+             */
+            desktop_app_platform?: "windows" | "mac" | "linux";
         };
         EventAttendancePicksDto: {
             /** @description Role ids and `tier:<role tier id>` entries that must attend. */
@@ -14847,6 +14874,17 @@ export interface components {
             pinned_at: string | null;
             /** @description Who can see the folder and the files that follow it (#3642): null for everyone who can open Documents */
             who_can_see: string[] | null;
+            /** @description The tiers and roles that can edit in the folder (#6449): add, rename, move and delete files, and upload new versions */
+            can_edit: string[];
+            /** @description The tiers and roles that can manage the folder (#6449): also pin, and change its lists */
+            can_manage: string[];
+            /**
+             * @description The caller's own level in the folder (#6449): `manage` for chapter_docs:manage and the President wherever they see
+             * @enum {string}
+             */
+            my_level: "view" | "edit" | "manage";
+            /** @description Whether the caller may add a file here: Can edit, or chapter_docs:upload, which adds wherever its holder sees */
+            my_can_add: boolean;
             /** @description The Google Drive folder it mirrors, or null (#5220). Its name follows Drive, so it is renamed and deleted there, not here. */
             drive_folder_id: string | null;
             /** @description Set on a folder the minutes flow files into (#5949): `root` for the chapter's Minutes folder, or a repeating meeting's series for that series' folder. */
@@ -14856,6 +14894,10 @@ export interface components {
             options: components["schemas"]["ChannelAccessOptionDto"][];
             /** @description The tiers every list the caller sets keeps (their own and those above), shown fixed; empty for the President, null when the caller ranks outside the tiers and can't set a list */
             always: string[] | null;
+            /** @description The tiers a folder's lists keep when the caller saves them with PUT /v1/documents/folders/{id}/access (#6449): their own and those above, and every tier for a caller outside them; empty for the President */
+            kept_tiers: string[];
+            /** @description The tiers and roles that outrank the caller (#6449): a folder save that takes Can edit or Can manage from one, or moves it down a level, is refused; empty for the President */
+            outranking: string[];
         };
         DocumentStarsDto: {
             /** @description Ids of the folders the caller starred, oldest star first */
@@ -14870,6 +14912,11 @@ export interface components {
             sort_order?: number;
             /** @description Who can see the folder and the files that follow it (#3642): null for everyone who can open Documents, or the tiers, roles and groups named. Not empty. The caller's own tier and every tier above it are always kept. */
             who_can_see?: string[] | null;
+            /**
+             * Format: uuid
+             * @description Make the folder inside this one (#6449): it is named under it ("Rush / Flyers") and starts with its lists, so `who_can_see` is not sent with it. For anyone who may add a file there. Not inside a folder from Google Drive.
+             */
+            inside_folder_id?: string;
         };
         UpdateDocumentFolderDto: {
             /** @description New folder name. Renaming re-files every document in the folder. */
@@ -14878,6 +14925,23 @@ export interface components {
             sort_order?: number;
             /** @description Who can see the folder and the files that follow it (#3642): null for everyone who can open Documents, or the tiers, roles and groups named. Not empty. The caller's own tier and every tier above it are always kept. Left out, it stays as it is; null opens it to everyone. */
             who_can_see?: string[] | null;
+        };
+        SetDocumentFolderAccessDto: {
+            /** @description Who can see the folder: null when everyone who can open Documents sees it ("Everyone else: Can view"), or the tiers, roles and pledge classes named ("Everyone else: No access"). Anyone given Can edit or Can manage is added to a list, and so are the caller's own tier and every tier above it. */
+            who_can_see: string[] | null;
+            /** @description The tiers and roles that can edit: add files and folders, rename, move and delete what was added in Frapp, and upload new versions. Empty for none. */
+            can_edit: string[];
+            /** @description The tiers and roles that can manage: everything Can edit allows, plus pinning and changing these lists. An entry in both lists is stored as Can manage. Empty for none. */
+            can_manage: string[];
+            /** @description Also save the lists on the folders inside this one (named under it, "Rush / Flyers") that held the same lists. A folder inside with lists of its own keeps them. Default false. */
+            include_folders_inside?: boolean;
+        };
+        DocumentFolderAccessSavedDto: {
+            folder: components["schemas"]["DocumentFolderDto"];
+            /** @description Folders inside it that held the same lists and took the new ones (0 unless include_folders_inside was sent) */
+            folders_inside_changed: number;
+            /** @description Folders inside it that had lists of their own and kept them (0 unless include_folders_inside was sent) */
+            folders_inside_kept: number;
         };
         UpdateDocumentDto: {
             /** @description New title. Refused for a file added by its Google Drive link, which keeps Drive's name. */
@@ -31183,7 +31247,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["DocumentFolderDto"];
+                };
             };
             /** @description Error */
             default: {
@@ -31299,7 +31365,43 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["DocumentFolderDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    ChapterDocumentController_setFolderAccess_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetDocumentFolderAccessDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentFolderAccessSavedDto"];
+                };
             };
             /** @description Error */
             default: {

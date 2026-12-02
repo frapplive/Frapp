@@ -100,7 +100,16 @@ export class GoogleDriveLinkService {
     private readonly documents: ChapterDocumentService,
   ) {}
 
-  info(): GoogleDriveLinkInfo {
+  /**
+   * Whether a Drive file can be added by link here and the address to share
+   * one with, for a member who may add a file somewhere (#6449; until then
+   * the route's `chapter_docs:upload`).
+   */
+  async infoFor(
+    chapterId: string,
+    userId: string,
+  ): Promise<GoogleDriveLinkInfo> {
+    await this.documents.assertMayAddSomewhere(chapterId, userId);
     return {
       available: this.drive.isConfigured(),
       service_account_email: this.drive.serviceAccountEmail(),
@@ -135,6 +144,8 @@ export class GoogleDriveLinkService {
       );
     }
     const folder = normalizeFolderName(input.folder ?? null);
+    // What adding a file there takes, as an upload's filing asks (#6449).
+    await this.documents.assertMayAdd(chapterId, userId, folder);
     const whoCanSee = await this.documents.checkedFiling(
       chapterId,
       userId,
@@ -238,8 +249,14 @@ export class GoogleDriveLinkService {
         'Google Drive isn’t available on this server yet.',
       );
     }
-    // Refuses a document the member can't see, as opening it would.
-    await this.documents.findById(documentId, chapterId, userId);
+    // Refuses a document the member can't see, as opening it would, and one
+    // in a folder they couldn't have added it to.
+    const document = await this.documents.findById(
+      documentId,
+      chapterId,
+      userId,
+    );
+    await this.documents.assertMayAdd(chapterId, userId, document.folder);
     if (!(await this.links.markDue(documentId, chapterId, new Date()))) {
       throw new NotFoundException(
         'That document isn’t linked to Google Drive.',

@@ -48,7 +48,7 @@ describe('ChapterDocumentService', () => {
   let mockRbac: {
     getChannelAccessHolder: jest.Mock;
     getRankContext: jest.Mock;
-    memberHasAnyPermission: jest.Mock;
+    getEffectivePermissions: jest.Mock;
   };
   let mockAccessLists: { normalize: jest.Mock; listOptions: jest.Mock };
   let mockMeetings: { readablePosted: jest.Mock };
@@ -98,9 +98,22 @@ describe('ChapterDocumentService', () => {
     created_at: '2026-01-01T00:00:00.000Z',
     pinned_at: null,
     who_can_see: null,
+    can_edit: [],
+    can_manage: [],
     drive_folder_id: null,
     minutes_series_key: null,
   };
+
+  /** A folder as a route answers it to someone who manages documents. */
+  const managed = (folder: ChapterDocumentFolder) => ({
+    ...folder,
+    my_level: 'manage',
+    my_can_add: true,
+  });
+
+  /** What `getEffectivePermissions` answers for each kind of caller. */
+  const UPLOADS = ['chapter_docs:upload', 'members:view'];
+  const MANAGES = ['chapter_docs:manage', 'members:view'];
 
   beforeEach(async () => {
     mockDocumentRepo = {
@@ -128,7 +141,9 @@ describe('ChapterDocumentService', () => {
     mockRbac = {
       getChannelAccessHolder: jest.fn().mockResolvedValue(holder()),
       getRankContext: jest.fn(),
-      memberHasAnyPermission: jest.fn().mockResolvedValue(false),
+      // A member who uploads and doesn't manage, unless a test says otherwise:
+      // what the routes' `chapter_docs:upload` admitted before #6449.
+      getEffectivePermissions: jest.fn().mockResolvedValue(UPLOADS),
     };
     mockAccessLists = {
       normalize: jest.fn(async (_chapterId, dto) => dto),
@@ -158,6 +173,8 @@ describe('ChapterDocumentService', () => {
       rename: jest.fn(),
       deleteMovingDocuments: jest.fn().mockResolvedValue(true),
       setPinnedAt: jest.fn(),
+      setAccess: jest.fn(),
+      createInside: jest.fn(),
     };
 
     mockStarRepo = {
@@ -216,11 +233,14 @@ describe('ChapterDocumentService', () => {
 
   describe('requestUploadUrl', () => {
     it('squashes storage-unsafe filename characters in the key (#2697)', async () => {
-      const result = await service.requestUploadUrl({
-        chapterId: 'ch-1',
-        filename: 'Résumé #3 50%.pdf',
-        contentType: 'application/pdf',
-      });
+      const result = await service.requestUploadUrl(
+        {
+          chapterId: 'ch-1',
+          filename: 'Résumé #3 50%.pdf',
+          contentType: 'application/pdf',
+        },
+        'user-1',
+      );
 
       expect(result.storagePath).toMatch(
         /^chapters\/ch-1\/documents\/[0-9a-f-]{36}\/R_sum_ _3 50_\.pdf$/,
@@ -230,11 +250,14 @@ describe('ChapterDocumentService', () => {
     it('mints a key its own confirm accepts for a name ending in a space', async () => {
       // The extension check trims, so `bylaws.pdf ` mints; a key ending in a
       // space would then be refused at confirm, orphaning the uploaded bytes.
-      const { storagePath } = await service.requestUploadUrl({
-        chapterId: 'ch-1',
-        filename: 'bylaws.pdf ',
-        contentType: 'application/pdf',
-      });
+      const { storagePath } = await service.requestUploadUrl(
+        {
+          chapterId: 'ch-1',
+          filename: 'bylaws.pdf ',
+          contentType: 'application/pdf',
+        },
+        'user-1',
+      );
       expect(storagePath).toMatch(/\/bylaws\.pdf$/);
       mockDocumentRepo.create.mockResolvedValue({
         ...baseDocument,
@@ -252,11 +275,14 @@ describe('ChapterDocumentService', () => {
     });
 
     it('strips directory components from the filename before building the key', async () => {
-      const result = await service.requestUploadUrl({
-        chapterId: 'ch-1',
-        filename: '../../x.pdf',
-        contentType: 'application/pdf',
-      });
+      const result = await service.requestUploadUrl(
+        {
+          chapterId: 'ch-1',
+          filename: '../../x.pdf',
+          contentType: 'application/pdf',
+        },
+        'user-1',
+      );
 
       expect(result.storagePath).toMatch(
         /^chapters\/ch-1\/documents\/[0-9a-f-]{36}\/x\.pdf$/,
@@ -268,11 +294,14 @@ describe('ChapterDocumentService', () => {
         'https://storage.supabase.co/upload/signed',
       );
 
-      const result = await service.requestUploadUrl({
-        chapterId: 'ch-1',
-        filename: 'bylaws.pdf',
-        contentType: 'application/pdf',
-      });
+      const result = await service.requestUploadUrl(
+        {
+          chapterId: 'ch-1',
+          filename: 'bylaws.pdf',
+          contentType: 'application/pdf',
+        },
+        'user-1',
+      );
 
       expect(result.signedUrl).toBe(
         'https://storage.supabase.co/upload/signed',
@@ -284,11 +313,14 @@ describe('ChapterDocumentService', () => {
 
     it('should throw BadRequestException if file extension is blocked', async () => {
       await expect(
-        service.requestUploadUrl({
-          chapterId: 'ch-1',
-          filename: 'script.sh',
-          contentType: 'text/plain',
-        }),
+        service.requestUploadUrl(
+          {
+            chapterId: 'ch-1',
+            filename: 'script.sh',
+            contentType: 'text/plain',
+          },
+          'user-1',
+        ),
       ).rejects.toThrow(
         new BadRequestException('File extension is not allowed'),
       );
@@ -296,11 +328,14 @@ describe('ChapterDocumentService', () => {
 
     it('should throw BadRequestException if content type is not allowed', async () => {
       await expect(
-        service.requestUploadUrl({
-          chapterId: 'ch-1',
-          filename: 'video.mp4',
-          contentType: 'video/mp4',
-        }),
+        service.requestUploadUrl(
+          {
+            chapterId: 'ch-1',
+            filename: 'video.mp4',
+            contentType: 'video/mp4',
+          },
+          'user-1',
+        ),
       ).rejects.toThrow(
         new BadRequestException('File extension is not allowed'),
       );
@@ -311,24 +346,30 @@ describe('ChapterDocumentService', () => {
         'https://storage.supabase.co/upload/signed',
       );
 
-      const result = await service.requestUploadUrl({
-        chapterId: 'ch-1',
-        filename: 'bylaws.pdf',
-        contentType: 'application/pdf',
-        sizeBytes: MAX_UPLOAD_BYTES,
-      });
+      const result = await service.requestUploadUrl(
+        {
+          chapterId: 'ch-1',
+          filename: 'bylaws.pdf',
+          contentType: 'application/pdf',
+          sizeBytes: MAX_UPLOAD_BYTES,
+        },
+        'user-1',
+      );
 
       expect(result.signedUrl).toBeDefined();
     });
 
     it('throws BadRequestException for a declared size one byte over the upload ceiling', async () => {
       await expect(
-        service.requestUploadUrl({
-          chapterId: 'ch-1',
-          filename: 'bylaws.pdf',
-          contentType: 'application/pdf',
-          sizeBytes: MAX_UPLOAD_BYTES + 1,
-        }),
+        service.requestUploadUrl(
+          {
+            chapterId: 'ch-1',
+            filename: 'bylaws.pdf',
+            contentType: 'application/pdf',
+            sizeBytes: MAX_UPLOAD_BYTES + 1,
+          },
+          'user-1',
+        ),
       ).rejects.toThrow(BadRequestException);
     });
   });
@@ -338,14 +379,18 @@ describe('ChapterDocumentService', () => {
       mockStorageProvider.getSignedUploadUrl.mockResolvedValue(
         'https://signed',
       );
-      const tickets = await service.requestUploadUrls('ch-1', [
-        { filename: 'a.pdf', contentType: 'application/pdf' },
-        {
-          filename: 'b.docx',
-          contentType:
-            'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-        },
-      ]);
+      const tickets = await service.requestUploadUrls(
+        'ch-1',
+        [
+          { filename: 'a.pdf', contentType: 'application/pdf' },
+          {
+            filename: 'b.docx',
+            contentType:
+              'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+          },
+        ],
+        'user-1',
+      );
       expect(tickets).toHaveLength(2);
       expect(tickets[0].storagePath).toMatch(/\/a\.pdf$/);
       expect(tickets[1].storagePath).toMatch(/\/b\.docx$/);
@@ -356,10 +401,14 @@ describe('ChapterDocumentService', () => {
         'https://signed',
       );
       await expect(
-        service.requestUploadUrls('ch-1', [
-          { filename: 'a.pdf', contentType: 'application/pdf' },
-          { filename: 'movie.mov', contentType: 'video/quicktime' },
-        ]),
+        service.requestUploadUrls(
+          'ch-1',
+          [
+            { filename: 'a.pdf', contentType: 'application/pdf' },
+            { filename: 'movie.mov', contentType: 'video/quicktime' },
+          ],
+          'user-1',
+        ),
       ).rejects.toThrow(/File 2 \(movie\.mov\)/);
     });
 
@@ -1022,6 +1071,12 @@ describe('ChapterDocumentService', () => {
   });
 
   describe('delete', () => {
+    // These were `chapter_docs:manage` routes until #6449; the service asks
+    // for Can manage in the folder now, which that permission is.
+    beforeEach(() => {
+      mockRbac.getEffectivePermissions.mockResolvedValue(MANAGES);
+    });
+
     it('should delete document and storage file', async () => {
       mockDocumentRepo.findById.mockResolvedValue(baseDocument);
       mockStorageProvider.deleteFile.mockResolvedValue();
@@ -1059,6 +1114,12 @@ describe('ChapterDocumentService', () => {
   });
 
   describe('delete, a Drive file added by link (#5434)', () => {
+    // These were `chapter_docs:manage` routes until #6449; the service asks
+    // for Can manage in the folder now, which that permission is.
+    beforeEach(() => {
+      mockRbac.getEffectivePermissions.mockResolvedValue(MANAGES);
+    });
+
     it('lets it go: deleting it unlinks it, and Drive is untouched', async () => {
       mockDocumentRepo.findById.mockResolvedValue({
         ...baseDocument,
@@ -1081,11 +1142,19 @@ describe('ChapterDocumentService', () => {
       const result = await service.listFolders('ch-1', 'user-1');
 
       expect(mockFolderRepo.findByChapter).toHaveBeenCalledWith('ch-1');
-      expect(result).toEqual([baseFolder]);
+      expect(result).toEqual([
+        { ...baseFolder, my_level: 'view', my_can_add: true },
+      ]);
     });
   });
 
   describe('createFolder', () => {
+    // These were `chapter_docs:manage` routes until #6449; the service asks
+    // for Can manage in the folder now, which that permission is.
+    beforeEach(() => {
+      mockRbac.getEffectivePermissions.mockResolvedValue(MANAGES);
+    });
+
     it('should create a folder at the end of the list', async () => {
       mockFolderRepo.findByChapter.mockResolvedValue([
         { ...baseFolder, sort_order: 0 },
@@ -1172,6 +1241,12 @@ describe('ChapterDocumentService', () => {
   });
 
   describe('updateFolder', () => {
+    // These were `chapter_docs:manage` routes until #6449; the service asks
+    // for Can manage in the folder now, which that permission is.
+    beforeEach(() => {
+      mockRbac.getEffectivePermissions.mockResolvedValue(MANAGES);
+    });
+
     it('renames the folder and re-files its documents in one call', async () => {
       mockFolderRepo.findById.mockResolvedValue(baseFolder);
       mockFolderRepo.findByName.mockResolvedValue(null);
@@ -1237,7 +1312,7 @@ describe('ChapterDocumentService', () => {
         service.updateFolder('folder-1', 'ch-1', 'user-1', {
           name: 'Governance',
         }),
-      ).resolves.toEqual(baseFolder);
+      ).resolves.toEqual(managed(baseFolder));
 
       expect(mockFolderRepo.rename).not.toHaveBeenCalled();
       expect(mockFolderRepo.update).not.toHaveBeenCalled();
@@ -1309,13 +1384,19 @@ describe('ChapterDocumentService', () => {
         {},
       );
 
-      expect(result).toEqual(baseFolder);
+      expect(result).toEqual(managed(baseFolder));
       expect(mockFolderRepo.update).not.toHaveBeenCalled();
       expect(mockFolderRepo.rename).not.toHaveBeenCalled();
     });
   });
 
   describe('deleteFolder', () => {
+    // These were `chapter_docs:manage` routes until #6449; the service asks
+    // for Can manage in the folder now, which that permission is.
+    beforeEach(() => {
+      mockRbac.getEffectivePermissions.mockResolvedValue(MANAGES);
+    });
+
     it('moves the documents to the top level and deletes the folder in one call', async () => {
       mockFolderRepo.findById.mockResolvedValue(baseFolder);
 
@@ -1350,6 +1431,12 @@ describe('ChapterDocumentService', () => {
   });
 
   describe('pins (#3934)', () => {
+    // These were `chapter_docs:manage` routes until #6449; the service asks
+    // for Can manage in the folder now, which that permission is.
+    beforeEach(() => {
+      mockRbac.getEffectivePermissions.mockResolvedValue(MANAGES);
+    });
+
     it('pins an unpinned folder with the current time', async () => {
       mockFolderRepo.findById.mockResolvedValue(baseFolder);
       mockFolderRepo.setPinnedAt.mockImplementation(
@@ -1375,7 +1462,7 @@ describe('ChapterDocumentService', () => {
       mockFolderRepo.findById.mockResolvedValue(pinned);
       await expect(
         service.setFolderPinned('folder-1', 'ch-1', 'user-1', true),
-      ).resolves.toBe(pinned);
+      ).resolves.toEqual(managed(pinned));
       expect(mockFolderRepo.setPinnedAt).not.toHaveBeenCalled();
     });
 
@@ -1642,7 +1729,7 @@ describe('ChapterDocumentService', () => {
 
     it("leaves out a folder whose list the member isn't on", async () => {
       await expect(service.listFolders('ch-1', 'user-1')).resolves.toEqual([
-        baseFolder,
+        { ...baseFolder, my_level: 'view', my_can_add: true },
       ]);
     });
 
@@ -1775,24 +1862,35 @@ describe('ChapterDocumentService', () => {
         roles: [],
         positions: new Map(),
       });
+      mockRbac.getEffectivePermissions.mockResolvedValue(MANAGES);
       mockFolderRepo.findById.mockResolvedValue({
         ...baseFolder,
         drive_folder_id: 'drive-folder',
       });
-      mockFolderRepo.update.mockResolvedValue({
-        ...baseFolder,
-        drive_folder_id: 'drive-folder',
-        who_can_see: ['role:treasurer'],
+      const synced = { ...baseFolder, drive_folder_id: 'drive-folder' };
+      mockFolderRepo.setAccess.mockResolvedValue({
+        status: 'saved',
+        folder: { ...synced, who_can_see: ['role:treasurer'] },
+        inside_changed: 0,
+        inside_kept: 0,
       });
       await service.updateFolder('folder-1', 'ch-1', 'user-1', {
         who_can_see: ['role:treasurer'],
       });
-      expect(mockFolderRepo.update).toHaveBeenCalledWith('folder-1', 'ch-1', {
-        who_can_see: ['role:treasurer'],
-      });
+      // The lists are written in one place (#6449): over the ones read, and
+      // that folder alone.
+      expect(mockFolderRepo.setAccess).toHaveBeenCalledWith(
+        'folder-1',
+        'ch-1',
+        synced,
+        { who_can_see: ['role:treasurer'], can_edit: [], can_manage: [] },
+        [],
+      );
+      expect(mockFolderRepo.update).not.toHaveBeenCalled();
     });
 
     it('leaves renaming and deleting a synced folder to Google Drive (#5220)', async () => {
+      mockRbac.getEffectivePermissions.mockResolvedValue(MANAGES);
       const synced = { ...baseFolder, drive_folder_id: 'drive-folder' };
       mockFolderRepo.findById.mockResolvedValue(synced);
       mockFolderRepo.findByName.mockResolvedValue(null);
@@ -1996,11 +2094,6 @@ describe('ChapterDocumentService', () => {
         await expect(
           service.setDocumentAccess('doc-1', 'ch-1', 'user-1', null),
         ).rejects.toThrow('Only whoever uploaded a file');
-        expect(mockRbac.memberHasAnyPermission).toHaveBeenCalledWith(
-          'ch-1',
-          'user-1',
-          ['chapter_docs:manage'],
-        );
         expect(mockDocumentRepo.setWhoCanSee).not.toHaveBeenCalled();
       });
 
@@ -2009,7 +2102,7 @@ describe('ChapterDocumentService', () => {
           ...baseDocument,
           uploaded_by: 'user-9',
         });
-        mockRbac.memberHasAnyPermission.mockResolvedValue(true);
+        mockRbac.getEffectivePermissions.mockResolvedValue(MANAGES);
         await service.setDocumentAccess('doc-1', 'ch-1', 'user-1', null);
         expect(mockDocumentRepo.setWhoCanSee).toHaveBeenCalled();
       });
@@ -2025,6 +2118,7 @@ describe('ChapterDocumentService', () => {
       });
 
       it('stores a new folder with the checked list', async () => {
+        mockRbac.getEffectivePermissions.mockResolvedValue(MANAGES);
         rankedAt(1);
         await service.createFolder('ch-1', 'Exec', undefined, 'user-1', [
           'role:treasurer',
@@ -2056,6 +2150,9 @@ describe('ChapterDocumentService', () => {
             },
           ],
           always: ['tier:president', 'tier:exec', 'tier:member'],
+          kept_tiers: ['tier:president', 'tier:exec', 'tier:member'],
+          // Ranked at the lowest tier: the two above outrank them.
+          outranking: ['tier:president', 'tier:exec'],
         });
       });
     });
@@ -2228,7 +2325,7 @@ describe('ChapterDocumentService', () => {
 
     it('answers star, pin, move and who-can-see with a 404 for a member the meeting leaves out', async () => {
       invited(false);
-      mockRbac.memberHasAnyPermission.mockResolvedValue(true);
+      mockRbac.getEffectivePermissions.mockResolvedValue(MANAGES);
       await expect(
         service.setDocumentStarred('user-1', 'ch-1', 'doc-minutes', true),
       ).rejects.toBeInstanceOf(NotFoundException);
@@ -2291,7 +2388,7 @@ describe('ChapterDocumentService', () => {
 
     it("is the minutes' own to rename, delete and say who sees: Documents refuses each", async () => {
       invited(true);
-      mockRbac.memberHasAnyPermission.mockResolvedValue(true);
+      mockRbac.getEffectivePermissions.mockResolvedValue(MANAGES);
       await expect(
         service.delete('doc-minutes', 'ch-1', 'user-1'),
       ).rejects.toBeInstanceOf(ConflictException);
@@ -2320,6 +2417,7 @@ describe('ChapterDocumentService', () => {
       expect(mockStarRepo.add).toHaveBeenCalledWith('user-1', 'ch-1', {
         document_id: 'doc-minutes',
       });
+      mockRbac.getEffectivePermissions.mockResolvedValue(MANAGES);
       await expect(
         service.setDocumentPinned('doc-minutes', 'ch-1', 'user-1', true),
       ).resolves.toMatchObject({ id: 'doc-minutes' });
@@ -2422,7 +2520,6 @@ describe('ChapterDocumentService', () => {
         { title: 'Bylaws 2026' },
       );
       expect(result.title).toBe('Bylaws 2026');
-      expect(mockRbac.memberHasAnyPermission).not.toHaveBeenCalled();
     });
 
     it('moves a file into another folder', async () => {
@@ -2438,20 +2535,17 @@ describe('ChapterDocumentService', () => {
     });
 
     it("makes a folder the chapter doesn't have yet, for someone who can upload", async () => {
+      // Their own upload stays theirs to move after they lose upload.
+      mockRbac.getEffectivePermissions.mockResolvedValue([]);
       await expect(
         service.updateDocument('doc-1', 'ch-1', 'user-1', { folder: 'Formal' }),
       ).rejects.toThrow('Only someone who can upload files');
       expect(mockFolderRepo.create).not.toHaveBeenCalled();
 
-      mockRbac.memberHasAnyPermission.mockResolvedValue(true);
+      mockRbac.getEffectivePermissions.mockResolvedValue(MANAGES);
       await service.updateDocument('doc-1', 'ch-1', 'user-1', {
         folder: 'Formal',
       });
-      expect(mockRbac.memberHasAnyPermission).toHaveBeenLastCalledWith(
-        'ch-1',
-        'user-1',
-        ['chapter_docs:upload', 'chapter_docs:manage'],
-      );
       expect(mockFolderRepo.create).toHaveBeenCalledWith(
         expect.objectContaining({ chapter_id: 'ch-1', name: 'Formal' }),
       );
@@ -2504,15 +2598,10 @@ describe('ChapterDocumentService', () => {
     });
 
     it("lets someone who manages documents refile another member's upload", async () => {
-      mockRbac.memberHasAnyPermission.mockResolvedValue(true);
+      mockRbac.getEffectivePermissions.mockResolvedValue(MANAGES);
       await service.updateDocument('doc-1', 'ch-1', 'user-2', {
         folder: 'Rush',
       });
-      expect(mockRbac.memberHasAnyPermission).toHaveBeenCalledWith(
-        'ch-1',
-        'user-2',
-        ['chapter_docs:manage'],
-      );
       expect(mockDocumentRepo.updateFiling).toHaveBeenCalled();
     });
 
@@ -2525,7 +2614,7 @@ describe('ChapterDocumentService', () => {
 
     it('refuses a copy from the Google Drive folder, even to its connector', async () => {
       mockDocumentRepo.findById.mockResolvedValue(driveCopy);
-      mockRbac.memberHasAnyPermission.mockResolvedValue(true);
+      mockRbac.getEffectivePermissions.mockResolvedValue(MANAGES);
       await expect(
         service.updateDocument('doc-drive', 'ch-1', 'user-1', {
           folder: 'Rush',
@@ -2627,7 +2716,7 @@ describe('ChapterDocumentService', () => {
           { ...baseFolder, who_can_see: ['tier:exec'] },
         ]);
         mockRbac.getChannelAccessHolder.mockResolvedValue(holder());
-        mockRbac.memberHasAnyPermission.mockResolvedValue(true);
+        mockRbac.getEffectivePermissions.mockResolvedValue(MANAGES);
         mockDocumentRepo.findByIds.mockResolvedValue([
           baseDocument,
           { ...second, uploaded_by: 'user-2' },
@@ -2667,7 +2756,7 @@ describe('ChapterDocumentService', () => {
         await expect(
           service.moveDocuments(['doc-1', 'doc-2'], 'ch-1', 'user-1', null),
         ).rejects.toThrow('Only whoever uploaded a file');
-        mockRbac.memberHasAnyPermission.mockResolvedValue(true);
+        mockRbac.getEffectivePermissions.mockResolvedValue(MANAGES);
         await service.moveDocuments(['doc-1', 'doc-2'], 'ch-1', 'user-1', null);
         expect(mockDocumentRepo.moveMany).toHaveBeenCalledWith(
           ['doc-1', 'doc-2'],
@@ -2726,18 +2815,11 @@ describe('ChapterDocumentService', () => {
         'documents',
         baseDocument.storage_path,
       );
-      // The uploader needs no permission beyond seeing their own file.
-      expect(mockRbac.memberHasAnyPermission).not.toHaveBeenCalled();
     });
 
     it("lets someone who manages documents replace another member's upload", async () => {
-      mockRbac.memberHasAnyPermission.mockResolvedValue(true);
+      mockRbac.getEffectivePermissions.mockResolvedValue(MANAGES);
       await service.replaceFile('doc-1', 'ch-1', 'user-officer', version);
-      expect(mockRbac.memberHasAnyPermission).toHaveBeenCalledWith(
-        'ch-1',
-        'user-officer',
-        ['chapter_docs:manage'],
-      );
       expect(mockDocumentRepo.replaceFile).toHaveBeenCalled();
     });
 
@@ -2760,7 +2842,7 @@ describe('ChapterDocumentService', () => {
         { drive_file_id: 'drive-2', drive_link_status: 'active' as const },
       ],
     ])('refuses %s, even to whoever manages documents', async (_name, over) => {
-      mockRbac.memberHasAnyPermission.mockResolvedValue(true);
+      mockRbac.getEffectivePermissions.mockResolvedValue(MANAGES);
       mockDocumentRepo.findById.mockResolvedValue({ ...baseDocument, ...over });
       await expect(
         service.replaceFile('doc-1', 'ch-1', 'user-1', version),
@@ -2773,7 +2855,7 @@ describe('ChapterDocumentService', () => {
     });
 
     it("refuses a meeting's minutes", async () => {
-      mockRbac.memberHasAnyPermission.mockResolvedValue(true);
+      mockRbac.getEffectivePermissions.mockResolvedValue(MANAGES);
       mockMeetings.readablePosted.mockResolvedValue(
         new Map([['mtg-1', { event_name: 'Chapter' }]]),
       );
@@ -2935,6 +3017,1118 @@ describe('ChapterDocumentService', () => {
       await expect(
         service.replaceFile('doc-1', 'ch-1', 'user-1', version),
       ).resolves.toMatchObject({ id: 'doc-1', storage_path: NEW_PATH });
+    });
+  });
+
+  // #6449 item 6: Can view, Can edit and Can manage on a folder. Until then
+  // the routes' `chapter_docs:upload` and `chapter_docs:manage` decorators
+  // refused everyone else before the service ran; a level is a folder's, so
+  // the service is the only gate now and these are what hold it.
+  describe('folder levels (#6449)', () => {
+    const rush: ChapterDocumentFolder = {
+      ...baseFolder,
+      id: 'folder-rush',
+      name: 'Rush',
+      can_edit: ['role:rush-chair'],
+      can_manage: ['role:vp'],
+    };
+    const open: ChapterDocumentFolder = {
+      ...baseFolder,
+      id: 'folder-open',
+      name: 'Open',
+    };
+    const theirs = {
+      ...baseDocument,
+      folder: 'Rush',
+      uploaded_by: 'user-9',
+    };
+    const PATH =
+      'chapters/ch-1/documents/0b6f6a52-6d0a-4b8e-9d55-4c1c5a1f2e33/flyer.pdf';
+    const upload = (folder: string | null) => ({
+      chapter_id: 'ch-1',
+      title: 'Flyer',
+      folder,
+      storage_path: PATH,
+      uploaded_by: 'user-1',
+    });
+    const ticket = { filename: 'flyer.pdf', contentType: 'application/pdf' };
+    const version = { storage_path: PATH, content_type: 'application/pdf' };
+
+    /** Who is calling: what they hold chapter-wide, and on lists. */
+    const callerHolds = (permissions: string[], entries: string[] = []) => {
+      mockRbac.getEffectivePermissions.mockResolvedValue(permissions);
+      mockRbac.getChannelAccessHolder.mockResolvedValue(holder(entries));
+    };
+    const plainMember = () => callerHolds(['members:view']);
+    const editor = () => callerHolds(['members:view'], ['role:rush-chair']);
+    const manager = () => callerHolds(['members:view'], ['role:vp']);
+
+    let folders: ChapterDocumentFolder[];
+
+    beforeEach(() => {
+      folders = [rush, open];
+      mockFolderRepo.findByChapter.mockImplementation(async () => folders);
+      mockFolderRepo.findById.mockImplementation(
+        async (id: string) =>
+          folders.find((folder) => folder.id === id) ?? null,
+      );
+      mockFolderRepo.findByName.mockImplementation(
+        async (_chapter: string, name: string) =>
+          folders.find((folder) => folder.name === name) ?? null,
+      );
+      mockFolderRepo.create.mockImplementation(async (row) => ({
+        ...baseFolder,
+        id: 'folder-new',
+        ...row,
+      }));
+      mockFolderRepo.createInside.mockImplementation(
+        async (parentId: string, _chapter: string, name: string) => {
+          const parent = folders.find((folder) => folder.id === parentId);
+          return parent
+            ? {
+                status: 'created',
+                folder: {
+                  ...parent,
+                  id: 'folder-new',
+                  name: `${parent.name} / ${name}`,
+                },
+              }
+            : { status: 'missing' };
+        },
+      );
+      mockFolderRepo.rename.mockImplementation(
+        async (_id: string, _chapter: string, name: string) => ({
+          ...rush,
+          name,
+        }),
+      );
+      mockFolderRepo.setPinnedAt.mockImplementation(
+        async (_id: string, _chapter: string, pinned_at: string | null) => ({
+          ...rush,
+          pinned_at,
+        }),
+      );
+      mockDocumentRepo.findById.mockResolvedValue(theirs);
+      mockDocumentRepo.findByIds.mockResolvedValue([theirs]);
+      mockDocumentRepo.create.mockImplementation(async (row) => ({
+        ...baseDocument,
+        ...row,
+      }));
+      mockDocumentRepo.updateFiling.mockImplementation(
+        async (_id, _chapter, patch) => ({ ...theirs, ...patch }),
+      );
+      mockDocumentRepo.moveMany.mockResolvedValue([]);
+      mockDocumentRepo.setPinnedAt.mockImplementation(
+        async (_id, _chapter, pinned_at) => ({ ...theirs, pinned_at }),
+      );
+      mockDocumentRepo.setWhoCanSee.mockImplementation(
+        async (_id, _chapter, who_can_see) => ({ ...theirs, who_can_see }),
+      );
+      mockDocumentRepo.replaceFile.mockImplementation(
+        async (_id, _chapter, _current, file) => ({ ...theirs, ...file }),
+      );
+      mockStorageProvider.getSignedUploadUrl.mockResolvedValue(
+        'https://signed',
+      );
+      mockStorageProvider.listFiles.mockResolvedValue([PATH]);
+      mockStorageProvider.deleteFile.mockResolvedValue(undefined);
+    });
+
+    describe('what the folder list says of the caller', () => {
+      const levels = async () =>
+        (await service.listFolders('ch-1', 'user-1')).map((folder) => [
+          folder.name,
+          folder.my_level,
+          folder.my_can_add,
+        ]);
+
+      it("is each folder's level for them, and whether they may add there", async () => {
+        plainMember();
+        await expect(levels()).resolves.toEqual([
+          ['Rush', 'view', false],
+          ['Open', 'view', false],
+        ]);
+        editor();
+        await expect(levels()).resolves.toEqual([
+          ['Rush', 'edit', true],
+          ['Open', 'view', false],
+        ]);
+        manager();
+        await expect(levels()).resolves.toEqual([
+          ['Rush', 'manage', true],
+          ['Open', 'view', false],
+        ]);
+      });
+
+      it('is Can manage everywhere they see for chapter_docs:manage, and adding everywhere for chapter_docs:upload', async () => {
+        callerHolds(MANAGES);
+        await expect(levels()).resolves.toEqual([
+          ['Rush', 'manage', true],
+          ['Open', 'manage', true],
+        ]);
+        callerHolds(UPLOADS);
+        await expect(levels()).resolves.toEqual([
+          ['Rush', 'view', true],
+          ['Open', 'view', true],
+        ]);
+      });
+
+      it('reads no holder while no folder gives a level, which is every chapter until one is set', async () => {
+        folders = [open];
+        plainMember();
+        await expect(levels()).resolves.toEqual([['Open', 'view', false]]);
+        expect(mockRbac.getChannelAccessHolder).not.toHaveBeenCalled();
+      });
+    });
+
+    // The whole surface the decorators used to hold shut.
+    describe('a member with neither permission and no level', () => {
+      const writes: [string, () => Promise<unknown>][] = [
+        [
+          'mints an upload link',
+          () =>
+            service.requestUploadUrl(
+              { chapterId: 'ch-1', ...ticket },
+              'user-1',
+            ),
+        ],
+        [
+          'mints upload links',
+          () => service.requestUploadUrls('ch-1', [ticket], 'user-1'),
+        ],
+        ['files into a folder', () => service.confirmUpload(upload('Rush'))],
+        ['files at the top level', () => service.confirmUpload(upload(null))],
+        [
+          'files into a new folder',
+          () => service.confirmUpload(upload('Formal')),
+        ],
+        [
+          "renames someone's file",
+          () =>
+            service.updateDocument('doc-1', 'ch-1', 'user-1', { title: 'X' }),
+        ],
+        [
+          "moves someone's file",
+          () => service.moveDocuments(['doc-1'], 'ch-1', 'user-1', 'Open'),
+        ],
+        ['deletes a file', () => service.delete('doc-1', 'ch-1', 'user-1')],
+        [
+          'mints a new version link',
+          () =>
+            service.requestVersionUploadUrl('doc-1', 'ch-1', 'user-1', ticket),
+        ],
+        [
+          'puts a new version in place',
+          () => service.replaceFile('doc-1', 'ch-1', 'user-1', version),
+        ],
+        [
+          "sets who sees someone's file",
+          () => service.setDocumentAccess('doc-1', 'ch-1', 'user-1', null),
+        ],
+        [
+          'pins a file',
+          () => service.setDocumentPinned('doc-1', 'ch-1', 'user-1', true),
+        ],
+        [
+          'unpins a file',
+          () => service.setDocumentPinned('doc-1', 'ch-1', 'user-1', false),
+        ],
+        [
+          'pins a folder',
+          () => service.setFolderPinned('folder-rush', 'ch-1', 'user-1', true),
+        ],
+        [
+          'renames a folder',
+          () =>
+            service.updateFolder('folder-rush', 'ch-1', 'user-1', {
+              name: 'Recruitment',
+            }),
+        ],
+        [
+          "sets a folder's who can see",
+          () =>
+            service.updateFolder('folder-rush', 'ch-1', 'user-1', {
+              who_can_see: null,
+            }),
+        ],
+        [
+          'deletes a folder',
+          () => service.deleteFolder('folder-rush', 'ch-1', 'user-1'),
+        ],
+        [
+          "saves a folder's lists",
+          () =>
+            service.setFolderAccess('folder-rush', 'ch-1', 'user-1', {
+              who_can_see: null,
+              can_edit: [],
+              can_manage: [],
+            }),
+        ],
+        [
+          'makes a folder at the top level',
+          () => service.createFolder('ch-1', 'Formal', undefined, 'user-1'),
+        ],
+        [
+          'makes a folder inside another',
+          () =>
+            service.createFolder(
+              'ch-1',
+              'Flyers',
+              undefined,
+              'user-1',
+              undefined,
+              'folder-rush',
+            ),
+        ],
+        [
+          'reads the list picker',
+          () => service.accessOptions('ch-1', 'user-1'),
+        ],
+      ];
+
+      it.each(writes)('is refused when it %s', async (_what, write) => {
+        plainMember();
+        await expect(write()).rejects.toBeInstanceOf(ForbiddenException);
+        for (const write of [
+          mockDocumentRepo.create,
+          mockDocumentRepo.delete,
+          mockDocumentRepo.setPinnedAt,
+          mockDocumentRepo.setWhoCanSee,
+          mockDocumentRepo.updateFiling,
+          mockDocumentRepo.moveMany,
+          mockDocumentRepo.replaceFile,
+          mockFolderRepo.create,
+          mockFolderRepo.update,
+          mockFolderRepo.rename,
+          mockFolderRepo.deleteMovingDocuments,
+          mockFolderRepo.setPinnedAt,
+          mockFolderRepo.setAccess,
+          mockFolderRepo.createInside,
+        ]) {
+          expect(write).not.toHaveBeenCalled();
+        }
+        expect(mockStorageProvider.getSignedUploadUrl).not.toHaveBeenCalled();
+        expect(mockStorageProvider.deleteFile).not.toHaveBeenCalled();
+      });
+
+      // Deleting and pinning were never a file's uploader's own, and a level
+      // doesn't make them so.
+      it('is refused deleting or pinning their own upload', async () => {
+        plainMember();
+        mockDocumentRepo.findById.mockResolvedValue({
+          ...theirs,
+          uploaded_by: 'user-1',
+        });
+        await expect(
+          service.delete('doc-1', 'ch-1', 'user-1'),
+        ).rejects.toBeInstanceOf(ForbiddenException);
+        await expect(
+          service.setDocumentPinned('doc-1', 'ch-1', 'user-1', true),
+        ).rejects.toBeInstanceOf(ForbiddenException);
+      });
+    });
+
+    describe('Can edit', () => {
+      beforeEach(editor);
+
+      it('adds a file to the folder without chapter_docs:upload', async () => {
+        await expect(
+          service.requestUploadUrl({ chapterId: 'ch-1', ...ticket }, 'user-1'),
+        ).resolves.toMatchObject({ signedUrl: 'https://signed' });
+        await service.confirmUpload(upload('Rush'));
+        expect(mockDocumentRepo.create).toHaveBeenCalledWith(
+          expect.objectContaining({ folder: 'Rush', uploaded_by: 'user-1' }),
+        );
+      });
+
+      it('adds nothing at the top level, to a new folder, or to a folder they only view', async () => {
+        for (const folder of [null, 'Formal', 'Open']) {
+          await expect(
+            service.confirmUpload(upload(folder)),
+          ).rejects.toBeInstanceOf(ForbiddenException);
+        }
+        expect(mockDocumentRepo.create).not.toHaveBeenCalled();
+        expect(mockFolderRepo.create).not.toHaveBeenCalled();
+      });
+
+      it("renames and deletes someone else's file there, and gives it a new version", async () => {
+        await service.updateDocument('doc-1', 'ch-1', 'user-1', {
+          title: 'Fall flyer',
+        });
+        expect(mockDocumentRepo.updateFiling).toHaveBeenCalledWith(
+          'doc-1',
+          'ch-1',
+          { title: 'Fall flyer' },
+        );
+        await service.replaceFile('doc-1', 'ch-1', 'user-1', version);
+        expect(mockDocumentRepo.replaceFile).toHaveBeenCalled();
+        await service.delete('doc-1', 'ch-1', 'user-1');
+        expect(mockDocumentRepo.delete).toHaveBeenCalledWith('doc-1', 'ch-1');
+      });
+
+      // The move adds a file to the folder it enters, so it takes what
+      // adding there takes; otherwise Can edit in one folder would file
+      // into every folder its holder sees.
+      it("moves someone else's file only into a folder they can also add to", async () => {
+        await expect(
+          service.moveDocuments(['doc-1'], 'ch-1', 'user-1', 'Open'),
+        ).rejects.toThrow("You can't file into that folder");
+        await expect(
+          service.moveDocuments(['doc-1'], 'ch-1', 'user-1', null),
+        ).rejects.toBeInstanceOf(ForbiddenException);
+        await expect(
+          service.moveDocuments(['doc-1'], 'ch-1', 'user-1', 'Formal'),
+        ).rejects.toBeInstanceOf(ForbiddenException);
+        expect(mockDocumentRepo.moveMany).not.toHaveBeenCalled();
+
+        folders = [rush, { ...open, can_edit: ['role:rush-chair'] }];
+        await service.moveDocuments(['doc-1'], 'ch-1', 'user-1', 'Open');
+        expect(mockDocumentRepo.moveMany).toHaveBeenCalledWith(
+          ['doc-1'],
+          'ch-1',
+          'Open',
+        );
+      });
+
+      it('still moves their own upload anywhere they see, as before', async () => {
+        mockDocumentRepo.findByIds.mockResolvedValue([
+          { ...theirs, uploaded_by: 'user-1' },
+        ]);
+        await service.moveDocuments(['doc-1'], 'ch-1', 'user-1', 'Open');
+        expect(mockDocumentRepo.moveMany).toHaveBeenCalled();
+      });
+
+      it('pins nothing and changes no list or folder: those are Can manage', async () => {
+        const refused = [
+          () => service.setDocumentPinned('doc-1', 'ch-1', 'user-1', true),
+          () => service.setDocumentAccess('doc-1', 'ch-1', 'user-1', null),
+          () => service.setFolderPinned('folder-rush', 'ch-1', 'user-1', true),
+          () =>
+            service.updateFolder('folder-rush', 'ch-1', 'user-1', {
+              name: 'Recruitment',
+            }),
+          () => service.deleteFolder('folder-rush', 'ch-1', 'user-1'),
+          () =>
+            service.setFolderAccess('folder-rush', 'ch-1', 'user-1', {
+              who_can_see: null,
+              can_edit: [],
+              can_manage: ['role:rush-chair'],
+            }),
+        ];
+        for (const write of refused) {
+          await expect(write()).rejects.toBeInstanceOf(ForbiddenException);
+        }
+        expect(mockFolderRepo.setAccess).not.toHaveBeenCalled();
+      });
+
+      describe('a folder inside the folder', () => {
+        const inside = (name: string, id = 'folder-rush', list?: string[]) =>
+          service.createFolder('ch-1', name, 7, 'user-1', list, id);
+
+        it("is named under it and starts with its three lists, at the end of the chapter's order", async () => {
+          folders = [
+            {
+              ...rush,
+              who_can_see: ['role:rush-chair', 'role:vp'],
+              sort_order: 3,
+            },
+          ];
+          mockRbac.getChannelAccessHolder.mockResolvedValue(
+            holder(['role:rush-chair']),
+          );
+          const made = await inside(' Flyers ');
+          // The database names it under the parent and copies the parent's
+          // lists under its lock (`create_document_folder_inside`); the 7
+          // they sent is dropped, since the order is chapter_docs:manage's.
+          expect(mockFolderRepo.createInside).toHaveBeenCalledWith(
+            'folder-rush',
+            'ch-1',
+            'Flyers',
+            null,
+            100,
+          );
+          expect(mockFolderRepo.create).not.toHaveBeenCalled();
+          expect(made).toMatchObject({ my_level: 'edit', my_can_add: true });
+        });
+
+        it('is refused in a folder they only view, a Drive folder, with a list of its own, or past the name limit', async () => {
+          await expect(inside('Flyers', 'folder-open')).rejects.toBeInstanceOf(
+            ForbiddenException,
+          );
+          await expect(
+            inside('Flyers', 'folder-rush', ['role:vp']),
+          ).rejects.toBeInstanceOf(BadRequestException);
+          await expect(inside('x'.repeat(94))).rejects.toThrow(
+            'That name is too long',
+          );
+          folders = [{ ...rush, drive_folder_id: 'drive-1' }];
+          await expect(inside('Flyers')).rejects.toBeInstanceOf(
+            ConflictException,
+          );
+          expect(mockFolderRepo.createInside).not.toHaveBeenCalled();
+        });
+
+        it('answers what the database found when the parent moved under it: gone, renamed past the limit, or the name taken', async () => {
+          mockFolderRepo.createInside.mockResolvedValueOnce({
+            status: 'missing',
+          });
+          await expect(inside('Flyers')).rejects.toBeInstanceOf(
+            NotFoundException,
+          );
+          mockFolderRepo.createInside.mockResolvedValueOnce({
+            status: 'too_long',
+            parent_name: 'Recruitment and rush',
+          });
+          await expect(inside('Flyers')).rejects.toThrow(
+            'That name is too long inside "Recruitment and rush"',
+          );
+          mockFolderRepo.createInside.mockRejectedValueOnce(
+            Object.assign(new Error('dup'), { code: '23505' }),
+          );
+          await expect(inside('Flyers')).rejects.toBeInstanceOf(
+            ConflictException,
+          );
+        });
+
+        it("answers 404 for a folder they can't see", async () => {
+          folders = [{ ...rush, who_can_see: ['tier:exec'] }];
+          await expect(inside('Flyers')).rejects.toBeInstanceOf(
+            NotFoundException,
+          );
+        });
+      });
+    });
+
+    describe('Can manage', () => {
+      beforeEach(manager);
+
+      it('pins the folder and a file in it', async () => {
+        await expect(
+          service.setFolderPinned('folder-rush', 'ch-1', 'user-1', true),
+        ).resolves.toMatchObject({ my_level: 'manage' });
+        expect(mockFolderRepo.setPinnedAt).toHaveBeenCalled();
+        await service.setDocumentPinned('doc-1', 'ch-1', 'user-1', true);
+        expect(mockDocumentRepo.setPinnedAt).toHaveBeenCalled();
+      });
+
+      it("sets who sees someone else's file there", async () => {
+        await service.setDocumentAccess('doc-1', 'ch-1', 'user-1', null);
+        expect(mockDocumentRepo.setWhoCanSee).toHaveBeenCalledWith(
+          'doc-1',
+          'ch-1',
+          null,
+        );
+      });
+
+      it('renames and deletes the folder, but leaves the chapter order to chapter_docs:manage', async () => {
+        await service.updateFolder('folder-rush', 'ch-1', 'user-1', {
+          name: 'Recruitment',
+        });
+        expect(mockFolderRepo.rename).toHaveBeenCalledWith(
+          'folder-rush',
+          'ch-1',
+          'Recruitment',
+        );
+        await expect(
+          service.updateFolder('folder-rush', 'ch-1', 'user-1', {
+            sort_order: 0,
+          }),
+        ).rejects.toThrow('reorder folders');
+        expect(mockFolderRepo.update).not.toHaveBeenCalled();
+        await service.deleteFolder('folder-rush', 'ch-1', 'user-1');
+        expect(mockFolderRepo.deleteMovingDocuments).toHaveBeenCalledWith(
+          'folder-rush',
+          'ch-1',
+        );
+      });
+
+      it('manages nothing in a folder that only lets them view', async () => {
+        await expect(
+          service.setFolderPinned('folder-open', 'ch-1', 'user-1', true),
+        ).rejects.toBeInstanceOf(ForbiddenException);
+      });
+    });
+
+    // Until #6449 `chapter_docs:manage` alone could not upload. It is Can
+    // manage wherever its holder sees now, and Can manage adds.
+    it('lets chapter_docs:manage add to a folder the chapter has, and nowhere else without upload', async () => {
+      callerHolds(MANAGES);
+      await service.confirmUpload(upload('Open'));
+      expect(mockDocumentRepo.create).toHaveBeenCalledTimes(1);
+      await expect(service.confirmUpload(upload(null))).rejects.toBeInstanceOf(
+        ForbiddenException,
+      );
+      await expect(
+        service.confirmUpload(upload('Formal')),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+    });
+
+    // The picker was open to either permission before #6449, and a manager
+    // sets a new top-level folder's list, or a Drive connection's, in a
+    // chapter with no folder they can add to.
+    it('still offers the list picker to chapter_docs:manage alone, with no folder in sight', async () => {
+      folders = [];
+      mockRbac.getRankContext.mockResolvedValue({
+        reach: {
+          rank: 1,
+          wildcard: false,
+          permissions: new Set(),
+          memberId: 'm',
+        },
+        tiers: [],
+        roles: [],
+        positions: new Map(),
+      });
+      callerHolds(MANAGES);
+      await expect(
+        service.accessOptions('ch-1', 'user-1'),
+      ).resolves.toMatchObject({ options: [] });
+      plainMember();
+      await expect(
+        service.accessOptions('ch-1', 'user-1'),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+    });
+
+    // Storing a new file is an upload. The routes' permission held this
+    // until #6449; the service holds it alone now.
+    it('gives an uploader who has lost chapter_docs:upload no new version of their own file', async () => {
+      plainMember();
+      mockDocumentRepo.findById.mockResolvedValue({
+        ...theirs,
+        uploaded_by: 'user-1',
+      });
+      await expect(
+        service.requestVersionUploadUrl('doc-1', 'ch-1', 'user-1', ticket),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      await expect(
+        service.replaceFile('doc-1', 'ch-1', 'user-1', version),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(mockDocumentRepo.replaceFile).not.toHaveBeenCalled();
+
+      callerHolds(UPLOADS);
+      await service.replaceFile('doc-1', 'ch-1', 'user-1', version);
+      expect(mockDocumentRepo.replaceFile).toHaveBeenCalled();
+    });
+
+    // The top level has no folder to hold a level in. With the routes'
+    // permissions gone, this is all that keeps a member who edits or manages
+    // one folder from changing a file that sits outside every folder.
+    it("leaves someone else's top-level file to chapter_docs:manage, whatever level the caller holds elsewhere", async () => {
+      const loose = { ...theirs, folder: null };
+      mockDocumentRepo.findById.mockResolvedValue(loose);
+      mockDocumentRepo.findByIds.mockResolvedValue([loose]);
+      const writes = [
+        () => service.updateDocument('doc-1', 'ch-1', 'user-1', { title: 'X' }),
+        () => service.moveDocuments(['doc-1'], 'ch-1', 'user-1', 'Rush'),
+        () => service.delete('doc-1', 'ch-1', 'user-1'),
+        () => service.replaceFile('doc-1', 'ch-1', 'user-1', version),
+        () => service.setDocumentAccess('doc-1', 'ch-1', 'user-1', null),
+        () => service.setDocumentPinned('doc-1', 'ch-1', 'user-1', true),
+      ];
+      for (const who of [editor, manager]) {
+        who();
+        for (const write of writes) {
+          await expect(write()).rejects.toBeInstanceOf(ForbiddenException);
+        }
+      }
+      for (const write of [
+        mockDocumentRepo.updateFiling,
+        mockDocumentRepo.moveMany,
+        mockDocumentRepo.delete,
+        mockDocumentRepo.replaceFile,
+        mockDocumentRepo.setWhoCanSee,
+        mockDocumentRepo.setPinnedAt,
+      ]) {
+        expect(write).not.toHaveBeenCalled();
+      }
+
+      callerHolds(MANAGES);
+      await service.setDocumentPinned('doc-1', 'ch-1', 'user-1', true);
+      expect(mockDocumentRepo.setPinnedAt).toHaveBeenCalled();
+    });
+
+    it('lets chapter_docs:upload make a folder inside one they see, and nothing they only see change it', async () => {
+      callerHolds(UPLOADS);
+      await expect(
+        service.createFolder(
+          'ch-1',
+          'Flyers',
+          undefined,
+          'user-1',
+          undefined,
+          'folder-rush',
+        ),
+      ).resolves.toMatchObject({ name: 'Rush / Flyers', my_level: 'view' });
+      await expect(
+        service.updateFolder('folder-rush', 'ch-1', 'user-1', { name: 'X' }),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+    });
+
+    // The batch answers 201 with a refusal for each file, so it is checked
+    // by what it files.
+    it('files nothing from a batch for a member who may not add to its folders, and asks each folder once', async () => {
+      plainMember();
+      const results = await service.confirmUploads([
+        upload('Rush'),
+        { ...upload('Rush'), storage_path: PATH.replace('flyer', 'flyer-2') },
+        { ...upload(null), storage_path: PATH.replace('flyer', 'flyer-3') },
+      ]);
+      expect(results.map((result) => result.error)).toEqual([
+        "You can't file into that folder",
+        "You can't file into that folder",
+        'Only someone who can upload files can add one at the top level or to a new folder',
+      ]);
+      expect(mockDocumentRepo.create).not.toHaveBeenCalled();
+      // One read of what they hold, and one of Rush, for the three files.
+      expect(mockRbac.getEffectivePermissions).toHaveBeenCalledTimes(1);
+      expect(
+        mockFolderRepo.findByName.mock.calls.filter(
+          ([, name]) => name === 'Rush',
+        ),
+      ).toHaveLength(1);
+
+      editor();
+      const filed = await service.confirmUploads([upload('Rush')]);
+      expect(filed[0].document).toMatchObject({ folder: 'Rush' });
+    });
+
+    it('counts a name inside a folder in characters, as the routes and the database do', async () => {
+      editor();
+      const emoji = '🏛'.repeat(50);
+      folders = [{ ...rush, name: emoji }];
+      // 50 + 3 + 6 = 59 characters, though 109 UTF-16 units.
+      await service.createFolder(
+        'ch-1',
+        'Flyers',
+        undefined,
+        'user-1',
+        undefined,
+        'folder-rush',
+      );
+      expect(mockFolderRepo.createInside).toHaveBeenCalled();
+      await expect(
+        service.createFolder(
+          'ch-1',
+          'x'.repeat(48),
+          undefined,
+          'user-1',
+          undefined,
+          'folder-rush',
+        ),
+      ).rejects.toThrow('That name is too long');
+    });
+
+    // #5949-style holes close the same way: a folder is never wider than
+    // the one it is drawn in.
+    describe('a folder made by filing into a name the chapter does not have', () => {
+      beforeEach(() => callerHolds(UPLOADS));
+
+      it('starts with the lists of the folder it is named under, the nearest one', async () => {
+        const limited = {
+          ...rush,
+          who_can_see: ['role:rush-chair', 'role:vp', 'tier:exec'],
+          sort_order: 6,
+        };
+        const deeper = {
+          ...open,
+          id: 'folder-2025',
+          name: 'Rush / 2025',
+          can_edit: ['role:vp'],
+        };
+        folders = [limited, deeper, open];
+        mockRbac.getChannelAccessHolder.mockResolvedValue(
+          holder(['tier:exec']),
+        );
+        await service.confirmUpload(upload('Rush / 2025 / Bids'));
+        expect(mockFolderRepo.create).toHaveBeenCalledWith({
+          chapter_id: 'ch-1',
+          name: 'Rush / 2025 / Bids',
+          sort_order: 7,
+          who_can_see: null,
+          can_edit: ['role:vp'],
+          can_manage: [],
+        });
+
+        mockFolderRepo.create.mockClear();
+        await service.confirmUpload(upload('Rush / Bids'));
+        expect(mockFolderRepo.create).toHaveBeenCalledWith(
+          expect.objectContaining({
+            name: 'Rush / Bids',
+            who_can_see: limited.who_can_see,
+            can_edit: limited.can_edit,
+            can_manage: limited.can_manage,
+          }),
+        );
+      });
+
+      it('is open, with no levels, when it is named under no folder', async () => {
+        await service.confirmUpload(upload('Rush Week'));
+        expect(mockFolderRepo.create).toHaveBeenCalledWith({
+          chapter_id: 'ch-1',
+          name: 'Rush Week',
+          sort_order: 1,
+        });
+      });
+    });
+
+    describe("saving a folder's lists", () => {
+      const tiers = [
+        { id: 'president', position: 0 },
+        { id: 'exec', position: 1 },
+        { id: 'chairs', position: 2 },
+      ];
+      const roles = [
+        { id: 'president', tier_id: 'president', permissions: ['*'] },
+        { id: 'vp', tier_id: 'exec', permissions: [] },
+        { id: 'treasurer', tier_id: 'exec', permissions: [] },
+        { id: 'rush-chair', tier_id: 'chairs', permissions: [] },
+      ];
+      const rankedAt = (rank: number, wildcard = false) =>
+        mockRbac.getRankContext.mockResolvedValue({
+          reach: { rank, wildcard, permissions: new Set(), memberId: 'm-1' },
+          tiers,
+          roles,
+          positions: new Map(tiers.map((tier) => [tier.id, tier.position])),
+        });
+      const save = (
+        asked: {
+          who_can_see: string[] | null;
+          can_edit: string[];
+          can_manage: string[];
+          inside?: boolean;
+        },
+        id = 'folder-rush',
+      ) => service.setFolderAccess(id, 'ch-1', 'user-1', asked);
+
+      beforeEach(() => {
+        manager();
+        rankedAt(1);
+        mockFolderRepo.setAccess.mockImplementation(
+          async (_id, _chapter, _expected, next) => ({
+            status: 'saved',
+            folder: { ...rush, ...next },
+            inside_changed: 2,
+            inside_kept: 1,
+          }),
+        );
+      });
+
+      it('stores them settled, over the lists it read, and answers how the folders inside went', async () => {
+        // Inside Rush: one they see, and one hidden from them. A name that
+        // only starts the same is not inside it.
+        folders = [
+          rush,
+          open,
+          { ...rush, id: 'folder-flyers', name: 'Rush / Flyers' },
+          {
+            ...rush,
+            id: 'folder-hidden',
+            name: 'Rush / Exec only',
+            who_can_see: ['tier:president'],
+          },
+          { ...rush, id: 'folder-week', name: 'Rush Week' },
+        ];
+        const saved = await save({
+          who_can_see: ['role:rush-chair'],
+          can_edit: ['ROLE:RUSH-CHAIR', 'role:treasurer'],
+          can_manage: ['role:vp', 'role:treasurer'],
+          inside: true,
+        });
+        const next = {
+          // Everyone given a level, and the caller's tier and the one above.
+          who_can_see: [
+            'role:rush-chair',
+            'role:treasurer',
+            'role:vp',
+            'tier:exec',
+            'tier:president',
+          ],
+          can_edit: ['role:rush-chair'],
+          can_manage: ['role:treasurer', 'role:vp'],
+        };
+        expect(mockAccessLists.normalize).toHaveBeenCalledWith('ch-1', {
+          who_can_see: next.who_can_see,
+        });
+        expect(mockFolderRepo.setAccess).toHaveBeenCalledWith(
+          'folder-rush',
+          'ch-1',
+          rush,
+          next,
+          ['folder-flyers'],
+        );
+        expect(saved).toEqual({
+          folder: { ...rush, ...next, my_level: 'manage', my_can_add: true },
+          folders_inside_changed: 2,
+          folders_inside_kept: 1,
+        });
+      });
+
+      // A folder hidden from the caller is neither rewritten nor counted:
+      // the database lands the save only on the folders named to it.
+      it('names only the folders inside that the caller sees, even for chapter_docs:manage', async () => {
+        callerHolds(MANAGES, ['tier:exec']);
+        folders = [
+          rush,
+          {
+            ...rush,
+            id: 'folder-hidden',
+            name: 'Rush / Exec only',
+            who_can_see: ['tier:president'],
+          },
+          {
+            ...rush,
+            id: 'folder-series',
+            name: 'Rush / Weekly',
+            // A repeating meeting's folder none of whose minutes they read.
+            minutes_series_key: 'series-1',
+          },
+        ];
+        await save({
+          who_can_see: null,
+          can_edit: [],
+          can_manage: ['role:vp'],
+          inside: true,
+        });
+        expect(mockFolderRepo.setAccess).toHaveBeenCalledWith(
+          'folder-rush',
+          'ch-1',
+          rush,
+          expect.anything(),
+          [],
+        );
+      });
+
+      it('saves that folder alone unless asked for those inside', async () => {
+        await save({
+          who_can_see: null,
+          can_edit: [],
+          can_manage: ['role:vp'],
+        });
+        expect(mockFolderRepo.setAccess).toHaveBeenCalledWith(
+          'folder-rush',
+          'ch-1',
+          rush,
+          { who_can_see: null, can_edit: [], can_manage: ['role:vp'] },
+          [],
+        );
+      });
+
+      it('checks the levels on an open folder too, and skips the check when nothing is named', async () => {
+        await save({
+          who_can_see: null,
+          can_edit: [],
+          can_manage: ['role:vp'],
+        });
+        expect(mockAccessLists.normalize).toHaveBeenCalledWith('ch-1', {
+          who_can_see: ['role:vp'],
+        });
+        mockAccessLists.normalize.mockClear();
+        callerHolds(MANAGES);
+        await save(
+          { who_can_see: null, can_edit: [], can_manage: [] },
+          'folder-open',
+        );
+        expect(mockAccessLists.normalize).not.toHaveBeenCalled();
+      });
+
+      it('refuses an entry the chapter does not have, or a list of who sees it that names nobody', async () => {
+        mockAccessLists.normalize.mockRejectedValue(
+          new BadRequestException('Pick at least one'),
+        );
+        rankedAt(0, true);
+        await expect(
+          save({ who_can_see: [], can_edit: [], can_manage: [] }),
+        ).rejects.toThrow('Pick at least one');
+        expect(mockAccessLists.normalize).toHaveBeenCalledWith('ch-1', {
+          who_can_see: [],
+        });
+        expect(mockFolderRepo.setAccess).not.toHaveBeenCalled();
+      });
+
+      // Groups are being removed (Paul, 2026-11-30): a pledge class still
+      // sees a folder, as the legacy lists allow, but holds no level.
+      it('gives a level to tiers and roles only', async () => {
+        const group = 'group:0b6f6a52-6d0a-4b8e-9d55-4c1c5a1f2e33';
+        await expect(
+          save({
+            who_can_see: null,
+            can_edit: [group],
+            can_manage: ['role:vp'],
+          }),
+        ).rejects.toThrow('go to a tier or a role');
+        await save({
+          who_can_see: [group],
+          can_edit: [],
+          can_manage: ['role:vp'],
+        });
+        expect(mockFolderRepo.setAccess).toHaveBeenCalledTimes(1);
+      });
+
+      it('refuses to lower what a tier or role above the caller can do, and lets the President', async () => {
+        // A chair who manages the folder through their role.
+        callerHolds(['members:view'], ['role:rush-chair']);
+        folders = [
+          {
+            ...rush,
+            can_edit: ['tier:exec'],
+            can_manage: ['role:rush-chair', 'role:vp'],
+          },
+        ];
+        rankedAt(2);
+        const lowers = [
+          {
+            who_can_see: null,
+            can_edit: ['tier:exec'],
+            can_manage: ['role:rush-chair'],
+          },
+          {
+            who_can_see: null,
+            can_edit: ['tier:exec', 'role:vp'],
+            can_manage: ['role:rush-chair'],
+          },
+          {
+            who_can_see: null,
+            can_edit: [],
+            can_manage: ['role:rush-chair', 'role:vp'],
+          },
+        ];
+        for (const asked of lowers) {
+          await expect(save(asked)).rejects.toThrow(
+            "You can't lower what a tier or role that outranks you can do",
+          );
+        }
+        expect(mockFolderRepo.setAccess).not.toHaveBeenCalled();
+
+        // Raising them is fine, and so is lowering their own role.
+        await save({
+          who_can_see: null,
+          can_edit: ['role:rush-chair'],
+          can_manage: ['tier:exec', 'role:vp'],
+        });
+        expect(mockFolderRepo.setAccess).toHaveBeenCalledTimes(1);
+
+        rankedAt(0, true);
+        await save({ who_can_see: null, can_edit: [], can_manage: [] });
+        expect(mockFolderRepo.setAccess).toHaveBeenCalledTimes(2);
+      });
+
+      it('keeps every tier on a list a caller outside the tiers limits', async () => {
+        rankedAt(Number.POSITIVE_INFINITY);
+        await save({
+          who_can_see: ['role:vp'],
+          can_edit: ['role:rush-chair'],
+          can_manage: ['role:vp'],
+        });
+        expect(mockFolderRepo.setAccess).toHaveBeenCalledWith(
+          'folder-rush',
+          'ch-1',
+          rush,
+          expect.objectContaining({
+            who_can_see: [
+              'role:rush-chair',
+              'role:vp',
+              'tier:chairs',
+              'tier:exec',
+              'tier:president',
+            ],
+          }),
+          [],
+        );
+      });
+
+      it('answers 409 when the lists moved since it read them, and 404 when the folder went', async () => {
+        const asked = {
+          who_can_see: null,
+          can_edit: [],
+          can_manage: ['role:vp'],
+        };
+        mockFolderRepo.setAccess.mockResolvedValue({ status: 'stale' });
+        await expect(save(asked)).rejects.toBeInstanceOf(ConflictException);
+        mockFolderRepo.setAccess.mockResolvedValue({ status: 'missing' });
+        await expect(save(asked)).rejects.toBeInstanceOf(NotFoundException);
+      });
+
+      it("answers 404 for a folder the caller can't see, before anything else", async () => {
+        folders = [{ ...rush, who_can_see: ['tier:exec'] }];
+        callerHolds(MANAGES, ['tier:chairs']);
+        await expect(
+          save({ who_can_see: null, can_edit: [], can_manage: [] }),
+        ).rejects.toBeInstanceOf(NotFoundException);
+      });
+
+      // The legacy screens save who_can_see alone. It is written where the
+      // three lists are, over the lists read, keeping the level of every
+      // entry that stays.
+      it('sends a who-can-see save through the same write, and answers 409 when the lists moved', async () => {
+        folders = [
+          {
+            ...rush,
+            who_can_see: ['role:rush-chair', 'role:vp', 'tier:exec'],
+          },
+        ];
+        await service.updateFolder('folder-rush', 'ch-1', 'user-1', {
+          who_can_see: ['role:vp'],
+        });
+        expect(mockFolderRepo.setAccess).toHaveBeenCalledWith(
+          'folder-rush',
+          'ch-1',
+          folders[0],
+          {
+            // `checkedList` kept the caller's tier and the one above.
+            who_can_see: ['role:vp', 'tier:exec', 'tier:president'],
+            can_edit: [],
+            can_manage: ['role:vp'],
+          },
+          [],
+        );
+        mockFolderRepo.setAccess.mockResolvedValue({ status: 'stale' });
+        await expect(
+          service.updateFolder('folder-rush', 'ch-1', 'user-1', {
+            who_can_see: null,
+          }),
+        ).rejects.toBeInstanceOf(ConflictException);
+      });
+
+      // The lists are saved before the rename, so the write that can find
+      // the folder moved refuses before anything lands.
+      it('leaves the folder under its name when a save of both its name and its list answers 409', async () => {
+        mockFolderRepo.setAccess.mockResolvedValue({ status: 'stale' });
+        await expect(
+          service.updateFolder('folder-rush', 'ch-1', 'user-1', {
+            name: 'Recruitment',
+            who_can_see: null,
+          }),
+        ).rejects.toBeInstanceOf(ConflictException);
+        expect(mockFolderRepo.rename).not.toHaveBeenCalled();
+      });
+
+      // The legacy screens save who_can_see alone, and the database takes a
+      // dropped entry's level with it, so the same rank rule guards that
+      // write.
+      it('refuses a who-can-see save that would take a level from someone above the caller', async () => {
+        callerHolds(['members:view'], ['role:rush-chair']);
+        folders = [
+          {
+            ...rush,
+            who_can_see: [
+              'role:rush-chair',
+              'role:vp',
+              'tier:exec',
+              'tier:president',
+              'tier:chairs',
+            ],
+            can_edit: [],
+            can_manage: ['role:rush-chair', 'role:vp'],
+          },
+        ];
+        rankedAt(2);
+        await expect(
+          service.updateFolder('folder-rush', 'ch-1', 'user-1', {
+            who_can_see: ['role:rush-chair'],
+          }),
+        ).rejects.toThrow("You can't lower what a tier or role");
+        expect(mockFolderRepo.setAccess).not.toHaveBeenCalled();
+      });
     });
   });
 });

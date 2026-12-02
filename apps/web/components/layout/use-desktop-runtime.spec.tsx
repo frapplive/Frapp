@@ -303,6 +303,24 @@ describe("recording that the member uses the desktop app (#6491)", () => {
     });
   });
 
+  it("reports the copy's version and kind of computer once per load (#6614)", () => {
+    (window as { frappDesktop?: unknown }).frappDesktop = {
+      ...bridge,
+      version: "0.1.0",
+    };
+    vi.stubGlobal("navigator", {
+      userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Electron/38",
+    });
+    const view = renderHook(() => useDesktopRuntime());
+    view.rerender();
+    expect(state.updateSettings).toHaveBeenCalledTimes(1);
+    expect(state.updateSettings).toHaveBeenCalledWith({
+      desktop_app_version: "0.1.0",
+      desktop_app_platform: "windows",
+    });
+    vi.unstubAllGlobals();
+  });
+
   it("records the Mac on a Mac", () => {
     inApp("darwin");
     state.settings = { desktop_app_windows: true, desktop_app_mac: false };

@@ -9,6 +9,8 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import {
+  DOCUMENT_FOLDER_NAME_MAX,
+  DOCUMENT_FOLDER_PATH_SEPARATOR,
   isAllowedUploadMime,
   isModuleEnabled,
   normalizeChannelAccessList,
@@ -21,12 +23,21 @@ import {
   NO_READABLE_MINUTES,
   canSeeDocument,
   canSeeFolder,
+  entriesOutranking,
   folderListsByName,
   isDriveFolderCopy,
   isOwnUpload,
+  levelAtLeast,
+  levelOfSeer,
   listsInPlay,
+  loweredOutranking,
+  mayAddAt,
+  settledFolderAccess,
+  tiersAFolderKeeps,
   tiersAListKeeps,
+  type DocumentPermissionsHeld,
   type DocumentViewer,
+  type FolderLevel,
 } from '#domain/utils/document-access';
 import type { ChannelAccessHolder } from '#domain/utils/channel-access';
 import {
@@ -50,6 +61,8 @@ import {
   type ChapterDocument,
   type ChapterDocumentFile,
   type ChapterDocumentFolder,
+  type ChapterDocumentFolderAccess,
+  type ChapterDocumentFolderAccessResult,
   type ChapterDocumentStarTarget,
   type ChapterDocumentStars,
 } from '#domain/entities/chapter-document.entity';
@@ -59,7 +72,7 @@ import {
 } from '#domain/adapters/storage.interface';
 import { assertSafeStoragePath } from '#domain/utils/storage-path';
 import { toReportableError } from '../../infrastructure/observability/reportable-error';
-import { SystemPermissions } from '#domain/constants/permissions';
+import { SystemPermissions, WILDCARD } from '#domain/constants/permissions';
 import {
   DOCUMENTS_BUCKET,
   isObjectKeySegment,
@@ -125,6 +138,35 @@ export interface DocumentAccessOptions {
    * the caller ranks outside the tiers and may not set a list.
    */
   always: string[] | null;
+  /**
+   * The tiers a folder's lists keep when the caller saves them (#6449): as
+   * `always`, and every tier for a caller outside them. `[]` for `*`.
+   */
+  kept_tiers: string[];
+  /**
+   * The tiers and roles that outrank the caller, whose level on a folder
+   * they can't lower (#6449). `[]` for `*`.
+   */
+  outranking: string[];
+}
+
+/**
+ * A folder as every folder route returns it (#6449): with the caller's own
+ * level in it, and whether they may add a file there, which
+ * `chapter_docs:upload` also allows wherever its holder sees.
+ */
+export type LeveledFolder = ChapterDocumentFolder & {
+  my_level: FolderLevel;
+  my_can_add: boolean;
+};
+
+/** What saving a folder's lists answers (`PUT /documents/folders/:id/access`). */
+export interface FolderAccessSaved {
+  folder: LeveledFolder;
+  /** Folders inside it that held the same lists and took the new ones. */
+  folders_inside_changed: number;
+  /** Folders inside it that had lists of their own and kept them. */
+  folders_inside_kept: number;
 }
 
 /**
@@ -148,6 +190,8 @@ const MINUTES_ARE_THE_MEETINGS =
 const NOT_FOUND_FOLDER = 'Folder not found';
 const SYNCED_FOLDER_IS_DRIVES =
   'This folder comes from Google Drive. Rename or delete it in Drive, and Documents follows.';
+const NOT_THIS_FOLDERS_MANAGER =
+  'Only someone who can manage this folder can do that';
 
 @Injectable()
 export class ChapterDocumentService {
@@ -384,16 +428,352 @@ export class ChapterDocumentService {
     return (await this.visibleTo(chapterId, userId, inside)).length > 0;
   }
 
-  /** What the caller's who-can-see picker offers, and the tiers it keeps. */
+  // ---------------------------------------------------------------------------
+  // Folder levels (#6449; `document-access.ts` decides). Seeing is settled
+  // above and never here: a level says what someone who sees a folder may do.
+  // ---------------------------------------------------------------------------
+
+  /** The caller's two chapter-wide Documents permissions; `*` holds both. */
+  private async held(
+    chapterId: string,
+    userId: string,
+  ): Promise<DocumentPermissionsHeld> {
+    const permissions = new Set(
+      await this.rbac.getEffectivePermissions(chapterId, userId),
+    );
+    const all = permissions.has(WILDCARD);
+    return {
+      upload: all || permissions.has(SystemPermissions.CHAPTER_DOCS_UPLOAD),
+      manage: all || permissions.has(SystemPermissions.CHAPTER_DOCS_MANAGE),
+    };
+  }
+
+  /** The member's level in `folder`, or `null` when they don't see it. */
+  private async levelIn(
+    folder: ChapterDocumentFolder,
+    chapterId: string,
+    userId: string,
+    held: DocumentPermissionsHeld,
+    /** The caller already proved the member sees it (`visibleFolder`). */
+    seen = false,
+  ): Promise<FolderLevel | null> {
+    if (!seen && !(await this.seesFolder(folder, chapterId, userId))) {
+      return null;
+    }
+    if (held.manage) return 'manage';
+    if (folder.can_edit.length === 0 && folder.can_manage.length === 0) {
+      return 'view';
+    }
+    // Levels name tiers and roles only, so the holder needs no groups.
+    const { holder } = await this.viewerFor(chapterId, userId, false);
+    return levelOfSeer(folder, holder, held);
+  }
+
+  /** `folder` with the caller's level in it, for a route's answer. */
+  private async leveled(
+    folder: ChapterDocumentFolder,
+    chapterId: string,
+    userId: string,
+    held: DocumentPermissionsHeld,
+    /** Its lists are the ones the caller was just shown to see it by. */
+    seen = false,
+  ): Promise<LeveledFolder> {
+    // Someone who just saved themselves off a folder's lists reads as Can
+    // view on the answer, and no folder at all on the next read.
+    const level =
+      (await this.levelIn(folder, chapterId, userId, held, seen)) ?? 'view';
+    return { ...folder, my_level: level, my_can_add: mayAddAt(level, held) };
+  }
+
+  /** The folder with the caller's level, when it is at least `least`. */
+  private async folderAtLevel(
+    id: string,
+    chapterId: string,
+    userId: string,
+    least: FolderLevel,
+  ): Promise<{ folder: ChapterDocumentFolder; held: DocumentPermissionsHeld }> {
+    const folder = await this.visibleFolder(id, chapterId, userId);
+    const held = await this.held(chapterId, userId);
+    if (
+      !levelAtLeast(
+        await this.levelIn(folder, chapterId, userId, held, true),
+        least,
+      )
+    ) {
+      throw new ForbiddenException(NOT_THIS_FOLDERS_MANAGER);
+    }
+    return { folder, held };
+  }
+
+  /**
+   * The caller's level over each of `documents`, all of which they see: the
+   * level they hold in its folder. A file at the top level has no folder to
+   * hold a level in, so only `chapter_docs:manage` reaches past Can view
+   * there, as it does for an uploader's own file in a folder they can't see.
+   */
+  private async levelsOver(
+    documents: readonly ChapterDocument[],
+    chapterId: string,
+    userId: string,
+    held: DocumentPermissionsHeld,
+  ): Promise<(document: ChapterDocument) => FolderLevel> {
+    if (held.manage) return () => 'manage';
+    const names = new Set(
+      documents.flatMap((doc) => (doc.folder !== null ? [doc.folder] : [])),
+    );
+    // One read for the folders in play, and one holder for all of them.
+    const [only] = names;
+    const folders =
+      names.size === 0
+        ? []
+        : names.size === 1
+          ? [await this.folderRepo.findByName(chapterId, only)]
+          : (await this.folderRepo.findByChapter(chapterId)).filter((folder) =>
+              names.has(folder.name),
+            );
+    // Only a folder that gives a level can raise anyone past Can view.
+    const giving = folders.filter(
+      (folder): folder is ChapterDocumentFolder =>
+        folder !== null &&
+        folder.can_edit.length + folder.can_manage.length > 0,
+    );
+    if (giving.length === 0) return () => 'view';
+    // The documents are ones the caller sees, so a repeating meeting's
+    // folder among these is one they see something in (`seesFolder`'s second
+    // half); the folder's own list is all that is left to ask.
+    const viewer = await this.viewerFor(
+      chapterId,
+      userId,
+      listsInPlay(giving.map((folder) => folder.who_can_see)).groups,
+    );
+    const levels = new Map<string, FolderLevel>(
+      giving.map((folder) => [
+        folder.name,
+        canSeeFolder(folder, viewer)
+          ? levelOfSeer(folder, viewer.holder, held)
+          : 'view',
+      ]),
+    );
+    return (document) =>
+      (document.folder !== null && levels.get(document.folder)) || 'view';
+  }
+
+  /**
+   * Whether the caller may add a file anywhere: `chapter_docs:upload`, or
+   * Can edit in some folder. A signed upload link is minted before its file
+   * has a folder, so this is all minting one can ask; filing it asks the
+   * folder (`assertMayAddTo`).
+   */
+  private async mayAddSomewhere(
+    chapterId: string,
+    userId: string,
+    held?: DocumentPermissionsHeld,
+  ): Promise<boolean> {
+    if ((held ?? (await this.held(chapterId, userId))).upload) return true;
+    return (await this.listFolders(chapterId, userId)).some(
+      (folder) => folder.my_can_add,
+    );
+  }
+
+  /**
+   * What adding a file to `folder` takes: `chapter_docs:upload` (which adds
+   * wherever its holder sees, the top level and a folder not made yet
+   * included; `checkedFiling` asks the seeing), or Can edit in a folder the
+   * chapter has.
+   */
+  private async assertMayAddTo(
+    chapterId: string,
+    userId: string,
+    folder: string | null,
+    held: DocumentPermissionsHeld,
+    /** One batch's answers by folder, so 25 files into one folder ask once. */
+    asked?: Map<string | null, Promise<void>>,
+  ): Promise<void> {
+    if (held.upload) return;
+    if (asked) {
+      const known =
+        asked.get(folder) ??
+        this.assertMayAddTo(chapterId, userId, folder, held);
+      asked.set(folder, known);
+      return known;
+    }
+    const existing =
+      folder !== null
+        ? await this.folderRepo.findByName(chapterId, folder)
+        : null;
+    if (!existing) {
+      throw new ForbiddenException(
+        'Only someone who can upload files can add one at the top level or to a new folder',
+      );
+    }
+    if (
+      !levelAtLeast(
+        await this.levelIn(existing, chapterId, userId, held),
+        'edit',
+      )
+    ) {
+      throw new ForbiddenException("You can't file into that folder");
+    }
+  }
+
+  /**
+   * `assertMayAddTo` for another service that files a document (a Google
+   * Drive file added by its link): the same rule as an upload's.
+   */
+  async assertMayAdd(
+    chapterId: string,
+    userId: string,
+    folder: string | null,
+  ): Promise<void> {
+    await this.assertMayAddTo(
+      chapterId,
+      userId,
+      folder,
+      await this.held(chapterId, userId),
+    );
+  }
+
+  /**
+   * Refuses lists that take Can edit or Can manage from a tier or role that
+   * outranks the caller, or move one down a level (`loweredOutranking`).
+   */
+  private assertLowersNoOneAbove(
+    context: Awaited<ReturnType<RbacService['getRankContext']>>,
+    before: Pick<ChapterDocumentFolderAccess, 'can_edit' | 'can_manage'>,
+    after: Pick<ChapterDocumentFolderAccess, 'can_edit' | 'can_manage'>,
+  ): void {
+    const lowered = loweredOutranking(
+      before,
+      after,
+      entriesOutranking(
+        context.reach,
+        context.tiers,
+        context.roles,
+        context.positions,
+      ),
+    );
+    if (lowered.length > 0) {
+      throw new ForbiddenException(
+        "You can't lower what a tier or role that outranks you can do in this folder",
+      );
+    }
+  }
+
+  /**
+   * What the caller's who-can-see picker offers, and the tiers it keeps, for
+   * anyone who sets a list: an uploader (a file's list is theirs), whoever
+   * edits or manages a folder, and `chapter_docs:manage` wherever it is held.
+   */
   async accessOptions(
     chapterId: string,
     userId: string,
   ): Promise<DocumentAccessOptions> {
+    // `chapter_docs:manage` alone reads it too, as it did when the route
+    // asked for either permission: it sets a new top-level folder's list and
+    // a Drive connection's with no folder in sight.
+    const held = await this.held(chapterId, userId);
+    if (
+      !held.manage &&
+      !(await this.mayAddSomewhere(chapterId, userId, held))
+    ) {
+      throw new ForbiddenException(
+        "You can't set who sees a file until you can add one",
+      );
+    }
     const [options, context] = await Promise.all([
       this.accessLists.listOptions(chapterId),
       this.rbac.getRankContext(chapterId, userId),
     ]);
-    return { options, always: tiersAListKeeps(context.reach, context.tiers) };
+    return {
+      options,
+      always: tiersAListKeeps(context.reach, context.tiers),
+      kept_tiers: tiersAFolderKeeps(context.reach, context.tiers),
+      outranking: entriesOutranking(
+        context.reach,
+        context.tiers,
+        context.roles,
+        context.positions,
+      ),
+    };
+  }
+
+  /**
+   * Saves who can see, edit and manage a folder
+   * (`PUT /documents/folders/:id/access`), for someone who can manage it.
+   *
+   * - An entry holds one level, and on a limited folder everyone given a
+   *   level is on the list of who sees it (`settledFolderAccess`).
+   * - The lists keep the caller's tier and every tier above (every tier, for
+   *   a caller outside them), and never lower what a tier or role that
+   *   outranks the caller can do here.
+   * - Can edit and Can manage go to tiers and roles only: groups are being
+   *   removed (Paul, 2026-11-30), so nothing new reads one.
+   * - With `inside`, the folders inside it that the caller sees and that
+   *   held the same lists take the new ones; one given lists of its own
+   *   keeps them, and is counted. One hidden from the caller (a repeating
+   *   meeting's folder none of whose minutes they may read) is neither.
+   *
+   * The write is one transaction that lands only on the lists read here
+   * (`set_document_folder_access`): what the caller may save was decided
+   * from them, so a save over lists that moved meanwhile is a 409.
+   */
+  async setFolderAccess(
+    id: string,
+    chapterId: string,
+    userId: string,
+    asked: ChapterDocumentFolderAccess & { inside?: boolean },
+  ): Promise<FolderAccessSaved> {
+    const { folder, held } = await this.folderAtLevel(
+      id,
+      chapterId,
+      userId,
+      'manage',
+    );
+    const lower = (list: readonly string[]) =>
+      list.map((entry) => entry.toLowerCase());
+    const levels = [...lower(asked.can_edit), ...lower(asked.can_manage)];
+    if (levels.some((entry) => entry.startsWith('group:'))) {
+      throw new BadRequestException(
+        'Can edit and Can manage go to a tier or a role',
+      );
+    }
+    const context = await this.rbac.getRankContext(chapterId, userId);
+    const next = settledFolderAccess(
+      {
+        who_can_see: asked.who_can_see && lower(asked.who_can_see),
+        can_edit: lower(asked.can_edit),
+        can_manage: lower(asked.can_manage),
+      },
+      tiersAFolderKeeps(context.reach, context.tiers),
+    );
+    // Every entry is checked as a channel's is: this chapter's, and no class
+    // year or major. An empty list of who sees it is refused there too.
+    const named = next.who_can_see ?? [...next.can_edit, ...next.can_manage];
+    if (next.who_can_see !== null || named.length > 0) {
+      await this.accessLists.normalize(chapterId, { who_can_see: named });
+    }
+    this.assertLowersNoOneAbove(context, folder, next);
+
+    const inside =
+      asked.inside === true
+        ? (await this.listFolders(chapterId, userId))
+            .filter(
+              (other) =>
+                other.id !== folder.id &&
+                other.name.startsWith(
+                  `${folder.name}${DOCUMENT_FOLDER_PATH_SEPARATOR}`,
+                ),
+            )
+            .map((other) => other.id)
+        : [];
+    const saved = this.savedFolder(
+      await this.folderRepo.setAccess(id, chapterId, folder, next, inside),
+    );
+    return {
+      folder: await this.leveled(saved.folder, chapterId, userId, held),
+      folders_inside_changed: saved.inside_changed,
+      folders_inside_kept: saved.inside_kept,
+    };
   }
 
   /**
@@ -424,7 +804,7 @@ export class ChapterDocumentService {
 
   /**
    * Sets who can see one file (`PUT /documents/:id/access`): its uploader, or
-   * a member with `chapter_docs:manage`, among those who see it.
+   * someone who can manage its folder, among those who see it.
    */
   async setDocumentAccess(
     id: string,
@@ -441,10 +821,11 @@ export class ChapterDocumentService {
         "Minutes are seen by who their meeting invites. Change who's invited on the event.",
       );
     }
-    await this.assertUploaderOrManager(
+    await this.assertOwnOrLevel(
       [document],
       chapterId,
       userId,
+      'manage',
       'change who sees it',
     );
     const list = (await this.checkedList(chapterId, userId, whoCanSee)) ?? null;
@@ -471,7 +852,7 @@ export class ChapterDocumentService {
       throw new BadRequestException('Send a new title or folder');
     }
     const document = await this.visibleDocument(id, chapterId, userId);
-    await this.assertMayRefile([document], chapterId, userId);
+    const mover = await this.assertMayRefile([document], chapterId, userId);
 
     const patch: { title?: string; folder?: string | null } = {};
     if (change.title !== undefined) {
@@ -499,7 +880,7 @@ export class ChapterDocumentService {
     if (change.folder !== undefined) {
       const folder = normalizeFolderName(change.folder);
       if (folder !== document.folder) {
-        await this.checkedMove([document], chapterId, userId, folder);
+        await this.checkedMove([document], chapterId, userId, folder, mover);
         patch.folder = folder;
       }
     }
@@ -531,9 +912,9 @@ export class ChapterDocumentService {
     if (documents.length !== unique.length) {
       throw new NotFoundException(NOT_FOUND_DOCUMENT);
     }
-    await this.assertMayRefile(documents, chapterId, userId);
+    const mover = await this.assertMayRefile(documents, chapterId, userId);
     const target = normalizeFolderName(folder);
-    await this.checkedMove(documents, chapterId, userId, target);
+    await this.checkedMove(documents, chapterId, userId, target, mover);
     return this.documentRepo.moveMany(unique, chapterId, target);
   }
 
@@ -542,7 +923,10 @@ export class ChapterDocumentService {
    * - Seeing each folder they leave. An uploader sees their own file even in
    *   a folder whose list they were later left off, and taking it out would
    *   open it to more people than that list.
-   * - What filing an upload into `target` takes (`checkedFiling`).
+   * - Seeing `target` (`checkedFiling`).
+   * - For someone moving a file only because they can edit its folder (not
+   *   its uploader, and without `chapter_docs:manage`): what adding a file
+   *   to `target` takes (`assertMayAddTo`), since the move adds one there.
    * - For a folder the chapter doesn't have yet, leave to make one: upload or
    *   manage, as an upload or `POST /documents/folders` needs. Someone who
    *   uploaded a file and has since lost upload keeps refiling it among the
@@ -553,6 +937,7 @@ export class ChapterDocumentService {
     chapterId: string,
     userId: string,
     target: string | null,
+    mover: { held: DocumentPermissionsHeld; ownsAll: boolean },
   ): Promise<void> {
     const leaving = new Set(
       documents
@@ -568,13 +953,14 @@ export class ChapterDocumentService {
       }
     }
     await this.checkedFiling(chapterId, userId, target, undefined);
+    if (!mover.ownsAll && !mover.held.manage) {
+      await this.assertMayAddTo(chapterId, userId, target, mover.held);
+    }
     if (target === null) return;
     if (
       !(await this.folderRepo.findByName(chapterId, target)) &&
-      !(await this.rbac.memberHasAnyPermission(chapterId, userId, [
-        SystemPermissions.CHAPTER_DOCS_UPLOAD,
-        SystemPermissions.CHAPTER_DOCS_MANAGE,
-      ]))
+      !mover.held.upload &&
+      !mover.held.manage
     ) {
       throw new ForbiddenException(
         'Only someone who can upload files can make a new folder',
@@ -584,49 +970,64 @@ export class ChapterDocumentService {
   }
 
   /**
-   * Refiling is for a file's uploader or someone who manages documents, and
-   * never for a copy from the connected Drive folder.
+   * Refiling is for a file's uploader or someone who can edit its folder,
+   * and never for a copy from the connected Drive folder. Answers what the
+   * move's own checks need of the caller (`checkedMove`).
    */
   private async assertMayRefile(
     documents: ChapterDocument[],
     chapterId: string,
     userId: string,
-  ): Promise<void> {
+  ): Promise<{ held: DocumentPermissionsHeld; ownsAll: boolean }> {
     if (documents.some(isDriveFolderCopy)) {
       throw new ConflictException(
         "This file comes from the chapter's Google Drive folder. Rename or move it in Google Drive, and Documents follows.",
       );
     }
-    await this.assertUploaderOrManager(
+    const held = await this.assertOwnOrLevel(
       documents,
       chapterId,
       userId,
+      'edit',
       'rename or move it',
     );
+    return {
+      held,
+      ownsAll: documents.every((doc) => isOwnUpload(doc, userId)),
+    };
   }
 
   /**
-   * Who may change a file's own settings (who sees it, its name, its folder):
-   * its uploader, or a member with `chapter_docs:manage`. A Drive copy's
-   * uploader is whoever connected the folder, which makes them no more its
-   * owner than anyone else (`isOwnUpload`).
+   * Who may change a file (#6449): its uploader, or someone whose level in
+   * its folder is at least `least` (Can edit for its name, its place and
+   * deleting it; Can manage for who sees it and its pin).
+   * `chapter_docs:manage` is Can manage wherever its holder sees
+   * (`levelsOver`). A Drive copy's uploader is whoever connected the folder,
+   * which makes them no more its owner than anyone else (`isOwnUpload`).
+   * With `uploaderToo` false the uploader gets no pass of their own: deleting
+   * and pinning were never theirs.
    */
-  private async assertUploaderOrManager(
+  private async assertOwnOrLevel(
     documents: ChapterDocument[],
     chapterId: string,
     userId: string,
+    least: FolderLevel,
     doing: string,
-  ): Promise<void> {
-    if (documents.every((doc) => isOwnUpload(doc, userId))) return;
+    uploaderToo = true,
+  ): Promise<DocumentPermissionsHeld> {
+    const held = await this.held(chapterId, userId);
+    const own = (doc: ChapterDocument) =>
+      uploaderToo && isOwnUpload(doc, userId);
+    if (documents.every(own)) return held;
+    const levelOf = await this.levelsOver(documents, chapterId, userId, held);
     if (
-      !(await this.rbac.memberHasAnyPermission(chapterId, userId, [
-        SystemPermissions.CHAPTER_DOCS_MANAGE,
-      ]))
+      !documents.every((doc) => own(doc) || levelAtLeast(levelOf(doc), least))
     ) {
       throw new ForbiddenException(
-        `Only whoever uploaded a file, or someone who manages documents, can ${doing}`,
+        `Only ${uploaderToo ? 'whoever uploaded a file, or ' : ''}someone who can ${least === 'manage' ? 'manage' : 'edit'} its folder${uploaderToo ? ',' : ''} can ${doing}`,
       );
     }
+    return held;
   }
 
   /**
@@ -660,7 +1061,28 @@ export class ChapterDocumentService {
     return moved;
   }
 
-  async requestUploadUrl(input: RequestUploadUrlInput) {
+  /**
+   * A signed upload link, for a member who may add a file somewhere
+   * (`mayAddSomewhere`); filing it asks the folder.
+   */
+  async requestUploadUrl(input: RequestUploadUrlInput, userId: string) {
+    await this.assertMayAddSomewhere(input.chapterId, userId);
+    return this.mintUpload(input);
+  }
+
+  /** Refuses a member who may add a file nowhere (`mayAddSomewhere`). */
+  async assertMayAddSomewhere(
+    chapterId: string,
+    userId: string,
+  ): Promise<void> {
+    if (!(await this.mayAddSomewhere(chapterId, userId))) {
+      throw new ForbiddenException(
+        "You can't add files to this chapter's documents",
+      );
+    }
+  }
+
+  private async mintUpload(input: RequestUploadUrlInput) {
     assertUploadRequestAllowed('document', input);
     const { signedUrl, storagePath, uploadId } = await mintChapterUpload(
       this.storageProvider,
@@ -676,11 +1098,16 @@ export class ChapterDocumentService {
    * each checked as {@link requestUploadUrl} checks one. One refused file
    * refuses the call, naming which, since the client checked them all first.
    */
-  async requestUploadUrls(chapterId: string, files: RequestUploadUrlFile[]) {
-    const tickets: Awaited<ReturnType<typeof this.requestUploadUrl>>[] = [];
+  async requestUploadUrls(
+    chapterId: string,
+    files: RequestUploadUrlFile[],
+    userId: string,
+  ) {
+    await this.assertMayAddSomewhere(chapterId, userId);
+    const tickets: Awaited<ReturnType<typeof this.mintUpload>>[] = [];
     for (const [index, file] of files.entries()) {
       try {
-        tickets.push(await this.requestUploadUrl({ chapterId, ...file }));
+        tickets.push(await this.mintUpload({ chapterId, ...file }));
       } catch (error) {
         if (error instanceof BadRequestException) {
           throw new BadRequestException(
@@ -707,11 +1134,24 @@ export class ChapterDocumentService {
     inputs: ConfirmUploadInput[],
   ): Promise<ConfirmUploadResult[]> {
     const results: ConfirmUploadResult[] = [];
+    // One import is one member's, so what they hold is read once for it.
+    const held = new Map<string, Promise<DocumentPermissionsHeld>>();
+    const heldBy = (input: ConfirmUploadInput) => {
+      const key = `${input.chapter_id}:${input.uploaded_by}`;
+      const known =
+        held.get(key) ?? this.held(input.chapter_id, input.uploaded_by);
+      held.set(key, known);
+      return known;
+    };
+    const mayAdd = new Map<string | null, Promise<void>>();
     for (const input of inputs) {
       try {
         results.push({
           storage_path: input.storage_path,
-          document: await this.confirmUpload(input),
+          document: await this.confirmUpload(input, {
+            held: await heldBy(input),
+            mayAdd,
+          }),
         });
       } catch (error) {
         if (!(error instanceof HttpException) || error.getStatus() >= 500) {
@@ -726,11 +1166,26 @@ export class ChapterDocumentService {
     return results;
   }
 
-  async confirmUpload(input: ConfirmUploadInput): Promise<ChapterDocument> {
+  async confirmUpload(
+    input: ConfirmUploadInput,
+    /** What a batch already read for its one member (`confirmUploads`). */
+    batch?: {
+      held: DocumentPermissionsHeld;
+      mayAdd: Map<string | null, Promise<void>>;
+    },
+  ): Promise<ChapterDocument> {
     assertMintedDocumentPath(input.chapter_id, input.storage_path);
     assertDocumentContentType(input.content_type);
 
     const folder = normalizeFolderName(input.folder);
+    // First, as the route's permission was until folders had levels (#6449).
+    await this.assertMayAddTo(
+      input.chapter_id,
+      input.uploaded_by,
+      folder,
+      batch?.held ?? (await this.held(input.chapter_id, input.uploaded_by)),
+      batch?.mayAdd,
+    );
 
     // Idempotent on the stored object (#3399): confirming a path that is
     // already filed answers with that row, unchanged, instead of filing it
@@ -826,7 +1281,7 @@ export class ChapterDocumentService {
     file: RequestUploadUrlFile,
   ) {
     await this.replaceableDocument(id, chapterId, userId);
-    return this.requestUploadUrl({ chapterId, ...file });
+    return this.mintUpload({ chapterId, ...file });
   }
 
   /**
@@ -917,10 +1372,9 @@ export class ChapterDocumentService {
    * A file the caller may give a new version: one they see, that is an
    * upload (not a meeting's minutes, and not a file from Google Drive, which
    * is changed in Drive and comes back with the next sync), and that they
-   * uploaded or manage documents for, the rule every change to one file's
-   * own settings follows ({@link assertUploaderOrManager}). Holding upload or
-   * manage at all is the routes' check (`@RequireAnyOfPermissions`), as
-   * storing a new file is an upload.
+   * can edit the folder of (#6449), or uploaded and still hold
+   * `chapter_docs:upload`: storing a new file is an upload, so an uploader
+   * who has since lost upload keeps their file but gives it no new one.
    */
   private async replaceableDocument(
     id: string,
@@ -928,6 +1382,21 @@ export class ChapterDocumentService {
     userId: string,
   ): Promise<ChapterDocumentFile> {
     const document = await this.visibleDocument(id, chapterId, userId);
+    // Asked before what the file is, as the routes' permission was.
+    const held = await this.held(chapterId, userId);
+    if (!(held.upload && isOwnUpload(document, userId))) {
+      const levelOf = await this.levelsOver(
+        [document],
+        chapterId,
+        userId,
+        held,
+      );
+      if (!levelAtLeast(levelOf(document), 'edit')) {
+        throw new ForbiddenException(
+          'Only whoever uploaded a file, or someone who can edit its folder, can upload a new version',
+        );
+      }
+    }
     if (!isDocumentFile(document)) {
       throw new ConflictException(MINUTES_ARE_THE_MEETINGS);
     }
@@ -936,12 +1405,6 @@ export class ChapterDocumentService {
         'This file comes from Google Drive. Change it in Google Drive, and Documents follows.',
       );
     }
-    await this.assertUploaderOrManager(
-      [document],
-      chapterId,
-      userId,
-      'upload a new version',
-    );
     return document;
   }
 
@@ -1057,6 +1520,18 @@ export class ChapterDocumentService {
 
   async delete(id: string, chapterId: string, userId: string): Promise<void> {
     const document = await this.visibleDocument(id, chapterId, userId);
+    // Deleting is for someone who can edit the file's folder (#6449; until
+    // then `chapter_docs:manage`, which is that wherever its holder sees).
+    // Never the uploader's own: it wasn't before. Asked first, so someone who
+    // may not delete isn't told where else to do it.
+    await this.assertOwnOrLevel(
+      [document],
+      chapterId,
+      userId,
+      'edit',
+      'delete it',
+      false,
+    );
     // Drive owns a folder copy: deleting it here would only bring it back on
     // the next sync (`spec/behavior/chapter-docs.md` § Google Drive folder).
     // A file added by its own link is the chapter's to drop: deleting it
@@ -1083,8 +1558,36 @@ export class ChapterDocumentService {
   // Folders
   // ---------------------------------------------------------------------------
 
-  /** The chapter's folders the member sees. */
+  /** The chapter's folders the member sees, each with their level in it. */
   async listFolders(
+    chapterId: string,
+    userId: string,
+  ): Promise<LeveledFolder[]> {
+    const [seen, held] = await Promise.all([
+      this.foldersSeen(chapterId, userId),
+      this.held(chapterId, userId),
+    ]);
+    // A holder is read only when some list could raise them past Can view:
+    // not for `chapter_docs:manage`, and not while no folder gives a level,
+    // which is every chapter until an officer sets one.
+    const holder =
+      !held.manage &&
+      seen.some(
+        (folder) => folder.can_edit.length > 0 || folder.can_manage.length > 0,
+      )
+        ? (await this.viewerFor(chapterId, userId, false)).holder
+        : null;
+    return seen.map((folder) => {
+      const level = held.manage
+        ? 'manage'
+        : holder
+          ? levelOfSeer(folder, holder, held)
+          : 'view';
+      return { ...folder, my_level: level, my_can_add: mayAddAt(level, held) };
+    });
+  }
+
+  private async foldersSeen(
     chapterId: string,
     userId: string,
   ): Promise<ChapterDocumentFolder[]> {
@@ -1117,16 +1620,96 @@ export class ChapterDocumentService {
     );
   }
 
+  /**
+   * Makes a folder. At the top level it is `chapter_docs:manage`'s, with the
+   * list the caller sends. Inside another (`insideFolderId`, #6449) it is for
+   * anyone who may add a file there, is named under it the way the apps draw
+   * the tree ("Rush / Flyers"), and starts with that folder's three lists, so
+   * it is never wider than the folder it sits in and follows it when its
+   * lists are next saved for the folders inside. Not inside a folder from
+   * Google Drive, whose folders are Drive's to make.
+   */
   async createFolder(
     chapterId: string,
     name: string,
     sortOrder: number | undefined,
     userId: string,
     whoCanSee?: string[] | null,
-  ): Promise<ChapterDocumentFolder> {
-    const folderName = normalizeFolderName(name);
-    if (folderName === null) {
+    insideFolderId?: string,
+  ): Promise<LeveledFolder> {
+    const ownName = normalizeFolderName(name);
+    if (ownName === null) {
       throw new BadRequestException('Folder name must not be empty');
+    }
+    const held = await this.held(chapterId, userId);
+    // The chapter's folder order is `chapter_docs:manage`'s to set.
+    const order = held.manage ? sortOrder : undefined;
+
+    let folderName = ownName;
+    let make: () => Promise<ChapterDocumentFolder>;
+    if (insideFolderId !== undefined) {
+      const parent = await this.visibleFolder(
+        insideFolderId,
+        chapterId,
+        userId,
+      );
+      if (
+        !mayAddAt(await this.levelIn(parent, chapterId, userId, held), held)
+      ) {
+        throw new ForbiddenException("You can't add a folder to that folder");
+      }
+      if (parent.drive_folder_id !== null) {
+        throw new ConflictException(
+          'This folder comes from Google Drive. Add folders to it in Drive, and Documents follows.',
+        );
+      }
+      if (whoCanSee !== undefined) {
+        throw new BadRequestException(
+          'A folder made inside another starts with its list. Change it once the folder is made.',
+        );
+      }
+      const tooLong = (parentName: string) =>
+        new BadRequestException(
+          `That name is too long inside "${parentName}". Use a shorter one.`,
+        );
+      folderName = `${parent.name}${DOCUMENT_FOLDER_PATH_SEPARATOR}${ownName}`;
+      // Characters, as the DTOs' `@MaxLength` and the database's
+      // `char_length` count them, not UTF-16 units: an emoji is one.
+      if ([...folderName].length > DOCUMENT_FOLDER_NAME_MAX) {
+        throw tooLong(parent.name);
+      }
+      // The parent's lists and name are read again where the folder is
+      // written (`create_document_folder_inside`), so one narrowed since the
+      // read above can't leave the new folder wider than it.
+      make = async () => {
+        const made = await this.folderRepo.createInside(
+          parent.id,
+          chapterId,
+          ownName,
+          order ?? null,
+          DOCUMENT_FOLDER_NAME_MAX,
+        );
+        if (made.status === 'missing') {
+          throw new NotFoundException(NOT_FOUND_FOLDER);
+        }
+        if (made.status === 'too_long') throw tooLong(made.parent_name);
+        return made.folder;
+      };
+    } else {
+      if (!held.manage) {
+        throw new ForbiddenException(
+          'Only someone who manages documents can make a folder at the top level',
+        );
+      }
+      const list =
+        (await this.checkedList(chapterId, userId, whoCanSee)) ?? null;
+      make = async () =>
+        this.folderRepo.create({
+          chapter_id: chapterId,
+          name: folderName,
+          sort_order: order ?? (await this.nextSortOrder(chapterId)),
+          who_can_see: list,
+        });
     }
 
     const existing = await this.folderRepo.findByName(chapterId, folderName);
@@ -1136,14 +1719,8 @@ export class ChapterDocumentService {
       );
     }
 
-    const list = (await this.checkedList(chapterId, userId, whoCanSee)) ?? null;
     try {
-      return await this.folderRepo.create({
-        chapter_id: chapterId,
-        name: folderName,
-        sort_order: sortOrder ?? (await this.nextSortOrder(chapterId)),
-        who_can_see: list,
-      });
+      return await this.leveled(await make(), chapterId, userId, held, true);
     } catch (error) {
       // The check above is advisory — the unique index is the real arbiter, and
       // a concurrent create slips between the two. Report the race as the
@@ -1157,6 +1734,15 @@ export class ChapterDocumentService {
     }
   }
 
+  /**
+   * Renames or reorders a folder, or sets who sees it (the legacy screens'
+   * save; the three lists together are `setFolderAccess`). For someone who
+   * can manage the folder, except its place in the chapter's order, which is
+   * `chapter_docs:manage`'s. A list of who sees it that drops an entry takes
+   * that entry's level with it, so the save goes the way `setFolderAccess`
+   * does: nobody takes a level from a tier or role that outranks them, and
+   * it lands only on the lists read here (409 otherwise).
+   */
   async updateFolder(
     id: string,
     chapterId: string,
@@ -1166,8 +1752,18 @@ export class ChapterDocumentService {
       sort_order?: number;
       who_can_see?: string[] | null;
     },
-  ): Promise<ChapterDocumentFolder> {
-    const folder = await this.visibleFolder(id, chapterId, userId);
+  ): Promise<LeveledFolder> {
+    const { folder, held } = await this.folderAtLevel(
+      id,
+      chapterId,
+      userId,
+      'manage',
+    );
+    if (changes.sort_order !== undefined && !held.manage) {
+      throw new ForbiddenException(
+        'Only someone who manages documents can reorder folders',
+      );
+    }
 
     const rename =
       changes.name !== undefined
@@ -1198,20 +1794,42 @@ export class ChapterDocumentService {
       userId,
       changes.who_can_see,
     );
-    const patch = {
-      ...(changes.sort_order !== undefined
-        ? { sort_order: changes.sort_order }
-        : {}),
-      ...(whoCanSee !== undefined ? { who_can_see: whoCanSee } : {}),
-    };
+    let lists: ChapterDocumentFolderAccess | undefined;
+    if (whoCanSee !== undefined) {
+      const stays = (list: readonly string[]) =>
+        whoCanSee === null
+          ? [...list]
+          : list.filter((entry) => whoCanSee.includes(entry));
+      lists = {
+        who_can_see: whoCanSee,
+        can_edit: stays(folder.can_edit),
+        can_manage: stays(folder.can_manage),
+      };
+      if (folder.can_edit.length + folder.can_manage.length > 0) {
+        this.assertLowersNoOneAbove(
+          await this.rbac.getRankContext(chapterId, userId),
+          folder,
+          lists,
+        );
+      }
+    }
+
+    // The lists first: theirs is the write that refuses when the folder
+    // moved since the read above (409), and it must refuse before anything
+    // else lands, so a 409 never leaves the folder renamed. Saving the same
+    // lists again is a no-op, so a retry of a PATCH whose rename then lost a
+    // race re-applies only the rename.
+    let current = folder;
+    if (lists) {
+      current = this.savedFolder(
+        await this.folderRepo.setAccess(id, chapterId, folder, lists, []),
+      ).folder;
+    }
 
     // A rename re-files the documents and renames the row in one transaction
     // (`rename_document_folder`): done as two writes, a failure or a lost
     // race between them left the files under a name no folder claims, which
-    // for a restricted folder opens them to the chapter. Before the rest of
-    // the patch, so a retry of a half-done PATCH sees the new name and only
-    // re-applies the rest.
-    let current = folder;
+    // for a restricted folder opens them to the chapter.
     if (isRename) {
       try {
         const renamed = await this.folderRepo.rename(id, chapterId, rename);
@@ -1231,8 +1849,28 @@ export class ChapterDocumentService {
     // UpdateDocumentFolderDto is optional, so `{}` is a valid body — and an
     // empty PostgREST update matches no row, failing `.single()` with PGRST116
     // and surfacing as a 500.
-    if (Object.keys(patch).length === 0) return current;
-    return this.folderRepo.update(id, chapterId, patch);
+    if (changes.sort_order !== undefined) {
+      current = await this.folderRepo.update(id, chapterId, {
+        sort_order: changes.sort_order,
+      });
+    }
+    // A list they just saved may be one they are no longer on.
+    return this.leveled(current, chapterId, userId, held, lists === undefined);
+  }
+
+  /** A list save's row, or the 404 or 409 it answered instead. */
+  private savedFolder(
+    saved: ChapterDocumentFolderAccessResult,
+  ): Extract<ChapterDocumentFolderAccessResult, { status: 'saved' }> {
+    if (saved.status === 'missing') {
+      throw new NotFoundException(NOT_FOUND_FOLDER);
+    }
+    if (saved.status === 'stale') {
+      throw new ConflictException(
+        "This folder's list changed while you were editing it. Reload and try again.",
+      );
+    }
+    return saved;
   }
 
   async deleteFolder(
@@ -1240,7 +1878,12 @@ export class ChapterDocumentService {
     chapterId: string,
     userId: string,
   ): Promise<void> {
-    const folder = await this.visibleFolder(id, chapterId, userId);
+    const { folder } = await this.folderAtLevel(
+      id,
+      chapterId,
+      userId,
+      'manage',
+    );
     // The next sync would only make it again (#5220).
     if (folder.drive_folder_id !== null) {
       throw new ConflictException(SYNCED_FOLDER_IS_DRIVES);
@@ -1260,30 +1903,43 @@ export class ChapterDocumentService {
   // ---------------------------------------------------------------------------
 
   /**
-   * Pins or unpins a folder for the whole chapter. Pinning a pinned folder
-   * keeps its first pin time, so a repeated tap is a no-op. A folder deleted
-   * between the read and the write is a 404, as one never there is.
+   * Pins or unpins a folder for the whole chapter, for someone who can manage
+   * it (#6449; until then `chapter_docs:manage`, which is that wherever its
+   * holder sees). Pinning a pinned folder keeps its first pin time, so a
+   * repeated tap is a no-op. A folder deleted between the read and the write
+   * is a 404, as one never there is.
    */
   async setFolderPinned(
     id: string,
     chapterId: string,
     userId: string,
     pinned: boolean,
-  ): Promise<ChapterDocumentFolder> {
-    const folder = await this.visibleFolder(id, chapterId, userId);
-    if ((folder.pinned_at !== null) === pinned) return folder;
-    const updated = await this.folderRepo.setPinnedAt(
+  ): Promise<LeveledFolder> {
+    const { folder, held } = await this.folderAtLevel(
       id,
       chapterId,
-      pinned ? new Date().toISOString() : null,
+      userId,
+      'manage',
     );
-    if (!updated) {
-      throw new NotFoundException('Folder not found');
+    let current = folder;
+    if ((folder.pinned_at !== null) !== pinned) {
+      const updated = await this.folderRepo.setPinnedAt(
+        id,
+        chapterId,
+        pinned ? new Date().toISOString() : null,
+      );
+      if (!updated) {
+        throw new NotFoundException('Folder not found');
+      }
+      current = updated;
     }
-    return updated;
+    return this.leveled(current, chapterId, userId, held, true);
   }
 
-  /** Pins or unpins a document for the whole chapter, as folders pin. */
+  /**
+   * Pins or unpins a document for the whole chapter, for someone who can
+   * manage its folder. Not its uploader's own: a pin leads everyone's page.
+   */
   async setDocumentPinned(
     id: string,
     chapterId: string,
@@ -1291,6 +1947,14 @@ export class ChapterDocumentService {
     pinned: boolean,
   ): Promise<ChapterDocument> {
     const document = await this.visibleDocument(id, chapterId, userId);
+    await this.assertOwnOrLevel(
+      [document],
+      chapterId,
+      userId,
+      'manage',
+      pinned ? 'pin it' : 'unpin it',
+      false,
+    );
     if ((document.pinned_at !== null) === pinned) return document;
     const updated = await this.documentRepo.setPinnedAt(
       id,
@@ -1420,7 +2084,14 @@ export class ChapterDocumentService {
     return (await this.checkedList(chapterId, userId, whoCanSee)) ?? null;
   }
 
-  /** The chapter's folder named `name`, made if it is missing. */
+  /**
+   * The chapter's folder named `name`, made if it is missing. One named
+   * under a folder the chapter has ("Rush / Bids" where there is a "Rush",
+   * the rule the apps draw the tree by) starts with that folder's three
+   * lists (#6449), as a folder made inside it does, so it is never wider
+   * than the folder it is drawn in and follows it when its lists are next
+   * saved for the folders inside. Until then it was made open to everyone.
+   */
   async ensureFolder(
     name: string,
     chapterId: string,
@@ -1428,11 +2099,27 @@ export class ChapterDocumentService {
     const existing = await this.folderRepo.findByName(chapterId, name);
     if (existing) return existing;
 
+    const all = await this.folderRepo.findByChapter(chapterId);
+    const above = all
+      .filter((folder) =>
+        name.startsWith(`${folder.name}${DOCUMENT_FOLDER_PATH_SEPARATOR}`),
+      )
+      .sort((a, b) => b.name.length - a.name.length)[0];
     try {
       return await this.folderRepo.create({
         chapter_id: chapterId,
         name,
-        sort_order: await this.nextSortOrder(chapterId),
+        sort_order:
+          all.length === 0
+            ? 0
+            : Math.max(...all.map((folder) => folder.sort_order)) + 1,
+        ...(above
+          ? {
+              who_can_see: above.who_can_see,
+              can_edit: above.can_edit,
+              can_manage: above.can_manage,
+            }
+          : {}),
       });
     } catch (error) {
       // Two uploads naming the same new folder at once both read "absent" and

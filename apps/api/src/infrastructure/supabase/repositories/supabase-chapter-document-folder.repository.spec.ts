@@ -48,6 +48,8 @@ describe('SupabaseChapterDocumentFolderRepository — tenant scope', () => {
       rpc: {
         rename_document_folder: { data: [] },
         delete_document_folder: { data: false },
+        set_document_folder_access: { data: { status: 'missing' } },
+        create_document_folder_inside: { data: { status: 'missing' } },
       },
     });
     repo = new SupabaseChapterDocumentFolderRepository(harness.client);
@@ -75,6 +77,62 @@ describe('SupabaseChapterDocumentFolderRepository — tenant scope', () => {
       {
         fn: 'delete_document_folder',
         args: { p_chapter_id: CHAPTER_B, p_folder_id: FOLDER_B },
+      },
+    ]);
+  });
+
+  // #6449: the three lists are saved in SQL under the folder's lock
+  // (`20261202161540`, exercised in `scripts/pglite`); here, that the save
+  // names its chapter and hands over the lists it read beside the new ones.
+  it('setAccess names the chapter it is given, with the expected and the new lists', async () => {
+    const result = await harness.expectTenantScoped(CHAPTER_B, () =>
+      repo.setAccess(
+        FOLDER_B,
+        CHAPTER_B,
+        { who_can_see: null, can_edit: [], can_manage: [] },
+        {
+          who_can_see: ['role:r1', 'tier:t1'],
+          can_edit: ['role:r1'],
+          can_manage: ['tier:t1'],
+        },
+        [FOLDER_A],
+      ),
+    );
+    expect(result).toEqual({ status: 'missing' });
+    expect(harness.rpcCalls).toEqual([
+      {
+        fn: 'set_document_folder_access',
+        args: {
+          p_chapter_id: CHAPTER_B,
+          p_folder_id: FOLDER_B,
+          p_expected_who_can_see: null,
+          p_expected_can_edit: [],
+          p_expected_can_manage: [],
+          p_who_can_see: ['role:r1', 'tier:t1'],
+          p_can_edit: ['role:r1'],
+          p_can_manage: ['tier:t1'],
+          // Named as given: the function takes only those inside the folder.
+          p_inside_ids: [FOLDER_A],
+        },
+      },
+    ]);
+  });
+
+  it('createInside names the chapter it is given, and the parent it goes under', async () => {
+    const result = await harness.expectTenantScoped(CHAPTER_B, () =>
+      repo.createInside(FOLDER_B, CHAPTER_B, 'Amendments', null, 100),
+    );
+    expect(result).toEqual({ status: 'missing' });
+    expect(harness.rpcCalls).toEqual([
+      {
+        fn: 'create_document_folder_inside',
+        args: {
+          p_chapter_id: CHAPTER_B,
+          p_parent_id: FOLDER_B,
+          p_name: 'Amendments',
+          p_sort_order: null,
+          p_name_max: 100,
+        },
       },
     ]);
   });

@@ -19836,7 +19836,14 @@
         },
         "responses": {
           "201": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentFolderDto"
+                }
+              }
+            }
           },
           "default": {
             "description": "Error",
@@ -19854,7 +19861,7 @@
             "bearer": []
           }
         ],
-        "summary": "Create a document folder",
+        "summary": "Create a document folder: at the top level (chapter_docs:manage), or inside a folder the caller may add to",
         "tags": [
           "Documents"
         ]
@@ -19891,7 +19898,7 @@
             "bearer": []
           }
         ],
-        "summary": "What a who-can-see list may hold, and the tiers the caller's lists always keep",
+        "summary": "What a who-can-see list may hold, the tiers the caller's lists always keep, and the tiers and roles that outrank them",
         "tags": [
           "Documents"
         ]
@@ -19959,7 +19966,14 @@
         },
         "responses": {
           "200": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentFolderDto"
+                }
+              }
+            }
           },
           "default": {
             "description": "Error",
@@ -19977,7 +19991,7 @@
             "bearer": []
           }
         ],
-        "summary": "Rename or reorder a document folder, or set who can see it",
+        "summary": "Rename or reorder a document folder, or set who can see it (Can manage; reordering needs chapter_docs:manage)",
         "tags": [
           "Documents"
         ]
@@ -20014,7 +20028,63 @@
             "bearer": []
           }
         ],
-        "summary": "Delete a folder (its documents move to the root level)",
+        "summary": "Delete a folder (its documents move to the root level); for someone who can manage it",
+        "tags": [
+          "Documents"
+        ]
+      }
+    },
+    "/v1/documents/folders/{id}/access": {
+      "put": {
+        "operationId": "ChapterDocumentController_setFolderAccess_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetDocumentFolderAccessDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentFolderAccessSavedDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Set who can see, edit and manage a folder, and optionally the folders inside it that held the same lists",
         "tags": [
           "Documents"
         ]
@@ -32333,6 +32403,20 @@
           "desktop_app_mac": {
             "type": "boolean",
             "description": "The member uses the Mac desktop app. The app sets it the first time it runs for them. Null or absent leaves it as it is."
+          },
+          "desktop_app_version": {
+            "type": "string",
+            "description": "The version of the desktop app the member is running, such as `0.1.3061`. The web app inside the desktop app sends it with `desktop_app_platform` each time it loads, so installs can be counted; the API records when. Both or neither. Never answered by `GET /v1/settings`.",
+            "example": "0.1.3061"
+          },
+          "desktop_app_platform": {
+            "type": "string",
+            "description": "The kind of computer that desktop app runs on. Sent with `desktop_app_version`.",
+            "enum": [
+              "windows",
+              "mac",
+              "linux"
+            ]
           }
         }
       },
@@ -45853,6 +45937,33 @@
               "type": "string"
             }
           },
+          "can_edit": {
+            "description": "The tiers and roles that can edit in the folder (#6449): add, rename, move and delete files, and upload new versions",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "can_manage": {
+            "description": "The tiers and roles that can manage the folder (#6449): also pin, and change its lists",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "my_level": {
+            "type": "string",
+            "enum": [
+              "view",
+              "edit",
+              "manage"
+            ],
+            "description": "The caller's own level in the folder (#6449): `manage` for chapter_docs:manage and the President wherever they see"
+          },
+          "my_can_add": {
+            "type": "boolean",
+            "description": "Whether the caller may add a file here: Can edit, or chapter_docs:upload, which adds wherever its holder sees"
+          },
           "drive_folder_id": {
             "type": "string",
             "nullable": true,
@@ -45872,6 +45983,10 @@
           "created_at",
           "pinned_at",
           "who_can_see",
+          "can_edit",
+          "can_manage",
+          "my_level",
+          "my_can_add",
           "drive_folder_id",
           "minutes_series_key"
         ]
@@ -45892,11 +46007,27 @@
             "items": {
               "type": "string"
             }
+          },
+          "kept_tiers": {
+            "description": "The tiers a folder's lists keep when the caller saves them with PUT /v1/documents/folders/{id}/access (#6449): their own and those above, and every tier for a caller outside them; empty for the President",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "outranking": {
+            "description": "The tiers and roles that outrank the caller (#6449): a folder save that takes Can edit or Can manage from one, or moves it down a level, is refused; empty for the President",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [
           "options",
-          "always"
+          "always",
+          "kept_tiers",
+          "outranking"
         ]
       },
       "DocumentStarsDto": {
@@ -45942,6 +46073,11 @@
             "items": {
               "type": "string"
             }
+          },
+          "inside_folder_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Make the folder inside this one (#6449): it is named under it (\"Rush / Flyers\") and starts with its lists, so `who_can_see` is not sent with it. For anyone who may add a file there. Not inside a folder from Google Drive."
           }
         },
         "required": [
@@ -45970,6 +46106,66 @@
             }
           }
         }
+      },
+      "SetDocumentFolderAccessDto": {
+        "type": "object",
+        "properties": {
+          "who_can_see": {
+            "nullable": true,
+            "maxItems": 500,
+            "description": "Who can see the folder: null when everyone who can open Documents sees it (\"Everyone else: Can view\"), or the tiers, roles and pledge classes named (\"Everyone else: No access\"). Anyone given Can edit or Can manage is added to a list, and so are the caller's own tier and every tier above it.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "can_edit": {
+            "maxItems": 500,
+            "description": "The tiers and roles that can edit: add files and folders, rename, move and delete what was added in Frapp, and upload new versions. Empty for none.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "can_manage": {
+            "maxItems": 500,
+            "description": "The tiers and roles that can manage: everything Can edit allows, plus pinning and changing these lists. An entry in both lists is stored as Can manage. Empty for none.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "include_folders_inside": {
+            "type": "boolean",
+            "description": "Also save the lists on the folders inside this one (named under it, \"Rush / Flyers\") that held the same lists. A folder inside with lists of its own keeps them. Default false."
+          }
+        },
+        "required": [
+          "who_can_see",
+          "can_edit",
+          "can_manage"
+        ]
+      },
+      "DocumentFolderAccessSavedDto": {
+        "type": "object",
+        "properties": {
+          "folder": {
+            "$ref": "#/components/schemas/DocumentFolderDto"
+          },
+          "folders_inside_changed": {
+            "type": "number",
+            "description": "Folders inside it that held the same lists and took the new ones (0 unless include_folders_inside was sent)"
+          },
+          "folders_inside_kept": {
+            "type": "number",
+            "description": "Folders inside it that had lists of their own and kept them (0 unless include_folders_inside was sent)"
+          }
+        },
+        "required": [
+          "folder",
+          "folders_inside_changed",
+          "folders_inside_kept"
+        ]
       },
       "UpdateDocumentDto": {
         "type": "object",
