@@ -73,7 +73,7 @@ on:
       platforms:
         description: "Which computers: all, or one OS on its own"
         type: choice
-        options: [all, mac, windows]
+        options: [all, mac, windows, linux]
         default: all
       channel:
         description: "point only: the channel to move (latest is everyone)"
@@ -279,8 +279,8 @@ jobs:
     name: package and sign (${{ matrix.variant }}, ${{ matrix.os }})
     needs: [plan, build]
     strategy:
-      # One OS failing never holds the other back: `publish` puts out
-      # whichever signed, and the plan retries the other next time.
+      # One OS failing never holds the others back: `publish` puts out
+      # whichever signed, and the plan retries the rest next time.
       fail-fast: false
       matrix:
         # The plan's { variant, os, runner } entries: each app on each OS
@@ -448,6 +448,36 @@ jobs:
           spctl --assess --type execute --verbose=2 "$app"
           xcrun stapler validate "$app"
 
+      # Linux (#6550) is one AppImage, and nothing signs it: no store and no
+      # system checks a Linux app's publisher, so this leg reads no secret.
+      # An install trusts an update by the address it was built with (this
+      # environment's API, over HTTPS) and the checksum the feed there names.
+      - name: Package (Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        working-directory: apps/desktop
+        env:
+          ELECTRON_VERSION: ${{ steps.electron.outputs.version }}
+        run: |
+          node ../../tools/desktop-release/node_modules/electron-builder/cli.js \
+            --linux --publish never --config "$DESKTOP_BUILDER_CONFIG" \
+            "-c.electronVersion=$ELECTRON_VERSION" "-c.extraMetadata.version=$DESKTOP_VERSION" \
+            -c.publish.provider=generic "-c.publish.url=$DESKTOP_UPDATE_URL"
+
+      - name: Verify the package (Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        working-directory: apps/desktop
+        run: |
+          # The one file, named the way the update route serves it.
+          file="${DESKTOP_INSTALLER_PREFIX%Setup-}$DESKTOP_VERSION.AppImage"
+          test -x "release/$file"
+          # The assigned version, which installs compare to decide on an update.
+          grep -q "^version: $DESKTOP_VERSION\$" release/latest-linux.yml
+          grep -q "^path: $file\$" release/latest-linux.yml
+          # The update address, without which this build would never update.
+          grep -q "^url: $DESKTOP_UPDATE_URL\$" release/linux-unpacked/resources/app-update.yml
+
       # Azure Artifact Signing, through electron-builder's azureSignOptions.
       # The publisher name is also written into the app, which is how an
       # installed copy checks an update came from the same publisher.
@@ -529,6 +559,7 @@ jobs:
             apps/desktop/release/*.dmg
             apps/desktop/release/*.zip
             apps/desktop/release/*.exe
+            apps/desktop/release/*.AppImage
             apps/desktop/release/latest*.yml
             apps/desktop/release/wrapper.json
           if-no-files-found: error

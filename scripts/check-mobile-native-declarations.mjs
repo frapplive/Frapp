@@ -111,6 +111,8 @@ const RECORDER_DEVICE = "apps/mobile/lib/minutes/recorder/device.ts";
 const DICTATION_SPEECH = "apps/mobile/lib/dictation/speech.ts";
 /** Where s18's Scan code asks for the camera. */
 const CHECK_IN_SCANNER = "apps/mobile/components/check-in/check-in-scanner.tsx";
+/** Where Take photo asks for the camera, for chat and albums (#6464). */
+const CAMERA_PHOTO = { file: "apps/mobile/lib/chat/attachment-upload.ts", call: "requestCameraPermissionsAsync(" };
 
 /**
  * Every iOS purpose string the binary ships, keyed by its Info.plist key.
@@ -140,7 +142,7 @@ const CHECK_IN_SCANNER = "apps/mobile/components/check-in/check-in-scanner.tsx";
  *     `false` on image-picker's compiles to a blocked RECORD_AUDIO, which
  *     would strip the recorder's permission on Android (check 2).
  *   - Two plugins write NSCameraUsageDescription: expo-camera (the in-app
- *     scanner) and expo-image-picker, both with the scanner's text. Omitting
+ *     scanner) and expo-image-picker, both with the same text. Omitting
  *     image-picker's keeps expo-camera's, since `applyPermissions` keeps a value
  *     already written, but only while expo-camera runs first; the copy makes
  *     the order not matter. `false` on image-picker's deletes the key and
@@ -152,11 +154,16 @@ export const IOS_PURPOSE_STRINGS = new Map([
   [
     // The in-app scanner on s18 (Scan code, 0.13.0). The phone's own camera
     // app reads the same code as a link (#4762); the scanner is for a member
-    // already in the app. Photos still come from the library, never the camera.
+    // already in the app. Since #6464 the camera also takes a photo for chat
+    // (the camera in the composer's field) and for an album's Add photos,
+    // through expo-image-picker's `requestCameraPermissionsAsync` in
+    // `apps/mobile/lib/chat/attachment-upload.ts`; the text names both, as
+    // Paul approved on #6463.
     "NSCameraUsageDescription",
     {
-      text: "Frapp uses the camera to scan an event's check-in code when you tap Scan code.",
+      text: "Frapp uses the camera to scan an event's check-in code when you tap Scan code, and to take a photo to send in chat or add to an album.",
       requestedBy: { file: CHECK_IN_SCANNER, call: "useCameraPermissions(" },
+      alsoRequestedBy: [CAMERA_PHOTO],
     },
   ],
   [
@@ -173,7 +180,7 @@ export const IOS_PURPOSE_STRINGS = new Map([
     // for the 0.9.1 build; tasks added 2026-11-16, #4611).
     "NSPhotoLibraryUsageDescription",
     {
-      text: "Frapp uses your photo library so you can set your profile photo, add your chapter's logo, send photos in chapter chat, add photos to your chapter's documents and to tasks, and attach photo proof to service hours.",
+      text: "Frapp uses your photo library so you can set your profile photo, add your chapter's logo, send photos in chapter chat, add photos to albums, documents and tasks, and attach photo proof to service hours.",
       requestedBy: {
         file: "apps/mobile/lib/chat/attachment-upload.ts",
         call: "requestMediaLibraryPermissionsAsync(",
@@ -245,7 +252,7 @@ export const ANDROID_RUNTIME_PERMISSIONS = new Map([
   ["android.permission.POST_NOTIFICATIONS", { file: RECORDER_DEVICE, call: "requestNotificationPermissionsAsync(" }],
   ["android.permission.FOREGROUND_SERVICE", { file: RECORDER_DEVICE, call: "allowsBackgroundRecording" }],
   ["android.permission.FOREGROUND_SERVICE_MICROPHONE", { file: RECORDER_DEVICE, call: "allowsBackgroundRecording" }],
-  ["android.permission.CAMERA", { file: CHECK_IN_SCANNER, call: "useCameraPermissions(" }],
+  ["android.permission.CAMERA", { file: CHECK_IN_SCANNER, call: "useCameraPermissions(", alsoRequestedBy: [CAMERA_PHOTO] }],
   ["android.permission.ACCESS_FINE_LOCATION", { file: "apps/mobile/lib/location.ts", call: "requestForegroundPermissionsAsync(" }],
   ["android.permission.ACCESS_COARSE_LOCATION", { file: "apps/mobile/lib/location.ts", call: "requestForegroundPermissionsAsync(" }],
 ]);
@@ -424,14 +431,16 @@ export function requesterProblems(readSource, rosters = [IOS_PURPOSE_STRINGS, AN
     for (const [key, entry] of roster) {
       // A linked-only purpose string has no requester; linkedApiProblems checks it.
       if (entry.linkedBy) continue;
-      const { file, call } = entry.requestedBy ?? entry;
-      const source = readSource(file);
-      if (source === null) {
-        problems.push(`${key}: its requester ${file} no longer exists`);
-      } else if (!withoutComments(source).includes(call)) {
-        problems.push(
-          `${key}: ${file} no longer calls ${call.replace(/\($/, "")}. If the feature is gone, drop the permission and its roster entry; if the call moved, update requestedBy`,
-        );
+      // `alsoRequestedBy`: a second surface asking for the same permission.
+      for (const { file, call } of [entry.requestedBy ?? entry, ...(entry.alsoRequestedBy ?? [])]) {
+        const source = readSource(file);
+        if (source === null) {
+          problems.push(`${key}: its requester ${file} no longer exists`);
+        } else if (!withoutComments(source).includes(call)) {
+          problems.push(
+            `${key}: ${file} no longer calls ${call.replace(/\($/, "")}. If the feature is gone, drop the permission and its roster entry; if the call moved, update requestedBy`,
+          );
+        }
       }
     }
   }

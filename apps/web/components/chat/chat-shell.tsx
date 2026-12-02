@@ -271,6 +271,7 @@ import { WelcomeCard } from "@/components/onboarding/welcome-card";
 import { SetupChecklistSection } from "./setup-checklist";
 import { NowCard } from "@/components/events/now-card";
 import { ChannelMenu } from "./channel-menu";
+import { pinnedMessages } from "./pins-popover";
 import { useIsNarrow } from "@/lib/use-is-narrow";
 import { AllThreadsPopover } from "./all-threads-popover";
 import {
@@ -448,7 +449,7 @@ const JUMP_MAX_OLDER_PAGES = 20;
  */
 const NARROW_CHANNEL_HEADER_BELOW = 640;
 
-type UnreachableReason = "far" | "missing" | "error" | "unloaded";
+type UnreachableReason = "far" | "missing" | "error" | "unloaded" | "deleted";
 
 /** `spec/ui/design-system/writing.md` § Chat (dashboard). */
 const UNREACHABLE_COPY: Record<UnreachableReason, string> = {
@@ -456,6 +457,7 @@ const UNREACHABLE_COPY: Record<UnreachableReason, string> = {
   missing: "That message isn't in this channel anymore.",
   error: "Couldn't load the messages needed to reach that message.",
   unloaded: "Couldn't load this channel's messages to reach that message.",
+  deleted: "That message was deleted.",
 };
 
 /**
@@ -1691,11 +1693,19 @@ export function ChatShell({
   // tombstone), and ones it cannot vouch for yet (held, not drawn at all).
   const hiddenPins = useMemo(
     () => ({
-      blocked: thread.rows.filter(
-        (row) => row.visibility === "tombstone" && row.message.is_pinned,
+      // Through `pinnedMessages`, so a deleted parent still drawn for its
+      // replies is no more a pin here than on the panel.
+      blocked: pinnedMessages(
+        thread.rows
+          .filter((row) => row.visibility === "tombstone")
+          .map((row) => row.message),
       ).length,
+      // A deleted message is not drawn either, but it is gone, not held.
       held: channel.messages.filter(
-        (message) => message.is_pinned && !drawnMessageIds.has(message.id),
+        (message) =>
+          message.is_pinned &&
+          !message.is_deleted &&
+          !drawnMessageIds.has(message.id),
       ).length,
     }),
     [thread.rows, channel.messages, drawnMessageIds],
@@ -2839,11 +2849,17 @@ export function ChatShell({
   // A pending jump whose target is loaded but held by the block list (#2313):
   // not a miss, and nothing to page history for. It shows the
   // same dismissible notice with words that are true, over any earlier miss's.
-  const pendingTargetHeld =
+  // A loaded target that isn't drawn because it was deleted is neither: the
+  // conversation leaves a deleted message out, so there is nothing to reach.
+  const pendingTargetUndrawn =
     pendingMessageId !== null &&
     (!pendingJumpChannelId || pendingJumpChannelId === activeChannelId) &&
-    !drawnMessageIds.has(pendingMessageId) &&
-    channel.messages.some((message) => message.id === pendingMessageId);
+    !drawnMessageIds.has(pendingMessageId)
+      ? channel.messages.find((message) => message.id === pendingMessageId)
+      : undefined;
+  const pendingTargetDeleted = pendingTargetUndrawn?.is_deleted === true;
+  const pendingTargetHeld =
+    pendingTargetUndrawn !== undefined && !pendingTargetDeleted;
   const showUnreachableNotice =
     pendingTargetHeld ||
     (unreachableTarget !== null &&
@@ -3018,6 +3034,16 @@ export function ChatShell({
     // here; `pendingTargetHeld` says so in the notice instead, and
     // `drawnMessageIds` below re-runs this once the list lets the row through.
     if (pendingTargetHeld) return;
+    if (pendingTargetDeleted) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- this effect reports the outcome of the jump, like every setter below it
+      setSeekingMessageId(null);
+      setUnreachableTarget({
+        messageId: pendingMessageId,
+        channelId: activeChannelId,
+        reason: "deleted",
+      });
+      return;
+    }
     const jumped = timeline.current?.scrollToMessage(pendingMessageId) ?? false;
     if (jumped) {
       setPendingMessageId(null);
@@ -3029,7 +3055,6 @@ export function ChatShell({
     // The timeline could not load, so there is nothing to scroll or page:
     // say that, not that the message is gone.
     if (channel.loadError) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- this effect reports the outcome of the imperative scroll above, like every setter below it
       setSeekingMessageId(null);
       setUnreachableTarget({
         messageId: pendingMessageId,
@@ -3113,6 +3138,7 @@ export function ChatShell({
     seekTick,
     drawnMessageIds,
     pendingTargetHeld,
+    pendingTargetDeleted,
     jumpAttempt,
     liveUserId,
   ]);

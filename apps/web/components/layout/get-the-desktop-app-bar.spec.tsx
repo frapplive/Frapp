@@ -10,7 +10,10 @@ const IPHONE =
 
 const downloads = vi.hoisted(() => ({
   data: undefined as
-    | Record<"windows" | "mac", { version: string; file: string } | null>
+    | Record<
+        "windows" | "mac" | "linux",
+        { version: string; file: string } | null
+      >
     | undefined,
   reads: 0,
 }));
@@ -50,7 +53,10 @@ function onComputer(userAgent: string, maxTouchPoints = 0) {
 const OUT = {
   windows: { version: "0.1.1", file: "Frapp-Setup-0.1.1.exe" },
   mac: null,
+  linux: null,
 };
+const LINUX =
+  "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36";
 
 beforeEach(() => {
   window.localStorage.clear();
@@ -94,6 +100,7 @@ describe("Get the desktop app bar (#6423)", () => {
     downloads.data = {
       windows: null,
       mac: { version: "0.1.1", file: "Frapp-0.1.1-universal.dmg" },
+      linux: null,
     };
     render(<GetTheDesktopAppBar />);
     expect(bar()?.textContent).toContain("on your Dock");
@@ -111,20 +118,39 @@ describe("Get the desktop app bar (#6423)", () => {
     expect(bar()).toBeNull();
     waiting.unmount();
 
-    downloads.data = { windows: null, mac: null };
+    downloads.data = { windows: null, mac: null, linux: null };
     render(<GetTheDesktopAppBar />);
     expect(bar()).toBeNull();
   });
 
-  it("stays off a phone, an iPad and Linux, without asking the API", () => {
+  it("offers the Linux app on Linux once one is out, and promises no unread mark", () => {
+    onComputer(LINUX);
+    const none = render(<GetTheDesktopAppBar />);
+    expect(bar()).toBeNull();
+    none.unmount();
+
+    downloads.data = {
+      windows: null,
+      mac: null,
+      linux: { version: "0.1.3100", file: "Frapp-0.1.3100.AppImage" },
+    };
+    render(<GetTheDesktopAppBar />);
+    expect(bar()?.textContent).toContain(
+      "Keep chat in its own window and get notifications with the Frapp desktop app.",
+    );
+    expect(
+      screen
+        .getByRole("link", { name: "Download for Linux" })
+        .getAttribute("href"),
+    ).toBe("https://api.frapp.live/v1/desktop/downloads/linux");
+  });
+
+  it("stays off a phone, an iPad and a Chromebook, without asking the API", () => {
     for (const [agent, touch] of [
       [IPHONE, 5],
       // An iPad says it is a Mac.
       [MAC, 5],
-      [
-        "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/142.0.0.0",
-        0,
-      ],
+      ["Mozilla/5.0 (X11; CrOS x86_64 16000.0.0) Chrome/142", 0],
     ] as const) {
       onComputer(agent, touch);
       const view = render(<GetTheDesktopAppBar />);
@@ -224,7 +250,7 @@ describe("Open in the desktop app (#6491)", () => {
 
   it("offers Open even when no version is out to download", () => {
     onComputer(WINDOWS);
-    downloads.data = { windows: null, mac: null };
+    downloads.data = { windows: null, mac: null, linux: null };
     account.data = { desktop_app_windows: true, desktop_app_mac: false };
     render(<GetTheDesktopAppBar />);
     expect(screen.getByRole("link", { name: "Open in the desktop app" })).toBeTruthy();
@@ -288,6 +314,7 @@ describe("desktopPlatform", () => {
     expect(
       desktopPlatform("Mozilla/5.0 (X11; CrOS x86_64 16000.0.0) Chrome/142", 0),
     ).toBeNull();
+    expect(desktopPlatform(LINUX, 0)).toBe("linux");
     expect(desktopPlatform(null, 0)).toBeNull();
   });
 });

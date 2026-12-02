@@ -30,17 +30,17 @@ export function desktopReleasesBucket(
 export const DESKTOP_RELEASES_PREFIX = 'desktop';
 
 /** What an installed app reads to learn the newest version, per channel and OS. */
-const FEED = /^(latest|beta)(-mac)?\.yml$/;
+const FEED = /^(latest|beta)(-mac|-linux)?\.yml$/;
 /**
  * A release's own files, as the packaging files in `apps/desktop` name them:
  * `Frapp-Setup-0.2.0.exe`, `Frapp-0.2.0-universal.dmg` and
  * `Frapp-0.2.0-universal-mac.zip`, and Frapp Staging's
- * `Frapp-Staging-Setup-0.2.0.exe` and the like. A release whose files are
- * named otherwise
+ * `Frapp-Staging-Setup-0.2.0.exe` and the like. Linux (#6550) is one
+ * AppImage, `Frapp-0.2.0.AppImage`. A release whose files are named otherwise
  * is refused before it uploads (`SERVED_FILE` in
  * `scripts/ci/desktop-publish.mjs`, which a test holds equal to this).
  */
-const RELEASE_FILE = /^Frapp-[A-Za-z0-9.-]{1,60}\.(exe|dmg|zip)$/;
+const RELEASE_FILE = /^Frapp-[A-Za-z0-9.-]{1,60}\.(exe|dmg|zip|AppImage)$/;
 
 /**
  * The bucket object a requested file name stands for, or null when the name
@@ -55,25 +55,32 @@ export function desktopReleaseObject(file: string): string | null {
 }
 
 /** The computers a desktop app is published for. */
-export const DESKTOP_PLATFORMS = ['windows', 'mac'] as const;
+export const DESKTOP_PLATFORMS = ['windows', 'mac', 'linux'] as const;
 export type DesktopPlatform = (typeof DESKTOP_PLATFORMS)[number];
 
 export function isDesktopPlatform(value: string): value is DesktopPlatform {
   return (DESKTOP_PLATFORMS as readonly string[]).includes(value);
 }
 
+const LATEST_FEED: Record<DesktopPlatform, string> = {
+  windows: 'latest.yml',
+  mac: 'latest-mac.yml',
+  linux: 'latest-linux.yml',
+};
+
 /**
  * The feed that says which version everyone gets on a platform: the `latest`
  * channel, never `beta`, so a download is the version installed apps are on.
  */
 export function desktopLatestFeed(platform: DesktopPlatform): string {
-  return platform === 'mac' ? 'latest-mac.yml' : 'latest.yml';
+  return LATEST_FEED[platform];
 }
 
 /** What a person downloads to install: the installer, not the updater's zip. */
 const INSTALLER: Record<DesktopPlatform, string> = {
   windows: '.exe',
   mac: '.dmg',
+  linux: '.AppImage',
 };
 
 /**

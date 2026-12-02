@@ -6,8 +6,10 @@ import type {
 import { ALBUM_ADD_MAX, PHOTOS_COPY } from "@repo/validation";
 import {
   pickImages,
+  takeImage,
   uploadPickedImage,
   type ImagesPickResult,
+  type ImageTakeResult,
   type PickedImage,
 } from "@/lib/chat/attachment-upload";
 import {
@@ -52,6 +54,15 @@ export function addRoom(held: number): number {
  */
 export function pickAlbumPhotos(room: number): Promise<ImagesPickResult> {
   return pickImages({ kind: "image", copy: PICK_COPY }, room);
+}
+
+/**
+ * Take one photo with the camera (#6464), gated as a library pick is and
+ * re-encoded so its metadata stays on the phone. Uploads nothing; never
+ * rejects. The camera's own refusals are `CAMERA_COPY`'s.
+ */
+export function takeAlbumPhoto(): Promise<ImageTakeResult> {
+  return takeImage({ kind: "image", copy: PICK_COPY });
 }
 
 /** PUTs at once: a phone's uplink gains nothing from fifty in parallel. */
