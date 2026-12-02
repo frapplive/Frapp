@@ -9,6 +9,7 @@ import {
   type ComponentPropsWithRef,
   type ReactNode,
 } from "react";
+import { optionMatchesSearch } from "@repo/hooks/fuzzy-match";
 import { CONTROL_WORDS, nothingMatchesLine } from "@repo/validation";
 import { cn } from "./cn";
 import { useFieldControl } from "./field";
@@ -224,12 +225,18 @@ function PickerList<T extends string>({
   const searchable = options.length > PICKER_SEARCH_PAST;
   const [query, setQuery] = useState("");
   const root = useFocusOnOpen<HTMLDivElement>(!searchable);
+  // The match is ours, not cmdk's: its scorer finds letters in order anywhere
+  // and re-sorts by its score. `optionMatchesSearch` is what the phone's
+  // `Picker` asks too, so the same letters leave the same rows in both apps
+  // (P6.3), in the order they were given.
+  const shown = options.filter((option) => optionMatchesSearch(option, query));
   return (
     <Command
       ref={root}
       tabIndex={-1}
       label={label}
       defaultValue={value ?? undefined}
+      shouldFilter={false}
       className="fr:outline-none"
     >
       {searchable ? (
@@ -244,11 +251,10 @@ function PickerList<T extends string>({
         <Command.Empty className={OPTION_EMPTY_CLASS}>
           {nothingMatchesLine(query)}
         </Command.Empty>
-        {options.map((option) => (
+        {shown.map((option) => (
           <Command.Item
             key={option.value}
             value={option.value}
-            keywords={[option.label, option.detail ?? ""]}
             onSelect={() => onPick(option.value)}
             className={OPTION_ROW_CLASS}
           >

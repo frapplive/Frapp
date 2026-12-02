@@ -153,6 +153,46 @@ describe("Picker", () => {
     expect(onChange).toHaveBeenCalledExactlyOnceWith("historian");
   });
 
+  it("matches the way the phone's picker does: by the start of each word, accents ignored, in the order given", async () => {
+    const user = userEvent.setup();
+    // The phone pins the same cases on `matchingOptions`
+    // (apps/mobile/frapp/ui/components.spec.tsx).
+    const people: PickerOption<string>[] = [
+      { value: "vp", label: "Vice President" },
+      { value: "jose", label: "José Ramírez", detail: "Recruitment Chair" },
+      { value: "prev", label: "Previous Vice Chair" },
+      ...ROLES,
+    ];
+    render(
+      <Picker label="Who" value={null} options={people} onChange={vi.fn()} />,
+    );
+    await user.click(screen.getByRole("button", { name: /Who/ }));
+    const search = screen.getByPlaceholderText(CONTROL_WORDS.search);
+    const found = async (typed: string) => {
+      await user.clear(search);
+      await user.type(search, typed);
+      return screen
+        .queryAllByRole("option")
+        .map((option) => option.textContent);
+    };
+
+    // Every word typed starts a word of the label, kept in the order given:
+    // cmdk's own scorer would put the closer match first.
+    expect(await found("vi pre")).toEqual([
+      "Vice President",
+      "Previous Vice Chair",
+    ]);
+    expect(await found("jose")).toEqual(["José RamírezRecruitment Chair"]);
+    // The detail line is searched too.
+    expect(await found("rec ch")).toEqual([
+      "José RamírezRecruitment Chair",
+      "Recruitment Chair",
+    ]);
+    // The middle of a word is not a match, nor letters merely in order.
+    expect(await found("ice")).toEqual([]);
+    expect(await found("vcp")).toEqual([]);
+  });
+
   it("takes its name from the Field around it, with the value", () => {
     render(
       <Field label="Sorted by">
@@ -166,7 +206,13 @@ describe("Picker", () => {
   it("can't be opened while disabled", async () => {
     const user = userEvent.setup();
     render(
-      <Picker label="Sorted by" value="name" options={SORTS} onChange={() => {}} disabled />,
+      <Picker
+        label="Sorted by"
+        value="name"
+        options={SORTS}
+        onChange={() => {}}
+        disabled
+      />,
     );
     await user.click(screen.getByRole("button", { name: /Sorted by/ }));
     expect(screen.queryByRole("option")).not.toBeInTheDocument();

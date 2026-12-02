@@ -70,6 +70,23 @@ export function matchesWordStarts(label: string, query: string): boolean {
   return terms.every((term) => words.some((word) => word.startsWith(term)));
 }
 
+/**
+ * Whether an option stays while a picker is searched: `matchesWordStarts`
+ * over its label and its second, quieter line together, so "rec ch" finds
+ * a member whose detail line is "Recruitment Chair". The new Frapp's
+ * `Picker` on web and on the phone both ask this, so the same letters leave
+ * the same rows in both apps (P6.3).
+ */
+export function optionMatchesSearch(
+  option: { label: string; detail?: string },
+  query: string,
+): boolean {
+  return matchesWordStarts(
+    option.detail ? `${option.label} ${option.detail}` : option.label,
+    query,
+  );
+}
+
 const ROMAN_NUMERALS = [
   "i",
   "ii",

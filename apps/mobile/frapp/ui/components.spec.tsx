@@ -634,7 +634,9 @@ describe("a picker", () => {
     expect(matchingOptions(options, "vi pre")).toEqual([options[0]]);
     expect(matchingOptions(options, "jose")).toEqual([options[1]]);
     expect(matchingOptions(options, "rec ch")).toEqual([options[1]]);
-    // The middle of a word is not a match.
+    // The middle of a word is not a match. Web's Picker pins the same cases
+    // (apps/web/frapp/ui/picker.spec.tsx), so both apps leave the same rows.
+    expect(matchingOptions(options, "ice")).toEqual([]);
     expect(matchingOptions(options, "resident")).toEqual([]);
   });
 });

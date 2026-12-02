@@ -1,6 +1,6 @@
 import { type ReactNode, useMemo, useState } from "react";
 import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
-import { matchesWordStarts } from "@repo/hooks/fuzzy-match";
+import { optionMatchesSearch } from "@repo/hooks/fuzzy-match";
 import { nothingMatchesLine } from "@repo/validation";
 import { selectionHaptic } from "@/lib/haptics";
 import { color, opacity, radius, size, space, text } from "../theme";
@@ -99,12 +99,7 @@ export function matchingOptions<T extends string>(
   options: readonly PickerOption<T>[],
   query: string,
 ): readonly PickerOption<T>[] {
-  return options.filter((option) =>
-    matchesWordStarts(
-      option.detail ? `${option.label} ${option.detail}` : option.label,
-      query,
-    ),
-  );
+  return options.filter((option) => optionMatchesSearch(option, query));
 }
 
 type PickerProps<T extends string> = {
