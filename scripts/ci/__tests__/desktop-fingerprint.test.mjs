@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import path, { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { BUNDLED, bundledClosure, fingerprint, packageWithoutVersion, packedImages, resolveLocked } from "../desktop-fingerprint.mjs";
+import { BUNDLED, FILES, WORKSPACE_SOURCES, bundledClosure, fingerprint, packageWithoutVersion, packedImages, resolveLocked } from "../desktop-fingerprint.mjs";
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 
@@ -30,6 +30,7 @@ function tree(overrides = {}) {
     "tools/desktop-release/package-lock.json": "{}",
     "packages/brand-assets/assets/e.png": "png",
     "packages/typescript-config/base.json": "{}",
+    "packages/theme/src/tokens.ts": "export const color = {};\n",
     ".github/workflows/desktop-release.yml": "name: Desktop release\n",
     "package-lock.json": JSON.stringify(LOCK),
     ...overrides,
@@ -54,7 +55,7 @@ test("the version in package.json and the unit tests don't move the fingerprint"
   assert.equal(packageWithoutVersion('{"version":"1.0.0","name":"d"}'), '{"name":"d"}');
 });
 
-test("the shell's code, Electron, packaging, images, tools and this workflow all move it", () => {
+test("the shell's code, Electron, packaging, images, tokens, tools and this workflow all move it", () => {
   for (const change of [
     { "apps/desktop/src/main/index.ts": "export const a = 2;\n" },
     { "apps/desktop/package.json": JSON.stringify({ name: "desktop", version: "0.1.0", devDependencies: { electron: "45.4.2" } }) },
@@ -62,6 +63,7 @@ test("the shell's code, Electron, packaging, images, tools and this workflow all
     { "packages/brand-assets/assets/e.png": "other png" },
     { "tools/desktop-release/package-lock.json": '{"v":2}' },
     { "packages/typescript-config/base.json": '{"strict":true}' },
+    { "packages/theme/src/tokens.ts": "export const color = { ground: \"#000000\" };\n" },
     { ".github/workflows/desktop-release.yml": "name: Desktop release\n# changed\n" },
   ]) {
     assert.notEqual(tree(change), BASE, Object.keys(change)[0]);
@@ -110,7 +112,17 @@ test("BUNDLED is every library the shell imports, and the bundle keeps only elec
     }
   }
   const libraries = [...imports].filter((name) => name !== "electron" && !name.startsWith("node:")).sort();
-  assert.deepEqual(libraries, [...BUNDLED].sort());
+  assert.deepEqual(libraries, [...BUNDLED, ...Object.keys(WORKSPACE_SOURCES)].sort());
+  // Each workspace module is the one file its package exports it as, and
+  // that file imports nothing, so the file alone is the whole input.
+  for (const [specifier, file] of Object.entries(WORKSPACE_SOURCES)) {
+    const [scope, name, ...rest] = specifier.split("/");
+    const pkg = JSON.parse(readFileSync(join(REPO, path.dirname(path.dirname(file)), "package.json"), "utf8"));
+    assert.equal(pkg.name, `${scope}/${name}`);
+    assert.equal(path.join(path.dirname(path.dirname(file)), pkg.exports[`./${rest.join("/")}`]), path.normalize(file));
+    assert.doesNotMatch(readFileSync(join(REPO, file), "utf8"), /^\s*(?:import|export)\b[^\n]*\bfrom\s/m);
+    assert.ok(FILES.includes(file));
+  }
   assert.match(readFileSync(join(REPO, "apps/desktop/scripts/bundle.mjs"), "utf8"), /external: \["electron"\]/);
   const tsconfig = JSON.parse(readFileSync(join(REPO, "apps/desktop/tsconfig.json"), "utf8"));
   assert.equal(tsconfig.extends, "@repo/typescript-config/base.json");
