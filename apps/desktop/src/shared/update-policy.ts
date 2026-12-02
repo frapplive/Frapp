@@ -65,6 +65,65 @@ export function updateMenuItem(
   }
 }
 
+/** How often a downloaded update looks for the window to be closed. */
+export const QUIET_RESTART_CHECK_MS = 60_000;
+/** How long after a quiet restart a launch still counts as its return. */
+export const QUIET_RESTART_FRESH_MS = 5 * 60_000;
+
+/**
+ * Whether a downloaded update installs right now, by itself (#6593). An
+ * update used to wait for the app to quit, and an app that lives in the tray
+ * is never quit: closing the window only hides it. So while the window is
+ * closed, the app restarts itself, installs, and comes back hidden. With the
+ * window open nothing moves under the member; the menus and one notification
+ * offer the restart, and it happens once they close the window.
+ *
+ * Never again for a version whose quiet install already failed here
+ * (`failedVersion`): an install that keeps failing would otherwise quit the
+ * app every time it downloaded.
+ */
+export function restartsQuietly(options: {
+  state: UpdateState;
+  windowHidden: boolean;
+  failedVersion: string | null;
+}): boolean {
+  const { state } = options;
+  return state.kind === "ready" && options.windowHidden && state.version !== options.failedVersion;
+}
+
+/** What the app leaves itself before a quiet restart: when, and for which version. */
+export type QuietRestartMark = { at: number; version: string };
+
+export function parseQuietRestartMark(raw: string | null | undefined): QuietRestartMark | null {
+  try {
+    const mark: unknown = JSON.parse(raw ?? "");
+    if (typeof mark !== "object" || mark === null) return null;
+    const { at, version } = mark as Record<string, unknown>;
+    return typeof at === "number" && typeof version === "string" ? { at, version } : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * What a launch makes of the mark: `hidden` when it is the quiet restart
+ * coming back, so no window is thrown in the member's face, and
+ * `failedVersion` when the app is still not the version it restarted for.
+ */
+export function readQuietRestart(options: {
+  mark: QuietRestartMark | null;
+  now: number;
+  runningVersion: string;
+}): { hidden: boolean; failedVersion: string | null } {
+  const { mark, now, runningVersion } = options;
+  if (mark === null) return { hidden: false, failedVersion: null };
+  const age = now - mark.at;
+  return {
+    hidden: age >= 0 && age < QUIET_RESTART_FRESH_MS,
+    failedVersion: mark.version === runningVersion ? null : mark.version,
+  };
+}
+
 /**
  * Whether this build updates itself at all. Not an unpackaged `npm start`.
  * And only a build the `Desktop release` workflow made, which is the one

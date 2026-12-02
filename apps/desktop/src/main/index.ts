@@ -22,7 +22,7 @@ import { installContextMenu } from "./context-menu";
 import { installLinuxEntry } from "./linux-entry";
 import { installAppMenu, launchedHidden } from "./menu";
 import { createTray } from "./tray";
-import { startUpdater } from "./updater";
+import { startUpdater, takeQuietRestart } from "./updater";
 import { loadWindowState, trackWindowState } from "./window-state-store";
 
 // Which Frapp this is. `scripts/bundle.mjs` replaces the expression with the
@@ -123,8 +123,11 @@ if (!app.requestSingleInstanceLock()) {
       installAppMenu(menus);
       tray?.rebuild();
     };
+    const quietRestart = takeQuietRestart();
     const updater = startUpdater({
       onChange: () => rebuildMenus(),
+      windowHidden: () => !mainWindow || mainWindow.isDestroyed() || !mainWindow.isVisible(),
+      quietFailedVersion: quietRestart.failedVersion,
       // The updater closes the window before `before-quit` fires, and a
       // window that only hides would stop the restart.
       beforeRestart: () => {
@@ -140,7 +143,7 @@ if (!app.requestSingleInstanceLock()) {
     };
     installAppMenu(menus);
     if (process.platform !== "darwin") tray = createTray({ ...menus, iconPath: trayIconPath() });
-    mainWindow = createWindow({ hidden: launchedHidden() });
+    mainWindow = createWindow({ hidden: launchedHidden() || quietRestart.hidden });
   });
 }
 

@@ -1275,6 +1275,14 @@ A page can't tell whether an app is installed, so the app records it on the acco
 Open follows the app's own link, `frapp-desktop://open` (`frapp-desktop-staging://open` on staging), which brings the window forward; from a chat channel it adds `?channel=<id>` so the app lands there. The link can do nothing else ([`open-link.ts`](../../../apps/desktop/src/shared/open-link.ts)). Pressing Open closes the bar in that browser.
 Its strings: [`writing.md` § Get the desktop app (dashboard, computers)](../design-system/writing.md#get-the-desktop-app-dashboard-computers).
 
+### Update the desktop app (inside the app)
+
+Inside the desktop app, when the copy a member runs is older than the newest one their kind of computer can download, every dashboard page shows one slim line in the same place as the line above, with a **Download the update** link ([`update-the-desktop-app-bar.tsx`](../../../apps/web/components/layout/update-the-desktop-app-bar.tsx), #6593; Paul, 2026-12-02: "it would be nice to know when features we implement don't actually work"). The app updates itself, so this line is for the copy that didn't: it compares the version the shell reports with the one the downloads route offers, asked again every hour.
+
+Its close button puts it away until the page next loads; it is not remembered, because the copy is still behind. It never shows in a browser, or when either version can't be read. Discord and Slack both show a quiet in-app prompt when a newer version is waiting.
+
+Its strings: [`writing.md` § Update the desktop app (inside the app)](../design-system/writing.md#update-the-desktop-app-inside-the-app).
+
 ### Shell chrome
 
 Owner decision, 2026-11-05: the chrome rule in [`components.md` § Chrome weight](../design-system/components.md#chrome-weight).

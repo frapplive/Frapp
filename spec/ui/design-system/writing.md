@@ -357,6 +357,16 @@ The line under the top bar in a browser on a computer ([`web-dashboard/README.md
 | The member already uses the app on this kind of computer (#6491; never on Linux) | The same line, with `in the Frapp desktop app` | `Open in the desktop app`, and a quiet `Download` link |
 | Close button | — | Labelled `Dismiss the Get the desktop app suggestion` for a screen reader. |
 
+### Update the desktop app (inside the app)
+
+The line under the top bar inside a desktop app that is older than the newest one ([`web-dashboard/README.md` § Update the desktop app (inside the app)](../web-dashboard/README.md#update-the-desktop-app-inside-the-app), #6593). On staging the app is named `Frapp Staging`.
+
+| Part | Text |
+|---|---|
+| Line | `A newer Frapp is out. You have 0.1.0; the newest is 0.1.3038.` |
+| Button | `Download the update` |
+| Close button | Labelled `Dismiss the Update the desktop app notice` for a screen reader. |
+
 ### Events (dashboard)
 
 | State | Title | Description |

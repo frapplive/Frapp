@@ -4,7 +4,11 @@ import fs from "node:fs";
 import path from "node:path";
 import {
   FIRST_UPDATE_CHECK_MS,
+  parseQuietRestartMark,
   parseUpdateChannel,
+  QUIET_RESTART_CHECK_MS,
+  readQuietRestart,
+  restartsQuietly,
   setUpdateChannel,
   UPDATE_CHECK_INTERVAL_MS,
   updateMenuItem,
@@ -35,6 +39,28 @@ function writeChannel(channel: UpdateChannel): void {
   }
 }
 
+const quietRestartFile = (): string =>
+  path.join(app.getPath("userData"), "quiet-restart.json");
+
+/**
+ * Whether this launch is a quiet restart coming back, and the version a
+ * quiet install failed for, if one did (`readQuietRestart`). A mark for a
+ * failed version is kept, so that version is not tried again on later
+ * launches; one that worked is cleared.
+ */
+export function takeQuietRestart(): { hidden: boolean; failedVersion: string | null } {
+  let raw: string | null = null;
+  try {
+    raw = fs.readFileSync(quietRestartFile(), "utf8");
+  } catch {
+    // No quiet restart was started.
+  }
+  const mark = parseQuietRestartMark(raw);
+  const read = readQuietRestart({ mark, now: Date.now(), runningVersion: app.getVersion() });
+  if (mark !== null && read.failedVersion === null) fs.rmSync(quietRestartFile(), { force: true });
+  return read;
+}
+
 /** Only a build the `Desktop release` workflow made carries this file. */
 const hasUpdateConfig = (): boolean =>
   fs.existsSync(path.join(process.resourcesPath, "app-update.yml"));
@@ -43,8 +69,10 @@ const hasUpdateConfig = (): boolean =>
  * The app updating itself (#4843), the way Discord and Slack do: it asks the
  * feed shortly after launch and a few times a day, downloads a newer version
  * in the background, and installs it the next time the app quits. Because the
- * app lives in the tray and may not quit for weeks, a downloaded update also
- * raises one notification and puts "Restart to Update" in the menus.
+ * app lives in the tray and may not quit for weeks, a downloaded update
+ * installs by itself while the window is closed (`restartsQuietly`): the app
+ * restarts and comes back hidden. With the window open it raises one
+ * notification and puts "Restart to Update" in the menus instead.
  *
  * `electron-updater` checks the download before installing it: on Windows
  * against the publisher name the installer was built with, on macOS through
@@ -54,11 +82,15 @@ const hasUpdateConfig = (): boolean =>
  *
  * Returns the menu rows, empty where the build doesn't update itself.
  * `onChange` redraws the menus; `beforeRestart` lets the window really close,
- * since closing it normally only hides it.
+ * since closing it normally only hides it. `windowHidden` says whether the
+ * member has the window closed, and `quietFailedVersion` names a version
+ * whose quiet install already failed (`takeQuietRestart`).
  */
 export function startUpdater(options: {
   onChange: () => void;
   beforeRestart: () => void;
+  windowHidden: () => boolean;
+  quietFailedVersion: string | null;
 }): { menuItems: () => MenuItemConstructorOptions[] } {
   if (
     !updatesSupported({
@@ -88,6 +120,24 @@ export function startUpdater(options: {
     if (state.kind !== "ready") return;
     options.beforeRestart();
     autoUpdater.quitAndInstall();
+  };
+  /** Installs with no window and no installer screen, then starts hidden. */
+  const restartQuietlyIfClosed = (): boolean => {
+    if (!restartsQuietly({ state, windowHidden: options.windowHidden(), failedVersion: options.quietFailedVersion })) {
+      return false;
+    }
+    if (state.kind !== "ready") return false;
+    try {
+      fs.mkdirSync(path.dirname(quietRestartFile()), { recursive: true });
+      fs.writeFileSync(quietRestartFile(), JSON.stringify({ at: Date.now(), version: state.version }));
+    } catch {
+      // Without the mark the app would come back with its window open.
+      return false;
+    }
+    options.beforeRestart();
+    // Silent, and run again afterwards (Windows; the other two always are).
+    autoUpdater.quitAndInstall(true, true);
+    return true;
   };
   const check = (): void => {
     // A downloaded update is kept; asking again would only restart the row.
@@ -153,6 +203,7 @@ export function startUpdater(options: {
       return;
     }
     setState({ kind: "ready", version: info.version });
+    if (restartQuietlyIfClosed()) return;
     if (!Notification.isSupported()) return;
     notice = new Notification({
       title: `${app.getName()} ${info.version} is ready`,
@@ -164,6 +215,8 @@ export function startUpdater(options: {
 
   setTimeout(check, FIRST_UPDATE_CHECK_MS);
   setInterval(check, UPDATE_CHECK_INTERVAL_MS);
+  // An update that arrived with the window open installs once it is closed.
+  setInterval(restartQuietlyIfClosed, QUIET_RESTART_CHECK_MS);
 
   return {
     menuItems: () => {
