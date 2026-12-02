@@ -35,7 +35,7 @@ export function ChapterMark({
     <span
       aria-hidden="true"
       className={cn(
-        "fr:grid fr:shrink-0 fr:place-items-center fr:overflow-hidden fr:rounded-chip fr:bg-accent-primary fr:font-bold fr:text-accent-on-primary fr:select-none",
+        "fr:grid fr:shrink-0 fr:place-items-center fr:overflow-hidden fr:rounded-tile fr:bg-accent-primary fr:font-bold fr:text-accent-on-primary fr:select-none",
         MARK_SIZE_CLASSES[size],
         className,
       )}

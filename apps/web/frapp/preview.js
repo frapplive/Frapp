@@ -26,11 +26,30 @@ export const NEW_FRAPP_PREFIX = "/x";
  * The real URLs the new app serves so far, each with everything under it.
  * A route joins this list in the PR that builds its page under `app/(frapp)/x/`.
  *
+ * Since the shell (Stage 1.4, #6447) every sidebar row and every menu of the
+ * new shell opens a page of the new tree, so with the switch on nothing of
+ * today's app shows from inside it: Calendar is served at `/events`,
+ * Resources at `/documents`, the Directory at `/members`, Recruitment at
+ * `/rush`, New at `/ask`. Each is a placeholder until its stage builds it,
+ * and each keeps today's address until the flip decides otherwise.
+ *
  * `/gallery` is the new tree's component gallery (Stage 1, #6445). Today's
  * app has no page there, so the address answers only with the switch on:
  * preview only, with no sidebar row leading to it.
  */
-export const NEW_FRAPP_ROUTES = Object.freeze(["/messages", "/gallery"]);
+export const NEW_FRAPP_ROUTES = Object.freeze([
+  "/messages",
+  "/chat",
+  "/events",
+  "/documents",
+  "/members",
+  "/rush",
+  "/ask",
+  "/profile",
+  "/settings",
+  "/whats-new",
+  "/gallery",
+]);
 
 /**
  * The new app's pages that today's app has no page for: a workbench served
@@ -43,16 +62,45 @@ export const PREVIEW_ONLY_ROUTES = Object.freeze(["/gallery"]);
 
 /**
  * Addresses that name something only today's page can open (a conversation,
- * a "new message" intent), by the query parameters that name it. While the
- * new page can't open them, they stay on today's page even with the switch
- * on, so a link or notification never lands on an empty new page. Each
- * route's list empties as its new page learns them. The `/messages` keys are
- * `WEB_ADDRESS_PARAMS.messages` and the `new` mark from `@repo/validation`
- * (`web-addresses.ts`), written out because Node loads this file;
- * `preview.spec.ts` keeps them equal.
+ * an event, a folder, a "new message" intent), by the query parameters that
+ * name it. While the new page can't open them, they stay on today's page
+ * even with the switch on, so a link or a notification never lands on an
+ * empty new page. Each route's list empties as its new page learns them.
+ * The keys are each route's `WEB_ADDRESS_PARAMS` and the `new` mark from
+ * `@repo/validation` (`web-addresses.ts`), written out because Node loads
+ * this file; `preview.spec.ts` keeps them equal.
  */
 export const LEGACY_ADDRESS_PARAMS = Object.freeze({
   "/messages": Object.freeze(["channel", "thread", "message", "new"]),
+  "/chat": Object.freeze(["channel", "thread", "message", "new"]),
+  "/events": Object.freeze(["day", "event", "edit", "hours", "excuse", "new"]),
+  "/documents": Object.freeze([
+    "folder",
+    "document",
+    "access",
+    "type",
+    "panel",
+    "new",
+  ]),
+  "/members": Object.freeze(["tab", "member", "sort", "new"]),
+  "/rush": Object.freeze(["view", "prospect", "new"]),
+  "/profile": Object.freeze(["open", "new"]),
+  "/settings": Object.freeze([
+    "tab",
+    "page",
+    "channel",
+    "tool",
+    "tier",
+    "role",
+    "group",
+    "groups",
+    "from",
+    "class",
+    "field",
+    "zone",
+    "member",
+    "new",
+  ]),
 });
 
 /**

@@ -29,40 +29,48 @@ import {
  */
 describe("new Frapp preview routing", () => {
   it("serves /messages and everything under it from /x, only with the cookie on", () => {
-    expect(newFrappRewrites()).toEqual([
+    const on = [{ type: "cookie", key: NEW_FRAPP_COOKIE, value: "1" }];
+    expect(newFrappRewrites().slice(0, 2)).toEqual([
       {
         source: "/messages",
-        has: [{ type: "cookie", key: NEW_FRAPP_COOKIE, value: "1" }],
-        missing: [
-          CURRENT_APP_PARAM,
-          "channel",
-          "thread",
-          "message",
-          "new",
-        ].map((key) => ({ type: "query", key })),
+        has: on,
+        missing: [CURRENT_APP_PARAM, "channel", "thread", "message", "new"].map(
+          (key) => ({ type: "query", key }),
+        ),
         destination: "/x/messages",
       },
       {
         source: "/messages/:path+",
-        has: [{ type: "cookie", key: NEW_FRAPP_COOKIE, value: "1" }],
+        has: on,
         missing: [{ type: "query", key: CURRENT_APP_PARAM }],
         destination: "/x/messages/:path+",
       },
-      // The component gallery (#6445): no page of today's app sits at this
-      // address, so it has no parameters to leave to one.
+    ]);
+    // The component gallery (#6445): no page of today's app sits at this
+    // address, so it has no parameters to leave to one.
+    expect(newFrappRewrites().slice(-2)).toEqual([
       {
         source: "/gallery",
-        has: [{ type: "cookie", key: NEW_FRAPP_COOKIE, value: "1" }],
+        has: on,
         missing: [{ type: "query", key: CURRENT_APP_PARAM }],
         destination: "/x/gallery",
       },
       {
         source: "/gallery/:path+",
-        has: [{ type: "cookie", key: NEW_FRAPP_COOKIE, value: "1" }],
+        has: on,
         missing: [{ type: "query", key: CURRENT_APP_PARAM }],
         destination: "/x/gallery/:path+",
       },
     ]);
+  });
+
+  // The shell (#6447): every row of the new sidebar and every menu of it
+  // opens a page of the new tree, so each of those addresses is served from
+  // /x with the switch on, by the same two rules.
+  it.each(NEW_FRAPP_ROUTES)("serves %s from /x by both rules", (route) => {
+    const sources = newFrappRewrites().map((rule) => rule.source);
+    expect(sources).toContain(route);
+    expect(sources).toContain(`${route}/:path+`);
   });
 
   // What Next's own router does with the rules, not what the rules look like:
@@ -76,6 +84,16 @@ describe("new Frapp preview routing", () => {
       ["/messages/a", "/x/messages/a"],
       ["/messages/a/b", "/x/messages/a/b"],
       ["/gallery", "/x/gallery"],
+      // The shell's placeholders (#6447), at today's addresses.
+      ["/chat", "/x/chat"],
+      ["/events", "/x/events"],
+      ["/documents", "/x/documents"],
+      ["/members", "/x/members"],
+      ["/rush", "/x/rush"],
+      ["/ask", "/x/ask"],
+      ["/profile", "/x/profile"],
+      ["/settings", "/x/settings"],
+      ["/whats-new", "/x/whats-new"],
     ])("with the cookie on, %s is served from %s", (address, served) => {
       expect(servedFrom(newFrappRewrites(), address, ON)).toBe(served);
     });
@@ -87,7 +105,18 @@ describe("new Frapp preview routing", () => {
       "/messages?new=1",
       "/messages?channel=x&message=y",
       "/messagesx",
-      "/events",
+      // A link or a notification that names a thing opens today's page.
+      "/chat?channel=x",
+      "/chat?channel=x&message=y",
+      "/events?event=x",
+      "/documents?folder=x",
+      "/members?member=x",
+      "/rush?prospect=x",
+      "/settings?page=roles",
+      // Pages the new tree doesn't serve.
+      "/activity",
+      "/backwork",
+      "/eventsx",
     ])("with the cookie on, %s stays on today's page", (address) => {
       expect(servedFrom(newFrappRewrites(), address, ON)).toBeNull();
     });
@@ -106,7 +135,9 @@ describe("new Frapp preview routing", () => {
         const address = currentAppAddress(pathname, search);
         expect(new URL(address, "http://frapp.test").pathname).toBe(pathname);
         for (const [key, value] of new URLSearchParams(search)) {
-          expect(new URL(address, "http://frapp.test").searchParams.get(key)).toBe(value);
+          expect(
+            new URL(address, "http://frapp.test").searchParams.get(key),
+          ).toBe(value);
         }
         expect(servedFrom(newFrappRewrites(), address, ON)).toBeNull();
       },
@@ -150,6 +181,36 @@ describe("new Frapp preview routing", () => {
         ONE_SHOT_ADDRESS_PARAMS.new,
       ].sort(),
     );
+  });
+
+  // The same for every placeholder the shell added (#6447): an address
+  // that names an event, a folder, a member or a setting is a link or a
+  // notification, and it opens today's page until the new one can.
+  it.each(
+    Object.entries({
+      "/chat": WEB_ADDRESS_PARAMS.chat,
+      "/events": WEB_ADDRESS_PARAMS.events,
+      "/documents": WEB_ADDRESS_PARAMS.documents,
+      "/members": WEB_ADDRESS_PARAMS.members,
+      "/rush": WEB_ADDRESS_PARAMS.rush,
+      "/profile": WEB_ADDRESS_PARAMS.profile,
+      "/settings": WEB_ADDRESS_PARAMS.settings,
+    }),
+  )(
+    "keeps every address today's %s owns off the new placeholder",
+    (route, params) => {
+      const kept: Readonly<Record<string, readonly string[]>> =
+        LEGACY_ADDRESS_PARAMS;
+      expect([...(kept[route] ?? [])].sort()).toEqual(
+        [...Object.values(params), ONE_SHOT_ADDRESS_PARAMS.new].sort(),
+      );
+    },
+  );
+
+  it("keeps only addresses the new app serves", () => {
+    for (const route of Object.keys(LEGACY_ADDRESS_PARAMS)) {
+      expect(NEW_FRAPP_ROUTES).toContain(route);
+    }
   });
 
   it("sends /x back to the real URL without the cookie", () => {

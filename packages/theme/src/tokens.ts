@@ -292,6 +292,24 @@ export const size = {
   paneHeaderCompact: 56,
   /** The web sidebar. */
   sidebar: 268,
+  /**
+   * The web sidebar folded to symbols, in a window too narrow for it
+   * (R15Shell, "Narrower still"): a control and the sidebar's own inset.
+   */
+  sidebarRail: 56,
+  /**
+   * The window widths the web shell folds at (R15Shell). Under the first a
+   * third column goes, and what opened beside takes the middle; under the
+   * second the sidebar folds to its rail. Read by the shell's code, never
+   * as a class.
+   */
+  windowNarrow: 1040,
+  windowRail: 720,
+  /** A count on a sidebar row, and the smaller one on a channel. */
+  count: 22,
+  countSmall: 20,
+  /** The dot that says a channel has something new, and the bell's. */
+  unreadDot: 8,
   /** The narrowest a pane beside chat gets. */
   paneNarrow: 576,
 

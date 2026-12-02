@@ -89,6 +89,32 @@ const NEW_TREE_OWES: Readonly<Record<string, string>> = {
     "parameters: an address that names a conversation or a new message stays " +
     "on today's Messages. Stage 2 makes the new Messages open them, empties " +
     "its LEGACY_ADDRESS_PARAMS entry and removes this line.",
+  // The shell's placeholders (Stage 1.4, #6447). Each is the bare page of
+  // its address and opens none of the row's parameters, so a link or a
+  // notification that names a thing still opens today's page. The stage
+  // that builds the page makes it open them, empties its
+  // LEGACY_ADDRESS_PARAMS entry and removes its line.
+  "/x/chat":
+    "A placeholder, served at /chat. A link to a channel, a thread or a " +
+    "message stays on today's chat until Stage 2 (#6450) builds this page.",
+  "/x/events":
+    "Calendar's placeholder, served at /events. A link to a day or an event " +
+    "stays on today's page until Stage 3A (#6451) builds this one.",
+  "/x/documents":
+    "Resources' placeholder, served at /documents. A link to a folder or a " +
+    "document stays on today's page until Stage 3C (#6453) builds this one.",
+  "/x/members":
+    "The Directory's placeholder, served at /members. A link to a member or " +
+    "a tab stays on today's page until Stage 3D (#6454) builds this one.",
+  "/x/rush":
+    "Recruitment's placeholder, served at /rush. A link to a prospect or a " +
+    "view stays on today's page until Stage 3G (#6457) builds this one.",
+  "/x/profile":
+    "Profile's placeholder, served at /profile. A link that opens a part of " +
+    "it stays on today's page until Stage 3D (#6454) builds this one.",
+  "/x/settings":
+    "Settings' placeholder, served at /settings. A link to a settings page " +
+    "or a role stays on today's page until Stage 3F (#6456) builds this one.",
 };
 
 /**
