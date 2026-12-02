@@ -6,7 +6,10 @@ import {
 } from './analytics.module';
 import { NoopAnalyticsProvider } from '../../infrastructure/analytics/noop-analytics.provider';
 import { PosthogAnalyticsProvider } from '../../infrastructure/analytics/posthog-runtime';
-import { resetPosthogRuntimeForTests } from '../../infrastructure/analytics/posthog-runtime';
+import {
+  ensurePosthogRuntime,
+  resetPosthogRuntimeForTests,
+} from '../../infrastructure/analytics/posthog-runtime';
 
 /** Minimal ConfigService stand-in: only `get` is exercised by the factory. */
 function makeConfig(env: Record<string, string | undefined>): ConfigService {
@@ -40,6 +43,18 @@ describe('selectAnalyticsProvider', () => {
       expect.stringContaining('https://us.i.posthog.com'),
       'AnalyticsProvider',
     );
+  });
+
+  it("binds the runtime to this deployment's environment", () => {
+    const nodeEnv = process.env.NODE_ENV;
+    process.env.NODE_ENV = 'staging';
+    try {
+      selectAnalyticsProvider(makeConfig({ POSTHOG_API_KEY: 'phc_test' }));
+      const runtime = ensurePosthogRuntime(makeConfig({}));
+      expect('environment' in runtime && runtime.environment).toBe('staging');
+    } finally {
+      process.env.NODE_ENV = nodeEnv;
+    }
   });
 
   it('names a POSTHOG_HOST override in the log line', () => {

@@ -87,7 +87,7 @@ export function mobilePostHogBeforeSend<
  * (Paul, 2026-12-02), so every event carries it as `environment`.
  */
 export function mobilePostHogEnvironment(): string {
-  return process.env.EXPO_PUBLIC_SENTRY_ENVIRONMENT ?? "development";
+  return process.env.EXPO_PUBLIC_SENTRY_ENVIRONMENT || "development";
 }
 
 /**

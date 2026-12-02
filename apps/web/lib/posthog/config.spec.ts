@@ -36,11 +36,22 @@ describe("web-only person profiles", () => {
   });
 
   it("wires the identified sanitizer, not landing's drop-$set helper", async () => {
-    const { sanitizeIdentifiedPostHogCapture, sanitizeAnonymousPostHogCapture } =
-      await import("@repo/observability/next");
+    const {
+      sanitizeIdentifiedPostHogCapture,
+      sanitizeAnonymousPostHogCapture,
+    } = await import("@repo/observability/next");
     const { buildWebPostHogInitOptions } = await load();
     const options = buildWebPostHogInitOptions({ environment: "preview" });
     expect(options.before_send).toBe(sanitizeIdentifiedPostHogCapture);
     expect(options.before_send).not.toBe(sanitizeAnonymousPostHogCapture);
+  });
+  it("keeps staging's browser identity apart from production's", async () => {
+    const { buildWebPostHogInitOptions } = await load();
+    expect(
+      buildWebPostHogInitOptions({ environment: "staging" }).persistence_name,
+    ).toBe("frapp_staging");
+    expect(
+      buildWebPostHogInitOptions({ environment: "production" }),
+    ).not.toHaveProperty("persistence_name");
   });
 });
