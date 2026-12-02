@@ -205,6 +205,7 @@ describe('DesktopUpdateService', () => {
       await expect(service.downloads(0)).resolves.toEqual({
         windows: { version: '0.2.0', file: 'Frapp-Setup-0.2.0.exe' },
         mac: null,
+        linux: null,
       });
     });
 
@@ -216,6 +217,7 @@ describe('DesktopUpdateService', () => {
       await expect(service.downloads(0)).resolves.toEqual({
         windows: null,
         mac: null,
+        linux: null,
       });
       expect(readText).not.toHaveBeenCalledWith('desktop/latest.yml');
       // A version on beta only is never offered.

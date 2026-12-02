@@ -35,7 +35,7 @@
 //
 // Env:
 //   MODE                  auto (after a staging deploy) or release (by hand)
-//   ENVIRONMENT, PLATFORMS  release only: the app (staging or production) and all, mac or windows
+//   ENVIRONMENT, PLATFORMS  release only: the app (staging or production) and all, mac, windows or linux
 //   SHA                   the commit; by hand it must be on `main`
 //   TREE                  a checkout of it; read, never run
 //   GITHUB_TOKEN          reads the artifact list, the commit count and `main` (`actions: read`, `contents: read`)
@@ -55,13 +55,15 @@ import { fetchWithRetry } from "./lib/http.mjs";
 import { isInvokedDirectly } from "./lib/invoked-directly.mjs";
 import { trustedArtifact } from "./plan-staging-app.mjs";
 
-export const OSES = ["mac", "windows"];
-export const RUNNERS = { mac: "macos-latest", windows: "windows-latest" };
+// Linux (#6550) is an AppImage. Nothing signs one: no store or system checks
+// a Linux app's publisher, so its leg packages and publishes with no secret.
+export const OSES = ["mac", "windows", "linux"];
+export const RUNNERS = { mac: "macos-latest", windows: "windows-latest", linux: "ubuntu-latest" };
 const SHA = /^[0-9a-f]{40}$/;
 
 export const signedName = (os, fingerprint) => `desktop-production-signed-${os}-${fingerprint}`;
 /** The feed each OS's installs read (desktop-publish.mjs FEED_FILES). */
-export const FEEDS = { mac: "latest-mac.yml", windows: "latest.yml" };
+export const FEEDS = { mac: "latest-mac.yml", windows: "latest.yml", linux: "latest-linux.yml" };
 
 /** How many commits `sha`'s history holds: the last page of a one-per-page listing. */
 export async function commitCount({ sha, repository, token, fetchImpl = fetch, sleep }) {
@@ -109,7 +111,7 @@ export async function plan({ mode, environment, platforms, fingerprint, offered,
   const reasons = [];
   if (mode === "release") {
     const variant = environment === "production" ? "production" : "staging";
-    const oses = platforms === "mac" || platforms === "windows" ? [platforms] : OSES;
+    const oses = OSES.includes(platforms) ? [platforms] : OSES;
     for (const os of oses) entries.push({ variant, os, runner: RUNNERS[os] });
     reasons.push(`Built by hand: ${variant}, ${oses.join(" and ")}, published to beta.`);
     return { entries, publish: variant, reasons };

@@ -14597,6 +14597,7 @@ export interface components {
         DesktopDownloadsDto: {
             windows: components["schemas"]["DesktopDownloadDto"] | null;
             mac: components["schemas"]["DesktopDownloadDto"] | null;
+            linux: components["schemas"]["DesktopDownloadDto"] | null;
         };
         CreatePollDto: {
             /** @description Poll question */
@@ -31121,7 +31122,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                platform: "windows" | "mac";
+                platform: "windows" | "mac" | "linux";
             };
             cookie?: never;
         };
