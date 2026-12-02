@@ -182,6 +182,22 @@ describe("shipped options", () => {
     ).toBe(gitSha);
   });
 
+  it("puts the Test Lab probe's tags beside the git SHA (#3749)", async () => {
+    const { buildMobileSentryOptions } = await loadOptions();
+    const options = buildMobileSentryOptions(DSN, {
+      gitSha: "abc123",
+      probeTags: { test_lab_is_robot: "false", device_is_device: "false" },
+    });
+    expect(
+      (options.initialScope as { tags?: Record<string, string> } | undefined)
+        ?.tags,
+    ).toEqual({
+      test_lab_is_robot: "false",
+      device_is_device: "false",
+      git_sha: "abc123",
+    });
+  });
+
   it("omits release when extras are missing rather than inventing a git SHA", async () => {
     const { buildMobileSentryOptions } = await loadOptions();
     const options = buildMobileSentryOptions(DSN);
