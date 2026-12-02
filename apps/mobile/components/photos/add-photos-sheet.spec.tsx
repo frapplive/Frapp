@@ -19,6 +19,8 @@ const h = vi.hoisted(() => ({
   tickets: vi.fn<(files: unknown[]) => Promise<unknown[]>>(),
   add: vi.fn<(input: unknown) => Promise<unknown>>(),
   pick: vi.fn<(room: number) => Promise<unknown>>(),
+  take: vi.fn<() => Promise<unknown>>(),
+  offerSettings: vi.fn<(reason: string) => void>(),
   channelSheet: null as null | {
     options: Option[];
     onSelect: (value: string | null) => void;
@@ -72,6 +74,10 @@ vi.mock("@/lib/chat/photo-preview", () => ({
 vi.mock("@/lib/photos/add-photos", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/photos/add-photos")>()),
   pickAlbumPhotos: (room: number) => h.pick(room),
+  takeAlbumPhoto: () => h.take(),
+}));
+vi.mock("@/lib/camera-settings", () => ({
+  offerCameraSettings: (reason: string) => h.offerSettings(reason),
 }));
 vi.mock("@/components/option-sheet", async () => {
   const React = await import("react");
@@ -167,6 +173,7 @@ beforeEach(() => {
   );
   h.add.mockReset().mockResolvedValue({});
   h.pick.mockReset();
+  h.take.mockReset();
   h.channelSheet = null;
 });
 
@@ -177,11 +184,56 @@ describe("Add photos (#6263)", () => {
     expect(commit.disabled).toBe(true);
   });
 
-  it("offers Upload and From a channel", () => {
+  it("offers Upload, Take photo and From a channel", () => {
     const labels = header(render())
       .root.findAllByType(ListRow)
       .map((row) => row.props.label);
-    expect(labels).toEqual([PHOTOS_COPY.upload, PHOTOS_COPY.fromChannel]);
+    expect(labels).toEqual([
+      PHOTOS_COPY.upload,
+      PHOTOS_COPY.takePhoto,
+      PHOTOS_COPY.fromChannel,
+    ]);
+  });
+
+  const takeRow = (tree: ReactTestRenderer) =>
+    header(tree)
+      .root.findAllByType(ListRow)
+      .find((row) => row.props.label === PHOTOS_COPY.takePhoto)!;
+
+  it("picks a shot from the camera (#6464) beside the library's, and adds it", async () => {
+    h.take.mockResolvedValue({
+      status: "picked",
+      image: {
+        uri: "file:///shot.jpg",
+        filename: "shot.jpg",
+        contentType: "image/jpeg",
+        byteSize: 2048,
+      },
+    });
+    const tree = render();
+    const take = takeRow(tree);
+    await act(async () => take.props.onPress());
+    expect(gridCells(tree)).toHaveLength(1);
+    const commit = pill(tree);
+    expect(commit.label).toBe("Add 1 photo");
+    await act(async () => commit.onPress());
+    expect(h.tickets).toHaveBeenCalledWith([
+      expect.objectContaining({ filename: "shot.jpg", size_bytes: 2048 }),
+    ]);
+    expect(h.add).toHaveBeenCalledTimes(1);
+  });
+
+  it("offers Settings when the camera is off for good, and says the rest", async () => {
+    h.take.mockResolvedValue({ status: "blocked", reason: "Off." });
+    const tree = render();
+    const take = takeRow(tree);
+    await act(async () => take.props.onPress());
+    expect(h.offerSettings).toHaveBeenCalledWith("Off.");
+
+    h.take.mockResolvedValue({ status: "refused", reason: "Ask again." });
+    const again = takeRow(tree);
+    await act(async () => again.props.onPress());
+    expect(JSON.stringify(header(tree).toJSON())).toContain("Ask again.");
   });
 
   it("sizes itself to its rows, and takes the height once a channel's photos show", () => {

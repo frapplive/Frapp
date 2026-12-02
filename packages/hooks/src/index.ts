@@ -84,6 +84,8 @@ export * from "./similar-tasks";
 export * from "./standings";
 export * from "./task-card";
 export * from "./task-link-choices";
+// Mentioning a task in chat with `+` (#6485).
+export * from "./task-mentions";
 export * from "./task-review";
 export * from "./task-views";
 export * from "./unread-jump";

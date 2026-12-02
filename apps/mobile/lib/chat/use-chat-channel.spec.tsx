@@ -391,6 +391,24 @@ describe("send() failure", () => {
     );
   });
 
+  it("restores the text the member typed, not the body with its task tokens (#6485)", async () => {
+    mocks.sendMessage.mockImplementation(async () => {
+      throw new Error("storage full");
+    });
+
+    const { result } = renderChannel();
+    await waitFor(() => expect(result.current.canSend).toBe(true));
+
+    await act(async () => {
+      await result.current.send(
+        "see https://app.frapp.live/activity?task=4b6f1c2e-8a1d-4f3b-9c2a-1e2d3c4b5a69",
+        { restoreText: "see +Book the venue" },
+      );
+    });
+
+    expect(result.current.draft).toBe("see +Book the venue");
+  });
+
   it("does not clear the persisted draft when the send never landed", async () => {
     // `clear` runs only after `sendMessage` resolves. If it were moved before
     // the await — or into a `finally` — a failed send would wipe the stored

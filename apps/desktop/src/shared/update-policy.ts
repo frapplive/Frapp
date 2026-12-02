@@ -66,24 +66,26 @@ export function updateMenuItem(
 }
 
 /**
- * Whether this build updates itself at all. Not an unpackaged `npm start`,
- * and not Linux: the AppImage is built for us to try and isn't offered to
- * members (ADR-29), so nothing publishes a feed for it. And only a build the
- * `Desktop release` workflow made, which is the one that carries an update
- * address (`app-update.yml`): an unsigned Windows build would install
- * whatever the feed names with no publisher check, and an unsigned Mac build
- * would download an update the system then refuses.
+ * Whether this build updates itself at all. Not an unpackaged `npm start`.
+ * And only a build the `Desktop release` workflow made, which is the one
+ * that carries an update address (`app-update.yml`): an unsigned Windows
+ * build would install whatever the feed names with no publisher check, and
+ * an unsigned Mac build would download an update the system then refuses.
+ *
+ * On Linux (#6550) only the app running as an AppImage, which is the one
+ * file an update can replace. Nothing signs an AppImage, on any app: what an
+ * install trusts is the address it was built with (this environment's API,
+ * over HTTPS) and the checksum the feed there gives for the file.
  */
 export function updatesSupported(options: {
   isPackaged: boolean;
   platform: string;
   hasUpdateConfig: boolean;
+  isAppImage: boolean;
 }): boolean {
-  return (
-    options.isPackaged &&
-    options.hasUpdateConfig &&
-    (options.platform === "darwin" || options.platform === "win32")
-  );
+  if (!options.isPackaged || !options.hasUpdateConfig) return false;
+  if (options.platform === "linux") return options.isAppImage;
+  return options.platform === "darwin" || options.platform === "win32";
 }
 
 /**

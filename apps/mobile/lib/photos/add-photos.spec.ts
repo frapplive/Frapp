@@ -2,7 +2,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as ImagePicker from "expo-image-picker";
 import { ALBUM_ADD_MAX } from "@repo/validation";
 import type { PickedImage } from "@/lib/chat/attachment-upload";
-import { addRoom, pickAlbumPhotos, sendAlbumPhotos } from "./add-photos";
+import {
+  addRoom,
+  pickAlbumPhotos,
+  sendAlbumPhotos,
+  takeAlbumPhoto,
+} from "./add-photos";
 
 /**
  * Add photos' send (#6263): describe each picked photo, one ticket request
@@ -240,5 +245,28 @@ describe("picking photos for an album", () => {
       status: "refused",
       reason: "Frapp needs access to your photos to add them to an album.",
     });
+  });
+});
+
+describe("taking a photo for an album (#6464)", () => {
+  it("opens the camera, not the library", async () => {
+    vi.mocked(ImagePicker.requestCameraPermissionsAsync).mockResolvedValue({
+      granted: true,
+      canAskAgain: true,
+    } as never);
+    vi.mocked(ImagePicker.launchCameraAsync).mockResolvedValue({
+      canceled: true,
+      assets: null,
+    } as never);
+    expect(await takeAlbumPhoto()).toEqual({ status: "cancelled" });
+    expect(ImagePicker.launchCameraAsync).toHaveBeenCalledTimes(1);
+  });
+
+  it("hands back a camera that's off for good as blocked, for Settings", async () => {
+    vi.mocked(ImagePicker.getCameraPermissionsAsync).mockResolvedValue({
+      granted: false,
+      canAskAgain: false,
+    } as never);
+    expect((await takeAlbumPhoto()).status).toBe("blocked");
   });
 });

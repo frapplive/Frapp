@@ -7,6 +7,7 @@ import { DesktopDownloadController } from './desktop-download.controller';
 const OUT = {
   windows: { version: '0.2.0', file: 'Frapp-Setup-0.2.0.exe' },
   mac: null,
+  linux: null,
 };
 
 function setup(downloads: jest.Mock, linkFor = jest.fn()) {
@@ -36,6 +37,7 @@ describe('DesktopDownloadController', () => {
     await expect(controller.list()).resolves.toEqual({
       windows: null,
       mac: null,
+      linux: null,
     });
   });
 
@@ -65,7 +67,7 @@ describe('DesktopDownloadController', () => {
     await expect(controller.download('mac', send)).rejects.toBeInstanceOf(
       NotFoundException,
     );
-    await expect(controller.download('linux', send)).rejects.toBeInstanceOf(
+    await expect(controller.download('android', send)).rejects.toBeInstanceOf(
       NotFoundException,
     );
     expect(downloads).toHaveBeenCalledTimes(1);

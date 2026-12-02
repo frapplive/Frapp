@@ -237,6 +237,8 @@ export const FEATURE_EVENTS = {
     feature: 'chat',
     properties: ['upload_count', 'chat_count'],
   },
+  // A channel's "Keep a photo album" switch (#6438): on or off, nothing else.
+  'channel-album-set': { feature: 'chat', properties: ['following'] },
   // One per publish call from the drafts table (#5208): counts only.
   'backwork-drafts-published': {
     feature: 'backwork',

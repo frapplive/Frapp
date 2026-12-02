@@ -330,6 +330,8 @@ export * from "./task-due";
 // Asking for more time on a task (#6096).
 export * from "./task-extension";
 export * from "./task-follower";
+// Mentioning a task in chat with `+` (#6485).
+export * from "./task-mention";
 // A task's proof kind, its refusal codes and sign-off rules (#4565, #4635).
 export * from "./task-proof";
 export * from "./task-row-facts";

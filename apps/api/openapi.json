@@ -12826,6 +12826,58 @@
         ]
       }
     },
+    "/v1/tasks/mentions": {
+      "get": {
+        "description": "For the task chip a `+` mention draws. Each id answers `ok` with the task’s title, assignee, due, done and reminder count when the caller may read the task (its assignee, a `tasks:manage` holder, or a member of what follows it); `hidden` with nothing else when it is there and not theirs; `removed` when it is gone or another chapter’s. In the order asked, once each.",
+        "operationId": "TaskController_mentions_v1",
+        "parameters": [
+          {
+            "name": "ids",
+            "required": true,
+            "in": "query",
+            "description": "Comma-separated task ids a message mentions, at most 40",
+            "schema": {
+              "example": "3f0c1d9e-0000-4000-8000-000000000001,3f0c1d9e-0000-4000-8000-000000000002",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TaskMentionDto"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The tasks a chat message mentions, as the caller may see them (#6485)",
+        "tags": [
+          "Tasks"
+        ]
+      }
+    },
     "/v1/tasks/{id}": {
       "get": {
         "operationId": "TaskController_getOne_v1",
@@ -15718,6 +15770,106 @@
           }
         ],
         "summary": "A page of a channel's photos, newest first. Refused for a channel not open to the whole chapter",
+        "tags": [
+          "Photos"
+        ]
+      }
+    },
+    "/v1/albums/channels/{channelId}/album": {
+      "get": {
+        "operationId": "PhotoAlbumController_channelAlbum_v1",
+        "parameters": [
+          {
+            "name": "channelId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChannelAlbumDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "A channel's \"Keep a photo album\" switch: whether it can be on, whether it is, and its album. 404 for a channel the caller can't read",
+        "tags": [
+          "Photos"
+        ]
+      },
+      "put": {
+        "operationId": "PhotoAlbumController_setChannelAlbum_v1",
+        "parameters": [
+          {
+            "name": "channelId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetChannelAlbumDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChannelAlbumDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Turn a channel's \"Keep a photo album\" on or off: `channels:manage`, and the caller must read the channel (404 otherwise). On is refused for a DM, a group DM or the audit log. The album's readers are exactly the channel's readers",
         "tags": [
           "Photos"
         ]
@@ -20330,7 +20482,8 @@
             "schema": {
               "enum": [
                 "windows",
-                "mac"
+                "mac",
+                "linux"
               ],
               "type": "string"
             }
@@ -38318,6 +38471,80 @@
           "user_id"
         ]
       },
+      "TaskMentionDto": {
+        "type": "object",
+        "properties": {
+          "task_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "hidden",
+              "removed"
+            ],
+            "description": "`ok` when the caller may read the task; `hidden` when it is there and not theirs to read; `removed` when it is gone or never this chapter’s. Every field below is null unless `ok`, so a hidden task’s title never leaves the server."
+          },
+          "title": {
+            "type": "string",
+            "nullable": true
+          },
+          "assignee_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "assignee_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "due_date": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "due_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "TODO",
+              "IN_PROGRESS",
+              "COMPLETED",
+              "OVERDUE"
+            ],
+            "nullable": true,
+            "description": "`OVERDUE` for an open task past its due, as task reads say it."
+          },
+          "done": {
+            "type": "boolean",
+            "nullable": true,
+            "description": "Completed or confirmed."
+          },
+          "reminder_count": {
+            "type": "number",
+            "nullable": true,
+            "description": "Counted chat reminders (#6485): at most one per task per sender per hour."
+          }
+        },
+        "required": [
+          "task_id",
+          "state",
+          "title",
+          "assignee_id",
+          "assignee_name",
+          "due_date",
+          "due_at",
+          "status",
+          "done",
+          "reminder_count"
+        ]
+      },
       "RequestTaskPhotoUploadUrlDto": {
         "type": "object",
         "properties": {
@@ -38734,6 +38961,10 @@
           "fixed_deadline": {
             "type": "boolean",
             "description": "A fixed deadline (#6096): never eligible for an extension, and shown more urgent to its assignee."
+          },
+          "reminder_count": {
+            "type": "number",
+            "description": "Counted chat reminders (#6485): each `+` mention of the task that pinged its assignee, at most one per sender per hour. Every task read carries it; shown as \"Reminded N times\", hidden at 0."
           },
           "created_at": {
             "type": "string",
@@ -41856,6 +42087,72 @@
         "required": [
           "photos",
           "next_before"
+        ]
+      },
+      "ChannelAlbumRefDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title"
+        ]
+      },
+      "ChannelAlbumDto": {
+        "type": "object",
+        "properties": {
+          "channel_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "open": {
+            "type": "boolean",
+            "description": "Whether the whole chapter can read the channel. When it can't, the album shows only to the channel's readers."
+          },
+          "can_keep": {
+            "type": "boolean",
+            "description": "Whether the channel can keep an album: any channel but a DM, a group DM or the audit log."
+          },
+          "following": {
+            "type": "boolean",
+            "description": "On: every photo posted in the channel joins `album` as it is posted."
+          },
+          "album": {
+            "nullable": true,
+            "description": "The album made for this channel, kept while the switch is off; null when it never had one or it was deleted.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ChannelAlbumRefDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "channel_id",
+          "open",
+          "can_keep",
+          "following",
+          "album"
+        ]
+      },
+      "SetChannelAlbumDto": {
+        "type": "object",
+        "properties": {
+          "following": {
+            "type": "boolean",
+            "description": "On: link the channel's album (made the first time, named after the channel), add the channel's photos once, and add every photo posted from now on. Off: stop adding; the album and its photos stay."
+          }
+        },
+        "required": [
+          "following"
         ]
       },
       "UpdatePhotoAlbumDto": {
@@ -45015,11 +45312,21 @@
                 "$ref": "#/components/schemas/DesktopDownloadDto"
               }
             ]
+          },
+          "linux": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DesktopDownloadDto"
+              }
+            ]
           }
         },
         "required": [
           "windows",
-          "mac"
+          "mac",
+          "linux"
         ]
       },
       "CreatePollDto": {

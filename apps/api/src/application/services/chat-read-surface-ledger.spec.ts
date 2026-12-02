@@ -475,7 +475,9 @@ const HTTP_LEDGER: Record<string, Entry> = {
     },
   },
   // Photos (#6263): an album serves chat photos other members posted, pulled
-  // from channels the whole chapter can read. Every read passes the viewer's
+  // from channels the whole chapter can read, and an album a channel keeps
+  // (#6438) serves that channel's photos to its readers only, by chat's own
+  // predicate (`PhotoAlbumService.readableAlbum`). Every read passes the viewer's
   // block list to the database functions, which leave out a blocked member's
   // uploads and chat photos; the writes answer with the album the same way.
   PhotoAlbumController_list_v1: {
@@ -873,6 +875,14 @@ const NOTIFY_EMITTERS: Record<string, { calls: number; entries: Entry[] }> = {
   // (`notifyApprovers`, `notifyRequester`, `notifyQuietly` twice).
   'application/services/task-extension/task-extension.service.ts': {
     calls: 6,
+    entries: [MEMBER_TEXT],
+  },
+  // A chat reminder about a task (#6485): "Winston reminded you" over the
+  // task's title, sent only to its assignee after the send checked they can
+  // read the channel and haven't blocked the sender. It quotes no message
+  // text; the count is `notifyUser` and the `notify` helper.
+  'application/services/task-mention.service.ts': {
+    calls: 2,
     entries: [MEMBER_TEXT],
   },
   // The one `notifyUser` behind TaskService's and OpenTaskService's pushes

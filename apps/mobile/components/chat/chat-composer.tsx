@@ -21,11 +21,15 @@ import Svg, { Circle, Path } from "react-native-svg";
 import type { StagedPhoto } from "@/lib/chat/use-chat-channel";
 import { useCleanDictation, type MemberAvatarTint } from "@repo/hooks";
 import {
+  activeTaskMentionQuery,
   ASK_COPY,
   ASK_DICTATION_MAX_LENGTH,
   CHAT_MESSAGE_CONTENT_MAX_LENGTH,
+  draftWithTaskPick,
+  taskPickLabel,
   type MentionCandidate,
   type MentionPick,
+  type TaskMentionPick,
   withoutObjectReplacement,
 } from "@repo/validation";
 import { SignetTokens } from "@repo/theme/signet";
@@ -40,15 +44,21 @@ import {
   DictationOriginal,
   DictationTidying,
   DICTATION_MIC_SIZE,
+  FieldControl,
 } from "@/components/dictation/dictation-controls";
 import { useFieldDictation } from "@/components/dictation/use-field-dictation";
-import { CloseGlyph, RetryGlyph } from "@/components/control-glyphs";
+import {
+  CameraLineGlyph,
+  CloseGlyph,
+  RetryGlyph,
+} from "@/components/control-glyphs";
 import {
   MentionPicker,
   mentionPickFor,
   useMentionPicker,
   type MentionRoleRow,
 } from "./mention-picker";
+import { TaskMentionPicker } from "./task-mention-picker";
 import { ON_MEDIA_DISC, ON_MEDIA_INK } from "./on-media";
 import {
   type ChapterBranding,
@@ -111,6 +121,14 @@ import {
  * a typed handle would be and the server resolves it as one. A space, or moving
  * the caret out of the handle, closes it; with no member matching it says so,
  * as web's does.
+ *
+ * **`+` opens a task picker** in the same place (#6485,
+ * `spec/behavior/chat/README.md` § Mentioning a task): a `+` at the start or
+ * after a space, then nothing yet or a letter (`activeTaskMentionQuery`), so
+ * `+1`, `2 + 2` and `C++` type as they always did. Picking a task writes `+`
+ * and its title into the draft and hands the pick up (`onPickTask`); the send
+ * swaps each label still whole for the task's token. Only where the parent
+ * says the chapter has Tasks on (`taskMentions`).
  *
  * **Frapp is in that list for a member with Ask** (`ask`, #4713), as its
  * first row (#5476; the order is `mentionPickerRows`'s), with the crest and
@@ -180,6 +198,19 @@ export interface ChatComposerProps {
   onRetryPhoto?: (key: string) => void;
   /** The system photo sheet is up; the attach control shows a spinner and locks. */
   isPicking?: boolean;
+  /**
+   * Opens the phone's camera for one photo, which lands in the tray like a
+   * library pick (#6464; Paul's picks of 2026-12-01: in the field beside the
+   * mic, and the shot waits for a caption and Send). Shown only while the
+   * field is empty, as WhatsApp's is, so it costs no room once someone types.
+   * Omit where photos can't be added (an edit, a thread).
+   */
+  onCamera?: () => void;
+  /**
+   * Holds the camera greyed, still visible: offline (the connection pill
+   * says why) or the tray full (ten photos in view say it themselves).
+   */
+  cameraDisabled?: boolean;
   /** A staged reply or an edit in progress; `null` for an ordinary send. */
   context?: ComposerContext | null;
   /**
@@ -203,6 +234,22 @@ export interface ChatComposerProps {
    * member or nobody even if the roster changes before it lands.
    */
   onPickMember?: (pick: MentionPick) => void;
+  /**
+   * Whether `+` opens the task picker (#6485): the chapter has Tasks on.
+   * False offers nothing, and `+` is only a character.
+   */
+  taskMentions?: boolean;
+  /**
+   * A task picked from the `+` list, and the label written for it. The parent
+   * swaps that label for the task's token on send (`withTaskPicksApplied`).
+   */
+  onPickTask?: (pick: TaskMentionPick) => void;
+  /**
+   * The labels already picked into this text (`useComposerStaging`'s
+   * `taskPickLabels`): a `+` starting one is that pick, so typing on after it
+   * never reopens the list.
+   */
+  taskPickLabels?: readonly string[];
   /**
    * A member with Ask, in a composer that can ask from where it is (#4713):
    * `@` offers Frapp. `naming` is true while the draft names `@Frapp`, so
@@ -237,6 +284,8 @@ export interface ChatComposerProps {
 
 /** Dictation's cleanup where nothing may reach Frapp Intelligence: the words as heard. */
 const KEEP_AS_HEARD = async (): Promise<string | null> => null;
+/** No task picked yet: one shared empty list, so the default never changes identity. */
+const NO_LABELS: readonly string[] = [];
 
 export function ChatComposer({
   value,
@@ -253,12 +302,17 @@ export function ChatComposer({
   onRemovePhoto,
   onRetryPhoto,
   isPicking = false,
+  onCamera,
+  cameraDisabled = false,
   context = null,
   mentionCandidates,
   avatarFor,
   avatarTintFor,
   mentionRoles,
   onPickMember,
+  taskMentions = false,
+  onPickTask,
+  taskPickLabels = NO_LABELS,
   ask = null,
   onSchedule,
   scheduled = null,
@@ -283,6 +337,12 @@ export function ChatComposer({
     mentionRoles,
     ask !== null,
   );
+  // The `+` task search, only while the `@` list isn't open: a `+` query
+  // can't hold an `@`, so the two never claim the same caret anyway.
+  const taskQuery =
+    taskMentions && !mention.open && mention.typingCaret !== null
+      ? activeTaskMentionQuery(value, mention.typingCaret, taskPickLabels)
+      : null;
   const sendClear = useClearedOnSend(inputRef, value);
   // An edit opened just after a send is the member's own typing: nothing in
   // it is the box's leftover copy of what was sent.
@@ -310,6 +370,10 @@ export function ChatComposer({
   const listening = dictation.phase === "listening";
   const tidying = dictation.phase === "cleaning";
   const canDictate = dictation.available && canSend && roomLeft > 0;
+  // The camera sits beside the mic only while the field is empty (#6464).
+  const showCamera = !!onCamera && canSend && !isEditing && value === "";
+  const canUseCamera = showCamera && !cameraDisabled && !isPicking;
+  const fieldTools = (canDictate ? 1 : 0) + (showCamera ? 1 : 0);
   // Reply and Edit are both "type now": open the keyboard with the strip.
   // Keyed on the kind, so it runs when one starts, not on every keystroke.
   // While dictation listens or tidies the box is swapped out, so the focus
@@ -483,6 +547,21 @@ export function ChatComposer({
         />
       ) : null}
 
+      {taskQuery ? (
+        <TaskMentionPicker
+          query={taskQuery.query}
+          onPick={(option) => {
+            const pick: TaskMentionPick = {
+              task_id: option.id,
+              label: taskPickLabel(option.title),
+            };
+            const next = draftWithTaskPick(value, taskQuery, pick);
+            mention.write(next.text, next.caret);
+            onPickTask?.(pick);
+          }}
+        />
+      ) : null}
+
       {listening ? <DictationHeard live={dictation.live} /> : null}
       {dictation.notice !== null && dictation.phase === "idle" ? (
         <DictationNotice
@@ -585,7 +664,12 @@ export function ChatComposer({
               placeholderTextColor={tokens.color.text.muted}
               style={[
                 styles.input,
-                canDictate ? styles.inputWithMic : null,
+                fieldTools > 0
+                  ? {
+                      paddingRight:
+                        fieldTools * DICTATION_MIC_SIZE + tokens.spacing.sm,
+                    }
+                  : null,
                 {
                   lineHeight: inputLineHeight,
                   // The OS text size scales the line, so the cap counts
@@ -605,13 +689,23 @@ export function ChatComposer({
               ]}
               value={value}
             />
-            {canDictate ? (
-              <View style={styles.mic}>
-                <DictationMic
-                  onPress={() => {
-                    field.start();
-                  }}
-                />
+            {fieldTools > 0 ? (
+              <View style={styles.fieldTools}>
+                {showCamera && onCamera ? (
+                  <FieldControl
+                    disabled={!canUseCamera}
+                    glyph={CameraLineGlyph}
+                    label="Take a photo"
+                    onPress={onCamera}
+                  />
+                ) : null}
+                {canDictate ? (
+                  <DictationMic
+                    onPress={() => {
+                      field.start();
+                    }}
+                  />
+                ) : null}
               </View>
             ) : null}
           </Pressable>
@@ -1106,10 +1200,6 @@ function createStyles(tokens: SignetTokens, brand: ChapterBranding) {
       paddingTop: editPaddingY,
       paddingBottom: editPaddingY,
     },
-    // Room for the 32pt mic inside the box's right end.
-    inputWithMic: {
-      paddingRight: DICTATION_MIC_SIZE + tokens.spacing.sm,
-    },
     // No `flex` and no top or bottom padding: the input is as tall as its lines,
     // up to the cap set where it renders (`inputMaxHeight`). It had `flex: 1`
     // from when it sat in the row itself; inside the box that pinned it at
@@ -1132,8 +1222,11 @@ function createStyles(tokens: SignetTokens, brand: ChapterBranding) {
     },
     // 32pt centred in the one-line 44pt box, pinned to its foot as it grows.
     // Offsets count from inside the box's border.
-    mic: {
+    // The camera and the mic, inside the box's right end; the input's right
+    // padding makes room for however many show.
+    fieldTools: {
       position: "absolute",
+      flexDirection: "row",
       right: (tokens.touch.minimum - DICTATION_MIC_SIZE) / 2 - INPUT_BORDER,
       bottom: (tokens.touch.minimum - DICTATION_MIC_SIZE) / 2 - INPUT_BORDER,
     },

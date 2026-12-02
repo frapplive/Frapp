@@ -43,19 +43,31 @@ path: Frapp-0.2.0-universal-mac.zip
 sha512: def==
 releaseDate: '2026-11-25T00:00:00.000Z'
 `;
+const LINUX_FEED = `version: 0.2.0
+files:
+  - url: Frapp-0.2.0.AppImage
+    sha512: ghi==
+    size: 300
+path: Frapp-0.2.0.AppImage
+sha512: ghi==
+releaseDate: '2026-11-25T00:00:00.000Z'
+`;
 const FILES = [
   "Frapp-Setup-0.2.0.exe",
   "Frapp-Setup-0.2.0.exe.blockmap",
   "Frapp-0.2.0-universal-mac.zip",
   "Frapp-0.2.0-universal-mac.zip.blockmap",
   "Frapp-0.2.0-universal.dmg",
+  "Frapp-0.2.0.AppImage",
   "latest.yml",
   "latest-mac.yml",
+  "latest-linux.yml",
   "builder-debug.yml",
 ];
 const RECORD = { fingerprint: "aaaa1111bbbb2222", version: "0.2.0", commit: "c".repeat(40), app: "staging" };
 const read = (file) => {
   if (file.endsWith("wrapper.json")) return JSON.stringify(RECORD);
+  if (file.endsWith("latest-linux.yml")) return LINUX_FEED;
   return file.endsWith("latest-mac.yml") ? MAC_FEED : WIN_FEED;
 };
 
@@ -97,6 +109,7 @@ test("each channel reads its own feed per OS", () => {
   assert.equal(channelFeedName("latest.yml", "beta"), "beta.yml");
   assert.equal(channelFeedName("latest-mac.yml", "beta"), "beta-mac.yml");
   assert.equal(channelFeedName("latest-mac.yml", "latest"), "latest-mac.yml");
+  assert.equal(channelFeedName("latest-linux.yml", "beta"), "beta-linux.yml");
   assert.throws(() => channelFeedName("latest.yml", "nightly"), /not a channel/);
   assert.throws(() => channelFeedName("builder-debug.yml", "beta"), /not a feed/);
 });
@@ -119,29 +132,51 @@ test("a release uploads files before feeds, keeps its feeds and record, and land
   assert.deepEqual(targets, [
     "desktop/Frapp-0.2.0-universal-mac.zip",
     "desktop/Frapp-0.2.0-universal.dmg",
+    "desktop/Frapp-0.2.0.AppImage",
     "desktop/Frapp-Setup-0.2.0.exe",
     "desktop/feeds/0.2.0/latest.yml",
     "desktop/feeds/0.2.0/latest-mac.yml",
+    "desktop/feeds/0.2.0/latest-linux.yml",
     "desktop/feeds/0.2.0/wrapper.json",
     "desktop/beta.yml",
     "desktop/beta-mac.yml",
+    "desktop/beta-linux.yml",
   ]);
   // Nothing a member's app reads by default moves on a release by hand.
   assert.ok(!targets.includes("desktop/latest.yml"));
   // Blockmaps serve partial downloads, which the app has turned off.
   assert.ok(!targets.some((target) => target.endsWith(".blockmap")));
-  assert.ok(steps.slice(3).every((step) => step.cacheControl.startsWith("no-cache")));
+  assert.ok(steps.slice(4).every((step) => step.cacheControl.startsWith("no-cache")));
   assert.deepEqual(
     steps.map((step) => step.feed),
-    ["latest-mac.yml", "latest-mac.yml", "latest.yml", "latest.yml", "latest-mac.yml", null, "latest.yml", "latest-mac.yml"],
+    [
+      "latest-mac.yml",
+      "latest-mac.yml",
+      "latest-linux.yml",
+      "latest.yml",
+      "latest.yml",
+      "latest-mac.yml",
+      "latest-linux.yml",
+      null,
+      "latest.yml",
+      "latest-mac.yml",
+      "latest-linux.yml",
+    ],
   );
 });
 
 test("an automatic release moves beta and latest, after everything else", () => {
   const { steps } = releasePlan({ dir: "/out", files: FILES, read, channels: ["beta", "latest"] });
   assert.deepEqual(
-    steps.slice(-4).map((step) => step.to),
-    ["desktop/beta.yml", "desktop/beta-mac.yml", "desktop/latest.yml", "desktop/latest-mac.yml"],
+    steps.slice(-6).map((step) => step.to),
+    [
+      "desktop/beta.yml",
+      "desktop/beta-mac.yml",
+      "desktop/beta-linux.yml",
+      "desktop/latest.yml",
+      "desktop/latest-mac.yml",
+      "desktop/latest-linux.yml",
+    ],
   );
   assert.throws(() => releasePlan({ dir: "/out", files: FILES, read, channels: ["nightly"] }), /--channels/);
   assert.throws(() => releasePlan({ dir: "/out", files: FILES, read, channels: [] }), /--channels/);
@@ -153,7 +188,7 @@ test("a record for another version is refused", () => {
 });
 
 test("a release folder missing a feed, a named file, or agreement on the version is refused", () => {
-  assert.throws(() => releasePlan({ dir: "/out", files: ["latest.yml"], read }), /needs latest.yml and latest-mac.yml/);
+  assert.throws(() => releasePlan({ dir: "/out", files: ["latest.yml"], read }), /needs latest.yml and latest-mac.yml and latest-linux.yml/);
   assert.throws(
     () => releasePlan({ dir: "/out", files: FILES.filter((name) => name !== "Frapp-Setup-0.2.0.exe"), read }),
     /lacks: Frapp-Setup-0.2.0.exe/,
@@ -163,15 +198,16 @@ test("a release folder missing a feed, a named file, or agreement on the version
       releasePlan({
         dir: "/out",
         files: FILES,
-        read: (file) => (file.endsWith("mac.yml") ? MAC_FEED.replace("0.2.0", "0.3.0") : WIN_FEED),
+        read: (file) => (file.endsWith("mac.yml") ? MAC_FEED.replace("0.2.0", "0.3.0") : read(file)),
       }),
     /disagree/,
   );
 });
 
-// The Mac app ships while the Windows certificate is still being issued, and
-// Windows joins the same version afterwards.
-const MAC_FILES = FILES.filter((name) => !name.includes("Setup") && name !== "latest.yml");
+// One OS can ship alone, and another joins the same version afterwards (how
+// the Mac app shipped while the Windows certificate was still being issued).
+const MAC_FILES = FILES.filter((name) => /mac|\.dmg$/.test(name));
+const LINUX_FILES = FILES.filter((name) => name.endsWith(".AppImage") || name === "latest-linux.yml");
 const WIN_FILES = FILES.filter((name) => name.includes("Setup") || name === "latest.yml");
 
 test("a one-OS release uploads that OS's files and feed, and moves only its beta feed", () => {
@@ -190,16 +226,27 @@ test("a one-OS release uploads that OS's files and feed, and moves only its beta
     windows.steps.map((step) => step.to),
     ["desktop/Frapp-Setup-0.2.0.exe", "desktop/feeds/0.2.0/latest.yml", "desktop/beta.yml"],
   );
+  // Linux is an AppImage, and a run where one OS failed names the rest by commas.
+  const linux = releasePlan({ dir: "/out", files: LINUX_FILES, read, platforms: "linux" });
+  assert.deepEqual(
+    linux.steps.map((step) => step.to),
+    ["desktop/Frapp-0.2.0.AppImage", "desktop/feeds/0.2.0/latest-linux.yml", "desktop/beta-linux.yml"],
+  );
+  const two = releasePlan({ dir: "/out", files: [...WIN_FILES, ...LINUX_FILES], read, platforms: "windows,linux" });
+  assert.deepEqual(two.feeds, ["latest.yml", "latest-linux.yml"]);
 });
 
 test("a release is refused when its folder holds other feeds than the run asked for", () => {
   // A run for every OS whose Windows build is missing.
-  assert.throws(() => releasePlan({ dir: "/out", files: MAC_FILES, read }), /needs latest.yml and latest-mac.yml; it has latest-mac.yml/);
-  assert.throws(() => releasePlan({ dir: "/out", files: MAC_FILES, read, platforms: "all" }), /needs latest.yml and latest-mac.yml/);
+  assert.throws(() => releasePlan({ dir: "/out", files: MAC_FILES, read }), /needs latest.yml and latest-mac.yml and latest-linux.yml; it has latest-mac.yml/);
+  assert.throws(() => releasePlan({ dir: "/out", files: MAC_FILES, read, platforms: "all" }), /needs latest.yml and latest-mac.yml and latest-linux.yml/);
   // A Mac run that would also publish Windows.
-  assert.throws(() => releasePlan({ dir: "/out", files: FILES, read, platforms: "mac" }), /needs latest-mac.yml; it has latest.yml, latest-mac.yml/);
+  assert.throws(() => releasePlan({ dir: "/out", files: FILES, read, platforms: "mac" }), /needs latest-mac.yml; it has latest.yml, latest-mac.yml, latest-linux.yml/);
   assert.throws(() => releasePlan({ dir: "/out", files: WIN_FILES, read, platforms: "mac" }), /needs latest-mac.yml/);
-  assert.throws(() => releasePlan({ dir: "/out", files: MAC_FILES, read, platforms: "linux" }), /takes all, mac or windows/);
+  for (const bad of ["bsd", "mac,mac", "mac,", "all,mac"]) {
+    assert.throws(() => releasePlan({ dir: "/out", files: MAC_FILES, read, platforms: bad }), /--platforms takes all, or any of windows, mac, linux/);
+  }
+  assert.deepEqual(feedsFor("linux,windows"), ["latest.yml", "latest-linux.yml"]);
   assert.deepEqual(feedsFor(""), feedsFor("all"));
 });
 
@@ -222,7 +269,11 @@ test("Windows can join a version the Mac app already shipped from the same build
 });
 
 test("point for one OS moves only that OS's feed", async () => {
-  const bucket = fakeBucket({ "desktop/feeds/0.2.0/latest-mac.yml": MAC_FEED, "desktop/feeds/0.2.0/latest.yml": WIN_FEED });
+  const bucket = fakeBucket({
+    "desktop/feeds/0.2.0/latest-mac.yml": MAC_FEED,
+    "desktop/feeds/0.2.0/latest.yml": WIN_FEED,
+    "desktop/feeds/0.2.0/latest-linux.yml": LINUX_FEED,
+  });
   await point({ bucket: "b", channel: "latest", version: "0.2.0", staging: null, platforms: "mac", gcloud: bucket.gcloud, log: () => {} });
   assert.ok(!bucket.calls.some((args) => args[1].includes("latest.yml") && !args[1].includes("mac")));
   assert.deepEqual(bucket.copies(), ["gs://b/desktop/latest-mac.yml"]);
@@ -254,7 +305,7 @@ test("release writes over what a dead run left of a version no channel offers", 
     "desktop/beta.yml": WIN_FEED.replaceAll("0.2.0", "0.1.9"),
   });
   const result = await release({ bucket: "b", dir: "/out", gcloud: bucket.gcloud, log: () => {}, list: () => [...FILES, "wrapper.json"], read });
-  assert.deepEqual(result.released, ["latest.yml", "latest-mac.yml"]);
+  assert.deepEqual(result.released, ["latest.yml", "latest-mac.yml", "latest-linux.yml"]);
   assert.ok(bucket.copies().includes("gs://b/desktop/Frapp-Setup-0.2.0.exe"));
   assert.ok(bucket.calls.filter((args) => args[0] === "cp").every((args) => !args.includes("--no-clobber")));
 });
@@ -266,11 +317,14 @@ test("release writes over what a dead run left of a version no channel offers", 
 test("a retried run of the same build moves only the channels it hadn't", async () => {
   const KEPT_WIN = WIN_FEED.replace("sha512: ", "sha512: first-run-");
   const KEPT_MAC = MAC_FEED.replace("sha512: ", "sha512: first-run-");
+  const KEPT_LINUX = LINUX_FEED.replace("sha512: ", "sha512: first-run-");
   const bucket = fakeBucket({
     "desktop/beta.yml": KEPT_WIN,
     "desktop/beta-mac.yml": KEPT_MAC,
+    "desktop/beta-linux.yml": KEPT_LINUX,
     "desktop/feeds/0.2.0/latest.yml": KEPT_WIN,
     "desktop/feeds/0.2.0/latest-mac.yml": KEPT_MAC,
+    "desktop/feeds/0.2.0/latest-linux.yml": KEPT_LINUX,
     "desktop/feeds/0.2.0/wrapper.json": JSON.stringify(RECORD),
   });
   const result = await release({
@@ -282,8 +336,8 @@ test("a retried run of the same build moves only the channels it hadn't", async 
     list: () => [...FILES, "wrapper.json"],
     read,
   });
-  assert.deepEqual(result.released, ["latest.yml", "latest-mac.yml"]);
-  assert.deepEqual(bucket.copies(), ["gs://b/desktop/latest.yml", "gs://b/desktop/latest-mac.yml"]);
+  assert.deepEqual(result.released, ["latest.yml", "latest-mac.yml", "latest-linux.yml"]);
+  assert.deepEqual(bucket.copies(), ["gs://b/desktop/latest.yml", "gs://b/desktop/latest-mac.yml", "gs://b/desktop/latest-linux.yml"]);
   assert.equal(bucket.objects["desktop/latest.yml"], KEPT_WIN);
   assert.equal(bucket.objects["desktop/latest-mac.yml"], KEPT_MAC);
 });
@@ -303,7 +357,7 @@ test("release leaves an OS alone when a channel already offers a higher version"
   });
   assert.deepEqual(result.skipped, [{ feed: "latest.yml", channel: "latest", offered: "0.2.10" }]);
   // Windows still moves beta, which offers nothing higher; latest stays on 0.2.10.
-  assert.deepEqual(result.released, ["latest.yml", "latest-mac.yml"]);
+  assert.deepEqual(result.released, ["latest.yml", "latest-mac.yml", "latest-linux.yml"]);
   assert.ok(bucket.copies().includes("gs://b/desktop/beta.yml"));
   assert.ok(!bucket.copies().includes("gs://b/desktop/latest.yml"));
   assert.equal(bucket.objects["desktop/latest.yml"], WIN_FEED.replaceAll("0.2.0", "0.2.10"));
@@ -314,7 +368,7 @@ test("release leaves an OS alone when a channel already offers a higher version"
     "desktop/beta.yml": WIN_FEED.replaceAll("0.2.0", "0.2.11"),
   });
   const out = await release({ bucket: "b", dir: "/out", channels: ["beta", "latest"], gcloud: both.gcloud, log: () => {}, list: () => [...FILES, "wrapper.json"], read });
-  assert.deepEqual(out.released, ["latest-mac.yml"]);
+  assert.deepEqual(out.released, ["latest-mac.yml", "latest-linux.yml"]);
   assert.ok(!both.copies().some((to) => /Setup|\/feeds\/0\.2\.0\/latest\.yml/.test(to)));
 });
 
@@ -337,10 +391,10 @@ test("release uploads the plan with gcloud into an empty bucket", async () => {
   const { version } = await release({ bucket: "b", dir: "/out", gcloud: bucket.gcloud, log: () => {}, list: () => FILES, read });
   assert.equal(version, "0.2.0");
   const copies = bucket.calls.filter((args) => args[0] === "cp");
-  assert.equal(copies.length, 7);
-  assert.deepEqual(copies[2], ["cp", "/out/Frapp-Setup-0.2.0.exe", "gs://b/desktop/Frapp-Setup-0.2.0.exe"]);
-  assert.deepEqual(copies[6].slice(2), [
-    "gs://b/desktop/beta-mac.yml",
+  assert.equal(copies.length, 10);
+  assert.deepEqual(copies[3], ["cp", "/out/Frapp-Setup-0.2.0.exe", "gs://b/desktop/Frapp-Setup-0.2.0.exe"]);
+  assert.deepEqual(copies[9].slice(2), [
+    "gs://b/desktop/beta-linux.yml",
     "--cache-control=no-cache, max-age=0",
     "--content-type=text/yaml",
   ]);
@@ -355,13 +409,20 @@ test("versions compare part by part, and a folder's feeds say which OSes signed"
   assert.equal(platformsFound(FILES), "all");
   assert.equal(platformsFound(WIN_FILES), "windows");
   assert.equal(platformsFound(MAC_FILES), "mac");
+  assert.equal(platformsFound(LINUX_FILES), "linux");
+  // One OS failed to sign: the others still go out.
+  assert.equal(platformsFound([...LINUX_FILES, ...WIN_FILES]), "windows,linux");
   assert.throws(() => platformsFound(["wrapper.json"]), /no OS signed/);
 });
 
 test("point copies a published version's kept feeds onto a channel, staged when asked", async () => {
-  const bucket = fakeBucket({ "desktop/feeds/0.2.0/latest-mac.yml": MAC_FEED, "desktop/feeds/0.2.0/latest.yml": WIN_FEED });
+  const bucket = fakeBucket({
+    "desktop/feeds/0.2.0/latest-mac.yml": MAC_FEED,
+    "desktop/feeds/0.2.0/latest.yml": WIN_FEED,
+    "desktop/feeds/0.2.0/latest-linux.yml": LINUX_FEED,
+  });
   await point({ bucket: "b", channel: "latest", version: "0.2.0", staging: 20, gcloud: bucket.gcloud, log: () => {} });
-  assert.deepEqual(bucket.copies(), ["gs://b/desktop/latest.yml", "gs://b/desktop/latest-mac.yml"]);
+  assert.deepEqual(bucket.copies(), ["gs://b/desktop/latest.yml", "gs://b/desktop/latest-mac.yml", "gs://b/desktop/latest-linux.yml"]);
   assert.equal(bucket.objects["desktop/latest.yml"], `${WIN_FEED}stagingPercentage: 20\n`);
   assert.equal(bucket.objects["desktop/latest-mac.yml"], `${MAC_FEED}stagingPercentage: 20\n`);
 });
@@ -374,11 +435,14 @@ test("pulling latest back holds the wrapper it moved away from, and pointing at 
   const bucket = fakeBucket({
     "desktop/latest.yml": bad(WIN_FEED),
     "desktop/latest-mac.yml": bad(MAC_FEED),
+    "desktop/latest-linux.yml": bad(LINUX_FEED),
     "desktop/feeds/0.2.5/latest.yml": bad(WIN_FEED),
     "desktop/feeds/0.2.5/latest-mac.yml": bad(MAC_FEED),
+    "desktop/feeds/0.2.5/latest-linux.yml": bad(LINUX_FEED),
     "desktop/feeds/0.2.5/wrapper.json": JSON.stringify(BAD),
     "desktop/feeds/0.2.0/latest.yml": WIN_FEED,
     "desktop/feeds/0.2.0/latest-mac.yml": MAC_FEED,
+    "desktop/feeds/0.2.0/latest-linux.yml": LINUX_FEED,
     "desktop/feeds/0.2.0/wrapper.json": JSON.stringify(RECORD),
   });
   const notes = [];
@@ -420,14 +484,19 @@ test("only gcloud's own no-such-object words read as absent", async () => {
 });
 
 test("point at beta writes the beta feeds, whole", async () => {
-  const bucket = fakeBucket({ "desktop/feeds/0.2.0/latest-mac.yml": MAC_FEED, "desktop/feeds/0.2.0/latest.yml": WIN_FEED });
+  const bucket = fakeBucket({
+    "desktop/feeds/0.2.0/latest-mac.yml": MAC_FEED,
+    "desktop/feeds/0.2.0/latest.yml": WIN_FEED,
+    "desktop/feeds/0.2.0/latest-linux.yml": LINUX_FEED,
+  });
   await point({ bucket: "b", channel: "beta", version: "0.2.0", staging: null, gcloud: bucket.gcloud, log: () => {} });
-  assert.deepEqual(bucket.copies(), ["gs://b/desktop/beta.yml", "gs://b/desktop/beta-mac.yml"]);
+  assert.deepEqual(bucket.copies(), ["gs://b/desktop/beta.yml", "gs://b/desktop/beta-mac.yml", "gs://b/desktop/beta-linux.yml"]);
   assert.equal(bucket.objects["desktop/beta.yml"], WIN_FEED);
 });
 
-// Windows and Mac installs must never end up on different versions.
-test("point writes neither feed when the version lacks one", async () => {
+// One OS's installs must never end up on another version than the rest. A
+// version from before Linux shipped (#6550) is pointed at by naming its OSes.
+test("point writes no feed when the version lacks one", async () => {
   const bucket = fakeBucket({ "desktop/feeds/0.2.0/latest.yml": WIN_FEED });
   await assert.rejects(
     point({ bucket: "b", channel: "latest", version: "0.2.0", staging: null, gcloud: bucket.gcloud, log: () => {} }),

@@ -570,6 +570,12 @@ const CASES: Record<string, Partial<Record<FeatureEventName, Case[]>>> = {
       ['no body', {}, { upload_count: 0, chat_count: 0 }],
     ],
   },
+  'PhotoAlbumController.setChannelAlbum': {
+    'channel-album-set': [
+      ['on', { body: { following: true } }, { following: true }],
+      ['off', { body: { following: false } }, { following: false }],
+    ],
+  },
   'PointsController.adjust': {
     'points-adjusted': [
       [

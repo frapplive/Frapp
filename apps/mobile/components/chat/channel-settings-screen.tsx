@@ -7,6 +7,7 @@ import {
   errorCopy,
   useCategories,
   useChannelAccessOptions,
+  useChannelAlbumRow,
   useChannels,
   useDeleteChannel,
   useMemberDisplayNames,
@@ -31,6 +32,7 @@ import {
   CHANNEL_DEFAULT_LEVEL_LABELS,
   CHANNEL_SETTINGS_COPY as copy,
   channelAccessFootnote,
+  channelAlbumLine,
   matchCategoryLabel,
   pinnedMessagesValue,
   sameChannelAccessList,
@@ -229,6 +231,7 @@ function ChannelSettings({
     [accessOptionsQuery.data],
   );
   const pins = usePinnedMessages(channel.id);
+  const albumRow = useChannelAlbumRow(channel.id, channel.who_can_see);
   const { nameFor } = useMemberDisplayNames();
 
   const category = categories.find((c) => c.id === channel.category_id) ?? null;
@@ -576,6 +579,37 @@ function ChannelSettings({
             }
           />
         </ListSection>
+
+        {albumRow.shown ? (
+          <>
+            <SectionHeader>{copy.photos}</SectionHeader>
+            <ListSection>
+              <ListRow
+                label={copy.keepPhotoAlbum}
+                description={channelAlbumLine({
+                  following: albumRow.following,
+                  open: albumRow.open,
+                  albumTitle: albumRow.album?.title ?? null,
+                })}
+                trailing={
+                  <Toggle
+                    value={albumRow.following}
+                    disabled={albumRow.busy}
+                    accessibilityLabel={copy.keepPhotoAlbum}
+                    onValueChange={(next) => {
+                      setFailure(null);
+                      void albumRow.set(next).then((error) => {
+                        if (error) {
+                          setFailure(errorCopy(error, copy.photoAlbumFailed));
+                        }
+                      });
+                    }}
+                  />
+                }
+              />
+            </ListSection>
+          </>
+        ) : null}
 
         <SectionHeader>{copy.moderation}</SectionHeader>
         <ListSection>

@@ -1,11 +1,6 @@
 "use client";
 
-import {
-  forwardRef,
-  useEffect,
-  useImperativeHandle,
-  useRef,
-} from "react";
+import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
 import { EditorContent, useEditor } from "@tiptap/react";
 import type { MentionChipTest, MentionPick } from "@repo/validation";
 import { cn } from "@/lib/utils";
@@ -13,6 +8,7 @@ import { FOCUS_RING } from "@/components/ui/focus";
 import {
   buildEditDoc,
   chatMentionExtension,
+  chatTaskMentionExtension,
   chatText,
   chatTextKit,
   editorMentionPicks,
@@ -68,7 +64,16 @@ export const InlineMessageEditor = forwardRef<
   InlineMessageEditorHandle,
   InlineMessageEditorProps
 >(function InlineMessageEditor(
-  { value, chips, resetKey = 0, disabled, onChange, onSave, onCancel, className },
+  {
+    value,
+    chips,
+    resetKey = 0,
+    disabled,
+    onChange,
+    onSave,
+    onCancel,
+    className,
+  },
   ref,
 ) {
   const { rosterRef, rolesRef } = useMentionSourceRefs();
@@ -83,6 +88,9 @@ export const InlineMessageEditor = forwardRef<
     extensions: [
       chatTextKit(),
       chatMentionExtension(rosterRef, rolesRef, { onlyOnceTyped: true }),
+      // A task the message mentions opens as its chip (#6485), so Edit changes
+      // nothing on screen; the `+` search is the composer's.
+      chatTaskMentionExtension(),
       createKeymap("inline-edit-keys", keysRef),
     ],
     content: buildEditDoc(value, chips),

@@ -627,6 +627,26 @@ export function UndoGlyph({ color, size = DEFAULT_SIZE }: ControlGlyphProps) {
   );
 }
 
+/**
+ * A camera, in the mic's line recipe, for the chat composer's field (#6464):
+ * the body with its viewfinder bump, and the lens.
+ */
+export function CameraLineGlyph({
+  color,
+  size = DEFAULT_SIZE,
+}: ControlGlyphProps) {
+  const { detail } = paint({ color });
+  return (
+    <Frame size={size}>
+      <Path
+        d="M4 8.5A1.5 1.5 0 0 1 5.5 7h2.3l1.4-2h5.6l1.4 2h2.3A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5z"
+        {...detail}
+      />
+      <Circle cx={12} cy={12.6} r={3.3} {...detail} />
+    </Frame>
+  );
+}
+
 /** A microphone, leading Record, and Ask's dictation (#5276). */
 export function MicGlyph({ color, size = DEFAULT_SIZE }: ControlGlyphProps) {
   const { detail } = paint({ color });
