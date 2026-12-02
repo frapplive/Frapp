@@ -16,6 +16,14 @@
       "reason": "Memory exhaustion in zod <4.6.6 when an unbounded array schema validates a huge array. Two copies are in the tree. The runtime one, packages/validation's (which the API and apps validate with), is on 4.6.7, held there by its ^4.6.7 floor. The other is the hoisted root zod@3.25.76, which NO 3.x RELEASE FIXES (3.25.76 is the newest 3.x); its consumers are @expo/cli@57 (^3.25.76), eslint-plugin-react-hooks and zod-validation-error, all dev or build-time tooling reading local config, never network input. CAUTION: the gate matches by GHSA id, so this entry also hides any later regression of the runtime copy below 4.6.6; check `npm ls zod` before renewing. @expo/cli 58.1.19 (Expo SDK 58, required by expo 58.0.23) drops zod, and the other two consumers accept ^4.0.0, so the SDK 58 upgrade (#2329) clears this: delete the entry then. Checked 2026-11-03.",
       "trackedBy": "#2329",
       "expires": "2026-12-15"
+    },
+    {
+      "ghsa": "GHSA-25mm-r35j-6hgm",
+      "package": "tar",
+      "severity": "high",
+      "reason": "node-tar UnpackSync never completes a sync-stream extraction after a failing entry. The one copy is tar@7.5.22 under the root dev dependency @infisical/cli@0.45.15 (tar ^7.5.22; 0.45.15 is the CLI's newest release). The vulnerable range is >=7.5.22 <8.0.0 and the newest 7.x, 7.5.24, is inside it, so NO 7.x RELEASE FIXES IT. tar 8 does, but forcing it breaks the CLI's install: its preinstall script pipes the downloaded release into tar.x({C, filter}), and under tar@8.0.5 that call throws 'dest.on is not a function', so npm install of the CLI exits 1 (both run on 2026-12-01, not inferred). npm audit's own suggestion, @infisical/cli@0.45.2, is a downgrade whose tar ^7.5.13 resolves into the same range. The CLI never calls UnpackSync: its one use of tar is that async streamed tar.x, on its own release archive from GitHub, at install time on a developer machine or a CI runner; nothing Frapp ships loads tar. Clears when a CLI release moves to tar 8 or a patched 7.x appears: check `npm view @infisical/cli dependencies` and `npm view tar versions` before renewing. Checked 2026-12-01.",
+      "trackedBy": "#6551",
+      "expires": "2026-12-15"
     }
   ]
 }
