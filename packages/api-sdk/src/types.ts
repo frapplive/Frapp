@@ -10081,6 +10081,16 @@ export interface components {
             desktop_app_windows?: boolean;
             /** @description The member uses the Mac desktop app. The app sets it the first time it runs for them. Null or absent leaves it as it is. */
             desktop_app_mac?: boolean;
+            /**
+             * @description The version of the desktop app the member is running, such as `0.1.3061`. The web app inside the desktop app sends it with `desktop_app_platform` each time it loads, so installs can be counted; the API records when. Both or neither. Never answered by `GET /v1/settings`.
+             * @example 0.1.3061
+             */
+            desktop_app_version?: string;
+            /**
+             * @description The kind of computer that desktop app runs on. Sent with `desktop_app_version`.
+             * @enum {string}
+             */
+            desktop_app_platform?: "windows" | "mac" | "linux";
         };
         EventAttendancePicksDto: {
             /** @description Role ids and `tier:<role tier id>` entries that must attend. */

@@ -113,6 +113,14 @@ export interface UserSettings {
    */
   desktop_app_windows?: boolean;
   desktop_app_mac?: boolean;
+  /**
+   * The desktop app copy the member last ran signed in (#6614): its version,
+   * its kind of computer, and when it last said so. Bookkeeping for counting
+   * installs, never answered by `GET /v1/settings`.
+   */
+  desktop_app_version?: string | null;
+  desktop_app_platform?: 'windows' | 'mac' | 'linux' | null;
+  desktop_app_seen_at?: string | null;
   updated_at: string;
 }
 

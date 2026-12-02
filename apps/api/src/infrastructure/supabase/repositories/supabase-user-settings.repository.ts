@@ -78,6 +78,10 @@ export class SupabaseUserSettingsRepository implements IUserSettingsRepository {
       // Which desktop apps the member uses, set by the app itself.
       'desktop_app_windows',
       'desktop_app_mac',
+      // The copy the member last ran, for counting installs (#6614).
+      'desktop_app_version',
+      'desktop_app_platform',
+      'desktop_app_seen_at',
     ] as const) {
       if (data[key] !== undefined) {
         Object.assign(row, { [key]: data[key] });

@@ -7,6 +7,7 @@ import {
   setLivePostHogAdapter,
 } from "@repo/observability/identified-posthog";
 import { afterFirstPaint } from "@/lib/after-first-paint";
+import { desktopAnalyticsProperties } from "@/lib/desktop/analytics";
 import { buildWebPostHogInitOptions, webPostHogKey } from "./config";
 
 /** Runs `start` once the page has loaded and the main thread is idle. */
@@ -149,6 +150,10 @@ export function initWebPostHog(
       import("posthog-js")
         .then(({ default: posthog }) => {
           posthog.init(key, options);
+          // Inside the desktop app every event says so (#6614): without it a
+          // desktop session reads as a browser one.
+          const desktop = desktopAnalyticsProperties();
+          if (desktop) posthog.register(desktop);
           client = posthog;
           const pending = queue ?? [];
           queue = null;
