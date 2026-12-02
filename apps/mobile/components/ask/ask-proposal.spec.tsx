@@ -500,12 +500,15 @@ describe("a proposal in the Ask conversation", () => {
             roles: { "role-president": "required" },
           },
           attendance_line: "Cabinet required, nobody else invited",
+          invitees_line: "2 required: Cole Martin, Steven Golden",
           attendance_from: { kind: "event", name: "FSL Leaders Reception" },
         },
       },
     });
     const text = screenText(tree);
     expect(text).toContain("Cabinet required, nobody else invited");
+    // Who the roles bring in, by name (#6359).
+    expect(text).toContain("2 required: Cole Martin, Steven Golden");
     expect(text).not.toContain(ACT_COPY.everyone_optional);
     act(() => byLabel(tree, ACT_COPY.edit).props.onPress());
     expect(hooks.eventForm!.template).toMatchObject({

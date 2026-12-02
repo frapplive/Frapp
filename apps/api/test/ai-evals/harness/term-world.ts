@@ -1395,7 +1395,12 @@ export function createTermWorld(
     const draft = (payload.attendance ?? null) as {
       everyone: 'required' | 'optional' | 'not_invited';
       roles: Record<string, 'required' | 'optional' | 'not_invited'>;
+      people?: Record<string, 'required' | 'optional' | 'not_invited'>;
     } | null;
+    const peopleWith = (status: string) =>
+      Object.entries(draft?.people ?? {})
+        .filter(([, value]) => value === status)
+        .map(([id]) => person(id)?.name ?? id);
     const everyone =
       draft?.everyone ??
       (payload.is_mandatory === true ? 'required' : 'optional');
@@ -1419,6 +1424,9 @@ export function createTermWorld(
           .filter(([, value]) => value === 'optional')
           .map(([key]) => key),
       ).map(nameOfKey),
+      requiredPeople: peopleWith('required'),
+      optionalPeople: peopleWith('optional'),
+      notInvitedPeople: peopleWith('not_invited'),
       type:
         typeof typeId === 'string'
           ? (typeRows.find((type) => type.id === typeId)?.name ?? null)
@@ -1468,6 +1476,7 @@ export function createTermWorld(
       events as never,
       eventTypes as never,
       held.ActAudienceResolver as ActAudienceResolver,
+      people,
     ),
   ];
   const act = new ActService(

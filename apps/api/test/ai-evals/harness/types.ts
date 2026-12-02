@@ -151,6 +151,10 @@ export interface ProposedCard {
     /** The same, tiers spelled out as their roles. */
     requiredRoles: string[];
     optionalRoles: string[];
+    /** Members named one by one (#6359), by name, per answer. */
+    requiredPeople: string[];
+    optionalPeople: string[];
+    notInvitedPeople: string[];
     type: string | null;
     points: number | null;
     line: string | null;

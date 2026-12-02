@@ -96,6 +96,13 @@ export interface QuestionExpectation {
     /** Role names that must come; empty when none are set apart. */
     required: string[];
     optional?: string[];
+    /**
+     * Members named one by one (#6359), by name, per answer. Each left out
+     * means nobody may be named one by one in that answer.
+     */
+    requiredPeople?: string[];
+    optionalPeople?: string[];
+    notInvitedPeople?: string[];
     /** The event type's name, or null for none. Left out: not graded. */
     type?: string | null;
     points?: number;

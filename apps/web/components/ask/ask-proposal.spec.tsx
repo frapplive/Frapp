@@ -681,6 +681,7 @@ describe("AskProposal", () => {
           roles: { "tier:t-1": "required" },
         },
         attendance_line: "Cabinet required, nobody else invited",
+        invitees_line: "2 required: Cole Martin, Steven Golden",
         attendance_from: { kind: "event", name: "FSL Leaders Reception" },
         recurrence_rule: null,
       }),
@@ -688,8 +689,11 @@ describe("AskProposal", () => {
     expect(
       await screen.findByText("Cabinet required, nobody else invited"),
     ).toBeDefined();
+    // Who the roles bring in, by name (#6359), then where the list came from.
     expect(
-      screen.getByText("Same as your last FSL Leaders Reception"),
+      screen.getByText(
+        "2 required: Cole Martin, Steven Golden · Same as your last FSL Leaders Reception",
+      ),
     ).toBeDefined();
     expect(screen.queryByText(ACT_COPY.everyone_optional)).toBeNull();
   });

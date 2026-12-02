@@ -70,6 +70,8 @@ const CALLS = new Set([
   'audience.options',
   'audience.memberNames',
   'audience.resolve',
+  // Who an event card's roles bring in, as people (#6359).
+  'audience.profiles',
   'tiers.list',
   'attendance.getAttendance',
   'corpus.indexedAmong',

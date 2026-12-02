@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { LanguageModelError } from '#domain/adapters/language-model.interface';
 import { AiGatewayService } from '../ai/ai-gateway.service';
-import { MemberService } from '../member.service';
+import { MemberService, type MemberProfile } from '../member.service';
 import { RbacService } from '../rbac.service';
 import {
   ACT_MATCH_PROMPT_VERSION,
@@ -119,10 +119,20 @@ export class ActPeopleResolver {
     private readonly gateway: AiGatewayService,
   ) {}
 
+  /**
+   * `profiles`: the chapter's roster when the caller has already read it,
+   * so it isn't read again. `match: false` places only the names the lookup
+   * finds: no model reads the roster, and a name it can't place stays
+   * unmatched (#6359: an event invite asks the member instead of guessing).
+   */
   async resolve(
     typedNames: readonly string[],
     context: ActToolContext,
-    options: { roles: boolean },
+    options: {
+      roles: boolean;
+      profiles?: readonly MemberProfile[];
+      match?: boolean;
+    },
   ): Promise<ResolvedPeople> {
     const names = [
       ...new Set(
@@ -134,7 +144,7 @@ export class ActPeopleResolver {
     if (names.length === 0) return { userIds: [], notes: [] };
 
     const [profiles, roles] = await Promise.all([
-      this.members.findProfilesByChapter(context.chapterId),
+      options.profiles ?? this.members.findProfilesByChapter(context.chapterId),
       options.roles
         ? this.rbac.findByChapter(context.chapterId)
         : Promise.resolve<{ id: string; name: string }[]>([]),
@@ -196,7 +206,10 @@ export class ActPeopleResolver {
       leftover.push(name);
     }
 
-    const matched = await this.matchLeftover(leftover, roster, context);
+    const matched =
+      options.match === false
+        ? new Map<string, RosterMember>()
+        : await this.matchLeftover(leftover, roster, context);
     for (const name of leftover) {
       const member = matched.get(name);
       if (member) {

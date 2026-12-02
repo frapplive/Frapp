@@ -146,20 +146,33 @@ const roleNames = (what: string) =>
       `Roles or tiers ${what}, each by the name chapter_roles gives it.`,
     );
 
+const personNames = (what: string) =>
+  z
+    .array(words(80))
+    .max(20)
+    .optional()
+    .describe(
+      `Members ${what}, each by the name the member asking used for them. A person goes here, never in a role's list: a role brings in everyone who holds it.`,
+    );
+
 const InviteArgs = z
   .object({
     required: roleNames('that must come'),
     optional: roleNames('invited but not required'),
     not_invited: roleNames('left out while everyone else is invited'),
+    required_people: personNames('who must come'),
+    optional_people: personNames('invited but not required'),
+    not_invited_people: personNames('left out while everyone else is invited'),
     everyone_else: z
       .enum(['required', 'optional', 'not_invited'])
       .describe(
-        'Every member holding none of the roles or tiers named above: required, optional, or not invited.',
+        'Every member holding none of the roles or tiers named above, and not named in a people list: required, optional, or not invited.',
       ),
   })
   .describe(
     [
       "Who is invited. Decide it from what the event is, in this chapter's own roles and tiers, never by inviting everyone out of habit.",
+      'When the member names people ("a meeting with Alex, Sam and Jordan"), invite those people in the people lists, and never through a role or tier they hold: a role brings in everyone holding it. Then nobody else is invited unless the member said so.',
       "An event for the chapter's leaders (a leadership or leaders reception, an FSL, council or national event for officers, an officer training or transition, an exec board meeting) is for the top tier, the executive board or cabinet, and nobody else; add the chairs' tier only when the member or a source names chairs too. A committee's meeting is for that committee's roles. Those it is for are expected there: make them required, and everyone else not invited.",
       'A chapter meeting requires everyone. A social, a philanthropy event, study hours or anything casual is optional for everyone. When the whole chapter is meant, set only everyone_else and name no roles or tiers.',
       'An event for alumni invites their role or tier.',
@@ -283,6 +296,11 @@ const FRONTS: Readonly<Record<string, Front<unknown>>> = {
             required: args.invite.required ?? [],
             optional: args.invite.optional ?? [],
             not_invited: args.invite.not_invited ?? [],
+            people: {
+              required: args.invite.required_people ?? [],
+              optional: args.invite.optional_people ?? [],
+              not_invited: args.invite.not_invited_people ?? [],
+            },
             everyone_else: args.invite.everyone_else,
           }
         : null,
@@ -334,7 +352,7 @@ export function proposalNote(outcome: ActOutcome): string {
         return 'No card was made: that is more members than one card can hold.';
       }
       if (outcome.missing === 'invitees') {
-        return "No card was made: a name in invite is not one of the chapter's roles or tiers, or could be two of them, or the list invites nobody (a tier with no roles counts as nobody). Call chapter_roles with for_card event and use its names exactly.";
+        return "No card was made: a name in invite's role lists is not one of the chapter's roles or tiers, or could be two of them; or a name in its people lists did not find exactly one member by that name; or the list invites nobody (a tier with no roles counts as nobody). For a role or tier, call chapter_roles with for_card event and use its names exactly. For a person, use the full name the member or a source gives, or ask the member in one sentence who they meant.";
       }
       if (outcome.missing === 'audience') {
         return "No card was made: for_set is not one of the chapter's roles, tiers or groups, or could be two of them. Call chapter_roles with for_card task and use its names exactly, or name the members in people instead.";

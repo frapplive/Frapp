@@ -50,6 +50,7 @@ const proposal = (extra: Record<string, unknown> = {}) => ({
   is_mandatory: false,
   attendance: null,
   attendance_line: null,
+  invitees_line: null,
   attendance_from: null,
   recurrence_rule: null,
   ...extra,
@@ -172,6 +173,7 @@ describe('NewEventSuggestionKind', () => {
               },
             },
             attendance_line: 'Exec board required, nobody else invited',
+            invitees_line: '2 required: Alex Kim, Sam Lee',
           }),
         ),
       ).toMatchObject({
@@ -184,6 +186,8 @@ describe('NewEventSuggestionKind', () => {
           },
         },
         attendance_line: 'Exec board required, nobody else invited',
+        // Who the roles bring in, as people (#6359).
+        invitees_line: '2 required: Alex Kim, Sam Lee',
       });
       expect(
         kind.normalizeProposal(proposal({ attendance: { everyone: 'all' } })),

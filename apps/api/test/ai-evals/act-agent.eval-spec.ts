@@ -186,6 +186,7 @@ function build(options: {
         events as never,
         { list: async () => [] } as never,
         audienceOver(),
+        people,
       ),
     ],
   );

@@ -690,6 +690,14 @@ export class NewEventSuggestionDto {
   attendance_line: string | null;
 
   @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'Who the roles and tiers on the card bring in, as people, by answer ("3 required: Alex Kim, Jordan Pike, Sam Lee"), so a role that brings in more people than meant shows before Confirm (#6359). A dozen names per answer, then "+N". Null when `attendance_line` already names everyone set apart, or on a card made before it.',
+  })
+  invitees_line: string | null;
+
+  @ApiProperty({
     type: NewEventPointsFromDto,
     nullable: true,
     description:

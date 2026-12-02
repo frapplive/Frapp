@@ -163,6 +163,19 @@ export const INVITE_QUESTIONS: readonly RealQuestion[] = [
     { everyone: 'optional', required: [] },
     'One event card, optional for everyone, as the first composite photos were.',
   ),
+  // Paul asked for a cabinet meeting with named people (#6359); inviting
+  // their roles brought in everyone else holding them, a new member too.
+  // Jordan Pike is a Member: his role would invite the whole chapter.
+  ask(
+    'named-people',
+    'Set up a planning meeting with Marcus Bell, Jordan Pike and Sam Okafor on Thursday, December 3 at 7 PM in the chapter room.',
+    {
+      everyone: 'not_invited',
+      required: [],
+      requiredPeople: ['Marcus Bell', 'Jordan Pike', 'Sam Okafor'],
+    },
+    'One event card inviting Marcus Bell, Jordan Pike and Sam Okafor by name, required, and nobody else: not the Vice President or Member roles they hold.',
+  ),
   ask(
     'mandatory-run',
     'Put the winter philanthropy run on the calendar for Sunday, December 6 at 9 AM at the college track. It is mandatory for the whole chapter.',
