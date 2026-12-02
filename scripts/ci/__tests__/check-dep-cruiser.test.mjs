@@ -8,7 +8,9 @@ import { fileURLToPath } from "node:url";
 import {
   BUILD_PACKAGES_COMMAND,
   baselineRefusal,
+  chainLines,
   distTargets,
+  fenceChainViolations,
   missingDistTargets,
   newViolations,
   packageNameOf,
@@ -277,4 +279,115 @@ test("--update-baseline refuses an unbuilt checkout and names the quoted build c
   assert.equal(BUILD_PACKAGES_COMMAND, "npx turbo run build --filter='./packages/*'");
   // A built checkout records normally, genuine violations and all.
   assert.equal(baselineRefusal(violations, () => false), null);
+});
+
+// ── The UI cutover's chain check (#6516) ────────────────────────────────────
+//
+// `scripts/dependency-cruiser.rules.test.mjs` proves the fence's real patterns
+// on a cruised probe. These pin the walk itself on graphs written out by hand:
+// what counts as one violation, which chain it names, and where it stops.
+
+const FENCE = {
+  newTree: "^frapp/",
+  newTreeTests: "\\.spec\\.ts$",
+  fenced: "^(components|lib)/",
+  open: ["^lib/open/"],
+};
+
+/** A cruise report's `modules`, from `{ file: [imports] }`. */
+const graph = (edges) =>
+  Object.entries(edges).map(([source, imports]) => ({
+    source,
+    dependencies: imports.map((resolved) =>
+      typeof resolved === "string" ? { resolved } : resolved,
+    ),
+  }));
+
+const chains = (edges) =>
+  fenceChainViolations(graph(edges), FENCE).map((v) => v.via.join(" > "));
+
+test("a chain is reported once, by its shortest way in, however many new-tree files lead to it", () => {
+  const found = fenceChainViolations(
+    graph({
+      "frapp/a.ts": ["lib/open/far.ts"],
+      "frapp/b.ts": ["lib/open/wrapper.ts"],
+      "frapp/c.ts": ["frapp/b.ts"],
+      "frapp/clean.ts": ["lib/open/plain.ts"],
+      "lib/open/far.ts": ["lib/open/wrapper.ts"],
+      "lib/open/wrapper.ts": ["components/button.ts"],
+      "lib/open/plain.ts": [],
+      // Legacy's own imports are not the new tree's business: one line, not three.
+      "components/button.ts": ["components/icon.ts", "components/label.ts"],
+      "components/icon.ts": [],
+      "components/label.ts": [],
+    }),
+    FENCE,
+  );
+  assert.deepEqual(found, [
+    {
+      rule: "new-ui-no-legacy-reachable",
+      from: "frapp/b.ts",
+      to: "components/button.ts",
+      via: ["frapp/b.ts", "lib/open/wrapper.ts", "components/button.ts"],
+      alsoFrom: ["frapp/a.ts", "frapp/c.ts"],
+    },
+  ]);
+});
+
+test("each import that crosses the fence is its own chain, even from one file to one module", () => {
+  assert.deepEqual(
+    chains({
+      "frapp/a.ts": ["lib/open/one.ts", "lib/open/two.ts"],
+      "lib/open/one.ts": ["components/button.ts"],
+      "lib/open/two.ts": ["components/button.ts", "lib/theme.ts"],
+    }),
+    [
+      "frapp/a.ts > lib/open/one.ts > components/button.ts",
+      "frapp/a.ts > lib/open/two.ts > components/button.ts",
+      "frapp/a.ts > lib/open/two.ts > lib/theme.ts",
+    ],
+  );
+});
+
+test("a new-tree file's own import of a fenced module is new-ui-no-legacy's, not repeated as a chain", () => {
+  assert.deepEqual(
+    chains({
+      "frapp/a.ts": ["components/button.ts", "frapp/b.ts"],
+      "frapp/b.ts": ["components/button.ts"],
+      "components/button.ts": [],
+    }),
+    [],
+  );
+});
+
+test("a spec starts no chain, but one a shipped new-tree file imports is on the way like any module", () => {
+  assert.deepEqual(
+    chains({ "frapp/a.spec.ts": ["components/button.ts"], "frapp/b.spec.ts": ["lib/open/wrapper.ts"], "lib/open/wrapper.ts": ["components/button.ts"] }),
+    [],
+  );
+  assert.deepEqual(
+    chains({ "frapp/a.ts": ["frapp/a.spec.ts"], "frapp/a.spec.ts": ["components/button.ts"] }),
+    ["frapp/a.ts > frapp/a.spec.ts > components/button.ts"],
+  );
+});
+
+test("legacy reaching the new tree, an import cycle and an unresolved import are not chains", () => {
+  assert.deepEqual(
+    chains({
+      "components/home.ts": ["frapp/a.ts"],
+      "frapp/a.ts": ["lib/open/x.ts"],
+      "lib/open/x.ts": ["lib/open/y.ts", { resolved: "components/gone", couldNotResolve: true }],
+      "lib/open/y.ts": ["lib/open/x.ts", "frapp/a.ts"],
+    }),
+    [],
+  );
+});
+
+test("the lines under a chain name it, then at most five of the other files that lead to it", () => {
+  assert.deepEqual(chainLines({ from: "a", to: "b" }), []);
+  assert.deepEqual(chainLines({ via: ["a", "x", "b"], alsoFrom: [] }), ["through: a → x → b"]);
+  assert.deepEqual(chainLines({ via: ["a", "x", "b"], alsoFrom: ["c", "d", "e", "f", "g", "h", "i"] }), [
+    "through: a → x → b",
+    "also reached from 7 other new-tree file(s): c, d, e, f, g, and 2 more",
+  ]);
 });

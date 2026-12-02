@@ -34,6 +34,10 @@ const DEPCRUISE_BIN = path.join(
   REPO_ROOT,
   "node_modules/dependency-cruiser/bin/dependency-cruiser.mjs",
 );
+const { fenceChainViolations, FENCE_CHAIN_RULE } = await import(
+  "./check-dep-cruiser.mjs"
+);
+const { uiFence } = createRequire(import.meta.url)("./ui-fence.cjs");
 
 const FIXTURE = {
   // Wiring: imports a constants file beside it and a service. Allowed itself;
@@ -154,7 +158,11 @@ test("ai-provider-sdks-only-in-adapters fires outside the adapters, and only the
 // its tsconfig. So `@repo/theme/signet` resolves through the package's
 // `exports` to `../../packages/theme/src/signet.ts`, and `@/components/button`
 // through the tsconfig's `paths`, the two forms real new-tree code uses.
-const FENCE_RULES = ["new-ui-no-legacy", "new-ui-no-legacy-reachable"];
+//
+// The direct import is a dependency-cruiser rule. The chain is
+// `check-dep-cruiser.mjs`'s own pass over the same cruise's graph (#6516),
+// run here on the probe's report as the gate runs it on an app's: one line
+// per import that crosses the fence, written as the whole chain to it.
 
 function writeTree(root, files) {
   for (const [file, body] of Object.entries(files)) {
@@ -199,12 +207,19 @@ function cruiseFence(workspace, root) {
   if (!stdout || !stdout.trim().startsWith("{")) {
     throw new Error(`depcruise produced no report:\n${stdout ?? ""}`);
   }
-  const hits = Object.fromEntries(FENCE_RULES.map((rule) => [rule, []]));
-  for (const v of JSON.parse(stdout).summary.violations) {
-    hits[v.rule.name]?.push(`${v.from} -> ${v.to}`);
-  }
-  for (const rule of FENCE_RULES) hits[rule].sort();
-  return hits;
+  const report = JSON.parse(stdout);
+  return {
+    "new-ui-no-legacy": report.summary.violations
+      .filter((v) => v.rule.name === "new-ui-no-legacy")
+      .map((v) => `${v.from} -> ${v.to}`)
+      .sort(),
+    [FENCE_CHAIN_RULE]: fenceChainViolations(
+      report.modules,
+      uiFence(workspace),
+    )
+      .map((v) => v.via.join(" -> "))
+      .sort(),
+  };
 }
 
 const TS = (body) => `${body}\n`;
@@ -355,6 +370,7 @@ function cruiseFenceProbe(workspace) {
 }
 
 const THEME = "../../packages/theme/src";
+const HOOKS = "../../packages/hooks/src";
 
 test("new-ui-no-legacy: the new tree imports no legacy UI, on web", () => {
   const hits = cruiseFenceProbe("apps/web");
@@ -374,28 +390,14 @@ test("new-ui-no-legacy: the new tree imports no legacy UI, on web", () => {
     "frapp/through.ts -> lib/wrapper.ts",
     "frapp/via-lib.ts -> lib/tinted.ts",
   ]);
-  // The same ends again, and what each chain leads to: the app's own legacy,
-  // and the legacy theme through a shared package (`data.ts`) or a `lib/`
-  // module (`via-lib.ts`). `clean-data.ts` and `tokens.ts` lead to neither.
+  // The chain: the legacy theme through a shared package (`data.ts`). On web
+  // `lib/wrapper` and `lib/tinted` are fenced themselves, so `through.ts` and
+  // `via-lib.ts` fail above, at their own import, and the walk stops there:
+  // what a fenced module goes on to import is never listed. `uses-config.ts`
+  // leads to `rows.config.ts`, whose import is reported above, once.
+  // `clean-data.ts` and `tokens.ts` lead to nothing fenced.
   assert.deepEqual(hits["new-ui-no-legacy-reachable"], [
-    "app/(app)/(frapp)/x/messages.ts -> app/(app)/chat.ts",
-    `frapp/data.ts -> ${THEME}/signet.ts`,
-    "frapp/direct.ts -> components/button.ts",
-    "frapp/direct.ts -> lib/frapp-client.ts",
-    "frapp/direct.ts -> lib/glass-paint.ts",
-    "frapp/direct.ts -> lib/tasks/status-hue.ts",
-    "frapp/direct.ts -> lib/theme.ts",
-    "frapp/root-config.ts -> tailwind.config.ts",
-    "frapp/rows.config.ts -> components/button.ts",
-    "frapp/test/fixtures.ts -> components/button.ts",
-    `frapp/themed.ts -> ${THEME}/nav-glyphs.ts`,
-    `frapp/themed.ts -> ${THEME}/signet.ts`,
-    `frapp/themed.ts -> ${THEME}/tailwind.config.ts`,
-    "frapp/through.ts -> components/button.ts",
-    "frapp/through.ts -> lib/wrapper.ts",
-    "frapp/uses-config.ts -> components/button.ts",
-    `frapp/via-lib.ts -> ${THEME}/signet.ts`,
-    "frapp/via-lib.ts -> lib/tinted.ts",
+    `frapp/data.ts -> ${HOOKS}/index.ts -> ${HOOKS}/avatar.ts -> ${THEME}/signet.ts`,
   ]);
 });
 
@@ -444,9 +446,10 @@ function cruiseWebPlumbing({ leadsToLegacy }) {
 
 test("new-ui-no-legacy: on web, every named plumbing module is open to the new tree, and nothing beside it", () => {
   const hits = cruiseWebPlumbing({ leadsToLegacy: false });
-  const neighbour = ["frapp/neighbour.ts -> lib/auth/neighbour.ts"];
-  assert.deepEqual(hits["new-ui-no-legacy"], neighbour);
-  assert.deepEqual(hits["new-ui-no-legacy-reachable"], neighbour);
+  assert.deepEqual(hits["new-ui-no-legacy"], [
+    "frapp/neighbour.ts -> lib/auth/neighbour.ts",
+  ]);
+  assert.deepEqual(hits["new-ui-no-legacy-reachable"], []);
 });
 
 test("new-ui-no-legacy: on web, a named plumbing module that leads to legacy UI still fails, whichever it is", () => {
@@ -458,12 +461,10 @@ test("new-ui-no-legacy: on web, a named plumbing module that leads to legacy UI 
   ]);
   assert.deepEqual(
     hits["new-ui-no-legacy-reachable"],
-    [
-      "frapp/neighbour.ts -> lib/auth/neighbour.ts",
-      ...WEB_PLUMBING_MODULES.map(
-        (_, index) => `frapp/plumbing-${index}.ts -> components/button.ts`,
-      ),
-    ].sort(),
+    WEB_PLUMBING_MODULES.map(
+      (name, index) =>
+        `frapp/plumbing-${index}.ts -> lib/${name}.ts -> components/button.ts`,
+    ).sort(),
   );
 });
 
@@ -497,23 +498,12 @@ test("new-ui-no-legacy: on the phone, lib/ plumbing stays open but not its look 
   ]);
   // `frapp/through.ts -> lib/wrapper.ts` and `frapp/via-lib.ts ->
   // lib/tinted.ts` are open edges; the chains are not. A `lib/` module that
-  // reads the legacy theme no longer has to be named a look module to be
+  // reads the legacy theme does not have to be named a look module to be
   // caught, and neither does a shared package's (`data.ts`).
   assert.deepEqual(hits["new-ui-no-legacy-reachable"], [
-    "app/(app)/(frapp)/x/messages.ts -> app/(app)/chat.ts",
-    `frapp/data.ts -> ${THEME}/signet.ts`,
-    "frapp/direct.ts -> components/button.ts",
-    "frapp/direct.ts -> lib/glass-paint.ts",
-    "frapp/direct.ts -> lib/tasks/status-hue.ts",
-    "frapp/direct.ts -> lib/theme.ts",
-    "frapp/rows.config.ts -> components/button.ts",
-    "frapp/test/fixtures.ts -> components/button.ts",
-    `frapp/themed.ts -> ${THEME}/nav-glyphs.ts`,
-    `frapp/themed.ts -> ${THEME}/signet.ts`,
-    `frapp/themed.ts -> ${THEME}/tailwind.config.ts`,
-    "frapp/through.ts -> components/button.ts",
-    "frapp/uses-config.ts -> components/button.ts",
-    `frapp/via-lib.ts -> ${THEME}/signet.ts`,
+    `frapp/data.ts -> ${HOOKS}/index.ts -> ${HOOKS}/avatar.ts -> ${THEME}/signet.ts`,
+    "frapp/through.ts -> lib/wrapper.ts -> components/button.ts",
+    `frapp/via-lib.ts -> lib/tinted.ts -> ${THEME}/signet.ts`,
   ]);
 });
 

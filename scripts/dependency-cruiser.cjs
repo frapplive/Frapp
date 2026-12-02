@@ -51,7 +51,7 @@
  * boundary rules silently disappear. Someone running `npx depcruise` by hand to
  * check a layering import would get a green result and push.
  */
-const { WEB_PLUMBING_MODULES } = require("./web-plumbing-modules.cjs");
+const { uiFence } = require("./ui-fence.cjs");
 
 const WORKSPACE = process.env.DEPCRUISE_WORKSPACE;
 if (!WORKSPACE) {
@@ -252,134 +252,31 @@ const boundaryRules = [
 
 /**
  * The UI cutover's fence (epic #6440). `spec/ui/cutover.md` § The fence is the
- * one statement of its scope; this is that statement as rules, and
- * `scripts/dependency-cruiser.rules.test.mjs` pins each line of it.
- *
- * The new tree (`frapp/` and any route group named `(frapp)`, in apps/web and
- * apps/mobile) is built from scratch, so the flip can delete legacy whole.
- * Something it needs from behind the fence moves into the new tree, or into a
- * shared package if it is data or logic, in the PR that needs it.
+ * one statement of its scope. What is checked, fenced and open is in
+ * `ui-fence.cjs`, read here for the direct import and by
+ * `check-dep-cruiser.mjs` for the chain (`new-ui-no-legacy-reachable`), which
+ * is not a rule in this file: dependency-cruiser's own `reachable` form
+ * searches from every new-tree file to every legacy file, and cost 60 to 90
+ * seconds an app with 600 files in the new tree (#6516).
+ * `scripts/dependency-cruiser.rules.test.mjs` pins each line of both.
  */
-const NEW_TREE = "^(frapp/|app/.*\\(frapp\\)/)";
+const fence = uiFence(WORKSPACE);
 
-/**
- * Tests may reach across, and only tests: a spec never ships. By filename
- * only, not `NOT_SHIPPED_CODE`: that also matches `*.config.ts` and anything
- * under `test/`, `e2e/` or `__mocks__/`, and a shipped new-tree file can be
- * named either way, or import one that is.
- */
-const NEW_TREE_TESTS = "\\.(spec|test|e2e-spec)\\.(ts|tsx|js|jsx|mjs)$";
-
-/**
- * `@repo/theme` is the legacy look, fenced whole. The two modules the new
- * tree's tokens live in are the only way through: `tokens.ts` (it imports
- * nothing) and the stylesheet generated from it. Both arrive with #6444 and
- * are named here ahead of it, so that change does not have to open the fence.
- * Another module crosses only by being added here on purpose.
- */
-const THEME_PACKAGE = "(^|/)packages/theme/";
-const THEME_PACKAGE_OPEN = "(^|/)packages/theme/src/(tokens\\.ts|frapp\\.css)$";
-
-/**
- * The phone's `lib/` holds plumbing a new screen must go through (the API
- * client, the auth session, the Expo Go isolation modules), so it is open but
- * for its look modules: the ones that hold or hand out the legacy theme's
- * colours, sizes and motion. Named one by one, because nothing in a path says
- * which a module is; each takes or reads the legacy token set.
- */
-const PHONE_LOOK_MODULES = [
-  "theme",
-  "navigation-theme",
-  "glass-paint",
-  "surfaces",
-  "chapter-branding",
-  "activity/badge-hue",
-  "tasks/status-hue",
-  "onboarding/step-fade",
-];
-
-/**
- * The app's own legacy UI. On web that is all of `components/`, `lib/` (but
- * for `WEB_PLUMBING` below), `hooks/` and legacy `app/`, and the root
- * Tailwind config (it presets the legacy theme). On the phone, `components/`, legacy `app/` and the look
- * modules above. An open `lib/` module that itself imports any of it is
- * caught by the reachability rule below.
- */
-const APP_LEGACY =
-  WORKSPACE === "apps/web"
-    ? "^(components|lib|hooks|app)/|^tailwind\\.config\\."
-    : `^(components|app)/|^lib/(${PHONE_LOOK_MODULES.join("|")})\\.`;
-
-/**
- * Web's `lib/` is fenced whole, but for the plumbing a root must go through
- * to stand up at all, named one by one in `web-plumbing-modules.cjs` (the
- * list and its reasons are there). An open module that itself leads to
- * anything still fenced is caught by the reachability rule below, as on the
- * phone.
- */
-const WEB_PLUMBING = `^lib/(${WEB_PLUMBING_MODULES.map((name) =>
-  name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
-).join("|")})\\.`;
-
-/** What the new tree may import though `APP_LEGACY` names it. */
-const NEW_TREE_OPEN = [
-  NEW_TREE,
-  THEME_PACKAGE_OPEN,
-  ...(WORKSPACE === "apps/web" ? [WEB_PLUMBING] : []),
-];
-
-const newUiRules =
-  WORKSPACE === "apps/web" || WORKSPACE === "apps/mobile"
-    ? [
-        {
-          name: "new-ui-no-legacy",
-          severity: "error",
-          comment:
-            "The new tree never imports legacy UI (spec/ui/cutover.md § The fence): the flip deletes legacy " +
-            "whole, and a new screen leaning on a legacy component or the legacy theme would go " +
-            "with it or keep it alive. Move what you need into the new tree, or into a shared " +
-            "package if it is data or logic.",
-          from: { path: NEW_TREE, pathNot: NEW_TREE_TESTS },
-          to: {
-            path: `${APP_LEGACY}|${THEME_PACKAGE}`,
-            pathNot: NEW_TREE_OPEN,
-          },
-        },
-        {
-          // A `reachable` rule takes `path` and `pathNot` only, on both sides
-          // (dependency-cruiser 18: `IReachabilityToRestrictionType`); it
-          // cannot be limited to a kind of edge or to the modules it passes
-          // through. So it could not name `@repo/theme` while a shared
-          // package the new tree imports still read it: until #6515
-          // `@repo/hooks` did (its avatar tint and default chapter colour),
-          // and every new-tree import of the hooks would have failed. The
-          // packages are clean now, so the chain is followed into
-          // `packages/theme` too, whatever it passes through: an app module,
-          // or a shared package.
-          //
-          // It is the one rule here whose cost grows: a search from every
-          // new-tree file to every legacy file. Nothing today; the numbers
-          // are in docs/ci-cd/quality-gates.md. It goes at the flip.
-          name: "new-ui-no-legacy-reachable",
-          severity: "error",
-          comment:
-            "Nothing in the app's own legacy UI or the legacy theme (`@repo/theme`, but for its " +
-            "token modules) is reachable from the new tree through any chain of imports, a " +
-            "shared package's included (spec/ui/cutover.md § The fence). The edge named is the " +
-            "two ends of the chain: the new-tree file, and the legacy module one of its imports " +
-            "leads to. The `through:` line under it (npm run check:dep-cruiser) lists the " +
-            "modules on the way. The module to fix is on it, usually a lib/ helper or a shared " +
-            "package's module that wraps a legacy component or reads the legacy theme: move " +
-            "what the new screen needs out of it, or have it take the look from its caller.",
-          from: { path: NEW_TREE, pathNot: NEW_TREE_TESTS },
-          to: {
-            path: `${APP_LEGACY}|${THEME_PACKAGE}`,
-            pathNot: NEW_TREE_OPEN,
-            reachable: true,
-          },
-        },
-      ]
-    : [];
+const newUiRules = fence
+  ? [
+      {
+        name: "new-ui-no-legacy",
+        severity: "error",
+        comment:
+          "The new tree never imports legacy UI (spec/ui/cutover.md § The fence): the flip deletes legacy " +
+          "whole, and a new screen leaning on a legacy component or the legacy theme would go " +
+          "with it or keep it alive. Move what you need into the new tree, or into a shared " +
+          "package if it is data or logic.",
+        from: { path: fence.newTree, pathNot: fence.newTreeTests },
+        to: { path: fence.fenced, pathNot: fence.open },
+      },
+    ]
+  : [];
 
 module.exports = {
   forbidden: [
