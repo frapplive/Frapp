@@ -9905,6 +9905,175 @@
         ]
       }
     },
+    "/v1/events/{eventId}/attendance/roster": {
+      "get": {
+        "description": "Everyone the event invites, each with the mark that stands (Here is PRESENT, Late, Excused), who set it and when, and their excuse. Once check-in has closed, anyone left unmarked reads ABSENT. For an `events:update` holder, or whoever made the event while it carries no points; 403 `attendance.organizer_only` otherwise.",
+        "operationId": "AttendanceController_roster_v1",
+        "parameters": [
+          {
+            "name": "eventId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttendanceRosterDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Take attendance: the organizer's list",
+        "tags": [
+          "Attendance"
+        ]
+      }
+    },
+    "/v1/events/{eventId}/attendance/marks/{userId}": {
+      "put": {
+        "description": "Marks the member Here (PRESENT), Late or Excused, or clears the mark that stands (`status: null`), and answers their row as the list now shows it. Here and Late earn the event's points once; Excused and a cleared mark take them back. Excused approves the member's waiting excuse. A mark waits for check-in to open (400 `attendance.mark.not_open`). The organizer may mark themselves. 403 `attendance.organizer_only` for anyone who neither holds `events:update` nor made the event, and for a creator without the permission once the event carries points; 403 `attendance.mark.not_invited` for a member the event doesn't invite; 409 `attendance.mark.absent_by_officer` when a creator without the permission would change an ABSENT someone else set.",
+        "operationId": "AttendanceController_setMark_v1",
+        "parameters": [
+          {
+            "name": "eventId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "userId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetAttendanceMarkDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttendanceRosterRowDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Take attendance: set or clear one person's mark",
+        "tags": [
+          "Attendance"
+        ]
+      }
+    },
+    "/v1/events/{eventId}/attendance/marks/here": {
+      "post": {
+        "description": "Marks each listed member Here who has no mark yet, in one transaction, each earning the event's points as a single Here does. It only fills in: a member marked since the list was read keeps that mark, and a member the event doesn't invite is left out. Same organizer rule as the single mark.",
+        "operationId": "AttendanceController_markAllHere_v1",
+        "parameters": [
+          {
+            "name": "eventId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarkAttendanceHereDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarkAttendanceHereResultDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Take attendance: mark all here",
+        "tags": [
+          "Attendance"
+        ]
+      }
+    },
     "/v1/events/{eventId}/attendance": {
       "get": {
         "operationId": "AttendanceController_list_v1",
@@ -37560,6 +37729,248 @@
         },
         "required": [
           "attendance"
+        ]
+      },
+      "AttendanceRosterCountsDto": {
+        "type": "object",
+        "properties": {
+          "here": {
+            "type": "number",
+            "description": "Marked Here (PRESENT)."
+          },
+          "late": {
+            "type": "number"
+          },
+          "excused": {
+            "type": "number"
+          },
+          "absent": {
+            "type": "number",
+            "description": "Counted absent: check-in has closed and nothing says they came or were excused."
+          },
+          "not_marked": {
+            "type": "number",
+            "description": "No mark, and not counted absent yet (check-in is still open, or their excuse waits on a decision)."
+          }
+        },
+        "required": [
+          "here",
+          "late",
+          "excused",
+          "absent",
+          "not_marked"
+        ]
+      },
+      "AttendanceRosterExcuseDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "APPROVED",
+              "DECLINED"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When it was sent."
+          },
+          "decided_by": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "decided_by_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "decided_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "required": [
+          "status",
+          "reason",
+          "created_at",
+          "decided_by",
+          "decided_by_name",
+          "decided_at"
+        ]
+      },
+      "AttendanceRosterRowDto": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "avatar_url": {
+            "type": "string",
+            "nullable": true
+          },
+          "invited": {
+            "type": "boolean",
+            "description": "Whether the event invites them today. False for a mark left from before their roles changed or they left the chapter; such a mark can be cleared but not set."
+          },
+          "required": {
+            "type": "boolean",
+            "description": "Whether the event holds them to it, by the absence sweep's rule."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PRESENT",
+              "EXCUSED",
+              "ABSENT",
+              "LATE"
+            ],
+            "nullable": true,
+            "description": "PRESENT, LATE or EXCUSED is the mark that stands. ABSENT once check-in has closed with none. Null until then, and while their excuse still waits on a decision."
+          },
+          "marked_by": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Who set the mark. Null for the member's own check-in, the absence sweep, and no mark."
+          },
+          "marked_by_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "marked_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When they set it. A mark from before the time was kept answers when its row was made."
+          },
+          "check_in_time": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When the member checked themselves in, or was marked Here while check-in was open."
+          },
+          "excuse": {
+            "nullable": true,
+            "description": "Their excuse for the event, if they sent one. A waiting one beside a Here or Late mark asks nothing until the mark is cleared.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AttendanceRosterExcuseDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "user_id",
+          "display_name",
+          "avatar_url",
+          "invited",
+          "required",
+          "status",
+          "marked_by",
+          "marked_by_name",
+          "marked_at",
+          "check_in_time",
+          "excuse"
+        ]
+      },
+      "AttendanceRosterDto": {
+        "type": "object",
+        "properties": {
+          "event_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "closed": {
+            "type": "boolean",
+            "description": "Check-in has closed, so anyone left unmarked now counts as absent."
+          },
+          "counts": {
+            "$ref": "#/components/schemas/AttendanceRosterCountsDto"
+          },
+          "rows": {
+            "description": "Everyone the event invites, and anyone else with a row, by name.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AttendanceRosterRowDto"
+            }
+          }
+        },
+        "required": [
+          "event_id",
+          "closed",
+          "counts",
+          "rows"
+        ]
+      },
+      "SetAttendanceMarkDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "PRESENT",
+              "LATE",
+              "EXCUSED"
+            ],
+            "nullable": true,
+            "description": "PRESENT (Here), LATE or EXCUSED, or null to clear the mark that stands."
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "MarkAttendanceHereDto": {
+        "type": "object",
+        "properties": {
+          "user_ids": {
+            "maxItems": 500,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": [
+          "user_ids"
+        ]
+      },
+      "MarkAttendanceHereResultDto": {
+        "type": "object",
+        "properties": {
+          "marked": {
+            "description": "The members marked Here now.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "already_marked": {
+            "type": "number",
+            "description": "Listed members who already had a mark (their own check-in, or one set since the list was read), kept as they were."
+          },
+          "not_invited": {
+            "type": "number",
+            "description": "Listed members the event doesn't invite (its roles, alumni it doesn't name, or not in the chapter), left unmarked."
+          }
+        },
+        "required": [
+          "marked",
+          "already_marked",
+          "not_invited"
         ]
       },
       "UpdateAttendanceDto": {

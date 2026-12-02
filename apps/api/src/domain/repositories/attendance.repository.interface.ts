@@ -1,4 +1,8 @@
-import { EventAttendance } from '../entities/event-attendance.entity';
+import type {
+  AttendanceMark,
+  AttendanceMarkWrite,
+  EventAttendance,
+} from '../entities/event-attendance.entity';
 
 export const ATTENDANCE_REPOSITORY = 'ATTENDANCE_REPOSITORY';
 
@@ -63,4 +67,51 @@ export interface IAttendanceRepository {
     chapterId: string,
     eventName: string,
   ): Promise<boolean>;
+  /**
+   * Sets or clears (`status` null) one organizer's mark (#6449, RPC
+   * `set_event_attendance_mark`): the row, the event's points and the
+   * member's excuse move in one transaction, under the row's lock, so two
+   * writers for one member never pay twice. Here and Late earn `pointValue`
+   * once; Excused and no mark take back what the member's attendance for the
+   * event earned. `checkInTime` is stamped only on a new PRESENT row.
+   */
+  setMarkAtomic(mark: AttendanceMarkArgs): Promise<AttendanceMarkWrite>;
+  /**
+   * "Mark all here" (RPC `mark_event_attendance_here`): PRESENT for each of
+   * `userIds` who has no mark yet (no row, or the absence sweep's), in one
+   * transaction. The ids marked now; anyone already marked is left out.
+   */
+  markHereAtomic(mark: AttendanceMarkHereArgs): Promise<string[]>;
 }
+
+/** What {@link IAttendanceRepository.setMarkAtomic} writes. */
+export interface AttendanceMarkArgs {
+  eventId: string;
+  userId: string;
+  chapterId: string;
+  /** The mark to set, or null to clear the one that stands. */
+  status: AttendanceMark | null;
+  markedBy: string;
+  pointValue: number;
+  eventName: string;
+  /** Now while check-in is open, else null (a late mark is no check-in). */
+  checkInTime: string | null;
+  /**
+   * A clear leaves the row the absence sweep would have written (ABSENT, no
+   * marker) instead of none: for a member the event requires, once check-in
+   * has closed and the sweep has passed. Ignored when a mark is set.
+   */
+  absentWhenCleared: boolean;
+  /**
+   * Leave an ABSENT another person set as it is: for an organizer without
+   * `events:update`, who may not reverse an officer's decision. The write
+   * then answers `changed: false` with that row.
+   */
+  keepOthersAbsent: boolean;
+}
+
+/** What {@link IAttendanceRepository.markHereAtomic} writes. */
+export type AttendanceMarkHereArgs = Omit<
+  AttendanceMarkArgs,
+  'userId' | 'status' | 'absentWhenCleared' | 'keepOthersAbsent'
+> & { userIds: readonly string[] };

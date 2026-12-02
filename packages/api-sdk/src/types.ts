@@ -3025,6 +3025,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/events/{eventId}/attendance/roster": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Take attendance: the organizer's list
+         * @description Everyone the event invites, each with the mark that stands (Here is PRESENT, Late, Excused), who set it and when, and their excuse. Once check-in has closed, anyone left unmarked reads ABSENT. For an `events:update` holder, or whoever made the event while it carries no points; 403 `attendance.organizer_only` otherwise.
+         */
+        get: operations["AttendanceController_roster_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/events/{eventId}/attendance/marks/{userId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Take attendance: set or clear one person's mark
+         * @description Marks the member Here (PRESENT), Late or Excused, or clears the mark that stands (`status: null`), and answers their row as the list now shows it. Here and Late earn the event's points once; Excused and a cleared mark take them back. Excused approves the member's waiting excuse. A mark waits for check-in to open (400 `attendance.mark.not_open`). The organizer may mark themselves. 403 `attendance.organizer_only` for anyone who neither holds `events:update` nor made the event, and for a creator without the permission once the event carries points; 403 `attendance.mark.not_invited` for a member the event doesn't invite; 409 `attendance.mark.absent_by_officer` when a creator without the permission would change an ABSENT someone else set.
+         */
+        put: operations["AttendanceController_setMark_v1"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/events/{eventId}/attendance/marks/here": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take attendance: mark all here
+         * @description Marks each listed member Here who has no mark yet, in one transaction, each earning the event's points as a single Here does. It only fills in: a member marked since the list was read keeps that mark, and a member the event doesn't invite is left out. Same organizer rule as the single mark.
+         */
+        post: operations["AttendanceController_markAllHere_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/events/{eventId}/attendance": {
         parameters: {
             query?: never;
@@ -11892,6 +11952,91 @@ export interface components {
         MyAttendanceDto: {
             /** @description The caller's row, or null when they have none (not checked in, and not yet marked). */
             attendance: components["schemas"]["EventAttendanceDto"] | null;
+        };
+        AttendanceRosterCountsDto: {
+            /** @description Marked Here (PRESENT). */
+            here: number;
+            late: number;
+            excused: number;
+            /** @description Counted absent: check-in has closed and nothing says they came or were excused. */
+            absent: number;
+            /** @description No mark, and not counted absent yet (check-in is still open, or their excuse waits on a decision). */
+            not_marked: number;
+        };
+        AttendanceRosterExcuseDto: {
+            /** @enum {string} */
+            status: "PENDING" | "APPROVED" | "DECLINED";
+            reason: string;
+            /**
+             * Format: date-time
+             * @description When it was sent.
+             */
+            created_at: string;
+            /** Format: uuid */
+            decided_by: string | null;
+            decided_by_name: string | null;
+            /** Format: date-time */
+            decided_at: string | null;
+        };
+        AttendanceRosterRowDto: {
+            /** Format: uuid */
+            user_id: string;
+            display_name: string;
+            avatar_url: string | null;
+            /** @description Whether the event invites them today. False for a mark left from before their roles changed or they left the chapter; such a mark can be cleared but not set. */
+            invited: boolean;
+            /** @description Whether the event holds them to it, by the absence sweep's rule. */
+            required: boolean;
+            /**
+             * @description PRESENT, LATE or EXCUSED is the mark that stands. ABSENT once check-in has closed with none. Null until then, and while their excuse still waits on a decision.
+             * @enum {string|null}
+             */
+            status: "PRESENT" | "EXCUSED" | "ABSENT" | "LATE" | null;
+            /**
+             * Format: uuid
+             * @description Who set the mark. Null for the member's own check-in, the absence sweep, and no mark.
+             */
+            marked_by: string | null;
+            marked_by_name: string | null;
+            /**
+             * Format: date-time
+             * @description When they set it. A mark from before the time was kept answers when its row was made.
+             */
+            marked_at: string | null;
+            /**
+             * Format: date-time
+             * @description When the member checked themselves in, or was marked Here while check-in was open.
+             */
+            check_in_time: string | null;
+            /** @description Their excuse for the event, if they sent one. A waiting one beside a Here or Late mark asks nothing until the mark is cleared. */
+            excuse: components["schemas"]["AttendanceRosterExcuseDto"] | null;
+        };
+        AttendanceRosterDto: {
+            /** Format: uuid */
+            event_id: string;
+            /** @description Check-in has closed, so anyone left unmarked now counts as absent. */
+            closed: boolean;
+            counts: components["schemas"]["AttendanceRosterCountsDto"];
+            /** @description Everyone the event invites, and anyone else with a row, by name. */
+            rows: components["schemas"]["AttendanceRosterRowDto"][];
+        };
+        SetAttendanceMarkDto: {
+            /**
+             * @description PRESENT (Here), LATE or EXCUSED, or null to clear the mark that stands.
+             * @enum {string|null}
+             */
+            status: "PRESENT" | "LATE" | "EXCUSED" | null;
+        };
+        MarkAttendanceHereDto: {
+            user_ids: string[];
+        };
+        MarkAttendanceHereResultDto: {
+            /** @description The members marked Here now. */
+            marked: string[];
+            /** @description Listed members who already had a mark (their own check-in, or one set since the list was read), kept as they were. */
+            already_marked: number;
+            /** @description Listed members the event doesn't invite (its roles, alumni it doesn't name, or not in the chapter), left unmarked. */
+            not_invited: number;
         };
         UpdateAttendanceDto: {
             /** @enum {string} */
@@ -24433,6 +24578,105 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MyAttendanceDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AttendanceController_roster_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceRosterDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AttendanceController_setMark_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetAttendanceMarkDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceRosterRowDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AttendanceController_markAllHere_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MarkAttendanceHereDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarkAttendanceHereResultDto"];
                 };
             };
             /** @description Error */

@@ -799,6 +799,17 @@ const NOTIFY_EMITTERS: Record<string, { calls: number; entries: Entry[] }> = {
     calls: 6,
     entries: [MEMBER_TEXT],
   },
+  // Take attendance (#6449): an organizer's Excused mark that approved a
+  // waiting excuse tells its sender, through the excuse service's own push.
+  'application/services/attendance-mark.service.ts': {
+    calls: 1,
+    entries: [
+      {
+        status: 'no-foreign-content',
+        why: 'Hands an excuse its mark approved to `EventExcuseService.notifyDecision`, whose fixed sentence names the event and quotes nothing.',
+      },
+    ],
+  },
   // Two hand a written row to the announcement emitters; the third (#4620)
   // asks members whose excuse a series edit dropped to send it again, naming
   // the event.

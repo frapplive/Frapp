@@ -20,11 +20,13 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { AttendanceService } from '../../application/services/attendance.service';
+import { AttendanceMarkService } from '../../application/services/attendance-mark.service';
 import { SupabaseAuthGuard } from '../guards/supabase-auth.guard';
 import { ChapterGuard } from '../guards/chapter.guard';
 import { PermissionsGuard } from '../guards/permissions.guard';
 import { RequirePermissions } from '../decorators/permissions.decorator';
 import { RequireModule } from '../decorators/module.decorator';
+import { ThrottleListTap } from '../decorators/throttle-profiles.decorator';
 import {
   FeatureEvent,
   type FeatureEventInput,
@@ -35,6 +37,8 @@ import {
   CurrentUser,
 } from '../decorators/current-user.decorator';
 import {
+  AttendanceRosterDto,
+  AttendanceRosterRowDto,
   AutoAbsentResultDto,
   CheckInDto,
   CheckInScreenDto,
@@ -42,7 +46,10 @@ import {
   EventAttendanceDto,
   MarkAttendanceByHandDto,
   MarkAttendanceByHandResultDto,
+  MarkAttendanceHereDto,
+  MarkAttendanceHereResultDto,
   MyAttendanceDto,
+  SetAttendanceMarkDto,
   UpdateAttendanceDto,
 } from '../dtos/attendance.dto';
 import { SystemPermissions } from '#domain/constants/permissions';
@@ -71,7 +78,10 @@ function checkInMethod(
 @RequireModule('events')
 @Controller('events/:eventId/attendance')
 export class AttendanceController {
-  constructor(private readonly attendanceService: AttendanceService) {}
+  constructor(
+    private readonly attendanceService: AttendanceService,
+    private readonly marks: AttendanceMarkService,
+  ) {}
 
   @Post('check-in')
   @ApiOperation({
@@ -182,6 +192,97 @@ export class AttendanceController {
         chapterId,
       ),
     };
+  }
+
+  // Take attendance (#6449; `spec/behavior/events.md` § Take attendance).
+  // These three carry `members:view`, the gate `GET /v1/events/:id` has, and
+  // not `events:update`: the event's organizer is whoever holds that
+  // permission, or whoever made the event while it carries no points (Paul,
+  // 2026-11-29), and a route-level permission can't say "or made this
+  // event", so `AttendanceMarkService` decides it and answers 403
+  // `attendance.organizer_only` to anyone else.
+  @Get('roster')
+  @UseGuards(PermissionsGuard)
+  @RequirePermissions(SystemPermissions.MEMBERS_VIEW)
+  @ApiOperation({
+    summary: "Take attendance: the organizer's list",
+    description:
+      'Everyone the event invites, each with the mark that stands (Here is PRESENT, Late, Excused), who set it and when, and their excuse. Once check-in has closed, anyone left unmarked reads ABSENT. For an `events:update` holder, or whoever made the event while it carries no points; 403 `attendance.organizer_only` otherwise.',
+  })
+  @ApiOkResponse({ type: AttendanceRosterDto })
+  async roster(
+    @Param('eventId', ParseUUIDPipe) eventId: string,
+    @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') userId: string,
+  ): Promise<AttendanceRosterDto> {
+    return this.marks.getRoster(eventId, chapterId, userId);
+  }
+
+  // PUT: it says what the member's mark is, and repeating it changes nothing
+  // more (the points are paid once, however many times the same mark lands).
+  @Put('marks/:userId')
+  @UseGuards(PermissionsGuard)
+  @RequirePermissions(SystemPermissions.MEMBERS_VIEW)
+  @ThrottleListTap()
+  @ApiOperation({
+    summary: "Take attendance: set or clear one person's mark",
+    description:
+      "Marks the member Here (PRESENT), Late or Excused, or clears the mark that stands (`status: null`), and answers their row as the list now shows it. Here and Late earn the event's points once; Excused and a cleared mark take them back. Excused approves the member's waiting excuse. A mark waits for check-in to open (400 `attendance.mark.not_open`). The organizer may mark themselves. 403 `attendance.organizer_only` for anyone who neither holds `events:update` nor made the event, and for a creator without the permission once the event carries points; 403 `attendance.mark.not_invited` for a member the event doesn't invite; 409 `attendance.mark.absent_by_officer` when a creator without the permission would change an ABSENT someone else set.",
+  })
+  @ApiOkResponse({ type: AttendanceRosterRowDto })
+  @FeatureEvent(
+    'attendance-mark-set',
+    ({ body }: FeatureEventInput<SetAttendanceMarkDto>) => ({
+      status: body.status ?? 'CLEARED',
+    }),
+  )
+  async setMark(
+    @Param('eventId', ParseUUIDPipe) eventId: string,
+    @Param('userId', ParseUUIDPipe) userId: string,
+    @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') organizerId: string,
+    @Body() dto: SetAttendanceMarkDto,
+  ): Promise<AttendanceRosterRowDto> {
+    return this.marks.setMark(
+      eventId,
+      chapterId,
+      userId,
+      dto.status,
+      organizerId,
+    );
+  }
+
+  @Post('marks/here')
+  @UseGuards(PermissionsGuard)
+  @RequirePermissions(SystemPermissions.MEMBERS_VIEW)
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Take attendance: mark all here',
+    description:
+      "Marks each listed member Here who has no mark yet, in one transaction, each earning the event's points as a single Here does. It only fills in: a member marked since the list was read keeps that mark, and a member the event doesn't invite is left out. Same organizer rule as the single mark.",
+  })
+  @ApiOkResponse({ type: MarkAttendanceHereResultDto })
+  @FeatureEvent(
+    'attendance-marked-all-here',
+    ({
+      result,
+    }: FeatureEventInput<
+      MarkAttendanceHereDto,
+      MarkAttendanceHereResultDto
+    >) => ({ count: result.marked.length }),
+  )
+  async markAllHere(
+    @Param('eventId', ParseUUIDPipe) eventId: string,
+    @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') organizerId: string,
+    @Body() dto: MarkAttendanceHereDto,
+  ): Promise<MarkAttendanceHereResultDto> {
+    return this.marks.markAllHere(
+      eventId,
+      chapterId,
+      dto.user_ids,
+      organizerId,
+    );
   }
 
   @Get()

@@ -771,6 +771,7 @@ export class AttendanceService {
       toMark.push(userId);
     }
 
+    const markedAt = new Date().toISOString();
     const rows = () =>
       toMark.map((userId) => ({
         event_id: eventId,
@@ -779,6 +780,7 @@ export class AttendanceService {
         check_in_time: null,
         excuse_reason: null,
         marked_by: markedBy,
+        marked_at: markedAt,
       }));
     let marked = toMark;
     if (toMark.length > 0) {
@@ -1006,6 +1008,7 @@ export class AttendanceService {
       status,
       excuse_reason: excuseReason,
       marked_by: markedBy,
+      marked_at: new Date().toISOString(),
     });
   }
 

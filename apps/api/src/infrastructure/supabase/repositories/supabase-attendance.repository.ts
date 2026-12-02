@@ -6,8 +6,15 @@ import type {
   TablesInsert,
   TablesUpdate,
 } from '../database.types';
-import { IAttendanceRepository } from '#domain/repositories/attendance.repository.interface';
-import { EventAttendance } from '#domain/entities/event-attendance.entity';
+import type {
+  AttendanceMarkArgs,
+  AttendanceMarkHereArgs,
+  IAttendanceRepository,
+} from '#domain/repositories/attendance.repository.interface';
+import type {
+  AttendanceMarkWrite,
+  EventAttendance,
+} from '#domain/entities/event-attendance.entity';
 import { SupabaseQueryError } from '../supabase-query-error';
 import { IN_CHUNK } from '../in-chunk';
 
@@ -171,5 +178,44 @@ export class SupabaseAttendanceRepository implements IAttendanceRepository {
     });
     if (error) throw new SupabaseQueryError(error);
     return data === true;
+  }
+
+  async setMarkAtomic(mark: AttendanceMarkArgs): Promise<AttendanceMarkWrite> {
+    const { data, error } = await this.supabase.rpc(
+      'set_event_attendance_mark',
+      {
+        p_event_id: mark.eventId,
+        p_user_id: mark.userId,
+        p_chapter_id: mark.chapterId,
+        p_status: mark.status,
+        p_marked_by: mark.markedBy,
+        p_point_value: mark.pointValue,
+        p_event_name: mark.eventName,
+        p_check_in_time: mark.checkInTime,
+        p_only_unmarked: false,
+        p_absent_when_cleared: mark.absentWhenCleared,
+        p_keep_others_absent: mark.keepOthersAbsent,
+      },
+    );
+    if (error) throw new SupabaseQueryError(error);
+    return data;
+  }
+
+  async markHereAtomic(mark: AttendanceMarkHereArgs): Promise<string[]> {
+    if (mark.userIds.length === 0) return [];
+    const { data, error } = await this.supabase.rpc(
+      'mark_event_attendance_here',
+      {
+        p_event_id: mark.eventId,
+        p_user_ids: [...mark.userIds],
+        p_chapter_id: mark.chapterId,
+        p_marked_by: mark.markedBy,
+        p_point_value: mark.pointValue,
+        p_event_name: mark.eventName,
+        p_check_in_time: mark.checkInTime,
+      },
+    );
+    if (error) throw new SupabaseQueryError(error);
+    return data ?? [];
   }
 }

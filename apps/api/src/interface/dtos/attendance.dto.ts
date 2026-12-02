@@ -12,9 +12,14 @@ import {
   IsString,
   Max,
   MaxLength,
+  ValidateIf,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import type { EventAttendanceStatus } from '#domain/entities/event-attendance.entity';
+import type {
+  AttendanceMark,
+  EventAttendanceStatus,
+} from '#domain/entities/event-attendance.entity';
+import type { EventExcuseStatus } from '#domain/entities/event-excuse.entity';
 import {
   CHECK_IN_SCREEN_CHECKS,
   type CheckInScreenCheck,
@@ -230,4 +235,192 @@ export class MyAttendanceDto {
       "The caller's row, or null when they have none (not checked in, and not yet marked).",
   })
   attendance: EventAttendanceDto | null;
+}
+
+const ATTENDANCE_MARKS = ['PRESENT', 'LATE', 'EXCUSED'] as const;
+
+/**
+ * One tap on Take attendance (`events.md` § Take attendance): the mark to
+ * set, or `null` to clear the one that stands (a tap on the chosen one).
+ * The field must be sent either way, so a body that forgot it is never read
+ * as "clear".
+ */
+export class SetAttendanceMarkDto {
+  @ApiProperty({
+    type: String,
+    enum: ATTENDANCE_MARKS,
+    nullable: true,
+    description:
+      'PRESENT (Here), LATE or EXCUSED, or null to clear the mark that stands.',
+  })
+  @ValidateIf((dto: SetAttendanceMarkDto) => dto.status !== null)
+  @IsEnum(ATTENDANCE_MARKS)
+  status: AttendanceMark | null;
+}
+
+/** "Mark all here": the people the organizer's list showed as not marked. */
+export class MarkAttendanceHereDto {
+  @ApiProperty({ type: [String], format: 'uuid', maxItems: 500 })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(500)
+  @IsUUID('all', { each: true })
+  user_ids: string[];
+}
+
+export class MarkAttendanceHereResultDto {
+  @ApiProperty({
+    type: [String],
+    format: 'uuid',
+    description: 'The members marked Here now.',
+  })
+  marked: string[];
+
+  @ApiProperty({
+    description:
+      'Listed members who already had a mark (their own check-in, or one set since the list was read), kept as they were.',
+  })
+  already_marked: number;
+
+  @ApiProperty({
+    description:
+      "Listed members the event doesn't invite (its roles, alumni it doesn't name, or not in the chapter), left unmarked.",
+  })
+  not_invited: number;
+}
+
+export class AttendanceRosterExcuseDto {
+  @ApiProperty({ enum: ['PENDING', 'APPROVED', 'DECLINED'] })
+  status: EventExcuseStatus;
+
+  @ApiProperty()
+  reason: string;
+
+  @ApiProperty({ format: 'date-time', description: 'When it was sent.' })
+  created_at: string;
+
+  @ApiProperty({ type: String, format: 'uuid', nullable: true })
+  decided_by: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  decided_by_name: string | null;
+
+  @ApiProperty({ type: String, format: 'date-time', nullable: true })
+  decided_at: string | null;
+}
+
+/** One person on Take attendance. */
+export class AttendanceRosterRowDto {
+  @ApiProperty({ format: 'uuid' })
+  user_id: string;
+
+  @ApiProperty()
+  display_name: string;
+
+  @ApiProperty({ type: String, nullable: true })
+  avatar_url: string | null;
+
+  @ApiProperty({
+    description:
+      'Whether the event invites them today. False for a mark left from before their roles changed or they left the chapter; such a mark can be cleared but not set.',
+  })
+  invited: boolean;
+
+  @ApiProperty({
+    description:
+      "Whether the event holds them to it, by the absence sweep's rule.",
+  })
+  required: boolean;
+
+  @ApiProperty({
+    type: String,
+    enum: ['PRESENT', 'EXCUSED', 'ABSENT', 'LATE'],
+    nullable: true,
+    description:
+      'PRESENT, LATE or EXCUSED is the mark that stands. ABSENT once check-in has closed with none. Null until then, and while their excuse still waits on a decision.',
+  })
+  status: EventAttendanceStatus | null;
+
+  @ApiProperty({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description:
+      "Who set the mark. Null for the member's own check-in, the absence sweep, and no mark.",
+  })
+  marked_by: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  marked_by_name: string | null;
+
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    description:
+      'When they set it. A mark from before the time was kept answers when its row was made.',
+  })
+  marked_at: string | null;
+
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    description:
+      'When the member checked themselves in, or was marked Here while check-in was open.',
+  })
+  check_in_time: string | null;
+
+  @ApiProperty({
+    type: AttendanceRosterExcuseDto,
+    nullable: true,
+    description:
+      'Their excuse for the event, if they sent one. A waiting one beside a Here or Late mark asks nothing until the mark is cleared.',
+  })
+  excuse: AttendanceRosterExcuseDto | null;
+}
+
+export class AttendanceRosterCountsDto {
+  @ApiProperty({ description: 'Marked Here (PRESENT).' })
+  here: number;
+
+  @ApiProperty()
+  late: number;
+
+  @ApiProperty()
+  excused: number;
+
+  @ApiProperty({
+    description:
+      'Counted absent: check-in has closed and nothing says they came or were excused.',
+  })
+  absent: number;
+
+  @ApiProperty({
+    description:
+      'No mark, and not counted absent yet (check-in is still open, or their excuse waits on a decision).',
+  })
+  not_marked: number;
+}
+
+/** `GET /v1/events/:eventId/attendance/roster`. */
+export class AttendanceRosterDto {
+  @ApiProperty({ format: 'uuid' })
+  event_id: string;
+
+  @ApiProperty({
+    description:
+      'Check-in has closed, so anyone left unmarked now counts as absent.',
+  })
+  closed: boolean;
+
+  @ApiProperty({ type: AttendanceRosterCountsDto })
+  counts: AttendanceRosterCountsDto;
+
+  @ApiProperty({
+    type: [AttendanceRosterRowDto],
+    description:
+      'Everyone the event invites, and anyone else with a row, by name.',
+  })
+  rows: AttendanceRosterRowDto[];
 }

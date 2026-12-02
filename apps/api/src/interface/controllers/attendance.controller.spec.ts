@@ -2,6 +2,7 @@ import { TestingModule } from '@nestjs/testing';
 import { createUnguardedTestingModule } from '#test/helpers/guard-stubs.factory';
 import { AttendanceController } from './attendance.controller';
 import { AttendanceService } from '../../application/services/attendance.service';
+import { AttendanceMarkService } from '../../application/services/attendance-mark.service';
 import { CheckInDto, UpdateAttendanceDto } from '../dtos/attendance.dto';
 import { PERMISSIONS_KEY } from '../decorators/permissions.decorator';
 import { SystemPermissions } from '#domain/constants/permissions';
@@ -20,7 +21,16 @@ describe('AttendanceController', () => {
     >
   >;
 
+  let marks: jest.Mocked<
+    Pick<AttendanceMarkService, 'getRoster' | 'setMark' | 'markAllHere'>
+  >;
+
   beforeEach(async () => {
+    marks = {
+      getRoster: jest.fn(),
+      setMark: jest.fn(),
+      markAllHere: jest.fn(),
+    };
     attendanceService = {
       checkIn: jest.fn(),
       getAttendance: jest.fn(),
@@ -37,6 +47,7 @@ describe('AttendanceController', () => {
           provide: AttendanceService,
           useValue: attendanceService,
         },
+        { provide: AttendanceMarkService, useValue: marks },
       ],
     }).compile();
 
@@ -274,5 +285,70 @@ describe('AttendanceController', () => {
       );
       expect(result).toEqual(expectedResult);
     });
+  });
+
+  describe('take attendance (#6449)', () => {
+    it("reads the organizer's list for the caller", async () => {
+      const roster = { event_id: 'event-1', rows: [] };
+      marks.getRoster.mockResolvedValue(roster as any);
+
+      await expect(
+        controller.roster('event-1', 'chapter-1', 'user-1'),
+      ).resolves.toBe(roster);
+      expect(marks.getRoster).toHaveBeenCalledWith(
+        'event-1',
+        'chapter-1',
+        'user-1',
+      );
+    });
+
+    it('passes a mark, and a clear, with who is marking', async () => {
+      marks.setMark.mockResolvedValue({ user_id: 'member-1' } as any);
+
+      await controller.setMark('event-1', 'member-1', 'chapter-1', 'user-1', {
+        status: 'LATE',
+      });
+      await controller.setMark('event-1', 'member-1', 'chapter-1', 'user-1', {
+        status: null,
+      });
+
+      expect(marks.setMark.mock.calls).toEqual([
+        ['event-1', 'chapter-1', 'member-1', 'LATE', 'user-1'],
+        ['event-1', 'chapter-1', 'member-1', null, 'user-1'],
+      ]);
+    });
+
+    it('passes the list for mark all here', async () => {
+      const result = { marked: ['a'], already_marked: 0, not_invited: 0 };
+      marks.markAllHere.mockResolvedValue(result);
+
+      await expect(
+        controller.markAllHere('event-1', 'chapter-1', 'user-1', {
+          user_ids: ['a'],
+        }),
+      ).resolves.toBe(result);
+      expect(marks.markAllHere).toHaveBeenCalledWith(
+        'event-1',
+        'chapter-1',
+        ['a'],
+        'user-1',
+      );
+    });
+
+    // The organizer is whoever made the event or holds events:update, which
+    // a route permission can't say, so the service decides it. What the
+    // routes must still carry is the gate every event read has; one of them
+    // gaining events:update would lock the event's own creator out again.
+    it.each(['roster', 'setMark', 'markAllHere'] as const)(
+      '%s is gated on members:view, not events:update',
+      (handler) => {
+        expect(
+          Reflect.getMetadata(
+            PERMISSIONS_KEY,
+            AttendanceController.prototype[handler],
+          ),
+        ).toEqual([SystemPermissions.MEMBERS_VIEW]);
+      },
+    );
   });
 });
