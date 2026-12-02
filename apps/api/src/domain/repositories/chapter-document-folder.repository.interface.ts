@@ -92,14 +92,15 @@ export interface IChapterDocumentFolderRepository {
   /**
    * Saves a folder's three lists in one transaction under its lock
    * (`set_document_folder_access`, #6449), only while they are still
-   * `expected`: the caller checked what it may save against those. With
-   * `inside`, the folders inside it that held the same lists take them too.
+   * `expected`: the caller checked what it may save against those. Of
+   * `insideIds` (the folders inside it the caller sees), those that held the
+   * same lists take them too.
    */
   setAccess(
     id: string,
     chapterId: string,
     expected: ChapterDocumentFolderAccess,
     next: ChapterDocumentFolderAccess,
-    inside: boolean,
+    insideIds: string[],
   ): Promise<ChapterDocumentFolderAccessResult>;
 }

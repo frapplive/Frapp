@@ -1885,7 +1885,7 @@ export interface Database {
       /**
        * `20261202161540` (#6449) — `returns jsonb`. Saves a folder's three
        * lists under its lock, only while they are still the expected ones,
-       * and with `p_inside` on the folders inside it that held the same.
+       * and on those of `p_inside_ids` that are inside it and held the same.
        */
       set_document_folder_access: {
         Args: {
@@ -1897,7 +1897,7 @@ export interface Database {
           p_who_can_see: string[] | null;
           p_can_edit: string[];
           p_can_manage: string[];
-          p_inside: boolean;
+          p_inside_ids: string[];
         };
         Returns: ChapterDocumentFolderAccessResult;
       };

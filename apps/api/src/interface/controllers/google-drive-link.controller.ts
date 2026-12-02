@@ -39,12 +39,15 @@ import { ChapterDocumentDto } from '../dtos/chapter-document.dto';
  * `spec/behavior/chapter-docs.md` § Google Drive file by link). Its own path,
  * not under `/documents`, where `GET /documents/:id` would take it, nor under
  * `/google-drive`, whose routes all take Manage documents: adding a file is
- * an upload, so it takes `chapter_docs:upload`, as uploading does.
+ * an upload, so it takes what uploading does: `chapter_docs:upload`, or Can
+ * edit in the folder it goes to (#6449). A level is a folder's, so the routes
+ * carry the class floor and `GoogleDriveLinkService` asks
+ * `ChapterDocumentService` for the rest, as the upload routes do.
  */
 @ApiTags('Documents')
 @ApiBearerAuth()
 @UseGuards(SupabaseAuthGuard, ChapterGuard, PermissionsGuard)
-@RequirePermissions(SystemPermissions.CHAPTER_DOCS_UPLOAD)
+@RequirePermissions(SystemPermissions.MEMBERS_VIEW)
 @RequireModule('documents')
 @Controller('google-drive-links')
 export class GoogleDriveLinkController {
@@ -56,8 +59,11 @@ export class GoogleDriveLinkController {
       'Whether a Google Drive file can be added by link here, and the address to share one with.',
   })
   @ApiOkResponse({ type: GoogleDriveLinkInfoDto })
-  info(): GoogleDriveLinkInfoDto {
-    return this.links.info();
+  info(
+    @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') userId: string,
+  ): Promise<GoogleDriveLinkInfoDto> {
+    return this.links.infoFor(chapterId, userId);
   }
 
   @Post()

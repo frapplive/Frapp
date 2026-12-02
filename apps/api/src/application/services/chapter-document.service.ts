@@ -37,7 +37,6 @@ import {
   tiersAListKeeps,
   type DocumentPermissionsHeld,
   type DocumentViewer,
-  type FolderAccessLists,
   type FolderLevel,
 } from '#domain/utils/document-access';
 import type { ChannelAccessHolder } from '#domain/utils/channel-access';
@@ -62,6 +61,7 @@ import {
   type ChapterDocument,
   type ChapterDocumentFile,
   type ChapterDocumentFolder,
+  type ChapterDocumentFolderAccess,
   type ChapterDocumentFolderAccessResult,
   type ChapterDocumentStarTarget,
   type ChapterDocumentStars,
@@ -454,8 +454,12 @@ export class ChapterDocumentService {
     chapterId: string,
     userId: string,
     held: DocumentPermissionsHeld,
+    /** The caller already proved the member sees it (`visibleFolder`). */
+    seen = false,
   ): Promise<FolderLevel | null> {
-    if (!(await this.seesFolder(folder, chapterId, userId))) return null;
+    if (!seen && !(await this.seesFolder(folder, chapterId, userId))) {
+      return null;
+    }
     if (held.manage) return 'manage';
     if (folder.can_edit.length === 0 && folder.can_manage.length === 0) {
       return 'view';
@@ -471,11 +475,13 @@ export class ChapterDocumentService {
     chapterId: string,
     userId: string,
     held: DocumentPermissionsHeld,
+    /** Its lists are the ones the caller was just shown to see it by. */
+    seen = false,
   ): Promise<LeveledFolder> {
     // Someone who just saved themselves off a folder's lists reads as Can
     // view on the answer, and no folder at all on the next read.
     const level =
-      (await this.levelIn(folder, chapterId, userId, held)) ?? 'view';
+      (await this.levelIn(folder, chapterId, userId, held, seen)) ?? 'view';
     return { ...folder, my_level: level, my_can_add: mayAddAt(level, held) };
   }
 
@@ -489,7 +495,10 @@ export class ChapterDocumentService {
     const folder = await this.visibleFolder(id, chapterId, userId);
     const held = await this.held(chapterId, userId);
     if (
-      !levelAtLeast(await this.levelIn(folder, chapterId, userId, held), least)
+      !levelAtLeast(
+        await this.levelIn(folder, chapterId, userId, held, true),
+        least,
+      )
     ) {
       throw new ForbiddenException(NOT_THIS_FOLDERS_MANAGER);
     }
@@ -509,19 +518,42 @@ export class ChapterDocumentService {
     held: DocumentPermissionsHeld,
   ): Promise<(document: ChapterDocument) => FolderLevel> {
     if (held.manage) return () => 'manage';
-    const levels = new Map<string, FolderLevel>();
-    for (const document of documents) {
-      if (document.folder === null || levels.has(document.folder)) continue;
-      const folder = await this.folderRepo.findByName(
-        chapterId,
-        document.folder,
-      );
-      levels.set(
-        document.folder,
-        (folder && (await this.levelIn(folder, chapterId, userId, held))) ||
-          'view',
-      );
-    }
+    const names = new Set(
+      documents.flatMap((doc) => (doc.folder !== null ? [doc.folder] : [])),
+    );
+    // One read for the folders in play, and one holder for all of them.
+    const [only] = names;
+    const folders =
+      names.size === 0
+        ? []
+        : names.size === 1
+          ? [await this.folderRepo.findByName(chapterId, only)]
+          : (await this.folderRepo.findByChapter(chapterId)).filter((folder) =>
+              names.has(folder.name),
+            );
+    // Only a folder that gives a level can raise anyone past Can view.
+    const giving = folders.filter(
+      (folder): folder is ChapterDocumentFolder =>
+        folder !== null &&
+        folder.can_edit.length + folder.can_manage.length > 0,
+    );
+    if (giving.length === 0) return () => 'view';
+    // The documents are ones the caller sees, so a repeating meeting's
+    // folder among these is one they see something in (`seesFolder`'s second
+    // half); the folder's own list is all that is left to ask.
+    const viewer = await this.viewerFor(
+      chapterId,
+      userId,
+      listsInPlay(giving.map((folder) => folder.who_can_see)).groups,
+    );
+    const levels = new Map<string, FolderLevel>(
+      giving.map((folder) => [
+        folder.name,
+        canSeeFolder(folder, viewer)
+          ? levelOfSeer(folder, viewer.holder, held)
+          : 'view',
+      ]),
+    );
     return (document) =>
       (document.folder !== null && levels.get(document.folder)) || 'view';
   }
@@ -535,9 +567,9 @@ export class ChapterDocumentService {
   private async mayAddSomewhere(
     chapterId: string,
     userId: string,
+    held?: DocumentPermissionsHeld,
   ): Promise<boolean> {
-    const held = await this.held(chapterId, userId);
-    if (held.upload) return true;
+    if ((held ?? (await this.held(chapterId, userId))).upload) return true;
     return (await this.listFolders(chapterId, userId)).some(
       (folder) => folder.my_can_add,
     );
@@ -554,8 +586,17 @@ export class ChapterDocumentService {
     userId: string,
     folder: string | null,
     held: DocumentPermissionsHeld,
+    /** One batch's answers by folder, so 25 files into one folder ask once. */
+    asked?: Map<string | null, Promise<void>>,
   ): Promise<void> {
     if (held.upload) return;
+    if (asked) {
+      const known =
+        asked.get(folder) ??
+        this.assertMayAddTo(chapterId, userId, folder, held);
+      asked.set(folder, known);
+      return known;
+    }
     const existing =
       folder !== null
         ? await this.folderRepo.findByName(chapterId, folder)
@@ -576,13 +617,30 @@ export class ChapterDocumentService {
   }
 
   /**
+   * `assertMayAddTo` for another service that files a document (a Google
+   * Drive file added by its link): the same rule as an upload's.
+   */
+  async assertMayAdd(
+    chapterId: string,
+    userId: string,
+    folder: string | null,
+  ): Promise<void> {
+    await this.assertMayAddTo(
+      chapterId,
+      userId,
+      folder,
+      await this.held(chapterId, userId),
+    );
+  }
+
+  /**
    * Refuses lists that take Can edit or Can manage from a tier or role that
    * outranks the caller, or move one down a level (`loweredOutranking`).
    */
   private assertLowersNoOneAbove(
     context: Awaited<ReturnType<RbacService['getRankContext']>>,
-    before: Pick<FolderAccessLists, 'can_edit' | 'can_manage'>,
-    after: Pick<FolderAccessLists, 'can_edit' | 'can_manage'>,
+    before: Pick<ChapterDocumentFolderAccess, 'can_edit' | 'can_manage'>,
+    after: Pick<ChapterDocumentFolderAccess, 'can_edit' | 'can_manage'>,
   ): void {
     const lowered = loweredOutranking(
       before,
@@ -603,14 +661,21 @@ export class ChapterDocumentService {
 
   /**
    * What the caller's who-can-see picker offers, and the tiers it keeps, for
-   * anyone who sets a list: an uploader (a file's list is theirs) or whoever
-   * edits or manages a folder.
+   * anyone who sets a list: an uploader (a file's list is theirs), whoever
+   * edits or manages a folder, and `chapter_docs:manage` wherever it is held.
    */
   async accessOptions(
     chapterId: string,
     userId: string,
   ): Promise<DocumentAccessOptions> {
-    if (!(await this.mayAddSomewhere(chapterId, userId))) {
+    // `chapter_docs:manage` alone reads it too, as it did when the route
+    // asked for either permission: it sets a new top-level folder's list and
+    // a Drive connection's with no folder in sight.
+    const held = await this.held(chapterId, userId);
+    if (
+      !held.manage &&
+      !(await this.mayAddSomewhere(chapterId, userId, held))
+    ) {
       throw new ForbiddenException(
         "You can't set who sees a file until you can add one",
       );
@@ -643,8 +708,10 @@ export class ChapterDocumentService {
    *   outranks the caller can do here.
    * - Can edit and Can manage go to tiers and roles only: groups are being
    *   removed (Paul, 2026-11-30), so nothing new reads one.
-   * - With `inside`, the folders inside it that held the same lists take the
-   *   new ones; one given lists of its own keeps them, and is counted.
+   * - With `inside`, the folders inside it that the caller sees and that
+   *   held the same lists take the new ones; one given lists of its own
+   *   keeps them, and is counted. One hidden from the caller (a repeating
+   *   meeting's folder none of whose minutes they may read) is neither.
    *
    * The write is one transaction that lands only on the lists read here
    * (`set_document_folder_access`): what the caller may save was decided
@@ -654,7 +721,7 @@ export class ChapterDocumentService {
     id: string,
     chapterId: string,
     userId: string,
-    asked: FolderAccessLists & { inside?: boolean },
+    asked: ChapterDocumentFolderAccess & { inside?: boolean },
   ): Promise<FolderAccessSaved> {
     const { folder, held } = await this.folderAtLevel(
       id,
@@ -687,14 +754,20 @@ export class ChapterDocumentService {
     }
     this.assertLowersNoOneAbove(context, folder, next);
 
+    const inside =
+      asked.inside === true
+        ? (await this.listFolders(chapterId, userId))
+            .filter(
+              (other) =>
+                other.id !== folder.id &&
+                other.name.startsWith(
+                  `${folder.name}${DOCUMENT_FOLDER_PATH_SEPARATOR}`,
+                ),
+            )
+            .map((other) => other.id)
+        : [];
     const saved = this.savedFolder(
-      await this.folderRepo.setAccess(
-        id,
-        chapterId,
-        folder,
-        next,
-        asked.inside === true,
-      ),
+      await this.folderRepo.setAccess(id, chapterId, folder, next, inside),
     );
     return {
       folder: await this.leveled(saved.folder, chapterId, userId, held),
@@ -993,11 +1066,12 @@ export class ChapterDocumentService {
    * (`mayAddSomewhere`); filing it asks the folder.
    */
   async requestUploadUrl(input: RequestUploadUrlInput, userId: string) {
-    await this.assertMayMint(input.chapterId, userId);
+    await this.assertMayAddSomewhere(input.chapterId, userId);
     return this.mintUpload(input);
   }
 
-  private async assertMayMint(
+  /** Refuses a member who may add a file nowhere (`mayAddSomewhere`). */
+  async assertMayAddSomewhere(
     chapterId: string,
     userId: string,
   ): Promise<void> {
@@ -1029,7 +1103,7 @@ export class ChapterDocumentService {
     files: RequestUploadUrlFile[],
     userId: string,
   ) {
-    await this.assertMayMint(chapterId, userId);
+    await this.assertMayAddSomewhere(chapterId, userId);
     const tickets: Awaited<ReturnType<typeof this.mintUpload>>[] = [];
     for (const [index, file] of files.entries()) {
       try {
@@ -1069,11 +1143,15 @@ export class ChapterDocumentService {
       held.set(key, known);
       return known;
     };
+    const mayAdd = new Map<string | null, Promise<void>>();
     for (const input of inputs) {
       try {
         results.push({
           storage_path: input.storage_path,
-          document: await this.confirmUpload(input, await heldBy(input)),
+          document: await this.confirmUpload(input, {
+            held: await heldBy(input),
+            mayAdd,
+          }),
         });
       } catch (error) {
         if (!(error instanceof HttpException) || error.getStatus() >= 500) {
@@ -1090,7 +1168,11 @@ export class ChapterDocumentService {
 
   async confirmUpload(
     input: ConfirmUploadInput,
-    held?: DocumentPermissionsHeld,
+    /** What a batch already read for its one member (`confirmUploads`). */
+    batch?: {
+      held: DocumentPermissionsHeld;
+      mayAdd: Map<string | null, Promise<void>>;
+    },
   ): Promise<ChapterDocument> {
     assertMintedDocumentPath(input.chapter_id, input.storage_path);
     assertDocumentContentType(input.content_type);
@@ -1101,7 +1183,8 @@ export class ChapterDocumentService {
       input.chapter_id,
       input.uploaded_by,
       folder,
-      held ?? (await this.held(input.chapter_id, input.uploaded_by)),
+      batch?.held ?? (await this.held(input.chapter_id, input.uploaded_by)),
+      batch?.mayAdd,
     );
 
     // Idempotent on the stored object (#3399): confirming a path that is
@@ -1590,7 +1673,9 @@ export class ChapterDocumentService {
           `That name is too long inside "${parentName}". Use a shorter one.`,
         );
       folderName = `${parent.name}${DOCUMENT_FOLDER_PATH_SEPARATOR}${ownName}`;
-      if (folderName.length > DOCUMENT_FOLDER_NAME_MAX) {
+      // Characters, as the DTOs' `@MaxLength` and the database's
+      // `char_length` count them, not UTF-16 units: an emoji is one.
+      if ([...folderName].length > DOCUMENT_FOLDER_NAME_MAX) {
         throw tooLong(parent.name);
       }
       // The parent's lists and name are read again where the folder is
@@ -1635,7 +1720,7 @@ export class ChapterDocumentService {
     }
 
     try {
-      return await this.leveled(await make(), chapterId, userId, held);
+      return await this.leveled(await make(), chapterId, userId, held, true);
     } catch (error) {
       // The check above is advisory — the unique index is the real arbiter, and
       // a concurrent create slips between the two. Report the race as the
@@ -1709,7 +1794,7 @@ export class ChapterDocumentService {
       userId,
       changes.who_can_see,
     );
-    let lists: FolderAccessLists | undefined;
+    let lists: ChapterDocumentFolderAccess | undefined;
     if (whoCanSee !== undefined) {
       const stays = (list: readonly string[]) =>
         whoCanSee === null
@@ -1729,13 +1814,22 @@ export class ChapterDocumentService {
       }
     }
 
+    // The lists first: theirs is the write that refuses when the folder
+    // moved since the read above (409), and it must refuse before anything
+    // else lands, so a 409 never leaves the folder renamed. Saving the same
+    // lists again is a no-op, so a retry of a PATCH whose rename then lost a
+    // race re-applies only the rename.
+    let current = folder;
+    if (lists) {
+      current = this.savedFolder(
+        await this.folderRepo.setAccess(id, chapterId, folder, lists, []),
+      ).folder;
+    }
+
     // A rename re-files the documents and renames the row in one transaction
     // (`rename_document_folder`): done as two writes, a failure or a lost
     // race between them left the files under a name no folder claims, which
-    // for a restricted folder opens them to the chapter. Before the rest of
-    // the patch, so a retry of a half-done PATCH sees the new name and only
-    // re-applies the rest.
-    let current = folder;
+    // for a restricted folder opens them to the chapter.
     if (isRename) {
       try {
         const renamed = await this.folderRepo.rename(id, chapterId, rename);
@@ -1751,11 +1845,6 @@ export class ChapterDocumentService {
       }
     }
 
-    if (lists) {
-      current = this.savedFolder(
-        await this.folderRepo.setAccess(id, chapterId, folder, lists, false),
-      ).folder;
-    }
     // A PATCH that changes nothing is a no-op, not an error. Every field of
     // UpdateDocumentFolderDto is optional, so `{}` is a valid body — and an
     // empty PostgREST update matches no row, failing `.single()` with PGRST116
@@ -1765,7 +1854,8 @@ export class ChapterDocumentService {
         sort_order: changes.sort_order,
       });
     }
-    return this.leveled(current, chapterId, userId, held);
+    // A list they just saved may be one they are no longer on.
+    return this.leveled(current, chapterId, userId, held, lists === undefined);
   }
 
   /** A list save's row, or the 404 or 409 it answered instead. */
@@ -1843,7 +1933,7 @@ export class ChapterDocumentService {
       }
       current = updated;
     }
-    return this.leveled(current, chapterId, userId, held);
+    return this.leveled(current, chapterId, userId, held, true);
   }
 
   /**
@@ -1994,7 +2084,14 @@ export class ChapterDocumentService {
     return (await this.checkedList(chapterId, userId, whoCanSee)) ?? null;
   }
 
-  /** The chapter's folder named `name`, made if it is missing. */
+  /**
+   * The chapter's folder named `name`, made if it is missing. One named
+   * under a folder the chapter has ("Rush / Bids" where there is a "Rush",
+   * the rule the apps draw the tree by) starts with that folder's three
+   * lists (#6449), as a folder made inside it does, so it is never wider
+   * than the folder it is drawn in and follows it when its lists are next
+   * saved for the folders inside. Until then it was made open to everyone.
+   */
   async ensureFolder(
     name: string,
     chapterId: string,
@@ -2002,11 +2099,27 @@ export class ChapterDocumentService {
     const existing = await this.folderRepo.findByName(chapterId, name);
     if (existing) return existing;
 
+    const all = await this.folderRepo.findByChapter(chapterId);
+    const above = all
+      .filter((folder) =>
+        name.startsWith(`${folder.name}${DOCUMENT_FOLDER_PATH_SEPARATOR}`),
+      )
+      .sort((a, b) => b.name.length - a.name.length)[0];
     try {
       return await this.folderRepo.create({
         chapter_id: chapterId,
         name,
-        sort_order: await this.nextSortOrder(chapterId),
+        sort_order:
+          all.length === 0
+            ? 0
+            : Math.max(...all.map((folder) => folder.sort_order)) + 1,
+        ...(above
+          ? {
+              who_can_see: above.who_can_see,
+              can_edit: above.can_edit,
+              can_manage: above.can_manage,
+            }
+          : {}),
       });
     } catch (error) {
       // Two uploads naming the same new folder at once both read "absent" and

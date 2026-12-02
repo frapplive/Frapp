@@ -1884,7 +1884,7 @@ describe('ChapterDocumentService', () => {
         'ch-1',
         synced,
         { who_can_see: ['role:treasurer'], can_edit: [], can_manage: [] },
-        false,
+        [],
       );
       expect(mockFolderRepo.update).not.toHaveBeenCalled();
     });
@@ -3563,6 +3563,214 @@ describe('ChapterDocumentService', () => {
       ).rejects.toBeInstanceOf(ForbiddenException);
     });
 
+    // The picker was open to either permission before #6449, and a manager
+    // sets a new top-level folder's list, or a Drive connection's, in a
+    // chapter with no folder they can add to.
+    it('still offers the list picker to chapter_docs:manage alone, with no folder in sight', async () => {
+      folders = [];
+      mockRbac.getRankContext.mockResolvedValue({
+        reach: {
+          rank: 1,
+          wildcard: false,
+          permissions: new Set(),
+          memberId: 'm',
+        },
+        tiers: [],
+        roles: [],
+        positions: new Map(),
+      });
+      callerHolds(MANAGES);
+      await expect(
+        service.accessOptions('ch-1', 'user-1'),
+      ).resolves.toMatchObject({ options: [] });
+      plainMember();
+      await expect(
+        service.accessOptions('ch-1', 'user-1'),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+    });
+
+    // Storing a new file is an upload. The routes' permission held this
+    // until #6449; the service holds it alone now.
+    it('gives an uploader who has lost chapter_docs:upload no new version of their own file', async () => {
+      plainMember();
+      mockDocumentRepo.findById.mockResolvedValue({
+        ...theirs,
+        uploaded_by: 'user-1',
+      });
+      await expect(
+        service.requestVersionUploadUrl('doc-1', 'ch-1', 'user-1', ticket),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      await expect(
+        service.replaceFile('doc-1', 'ch-1', 'user-1', version),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(mockDocumentRepo.replaceFile).not.toHaveBeenCalled();
+
+      callerHolds(UPLOADS);
+      await service.replaceFile('doc-1', 'ch-1', 'user-1', version);
+      expect(mockDocumentRepo.replaceFile).toHaveBeenCalled();
+    });
+
+    // The top level has no folder to hold a level in. With the routes'
+    // permissions gone, this is all that keeps a member who edits or manages
+    // one folder from changing a file that sits outside every folder.
+    it("leaves someone else's top-level file to chapter_docs:manage, whatever level the caller holds elsewhere", async () => {
+      const loose = { ...theirs, folder: null };
+      mockDocumentRepo.findById.mockResolvedValue(loose);
+      mockDocumentRepo.findByIds.mockResolvedValue([loose]);
+      const writes = [
+        () => service.updateDocument('doc-1', 'ch-1', 'user-1', { title: 'X' }),
+        () => service.moveDocuments(['doc-1'], 'ch-1', 'user-1', 'Rush'),
+        () => service.delete('doc-1', 'ch-1', 'user-1'),
+        () => service.replaceFile('doc-1', 'ch-1', 'user-1', version),
+        () => service.setDocumentAccess('doc-1', 'ch-1', 'user-1', null),
+        () => service.setDocumentPinned('doc-1', 'ch-1', 'user-1', true),
+      ];
+      for (const who of [editor, manager]) {
+        who();
+        for (const write of writes) {
+          await expect(write()).rejects.toBeInstanceOf(ForbiddenException);
+        }
+      }
+      for (const write of [
+        mockDocumentRepo.updateFiling,
+        mockDocumentRepo.moveMany,
+        mockDocumentRepo.delete,
+        mockDocumentRepo.replaceFile,
+        mockDocumentRepo.setWhoCanSee,
+        mockDocumentRepo.setPinnedAt,
+      ]) {
+        expect(write).not.toHaveBeenCalled();
+      }
+
+      callerHolds(MANAGES);
+      await service.setDocumentPinned('doc-1', 'ch-1', 'user-1', true);
+      expect(mockDocumentRepo.setPinnedAt).toHaveBeenCalled();
+    });
+
+    it('lets chapter_docs:upload make a folder inside one they see, and nothing they only see change it', async () => {
+      callerHolds(UPLOADS);
+      await expect(
+        service.createFolder(
+          'ch-1',
+          'Flyers',
+          undefined,
+          'user-1',
+          undefined,
+          'folder-rush',
+        ),
+      ).resolves.toMatchObject({ name: 'Rush / Flyers', my_level: 'view' });
+      await expect(
+        service.updateFolder('folder-rush', 'ch-1', 'user-1', { name: 'X' }),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+    });
+
+    // The batch answers 201 with a refusal for each file, so it is checked
+    // by what it files.
+    it('files nothing from a batch for a member who may not add to its folders, and asks each folder once', async () => {
+      plainMember();
+      const results = await service.confirmUploads([
+        upload('Rush'),
+        { ...upload('Rush'), storage_path: PATH.replace('flyer', 'flyer-2') },
+        { ...upload(null), storage_path: PATH.replace('flyer', 'flyer-3') },
+      ]);
+      expect(results.map((result) => result.error)).toEqual([
+        "You can't file into that folder",
+        "You can't file into that folder",
+        'Only someone who can upload files can add one at the top level or to a new folder',
+      ]);
+      expect(mockDocumentRepo.create).not.toHaveBeenCalled();
+      // One read of what they hold, and one of Rush, for the three files.
+      expect(mockRbac.getEffectivePermissions).toHaveBeenCalledTimes(1);
+      expect(
+        mockFolderRepo.findByName.mock.calls.filter(
+          ([, name]) => name === 'Rush',
+        ),
+      ).toHaveLength(1);
+
+      editor();
+      const filed = await service.confirmUploads([upload('Rush')]);
+      expect(filed[0].document).toMatchObject({ folder: 'Rush' });
+    });
+
+    it('counts a name inside a folder in characters, as the routes and the database do', async () => {
+      editor();
+      const emoji = '🏛'.repeat(50);
+      folders = [{ ...rush, name: emoji }];
+      // 50 + 3 + 6 = 59 characters, though 109 UTF-16 units.
+      await service.createFolder(
+        'ch-1',
+        'Flyers',
+        undefined,
+        'user-1',
+        undefined,
+        'folder-rush',
+      );
+      expect(mockFolderRepo.createInside).toHaveBeenCalled();
+      await expect(
+        service.createFolder(
+          'ch-1',
+          'x'.repeat(48),
+          undefined,
+          'user-1',
+          undefined,
+          'folder-rush',
+        ),
+      ).rejects.toThrow('That name is too long');
+    });
+
+    // #5949-style holes close the same way: a folder is never wider than
+    // the one it is drawn in.
+    describe('a folder made by filing into a name the chapter does not have', () => {
+      beforeEach(() => callerHolds(UPLOADS));
+
+      it('starts with the lists of the folder it is named under, the nearest one', async () => {
+        const limited = {
+          ...rush,
+          who_can_see: ['role:rush-chair', 'role:vp', 'tier:exec'],
+          sort_order: 6,
+        };
+        const deeper = {
+          ...open,
+          id: 'folder-2025',
+          name: 'Rush / 2025',
+          can_edit: ['role:vp'],
+        };
+        folders = [limited, deeper, open];
+        mockRbac.getChannelAccessHolder.mockResolvedValue(
+          holder(['tier:exec']),
+        );
+        await service.confirmUpload(upload('Rush / 2025 / Bids'));
+        expect(mockFolderRepo.create).toHaveBeenCalledWith({
+          chapter_id: 'ch-1',
+          name: 'Rush / 2025 / Bids',
+          sort_order: 7,
+          who_can_see: null,
+          can_edit: ['role:vp'],
+          can_manage: [],
+        });
+
+        mockFolderRepo.create.mockClear();
+        await service.confirmUpload(upload('Rush / Bids'));
+        expect(mockFolderRepo.create).toHaveBeenCalledWith(
+          expect.objectContaining({
+            name: 'Rush / Bids',
+            who_can_see: limited.who_can_see,
+            can_edit: limited.can_edit,
+            can_manage: limited.can_manage,
+          }),
+        );
+      });
+
+      it('is open, with no levels, when it is named under no folder', async () => {
+        await service.confirmUpload(upload('Rush Week'));
+        expect(mockFolderRepo.create).toHaveBeenCalledWith({
+          chapter_id: 'ch-1',
+          name: 'Rush Week',
+          sort_order: 1,
+        });
+      });
+    });
+
     describe("saving a folder's lists", () => {
       const tiers = [
         { id: 'president', position: 0 },
@@ -3606,6 +3814,20 @@ describe('ChapterDocumentService', () => {
       });
 
       it('stores them settled, over the lists it read, and answers how the folders inside went', async () => {
+        // Inside Rush: one they see, and one hidden from them. A name that
+        // only starts the same is not inside it.
+        folders = [
+          rush,
+          open,
+          { ...rush, id: 'folder-flyers', name: 'Rush / Flyers' },
+          {
+            ...rush,
+            id: 'folder-hidden',
+            name: 'Rush / Exec only',
+            who_can_see: ['tier:president'],
+          },
+          { ...rush, id: 'folder-week', name: 'Rush Week' },
+        ];
         const saved = await save({
           who_can_see: ['role:rush-chair'],
           can_edit: ['ROLE:RUSH-CHAIR', 'role:treasurer'],
@@ -3632,13 +3854,48 @@ describe('ChapterDocumentService', () => {
           'ch-1',
           rush,
           next,
-          true,
+          ['folder-flyers'],
         );
         expect(saved).toEqual({
           folder: { ...rush, ...next, my_level: 'manage', my_can_add: true },
           folders_inside_changed: 2,
           folders_inside_kept: 1,
         });
+      });
+
+      // A folder hidden from the caller is neither rewritten nor counted:
+      // the database lands the save only on the folders named to it.
+      it('names only the folders inside that the caller sees, even for chapter_docs:manage', async () => {
+        callerHolds(MANAGES, ['tier:exec']);
+        folders = [
+          rush,
+          {
+            ...rush,
+            id: 'folder-hidden',
+            name: 'Rush / Exec only',
+            who_can_see: ['tier:president'],
+          },
+          {
+            ...rush,
+            id: 'folder-series',
+            name: 'Rush / Weekly',
+            // A repeating meeting's folder none of whose minutes they read.
+            minutes_series_key: 'series-1',
+          },
+        ];
+        await save({
+          who_can_see: null,
+          can_edit: [],
+          can_manage: ['role:vp'],
+          inside: true,
+        });
+        expect(mockFolderRepo.setAccess).toHaveBeenCalledWith(
+          'folder-rush',
+          'ch-1',
+          rush,
+          expect.anything(),
+          [],
+        );
       });
 
       it('saves that folder alone unless asked for those inside', async () => {
@@ -3652,7 +3909,7 @@ describe('ChapterDocumentService', () => {
           'ch-1',
           rush,
           { who_can_see: null, can_edit: [], can_manage: ['role:vp'] },
-          false,
+          [],
         );
       });
 
@@ -3775,7 +4032,7 @@ describe('ChapterDocumentService', () => {
               'tier:president',
             ],
           }),
-          false,
+          [],
         );
       });
 
@@ -3822,7 +4079,7 @@ describe('ChapterDocumentService', () => {
             can_edit: [],
             can_manage: ['role:vp'],
           },
-          false,
+          [],
         );
         mockFolderRepo.setAccess.mockResolvedValue({ status: 'stale' });
         await expect(
@@ -3830,6 +4087,19 @@ describe('ChapterDocumentService', () => {
             who_can_see: null,
           }),
         ).rejects.toBeInstanceOf(ConflictException);
+      });
+
+      // The lists are saved before the rename, so the write that can find
+      // the folder moved refuses before anything lands.
+      it('leaves the folder under its name when a save of both its name and its list answers 409', async () => {
+        mockFolderRepo.setAccess.mockResolvedValue({ status: 'stale' });
+        await expect(
+          service.updateFolder('folder-rush', 'ch-1', 'user-1', {
+            name: 'Recruitment',
+            who_can_see: null,
+          }),
+        ).rejects.toBeInstanceOf(ConflictException);
+        expect(mockFolderRepo.rename).not.toHaveBeenCalled();
       });
 
       // The legacy screens save who_can_see alone, and the database takes a

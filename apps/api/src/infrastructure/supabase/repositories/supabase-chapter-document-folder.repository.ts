@@ -166,7 +166,7 @@ export class SupabaseChapterDocumentFolderRepository implements IChapterDocument
     chapterId: string,
     expected: ChapterDocumentFolderAccess,
     next: ChapterDocumentFolderAccess,
-    inside: boolean,
+    insideIds: string[],
   ): Promise<ChapterDocumentFolderAccessResult> {
     const { data, error } = await this.supabase.rpc(
       'set_document_folder_access',
@@ -179,7 +179,7 @@ export class SupabaseChapterDocumentFolderRepository implements IChapterDocument
         p_who_can_see: next.who_can_see,
         p_can_edit: next.can_edit,
         p_can_manage: next.can_manage,
-        p_inside: inside,
+        p_inside_ids: insideIds,
       },
     );
     if (error) throw new SupabaseQueryError(error);

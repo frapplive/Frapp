@@ -95,7 +95,7 @@ describe('SupabaseChapterDocumentFolderRepository — tenant scope', () => {
           can_edit: ['role:r1'],
           can_manage: ['tier:t1'],
         },
-        true,
+        [FOLDER_A],
       ),
     );
     expect(result).toEqual({ status: 'missing' });
@@ -111,7 +111,8 @@ describe('SupabaseChapterDocumentFolderRepository — tenant scope', () => {
           p_who_can_see: ['role:r1', 'tier:t1'],
           p_can_edit: ['role:r1'],
           p_can_manage: ['tier:t1'],
-          p_inside: true,
+          // Named as given: the function takes only those inside the folder.
+          p_inside_ids: [FOLDER_A],
         },
       },
     ]);

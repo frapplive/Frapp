@@ -29,6 +29,7 @@ import { listAdmits, type ChannelAccessHolder } from './channel-access';
 import type {
   ChapterDocument,
   ChapterDocumentFolder,
+  ChapterDocumentFolderAccess,
 } from '../entities/chapter-document.entity';
 import { OUTSIDE_TIERS_RANK, roleRank, type ActorReach } from './role-rank';
 
@@ -228,12 +229,6 @@ export interface DocumentPermissionsHeld {
   manage: boolean;
 }
 
-/** A folder's three lists. */
-export type FolderAccessLists = Pick<
-  ChapterDocumentFolder,
-  'who_can_see' | 'can_edit' | 'can_manage'
->;
-
 /**
  * The level of a member who sees the folder: `*` manages every folder, and
  * so does `chapter_docs:manage` wherever its holder sees; past those, the
@@ -243,7 +238,7 @@ export type FolderAccessLists = Pick<
  * one has no level in it (`ChapterDocumentService.levelIn`).
  */
 export function levelOfSeer(
-  folder: Pick<FolderAccessLists, 'can_edit' | 'can_manage'>,
+  folder: Pick<ChapterDocumentFolderAccess, 'can_edit' | 'can_manage'>,
   holder: ChannelAccessHolder,
   held: Pick<DocumentPermissionsHeld, 'manage'>,
 ): FolderLevel {
@@ -318,9 +313,9 @@ export function entriesOutranking(
  * Sorted, as `normalizeChannelAccessList` sorts.
  */
 export function settledFolderAccess(
-  asked: FolderAccessLists,
+  asked: ChapterDocumentFolderAccess,
   kept: readonly string[],
-): FolderAccessLists {
+): ChapterDocumentFolderAccess {
   const sorted = (entries: Iterable<string>) => [...new Set(entries)].sort();
   const manage = sorted(asked.can_manage);
   const edit = sorted(asked.can_edit).filter(
@@ -344,12 +339,12 @@ export function settledFolderAccess(
  * caller on the list.
  */
 export function loweredOutranking(
-  before: Pick<FolderAccessLists, 'can_edit' | 'can_manage'>,
-  after: Pick<FolderAccessLists, 'can_edit' | 'can_manage'>,
+  before: Pick<ChapterDocumentFolderAccess, 'can_edit' | 'can_manage'>,
+  after: Pick<ChapterDocumentFolderAccess, 'can_edit' | 'can_manage'>,
   outranking: readonly string[],
 ): string[] {
   const order = (
-    lists: Pick<FolderAccessLists, 'can_edit' | 'can_manage'>,
+    lists: Pick<ChapterDocumentFolderAccess, 'can_edit' | 'can_manage'>,
     entry: string,
   ) => {
     if (lists.can_manage.includes(entry)) return LEVEL_ORDER.manage;

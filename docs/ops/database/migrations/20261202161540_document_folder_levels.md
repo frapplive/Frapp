@@ -9,7 +9,7 @@ Documents: a folder says who may edit in it and who may manage it, beside who se
 
 ## Promotion
 
-- **Purpose**: adds `chapter_document_folders.can_edit` and `can_manage` (`text[]`, not null, default `'{}'`), each checked to hold only `tier:` and `role:` entries. A trigger (`chapter_document_folders_keep_levels`) keeps an entry at one level and both lists inside `who_can_see` on every insert and update, and starts a repeating meeting's minutes folder with the Minutes folder's levels. `document_access_strip_entry` is redefined (same signature and triggers) to take a deleted role's or tier's entry off the two new lists too. Two service-role functions are added: `set_document_folder_access` saves a folder's three lists under its lock, only while they are still the ones its caller read, and optionally on the folders inside it that held the same lists; `create_document_folder_inside` makes a folder under another with that folder's name and lists as they are when it is written.
+- **Purpose**: adds `chapter_document_folders.can_edit` and `can_manage` (`text[]`, not null, default `'{}'`), each checked to hold only `tier:` and `role:` entries. A trigger (`chapter_document_folders_keep_levels`) keeps an entry at one level and both lists inside `who_can_see` on every insert and update, and starts a repeating meeting's minutes folder with the Minutes folder's levels. `document_access_strip_entry` is redefined (same signature and triggers) to take a deleted role's or tier's entry off the two new lists too. Two service-role functions are added: `set_document_folder_access` saves a folder's three lists under its lock, only while they are still the ones its caller read, and on those of the folders inside it the caller names (the ones they see) that held the same lists; `create_document_folder_inside` makes a folder under another with that folder's name and lists as they are when it is written.
 - **Checks**:
 
   ```sql
@@ -21,7 +21,7 @@ Documents: a folder says who may edit in it and who may manage it, beside who se
   select proname from pg_proc
    where proname in ('set_document_folder_access', 'create_document_folder_inside');            -- two rows
   select has_function_privilege('authenticated',
-    'public.set_document_folder_access(uuid, uuid, text[], text[], text[], text[], text[], text[], boolean)', 'execute'); -- false
+    'public.set_document_folder_access(uuid, uuid, text[], text[], text[], text[], text[], text[], uuid[])', 'execute'); -- false
   select prosrc like '%can_manage%' from pg_proc where proname = 'document_access_strip_entry'; -- true
   ```
 
@@ -35,7 +35,7 @@ Before dropping the columns, put `document_access_strip_entry` back as [`2026111
 
 ```sql
 drop function if exists public.create_document_folder_inside(uuid, uuid, text, integer, integer);
-drop function if exists public.set_document_folder_access(uuid, uuid, text[], text[], text[], text[], text[], text[], boolean);
+drop function if exists public.set_document_folder_access(uuid, uuid, text[], text[], text[], text[], text[], text[], uuid[]);
 drop trigger if exists chapter_document_folders_keep_levels on public.chapter_document_folders;
 drop function if exists public.chapter_document_folders_keep_levels();
 -- first: re-run document_access_strip_entry from 20261116201337_drive_folder_access.sql

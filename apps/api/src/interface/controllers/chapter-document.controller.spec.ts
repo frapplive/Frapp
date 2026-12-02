@@ -262,10 +262,12 @@ describe('ChapterDocumentController', () => {
   describe('folder levels (#6449)', () => {
     // A level is a folder's, so no route decorator can read one: these
     // handlers add nothing past the class floor, and the service refuses a
-    // member whose level in the folder is too low
-    // (`chapter-document.service.spec.ts` › 'folder levels' refuses a plain
-    // member on each). Until #6449 each carried `chapter_docs:upload` or
-    // `chapter_docs:manage` here.
+    // member whose level in the folder is too low. Until #6449 each carried
+    // `chapter_docs:upload` or `chapter_docs:manage` here. What holds them
+    // now is `chapter-document.service.spec.ts` › 'folder levels': 'a member
+    // with neither permission and no level' refuses each write but the
+    // batch, which answers 201 with a refusal per file and is held by 'files
+    // nothing from a batch…' there.
     const LEVEL_CHECKED = [
       'requestUploadUrl',
       'requestUploadUrls',

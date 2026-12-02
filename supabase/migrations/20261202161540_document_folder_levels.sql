@@ -160,13 +160,15 @@ revoke execute on function public.document_access_strip_entry() from public;
 -- lists moved since answers `stale` and changes nothing, so a save never
 -- lands on a list its caller didn't see.
 --
--- With `p_inside`, the folders inside it (Documents folders are one flat
--- list; "inside" is a name that starts with this one's and " / ", the rule
--- the apps draw the tree by) that held the same three lists take the new
--- ones in the same transaction. A folder inside that was given its own lists
--- keeps them, and is counted. Rows are locked in name order, which puts a
--- folder before everything inside it, so two saves on a folder and one
--- inside it can't deadlock.
+-- `p_inside_ids` names the folders inside it the save may also land on: the
+-- ones its caller sees, which the API works out, so a save never rewrites or
+-- counts a folder hidden from whoever made it. Of those, the ones that are
+-- inside it now (Documents folders are one flat list; "inside" is a name that
+-- starts with this one's and " / ", the rule the apps draw the tree by) and
+-- held the same three lists take the new ones in the same transaction. One
+-- that was given its own lists keeps them, and is counted. Rows are locked in
+-- name order, which puts a folder before everything inside it, so two saves
+-- on a folder and one inside it can't deadlock.
 -- ---------------------------------------------------------------------------
 create or replace function public.document_access_lists_match(a text[], b text[])
 returns boolean
@@ -188,7 +190,7 @@ create or replace function public.set_document_folder_access(
   p_who_can_see text[],
   p_can_edit text[],
   p_can_manage text[],
-  p_inside boolean
+  p_inside_ids uuid[]
 )
 returns jsonb
 language plpgsql
@@ -215,11 +217,12 @@ begin
     return jsonb_build_object('status', 'stale');
   end if;
 
-  if p_inside then
+  if coalesce(array_length(p_inside_ids, 1), 0) > 0 then
     v_prefix := v_folder.name || ' / ';
     perform 1
        from public.chapter_document_folders
       where chapter_id = p_chapter_id
+        and id = any (p_inside_ids)
         and id <> p_folder_id
         and left(name, length(v_prefix)) = v_prefix
       order by name collate "C"
@@ -233,6 +236,7 @@ begin
       into v_inside, v_following
       from public.chapter_document_folders
      where chapter_id = p_chapter_id
+       and id = any (p_inside_ids)
        and id <> p_folder_id
        and left(name, length(v_prefix)) = v_prefix;
   end if;
@@ -321,7 +325,7 @@ $$;
 -- keep the default grant, as `chat_access_list_valid` does: a check
 -- constraint's function runs as whoever writes the row.
 revoke execute on function public.set_document_folder_access(
-  uuid, uuid, text[], text[], text[], text[], text[], text[], boolean) from public;
+  uuid, uuid, text[], text[], text[], text[], text[], text[], uuid[]) from public;
 revoke execute on function public.create_document_folder_inside(uuid, uuid, text, integer, integer) from public;
 do $$
 begin
@@ -329,19 +333,19 @@ begin
     revoke execute on function public.chapter_document_folders_keep_levels() from anon;
     revoke execute on function public.document_access_strip_entry() from anon;
     revoke execute on function public.set_document_folder_access(
-      uuid, uuid, text[], text[], text[], text[], text[], text[], boolean) from anon;
+      uuid, uuid, text[], text[], text[], text[], text[], text[], uuid[]) from anon;
     revoke execute on function public.create_document_folder_inside(uuid, uuid, text, integer, integer) from anon;
   end if;
   if exists (select 1 from pg_roles where rolname = 'authenticated') then
     revoke execute on function public.chapter_document_folders_keep_levels() from authenticated;
     revoke execute on function public.document_access_strip_entry() from authenticated;
     revoke execute on function public.set_document_folder_access(
-      uuid, uuid, text[], text[], text[], text[], text[], text[], boolean) from authenticated;
+      uuid, uuid, text[], text[], text[], text[], text[], text[], uuid[]) from authenticated;
     revoke execute on function public.create_document_folder_inside(uuid, uuid, text, integer, integer) from authenticated;
   end if;
   if exists (select 1 from pg_roles where rolname = 'service_role') then
     grant execute on function public.set_document_folder_access(
-      uuid, uuid, text[], text[], text[], text[], text[], text[], boolean) to service_role;
+      uuid, uuid, text[], text[], text[], text[], text[], text[], uuid[]) to service_role;
     grant execute on function public.create_document_folder_inside(uuid, uuid, text, integer, integer) to service_role;
   end if;
 end

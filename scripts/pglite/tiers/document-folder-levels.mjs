@@ -13,9 +13,10 @@ import { db, miss } from "../harness.mjs";
 // - deleting a role or a tier takes its entry off the level lists, on a
 //   folder everyone sees too;
 // - a repeating meeting's own folder starts with the Minutes folder's levels;
-// - the save lands only on the lists its caller read, and with "inside" on
-//   the folders under it that held the same lists, never on one with lists of
-//   its own, one that only shares a name's start, or another chapter's;
+// - the save lands only on the lists its caller read, and on those of the
+//   folders under it the caller names that held the same lists, never on one
+//   with lists of its own, one that only shares a name's start, another
+//   chapter's, or one the caller didn't name (a folder hidden from them);
 // - a folder made inside another takes its parent's name and lists as they
 //   are when it is written.
 try {
@@ -68,13 +69,14 @@ try {
     id,
     expected,
     next,
-    inside = false,
+    inside = [],
   ) =>
     (
       await row(
         `select public.set_document_folder_access('${chapter}', '${id}',
            ${arr(expected[0])}, ${arr(expected[1])}, ${arr(expected[2])},
-           ${arr(next[0])}, ${arr(next[1])}, ${arr(next[2])}, ${inside}) as r`,
+           ${arr(next[0])}, ${arr(next[1])}, ${arr(next[2])},
+           array[${inside.map((x) => `'${x}'`).join(",")}]::uuid[]) as r`,
       )
     ).r;
   const checks = [];
@@ -210,18 +212,28 @@ try {
        set who_can_see = ${arr([tier(T_EXEC), role(R_VP)])}, can_manage = ${arr([role(R_VP)])}
      where id in ('${f(10)}', '${f(11)}');
   `);
+  await db.exec(`
+    insert into chapter_document_folders (id, chapter_id, name, who_can_see, can_edit, can_manage) values
+      ('${f(15)}', '${CH}', 'Rush / Hidden', ${arr([tier(T_EXEC), role(R_VP)])}, ${arr([tier(T_EXEC)])}, ${arr([role(R_VP)])});
+  `);
   const next = [[role(R_CHAIR), role(R_VP)], [role(R_CHAIR)], [role(R_VP)]];
   const all = await save(
     CH,
     f(2),
     [[role(R_VP), tier(T_EXEC)], [tier(T_EXEC)], [role(R_VP)]],
     next,
-    true,
+    // Everything the caller sees: the two that follow, the one with its own
+    // lists, a name that only starts the same, and another chapter's folder.
+    // `Rush / Hidden` follows Rush too, but the caller doesn't see it.
+    [f(10), f(11), f(12), f(13), f(14)],
   );
   checks.push([
     all.status === "saved" &&
       all.inside_changed === 2 &&
       all.inside_kept === 1 &&
+      // Hidden from the caller: neither rewritten nor counted.
+      (await lists(f(15))) ===
+        is([tier(T_EXEC), role(R_VP)], [tier(T_EXEC)], [role(R_VP)]) &&
       (await lists(f(2))) === is(...next) &&
       (await lists(f(10))) === is(...next) &&
       (await lists(f(11))) === is(...next) &&
@@ -231,7 +243,7 @@ try {
       (await lists(f(13))) === is([tier(T_EXEC)], [tier(T_EXEC)], []) &&
       // Another chapter's folder of the same name.
       (await lists(f(14))) === is([tier(T_EXEC)], [tier(T_EXEC)], []),
-    "with the folders inside, those that held the same lists take the new ones; one with its own, a name that only starts the same, and another chapter's are left",
+    "of the folders inside it the caller names, those that held the same lists take the new ones; one with its own, a name that only starts the same, another chapter's, and one the caller didn't name are left",
   ]);
 
   // 9. A folder made inside another: its parent's name and lists as they are
@@ -273,7 +285,7 @@ try {
       (select count(*)::int from pg_roles where rolname = 'authenticated') as has_role,
       coalesce((
         select has_function_privilege('authenticated',
-          'public.set_document_folder_access(uuid, uuid, text[], text[], text[], text[], text[], text[], boolean)',
+          'public.set_document_folder_access(uuid, uuid, text[], text[], text[], text[], text[], text[], uuid[])',
           'execute')
           from pg_roles where rolname = 'authenticated'), false) as can_run,
       coalesce((
