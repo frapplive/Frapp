@@ -110,6 +110,7 @@ import {
   can,
   canAll,
   canCreateChannel,
+  channelLevelSource,
   isAnnouncementChannel,
   CHAT_CATCH_UP_OFFER_AT,
   chatCatchUpOfferLine,
@@ -818,14 +819,15 @@ export function ChatShell({
     }
     return map;
   }, [notificationPrefsQuery.data]);
-  // Channels whose level Settings → Chat messages decided (#3840), so their
-  // notification menus say "(your default)" (#4124).
-  const chapterLevelChannelIds = useMemo(
+  // Where each channel's level came from, so its notification menus select
+  // "Follow my setting" unless the member set the channel (2026-12-02).
+  const levelSourceByChannelId = useMemo(
     () =>
-      new Set(
-        (notificationPrefsQuery.data ?? [])
-          .filter((row) => row.from_chapter_level === true)
-          .map((row) => row.channel_id),
+      new Map(
+        (notificationPrefsQuery.data ?? []).map((row) => [
+          row.channel_id,
+          channelLevelSource(row),
+        ]),
       ),
     [notificationPrefsQuery.data],
   );
@@ -2646,8 +2648,8 @@ export function ChatShell({
       permissions: permissionsPayload?.permissions,
       onMarkRead: (channelId) => markReadMutate(channelId),
       notificationLevelFor: (channelId) => levelByChannelId.get(channelId),
-      notificationFromChapterLevel: (channelId) =>
-        chapterLevelChannelIds.has(channelId),
+      notificationLevelSource: (channelId) =>
+        levelSourceByChannelId.get(channelId),
       // The header's alert only shows on the open channel, and a rail change
       // is usually to one that isn't, so a failure toasts. Per call, because
       // `mutate`'s per-call `onError` runs only for the latest call.
@@ -2690,7 +2692,7 @@ export function ChatShell({
       permissionsPayload?.permissions,
       markReadMutate,
       levelByChannelId,
-      chapterLevelChannelIds,
+      levelSourceByChannelId,
       setRailNotificationLevelAsync,
       toast,
       router,
@@ -4525,9 +4527,10 @@ export function ChatShell({
                 unbookmarkMessage.mutate(messageId)
               }
               notificationLevel={activeChannelLevel}
-              notificationFromChapterLevel={
-                activeChannelId !== null &&
-                chapterLevelChannelIds.has(activeChannelId)
+              notificationLevelSource={
+                activeChannelId === null
+                  ? undefined
+                  : levelSourceByChannelId.get(activeChannelId)
               }
               notificationSaving={setNotificationLevel.isPending}
               onChangeNotificationLevel={(level) => {

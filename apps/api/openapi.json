@@ -6709,6 +6709,50 @@
         "tags": [
           "Chat"
         ]
+      },
+      "delete": {
+        "operationId": "ChatController_clearChannelNotificationLevel_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClearedChannelNotificationPreferenceDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Clear the caller's own level for a channel, so it follows their chapter-wide chat level again",
+        "tags": [
+          "Chat"
+        ]
       }
     },
     "/v1/channels/messages/{messageId}/form-response": {
@@ -33447,6 +33491,10 @@
           "from_chapter_level": {
             "type": "boolean",
             "description": "True when the level comes from the member's chapter-wide chat level (GET /v1/channels/notification-preferences/chapter), not from this channel's own setting or default, so a client can label it \"your default\"."
+          },
+          "set_on_channel": {
+            "type": "boolean",
+            "description": "True when the member set this channel themselves; false when it follows their chapter-wide chat level or the channel default. DELETE /v1/channels/{id}/notification-preference clears it (\"Follow my setting\")."
           }
         },
         "required": [
@@ -33578,7 +33626,7 @@
               "all",
               "mentions"
             ],
-            "description": "every = \"Every message\": every ordinary channel acts as all, above an officer-set channel default; the system_audit, imported and ask_answer kinds stay off. all = \"Each channel's default\": each channel at its own default. mentions = \"Mentions and DMs only\": every ordinary channel acts as mentions, while DMs, group DMs and the announcements channel keep notifying. A level the member set on one channel, or on a message kind, still wins."
+            "description": "every = \"Every message\", where every member starts: every ordinary channel acts as all, above an officer-set channel default; the system_audit, imported and ask_answer kinds stay off. all = \"Each channel's default\": each channel at its own default. mentions = \"Mentions and DMs only\": every ordinary channel acts as mentions, while DMs, group DMs and the announcements channel keep notifying. A level the member set on one channel, or on a message kind, still wins."
           }
         },
         "required": [
@@ -34788,6 +34836,18 @@
         },
         "required": [
           "level"
+        ]
+      },
+      "ClearedChannelNotificationPreferenceDto": {
+        "type": "object",
+        "properties": {
+          "channel_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "channel_id"
         ]
       },
       "FormResponseDto": {

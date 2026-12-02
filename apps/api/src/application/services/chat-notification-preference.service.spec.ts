@@ -95,6 +95,45 @@ describe('ChatNotificationPreferenceService', () => {
     });
   });
 
+  describe('clearChannelNotificationLevel ("Follow my setting")', () => {
+    it("deletes the caller's row for the channel", async () => {
+      mockChatNotificationPrefs.deleteChannelLevel.mockResolvedValue(undefined);
+
+      await expect(
+        notificationPreferences.clearChannelNotificationLevel(
+          'ch-chan-1',
+          'ch-1',
+          'user-1',
+        ),
+      ).resolves.toEqual({ channel_id: 'ch-chan-1' });
+      expect(mockChatNotificationPrefs.deleteChannelLevel).toHaveBeenCalledWith(
+        'user-1',
+        'ch-1',
+        'ch-chan-1',
+      );
+    });
+
+    it('refuses a channel the caller cannot access', async () => {
+      mockChannelRepo.findById.mockResolvedValue({
+        ...baseChannel,
+        id: 'ch-private',
+        type: 'PRIVATE',
+        member_ids: ['someone-else'],
+      });
+
+      await expect(
+        notificationPreferences.clearChannelNotificationLevel(
+          'ch-private',
+          'ch-1',
+          'user-1',
+        ),
+      ).rejects.toThrow();
+      expect(
+        mockChatNotificationPrefs.deleteChannelLevel,
+      ).not.toHaveBeenCalled();
+    });
+  });
+
   describe('getChannelNotificationPreferences', () => {
     const announcements: ChatChannel = {
       ...baseChannel,
@@ -131,10 +170,27 @@ describe('ChatNotificationPreferenceService', () => {
         );
 
       expect(result).toEqual([
-        // `baseChannel` is #general, which defaults to `all` (#2771).
-        { channel_id: 'ch-chan-1', level: 'all', from_chapter_level: false },
-        { channel_id: 'ch-ann', level: 'all', from_chapter_level: false },
-        { channel_id: 'ch-audit', level: 'off', from_chapter_level: false },
+        // With no rows the member is on Every message (2026-12-02), which
+        // decides #general; the announcements channel and #chapter-audit keep
+        // their own defaults.
+        {
+          channel_id: 'ch-chan-1',
+          level: 'all',
+          from_chapter_level: true,
+          set_on_channel: false,
+        },
+        {
+          channel_id: 'ch-ann',
+          level: 'all',
+          from_chapter_level: false,
+          set_on_channel: false,
+        },
+        {
+          channel_id: 'ch-audit',
+          level: 'off',
+          from_chapter_level: false,
+          set_on_channel: false,
+        },
       ]);
     });
 
@@ -162,9 +218,18 @@ describe('ChatNotificationPreferenceService', () => {
 
       // `announcements` defaults to `all`; the stored `off` must win.
       expect(result).toEqual([
-        // `baseChannel` is #general, which defaults to `all` (#2771).
-        { channel_id: 'ch-chan-1', level: 'all', from_chapter_level: false },
-        { channel_id: 'ch-ann', level: 'off', from_chapter_level: false },
+        {
+          channel_id: 'ch-chan-1',
+          level: 'all',
+          from_chapter_level: true,
+          set_on_channel: false,
+        },
+        {
+          channel_id: 'ch-ann',
+          level: 'off',
+          from_chapter_level: false,
+          set_on_channel: true,
+        },
       ]);
     });
 
@@ -210,7 +275,12 @@ describe('ChatNotificationPreferenceService', () => {
         );
 
       expect(result).toEqual([
-        { channel_id: 'ch-chan-1', level: 'all', from_chapter_level: false },
+        {
+          channel_id: 'ch-chan-1',
+          level: 'all',
+          from_chapter_level: true,
+          set_on_channel: false,
+        },
       ]);
       expect(result.some((r) => r.channel_id === 'ch-secret')).toBe(false);
     });
@@ -256,7 +326,12 @@ describe('ChatNotificationPreferenceService', () => {
         );
 
       expect(result).toEqual([
-        { channel_id: baseChannel.id, level: 'off', from_chapter_level: false },
+        {
+          channel_id: baseChannel.id,
+          level: 'off',
+          from_chapter_level: false,
+          set_on_channel: false,
+        },
       ]);
     });
 
@@ -289,7 +364,12 @@ describe('ChatNotificationPreferenceService', () => {
         );
 
       expect(result).toEqual([
-        { channel_id: baseChannel.id, level: 'all', from_chapter_level: false },
+        {
+          channel_id: baseChannel.id,
+          level: 'all',
+          from_chapter_level: false,
+          set_on_channel: true,
+        },
       ]);
     });
   });
@@ -537,7 +617,16 @@ describe('ChatNotificationPreferenceService', () => {
       level: 'mentions' as const,
     };
 
-    it('reads no row as all', async () => {
+    it('reads no row as every: everyone starts on Every message (2026-12-02)', async () => {
+      await expect(
+        notificationPreferences.getChapterChatLevel('chapter-1', 'user-1'),
+      ).resolves.toEqual({ level: 'every' });
+    });
+
+    it('reads a stored default row as all, "Each channel\'s default"', async () => {
+      mockChatNotificationPrefs.findChapterPreferencesForUser.mockResolvedValue(
+        [{ ...chapterRow, level: 'default' as const }],
+      );
       await expect(
         notificationPreferences.getChapterChatLevel('chapter-1', 'user-1'),
       ).resolves.toEqual({ level: 'all' });
@@ -574,9 +663,6 @@ describe('ChatNotificationPreferenceService', () => {
         'chapter-1',
         'all',
       );
-      expect(
-        mockChatNotificationPrefs.deleteChapterLevel,
-      ).not.toHaveBeenCalled();
     });
 
     it('marks a channel Every message raised (#6372)', async () => {
@@ -593,7 +679,12 @@ describe('ChatNotificationPreferenceService', () => {
           'user-1',
         ),
       ).resolves.toEqual([
-        { channel_id: baseChannel.id, level: 'all', from_chapter_level: true },
+        {
+          channel_id: baseChannel.id,
+          level: 'all',
+          from_chapter_level: true,
+          set_on_channel: false,
+        },
       ]);
     });
 
@@ -606,7 +697,7 @@ describe('ChatNotificationPreferenceService', () => {
       ).rejects.toThrow(/cannot report/);
     });
 
-    it('stores mentions and deletes the row for all', async () => {
+    it('stores mentions, and all as a default row', async () => {
       await notificationPreferences.setChapterChatLevel(
         'chapter-1',
         'user-1',
@@ -624,9 +715,12 @@ describe('ChatNotificationPreferenceService', () => {
           'all',
         ),
       ).resolves.toEqual({ level: 'all' });
-      expect(mockChatNotificationPrefs.deleteChapterLevel).toHaveBeenCalledWith(
+      // A phone build from before 2026-12-02 sends `all` for "All messages",
+      // which it describes as each channel at its default: it keeps meaning that.
+      expect(mockChatNotificationPrefs.upsertChapterLevel).toHaveBeenCalledWith(
         'user-1',
         'chapter-1',
+        'default',
       );
     });
 
@@ -647,6 +741,7 @@ describe('ChatNotificationPreferenceService', () => {
           channel_id: baseChannel.id,
           level: 'mentions',
           from_chapter_level: true,
+          set_on_channel: false,
         },
       ]);
     });
