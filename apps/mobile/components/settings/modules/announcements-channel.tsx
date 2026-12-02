@@ -7,6 +7,7 @@ import {
 import { ListRow, ListSection, SectionHeader } from "@/components/list-section";
 import { HashGlyph } from "@/components/settings-glyphs";
 import { useFrappTheme } from "@/lib/theme";
+import { channelSettingsRoute } from "@/lib/chat/channel-settings-route";
 
 type ChannelRow = {
   id: string;
@@ -49,12 +50,7 @@ export function AnnouncementsChannelSection({ canOpen }: { canOpen: boolean }) {
           label={ANNOUNCEMENTS_CHANNEL_COPY.label}
           value={`#${channel.name}`}
           accessibilityHint="Opens the channel's settings."
-          onPress={() =>
-            router.push({
-              pathname: "/channel-settings",
-              params: { channelId: channel.id },
-            })
-          }
+          onPress={() => router.push(channelSettingsRoute(channel.id))}
         />
       </ListSection>
     </>

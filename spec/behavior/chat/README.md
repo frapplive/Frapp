@@ -535,14 +535,24 @@ The categories themselves stay the chapter's (§ Channels).
 
 ## Messages
 
-**Text formatting:** Messages support Markdown-like formatting — bold (`**text**`), italic (`*text*`), inline code (`` `code` ``), code blocks, and links.
+**Text formatting:** Messages support Markdown-like formatting — bold (`**text**`), italic (`*text*`), inline code (`` `code` ``), code blocks, links, and titles (`# `, `## `, `### `).
 The client renders this; the server stores raw text.
 
 - **Links on both clients go through one safety rule**, `isSafeHref` in `packages/chat-core/src/links.ts`: an `http`, `https` or `mailto` link, or a relative one, and never a protocol-relative `//host`.
   A link whose target fails it shows its text with no link.
 - **Both clients render the set with one parser** (#2861): react-markdown with `remark-breaks`, web in `apps/web/components/chat/renderers/message-markdown.tsx` and mobile in `apps/mobile/components/chat/message-markdown.tsx`.
-  What they must agree on lives in `packages/chat-core/src/markdown.ts`: the element allowlist (bold, italic, inline code, code blocks, links and line breaks, nothing wider) and the depth cap below.
-  A heading, list or block quote shows its text without its formatting, and an image or a divider shows nothing.
+  What they must agree on lives in `packages/chat-core/src/markdown.ts`: the element allowlist (bold, italic, inline code, code blocks, links, titles and line breaks, nothing wider) and the depth cap below.
+  A list or block quote shows its text without its formatting, and an image or a divider shows nothing.
+  Until #6415 a heading did too.
+  Changed in [#6415](https://github.com/frapplive/Frapp/issues/6415) by `gampheadband`, 2026-11-30 (Winston's ask; comparables: Discord's `#` headers, Notion's `#` shortcut, Slack's formatting toolbar):
+- **Titles.** A line starting `# `, `## ` or `### ` is a title, on a line of its own, at three sizes from the type roles: headline, title, then body in bold (`MESSAGE_TITLE_ELEMENTS`).
+  `####` and deeper show their text without the marks, as every heading did before.
+  The `#` needs a space or a tab after it, CommonMark's rule, so `#general`, `#1` and `\#` stay text (`readHeadingLine` in `@repo/validation`).
+  A line underlined with `===` or `---`, which CommonMark also reads as a heading, stays a line of text, `#general` over `---` included (`remarkMessageTitles`).
+  `/title`, `/title2` and `/title3` (web's slash palette, and on the phone a command typed and sent) and the **Title** row in the composer's + menu write the marks ([`integrations.md`](./integrations.md#slash-command-catalog)).
+  Compact density's name goes on a line above a title that opens the body, and the trailing markers on a line under one that ends it, as for a code block.
+  Wherever a message reads as one plain line (a push, a reply quote, a search hit, a pin or bookmark row), its titles show their words without the `#`s, by `withoutTitleMarkers` in `@repo/validation`, which the push preview and `flattenMessageMarkdown` both read.
+  Ask's answers don't draw titles; an answer's `##` reads as its text, as before.
   Raw HTML shows as the characters typed.
 - **Line breaks show as typed.**
   One newline is one line break, and a blank line (or several) is one blank line.
@@ -982,8 +992,14 @@ WhatsApp marks the copy "Forwarded".
   It opens a picker titled Forward to, which searches the viewer's channels and direct messages, offers only those whose `can_post` isn't false (the current channel included), leaves out hidden DMs and the audit log, and has an optional comment field.
   Typing `@` in the comment shows the composer's member and role list in the conversations' place (Frapp is not offered, since a forward can't ask), and a member picked there is sent as a `mention_picks` entry, so the comment reaches them as a post's mention does (#4907).
   On web, Forward is the first item in a message's More menu (the `…` on its action bar), on the viewer's own messages too, as on Discord's and Slack's desktop menus;
-  it opens a Forward to dialog with the same search, the same destinations and an optional message, whose `@` mentions resolve by the server's text match (#4907).
+  it opens a Forward to dialog with the same search, the same destinations and an optional message.
+  The message is the chat's own editor, the one Edit uses: `@` opens the composer's member and role list (Frapp is not offered), a pick is the same chip, and the picks are sent as `mention_picks`, as on the phone; the list mounts inside the dialog, and Escape with it open closes the list only (#6525; before it, the message was plain text whose `@` mentions resolved only by the server's text match, #4907).
   Both pickers read their destinations from `@repo/hooks/forward-destinations`.
+- **Where it goes next (2026-12-01, #6524).**
+  Forward is to become pick-then-go, the way Telegram and WhatsApp work: the picker asks only where, and picking a channel or DM opens that conversation with the forwarded message staged above the normal composer as a quote the member can remove, so their note is typed in the composer with every composer rule, and Send posts the forward with the note.
+  Removing the staged quote, or leaving, forwards nothing.
+  Shawn (`shawnatomklein-eng`) asked for it; it changes the picker-with-comment flow recorded above (#4864/#4907).
+  Legacy UI is frozen to bug fixes during the UI cutover, so it is built in the new chat (cutover Stage 2, #6450) on web and phone, and the Where bullet above describes the app until that ships (what is sent, below, doesn't change).
 - **What is sent.**
   `POST /v1/channels/messages/{messageId}/forward` with `channel_id`, an optional `content` and the comment's `mention_picks` creates one ordinary text message in the destination, sent by the forwarder.
   Its `content` is the comment, which may be empty, and its `forwarded_from` is a snapshot of the original: `message_id`, `channel_id`, `sender_id`, `author_name`, `content`, `gif`, `attachment_count`, `created_at` and `deleted`.

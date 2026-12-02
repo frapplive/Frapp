@@ -1,0 +1,108 @@
+import { readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+import { AA_NORMAL } from "@repo/color";
+import {
+  CONTRAST_EXEMPT,
+  CONTRAST_PAIRS,
+  pairRatio,
+  type ContrastPair,
+} from "./contrast-pairs";
+
+/**
+ * #6445's contrast box: every text-on-surface pair the gallery shows clears
+ * 4.5:1, measured. The pairs are the list the gallery itself draws
+ * (`contrast-pairs.ts`), each a text colour over a stack of surfaces
+ * composited the way the browser does it.
+ *
+ * A list can go stale, so the second half reads the components: every text
+ * colour a class in `frapp/ui` or the gallery names must be one this list
+ * measures, or one it exempts with its reason. A new `fr:text-<colour>` with
+ * no measured pair fails here until it has one.
+ */
+const label = (pair: ContrastPair) =>
+  `${pair.what}: ${pair.textToken} on ${pair.on}`;
+
+describe("every text-on-surface pair in the gallery clears 4.5:1", () => {
+  it("has pairs to measure", () => {
+    expect(CONTRAST_PAIRS.length).toBeGreaterThan(40);
+  });
+
+  it.each(CONTRAST_PAIRS.map((pair) => [label(pair), pair] as const))(
+    "%s",
+    (_, pair) => {
+      expect(pairRatio(pair)).toBeGreaterThanOrEqual(AA_NORMAL);
+    },
+  );
+});
+
+/** The type roles share the `text-` prefix with the colours; these are sizes. */
+const TYPE_ROLES = new Set([
+  "display-large",
+  "display",
+  "display-small",
+  "heading",
+  "title",
+  "body-large",
+  "body",
+  "label",
+  "meta",
+  "small",
+  "caption",
+]);
+/** Alignment and wrapping utilities that also start `text-`. */
+const TEXT_LAYOUT = /^(left|right|center|justify|start|end|wrap|nowrap|balance|pretty|ellipsis|clip)$/;
+
+function sources(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const file = path.join(dir, entry.name);
+    if (entry.isDirectory()) return sources(file);
+    return /\.tsx?$/.test(entry.name) && !/\.spec\.tsx?$/.test(entry.name)
+      ? [file]
+      : [];
+  });
+}
+
+function textColoursUsed(): Map<string, string> {
+  const used = new Map<string, string>();
+  for (const file of sources(path.resolve(__dirname, ".."))) {
+    const source = readFileSync(file, "utf8");
+    for (const match of source.matchAll(/fr:(?:[\w\-[\]=&>*]+:)*text-([a-z0-9-]+)/g)) {
+      const name = match[1] ?? "";
+      if (TYPE_ROLES.has(name) || TEXT_LAYOUT.test(name)) continue;
+      if (!used.has(name)) used.set(name, path.basename(file));
+    }
+  }
+  return used;
+}
+
+describe("every text colour a component uses is measured", () => {
+  const measured = new Set<string>(
+    CONTRAST_PAIRS.map((pair) =>
+      // A face's letters are painted from the member's tint, not a class.
+      pair.textToken === "on-face" ? "on-face" : pair.textToken,
+    ),
+  );
+  const used = textColoursUsed();
+
+  it("finds the components' text colours", () => {
+    expect(used.size).toBeGreaterThan(5);
+    expect(used.has("text")).toBe(true);
+  });
+
+  it.each([...used])("fr:text-%s (first in %s)", (name) => {
+    const known = measured.has(name) || name in CONTRAST_EXEMPT;
+    expect(
+      known,
+      `fr:text-${name} is drawn but no pair in contrast-pairs.ts measures it. ` +
+        "Add the pair it is read on, or exempt it with its reason.",
+    ).toBe(true);
+  });
+
+  it.each(Object.keys(CONTRAST_EXEMPT))(
+    "the exempt colour %s is still used",
+    (name) => {
+      expect(used.has(name)).toBe(true);
+    },
+  );
+});

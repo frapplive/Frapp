@@ -30,6 +30,7 @@ import { ReportController } from '../controllers/report.controller';
 import { SearchController } from '../controllers/search.controller';
 import { DevLogController } from '../controllers/dev-log.controller';
 import { InviteController } from '../controllers/invite.controller';
+import { MemberController } from '../controllers/member.controller';
 import { InviteDetailsController } from '../controllers/invite-details.controller';
 import { ActController } from '../controllers/act.controller';
 import { ChatHintController } from '../controllers/chat-hint.controller';
@@ -1229,6 +1230,12 @@ describe('CustomThrottlerGuard', () => {
       route('POST /reports/roster', ReportController, RP.roster, 5),
       route('POST /reports/service', ReportController, RP.service, 5),
       route('POST /invites/batch', InviteController, IN.createBatch, 5),
+      route(
+        'POST /members/give-role',
+        MemberController,
+        MemberController.prototype.giveRole,
+        5,
+      ),
       route('POST /invites/redeem', InviteController, IN.redeem, 10),
       route('POST /invites/preview', InviteController, IN.preview, 10),
       route(

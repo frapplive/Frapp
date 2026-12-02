@@ -4,9 +4,12 @@ import Mention from "@tiptap/extension-mention";
 import { Extension, type Editor } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
 import { Fragment, Slice } from "@tiptap/pm/model";
+import { Selection, type PluginKey } from "@tiptap/pm/state";
+import { exitSuggestion } from "@tiptap/suggestion";
 import type { EditorView } from "@tiptap/pm/view";
 import { useChapterRoster, useMentionRoles } from "@repo/hooks";
 import {
+  titleToggleEdit,
   findMentionSpans,
   findTaskMentionSpans,
   mentionPicksIn,
@@ -120,6 +123,52 @@ export function pasteAsLines(text: string, view: EditorView): Slice {
 }
 
 /**
+ * Makes the line the cursor is on a title (#6415), or plain again, by the
+ * rule the phone's composer applies too (`titleToggleEdit` in
+ * `@repo/validation`): `# ` goes in at the line's start, or a title's `#`s
+ * come off. The Title control and the slash palette's Title row both run it.
+ * A line here is the run between hard breaks (Shift+Enter), the line the
+ * renderers make a title of; a selection across lines titles the line it
+ * starts on, and Select all titles the first. `level` is the size, `#` by
+ * default; `append` is text to add at the line's end (the words typed after
+ * a title command in the palette).
+ */
+export function toggleTitleLine(
+  editor: Editor,
+  level: 1 | 2 | 3 = 1,
+  append = "",
+): void {
+  const { state } = editor;
+  // Select all puts `$from` on the document, not in its paragraph.
+  const { $from } = state.selection.$from.parent.isTextblock
+    ? state.selection
+    : Selection.atStart(state.doc);
+  const block = $from.parent;
+  const blockStart = $from.start();
+  // The cursor's line: from just after the last hard break before it to the
+  // next hard break or the block's end.
+  let lineStart = blockStart;
+  let lineEnd = $from.end();
+  block.forEach((child, offset) => {
+    if (child.type.name !== "hardBreak") return;
+    const at = blockStart + offset;
+    if (at < $from.pos) lineStart = at + child.nodeSize;
+    else if (at < lineEnd) lineEnd = at;
+  });
+  // A mention or other leaf reads as a character that is neither `#` nor a
+  // blank, so it ends the marks the way its text would.
+  const line = state.doc.textBetween(lineStart, lineEnd, "\n", "\uFFFC");
+  const { remove, insert } = titleToggleEdit(line, level);
+  const chain = editor.chain().focus();
+  // The line's end first, so the edits at its start don't move it.
+  if (append) chain.insertContentAt(lineEnd, append);
+  if (remove > 0)
+    chain.deleteRange({ from: lineStart, to: lineStart + remove });
+  if (insert) chain.insertContentAt(lineStart, insert);
+  chain.run();
+}
+
+/**
  * The text an editor sends. A paragraph boundary counts as one line break, the
  * same as a hard break: the only paragraphs these editors hold come from
  * pasted HTML, and `getText`'s default blank line between them would add a
@@ -141,6 +190,15 @@ export function chatMentionExtension(
     onlyOnceTyped?: boolean;
     /** Offers Frapp in the list while it reads true (#4713). */
     askRef?: { current: boolean };
+    /**
+     * Where the list mounts: a selector for the modal the editor sits in
+     * (#6525), so the list is inside it. A modal blocks the pointer
+     * everywhere outside its content and closes on a press there, so a list
+     * on `document.body` (the default) can't be clicked and closes the modal.
+     */
+    container?: string;
+    /** The list's plugin key, for `closeMentionList`. */
+    pluginKey?: PluginKey;
   } = {},
 ) {
   const suggestion = createMentionSuggestion(
@@ -148,6 +206,8 @@ export function chatMentionExtension(
     rolesRef,
     options.askRef,
   );
+  if (options.container) suggestion.container = options.container;
+  if (options.pluginKey) suggestion.pluginKey = options.pluginKey;
   if (options.onlyOnceTyped) {
     // An edit opens with the caret at the end of the message, so one that
     // ends in an `@token` the row left as text ("hey @shawn") would pop the
@@ -172,6 +232,23 @@ export function chatMentionExtension(
     HTMLAttributes: { class: MENTION_CHIP },
     suggestion,
   });
+}
+
+/**
+ * Close the editor's `@` list if it is open, and say whether it was: for a
+ * host that hears Escape before the editor does, as a modal does (#6525).
+ * `pluginKey` is the one given to `chatMentionExtension`.
+ */
+export function closeMentionList(
+  editor: Pick<Editor, "state" | "view" | "isDestroyed"> | null,
+  pluginKey: PluginKey,
+): boolean {
+  if (!editor || editor.isDestroyed) return false;
+  const state = pluginKey.getState(editor.state) as
+    { active?: boolean } | undefined;
+  if (!state?.active) return false;
+  exitSuggestion(editor.view, pluginKey);
+  return true;
 }
 
 /**

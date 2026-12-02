@@ -33,11 +33,13 @@ function Host({
   drafts,
   onAttach = vi.fn(),
   onGif,
+  onTitle,
 }: {
   context?: PlusMenuContext;
   drafts?: ReadonlySet<PlusMenuCommand>;
   onAttach?: () => void;
   onGif?: () => void;
+  onTitle?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const [view, setView] = useState<PlusMenuCommand | null>(null);
@@ -53,6 +55,7 @@ function Host({
       view={view}
       onAttach={onAttach}
       onGif={onGif}
+      onTitle={onTitle}
       onPick={setView}
       onBack={() => setView(null)}
       drafts={drafts}
@@ -86,6 +89,24 @@ describe("ComposerPlusCard", () => {
     await openCard(user);
     await screen.findByRole("menuitem", { name: /attach a file/i });
     expect(screen.queryByRole("menuitem", { name: /^gif$/i })).toBeNull();
+  });
+
+  it("offers Title with its command, and closes to make the line a title (#6415)", async () => {
+    const user = userEvent.setup();
+    const onTitle = vi.fn();
+    const { unmount } = render(<Host onTitle={onTitle} />);
+    await openCard(user);
+    const row = await screen.findByRole("menuitem", { name: /^title/i });
+    expect(row.textContent).toContain("/title");
+    await user.click(row);
+    expect(onTitle).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("menu")).toBeNull();
+    unmount();
+
+    render(<Host />);
+    await openCard(user);
+    await screen.findByRole("menuitem", { name: /attach a file/i });
+    expect(screen.queryByRole("menuitem", { name: /^title/i })).toBeNull();
   });
 
   it("always opens, with the footer, even when Attach a file is all it holds", async () => {

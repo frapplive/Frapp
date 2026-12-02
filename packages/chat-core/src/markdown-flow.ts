@@ -33,11 +33,27 @@ export interface HastNode {
   };
 }
 
-/** The elements drawn as blocks. Everything else flows inline. */
-const BLOCKS = new Set(["p", "pre"]);
+/**
+ * The elements drawn as blocks. Everything else flows inline. A title
+ * (#6415) is a line of its own, like a paragraph.
+ */
+const BLOCKS = new Set(["p", "pre", "h1", "h2", "h3"]);
 
-/** The blocks the trailing markers go under rather than after (`components.md` §11). */
-const OWN_LINE_AFTER = new Set(["pre", "ul", "ol", "blockquote"]);
+/**
+ * The blocks the trailing markers go under rather than after, and a lead goes
+ * above (`components.md` §11). A title (#6415) is one: web draws it as a
+ * full-width block, as a code block, so nothing shares its line on either
+ * client.
+ */
+const OWN_LINE_AFTER = new Set([
+  "pre",
+  "ul",
+  "ol",
+  "blockquote",
+  "h1",
+  "h2",
+  "h3",
+]);
 
 /** Breaks between two blocks: one blank line, a paragraph gap, at most. */
 const MAX_BREAKS = 2;
@@ -184,9 +200,10 @@ function layOutMessageFlow(nodes: HastNode[], source: string): HastNode[] {
 
 /**
  * Whether the body ends in a block that keeps lines of its own (a code block,
- * a list, a quote), so the trailing markers take a line of their own under it
+ * a list, a quote, a title), so the trailing markers take a line of their own under it
  * rather than breaking it (`components.md` §11 § What rides the row). A
- * heading or raw HTML reads as a line of text, and the markers trail it.
+ * deeper heading (`####`) or raw HTML reads as a line of text, and the
+ * markers trail it.
  *
  * Asked of the top level before the allowlist unwraps the blocks it is about.
  * The last block that draws anything decides, so a divider after a list

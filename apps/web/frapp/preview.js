@@ -25,8 +25,21 @@ export const NEW_FRAPP_PREFIX = "/x";
 /**
  * The real URLs the new app serves so far, each with everything under it.
  * A route joins this list in the PR that builds its page under `app/(frapp)/x/`.
+ *
+ * `/gallery` is the new tree's component gallery (Stage 1, #6445). Today's
+ * app has no page there, so the address answers only with the switch on:
+ * preview only, with no sidebar row leading to it.
  */
-export const NEW_FRAPP_ROUTES = Object.freeze(["/messages"]);
+export const NEW_FRAPP_ROUTES = Object.freeze(["/messages", "/gallery"]);
+
+/**
+ * The new app's pages that today's app has no page for: a workbench served
+ * only to an account previewing the new app (the component gallery, #6445).
+ * Leaving the preview from one of these can't land on "the same address in
+ * today's app", so it lands on today's front door (`currentAppPathFor`). A
+ * member's page never belongs here.
+ */
+export const PREVIEW_ONLY_ROUTES = Object.freeze(["/gallery"]);
 
 /**
  * Addresses that name something only today's page can open (a conversation,
@@ -114,6 +127,18 @@ export function realPathFor(pathname) {
   return pathname.startsWith(`${NEW_FRAPP_PREFIX}/`)
     ? pathname.slice(NEW_FRAPP_PREFIX.length)
     : pathname;
+}
+
+/**
+ * Where leaving the preview lands, for a new-app path: the same real URL in
+ * today's app, or "/" from a page today's app doesn't have.
+ */
+export function currentAppPathFor(pathname) {
+  const real = realPathFor(pathname);
+  const previewOnly = PREVIEW_ONLY_ROUTES.some(
+    (route) => real === route || real.startsWith(`${route}/`),
+  );
+  return previewOnly ? "/" : real;
 }
 
 /** The same address, marked to stay on today's app (`CURRENT_APP_PARAM`). */

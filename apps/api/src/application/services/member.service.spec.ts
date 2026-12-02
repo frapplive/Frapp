@@ -7,7 +7,7 @@ import {
   BadRequestException,
   ConflictException,
 } from '@nestjs/common';
-import { MemberService } from './member.service';
+import { GIVE_ROLE_FAILED_MESSAGE, MemberService } from './member.service';
 import { ProfilePhotoUrlService } from './profile-photo-url.service';
 import { MEMBER_REPOSITORY } from '#domain/repositories/member.repository.interface';
 import { CHAT_CHANNEL_REPOSITORY } from '#domain/repositories/chat.repository.interface';
@@ -31,6 +31,7 @@ import {
   tieredRankContext,
 } from '#test/helpers/tiered-chapter.fixture';
 import { ChapterAuditLogService } from './chapter-audit-log.service';
+import { ROLE_ASSIGN_OUT_OF_REACH_CODE } from '@repo/validation';
 import {
   createAuditLogServiceMock,
   type AuditLogServiceMock,
@@ -1078,6 +1079,186 @@ describe('MemberService', () => {
       });
       return service.updateRoles(memberId, roleIds, CHAPTER_ID, actorUserId);
     };
+
+    describe('giveRole (#6449)', () => {
+      // A chair who may manage roles gives the pledges' role around.
+      const PLEDGE_MEMBER = 'member-pledge';
+      const give = (memberIds: string[], roleId: string = ROLE.pledge) => {
+        const everyone = [
+          ...members,
+          {
+            ...tieredChapterMembers()[3],
+            id: PLEDGE_MEMBER,
+            user_id: 'user-pledge',
+            role_ids: [ROLE.pledge],
+          },
+        ];
+        mockRepo.findById.mockImplementation(
+          async (id: string) => everyone.find((m) => m.id === id) ?? null,
+        );
+        mockRoleRepo.findByChapter.mockResolvedValue(roles);
+        mockRepo.setRoleIds.mockImplementation(
+          async (_chapterId, id, _held, ids) => ({
+            ...everyone.find((m) => m.id === id)!,
+            role_ids: ids,
+          }),
+        );
+        mockRbacService.getRankContext.mockResolvedValue(
+          tieredRankContext(USER.riskChair),
+        );
+        return service.giveRole(roleId, memberIds, CHAPTER_ID, USER.riskChair);
+      };
+
+      it('saves each member on their own and says what happened to each, in the order asked', async () => {
+        const giving = give([
+          TIERED_MEMBER.brother,
+          TIERED_MEMBER.president,
+          'member-nobody',
+          PLEDGE_MEMBER,
+          SOCIAL_CHAIR_MEMBER,
+        ]);
+        // One member's roles move while the caller is saving.
+        mockRepo.setRoleIds.mockImplementation(
+          async (_chapterId, id, _held, ids) =>
+            id === SOCIAL_CHAIR_MEMBER
+              ? null
+              : { ...memberRow(id), role_ids: ids },
+        );
+        const results = await giving;
+
+        expect(results.map((r) => [r.member_id, r.outcome])).toEqual([
+          [TIERED_MEMBER.brother, 'given'],
+          // A role below the caller goes on a member above them (#5903).
+          [TIERED_MEMBER.president, 'given'],
+          ['member-nobody', 'refused'],
+          [PLEDGE_MEMBER, 'already_held'],
+          [SOCIAL_CHAIR_MEMBER, 'refused'],
+        ]);
+        expect(results[2]).toMatchObject({
+          code: null,
+          message: 'Member not found',
+        });
+        expect(results[4].message).toContain('changed while you were saving');
+        expect(results[0]).toMatchObject({ code: null, message: null });
+        // The role is added to what each held, and nothing is written for
+        // the one who had it or the one who isn't there.
+        expect(mockRepo.setRoleIds.mock.calls.map((call) => call[1])).toEqual([
+          TIERED_MEMBER.brother,
+          TIERED_MEMBER.president,
+          SOCIAL_CHAIR_MEMBER,
+        ]);
+        expect(mockRepo.setRoleIds).toHaveBeenCalledWith(
+          CHAPTER_ID,
+          TIERED_MEMBER.brother,
+          [ROLE.brother],
+          expect.arrayContaining([ROLE.brother, ROLE.pledge]),
+        );
+      });
+
+      it("refuses everyone a role in the caller's own tier, by the single save's code", async () => {
+        const results = await give(
+          [TIERED_MEMBER.brother, TIERED_MEMBER.president],
+          ROLE.socialChair,
+        );
+        expect(results.map((r) => [r.outcome, r.code])).toEqual([
+          ['refused', ROLE_ASSIGN_OUT_OF_REACH_CODE],
+          ['refused', ROLE_ASSIGN_OUT_OF_REACH_CODE],
+        ]);
+        expect(results[0].message).toContain('ranks too high');
+        expect(mockRepo.setRoleIds).not.toHaveBeenCalled();
+      });
+
+      it('saves a member named twice once', async () => {
+        const results = await give([
+          TIERED_MEMBER.brother,
+          TIERED_MEMBER.brother,
+        ]);
+        expect(results).toHaveLength(1);
+        expect(mockRepo.setRoleIds).toHaveBeenCalledTimes(1);
+      });
+
+      it("refuses a member of another chapter as not found, never saying they're elsewhere", async () => {
+        members.push({
+          ...tieredChapterMembers()[3],
+          id: 'member-elsewhere',
+          chapter_id: 'another-chapter',
+        });
+        const [result] = await give(['member-elsewhere']);
+        members.pop();
+        expect(result).toMatchObject({
+          outcome: 'refused',
+          message: 'Member not found',
+        });
+        expect(mockRepo.setRoleIds).not.toHaveBeenCalled();
+      });
+
+      it("is a 400, with nobody read, for a role that isn't the chapter's", async () => {
+        await expect(
+          give([TIERED_MEMBER.brother], 'role-of-another-chapter'),
+        ).rejects.toBeInstanceOf(BadRequestException);
+        expect(mockRepo.findById).not.toHaveBeenCalled();
+      });
+
+      it('reports a wildcard role as refused for everyone, as a single save refuses it', async () => {
+        const results = await give(
+          [TIERED_MEMBER.brother, TIERED_MEMBER.riskChair],
+          ROLE.president,
+        );
+        expect(results.map((r) => r.outcome)).toEqual(['refused', 'refused']);
+        expect(mockRepo.setRoleIds).not.toHaveBeenCalled();
+      });
+
+      it("reports a save that broke as that member's answer, keeps the rest, and tells the logs", async () => {
+        const giving = give([
+          TIERED_MEMBER.brother,
+          SOCIAL_CHAIR_MEMBER,
+          TIERED_MEMBER.president,
+        ]);
+        // Set after `give` arranged its mocks: the second save breaks.
+        mockRepo.setRoleIds.mockImplementation(
+          async (_chapterId, id, _held, ids) => {
+            if (id === SOCIAL_CHAIR_MEMBER) throw new Error('database down');
+            return { ...memberRow(id), role_ids: ids };
+          },
+        );
+        const results = await giving;
+
+        expect(results.map((r) => [r.member_id, r.outcome])).toEqual([
+          [TIERED_MEMBER.brother, 'given'],
+          [SOCIAL_CHAIR_MEMBER, 'failed'],
+          [TIERED_MEMBER.president, 'given'],
+        ]);
+        expect(results[1]).toMatchObject({
+          code: null,
+          message: GIVE_ROLE_FAILED_MESSAGE,
+        });
+        // The cause stays out of the answer and goes to the logs.
+        expect(results[1].message).not.toContain('database down');
+      });
+
+      it('writes over the roles it read, so roles that moved meanwhile refuse the save and are never undone', async () => {
+        // The member is read once. The write names what that read held, and
+        // the database refuses it when the row no longer holds that.
+        await give([TIERED_MEMBER.brother]);
+        expect(mockRepo.findById).toHaveBeenCalledTimes(1);
+        const [, , held, next] = mockRepo.setRoleIds.mock.calls[0];
+        expect(held).toEqual([ROLE.brother]);
+        expect(next).toEqual(
+          expect.arrayContaining([ROLE.brother, ROLE.pledge]),
+        );
+      });
+
+      it("reads the chapter's roles and the caller's rank once, however many members", async () => {
+        await give([
+          TIERED_MEMBER.brother,
+          TIERED_MEMBER.president,
+          SOCIAL_CHAIR_MEMBER,
+        ]);
+        expect(mockRoleRepo.findByChapter).toHaveBeenCalledTimes(1);
+        expect(mockRbacService.getRankContext).toHaveBeenCalledTimes(1);
+        expect(mockRepo.setRoleIds).toHaveBeenCalledTimes(3);
+      });
+    });
 
     it("stops a chair giving themselves an officer's role", async () => {
       await expect(

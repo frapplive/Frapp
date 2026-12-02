@@ -5,7 +5,12 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { EVENT_TYPES_MAX, eventTypeHueOrNull } from '@repo/validation';
+import {
+  EVENT_TYPES_MAX,
+  eventTypeColorKeyOrNull,
+  eventTypeHueOrNull,
+  nextEventTypeColorKey,
+} from '@repo/validation';
 import { EVENT_TYPE_REPOSITORY } from '#domain/repositories/event-type.repository.interface';
 import type { IEventTypeRepository } from '#domain/repositories/event-type.repository.interface';
 import type { EventType } from '#domain/entities/event-type.entity';
@@ -37,6 +42,7 @@ export class EventTypeService {
       point_value?: number;
       is_mandatory?: boolean;
       color?: string | null;
+      color_key?: string;
     },
   ): Promise<EventType> {
     const existing = await this.eventTypeRepo.findByChapter(chapterId);
@@ -52,6 +58,11 @@ export class EventTypeService {
       point_value: input.point_value ?? 0,
       is_mandatory: input.is_mandatory ?? false,
       color: eventTypeHueOrNull(input.color),
+      // Every type carries a colour in the new look (#6449): the officer's
+      // pick, else the one the chapter wears least.
+      color_key:
+        eventTypeColorKeyOrNull(input.color_key) ??
+        nextEventTypeColorKey(existing.map((t) => t.color_key)),
       position: last + 1,
     });
     if (!created) throw this.nameTaken(input.name);
@@ -66,12 +77,16 @@ export class EventTypeService {
       point_value?: number;
       is_mandatory?: boolean;
       color?: string | null;
+      color_key?: string;
     },
   ): Promise<EventType> {
-    // Rebuilt key by key, so only the four editable columns can reach the
+    // Rebuilt key by key, so only the five editable columns can reach the
     // write whatever the DTO instance carries.
     const patch: Partial<
-      Pick<EventType, 'name' | 'point_value' | 'is_mandatory' | 'color'>
+      Pick<
+        EventType,
+        'name' | 'point_value' | 'is_mandatory' | 'color' | 'color_key'
+      >
     > = {};
     if (input.name !== undefined) patch.name = input.name.trim();
     if (input.point_value !== undefined) patch.point_value = input.point_value;
@@ -82,6 +97,10 @@ export class EventTypeService {
     if (input.color !== undefined) {
       patch.color = eventTypeHueOrNull(input.color);
     }
+    // A type always carries one, so there is no clearing it: anything that
+    // isn't one of the eight leaves it as it was (the DTO refuses it first).
+    const colorKey = eventTypeColorKeyOrNull(input.color_key);
+    if (colorKey) patch.color_key = colorKey;
     if (Object.keys(patch).length === 0) {
       const found = await this.eventTypeRepo.findById(id, chapterId);
       if (!found) throw new NotFoundException('Event type not found');

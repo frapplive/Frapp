@@ -7,6 +7,7 @@ import {
   parseSlashInput,
   rushSubcommandsFor,
   SLASH_COMMANDS,
+  titleCommandText,
 } from "./index";
 
 describe("getSlashCommand", () => {
@@ -333,5 +334,35 @@ describe("paletteCommandArgs (#3773)", () => {
     expect(
       paletteCommandArgs("intake add Jordan", rush, { recruitment: "Intake" }),
     ).toBe("add Jordan");
+  });
+});
+
+describe("titleCommandText", () => {
+  it("writes /title as the biggest title, and /title2 and /title3 smaller", () => {
+    expect(titleCommandText("/title Rush week")).toBe("# Rush week");
+    expect(titleCommandText("/title2 Rush week")).toBe("## Rush week");
+    expect(titleCommandText("/Title3 Rush week")).toBe("### Rush week");
+  });
+
+  it("titles only the first line, leaving the lines under it as typed", () => {
+    expect(titleCommandText("/title Agenda\n- dues\n- formal")).toBe(
+      "# Agenda\n- dues\n- formal",
+    );
+  });
+
+  it("is null for a bare /title, another command, or plain text", () => {
+    expect(titleCommandText("/title")).toBeNull();
+    expect(titleCommandText("/title   ")).toBeNull();
+    expect(titleCommandText("/titles Rush")).toBeNull();
+    expect(titleCommandText("/constructor Rush")).toBeNull();
+    expect(titleCommandText('/poll "Q" A B')).toBeNull();
+    expect(titleCommandText("# Rush week")).toBeNull();
+  });
+
+  it("is in the palette, ungated by any module", () => {
+    expect(getSlashCommand("title")).toMatchObject({
+      requiredModule: null,
+      implemented: true,
+    });
   });
 });

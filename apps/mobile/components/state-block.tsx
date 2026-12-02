@@ -355,7 +355,7 @@ export function SkeletonRegion({
  * type style, so deriving a skeleton's line box from a role's size is not the
  * arithmetic on a role that foundations.md §7 bans for setting type.
  */
-const FIGTREE_LINE_BOX_EM = 1.2;
+export const FIGTREE_LINE_BOX_EM = 1.2;
 const FIGTREE_CAP_HEIGHT_EM = 0.7;
 
 /**

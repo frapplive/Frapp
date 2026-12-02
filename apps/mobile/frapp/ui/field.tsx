@@ -1,0 +1,288 @@
+import {
+  createContext,
+  type ReactNode,
+  useContext,
+  useId,
+  useState,
+} from "react";
+import {
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  type TextInputProps,
+  View,
+} from "react-native";
+import { CONTROL_WORDS } from "@repo/validation";
+import { color, opacity, radius, size, space, text } from "../theme";
+import { useAccent } from "./provider";
+import { Symbol } from "./symbol";
+
+type FieldControl = {
+  /** Ties the control to its label for a screen reader (Android). */
+  labelId: string;
+  label: string;
+  invalid: boolean;
+};
+
+const FieldContext = createContext<FieldControl | null>(null);
+
+/** What the `Field` around a control says about it, or `null` outside one. */
+export function useFieldControl(): FieldControl | null {
+  return useContext(FieldContext);
+}
+
+/**
+ * Gives a control its label and its error. The label sits above the
+ * control, small and muted, as the boards draw a form (R9bPhones,
+ * "Editing"). The error is one line under it in the destructive tone.
+ *
+ * Pass `error` only once the member has left the field or pressed the
+ * form's commit: an error never shows while they are still typing (P4.5).
+ */
+export function Field({
+  label,
+  error,
+  children,
+}: {
+  label: string;
+  error?: string | null;
+  children: ReactNode;
+}) {
+  const labelId = useId();
+  return (
+    <FieldContext value={{ labelId, label, invalid: Boolean(error) }}>
+      <View style={styles.field}>
+        <Text nativeID={labelId} style={styles.fieldLabel}>
+          {label}
+        </Text>
+        {children}
+        {error ? (
+          <Text style={styles.fieldError} accessibilityLiveRegion="polite">
+            {error}
+          </Text>
+        ) : null}
+      </View>
+    </FieldContext>
+  );
+}
+
+export type FieldSize = "base" | "small";
+
+export type TextFieldProps = Omit<
+  TextInputProps,
+  "style" | "editable" | "multiline" | "placeholderTextColor"
+> & {
+  /** `base` is 44 tall; `small` is 36, in a dialog. */
+  size?: FieldSize;
+  disabled?: boolean;
+};
+
+/**
+ * The three things every text control shares: the focus edge in the
+ * chapter's colour, the error edge from its `Field`, and its name for a
+ * screen reader.
+ */
+function useControl(props: Pick<TextInputProps, "onFocus" | "onBlur">) {
+  const accent = useAccent();
+  const field = useFieldControl();
+  const [focused, setFocused] = useState(false);
+  return {
+    accent,
+    field,
+    edge: field?.invalid
+      ? styles.invalid
+      : focused
+        ? { borderColor: accent.text }
+        : null,
+    onFocus: (event: Parameters<NonNullable<TextInputProps["onFocus"]>>[0]) => {
+      setFocused(true);
+      props.onFocus?.(event);
+    },
+    onBlur: (event: Parameters<NonNullable<TextInputProps["onBlur"]>>[0]) => {
+      setFocused(false);
+      props.onBlur?.(event);
+    },
+  };
+}
+
+/** One line of text. States: rest, focus, filled, error (from its `Field`), disabled. */
+export function TextField({
+  size: step = "base",
+  disabled = false,
+  ...props
+}: TextFieldProps) {
+  const control = useControl(props);
+  return (
+    <TextInput
+      accessibilityLabel={control.field?.label}
+      accessibilityLabelledBy={control.field?.labelId}
+      {...props}
+      editable={!disabled}
+      placeholderTextColor={color.textFaint}
+      selectionColor={control.accent.text}
+      onFocus={control.onFocus}
+      onBlur={control.onBlur}
+      style={[
+        styles.input,
+        step === "small" && styles.inputSmall,
+        control.edge,
+        disabled && styles.disabled,
+      ]}
+    />
+  );
+}
+
+/** Several lines: it starts at four lines' height and grows with what is typed. */
+export function TextArea({
+  disabled = false,
+  ...props
+}: Omit<TextFieldProps, "size">) {
+  const control = useControl(props);
+  return (
+    <TextInput
+      accessibilityLabel={control.field?.label}
+      accessibilityLabelledBy={control.field?.labelId}
+      {...props}
+      multiline
+      textAlignVertical="top"
+      editable={!disabled}
+      placeholderTextColor={color.textFaint}
+      selectionColor={control.accent.text}
+      onFocus={control.onFocus}
+      onBlur={control.onBlur}
+      style={[
+        styles.input,
+        styles.area,
+        control.edge,
+        disabled && styles.disabled,
+      ]}
+    />
+  );
+}
+
+/**
+ * Search: a pill with the search symbol, and an X once it holds text
+ * (the boards' `.srch`; R3Phones, "Find a name").
+ */
+export function SearchField({
+  value,
+  onChange,
+  placeholder = CONTROL_WORDS.search,
+  label,
+  size: step = "base",
+  autoFocus = false,
+  disabled = false,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  /** What it searches: "Find a name". */
+  placeholder?: string;
+  /** Its name for a screen reader, when the placeholder isn't it. */
+  label?: string;
+  size?: FieldSize;
+  autoFocus?: boolean;
+  disabled?: boolean;
+}) {
+  const accent = useAccent();
+  const [focused, setFocused] = useState(false);
+  return (
+    <View
+      style={[
+        styles.search,
+        step === "small" && styles.searchSmall,
+        value !== "" && styles.searchHas,
+        focused && { borderColor: accent.text },
+        disabled && styles.disabled,
+      ]}
+    >
+      <Symbol name="search" tint={color.textFaint} />
+      <TextInput
+        accessibilityLabel={label ?? placeholder}
+        value={value}
+        onChangeText={onChange}
+        placeholder={placeholder}
+        placeholderTextColor={color.textFaint}
+        selectionColor={accent.text}
+        autoFocus={autoFocus}
+        autoCorrect={false}
+        autoCapitalize="none"
+        returnKeyType="search"
+        editable={!disabled}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        style={[styles.searchInput, step === "small" && styles.searchSmallText]}
+      />
+      {value === "" ? null : (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={CONTROL_WORDS.clearSearch}
+          hitSlop={space[3]}
+          onPress={() => onChange("")}
+          style={({ pressed }) => [styles.clear, pressed && styles.clearHeld]}
+        >
+          <Symbol name="close" size="small" tint={color.textMuted} />
+        </Pressable>
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  field: { gap: space[1.5] },
+  fieldLabel: { ...text("small"), color: color.textMuted },
+  fieldError: { ...text("meta"), color: color.bad },
+  input: {
+    height: size.controlLarge,
+    paddingHorizontal: space[3.5],
+    paddingVertical: 0,
+    borderRadius: radius.control,
+    borderWidth: 1,
+    borderColor: color.lineStrong,
+    backgroundColor: color.fillField,
+    ...text("body"),
+    color: color.text,
+  },
+  inputSmall: {
+    height: size.control,
+    paddingHorizontal: space[3],
+    ...text("label"),
+  },
+  area: {
+    height: "auto",
+    minHeight: size.fieldArea,
+    paddingVertical: space[3],
+  },
+  invalid: { borderColor: color.bad },
+  disabled: { opacity: opacity.disabled },
+  search: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space[2.5],
+    height: size.controlLarge,
+    paddingLeft: space[4],
+    paddingRight: space[2],
+    borderRadius: radius.full,
+    borderWidth: 1,
+    borderColor: color.lineStrong,
+    backgroundColor: color.fillField,
+  },
+  searchSmall: { height: size.control, paddingLeft: space[3.5] },
+  searchHas: { borderColor: color.controlEdge },
+  searchInput: {
+    flex: 1,
+    height: "100%",
+    paddingVertical: 0,
+    ...text("body"),
+    color: color.text,
+  },
+  searchSmallText: { ...text("label") },
+  clear: {
+    width: space[7],
+    height: space[7],
+    borderRadius: radius.full,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  clearHeld: { backgroundColor: color.fillActive },
+});

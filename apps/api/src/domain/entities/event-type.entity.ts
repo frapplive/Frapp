@@ -21,6 +21,14 @@ export interface EventType {
    * the chapter's next unused hue (`eventTypeHues` in `@repo/validation`).
    */
   color: string | null;
+  /**
+   * The type's colour in the new look (#6449): a key of
+   * `EVENT_TYPE_COLOR_KEYS` (`@repo/validation`), whose values are
+   * `eventTypeColor` in `@repo/theme/tokens`. Every type carries one: a new
+   * type takes the key its chapter wears least unless the officer picks.
+   * Separate from `color`, which only the legacy screens read.
+   */
+  color_key: string;
   position: number;
   created_at: string;
   updated_at: string;

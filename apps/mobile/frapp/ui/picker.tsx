@@ -1,0 +1,300 @@
+import { type ReactNode, useMemo, useState } from "react";
+import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
+import { matchesWordStarts } from "@repo/hooks/fuzzy-match";
+import { nothingMatchesLine } from "@repo/validation";
+import { selectionHaptic } from "@/lib/haptics";
+import { color, opacity, radius, size, space, text } from "../theme";
+import { SearchField } from "./field";
+import { useAccent } from "./provider";
+import { Sheet } from "./sheet";
+import { EmptyLine } from "./states";
+import { Symbol } from "./symbol";
+
+export type PickerSize = "base" | "small";
+
+type PickerPillProps = {
+  /** The current value's own label, or `null` when nothing is picked. */
+  shown: string | null;
+  /** What the dashed pill says while nothing is picked: "Add a time". */
+  placeholder?: string;
+  /** What is being picked, for a screen reader: "Sort by". */
+  label?: string;
+  /** `base` is 32 tall, `small` 26. Either way the touch area is 44. */
+  size?: PickerSize;
+  /** A dot, a small face, a symbol before the value. */
+  lead?: ReactNode;
+  /** Its sheet is open. */
+  held?: boolean;
+  disabled?: boolean;
+  onPress: () => void;
+};
+
+/**
+ * The pill every picker shows its value on: the value and a chevron, or a
+ * dashed pill with its placeholder while nothing is picked (the boards'
+ * `.chip.pk`; R9bPhones' status, "Online").
+ */
+export function PickerPill({
+  shown,
+  placeholder,
+  label,
+  size: step = "base",
+  lead,
+  held = false,
+  disabled = false,
+  onPress,
+}: PickerPillProps) {
+  const empty = shown === null;
+  const words = shown ?? placeholder ?? "";
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label ? `${label}, ${words}` : words}
+      accessibilityState={{ expanded: held, disabled }}
+      disabled={disabled}
+      hitSlop={space[1.5]}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.pill,
+        step === "small" && styles.pillSmall,
+        empty && styles.pillEmpty,
+        (pressed || held) && styles.pillHeld,
+        disabled && styles.disabled,
+      ]}
+    >
+      {lead}
+      <Text
+        numberOfLines={1}
+        style={[
+          step === "small" ? styles.valueSmall : styles.value,
+          empty && styles.placeholder,
+        ]}
+      >
+        {words}
+      </Text>
+      <Symbol name="expand" size="small" tint={color.textMuted} />
+    </Pressable>
+  );
+}
+
+export type PickerOption<T extends string> = {
+  value: T;
+  label: string;
+  /** A second, quieter line. */
+  detail?: string;
+  /** A dot, a face, a symbol. */
+  lead?: ReactNode;
+};
+
+/** Past this many options a picker shows its search line (rulebook § 9). */
+export const PICKER_SEARCH_PAST = 8;
+
+/**
+ * The options a search line leaves: every word typed starts a word of the
+ * label or the detail, case and accents ignored, the rule every other
+ * picker in both apps matches by (`matchesWordStarts`): "vi pre" finds
+ * "Vice President".
+ */
+export function matchingOptions<T extends string>(
+  options: readonly PickerOption<T>[],
+  query: string,
+): readonly PickerOption<T>[] {
+  return options.filter((option) =>
+    matchesWordStarts(
+      option.detail ? `${option.label} ${option.detail}` : option.label,
+      query,
+    ),
+  );
+}
+
+type PickerProps<T extends string> = {
+  value: T | null;
+  onChange: (value: T) => void;
+  options: readonly PickerOption<T>[];
+  /** What the dashed pill says while nothing is picked. */
+  placeholder?: string;
+  /** What is being picked: the sheet's title, and the pill's name. "Sort by". */
+  label: string;
+  size?: PickerSize;
+  disabled?: boolean;
+};
+
+/**
+ * Picks one value from a list (rulebook § 9): the pill shows the current
+ * value, and its sheet lists the choices with a check on the current one
+ * (R8Phones, "The sort picker"). Picking is the commit: the sheet closes,
+ * with no Save and no Cancel. Past eight options a search line appears, so
+ * a long list (roles, members, channels) is never a flat list to scroll
+ * (P5.6). Never the system's picker wheel.
+ *
+ * It is web's `Picker`, as a sheet where web opens a list under the pill.
+ */
+export function Picker<T extends string>({
+  value,
+  onChange,
+  options,
+  placeholder,
+  label,
+  size: step = "base",
+  disabled = false,
+}: PickerProps<T>) {
+  const [open, setOpen] = useState(false);
+  const current = options.find((option) => option.value === value) ?? null;
+  return (
+    <>
+      <PickerPill
+        shown={current?.label ?? null}
+        placeholder={placeholder}
+        label={label}
+        size={step}
+        lead={current?.lead}
+        held={open}
+        disabled={disabled}
+        onPress={() => setOpen(true)}
+      />
+      <Sheet open={open} onClose={() => setOpen(false)} title={label}>
+        <PickerList
+          value={value}
+          options={options}
+          onPick={(next) => {
+            setOpen(false);
+            if (next !== value) onChange(next);
+          }}
+        />
+      </Sheet>
+    </>
+  );
+}
+
+/** A picker's list: the options, the check, and the search line past eight. */
+export function PickerList<T extends string>({
+  value,
+  options,
+  onPick,
+}: {
+  value: T | null;
+  options: readonly PickerOption<T>[];
+  onPick: (value: T) => void;
+}) {
+  const accent = useAccent();
+  const [query, setQuery] = useState("");
+  const searches = options.length > PICKER_SEARCH_PAST;
+  const shown = useMemo(
+    () => matchingOptions(options, query),
+    [options, query],
+  );
+  return (
+    <>
+      {searches ? (
+        <View style={styles.search}>
+          <SearchField value={query} onChange={setQuery} size="small" />
+        </View>
+      ) : null}
+      {/* With a search line the list keeps one height, so the sheet holds
+          still while what is typed narrows it (P4.4). */}
+      <View style={searches ? styles.listSearched : undefined}>
+        {shown.length === 0 ? (
+          <View style={styles.none}>
+            <EmptyLine line={nothingMatchesLine(query)} />
+          </View>
+        ) : (
+          <FlatList
+            data={shown}
+            keyExtractor={(option) => option.value}
+            keyboardShouldPersistTaps="handled"
+            accessibilityRole="radiogroup"
+            initialNumToRender={12}
+            renderItem={({ item }) => {
+              const picked = item.value === value;
+              return (
+                <Pressable
+                  accessibilityRole="radio"
+                  accessibilityLabel={
+                    item.detail ? `${item.label}. ${item.detail}` : item.label
+                  }
+                  accessibilityState={{ checked: picked }}
+                  onPress={() => {
+                    selectionHaptic();
+                    onPick(item.value);
+                  }}
+                  style={({ pressed }) => [
+                    styles.option,
+                    pressed && styles.optionHeld,
+                  ]}
+                >
+                  {item.lead}
+                  <View style={styles.optionWords}>
+                    <Text
+                      numberOfLines={1}
+                      style={picked ? styles.optionPicked : styles.optionLabel}
+                    >
+                      {item.label}
+                    </Text>
+                    {item.detail ? (
+                      <Text numberOfLines={1} style={styles.optionDetail}>
+                        {item.detail}
+                      </Text>
+                    ) : null}
+                  </View>
+                  {picked ? <Symbol name="check" tint={accent.text} /> : null}
+                </Pressable>
+              );
+            }}
+          />
+        )}
+      </View>
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  pill: {
+    flexDirection: "row",
+    alignItems: "center",
+    alignSelf: "flex-start",
+    gap: space[1.5],
+    height: size.controlSmall,
+    paddingLeft: space[3],
+    paddingRight: space[2.5],
+    borderRadius: radius.full,
+    borderWidth: 1,
+    borderColor: color.lineStrong,
+    backgroundColor: color.fillField,
+  },
+  pillSmall: {
+    height: size.chip,
+    paddingLeft: space[2.5],
+    paddingRight: space[2],
+  },
+  pillEmpty: { borderStyle: "dashed" },
+  pillHeld: { backgroundColor: color.fillActive },
+  disabled: { opacity: opacity.disabled },
+  value: { flexShrink: 1, ...text("label", "semibold"), color: color.text },
+  valueSmall: {
+    flexShrink: 1,
+    ...text("meta", "semibold"),
+    color: color.text,
+  },
+  placeholder: { color: color.textMuted },
+  search: {
+    paddingHorizontal: size.screenInset,
+    paddingTop: space[1],
+    paddingBottom: space[2],
+  },
+  none: { paddingLeft: space[2.5] },
+  listSearched: { height: size.pickerList },
+  option: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space[3.5],
+    minHeight: size.row,
+    paddingLeft: space[6],
+    paddingRight: size.screenPad,
+    paddingVertical: space[1.5],
+  },
+  optionHeld: { backgroundColor: color.fillHover },
+  optionWords: { flex: 1 },
+  optionLabel: { ...text("bodyLarge", "medium"), color: color.text },
+  optionPicked: { ...text("bodyLarge", "semibold"), color: color.text },
+  optionDetail: { ...text("meta"), color: color.textMuted },
+});
