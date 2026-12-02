@@ -137,6 +137,9 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
     web: [
       "When you forward a chat message, you can mention people in your note, and they're notified.",
     ],
+    phone: [
+      "Tap a channel's name at the top of the chat to open its options, Display included.",
+    ],
   },
   {
     date: "2026-12-01",
