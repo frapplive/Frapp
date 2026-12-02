@@ -1,0 +1,287 @@
+"use client";
+
+import { ChevronLeft, ListFilter, Search, X } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { size } from "@repo/theme/tokens";
+import {
+  backLabel,
+  closeLabel,
+  CONTROL_WORDS,
+  filterButtonLabel,
+  moreLabel,
+  newThingLabel,
+} from "@repo/validation";
+import { Button, type ButtonProps } from "./button";
+import { cn } from "./cn";
+import { SearchField } from "./field";
+import { FOCUS_CLASS } from "./focus";
+import { IconButton } from "./icon-button";
+import { MoreMenu, type MenuEntry } from "./menu";
+import { PaneHeaderNarrowContext, usePaneHeaderNarrow } from "./narrow";
+import { Popover } from "./popover";
+
+/**
+ * A pane's header, and the one place a page's actions live (rulebook § 2,
+ * P8.1): never a row of controls under it. In reading order:
+ *
+ * back or title · the view switch · search · Filter · the one main action ·
+ * More · close.
+ *
+ * (The issue lists More before the main action; every board draws the main
+ * action first, then "..." and the X together at the edge: R2Month, R3Task,
+ * R9bLeave. The boards win.)
+ *
+ * Every slot is optional, and what a member can't use isn't drawn. The title
+ * keeps its room: as the pane narrows towards the width chat leaves it
+ * (576), search folds to its symbol, Filter to its symbol, and a switch of
+ * three or more views to one picker, and only then does the title truncate
+ * (rulebook § 2, 11-24). No control ever leaves the header.
+ *
+ * The header draws the search field itself, so a folded search can never
+ * hide a query that is still filtering the page: while there is text the
+ * field stays open, and its X clears the text as it closes.
+ *
+ * A page under another shows where it came from: `back` draws the crumb in
+ * place of the big title, and the page's own name is its content's first
+ * line, drawn by the page (R3Task).
+ */
+/** Folds below this: the pane beside chat, and a little above it. */
+const FOLD_WIDTH = size.paneNarrow + size.row * 2;
+
+function useNarrow<T extends HTMLElement>() {
+  const ref = useRef<T | null>(null);
+  const [narrow, setNarrow] = useState(false);
+  useEffect(() => {
+    const node = ref.current;
+    if (!node || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry) setNarrow(entry.contentRect.width < FOLD_WIDTH);
+    });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+  return { ref, narrow };
+}
+
+export function PaneHeader({
+  title,
+  back,
+  views,
+  search,
+  filter,
+  more,
+  action,
+  onClose,
+  compact = false,
+  className,
+}: {
+  /** The page's name: the header's `h1`, and what Close and More are named for. */
+  title: string;
+  /** For a page under another: where back goes. Replaces the big title. */
+  back?: { to: string; onBack: () => void };
+  /** The page's `ViewSwitch`. */
+  views?: ReactNode;
+  /** The page's search: what is typed, and what the field says it searches. */
+  search?: {
+    value: string;
+    onChange: (value: string) => void;
+    /** "Search 47 actives". */
+    placeholder?: string;
+  };
+  /** The page's `FilterButton`. */
+  filter?: ReactNode;
+  /** The page's rare actions, behind "...". */
+  more?: readonly MenuEntry[];
+  /** The one main action: a `NewButton`, or a main `Button` that names the thing. */
+  action?: ReactNode;
+  /** Every page beside chat can close. */
+  onClose?: () => void;
+  /** The 56 header over a file or a thread, with a row-sized title. */
+  compact?: boolean;
+  className?: string;
+}) {
+  const { ref, narrow } = useNarrow<HTMLElement>();
+  const [searching, setSearching] = useState(false);
+  const searchSymbol = useRef<HTMLButtonElement | null>(null);
+  // Closing the folded search unmounts the control that had the focus; this
+  // sends it back to the symbol that opened the field.
+  const returnFocus = useRef(false);
+  const folded = narrow && Boolean(search);
+  // Open while it is being typed in, and for as long as it holds a query.
+  const searchOpen = folded && (searching || Boolean(search?.value));
+  const closeSearch = () => {
+    search?.onChange("");
+    setSearching(false);
+    returnFocus.current = true;
+  };
+
+  useEffect(() => {
+    if (searchOpen || !returnFocus.current) return;
+    returnFocus.current = false;
+    searchSymbol.current?.focus();
+  }, [searchOpen]);
+
+  return (
+    <PaneHeaderNarrowContext value={narrow}>
+      <header
+        ref={ref}
+        className={cn(
+          "fr:flex fr:shrink-0 fr:items-center fr:gap-2.5 fr:pr-4",
+          compact
+            ? "fr:h-pane-header-compact fr:pl-4"
+            : "fr:h-pane-header fr:pl-pane-pad",
+          className,
+        )}
+      >
+        {search && searchOpen ? (
+          <>
+            <SearchField
+              size="small"
+              // Opened by its symbol, it takes the focus; narrowed with a
+              // query already in it, it leaves the focus where it was.
+              autoFocus={searching}
+              value={search.value}
+              onChange={search.onChange}
+              placeholder={search.placeholder}
+              onLeave={closeSearch}
+              className="fr:min-w-0 fr:flex-1"
+            />
+            <IconButton label={CONTROL_WORDS.close} onClick={closeSearch}>
+              <X aria-hidden="true" />
+            </IconButton>
+          </>
+        ) : (
+          <>
+            {back ? (
+              <>
+                <IconButton
+                  label={backLabel(back.to)}
+                  onClick={back.onBack}
+                  className="fr:-ml-2.5"
+                >
+                  <ChevronLeft aria-hidden="true" />
+                </IconButton>
+                <h1 className="fr:sr-only">{title}</h1>
+                <button
+                  type="button"
+                  onClick={back.onBack}
+                  tabIndex={-1}
+                  aria-hidden="true"
+                  className={cn(
+                    "fr:min-w-0 fr:flex-1 fr:cursor-pointer fr:truncate fr:border-0 fr:bg-transparent fr:p-0 fr:text-left fr:text-label fr:font-semibold fr:text-text-muted fr:hover:text-text",
+                    FOCUS_CLASS,
+                  )}
+                >
+                  {back.to}
+                </button>
+              </>
+            ) : (
+              <h1
+                className={cn(
+                  "fr:m-0 fr:min-w-16 fr:flex-1 fr:truncate",
+                  compact ? "fr:text-title" : "fr:text-display",
+                )}
+              >
+                {title}
+              </h1>
+            )}
+            {views}
+            {search ? (
+              folded ? (
+                <IconButton
+                  ref={searchSymbol}
+                  label={CONTROL_WORDS.search}
+                  onClick={() => setSearching(true)}
+                >
+                  <Search aria-hidden="true" />
+                </IconButton>
+              ) : (
+                <SearchField
+                  size="small"
+                  value={search.value}
+                  onChange={search.onChange}
+                  placeholder={search.placeholder}
+                  className="fr:w-sidebar fr:min-w-0 fr:shrink"
+                />
+              )
+            ) : null}
+            {filter}
+            {action}
+            {more ? <MoreMenu label={moreLabel(title)} entries={more} /> : null}
+            {onClose ? (
+              <IconButton label={closeLabel(title)} onClick={onClose}>
+                <X aria-hidden="true" />
+              </IconButton>
+            ) : null}
+          </>
+        )}
+      </header>
+    </PaneHeaderNarrowContext>
+  );
+}
+
+/**
+ * The one create control (P8.2): the white main button, worded "New
+ * <thing>", the same on every page. A page whose main action isn't "New"
+ * uses a main `Button` that names the thing.
+ */
+export function NewButton({
+  thing,
+  ...props
+}: Omit<ButtonProps, "variant" | "children"> & {
+  /** What it makes, in lower case: "event", "task", "folder". */
+  thing: string;
+}) {
+  return (
+    <Button variant="main" {...props}>
+      {newThingLabel(thing)}
+    </Button>
+  );
+}
+
+/**
+ * The one Filter button (rulebook § 9): a quiet pill that opens the page's
+ * filters in a popover. With filters on it wears the chapter's colour and
+ * says how many, so nobody has to remember what they picked (P4.6). In a
+ * folded header it is its symbol alone.
+ */
+export function FilterButton({
+  count = 0,
+  children,
+}: {
+  /** How many filters are on. */
+  count?: number;
+  /** The filters: rows of `Choice`, `Picker` and `Chip`. */
+  children: ReactNode;
+}) {
+  const narrow = usePaneHeaderNarrow();
+  const on = count > 0;
+  return (
+    <Popover
+      align="end"
+      label={CONTROL_WORDS.filter}
+      trigger={
+        narrow ? (
+          <IconButton
+            label={filterButtonLabel(count)}
+            tone={on ? "on" : "plain"}
+          >
+            <ListFilter aria-hidden="true" />
+          </IconButton>
+        ) : (
+          <Button
+            size="small"
+            variant={on ? "quietOn" : "quiet"}
+            aria-label={filterButtonLabel(count)}
+          >
+            <ListFilter aria-hidden="true" className="fr:size-icon-small" />
+            {CONTROL_WORDS.filter}
+            {on ? <span className="fr:tabular-nums">{count}</span> : null}
+          </Button>
+        )
+      }
+    >
+      {children}
+    </Popover>
+  );
+}

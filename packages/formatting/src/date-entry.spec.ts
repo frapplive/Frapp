@@ -3,6 +3,7 @@ import {
   dueEntryFields,
   dueEntryFromTask,
   formatDateEntry,
+  formatDueTimeLabel,
   parseDateEntry,
   parseDateEntryWithTime,
   parseTimeEntry,
@@ -299,5 +300,19 @@ describe("timeSpanMinutes", () => {
     expect(timeSpanMinutes("19:00", "20:30")).toBe(90);
     expect(timeSpanMinutes("21:00", "00:30")).toBe(210);
     expect(timeSpanMinutes("14:00", "14:00")).toBe(0);
+  });
+});
+
+describe("formatDueTimeLabel with the minutes always written", () => {
+  it("writes the minutes on the hour too, as the new time field reads", () => {
+    expect(formatDueTimeLabel("21:00", { minutes: "always" })).toBe("9:00 PM");
+    expect(formatDueTimeLabel("18:30", { minutes: "always" })).toBe("6:30 PM");
+    expect(formatDueTimeLabel("00:00", { minutes: "always" })).toBe("12:00 AM");
+    expect(formatDueTimeLabel("12:05", { minutes: "always" })).toBe("12:05 PM");
+  });
+
+  it("leaves the due field's own label as it was", () => {
+    expect(formatDueTimeLabel("21:00")).toBe("9 PM");
+    expect(formatDueTimeLabel("21:00", { minutes: "whenAny" })).toBe("9 PM");
   });
 });

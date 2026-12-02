@@ -190,12 +190,19 @@ function formatDateDay(isoDate: string, now: Date, lean: DateLean): string {
  * `"9:30 AM"`, `"12 PM"`. The minutes only when there are some, as a
  * calendar writes a time; English, like the rest of the field. `time` is
  * `HH:MM` on the 24-hour clock.
+ *
+ * `minutes: "always"` writes them on the hour too (`"9:00 PM"`), which is
+ * how the new Frapp's time field reads on its boards (R15Calendar's "6:30 PM
+ * to 9:00 PM"); the same words, never the browser's locale.
  */
-export function formatDueTimeLabel(time: string): string {
+export function formatDueTimeLabel(
+  time: string,
+  options: { minutes?: "whenAny" | "always" } = {},
+): string {
   const [hours = 0, minutes = 0] = time.split(":").map(Number);
   const period = hours < 12 ? "AM" : "PM";
   const hour = hours % 12 === 0 ? 12 : hours % 12;
-  return minutes === 0
+  return minutes === 0 && options.minutes !== "always"
     ? `${hour} ${period}`
     : `${hour}:${String(minutes).padStart(2, "0")} ${period}`;
 }

@@ -1,0 +1,136 @@
+"use client";
+
+import { X } from "lucide-react";
+import type { ReactNode } from "react";
+import { cn } from "./cn";
+import { FOCUS_CLASS } from "./focus";
+
+/**
+ * A chip. States are squared and controls are round:
+ *
+ * - a **state** chip says something about a thing (a role, a type, "Draft")
+ *   and is squared;
+ * - a **picked** chip is a value someone chose and can take away (a person in
+ *   a task's People row, a filter that is on) and is a pill with an X.
+ *
+ * `tone="on"` is the chapter's colour, for a chip that is selected or on.
+ * Status is a symbol, never a chip (principle 7); `ok` is for the rare boxed
+ * state the boards draw (a type that is picked, a step that is complete).
+ */
+const CHIP_BASE_CLASS =
+  "fr:inline-flex fr:h-chip fr:shrink-0 fr:items-center fr:gap-1.5 fr:border fr:text-meta fr:font-semibold fr:whitespace-nowrap";
+
+const CHIP_TONE_CLASSES = {
+  plain: "fr:border-line-strong fr:text-text",
+  on: "fr:border-accent-border fr:bg-accent-subtle-bg fr:text-accent-text",
+  ok: "fr:border-ok-edge fr:bg-ok-wash fr:text-ok",
+} as const;
+
+/** A picked chip is always the plain tone on the field's fill: `cn` doesn't merge. */
+const CHIP_PICKED_CLASS =
+  "fr:rounded-full fr:border-line-strong fr:bg-fill-field fr:pr-1 fr:pl-2.5 fr:text-text";
+
+export type ChipTone = keyof typeof CHIP_TONE_CLASSES;
+
+export function Chip({
+  tone = "plain",
+  lead,
+  onPress,
+  pressed,
+  onRemove,
+  removeLabel,
+  className,
+  children,
+}: {
+  tone?: ChipTone;
+  /** A dot in a type's colour, a small face, a symbol. */
+  lead?: ReactNode;
+  /** Makes the chip a button: a filter that turns on and off. */
+  onPress?: () => void;
+  /** With `onPress`: whether it is on. It then wears the chapter's colour. */
+  pressed?: boolean;
+  /** Makes it a picked chip: a pill with an X that takes the value away. */
+  onRemove?: () => void;
+  /** The X's name: "Remove Jordan Ellis". Required with `onRemove`. */
+  removeLabel?: string;
+  className?: string;
+  children: ReactNode;
+}) {
+  const shown = pressed ? "on" : tone;
+  const lookClass = onRemove
+    ? CHIP_PICKED_CLASS
+    : cn("fr:rounded-chip fr:px-2.5", CHIP_TONE_CLASSES[shown]);
+  const body = (
+    <>
+      {lead}
+      {children}
+    </>
+  );
+  if (onPress && !onRemove) {
+    return (
+      <button
+        type="button"
+        aria-pressed={pressed}
+        onClick={onPress}
+        className={cn(
+          CHIP_BASE_CLASS,
+          lookClass,
+          "fr:cursor-pointer fr:transition-colors fr:hover:bg-fill-hover fr:aria-pressed:hover:bg-accent-subtle-bg",
+          FOCUS_CLASS,
+          className,
+        )}
+      >
+        {body}
+      </button>
+    );
+  }
+  return (
+    <span
+      className={cn(CHIP_BASE_CLASS, lookClass, className)}
+    >
+      {body}
+      {onRemove ? (
+        <button
+          type="button"
+          aria-label={removeLabel}
+          onClick={onRemove}
+          className={cn(
+            "fr:grid fr:size-5 fr:cursor-pointer fr:place-items-center fr:rounded-full fr:text-text-muted fr:transition-colors fr:hover:bg-fill-active fr:hover:text-text",
+            FOCUS_CLASS,
+          )}
+        >
+          <X aria-hidden="true" className="fr:size-3.5" />
+        </button>
+      ) : null}
+    </span>
+  );
+}
+
+/** The dot a chip or a row leads with, in an event type's colour. */
+const EVENT_DOT_CLASSES = {
+  amber: "fr:bg-event-amber",
+  coral: "fr:bg-event-coral",
+  sky: "fr:bg-event-sky",
+  pink: "fr:bg-event-pink",
+  sand: "fr:bg-event-sand",
+  lime: "fr:bg-event-lime",
+  teal: "fr:bg-event-teal",
+  green: "fr:bg-event-green",
+} as const;
+
+export function EventDot({
+  type,
+}: {
+  /** The event type's colour key (`eventTypeColor` in the tokens). */
+  type: keyof typeof EVENT_DOT_CLASSES;
+}) {
+  return (
+    <i
+      aria-hidden="true"
+      className={cn(
+        "fr:block fr:size-2 fr:shrink-0 fr:rounded-full",
+        EVENT_DOT_CLASSES[type],
+      )}
+    />
+  );
+}

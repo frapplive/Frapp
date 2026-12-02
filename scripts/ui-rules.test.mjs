@@ -445,6 +445,72 @@ test("web new tree: a class reaches a className only from where lint reads it", 
   );
 });
 
+test("web new tree: only the Glass primitive names the chrome-glass tokens", async () => {
+  const GLASS = "Only the Glass primitive draws glass";
+  const cases = [
+    div("fr:bg-chrome-glass"),
+    div("fr:border fr:border-chrome-glass-edge fr:backdrop-blur-chrome-glass"),
+    div("fr:supports-backdrop-filter:bg-chrome-glass"),
+    'const BAR_CLASS = "fr:flex fr:bg-chrome-glass-sheen"; export const A = () => <div className={BAR_CLASS} />;',
+    "export const c = (on: boolean) => cn(`fr:flex ${on ? \"fr:p-2\" : \"\"} fr:bg-chrome-glass-solid`);",
+    // Read as a variable, it is the same recipe written a second time.
+    'export const A = () => <div style={{ background: "var(--fr-color-chrome-glass)" }} />;',
+  ];
+  await expectEach("web", NEW_WEB_FILES, cases.map((code) => [code, GLASS]));
+  // The primitive itself: excused from this rule, held to every other.
+  const GLASS_FILE = "frapp/ui/glass.tsx";
+  for (const code of cases) {
+    const hits = await fenceHits("web", GLASS_FILE, code);
+    assert.ok(!has(hits, GLASS), `${GLASS_FILE} must be excused for: ${code}\n${hits}`);
+  }
+  await expectNone("web", GLASS_FILE, [
+    div("fr:border fr:border-chrome-glass-edge fr:bg-chrome-glass fr:bg-chrome-glass-sheen fr:backdrop-blur-chrome-glass"),
+  ]);
+  await expectEach("web", [GLASS_FILE], [
+    [div("fr:bg-chrome-glass fr:p-[13px]"), ARBITRARY],
+    [div("fr:bg-chrome-glass bg-background"), UNKNOWN],
+    ['export const A = () => <div style={{ color: "#0b0a0d" }} />;', COLOUR],
+    ['const ROW = "fr:bg-chrome-glass"; export const A = () => <div className={ROW} />;', "Lint can't read the classes"],
+  ]);
+  // A neighbour of the primitive is not the primitive.
+  await expectEach("web", ["frapp/ui/glass-bar.tsx", "frapp/ui/pane.tsx"], [
+    [div("fr:bg-chrome-glass"), GLASS],
+  ]);
+  // Solid surfaces stay legal everywhere in the new tree.
+  await expectNone("web", NEW_WEB_FILES[0], [
+    div("fr:bg-float fr:shadow-float fr:border fr:border-line-strong"),
+  ]);
+  // Legacy keeps its own rules, and has no such token to name.
+  assert.deepEqual(
+    await uiHits("web", WEB_FILE, div("fr:bg-chrome-glass chrome-glass")),
+    [],
+  );
+});
+
+test("web new tree: only the menu's own file draws a ⋯, and the message names the new tree's menu", async () => {
+  const MORE = "MoreMenu from @/frapp/ui/menu";
+  const LEGACY_MORE = "@/components/shared/row-menu";
+  const code =
+    'import { Ellipsis } from "lucide-react"; export const A = () => <button aria-label="More"><Ellipsis /></button>;';
+  for (const file of NEW_WEB_FILES) {
+    const hits = await fenceHits("web", file, code);
+    assert.ok(has(hits, MORE), `${file} must name the new tree's menu\n${hits}`);
+    // The current app's rule names a component the fence forbids here.
+    assert.ok(!has(hits, LEGACY_MORE), `${file} must not point at legacy\n${hits}`);
+  }
+  // The menu's own file: excused from this rule, held to every other.
+  const MENU_FILE = "frapp/ui/menu.tsx";
+  const home = await fenceHits("web", MENU_FILE, code);
+  assert.ok(!has(home, MORE) && !has(home, LEGACY_MORE), `${MENU_FILE} must be excused\n${home}`);
+  await expectEach("web", [MENU_FILE], [
+    [div("fr:p-[13px]"), ARBITRARY],
+    [div("fr:bg-chrome-glass"), "Only the Glass primitive draws glass"],
+  ]);
+  // A neighbour of the menu is not the menu.
+  const neighbour = await fenceHits("web", "frapp/ui/pane-header.tsx", code);
+  assert.ok(has(neighbour, MORE), `a neighbour must not be excused\n${neighbour}`);
+});
+
 const SIZE = "size tokens only";
 const TYPE = "Set type with the theme's text()";
 
