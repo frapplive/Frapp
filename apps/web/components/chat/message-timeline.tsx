@@ -300,7 +300,8 @@ const STICK_TO_BOTTOM_SLACK_PX = 16;
  * "Left it there" is read from scroll events. Growth below the scroll
  * position changes `scrollHeight` without firing one, so the last scroll still
  * says where the member meant to be. Scrolling up, or a jump to an older
- * message, fires one that clears it. Only a scroll up clears it (#6509): a
+ * message, fires one that clears it. Only a scroll up, or any scroll while a
+ * jump holds the follow, clears it (#6509): a
  * new message's smooth follow scrolls down, and a row that grows while that
  * animation runs (its task chips' read landing and wrapping a line at 375px)
  * left it ending a line short of the new bottom. Read as "the member left",
@@ -361,7 +362,10 @@ function useStickToBottom({
           STICK_TO_BOTTOM_SLACK_PX
         ) {
           stuck.current = true;
-        } else if (top < lastTop) {
+        } else if (top < lastTop || latest.current.hold) {
+          // Up, or any move while a jump is on its way: a jump to a message
+          // lands where it lands, down as well as up, and growth after it
+          // lifts must leave it there (#3878).
           stuck.current = false;
         }
         lastTop = top;

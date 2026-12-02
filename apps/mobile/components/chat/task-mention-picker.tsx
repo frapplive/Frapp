@@ -3,15 +3,15 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import {
   useCurrentChapter,
   useTaskMentionOptions,
-  taskMentionOptionFacts,
+  taskMentionFacts,
   type TaskMentionOption,
 } from "@repo/hooks";
 import { isModuleEnabled, TASK_MENTION_NO_MATCH } from "@repo/validation";
 import type { SignetTokens } from "@repo/theme/signet";
 import { CheckGlyph } from "@/components/tasks/task-glyphs";
-import { pageSurfaces } from "@/lib/surfaces";
-import { tint, useFrappTheme } from "@/lib/theme";
-import { createMentionListStyles } from "./mention-picker";
+import { useFrappTheme } from "@/lib/theme";
+import { taskCheckboxStyles } from "@/components/tasks/task-row";
+import { createMentionListStyles, MENTION_AVATAR_SIZE } from "./mention-picker";
 
 /**
  * Whether the composer's `+` offers tasks: the chapter has Tasks on. Off
@@ -32,9 +32,11 @@ export function useTaskMentionsOn(): boolean {
  * `@` list does, in that list's look, so the two read as one control, as
  * Linear's `#` and GitHub's `#` issue pickers sit where their `@` does.
  *
- * Each row is web's row (#6509): the task row's checkbox, small (empty while
- * open, filled with the check once done), the title (muted once done), then
- * the quiet facts both apps read from `taskMentionOptionFacts`, who has it
+ * Each row has web's row's parts (#6509), each in this app's own look: the
+ * phone task row's checkbox, small (empty while open, the raised fill and the
+ * check once done; web draws its own task row's round mark), the title
+ * (muted once done), then
+ * the quiet facts both apps read from `taskMentionFacts`, who has it
  * and its due ("Due Friday", red once overdue) or Done. Who has it tells two
  * copies of a group task apart. Mounted only while a `+` query is open, so
  * nothing is read until the member asks.
@@ -54,7 +56,11 @@ export function TaskMentionPicker({
   const now = new Date();
   if (options.length === 0) {
     return (
-      <View style={styles.mentionList}>
+      <View
+        style={styles.mentionList}
+        accessibilityLabel={isLoading ? "Loading tasks" : undefined}
+        accessibilityState={{ busy: isLoading }}
+      >
         <Text style={styles.mentionEmpty}>
           {/* While the tasks load the box holds its place with nothing in it
               to misread, as web's does. */}
@@ -70,7 +76,7 @@ export function TaskMentionPicker({
       style={[styles.mentionList, styles.mentionListScroll]}
     >
       {options.map((option) => {
-        const facts = taskMentionOptionFacts(option, now);
+        const facts = taskMentionFacts(option, now);
         const factLine = facts.map((fact) => fact.text).join(", ");
         return (
           <Pressable
@@ -130,33 +136,20 @@ export function TaskMentionPicker({
 const MARK_CHECK_SIZE = 10;
 /** The checkbox, at web's `h-3.5` mark size. */
 const MARK_SIZE = 14;
-/** The `@` list's avatar slot (`mention-picker.tsx`). */
-const MARK_SLOT = 24;
 
 function createStyles(tokens: SignetTokens) {
+  const box = taskCheckboxStyles(tokens, MARK_SIZE);
   return StyleSheet.create({
+    // The `@` list's avatar slot, so titles line up with its names.
     markSlot: {
-      width: MARK_SLOT,
-      height: MARK_SLOT,
+      width: MENTION_AVATAR_SIZE,
+      height: MENTION_AVATAR_SIZE,
       alignItems: "center",
       justifyContent: "center",
     },
-    // The task row's checkbox (`task-row.tsx`), small: a ring while open,
-    // the raised fill and the check once done.
-    mark: {
-      width: MARK_SIZE,
-      height: MARK_SIZE,
-      borderRadius: tokens.radius.chip,
-      borderWidth: 1.5,
-      borderColor: tint(tokens.color.text.foreground, 0.25),
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    markDone: {
-      borderColor: tokens.color.border.input,
-      // One step over the list's surface1, as the row's box sits on a card.
-      backgroundColor: pageSurfaces(tokens).raised,
-    },
+    // The task row's checkbox (`taskCheckboxStyles`), small.
+    mark: box.checkbox,
+    markDone: box.checkboxDone,
     // The title takes the row's room first and gives way last.
     title: { flexShrink: 1 },
     done: { color: tokens.color.text.mutedForeground },

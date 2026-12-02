@@ -1471,6 +1471,22 @@ describe("MessageTimeline stays on its newest row while rows grow (#3863)", () =
     expect(virtuosoProps.scrollToIndex).not.toHaveBeenCalled();
   });
 
+  it("leaves a jump that landed lower down where it is (#6509)", () => {
+    const jumping = renderTimeline(rows, { holdFollow: true });
+    const element = scroller(1000, 400);
+    act(() => virtuosoProps.current.scrollerRef?.(element));
+    settle(element, 100);
+    // Pinned again (a channel switch), then the jump scrolls down to a
+    // message short of the bottom.
+    settle(element, 400);
+    settle(element, 300);
+    settle(element, 350);
+    jumping.rerender(view(rows));
+    grow(element, 256);
+
+    expect(virtuosoProps.scrollToIndex).not.toHaveBeenCalled();
+  });
+
   it("does not pull the list back down while a jump is on its way", () => {
     renderTimeline(rows, { holdFollow: true });
     const element = scroller(1000, 400);

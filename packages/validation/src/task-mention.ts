@@ -342,8 +342,9 @@ export function withTaskPicksApplied(
  *
  * A token stays as written where its label couldn't come back as that token
  * ({@link withTaskPicksApplied} would put it elsewhere or nowhere): in code or
- * a Markdown link, which no chip draws, wrapped in `<…>` or emphasis, or with
- * the same label already standing earlier in the text.
+ * a Markdown link, which no chip draws, wrapped in `<…>` or emphasis, with
+ * the same label already standing earlier in the text, or after an earlier
+ * mention whose label is the same (two copies of a group task).
  */
 export function taskTokensAsLabels(
   content: string,
@@ -353,7 +354,12 @@ export function taskTokensAsLabels(
   let kept: { span: TaskMentionSpan; label: string }[] = [];
   let result = { text: content, picks: [] as TaskMentionPick[] };
   for (const span of spans) {
-    const trial = [...kept, { span, label: labelFor(span.taskId) }];
+    const label = labelFor(span.taskId);
+    // Two copies of a group task share a title: a plain-text box can't say
+    // which "+Clean kitchen" the member deleted, so a save would hand the
+    // first copy's token to the one left. The later copy stays as written.
+    if (kept.some((done) => done.label === label)) continue;
+    const trial = [...kept, { span, label }];
     let text = "";
     let cursor = 0;
     for (const { span: at, label } of trial) {

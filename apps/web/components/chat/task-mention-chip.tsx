@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { Check } from "lucide-react";
-import { taskDueLine, useNow, useTaskMention } from "@repo/hooks";
+import { taskMentionFacts, useNow, useTaskMention } from "@repo/hooks";
 import {
   remindedTimesLabel,
   TASK_MENTION_HIDDEN_LABEL,
@@ -139,21 +139,13 @@ export function TaskMentionChip({
     );
   }
 
-  const due = taskDueLine(
-    data.due_at ?? data.due_date,
-    data.status ?? (done ? "COMPLETED" : "TODO"),
-    new Date(now),
-  );
   const reminded = remindedTimesLabel(data.reminder_count);
-  // A done task says Done, as the phone's chip does, not its old due date.
-  const facts = [
-    data.assignee_name ? { text: data.assignee_name, danger: false } : null,
-    done
-      ? { text: "Done", danger: false }
-      : due
-        ? { text: due.text, danger: due.overdue }
-        : null,
-  ].filter((fact): fact is { text: string; danger: boolean } => fact !== null);
+  // The `+` row's facts (`taskMentionFacts`): who has it, then Done or its
+  // due, red once overdue, so the row and the chip never disagree.
+  const facts = taskMentionFacts(data, new Date(now)).map((fact) => ({
+    text: fact.text,
+    danger: fact.overdue,
+  }));
 
   return (
     <Link

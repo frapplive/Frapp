@@ -3,7 +3,7 @@ import { StyleSheet, Text } from "react-native";
 import { router } from "expo-router";
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import {
-  taskDueLine,
+  taskMentionFacts,
   useActiveChapterId,
   taskMentionKeys,
   useTaskMention,
@@ -128,22 +128,9 @@ export function taskMentionShown(
     };
   }
   const done = mention.done === true;
-  const facts: TaskMentionShown["facts"] = [];
-  if (mention.assignee_name) {
-    facts.push({ text: mention.assignee_name, overdue: false });
-  }
-  if (done) {
-    facts.push({ text: "Done", overdue: false });
-  } else {
-    // The shared due line (`taskDueLine`), so a chip turns red on the same
-    // day on both clients.
-    const due = taskDueLine(
-      mention.due_at ?? mention.due_date,
-      mention.status ?? "TODO",
-      now,
-    );
-    if (due) facts.push(due);
-  }
+  // The row's facts (`taskMentionFacts`), so a chip and the `+` list's row
+  // turn red on the same day on both clients.
+  const facts: TaskMentionShown["facts"] = taskMentionFacts(mention, now);
   const reminded = remindedTimesLabel(mention.reminder_count);
   if (reminded) facts.push({ text: reminded, overdue: false });
   return { title: mention.title, facts, muted: false, done, opens: true };

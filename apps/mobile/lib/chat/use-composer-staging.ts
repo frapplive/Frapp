@@ -87,10 +87,11 @@ interface EditState extends StagedTarget {
    */
   original: string;
   /**
-   * The task mentions the message held, shown as labels (#6509): each writes
-   * its own token back on save, ahead of any `+` pick made since, so an
-   * unchanged "+Clean kitchen" keeps the copy it named, not a draft's pick of
-   * another copy with that title.
+   * The edit's own task picks (#6509), apart from the draft's: first the
+   * mentions the message held, shown as labels, each writing its own token
+   * back on save, then any `+` pick made in the edit. Kept apart so a save
+   * never takes a pick from the draft, and a draft's pick of another copy
+   * with the same title never lands in the edit.
    */
   taskPicks: readonly TaskMentionPick[];
   /** Why the last save of this edit didn't land, or `null`. */
@@ -126,6 +127,30 @@ export function wholeLabelCount(text: string, label: string): number {
     from = text.indexOf(label, from + 1);
   }
   return count;
+}
+
+/**
+ * `picks` with `pick` added. A label the text held whole before this pick
+ * keeps its picks; ones past that count are left over from labels deleted
+ * since (picked, erased, picked again as another task), and the newest of
+ * them stand.
+ */
+function withNewTaskPick(
+  picks: readonly TaskMentionPick[],
+  text: string,
+  pick: TaskMentionPick,
+): TaskMentionPick[] {
+  let keep = wholeLabelCount(text, pick.label);
+  const kept: TaskMentionPick[] = [];
+  for (let i = picks.length - 1; i >= 0; i--) {
+    const earlier = picks[i]!;
+    if (earlier.label === pick.label) {
+      if (keep === 0) continue;
+      keep -= 1;
+    }
+    kept.unshift(earlier);
+  }
+  return [...kept, pick];
 }
 
 /** Applies `change` to a channel's open edit, if it is still that message's. */
@@ -342,11 +367,6 @@ export function useComposerStaging({
     (text: string) => withTaskPicksApplied(text, taskPicksRef.current),
     [],
   );
-  const editBodyFor = useCallback(
-    (text: string, seeded: readonly TaskMentionPick[]) =>
-      withTaskPicksApplied(text, [...seeded, ...taskPicksRef.current]),
-    [],
-  );
   const dropSentTaskPicks = useCallback(
     (sent: string) => {
       setTaskPicks(
@@ -370,25 +390,21 @@ export function useComposerStaging({
     setEdits((current) => withoutKey(current, editing.channelId));
   }
 
-  const shownText = activeEdit ? activeEdit.value : draft;
   const addTaskPick = useCallback(
     (pick: TaskMentionPick) => {
-      // A label the text held whole before this pick keeps its picks; ones
-      // past that count are left over from labels deleted since (picked,
-      // erased, picked again as another task), and the newest of them stand.
-      let keep = wholeLabelCount(shownText, pick.label);
-      const kept: TaskMentionPick[] = [];
-      for (let i = taskPicksRef.current.length - 1; i >= 0; i--) {
-        const earlier = taskPicksRef.current[i]!;
-        if (earlier.label === pick.label) {
-          if (keep === 0) continue;
-          keep -= 1;
-        }
-        kept.unshift(earlier);
+      if (activeEdit) {
+        const { channelId: channel, messageId } = activeEdit;
+        setEdits((current) =>
+          updateEdit(current, channel, messageId, (open) => ({
+            ...open,
+            taskPicks: withNewTaskPick(open.taskPicks, open.value, pick),
+          })),
+        );
+        return;
       }
-      setTaskPicks([...kept, pick]);
+      setTaskPicks(withNewTaskPick(taskPicksRef.current, draft, pick));
     },
-    [setTaskPicks, shownText],
+    [activeEdit, draft, setTaskPicks],
   );
 
   const cancelReply = useCallback(() => {
@@ -500,7 +516,7 @@ export function useComposerStaging({
         cancelEdit();
         return;
       }
-      const content = editBodyFor(typed, activeEdit.taskPicks);
+      const content = withTaskPicksApplied(typed, activeEdit.taskPicks);
       setEdits((current) =>
         updateEdit(current, channel, messageId, (open) => ({
           ...open,
@@ -511,7 +527,6 @@ export function useComposerStaging({
       setSavingIds(new Set(savingRef.current));
       void edit(messageId, content, picksFor(content))
         .then(() => {
-          dropSentTaskPicks(typed);
           onSent?.(content);
           // Only the edit this save was for: the member may have cancelled it
           // and opened another while the request was out.
@@ -597,24 +612,18 @@ export function useComposerStaging({
     sendInFlight,
     picksFor,
     bodyFor,
-    editBodyFor,
     dropSentTaskPicks,
   ]);
 
-  // An open edit's own labels count as picks too, so typing on after one
-  // never reopens the `+` list.
-  const seededTaskPicks = activeEdit?.taskPicks;
+  // While an edit is open its own picks are the ones its text can hold, so
+  // typing on after one never reopens the `+` list.
+  const editTaskPicks = activeEdit?.taskPicks;
   const shownTaskPickLabels = useMemo(
     () =>
-      seededTaskPicks?.length
-        ? [
-            ...new Set([
-              ...seededTaskPicks.map((pick) => pick.label),
-              ...taskPickLabels,
-            ]),
-          ]
+      editTaskPicks
+        ? [...new Set(editTaskPicks.map((pick) => pick.label))]
         : taskPickLabels,
-    [seededTaskPicks, taskPickLabels],
+    [editTaskPicks, taskPickLabels],
   );
 
   // An edit emptied of the text it had can't be saved, and the composer greys

@@ -308,9 +308,10 @@ export function MentionPicker({
   );
 }
 
-const MENTION_AVATAR_SIZE = 24;
-/** A row's glyph inside its 24pt tile: a role's, Frapp's crest, a task's. */
-export const MENTION_ROLE_GLYPH_SIZE = 14;
+/** The leading slot of a row, the `@` list's avatar and the `+` list's mark. */
+export const MENTION_AVATAR_SIZE = 24;
+/** A row's glyph inside its 24pt tile: a role's, or Frapp's crest. */
+const MENTION_ROLE_GLYPH_SIZE = 14;
 const MENTION_ROWS_SHOWN = 4;
 
 /**

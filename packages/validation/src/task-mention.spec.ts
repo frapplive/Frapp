@@ -234,11 +234,15 @@ describe("taskTokensAsLabels (#6509)", () => {
     expect(withTaskPicksApplied(shown.text, shown.picks)).toBe(body);
   });
 
-  it("keeps two copies of one title apart, in order", () => {
+  it("labels only the first of two copies of one title", () => {
     const body = `${taskMentionToken(A)} and ${taskMentionToken(B)}`;
     const shown = taskTokensAsLabels(body, () => "+Clean kitchen");
-    expect(shown.text).toBe("+Clean kitchen and +Clean kitchen");
+    expect(shown.text).toBe(`+Clean kitchen and ${taskMentionToken(B)}`);
     expect(withTaskPicksApplied(shown.text, shown.picks)).toBe(body);
+    // Deleting the label leaves B's token as B's, never A's.
+    expect(
+      withTaskPicksApplied(`and ${taskMentionToken(B)}`, shown.picks),
+    ).toBe(`and ${taskMentionToken(B)}`);
   });
 
   it("leaves a token no chip draws, or whose label can't come back, as written", () => {

@@ -912,6 +912,48 @@ describe("useComposerStaging — editing a message that mentions a task (#6509)"
     );
   });
 
+  it("leaves the draft's pick of the same title for the draft's send", async () => {
+    const { result, input } = setup({
+      taskLabelFor,
+      draft: "remind +Clean kitchen",
+      byId: withBody(`do ${taskMentionToken(TASK)}`),
+    });
+    act(() =>
+      result.current.addTaskPick({ task_id: OTHER, label: "+Clean kitchen" }),
+    );
+    act(() => result.current.startEdit("m2"));
+    act(() => result.current.onChangeText("do +Clean kitchen now"));
+    act(() => result.current.submit());
+    await act(async () => {});
+    expect(input.edit).toHaveBeenCalled();
+    expect(result.current.bodyFor("remind +Clean kitchen")).toBe(
+      `remind ${taskMentionToken(OTHER)}`,
+    );
+  });
+
+  it("saves a task picked in the edit, not a draft's pick of the same title", () => {
+    const THIRD = "0f8fad5b-d9cb-469f-a165-70867728950e";
+    const { result, input } = setup({
+      taskLabelFor,
+      draft: "+Clean kitchen",
+      byId: withBody("tidy up"),
+    });
+    act(() =>
+      result.current.addTaskPick({ task_id: OTHER, label: "+Clean kitchen" }),
+    );
+    act(() => result.current.startEdit("m2"));
+    act(() => result.current.onChangeText("tidy up +Clean kitchen"));
+    act(() =>
+      result.current.addTaskPick({ task_id: THIRD, label: "+Clean kitchen" }),
+    );
+    act(() => result.current.submit());
+    expect(input.edit).toHaveBeenCalledWith(
+      "m2",
+      `tidy up ${taskMentionToken(THIRD)}`,
+      [],
+    );
+  });
+
   it("closes an unchanged edit without a save", () => {
     const { result, input } = setup({
       taskLabelFor,

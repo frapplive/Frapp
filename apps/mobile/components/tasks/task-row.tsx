@@ -498,6 +498,36 @@ export function TaskListSkeleton() {
   );
 }
 
+/**
+ * The task checkbox's look at `size`: an empty box while open, a muted one
+ * once started, the raised fill once done (the check is drawn inside). The
+ * row draws it at 24pt; the chat `+` list draws it small (#6509), so the two
+ * can't drift.
+ */
+export function taskCheckboxStyles(tokens: SignetTokens, size: number) {
+  return {
+    checkbox: {
+      width: size,
+      height: size,
+      borderRadius: tokens.radius.chip,
+      borderWidth: 1.5,
+      // Canvas draws `rgba(255,255,255,.25)`. `tint` on the foreground role is
+      // the sanctioned path for a low-opacity neutral; foreground is warm rather
+      // than pure white, so this reads a touch warmer than the drawing by design.
+      borderColor: tint(tokens.color.text.foreground, 0.25),
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    checkboxStarted: {
+      borderColor: tokens.color.text.mutedForeground,
+    },
+    checkboxDone: {
+      borderColor: tokens.color.border.input,
+      backgroundColor: pageSurfaces(tokens).raised,
+    },
+  } as const;
+}
+
 function createStyles(tokens: SignetTokens) {
   const surfaces = pageSurfaces(tokens);
   return StyleSheet.create({
@@ -547,25 +577,7 @@ function createStyles(tokens: SignetTokens) {
     rowPending: {
       opacity: 0.8,
     },
-    checkbox: {
-      width: tokens.spacing.xl,
-      height: tokens.spacing.xl,
-      borderRadius: tokens.radius.chip,
-      borderWidth: 1.5,
-      // Canvas draws `rgba(255,255,255,.25)`. `tint` on the foreground role is
-      // the sanctioned path for a low-opacity neutral; foreground is warm rather
-      // than pure white, so this reads a touch warmer than the drawing by design.
-      borderColor: tint(tokens.color.text.foreground, 0.25),
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    checkboxStarted: {
-      borderColor: tokens.color.text.mutedForeground,
-    },
-    checkboxDone: {
-      borderColor: tokens.color.border.input,
-      backgroundColor: surfaces.raised,
-    },
+    ...taskCheckboxStyles(tokens, tokens.spacing.xl),
     body: {
       flex: 1,
       gap: 2,

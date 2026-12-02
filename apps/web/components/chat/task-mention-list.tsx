@@ -4,7 +4,7 @@ import { forwardRef } from "react";
 import { Check } from "lucide-react";
 import { TASK_MENTION_NO_MATCH } from "@repo/validation";
 import {
-  taskMentionOptionFacts,
+  taskMentionFacts,
   useTaskMentionOptions,
   type TaskMentionOption,
 } from "@repo/hooks";
@@ -35,7 +35,7 @@ export interface TaskMentionListProps {
  * task): the `@` list's shape (`mention-list.tsx`), one row per task the
  * member can see, open ones first (`useTaskMentionOptions`, shared with the
  * phone). Each row is the task row's state mark, the title, and the quiet
- * facts the phone's row reads too (`taskMentionOptionFacts`): who has it,
+ * facts the phone's row reads too (`taskMentionFacts`): who has it,
  * which tells two copies of a group task apart, then its due or "Done".
  *
  * Unlike the `@` list it reads its own rows, from a hook: the tasks are a
@@ -103,7 +103,7 @@ function TaskOptionRow({
   onHover: () => void;
   onPick: () => void;
 }) {
-  const facts = taskMentionOptionFacts(option, new Date());
+  const facts = taskMentionFacts(option, new Date());
   return (
     <button
       type="button"
