@@ -235,7 +235,7 @@ export function Controls({
           <Face name="Cole Hartman" tint={tintOf(1)} />
           <Face name="Jordan Ellis" tint={tintOf(2)} size="medium" />
           <Face name="Devin Okafor" tint={tintOf(4)} size="large" />
-          <Face name="Northfield" tint={tintOf(0)} size="large" />
+          <Face name="Marcus Hale" tint={tintOf(0)} size="large" />
           <Face name="Devin Okafor" tint={tintOf(4)} size="large" away />
         </Line>
         <Note>A thing is a rounded square; no name draws the bare shape</Note>

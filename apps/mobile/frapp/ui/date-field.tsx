@@ -10,6 +10,7 @@ import {
   localIsoDate,
   parseBareDateLocalNoon,
 } from "@repo/formatting";
+import { selectionHaptic } from "@/lib/haptics";
 import { size, space } from "../theme";
 import { PickerPill, type PickerSize } from "./picker";
 import { useAccent } from "./provider";
@@ -52,9 +53,9 @@ type DateFieldProps = {
  * A date is picked, never typed (P7.6). The pill reads the day written out
  * ("Saturday, December 12", with the year only when it is not this one),
  * the same words as web's, and opens the phone's own calendar: in a sheet
- * on an iPhone, as the system's dialog on Android. Web draws its own month
- * under the pill; a phone's own date picker is the one a thumb already
- * knows.
+ * on an iPhone, where each day tapped is the value at once and Done closes
+ * it, and as the system's dialog on Android. Web draws its own month under
+ * the pill; a phone's own date picker is the one a thumb already knows.
  *
  * A day is an ISO day (`YYYY-MM-DD`) in the person's own time zone.
  */
@@ -77,7 +78,9 @@ export function DateField({
   const maximumDate = (max ? parseBareDateLocalNoon(max) : null) ?? undefined;
   const pick = (picked: Date) => {
     const day = localIsoDate(picked);
-    if (day !== value) onChange(day);
+    if (day === value) return;
+    selectionHaptic();
+    onChange(day);
   };
   return (
     <>
@@ -113,11 +116,10 @@ export function DateField({
             accentColor={accent.text}
             minimumDate={minimumDate}
             maximumDate={maximumDate}
-            onValueChange={(_event, picked) => {
-              // A day is one tap, so picking is the commit.
-              setOpen(false);
-              pick(picked);
-            }}
+            // Each day tapped is the value at once, and Done closes: the
+            // calendar also reports a change when only its month or year
+            // is turned, so a change can't be what closes the sheet.
+            onValueChange={(_event, picked) => pick(picked)}
           />
         </View>
       </Sheet>
@@ -177,7 +179,12 @@ export function TimeField({
             DateTimePickerAndroid.open({
               value: at,
               mode: "time",
-              onValueChange: (_event, picked) => pick(picked),
+              onValueChange: (_event, picked) => {
+                // The dialog's OK is the commit, and is felt. The wheels
+                // on an iPhone tick by themselves.
+                if (localClock(picked) !== value) selectionHaptic();
+                pick(picked);
+              },
             });
           } else {
             setOpen(true);

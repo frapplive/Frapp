@@ -72,11 +72,15 @@ export function Toaster() {
     }, TOAST_MILLISECONDS);
     return () => clearTimeout(timer);
   }, [shown]);
+  // A toast is about the screen it was shown on: when the new Frapp goes
+  // away it goes too, and never comes back with a stale Undo.
+  useEffect(() => () => publish(null), []);
   if (!shown) return null;
   return (
-    <Layer passive>
+    // A layer of its own per toast, so a new one draws over whatever opened
+    // since the last (a dialog, a sheet).
+    <Layer passive key={shown.id}>
       <Animated.View
-        key={shown.id}
         entering={FadeIn.duration(motion.standard.duration)}
         exiting={FadeOut.duration(motion.standard.duration)}
         style={[styles.toast, { bottom }]}

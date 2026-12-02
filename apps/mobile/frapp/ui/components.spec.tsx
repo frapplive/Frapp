@@ -1,6 +1,6 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { AccessibilityInfo, Platform, Text } from "react-native";
+import { AccessibilityInfo, Keyboard, Platform, Text } from "react-native";
 import * as Haptics from "expo-haptics";
 import { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
 
@@ -25,18 +25,22 @@ import {
   UNSAVED_CHANGES_WORDS,
 } from "@repo/validation";
 import { accent, color, faceTint } from "@/frapp/theme";
-import { NewButton } from "@/frapp/ui/button";
+import { Button, IconButton, NewButton } from "@/frapp/ui/button";
 import { Chip } from "@/frapp/ui/chip";
 import { DateField, formatTimeLabel, TimeField } from "@/frapp/ui/date-field";
+import { Dialog } from "@/frapp/ui/dialog";
 import { Face } from "@/frapp/ui/face";
 import { Field, SearchField, TextField } from "@/frapp/ui/field";
 import { FilterButton } from "@/frapp/ui/filter-button";
+import { Header } from "@/frapp/ui/header";
 import { wordPosition } from "@/frapp/ui/hover-word";
+import { LongPress, MoreMenu } from "@/frapp/ui/menu";
 import { matchingOptions, Picker, PICKER_SEARCH_PAST } from "@/frapp/ui/picker";
 import { FrappUi } from "@/frapp/ui/provider";
 import { Group, Row } from "@/frapp/ui/row";
 import { LinkButton, SectionHeader } from "@/frapp/ui/section-header";
 import { Choice, Tabs, ViewSwitch } from "@/frapp/ui/segments";
+import { Sheet } from "@/frapp/ui/sheet";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "@/frapp/ui/states";
 import { StatusSymbol } from "@/frapp/ui/status-symbol";
 import { dismissToast, toast, Toaster } from "@/frapp/ui/toast";
@@ -92,6 +96,7 @@ const inkOf = (words: string) =>
 
 beforeEach(() => {
   vi.mocked(Haptics.impactAsync).mockClear();
+  vi.mocked(Haptics.selectionAsync).mockClear();
   vi.mocked(AccessibilityInfo.announceForAccessibility).mockClear();
   dismissToast();
 });
@@ -281,6 +286,82 @@ describe("a row", () => {
     expect(message).toHaveBeenCalledTimes(1);
   });
 
+  it("as a sheet, its menu is headed by the row itself", async () => {
+    await draw(
+      <Row
+        title="How to Order Letters"
+        meta="PDF"
+        menuAs="sheet"
+        menu={[{ label: "Copy link", icon: "link", onSelect: vi.fn() }]}
+      />,
+    );
+    act(() =>
+      pressable("How to Order Letters, PDF").props.onLongPress({
+        nativeEvent: { pageX: 10, pageY: 10 },
+      }),
+    );
+    // Drawn twice: the row, and the same row heading its sheet.
+    expect(
+      texts().filter((each) => each === "How to Order Letters"),
+    ).toHaveLength(2);
+    expect(
+      tree!.root.findAllByProps({ accessibilityRole: "menu" }),
+    ).toHaveLength(1);
+    expect(pressable("Copy link").props.accessibilityRole).toBe("menuitem");
+  });
+
+  it("offers its menu to a screen reader by place, so two rows that read the same stay apart", async () => {
+    const first = vi.fn();
+    const second = vi.fn();
+    await draw(
+      <Row
+        title="Maya Kim"
+        menu={[
+          { label: "Remove", icon: "delete", onSelect: first },
+          { label: "Remove", icon: "delete", onSelect: second },
+        ]}
+      />,
+    );
+    const row = pressable("Maya Kim");
+    expect(row.props.accessibilityActions).toEqual([
+      { name: "0", label: "Remove" },
+      { name: "1", label: "Remove" },
+    ]);
+    act(() =>
+      row.props.onAccessibilityAction({ nativeEvent: { actionName: "1" } }),
+    );
+    expect(first).not.toHaveBeenCalled();
+    expect(second).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps a row's open menu with its item when the list reorders", async () => {
+    const people = ["Maya Kim", "Cole Hartman", "Jordan Ellis"];
+    const list = (names: string[]) => (
+      <Group>
+        {names.map((name) => (
+          <Row
+            key={name}
+            title={name}
+            menu={[
+              { label: `Message ${name}`, icon: "message", onSelect: vi.fn() },
+            ]}
+          />
+        ))}
+      </Group>
+    );
+    await draw(list(people));
+    act(() =>
+      pressable("Jordan Ellis").props.onLongPress({
+        nativeEvent: { pageX: 10, pageY: 10 },
+      }),
+    );
+    expect(pressables("Message Jordan Ellis")).toHaveLength(1);
+    // Someone new sorts in above: the open menu is still Jordan's.
+    await draw(list(["Ben Carver", ...people]));
+    expect(pressables("Message Jordan Ellis")).toHaveLength(1);
+    expect(pressables("Message Cole Hartman")).toHaveLength(0);
+  });
+
   it("rules its rows apart, with no line before the first", async () => {
     await draw(
       <Group>
@@ -350,9 +431,12 @@ describe("the segment", () => {
     });
     act(() => pressable("Tasks, 3").props.onPress());
     expect(onChange).toHaveBeenCalledWith("tasks");
+    // A choice made is felt, once.
+    expect(Haptics.selectionAsync).toHaveBeenCalledTimes(1);
     // Pressing the view you are on changes nothing.
     act(() => pressable("Month").props.onPress());
     expect(onChange).toHaveBeenCalledTimes(1);
+    expect(Haptics.selectionAsync).toHaveBeenCalledTimes(1);
   });
 
   it("draws no switch for a page with one view", async () => {
@@ -470,6 +554,7 @@ describe("a picker", () => {
     });
     act(() => pressable("Most points").props.onPress());
     expect(onChange).toHaveBeenCalledWith("points");
+    expect(Haptics.selectionAsync).toHaveBeenCalledTimes(1);
     expect(texts()).not.toContain("Sort by");
   });
 
@@ -529,6 +614,18 @@ describe("a picker", () => {
 
     expect(matchingOptions(sorts, "  POINTS ")).toEqual([sorts[2]]);
     expect(matchingOptions(sorts.slice(0, 2), "")).toHaveLength(2);
+  });
+
+  it("matches the way every other picker does: by the start of each word, accents ignored", () => {
+    const options = [
+      { value: "vp", label: "Vice President" },
+      { value: "jose", label: "José Ramírez", detail: "Recruitment Chair" },
+    ] as const;
+    expect(matchingOptions(options, "vi pre")).toEqual([options[0]]);
+    expect(matchingOptions(options, "jose")).toEqual([options[1]]);
+    expect(matchingOptions(options, "rec ch")).toEqual([options[1]]);
+    // The middle of a word is not a match.
+    expect(matchingOptions(options, "resident")).toEqual([]);
   });
 });
 
@@ -596,7 +693,7 @@ describe("a date and a time", () => {
     expect(formatTimeLabel(null)).toBe("");
   });
 
-  it("on an iPhone the calendar opens in a sheet, and a day is the commit", async () => {
+  it("on an iPhone the calendar opens in a sheet: a day tapped is the value, and Done closes", async () => {
     const onChange = vi.fn();
     await draw(
       <DateField
@@ -609,10 +706,15 @@ describe("a date and a time", () => {
     );
     expect(tree!.root.findAllByType("DateTimePicker" as never)).toEqual([]);
     act(() => pressable("Due, Add a date").props.onPress());
-    const picker = tree!.root.findByType("DateTimePicker" as never);
-    expect(picker.props).toMatchObject({ mode: "date", display: "inline" });
-    act(() => picker.props.onValueChange({}, new Date(2026, 11, 24, 12)));
+    const picker = () => tree!.root.findByType("DateTimePicker" as never);
+    expect(picker().props).toMatchObject({ mode: "date", display: "inline" });
+    act(() => picker().props.onValueChange({}, new Date(2026, 11, 24, 12)));
     expect(onChange).toHaveBeenCalledWith("2026-12-24");
+    expect(Haptics.selectionAsync).toHaveBeenCalledTimes(1);
+    // The calendar reports a change when only its month is turned, too, so
+    // a change never closes the sheet: Done does.
+    expect(tree!.root.findAllByType("DateTimePicker" as never)).toHaveLength(1);
+    act(() => pressable(PHONE_WORDS.done).props.onPress());
     expect(tree!.root.findAllByType("DateTimePicker" as never)).toEqual([]);
   });
 
@@ -628,6 +730,7 @@ describe("a date and a time", () => {
     expect(asked.mode).toBe("time");
     act(() => asked.onValueChange!({} as never, new Date(2023, 0, 1, 7, 5)));
     expect(onChange).toHaveBeenCalledWith("07:05");
+    expect(Haptics.selectionAsync).toHaveBeenCalledTimes(1);
     expect(tree!.root.findAllByType("DateTimePicker" as never)).toEqual([]);
   });
 });
@@ -754,6 +857,239 @@ describe("a toast", () => {
       vi.advanceTimersByTime(200);
     });
     expect(texts()).toEqual(["The screen"]);
+  });
+});
+
+describe("where a toast lives", () => {
+  it("goes when the new Frapp goes, and never comes back with a stale Undo", async () => {
+    const undo = vi.fn();
+    await draw(<Toaster />);
+    act(() =>
+      toast({ line: "Deleted", action: { label: "Undo", onAction: undo } }),
+    );
+    expect(texts()).toContain("Deleted");
+    act(() => tree!.unmount());
+    tree = undefined;
+    await draw(<Toaster />);
+    expect(texts()).toEqual([]);
+  });
+
+  it("a new toast draws over a dialog that opened since the last one", async () => {
+    const screen = (asking: boolean) => (
+      <>
+        <Toaster />
+        <Dialog
+          open={asking}
+          title="Remove Cole Hartman?"
+          actions={<Button label="Keep him" onPress={vi.fn()} />}
+          onClose={vi.fn()}
+        />
+      </>
+    );
+    await draw(screen(false));
+    act(() => toast({ line: "Deleted" }));
+    await draw(screen(true));
+    act(() => toast({ line: "Moved to Minutes" }));
+    const layers = tree!.root.findAll(
+      (node) =>
+        typeof node.type === "string" &&
+        (node.props.testID === "layer" ||
+          node.props.testID === "passive-layer"),
+    );
+    // The dialog, then the new toast above it, reachable by a screen reader.
+    expect(layers.map((layer) => layer.props.testID)).toEqual([
+      "layer",
+      "passive-layer",
+    ]);
+    expect(layers[1]!.props.accessibilityElementsHidden).toBe(false);
+  });
+});
+
+describe("a press that commits or answers", () => {
+  it("the danger button's confirming press is a commit, and is felt", async () => {
+    const onPress = vi.fn();
+    await draw(<Button variant="danger" label="Remove" onPress={onPress} />);
+    act(() => pressable("Remove").props.onPress());
+    expect(onPress).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(Haptics.impactAsync).mock.calls).toEqual([
+      [Haptics.ImpactFeedbackStyle.Light],
+    ]);
+  });
+
+  it("every quiet variant answers a press, the one in the chapter's colour too", async () => {
+    await draw(
+      <>
+        <Button label="More time" onPress={vi.fn()} />
+        <Button variant="quietOn" label="Following" onPress={vi.fn()} />
+        <Button variant="quietDanger" label="Discard" onPress={vi.fn()} />
+      </>,
+    );
+    for (const label of ["More time", "Following", "Discard"]) {
+      const rest = drawnStyle(pressable(label)).backgroundColor;
+      const held = drawnStyle(pressable(label), true).backgroundColor;
+      expect(held, label).toBe(color.fillActive);
+      expect(rest, label).not.toBe(color.fillActive);
+    }
+    expect(drawnStyle(pressable("Following"), true).borderColor).toBe(
+      accent.border,
+    );
+  });
+});
+
+describe("the header", () => {
+  const order = () =>
+    tree!.root
+      .findAll(
+        (node) =>
+          (node.type as unknown) === "Pressable" &&
+          node.props.accessibilityRole === "button",
+      )
+      .map((node) => node.props.accessibilityLabel);
+
+  it("draws its controls in web's order: back, then search, filter, More, the action", async () => {
+    await draw(
+      <Header
+        title="Calendar"
+        lead="back"
+        backTo="Chat"
+        onLead={vi.fn()}
+        // Handed over out of order on purpose: the header owns the order.
+        action={
+          <Button variant="main" size="small" label="Save" onPress={vi.fn()} />
+        }
+        more={[{ label: "Subscribe", icon: "link", onSelect: vi.fn() }]}
+        filter={<FilterButton>{null}</FilterButton>}
+        search={<IconButton symbol="search" label="Search" onPress={vi.fn()} />}
+      />,
+    );
+    expect(order()).toEqual([
+      "Back to Chat",
+      "Search",
+      "Filter",
+      "More for Calendar",
+      "Save",
+    ]);
+  });
+
+  it("names its close and its More for the page, or for the thing when it draws no title", async () => {
+    const onLead = vi.fn();
+    await draw(<Header title="Edit profile" lead="close" onLead={onLead} />);
+    act(() => pressable("Close Edit profile").props.onPress());
+    expect(onLead).toHaveBeenCalledTimes(1);
+    await draw(
+      <Header
+        thing="this event"
+        lead="back"
+        onLead={vi.fn()}
+        more={[{ label: "Copy link", icon: "link", onSelect: vi.fn() }]}
+      />,
+    );
+    expect(order()).toEqual(["Back", "More for this event"]);
+    // No title is drawn for a record's page: its content carries it.
+    expect(texts()).toEqual([]);
+  });
+
+  it("draws no More for an empty menu, and nothing trailing on a bare header", async () => {
+    await draw(
+      <Header title="Notifications" lead="back" onLead={vi.fn()} more={[]} />,
+    );
+    expect(order()).toEqual(["Back"]);
+  });
+});
+
+describe("a menu's size and place", () => {
+  it("grows to its longest row, and is pulled back inside the screen by the width it measured", async () => {
+    await draw(
+      <MoreMenu
+        label="More for this file"
+        entries={[
+          { label: "Pin for the chapter", icon: "pin", onSelect: vi.fn() },
+        ]}
+      />,
+    );
+    // Pressed near the right edge of the suite's window (402 wide).
+    act(() =>
+      pressable("More for this file").props.onPress({
+        nativeEvent: { pageX: 380, pageY: 200 },
+      }),
+    );
+    const menu = () =>
+      tree!.root.find(
+        (node) =>
+          typeof node.type === "string" &&
+          node.props.accessibilityRole === "menu",
+      );
+    const style = flat(menu().props.style);
+    expect(style.minWidth).toBe(236);
+    expect(style.width).toBeUndefined();
+    expect(style.maxWidth).toBe(402 - 14 - 14);
+    act(() =>
+      menu().props.onLayout({
+        nativeEvent: { layout: { width: 300, height: 60 } },
+      }),
+    );
+    expect(flat(menu().props.style)).toMatchObject({
+      left: 402 - 14 - 300,
+      top: 200,
+    });
+  });
+
+  it("a long press offers the same entries to a screen reader, and skips what can't be done now", async () => {
+    const copy = vi.fn();
+    await draw(
+      <LongPress
+        label="A message"
+        entries={[
+          {
+            label: "Forward",
+            icon: "forward",
+            disabled: true,
+            onSelect: vi.fn(),
+          },
+          { label: "Copy text", icon: "copy", onSelect: copy },
+        ]}
+      >
+        <Text>A message</Text>
+      </LongPress>,
+    );
+    const thing = pressable("A message");
+    expect(thing.props.accessibilityActions).toEqual([
+      { name: "0", label: "Copy text" },
+    ]);
+    act(() =>
+      thing.props.onAccessibilityAction({ nativeEvent: { actionName: "0" } }),
+    );
+    expect(copy).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("a sheet over the keyboard", () => {
+  it("rests on the keyboard: the home indicator's room is not counted twice", async () => {
+    const listeners = new Map<string, () => void>();
+    vi.mocked(Keyboard.addListener).mockImplementation(((
+      name: string,
+      heard: () => void,
+    ) => {
+      listeners.set(name, heard);
+      return { remove: vi.fn() };
+    }) as never);
+    await draw(
+      <Sheet open onClose={vi.fn()} title="Role">
+        <Text>The list</Text>
+      </Sheet>,
+    );
+    const sheet = () =>
+      tree!.root.find(
+        (node) =>
+          typeof node.type === "string" &&
+          node.props.accessibilityViewIsModal === true,
+      );
+    const resting = flat(sheet().props.style).paddingBottom as number;
+    act(() => listeners.get("keyboardDidShow")!());
+    const typing = flat(sheet().props.style).paddingBottom as number;
+    expect(typing).toBeLessThan(resting);
+    act(() => listeners.get("keyboardDidHide")!());
+    expect(flat(sheet().props.style).paddingBottom).toBe(resting);
   });
 });
 

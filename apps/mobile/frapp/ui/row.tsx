@@ -1,8 +1,13 @@
-import { Children, Fragment, type ReactNode, useState } from "react";
+import {
+  Children,
+  Fragment,
+  isValidElement,
+  type ReactNode,
+  useState,
+} from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { pressHaptic } from "@/lib/haptics";
 import { color, radius, size, space, text } from "../theme";
-import { Menu, type MenuEntry, menuOrder, useMenu } from "./menu";
+import { type MenuEntry, useThingMenu } from "./menu";
 
 /**
  * A group: rows on one edged surface, ruled apart by a line. A list is rows
@@ -15,7 +20,9 @@ export function Group({ children }: { children: ReactNode }) {
   return (
     <View style={styles.group} accessibilityRole="list">
       {rows.map((row, index) => (
-        <Fragment key={index}>
+        // The row's own key, so what a row holds (an open menu) stays with
+        // its item when the list reorders.
+        <Fragment key={isValidElement(row) && row.key ? row.key : index}>
           {index > 0 ? <View style={styles.rule} /> : null}
           {row}
         </Fragment>
@@ -53,6 +60,12 @@ type RowProps = {
   current?: boolean;
   /** The thing's menu: a long press opens it, the same rows as its More button (P7.4). */
   menu?: readonly MenuEntry[];
+  /**
+   * `sheet` opens the menu as a sheet headed by this row, which stays in
+   * view: a file, a message (R4Phones2). `menu` is the short menu at the
+   * finger.
+   */
+  menuAs?: "menu" | "sheet";
   /** What a screen reader hears, when the title and the meta line aren't it. */
   label?: string;
 };
@@ -73,29 +86,11 @@ export function Row({
   onOpen,
   current = false,
   menu,
+  menuAs = "menu",
   label,
 }: RowProps) {
   const [pressed, setPressed] = useState(false);
-  const menuState = useMenu();
-  const actions = menu
-    ? menuOrder(menu).filter(
-        (entry): entry is Exclude<MenuEntry, "separator"> =>
-          entry !== "separator" && !entry.disabled,
-      )
-    : [];
-  const hasMenu = actions.length > 0;
-  const pressable = Boolean(onOpen) || hasMenu;
-  const press = {
-    onPress: onOpen,
-    onPressIn: () => setPressed(true),
-    onPressOut: () => setPressed(false),
-    onLongPress: hasMenu
-      ? (event: Parameters<typeof menuState.openAt>[0]) => {
-          pressHaptic();
-          menuState.openAt(event);
-        }
-      : undefined,
-  };
+  const named = label ?? (meta ? `${title}, ${meta}` : title);
   const words = (
     <>
       {lead ? <View style={styles.lead}>{lead}</View> : null}
@@ -118,6 +113,18 @@ export function Row({
       </View>
     </>
   );
+  const thing = useThingMenu(menu, {
+    label: named,
+    head:
+      menuAs === "sheet" ? <View style={styles.head}>{words}</View> : undefined,
+  });
+  const pressable = Boolean(onOpen) || thing.has;
+  const press = {
+    onPress: onOpen,
+    onPressIn: () => setPressed(true),
+    onPressOut: () => setPressed(false),
+    onLongPress: thing.onLongPress,
+  };
   return (
     <View
       style={[
@@ -131,28 +138,16 @@ export function Row({
       {pressable ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={label ?? (meta ? `${title}, ${meta}` : title)}
+          accessibilityLabel={named}
           accessibilityState={{ selected: current || undefined }}
-          accessibilityActions={actions.map((entry) => ({
-            name: entry.label,
-            label: entry.label,
-          }))}
-          onAccessibilityAction={(event) =>
-            actions
-              .find((entry) => entry.label === event.nativeEvent.actionName)
-              ?.onSelect()
-          }
+          {...thing.actions}
           style={styles.main}
           {...press}
         >
           {words}
         </Pressable>
       ) : (
-        <View
-          accessible
-          accessibilityLabel={label ?? (meta ? `${title}, ${meta}` : title)}
-          style={styles.main}
-        >
+        <View accessible accessibilityLabel={named} style={styles.main}>
           {words}
         </View>
       )}
@@ -167,9 +162,7 @@ export function Row({
           <View style={styles.trailing}>{trailing}</View>
         )
       ) : null}
-      {hasMenu && menu ? (
-        <Menu at={menuState.at} entries={menu} onClose={menuState.close} />
-      ) : null}
+      {thing.node}
     </View>
   );
 }
@@ -202,6 +195,7 @@ const styles = StyleSheet.create({
     paddingRight: space[3],
     paddingVertical: space[1.5],
   },
+  head: { flexDirection: "row", alignItems: "center", gap: space[3] },
   lead: { flexShrink: 0, alignItems: "center", justifyContent: "center" },
   words: { flex: 1 },
   title: { ...text("bodyLarge", "semibold"), color: color.text },

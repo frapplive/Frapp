@@ -58,7 +58,8 @@ const FILLED: Record<ButtonVariant, boolean> = {
 
 /**
  * A button, sized to its words, never stretched (principle 12). A press on
- * the main action is a commit, and is felt.
+ * the main action, or on the danger button that confirms, is a commit, and
+ * is felt.
  *
  * Held back (greyed until its requirement is met, or dimmed while its work
  * is in flight) it changes colour, as web's does, never its size or place
@@ -102,7 +103,9 @@ export function Button({
       say(unmet);
       return;
     }
-    if (variant === "main") commitHaptic();
+    // A commit is felt: the main action, and the press that confirms
+    // something destructive.
+    if (variant === "main" || variant === "danger") commitHaptic();
     onPress();
   };
 
@@ -129,11 +132,12 @@ export function Button({
                   (pressed ? styles.mainPressed : styles.main),
                 variant === "danger" &&
                   (pressed ? styles.dangerPressed : styles.danger),
-                !filled && pressed && styles.quietPressed,
                 variant === "quietOn" && {
                   borderColor: accent.border,
                   backgroundColor: accent.subtleBg,
                 },
+                // Last, so a press answers on every quiet variant.
+                !filled && pressed && styles.quietPressed,
               ],
         ]}
       >

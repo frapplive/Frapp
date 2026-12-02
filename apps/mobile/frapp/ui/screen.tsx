@@ -2,6 +2,7 @@ import { type ReactNode, useRef } from "react";
 import { Platform, ScrollView, StyleSheet, View } from "react-native";
 import { BlurTargetView } from "expo-blur";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { KeyboardAvoidingArea } from "@/lib/keyboard";
 import { color, size, space } from "../theme";
 import { ANDROID_GLASS_BLURS, GlassBackdrop } from "./glass";
 import { useFloatingBarRoom } from "./glass-tab-bar";
@@ -52,9 +53,18 @@ export function Screen({
         },
       ]}
       keyboardShouldPersistTaps="handled"
+      // A field under the keyboard scrolls into view (P7.2): the scroll
+      // view insets itself on an iPhone, and the area around it lifts on
+      // Android.
+      automaticallyAdjustKeyboardInsets
     >
       {children}
     </ScrollView>
+  );
+  const lifted = (
+    <KeyboardAvoidingArea style={styles.fill} iosInsetFromScrollView>
+      {content}
+    </KeyboardAvoidingArea>
   );
   const head = header ? (
     <View
@@ -74,10 +84,10 @@ export function Screen({
         {headerFloats ? null : head}
         {blursTarget ? (
           <BlurTargetView ref={target} style={styles.fill}>
-            {content}
+            {lifted}
           </BlurTargetView>
         ) : (
-          content
+          lifted
         )}
         {headerFloats ? head : null}
         {bar}

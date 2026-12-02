@@ -1,5 +1,6 @@
 import { type ReactNode, useMemo, useState } from "react";
 import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
+import { matchesWordStarts } from "@repo/hooks/fuzzy-match";
 import { nothingMatchesLine } from "@repo/validation";
 import { selectionHaptic } from "@/lib/haptics";
 import { color, opacity, radius, size, space, text } from "../theme";
@@ -88,17 +89,21 @@ export type PickerOption<T extends string> = {
 /** Past this many options a picker shows its search line (rulebook § 9). */
 export const PICKER_SEARCH_PAST = 8;
 
-/** The options a search line leaves: those whose label or detail holds what was typed. */
+/**
+ * The options a search line leaves: every word typed starts a word of the
+ * label or the detail, case and accents ignored, the rule every other
+ * picker in both apps matches by (`matchesWordStarts`): "vi pre" finds
+ * "Vice President".
+ */
 export function matchingOptions<T extends string>(
   options: readonly PickerOption<T>[],
   query: string,
 ): readonly PickerOption<T>[] {
-  const typed = query.trim().toLowerCase();
-  if (!typed) return options;
-  return options.filter(
-    (option) =>
-      option.label.toLowerCase().includes(typed) ||
-      (option.detail?.toLowerCase().includes(typed) ?? false),
+  return options.filter((option) =>
+    matchesWordStarts(
+      option.detail ? `${option.label} ${option.detail}` : option.label,
+      query,
+    ),
   );
 }
 

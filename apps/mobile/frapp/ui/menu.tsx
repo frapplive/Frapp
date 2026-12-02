@@ -1,5 +1,6 @@
 import { type ReactNode, useCallback, useMemo, useState } from "react";
 import {
+  type AccessibilityActionEvent,
   type GestureResponderEvent,
   type LayoutChangeEvent,
   Pressable,
@@ -322,6 +323,76 @@ export function MoreMenu({
   );
 }
 
+/**
+ * A thing's menu, wired once for everything that has one (`LongPress`, a
+ * `Row`): the long press that opens it with a tap you can feel, the same
+ * entries as a screen reader's actions, and the menu itself to draw.
+ *
+ * With `head` the menu opens as a sheet headed by the thing, which stays in
+ * view; without it, as the short menu at the finger.
+ */
+export function useThingMenu(
+  entries: readonly MenuEntry[] | undefined,
+  { label, head }: { label: string; head?: ReactNode },
+): {
+  /** Whether there is anything to open. */
+  has: boolean;
+  onLongPress: ((event: GestureResponderEvent) => void) | undefined;
+  /** Spread on the thing's pressable. */
+  actions: {
+    accessibilityActions: { name: string; label: string }[];
+    onAccessibilityAction: (event: AccessibilityActionEvent) => void;
+  };
+  /** Drawn beside the thing. */
+  node: ReactNode;
+} {
+  const menu = useMenu();
+  const { at, openAt, close } = menu;
+  const usable = useMemo(
+    () =>
+      entries
+        ? menuOrder(entries).filter(
+            (entry): entry is MenuAction =>
+              entry !== "separator" && !entry.disabled,
+          )
+        : [],
+    [entries],
+  );
+  // A row that can't be done right now is still shown, greyed, so the menu
+  // opens for it; a screen reader is offered only what can be done.
+  const has = Boolean(entries?.some((entry) => entry !== "separator"));
+  return {
+    has,
+    onLongPress: has
+      ? (event) => {
+          pressHaptic();
+          openAt(event);
+        }
+      : undefined,
+    actions: {
+      // Named by place, not by words: two rows may read the same.
+      accessibilityActions: usable.map((entry, index) => ({
+        name: String(index),
+        label: entry.label,
+      })),
+      onAccessibilityAction: (event) =>
+        usable[Number(event.nativeEvent.actionName)]?.onSelect(),
+    },
+    node:
+      !entries || !has ? null : head ? (
+        <MenuSheet
+          open={at !== null}
+          entries={entries}
+          onClose={close}
+          head={head}
+          label={label}
+        />
+      ) : (
+        <Menu at={at} entries={entries} onClose={close} />
+      ),
+  };
+}
+
 type LongPressProps = {
   /** The same entries the thing's More button opens. */
   entries: readonly MenuEntry[];
@@ -352,44 +423,20 @@ export function LongPress({
   style,
   children,
 }: LongPressProps) {
-  const menu = useMenu();
-  const actions = menuOrder(entries).filter(
-    (entry): entry is MenuAction => entry !== "separator" && !entry.disabled,
-  );
+  const menu = useThingMenu(entries, { label, head });
   return (
     <>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={label}
-        accessibilityActions={actions.map((entry) => ({
-          name: entry.label,
-          label: entry.label,
-        }))}
-        onAccessibilityAction={(event) =>
-          actions
-            .find((entry) => entry.label === event.nativeEvent.actionName)
-            ?.onSelect()
-        }
+        {...menu.actions}
         onPress={onPress}
-        onLongPress={(event) => {
-          pressHaptic();
-          menu.openAt(event);
-        }}
+        onLongPress={menu.onLongPress}
         style={({ pressed }) => [style, pressed && styles.held]}
       >
         {children}
       </Pressable>
-      {head ? (
-        <MenuSheet
-          open={menu.at !== null}
-          entries={entries}
-          onClose={menu.close}
-          head={head}
-          label={label}
-        />
-      ) : (
-        <Menu at={menu.at} entries={entries} onClose={menu.close} />
-      )}
+      {menu.node}
     </>
   );
 }

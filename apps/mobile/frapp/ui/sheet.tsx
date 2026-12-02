@@ -1,5 +1,5 @@
-import type { ReactNode } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { type ReactNode, useEffect, useState } from "react";
+import { Keyboard, Pressable, StyleSheet, Text, View } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, {
   FadeIn,
@@ -53,6 +53,22 @@ type SheetProps = {
 export function Sheet({ open, onClose, title, label, children }: SheetProps) {
   const insets = useSafeAreaInsets();
   const { reduceMotion } = useUi();
+  // Over the keyboard the sheet's foot rests on it: the home indicator's
+  // room is under the keyboard then, and counting it again leaves a dead
+  // band above the keys.
+  const [typing, setTyping] = useState(false);
+  useEffect(() => {
+    const shown = Keyboard.addListener("keyboardDidShow", () =>
+      setTyping(true),
+    );
+    const hidden = Keyboard.addListener("keyboardDidHide", () =>
+      setTyping(false),
+    );
+    return () => {
+      shown.remove();
+      hidden.remove();
+    };
+  }, []);
   const dragged = useSharedValue(0);
   const drag = Gesture.Pan()
     .onChange((event) => {
@@ -91,7 +107,11 @@ export function Sheet({ open, onClose, title, label, children }: SheetProps) {
         <Animated.View
           style={[
             styles.sheet,
-            { paddingBottom: Math.max(insets.bottom, space[6]) },
+            {
+              paddingBottom: typing
+                ? space[2]
+                : Math.max(insets.bottom, space[6]),
+            },
             follow,
           ]}
           // Less motion asked for: the sheet fades in place instead of
