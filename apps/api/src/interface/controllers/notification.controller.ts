@@ -20,6 +20,7 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { NotificationService } from '../../application/services/notification.service';
+import { NotificationActionService } from '../../application/services/notification-action.service';
 import { SupabaseAuthGuard } from '../guards/supabase-auth.guard';
 import { ChapterGuard } from '../guards/chapter.guard';
 import { PermissionsGuard } from '../guards/permissions.guard';
@@ -39,6 +40,7 @@ import {
   ClearNotificationsResultDto,
   MarkNotificationsReadDto,
   MarkNotificationsReadResultDto,
+  NotificationDto,
   UpdateNotificationPreferenceDto,
   UpdateUserSettingsDto,
   UserSettingsDto,
@@ -51,7 +53,10 @@ import { VerifySessionLocally } from '../decorators/session-check.decorator';
 @UseInterceptors(AuthSyncInterceptor)
 @Controller()
 export class NotificationController {
-  constructor(private readonly notificationService: NotificationService) {}
+  constructor(
+    private readonly notificationService: NotificationService,
+    private readonly notificationActions: NotificationActionService,
+  ) {}
 
   @Post('push-tokens')
   @ApiOperation({ summary: 'Register push token' })
@@ -83,13 +88,18 @@ export class NotificationController {
   @TenantKinds('chapter', 'council')
   @RequirePermissions(SystemPermissions.MEMBERS_VIEW)
   @FreeTier()
-  @ApiOperation({ summary: 'List in-app notifications for current user' })
+  @ApiOperation({
+    summary: 'List in-app notifications for current user',
+    description:
+      'Newest first. A row its reader can answer in place carries `action`, with where the ask stands now.',
+  })
+  @ApiOkResponse({ type: [NotificationDto] })
   async listNotifications(
     @CurrentUser('id') userId: string,
     @CurrentChapterId() chapterId: string,
     @Query() query: ListNotificationsQueryDto,
-  ) {
-    return this.notificationService.listNotifications(userId, chapterId, {
+  ): Promise<NotificationDto[]> {
+    return this.notificationActions.list(userId, chapterId, {
       limit: query.limit,
     });
   }

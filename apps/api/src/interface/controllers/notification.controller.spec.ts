@@ -2,6 +2,7 @@ import { AuthSyncInterceptor } from '../interceptors/auth-sync.interceptor';
 import { TestingModule } from '@nestjs/testing';
 import { createUnguardedTestingModule } from '#test/helpers/guard-stubs.factory';
 import { NotificationController } from './notification.controller';
+import { NotificationActionService } from '../../application/services/notification-action.service';
 import { NotificationService } from '../../application/services/notification.service';
 import {
   RegisterPushTokenDto,
@@ -16,7 +17,6 @@ describe('NotificationController', () => {
       NotificationService,
       | 'registerPushToken'
       | 'removePushToken'
-      | 'listNotifications'
       | 'markNotificationRead'
       | 'markNotificationsRead'
       | 'clearNotifications'
@@ -27,11 +27,13 @@ describe('NotificationController', () => {
     >
   >;
 
+  let notificationActions: jest.Mocked<Pick<NotificationActionService, 'list'>>;
+
   beforeEach(async () => {
+    notificationActions = { list: jest.fn() };
     notificationService = {
       registerPushToken: jest.fn(),
       removePushToken: jest.fn(),
-      listNotifications: jest.fn(),
       markNotificationRead: jest.fn(),
       markNotificationsRead: jest.fn(),
       clearNotifications: jest.fn(),
@@ -47,6 +49,10 @@ describe('NotificationController', () => {
         {
           provide: NotificationService,
           useValue: notificationService,
+        },
+        {
+          provide: NotificationActionService,
+          useValue: notificationActions,
         },
       ],
     })
@@ -144,44 +150,46 @@ describe('NotificationController', () => {
   });
 
   describe('listNotifications', () => {
-    it('should call notificationService.listNotifications with an empty query when limit is omitted', async () => {
-      const userId = 'user-1';
-      const chapterId = 'chapter-1';
-      const expectedResult = [{ id: 'notif-1' }];
+    const action = {
+      type: 'service_hours',
+      state: 'waiting',
+      user_id: 'member-1',
+      entry_id: 'entry-1',
+      event_id: null,
+      answered_by: null,
+    };
+    const listed = [
+      { id: 'notif-1', action },
+      { id: 'notif-2', action: null },
+    ];
 
-      notificationService.listNotifications.mockResolvedValue(
-        expectedResult as any,
+    it("answers the caller's rows in their chapter, each with its action", async () => {
+      notificationActions.list.mockResolvedValue(listed as any);
+
+      const result = await controller.listNotifications(
+        'user-1',
+        'chapter-1',
+        {},
       );
 
-      const result = await controller.listNotifications(userId, chapterId, {});
-
-      expect(notificationService.listNotifications).toHaveBeenCalledWith(
-        userId,
-        chapterId,
+      expect(notificationActions.list).toHaveBeenCalledWith(
+        'user-1',
+        'chapter-1',
         { limit: undefined },
       );
-      expect(result).toEqual(expectedResult);
+      expect(result).toEqual(listed);
     });
 
-    it('should call notificationService.listNotifications with limit option when limit is provided', async () => {
-      const userId = 'user-1';
-      const chapterId = 'chapter-1';
-      const expectedResult = [{ id: 'notif-1' }];
+    it('passes the limit through when one is given', async () => {
+      notificationActions.list.mockResolvedValue(listed as any);
 
-      notificationService.listNotifications.mockResolvedValue(
-        expectedResult as any,
-      );
+      await controller.listNotifications('user-1', 'chapter-1', { limit: 10 });
 
-      const result = await controller.listNotifications(userId, chapterId, {
-        limit: 10,
-      });
-
-      expect(notificationService.listNotifications).toHaveBeenCalledWith(
-        userId,
-        chapterId,
+      expect(notificationActions.list).toHaveBeenCalledWith(
+        'user-1',
+        'chapter-1',
         { limit: 10 },
       );
-      expect(result).toEqual(expectedResult);
     });
   });
 

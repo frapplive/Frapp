@@ -82,6 +82,18 @@ describe("notificationLook", () => {
     expect(look).toEqual({ kind: "join", personId: "owen", mentioned: false });
   });
 
+  it("draws logged service hours as service hours, though they open Activity", () => {
+    expect(
+      notificationLook({
+        title: "Luke Anders logged 2 service hours",
+        body: "Campus cleanup · Saturday, November 28",
+        data: {
+          target: { screen: "activity", view: "hours", entryId: "entry-1" },
+        },
+      }),
+    ).toEqual({ kind: "service", personId: null, mentioned: false });
+  });
+
   it("draws a notice no person is behind as its screen's tile", () => {
     const tile = (screen: string) =>
       notificationLook({
@@ -336,7 +348,11 @@ describe("unreadNonChatNotificationCount", () => {
       unreadNonChatNotificationCount([
         { id: "a", read_at: null, data: { target: { screen: "events" } } },
         { id: "b", read_at: null, data: { target: { screen: "chat" } } },
-        { id: "c", read_at: "2026-11-24T10:00:00Z", data: { target: { screen: "tasks" } } },
+        {
+          id: "c",
+          read_at: "2026-11-24T10:00:00Z",
+          data: { target: { screen: "tasks" } },
+        },
         { id: "d", read_at: null, data: null },
         "not a row",
       ]),

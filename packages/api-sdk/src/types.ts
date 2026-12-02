@@ -1333,7 +1333,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List in-app notifications for current user */
+        /**
+         * List in-app notifications for current user
+         * @description Newest first. A row its reader can answer in place carries `action`, with where the ask stands now.
+         */
         get: operations["NotificationController_listNotifications_v1"];
         put?: never;
         post?: never;
@@ -9960,6 +9963,63 @@ export interface components {
             device_name?: string;
             /** @description Whether the phone lets Frapp's notifications show right now (the OS permission, and on Android the app's notification channel). Sent on every register so officers can see who a push reaches. Omitted by older builds, which leaves the stored value as it was. */
             notifications_enabled?: boolean;
+        };
+        NotificationActionDto: {
+            /**
+             * @description What the row asks its reader to answer. service_hours: a member logged service hours, answered with PATCH /v1/service-entries/{entry_id}/review. excuse: a member asked to be excused from an event, answered with PATCH /v1/events/{event_id}/excuses/{user_id}.
+             * @enum {string}
+             */
+            type: "service_hours" | "excuse";
+            /**
+             * @description Where the ask stands now, read from the entry or the excuse itself each time the list is served. Offer Approve and Decline only on waiting. gone: nothing is left to answer (the entry was deleted, the excuse withdrawn or its event removed, or the member came to the event after all). It does not say whether this reader may still answer: the PATCH is the gate.
+             * @enum {string}
+             */
+            state: "waiting" | "approved" | "declined" | "gone";
+            /**
+             * Format: uuid
+             * @description Who asks: the member who logged the hours or sent the excuse.
+             */
+            user_id: string;
+            /**
+             * Format: uuid
+             * @description The service entry; null on an excuse.
+             */
+            entry_id: string | null;
+            /**
+             * Format: uuid
+             * @description The event; null on service hours.
+             */
+            event_id: string | null;
+            /**
+             * Format: uuid
+             * @description Who answered it. Null while waiting, when gone, or once their account is deleted.
+             */
+            answered_by: string | null;
+        };
+        NotificationDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            chapter_id: string;
+            /** Format: uuid */
+            user_id: string;
+            title: string;
+            body: string;
+            /** @description What the sender attached: `target` (the screen and ids a tap opens), and per kind `senderId`, `chatKind`, `channelName`, `mentioned`, `priority` and more (spec/behavior/notifications.md, Deep Linking). */
+            data: {
+                [key: string]: unknown;
+            };
+            /**
+             * Format: uuid
+             * @description The chat message a single-message chat row quotes; null on every other row.
+             */
+            chat_message_id?: string | null;
+            /** Format: date-time */
+            read_at: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** @description Set on a row its reader can answer in place (Approve, Decline); null on a row that only opens something. */
+            action: components["schemas"]["NotificationActionDto"] | null;
         };
         MarkNotificationsReadDto: {
             /**
@@ -20614,7 +20674,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["NotificationDto"][];
+                };
             };
             /** @description Error */
             default: {

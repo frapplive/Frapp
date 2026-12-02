@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { NotificationService } from '../../application/services/notification.service';
+import { NotificationActionService } from '../../application/services/notification-action.service';
 import { NotificationController } from '../../interface/controllers/notification.controller';
 import { AuthSyncInterceptor } from '../../interface/interceptors/auth-sync.interceptor';
 import { SupabaseNotificationRepository } from '../../infrastructure/supabase/repositories/supabase-notification.repository';
@@ -14,6 +15,12 @@ import {
 } from '#domain/repositories/notification.repository.interface';
 import { NOTIFICATION_PROVIDER } from '#domain/adapters/notification.interface';
 import { ExpoPushProvider } from '../../infrastructure/notifications/expo-push.provider';
+import { SupabaseServiceEntryRepository } from '../../infrastructure/supabase/repositories/supabase-service-entry.repository';
+import { SupabaseEventExcuseRepository } from '../../infrastructure/supabase/repositories/supabase-event-excuse.repository';
+import { SupabaseAttendanceRepository } from '../../infrastructure/supabase/repositories/supabase-attendance.repository';
+import { SERVICE_ENTRY_REPOSITORY } from '#domain/repositories/service-entry.repository.interface';
+import { EVENT_EXCUSE_REPOSITORY } from '#domain/repositories/event-excuse.repository.interface';
+import { ATTENDANCE_REPOSITORY } from '#domain/repositories/attendance.repository.interface';
 import { AuthModule } from '../auth/auth.module';
 import { ChapterModule } from '../chapter/chapter.module';
 import { ChatBlockModule } from '../chat-block/chat-block.module';
@@ -40,7 +47,22 @@ import { ChatBlockModule } from '../chat-block/chat-block.module';
       useClass: SupabaseUserSettingsRepository,
     },
     { provide: NOTIFICATION_PROVIDER, useClass: ExpoPushProvider },
+    // What a row asks its reader to answer is read from the entry or the
+    // excuse itself (`NotificationActionService`). The repositories are
+    // provided here, not imported with their modules: both of those modules
+    // import this one to send notifications.
+    NotificationActionService,
+    {
+      provide: SERVICE_ENTRY_REPOSITORY,
+      useClass: SupabaseServiceEntryRepository,
+    },
+    {
+      provide: EVENT_EXCUSE_REPOSITORY,
+      useClass: SupabaseEventExcuseRepository,
+    },
+    { provide: ATTENDANCE_REPOSITORY, useClass: SupabaseAttendanceRepository },
   ],
-  exports: [NotificationService],
+  // `BootstrapService` serves the same list as the route.
+  exports: [NotificationService, NotificationActionService],
 })
 export class NotificationModule {}

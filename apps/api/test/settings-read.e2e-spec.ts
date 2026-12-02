@@ -3,6 +3,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
 import { NotificationController } from '../src/interface/controllers/notification.controller';
 import { NotificationService } from '../src/application/services/notification.service';
+import { NotificationActionService } from '../src/application/services/notification-action.service';
 import { AuthService } from '../src/application/services/auth.service';
 import { TimeZoneSyncService } from '../src/application/services/time-zone-sync.service';
 import { ChatBlockService } from '../src/application/services/chat-block.service';
@@ -58,6 +59,8 @@ describe('GET /v1/settings — a member with no settings row (#2885)', () => {
       controllers: [NotificationController],
       providers: [
         NotificationService,
+        // The controller's list route asks it; settings never do.
+        { provide: NotificationActionService, useValue: {} },
         { provide: USER_SETTINGS_REPOSITORY, useValue: settingsRepo },
         // The read touches none of these; the service needs them to construct.
         { provide: NOTIFICATION_REPOSITORY, useValue: {} },

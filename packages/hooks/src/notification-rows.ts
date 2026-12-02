@@ -239,6 +239,12 @@ export function notificationLook(row: NotificationRowInput): NotificationLook {
       mentioned: false,
     };
   }
+  // "<Name> logged 2 service hours" opens Activity, where hours are reviewed,
+  // but it is service hours business, not the weekly recap that screen's
+  // other rows are.
+  if (screen === "activity" && target.view === "hours") {
+    return { kind: "service", personId: null, mentioned: false };
+  }
   return {
     kind: (screen && SCREEN_TILES[screen]) || "other",
     personId: null,

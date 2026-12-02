@@ -91,6 +91,18 @@ describe('SupabaseServiceEntryRepository — tenant scope', () => {
     expect(foreign).toBeNull();
   });
 
+  it("findByIds answers only the caller chapter's entries among the ids", async () => {
+    const entries = await harness.expectTenantScoped(CHAPTER_B, () =>
+      repo.findByIds(CHAPTER_B, [ENTRY_A, ENTRY_B]),
+    );
+
+    expect(entries.map((e) => e.id)).toEqual([ENTRY_B]);
+  });
+
+  it('findByIds reads nothing for no ids', async () => {
+    await expect(repo.findByIds(CHAPTER_B, [])).resolves.toEqual([]);
+  });
+
   it('rejectIfPending leaves another chapter entry untouched', async () => {
     const rejected = await harness.expectTenantScoped(CHAPTER_B, () =>
       repo.rejectIfPending(ENTRY_B, CHAPTER_B, USER_SHARED, 'No receipt'),

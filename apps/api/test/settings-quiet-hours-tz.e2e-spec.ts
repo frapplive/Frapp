@@ -7,6 +7,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
 import { NotificationController } from '../src/interface/controllers/notification.controller';
 import { NotificationService } from '../src/application/services/notification.service';
+import { NotificationActionService } from '../src/application/services/notification-action.service';
 import { AuthService } from '../src/application/services/auth.service';
 import { TimeZoneSyncService } from '../src/application/services/time-zone-sync.service';
 import { SupabaseAuthGuard } from '../src/interface/guards/supabase-auth.guard';
@@ -68,6 +69,8 @@ describe('PATCH /v1/settings — quiet_hours_tz validation (#687)', () => {
       controllers: [NotificationController],
       providers: [
         { provide: NotificationService, useValue: notificationServiceMock },
+        // The controller's list route asks it; settings never do.
+        { provide: NotificationActionService, useValue: {} },
         // The controller's AuthSyncInterceptor upserts the Supabase user into
         // `appUser`; here it just has to hand back the id @CurrentUser reads.
         {

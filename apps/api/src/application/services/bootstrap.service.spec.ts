@@ -16,6 +16,7 @@ import type { GifService } from './gif.service';
 import type { LegalAcceptanceService } from './legal-acceptance.service';
 import type { MemberService } from './member.service';
 import type { NotificationService } from './notification.service';
+import type { NotificationActionService } from './notification-action.service';
 import type { RbacService } from './rbac.service';
 import type { StudyService } from './study.service';
 import type { UserService } from './user.service';
@@ -43,7 +44,10 @@ function build() {
   };
   const notifications = {
     getSettings: jest.fn().mockResolvedValue({ theme: 'dark' }),
-    listNotifications: jest.fn().mockResolvedValue([{ id: 'n-1' }]),
+  };
+  // The list as the route serves it: each row with its action.
+  const notificationActions = {
+    list: jest.fn().mockResolvedValue([{ id: 'n-1', action: null }]),
   };
   const chat = {
     getChannelList: jest.fn().mockResolvedValue([{ id: 'c-1' }]),
@@ -108,6 +112,7 @@ function build() {
     legalAcceptance as unknown as LegalAcceptanceService,
     chapters as unknown as ChapterService,
     notifications as unknown as NotificationService,
+    notificationActions as unknown as NotificationActionService,
     chat as unknown as ChatService,
     categories as unknown as ChatCategoryService,
     chatPreferences as unknown as ChatNotificationPreferenceService,
@@ -129,6 +134,7 @@ function build() {
     legalAcceptance,
     chapters,
     notifications,
+    notificationActions,
     chat,
     categories,
     chatPreferences,
@@ -191,7 +197,7 @@ describe('BootstrapService', () => {
       geofences: [{ id: 'g-1' }],
       documents: [{ id: 'd-1' }],
       member_roster: [{ user_id: USER }],
-      notifications: [{ id: 'n-1' }],
+      notifications: [{ id: 'n-1', action: null }],
     });
   });
 
@@ -209,11 +215,9 @@ describe('BootstrapService', () => {
     expect(m.chapters.listForUser).toHaveBeenCalledWith(USER);
     expect(m.chapters.findByIdWithLogoUrl).toHaveBeenCalledWith(CHAPTER);
     expect(m.notifications.getSettings).toHaveBeenCalledWith(USER);
-    expect(m.notifications.listNotifications).toHaveBeenCalledWith(
-      USER,
-      CHAPTER,
-      { limit: INBOX_FIRST_PAGE_SIZE },
-    );
+    expect(m.notificationActions.list).toHaveBeenCalledWith(USER, CHAPTER, {
+      limit: INBOX_FIRST_PAGE_SIZE,
+    });
     expect(m.chat.getChannelList).toHaveBeenCalledWith(CHAPTER, USER);
     expect(m.chat.getUnreadCounts).toHaveBeenCalledWith(CHAPTER, USER);
     expect(m.categories.getCategories).toHaveBeenCalledWith(CHAPTER);
@@ -253,7 +257,7 @@ describe('BootstrapService', () => {
       user: { id: USER },
     });
     expect(m.chat.getChannelList).not.toHaveBeenCalled();
-    expect(m.notifications.listNotifications).not.toHaveBeenCalled();
+    expect(m.notificationActions.list).not.toHaveBeenCalled();
   });
 
   it('reads nothing for an include that named no known section', async () => {
@@ -266,7 +270,7 @@ describe('BootstrapService', () => {
   it('answers null for a section whose read failed, and the rest as usual', async () => {
     const m = build();
     m.chat.getUnreadCounts.mockRejectedValue(new Error('pool timeout'));
-    m.notifications.listNotifications.mockRejectedValue(new Error('boom'));
+    m.notificationActions.list.mockRejectedValue(new Error('boom'));
 
     const sections = await m.service.load(USER, CHAPTER);
 
@@ -292,7 +296,7 @@ describe('BootstrapService', () => {
     await Promise.resolve();
 
     // The first section is still waiting, and the last one has started.
-    expect(m.notifications.listNotifications).toHaveBeenCalled();
+    expect(m.notificationActions.list).toHaveBeenCalled();
     release();
     await pending;
   });

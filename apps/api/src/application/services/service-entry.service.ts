@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import {
   BadRequestException,
   ForbiddenException,
@@ -24,6 +25,11 @@ import {
   type IStorageProvider,
 } from '#domain/adapters/storage.interface';
 import { NotificationService } from './notification.service';
+import { RbacService } from './rbac.service';
+import { SystemPermissions } from '#domain/constants/permissions';
+import { serviceLoggedCopy } from './push-copy';
+import { displayNameFor } from './task-push';
+import { serviceHoursActionData } from '#domain/utils/notification-action';
 import {
   ChapterWorkflowsService,
   WORKFLOW_HOURS_RECEIPT,
@@ -128,6 +134,7 @@ export class ServiceEntryService {
     private readonly chapterServiceConfig: ChapterServiceConfigService,
     private readonly chatService: ChatService,
     @Inject(USER_REPOSITORY) private readonly userRepo: IUserRepository,
+    private readonly rbac: RbacService,
   ) {}
 
   async requestProofUploadUrl(input: RequestProofUploadUrlInput): Promise<{
@@ -416,9 +423,14 @@ export class ServiceEntryService {
       await this.claimProofPath(input.chapter_id, input.user_id, proofPath);
     }
 
+    // The id is minted here so the answer says whether this request saved
+    // the entry: two creates for one receipt can race past the lookup above,
+    // and the repository hands the loser the winner's entry.
+    const id = randomUUID();
     const entry =
       existing ??
       (await this.serviceEntryRepo.create({
+        id,
         chapter_id: input.chapter_id,
         user_id: input.user_id,
         date: input.date,
@@ -434,6 +446,11 @@ export class ServiceEntryService {
         // database that hasn't applied 20261112153700 yet (#3868).
       }));
     if (proofPath) this.assertOwnProofHolder(entry, input);
+
+    // Tell the members who approve hours, once per entry: only the request
+    // that saved it does. A resend answered with its saved entry, and the
+    // loser of a race for one receipt, already had them told.
+    if (entry.id === id) await this.notifyApprovers(entry);
 
     // The `/hours log` slash command asks us to surface a read-only hours
     // card in chat. The card is server-originated (a client cannot forge
@@ -463,6 +480,56 @@ export class ServiceEntryService {
     return cardPosted === undefined
       ? entry
       : { ...entry, card_posted: cardPosted };
+  }
+
+  /**
+   * "<Name> logged 2 service hours", to every `service:approve` holder but
+   * the member who logged them (nobody approves their own), in the list and
+   * as a push (Paul, 2026-12-02). The row carries what it asks
+   * (`data.action`), so the list can offer Approve and Decline on it and say
+   * whether it still waits (`NotificationActionService`). It opens Activity,
+   * where hours are reviewed. Best-effort: the entry is saved either way and
+   * waits in Activity's queue.
+   */
+  private async notifyApprovers(entry: ServiceEntry): Promise<void> {
+    try {
+      const approvers = (
+        await this.rbac.findUserIdsWithPermissions(entry.chapter_id, [
+          SystemPermissions.SERVICE_APPROVE,
+        ])
+      ).filter((id) => id !== entry.user_id);
+      if (approvers.length === 0) return;
+
+      // A name that can't be read costs the name, not the notice.
+      const memberName =
+        (await displayNameFor(this.userRepo, entry.user_id)) ?? 'A member';
+
+      await this.notificationService.notifyMembers(
+        entry.chapter_id,
+        approvers,
+        {
+          ...serviceLoggedCopy({
+            memberName,
+            durationMinutes: entry.duration_minutes,
+            description: entry.description,
+            date: entry.date,
+          }),
+          priority: 'NORMAL',
+          category: 'service',
+          data: {
+            target: { screen: 'activity', view: 'hours', entryId: entry.id },
+            action: serviceHoursActionData(entry.id, entry.user_id),
+          },
+        },
+      );
+    } catch (error) {
+      reportCaughtFailure(this.logger, {
+        level: 'warning',
+        site: 'service-entry-logged-notify',
+        message: `Could not notify the approvers that service entry ${entry.id} was logged`,
+        error,
+      });
+    }
   }
 
   /**

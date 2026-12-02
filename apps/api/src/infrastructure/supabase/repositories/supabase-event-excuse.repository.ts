@@ -34,6 +34,20 @@ export class SupabaseEventExcuseRepository implements IEventExcuseRepository {
     return data ?? [];
   }
 
+  async findByEvents(
+    chapterId: string,
+    eventIds: readonly string[],
+  ): Promise<EventExcuse[]> {
+    if (eventIds.length === 0) return [];
+    const { data, error } = await this.supabase
+      .from('event_excuses')
+      .select('*')
+      .eq('chapter_id', chapterId)
+      .in('event_id', [...eventIds]);
+    if (error) throw new SupabaseQueryError(error);
+    return data ?? [];
+  }
+
   async findByEventAndUser(
     chapterId: string,
     eventId: string,

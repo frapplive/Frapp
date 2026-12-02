@@ -876,8 +876,12 @@ const NOTIFY_EMITTERS: Record<string, { calls: number; entries: Entry[] }> = {
     calls: 1,
     entries: [MEMBER_TEXT],
   },
+  // Approved and rejected, to the member, and "<name> logged 2 service
+  // hours" to the members who approve them, which quotes the member's own
+  // description of the entry, never chat (`notifyApprovers`, its call and
+  // its `notifyMembers`).
   'application/services/service-entry.service.ts': {
-    calls: 2,
+    calls: 4,
     entries: [MEMBER_TEXT],
   },
   // Asking for more time (#6096): "<name> asks for more time" to the
