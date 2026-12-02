@@ -1,0 +1,14 @@
+{
+  "name": "agent-box",
+  "private": true,
+  "type": "module",
+  "description": "Supervisor and hub channel for Claude Code agents on the always-on box (#6623). Not a workspace: it runs with Bun on the box, installed from this folder's lockfile.",
+  "scripts": {
+    "supervisor": "bun src/supervisor.ts",
+    "box": "bun src/cli.ts"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "zod": "4.6.7"
+  }
+}
