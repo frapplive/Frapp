@@ -3,7 +3,8 @@
 The values the new UI tree draws with: every colour, size, radius, type role, shadow and motion class, on web and the phone, and on the desktop frame once the shell brief (#6447) moves it off the legacy theme.
 The code holds the values; this page holds what they are for, the rules for using them, and where the reference boards were rounded to get them.
 Written in Stage 1 of the UI cutover ([#6444](https://github.com/frapplive/Frapp/issues/6444), epic [#6440](https://github.com/frapplive/Frapp/issues/6440)).
-The legacy UI's tokens are in [`foundations.md`](foundations.md) and bind legacy code only, until the cutover deletes it.
+The components built from these tokens are in [`frapp-ui.md`](frapp-ui.md).
+The legacy UI's tokens are in [`foundations.md`](foundations.md) and bind legacy code only, until the cutover's sweep deletes both ([#6461](https://github.com/frapplive/Frapp/issues/6461)).
 
 ## Where they live
 

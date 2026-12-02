@@ -2127,7 +2127,8 @@ export interface paths {
         /** Set the caller's notification level for a channel */
         put: operations["ChatController_setChannelNotificationLevel_v1"];
         post?: never;
-        delete?: never;
+        /** Clear the caller's own level for a channel, so it follows their chapter-wide chat level again */
+        delete: operations["ChatController_clearChannelNotificationLevel_v1"];
         options?: never;
         head?: never;
         patch?: never;
@@ -6492,6 +6493,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/activity/required-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the caller’s required events this semester
+         * @description The events that hold the caller to them since the semester began (or since they joined, if later), oldest first, each with their own mark (`spec/behavior/activity.md` § Required events). The list behind the standing’s `required_events` count, under the same rule, and what the Calendar’s Required filter shows: the ones still to come carry no mark, the ones that have closed say present, late, excused or absent. Empty when the chapter has Events off.
+         */
+        get: operations["ActivityController_listRequiredEvents_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/activity/recap": {
         parameters: {
             query?: never;
@@ -10485,6 +10506,8 @@ export interface components {
             level: "all" | "mentions" | "off";
             /** @description True when the level comes from the member's chapter-wide chat level (GET /v1/channels/notification-preferences/chapter), not from this channel's own setting or default, so a client can label it "your default". */
             from_chapter_level?: boolean;
+            /** @description True when the member set this channel themselves; false when it follows their chapter-wide chat level or the channel default. DELETE /v1/channels/{id}/notification-preference clears it ("Follow my setting"). */
+            set_on_channel?: boolean;
         };
         KindNotificationPreferenceDto: {
             /**
@@ -10523,7 +10546,7 @@ export interface components {
         };
         SetChapterChatLevelDto: {
             /**
-             * @description every = "Every message": every ordinary channel acts as all, above an officer-set channel default; the system_audit, imported and ask_answer kinds stay off. all = "Each channel's default": each channel at its own default. mentions = "Mentions and DMs only": every ordinary channel acts as mentions, while DMs, group DMs and the announcements channel keep notifying. A level the member set on one channel, or on a message kind, still wins.
+             * @description every = "Every message", where every member starts: every ordinary channel acts as all, above an officer-set channel default; the system_audit, imported and ask_answer kinds stay off. all = "Each channel's default": each channel at its own default. mentions = "Mentions and DMs only": every ordinary channel acts as mentions, while DMs, group DMs and the announcements channel keep notifying. A level the member set on one channel, or on a message kind, still wins.
              * @enum {string}
              */
             level: "every" | "all" | "mentions";
@@ -10938,6 +10961,10 @@ export interface components {
              * @enum {string}
              */
             level: "all" | "mentions" | "off";
+        };
+        ClearedChannelNotificationPreferenceDto: {
+            /** Format: uuid */
+            channel_id: string;
         };
         FormResponseDto: {
             answers: {
@@ -15521,6 +15548,21 @@ export interface components {
             study: components["schemas"]["StandingStudyDto"] | null;
             /** @description Parts that could not be read this time. Each is served null; the others are unaffected. */
             unavailable: ("points" | "required_events" | "service" | "study")[];
+        };
+        RequiredEventDto: {
+            event: components["schemas"]["EventResponseDto"];
+            /**
+             * @description How the event went for the caller. Present, late and excused stand as soon as they are written. `ABSENT` is a miss: check-in has closed and they were not marked present, late or excused. Null while the event is not held against them yet: it has not happened, its check-in is still open, or their excuse is still pending (`excuse_pending`).
+             * @enum {string|null}
+             */
+            status: "PRESENT" | "LATE" | "EXCUSED" | "ABSENT" | null;
+            /**
+             * Format: uuid
+             * @description Who set the mark, when a person did: an officer marking by hand, or whoever decided the caller’s excuse. Null for the caller’s own check-in, for the absence sweep, and while `status` is null.
+             */
+            marked_by: string | null;
+            /** @description Whether the caller asked to be excused and nobody has decided yet. While true and nothing says they came, `status` is null even after check-in closes: it is not a miss until the excuse is decided. */
+            excuse_pending: boolean;
         };
         ActivityRecapDto: {
             /**
@@ -22058,6 +22100,36 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ChannelNotificationPreferenceDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    ChatController_clearChannelNotificationLevel_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClearedChannelNotificationPreferenceDto"];
                 };
             };
             /** @description Error */
@@ -32097,6 +32169,34 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    ActivityController_listRequiredEvents_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequiredEventDto"][];
+                };
             };
             /** @description Error */
             default: {

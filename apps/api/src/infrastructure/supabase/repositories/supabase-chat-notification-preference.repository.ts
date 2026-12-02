@@ -6,9 +6,11 @@ import { chunkIds } from '#domain/utils/chunk-ids';
 import { logThrowable } from '../../observability/log-throwable';
 import { fetchAllPages } from '../supabase.utils';
 import { SupabaseQueryError } from '../supabase-query-error';
+import type { ChatStoredLevel } from '#domain/entities/chat-notification-preference.entity';
 import type {
   ChatNotificationPreferenceRow,
   IChatNotificationPreferenceRepository,
+  PushLevelPreferenceRow,
 } from '#domain/repositories/chat-notification-preference.repository.interface';
 
 /**
@@ -56,15 +58,16 @@ export class SupabaseChatNotificationPreferenceRepository implements IChatNotifi
    * being the one that runs.
    *
    * **A user absent from the returned map has no stored preferences**, exactly
-   * as the old empty array meant. Callers read it as `map.get(id) ?? []`.
+   * as the old empty array meant. Callers read it as `map.get(id) ?? []`, and
+   * no rows means Every message (2026-12-02).
    *
    * Chunked because a chapter-sized id list in one `in (...)` overflows the
    * request line and returns 414 (see the measurement in
    * `domain/utils/chunk-ids`), and paged because a batched read can reach
    * `max_rows` where a single user's read never could.
    *
-   * **A query error never propagates**: the failing chunk degrades to absent
-   * and the other chunks still return, because the worker must keep deciding
+   * **A query error never propagates**: the failing chunk degrades to each
+   * channel's own default and the other chunks still return, because the worker must keep deciding
    * pushes for the rest of the batch and a missed mute beats a dropped
    * notification. That degradation is scoped to the query and deliberately no
    * wider — anything else rethrows, and the message is dropped rather than
@@ -92,20 +95,36 @@ export class SupabaseChatNotificationPreferenceRepository implements IChatNotifi
       ),
     );
 
-    for (const rows of chunks) {
-      // `null` is a chunk that failed. Its members are left ABSENT rather than
-      // half-populated, so they read as "no stored preferences" — exactly what
-      // the per-user method returned when one member's lookup failed. A
-      // partially-read user would be worse than an absent one: a missing
-      // channel row silently resolves through to a kind row or the channel-name
-      // default, which is a *different* level rather than the default one.
-      if (!rows) continue;
+    chunks.forEach((rows, index) => {
+      // `null` is a chunk that failed. Its members get one stand-in row each,
+      // a chapter row on `default` ("Each channel's default"), rather than
+      // being half-populated. A member with no rows at all now reads as Every
+      // message (2026-12-02), so leaving them absent would page a whole chunk
+      // for every message on one read error; the stand-in keeps the old
+      // fallback, each channel's own default. A partially-read user would be
+      // worse still: a missing channel row silently resolves through to a kind
+      // row or the chapter level, a *different* level rather than the default.
+      if (!rows) {
+        for (const userId of idChunks[index]) {
+          byUser.set(userId, [
+            {
+              user_id: userId,
+              chapter_id: chapterId,
+              scope: 'chapter',
+              scope_id: null,
+              scope_kind: null,
+              level: 'default',
+            },
+          ]);
+        }
+        return;
+      }
       for (const row of rows) {
         const existing = byUser.get(row.user_id);
         if (existing) existing.push(row);
         else byUser.set(row.user_id, [row]);
       }
-    }
+    });
     return byUser;
   }
 
@@ -267,7 +286,7 @@ export class SupabaseChatNotificationPreferenceRepository implements IChatNotifi
   async upsertChapterLevel(
     userId: string,
     chapterId: string,
-    level: ChatNotificationLevel,
+    level: ChatStoredLevel,
   ): Promise<ChatNotificationPreferenceRow> {
     const row: TablesInsert<'chat_notification_preferences'> = {
       user_id: userId,
@@ -295,13 +314,24 @@ export class SupabaseChatNotificationPreferenceRepository implements IChatNotifi
     return data;
   }
 
-  async deleteChapterLevel(userId: string, chapterId: string): Promise<void> {
+  /**
+   * Drop the caller's row for one channel, so the channel follows their
+   * chapter-wide level again ("Follow my setting"). Scoped by `user_id` and
+   * `chapter_id` as well as the channel, like {@link deleteKindLevel}; a
+   * missing row is a success.
+   */
+  async deleteChannelLevel(
+    userId: string,
+    chapterId: string,
+    channelId: string,
+  ): Promise<void> {
     const { error } = await this.supabase
       .from('chat_notification_preferences')
       .delete()
       .eq('user_id', userId)
       .eq('chapter_id', chapterId)
-      .eq('scope', 'chapter');
+      .eq('scope', 'channel')
+      .eq('scope_id', channelId);
 
     if (error) throw new SupabaseQueryError(error);
   }
@@ -375,7 +405,7 @@ export class SupabaseChatNotificationPreferenceRepository implements IChatNotifi
     chapterId: string,
     kind: string,
     level: ChatNotificationLevel,
-  ): Promise<ChatNotificationPreferenceRow> {
+  ): Promise<PushLevelPreferenceRow> {
     const row: TablesInsert<'chat_notification_preferences'> = {
       user_id: userId,
       chapter_id: chapterId,
@@ -402,7 +432,9 @@ export class SupabaseChatNotificationPreferenceRepository implements IChatNotifi
           `user ${userId}, kind ${kind}`,
       );
     }
-    return data;
+    // The write just stored `level`, so the row holds it; the column's type
+    // is wider only because a chapter row may hold `default`.
+    return { ...data, level };
   }
 
   /**
@@ -433,7 +465,7 @@ export class SupabaseChatNotificationPreferenceRepository implements IChatNotifi
     chapterId: string,
     channelId: string,
     level: ChatNotificationLevel,
-  ): Promise<ChatNotificationPreferenceRow> {
+  ): Promise<PushLevelPreferenceRow> {
     const row: TablesInsert<'chat_notification_preferences'> = {
       user_id: userId,
       chapter_id: chapterId,
@@ -460,6 +492,6 @@ export class SupabaseChatNotificationPreferenceRepository implements IChatNotifi
           `user ${userId}, channel ${channelId}`,
       );
     }
-    return data;
+    return { ...data, level };
   }
 }
