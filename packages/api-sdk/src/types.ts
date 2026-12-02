@@ -6473,6 +6473,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/activity/given": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the tasks the caller gave out
+         * @description What the Calendar’s "Given by you" draws (`spec/behavior/activity.md` § Given by you): the tasks the caller gave to others that wait on a sign-off, the ones still open with how many are overdue, the caller’s own postings nobody has claimed, and how many were marked done since `week_start`. A task for everyone is one open row. Everything is empty unless the caller holds `tasks:manage`, and when the chapter has Tasks off.
+         */
+        get: operations["ActivityController_getGiven_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/activity/standing": {
         parameters: {
             query?: never;
@@ -15500,6 +15520,102 @@ export interface components {
             polls: components["schemas"]["ActivityPollDto"][];
             /** @description Sections that could not be read this time. Each is served empty; the others are unaffected. */
             unavailable: ("events" | "tasks" | "polls")[];
+        };
+        ActivityGivenWaitingTaskDto: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            /**
+             * Format: date
+             * @description Null for a task with no due date (#5761).
+             * @example 2026-11-20
+             */
+            due_date: string | null;
+            /**
+             * Format: date-time
+             * @description The moment it is due, when it has a time of day.
+             */
+            due_at: string | null;
+            /**
+             * @description Display status: OVERDUE for an open task past its due date.
+             * @enum {string}
+             */
+            status: "TODO" | "IN_PROGRESS" | "COMPLETED" | "OVERDUE";
+            /**
+             * @description The status actually stored, which the next transition is checked against.
+             * @enum {string}
+             */
+            stored_status: "TODO" | "IN_PROGRESS" | "COMPLETED" | "OVERDUE";
+            /** Format: uuid */
+            assignee_id: string;
+            /** @description Empty when the member cannot be resolved (they have left). */
+            assignee_name: string;
+            /** Format: uuid */
+            created_by: string;
+            /** @description Empty when the member cannot be resolved (they have left). */
+            created_by_name: string;
+            point_reward: number | null;
+            /** Format: date-time */
+            completed_at: string | null;
+            /**
+             * Format: date-time
+             * @description When an officer confirmed the completion; null until then. A completed task with no confirmation is still waiting on one.
+             */
+            confirmed_at: string | null;
+            /**
+             * Format: date-time
+             * @description When an officer last sent the completion back to the assignee; null if never.
+             */
+            sent_back_at: string | null;
+            /**
+             * @description What Mark done needs (#4635). A completed task with no `point_reward` and `none` needed no sign-off: it reads Done.
+             * @enum {string}
+             */
+            proof_kind: "none" | "photo" | "link";
+            /** @description On a task for everyone, its group (#5492), as every task read carries it: each member’s copy has the same `id`, and the counts say how far the group is. Null for a one-person task. */
+            group: components["schemas"]["TaskGroupSummaryDto"] | null;
+            /** @description A fixed deadline (#6096): no extensions, and its assignee’s row reads more urgent. */
+            fixed_deadline: boolean;
+            /** Format: date-time */
+            created_at: string;
+            /** @description Whether the caller hasn’t opened it from Activity since it started waiting on them: since it was assigned or last sent back, or for a confirmation since it was completed (`POST /v1/activity/reads`). Always false while `unread_since` is null, in `made_by_you`, and for a task the caller assigned to themselves that was never sent back. */
+            unread: boolean;
+            /**
+             * Format: date-time
+             * @description Until when the caller snoozed it (`PUT /v1/activity/snoozes`), while the snooze lasts; null when it isn’t snoozed. A snoozed row is not counted in `needs_you_count`; a client lists it apart and brings it back at that time, unread unless opened since. Always null in `made_by_you`.
+             */
+            snoozed_until: string | null;
+            /** @description How many proof photos came with the completion; each is read through `GET /v1/tasks/:id`. */
+            proof_photo_count: number;
+            /** @description The link sent as proof, or null. */
+            proof_link: string | null;
+        };
+        ActivityGivenWaitingDto: {
+            /** @description Tasks the caller gave that are marked done and wait on a sign-off, longest waiting first, at most 25. A copy of a task for everyone is its own row. */
+            items: components["schemas"]["ActivityGivenWaitingTaskDto"][];
+            /** @description How many wait in all, past the 25 served. */
+            total: number;
+        };
+        ActivityGivenOpenDto: {
+            /** @description At most 25, what is overdue first, then soonest due, one with no due date last. `kind: task` is a one-person task; `kind: group` is a task for everyone as one row, while any copy of it is not marked done, due when its soonest copy still owed is. */
+            items: (components["schemas"]["ActivityTaskItemTaskDto"] | components["schemas"]["ActivityTaskItemGroupDto"])[];
+            /** @description How many are open in all, a task for everyone counted once, past the 25 served. */
+            total: number;
+            /** @description How many of `total` are overdue; a task for everyone is overdue while any copy is. */
+            overdue: number;
+        };
+        ActivityGivenDoneDto: {
+            /** @description Tasks the caller gave that were marked done since `week_start` and still stand, each copy of a task for everyone counted. */
+            total: number;
+            /** @description Of `total`, those signed off. */
+            confirmed: number;
+        };
+        ActivityGivenDto: {
+            waiting: components["schemas"]["ActivityGivenWaitingDto"];
+            open: components["schemas"]["ActivityGivenOpenDto"];
+            /** @description The caller’s own postings nobody has claimed yet, oldest due first, as `GET /v1/open-tasks` returns them. */
+            up_for_grabs: components["schemas"]["OpenTaskDto"][];
+            done_this_week: components["schemas"]["ActivityGivenDoneDto"];
         };
         StandingPointsDto: {
             /** @description Points earned this semester. */
@@ -32131,6 +32247,44 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ActivityArchiveDto"];
                 };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    ActivityController_getGiven_v1: {
+        parameters: {
+            query?: {
+                /** @description Where the caller’s week begins, in their own time zone (the Study screen’s week: Sunday at midnight). Between eight days ago and a day from now: outside that, the standing answers 400 and `GET /v1/activity` counts the default week. Omitted: last Sunday at midnight UTC. */
+                week_start?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityGivenDto"];
+                };
+            };
+            /** @description `week_start` is more than eight days back or a day ahead. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Error */
             default: {
