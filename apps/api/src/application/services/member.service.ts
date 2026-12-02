@@ -35,6 +35,8 @@ import type { IRoleRepository } from '#domain/repositories/role.repository.inter
 import { Member } from '#domain/entities/member.entity';
 import { Role } from '#domain/entities/role.entity';
 import { flattenPermissionSets } from '#domain/utils/permissions';
+import { errorCodeOf, errorMessageOf } from '#domain/utils/error-code';
+import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 import {
   canAssignRoleOnMemberAt,
   holderRank,
@@ -205,15 +207,24 @@ export interface MemberRosterEntry {
   role_color: string | null;
 }
 
-/** What giving a role did for one member (`MemberService.giveRole`). */
-export type GiveRoleOutcome = 'given' | 'already_held' | 'refused';
+/**
+ * What giving a role did for one member (`MemberService.giveRole`): `given`,
+ * `already_held` (nothing written), `refused` (a single save would have been
+ * refused the same way), or `failed` (the save broke; it is safe to ask
+ * again).
+ */
+export type GiveRoleOutcome = 'given' | 'already_held' | 'refused' | 'failed';
+
+/** What a member's row reads when their save broke, not when it was refused. */
+export const GIVE_ROLE_FAILED_MESSAGE =
+  "Couldn't save this member. Nothing changed for them; try again.";
 
 export interface GiveRoleResult {
   member_id: string;
   outcome: GiveRoleOutcome;
   /** The refusal's stable code, when it has one; null otherwise. */
   code: string | null;
-  /** Why it was refused, as a single save would say it; null otherwise. */
+  /** Why it was refused or failed, in words; null otherwise. */
   message: string | null;
 }
 
@@ -225,22 +236,14 @@ function giveRoleResult(
   if (!refusal) {
     return { member_id: memberId, outcome, code: null, message: null };
   }
-  const body: unknown = refusal.getResponse();
-  const field = (key: string): unknown =>
-    typeof body === 'object' && body !== null
-      ? (body as Record<string, unknown>)[key]
-      : undefined;
-  const code = field('code');
-  const message = field('message');
+  const response = refusal.getResponse();
   return {
     member_id: memberId,
     outcome,
-    code: typeof code === 'string' ? code : null,
-    message: Array.isArray(message)
-      ? message.join(', ')
-      : typeof message === 'string'
-        ? message
-        : refusal.message,
+    // The single save's own code and words, read by the rules the exception
+    // filter reads them by.
+    code: errorCodeOf(response) ?? null,
+    message: errorMessageOf(response, refusal.message),
   };
 }
 
@@ -460,8 +463,26 @@ export class MemberService {
     if (member.chapter_id !== chapterId) {
       throw new ForbiddenException('Member not in current chapter');
     }
+    return this.saveRoles(member, requestedRoleIds, actorUserId);
+  }
 
-    const roles = await this.roleRepo.findByChapter(chapterId);
+  /**
+   * {@link updateRoles} over a member already read: every check, and the
+   * write, which goes through only if the row still holds what `member`
+   * held. So a caller that built `requestedRoleIds` from `member` has its
+   * save refused, not applied over the top, when the roles moved since that
+   * read. `known` spares a caller saving many members the reads that are
+   * the same for each: the chapter's roles and the actor's rank.
+   */
+  private async saveRoles(
+    member: Member,
+    requestedRoleIds: string[],
+    actorUserId: string,
+    known: { roles?: Role[]; rank?: RankContext } = {},
+  ): Promise<Member> {
+    const chapterId = member.chapter_id;
+    const memberId = member.id;
+    const roles = known.roles ?? (await this.roleRepo.findByChapter(chapterId));
     const roleIds = rolesAfterSave(requestedRoleIds, member.role_ids, roles);
     if (baseRoleIds(roleIds, roles).length > 1) {
       throw new BadRequestException({
@@ -515,7 +536,13 @@ export class MemberService {
       }
     }
 
-    await this.assertRolesWithinReach(member, roleIds, roles, actorUserId);
+    await this.assertRolesWithinReach(
+      member,
+      roleIds,
+      roles,
+      actorUserId,
+      known.rank,
+    );
 
     // Written only if the row still holds what was read and every newly
     // given role still exists, under the locks `delete_role` takes (#4830).
@@ -544,13 +571,16 @@ export class MemberService {
 
   /**
    * Gives one role to several members (#6449, Directory's "give a role to
-   * several members"). Each member is saved on its own through
-   * {@link updateRoles}, with the role added to what they hold, so every
-   * rule of a single save applies to each: rank and permissions within the
-   * caller's reach, one base role at a time (giving Actives takes New
+   * several members"). Each member is saved on its own through the single
+   * save ({@link saveRoles}), with the role added to what they hold, so
+   * every rule of a single save applies to each: rank and permissions within
+   * the caller's reach, one base role at a time (giving Actives takes New
    * Member), no wildcard role, and the write refused if their roles moved
-   * meanwhile. One member's refusal doesn't stop the rest: the answer says
-   * what happened to each, in the order asked.
+   * since they were read. One member's refusal doesn't stop the rest: the
+   * answer says what happened to each, in the order asked.
+   *
+   * The chapter's roles and the caller's rank are read once for the request,
+   * as a single save reads them once.
    */
   async giveRole(
     roleId: string,
@@ -562,8 +592,8 @@ export class MemberService {
     if (!roles.some((role) => role.id === roleId)) {
       throw new BadRequestException('That role is not in this chapter');
     }
+    const rank = await this.rbacService.getRankContext(chapterId, actorUserId);
     const results: GiveRoleResult[] = [];
-    // One at a time: each save reads the caller's reach as it is then.
     for (const memberId of [...new Set(memberIds)]) {
       try {
         const member = await this.memberRepo.findById(memberId);
@@ -574,17 +604,34 @@ export class MemberService {
           results.push(giveRoleResult(memberId, 'already_held'));
           continue;
         }
-        await this.updateRoles(
-          memberId,
+        // The list is built from this read and the write is compared against
+        // it, so roles that moved meanwhile refuse the save, never undo it.
+        await this.saveRoles(
+          member,
           [...member.role_ids, roleId],
-          chapterId,
           actorUserId,
+          { roles, rank },
         );
         results.push(giveRoleResult(memberId, 'given'));
       } catch (error) {
-        // A refusal is this member's answer; anything else fails the request.
-        if (!(error instanceof HttpException)) throw error;
-        results.push(giveRoleResult(memberId, 'refused', error));
+        if (error instanceof HttpException) {
+          results.push(giveRoleResult(memberId, 'refused', error));
+          continue;
+        }
+        // Earlier members are already saved, so a failure here must not cost
+        // the caller their answers: it is this member's answer, and reported.
+        reportCaughtFailure(this.logger, {
+          level: 'error',
+          site: 'member-give-role',
+          message: `Giving a role failed for member ${memberId} in chapter ${chapterId}`,
+          error,
+        });
+        results.push({
+          member_id: memberId,
+          outcome: 'failed',
+          code: null,
+          message: GIVE_ROLE_FAILED_MESSAGE,
+        });
       }
     }
     return results;
@@ -596,11 +643,11 @@ export class MemberService {
     roleIds: readonly string[],
     roles: readonly Role[],
     actorUserId: string,
+    rank?: RankContext,
   ): Promise<void> {
-    const context = await this.rbacService.getRankContext(
-      member.chapter_id,
-      actorUserId,
-    );
+    const context =
+      rank ??
+      (await this.rbacService.getRankContext(member.chapter_id, actorUserId));
     const { reach, positions } = context;
     if (reach.wildcard) return;
 

@@ -951,7 +951,7 @@ export interface paths {
         put?: never;
         /**
          * Give one role to several members
-         * @description Adds the role to each member named, one save per member under the rules of `PATCH /v1/members/:id/roles`: the role and the member within the caller’s reach, one base role at a time (giving a base role takes the one they held), never a wildcard role. A member who can’t be given it is reported as `refused` with the reason, and the rest are still saved. A role that isn’t the chapter’s is a 400.
+         * @description Adds the role to each member named, one save per member under the rules of `PATCH /v1/members/:id/roles`: the role and the member within the caller’s reach, one base role at a time (giving a base role takes the one they held), never a wildcard role. A member who can’t be given it is reported as `refused` with the reason, and the rest are still saved. A role that isn’t the chapter’s is a 400. 5 requests a minute.
          */
         post: operations["MemberController_giveRole_v1"];
         delete?: never;
@@ -9593,13 +9593,13 @@ export interface components {
             /** Format: uuid */
             member_id: string;
             /**
-             * @description given: they hold the role now. already_held: they did before, and nothing was written. refused: a single save of this member would have been refused; `message` says why.
+             * @description given: they hold the role now. already_held: they did before, and nothing was written. refused: a single save of this member would have been refused; `message` says why. failed: their save broke on the server and nothing changed for them; asking again is safe.
              * @enum {string}
              */
-            outcome: "given" | "already_held" | "refused";
+            outcome: "given" | "already_held" | "refused" | "failed";
             /** @description The refusal’s stable code when it has one, as `PATCH /v1/members/:id/roles` answers it (`role.assign_out_of_reach`, `role.base_conflict` and the like). Null otherwise. */
             code: string | null;
-            /** @description Why this member was refused. Null unless `refused`. */
+            /** @description Why this member was refused, or that their save failed. Null for `given` and `already_held`. */
             message: string | null;
         };
         GiveRoleResponseDto: {

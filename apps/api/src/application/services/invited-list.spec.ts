@@ -3,6 +3,7 @@ import {
   INVITED_RECENT_DAYS,
   buildInvitedList,
   invitedListUserIds,
+  nameInvitedList,
 } from './invited-list';
 
 const NOW = new Date('2026-12-02T12:00:00.000Z');
@@ -44,7 +45,7 @@ const names = new Map([
 ]);
 
 const build = (invites: Invite[], members: ReturnType<typeof member>[] = []) =>
-  buildInvitedList({ invites, members, names, now: NOW });
+  nameInvitedList(buildInvitedList({ invites, members, now: NOW }), names);
 
 describe('buildInvitedList', () => {
   describe('waiting', () => {
@@ -211,18 +212,49 @@ describe('buildInvitedList', () => {
     });
   });
 
-  it('forgets a revoked invite, whenever it was taken back', () => {
+  describe('a revoked invite', () => {
     const revoked = { revoked_at: at(-1), used_at: at(-1) };
-    expect(
-      build(
+
+    it('is forgotten, whenever it was taken back, and is never read as a join', () => {
+      expect(build([invite({ id: 'taken-back', ...revoked })])).toEqual({
+        waiting: [],
+        recent: [],
+      });
+    });
+
+    it('keeps the people who joined with a chapter link since replaced or turned off', () => {
+      // Replacing a link revokes the old one; the joins still happened.
+      const { waiting, recent } = build(
         [
-          invite({ id: 'taken-back', ...revoked }),
-          invite({ id: 'link-off', reusable: true, email: null, ...revoked }),
+          invite({
+            id: 'old-link',
+            reusable: true,
+            email: null,
+            created_by: COLE,
+            ...revoked,
+          }),
         ],
-        // Someone who joined with the link before it was turned off.
-        [member(GRANT, 'link-off', at(-3))],
-      ),
-    ).toEqual({ waiting: [], recent: [] });
+        [member(GRANT, 'old-link', at(-3)), member(DYLAN, 'old-link', at(-2))],
+      );
+      expect(waiting).toEqual([]);
+      expect(
+        recent.map((row) => [row.status, row.joined_name, row.invited_by_name]),
+      ).toEqual([
+        ['joined', 'Dylan Frost', 'Cole Hartman'],
+        ['joined', 'Grant Pruitt', 'Cole Hartman'],
+      ]);
+    });
+  });
+
+  it('still lists a join that landed while the list was being read', () => {
+    // `now` is read before the rows are, and the database clock may lead.
+    const justAfter = new Date(NOW.getTime() + 5_000).toISOString();
+    const { recent, waiting } = build(
+      [invite({ used_at: justAfter })],
+      [member(GRANT, 'inv-1', justAfter)],
+    );
+    expect(waiting).toEqual([]);
+    expect(recent.map((row) => row.joined_name)).toEqual(['Grant Pruitt']);
   });
 
   it("ignores members who joined with an invite that isn't listed", () => {
@@ -233,16 +265,35 @@ describe('buildInvitedList', () => {
 });
 
 describe('invitedListUserIds', () => {
-  it('names each sender and each person who joined with a listed invite, once', () => {
-    expect(
-      invitedListUserIds(
-        [invite({ id: 'a', created_by: COLE }), invite({ id: 'b' })],
-        [
-          member(GRANT, 'a', at(-1)),
-          member(DYLAN, 'unlisted', at(-1)),
-          member(COLE, null, at(-90)),
-        ],
-      ).sort(),
-    ).toEqual([COLE, GRANT, ME].sort());
+  it('names the senders and joiners on the list, once, and nobody who fell off it', () => {
+    const list = buildInvitedList({
+      invites: [
+        invite({ id: 'waiting', created_by: COLE }),
+        invite({ id: 'link', reusable: true, email: null }),
+      ],
+      members: [
+        member(GRANT, 'link', at(-1)),
+        // Joined long ago: counted on the link, not listed, not looked up.
+        member(DYLAN, 'link', at(-90)),
+        member('user-unlisted', 'someone-elses', at(-1)),
+      ],
+      now: NOW,
+    });
+    expect(invitedListUserIds(list).sort()).toEqual([COLE, GRANT, ME].sort());
+    expect(list.waiting.find((row) => row.id === 'link')?.use_count).toBe(2);
+  });
+});
+
+describe('nameInvitedList', () => {
+  it('leaves a name it was not given empty, and a row with no joiner unnamed', () => {
+    const list = buildInvitedList({
+      invites: [invite({ created_by: 'user-gone' })],
+      members: [],
+      now: NOW,
+    });
+    expect(nameInvitedList(list, new Map()).waiting[0]).toMatchObject({
+      invited_by_name: '',
+      joined_name: null,
+    });
   });
 });

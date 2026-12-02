@@ -7,7 +7,7 @@ import {
   BadRequestException,
   ConflictException,
 } from '@nestjs/common';
-import { MemberService } from './member.service';
+import { GIVE_ROLE_FAILED_MESSAGE, MemberService } from './member.service';
 import { ProfilePhotoUrlService } from './profile-photo-url.service';
 import { MEMBER_REPOSITORY } from '#domain/repositories/member.repository.interface';
 import { CHAT_CHANNEL_REPOSITORY } from '#domain/repositories/chat.repository.interface';
@@ -1208,11 +1208,55 @@ describe('MemberService', () => {
         expect(mockRepo.setRoleIds).not.toHaveBeenCalled();
       });
 
-      it('fails the request on anything that is not a refusal', async () => {
-        const failing = give([TIERED_MEMBER.brother]);
-        // Set after `give` arranged its mocks, before the write is reached.
-        mockRepo.setRoleIds.mockRejectedValue(new Error('database down'));
-        await expect(failing).rejects.toThrow('database down');
+      it("reports a save that broke as that member's answer, keeps the rest, and tells the logs", async () => {
+        const giving = give([
+          TIERED_MEMBER.brother,
+          SOCIAL_CHAIR_MEMBER,
+          TIERED_MEMBER.president,
+        ]);
+        // Set after `give` arranged its mocks: the second save breaks.
+        mockRepo.setRoleIds.mockImplementation(
+          async (_chapterId, id, _held, ids) => {
+            if (id === SOCIAL_CHAIR_MEMBER) throw new Error('database down');
+            return { ...memberRow(id), role_ids: ids };
+          },
+        );
+        const results = await giving;
+
+        expect(results.map((r) => [r.member_id, r.outcome])).toEqual([
+          [TIERED_MEMBER.brother, 'given'],
+          [SOCIAL_CHAIR_MEMBER, 'failed'],
+          [TIERED_MEMBER.president, 'given'],
+        ]);
+        expect(results[1]).toMatchObject({
+          code: null,
+          message: GIVE_ROLE_FAILED_MESSAGE,
+        });
+        // The cause stays out of the answer and goes to the logs.
+        expect(results[1].message).not.toContain('database down');
+      });
+
+      it('writes over the roles it read, so roles that moved meanwhile refuse the save and are never undone', async () => {
+        // The member is read once. The write names what that read held, and
+        // the database refuses it when the row no longer holds that.
+        await give([TIERED_MEMBER.brother]);
+        expect(mockRepo.findById).toHaveBeenCalledTimes(1);
+        const [, , held, next] = mockRepo.setRoleIds.mock.calls[0];
+        expect(held).toEqual([ROLE.brother]);
+        expect(next).toEqual(
+          expect.arrayContaining([ROLE.brother, ROLE.pledge]),
+        );
+      });
+
+      it("reads the chapter's roles and the caller's rank once, however many members", async () => {
+        await give([
+          TIERED_MEMBER.brother,
+          TIERED_MEMBER.president,
+          SOCIAL_CHAIR_MEMBER,
+        ]);
+        expect(mockRoleRepo.findByChapter).toHaveBeenCalledTimes(1);
+        expect(mockRbacService.getRankContext).toHaveBeenCalledTimes(1);
+        expect(mockRepo.setRoleIds).toHaveBeenCalledTimes(3);
       });
     });
 

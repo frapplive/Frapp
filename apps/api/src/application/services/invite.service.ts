@@ -39,6 +39,7 @@ import { displayNamesById } from './display-names';
 import {
   buildInvitedList,
   invitedListUserIds,
+  nameInvitedList,
   type InvitedList,
 } from './invited-list';
 import type { RankContext } from '#domain/utils/rank-context';
@@ -1586,12 +1587,16 @@ export class InviteService {
       this.inviteVisibility(chapterId, viewerUserId),
       this.memberRepo.findByChapter(chapterId),
     ]);
-    const shown = invites.filter(visible);
-    const names = await displayNamesById(
-      this.userRepo,
-      invitedListUserIds(shown, members),
+    const list = buildInvitedList({
+      invites: invites.filter(visible),
+      members,
+      now,
+    });
+    // Names for the people on the list only, not everyone who ever joined.
+    return nameInvitedList(
+      list,
+      await displayNamesById(this.userRepo, invitedListUserIds(list)),
     );
-    return buildInvitedList({ invites: shown, members, names, now });
   }
 
   async revoke(id: string, chapterId: string, userId: string): Promise<void> {

@@ -106,9 +106,9 @@ export class GiveRoleResultDto implements GiveRoleResult {
   member_id: string;
 
   @ApiProperty({
-    enum: ['given', 'already_held', 'refused'],
+    enum: ['given', 'already_held', 'refused', 'failed'],
     description:
-      'given: they hold the role now. already_held: they did before, and nothing was written. refused: a single save of this member would have been refused; `message` says why.',
+      'given: they hold the role now. already_held: they did before, and nothing was written. refused: a single save of this member would have been refused; `message` says why. failed: their save broke on the server and nothing changed for them; asking again is safe.',
   })
   outcome: GiveRoleOutcome;
 
@@ -123,7 +123,8 @@ export class GiveRoleResultDto implements GiveRoleResult {
   @ApiProperty({
     type: String,
     nullable: true,
-    description: 'Why this member was refused. Null unless `refused`.',
+    description:
+      'Why this member was refused, or that their save failed. Null for `given` and `already_held`.',
   })
   message: string | null;
 }

@@ -29,6 +29,7 @@ import { ChapterGuard } from '../guards/chapter.guard';
 import { PermissionsGuard } from '../guards/permissions.guard';
 import { RequirePermissions } from '../decorators/permissions.decorator';
 import { FreeTier } from '../decorators/subscription.decorator';
+import { ThrottleExpensiveWrite } from '../decorators/throttle-profiles.decorator';
 import {
   CurrentChapterId,
   CurrentMember,
@@ -223,10 +224,12 @@ export class MemberController {
   @ApiOperation({
     summary: 'Give one role to several members',
     description:
-      'Adds the role to each member named, one save per member under the rules of `PATCH /v1/members/:id/roles`: the role and the member within the caller’s reach, one base role at a time (giving a base role takes the one they held), never a wildcard role. A member who can’t be given it is reported as `refused` with the reason, and the rest are still saved. A role that isn’t the chapter’s is a 400.',
+      'Adds the role to each member named, one save per member under the rules of `PATCH /v1/members/:id/roles`: the role and the member within the caller’s reach, one base role at a time (giving a base role takes the one they held), never a wildcard role. A member who can’t be given it is reported as `refused` with the reason, and the rest are still saved. A role that isn’t the chapter’s is a 400. 5 requests a minute.',
   })
   @ApiOkResponse({ type: GiveRoleResponseDto })
   @RequirePermissions(SystemPermissions.ROLES_MANAGE)
+  // One request saves up to GIVE_ROLE_MEMBERS_MAX members.
+  @ThrottleExpensiveWrite()
   async giveRole(
     @CurrentChapterId() chapterId: string,
     @CurrentUser('id') userId: string,
