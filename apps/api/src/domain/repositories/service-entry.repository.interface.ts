@@ -9,6 +9,12 @@ export const SERVICE_ENTRY_REPOSITORY = 'SERVICE_ENTRY_REPOSITORY';
 export interface IServiceEntryRepository {
   findById(id: string, chapterId: string): Promise<ServiceEntry | null>;
   /**
+   * The chapter's entries among `ids`, in one read. An id that is not this
+   * chapter's, or whose entry was deleted, is simply absent. For a short
+   * list (the notification list's page, at most 100).
+   */
+  findByIds(chapterId: string, ids: readonly string[]): Promise<ServiceEntry[]>;
+  /**
    * The one chapter-scoped list read: optional status / date-range / member
    * filters applied in SQL (backed by
    * `idx_service_entries_chapter_status_date`) rather than by scanning every

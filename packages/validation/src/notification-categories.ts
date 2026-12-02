@@ -153,7 +153,10 @@ export const NOTIFICATION_CATEGORIES = [
   {
     key: "service",
     label: "Service hours",
-    description: "Approvals and rejections on service entries you submit.",
+    // Also "<Name> logged 2 service hours", to the members who approve hours
+    // (`ServiceEntryService.notifyApprovers`), as an excuse ask is on Events.
+    description:
+      "Approvals and rejections on service entries you submit, and hours waiting on you if you approve them.",
     defaultEnabled: true,
   },
   {

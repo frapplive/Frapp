@@ -2,6 +2,7 @@ import { AuthSyncInterceptor } from '../interceptors/auth-sync.interceptor';
 import { TestingModule } from '@nestjs/testing';
 import { createUnguardedTestingModule } from '#test/helpers/guard-stubs.factory';
 import { NotificationController } from './notification.controller';
+import { NotificationActionService } from '../../application/services/notification-action.service';
 import { NotificationService } from '../../application/services/notification.service';
 import {
   RegisterPushTokenDto,
@@ -27,7 +28,17 @@ describe('NotificationController', () => {
     >
   >;
 
+  let notificationActions: jest.Mocked<
+    Pick<NotificationActionService, 'attach'>
+  >;
+
   beforeEach(async () => {
+    // The real service's shape for a page with nothing to answer.
+    notificationActions = {
+      attach: jest.fn((_chapterId, rows) =>
+        Promise.resolve(rows.map((row) => ({ ...row, action: null }))),
+      ),
+    };
     notificationService = {
       registerPushToken: jest.fn(),
       removePushToken: jest.fn(),
@@ -47,6 +58,10 @@ describe('NotificationController', () => {
         {
           provide: NotificationService,
           useValue: notificationService,
+        },
+        {
+          provide: NotificationActionService,
+          useValue: notificationActions,
         },
       ],
     })
@@ -160,7 +175,7 @@ describe('NotificationController', () => {
         chapterId,
         { limit: undefined },
       );
-      expect(result).toEqual(expectedResult);
+      expect(result).toEqual([{ id: 'notif-1', action: null }]);
     });
 
     it('should call notificationService.listNotifications with limit option when limit is provided', async () => {
@@ -181,7 +196,39 @@ describe('NotificationController', () => {
         chapterId,
         { limit: 10 },
       );
-      expect(result).toEqual(expectedResult);
+      expect(result).toEqual([{ id: 'notif-1', action: null }]);
+    });
+
+    it("answers the caller's rows with what each asks, read in their chapter", async () => {
+      const rows = [{ id: 'notif-1' }, { id: 'notif-2' }];
+      const action = {
+        type: 'service_hours',
+        state: 'waiting',
+        user_id: 'member-1',
+        entry_id: 'entry-1',
+        event_id: null,
+        answered_by: null,
+      };
+      notificationService.listNotifications.mockResolvedValue(rows as any);
+      notificationActions.attach.mockResolvedValue([
+        { id: 'notif-1', action },
+        { id: 'notif-2', action: null },
+      ] as any);
+
+      const result = await controller.listNotifications(
+        'user-1',
+        'chapter-1',
+        {},
+      );
+
+      expect(notificationActions.attach).toHaveBeenCalledWith(
+        'chapter-1',
+        rows,
+      );
+      expect(result).toEqual([
+        { id: 'notif-1', action },
+        { id: 'notif-2', action: null },
+      ]);
     });
   });
 

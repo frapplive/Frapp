@@ -26,6 +26,7 @@ import {
   downloadsGeotaggedPhoto,
 } from '#test/helpers/geotagged-photo.fixture';
 import { NotificationService } from './notification.service';
+import { RbacService } from './rbac.service';
 import {
   ChapterWorkflowsService,
   WORKFLOW_HOURS_RECEIPT,
@@ -58,8 +59,9 @@ describe('ServiceEntryService', () => {
   let mockServiceEntryRepo: jest.Mocked<IServiceEntryRepository>;
   let mockStorageProvider: jest.Mocked<IStorageProvider>;
   let mockNotificationService: jest.Mocked<
-    Pick<NotificationService, 'notifyUser' | 'notifyChapter'>
+    Pick<NotificationService, 'notifyUser' | 'notifyChapter' | 'notifyMembers'>
   >;
+  let mockRbac: jest.Mocked<Pick<RbacService, 'findUserIdsWithPermissions'>>;
   let mockChapterWorkflows: jest.Mocked<
     Pick<ChapterWorkflowsService, 'getWorkflow'>
   >;
@@ -94,6 +96,7 @@ describe('ServiceEntryService', () => {
   beforeEach(async () => {
     mockServiceEntryRepo = {
       findById: jest.fn(),
+      findByIds: jest.fn(),
       findByChapterFiltered: jest.fn(),
       leaderboard: jest.fn(),
       create: jest.fn(),
@@ -123,6 +126,13 @@ describe('ServiceEntryService', () => {
     mockNotificationService = {
       notifyUser: jest.fn().mockResolvedValue(undefined),
       notifyChapter: jest.fn().mockResolvedValue(undefined),
+      notifyMembers: jest.fn().mockResolvedValue(undefined),
+    };
+
+    // Default: nobody else approves hours, so the base create cases send no
+    // logged-hours notice; its own cases name the approvers.
+    mockRbac = {
+      findUserIdsWithPermissions: jest.fn().mockResolvedValue([]),
     };
 
     // Default: the receipt workflow is disabled so the base create cases
@@ -161,6 +171,7 @@ describe('ServiceEntryService', () => {
         },
         { provide: USER_REPOSITORY, useValue: mockUserRepo },
         { provide: ChatService, useValue: mockChatService },
+        { provide: RbacService, useValue: mockRbac },
       ],
     }).compile();
 
@@ -559,6 +570,103 @@ describe('ServiceEntryService', () => {
       // Proof satisfies the policy regardless of the toggle, so the lookup
       // is skipped entirely on this path.
       expect(mockChapterWorkflows.getWorkflow).not.toHaveBeenCalled();
+    });
+
+    describe('telling the members who approve hours', () => {
+      const input = {
+        chapter_id: 'ch-1',
+        user_id: 'user-1',
+        date: '2026-02-26',
+        duration_minutes: 120,
+        description: 'Community cleanup',
+      };
+
+      beforeEach(() => {
+        mockServiceEntryRepo.create.mockResolvedValue({
+          ...baseEntry,
+          duration_minutes: 120,
+        });
+        mockUserRepo.findByIds.mockResolvedValue([
+          { id: 'user-1', display_name: 'Luke Anders' } as User,
+        ]);
+      });
+
+      it('sends every approver but the member a row that names the entry it asks about', async () => {
+        mockRbac.findUserIdsWithPermissions.mockResolvedValue([
+          'officer-1',
+          'user-1',
+          'officer-2',
+        ]);
+
+        await service.create(input);
+
+        expect(mockRbac.findUserIdsWithPermissions).toHaveBeenCalledWith(
+          'ch-1',
+          ['service:approve'],
+        );
+        expect(mockNotificationService.notifyMembers).toHaveBeenCalledTimes(1);
+        expect(mockNotificationService.notifyMembers).toHaveBeenCalledWith(
+          'ch-1',
+          ['officer-1', 'officer-2'],
+          {
+            title: 'Luke Anders logged 2 service hours',
+            // The year is added once the entry's is not this one.
+            body: expect.stringMatching(
+              /^Community cleanup · Thursday, February 26(, 2026)?$/,
+            ),
+            priority: 'NORMAL',
+            category: 'service',
+            data: {
+              target: { screen: 'activity', view: 'hours', entryId: 'se-1' },
+              action: {
+                type: 'service_hours',
+                entryId: 'se-1',
+                userId: 'user-1',
+              },
+            },
+          },
+        );
+      });
+
+      it('sends nothing when the member is the only one who approves hours', async () => {
+        mockRbac.findUserIdsWithPermissions.mockResolvedValue(['user-1']);
+
+        await service.create(input);
+
+        expect(mockNotificationService.notifyMembers).not.toHaveBeenCalled();
+      });
+
+      it('does not tell them again for a resend answered with its saved entry', async () => {
+        const proofPath = 'chapters/ch-1/service/user-1/se-1/proof.pdf';
+        mockRbac.findUserIdsWithPermissions.mockResolvedValue(['officer-1']);
+        mockServiceEntryRepo.findByProofPath.mockResolvedValue({
+          ...baseEntry,
+          proof_path: proofPath,
+        });
+
+        await service.create({ ...input, proof_path: proofPath });
+
+        expect(mockNotificationService.notifyMembers).not.toHaveBeenCalled();
+      });
+
+      it('saves the entry and reports it when the notice fails', async () => {
+        const report = jest
+          .spyOn(caughtFailure, 'reportCaughtFailure')
+          .mockImplementation(() => undefined);
+        mockRbac.findUserIdsWithPermissions.mockResolvedValue(['officer-1']);
+        mockNotificationService.notifyMembers.mockRejectedValue(
+          new Error('down'),
+        );
+
+        await expect(service.create(input)).resolves.toMatchObject({
+          id: 'se-1',
+        });
+        expect(report).toHaveBeenCalledWith(
+          expect.anything(),
+          expect.objectContaining({ site: 'service-entry-logged-notify' }),
+        );
+        report.mockRestore();
+      });
     });
 
     describe('a proof file already on an entry', () => {

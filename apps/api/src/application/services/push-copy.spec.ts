@@ -3,6 +3,7 @@ import {
   formatEventDays,
   formatEventWhen,
   joinFacts,
+  serviceLoggedCopy,
   taskSubmittedCopy,
   taskExtensionAskedCopy,
   taskExtensionDecidedCopy,
@@ -342,5 +343,40 @@ describe('task extension pushes (#6096)', () => {
         { approved: false, reason: 'The event is Friday' },
       ).body,
     ).toBe('Not extended · "The event is Friday"');
+  });
+});
+
+describe('serviceLoggedCopy', () => {
+  const entry = {
+    memberName: 'Luke Anders',
+    description: 'Campus cleanup',
+    date: '2026-11-28',
+    now: new Date('2026-11-30T15:00:00Z'),
+  };
+
+  it.each([
+    [60, 'Luke Anders logged 1 service hour'],
+    [120, 'Luke Anders logged 2 service hours'],
+    [45, 'Luke Anders logged 45 minutes of service'],
+    [1, 'Luke Anders logged 1 minute of service'],
+    [90, 'Luke Anders logged 1 hour 30 minutes of service'],
+    [121, 'Luke Anders logged 2 hours 1 minute of service'],
+  ])('writes %i minutes out in words', (durationMinutes, title) => {
+    expect(serviceLoggedCopy({ ...entry, durationMinutes }).title).toBe(title);
+  });
+
+  it('says what they did and the day, written out', () => {
+    expect(serviceLoggedCopy({ ...entry, durationMinutes: 120 }).body).toBe(
+      'Campus cleanup · Saturday, November 28',
+    );
+  });
+
+  it('cuts a long description so the day still shows', () => {
+    const body = serviceLoggedCopy({
+      ...entry,
+      durationMinutes: 60,
+      description: 'x'.repeat(200),
+    }).body;
+    expect(body).toBe(`${'x'.repeat(79)}… · Saturday, November 28`);
   });
 });

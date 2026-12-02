@@ -29,6 +29,20 @@ export class SupabaseServiceEntryRepository implements IServiceEntryRepository {
     return data;
   }
 
+  async findByIds(
+    chapterId: string,
+    ids: readonly string[],
+  ): Promise<ServiceEntry[]> {
+    if (ids.length === 0) return [];
+    const { data, error } = await this.supabase
+      .from('service_entries')
+      .select('*')
+      .eq('chapter_id', chapterId)
+      .in('id', [...ids]);
+    if (error) throw new SupabaseQueryError(error);
+    return data ?? [];
+  }
+
   async findByChapterFiltered(
     chapterId: string,
     filters: ServiceEntryFilters,

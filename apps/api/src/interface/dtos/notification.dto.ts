@@ -23,6 +23,12 @@ import { Transform, Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { isSupportedTimeZone, MAX_TIME_ZONE_LENGTH } from '@repo/validation';
 import {
+  NOTIFICATION_ACTION_STATES,
+  NOTIFICATION_ACTION_TYPES,
+  type NotificationActionState,
+  type NotificationActionType,
+} from '#domain/utils/notification-action';
+import {
   ISO_INSTANT_MESSAGE,
   ISO_INSTANT_PATTERN,
   ISO_INSTANT_REGEX,
@@ -148,6 +154,102 @@ const MARK_READ_SCREENS_MAX = 10;
  * 50 (#3948).
  */
 const ENTRY_IDS_MAX = 100;
+
+export class NotificationActionDto {
+  @ApiProperty({
+    enum: NOTIFICATION_ACTION_TYPES,
+    description:
+      'What the row asks its reader to answer. service_hours: a member logged service hours, answered with PATCH /v1/service-entries/{entry_id}/review. excuse: a member asked to be excused from an event, answered with PATCH /v1/events/{event_id}/excuses/{user_id}.',
+  })
+  type: NotificationActionType;
+
+  @ApiProperty({
+    enum: NOTIFICATION_ACTION_STATES,
+    description:
+      'Where the ask stands now, read from the entry or the excuse itself each time the list is served. Offer Approve and Decline only on waiting. gone: nothing is left to answer (the entry was deleted, the excuse withdrawn or its event removed, or the member came to the event after all). It does not say whether this reader may still answer: the PATCH is the gate.',
+  })
+  state: NotificationActionState;
+
+  @ApiProperty({
+    format: 'uuid',
+    description:
+      'Who asks: the member who logged the hours or sent the excuse.',
+  })
+  user_id: string;
+
+  @ApiProperty({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description: 'The service entry; null on an excuse.',
+  })
+  entry_id: string | null;
+
+  @ApiProperty({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description: 'The event; null on service hours.',
+  })
+  event_id: string | null;
+
+  @ApiProperty({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description:
+      'Who answered it. Null while waiting, when gone, or once their account is deleted.',
+  })
+  answered_by: string | null;
+}
+
+export class NotificationDto {
+  @ApiProperty({ format: 'uuid' })
+  id: string;
+
+  @ApiProperty({ format: 'uuid' })
+  chapter_id: string;
+
+  @ApiProperty({ format: 'uuid' })
+  user_id: string;
+
+  @ApiProperty()
+  title: string;
+
+  @ApiProperty()
+  body: string;
+
+  @ApiProperty({
+    type: Object,
+    additionalProperties: true,
+    description:
+      'What the sender attached: `target` (the screen and ids a tap opens), and per kind `senderId`, `chatKind`, `channelName`, `mentioned`, `priority` and more (spec/behavior/notifications.md, Deep Linking).',
+  })
+  data: Record<string, unknown>;
+
+  @ApiPropertyOptional({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description:
+      'The chat message a single-message chat row quotes; null on every other row.',
+  })
+  chat_message_id?: string | null;
+
+  @ApiProperty({ type: String, format: 'date-time', nullable: true })
+  read_at: string | null;
+
+  @ApiProperty({ format: 'date-time' })
+  created_at: string;
+
+  @ApiProperty({
+    type: NotificationActionDto,
+    nullable: true,
+    description:
+      'Set on a row its reader can answer in place (Approve, Decline); null on a row that only opens something.',
+  })
+  action: NotificationActionDto | null;
+}
 
 export class MarkNotificationsReadDto {
   @ApiPropertyOptional({

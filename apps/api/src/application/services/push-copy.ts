@@ -270,6 +270,49 @@ export function joinFacts(
   return facts.filter((fact): fact is string => !!fact).join(PUSH_SEPARATOR);
 }
 
+/** The longest description a logged-hours push quotes before it is cut. */
+const SERVICE_DESCRIPTION_MAX = 80;
+
+/**
+ * How long a service entry ran, in words (`writing.md`: no abbreviations):
+ * "2 service hours", "45 minutes of service", "1 hour 30 minutes of service".
+ */
+function serviceDurationWords(minutes: number): string {
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  const hourWords = `${hours} ${hours === 1 ? 'hour' : 'hours'}`;
+  const minuteWords = `${rest} ${rest === 1 ? 'minute' : 'minutes'}`;
+  if (rest === 0) return `${hours} service ${hours === 1 ? 'hour' : 'hours'}`;
+  return hours === 0
+    ? `${minuteWords} of service`
+    : `${hourWords} ${minuteWords} of service`;
+}
+
+/**
+ * A member logged service hours: what the members who approve them hear
+ * (R10Bell: "Luke Anders logged 2 service hours" / "Campus cleanup ·
+ * Saturday, November 28"). The title names who and how long; the body is what
+ * they did and the day they did it, a calendar date written as stored.
+ */
+export function serviceLoggedCopy(entry: {
+  memberName: string;
+  durationMinutes: number;
+  description: string;
+  date: string;
+  now?: Date;
+}): { title: string; body: string } {
+  const description = entry.description.trim();
+  return {
+    title: `${entry.memberName} logged ${serviceDurationWords(entry.durationMinutes)}`,
+    body: joinFacts(
+      description.length > SERVICE_DESCRIPTION_MAX
+        ? `${description.slice(0, SERVICE_DESCRIPTION_MAX - 1).trimEnd()}…`
+        : description,
+      formatDueDate(entry.date, entry.now),
+    ),
+  };
+}
+
 /**
  * The iOS stack every "submitted a task" push joins (`aps.thread-id`), so a
  * night of submissions is one pile on the officer's lock screen.

@@ -3797,6 +3797,7 @@
     },
     "/v1/notifications": {
       "get": {
+        "description": "Newest first. A row its reader can answer in place carries `action`, with where the ask stands now.",
         "operationId": "NotificationController_listNotifications_v1",
         "parameters": [
           {
@@ -3815,7 +3816,17 @@
         ],
         "responses": {
           "200": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/NotificationDto"
+                  }
+                }
+              }
+            }
           },
           "default": {
             "description": "Error",
@@ -32048,6 +32059,124 @@
         },
         "required": [
           "token"
+        ]
+      },
+      "NotificationActionDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "service_hours",
+              "excuse"
+            ],
+            "description": "What the row asks its reader to answer. service_hours: a member logged service hours, answered with PATCH /v1/service-entries/{entry_id}/review. excuse: a member asked to be excused from an event, answered with PATCH /v1/events/{event_id}/excuses/{user_id}."
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "waiting",
+              "approved",
+              "declined",
+              "gone"
+            ],
+            "description": "Where the ask stands now, read from the entry or the excuse itself each time the list is served. Offer Approve and Decline only on waiting. gone: nothing is left to answer (the entry was deleted, the excuse withdrawn or its event removed, or the member came to the event after all). It does not say whether this reader may still answer: the PATCH is the gate."
+          },
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Who asks: the member who logged the hours or sent the excuse."
+          },
+          "entry_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The service entry; null on an excuse."
+          },
+          "event_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The event; null on service hours."
+          },
+          "answered_by": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Who answered it. Null while waiting, when gone, or once their account is deleted."
+          }
+        },
+        "required": [
+          "type",
+          "state",
+          "user_id",
+          "entry_id",
+          "event_id",
+          "answered_by"
+        ]
+      },
+      "NotificationDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "chapter_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "user_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string"
+          },
+          "data": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "What the sender attached: `target` (the screen and ids a tap opens), and per kind `senderId`, `chatKind`, `channelName`, `mentioned`, `priority` and more (spec/behavior/notifications.md, Deep Linking)."
+          },
+          "chat_message_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The chat message a single-message chat row quotes; null on every other row."
+          },
+          "read_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "action": {
+            "nullable": true,
+            "description": "Set on a row its reader can answer in place (Approve, Decline); null on a row that only opens something.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NotificationActionDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "chapter_id",
+          "user_id",
+          "title",
+          "body",
+          "data",
+          "read_at",
+          "created_at",
+          "action"
         ]
       },
       "MarkNotificationsReadDto": {

@@ -24,6 +24,10 @@ import {
   type IStorageProvider,
 } from '#domain/adapters/storage.interface';
 import { NotificationService } from './notification.service';
+import { RbacService } from './rbac.service';
+import { SystemPermissions } from '#domain/constants/permissions';
+import { serviceLoggedCopy } from './push-copy';
+import { serviceHoursActionData } from '#domain/utils/notification-action';
 import {
   ChapterWorkflowsService,
   WORKFLOW_HOURS_RECEIPT,
@@ -128,6 +132,7 @@ export class ServiceEntryService {
     private readonly chapterServiceConfig: ChapterServiceConfigService,
     private readonly chatService: ChatService,
     @Inject(USER_REPOSITORY) private readonly userRepo: IUserRepository,
+    private readonly rbac: RbacService,
   ) {}
 
   async requestProofUploadUrl(input: RequestProofUploadUrlInput): Promise<{
@@ -435,6 +440,10 @@ export class ServiceEntryService {
       }));
     if (proofPath) this.assertOwnProofHolder(entry, input);
 
+    // Tell the members who approve hours, once: a resend answered with its
+    // saved entry already told them.
+    if (!existing) await this.notifyApprovers(entry);
+
     // The `/hours log` slash command asks us to surface a read-only hours
     // card in chat. The card is server-originated (a client cannot forge
     // `kind:"hours"` — see ChatService.SERVER_ONLY_KINDS) and best-effort: the
@@ -463,6 +472,57 @@ export class ServiceEntryService {
     return cardPosted === undefined
       ? entry
       : { ...entry, card_posted: cardPosted };
+  }
+
+  /**
+   * "<Name> logged 2 service hours", to every `service:approve` holder but
+   * the member who logged them (nobody approves their own), in the list and
+   * as a push (Paul, 2026-12-02). The row carries what it asks
+   * (`data.action`), so the list can offer Approve and Decline on it and say
+   * whether it still waits (`NotificationActionService`). It opens Activity,
+   * where hours are reviewed. Best-effort: the entry is saved either way and
+   * waits in Activity's queue.
+   */
+  private async notifyApprovers(entry: ServiceEntry): Promise<void> {
+    try {
+      const approvers = (
+        await this.rbac.findUserIdsWithPermissions(entry.chapter_id, [
+          SystemPermissions.SERVICE_APPROVE,
+        ])
+      ).filter((id) => id !== entry.user_id);
+      if (approvers.length === 0) return;
+
+      const users = await this.userRepo.findByIds([entry.user_id]);
+      const memberName =
+        users.find((user) => user.id === entry.user_id)?.display_name?.trim() ||
+        'A member';
+
+      await this.notificationService.notifyMembers(
+        entry.chapter_id,
+        approvers,
+        {
+          ...serviceLoggedCopy({
+            memberName,
+            durationMinutes: entry.duration_minutes,
+            description: entry.description,
+            date: entry.date,
+          }),
+          priority: 'NORMAL',
+          category: 'service',
+          data: {
+            target: { screen: 'activity', view: 'hours', entryId: entry.id },
+            action: serviceHoursActionData(entry.id, entry.user_id),
+          },
+        },
+      );
+    } catch (error) {
+      reportCaughtFailure(this.logger, {
+        level: 'warning',
+        site: 'service-entry-logged-notify',
+        message: `Could not notify the approvers that service entry ${entry.id} was logged`,
+        error,
+      });
+    }
   }
 
   /**
