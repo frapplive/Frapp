@@ -1,0 +1,487 @@
+import { type ReactNode, useCallback, useMemo, useState } from "react";
+import {
+  type AccessibilityActionEvent,
+  type GestureResponderEvent,
+  type LayoutChangeEvent,
+  Pressable,
+  ScrollView,
+  type StyleProp,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+  type ViewStyle,
+} from "react-native";
+import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { CONTROL_WORDS } from "@repo/validation";
+import { pressHaptic } from "@/lib/haptics";
+import { color, elevation, motion, radius, size, space, text } from "../theme";
+import { IconButton } from "./button";
+import { Layer } from "./layer";
+import { useAccent } from "./provider";
+import { Sheet } from "./sheet";
+import { Symbol, type SymbolName } from "./symbol";
+
+/**
+ * One row of a menu, or the line between two groups: the same shape as
+ * web's, so a thing's menu is written the same way on both apps.
+ *
+ * How to write one: the actions done most come first; every row has a
+ * symbol; rare rows come last, after a line; the destructive row is red and
+ * last of all. Only what the person may do is listed: nothing is greyed for
+ * lack of permission. `disabled` is for a row that can't be done right now.
+ */
+export type MenuEntry =
+  | "separator"
+  | {
+      /** What it does. Sentence case, no ellipsis. */
+      label: string;
+      /** Its symbol. Required: a symbol on every row (principle 15). */
+      icon: SymbolName;
+      onSelect: () => void;
+      /** A second, quieter line under the label. */
+      detail?: string;
+      /** It opens somewhere else: an arrow at the trailing edge. */
+      opens?: boolean;
+      /** Destroys something: red, and last. */
+      danger?: boolean;
+      /** Can't be done right now. */
+      disabled?: boolean;
+      /** A row that is a choice, and is the one chosen. */
+      checked?: boolean;
+    };
+
+type MenuAction = Exclude<MenuEntry, "separator">;
+
+/** Where a menu opens: the point of the press, in window coordinates. */
+export type MenuPoint = { x: number; y: number };
+
+/**
+ * The entries in drawing order: destructive rows last under a line,
+ * whatever order they came in, and no line that divides nothing (first,
+ * last, or two in a row).
+ */
+export function menuOrder(entries: readonly MenuEntry[]): MenuEntry[] {
+  const safe = entries.filter(
+    (entry) => entry === "separator" || !entry.danger,
+  );
+  const danger = entries.filter(
+    (entry): entry is MenuAction => entry !== "separator" && !!entry.danger,
+  );
+  const ordered: MenuEntry[] = [];
+  for (const entry of danger.length > 0
+    ? [...safe, "separator" as const, ...danger]
+    : safe) {
+    const last = ordered[ordered.length - 1];
+    if (entry === "separator" && (last === undefined || last === "separator")) {
+      continue;
+    }
+    ordered.push(entry);
+  }
+  if (ordered[ordered.length - 1] === "separator") ordered.pop();
+  return ordered;
+}
+
+/**
+ * Where the menu's top left corner goes: at the press, pulled back inside
+ * the window's insets so no row is cut off.
+ */
+export function menuPosition(
+  at: MenuPoint,
+  menu: { width: number; height: number },
+  frame: { width: number; height: number },
+  inset: { top: number; bottom: number; side: number },
+): { left: number; top: number } {
+  const left = Math.min(
+    Math.max(at.x, inset.side),
+    Math.max(inset.side, frame.width - inset.side - menu.width),
+  );
+  const top = Math.min(
+    Math.max(at.y, inset.top),
+    Math.max(inset.top, frame.height - inset.bottom - menu.height),
+  );
+  return { left, top };
+}
+
+/** A menu's rows, the same in the floating menu and in a sheet. */
+function Rows({
+  entries,
+  onClose,
+  roomy = false,
+}: {
+  entries: readonly MenuEntry[];
+  onClose: () => void;
+  /** In a sheet the rows are a step taller and wider apart (R6Phones). */
+  roomy?: boolean;
+}) {
+  const accent = useAccent();
+  const rows = useMemo(() => menuOrder(entries), [entries]);
+  return (
+    <>
+      {rows.map((entry, index) => {
+        if (entry === "separator") {
+          return <View key={`line-${index}`} style={styles.line} />;
+        }
+        const ink = entry.disabled
+          ? color.textOff
+          : entry.danger
+            ? color.bad
+            : color.text;
+        return (
+          <Pressable
+            key={`${index}-${entry.label}`}
+            accessibilityRole="menuitem"
+            accessibilityLabel={
+              entry.detail ? `${entry.label}. ${entry.detail}` : entry.label
+            }
+            accessibilityState={{
+              disabled: entry.disabled,
+              checked: entry.checked,
+            }}
+            onPress={() => {
+              if (entry.disabled) return;
+              onClose();
+              entry.onSelect();
+            }}
+            style={({ pressed }) => [
+              styles.row,
+              roomy && styles.rowRoomy,
+              pressed && !entry.disabled && styles.rowHeld,
+            ]}
+          >
+            <Symbol
+              name={entry.icon}
+              tint={
+                entry.disabled || entry.danger || !roomy ? ink : color.textMuted
+              }
+            />
+            <View style={styles.words}>
+              <Text style={[styles.label, { color: ink }]} numberOfLines={1}>
+                {entry.label}
+              </Text>
+              {entry.detail ? (
+                <Text style={styles.detail} numberOfLines={1}>
+                  {entry.detail}
+                </Text>
+              ) : null}
+            </View>
+            {entry.checked ? (
+              <Symbol name="check" tint={accent.text} />
+            ) : entry.opens ? (
+              <Symbol name="opens" size="small" tint={color.textMuted} />
+            ) : null}
+          </Pressable>
+        );
+      })}
+    </>
+  );
+}
+
+type MenuProps = {
+  /** Open at this point, or closed when `null`. */
+  at: MenuPoint | null;
+  entries: readonly MenuEntry[];
+  onClose: () => void;
+};
+
+/**
+ * The phone's menu: a short solid list, a symbol on every row, the common
+ * actions first and the destructive ones last under a line (R9bPhones, "The
+ * menu"). A More button opens it and so does a long press, with the same
+ * rows; the phone never shows the system's action sheet (rulebook § 9). It
+ * is web's right-click menu, solid as drawn (Paul, 2026-12-01).
+ */
+export function Menu({ at, entries, onClose }: MenuProps) {
+  const frame = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const [box, setBox] = useState<{ width: number; height: number }>({
+    width: size.menu,
+    height: 0,
+  });
+  if (!at) return null;
+  const place = menuPosition(at, box, frame, {
+    top: insets.top + space[2],
+    bottom: insets.bottom + space[2],
+    side: size.screenInset,
+  });
+  // As wide as its longest row needs, from the boards' width up to the
+  // screen's, so a real label ("Pin for the chapter") is never cut short.
+  const widest = frame.width - size.screenInset - size.screenInset;
+  return (
+    <Layer onBack={onClose}>
+      <Pressable
+        style={StyleSheet.absoluteFill}
+        accessibilityRole="button"
+        accessibilityLabel={CONTROL_WORDS.close}
+        onPress={onClose}
+      />
+      <Animated.View
+        entering={FadeIn.duration(motion.micro.duration)}
+        exiting={FadeOut.duration(motion.micro.duration)}
+        style={[styles.menu, { maxWidth: widest }, place]}
+        accessibilityRole="menu"
+        accessibilityViewIsModal
+        onAccessibilityEscape={onClose}
+        onLayout={(event: LayoutChangeEvent) => {
+          const { width, height } = event.nativeEvent.layout;
+          setBox({ width, height });
+        }}
+      >
+        <Rows entries={entries} onClose={onClose} />
+      </Animated.View>
+    </Layer>
+  );
+}
+
+type MenuSheetProps = {
+  open: boolean;
+  entries: readonly MenuEntry[];
+  onClose: () => void;
+  /**
+   * The thing the menu is for, at the head of the sheet: a file's row, a
+   * message's reactions (R4Phones2, R6Phones).
+   */
+  head: ReactNode;
+  /** What the sheet is, for a screen reader: the thing's name. */
+  label: string;
+};
+
+/**
+ * The same menu as a short sheet headed by its thing: what a long press
+ * opens on something that should stay in view while its actions are read (a
+ * file, a message). A long list scrolls, with the rare rows a scroll away.
+ */
+export function MenuSheet({
+  open,
+  entries,
+  onClose,
+  head,
+  label,
+}: MenuSheetProps) {
+  return (
+    <Sheet open={open} onClose={onClose} label={label}>
+      <View style={styles.sheetHead}>{head}</View>
+      <ScrollView accessibilityRole="menu">
+        <Rows entries={entries} onClose={onClose} roomy />
+      </ScrollView>
+    </Sheet>
+  );
+}
+
+/**
+ * A menu's state for one thing: `openAt` from a long press or a More
+ * button's press, and the props to hand `Menu`.
+ */
+export function useMenu(): {
+  at: MenuPoint | null;
+  openAt: (event: GestureResponderEvent) => void;
+  close: () => void;
+} {
+  const [at, setAt] = useState<MenuPoint | null>(null);
+  const openAt = useCallback((event: GestureResponderEvent) => {
+    setAt({ x: event.nativeEvent.pageX, y: event.nativeEvent.pageY });
+  }, []);
+  const close = useCallback(() => setAt(null), []);
+  return { at, openAt, close };
+}
+
+type MoreMenuProps = {
+  /** Named for its thing: `moreLabel("Calendar")` is "More for Calendar". */
+  label: string;
+  entries: readonly MenuEntry[];
+  /** `glass` in a header, over content; `plain` on a row or a pane. */
+  surface?: "glass" | "plain";
+  size?: "base" | "small";
+};
+
+/**
+ * The "..." of a header or a row, with its menu: the visible way in to the
+ * list a long press also opens. The only place a "..." is drawn. An empty
+ * list draws nothing: a control that does nothing is never shown.
+ */
+export function MoreMenu({
+  label,
+  entries,
+  surface = "plain",
+  size: step = "base",
+}: MoreMenuProps) {
+  const menu = useMenu();
+  if (entries.length === 0) return null;
+  return (
+    <>
+      <IconButton
+        symbol="more"
+        label={label}
+        surface={surface}
+        size={step}
+        held={menu.at !== null}
+        onPress={menu.openAt}
+      />
+      <Menu at={menu.at} entries={entries} onClose={menu.close} />
+    </>
+  );
+}
+
+/**
+ * A thing's menu, wired once for everything that has one (`LongPress`, a
+ * `Row`): the long press that opens it with a tap you can feel, the same
+ * entries as a screen reader's actions, and the menu itself to draw.
+ *
+ * With `head` the menu opens as a sheet headed by the thing, which stays in
+ * view; without it, as the short menu at the finger.
+ */
+export function useThingMenu(
+  entries: readonly MenuEntry[] | undefined,
+  { label, head }: { label: string; head?: ReactNode },
+): {
+  /** Whether there is anything to open. */
+  has: boolean;
+  onLongPress: ((event: GestureResponderEvent) => void) | undefined;
+  /** Spread on the thing's pressable. */
+  actions: {
+    accessibilityActions: { name: string; label: string }[];
+    onAccessibilityAction: (event: AccessibilityActionEvent) => void;
+  };
+  /** Drawn beside the thing. */
+  node: ReactNode;
+} {
+  const menu = useMenu();
+  const { at, openAt, close } = menu;
+  const usable = useMemo(
+    () =>
+      entries
+        ? menuOrder(entries).filter(
+            (entry): entry is MenuAction =>
+              entry !== "separator" && !entry.disabled,
+          )
+        : [],
+    [entries],
+  );
+  // A row that can't be done right now is still shown, greyed, so the menu
+  // opens for it; a screen reader is offered only what can be done.
+  const has = Boolean(entries?.some((entry) => entry !== "separator"));
+  return {
+    has,
+    onLongPress: has
+      ? (event) => {
+          pressHaptic();
+          openAt(event);
+        }
+      : undefined,
+    actions: {
+      // Named by place, not by words: two rows may read the same.
+      accessibilityActions: usable.map((entry, index) => ({
+        name: String(index),
+        label: entry.label,
+      })),
+      onAccessibilityAction: (event) =>
+        usable[Number(event.nativeEvent.actionName)]?.onSelect(),
+    },
+    node:
+      !entries || !has ? null : head ? (
+        <MenuSheet
+          open={at !== null}
+          entries={entries}
+          onClose={close}
+          head={head}
+          label={label}
+        />
+      ) : (
+        <Menu at={at} entries={entries} onClose={close} />
+      ),
+  };
+}
+
+type LongPressProps = {
+  /** The same entries the thing's More button opens. */
+  entries: readonly MenuEntry[];
+  /** A plain press: open the thing. */
+  onPress?: () => void;
+  /** What the thing is, for a screen reader. */
+  label: string;
+  /**
+   * The thing itself, to head a sheet. With it the long press opens the
+   * menu as a sheet and the thing stays in view; without it, as the short
+   * menu at the finger.
+   */
+  head?: ReactNode;
+  style?: StyleProp<ViewStyle>;
+  children: ReactNode;
+};
+
+/**
+ * Anything with actions: a press opens it, and a long press opens its menu
+ * with a tap you can feel (P7.4). The menu is a shortcut, never the only
+ * way in, so the thing's own page or More button reaches the same rows.
+ */
+export function LongPress({
+  entries,
+  onPress,
+  label,
+  head,
+  style,
+  children,
+}: LongPressProps) {
+  const menu = useThingMenu(entries, { label, head });
+  return (
+    <>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        {...menu.actions}
+        onPress={onPress}
+        onLongPress={menu.onLongPress}
+        style={({ pressed }) => [style, pressed && styles.held]}
+      >
+        {children}
+      </Pressable>
+      {menu.node}
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  menu: {
+    position: "absolute",
+    minWidth: size.menu,
+    padding: space[1.5],
+    borderRadius: radius.pane,
+    borderWidth: 1,
+    borderColor: color.lineStrong,
+    backgroundColor: color.float,
+    ...elevation("float"),
+  },
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space[3.5],
+    minHeight: size.controlLarge,
+    paddingHorizontal: space[3.5],
+    paddingVertical: space[1.5],
+    borderRadius: radius.group,
+  },
+  rowRoomy: {
+    gap: space[4],
+    minHeight: size.row,
+    paddingHorizontal: space[6],
+    borderRadius: 0,
+  },
+  rowHeld: { backgroundColor: color.fillActive },
+  // Grows and shrinks from its own width, so the menu can size to its rows.
+  words: { flexGrow: 1, flexShrink: 1 },
+  label: { ...text("bodyLarge", "medium") },
+  detail: { ...text("meta"), color: color.textMuted },
+  line: {
+    height: StyleSheet.hairlineWidth,
+    marginVertical: space[1.5],
+    marginHorizontal: space[1],
+    backgroundColor: color.line,
+  },
+  sheetHead: {
+    paddingTop: space[1],
+    paddingHorizontal: size.screenPad,
+    paddingBottom: space[2],
+  },
+  held: { backgroundColor: color.fillHover },
+});

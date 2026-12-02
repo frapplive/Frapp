@@ -120,7 +120,7 @@ export type ColorToken = keyof typeof color;
  * run through the accent engine (`@repo/chapter-theme`, pinned by
  * `tokens.spec.ts`), which is what a chapter with no colour of its own gets.
  * A chapter's own palette replaces them at runtime, by the same role names
- * (`chapterAccentVars` on web; the phone's provider follows in #6446).
+ * (`chapterAccentVars` on web; `useAccent()` from the phone's provider).
  *
  * The chapter's colour marks only what is selected, on, or a link, plus the
  * chapter's mark (Paul, 2026-11-27 and 11-28).
@@ -191,18 +191,31 @@ export const faceTint = [
  *
  * The same recipe the phone has measured since 2026-11-05: a dark fill thin
  * enough to show colour through, a blur under it, a 1px light edge and a
- * sheen fading down from the top. Where nothing can blur (Reduce
- * Transparency, Android until #3545 measures it) the fill is near solid, so
- * a label never sits on raw content.
+ * sheen fading down from the top. Where nothing can blur (Android until
+ * #3545 measures it) the fill is near solid, so a label never sits on raw
+ * content; under Reduce Transparency the phone draws an opaque `float`
+ * surface instead.
  */
 export const glass = {
   fill: "rgba(21, 20, 25, 0.56)",
   fillSolid: "rgba(21, 20, 25, 0.92)",
+  /**
+   * The tint handed to the system's own glass where a phone has it (iOS 26):
+   * half the fill, because that material brings its own dimming.
+   */
+  fillSystem: "rgba(21, 20, 25, 0.28)",
   edge: "rgba(255, 255, 255, 0.1)",
   /** Backdrop blur radius, in px. */
   blur: 26,
   /** White at the top of the sheen, fading to nothing by `sheenStop`. */
   sheen: "rgba(255, 255, 255, 0.07)",
+  /**
+   * The same sheen as a colour and an opacity, for a renderer that takes a
+   * gradient stop's two apart (the phone's). `tokens.spec.ts` holds them to
+   * `sheen`.
+   */
+  sheenTint: "#ffffff",
+  sheenOpacity: 0.07,
   sheenStop: 0.46,
   /** Blur under a dialog's or a sheet's scrim, in px. */
   scrimBlur: 6,
@@ -289,6 +302,15 @@ export const size = {
   screenPad: 22,
   /** The phone's floating tab bar and action bar. */
   floatingBar: 62,
+  /** A tab in the phone's tab bar: the pill its glyph and label sit on. */
+  tab: 48,
+  /** The grab handle at the top of a phone sheet. */
+  grabWidth: 40,
+  grabHeight: 4,
+  /** A round tile in the phone's plus sheet: one thing to start. */
+  quickAction: 56,
+  /** The widest a dialog gets on a phone. */
+  dialogPhone: 320,
 
   /** A sidebar row, a channel row, and a channel row when the list is long. */
   navRow: 40,
@@ -477,6 +499,11 @@ export const opacity = {
   disabled: 0.38,
   /** Someone who is away: their face, dimmed. */
   away: 0.55,
+  /**
+   * A link or a symbol under a finger: the phone's answer to a press where
+   * there is no fill to change.
+   */
+  pressed: 0.6,
 } as const;
 
 export type OpacityToken = keyof typeof opacity;

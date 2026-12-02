@@ -125,6 +125,11 @@
   --spacing-screen-inset: 14px;
   --spacing-screen-pad: 22px;
   --spacing-floating-bar: 62px;
+  --spacing-tab: 48px;
+  --spacing-grab-width: 40px;
+  --spacing-grab-height: 4px;
+  --spacing-quick-action: 56px;
+  --spacing-dialog-phone: 320px;
   --spacing-nav-row: 40px;
   --spacing-nav-row-compact: 36px;
   --spacing-nav-row-dense: 32px;
@@ -237,6 +242,7 @@
   --opacity-hidden: 0;
   --opacity-disabled: 0.38;
   --opacity-away: 0.55;
+  --opacity-pressed: 0.6;
 
   /* Motion: the four classes. A bare `transition` is the micro class */
   --transition-duration-micro: 120ms;
