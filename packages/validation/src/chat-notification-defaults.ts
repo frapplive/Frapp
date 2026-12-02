@@ -18,12 +18,15 @@ export type ChatNotificationLevel = (typeof CHAT_NOTIFICATION_LEVELS)[number];
  * A member's chapter-wide chat level (#3840), set in the phone's Settings →
  * Notifications and web's Settings → Notifications (#4124, #6032).
  *
- * - `every`: "Every message" (#6372). Every channel the member can read
- *   notifies on every message, above an officer's channel default. Stored as
+ * - `every`: "Every message" (#6372), where every member starts (Paul's
+ *   pick, 2026-11-30). Every channel the member can read notifies on every
+ *   message, above an officer's `mentions` default; a channel muted for
+ *   everyone (an officer's `off`, `#chapter-audit`) stays quiet. No row, or
  *   the `scope='chapter'` row with `level='all'`.
  * - `all`: "Each channel's default", each channel at its own default. The
- *   absence of a row. Its wire name predates `every`; it keeps it so a phone
- *   build that sends `all` for this choice still means the same thing.
+ *   chapter row with `level='default'` (2026-12-02; before then, no row). Its
+ *   wire name predates `every`; it keeps it so a phone build that sends `all`
+ *   for this choice still means the same thing.
  * - `mentions`: "Mentions and DMs only". Every ordinary channel acts as
  *   `mentions` (a reply counts as a mention, #3844); DMs, group DMs and
  *   the announcements channel keep notifying.
@@ -48,7 +51,8 @@ export const CHAT_CHAPTER_LEVEL_OPTIONS: readonly {
   {
     level: "every",
     label: "Every message",
-    description: "Every channel you can read notifies for every message.",
+    description:
+      "Every channel notifies for every message, except channels muted for everyone.",
   },
   {
     level: "all",
@@ -70,6 +74,67 @@ export function chatChapterLevelLabel(level: ChatChapterLevel): string {
     CHAT_CHAPTER_LEVEL_OPTIONS.find((option) => option.level === level)
       ?.label ?? level
   );
+}
+
+/**
+ * Where a channel's effective level came from, as
+ * `GET /v1/channels/notification-preferences` reports it: the member set this
+ * channel (`channel`), Settings → Chat messages decided it (`chapter`), or the
+ * channel's own default did (`default`).
+ */
+export type ChannelLevelSource = "channel" | "chapter" | "default";
+
+/**
+ * A row of a channel's Notifications menu: one of the three levels, or
+ * "Follow my setting" (`follow`), which clears the channel's own level so it
+ * follows Settings again (2026-12-02).
+ */
+export type ChannelNotificationPick = ChatNotificationLevel | "follow";
+
+export const FOLLOW_MY_SETTING_LABEL = "Follow my setting";
+
+/**
+ * The source of one row of that read. `undefined` from a server older than
+ * `set_on_channel` (2026-12-02), where a menu offers no "Follow my setting".
+ */
+export function channelLevelSource(row: {
+  from_chapter_level?: boolean;
+  set_on_channel?: boolean;
+}): ChannelLevelSource | undefined {
+  if (row.set_on_channel === undefined) return undefined;
+  if (row.set_on_channel) return "channel";
+  return row.from_chapter_level ? "chapter" : "default";
+}
+
+/** The menu row that is selected: "Follow my setting" unless the member set this channel. */
+export function selectedChannelPick(
+  level: ChatNotificationLevel,
+  source: ChannelLevelSource | undefined,
+): ChannelNotificationPick {
+  return source === undefined || source === "channel" ? level : "follow";
+}
+
+const LEVEL_WORDS: Record<ChatNotificationLevel, string> = {
+  all: "Every message",
+  mentions: "Only @mentions",
+  off: "Muted",
+};
+
+/**
+ * What "Follow my setting" gives this channel right now, for the row's second
+ * line: "Every message, from Settings", or the channel's own default where
+ * Settings doesn't reach (a DM, the announcements channel, a channel muted for
+ * everyone). While the member's own level is selected instead, `level` is
+ * theirs, not what following would give, so the line names Settings only.
+ */
+export function followMySettingDescription(
+  level: ChatNotificationLevel,
+  source: ChannelLevelSource | undefined,
+): string {
+  if (source === "chapter") return `${LEVEL_WORDS[level]}, from Settings`;
+  if (source === "default")
+    return `${LEVEL_WORDS[level]}, this channel's default`;
+  return "Your choice in Settings";
 }
 
 /** The channel fields the default reads. Structural, so any channel row fits. */
