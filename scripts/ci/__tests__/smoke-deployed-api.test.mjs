@@ -312,6 +312,15 @@ describe("runSmokeChecks: the minimum app version", () => {
     assert.deepEqual(calls.filter((c) => c.method === "GET").map((c) => c.headers.get("x-client-version")), ["ios/0.9.0+14"]);
   });
 
+  // Staging's automatic minimum (#6487) is in Frapp Staging's build numbers
+  // and must never answer for a store build the probe asks about.
+  it("names the store app on every client-policy probe", async () => {
+    const { calls } = await run();
+    const apps = calls.filter((c) => c.method === "GET").map((c) => c.headers.get("x-client-app"));
+    assert.ok(apps.length > 0);
+    assert.ok(apps.every((app) => app === "live.frapp.mobile"));
+  });
+
   it("probes the newest recorded build once one has shipped, build number included", async () => {
     const readTrustedFile = trusted({
       [SHIPPED_BUILDS]: registry(["ios", "0.9.0", "12"], ["ios", "0.9.0", "14"], ["ios", "0.8.9", "40"], ["android", "0.9.0", "7"]),

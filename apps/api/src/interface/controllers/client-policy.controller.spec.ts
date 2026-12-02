@@ -10,7 +10,10 @@ import {
   STORE_LISTING_URLS,
 } from '@repo/validation';
 import { STAGING_APP_BUILD_REPOSITORY } from '#domain/repositories/staging-app-build.repository.interface';
-import { servedNativeApp } from './client-policy.controller';
+import {
+  appliesStagingFloor,
+  servedNativeApp,
+} from './client-policy.controller';
 
 jest.mock('../../infrastructure/analytics/posthog-runtime', () => ({
   enqueueSanitizedLog: jest.fn(),
@@ -26,25 +29,30 @@ describe('GET /v1/client-policy', () => {
   let app: INestApplication;
   const saved = process.env.MOBILE_MIN_VERSION_IOS;
   const savedNodeEnv = process.env.NODE_ENV;
-  // Frapp Staging's installable builds (#6487): 0.15.0+27 is the newest
-  // runtime's, so 0.14.0+23 is stranded.
-  const listInstallable = jest.fn().mockResolvedValue([
-    {
-      platform: 'ios',
-      build: 27,
-      version: '0.15.0',
-      runtime: '0.15.0-0123456789ab',
-      sha: 'a'.repeat(40),
-      installable_at: '2026-12-02T00:00:00Z',
-    },
-  ]);
+  // Frapp Staging's installable builds (#6487): staging publishes for
+  // 0.15.0+27's runtime, so 0.14.0+23 is stranded.
+  const row = (build: number, version: string, runtime: string) => ({
+    platform: 'ios',
+    build,
+    version,
+    runtime,
+    sha: 'a'.repeat(40),
+    installable_at: '2026-12-02T00:00:00Z',
+  });
+  const listInstallable = jest
+    .fn()
+    .mockResolvedValue([
+      row(27, '0.15.0', '0.15.0-0123456789ab'),
+      row(23, '0.14.0', '0.14.0-113ba017a145'),
+    ]);
+  const currentRuntime = jest.fn().mockResolvedValue('0.15.0-0123456789ab');
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
       imports: [ClientPolicyModule],
     })
       .overrideProvider(STAGING_APP_BUILD_REPOSITORY)
-      .useValue({ listInstallable })
+      .useValue({ listInstallable, currentRuntime })
       .compile();
     app = moduleRef.createNestApplication();
     configureApp(app);
@@ -94,15 +102,25 @@ describe('GET /v1/client-policy', () => {
       update_required: true,
       update_url: STAGING_TESTFLIGHT_URL,
     });
-
-    listInstallable.mockClear();
-    process.env.NODE_ENV = 'production';
-    const production = await request(app.getHttpServer())
+    const named = await request(app.getHttpServer())
       .get('/v1/client-policy')
       .set('X-Client-Version', 'ios/0.14.0+23')
+      .set('X-Client-App', STAGING_NATIVE_APP.id)
       .expect(200);
-    expect(production.body.update_required).toBe(false);
-    expect(listInstallable).not.toHaveBeenCalled();
+    expect(named.body.update_required).toBe(true);
+  });
+
+  // An `e2e` or `preview` build is the store app pointed at staging, on its
+  // own build numbers.
+  it('leaves another app talking to staging alone', async () => {
+    delete process.env.MOBILE_MIN_VERSION_IOS;
+    process.env.NODE_ENV = 'staging';
+    const res = await request(app.getHttpServer())
+      .get('/v1/client-policy')
+      .set('X-Client-Version', 'ios/0.14.0+23')
+      .set('X-Client-App', PRODUCTION_NATIVE_APP.id)
+      .expect(200);
+    expect(res.body.update_required).toBe(false);
   });
 
   it('forbids shared caching, since the answer depends on a header', async () => {
@@ -111,6 +129,27 @@ describe('GET /v1/client-policy', () => {
       .expect(200);
     expect(res.headers['cache-control']).toBe('no-store');
     expect(res.body).toEqual({ update_required: false, update_url: null });
+  });
+});
+
+describe('appliesStagingFloor (#6487)', () => {
+  it('applies to Frapp Staging on staging, and to a binary that names no app', () => {
+    expect(appliesStagingFloor(STAGING_NATIVE_APP, undefined)).toBe(true);
+    expect(appliesStagingFloor(STAGING_NATIVE_APP, STAGING_NATIVE_APP.id)).toBe(
+      true,
+    );
+    expect(
+      appliesStagingFloor(STAGING_NATIVE_APP, PRODUCTION_NATIVE_APP.id),
+    ).toBe(false);
+    expect(appliesStagingFloor(STAGING_NATIVE_APP, ['a', 'b'])).toBe(false);
+  });
+
+  // Production keeps its hand-set minimum alone and reads no table.
+  it('never applies to the store app', () => {
+    expect(appliesStagingFloor(PRODUCTION_NATIVE_APP, undefined)).toBe(false);
+    expect(
+      appliesStagingFloor(PRODUCTION_NATIVE_APP, STAGING_NATIVE_APP.id),
+    ).toBe(false);
   });
 });
 

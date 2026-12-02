@@ -4,13 +4,18 @@ import { Platform } from "react-native";
 const application = vi.hoisted(() => ({
   nativeApplicationVersion: "0.9.0" as string | null,
   nativeBuildVersion: "12" as string | null,
+  applicationId: "live.frapp.mobile.staging" as string | null,
 }));
 vi.mock("expo-application", () => application);
 
 const expoGo = vi.hoisted(() => ({ value: false }));
 vi.mock("./expo-go", () => ({ isExpoGo: () => expoGo.value }));
 
-import { formatClientVersion, readClientVersion } from "./client-version";
+import {
+  formatClientVersion,
+  readClientApp,
+  readClientVersion,
+} from "./client-version";
 
 describe("formatClientVersion", () => {
   it("joins platform, version and build in the shape the API parses", () => {
@@ -58,5 +63,32 @@ describe("readClientVersion", () => {
   it("sends nothing on web", () => {
     (Platform as { OS: string }).OS = "web";
     expect(readClientVersion()).toBeUndefined();
+  });
+});
+
+describe("readClientApp (#6487)", () => {
+  const originalOs = Platform.OS;
+
+  afterEach(() => {
+    (Platform as { OS: string }).OS = originalOs;
+    expoGo.value = false;
+    application.applicationId = "live.frapp.mobile.staging";
+  });
+
+  it("reports a native build's application id", () => {
+    (Platform as { OS: string }).OS = "ios";
+    expect(readClientApp()).toBe("live.frapp.mobile.staging");
+  });
+
+  it("sends nothing from Expo Go, on web, or without an id", () => {
+    (Platform as { OS: string }).OS = "ios";
+    expoGo.value = true;
+    expect(readClientApp()).toBeUndefined();
+    expoGo.value = false;
+    application.applicationId = null;
+    expect(readClientApp()).toBeUndefined();
+    (Platform as { OS: string }).OS = "web";
+    application.applicationId = "live.frapp.mobile";
+    expect(readClientApp()).toBeUndefined();
   });
 });

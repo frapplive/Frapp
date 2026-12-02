@@ -25,12 +25,14 @@ describe('StagingAppFloorService (#6487)', () => {
     ReturnType<IStagingAppBuildRepository['listInstallable']>,
     Parameters<IStagingAppBuildRepository['listInstallable']>
   >;
+  let currentRuntime: jest.Mock<Promise<string | null>, []>;
   let service: StagingAppFloorService;
 
   beforeEach(() => {
     jest.useFakeTimers({ now: new Date('2026-12-02T12:00:00Z') });
     listInstallable = jest.fn();
-    service = new StagingAppFloorService({ listInstallable });
+    currentRuntime = jest.fn().mockResolvedValue('0.15.0-0123456789ab');
+    service = new StagingAppFloorService({ listInstallable, currentRuntime });
   });
 
   afterEach(() => {
@@ -43,8 +45,8 @@ describe('StagingAppFloorService (#6487)', () => {
       row('ios', 23, '0.14.0', '0.14.0-113ba017a145'),
     ]);
     await expect(service.forHeader('ios/0.14.0+23')).resolves.toEqual({
-      version: [0, 15, 0],
-      build: 27,
+      version: [0, 14, 0],
+      build: 24,
     });
     expect(listInstallable).toHaveBeenCalledWith('ios', STAGING_FLOOR_ROWS);
   });
@@ -68,6 +70,10 @@ describe('StagingAppFloorService (#6487)', () => {
 
   it('treats a failed read as no floor, so every doubt stays "supported"', async () => {
     listInstallable.mockRejectedValue(new Error('relation does not exist'));
+    await expect(service.forHeader('ios/0.14.0+23')).resolves.toBeNull();
+    listInstallable.mockResolvedValue([]);
+    currentRuntime.mockRejectedValue(new Error('relation does not exist'));
+    jest.advanceTimersByTime(STAGING_FLOOR_TTL_MS + 1);
     await expect(service.forHeader('ios/0.14.0+23')).resolves.toBeNull();
   });
 });

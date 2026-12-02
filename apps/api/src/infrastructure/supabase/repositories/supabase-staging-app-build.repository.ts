@@ -5,7 +5,7 @@ import { SupabaseQueryError } from '../supabase-query-error';
 import type { StagingAppBuild } from '#domain/entities';
 import type { IStagingAppBuildRepository } from '#domain/repositories/staging-app-build.repository.interface';
 
-/** `staging_app_builds` (#6487); the contract is on {@link IStagingAppBuildRepository}. */
+/** `staging_app_builds` and `staging_app_runtime` (#6487); the contract is on {@link IStagingAppBuildRepository}. */
 @Injectable()
 export class SupabaseStagingAppBuildRepository implements IStagingAppBuildRepository {
   constructor(
@@ -24,5 +24,15 @@ export class SupabaseStagingAppBuildRepository implements IStagingAppBuildReposi
       .limit(limit);
     if (error) throw new SupabaseQueryError(error);
     return data ?? [];
+  }
+
+  async currentRuntime(): Promise<string | null> {
+    const { data, error } = await this.supabase
+      .from('staging_app_runtime')
+      .select('runtime')
+      .eq('id', true)
+      .maybeSingle();
+    if (error) throw new SupabaseQueryError(error);
+    return data?.runtime ?? null;
   }
 }

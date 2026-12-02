@@ -15,3 +15,14 @@ export interface StagingAppBuild {
   sha: string;
   installable_at: string;
 }
+
+/**
+ * The one row of `staging_app_runtime`: the Frapp Staging runtime the Staging
+ * app workflow last published an OTA update for (#6487).
+ */
+export interface StagingAppRuntime {
+  id: boolean;
+  runtime: string;
+  sha: string;
+  updated_at: string;
+}

@@ -24760,6 +24760,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "x-client-app",
+            "required": false,
+            "in": "header",
+            "description": "The calling app, by application id (`live.frapp.mobile` or `live.frapp.mobile.staging`). Mobile sends it on every request.",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {

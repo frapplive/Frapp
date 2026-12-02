@@ -82,12 +82,16 @@ export const STAGING_APP_CONFIG = {
   impact:
     "Frapp Staging on phones stays on whatever it last received. The OTA update is published on " +
     "every run, but an update for a runtime no uploaded binary carries reaches no phone, so a failed " +
-    "build stops every later merge from arriving too, until a build of that runtime uploads.",
+    "build stops every later merge from arriving too, until a build of that runtime uploads. A failed " +
+    "`record` alone means the staging update check (#6487) didn't learn what this run built or " +
+    "published: phones update as usual, but one stranded on a retired runtime may not be told.",
   howToFix:
     `Open the failed step's log from the run link. An iOS build that fails on "Provisioning profile ... ` +
     `doesn't include the ... capability" needs the owner's interactive \`npm run eas -- credentials ` +
     `--platform ios\` on the \`staging\` profile, then a dispatch of Staging app with \`build: ios\` ` +
-    `(${MOBILE_DOC} § 6.6 and § 6.8).`,
+    `(${MOBILE_DOC} § 6.6 and § 6.8). A failed \`record\` is fixed at its cause (the Infisical ` +
+    `\`staging\` identity, or staging's Supabase), then by re-running that run's failed jobs: the next ` +
+    `run records its own runtime but not this run's build.`,
   closesOn: "the next automatic (or `build: auto`) Staging app run in which every job that ran succeeds",
 };
 

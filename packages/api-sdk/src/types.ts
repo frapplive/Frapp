@@ -34530,6 +34530,8 @@ export interface operations {
             header?: {
                 /** @description The calling build, as `<ios|android>/<version>+<build>` (for example `ios/0.9.0+12`). Mobile sends it on every request. */
                 "x-client-version"?: string;
+                /** @description The calling app, by application id (`live.frapp.mobile` or `live.frapp.mobile.staging`). Mobile sends it on every request. */
+                "x-client-app"?: string;
             };
             path?: never;
             cookie?: never;

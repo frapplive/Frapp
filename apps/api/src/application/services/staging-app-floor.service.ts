@@ -19,17 +19,17 @@ import {
 export const STAGING_FLOOR_TTL_MS = 5 * 60 * 1000;
 
 /**
- * Rows read per platform. The floor needs only the newest runtime's builds,
- * which carry the highest build numbers; a runtime holds one build unless
- * someone forced a rebuild.
+ * Rows read per platform, highest build first. The floor needs the current
+ * runtime's builds and the newest retired ones below them; a runtime holds one
+ * build unless a rebuild was forced, so twenty spans many native changes.
  */
 export const STAGING_FLOOR_ROWS = 20;
 
 /**
- * Frapp Staging's automatic minimum (#6487): the oldest installable build of
- * the newest runtime, so a phone stranded on a runtime that no longer gets
- * OTA updates is told to install the current build. Read from
- * `staging_app_builds`, which the Staging app workflow writes. Staging only:
+ * Frapp Staging's automatic minimum (#6487, the rule is {@link stagingFloor}),
+ * so a phone stranded on a runtime that no longer gets OTA updates is told to
+ * install the current build. Read from `staging_app_builds` and
+ * `staging_app_runtime`, which the Staging app workflow writes. Staging only:
  * the client policy controller asks only when it serves Frapp Staging.
  */
 @Injectable()
@@ -64,9 +64,11 @@ export class StagingAppFloorService {
     const now = Date.now();
     const cached = this.floors.get(platform);
     if (cached && cached.expiresAt > now) return cached.floor;
-    const floor = this.builds
-      .listInstallable(platform, STAGING_FLOOR_ROWS)
-      .then(stagingFloor)
+    const floor = Promise.all([
+      this.builds.currentRuntime(),
+      this.builds.listInstallable(platform, STAGING_FLOOR_ROWS),
+    ])
+      .then(([current, builds]) => stagingFloor(current, builds))
       .catch((error: unknown) => {
         logThrowable(
           this.logger,

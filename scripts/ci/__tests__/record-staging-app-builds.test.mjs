@@ -19,7 +19,7 @@ const BASE = {
 
 describe("rowsFor (#6487)", () => {
   it("records a finished Android upload", () => {
-    const { rows, problems } = rowsFor({
+    const { rows, warnings: problems } = rowsFor({
       ...BASE,
       ANDROID_UPLOADED: "true",
       ANDROID_VERSION: "0.15.0",
@@ -34,7 +34,7 @@ describe("rowsFor (#6487)", () => {
   // build they can't install.
   it("never records an iOS upload until CI can see the external group", () => {
     assert.equal(INSTALLABLE_ON_UPLOAD.ios, false);
-    const { rows, lines, problems } = rowsFor({
+    const { rows, lines, warnings: problems } = rowsFor({
       ...BASE,
       IOS_UPLOADED: "true",
       IOS_VERSION: "0.15.0",
@@ -42,19 +42,26 @@ describe("rowsFor (#6487)", () => {
     });
     assert.deepEqual(rows, []);
     assert.deepEqual(problems, []);
-    assert.match(lines[0], /#6622/);
+    assert.ok(lines.some((line) => /#6622/.test(line)));
   });
 
   it("records nothing for an upload that didn't finish", () => {
-    const { rows, problems } = rowsFor({ ...BASE, ANDROID_UPLOADED: "false", ANDROID_VERSION: "0.15.0", ANDROID_BUILD: "31" });
+    const { rows, warnings: problems } = rowsFor({ ...BASE, ANDROID_UPLOADED: "false", ANDROID_VERSION: "0.15.0", ANDROID_BUILD: "31" });
     assert.deepEqual(rows, []);
     assert.deepEqual(problems, []);
   });
 
-  it("reports a finished upload whose build number wasn't read", () => {
-    const { rows, problems } = rowsFor({ ...BASE, ANDROID_UPLOADED: "true", ANDROID_VERSION: "0.15.0", ANDROID_BUILD: "" });
+  it("warns about a finished upload whose build number wasn't read", () => {
+    const { rows, warnings } = rowsFor({ ...BASE, ANDROID_UPLOADED: "true", ANDROID_VERSION: "0.15.0", ANDROID_BUILD: "" });
     assert.deepEqual(rows, []);
-    assert.equal(problems.length, 1);
+    assert.equal(warnings.length, 1);
+  });
+
+  // A revert can take main back to an earlier runtime, so the floor reads the
+  // runtime published for, not the newest build's.
+  it("records the published runtime, and only once the update was published", () => {
+    assert.deepEqual(rowsFor({ ...BASE, PUBLISHED: "true" }).published, { id: true, runtime: RUNTIME, sha: SHA });
+    assert.equal(rowsFor({ ...BASE, PUBLISHED: "false" }).published, null);
   });
 });
 
@@ -72,30 +79,48 @@ describe("assertStagingSupabase", () => {
 });
 
 describe("main", () => {
-  const env = { ...BASE, ANDROID_UPLOADED: "true", ANDROID_VERSION: "0.15.0", ANDROID_BUILD: "31" };
+  const env = { ...BASE, PUBLISHED: "true", ANDROID_UPLOADED: "true", ANDROID_VERSION: "0.15.0", ANDROID_BUILD: "31" };
+  const quiet = { write: () => {}, log: () => {}, stagingRef: REF, sleep: async () => {} };
 
-  it("upserts on (platform, build) with the service key", async () => {
+  it("upserts the builds and the runtime with the service key", async () => {
     const calls = [];
     const fetchImpl = async (url, init) => {
       calls.push({ url, init });
       return new Response(null, { status: 201 });
     };
-    const code = await main({ env, fetchImpl, write: () => {}, log: () => {}, stagingRef: REF });
+    const code = await main({ env, fetchImpl, ...quiet });
     assert.equal(code, 0);
-    assert.equal(calls.length, 1);
-    assert.equal(calls[0].url, `https://${REF}.supabase.co/rest/v1/staging_app_builds?on_conflict=platform,build`);
+    assert.deepEqual(
+      calls.map((c) => c.url),
+      [
+        `https://${REF}.supabase.co/rest/v1/staging_app_builds?on_conflict=platform,build`,
+        `https://${REF}.supabase.co/rest/v1/staging_app_runtime?on_conflict=id`,
+      ],
+    );
     assert.equal(calls[0].init.method, "POST");
     assert.equal(calls[0].init.headers.apikey, "service-key");
     assert.match(calls[0].init.headers.Prefer, /resolution=merge-duplicates/);
     assert.deepEqual(JSON.parse(calls[0].init.body), [
       { platform: "android", build: 31, version: "0.15.0", runtime: RUNTIME, sha: SHA },
     ]);
+    assert.deepEqual(JSON.parse(calls[1].init.body), [{ id: true, runtime: RUNTIME, sha: SHA }]);
+  });
+
+  it("retries a transient failure, since an upsert is safe to repeat", async () => {
+    let attempts = 0;
+    const fetchImpl = async () => {
+      attempts += 1;
+      return new Response(null, { status: attempts === 1 ? 503 : 201 });
+    };
+    const code = await main({ env: { ...BASE, PUBLISHED: "true" }, fetchImpl, ...quiet });
+    assert.equal(code, 0);
+    assert.equal(attempts, 2);
   });
 
   it("fails the step when the write is refused", async () => {
     const fetchImpl = async () => new Response('{"message":"relation does not exist"}', { status: 404 });
     const logs = [];
-    const code = await main({ env, fetchImpl, write: () => {}, log: (l) => logs.push(l), stagingRef: REF });
+    const code = await main({ env, fetchImpl, ...quiet, log: (l) => logs.push(l) });
     assert.equal(code, 1);
     assert.ok(logs.some((l) => l.includes("404")));
   });
@@ -109,22 +134,30 @@ describe("main", () => {
     const code = await main({
       env: { ...env, SUPABASE_URL: "https://zzzzzzzzzzzzzzzzzzzz.supabase.co" },
       fetchImpl,
-      write: () => {},
-      log: () => {},
-      stagingRef: REF,
+      ...quiet,
     });
     assert.equal(code, 1);
     assert.equal(called, false);
   });
 
-  it("succeeds without a write when nothing is installable", async () => {
+  it("succeeds without a write when there is nothing to record", async () => {
     const code = await main({
       env: { ...BASE, IOS_UPLOADED: "true", IOS_VERSION: "0.15.0", IOS_BUILD: "27" },
       fetchImpl: async () => assert.fail("no write expected"),
-      write: () => {},
-      log: () => {},
-      stagingRef: REF,
+      ...quiet,
     });
     assert.equal(code, 0);
+  });
+
+  it("passes with a warning when a build number is missing", async () => {
+    const logs = [];
+    const code = await main({
+      env: { ...env, ANDROID_BUILD: "" },
+      fetchImpl: async () => new Response(null, { status: 201 }),
+      ...quiet,
+      log: (l) => logs.push(l),
+    });
+    assert.equal(code, 0);
+    assert.ok(logs.some((l) => l.startsWith("::warning::")));
   });
 });

@@ -1,6 +1,10 @@
 import createClient, { Middleware } from "openapi-fetch";
 import { failureOf } from "./api-error";
-import { CLIENT_VERSION_HEADER, TIME_ZONE_HEADER } from "@repo/validation";
+import {
+  CLIENT_APP_HEADER,
+  CLIENT_VERSION_HEADER,
+  TIME_ZONE_HEADER,
+} from "@repo/validation";
 import { createFirstScreenBatchMiddleware } from "./first-screen-batch";
 import { mintRequestId, REQUEST_ID_HEADER } from "./request-id";
 
@@ -20,6 +24,12 @@ export interface FrappClientConfig {
    * served. Mobile native builds set it; web and Expo Go leave it unset.
    */
   clientVersion?: string;
+  /**
+   * The calling app's id, sent as {@link CLIENT_APP_HEADER} on every request
+   * (#6487): `live.frapp.mobile` or `live.frapp.mobile.staging`. Mobile native
+   * builds set it; web and Expo Go leave it unset.
+   */
+  clientApp?: string;
   /**
    * Called when the API answers a request that carried a bearer token with a
    * 401: the API no longer accepts this session. The usual cause is an
@@ -201,7 +211,7 @@ type CallResult = { error?: unknown; response: Response };
 
 // The request headers this client sets, defined once in `@repo/validation`,
 // which the API reads them from too. Re-exported for the SDK's consumers.
-export { CLIENT_VERSION_HEADER, TIME_ZONE_HEADER };
+export { CLIENT_APP_HEADER, CLIENT_VERSION_HEADER, TIME_ZONE_HEADER };
 
 /** This runtime's IANA zone, or null where `Intl` cannot say. */
 const runtimeTimeZone = (): string | null => {
@@ -311,6 +321,10 @@ export const createFrappClient = (config: FrappClientConfig) => {
 
       if (config.clientVersion) {
         request.headers.set(CLIENT_VERSION_HEADER, config.clientVersion);
+      }
+
+      if (config.clientApp) {
+        request.headers.set(CLIENT_APP_HEADER, config.clientApp);
       }
 
       const timeZone = (config.getTimeZone ?? runtimeTimeZone)();

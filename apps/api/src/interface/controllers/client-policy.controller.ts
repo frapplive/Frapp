@@ -6,6 +6,7 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import {
+  CLIENT_APP_HEADER,
   PRODUCTION_NATIVE_APP,
   STAGING_NATIVE_APP,
   type NativeApp,
@@ -28,6 +29,26 @@ export function servedNativeApp(
   environment: DeploymentEnvironment = deploymentEnvironment(),
 ): NativeApp {
   return environment === 'staging' ? STAGING_NATIVE_APP : PRODUCTION_NATIVE_APP;
+}
+
+/**
+ * Whether Frapp Staging's automatic minimum (#6487) applies to this request.
+ * Only on staging, where the store app keeps its hand-set minimum alone and
+ * reads no table, and only for Frapp Staging: its floor is in Frapp Staging's
+ * build numbers, which a store-identity test build talking to staging (the
+ * `e2e` and `preview` profiles) doesn't share. A binary that names no app
+ * predates the header and is taken for Frapp Staging, because those are the
+ * stranded phones the floor exists for.
+ */
+export function appliesStagingFloor(
+  app: NativeApp,
+  clientApp: string | string[] | undefined,
+): boolean {
+  if (app !== STAGING_NATIVE_APP) return false;
+  if (clientApp === undefined) return true;
+  return (
+    typeof clientApp === 'string' && clientApp.trim() === STAGING_NATIVE_APP.id
+  );
 }
 
 /**
@@ -63,17 +84,21 @@ export class ClientPolicyController {
     description:
       'The calling build, as `<ios|android>/<version>+<build>` (for example `ios/0.9.0+12`). Mobile sends it on every request.',
   })
+  @ApiHeader({
+    name: CLIENT_APP_HEADER,
+    required: false,
+    description:
+      'The calling app, by application id (`live.frapp.mobile` or `live.frapp.mobile.staging`). Mobile sends it on every request.',
+  })
   @ApiOkResponse({ type: ClientPolicyDto })
   async get(
     @Headers(CLIENT_VERSION_HEADER) clientVersion?: string,
+    @Headers(CLIENT_APP_HEADER) clientApp?: string,
   ): Promise<ClientPolicyDto> {
     const app = servedNativeApp();
-    // Only Frapp Staging has an automatic floor (#6487); the store app keeps
-    // its hand-set minimum alone and reads no table.
-    const floor =
-      app === STAGING_NATIVE_APP
-        ? await this.stagingFloor.forHeader(clientVersion)
-        : null;
+    const floor = appliesStagingFloor(app, clientApp)
+      ? await this.stagingFloor.forHeader(clientVersion)
+      : null;
     const policy = this.clientPolicy.resolve(clientVersion, app, floor);
     return {
       update_required: policy.updateRequired,

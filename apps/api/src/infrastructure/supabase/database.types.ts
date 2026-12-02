@@ -157,6 +157,7 @@ import type {
   SemesterArchive,
   ServiceEntry,
   StagingAppBuild,
+  StagingAppRuntime,
   ServiceLeaderboardRow,
   StripeWebhookEvent,
   StudyGeofence,
@@ -384,6 +385,8 @@ export interface Database {
       service_entries: TableDefinition<ServiceEntry>;
       /** `20261202205044` (#6487): Frapp Staging binaries a tester can install. */
       staging_app_builds: TableDefinition<StagingAppBuild>;
+      /** `20261202205044` (#6487): the runtime staging last published an update for. */
+      staging_app_runtime: TableDefinition<StagingAppRuntime>;
       stripe_webhook_events: TableDefinition<StripeWebhookEvent>;
       study_geofences: TableDefinition<StudyGeofence>;
       study_sessions: TableDefinition<StudySession>;

@@ -12,7 +12,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { AskConversationHost } from "./ask/ask-conversation";
 import { KeptShellProvider } from "./launch/kept-shell-provider";
 import { readAuthToken } from "./auth-token";
-import { readClientVersion } from "./client-version";
+import { readClientApp, readClientVersion } from "./client-version";
 import { useAuthSession } from "./auth-session";
 import { queryClient } from "./query-client";
 import { forgetDuesMemory } from "./dues/visit-memory";
@@ -119,6 +119,7 @@ export function FrappProvider({ children }: { children: React.ReactNode }) {
       getChapterId: () => chapterIdRef.current,
       // Read once: a running process never changes its native build.
       clientVersion: readClientVersion(),
+      clientApp: readClientApp(),
       // A 401 means the API no longer accepts this session (an account
       // deleted on another device, most often): sign out once, for every
       // screen. `lib/rejected-session.ts`.
