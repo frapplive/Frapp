@@ -604,7 +604,8 @@ export const AskSheet = forwardRef<
                       dictated paragraph shows whole, up to five lines. */}
                   <BottomSheetTextInput
                     // The library types its ref as gesture-handler's input;
-                    // the instance is React Native's (`SheetAwareTextInput`).
+                    // the instance is React Native's, as `SheetAwareTextInput`
+                    // in form-text-input.tsx also casts it.
                     ref={
                       inputRef as unknown as ComponentProps<
                         typeof BottomSheetTextInput

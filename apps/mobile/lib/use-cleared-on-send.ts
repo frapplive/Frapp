@@ -16,27 +16,28 @@ import type { TextInput } from "react-native";
  * after the send, putting the whole corrected message back in the box, and in
  * Paul's report (iOS, 2026-11-17) it landed after the 300ms retry had run.
  *
- * It can come much later than that. A member's report (iOS staging,
- * 2026-12-02) sent "Big <name>" with "<name>" waiting to be capitalised, and
- * the box then held "Big <Name>" with Send lit, so JS had taken the copy as
- * typing: it came after the three seconds this window used to be. The
- * keyboard holds the correction until it next acts on the field, so no fixed
- * delay covers it. The window is a minute, and it closes earlier on the
- * member's first real keystroke (`isStaleEcho`), which is what keeps it from
- * costing them anything: typing arrives a letter at a time, and a letter is
- * never a copy. What it can still turn away is text that lands whole and
- * nearly matches the message just sent (a paste of the same message, or a
- * one-word prediction a letter or two from a one-word message), as the first
- * thing in the box within the minute. react-native#29073 is the same race.
+ * Nobody has measured how late it can come: three seconds is a guess, three
+ * times the old window, and the match in `isCopyOfSent` is kept narrow so
+ * the longer window costs little. react-native#29073 is the same race.
+ *
+ * A member's report (iOS staging, 2026-12-02) sent "Big <name>" with the name
+ * waiting to be capitalised, and the box then held "Big <Name>" with Send
+ * lit, so JS had taken the copy as typing. Two paths lead there, and the
+ * report can't tell them apart: the copy came after this window, or an empty
+ * change reached JS first and closed the window before the copy came. The
+ * second is fixed (`isStaleEcho` lets an empty change pass without closing
+ * it). The first isn't: a minute-long window was tried and turned away real
+ * pastes, predictions and the first letters of the next message, so if the
+ * report recurs it needs a device trace of when the copy lands.
  */
-const COPY_WINDOW_MS = 60_000;
+const COPY_WINDOW_MS = 3000;
 /**
  * When the clear is retried after a send, or after a copy is turned away, in
  * milliseconds and on top of one a frame later: as a busy thread catches up,
  * then across the window in which a late autocorrect can still put the text
  * back without telling JS.
  */
-const CLEAR_RETRIES_MS = [100, 300, 700, 1500, 3000] as const;
+const CLEAR_RETRIES_MS = [100, 300, 700, 1500, COPY_WINDOW_MS] as const;
 /** The shortest message, in code points, that gets a copy check at all. */
 const ECHO_MIN = 3;
 
@@ -84,9 +85,9 @@ function editDistance<T>(a: readonly T[], b: readonly T[]): number {
  *   first word tapped into the empty box is one word, so it is never taken
  *   for a longer message's copy, and dictating the next message only trips
  *   it when it is nearly the same message.
- * - A message of one word: the copy is one word too, and is the same word
- *   with a letter or two added, removed, changed or swapped, in any case
- *   ("thnaks" back as "Thanks"). A one-word prediction tapped within the
+ * - A message of one word: the copy is one word too, within a letter of its
+ *   length, and is the same word with a letter or two added, removed,
+ *   changed or swapped, in any case ("thnaks" back as "Thanks"). A one-word prediction tapped within the
  *   window that is that close to the word just sent is taken for the copy:
  *   the price of catching the copy at all.
  *
@@ -102,6 +103,9 @@ function isCopyOfSent(next: string, sent: string): boolean {
     if (now.length !== 1) return false;
     const before = Array.from(was[0].toLocaleLowerCase());
     const after = Array.from(now[0].toLocaleLowerCase());
+    // Within a letter of the sent word's length, so the first letter of the
+    // next message is never a short word's copy ("h" after "hey").
+    if (Math.abs(before.length - after.length) > 1) return false;
     return editDistance(before, after) <= 2;
   }
   if (now.length < 2 || Math.abs(now.length - was.length) > 1) return false;
