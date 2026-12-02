@@ -1,0 +1,309 @@
+"use client";
+
+import * as RadixTabs from "@radix-ui/react-tabs";
+import { useRef, type KeyboardEvent, type ReactNode } from "react";
+import { cn } from "./cn";
+import { FOCUS_CLASS } from "./focus";
+import { usePaneHeaderNarrow } from "./narrow";
+import { Picker } from "./picker";
+
+/**
+ * The boards' segment (`.seg`), in its three jobs. One drawing: a rounded
+ * track, the current segment on the held grey. Never the chapter's colour:
+ * a view is not a selection of a thing (Paul, 2026-12-01, #6445).
+ *
+ * - `ViewSwitch`: a page's views (Schedule, Month, Tasks; Mine, Whole
+ *   chapter; About, Points, Hours). It lives in the page header and nowhere
+ *   else: a switcher sitting over a list stays banned (rulebook § 2).
+ * - `Tabs`: sections inside one page, across the body at the page's width.
+ * - `Choice`: two to four short answers that stay visible in a form or a row
+ *   (Proof: None, Photo, Link; attendance: Here, Late, Excused).
+ */
+const TRACK_CLASS =
+  "fr:rounded-full fr:border fr:border-line fr:bg-fill-hover fr:p-0.5";
+
+const SEGMENT_CLASS =
+  "fr:inline-flex fr:cursor-pointer fr:items-center fr:justify-center fr:gap-1.5 fr:rounded-full fr:border-0 fr:font-semibold fr:whitespace-nowrap fr:transition-colors fr:select-none fr:disabled:cursor-default fr:disabled:text-text-off";
+
+/** A segment that is not the held one. `cn` doesn't merge, so held and not held are whole lists. */
+const SEGMENT_REST_CLASS =
+  "fr:bg-transparent fr:text-text-muted fr:hover:text-text";
+
+const SEGMENT_SIZE_CLASSES = {
+  base: "fr:h-control-small fr:px-3.5 fr:text-label",
+  small: "fr:h-chip fr:px-3 fr:text-meta",
+} as const;
+
+/** The held segment, by what holding it means. */
+const SEGMENT_HELD_CLASSES = {
+  plain: "fr:bg-held fr:text-text",
+  ok: "fr:bg-ok-wash fr:text-ok",
+  warn: "fr:bg-warn-wash fr:text-warn",
+} as const;
+
+type SegmentTone = keyof typeof SEGMENT_HELD_CLASSES;
+export type SegmentSize = keyof typeof SEGMENT_SIZE_CLASSES;
+
+export type SegmentOption<T extends string> = {
+  value: T;
+  label: string;
+  /** How many are in it: "Actives 47". */
+  count?: number;
+  /** A `Choice` only: what holding this answer means. */
+  tone?: SegmentTone;
+  disabled?: boolean;
+};
+
+/** Arrow keys move along the track and pick, as a radio group does. */
+function useRovingKeys<T extends string>(
+  options: readonly SegmentOption<T>[],
+  value: T | null,
+  onChange: (value: T) => void,
+) {
+  const refs = useRef(new Map<T, HTMLButtonElement>());
+  const onKeyDown = (event: KeyboardEvent) => {
+    const usable = options.filter((option) => !option.disabled);
+    const at = usable.findIndex((option) => option.value === value);
+    const step =
+      event.key === "ArrowRight" || event.key === "ArrowDown"
+        ? 1
+        : event.key === "ArrowLeft" || event.key === "ArrowUp"
+          ? -1
+          : 0;
+    // With nothing held (or the held one disabled) there is no place to step
+    // from: forward starts at the first segment, back at the last.
+    const stepped =
+      at === -1
+        ? usable[step === 1 ? 0 : usable.length - 1]
+        : usable[(at + step + usable.length) % usable.length];
+    const next =
+      event.key === "Home"
+        ? usable[0]
+        : event.key === "End"
+          ? usable[usable.length - 1]
+          : step !== 0
+            ? stepped
+            : undefined;
+    if (!next) return;
+    event.preventDefault();
+    onChange(next.value);
+    refs.current.get(next.value)?.focus();
+  };
+  const refFor = (key: T) => (node: HTMLButtonElement | null) => {
+    if (node) refs.current.set(key, node);
+    else refs.current.delete(key);
+  };
+  return { onKeyDown, refFor };
+}
+
+function Segments<T extends string>({
+  role,
+  options,
+  value,
+  onChange,
+  label,
+  size,
+  stretch,
+  className,
+}: {
+  role: "tablist" | "radiogroup";
+  options: readonly SegmentOption<T>[];
+  value: T | null;
+  onChange: (value: T) => void;
+  label: string;
+  size: SegmentSize;
+  /** Share the width of what holds it, instead of sizing to its words. */
+  stretch: boolean;
+  className?: string;
+}) {
+  const { onKeyDown, refFor } = useRovingKeys(options, value, onChange);
+  // With nothing held yet, the first usable segment takes the tab stop.
+  const tabStop =
+    value ?? options.find((option) => !option.disabled)?.value ?? null;
+  return (
+    <div
+      role={role}
+      aria-label={label}
+      onKeyDown={onKeyDown}
+      className={cn(
+        TRACK_CLASS,
+        stretch ? "fr:flex" : "fr:inline-flex fr:shrink-0",
+        className,
+      )}
+    >
+      {options.map((option) => {
+        const held = option.value === value;
+        const tone: SegmentTone = option.tone ?? "plain";
+        return (
+          <button
+            key={option.value}
+            ref={refFor(option.value)}
+            type="button"
+            role={role === "tablist" ? "tab" : "radio"}
+            aria-selected={role === "tablist" ? held : undefined}
+            aria-checked={role === "radiogroup" ? held : undefined}
+            tabIndex={option.value === tabStop ? 0 : -1}
+            disabled={option.disabled}
+            onClick={() => onChange(option.value)}
+            className={cn(
+              SEGMENT_CLASS,
+              SEGMENT_SIZE_CLASSES[size],
+              held ? SEGMENT_HELD_CLASSES[tone] : SEGMENT_REST_CLASS,
+              stretch && "fr:min-w-0 fr:flex-1",
+              FOCUS_CLASS,
+            )}
+          >
+            {option.label}
+            {option.count !== undefined ? (
+              <span className="fr:tabular-nums">{option.count}</span>
+            ) : null}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/**
+ * A page's views, for the page header. A page with one view draws no switch:
+ * pass one option, or none, and nothing renders. In a header that has folded
+ * to its narrow form, three or more views fold to one picker that shows the
+ * current view, so the title keeps its room (rulebook § 2, 11-24); two views
+ * stay a switch.
+ */
+export function ViewSwitch<T extends string>({
+  views,
+  value,
+  onChange,
+  label,
+  size = "base",
+  className,
+}: {
+  views: readonly SegmentOption<T>[];
+  value: T;
+  onChange: (value: T) => void;
+  /** What the views are of, for a screen reader: "Calendar views". */
+  label: string;
+  size?: SegmentSize;
+  className?: string;
+}) {
+  const narrow = usePaneHeaderNarrow();
+  if (views.length < 2) return null;
+  if (narrow && views.length > 2) {
+    return (
+      <Picker
+        label={label}
+        value={value}
+        onChange={onChange}
+        align="end"
+        options={views.map((view) => ({
+          value: view.value,
+          label:
+            view.count === undefined ? view.label : `${view.label} ${view.count}`,
+        }))}
+      />
+    );
+  }
+  return (
+    <Segments
+      role="tablist"
+      options={views}
+      value={value}
+      onChange={onChange}
+      label={label}
+      size={size}
+      stretch={false}
+      className={className}
+    />
+  );
+}
+
+/** Two to four short answers that stay visible in a form or on a row. */
+export function Choice<T extends string>({
+  options,
+  value,
+  onChange,
+  label,
+  size = "small",
+  className,
+}: {
+  options: readonly SegmentOption<T>[];
+  /** `null` while nothing is answered: no segment is held. */
+  value: T | null;
+  onChange: (value: T) => void;
+  /** What is being answered, for a screen reader: "Proof". */
+  label: string;
+  size?: SegmentSize;
+  className?: string;
+}) {
+  return (
+    <Segments
+      role="radiogroup"
+      options={options}
+      value={value}
+      onChange={onChange}
+      label={label}
+      size={size}
+      stretch={false}
+      className={className}
+    />
+  );
+}
+
+/**
+ * Sections inside one page: a full-width segment across the body, and the
+ * section it shows under it. Each tab's content stays mounted only while it
+ * is shown.
+ */
+export function Tabs<T extends string>({
+  tabs,
+  value,
+  onChange,
+  label,
+  className,
+}: {
+  tabs: readonly (SegmentOption<T> & { content: ReactNode })[];
+  value: T;
+  onChange: (value: T) => void;
+  /** What the sections are of, for a screen reader: "Maya Kim". */
+  label: string;
+  className?: string;
+}) {
+  return (
+    <RadixTabs.Root
+      value={value}
+      onValueChange={(next) => onChange(next as T)}
+      className={cn("fr:flex fr:flex-col fr:gap-5", className)}
+    >
+      <RadixTabs.List aria-label={label} className={cn(TRACK_CLASS, "fr:flex")}>
+        {tabs.map((tab) => (
+          <RadixTabs.Trigger
+            key={tab.value}
+            value={tab.value}
+            disabled={tab.disabled}
+            className={cn(
+              SEGMENT_CLASS,
+              SEGMENT_SIZE_CLASSES.base,
+              "fr:min-w-0 fr:flex-1 fr:bg-transparent fr:text-text-muted fr:hover:text-text fr:data-[state=active]:bg-held fr:data-[state=active]:text-text",
+              FOCUS_CLASS,
+            )}
+          >
+            {tab.label}
+            {tab.count !== undefined ? (
+              <span className="fr:tabular-nums">{tab.count}</span>
+            ) : null}
+          </RadixTabs.Trigger>
+        ))}
+      </RadixTabs.List>
+      {tabs.map((tab) => (
+        <RadixTabs.Content
+          key={tab.value}
+          value={tab.value}
+          className={cn("fr:flex fr:flex-col fr:gap-5", FOCUS_CLASS)}
+        >
+          {tab.content}
+        </RadixTabs.Content>
+      ))}
+    </RadixTabs.Root>
+  );
+}

@@ -355,6 +355,11 @@ export const PLEDGE_CLASSES_MAX = 200;
 export const MEMBER_ORDER_NUMBER_MAX = 1_000_000;
 /** Members one `PUT /v1/pledge-classes/assignments` may carry. */
 export const PLEDGE_CLASS_ASSIGNMENTS_MAX = 500;
+/**
+ * Members one `POST /v1/members/give-role` may carry (#6449): each is saved
+ * on its own, under the single-member rules, so the request is bounded.
+ */
+export const GIVE_ROLE_MEMBERS_MAX = 100;
 
 /**
  * Groups (#4076). The bounds on the group write routes that answer 410 Gone
