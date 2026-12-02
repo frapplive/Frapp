@@ -1,0 +1,14 @@
+# Caddy in front of the console: the only thing listening publicly. It gets and renews the HTTPS
+# certificate itself (Let's Encrypt), so console.frapp.live needs an A record pointing at this
+# machine and ports 80 and 443 reaching it. The supervisor is never proxied.
+console.frapp.live {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy no-referrer
+		-Server
+	}
+	reverse_proxy 127.0.0.1:8080
+}

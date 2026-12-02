@@ -1,0 +1,18 @@
+# systemd user service: systemctl --user enable --now agent-box-supervisor
+# Run `loginctl enable-linger $USER` once so it starts at boot without a login.
+[Unit]
+Description=Agent box supervisor (Claude Code sessions)
+After=network-online.target
+
+[Service]
+WorkingDirectory=%h/frapp/tools/agent-box
+Environment=PATH=%h/.local/bin:%h/.bun/bin:/usr/local/bin:/usr/bin:/bin
+Environment=CLAUDE_BIN=%h/.local/bin/claude
+ExecStart=%h/.bun/bin/bun src/supervisor.ts
+Restart=on-failure
+RestartSec=3
+# Agent windows live in tmux; stopping the supervisor must not kill them.
+KillMode=process
+
+[Install]
+WantedBy=default.target

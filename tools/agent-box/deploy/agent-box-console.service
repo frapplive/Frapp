@@ -1,0 +1,19 @@
+# systemd user service: systemctl --user enable --now agent-box-console
+# Settings, including the GitHub OAuth app's secret, go in ~/.agent-box/console.env (mode 600):
+#   CONSOLE_PUBLIC_URL=https://console.frapp.live
+#   CONSOLE_ALLOWED_LOGINS=pdcarlson,<teammates' GitHub logins>
+#   GITHUB_CLIENT_ID=...
+#   GITHUB_CLIENT_SECRET=...
+[Unit]
+Description=Agent box console (web app)
+After=agent-box-supervisor.service
+
+[Service]
+WorkingDirectory=%h/frapp/tools/agent-box
+EnvironmentFile=-%h/.agent-box/console.env
+ExecStart=%h/.bun/bin/bun src/console.ts
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target

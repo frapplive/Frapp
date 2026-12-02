@@ -14,7 +14,10 @@ export type SessionState = 'starting' | 'working' | 'idle' | 'waiting_permission
 /** The envelope every hub message carries into a session, as `<channel source="hub" ...>` attributes. */
 export interface Envelope {
   msg_id: string
+  /** Who sent it: a staff GitHub login, or an agent's session id. */
   from: string
+  /** staff = a person signed in to the console (an instruction); agent = another agent (information only). */
+  trust: 'staff' | 'agent'
   kind: Kind
   issue: string
   expects: Expects

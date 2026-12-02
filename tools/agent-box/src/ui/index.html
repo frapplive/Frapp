@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Frapp agents</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="top">
+      <h1>Frapp agents</h1>
+      <span id="link" class="link" title="Connection to the box"></span>
+      <span class="spacer"></span>
+      <span id="who" class="who"></span>
+      <button id="logout" class="ghost" hidden>Sign out</button>
+    </header>
+
+    <main id="signin" class="signin" hidden>
+      <h2>Sign in</h2>
+      <p>This console is for Frapp staff.</p>
+      <a id="github" class="button" href="/auth/github">Sign in with GitHub</a>
+      <p class="muted">At the box you can also make a one-time link: <code>bun src/console.ts link &lt;your-github-login&gt;</code></p>
+    </main>
+
+    <main id="app" hidden>
+      <section class="bar">
+        <form id="broadcast" class="row">
+          <input name="text" placeholder="Message every agent" autocomplete="off" required />
+          <select name="kind" aria-label="Kind">
+            <option value="status">Status</option>
+            <option value="question">Question</option>
+            <option value="task">Task</option>
+            <option value="fyi">FYI</option>
+            <option value="stop">Stop</option>
+          </select>
+          <button>Send to all</button>
+        </form>
+      </section>
+
+      <section>
+        <div class="section-head">
+          <h2>Agents</h2>
+          <button id="new-session" class="outline">+ New agent</button>
+        </div>
+        <form id="start" class="card form" hidden>
+          <label>Account <select name="account" required></select></label>
+          <label>Name <input name="name" pattern="[a-z0-9][a-z0-9-]{0,30}" placeholder="e.g. cutover-6447" required /></label>
+          <label class="wide">First instruction <input name="prompt" placeholder="Optional" /></label>
+          <div class="actions"><button>Start</button><button type="button" class="ghost" data-cancel>Cancel</button></div>
+        </form>
+        <div id="sessions" class="grid"></div>
+        <p id="empty" class="muted" hidden>No agents running.</p>
+      </section>
+
+      <section>
+        <div class="section-head">
+          <h2>Accounts</h2>
+          <button id="new-account" class="outline">+ New account</button>
+        </div>
+        <form id="add-account" class="card form" hidden>
+          <label>Name <input name="name" pattern="[a-z0-9][a-z0-9-]{0,30}" placeholder="e.g. frapp-live" required /></label>
+          <div class="actions"><button>Add</button><button type="button" class="ghost" data-cancel>Cancel</button></div>
+        </form>
+        <div id="accounts" class="list"></div>
+      </section>
+    </main>
+
+    <dialog id="screen">
+      <header class="row">
+        <h3 id="screen-title"></h3>
+        <span class="spacer"></span>
+        <button class="ghost" data-close>Close</button>
+      </header>
+      <p class="muted">What the terminal shows. Use it for dialogs that don't reach the console: folder trust, the channel confirmation, sign-in codes.</p>
+      <pre id="screen-text"></pre>
+      <form id="keys" class="row">
+        <input name="text" placeholder="Type text (a sign-in code)" autocomplete="off" />
+        <button name="key" value="Enter">Enter</button>
+      </form>
+      <div class="row keys">
+        <button data-key="1">1</button><button data-key="2">2</button><button data-key="3">3</button>
+        <button data-key="Up">Up</button><button data-key="Down">Down</button>
+        <button data-key="Escape">Esc</button><button data-key="C-c">Ctrl-C</button>
+        <span class="spacer"></span>
+        <button class="ghost" data-refresh>Refresh</button>
+      </div>
+    </dialog>
+
+    <script type="module" src="./app.ts"></script>
+  </body>
+</html>

@@ -216,17 +216,22 @@ async function toChannel(s: SessionRow, path: string, body: unknown) {
   return out
 }
 
+// What a message of each kind asks back, unless the sender says otherwise.
+const DEFAULT_EXPECTS = { status: 'status', question: 'answer', task: 'ack', fyi: 'none', stop: 'ack' } as const
+
 async function sendMessage(s: SessionRow, body: Record<string, unknown>) {
   const text = str(body.text)
   if (!text) throw new Error('text is required')
   const msg = {
     msg_id: randomBytes(4).toString('hex'),
     session_id: s.id,
-    // Everything through the admin API is Paul's. Other senders arrive later through their own path.
-    from: 'paul',
+    // The admin API is staff only (the console signs people in), so its messages are instructions.
+    // The console passes the signed-in person's GitHub login; the box CLI is Paul at the box.
+    from: str(body.from, 'paul'),
+    trust: 'staff' as const,
     kind: pick(body.kind, KINDS, 'question'),
     issue: str(body.issue, 'none'),
-    expects: pick(body.expects, EXPECTS, 'answer'),
+    expects: pick(body.expects, EXPECTS, DEFAULT_EXPECTS[pick(body.kind, KINDS, 'question')]),
     text,
   }
   await toChannel(s, '/send', msg)
