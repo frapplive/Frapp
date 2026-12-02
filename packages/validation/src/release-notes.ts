@@ -135,6 +135,8 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "The desktop app now updates itself while its window is closed, and tells you if it falls behind.",
       "On Windows, closing the desktop app keeps it on the taskbar, so the new message mark always shows.",
       "The task list behind + in chat now shows who has each task, and editing a message keeps its task names.",
+      "An event Ask makes for people you name invites just them, and the card lists who each role brings in.",
+      "Service hours a member logs now notify the officers who approve them.",
     ],
     web: [
       "When you forward a chat message, you can mention people in your note, and they're notified.",
