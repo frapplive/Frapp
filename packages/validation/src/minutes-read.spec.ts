@@ -180,6 +180,25 @@ describe("minutesActionRows", () => {
     expect(mine).toEqual(["Book venue"]);
   });
 
+  it("counts an item that names the reader among several as theirs (#6449)", () => {
+    const rows = minutesActionRows(
+      [
+        { text: "Order shirts", owner_user_id: null, due_date: null },
+        {
+          text: "Sweep the porch",
+          owner_user_id: null,
+          due_date: null,
+          assignee_ids: [YOU, ME],
+        },
+      ],
+      ME,
+    );
+    expect(rows.map((row) => [row.item.text, row.mine])).toEqual([
+      ["Sweep the porch", true],
+      ["Order shirts", false],
+    ]);
+  });
+
   it("marks nothing as the reader's without a reader", () => {
     expect(minutesActionRows(items, null).some((row) => row.mine)).toBe(false);
   });

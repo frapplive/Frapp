@@ -71,6 +71,19 @@ export function descriptionFrom(
 }
 
 /**
+ * An action item's task in words, however it becomes one (a suggestion, the
+ * row's Create task, or posting): its words cut to a title, and its details
+ * as the description.
+ */
+export function actionItemTaskWords(
+  item: Pick<MeetingActionItem, 'text' | 'details'>,
+): { title: string; description: string | null } {
+  const text = item.text.trim();
+  const title = taskTitleFrom(text);
+  return { title, description: descriptionFrom(text, title, item.details) };
+}
+
+/**
  * One proposal per action item of these minutes, in their order. Two items
  * with the same words are one proposal (the first).
  */
@@ -87,12 +100,10 @@ export function taskProposalsFromMinutes(
       continue;
     }
     seen.add(dedupeKey);
-    const title = taskTitleFrom(text);
     proposals.push({
       dedupeKey,
       payload: {
-        title,
-        description: descriptionFrom(text, title, item.details),
+        ...actionItemTaskWords(item),
         assignee_id: item.owner_user_id,
         due_date: item.due_date,
       },

@@ -38,6 +38,7 @@ import {
 } from '../decorators/feature-event.decorator';
 import {
   CurrentChapterId,
+  CurrentEnabledModules,
   CurrentUser,
 } from '../decorators/current-user.decorator';
 import {
@@ -227,7 +228,7 @@ export class MeetingController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary:
-      'Post minutes to the members their event invites, who are each told once',
+      'Post minutes to the members their event invites, who are each told once. With `create_tasks`, each action item that names someone becomes a task as they post, when the poster holds `tasks:manage` and Tasks is on (#6449); otherwise, and for an item nobody is named for, posting makes no task',
   })
   @ApiOkResponse({ type: MeetingDto })
   @FeatureEvent(
@@ -241,11 +242,18 @@ export class MeetingController {
   async post(
     @CurrentChapterId() chapterId: string,
     @CurrentUser('id') userId: string,
+    @CurrentEnabledModules() enabledModules: Record<string, boolean> | null,
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: PostMeetingDto,
   ): Promise<MeetingDto> {
     return dtoOf(
-      await this.meetings.post(chapterId, id, userId, dto.expected_updated_at),
+      await this.meetings.post(
+        chapterId,
+        id,
+        userId,
+        dto.expected_updated_at,
+        dto.create_tasks === true ? { tasks: { enabledModules } } : {},
+      ),
     );
   }
 

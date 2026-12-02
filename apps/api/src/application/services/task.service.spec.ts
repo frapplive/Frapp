@@ -343,6 +343,13 @@ describe('TaskService', () => {
       ] as never);
     });
 
+    it('activeAmong keeps the members who can be given a task, in the order given (#6449)', async () => {
+      await expect(
+        service.activeAmong('ch-1', ['alum-1', 'user-1', 'not-a-member']),
+      ).resolves.toEqual(['user-1']);
+      await expect(service.activeAmong('ch-1', [])).resolves.toEqual([]);
+    });
+
     it('gives everyone holding a role in a tier a copy, named for the tier', async () => {
       mockTaskRepo.createGroup.mockResolvedValue([
         { ...baseTask, id: 'c1', assignee_id: 'admin-1', group_id: 'g1' },

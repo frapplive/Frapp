@@ -22,7 +22,9 @@ import { Type } from 'class-transformer';
 import { IsStrictBoolean } from '../decorators/is-strict-boolean.decorator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  MEETING_ACTION_ITEM_AUDIENCES,
   MEETING_ACTION_ITEM_DETAILS_MAX_LENGTH,
+  MEETING_ACTION_ITEM_PEOPLE_MAX,
   MEETING_DATES_MAX_ITEMS,
   MEETING_DECISION_HEADLINE_MAX_LENGTH,
   MEETING_DRAFT_FAILURES,
@@ -46,6 +48,7 @@ import {
   STANDARDS_MEETING_TYPE,
   EVENT_NAME_MAX_LENGTH,
   tooLongRefusal,
+  type MeetingActionItemAudience,
 } from '@repo/validation';
 import { EVENT_ROLE_IDS_MAX } from '#domain/constants/field-limits';
 
@@ -158,6 +161,30 @@ export class MeetingActionItemDto {
   @Matches(DATE_PATTERN)
   @IsDateString({ strict: true })
   due_date: string | null;
+
+  @ApiPropertyOptional({
+    type: [String],
+    format: 'uuid',
+    nullable: true,
+    maxItems: MEETING_ACTION_ITEM_PEOPLE_MAX,
+    description:
+      'Several members named for it, each given a copy of the task it becomes (#6449). One member is `owner_user_id`, sent null with this. An owner sent beside this or `audience` replaces them; this and `audience` together are refused. A save that leaves this and `audience` out keeps the stored item’s unless it names an owner.',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(MEETING_ACTION_ITEM_PEOPLE_MAX)
+  @IsUUID(undefined, { each: true })
+  assignee_ids?: string[] | null;
+
+  @ApiPropertyOptional({
+    enum: MEETING_ACTION_ITEM_AUDIENCES,
+    nullable: true,
+    description:
+      '`invited`: for everyone the meeting invites, counted when the minutes post (#6449).',
+  })
+  @IsOptional()
+  @IsIn(MEETING_ACTION_ITEM_AUDIENCES)
+  audience?: MeetingActionItemAudience | null;
 }
 
 /** A matter the meeting tabled (#5522). */
@@ -461,6 +488,14 @@ export class PostMeetingDto {
   @ApiProperty({ format: 'date-time' })
   @IsDateString()
   expected_updated_at: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Make each action item that names someone a task as the minutes post (#6449). The poster needs `tasks:manage` with Tasks on; without them the minutes post and no task is made. Left out, posting makes no task.',
+  })
+  @IsOptional()
+  @IsStrictBoolean()
+  create_tasks?: boolean;
 }
 
 export class ListMeetingsQueryDto {

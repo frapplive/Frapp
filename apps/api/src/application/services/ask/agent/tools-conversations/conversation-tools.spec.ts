@@ -1736,6 +1736,37 @@ describe('conversation and record tools', () => {
       ]);
     });
 
+    it('names several members, or everyone the meeting invited, on an item that is for them (#6449)', async () => {
+      const { tool } = build(
+        view({
+          content: content({
+            action_items: [
+              {
+                text: 'Submit your housing form',
+                owner_user_id: null,
+                due_date: null,
+                audience: 'invited',
+              },
+              {
+                text: 'Sweep the porch',
+                owner_user_id: null,
+                due_date: null,
+                assignee_ids: [ASKER, '99999999-9999-4999-8999-999999999999'],
+              },
+            ],
+          }),
+        }),
+      );
+      const result = await tool.run({ meeting: MEETING }, context);
+      const items = result.sources.find((source) =>
+        source.text.startsWith('Action item'),
+      );
+      expect(items?.text.split('\n')).toEqual([
+        'Action item for everyone the meeting invited, with no due day: Submit your housing form',
+        'Action item for Lee Park and a member no longer on the roster, with no due day: Sweep the porch',
+      ]);
+    });
+
     it('reads nothing for minutes the asker cannot read, another chapter’s, or a malformed id', async () => {
       const refused = build(new NotFoundException('Minutes not found'));
       const result = await refused.tool.run(

@@ -56,6 +56,12 @@ import { reportCaughtFailure } from '../../infrastructure/observability/report-c
 import { SupabaseQueryError } from '../../infrastructure/supabase/supabase-query-error';
 import { PG_UNIQUE_VIOLATION } from '#domain/constants/postgres-error-codes';
 import { chunkIds } from '#domain/utils/chunk-ids';
+import {
+  actionItemNamedMembers,
+  keepActionItemWho,
+  normalizedActionItemWho,
+} from '#domain/utils/minutes-action-item-who';
+import type { EnabledModules } from './module-gate';
 
 /** A Minutes list row's facts beyond the row (`MeetingService.listFacts`). */
 export interface MeetingListFacts {
@@ -111,12 +117,23 @@ export interface PostedMinutesFacts {
 }
 
 /**
+ * What happened to posted minutes: they were just posted, or saved again.
+ * `tasks` is set only on a post that asked for its named action items to
+ * become tasks (#6449), with the chapter's modules as the request read them.
+ */
+export interface PostedMinutesChange {
+  reason: 'posted' | 'edited';
+  actorId: string;
+  tasks?: { enabledModules: EnabledModules };
+}
+
+/**
  * What a feature does each time posted minutes are saved: when they are
  * posted, and on every edit after. See `MeetingService.onPostedMinutesSaved`.
  */
 export type PostedMinutesListener = (
   meeting: Meeting,
-  change: { reason: 'posted' | 'edited'; actorId: string },
+  change: PostedMinutesChange,
 ) => Promise<void>;
 
 /**
@@ -283,7 +300,7 @@ export class MeetingService {
 
   private async tellPostedListeners(
     meeting: Meeting,
-    change: { reason: 'posted' | 'edited'; actorId: string },
+    change: PostedMinutesChange,
   ): Promise<void> {
     for (const listener of this.postedListeners) {
       try {
@@ -893,9 +910,11 @@ export class MeetingService {
       const stored = readMeetingContent(meeting.content);
       const patch = pickContent(input.content);
       if (patch.action_items !== undefined) {
-        patch.action_items = keepActionItemDetails(
-          patch.action_items,
-          stored.action_items,
+        patch.action_items = checkedActionItemWho(
+          keepActionItemWho(
+            keepActionItemDetails(patch.action_items, stored.action_items),
+            stored.action_items,
+          ),
         );
       }
       if (patch.tabled !== undefined) {
@@ -935,13 +954,17 @@ export class MeetingService {
   /**
    * Posts a draft: from now on the event's audience reads it, and each of
    * them is told once. Posting minutes that are already posted changes
-   * nothing and tells nobody again.
+   * nothing and tells nobody again. With `tasks`, the action items that name
+   * someone become tasks as they post (#6449): the listeners are told, and
+   * `MeetingTaskSuggestionsService` makes them under the poster's own
+   * permission.
    */
   async post(
     chapterId: string,
     id: string,
     userId: string,
     expectedUpdatedAt: string,
+    options: { tasks?: { enabledModules: EnabledModules } } = {},
   ): Promise<MeetingView> {
     const { meeting, access } = await this.editable(chapterId, id, userId);
     const event = await this.liveEvent(chapterId, meeting);
@@ -980,6 +1003,7 @@ export class MeetingService {
     await this.tellPostedListeners(saved, {
       reason: 'posted',
       actorId: userId,
+      ...(options.tasks ? { tasks: options.tasks } : {}),
     });
     if (event) await this.notifyAudience(chapterId, saved, event, userId);
     return this.view(chapterId, saved, event, userId, access);
@@ -1535,6 +1559,24 @@ export class MeetingService {
   }
 
   /**
+   * The members these minutes' meeting invites, by the event's own rule, the
+   * poster included: what "everyone" on an action item means when the
+   * minutes post (Paul, 2026-12-02, #6449). Who of them can be given a task
+   * is the task rule's to say (`TaskService.activeAmong`). Empty for minutes
+   * whose event is gone.
+   */
+  async invitedMemberIds(
+    chapterId: string,
+    meeting: Meeting,
+  ): Promise<string[]> {
+    const event = await this.liveEvent(chapterId, meeting);
+    if (!event) return [];
+    return (await this.memberRepo.findByChapter(chapterId))
+      .filter((member) => isInvited(event, member.role_ids, member.user_id))
+      .map((member) => member.user_id);
+  }
+
+  /**
    * Tells the members who were at a meeting that a recording of it was
    * uploaded (`meetings.md` § Recording notice), leaving out the uploader.
    * "Who was there" is the event's check-ins; a meeting nobody checked in to
@@ -1582,7 +1624,7 @@ export class MeetingService {
   ): Promise<void> {
     const owners = new Set(
       (content.action_items ?? []).flatMap((item) =>
-        item.owner_user_id ? [item.owner_user_id] : [],
+        actionItemNamedMembers(item),
       ),
     );
     if (owners.size === 0) return;
@@ -1665,6 +1707,24 @@ function otherLabelFor(
   if (type !== 'other') return null;
   const trimmed = label?.trim();
   return trimmed ? trimmed : null;
+}
+
+/**
+ * The items as they are stored (`normalizedActionItemWho`), or the refusal
+ * for one sent for several named members and for everyone invited at once.
+ */
+function checkedActionItemWho(items: MeetingActionItem[]): MeetingActionItem[] {
+  return items.map((item) => {
+    const normalized = normalizedActionItemWho(item);
+    if (!normalized) {
+      throw new BadRequestException({
+        code: 'meeting.action_item.who',
+        message:
+          'An action item is for several named members or for everyone invited, not both.',
+      });
+    }
+    return normalized;
+  });
 }
 
 /**

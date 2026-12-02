@@ -1033,6 +1033,7 @@ Where this stands, action by action; the field-by-field record, and the guard th
 | Make a task: title, details, one member, several, or a role, tier or group each doing it, due day and time or none, points, proof, steps, From | `POST /v1/tasks` | Yes (`create_task`) |
 | Post a task up for grabs, for one of several to claim | `POST /v1/open-tasks` | Yes (`create_task`, `who_does: one`) |
 | Make a minutes action item a task | `POST /v1/meetings/:id/action-items/:index/task` | Yes, from the minutes Ask read (`create_task`), though not tied back to the item |
+| Make the named action items tasks as minutes post (#6449) | `POST /v1/meetings/:id/post` with `create_tasks` | No, by design: Ask doesn't post minutes. Item by item is the row above |
 | Make a task that repeats, has a fixed deadline, carries links or reference photos, or posts to a chat | `POST /v1/tasks` | Not yet: #6321 |
 | Edit a task (reassign, move its due, points, proof, From, links, repeat), add or delete a step, add to or take off a group task | `PATCH /v1/tasks/:id`, `.../subtasks`, `.../group/*` | Not yet: #6319 |
 | Delete a task, or the rest of its series | `DELETE /v1/tasks/:id` | Not yet: #6320 |

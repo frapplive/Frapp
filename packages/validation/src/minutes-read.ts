@@ -357,7 +357,8 @@ export function minutesActionRows(
         !!viewerId &&
         (people.length > 0
           ? people.includes(viewerId)
-          : item.owner_user_id === viewerId),
+          : item.owner_user_id === viewerId ||
+            (item.assignee_ids ?? []).includes(viewerId)),
     };
   });
   const rank = (row: MinutesActionRow) =>

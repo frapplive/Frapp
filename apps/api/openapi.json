@@ -9584,7 +9584,7 @@
             "bearer": []
           }
         ],
-        "summary": "Post minutes to the members their event invites, who are each told once",
+        "summary": "Post minutes to the members their event invites, who are each told once. With `create_tasks`, each action item that names someone becomes a task as they post, when the poster holds `tasks:manage` and Tasks is on (#6449); otherwise, and for an item nobody is named for, posting makes no task",
         "tags": [
           "Meetings"
         ]
@@ -37321,6 +37321,24 @@
             "format": "date",
             "nullable": true,
             "description": "A calendar day, YYYY-MM-DD."
+          },
+          "assignee_ids": {
+            "nullable": true,
+            "maxItems": 25,
+            "description": "Several members named for it, each given a copy of the task it becomes (#6449). One member is `owner_user_id`, sent null with this. An owner sent beside this or `audience` replaces them; this and `audience` together are refused. A save that leaves this and `audience` out keeps the stored item’s unless it names an owner.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "audience": {
+            "type": "string",
+            "enum": [
+              "invited"
+            ],
+            "nullable": true,
+            "description": "`invited`: for everyone the meeting invites, counted when the minutes post (#6449)."
           }
         },
         "required": [
@@ -37787,6 +37805,10 @@
           "expected_updated_at": {
             "type": "string",
             "format": "date-time"
+          },
+          "create_tasks": {
+            "type": "boolean",
+            "description": "Make each action item that names someone a task as the minutes post (#6449). The poster needs `tasks:manage` with Tasks on; without them the minutes post and no task is made. Left out, posting makes no task."
           }
         },
         "required": [
@@ -42364,6 +42386,23 @@
             "format": "uuid",
             "nullable": true
           },
+          "assignee_ids": {
+            "nullable": true,
+            "description": "Several members named for it (#6449); null otherwise.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "audience": {
+            "type": "string",
+            "enum": [
+              "invited"
+            ],
+            "nullable": true,
+            "description": "`invited` when it is for everyone the meeting invites (#6449)."
+          },
           "due_date": {
             "type": "string",
             "nullable": true,
@@ -42384,6 +42423,8 @@
           "index",
           "text",
           "owner_user_id",
+          "assignee_ids",
+          "audience",
           "due_date",
           "group"
         ]

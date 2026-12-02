@@ -23,3 +23,51 @@ describe('MeetingController permissions', () => {
     ]);
   });
 });
+
+/**
+ * Posting with tasks (#6449). The route asks no permission of its own for
+ * them: the service makes a task only for a poster who holds `tasks:manage`
+ * (`MeetingTaskSuggestionsService.makePostedTasks`, held by its own spec),
+ * so the route's part is to ask for tasks only when the body did.
+ */
+describe('MeetingController post', () => {
+  const view = { meeting: {}, content: {}, sections: [], attendees: [] };
+  const build = () => {
+    const meetings = { post: jest.fn(async () => view) };
+    return {
+      meetings,
+      controller: new MeetingController(meetings as never),
+    };
+  };
+  const MODULES = { tasks: true };
+  const AT = '2026-12-02T00:00:00.000Z';
+
+  it('asks the service for tasks, with the chapter’s modules, only when the body says create_tasks', async () => {
+    const { controller, meetings } = build();
+    await controller.post('ch', 'user', MODULES, 'mtg', {
+      expected_updated_at: AT,
+      create_tasks: true,
+    });
+    expect(meetings.post).toHaveBeenLastCalledWith('ch', 'mtg', 'user', AT, {
+      tasks: { enabledModules: MODULES },
+    });
+  });
+
+  it.each([[undefined], [false]])(
+    'posts as it always did when create_tasks is %s',
+    async (createTasks) => {
+      const { controller, meetings } = build();
+      await controller.post('ch', 'user', MODULES, 'mtg', {
+        expected_updated_at: AT,
+        ...(createTasks === undefined ? {} : { create_tasks: createTasks }),
+      });
+      expect(meetings.post).toHaveBeenLastCalledWith(
+        'ch',
+        'mtg',
+        'user',
+        AT,
+        {},
+      );
+    },
+  );
+});
