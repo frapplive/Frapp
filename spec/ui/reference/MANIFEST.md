@@ -3009,7 +3009,7 @@ _Every board in this row is not exported; see [Not exported](#not-exported-not-p
 
 ## The onboarding canvas
 
-Paul's "Frapp onboarding concepts" canvas (https://claude.ai/artifact/PhKfuX5or5JTtKJZWEUhDf, private), November 30, 2026. Boards marked "plays" are interactive on the canvas; the copy here is their first screen, drawn statically. [O-Paths](onboarding/O-Paths.html) walks every flow screen by screen.
+Paul's "Frapp onboarding concepts" canvas (https://claude.ai/artifact/PhKfuX5or5JTtKJZWEUhDf, private), November 30 to December 1, 2026. Boards marked "plays" are interactive on the canvas; the copy here is their first screen, drawn statically. [O-Paths](onboarding/O-Paths.html) walks every flow screen by screen.
 
 ### Round 1: the overview
 
