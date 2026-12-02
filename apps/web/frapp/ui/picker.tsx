@@ -9,6 +9,7 @@ import {
   type ComponentPropsWithRef,
   type ReactNode,
 } from "react";
+import { matchesWordStarts } from "@repo/hooks/fuzzy-match";
 import { CONTROL_WORDS, nothingMatchesLine } from "@repo/validation";
 import { cn } from "./cn";
 import { useFieldControl } from "./field";
@@ -144,6 +145,19 @@ export type PickerOption<T extends string> = {
 };
 
 /**
+ * Whether an option stays while its picker is searched: every word typed
+ * starts a word of its label or its detail line, case and accents ignored
+ * (`matchesWordStarts`), so "vi pre" finds "Vice President" and "ice" does
+ * not. The phone's `Picker` matches by the same rule (`matchingOptions`
+ * there), so the same letters leave the same rows in both apps (P6.3).
+ * cmdk's own scorer matches letters in order anywhere and re-sorts by its
+ * score; one and nought keep the options in the order they were given.
+ */
+function searchFilter(_value: string, search: string, keywords?: string[]) {
+  return matchesWordStarts((keywords ?? []).join(" "), search) ? 1 : 0;
+}
+
+/**
  * Picks one value from a list (rulebook § 9): the pill shows the current
  * value, and its list marks the current one with a check. Picking is the
  * commit: there is no Save, no Cancel and no title. Past eight options a
@@ -230,6 +244,7 @@ function PickerList<T extends string>({
       tabIndex={-1}
       label={label}
       defaultValue={value ?? undefined}
+      filter={searchFilter}
       className="fr:outline-none"
     >
       {searchable ? (
