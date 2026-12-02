@@ -134,6 +134,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Chat messages can have titles: start a line with # (or ## or ###), use /title, or pick Title from the +.",
       "The desktop app now updates itself while its window is closed, and tells you if it falls behind.",
       "On Windows, closing the desktop app keeps it on the taskbar, so the new message mark always shows.",
+      "The task list behind + in chat now shows who has each task, and editing a message keeps its task names.",
     ],
     web: [
       "When you forward a chat message, you can mention people in your note, and they're notified.",
