@@ -4,6 +4,7 @@ import {
   eventTakesAttendance,
 } from '@repo/validation';
 import type { IAttendanceRepository } from '#domain/repositories/attendance.repository.interface';
+import type { IEventExcuseRepository } from '#domain/repositories/event-excuse.repository.interface';
 import type { EventAttendanceStatus } from '#domain/entities/event-attendance.entity';
 import type { Event } from '#domain/entities/event.entity';
 import type { EventService } from './event.service';
@@ -15,14 +16,16 @@ import { memberAttendance } from './event-role-targeting';
  *
  * One rule, read twice: the standing counts these ("9 of 11"), and the
  * Calendar's Required filter lists them (#6449). Both go through
- * {@link readRequiredEvents} and {@link requiredEventMark}, so the count and
- * the list can't come apart.
+ * {@link readRequiredEvents} and {@link requiredEventMark}, so an event both
+ * read gets the same mark from both. The list reads further ahead than the
+ * count (`RequiredEventsReach`), so a mark written days before an event, an
+ * approved excuse above all, is in the list before it is in the count.
  */
 
 /**
  * How a required event went for the member, or `null` while it isn't held
- * against them yet: it hasn't happened, or its check-in is still open and
- * they haven't checked in.
+ * against them yet: it hasn't happened, its check-in is still open and they
+ * haven't checked in, or their excuse for it is still waiting on a decision.
  */
 export type RequiredEventMark = EventAttendanceStatus | null;
 
@@ -36,6 +39,13 @@ export interface RequiredEventOfMember {
    * check-in, for the absence sweep, and for a miss with no row yet.
    */
   marked_by: string | null;
+  /**
+   * Whether the member asked to be excused and nobody has decided yet. While
+   * it is true and nothing says they came, `status` is `null` even after
+   * check-in closes: the absence sweep leaves them unmarked until the excuse
+   * is decided (`spec/behavior/events.md` § Excuses), so it is not a miss.
+   */
+  excuse_pending: boolean;
 }
 
 /** How far ahead the read looks. */
@@ -63,28 +73,38 @@ function checkInClosed(event: Event, now: Date): boolean {
   return closesAt.getTime() <= now.getTime();
 }
 
+/** A mark that settles the event whatever else is true: they came, or were excused. */
+function isSettled(
+  row: { status: EventAttendanceStatus } | undefined,
+): row is { status: 'PRESENT' | 'LATE' | 'EXCUSED' } {
+  return (
+    row !== undefined &&
+    (row.status === 'PRESENT' ||
+      row.status === 'LATE' ||
+      row.status === 'EXCUSED')
+  );
+}
+
 /**
  * The member's mark on one required event.
  *
  * Present, late and excused stand as soon as they are written, before the
  * event starts included. Anything else is a miss once check-in has closed,
  * and nothing until then: an event still open for check-in is not held
- * against them.
+ * against them. Nor is one their excuse is still pending on, however long
+ * ago it closed, and whether or not the sweep marked them absent before they
+ * asked: approving will excuse it and declining will mark it.
  */
 export function requiredEventMark(
   event: Event,
   row: { status: EventAttendanceStatus; marked_by: string | null } | undefined,
   now: Date,
+  excusePending = false,
 ): Pick<RequiredEventOfMember, 'status' | 'marked_by'> {
-  if (
-    row &&
-    (row.status === 'PRESENT' ||
-      row.status === 'LATE' ||
-      row.status === 'EXCUSED')
-  ) {
-    return { status: row.status, marked_by: row.marked_by };
+  if (isSettled(row)) return { status: row.status, marked_by: row.marked_by };
+  if (excusePending || !checkInClosed(event, now)) {
+    return { status: null, marked_by: null };
   }
-  if (!checkInClosed(event, now)) return { status: null, marked_by: null };
   return { status: 'ABSENT', marked_by: row?.marked_by ?? null };
 }
 
@@ -99,6 +119,7 @@ export async function readRequiredEvents(
   deps: {
     eventService: Pick<EventService, 'findByChapter'>;
     attendanceRepo: Pick<IAttendanceRepository, 'findByUserForEvents'>;
+    excuseRepo: Pick<IEventExcuseRepository, 'findPendingEventIdsByUser'>;
   },
   args: {
     chapterId: string;
@@ -152,10 +173,27 @@ export async function readRequiredEvents(
     required.map((event) => event.id),
   );
   const rowOf = new Map(rows.map((row) => [row.event_id, row]));
-  return required.map((event) => ({
-    event,
-    ...requiredEventMark(event, rowOf.get(event.id), now),
-  }));
+  // An excuse matters only where nothing says they came or were excused.
+  const unsettled = required
+    .filter((event) => !isSettled(rowOf.get(event.id)))
+    .map((event) => event.id);
+  const pending = new Set(
+    unsettled.length === 0
+      ? []
+      : await deps.excuseRepo.findPendingEventIdsByUser(
+          chapterId,
+          userId,
+          unsettled,
+        ),
+  );
+  return required.map((event) => {
+    const excusePending = pending.has(event.id);
+    return {
+      event,
+      ...requiredEventMark(event, rowOf.get(event.id), now, excusePending),
+      excuse_pending: excusePending,
+    };
+  });
 }
 
 /**

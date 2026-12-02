@@ -2,6 +2,8 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { isModuleEnabled } from '@repo/validation';
 import { ATTENDANCE_REPOSITORY } from '#domain/repositories/attendance.repository.interface';
 import type { IAttendanceRepository } from '#domain/repositories/attendance.repository.interface';
+import { EVENT_EXCUSE_REPOSITORY } from '#domain/repositories/event-excuse.repository.interface';
+import type { IEventExcuseRepository } from '#domain/repositories/event-excuse.repository.interface';
 import { MEMBER_REPOSITORY } from '#domain/repositories/member.repository.interface';
 import type { IMemberRepository } from '#domain/repositories/member.repository.interface';
 import type {
@@ -179,6 +181,8 @@ export class ActivityStandingService {
     private readonly memberRepo: IMemberRepository,
     @Inject(ATTENDANCE_REPOSITORY)
     private readonly attendanceRepo: IAttendanceRepository,
+    @Inject(EVENT_EXCUSE_REPOSITORY)
+    private readonly excuseRepo: IEventExcuseRepository,
   ) {}
 
   async getStanding(
@@ -331,18 +335,24 @@ export class ActivityStandingService {
       this.pointsService.getActiveSemesterSince(chapterId),
       this.rbacService.getAlumniRoleId(chapterId),
     ]);
-    return readRequiredEvents(
-      { eventService: this.eventService, attendanceRepo: this.attendanceRepo },
-      {
-        chapterId,
-        userId,
-        member,
-        alumniRoleId,
-        since,
-        now,
-        reach: 'all_upcoming',
-      },
-    );
+    return readRequiredEvents(this.requiredEventReads(), {
+      chapterId,
+      userId,
+      member,
+      alumniRoleId,
+      since,
+      now,
+      reach: 'all_upcoming',
+    });
+  }
+
+  /** What the required-events rule reads through. */
+  private requiredEventReads(): Parameters<typeof readRequiredEvents>[0] {
+    return {
+      eventService: this.eventService,
+      attendanceRepo: this.attendanceRepo,
+      excuseRepo: this.excuseRepo,
+    };
   }
 
   private async readPoints(
@@ -376,21 +386,15 @@ export class ActivityStandingService {
   ): Promise<StandingRequiredEvents> {
     const alumniRoleId = await this.rbacService.getAlumniRoleId(chapterId);
     return tallyRequiredEvents(
-      await readRequiredEvents(
-        {
-          eventService: this.eventService,
-          attendanceRepo: this.attendanceRepo,
-        },
-        {
-          chapterId,
-          userId,
-          member,
-          alumniRoleId,
-          since,
-          now,
-          reach: 'open_check_ins',
-        },
-      ),
+      await readRequiredEvents(this.requiredEventReads(), {
+        chapterId,
+        userId,
+        member,
+        alumniRoleId,
+        since,
+        now,
+        reach: 'open_check_ins',
+      }),
     );
   }
 

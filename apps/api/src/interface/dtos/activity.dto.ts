@@ -1413,7 +1413,7 @@ export class RequiredEventDto implements RequiredEventOfMember {
     enum: ['PRESENT', 'LATE', 'EXCUSED', 'ABSENT'],
     nullable: true,
     description:
-      'How the event went for the caller. Present, late and excused stand as soon as they are written. `ABSENT` is a miss: check-in has closed and they were not marked present, late or excused. Null while the event is not held against them yet: it has not happened, or its check-in is still open.',
+      'How the event went for the caller. Present, late and excused stand as soon as they are written. `ABSENT` is a miss: check-in has closed and they were not marked present, late or excused. Null while the event is not held against them yet: it has not happened, its check-in is still open, or their excuse is still pending (`excuse_pending`).',
   })
   status: RequiredEventMark;
 
@@ -1425,6 +1425,12 @@ export class RequiredEventDto implements RequiredEventOfMember {
       'Who set the mark, when a person did: an officer marking by hand, or whoever decided the caller’s excuse. Null for the caller’s own check-in, for the absence sweep, and while `status` is null.',
   })
   marked_by: string | null;
+
+  @ApiProperty({
+    description:
+      'Whether the caller asked to be excused and nobody has decided yet. While true and nothing says they came, `status` is null even after check-in closes: it is not a miss until the excuse is decided.',
+  })
+  excuse_pending: boolean;
 }
 
 export class StandingServiceDto implements StandingService {

@@ -95,6 +95,8 @@ function build(
     board?: { user_id: string; total: number }[];
     events?: Event[];
     rows?: EventAttendance[];
+    /** Event ids the member's excuse is still pending on. */
+    pendingExcuses?: string[];
     entries?: ServiceEntry[];
     sessions?: StudySession[];
     since?: Date | null;
@@ -145,6 +147,13 @@ function build(
   const attendanceRepo = {
     findByUserForEvents: jest.fn().mockResolvedValue(options.rows ?? []),
   };
+  const excuseRepo = {
+    // Only the ids it was asked about, as the query's `.in()` narrows them.
+    findPendingEventIdsByUser: jest.fn(
+      async (_chapterId: string, _userId: string, ids: readonly string[]) =>
+        (options.pendingExcuses ?? []).filter((id) => ids.includes(id)),
+    ),
+  };
   const service = new ActivityStandingService(
     pointsService as never,
     serviceEntryService as never,
@@ -154,6 +163,7 @@ function build(
     goalService as never,
     memberRepo as never,
     attendanceRepo as never,
+    excuseRepo as never,
   );
   return {
     service,
@@ -162,6 +172,7 @@ function build(
     studyService,
     eventService,
     attendanceRepo,
+    excuseRepo,
     goalService,
     memberRepo,
   };
@@ -348,6 +359,45 @@ describe('ActivityStandingService', () => {
       });
     });
 
+    it('does not count an event the member has a pending excuse for, even one the sweep already marked', async () => {
+      const { service, excuseRepo } = build({
+        events: [
+          event({ id: 'pending-no-row' }),
+          event({ id: 'pending-after-sweep' }),
+          event({ id: 'missed' }),
+          event({ id: 'present' }),
+        ],
+        rows: [
+          attendance('pending-after-sweep', 'ABSENT'),
+          attendance('present', 'PRESENT'),
+        ],
+        pendingExcuses: ['pending-no-row', 'pending-after-sweep'],
+      });
+      expect((await read(service)).required_events).toEqual({
+        required: 2,
+        attended: 1,
+        excused: 0,
+      });
+      // Asked only about the events nothing has settled.
+      expect(excuseRepo.findPendingEventIdsByUser).toHaveBeenCalledWith(
+        CHAPTER,
+        ME,
+        ['pending-no-row', 'pending-after-sweep', 'missed'],
+      );
+    });
+
+    it('reads no excuses when every required event is settled', async () => {
+      const { service, excuseRepo } = build({
+        events: [event({ id: 'present' }), event({ id: 'excused' })],
+        rows: [
+          attendance('present', 'PRESENT'),
+          attendance('excused', 'EXCUSED'),
+        ],
+      });
+      await read(service);
+      expect(excuseRepo.findPendingEventIdsByUser).not.toHaveBeenCalled();
+    });
+
     it('reads from the semester start when the member joined before it', async () => {
       const { service, eventService } = build({
         joinedAt: '2026-01-15T00:00:00.000Z',
@@ -508,6 +558,39 @@ describe('ActivityStandingService', () => {
       });
       expect(await list(service)).toEqual([
         expect.objectContaining({ status: null, marked_by: null }),
+      ]);
+    });
+
+    it('says an excuse is waiting, and calls it no miss, until someone decides', async () => {
+      const { service } = build({
+        events: [
+          event({ id: 'pending-closed' }),
+          event({ id: 'pending-after-sweep' }),
+          event({
+            id: 'pending-ahead',
+            start_time: at(3 * DAY),
+            end_time: at(3 * DAY + HOUR),
+          }),
+          event({ id: 'missed' }),
+        ],
+        rows: [attendance('pending-after-sweep', 'ABSENT')],
+        pendingExcuses: [
+          'pending-closed',
+          'pending-after-sweep',
+          'pending-ahead',
+        ],
+      });
+      expect(
+        (await list(service)).map((row) => [
+          row.event.id,
+          row.status,
+          row.excuse_pending,
+        ]),
+      ).toEqual([
+        ['pending-closed', null, true],
+        ['pending-after-sweep', null, true],
+        ['pending-ahead', null, true],
+        ['missed', 'ABSENT', false],
       ]);
     });
 

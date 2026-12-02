@@ -20,6 +20,16 @@ export interface IEventExcuseRepository {
     statuses: readonly EventExcuseStatus[],
   ): Promise<string[]>;
   /**
+   * Of `eventIds`, the events `userId` holds a still-undecided excuse for.
+   * One member across many events: for their own required-events list, which
+   * must not call an event a miss while its excuse waits.
+   */
+  findPendingEventIdsByUser(
+    chapterId: string,
+    userId: string,
+    eventIds: readonly string[],
+  ): Promise<string[]>;
+  /**
    * Insert a PENDING excuse. Returns null when the member already has one for
    * the event (the unique `(event_id, user_id)` constraint), which the caller
    * maps to a 409.

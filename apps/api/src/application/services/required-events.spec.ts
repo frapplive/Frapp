@@ -58,6 +58,33 @@ describe('requiredEventMark', () => {
     }
   });
 
+  it('is no miss while an excuse is pending, however long ago it closed', () => {
+    expect(requiredEventMark(CLOSED, undefined, NOW, true)).toEqual({
+      status: null,
+      marked_by: null,
+    });
+    // A late excuse: the sweep already wrote its absent row.
+    expect(
+      requiredEventMark(
+        CLOSED,
+        { status: 'ABSENT', marked_by: null },
+        NOW,
+        true,
+      ),
+    ).toEqual({ status: null, marked_by: null });
+  });
+
+  it('keeps a settled mark over a pending excuse', () => {
+    expect(
+      requiredEventMark(
+        CLOSED,
+        { status: 'PRESENT', marked_by: null },
+        NOW,
+        true,
+      ).status,
+    ).toBe('PRESENT');
+  });
+
   it('is nothing before the event ends, and a miss once the window has shut', () => {
     const ending = event(-2 * HOUR, 0);
     const closesAt = new Date(ending.end_time).getTime();
