@@ -386,7 +386,7 @@ describe("useChapterBranding accent source", () => {
 /**
  * The role choice is the whole safety argument, so pin the role *name* here and
  * let the engine's own suite prove the contrast property
- * (`packages/chapter-theme/src/signet.spec.ts`).
+ * (`packages/chapter-theme/src/engine.spec.ts`).
  *
  * The split is deliberate: `apps/mobile/package.json` is a frozen hotspot file
  * and does not declare `@repo/chapter-theme`, so importing the
@@ -426,7 +426,7 @@ describe("the accent role this hook reads", () => {
 
 // #1007: a solid accent fill (a poll's chosen option; the chat self bubble until
 // #2873) needs the step-9/on-primary
-// pair `signet.ts` gates for exactly that pairing — never `accent` (step 11),
+// pair the accent engine (`@repo/chapter-theme`) gates for exactly that pairing — never `accent` (step 11),
 // which §8 does not hold to the fill contrast floor (see the suite above).
 describe("useChapterBranding solid-fill pair (accentPrimary/accentOnPrimary)", () => {
   const GENERATED_ACCENT_TEXT = "#FF907F";

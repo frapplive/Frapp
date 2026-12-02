@@ -28,16 +28,30 @@ import {
   remarkBareUrls,
   remarkDepthCap,
   remarkMentionChips,
+  remarkMessageTitles,
+  remarkTaskMentions,
   skipsMarkdownParse,
   textOf,
   type HastNode,
 } from "@repo/chat-core/markdown";
+import {
+  hasTaskMention,
+  taskIdOfMentionHref,
+  taskMentionToken,
+} from "@repo/validation";
 import { SignetTokens } from "@repo/theme/signet";
 import { openMessageLink } from "@/lib/chat/open-link";
+import { FIGTREE_LINE_BOX_EM } from "@/components/state-block";
+import {
+  openTaskMention,
+  taskMentionOpens,
+  TaskMentionChip,
+} from "@/components/chat/task-mention-chip";
 import {
   fontFamilyFor,
   italicFontFamilyFor,
   MONO_FONT_FAMILY,
+  typeRole,
   useFrappTheme,
 } from "@/lib/theme";
 
@@ -51,7 +65,8 @@ import {
  * Both link a bare URL with `remarkBareUrls` (mobile since #2775, web since
  * #2862). `@Name` takes the in-body mention chip, from
  * the same `remarkMentionChips` web runs (`components.md` § In-body mention
- * chip).
+ * chip). A task's address becomes the task chip (`remarkTaskMentions`,
+ * #6485; `task-mention-chip.tsx`).
  *
  * **The whole body is one `Text`.** Bold, italic, code and links are `Text`s
  * nested in it, so the body keeps what one `Text` gives it:
@@ -108,11 +123,26 @@ function drawnLink(node: HastNode): MessageLink | null {
   return text && isOpenableHref(href) ? { text, href } : null;
 }
 
-/** The body's links in reading order. */
+/** A task chip's id (`remarkTaskMentions`), or `null` for any other node. */
+function taskMentionId(node: HastNode): string | null {
+  if (!isElement(node, "data")) return null;
+  const id = node.properties?.value;
+  return typeof id === "string" && id ? id : null;
+}
+
+/**
+ * The body's links in reading order. A task chip is one too, "Open task", so
+ * a screen reader can open what a tap opens.
+ */
 function collectLinks(root: HastNode): MessageLink[] {
   const links: MessageLink[] = [];
   const visit = (node: HastNode) => {
-    const link = isElement(node, "a") ? drawnLink(node) : null;
+    const taskId = taskMentionId(node);
+    const link = taskId
+      ? { text: "task", href: taskMentionToken(taskId) }
+      : isElement(node, "a")
+        ? drawnLink(node)
+        : null;
     if (link) links.push(link);
     for (const child of node.children ?? []) visit(child);
   };
@@ -203,6 +233,13 @@ export function parseMessageMarkdown(
       : [
           // The depth cap goes first: every pass after it recurses once per level.
           [remarkDepthCap, { content, flatten }],
+          // Titles typed with `#`s only (#6415), while every node has its position.
+          [remarkMessageTitles, { content }],
+          // A task's address is a URL too: lifted into its chip first, or
+          // bare-URL linking would draw it as a plain link (#6485). Only on a
+          // body holding one: the pass rebuilds text nodes without the source
+          // positions the passes after it measure by.
+          ...(hasTaskMention(content) ? [remarkTaskMentions] : []),
           // Before `remark-breaks`, which leaves the text nodes it splits without
           // the source positions a bare URL is measured by.
           [remarkBareUrls, { content }],
@@ -331,8 +368,41 @@ function Mention({ children }: { children?: ReactNode }) {
   );
 }
 
+/**
+ * A title (#6415): a nested `Text` at its type role, on a line of its own
+ * because the shared layout puts the breaks around it. It reads as a heading
+ * only by its size: inside the body's one `Text` there is no heading element
+ * for a screen reader to land on, and the body is read whole anyway.
+ */
+function Title({
+  level,
+  children,
+}: {
+  level: "h1" | "h2" | "h3";
+  children?: ReactNode;
+}) {
+  const context = useMarkdownContext();
+  // A title is drawn bold, so emphasis inside it keeps the bold face.
+  const value = useMemo(() => ({ ...context, bold: true }), [context]);
+  return (
+    <MarkdownContext.Provider value={value}>
+      <Text
+        style={[
+          context.styles[level],
+          { fontFamily: faceFor(true, context.italic) },
+        ]}
+      >
+        {children}
+      </Text>
+    </MarkdownContext.Provider>
+  );
+}
+
 const COMPONENTS: Components = {
   p: ({ children }) => <>{children}</>,
+  h1: ({ children }) => <Title level="h1">{children}</Title>,
+  h2: ({ children }) => <Title level="h2">{children}</Title>,
+  h3: ({ children }) => <Title level="h3">{children}</Title>,
   strong: ({ children }) => <Emphasis bold>{children}</Emphasis>,
   em: ({ children }) => <Emphasis italic>{children}</Emphasis>,
   // Inline code only. A code block's `code` sits inside `pre`, which draws the
@@ -346,6 +416,19 @@ const COMPONENTS: Components = {
   ),
   br: () => "\n",
   mark: ({ children }) => <Mention>{children}</Mention>,
+  // A task mention (`remarkTaskMentions`): its id rides the element's value.
+  data: function TaskMention({ node, children }) {
+    const { bold, italic, onLongPress } = useMarkdownContext();
+    const taskId = node ? taskMentionId(node as HastNode) : null;
+    if (!taskId) return <>{children}</>;
+    return (
+      <TaskMentionChip
+        taskId={taskId}
+        fontFamily={faceFor(bold, italic)}
+        onLongPress={onLongPress}
+      />
+    );
+  },
   a: function Link({ node, children }) {
     const { styles, onLongPress } = useMarkdownContext();
     // The same decision `collectLinks` makes, so the row's accessibility
@@ -472,16 +555,39 @@ export function linkA11yActions(
 export function runLinkA11yAction(
   links: MessageLink[],
   actionName: string,
+  /** Whether a task chip opens now (`taskMentionOpens`); injectable for specs. */
+  taskOpens: (taskId: string) => boolean = taskMentionOpens,
 ): boolean {
   if (!actionName.startsWith(OPEN_LINK_ACTION_PREFIX)) return false;
   const link = links[Number(actionName.slice(OPEN_LINK_ACTION_PREFIX.length))];
   if (!link) return false;
+  const taskId = taskIdOfMentionHref(link.href);
+  if (taskId) {
+    // Only a chip whose read says the reader may see the task opens, as only
+    // that chip takes a tap: hidden, removed and loading ones do nothing.
+    if (taskOpens(taskId)) openTaskMention(taskId);
+    return true;
+  }
   void openMessageLink(link.href, { dashboardLinksInApp: true });
   return true;
 }
 
 function createStyles(tokens: SignetTokens) {
+  const { role } = tokens.typography;
   return StyleSheet.create({
+    // Titles (#6415), largest to smallest: headline, title, then body at
+    // bold, web's three sizes. The family comes from `Title`, which knows
+    // whether the run is italic. A title's line takes Figtree's natural line
+    // box: left to the body's 25pt line, a 24pt headline would be clipped.
+    h1: {
+      ...typeRole(role.headline),
+      lineHeight: Math.round(role.headline.size * FIGTREE_LINE_BOX_EM),
+    },
+    h2: {
+      ...typeRole(role.title),
+      lineHeight: Math.round(role.title.size * FIGTREE_LINE_BOX_EM),
+    },
+    h3: typeRole(role.body),
     link: {
       textDecorationLine: "underline",
     },

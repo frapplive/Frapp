@@ -17,7 +17,8 @@ import {
 } from "./use-members";
 import { SYSTEM_SENDER_ID } from "@repo/validation";
 import { createHookWrapper, createTestQueryClient } from "./test-utils";
-import { memberAvatarTint, memberHashHue } from "./member-avatar-color";
+import { memberHashHue } from "./member-avatar-color";
+import { MemberAvatarPaintContext } from "./member-avatar-paint";
 
 const MEMBERS_ENDPOINT = "/v1/members";
 const CHAPTER_ID = "chapter-abc";
@@ -426,15 +427,68 @@ describe("useChapterRoster / useMemberDisplayNames", () => {
 
     // The avatar takes the same color the name does (#3860): an officer's
     // role color, else the stable hashed hue (an off-palette value included).
-    expect(result.current.avatarTintFor("user-1")).toEqual(
-      memberAvatarTint("#6FD08C"),
+    // No tree has mounted its paint here, so the tint is the bare hue on no
+    // fill: this package picks the hue and holds no look (#6515).
+    expect(result.current.avatarTintFor("user-1")).toEqual({
+      fill: "transparent",
+      text: "#6FD08C",
+    });
+    expect(result.current.avatarTintFor("user-2")).toEqual({
+      fill: "transparent",
+      text: memberHashHue("user-2"),
+    });
+    expect(result.current.avatarTintFor("user-3")).toEqual({
+      fill: "transparent",
+      text: memberHashHue("user-3"),
+    });
+  });
+
+  it("tints an avatar with the paint its UI tree mounted", async () => {
+    stubClient = {
+      GET: vi.fn().mockResolvedValue({
+        data: [
+          {
+            user_id: "user-1",
+            display_name: "A",
+            avatar_url: null,
+            role_color: "#6FD08C",
+          },
+          {
+            user_id: "user-2",
+            display_name: "B",
+            avatar_url: null,
+            role_color: null,
+          },
+        ],
+        error: null,
+      }),
+    };
+    // A tree's paint gets the member's id and the role color that paints
+    // their name, and answers from its own tokens.
+    const paint = vi.fn((userId: string, roleColor?: string | null) => ({
+      fill: `fill-of-${userId}`,
+      text: roleColor ?? "no-role-color",
+    }));
+    const Inner = createWrapper(queryClient);
+    const wrapper = ({ children }: { children: React.ReactNode }) => (
+      <MemberAvatarPaintContext value={paint}>
+        <Inner>{children}</Inner>
+      </MemberAvatarPaintContext>
     );
-    expect(result.current.avatarTintFor("user-2")).toEqual(
-      memberAvatarTint(memberHashHue("user-2")),
+
+    const { result } = renderHook(() => useMemberDisplayNames(), { wrapper });
+
+    await waitFor(() =>
+      expect(result.current.roleColorFor("user-1")).toBe("#6FD08C"),
     );
-    expect(result.current.avatarTintFor("user-3")).toEqual(
-      memberAvatarTint(memberHashHue("user-3")),
-    );
+    expect(result.current.avatarTintFor("user-1")).toEqual({
+      fill: "fill-of-user-1",
+      text: "#6FD08C",
+    });
+    expect(result.current.avatarTintFor("user-2")).toEqual({
+      fill: "fill-of-user-2",
+      text: "no-role-color",
+    });
   });
 
   it("re-runs the roster read through refetch", async () => {

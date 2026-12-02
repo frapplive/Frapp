@@ -72,6 +72,20 @@ export const POINTS_REASON_MAX_LENGTH = 500;
 export const CHAT_MESSAGE_CONTENT_MAX_LENGTH = 10_000;
 
 /**
+ * A text's length as the API's `@MaxLength` counts it (class-validator's
+ * `isLength`, from `validator`): an emoji written as a surrogate pair is one
+ * character, and so is a character with its emoji or text presentation
+ * selector (U+FE0F / U+FE0E). `String.length` counts both as two, so a client
+ * check written with it refuses text the API would take (#6525). Nothing is
+ * trimmed: the API measures what is sent.
+ */
+export function apiTextLength(text: string): number {
+  const surrogatePairs = text.match(/[\uD800-\uDBFF][\uDC00-\uDFFF]/g) ?? [];
+  const presentation = text.match(/[\uFE0E\uFE0F]/g) ?? [];
+  return text.length - surrogatePairs.length - presentation.length;
+}
+
+/**
  * A chapter's short name (`branding.short_name`, #2876): the mark a chapter
  * shows when it has no logo, in place of Greek letters ("FIJI" for a Phi Gamma
  * Delta chapter). It renders inside the web nav's 28px chapter tile, which
@@ -355,6 +369,11 @@ export const PLEDGE_CLASSES_MAX = 200;
 export const MEMBER_ORDER_NUMBER_MAX = 1_000_000;
 /** Members one `PUT /v1/pledge-classes/assignments` may carry. */
 export const PLEDGE_CLASS_ASSIGNMENTS_MAX = 500;
+/**
+ * Members one `POST /v1/members/give-role` may carry (#6449): each is saved
+ * on its own, under the single-member rules, so the request is bounded.
+ */
+export const GIVE_ROLE_MEMBERS_MAX = 100;
 
 /**
  * Groups (#4076). The bounds on the group write routes that answer 410 Gone

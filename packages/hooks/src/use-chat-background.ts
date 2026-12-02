@@ -3,7 +3,9 @@ import {
   can,
   channelTakesBackground,
   MAX_UPLOAD_LABEL,
+  hanukkahFlairCandles,
   holidayFlairOn,
+  withHanukkah,
   withHolidaySeason,
   type ChatBackgroundKey,
 } from "@repo/validation";
@@ -189,8 +191,9 @@ async function resolvePhotoPath(
 /**
  * The resolved background for one channel (the channel's own, else the
  * chapter default), with the Holiday season applied by the viewer's own local
- * date (#6149): from Dec 1 to 26 a Plain chapter default reads as Holiday,
- * unless the chapter turned the season off. The date is read on every render,
+ * date (#6149): from Dec 1 to 26, and during Hanukkah (#6521), a Plain
+ * chapter default reads as Holiday, unless the chapter turned the season
+ * off; on Hanukkah's dates `paint` draws chapter Holiday as `hanukkah`. The date is read on every render,
  * so the season starts and ends with no refetch and no deploy.
  */
 export function useChatBackground(channelId: string | null | undefined) {
@@ -206,7 +209,13 @@ export function useChatBackground(channelId: string | null | undefined) {
       throwUnlessOk(result);
       return result.data!;
     },
-    select: (data) => withHolidaySeason(data, new Date()),
+    select: (data) => {
+      const now = new Date();
+      const seasonal = withHolidaySeason(data, now);
+      // `paint` is what the thread draws: `background`, with Holiday drawn
+      // as Hanukkah's blue and silver on its dates (#6521).
+      return { ...seasonal, paint: withHanukkah(seasonal, now) };
+    },
     // A background is decoration: it changes rarely, and a stale one for a
     // few minutes costs nothing. The signed photo URL lives for hours.
     staleTime: 5 * 60_000,
@@ -382,11 +391,21 @@ const HOLIDAY_SEASON_MUTATION_KEY = [
 
 /**
  * Whether the Holiday season's flair shows right now (#6149): Dec 1 to 26,
- * by the viewer's own date, while the chapter's season switch is on
+ * and during Hanukkah (#6521), by the viewer's own date, while the chapter's season switch is on
  * (`holidayFlairOn`). Reads the chapter default, which the first-screen batch
  * already carries, so it costs no request of its own.
  */
 export function useHolidayFlair(): boolean {
   const chapterDefault = useChapterChatBackground();
   return holidayFlairOn(chapterDefault.data, new Date());
+}
+
+/**
+ * How many candles the menorah after authors' names holds right now (#6521),
+ * or null when the holly shows instead (or no flair at all): Hanukkah's
+ * dates by the viewer's own date, while the chapter's season switch is on.
+ */
+export function useHanukkahCandles(): number | null {
+  const chapterDefault = useChapterChatBackground();
+  return hanukkahFlairCandles(chapterDefault.data, new Date());
 }

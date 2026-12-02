@@ -109,15 +109,15 @@ vi.mock("./bookmarks-popover", () => ({
 vi.mock("./notification-level-popover", () => ({
   NotificationLevelPanel: ({
     onChange,
-    fromChapterLevel,
+    levelSource,
   }: {
-    onChange: (level: "all" | "mentions" | "off") => void;
-    fromChapterLevel?: boolean;
+    onChange: (level: "all" | "mentions" | "off" | "follow") => void;
+    levelSource?: string;
   }) => (
     <button
       type="button"
       data-testid="notifications-panel"
-      data-from-chapter-level={String(Boolean(fromChapterLevel))}
+      data-level-source={String(levelSource)}
       onClick={() => onChange("off")}
     >
       mute
@@ -357,14 +357,14 @@ describe("ChannelMenu (#2142)", () => {
     ).toHaveFocus();
   });
 
-  it("tells the panel when Settings decided the level (#4124)", async () => {
+  it("tells the panel where the level came from (2026-12-02)", async () => {
     const user = userEvent.setup();
-    renderMenu({ notificationFromChapterLevel: true });
+    renderMenu({ notificationLevelSource: "chapter" });
     await openMenu(user);
     await user.click(screen.getByRole("button", { name: /Notifications/ }));
     expect(screen.getByTestId("notifications-panel")).toHaveAttribute(
-      "data-from-chapter-level",
-      "true",
+      "data-level-source",
+      "chapter",
     );
   });
 

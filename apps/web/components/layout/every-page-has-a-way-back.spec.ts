@@ -75,6 +75,13 @@ const NEW_TREE_OWES: Readonly<Record<string, string>> = {
     "the new sidebar (frapp/shell/frapp-shell.tsx), which nothing here " +
     "reads. Stage 1's shell gives this walk a nav table to check that " +
     "against, and Stage 2, which builds Messages, removes this line.",
+  "/x/gallery":
+    "Stage 1's component gallery (#6445), served at /gallery to an account " +
+    "previewing the new app and to nobody else. It is the design system's " +
+    "workbench, not a member's page: nothing in the app leads to it, so it " +
+    "has no close to draw and lights no sidebar row. The flip PR decides " +
+    "whether it stays as an internal page or goes, and removes this line " +
+    "either way.",
 };
 
 const NEW_TREE_ROUTES = dashboardRoutes(

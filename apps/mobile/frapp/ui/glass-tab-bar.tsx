@@ -1,0 +1,131 @@
+import type { ReactNode } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { color, radius, size, space, text } from "../theme";
+import { IconButton } from "./button";
+import { Glass } from "./glass";
+import { useAccent } from "./provider";
+import { Symbol, type SymbolName } from "./symbol";
+import { PHONE_WORDS } from "./words";
+
+export type Tab<Key extends string = string> = {
+  key: Key;
+  label: string;
+  symbol: SymbolName;
+  /** Drawn in the symbol's place: Profile shows the member's own face. */
+  glyph?: ReactNode;
+};
+
+type GlassTabBarProps<Key extends string> = {
+  /** The four tabs, in order. */
+  tabs: readonly Tab<Key>[];
+  /** The tab the screen belongs to, or `null` on a screen under none. */
+  current: Key | null;
+  onTab: (key: Key) => void;
+  /**
+   * Opens the plus sheet: the things a member starts most. With none, no
+   * plus is drawn: a control that does nothing is never shown.
+   */
+  onPlus?: () => void;
+};
+
+/**
+ * The phone's floating tab bar: four tabs on one glass pill and the plus on
+ * a glass circle beside it (R10Phones). The tab you are on wears the
+ * chapter's colour, which marks only what is selected (principle 25).
+ */
+export function GlassTabBar<Key extends string>({
+  tabs,
+  current,
+  onTab,
+  onPlus,
+}: GlassTabBarProps<Key>) {
+  const bottom = useFloatingBarBottom();
+  const accent = useAccent();
+  return (
+    <View pointerEvents="box-none" style={[styles.bar, { bottom }]}>
+      <Glass style={styles.pill}>
+        <View style={styles.tabs} accessibilityRole="tablist">
+          {tabs.map((tab) => {
+            const on = tab.key === current;
+            const tint = on ? accent.text : color.textMuted;
+            return (
+              <Pressable
+                key={tab.key}
+                accessibilityRole="tab"
+                accessibilityLabel={tab.label}
+                accessibilityState={{ selected: on }}
+                onPress={() => onTab(tab.key)}
+                style={({ pressed }) => [
+                  styles.tab,
+                  on && { backgroundColor: accent.subtleBg },
+                  pressed && !on && styles.tabPressed,
+                ]}
+              >
+                {tab.glyph ?? (
+                  <Symbol name={tab.symbol} size="large" tint={tint} />
+                )}
+                <Text style={[styles.label, { color: tint }]} numberOfLines={1}>
+                  {tab.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </Glass>
+      {onPlus ? (
+        <IconButton
+          surface="glass"
+          size="bar"
+          symbol="plus"
+          label={PHONE_WORDS.plus}
+          onPress={onPlus}
+        />
+      ) : null}
+    </View>
+  );
+}
+
+/**
+ * How far a floating bar (the tab bar, a screen's action bar) sits above the
+ * foot of the screen: clear of the home indicator, and never closer to the
+ * edge than the boards draw it.
+ */
+export function useFloatingBarBottom(): number {
+  const insets = useSafeAreaInsets();
+  return Math.max(insets.bottom, size.screenPad);
+}
+
+/** The room a screen leaves at its foot so its last row clears the bar. */
+export function useFloatingBarRoom(): number {
+  return useFloatingBarBottom() + size.floatingBar + space[4];
+}
+
+const styles = StyleSheet.create({
+  bar: {
+    position: "absolute",
+    left: size.screenInset,
+    right: size.screenInset,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space[2.5],
+  },
+  pill: { flex: 1, height: size.floatingBar, borderRadius: radius.full },
+  tabs: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: space[1.5],
+  },
+  tab: {
+    flex: 1,
+    height: size.tab,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: space[0.5],
+    borderRadius: radius.full,
+  },
+  tabPressed: { backgroundColor: color.fillHover },
+  label: { ...text("caption") },
+});

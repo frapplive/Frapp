@@ -92,6 +92,7 @@ vi.mock("@tiptap/react", async () => {
 
 vi.mock("@repo/hooks", () => ({
   useAutoplayGifs: () => true,
+  useRefreshTaskMentionsAfterSend: () => () => undefined,
   useRequestChatUploadUrl: () => ({ mutateAsync: mockRequestUploadUrl }),
   useUploadSignedUrl: () => ({ mutateAsync: mockUploadSignedUrl }),
   useChapterRoster: () => ({ data: [] }),
@@ -153,7 +154,8 @@ import {
   notifyDispatchOutcome,
   type CommandFormOutcome,
 } from "./composer-shell";
-import { composerMentionPicks } from "./chat-editor";
+import { Editor } from "@tiptap/core";
+import { chatText, chatTextKit, composerMentionPicks } from "./chat-editor";
 import { UNAVAILABLE_QUOTE } from "./reply-quote";
 import { ChatDropTarget } from "./chat-drop-target";
 import type { SlashCommand } from "@repo/chat-core/integrations";
@@ -955,6 +957,19 @@ describe("Composer send failure (#1728)", () => {
     expect(captureException).toHaveBeenCalledWith(expect.any(Error), {
       tags: { chat_send: "composer" },
     });
+  });
+
+  it("sends /title as the title it stands for, a message like any other (#6415)", async () => {
+    const onSend = vi.fn(async () => undefined);
+    const onSlashDispatch = vi.fn();
+    renderComposer({ draft: "/title2 Rush week", onSend, onSlashDispatch });
+
+    fireEvent.click(sendButton());
+
+    await waitFor(() =>
+      expect(onSend).toHaveBeenCalledWith("## Rush week", [], []),
+    );
+    expect(onSlashDispatch).not.toHaveBeenCalled();
   });
 
   it("puts a staged attachment back with the text", async () => {
@@ -3520,5 +3535,57 @@ describe("Composer schedule (#4956)", () => {
         description: expect.stringMatching(/couldn't be put back/),
       }),
     );
+  });
+});
+
+describe("Composer palette titles (#6415)", () => {
+  let real: Editor | null = null;
+  afterEach(() => {
+    real?.destroy();
+    real = null;
+    editorDouble.current = null;
+  });
+
+  /** A real editor holding `text`, cursor at its end, as the composer's. */
+  function realEditor(text: string): Editor {
+    real = new Editor({
+      extensions: [chatTextKit()],
+      content: {
+        type: "doc",
+        content: [
+          { type: "paragraph", content: text ? [{ type: "text", text }] : [] },
+        ],
+      },
+    });
+    real.commands.focus("end");
+    editorDouble.current = real;
+    return real;
+  }
+
+  async function pickTitle(query: string, option: RegExp, draft = "") {
+    const user = userEvent.setup();
+    const onSlashDispatch = vi.fn(async () => ({ ok: true as const }));
+    render(<Composer {...baseProps({ onSlashDispatch, draft })} />);
+    real?.commands.focus("end");
+    await openPalette(user);
+    await user.type(await screen.findByRole("combobox"), query);
+    await user.click(await screen.findByRole("option", { name: option }));
+    return { onSlashDispatch };
+  }
+
+  it("writes the size picked and its words into an empty box, posting nothing", async () => {
+    const editor = realEditor("");
+    const { onSlashDispatch } = await pickTitle(
+      "title2 Rush week",
+      /^\/title2/,
+    );
+    expect(chatText(editor)).toBe("## Rush week");
+    expect(onSlashDispatch).not.toHaveBeenCalled();
+  });
+
+  it("keeps a draft, making its line the title and adding the words at its end", async () => {
+    const editor = realEditor("Agenda for ");
+    await pickTitle("title Monday", /make your text a title/i, "Agenda for ");
+    expect(chatText(editor)).toBe("# Agenda for Monday");
   });
 });

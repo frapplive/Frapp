@@ -1,0 +1,452 @@
+import { readFileSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+import {
+  chapterAccentVars,
+  deriveChapterPalette,
+  NEW_SURFACES,
+  readChapterAccent,
+} from "@repo/chapter-theme";
+import { AA_NORMAL, contrastRatio, parseHex, type Rgb } from "@repo/color";
+import { compile } from "tailwindcss";
+import { describe, expect, it } from "vitest";
+
+import {
+  accentRuntimeVar,
+  frappThemeVars,
+  renderFrappCss,
+  tokenName,
+} from "./frapp-css";
+import {
+  accent,
+  color,
+  eventTypeColor,
+  faceTint,
+  fontWeight,
+  glass,
+  motion,
+  curve,
+  radius,
+  size,
+  space,
+  tokens,
+  type,
+} from "./tokens";
+
+/**
+ * The contract of the new Frapp's tokens (UI cutover Stage 1, #6444).
+ *
+ * `tokens.ts` is the one source; `frapp.css` is generated from it. This suite
+ * holds the two together, proves the theme is the closed set it claims to be
+ * by compiling it with Tailwind, and measures the contrast every text colour
+ * is promised at.
+ *
+ * `UPDATE_FRAPP_CSS=1` (the `tokens:write` script) rewrites `frapp.css`
+ * instead of comparing it.
+ */
+
+const FRAPP_CSS = fileURLToPath(new URL("./frapp.css", import.meta.url));
+const TOKENS_TS = fileURLToPath(new URL("./tokens.ts", import.meta.url));
+
+describe("frapp.css is tokens.ts, written out", () => {
+  it("matches what frapp-css.ts renders from the tokens", () => {
+    const rendered = renderFrappCss();
+    // Read only by the `tokens:write` script, never by a cached turbo task.
+    // eslint-disable-next-line turbo/no-undeclared-env-vars
+    if (process.env.UPDATE_FRAPP_CSS === "1") {
+      writeFileSync(FRAPP_CSS, rendered);
+    }
+    expect(
+      readFileSync(FRAPP_CSS, "utf8"),
+      "frapp.css is out of date: run `npm run tokens:write -w packages/theme`",
+    ).toBe(rendered);
+  });
+
+  it("defines each variable once", () => {
+    const names = frappThemeVars().flatMap(([, lines]) =>
+      lines.map(([name]) => name),
+    );
+    const repeated = names.filter((name, i) => names.indexOf(name) !== i);
+    expect(repeated).toEqual([]);
+  });
+});
+
+describe("names", () => {
+  const cssNames = frappThemeVars().flatMap(([, lines]) =>
+    lines.map(([name]) => name),
+  );
+  const tokenKeys = Object.values(tokens).flatMap((group) =>
+    typeof group === "object" ? Object.keys(group) : [],
+  );
+
+  it("never say Signet", () => {
+    const named = [...cssNames, ...tokenKeys].filter((name) =>
+      /signet/i.test(name),
+    );
+    expect(named).toEqual([]);
+    expect(readFileSync(FRAPP_CSS, "utf8")).not.toMatch(/signet/i);
+  });
+
+  it("turn a camelCase key into the class a screen writes", () => {
+    expect(tokenName("lineStrong")).toBe("line-strong");
+    expect(tokenName("onMainButton")).toBe("on-main-button");
+    expect(tokenName(1.5)).toBe("1_5");
+    expect(tokenName(10)).toBe("10");
+  });
+});
+
+describe("tokens.ts stands alone", () => {
+  // The new tree imports this module, and dependency-cruiser checks only the
+  // import it can see. An import here could carry the legacy theme in behind
+  // the fence (`spec/ui/cutover.md` § The fence), so there are none.
+  it("imports nothing", () => {
+    const source = readFileSync(TOKENS_TS, "utf8");
+    expect(source).not.toMatch(/^\s*import\s/m);
+    expect(source).not.toMatch(/\brequire\(/);
+    expect(source).not.toMatch(/^\s*export\s.*\sfrom\s/m);
+  });
+});
+
+describe("the brief's fixed values (#6444)", () => {
+  it("keeps the window's layout and the three radii", () => {
+    expect(size.windowInset).toBe(12);
+    expect(size.paneGap).toBe(12);
+    expect(radius.pane).toBe(20);
+    expect(radius.group).toBe(14);
+    expect(radius.control).toBe(12);
+  });
+
+  it("sets every display role light", () => {
+    for (const role of ["displayLarge", "display", "displaySmall"] as const) {
+      expect(fontWeight[type[role].weight]).toBe(300);
+    }
+  });
+
+  it("has exactly eight event-type colours", () => {
+    expect(Object.keys(eventTypeColor)).toHaveLength(8);
+    expect(new Set(Object.values(eventTypeColor)).size).toBe(8);
+  });
+
+  it("keeps the spacing scale on the 2px grid, four px to the step", () => {
+    for (const [step, value] of Object.entries(space)) {
+      expect(value).toBe(Number(step) * 4);
+      expect(value % 2).toBe(0);
+    }
+  });
+
+  it("names a curve that exists for each motion class", () => {
+    for (const cls of Object.values(motion)) {
+      expect(curve[cls.curve]).toHaveLength(4);
+    }
+    expect(Object.keys(motion)).toEqual([
+      "micro",
+      "standard",
+      "context",
+      "signature",
+    ]);
+  });
+
+  it("writes the glass sheen once: its colour and opacity are the CSS value's two halves", () => {
+    // The phone's gradient stops take a colour and an opacity apart (#6446).
+    const { r, g, b } = parseHex(glass.sheenTint)!;
+    expect(glass.sheen).toBe(`rgba(${r}, ${g}, ${b}, ${glass.sheenOpacity})`);
+  });
+});
+
+describe("the tokens and the accent engine agree", () => {
+  // The engine cannot import this package (the dependency runs the other
+  // way), so it restates the surfaces it measures a chapter's colour against,
+  // and the defaults here restate what it derives. Both are pinned.
+  it("measures contrast against these surfaces", () => {
+    expect(
+      Object.fromEntries(
+        Object.entries(NEW_SURFACES).map(([k, v]) => [k, v.toLowerCase()]),
+      ),
+    ).toEqual({
+      ground: color.ground,
+      pane: color.pane,
+      raised: color.raised,
+      held: color.held,
+    });
+  });
+
+  it("defaults to the house seed run through the engine", () => {
+    const house = readChapterAccent(deriveChapterPalette().palette);
+    expect(house).not.toBeNull();
+    expect(
+      Object.fromEntries(
+        Object.entries(house!).map(([k, v]) => [k, v.toLowerCase()]),
+      ),
+    ).toEqual(accent);
+  });
+
+  it("reads each role from the property the engine's bridge writes", () => {
+    const written = Object.keys(chapterAccentVars(accent)).sort();
+    const read = Object.keys(accent).map(accentRuntimeVar).sort();
+    expect(read).toEqual(written);
+  });
+
+  it("uses the engine's house gold as Frapp's own gold", () => {
+    expect(color.houseGold).toBe(accent.text);
+  });
+});
+
+/* -------------------------------------------------------------------------- */
+/* Contrast                                                                    */
+/* -------------------------------------------------------------------------- */
+
+/** `#rrggbb` or `rgba(r, g, b, a)`, as tokens.ts writes them. */
+function parse(value: string): { rgb: Rgb; alpha: number } {
+  const hex = parseHex(value);
+  if (hex) return { rgb: hex, alpha: 1 };
+  const match = /^rgba\((\d+), (\d+), (\d+), ([\d.]+)\)$/.exec(value);
+  if (!match) throw new Error(`Not a colour tokens.ts writes: ${value}`);
+  const [, r, g, b, a] = match;
+  return {
+    rgb: { r: Number(r), g: Number(g), b: Number(b) },
+    alpha: Number(a),
+  };
+}
+
+/** A colour as it lands on an opaque surface. */
+function over(value: string, surface: string): Rgb {
+  const top = parse(value);
+  const under = parse(surface).rgb;
+  const mix = (a: number, b: number) =>
+    Math.round(a * top.alpha + b * (1 - top.alpha));
+  return {
+    r: mix(top.rgb.r, under.r),
+    g: mix(top.rgb.g, under.g),
+    b: mix(top.rgb.b, under.b),
+  };
+}
+
+function ratio(text: string, surface: string): number {
+  return contrastRatio(over(text, surface), parse(surface).rgb);
+}
+
+const SURFACES = {
+  ground: color.ground,
+  pane: color.pane,
+  raised: color.raised,
+  held: color.held,
+  float: color.float,
+} as const;
+
+describe("contrast: every text colour clears 4.5:1 where it is used", () => {
+  it.each(Object.entries(SURFACES))(
+    "text and muted text on %s",
+    (_name, surface) => {
+      expect(ratio(color.text, surface)).toBeGreaterThanOrEqual(AA_NORMAL);
+      expect(ratio(color.textMuted, surface)).toBeGreaterThanOrEqual(AA_NORMAL);
+    },
+  );
+
+  // Faint text is for counts, timestamps and placeholders on the surfaces a
+  // page is read on. On `held` (a selected segment) the label is `text`.
+  it.each([
+    ["ground", color.ground],
+    ["pane", color.pane],
+    ["raised", color.raised],
+    ["float", color.float],
+  ])("faint text on %s", (_name, surface) => {
+    expect(ratio(color.textFaint, surface)).toBeGreaterThanOrEqual(AA_NORMAL);
+  });
+
+  it.each([
+    ["pane", color.pane],
+    ["raised", color.raised],
+    ["float", color.float],
+  ])("status colours as text on %s", (_name, surface) => {
+    for (const status of [color.ok, color.warn, color.bad]) {
+      expect(ratio(status, surface)).toBeGreaterThanOrEqual(AA_NORMAL);
+    }
+  });
+
+  it("status colours on their own wash, over a pane", () => {
+    const pairs = [
+      [color.ok, color.okWash],
+      [color.warn, color.warnWash],
+      [color.bad, color.badWash],
+    ] as const;
+    for (const [text, washColour] of pairs) {
+      const washed = over(washColour, color.pane);
+      expect(contrastRatio(parse(text).rgb, washed)).toBeGreaterThanOrEqual(
+        AA_NORMAL,
+      );
+    }
+  });
+
+  it.each(Object.entries(eventTypeColor))(
+    "event type %s as text on a pane and on a group",
+    (_name, value) => {
+      expect(ratio(value, color.pane)).toBeGreaterThanOrEqual(AA_NORMAL);
+      expect(ratio(value, color.raised)).toBeGreaterThanOrEqual(AA_NORMAL);
+    },
+  );
+
+  it("the main button's label on the main button", () => {
+    expect(ratio(color.onMainButton, color.mainButton)).toBeGreaterThanOrEqual(
+      AA_NORMAL,
+    );
+  });
+
+  it("house gold as text on every surface it can sit on", () => {
+    for (const surface of Object.values(SURFACES)) {
+      expect(ratio(color.houseGold, surface)).toBeGreaterThanOrEqual(AA_NORMAL);
+    }
+    expect(
+      contrastRatio(
+        parse(color.houseGold).rgb,
+        over(color.houseGoldWash, color.pane),
+      ),
+    ).toBeGreaterThanOrEqual(AA_NORMAL);
+  });
+
+  it("initials on each face tint", () => {
+    for (const tint of faceTint) {
+      expect(ratio(tint.text, tint.fill)).toBeGreaterThanOrEqual(AA_NORMAL);
+    }
+  });
+
+  it("the default chapter colour: its text on every surface, its label on its fill", () => {
+    for (const surface of [...Object.values(SURFACES), accent.subtleBg]) {
+      expect(ratio(accent.text, surface)).toBeGreaterThanOrEqual(AA_NORMAL);
+    }
+    expect(ratio(accent.onPrimary, accent.primary)).toBeGreaterThanOrEqual(
+      AA_NORMAL,
+    );
+    expect(ratio(accent.onPrimary, accent.hover)).toBeGreaterThanOrEqual(
+      AA_NORMAL,
+    );
+  });
+});
+
+/* -------------------------------------------------------------------------- */
+/* The theme is closed                                                         */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Compiles the theme the way `apps/web/frapp/frapp.css` loads it, and returns
+ * the CSS Tailwind writes for the given classes. A class Tailwind does not
+ * know produces nothing.
+ */
+async function build(classes: string[]): Promise<string> {
+  const require = createRequire(import.meta.url);
+  const tailwindDir = path.dirname(require.resolve("tailwindcss/package.json"));
+  const entry = [
+    "@layer theme, base, components, utilities;",
+    '@import "tailwindcss/theme.css" layer(theme) prefix(fr);',
+    '@import "tailwindcss/utilities.css" layer(utilities) source(none);',
+    '@import "./frapp.css";',
+  ].join("\n");
+  const compiler = await compile(entry, {
+    base: path.dirname(FRAPP_CSS),
+    loadStylesheet: async (id, base) => {
+      const file = id.startsWith("tailwindcss/")
+        ? path.join(tailwindDir, id.slice("tailwindcss/".length))
+        : path.resolve(base, id);
+      return {
+        path: file,
+        base: path.dirname(file),
+        content: readFileSync(file, "utf8"),
+      };
+    },
+  });
+  return compiler.build(classes);
+}
+
+/** Whether Tailwind wrote a rule for this class. */
+function has(css: string, cls: string): boolean {
+  const escaped = cls.replace(/[^a-zA-Z0-9_-]/g, (ch) => `\\${ch}`);
+  return css.includes(`.${escaped}`);
+}
+
+describe("the theme compiles, and is closed", () => {
+  it("makes a class for every kind of token", async () => {
+    const classes = [
+      "fr:bg-ground",
+      "fr:bg-pane",
+      "fr:text-text-muted",
+      "fr:border-line-strong",
+      "fr:text-accent-text",
+      "fr:bg-accent-subtle-bg",
+      "fr:text-event-coral",
+      "fr:bg-face-1",
+      "fr:text-on-face-1",
+      "fr:bg-chrome-glass",
+      "fr:bg-chrome-glass-sheen",
+      "fr:backdrop-blur-chrome-glass",
+      "fr:bg-wash",
+      "fr:p-0.5",
+      "fr:p-2.5",
+      "fr:gap-pane-gap",
+      "fr:p-window-inset",
+      "fr:h-row",
+      "fr:min-h-row-compact",
+      "fr:w-sidebar",
+      "fr:size-icon",
+      "fr:rounded-pane",
+      "fr:rounded-group",
+      "fr:rounded-control",
+      "fr:rounded-full",
+      "fr:font-sans",
+      "fr:font-light",
+      "fr:text-display",
+      "fr:text-body",
+      "fr:shadow-float",
+      "fr:z-float",
+      "fr:opacity-disabled",
+      "fr:duration-context",
+      "fr:ease-settle",
+    ];
+    const css = await build(classes);
+    expect(classes.filter((cls) => !has(css, cls))).toEqual([]);
+  });
+
+  // The chapter's palette is set on a scope (the shell), not on the root. A
+  // class reaches it only if the `var()` is in the class's own rule: resolved
+  // in a root variable it would be fixed before the scope's value applies.
+  it("reads the chapter's colour inside the class, so a scope's palette reaches it", async () => {
+    const css = await build(["fr:text-accent-text", "fr:bg-accent-subtle-bg"]);
+    const rule = (cls: string) =>
+      new RegExp(`\\.fr\\\\:${cls}\\s*\\{[^}]*\\}`).exec(css)?.[0] ?? "";
+    expect(rule("text-accent-text")).toContain(
+      `var(--accent-text, ${accent.text})`,
+    );
+    expect(rule("bg-accent-subtle-bg")).toContain(
+      `var(--accent-subtle-bg, ${accent.subtleBg})`,
+    );
+    expect(css).not.toContain("--fr-color-accent-text:");
+  });
+
+  it("sets a display title light, with its tracking", async () => {
+    const css = await build(["fr:text-display"]);
+    expect(css).toContain("--fr-text-display--font-weight: 300");
+    expect(css).toContain("--fr-text-display--letter-spacing: -0.02em");
+  });
+
+  it("has no class for a value the tokens don't name", async () => {
+    const strangers = [
+      // Tailwind's own palette, type and radius scales are gone.
+      "fr:bg-red-500",
+      "fr:text-white",
+      "fr:text-sm",
+      "fr:rounded-lg",
+      "fr:shadow-md",
+      "fr:font-black",
+      // Off the spacing scale.
+      "fr:p-9",
+      "fr:gap-11",
+      "fr:h-13",
+      "fr:p-0.25",
+      // A legacy token.
+      "fr:bg-background",
+      "fr:text-muted-foreground",
+    ];
+    const css = await build(strangers);
+    expect(strangers.filter((cls) => has(css, cls))).toEqual([]);
+  });
+});

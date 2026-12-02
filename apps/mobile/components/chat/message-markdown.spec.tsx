@@ -18,12 +18,26 @@ import { signetDarkTokens } from "@repo/theme/signet";
 import { FrappThemeProvider, MONO_FONT_FAMILY } from "@/lib/theme";
 import { drawnText } from "@/test/screen-text";
 import Markdown from "react-markdown";
+import { taskMentionToken } from "@repo/validation";
+import { router } from "expo-router";
+import { taskDueLine, taskMentionKeys, type TaskMention } from "@repo/hooks";
+import { queryClient as appQueryClient } from "@/lib/query-client";
+import { taskMentionShown } from "./task-mention-chip";
 import {
   linkA11yActions,
   MessageMarkdown,
   parseMessageMarkdown,
   runLinkA11yAction,
 } from "./message-markdown";
+
+// A task chip's read (#6485), per task id: what the API answered this reader.
+const taskReads = vi.hoisted(() => ({
+  byId: new Map<string, unknown>(),
+}));
+vi.mock("@repo/hooks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks")>()),
+  useTaskMention: (taskId: string) => ({ data: taskReads.byId.get(taskId) }),
+}));
 
 // The real react-markdown, recorded: what remark was handed tells whether a
 // body skipped the parse without timing it.
@@ -551,6 +565,7 @@ describe("MessageMarkdown: trailing markers", () => {
     ["a list, past a divider", "- a\n\n---", "a"],
     ["a code block, past a divider", "```\ncode\n```\n\n***", "code"],
     ["a list, past an image", "- a\n\n![x](https://x.test/i.png)", "a"],
+    ["a title (#6415)", "# Release notes", "Release notes"],
   ])(
     "take a line of their own after %s, as §11 says",
     (_label, content, body) => {
@@ -560,7 +575,7 @@ describe("MessageMarkdown: trailing markers", () => {
   );
 
   it.each([
-    ["a heading", "# Release notes", "Release notes"],
+    ["a heading deeper than a title", "#### Release notes", "Release notes"],
     ["raw HTML", "<div>x</div>", "<div>x</div>"],
   ])("trail %s on its line, as on web", (_label, content, body) => {
     const tree = render(content, { trailing: " (edited)" });
@@ -588,5 +603,203 @@ describe("parseMessageMarkdown: a body that draws nothing", () => {
     for (const content of ["hi", "`x`", "```\nx\n```", "https://x.test"]) {
       expect(parseMessageMarkdown(content).empty).toBe(false);
     }
+  });
+});
+
+describe("MessageMarkdown: titles (#6415)", () => {
+  /** Each nested run as `[fontSize, face, text]`. */
+  const sized = (content: string) =>
+    texts(render(content))
+      .slice(1)
+      .map((node) => {
+        const style = Object.assign(
+          {},
+          ...([node.props.style].flat(Infinity) as object[]),
+        ) as { fontSize?: number };
+        return [style.fontSize, fontOf(node), drawnText(node)];
+      });
+  const { role } = signetDarkTokens.typography;
+
+  it("draws #, ## and ### at the three title sizes, bold, on lines of their own", () => {
+    const content = "# Rush\nintro\n## Dues\n### Formal\nend";
+    expect(drawn(content)).toBe("Rush\nintro\nDues\nFormal\nend");
+    expect(sized(content)).toEqual([
+      [role.headline.size, "Figtree_700Bold", "Rush"],
+      [role.title.size, "Figtree_700Bold", "Dues"],
+      [role.body.size, "Figtree_700Bold", "Formal"],
+    ]);
+  });
+
+  it("puts compact density's lead on a line of its own above an opening title", () => {
+    expect(parseMessageMarkdown("# Rush\nbody").leadOnOwnLine).toBe(true);
+    expect(parseMessageMarkdown("#### Rush\nbody").leadOnOwnLine).toBe(false);
+  });
+
+  it("draws a title inside a quote, typed after its marker", () => {
+    expect(sized("> # Rush")).toEqual([
+      [role.headline.size, "Figtree_700Bold", "Rush"],
+    ]);
+  });
+
+  it("draws an underlined line that starts with # as text", () => {
+    expect(drawn("#general\n---")).toBe("#general");
+    expect(runs("#general\n---")).toEqual([]);
+  });
+
+  it("keeps italic inside a title in the bold italic face", () => {
+    expect(runs("# a *b*")).toContainEqual(["Figtree_700Bold_Italic", "b"]);
+  });
+
+  it.each([
+    ["a channel name", "#general is open", "#general is open"],
+    ["a number", "#1 pick", "#1 pick"],
+    ["an escaped mark", "\\# not a title", "# not a title"],
+  ])("leaves %s as text", (_label, content, expected) => {
+    expect(drawn(content)).toBe(expected);
+    expect(runs(content)).toEqual([]);
+  });
+
+  it.each([
+    ["a fourth level", "#### Small\nbody", "Small\nbody"],
+    ["a line underlined with ---", "Score\n---", "Score"],
+    ["a line underlined with ===", "Score\n===", "Score"],
+  ])("draws %s as plain text", (_label, content, expected) => {
+    expect(drawn(content)).toBe(expected);
+    expect(runs(content)).toEqual([]);
+  });
+});
+
+describe("MessageMarkdown: task mentions (#6485)", () => {
+  const TASK = "4b6f1c2e-8a1d-4f3b-9c2a-1e2d3c4b5a69";
+  const TOKEN = taskMentionToken(TASK);
+  const ok = {
+    task_id: TASK,
+    state: "ok",
+    title: "Book the venue",
+    assignee_id: "u-1",
+    assignee_name: "Moiz Steenhuis",
+    due_date: null,
+    due_at: null,
+    status: "TODO",
+    done: false,
+    reminder_count: 3,
+  };
+  const routerPush = vi.mocked(router.push);
+  const chip = (tree: ReactTestRenderer) =>
+    tree.root.findAll(
+      (node) =>
+        (node.type as unknown) === "Text" &&
+        node.props.testID === "task-mention-chip",
+    )[0];
+
+  it("draws the chip with the task's title and facts, never the address", () => {
+    taskReads.byId.set(TASK, ok);
+    const tree = render(`see ${TOKEN} please`);
+    // Facts join on non-breaking spaces, so a line never starts on "·".
+    const body = drawnText(texts(tree)[0]!).replace(/\u00a0/g, " ");
+    expect(body).toContain("Book the venue");
+    expect(body).toContain("Moiz Steenhuis");
+    expect(body).toContain("Reminded 3 times");
+    expect(body).not.toContain("app.frapp.live");
+    expect(links(tree)).toHaveLength(1);
+    // Not a plain link: bare-URL linking never saw it.
+    expect(links(tree)[0]!.props.testID).toBe("task-mention-chip");
+  });
+
+  it("opens the task's screen on a tap", () => {
+    taskReads.byId.set(TASK, ok);
+    routerPush.mockClear();
+    const tree = render(TOKEN);
+    act(() => chip(tree)!.props.onPress());
+    expect(routerPush).toHaveBeenCalledWith({
+      pathname: "/task-details",
+      params: { id: TASK },
+    });
+  });
+
+  it('reads "a task", with no title and no tap, for a reader who can\'t see it', () => {
+    taskReads.byId.set(TASK, {
+      ...ok,
+      state: "hidden",
+      title: null,
+      assignee_name: null,
+      reminder_count: null,
+    });
+    const tree = render(`see ${TOKEN}`);
+    expect(
+      drawnText(chip(tree)!)
+        .replace(/\u00a0/g, " ")
+        .trim(),
+    ).toBe("a task");
+    expect(drawnText(texts(tree)[0]!)).not.toContain("Book the venue");
+    expect(chip(tree)!.props.onPress).toBeUndefined();
+  });
+
+  it("says Removed task once it is gone, and Task while the read is out", () => {
+    taskReads.byId.set(TASK, { ...ok, state: "removed", title: null });
+    expect(
+      drawnText(chip(render(TOKEN))!)
+        .replace(/\u00a0/g, " ")
+        .trim(),
+    ).toBe("Removed task");
+    taskReads.byId.delete(TASK);
+    expect(drawnText(chip(render(TOKEN))!).trim()).toBe("Task");
+  });
+
+  it("offers the chip to a screen reader as Open task", () => {
+    appQueryClient.setQueryData(taskMentionKeys.one("chapter-1", TASK), ok);
+    const parsed = parseMessageMarkdown(`see ${TOKEN}`);
+    expect(linkA11yActions(parsed.links)).toEqual([
+      { name: "openLink:0", label: "Open task" },
+    ]);
+    routerPush.mockClear();
+    expect(runLinkA11yAction(parsed.links, "openLink:0")).toBe(true);
+    expect(routerPush).toHaveBeenCalledWith({
+      pathname: "/task-details",
+      params: { id: TASK },
+    });
+    appQueryClient.clear();
+  });
+
+  it("opens nothing from a screen reader for a chip a tap wouldn't open", () => {
+    const parsed = parseMessageMarkdown(`see ${TOKEN}`);
+    routerPush.mockClear();
+    // Still loading: nothing read yet.
+    expect(runLinkA11yAction(parsed.links, "openLink:0")).toBe(true);
+    // Hidden from this reader.
+    appQueryClient.setQueryData(taskMentionKeys.one("chapter-1", TASK), {
+      ...ok,
+      state: "hidden",
+      title: null,
+    });
+    expect(runLinkA11yAction(parsed.links, "openLink:0")).toBe(true);
+    // Removed.
+    appQueryClient.setQueryData(taskMentionKeys.one("chapter-1", TASK), null);
+    expect(runLinkA11yAction(parsed.links, "openLink:0")).toBe(true);
+    expect(routerPush).not.toHaveBeenCalled();
+    appQueryClient.clear();
+  });
+
+  it("draws a chip for a token written as an autolink", () => {
+    taskReads.byId.set(TASK, ok);
+    const tree = render(`see <${TOKEN}>`);
+    expect(chip(tree)).toBeDefined();
+    expect(drawnText(texts(tree)[0]!)).not.toContain("app.frapp.live");
+  });
+
+  it("turns a due red on the shared rule: past due, even before the board marks it", () => {
+    const now = new Date(2026, 7, 17, 12);
+    const shown = taskMentionShown(
+      { ...ok, due_date: "2026-08-14", status: "TODO" } as TaskMention,
+      now,
+    );
+    expect(shown.facts).toContainEqual({
+      text: taskDueLine("2026-08-14", "TODO", now)!.text,
+      overdue: true,
+    });
+  });
+
+  it("leaves a token in code as text", () => {
+    expect(drawn(`\`${TOKEN}\``)).toBe(TOKEN);
   });
 });

@@ -42,6 +42,11 @@ export const taskKeys = {
   lists: (chapterId: string | null) => ["tasks", chapterId, "list"] as const,
   detail: (chapterId: string | null, id: string) =>
     ["tasks", chapterId, "detail", id] as const,
+  /** A chat chip's read of a mentioned task (#6485, `useTaskMention`). */
+  mention: (chapterId: string | null, id: string) =>
+    ["tasks", chapterId, "mention", id] as const,
+  mentions: (chapterId: string | null) =>
+    ["tasks", chapterId, "mention"] as const,
 };
 
 export type TaskStatus = "TODO" | "IN_PROGRESS" | "COMPLETED" | "OVERDUE";
@@ -349,6 +354,8 @@ export function invalidateTask(
 ): void {
   queryClient.invalidateQueries({ queryKey: taskKeys.detail(chapterId, id) });
   queryClient.invalidateQueries({ queryKey: taskKeys.lists(chapterId) });
+  // A chat chip that mentions it (#6485, `taskMentionKeys`).
+  queryClient.invalidateQueries({ queryKey: taskKeys.mention(chapterId, id) });
   // Activity lists the same tasks from its own read (To do, Running), and on
   // web the task panel and New task sit on Activity itself since #5948.
   queryClient.invalidateQueries({

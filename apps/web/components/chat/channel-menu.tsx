@@ -39,6 +39,10 @@ import {
 } from "./chat-search-popover";
 import { PinsPanel, pinnedMessages, type HiddenPins } from "./pins-popover";
 import { BookmarksPanel, type BookmarkEntry } from "./bookmarks-popover";
+import type {
+  ChannelLevelSource,
+  ChannelNotificationPick,
+} from "@repo/validation";
 import { NotificationLevelPanel } from "./notification-level-popover";
 import {
   ChannelDisplayPanel,
@@ -52,6 +56,7 @@ import {
   CHAT_BACKGROUND_LABELS,
   CHAT_CATCH_UP_COPY,
   type ChatBackgroundKey,
+  type ChatBackgroundPaintKey,
 } from "@repo/validation";
 import { channelDensityDetail } from "@repo/chat-core/density";
 import {
@@ -160,10 +165,13 @@ type ChannelMenuProps = {
   bookmarksError: boolean;
   onRemoveBookmark: (messageId: string) => void;
   notificationLevel: ChatNotificationLevel | null;
-  /** The level came from Settings → Chat messages (#4124). */
-  notificationFromChapterLevel?: boolean;
+  /**
+   * Where the level came from (2026-12-02): "Follow my setting" is selected
+   * unless the member set this channel. `undefined` offers no such row.
+   */
+  notificationLevelSource?: ChannelLevelSource;
   notificationSaving: boolean;
-  onChangeNotificationLevel: (level: ChatNotificationLevel) => void;
+  onChangeNotificationLevel: (level: ChannelNotificationPick) => void;
   /**
    * Offer "Hide conversation" for the open channel. Pass it only for a 1:1 DM
    * (`canHideConversation`); absent, the row does not render.
@@ -198,7 +206,7 @@ type ChannelMenuProps = {
     /** The channel's own choice; null when it follows the chapter default. */
     value: ChatBackgroundKey | null;
     /** The chapter default, for the "Chapter default" swatch. */
-    inheritPreview?: ChatBackgroundKey;
+    inheritPreview?: ChatBackgroundPaintKey;
     letters: string;
     saving: boolean;
     error: string | null;
@@ -264,7 +272,7 @@ export function ChannelMenu({
   bookmarksError,
   onRemoveBookmark,
   notificationLevel,
-  notificationFromChapterLevel = false,
+  notificationLevelSource,
   notificationSaving,
   onChangeNotificationLevel,
   hideConversation,
@@ -672,7 +680,7 @@ export function ChannelMenu({
             {shownView === "notifications" ? (
               <NotificationLevelPanel
                 level={notificationLevel}
-                fromChapterLevel={notificationFromChapterLevel}
+                levelSource={notificationLevelSource}
                 disabled={!activeChannelId}
                 isSaving={notificationSaving}
                 // Closes, the way the deleted popover's own `setOpen(false)`

@@ -18,6 +18,9 @@ How to read it:
   PR that builds that screen. The rulings about behaviour, words, states and process carry over whole.
   The component names below (`PageActions`, `NewButton`, `RowMenu`, `ScreenShell` …) are the legacy
   UI's; the new tree keeps the rule and uses its own component for the job, never an import of these.
+  The new tree's components, by job, with the rules each carries, are
+  [`spec/ui/design-system/frapp-ui.md`](../../../spec/ui/design-system/frapp-ui.md); a line below that
+  cites `components.md` or `foundations.md` cites the legacy design system's page.
   Look rules the new design reversed are marked **Changed (2026-12-01)** with the rule that replaced them.
 - This is an index of rulings, one line each. Where a spec under `spec/ui/` owns the detail (sizes,
   row anatomy, motion, copy), the spec is canonical and the line here points at it. When Paul gives a
@@ -257,6 +260,9 @@ These cause most of the iterations, so they come first.
   OVER THE PLACE". (11-06)
 - **Words for primary verbs only.** An icon says Download, Copy or Close; pickers and menus carry no
   Cancel and no title. (11-05, P3.6)
+- **No heading that names the picked option** when the picked row already shows it in colour
+  ("Notifications: every message" over a list whose Every message row is lit). A screen reader gets it
+  from the list's name and the row's selected state. (11-30)
 - **No helper sentence under a control** whose label already says it: "you don't need to explain how
   each button works." (11-07, P1.2)
 - **Show nothing for an option that's off** (quiet hours off shows no times). (11-06)
@@ -404,6 +410,10 @@ These cause most of the iterations, so they come first.
   `NEW_TREE_OWES` with what its stage must add: a new page there fails until it is named, or until
   the walk is taught the new shell. The address spec below holds a new-tree page to the address
   table in the same way.*
+  *Changed (2026-12-01, #6446): the phone's walk now reads the new tree's back control. A new phone
+  screen passes when the `Header` it hands its `Screen` has `lead="back"` or `lead="close"`; give it
+  one rather than a line in `NEW_TREE_OWES`, which is only for a screen with nothing under it to go
+  back to. Web's walk still works by the list.*
 - **Everything that draws its own back arrow or X has an address; Back does what that arrow does.** A folder, a
   record, an editor, a Settings page or a named view is in the web address's query, so Back, a reload and a shared
   link land on it (Paul, 2026-11-25, #6034; `spec/ui/web-dashboard/README.md` § Addresses). Every route and

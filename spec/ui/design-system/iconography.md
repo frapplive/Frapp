@@ -2,6 +2,8 @@
 
 > Icon style, sizing, color, accessibility rules, and the semantic intent → icon map for every Signet surface.
 
+> **Both design systems read this page until the cutover's sweep ([#6461](https://github.com/frapplive/Frapp/issues/6461)).** The picked boards draw the sidebar and tab glyphs in the duotone recipe (§1, §1.1), and every other symbol as a plain line symbol. In the new tree the web components take their line symbols from `lucide-react` and the phone's from its own `Symbol` component; where its shell reads the navigation glyphs from is the shell brief's to settle ([#6447](https://github.com/frapplive/Frapp/issues/6447)), since their data, `packages/theme/src/nav-glyphs.ts`, sits behind the fence today ([`../cutover.md` § The fence](../cutover.md#the-fence)). §5 (interim packs) and the per-screen maps in §6.1 and §6.2 name legacy components and legacy screens only, and go with them; the "Signet Duotone" name is retired in the same sweep, since these headings are cited by anchor.
+
 ---
 
 ## 1. Canonical Style — Signet Duotone
@@ -427,7 +429,8 @@ composer controls, 16px in card eyebrows and inline metadata (§2).
 | Bookmarked message (personal), solid while bookmarked (#4292) | `BookmarkGlyph` |
 | Attach a file | `AttachGlyph` |
 | Add a reaction | `ReactionGlyph` |
-| The composer's **+**, which opens Attach a file, GIF, Poll, Event, Find a time and Task (#3865; cut to Poll, Event and Task in #5772; Find a time added in #6335): stroke only at 2, a plus has no area to fill | `PlusGlyph` |
+| The composer's **+**, which opens Attach a file, GIF, Title, Poll, Event, Find a time and Task (#3865; cut to Poll, Event and Task in #5772; Find a time added in #6335, Title in #6415): stroke only at 2, a plus has no area to fill | `PlusGlyph` |
+| Title, in the composer's **+** menu (#6415): an H, stroke only; the phone's `TitleRowGlyph` in `composer-plus-sheet.tsx` draws the same path | `TitleGlyph` |
 | Poll, in the composer's **+** menu | `PollsGlyph` (shared with the nav intent) |
 | Find a time, in the composer's **+** menu and its card's eyebrow (#6335) | `FindTimeGlyph`, the events family's `ScheduleGlyph` (the nav set's `schedule` clock, §1.1) |
 | Send a message: an up arrow, stroke only at 2.4 on the accent-filled round button, the web face of mobile's `↑` (2026-11-06) | `SendArrowGlyph` |

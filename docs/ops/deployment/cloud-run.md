@@ -117,7 +117,7 @@ An incident closes once its condition stops being met, and the two bursts count 
 
 ## Nightly backup trigger
 
-**State (2026-11-30): not set up yet.** Update this line when the job exists and its first dispatch is proven.
+**State (2026-12-02): running.** Paul created the job on 2026-12-01, and a manual run of it that day started Nightly Backup run 46731498864. Its first scheduled dispatch started run 46825117157 at 06:30:07Z on 2026-12-02: all four backup jobs passed and the Sentry monitor checked in ok. The same night GitHub's own schedule started 12-01's run at 03:10Z, almost 21 hours late. The monitor's margin stays at 12 hours until a few more nights are proven ([#6387](https://github.com/frapplive/Frapp/issues/6387)).
 
 Nightly Backup ([`db-backup.yml`](../../../.github/workflows/db-backup.yml)) backs up both databases and both Storage mirrors, and it runs on GitHub. GitHub's own schedule started it between 13:40Z and 18:30Z from 2026-11-14 to 11-29, 7 to 12 hours after its 06:30 `cron:`, and on 2026-11-30 not by 19:00Z, so the Sentry monitor `production-db-backup` reported the night missed (FRAPP-API-6). The backups themselves were succeeding. Paul picked Google Cloud Scheduler to start it instead (2026-11-30). One job in the **prod** project, `nightly-backup-dispatch` in `us-east4`, calls GitHub's workflow-dispatch API for `db-backup.yml` on `main` at 06:30 UTC. The workflow's `cron:` stays as the fallback, so a night whose dispatch fails still gets a late backup. Once the first nights are proven, the Sentry monitor's margin drops from 12 hours to about 3 ([`alert-routing.md`](../alert-routing.md)), so a missed night then means this job failed.
 

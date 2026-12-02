@@ -204,6 +204,7 @@ const HTTP_LEDGER: Record<string, Entry> = {
   // ── Preferences ────────────────────────────────────────────────────
   ChatController_getChannelNotificationPreferences_v1: OWN_PREFERENCES,
   ChatController_setChannelNotificationLevel_v1: OWN_PREFERENCES,
+  ChatController_clearChannelNotificationLevel_v1: OWN_PREFERENCES,
   ChatController_getKindNotificationPreferences_v1: OWN_PREFERENCES,
   ChatController_setKindNotificationLevel_v1: OWN_PREFERENCES,
   ChatController_clearKindNotificationLevel_v1: OWN_PREFERENCES,
@@ -475,7 +476,9 @@ const HTTP_LEDGER: Record<string, Entry> = {
     },
   },
   // Photos (#6263): an album serves chat photos other members posted, pulled
-  // from channels the whole chapter can read. Every read passes the viewer's
+  // from channels the whole chapter can read, and an album a channel keeps
+  // (#6438) serves that channel's photos to its readers only, by chat's own
+  // predicate (`PhotoAlbumService.readableAlbum`). Every read passes the viewer's
   // block list to the database functions, which leave out a blocked member's
   // uploads and chat photos; the writes answer with the album the same way.
   PhotoAlbumController_list_v1: {
@@ -796,6 +799,17 @@ const NOTIFY_EMITTERS: Record<string, { calls: number; entries: Entry[] }> = {
     calls: 6,
     entries: [MEMBER_TEXT],
   },
+  // Take attendance (#6449): an organizer's Excused mark that approved a
+  // waiting excuse tells its sender, through the excuse service's own push.
+  'application/services/attendance-mark.service.ts': {
+    calls: 1,
+    entries: [
+      {
+        status: 'no-foreign-content',
+        why: 'Hands an excuse its mark approved to `EventExcuseService.notifyDecision`, whose fixed sentence names the event and quotes nothing.',
+      },
+    ],
+  },
   // Two hand a written row to the announcement emitters; the third (#4620)
   // asks members whose excuse a series edit dropped to send it again, naming
   // the event.
@@ -873,6 +887,14 @@ const NOTIFY_EMITTERS: Record<string, { calls: number; entries: Entry[] }> = {
   // (`notifyApprovers`, `notifyRequester`, `notifyQuietly` twice).
   'application/services/task-extension/task-extension.service.ts': {
     calls: 6,
+    entries: [MEMBER_TEXT],
+  },
+  // A chat reminder about a task (#6485): "Winston reminded you" over the
+  // task's title, sent only to its assignee after the send checked they can
+  // read the channel and haven't blocked the sender. It quotes no message
+  // text; the count is `notifyUser` and the `notify` helper.
+  'application/services/task-mention.service.ts': {
+    calls: 2,
     entries: [MEMBER_TEXT],
   },
   // The one `notifyUser` behind TaskService's and OpenTaskService's pushes

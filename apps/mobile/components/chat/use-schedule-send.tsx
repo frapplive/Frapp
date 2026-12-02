@@ -13,6 +13,7 @@ import type { BottomSheetModal } from "@gorhom/bottom-sheet";
 import {
   formatScheduledFor,
   useScheduledMessages,
+  useRefreshTaskMentionsAfterSend,
   useScheduleMessage,
 } from "@repo/hooks";
 import type { MentionPick } from "@repo/validation";
@@ -20,6 +21,7 @@ import {
   attachmentRequestBody,
   type OutboxAttachment,
 } from "@repo/chat-core/adapters";
+import { titleCommandText } from "@repo/chat-core/integrations";
 import { scheduledLine } from "@/lib/chat/schedule-send";
 import { ScheduleSendSheet } from "./schedule-send-sheet";
 import { ScheduledMessagesSheet } from "./scheduled-messages-sheet";
@@ -65,6 +67,7 @@ export function useScheduleSend({
   draft,
   refusal,
   picksFor,
+  bodyFor,
   setDraft,
   restoreDraftFor,
   photos = [],
@@ -85,6 +88,11 @@ export function useScheduleSend({
   /** Why the draft can't be scheduled now (`scheduleRefusal`), or `null`. */
   refusal: string | null;
   picksFor: (text: string) => MentionPick[];
+  /**
+   * The body a draft goes out as: its picked task labels swapped for their
+   * tokens (#6485, `useComposerStaging`'s `bodyFor`). Absent, the text as typed.
+   */
+  bodyFor?: (text: string) => string;
   /** Sets the draft of the channel on screen. */
   setDraft: (body: string) => void;
   /**
@@ -113,6 +121,9 @@ export function useScheduleSend({
   const listChannel = showList ? channelId : null;
   const list = useScheduledMessages(listChannel, threadRootId);
   const create = useScheduleMessage();
+  // The sender's own task chips read again once a schedule with a task in it
+  // is saved (#6485).
+  const refreshTaskMentions = useRefreshTaskMentionsAfterSend();
   // What the open sheet schedules, why it can't, and when it opened, as they
   // stood on the long press.
   const [target, setTarget] = useState<{
@@ -171,12 +182,15 @@ export function useScheduleSend({
         shown.threadRootId === target.threadRootId &&
         shown.draft.trim() === target.text;
       if (cleared) setDraft("");
+      // A typed `/title` posts as the title it stands for (#6415), as a send does.
+      const typed = titleCommandText(target.text) ?? target.text;
+      const content = bodyFor ? bodyFor(typed) : typed;
       try {
         await create.mutateAsync({
           channelId: target.channelId,
-          content: target.text,
+          content,
           sendAt: at,
-          mentionPicks: picksFor(target.text),
+          mentionPicks: picksFor(content),
           attachments: target.attachments.map(attachmentRequestBody),
           replyToId: target.replyToId,
           threadRootId: target.threadRootId,
@@ -203,6 +217,7 @@ export function useScheduleSend({
         }
         throw error;
       }
+      refreshTaskMentions(content);
       onScheduled?.({
         channelId: target.channelId,
         photoKeys: target.photoKeys,
@@ -212,7 +227,16 @@ export function useScheduleSend({
         `Scheduled for ${formatScheduledFor(at, new Date())}`,
       );
     },
-    [create, onScheduled, picksFor, restoreDraftFor, setDraft, target],
+    [
+      bodyFor,
+      create,
+      onScheduled,
+      picksFor,
+      refreshTaskMentions,
+      restoreDraftFor,
+      setDraft,
+      target,
+    ],
   );
 
   // Leaving the channel, or the thread, closes both, as the + sheet's forms

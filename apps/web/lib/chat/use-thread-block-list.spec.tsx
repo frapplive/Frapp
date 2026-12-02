@@ -20,9 +20,8 @@ vi.mock("@repo/hooks", async (importOriginal) => {
   return { ...actual, useBlockedUserIds: () => list.current };
 });
 
-const { CachedBlockFloorContext, useThreadBlockList } = await import(
-  "./use-thread-block-list"
-);
+const { CachedBlockFloorContext, useThreadBlockList } =
+  await import("./use-thread-block-list");
 
 const VIEWER = "11111111-1111-4111-8111-111111111111";
 const BLOCKED = "22222222-2222-4222-8222-222222222222";
@@ -222,5 +221,38 @@ describe("useThreadBlockList (web): the persisted block-list floor", () => {
       useThreadBlockList(cachedTail(), VIEWER),
     );
     expect(shownIds(result)).toEqual(["m1", "m2"]);
+  });
+});
+
+describe("useThreadBlockList — deleted messages leave the conversation (2026-12-01)", () => {
+  it("draws no row for a deleted message, nor counts it as held, but keeps a deleted parent whose replies are left", () => {
+    setList("ready");
+    const messages = messagesOf([
+      restRow("m1", FRIEND),
+      restRow("m2", FRIEND, { is_deleted: true, content: "[message deleted]" }),
+      restRow("m3", FRIEND, {
+        is_deleted: true,
+        content: "[message deleted]",
+        thread_reply_count: 2,
+        thread_last_reply: {
+          id: "r1",
+          sender_id: FRIEND,
+          content: "on my way",
+          kind: "text",
+          created_at: "2026-09-25T18:06:00.000000+00:00",
+        },
+      }),
+    ]);
+    const { result } = renderHook(() => useThreadBlockList(messages, VIEWER));
+    expect(shownIds(result)).toEqual(["m1", "m3"]);
+
+    // A deleted echo the list can't vouch for is not held: it never draws.
+    setList("unavailable");
+    const during = messagesOf([
+      restRow("m1", FRIEND),
+      { ...echoRow("m4", FRIEND), is_deleted: true },
+    ]);
+    const held = renderHook(() => useThreadBlockList(during, VIEWER));
+    expect(held.result.current.thread.heldCount).toBe(0);
   });
 });

@@ -14,6 +14,7 @@ type Props = {
   isLoadingOlder: boolean;
   olderError: boolean;
   resetKey: string;
+  deletedIds?: ReadonlySet<string>;
 };
 
 function setup(initial: Partial<Props> = {}) {
@@ -37,6 +38,7 @@ function setup(initial: Partial<Props> = {}) {
         olderError: p.olderError,
         loadOlder,
         jumpToMessage,
+        deletedIds: p.deletedIds,
       }),
     { initialProps: props },
   );
@@ -44,6 +46,19 @@ function setup(initial: Partial<Props> = {}) {
 }
 
 describe("useJumpToImportant (#4186)", () => {
+  it("says a loaded deleted message was deleted, without paging for it (2026-12-01)", () => {
+    const { result, loadOlder, jumpToMessage } = setup({
+      deletedIds: new Set(["gone"]),
+    });
+    const onMiss = vi.fn();
+
+    act(() => result.current.jumpToImportant("gone", { onMiss }));
+
+    expect(onMiss).toHaveBeenCalledWith("deleted");
+    expect(loadOlder).not.toHaveBeenCalled();
+    expect(jumpToMessage).not.toHaveBeenCalled();
+  });
+
   it("jumps at once to a loaded message", () => {
     const { result, loadOlder, jumpToMessage } = setup();
 

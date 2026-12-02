@@ -12,6 +12,7 @@ import {
   type UpdateChannel,
   type UpdateState,
 } from "../shared/update-policy";
+import { appImageRuntime } from "../shared/linux-entry";
 
 const channelFile = (): string =>
   path.join(app.getPath("userData"), "update-channel");
@@ -47,8 +48,9 @@ const hasUpdateConfig = (): boolean =>
  *
  * `electron-updater` checks the download before installing it: on Windows
  * against the publisher name the installer was built with, on macOS through
- * the system's own code-signature check. Builds with no update address (every
- * unsigned one) don't run any of this (`updatesSupported`).
+ * the system's own code-signature check, and on Linux, where nothing signs
+ * an AppImage, against the checksum in the feed its own API serves. Builds
+ * with no update address don't run any of this (`updatesSupported`).
  *
  * Returns the menu rows, empty where the build doesn't update itself.
  * `onChange` redraws the menus; `beforeRestart` lets the window really close,
@@ -63,6 +65,7 @@ export function startUpdater(options: {
       isPackaged: app.isPackaged,
       platform: process.platform,
       hasUpdateConfig: hasUpdateConfig(),
+      isAppImage: appImageRuntime(process.env) !== null,
     })
   ) {
     return { menuItems: () => [] };

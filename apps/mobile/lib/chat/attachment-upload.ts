@@ -1,6 +1,7 @@
 import * as FileSystem from "expo-file-system/legacy";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { OutboxAttachment } from "@repo/chat-core/adapters";
 import { describeChatPhoto } from "./photo-preview";
 import { definitiveRefusalMessage } from "@repo/chat-core/chat-client";
@@ -523,6 +524,59 @@ async function launchLibrary(
 }
 
 /**
+ * The camera's refusals (#6464), the same for every caller. `blocked` is
+ * refused for good: only the Settings app can turn the camera back on, so the
+ * caller offers to open it ({@link offerCameraSettings}).
+ */
+export const CAMERA_COPY = {
+  askAccess: "Frapp needs access to your camera to take a photo.",
+  settingsAccess: "Allow camera access for Frapp in Settings to take a photo.",
+} as const;
+
+/** Why a shot didn't come back, beyond a cancel. */
+export type CameraRefusal =
+  | { status: "refused"; reason: string }
+  /** The camera is off for Frapp in Settings; the OS won't ask again. */
+  | { status: "blocked"; reason: string };
+
+/**
+ * Ask for the camera and take one photo (#6464). The system camera ends on
+ * its own Retake and Use Photo, on iOS and on Android's camera apps, so what
+ * comes back is a shot the member already chose to use.
+ */
+async function launchCamera(): Promise<
+  | { status: "cancelled" }
+  | CameraRefusal
+  | { status: "picked"; asset: LibraryAsset }
+> {
+  // Read before asking: iOS answers a first "Don't Allow" with
+  // `canAskAgain: false` straight away, so only a camera that was already off
+  // before this tap is sent to Settings. One the member just declined reads
+  // as the hint, as a declined library does.
+  const before = await ImagePicker.getCameraPermissionsAsync();
+  if (!before.granted && !before.canAskAgain) {
+    return { status: "blocked", reason: CAMERA_COPY.settingsAccess };
+  }
+  const permission = before.granted
+    ? before
+    : await ImagePicker.requestCameraPermissionsAsync();
+  if (!permission.granted) {
+    return { status: "refused", reason: CAMERA_COPY.askAccess };
+  }
+  const shot = await ImagePicker.launchCameraAsync({
+    mediaTypes: ["images"],
+    // No crop: on Android it re-encodes in the picker, and chat draws the
+    // photo as taken.
+    allowsEditing: false,
+    // Not read back; every JPEG upload is re-encoded without it (#6470).
+    exif: false,
+  });
+  if (shot.canceled) return { status: "cancelled" };
+  const asset = shot.assets?.[0];
+  return asset ? { status: "picked", asset } : { status: "cancelled" };
+}
+
+/**
  * Turn one picked asset into the bytes to PUT: transcode or shrink when
  * `resolveUploadable` says to, then gate type and size. Throws only from the
  * native calls; {@link pickImage} and {@link uploadChatPhoto} guard it.
@@ -611,6 +665,27 @@ export async function pickImage(
 ): Promise<ImagePickResult> {
   try {
     return await pickImageUnguarded(options);
+  } catch {
+    return { status: "refused", reason: PICK_FAILED };
+  }
+}
+
+/** What a shot came back with: {@link ImagePickResult}, or the camera off. */
+export type ImageTakeResult =
+  Exclude<ImagePickResult, { status: "refused" }> | CameraRefusal;
+
+/**
+ * Take one photo with the camera and gate it, uploading nothing: the camera's
+ * {@link pickImage}, for an album's Add photos (#6464). Re-encoded on the
+ * way, so the shot's metadata stays on the phone. Never throws.
+ */
+export async function takeImage(
+  options: ImagePickOptions,
+): Promise<ImageTakeResult> {
+  try {
+    const launched = await launchCamera();
+    if (launched.status !== "picked") return launched;
+    return await preparePickedAsset(launched.asset, options);
   } catch {
     return { status: "refused", reason: PICK_FAILED };
   }
@@ -842,15 +917,128 @@ export async function pickChatPhotos(
     if (launched.status !== "picked") return launched;
     return {
       status: "picked",
-      photos: launched.assets.map((asset) => ({
-        previewUri: asset.uri,
-        width: asset.width > 0 ? asset.width : null,
-        height: asset.height > 0 ? asset.height : null,
-        asset,
-      })),
+      photos: launched.assets.map((asset) => chatPhotoOf(asset)),
     };
   } catch {
     return { status: "refused", reason: PICK_FAILED };
+  }
+}
+
+/** What a chat shot came back with: a pick of one, or the camera off. */
+export type ChatPhotoTakeResult =
+  Exclude<ChatPhotoPickResult, { status: "refused" }> | CameraRefusal;
+
+function chatPhotoOf(asset: LibraryAsset): PickedChatPhoto {
+  return {
+    previewUri: asset.uri,
+    width: asset.width > 0 ? asset.width : null,
+    height: asset.height > 0 ? asset.height : null,
+    asset,
+  };
+}
+
+/**
+ * Take one photo with the camera for the composer's tray (#6464): the
+ * camera's {@link pickChatPhotos}. Uploads nothing; never throws.
+ */
+export async function takeChatPhoto(): Promise<ChatPhotoTakeResult> {
+  try {
+    const launched = await launchCamera();
+    if (launched.status !== "picked") return launched;
+    return { status: "picked", photos: [chatPhotoOf(launched.asset)] };
+  } catch {
+    return { status: "refused", reason: PICK_FAILED };
+  }
+}
+
+/**
+ * Where the phone notes that chat's camera is open, and for which channel, so
+ * a shot Android strands by closing Frapp behind the camera (low memory, or
+ * "Don't keep activities") goes back to that channel's tray and nowhere else.
+ * The picker's pending slot is one for the whole app: a stranded album, task
+ * or profile pick lands there too, and without this note it would be taken
+ * for chat's. Kept in storage because the process that wrote it is gone.
+ */
+const CAMERA_OPEN_KEY = "frapp.mobile.chat-camera-open";
+/** A note older than this is a crash, not a camera still being used. */
+const CAMERA_OPEN_TTL_MS = 30 * 60 * 1000;
+
+type CameraNoteStorage = Pick<
+  typeof AsyncStorage,
+  "getItem" | "setItem" | "removeItem"
+>;
+
+async function noteCameraOpen(
+  channelId: string,
+  storage: CameraNoteStorage,
+): Promise<void> {
+  try {
+    await storage.setItem(
+      CAMERA_OPEN_KEY,
+      JSON.stringify({ channelId, at: Date.now() }),
+    );
+  } catch {
+    // Without the note a stranded shot is simply not recovered.
+  }
+}
+
+async function clearCameraNote(storage: CameraNoteStorage): Promise<void> {
+  try {
+    await storage.removeItem(CAMERA_OPEN_KEY);
+  } catch {
+    // A stale note expires on its own (`CAMERA_OPEN_TTL_MS`).
+  }
+}
+
+/**
+ * Take one photo for `channelId`'s tray: {@link takeChatPhoto}, noting the
+ * channel while the camera is up so {@link recoverChatPhotos} can return a
+ * shot Android stranded to it.
+ */
+export async function takeChatPhotoFor(
+  channelId: string,
+  storage: CameraNoteStorage = AsyncStorage,
+): Promise<ChatPhotoTakeResult> {
+  await noteCameraOpen(channelId, storage);
+  try {
+    return await takeChatPhoto();
+  } finally {
+    await clearCameraNote(storage);
+  }
+}
+
+/**
+ * The shot chat's camera left behind for `channelId` when Android closed
+ * Frapp behind it, or `null`: always on iOS, when chat's camera wasn't open
+ * for this channel, and on any error. The note is read first, so a stranded
+ * pick from anywhere else in the app is never taken, and a note for another
+ * channel waits for that channel. Marked as a camera shot, so the upload
+ * re-encodes it and no EXIF leaves the phone.
+ */
+export async function recoverChatPhotos(
+  channelId: string,
+  storage: CameraNoteStorage = AsyncStorage,
+): Promise<PickedChatPhoto[] | null> {
+  try {
+    const raw = await storage.getItem(CAMERA_OPEN_KEY);
+    if (raw === null) return null;
+    const note = JSON.parse(raw) as { channelId?: unknown; at?: unknown };
+    const fresh =
+      typeof note.at === "number" && Date.now() - note.at < CAMERA_OPEN_TTL_MS;
+    if (!fresh) {
+      await clearCameraNote(storage);
+      return null;
+    }
+    if (note.channelId !== channelId) return null;
+    await clearCameraNote(storage);
+    const pending = await ImagePicker.getPendingResultAsync();
+    if (!pending || !("canceled" in pending) || pending.canceled) return null;
+    const asset = (pending.assets ?? []).find(
+      (candidate) => candidate.type !== "video",
+    );
+    return asset ? [chatPhotoOf(asset)] : null;
+  } catch {
+    return null;
   }
 }
 

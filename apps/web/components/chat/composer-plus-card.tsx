@@ -35,6 +35,7 @@ import {
   PollsGlyph,
   ServiceGlyph,
   TasksGlyph,
+  TitleGlyph,
   type ChatGlyphProps,
 } from "./chat-glyphs";
 
@@ -91,6 +92,11 @@ export interface ComposerPlusCardProps {
    * when the server has no GIF search set up, which leaves the row out.
    */
   onGif?: () => void;
+  /**
+   * Makes the line the cursor is on a title, or plain again (#6415,
+   * `toggleTitleLine`); omitted where there is no editor to write in.
+   */
+  onTitle?: () => void;
   /** A row was picked. The host decides whether its form opens. */
   onPick: (command: PlusMenuCommand) => void;
   onBack: () => void;
@@ -112,6 +118,7 @@ export function ComposerPlusCard({
   view,
   onAttach,
   onGif,
+  onTitle,
   onPick,
   onBack,
   form,
@@ -217,6 +224,14 @@ export function ComposerPlusCard({
                   }
                 : undefined
             }
+            onTitle={
+              onTitle
+                ? () => {
+                    onOpenChange(false);
+                    onTitle();
+                  }
+                : undefined
+            }
             onPick={(command) => {
               lastPicked.current = command;
               onPick(command);
@@ -258,12 +273,14 @@ function PlusMenu({
   drafts,
   onAttach,
   onGif,
+  onTitle,
   onPick,
 }: {
   model: PlusMenuModel;
   drafts?: ReadonlySet<PlusMenuCommand>;
   onAttach: () => void;
   onGif?: () => void;
+  onTitle?: () => void;
   onPick: (command: PlusMenuCommand) => void;
 }) {
   return (
@@ -283,6 +300,15 @@ function PlusMenu({
           <MenuRow disabledReason={null} onSelect={onGif}>
             <GifGlyph />
             <span className="flex-1">GIF</span>
+          </MenuRow>
+        ) : null}
+        {onTitle ? (
+          <MenuRow disabledReason={null} onSelect={onTitle}>
+            <TitleGlyph className="h-4 w-4" />
+            <span className="flex-1">Title</span>
+            <span className="font-mono text-xs text-muted-foreground">
+              /title
+            </span>
           </MenuRow>
         ) : null}
         {model.rows.length > 0 ? (

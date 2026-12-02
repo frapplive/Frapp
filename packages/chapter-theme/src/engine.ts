@@ -1,5 +1,5 @@
 /**
- * deriveSignetPalette — one chapter seed hex to the Signet accent role tokens.
+ * deriveChapterPalette: one chapter seed hex to the accent role tokens.
  *
  * Implements `spec/ui/design-system/accent-engine.md`: the generator call in §1
  * with its parameters fixed, the role map in §2, the house default seed in §3,
@@ -15,10 +15,10 @@
  * (`apps/api/src/application/services/chapter-palette.ts`) and produced for
  * **every** chapter, including one that supplied no colours — §3 defines the
  * no-accent case as the house seed run through this same pipeline, not as an
- * absent palette. The API stamps each palette with `SIGNET_ENGINE_VERSION` and
- * recomputes any stored row written by an older engine (accent-engine.md §4),
- * so what a chapter paints tracks this function rather than whichever engine
- * last saw a save.
+ * absent palette. The API stamps each palette with
+ * `CHAPTER_PALETTE_ENGINE_VERSION` and recomputes any stored row written by an
+ * older engine (accent-engine.md §4), so what a chapter paints tracks this
+ * function rather than whichever engine last saw a save.
  *
  * DOM-free and CommonJS-safe, because the NestJS API calls it.
  */
@@ -32,23 +32,39 @@ import {
 } from "@repo/color";
 import Color from "colorjs.io";
 
-import type { SignetPalette } from "./accent-vars.js";
+import {
+  HOUSE_SEED,
+  type ChapterAccentRoles,
+  type ChapterAccentVars,
+  type ChapterPalette,
+  type LegacyPaletteKeys,
+} from "./accent-vars.js";
 import { generateRadixColors } from "./vendor/generate-radix-colors.js";
 
-// Re-exported from its original home so consumers need not know it moved.
-export type { SignetPalette };
+// Re-exported from the leaf that owns them so consumers need not know where
+// they sit.
+export type {
+  ChapterAccentRoles,
+  ChapterAccentVars,
+  ChapterPalette,
+  LegacyPaletteKeys,
+};
 
 /**
- * The Signet neutral ladder (foundations.md §2), darkest to lightest: every
- * surface `accent-primary` and its hover shade paint on, and so what the §8
- * fill floor is measured against. Restated here rather than imported from
- * `@repo/theme`, which depends on this package, not the reverse;
- * `packages/theme/src/signet.css.spec.ts`
- * fails if it stops matching `signetDarkTokens` and `signet.css`, since a lift
- * measured against a stale ladder would clear 3:1 on surfaces that no longer
- * ship. `--background` is also the generator's `background` parameter.
+ * The legacy UI's neutral ladder (foundations.md §2), darkest to lightest:
+ * every surface `accent-primary` and its hover shade paint on there, and what
+ * the derivation is seated on: the §8 fill floor is measured against it, and
+ * `--background` is the generator's `background` parameter. Restated here
+ * rather than imported from `@repo/theme`, which depends on this package, not
+ * the reverse; `packages/theme/src/signet.css.spec.ts` fails if it stops
+ * matching `signetDarkTokens` and `signet.css`, since a lift measured against
+ * a stale ladder would clear 3:1 on surfaces that no longer ship.
+ *
+ * Still the ladder the engine derives against after the legacy UI is gone,
+ * until an engine version reseats it on {@link NEW_SURFACES}. That changes
+ * what chapters paint, so it is the owner's decision (accent-engine.md §9).
  */
-export const SIGNET_FILL_SURFACES = {
+export const LEGACY_FILL_SURFACES = {
   "--background": "#0B0A0D",
   "--surface-1": "#151419",
   "--card": "#1F1D25",
@@ -56,23 +72,34 @@ export const SIGNET_FILL_SURFACES = {
 } as const;
 
 /**
+ * The new UI's surfaces, darkest to lightest (`packages/theme/src/tokens.ts`,
+ * which a spec there pins this to). The engine does not derive against them:
+ * `engine.spec.ts` measures what the version-5 palette clears on them, and
+ * accent-engine.md §9 records the result.
+ */
+export const NEW_SURFACES = {
+  ground: "#0B0A0D",
+  pane: "#141317",
+  raised: "#1C1B21",
+  held: "#2B2A31",
+} as const;
+
+/**
  * Fixed for every chapter — only `accent` varies. `gray` and `background` are
  * the neutral-ladder constants from `spec/ui/design-system/foundations.md`;
- * `appearance` is always dark because Signet is dark-first.
+ * `appearance` is always dark because the app is dark-first.
  */
 const GENERATOR_PARAMS = {
   appearance: "dark",
   gray: "#191919",
-  background: SIGNET_FILL_SURFACES["--background"],
+  background: LEGACY_FILL_SURFACES["--background"],
 } as const;
 
-/** The house default seed (accent-engine.md §3). Not a separate palette — it runs the same pipeline. */
-export const HOUSE_SEED = "#DDB844";
 
 /**
  * Which engine produced a palette. Bump it in the same change as anything that
- * alters `deriveSignetPalette`'s output for any seed: a role, a step, the lift,
- * a generator resync, a `colorjs.io` upgrade.
+ * alters `deriveChapterPalette`'s output for any seed: a key, a role, a step,
+ * the lift, a generator resync, a `colorjs.io` upgrade.
  *
  * The API persists it beside every palette it writes
  * (`chapters.theme_palette_engine_version`), and an hourly sweep recomputes each
@@ -82,15 +109,19 @@ export const HOUSE_SEED = "#DDB844";
  * and each change silently reached only the chapters that saved afterwards.
  *
  * Forgetting the bump is caught for any seed in the fingerprint's corpus:
- * `signet.spec.ts` pins a hash of the engine's output to this number, over the
+ * `engine.spec.ts` pins a hash of the engine's output to this number, over the
  * directory seeds, enough extra seeds that each of the generator's 29 Radix
  * scales is some seed's nearest (measured 2026-09-23), and the input forms a
  * stored seed can take. A change there fails
  * until a new version and its fingerprint are recorded. A change that moves
  * only a seed outside the corpus is not caught, so widen the corpus when you
  * touch hue-specific or input-handling code.
+ *
+ * Version 5 (2026-12-01, #6444) renamed the keys from `--signet-accent-*` to
+ * `--accent-*` and moved no value. The bump is what makes the sweep rewrite
+ * every stored row under both key sets (`withLegacyPaletteKeys`).
  */
-export const SIGNET_ENGINE_VERSION = 4;
+export const CHAPTER_PALETTE_ENGINE_VERSION = 5;
 
 /** WCAG AA for normal text, the floor the accent-derived text roles must clear. */
 const MIN_TEXT_CONTRAST = AA_NORMAL;
@@ -154,7 +185,7 @@ const ROLE_STEPS = {
   "accent-text": 11,
 } as const;
 
-type SignetRole = keyof typeof ROLE_STEPS;
+type AccentRole = keyof typeof ROLE_STEPS;
 
 /**
  * The fills the §8 floor holds: the resting fill, and the hover shade that
@@ -163,15 +194,12 @@ type SignetRole = keyof typeof ROLE_STEPS;
  * while the pointer is down, and §8 says why it, and the label on it, are left
  * short (#2604).
  */
-const FLOORED_FILLS = [
-  "--signet-accent-primary",
-  "--signet-accent-hover",
-] as const;
+const FLOORED_FILLS = ["--accent-primary", "--accent-hover"] as const;
 
 /** The two floored fills of one generation, or of one palette. */
-export type SignetFills = Pick<SignetPalette, (typeof FLOORED_FILLS)[number]>;
+export type PaletteFills = Pick<ChapterPalette, (typeof FLOORED_FILLS)[number]>;
 
-export interface SignetContrastCheck {
+export interface PaletteContrastCheck {
   /** The role whose contrast was measured. */
   role: string;
   /** What it was measured against. */
@@ -180,8 +208,8 @@ export interface SignetContrastCheck {
   passes: boolean;
 }
 
-export interface DeriveSignetPaletteResult {
-  palette: SignetPalette;
+export interface DeriveChapterPaletteResult {
+  palette: ChapterPalette;
   /** The seed actually used, after normalization and any substitution. */
   resolvedSeed: string;
   /**
@@ -200,7 +228,7 @@ export interface DeriveSignetPaletteResult {
    * so a failure here, like one there, means the generator changed under us,
    * and the API logs it the same way (`logChapterPaletteWarnings`).
    */
-  fillChecks: SignetContrastCheck[];
+  fillChecks: PaletteContrastCheck[];
   /**
    * The §8 gate, evaluated at generation time rather than asserted.
    *
@@ -208,7 +236,7 @@ export interface DeriveSignetPaletteResult {
    * means the generator's behavior changed under us — realistically a dependency
    * upgrade. Reported rather than thrown for the reason in the function doc.
    */
-  contrastChecks: SignetContrastCheck[];
+  contrastChecks: PaletteContrastCheck[];
 }
 
 function ratio(foreground: string, background: string): number {
@@ -254,24 +282,24 @@ function generate(accent: string): Generated {
  * The step-9 fill and step-10 hover the generator actually produced, which is
  * what paints. Either can differ from the colour the generator was handed.
  */
-function generatedFills(generated: Generated): SignetFills {
-  const at = (role: SignetRole) =>
+function generatedFills(generated: Generated): PaletteFills {
+  const at = (role: AccentRole) =>
     normalizeHex(generated.accentScale[ROLE_STEPS[role] - 1] ?? "");
   return {
-    "--signet-accent-primary": at("accent-primary"),
-    "--signet-accent-hover": at("accent-hover"),
+    "--accent-primary": at("accent-primary"),
+    "--accent-hover": at("accent-hover"),
   };
 }
 
 /**
  * The §8 fill floor for a fill and its hover shade: each one's ratio on each
  * ladder surface and whether that clears 3:1, the fill's four checks first.
- * `deriveSignetPalette` reports it as `fillChecks`, and the lift judges every
+ * `deriveChapterPalette` reports it as `fillChecks`, and the lift judges every
  * candidate by it, so the two cannot disagree.
  */
-export function signetFillChecks(fills: SignetFills): SignetContrastCheck[] {
+export function paletteFillChecks(fills: PaletteFills): PaletteContrastCheck[] {
   return FLOORED_FILLS.flatMap((role) =>
-    Object.entries(SIGNET_FILL_SURFACES).map(([name, surface]) => {
+    Object.entries(LEGACY_FILL_SURFACES).map(([name, surface]) => {
       const fillRatio = ratio(fills[role], surface);
       return {
         role,
@@ -287,7 +315,7 @@ export function signetFillChecks(fills: SignetFills): SignetContrastCheck[] {
 function onPrimaryOf(generated: Generated): string {
   return onPrimaryFor(
     normalizeHex(generated.accentContrast ?? ""),
-    generatedFills(generated)["--signet-accent-primary"],
+    generatedFills(generated)["--accent-primary"],
   );
 }
 
@@ -305,15 +333,14 @@ function onPrimaryOf(generated: Generated): string {
  * whose fill and hover already clear 3:1 but whose black label misses 4.5:1 on
  * the hover (`#9966CC` moves to `#9D6AD0`); those shifts are small.
  *
- * Exported only so `signet.spec.ts` can judge a candidate by the same measure
+ * Exported only so `engine.spec.ts` can judge a candidate by the same measure
  * the lift does.
  */
 export function scaleClears(generated: Generated): boolean {
   const fills = generatedFills(generated);
   return (
-    signetFillChecks(fills).every((check) => check.passes) &&
-    ratio(onPrimaryOf(generated), fills["--signet-accent-hover"]) >=
-      MIN_TEXT_CONTRAST
+    paletteFillChecks(fills).every((check) => check.passes) &&
+    ratio(onPrimaryOf(generated), fills["--accent-hover"]) >= MIN_TEXT_CONTRAST
   );
 }
 
@@ -361,7 +388,7 @@ function liftedAt(fill: string, steps: number): string {
  * clears, which no sRGB seed reaches: a white fill clears the ladder at 15:1,
  * and its hover, `#F6F6F6`, keeps the generator's `#311921` label at 15:1.
  *
- * `generateFrom` is the generator, a parameter only so `signet.spec.ts` can
+ * `generateFrom` is the generator, a parameter only so `engine.spec.ts` can
  * hand it one that swaps step 9 or step 10 and prove a candidate is judged by
  * what paints.
  */
@@ -391,7 +418,7 @@ export function liftAccent(
 }
 
 /**
- * Generates the Signet accent role tokens for one chapter seed.
+ * Generates the accent role tokens for one chapter seed.
  *
  * **Never throws.** That is load-bearing rather than stylistic: every API
  * writer calls it bare, and onboarding calls it before the chapter row exists,
@@ -401,12 +428,12 @@ export function liftAccent(
  * on `invalidSeed`, and the fill lift only ever converts a normalized hex.
  *
  * @example
- * deriveSignetPalette("#8B0000")   // crimson chapter
- * deriveSignetPalette()            // house gold
+ * deriveChapterPalette("#8B0000")   // crimson chapter
+ * deriveChapterPalette()            // house gold
  */
-export function deriveSignetPalette(
+export function deriveChapterPalette(
   seed?: string | null,
-): DeriveSignetPaletteResult {
+): DeriveChapterPaletteResult {
   // "No seed" and "not a color" both end at the house seed but mean different
   // things: a chapter that never picked an accent is the expected case, while an
   // unparseable value is always an upstream bug. Only the second sets the flag.
@@ -422,7 +449,7 @@ export function deriveSignetPalette(
   // that actually paints.
   let generated = generate(resolvedSeed);
   let generatorAccent = resolvedSeed;
-  const seedFill = generatedFills(generated)["--signet-accent-primary"];
+  const seedFill = generatedFills(generated)["--accent-primary"];
   // `seedFill` is empty only if the generator returned no step 9, which it never
   // does; the guard keeps an unparseable colour out of `liftAccent` regardless,
   // since this function must not throw.
@@ -435,7 +462,7 @@ export function deriveSignetPalette(
   }
 
   // The generator returns fourteen fields — wide-gamut variants, full gray and
-  // surface scales, the background it was given. Signet consumes three of them;
+  // surface scales, the background it was given. The palette takes three of them;
   // the rest are deliberately dropped rather than persisted, since every key
   // here is written to every chapter row.
   const solid = generated.accentScale;
@@ -448,28 +475,28 @@ export function deriveSignetPalette(
   // normalizeHex rejects by design, so those are only uppercased.
   const solidValue = (hex: string | undefined): string =>
     normalizeHex(hex ?? "") || generatorAccent;
-  const step = (role: SignetRole): string =>
+  const step = (role: AccentRole): string =>
     solidValue(solid[ROLE_STEPS[role] - 1]);
-  const alphaStep = (role: SignetRole): string =>
+  const alphaStep = (role: AccentRole): string =>
     (alpha[ROLE_STEPS[role] - 1] ?? generatorAccent).toUpperCase();
 
   const primary = step("accent-primary");
 
-  const palette: SignetPalette = {
-    "--signet-accent-primary": primary,
-    "--signet-accent-hover": step("accent-hover"),
-    "--signet-accent-ring": step("accent-ring"),
-    "--signet-accent-subtle-bg": step("accent-subtle-bg"),
-    "--signet-accent-border": step("accent-border"),
-    "--signet-accent-text": step("accent-text"),
+  const palette: ChapterPalette = {
+    "--accent-primary": primary,
+    "--accent-hover": step("accent-hover"),
+    "--accent-ring": step("accent-ring"),
+    "--accent-subtle-bg": step("accent-subtle-bg"),
+    "--accent-border": step("accent-border"),
+    "--accent-text": step("accent-text"),
     // The label the lift judged, so the two cannot disagree.
-    "--signet-accent-on-primary": onPrimaryOf(generated),
-    "--signet-accent-primary-alpha": alphaStep("accent-primary"),
-    "--signet-accent-hover-alpha": alphaStep("accent-hover"),
-    "--signet-accent-ring-alpha": alphaStep("accent-ring"),
-    "--signet-accent-subtle-bg-alpha": alphaStep("accent-subtle-bg"),
-    "--signet-accent-border-alpha": alphaStep("accent-border"),
-    "--signet-accent-text-alpha": alphaStep("accent-text"),
+    "--accent-on-primary": onPrimaryOf(generated),
+    "--accent-primary-alpha": alphaStep("accent-primary"),
+    "--accent-hover-alpha": alphaStep("accent-hover"),
+    "--accent-ring-alpha": alphaStep("accent-ring"),
+    "--accent-subtle-bg-alpha": alphaStep("accent-subtle-bg"),
+    "--accent-border-alpha": alphaStep("accent-border"),
+    "--accent-text-alpha": alphaStep("accent-text"),
   };
 
   // §8: accent-derived TEXT roles must clear AA on the surfaces they are
@@ -479,48 +506,36 @@ export function deriveSignetPalette(
   // so the ladder's lightest step, `--popover`, is its worst case: measured
   // there, it clears every step below too. Until #3826 this measured against
   // `--background`, the darkest step, which said nothing about the others.
-  const contrastChecks: SignetContrastCheck[] = [
+  const contrastChecks: PaletteContrastCheck[] = [
     {
-      role: "--signet-accent-text",
-      against: SIGNET_FILL_SURFACES["--popover"],
-      ratio: ratio(
-        palette["--signet-accent-text"],
-        SIGNET_FILL_SURFACES["--popover"],
-      ),
+      role: "--accent-text",
+      against: LEGACY_FILL_SURFACES["--popover"],
+      ratio: ratio(palette["--accent-text"], LEGACY_FILL_SURFACES["--popover"]),
       passes: false,
     },
     {
-      role: "--signet-accent-text",
-      against: "--signet-accent-subtle-bg",
-      ratio: ratio(
-        palette["--signet-accent-text"],
-        palette["--signet-accent-subtle-bg"],
-      ),
+      role: "--accent-text",
+      against: "--accent-subtle-bg",
+      ratio: ratio(palette["--accent-text"], palette["--accent-subtle-bg"]),
       passes: false,
     },
     {
-      role: "--signet-accent-on-primary",
-      against: "--signet-accent-primary",
-      ratio: ratio(
-        palette["--signet-accent-on-primary"],
-        palette["--signet-accent-primary"],
-      ),
+      role: "--accent-on-primary",
+      against: "--accent-primary",
+      ratio: ratio(palette["--accent-on-primary"], palette["--accent-primary"]),
       passes: false,
     },
     // The same label on the hover shade, which is what it sits on while the
     // pointer is over a primary button (#2586).
     {
-      role: "--signet-accent-on-primary",
-      against: "--signet-accent-hover",
-      ratio: ratio(
-        palette["--signet-accent-on-primary"],
-        palette["--signet-accent-hover"],
-      ),
+      role: "--accent-on-primary",
+      against: "--accent-hover",
+      ratio: ratio(palette["--accent-on-primary"], palette["--accent-hover"]),
       passes: false,
     },
   ].map((check) => ({ ...check, passes: check.ratio >= MIN_TEXT_CONTRAST }));
 
-  const fillChecks = signetFillChecks(palette);
+  const fillChecks = paletteFillChecks(palette);
 
   return {
     palette,
@@ -532,9 +547,15 @@ export function deriveSignetPalette(
 }
 
 /**
- * The role → semantic-name bridge lives in `./accent-vars.ts`, which has no
- * runtime dependency on this file: browsers import it directly rather than
- * pulling the generator and `colorjs.io` into a bundle to rename seven keys.
- * Re-exported here so server callers keep one import.
+ * The palette's readers and the legacy key bridge live in `./accent-vars.ts`,
+ * which has no runtime dependency on this file: browsers import it directly
+ * rather than pulling the generator and `colorjs.io` into a bundle to read
+ * seven keys. Re-exported here so server callers keep one import.
  */
-export { signetAccentSemanticVars } from "./accent-vars.js";
+export {
+  HOUSE_SEED,
+  chapterAccentVars,
+  legacyAccentSemanticVars,
+  readChapterAccent,
+  withLegacyPaletteKeys,
+} from "./accent-vars.js";

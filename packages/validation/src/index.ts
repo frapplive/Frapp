@@ -78,6 +78,8 @@ export * from "./check-in-zone-copy";
 export * from "./client-headers";
 // What already tracks each Coming up date: its event and its tasks (#5672).
 export * from "./coming-up-tracking";
+// The words the new Frapp's shared components show on both apps (#6445, #6446).
+export * from "./component-words";
 // Connection state machine (`spec/ui/resilience/connection-state.md`). Shared so web and
 // mobile cannot disagree about ONLINE / DEGRADED / OFFLINE. Each app owns
 // the effects that feed it; this package owns the rule.
@@ -120,6 +122,8 @@ export * from "./event-page";
 // All-day, multi-day and time-TBD events, tentative, and on the calendar only
 // (#6098): the shapes and the rules both apps and the API read.
 export * from "./event-timing";
+// The eight colour keys an event type takes in the new look (#6449).
+export * from "./event-type-colors";
 // The hues an event type may wear, and each type's derived hue (#5311).
 export * from "./event-type-hues";
 // The chapter's Everyone role, the floor every member holds, and the three
@@ -330,6 +334,8 @@ export * from "./task-due";
 // Asking for more time on a task (#6096).
 export * from "./task-extension";
 export * from "./task-follower";
+// Mentioning a task in chat with `+` (#6485).
+export * from "./task-mention";
 // A task's proof kind, its refusal codes and sign-off rules (#4565, #4635).
 export * from "./task-proof";
 export * from "./task-row-facts";

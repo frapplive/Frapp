@@ -167,6 +167,27 @@ export const SLASH_COMMANDS: readonly SlashCommand[] = Object.freeze([
     implemented: true,
   },
   {
+    name: "title",
+    description: "Make your text a title",
+    usage: "<text>",
+    requiredModule: null,
+    implemented: true,
+  },
+  {
+    name: "title2",
+    description: "Make your text a medium title",
+    usage: "<text>",
+    requiredModule: null,
+    implemented: true,
+  },
+  {
+    name: "title3",
+    description: "Make your text a small title",
+    usage: "<text>",
+    requiredModule: null,
+    implemented: true,
+  },
+  {
     name: "announce",
     description: "Post an announcement",
     usage: "<message>",
@@ -381,4 +402,36 @@ export function parseSlashInput(raw: string): ParsedSlashInput {
   }
   const command = match[1] ? match[1].toLowerCase() : null;
   return { isSlash: true, command, args: (match[2] ?? "").trim(), raw };
+}
+
+/** `/title`, `/title2` and `/title3`, and the title size each one makes (#6415). */
+const TITLE_COMMANDS: ReadonlyMap<string, 1 | 2 | 3> = new Map([
+  ["title", 1],
+  ["title1", 1],
+  ["title2", 2],
+  ["title3", 3],
+]);
+
+/** The title size a command name makes (`title2` is 2), or `null` for any other command. */
+export function titleCommandLevel(name: string): 1 | 2 | 3 | null {
+  return TITLE_COMMANDS.get(name.trim().toLowerCase()) ?? null;
+}
+
+/**
+ * The message a typed title command stands for, or `null` when `raw` isn't
+ * one or has no text. `/title Rush week` is `# Rush week`; `/title2` and
+ * `/title3` give the two smaller sizes. Only the first line becomes the
+ * title, and the lines after it stay as typed, so `/title Agenda` with a
+ * list under it posts a titled list.
+ *
+ * It is a rewrite, not a dispatch: the composer sends the result as the
+ * message it is, with its reply, files and mentions, the way `# ` typed by
+ * hand would go. Web asks it before the slash dispatch; the phone, which has
+ * no slash palette, asks it on send so a typed `/title` works there too.
+ */
+export function titleCommandText(raw: string): string | null {
+  const parsed = parseSlashInput(raw);
+  const level = parsed.command ? titleCommandLevel(parsed.command) : null;
+  if (!level || !parsed.args) return null;
+  return `${"#".repeat(level)} ${parsed.args}`;
 }

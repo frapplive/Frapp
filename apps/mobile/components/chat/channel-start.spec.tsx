@@ -97,3 +97,67 @@ describe("ChannelStart mark", () => {
     expect(lines).toContain("This is the start of #lounge.");
   });
 });
+
+/**
+ * The door into a channel's settings (#6031), as web's channel start has
+ * one: given only to a viewer who can manage channels, never on a DM.
+ */
+describe("ChannelStart Edit channel", () => {
+  function pressButton(tree: ReactTestRenderer, label: string) {
+    const button = tree.root.find(
+      (node) =>
+        node.props.accessibilityRole === "button" &&
+        node.props.accessibilityLabel === label &&
+        typeof node.props.onPress === "function",
+    );
+    act(() => button.props.onPress());
+  }
+
+  it("offers nothing without onEdit", () => {
+    const tree = render({
+      type: "PUBLIC",
+      channelName: "general",
+      displayName: "general",
+      description: "Chapter news",
+    });
+    expect(screenText(tree)).not.toContain("Edit channel");
+  });
+
+  it("offers Edit channel when the channel has a description", () => {
+    const onEdit = vi.fn();
+    const tree = render({
+      type: "PUBLIC",
+      channelName: "general",
+      displayName: "general",
+      description: "Chapter news",
+      onEdit,
+    });
+    pressButton(tree, "Edit channel");
+    expect(onEdit).toHaveBeenCalledWith({ focusDescription: false });
+  });
+
+  it("offers Add a description, focused on that field, when it has none", () => {
+    const onEdit = vi.fn();
+    const tree = render({
+      type: "PUBLIC",
+      channelName: "general",
+      displayName: "general",
+      description: null,
+      onEdit,
+    });
+    pressButton(tree, "Add a description");
+    expect(onEdit).toHaveBeenCalledWith({ focusDescription: true });
+  });
+
+  it("never offers it on a direct message", () => {
+    const tree = render({
+      type: "DM",
+      channelName: "dm-1",
+      displayName: "Casey Doe",
+      onEdit: vi.fn(),
+    });
+    const text = screenText(tree);
+    expect(text).not.toContain("Edit channel");
+    expect(text).not.toContain("Add a description");
+  });
+});

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Pane } from "@/frapp/ui/pane";
 
 export const metadata: Metadata = { title: "Messages" };
 
@@ -8,8 +9,10 @@ export const metadata: Metadata = { title: "Messages" };
  */
 export default function NewFrappMessagesPage() {
   return (
-    <header className="fr:flex fr:h-14 fr:items-center fr:border-b fr:border-line fr:px-5">
-      <h1 className="fr:text-title fr:font-bold">Messages</h1>
-    </header>
+    <Pane>
+      <header className="fr:flex fr:h-pane-header fr:items-center fr:px-pane-pad">
+        <h1 className="fr:text-display">Messages</h1>
+      </header>
+    </Pane>
   );
 }

@@ -16,10 +16,13 @@ import {
   remarkBareUrls,
   remarkDepthCap,
   remarkMentionChips,
+  remarkTaskMentions,
+  remarkMessageTitles,
   skipsMarkdownParse,
   type HastNode,
 } from "@repo/chat-core/markdown";
 import { MENTION_CHIP, MENTION_CHIP_BUTTON } from "../chip";
+import { TaskMentionChip } from "../task-mention-chip";
 import { cn } from "@/lib/utils";
 
 /**
@@ -83,6 +86,9 @@ function chipToken(props: Record<string, unknown>): string | null {
   const value = props["data-mention"];
   return typeof value === "string" && value.length > 0 ? value : null;
 }
+
+/** A title's box: its own full-width line, top-aligned like a code block. */
+const TITLE_CLASS = "m-0 inline-block w-full align-top";
 
 /** The formatting set plus the mention chip (`MESSAGE_RENDER_ELEMENTS`). */
 const ALLOWED_ELEMENTS = MESSAGE_RENDER_ELEMENTS;
@@ -186,6 +192,12 @@ export const MessageMarkdown = memo(function MessageMarkdown({
             ]
           : [
               [remarkDepthCap, { content, flatten }],
+              // Titles typed with `#`s only (#6415), while every node has its
+              // position, as mobile runs it.
+              [remarkMessageTitles, { content }],
+              // A task's address becomes its chip (#6485) before anything
+              // else reads the text, so no later pass sees it as a link.
+              remarkTaskMentions,
               // A URL typed on its own becomes a link (#2862), by the rule
               // mobile runs. Before `remark-breaks`, which leaves the text
               // nodes it splits without the positions a URL is measured by.
@@ -209,6 +221,20 @@ export const MessageMarkdown = memo(function MessageMarkdown({
       unwrapDisallowed
       components={{
         p: ({ children }) => <p className="m-0 inline">{children}</p>,
+        // Titles (#6415): a full-width inline block, as a code block is, so
+        // a title keeps its line to itself (compact's name goes above it, the
+        // trailing markers under it) while the shared layout writes the line
+        // breaks around it. Sizes are the type roles, largest to smallest:
+        // headline, title, then body at bold.
+        h1: ({ children }) => (
+          <h1 className={cn(TITLE_CLASS, "text-headline")}>{children}</h1>
+        ),
+        h2: ({ children }) => (
+          <h2 className={cn(TITLE_CLASS, "text-title")}>{children}</h2>
+        ),
+        h3: ({ children }) => (
+          <h3 className={cn(TITLE_CLASS, "text-body font-bold")}>{children}</h3>
+        ),
         a: ({ href, children }) => {
           if (!href || !isSafeHref(href)) {
             return <>{children}</>;
@@ -258,6 +284,16 @@ export const MessageMarkdown = memo(function MessageMarkdown({
             {children}
           </MentionChip>
         ),
+        // The task chip (#6485): `remarkTaskMentions` is the only source
+        // of a `data`, carrying the task's id; it asks for the title itself.
+        data: ({ children, ...rest }) => {
+          const taskId = (rest as Record<string, unknown>)["data-task-mention"];
+          return typeof taskId === "string" && taskId ? (
+            <TaskMentionChip taskId={taskId} />
+          ) : (
+            <>{children}</>
+          );
+        },
         // The block-code wrapper's own styling lives on `code` above so the
         // inline and block cases share one visual language; `pre` would only
         // double the padding/background around it.

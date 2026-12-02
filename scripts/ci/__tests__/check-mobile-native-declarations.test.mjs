@@ -65,7 +65,7 @@ const RECORDER =
   "requestRecordingPermissionsAsync( requestNotificationPermissionsAsync( setAudioModeAsync( allowsBackgroundRecording";
 
 /** The calls every requester but location's makes: the scanner, the picker, the recorder and dictation. */
-const NOT_LOCATION = `useCameraPermissions( requestMediaLibraryPermissionsAsync( requestPermissionsAsync( ${RECORDER}`;
+const NOT_LOCATION = `useCameraPermissions( requestCameraPermissionsAsync( requestMediaLibraryPermissionsAsync( requestPermissionsAsync( ${RECORDER}`;
 
 /** The app manifest `expo config --type introspect` returned when this gate landed. */
 function currentManifest() {
@@ -180,6 +180,16 @@ const LOCATION_GONE = (call) =>
     `android.permission.ACCESS_FINE_LOCATION: apps/mobile/lib/location.ts no longer calls ${call}. If the feature is gone, drop the permission and its roster entry; if the call moved, update requestedBy`,
     `android.permission.ACCESS_COARSE_LOCATION: apps/mobile/lib/location.ts no longer calls ${call}. If the feature is gone, drop the permission and its roster entry; if the call moved, update requestedBy`,
   ];
+
+test("a second requester of a shared permission is checked too (#6464)", () => {
+  const read = (file) =>
+    file.endsWith("attachment-upload.ts")
+      ? "requestMediaLibraryPermissionsAsync("
+      : `${NOT_LOCATION} requestForegroundPermissionsAsync(`;
+  const gone = (key) =>
+    `${key}: apps/mobile/lib/chat/attachment-upload.ts no longer calls requestCameraPermissionsAsync. If the feature is gone, drop the permission and its roster entry; if the call moved, update requestedBy`;
+  assert.deepEqual(requesterProblems(read), [gone("NSCameraUsageDescription"), gone("android.permission.CAMERA")]);
+});
 
 test("a purpose string whose feature is gone fails", () => {
   const read = (file) => (file.endsWith("location.ts") ? "export function here() {}" : NOT_LOCATION);
@@ -749,7 +759,7 @@ function fixture({
   put("apps/mobile/lib/location.ts", location);
   put("apps/mobile/lib/minutes/recorder/device.ts", RECORDER);
   put("apps/mobile/lib/dictation/speech.ts", "requestPermissionsAsync();");
-  put("apps/mobile/lib/chat/attachment-upload.ts", "requestMediaLibraryPermissionsAsync();");
+  put("apps/mobile/lib/chat/attachment-upload.ts", "requestMediaLibraryPermissionsAsync(); requestCameraPermissionsAsync();");
   const podDirs = {};
   podDirs["expo-location"] = join(root, "node_modules/expo-location/ios");
   put("node_modules/expo-location/ios/Requesters/MotionActivityPermissionRequester.swift", motionRequester);

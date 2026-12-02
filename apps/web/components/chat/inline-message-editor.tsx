@@ -5,14 +5,19 @@ import {
   useEffect,
   useImperativeHandle,
   useRef,
+  useState,
 } from "react";
 import { EditorContent, useEditor } from "@tiptap/react";
+import Placeholder from "@tiptap/extension-placeholder";
+import { PluginKey } from "@tiptap/pm/state";
 import type { MentionChipTest, MentionPick } from "@repo/validation";
 import { cn } from "@/lib/utils";
 import { FOCUS_RING } from "@/components/ui/focus";
 import {
   buildEditDoc,
   chatMentionExtension,
+  closeMentionList,
+  chatTaskMentionExtension,
   chatText,
   chatTextKit,
   editorMentionPicks,
@@ -23,6 +28,11 @@ import {
 
 export interface InlineMessageEditorHandle {
   focus: () => void;
+  /**
+   * Close the `@` list if it is open, saying whether it was (#6525): for a
+   * modal host, which hears Escape before the editor does.
+   */
+  closeMentionList: () => boolean;
 }
 
 export interface InlineMessageEditorProps {
@@ -46,6 +56,17 @@ export interface InlineMessageEditorProps {
   /** Escape. */
   onCancel: () => void;
   className?: string;
+  /** Its accessible name; "Edit message" by default. */
+  ariaLabel?: string;
+  /** Shown while it is empty, as the composer's is. */
+  placeholder?: string;
+  /** Takes focus when it mounts (the default), with the caret at the end. */
+  autoFocus?: boolean;
+  /**
+   * A selector for the modal it sits in, where the `@` list mounts
+   * (`chatMentionExtension`'s `container`, #6525).
+   */
+  mentionContainer?: string;
 }
 
 /**
@@ -68,10 +89,24 @@ export const InlineMessageEditor = forwardRef<
   InlineMessageEditorHandle,
   InlineMessageEditorProps
 >(function InlineMessageEditor(
-  { value, chips, resetKey = 0, disabled, onChange, onSave, onCancel, className },
+  {
+    value,
+    chips,
+    resetKey = 0,
+    disabled,
+    onChange,
+    onSave,
+    onCancel,
+    className,
+    ariaLabel = "Edit message",
+    placeholder,
+    autoFocus = true,
+    mentionContainer,
+  },
   ref,
 ) {
   const { rosterRef, rolesRef } = useMentionSourceRefs();
+  const [mentionKey] = useState(() => new PluginKey("inline-edit-mention"));
   const onChangeRef = useRef(onChange);
   const keysRef = useRef<{ Enter?: () => void; Escape?: () => void }>({});
   useEffect(() => {
@@ -82,19 +117,29 @@ export const InlineMessageEditor = forwardRef<
   const editor = useEditor({
     extensions: [
       chatTextKit(),
-      chatMentionExtension(rosterRef, rolesRef, { onlyOnceTyped: true }),
+      chatMentionExtension(rosterRef, rolesRef, {
+        onlyOnceTyped: true,
+        container: mentionContainer,
+        pluginKey: mentionKey,
+      }),
+      ...(placeholder ? [Placeholder.configure({ placeholder })] : []),
+      // A task the message mentions opens as its chip (#6485), so Edit changes
+      // nothing on screen; the `+` search is the composer's.
+      chatTaskMentionExtension(),
       createKeymap("inline-edit-keys", keysRef),
     ],
     content: buildEditDoc(value, chips),
-    autofocus: "end",
+    autofocus: autoFocus ? "end" : false,
     editorProps: {
       clipboardTextParser: (text, _context, _plain, view) =>
         pasteAsLines(text, view),
       attributes: {
         role: "textbox",
         "aria-multiline": "true",
-        "aria-label": "Edit message",
+        "aria-label": ariaLabel,
         class: cn(
+          // Draws the placeholder (`globals.css`).
+          "chat-composer-editor",
           // The §4 multi-line input (`ui/textarea.tsx`: its fill, hairline,
           // radius, touch padding and `FOCUS_RING`) at the body column's
           // width, growing with the draft up to `max-h-40`, with the body's
@@ -131,8 +176,11 @@ export const InlineMessageEditor = forwardRef<
     ref,
     // Back where the member left off (after a failed save, say), not at the
     // end: ProseMirror keeps the selection while the field is blurred.
-    () => ({ focus: () => editor?.commands.focus() }),
-    [editor],
+    () => ({
+      focus: () => editor?.commands.focus(),
+      closeMentionList: () => closeMentionList(editor, mentionKey),
+    }),
+    [editor, mentionKey],
   );
 
   return <EditorContent editor={editor} />;

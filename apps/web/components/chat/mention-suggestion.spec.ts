@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { memberAvatarTint, memberHashHue } from "@repo/hooks";
+import { memberHashHue } from "@repo/hooks";
+import { memberAvatarTint } from "@repo/theme/member-avatar-tint";
 import { createMentionSuggestion } from "./mention-suggestion";
 import type { MentionSuggestionItem } from "./mention-list";
 

@@ -15,6 +15,12 @@ import {
   type ChannelRowActionKey,
   type ChatNotificationLevel,
 } from "@repo/hooks";
+import {
+  FOLLOW_MY_SETTING_LABEL,
+  selectedChannelPick,
+  type ChannelLevelSource,
+  type ChannelNotificationPick,
+} from "@repo/validation";
 import { PinGlyph } from "@/components/chat/chat-glyphs";
 import { EDIT_CHANNEL_LABEL } from "@repo/hooks/channel-start";
 import {
@@ -29,10 +35,7 @@ import {
   ContextMenuSubTrigger,
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
-import {
-  NOTIFICATION_LEVEL_OPTIONS,
-  YOUR_DEFAULT_SUFFIX,
-} from "./notification-level-popover";
+import { NOTIFICATION_LEVEL_OPTIONS } from "./notification-level-popover";
 
 const DESTRUCTIVE_ITEM_CLASS =
   "text-destructive-text focus:bg-destructive-tint focus:text-destructive-text";
@@ -55,13 +58,16 @@ export interface ChannelRowActions {
     channelId: string,
   ) => ChatNotificationLevel | undefined;
   /**
-   * The level came from Settings → Chat messages (#3840), so the checked
-   * option reads "(your default)" (#4124). Optional: absent reads as false.
+   * Where the level came from, so "Follow my setting" is checked unless the
+   * member set this channel (2026-12-02). `undefined` (or absent) offers no
+   * "Follow my setting", as from an older server.
    */
-  notificationFromChapterLevel?: (channelId: string) => boolean;
+  notificationLevelSource?: (
+    channelId: string,
+  ) => ChannelLevelSource | undefined;
   onSetNotificationLevel: (
     channelId: string,
-    level: ChatNotificationLevel,
+    level: ChannelNotificationPick,
   ) => void;
   onCopyLink: (channelId: string) => void;
   /** Open Chat settings on this channel (name, description, who can see it). */
@@ -124,8 +130,8 @@ export function ChannelRowMenu({
   if (member.length === 0 && officer.length === 0) return children;
 
   const level = actions?.notificationLevelFor(channel.id);
-  const fromChapterLevel =
-    actions?.notificationFromChapterLevel?.(channel.id) ?? false;
+  const levelSource = actions?.notificationLevelSource?.(channel.id);
+  const picked = level ? selectedChannelPick(level, levelSource) : undefined;
 
   const item = (key: ChannelRowActionKey) => {
     switch (key) {
@@ -162,24 +168,26 @@ export function ChannelRowMenu({
             </ContextMenuSubTrigger>
             <ContextMenuSubContent className="min-w-[180px]">
               <ContextMenuRadioGroup
-                value={level ?? ""}
+                value={picked ?? ""}
                 onValueChange={(next) => {
                   // Radix calls this for the checked item too. Re-picking the
-                  // current level must not write it: that would pin an
-                  // explicit level over the channel's default.
-                  if (next === level) return;
+                  // current row must not write it: that would pin an
+                  // explicit level over the member's setting.
+                  if (next === picked) return;
                   actions?.onSetNotificationLevel(
                     channel.id,
-                    next as ChatNotificationLevel,
+                    next as ChannelNotificationPick,
                   );
                 }}
               >
+                {levelSource !== undefined ? (
+                  <ContextMenuRadioItem value="follow">
+                    {FOLLOW_MY_SETTING_LABEL}
+                  </ContextMenuRadioItem>
+                ) : null}
                 {NOTIFICATION_LEVEL_OPTIONS.map((option) => (
                   <ContextMenuRadioItem key={option.level} value={option.level}>
                     {option.label}
-                    {option.level === level && fromChapterLevel
-                      ? YOUR_DEFAULT_SUFFIX
-                      : null}
                   </ContextMenuRadioItem>
                 ))}
               </ContextMenuRadioGroup>

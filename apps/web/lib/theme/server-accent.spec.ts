@@ -2,8 +2,9 @@ import { readFileSync } from "node:fs";
 import type { AccentTokenName } from "./accent-cache";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  deriveSignetPalette,
-  signetAccentSemanticVars,
+  deriveChapterPalette,
+  legacyAccentSemanticVars,
+  withLegacyPaletteKeys,
 } from "@repo/chapter-theme";
 
 /**
@@ -60,8 +61,8 @@ const CHAPTER_B = "33333333-3333-4333-8333-333333333333";
 
 /** The seed a chapter chose — deliberately nothing like the house gold. */
 const CHAPTER_A_SEED = "#3E7BFA";
-const CHAPTER_A_TOKENS = signetAccentSemanticVars(
-  deriveSignetPalette(CHAPTER_A_SEED).palette,
+const CHAPTER_A_TOKENS = legacyAccentSemanticVars(
+  withLegacyPaletteKeys(deriveChapterPalette(CHAPTER_A_SEED).palette),
 ) as Record<AccentTokenName, string>;
 
 /**

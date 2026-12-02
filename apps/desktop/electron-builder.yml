@@ -29,5 +29,8 @@ dmg:
 nsis:
   artifactName: Frapp-Setup-${version}.${ext}
 
+# Named like the other files, so the update route serves it (`SERVED_FILE`
+# in scripts/ci/desktop-publish.mjs).
 linux:
   executableName: frapp
+  artifactName: Frapp-${version}.${ext}

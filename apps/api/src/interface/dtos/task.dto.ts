@@ -521,6 +521,12 @@ export class CreateTaskResponseDto implements Task {
   })
   fixed_deadline: boolean;
 
+  @ApiPropertyOptional({
+    description:
+      'Counted chat reminders (#6485): each `+` mention of the task that pinged its assignee, at most one per sender per hour. Every task read carries it; shown as "Reminded N times", hidden at 0.',
+  })
+  reminder_count?: number;
+
   @ApiProperty({ format: 'date-time' })
   created_at: string;
 

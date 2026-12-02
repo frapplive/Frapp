@@ -1,6 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import type {
   AiSuggestion,
+  AiSuggestionChange,
   AiSuggestionDecision,
   AiSuggestionPayload,
 } from '#domain/entities/ai-suggestion.entity';
@@ -26,7 +27,10 @@ import {
 import { aiStoredTextKeyRing } from '../../config/ai-stored-text-config';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 import { AiConsentService } from './ai/ai-consent.service';
-import type { AiSuggestionKindHandler } from './ai-suggestion-kinds';
+import type {
+  AiSuggestionGuess,
+  AiSuggestionKindHandler,
+} from './ai-suggestion-kinds';
 
 /** How long a change log row is kept (Paul's pick, 2026-11-22). */
 export const AI_SUGGESTION_CHANGE_KEEP_DAYS = 90;
@@ -64,6 +68,13 @@ export interface AiSuggestionDecided {
   /** The accepted payload, edits applied. Absent on a dismissal. */
   accepted?: AiSuggestionPayload;
   resultId?: string;
+  /**
+   * What the card guessed where the suggestion said nothing, on an accept:
+   * compared as the proposal, and marked `guessed` (2026-12-01).
+   */
+  guess?: AiSuggestionGuess;
+  /** Why it was dismissed, as a code, when the member said. */
+  reason?: string;
 }
 
 /**
@@ -125,10 +136,18 @@ export class AiSuggestionChangeLogService {
     const log = input.handler?.changeLog;
     if (!log) return { fields: {}, changed: [], words: emptyWords() };
     try {
-      const proposed = log.view(input.row.payload);
+      const proposal = log.view(input.row.payload);
       if (input.decision !== 'accepted' || !input.accepted) {
-        return compareSuggestion(log.fields, proposed, null);
+        return compareSuggestion(log.fields, proposal, null);
       }
+      // An accept that names a task the chapter already has ("Already a
+      // task") overrode no guess, and keeps none of that task's words:
+      // someone else may have written them.
+      const links = log.linksExisting?.(input.accepted) === true;
+      const guessed =
+        input.guess && log.withGuess && !links
+          ? log.withGuess(proposal, input.guess)
+          : { view: proposal, guessed: [] };
       const read =
         log.readSaved && input.resultId
           ? await log.readSaved({
@@ -137,11 +156,15 @@ export class AiSuggestionChangeLogService {
               resultId: input.resultId,
             })
           : null;
-      return compareSuggestion(
+      const changes = compareSuggestion(
         log.fields,
-        proposed,
+        guessed.view,
         read ?? log.view(input.accepted),
+        new Set(guessed.guessed),
       );
+      return links
+        ? { ...changes, words: { ...changes.words, saved: {} } }
+        : changes;
     } catch (error) {
       this.report('ai-suggestion-change-compare', input.row, error);
       return null;
@@ -183,6 +206,10 @@ export class AiSuggestionChangeLogService {
               : null,
           fields,
           words_sealed: words,
+          reason:
+            input.decision === 'dismissed' && reasonIsACode(input.reason)
+              ? input.reason
+              : null,
         }),
       ]);
     } catch (error) {
@@ -209,6 +236,7 @@ export class AiSuggestionChangeLogService {
             via: null,
             fields: {},
             words_sealed: null,
+            reason: null,
           }),
         ),
       );
@@ -219,6 +247,85 @@ export class AiSuggestionChangeLogService {
         message: `could not log ${rows.length} expired AI suggestions`,
         error,
       });
+    }
+  }
+
+  /**
+   * What a later Ask card in this chapter learns from (2026-12-01): the
+   * chapter's recent rows for Ask's cards, and the words of those the asker
+   * decided on cards made for them, opened. Never anyone else's words.
+   * Empty when the record can't be read: the answer goes on without it.
+   */
+  async recentForAsk(
+    chapterId: string,
+    userId: string,
+    now: Date,
+    /** How far back, and at most how many rows (Ask's to say). */
+    window: { days: number; limit: number },
+  ): Promise<{
+    rows: AiSuggestionChange[];
+    opened: Map<string, AiSuggestionChangeWords>;
+  }> {
+    const opened = new Map<string, AiSuggestionChangeWords>();
+    let rows: AiSuggestionChange[];
+    try {
+      rows = await this.repo.listRecentChanges({
+        chapterId,
+        sourceType: 'request',
+        since: new Date(now.getTime() - window.days * DAY_MS).toISOString(),
+        limit: window.limit,
+      });
+    } catch (error) {
+      reportCaughtFailure(this.logger, {
+        level: 'warning',
+        site: 'ai-suggestion-change-recent',
+        message:
+          'recent AI suggestion changes not read; Ask goes on without them',
+        error,
+      });
+      return { rows: [], opened };
+    }
+    const ring = this.keyRing();
+    if (!ring) return { rows, opened };
+    for (const row of rows) {
+      if (
+        !row.words_sealed ||
+        row.decided_by !== userId ||
+        row.requested_for !== userId
+      ) {
+        continue;
+      }
+      try {
+        const words = JSON.parse(
+          openAiText(
+            ring,
+            row.words_sealed,
+            aiSuggestionChangeContext(row.suggestion_id),
+          ),
+        ) as AiSuggestionChangeWords;
+        if (words && typeof words === 'object' && words.proposed) {
+          opened.set(row.suggestion_id, {
+            request: typeof words.request === 'string' ? words.request : null,
+            proposed: words.proposed ?? {},
+            saved: words.saved ?? {},
+          });
+        }
+      } catch {
+        // Sealed with a key since dropped: the counts still stand.
+      }
+    }
+    return { rows, opened };
+  }
+
+  /**
+   * Forgets a decision that was taken back (Undo), so the one made next is
+   * kept. Never throws: the undo stands either way.
+   */
+  async forget(row: AiSuggestion): Promise<void> {
+    try {
+      await this.repo.deleteChange(row.chapter_id, row.id);
+    } catch (error) {
+      this.report('ai-suggestion-change-forget', row, error);
     }
   }
 
@@ -241,6 +348,7 @@ export class AiSuggestionChangeLogService {
       | 'via'
       | 'fields'
       | 'words_sealed'
+      | 'reason'
     >,
   ): NewAiSuggestionChange {
     return {
@@ -335,6 +443,11 @@ export class AiSuggestionChangeLogService {
  */
 function drewOnChat(row: AiSuggestion): boolean {
   return row.drew_on_chat === true || row.source_type === 'channel';
+}
+
+/** A dismissal reason the table takes: a short snake_case code. */
+function reasonIsACode(reason: string | undefined): reason is string {
+  return reason !== undefined && /^[a-z][a-z0-9_]{0,31}$/.test(reason);
 }
 
 function emptyWords(): SuggestionChanges['words'] {

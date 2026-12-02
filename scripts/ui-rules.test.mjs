@@ -306,7 +306,7 @@ test("web new tree: no arbitrary value, raw colour or unknown class", async () =
     [div("fr:bg-red-500"), UNKNOWN],
   ]);
   await expectNone("web", NEW_WEB_FILES[0], [
-    div("fr:bg-pane fr:p-4 fr:text-muted"),
+    div("fr:bg-pane fr:p-4 fr:text-text-muted"),
     // A bracketed variant selects, it doesn't style; a link's anchor isn't a
     // colour, and a route's `[id]` isn't a class.
     'export const A = () => <a href="#add" className="fr:data-[state=open]:bg-held">x</a>;',
@@ -432,7 +432,7 @@ test("web new tree: a class reaches a className only from where lint reads it", 
     'export const A = ({ className, on }: { className?: string; on: boolean }) => <div className={cn("fr:flex", on ? "fr:bg-pane" : undefined, className)} />;',
     'export const A = (props: { className?: string }) => <div className={props.className ?? "fr:flex"} />;',
     // A condition is not a class.
-    'const ROWS = [{ label: "Messages", href: "/messages" }]; export const A = ({ at }: { at: string }) => <>{ROWS.map((row) => <a key={row.href} href={row.href} className={row.href === at ? "fr:text-chapter" : "fr:text-muted"}>{row.label}</a>)}</>;',
+    'const ROWS = [{ label: "Messages", href: "/messages" }]; export const A = ({ at }: { at: string }) => <>{ROWS.map((row) => <a key={row.href} href={row.href} className={row.href === at ? "fr:text-accent-text" : "fr:text-text-muted"}>{row.label}</a>)}</>;',
   ]);
   // Legacy names its constants as it likes.
   assert.deepEqual(
@@ -443,6 +443,72 @@ test("web new tree: a class reaches a className only from where lint reads it", 
     ),
     [],
   );
+});
+
+test("web new tree: only the Glass primitive names the chrome-glass tokens", async () => {
+  const GLASS = "Only the Glass primitive draws glass";
+  const cases = [
+    div("fr:bg-chrome-glass"),
+    div("fr:border fr:border-chrome-glass-edge fr:backdrop-blur-chrome-glass"),
+    div("fr:supports-backdrop-filter:bg-chrome-glass"),
+    'const BAR_CLASS = "fr:flex fr:bg-chrome-glass-sheen"; export const A = () => <div className={BAR_CLASS} />;',
+    "export const c = (on: boolean) => cn(`fr:flex ${on ? \"fr:p-2\" : \"\"} fr:bg-chrome-glass-solid`);",
+    // Read as a variable, it is the same recipe written a second time.
+    'export const A = () => <div style={{ background: "var(--fr-color-chrome-glass)" }} />;',
+  ];
+  await expectEach("web", NEW_WEB_FILES, cases.map((code) => [code, GLASS]));
+  // The primitive itself: excused from this rule, held to every other.
+  const GLASS_FILE = "frapp/ui/glass.tsx";
+  for (const code of cases) {
+    const hits = await fenceHits("web", GLASS_FILE, code);
+    assert.ok(!has(hits, GLASS), `${GLASS_FILE} must be excused for: ${code}\n${hits}`);
+  }
+  await expectNone("web", GLASS_FILE, [
+    div("fr:border fr:border-chrome-glass-edge fr:bg-chrome-glass fr:bg-chrome-glass-sheen fr:backdrop-blur-chrome-glass"),
+  ]);
+  await expectEach("web", [GLASS_FILE], [
+    [div("fr:bg-chrome-glass fr:p-[13px]"), ARBITRARY],
+    [div("fr:bg-chrome-glass bg-background"), UNKNOWN],
+    ['export const A = () => <div style={{ color: "#0b0a0d" }} />;', COLOUR],
+    ['const ROW = "fr:bg-chrome-glass"; export const A = () => <div className={ROW} />;', "Lint can't read the classes"],
+  ]);
+  // A neighbour of the primitive is not the primitive.
+  await expectEach("web", ["frapp/ui/glass-bar.tsx", "frapp/ui/pane.tsx"], [
+    [div("fr:bg-chrome-glass"), GLASS],
+  ]);
+  // Solid surfaces stay legal everywhere in the new tree.
+  await expectNone("web", NEW_WEB_FILES[0], [
+    div("fr:bg-float fr:shadow-float fr:border fr:border-line-strong"),
+  ]);
+  // Legacy keeps its own rules, and has no such token to name.
+  assert.deepEqual(
+    await uiHits("web", WEB_FILE, div("fr:bg-chrome-glass chrome-glass")),
+    [],
+  );
+});
+
+test("web new tree: only the menu's own file draws a ⋯, and the message names the new tree's menu", async () => {
+  const MORE = "MoreMenu from @/frapp/ui/menu";
+  const LEGACY_MORE = "@/components/shared/row-menu";
+  const code =
+    'import { Ellipsis } from "lucide-react"; export const A = () => <button aria-label="More"><Ellipsis /></button>;';
+  for (const file of NEW_WEB_FILES) {
+    const hits = await fenceHits("web", file, code);
+    assert.ok(has(hits, MORE), `${file} must name the new tree's menu\n${hits}`);
+    // The current app's rule names a component the fence forbids here.
+    assert.ok(!has(hits, LEGACY_MORE), `${file} must not point at legacy\n${hits}`);
+  }
+  // The menu's own file: excused from this rule, held to every other.
+  const MENU_FILE = "frapp/ui/menu.tsx";
+  const home = await fenceHits("web", MENU_FILE, code);
+  assert.ok(!has(home, MORE) && !has(home, LEGACY_MORE), `${MENU_FILE} must be excused\n${home}`);
+  await expectEach("web", [MENU_FILE], [
+    [div("fr:p-[13px]"), ARBITRARY],
+    [div("fr:bg-chrome-glass"), "Only the Glass primitive draws glass"],
+  ]);
+  // A neighbour of the menu is not the menu.
+  const neighbour = await fenceHits("web", "frapp/ui/pane-header.tsx", code);
+  assert.ok(has(neighbour, MORE), `a neighbour must not be excused\n${neighbour}`);
 });
 
 const SIZE = "size tokens only";
@@ -485,10 +551,11 @@ test("mobile new tree: tokens only", async () => {
     ["export const s = { fontWeight: weight.bold };", TYPE],
     ['export const s = { fontFamily: "Figtree_600SemiBold" };', TYPE],
   ]);
-  // The token sheet is where values are written; legacy keeps its own rules.
+  // No file in the new tree is exempt (the values are in @repo/theme/tokens,
+  // #6444); legacy keeps its own rules.
   const raw =
     'export const s = { color: "white", borderRadius: 12, width: 13, fontWeight: "600", fontFamily: "Figtree_600SemiBold", gap: space(3) + 2 };';
-  assert.deepEqual(await uiHits("mobile", "frapp/theme.ts", raw), []);
+  assert.notDeepEqual(await uiHits("mobile", "frapp/theme.ts", raw), []);
   assert.deepEqual(await uiHits("mobile", MOBILE_FILE, raw), []);
 });
 
@@ -716,9 +783,9 @@ function sheetStatementProblem({ prelude, block }) {
         : `an @source that leaves the new tree ("${target}")`;
     }
     case "theme":
-      // The token sheet: the one place a value is written (until #6444 moves
-      // the tokens to `@repo/theme`).
-      return null;
+      // A value written here would be a token web has and the phone doesn't.
+      // The tokens have one source, packages/theme/src/tokens.ts (#6444).
+      return "an @theme: a token is added to packages/theme/src/tokens.ts, never written in this sheet";
     case "config":
     case "plugin":
       return `@${rule}, which loads a Tailwind config or plugin from outside the new tree`;
@@ -806,12 +873,14 @@ test("new tree CSS: one stylesheet, and only its own Tailwind build in it", () =
       `expected one problem with "${words}", got: ${JSON.stringify(problems)}`,
     );
   }
-  // Stage 0's sheet (the tokens in an @theme), and the sheet #6444 leaves.
-  assert.deepEqual(cssFenceProblems(sheet("@theme { --*: initial; --color-pane: #141317; }")), []);
+  // The sheet as #6444 leaves it loads the tokens; it writes none itself.
   assert.deepEqual(cssFenceProblems(sheet('@import "@repo/theme/frapp.css";')), []);
+  assert.ok(
+    cssFenceProblems(sheet("@theme { --color-pane: #141317; }"))[0]?.includes("tokens.ts"),
+  );
   // A brace or a semicolon inside a string or a comment is not a statement.
   assert.deepEqual(
-    cssFenceProblems(sheet('/* @config "x"; .row { } */ @theme { --font-x: "a;b{c}"; }')),
+    cssFenceProblems(sheet('/* @config "x"; .row { } @theme { --font-x: "a;b{c}"; } */')),
     [],
   );
 });

@@ -1,23 +1,31 @@
 import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import Svg, { Circle, Path } from "react-native-svg";
-import { useHolidayFlair } from "@repo/hooks";
+import { useHanukkahCandles, useHolidayFlair } from "@repo/hooks";
 import {
   HOLLY_SPRIG,
   SANTA_HAT,
+  menorahGlyph,
   type FlairGlyph,
 } from "@repo/theme/holiday-flair";
 
 /**
  * The Holiday season's flair on the phone (#6149): a Santa hat on Chat home's
- * crest and on each message author's photo, and holly after their names.
- * The shapes are `@repo/theme/holiday-flair`, which web draws too.
+ * crest and on each message author's photo, and holly after their names,
+ * or during Hanukkah a menorah lit to that night (#6521). The shapes are
+ * `@repo/theme/holiday-flair`, which web draws too.
  *
- * `useHolidayFlairOn` is the one switch every site reads. Specs stub it off
+ * `useHolidayFlairOn` is the one switch every site reads, and
+ * `useHanukkahCandlesOn` picks menorah over holly. Specs stub both off
  * (`vitest.setup.ts`), so a spec that renders a message or the crest needs no
- * chapter read for it.
+ * chapter read for them.
  */
 export function useHolidayFlairOn(): boolean {
   return useHolidayFlair();
+}
+
+/** The menorah's lit candles during Hanukkah, else null (the holly shows). */
+export function useHanukkahCandlesOn(): number | null {
+  return useHanukkahCandles();
 }
 
 function Glyph({
@@ -73,8 +81,26 @@ export function SantaHat({ size }: { size: number }) {
   );
 }
 
-/** A holly sprig, sized to sit in a line of text after a name. */
-export function HollySprig() {
+/**
+ * What sits after an author's name, sized to a line of text: a holly sprig,
+ * or during Hanukkah a menorah with that night's candles lit (#6521).
+ */
+export function NameFlair({
+  candles,
+}: {
+  /** `useHanukkahCandlesOn()`: lit candles during Hanukkah, else null. */
+  candles: number | null;
+}) {
+  if (candles !== null) {
+    return (
+      <Glyph
+        glyph={menorahGlyph(candles)}
+        width={26}
+        testID={`holiday-menorah-${candles}`}
+        style={styles.holly}
+      />
+    );
+  }
   return (
     <Glyph
       glyph={HOLLY_SPRIG}

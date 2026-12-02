@@ -386,8 +386,19 @@ describe('SupabaseChatNotificationPreferenceRepository — tenant scope', () => 
 
       const byUser = await failingRepo.findForUsers(audience, CHAPTER_B);
 
-      // The failed chunk's member is absent, not half-populated.
-      expect(byUser.has('user-0')).toBe(false);
+      // The failed chunk's member gets one stand-in "Each channel's default"
+      // row, not half-populated rows, and not none: no rows is Every message
+      // (2026-12-02), which would page the whole chunk on one read error.
+      expect(byUser.get('user-0')).toEqual([
+        {
+          user_id: 'user-0',
+          chapter_id: CHAPTER_B,
+          scope: 'chapter',
+          scope_id: null,
+          scope_kind: null,
+          level: 'default',
+        },
+      ]);
       // The chunk that succeeded is unaffected.
       expect(byUser.get('user-100')).toHaveLength(2);
     });
@@ -596,9 +607,9 @@ describe('SupabaseChatNotificationPreferenceRepository — tenant scope', () => 
    * Pinned here rather than in `chat-notification-preference.service.spec.ts`,
    * where the repository is mocked and the filter chain is therefore invisible.
    */
-  it('deleteChapterLevel binds user, chapter and the chapter scope (#3840)', async () => {
+  it('deleteChannelLevel binds user, chapter, the channel scope and the channel', async () => {
     await harness.expectTenantScoped(CHAPTER_B, () =>
-      repo.deleteChapterLevel(USER_SHARED, CHAPTER_B),
+      repo.deleteChannelLevel(USER_SHARED, CHAPTER_B, 'chan-1'),
     );
 
     const op = harness.ops.at(-1);
@@ -608,12 +619,13 @@ describe('SupabaseChatNotificationPreferenceRepository — tenant scope', () => 
         .filter((f) => f.op === 'eq')
         .map((f) => [f.column, f.value]),
     );
-    // `scope` is what keeps "All messages" from deleting the member's channel
-    // mutes and kind overrides in the same chapter.
+    // `scope` and `scope_id` keep "Follow my setting" from deleting the
+    // member's other channel levels, kind overrides or chapter level.
     expect(bound).toEqual({
       user_id: USER_SHARED,
       chapter_id: CHAPTER_B,
-      scope: 'chapter',
+      scope: 'channel',
+      scope_id: 'chan-1',
     });
   });
 
@@ -718,8 +730,26 @@ describe('SupabaseChatNotificationPreferenceRepository — tenant scope', () => 
     const worker = new SupabaseChatNotificationPreferenceRepository(
       failing.client,
     );
+    // It degrades to a stand-in "Each channel's default" row, not to no
+    // rows, which would read as Every message (2026-12-02).
     await expect(
       worker.findForUsers([USER_SHARED], CHAPTER_B),
-    ).resolves.toEqual(new Map());
+    ).resolves.toEqual(
+      new Map([
+        [
+          USER_SHARED,
+          [
+            {
+              user_id: USER_SHARED,
+              chapter_id: CHAPTER_B,
+              scope: 'chapter',
+              scope_id: null,
+              scope_kind: null,
+              level: 'default',
+            },
+          ],
+        ],
+      ]),
+    );
   });
 });

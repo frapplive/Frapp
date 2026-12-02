@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { AttendanceService } from '../../application/services/attendance.service';
+import { AttendanceMarkService } from '../../application/services/attendance-mark.service';
 import { AttendanceController } from '../../interface/controllers/attendance.controller';
 import { SupabaseAttendanceRepository } from '../../infrastructure/supabase/repositories/supabase-attendance.repository';
 import { ATTENDANCE_REPOSITORY } from '#domain/repositories/attendance.repository.interface';
@@ -27,6 +28,7 @@ import { CheckInScreenSweepService } from '../../application/workers/check-in-sc
   controllers: [AttendanceController, EventExcuseController],
   providers: [
     AttendanceService,
+    AttendanceMarkService,
     EventExcuseService,
     {
       provide: EVENT_EXCUSE_REPOSITORY,

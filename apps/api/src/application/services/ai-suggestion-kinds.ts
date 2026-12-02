@@ -32,6 +32,17 @@ export interface AiSuggestionCommitResult {
 }
 
 /**
+ * What the card filled in where the suggestion left it out, as the accept
+ * says (2026-12-01): the member it guessed (`suggestTaskOwner`) and the day
+ * (`suggestTaskDue`). Read only by the change log, never by the accept: what
+ * is made is what the accept's edits say.
+ */
+export interface AiSuggestionGuess {
+  assignee_id?: string;
+  due_date?: string;
+}
+
+/**
  * How a kind's change log compares what was proposed with what was saved
  * (`ai_suggestion_changes`, Paul 2026-11-22). Absent, a decision is logged
  * with no fields.
@@ -55,6 +66,22 @@ export interface AiSuggestionChangeLog {
     payload: AiSuggestionPayload;
     resultId: string;
   }): Promise<ChangeView | null>;
+  /**
+   * Whether the accept names a record the chapter already had in place of
+   * making one ("Already a task"). Its saved words are then that record's,
+   * which someone else may have written, so none are kept, and no guess is
+   * compared.
+   */
+  linksExisting?(payload: AiSuggestionPayload): boolean;
+  /**
+   * The proposal with the card's guess put where the suggestion said
+   * nothing, and the names of the fields it filled. A guess where the
+   * suggestion said something is ignored.
+   */
+  withGuess?(
+    view: ChangeView,
+    guess: AiSuggestionGuess,
+  ): { view: ChangeView; guessed: string[] };
 }
 
 export interface AiSuggestionKindHandler {

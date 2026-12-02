@@ -11,7 +11,10 @@ const write = vi.hoisted(() => ({
   error: null as unknown,
 }));
 /** Set, it is what the shared failure copy answers, whatever failed. */
-const shared = vi.hoisted(() => ({ copy: null as FailureCopy | null }));
+const shared = vi.hoisted(() => ({
+  copy: null as FailureCopy | null,
+  chapter: undefined as { theme_palette?: Record<string, unknown> } | undefined,
+}));
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/x/messages" }));
 vi.mock("next/link", () => ({
@@ -26,7 +29,8 @@ vi.mock("@repo/hooks", async () => {
   return {
     newFrappFailureCopy: (kind: "open" | "leave", error: unknown) =>
       shared.copy ?? actual.newFrappFailureCopy(kind, error),
-    useSetNewFrappPreview: () => write,
+    useCurrentChapter: () => ({ data: shared.chapter }),
+  useSetNewFrappPreview: () => write,
   };
 });
 
@@ -125,5 +129,40 @@ describe("FrappShell: Back to the current Frapp", () => {
     expect(screen.getByRole("alert").textContent).toBe(
       "Shared title. Shared body.",
     );
+  });
+});
+
+/**
+ * The chapter's colour (#6444): the shell sets the palette's seven roles on
+ * its own element, and every class under it reads them there.
+ */
+describe("FrappShell: the chapter's colour", () => {
+  afterEach(() => {
+    shared.chapter = undefined;
+  });
+  const ROLES = ["primary", "hover", "ring", "subtle-bg", "border", "text", "on-primary"];
+  const palette = (prefix: string) =>
+    Object.fromEntries(ROLES.map((role, i) => [`${prefix}${role}`, `#00000${i}`]));
+  const shell = () => screen.getByRole("navigation").parentElement!;
+
+  it("sets the palette's roles on the shell", () => {
+    shared.chapter = { theme_palette: palette("--accent-") };
+    render(<FrappShell>page</FrappShell>);
+    expect(shell().style.getPropertyValue("--accent-text")).toBe("#000005");
+    expect(shell().style.getPropertyValue("--accent-primary")).toBe("#000000");
+  });
+
+  it("reads a palette the sweep hasn't reached yet, by its legacy keys", () => {
+    shared.chapter = { theme_palette: palette("--signet-accent-") };
+    render(<FrappShell>page</FrappShell>);
+    expect(shell().style.getPropertyValue("--accent-text")).toBe("#000005");
+  });
+
+  it("sets nothing, and so draws the house default, with no chapter or half a palette", () => {
+    render(<FrappShell>page</FrappShell>);
+    expect(shell().getAttribute("style")).toBeNull();
+    shared.chapter = { theme_palette: { "--accent-text": "#000005" } };
+    render(<FrappShell>page</FrappShell>);
+    expect(screen.getAllByRole("navigation")[1]!.parentElement!.getAttribute("style")).toBeNull();
   });
 });

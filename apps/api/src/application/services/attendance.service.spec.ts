@@ -122,6 +122,8 @@ describe('AttendanceService', () => {
       checkInAtomic: jest.fn(),
       rollCallCheckInAtomic: jest.fn(),
       undoRollCallCheckIn: jest.fn(),
+      setMarkAtomic: jest.fn(),
+      markHereAtomic: jest.fn(),
     };
 
     mockEventRepo = {
@@ -1163,6 +1165,8 @@ describe('AttendanceService', () => {
           check_in_time: null,
           excuse_reason: null,
           marked_by: 'admin-1',
+          // When the officer marked them, for the organizer's list (#6449).
+          marked_at: expect.any(String),
         },
       ]);
       expect(mockAttendanceRepo.update).not.toHaveBeenCalled();
@@ -1283,6 +1287,7 @@ describe('AttendanceService', () => {
         status: 'EXCUSED',
         excuse_reason: 'Family emergency',
         marked_by: 'admin-1',
+        marked_at: expect.any(String),
       });
       expect(result).toEqual(updated);
     });

@@ -57,10 +57,11 @@ export function threadHeaderLines({
   };
 }
 
-/** What a screen reader says for the header title that opens the menu. */
-export function channelOptionsLabel(title: string): string {
-  return `Channel options for ${title}`;
-}
+/**
+ * What a double tap on the header's channel name does (#6535), said after the
+ * name and description, which stay the screen's heading (#6555).
+ */
+export const CHANNEL_OPTIONS_HINT = "Opens the channel's options.";
 
 /**
  * The open channel's menu, from its header (#6535): the Chats list's

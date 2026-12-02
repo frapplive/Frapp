@@ -4,7 +4,6 @@ import type { ChatMessage } from "@repo/chat-core/types";
 import {
   THREAD_HEADER_FALLBACK_TITLE,
   channelHeaderActions,
-  channelOptionsLabel,
   threadHeaderLines,
 } from "./thread-header";
 
@@ -108,12 +107,6 @@ describe("threadHeaderLines", () => {
 
 describe("the header's channel menu (#6535)", () => {
   const general = { type: "PUBLIC", name: "general" };
-
-  it("names the title for a screen reader", () => {
-    expect(channelOptionsLabel("#Brothers")).toBe(
-      "Channel options for #Brothers",
-    );
-  });
 
   it("keeps the list's rows, less Mark as read, Arrange and Delete", () => {
     expect(

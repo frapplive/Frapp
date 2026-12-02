@@ -1,3 +1,4 @@
+import { plainTaskMentions, withoutTitleMarkers } from "@repo/validation";
 import { FORWARDED_LABEL } from "./forwarded";
 import type { ChatMessageKind, ForwardedFrom, MessageGif } from "./types";
 
@@ -86,7 +87,8 @@ const ESCAPED_CHAR = new RegExp(
  * Flatten the markdown subset the web bubble renders down to the text a
  * reader sees, so a quote and the message it stands for say the same thing.
  *
- * Scoped to bold, italic, inline code, fenced code, and links — nothing
+ * Scoped to bold, italic, inline code, fenced code, links and titles
+ * (`withoutTitleMarkers` in `@repo/validation`, #6415) — nothing
  * wider, because nothing wider renders. Link *text* is kept and the href
  * dropped.
  *
@@ -112,7 +114,7 @@ function flattenMarkdown(text: string): string {
  * copied answer and a quoted message flatten by one rule.
  */
 export function flattenMessageMarkdown(text: string): string {
-  return text
+  return withoutTitleMarkers(text)
     .replace(
       /\\([\\`*_[\]()#+\-.!>])/g,
       (_match, char: string) =>
@@ -174,7 +176,9 @@ export type MessagePreviewSource = {
 
 /** One flattened line of a body, or `""`. */
 function previewLine(content: string | null | undefined): string {
-  return flattenMarkdown(content ?? "")
+  // A task mention reads "a task", never its title or its address (#6485):
+  // a preview can't tell which readers may see the task.
+  return flattenMarkdown(plainTaskMentions(content ?? ""))
     .replace(/\s+/g, " ")
     .trim();
 }

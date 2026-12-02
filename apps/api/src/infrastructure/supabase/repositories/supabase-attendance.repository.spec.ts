@@ -84,7 +84,17 @@ describe('SupabaseAttendanceRepository — tenant scope', () => {
       parentTenant: {
         event_attendance: { column: 'event_id', table: 'events' },
       },
-      rpc: { check_in_event: { data: [{ id: ATTEND_B }] } },
+      rpc: {
+        check_in_event: { data: [{ id: ATTEND_B }] },
+        set_event_attendance_mark: {
+          data: {
+            changed: true,
+            attendance: { id: ATTEND_B },
+            excuse_approved: false,
+          },
+        },
+        mark_event_attendance_here: { data: [USER_SHARED] },
+      },
     });
     repo = new SupabaseAttendanceRepository(harness.client);
   });
@@ -108,6 +118,101 @@ describe('SupabaseAttendanceRepository — tenant scope', () => {
       p_event_id: EVENT_B,
       p_chapter_id: CHAPTER_B,
     });
+  });
+
+  it('setMarkAtomic passes the chapter, the mark and the points to the RPC', async () => {
+    // The mark moves points and the member's excuse inside SQL, both keyed by
+    // `p_chapter_id`: it is the only chapter reference on this path.
+    const write = await harness.expectTenantScoped(CHAPTER_B, () =>
+      repo.setMarkAtomic({
+        eventId: EVENT_B,
+        userId: USER_SHARED,
+        chapterId: CHAPTER_B,
+        status: 'LATE',
+        markedBy: USER_SHARED,
+        pointValue: 10,
+        eventName: 'Chapter meeting',
+        checkInTime: null,
+        absentWhenCleared: true,
+        keepOthersAbsent: true,
+      }),
+    );
+
+    expect(write).toEqual({
+      changed: true,
+      attendance: { id: ATTEND_B },
+      excuse_approved: false,
+    });
+    expect(harness.rpcCalls[0]).toMatchObject({
+      fn: 'set_event_attendance_mark',
+      args: {
+        p_event_id: EVENT_B,
+        p_user_id: USER_SHARED,
+        p_chapter_id: CHAPTER_B,
+        p_status: 'LATE',
+        p_marked_by: USER_SHARED,
+        p_point_value: 10,
+        p_check_in_time: null,
+        // A single mark overwrites; only "Mark all here" fills in.
+        p_only_unmarked: false,
+        p_absent_when_cleared: true,
+        p_keep_others_absent: true,
+      },
+    });
+  });
+
+  it('setMarkAtomic sends null to clear', async () => {
+    await repo.setMarkAtomic({
+      eventId: EVENT_B,
+      userId: USER_SHARED,
+      chapterId: CHAPTER_B,
+      status: null,
+      markedBy: USER_SHARED,
+      pointValue: 10,
+      eventName: 'Chapter meeting',
+      checkInTime: null,
+      absentWhenCleared: false,
+      keepOthersAbsent: false,
+    });
+
+    expect(harness.rpcCalls[0].args).toMatchObject({ p_status: null });
+  });
+
+  it('markHereAtomic passes the chapter and the list, and calls nothing for an empty one', async () => {
+    const marked = await harness.expectTenantScoped(CHAPTER_B, () =>
+      repo.markHereAtomic({
+        eventId: EVENT_B,
+        userIds: [USER_SHARED],
+        chapterId: CHAPTER_B,
+        markedBy: USER_SHARED,
+        pointValue: 10,
+        eventName: 'Chapter meeting',
+        checkInTime: '2026-09-01T18:05:00.000Z',
+      }),
+    );
+
+    expect(marked).toEqual([USER_SHARED]);
+    expect(harness.rpcCalls[0]).toMatchObject({
+      fn: 'mark_event_attendance_here',
+      args: {
+        p_event_id: EVENT_B,
+        p_user_ids: [USER_SHARED],
+        p_chapter_id: CHAPTER_B,
+      },
+    });
+
+    await expect(
+      repo.markHereAtomic({
+        eventId: EVENT_B,
+        userIds: [],
+        chapterId: CHAPTER_B,
+        markedBy: USER_SHARED,
+        pointValue: 10,
+        eventName: 'Chapter meeting',
+        checkInTime: null,
+      }),
+    ).resolves.toEqual([]);
+    expect(harness.rpcCalls).toHaveLength(1);
   });
 
   it('findByEvent narrows to the parent event, which is what carries the chapter', async () => {

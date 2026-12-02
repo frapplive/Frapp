@@ -1,0 +1,84 @@
+"use client";
+
+import {
+  STATUS_WORDS,
+  type StatusSymbolName,
+} from "@repo/validation";
+import { cn } from "./cn";
+import { FOCUS_CLASS } from "./focus";
+import { HoverWord } from "./hover-word";
+
+/**
+ * Status as a symbol, with its word on hover, focus or tap (principle 7): a
+ * green check circle, a yellow clock, a grey dash, a red cross. Never a text
+ * pill.
+ *
+ * Five statuses on four glyphs: `late` is the same yellow clock as `waiting`
+ * (R7Phones' Late is R9bHours' Waiting for approval), and the word is what
+ * tells them apart. The word defaults to the status's own; a screen passes
+ * its better one ("Here", "Approved", "Missed", "Not approved") and may add a
+ * quieter line under it (who and when).
+ *
+ * It is a button so the word is reachable by keyboard and by touch, and so a
+ * screen reader reads the word, not a colour.
+ */
+const STATUS_GLYPHS: Readonly<Record<StatusSymbolName, string>> = {
+  done: "M8 12.4l2.8 2.8L16 9.6",
+  waiting: "M12 7.5V12l3 2",
+  late: "M12 7.5V12l3 2",
+  excused: "M8 12h8",
+  absent: "M9 9l6 6M15 9l-6 6",
+};
+
+const STATUS_COLOR_CLASSES: Readonly<Record<StatusSymbolName, string>> = {
+  done: "fr:text-ok",
+  waiting: "fr:text-warn",
+  late: "fr:text-warn",
+  excused: "fr:text-text-faint",
+  absent: "fr:text-bad",
+};
+
+export function StatusSymbol({
+  status,
+  word,
+  detail,
+  className,
+}: {
+  status: StatusSymbolName;
+  /** The screen's own word for it, in place of the status's default. */
+  word?: string;
+  /** A second, quieter line: "Luke Anders · Monday, November 2". */
+  detail?: string;
+  className?: string;
+}) {
+  const shown = word ?? STATUS_WORDS[status];
+  return (
+    <HoverWord word={shown} detail={detail}>
+      <button
+        type="button"
+        aria-label={detail ? `${shown}. ${detail}` : shown}
+        data-status={status}
+        className={cn(
+          "fr:grid fr:size-status-button fr:shrink-0 fr:cursor-default fr:place-items-center fr:rounded-full fr:border-0 fr:bg-transparent fr:p-0",
+          STATUS_COLOR_CLASSES[status],
+          FOCUS_CLASS,
+          className,
+        )}
+      >
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className="fr:size-icon"
+        >
+          <circle cx="12" cy="12" r="9" />
+          <path d={STATUS_GLYPHS[status]} />
+        </svg>
+      </button>
+    </HoverWord>
+  );
+}

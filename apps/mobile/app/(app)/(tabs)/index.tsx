@@ -79,7 +79,7 @@ import { chapterSettingsAccess } from "@/lib/more/chapter-settings";
 import { useRefetchAll } from "@/components/pull-to-refresh";
 import { PushReminder } from "@/components/notifications/push-reminder";
 import { ScreenShell, StickyHeader } from "@/components/screen-shell";
-import { selectFromChapterLevel } from "@/components/chat/notification-level-control";
+import { selectLevelSource } from "@/components/chat/notification-level-control";
 import {
   NotificationsButton,
   SearchButton,
@@ -162,6 +162,7 @@ import { usePrefetchUnreadChannels } from "@/lib/chat/prefetch-channel";
 import { useServesChapterFeatures } from "@/lib/tenant-kind";
 import { UnreadJumpPill } from "@/components/chat/unread-jump-pill";
 import { useUnreadJump } from "@/lib/chat/use-unread-jump";
+import { channelSettingsRoute } from "@/lib/chat/channel-settings-route";
 import {
   ScreenScrollWatchProvider,
   useTabBarClearance,
@@ -375,10 +376,7 @@ export default function ChatHomeScreen() {
       case "edit":
         // A channel's settings are a screen of their own (#6031), as web's
         // channel page is.
-        router.push({
-          pathname: "/channel-settings",
-          params: { channelId: target.channelId },
-        });
+        router.push(channelSettingsRoute(target.channelId));
         return;
       case "arrange":
         router.push("/arrange-channels");
@@ -827,7 +825,7 @@ export default function ChatHomeScreen() {
               trigger: focusReturnOf(event) ?? trigger ?? null,
               pinned,
               level: levelFor(channel.id),
-              fromChapterLevel: selectFromChapterLevel(
+              levelSource: selectLevelSource(
                 notificationPrefsQuery.data,
                 channel.id,
               ),

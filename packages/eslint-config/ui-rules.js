@@ -248,7 +248,7 @@ const FENCE = "(spec/ui/cutover.md § The fence)";
 // an SVG reference, `url(#fade)`.
 const RAW_COLOUR =
   "/(^|[\\s:(,])(?<!url\\()#([0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})($|[\\s;,)\\]])|\\b(rgba?|hsla?|oklch|oklab|lab|lch)\\(/";
-const RAW_COLOUR_MESSAGE = `The new tree uses its colour tokens only ${FENCE}: a raw colour here is a token nobody named. Use a colour from frapp/frapp.css on web or the new tree's theme on the phone, or add the token there if the board needs one.`;
+const RAW_COLOUR_MESSAGE = `The new tree uses its colour tokens only ${FENCE}: a raw colour here is a token nobody named. Use a colour token (a class on web, the theme on the phone), or add the token to packages/theme/src/tokens.ts if the board needs one.`;
 const rawColour = [
   {
     selector: `Literal[value=${RAW_COLOUR}]:not(JSXAttribute[name.name=/^(href|to)$/] > Literal)`,
@@ -339,7 +339,7 @@ const NAMED_COLOUR =
 // modifier (`fr:bg-pane/[0.37]`, `fr:bg-pane/(--x)`).
 const TAILWIND_ARBITRARY =
   "/-\\[[^\\]]*\\](?!:)|-\\(--[\\w-]+\\)(?!:)|(^|\\s)fr:(\\S+:)?\\[[\\w-]+:[^\\]]*\\](?!:)|(^|\\s)fr:\\S*\\/(\\[[^\\]]*\\]|\\(--[\\w-]+\\))/";
-const TAILWIND_ARBITRARY_MESSAGE = `No arbitrary Tailwind value in the new tree ${FENCE}: it is a size or colour nobody named. Use a token from frapp/frapp.css, or add one there if the board needs it.`;
+const TAILWIND_ARBITRARY_MESSAGE = `No arbitrary Tailwind value in the new tree ${FENCE}: it is a size or colour nobody named. Use a token's class, or add the token to packages/theme/src/tokens.ts if the board needs it.`;
 
 // A number after `/` on a named value: `fr:bg-pane/50`, `fr:text-text/70`.
 // It is an alpha nobody named (or, on a type size, a line height: the type
@@ -348,7 +348,7 @@ const TAILWIND_ARBITRARY_MESSAGE = `No arbitrary Tailwind value in the new tree 
 // whose own name ends in a digit.
 const TAILWIND_MODIFIER =
   "/(^|\\s)fr:\\S*[a-z]\\/\\d|(^|\\s)fr:(\\S+:)?(bg|text|border|outline|ring|ring-offset|divide|decoration|accent|caret|fill|stroke|shadow|inset-shadow|inset-ring|drop-shadow|text-shadow|from|via|to|placeholder)-[a-z]\\S*\\/\\d/";
-const TAILWIND_MODIFIER_MESSAGE = `No number after "/" on a colour or type class in the new tree ${FENCE}: it is an alpha (or a line height) nobody named. Add the colour to frapp/frapp.css at the strength the board draws.`;
+const TAILWIND_MODIFIER_MESSAGE = `No number after "/" on a colour or type class in the new tree ${FENCE}: it is an alpha (or a line height) nobody named. Add the colour to packages/theme/src/tokens.ts at the strength the board draws.`;
 
 // Tailwind takes any bare number for these, whatever the theme defines, so a
 // number here skips the token scale: `fr:duration-150`, `fr:delay-75`,
@@ -356,7 +356,7 @@ const TAILWIND_MODIFIER_MESSAGE = `No number after "/" on a colour or type class
 // `fr:opacity-disabled`) is the token.
 const TAILWIND_BARE_NUMBER =
   "/(^|\\s)fr:(\\S+:)?!?-?(duration|delay|z|(backdrop-)?opacity)-\\d/";
-const TAILWIND_BARE_NUMBER_MESSAGE = `No bare number for a duration, a delay, a layer or an opacity in the new tree ${FENCE}: use the named step from frapp/frapp.css (fr:duration-micro, fr:z-float, fr:opacity-disabled), or add one there if the board needs it.`;
+const TAILWIND_BARE_NUMBER_MESSAGE = `No bare number for a duration, a delay, a layer or an opacity in the new tree ${FENCE}: use the named step (fr:duration-micro, fr:z-float, fr:opacity-disabled), or add one to packages/theme/src/tokens.ts if the board needs it.`;
 
 const classPattern = (pattern, message) => [
   { selector: `Literal[value=${pattern}]`, message },
@@ -366,7 +366,7 @@ const classPattern = (pattern, message) => [
 // A `style` object is for a value the code works out: a measured height, a
 // position that follows a pointer. A string or number written into one is a
 // size or colour nobody named, or a keyword a class already says.
-const STYLE_VALUE_MESSAGE = `In the new tree a style object carries only values the code works out, such as a measured height ${FENCE}. A value written here is a size or colour nobody named: use a class from frapp/frapp.css.`;
+const STYLE_VALUE_MESSAGE = `In the new tree a style object carries only values the code works out, such as a measured height ${FENCE}. A value written here is a size or colour nobody named: use a token's class.`;
 const STYLE_VALUE_LEGAL =
   "/^(0|currentColor|transparent|var\\(--fr-[\\w-]+\\))$/";
 const styleValue = [
@@ -385,7 +385,7 @@ const styleValue = [
 const SVG_PAINT = "/^(fill|stroke|stopColor|floodColor|lightingColor)$/";
 const SVG_PAINT_LEGAL =
   "/^(currentColor|none|transparent|inherit|url\\(#[\\w-]+\\)|var\\(--fr-[\\w-]+\\))$/";
-const SVG_PAINT_MESSAGE = `No raw paint on an SVG in the new tree ${FENCE}. Use currentColor and set the colour with a text class from frapp/frapp.css, or none.`;
+const SVG_PAINT_MESSAGE = `No raw paint on an SVG in the new tree ${FENCE}. Use currentColor and set the colour with a text colour token's class, or none.`;
 const svgPaint = [
   {
     selector: `JSXAttribute[name.name=${SVG_PAINT}] > Literal:not([value=${SVG_PAINT_LEGAL}])`,
@@ -498,17 +498,71 @@ export const newTreeClassSelectors = [
   },
 ];
 
+// Glass is for chrome only (the sidebar, a bar, a header, the tab bar), and
+// one primitive draws it: `apps/web/frapp/ui/glass.tsx`. A `chrome-glass`
+// token named anywhere else, as a class (`fr:bg-chrome-glass`,
+// `fr:backdrop-blur-chrome-glass`) or as a variable read
+// (`var(--fr-color-chrome-glass)`), is a second recipe waiting to drift, or
+// glass on something that is read (Paul, 2026-11-28 and 2026-12-01, #6445).
+const GLASS_TOKEN = "/chrome-glass/";
+const GLASS_ONLY_MESSAGE = `Only the Glass primitive draws glass in the new tree ${FENCE}: wrap chrome (a sidebar, a bar, a header) in <Glass> from frapp/ui/glass.tsx. A menu, a popover, a dialog and anything that is read are solid.`;
+
+/**
+ * The new tree's web rules, by name, so the one file a rule is about can be
+ * excused from that rule alone (`newTreeWebSyntaxExcept`).
+ */
+const newTreeWebRules = {
+  tokens: [
+    ...rawColour,
+    ...classPattern(TAILWIND_ARBITRARY, TAILWIND_ARBITRARY_MESSAGE),
+    ...classPattern(TAILWIND_MODIFIER, TAILWIND_MODIFIER_MESSAGE),
+    ...classPattern(TAILWIND_BARE_NUMBER, TAILWIND_BARE_NUMBER_MESSAGE),
+    ...styleValue,
+    ...svgPaint,
+    ...namedColour,
+    ...classSource,
+  ],
+  glassOnly: classPattern(GLASS_TOKEN, GLASS_ONLY_MESSAGE),
+  // The new tree's one action menu (rulebook § 9). The current app's rule of
+  // the same name points at its own RowMenu, which the fence forbids here,
+  // so the new tree's config drops that one and takes this in its place.
+  moreMenu: [
+    {
+      selector: webUiRules.moreMenu[0].selector,
+      message:
+        "One action menu (rulebook § 9). In the new tree a row's or a header's ⋯ is MoreMenu from @/frapp/ui/menu, and right click is ContextMenu from the same file with the same entries, so both always show the same list.",
+    },
+  ],
+};
+
+/**
+ * The new tree's web rules minus the named ones (`"tokens"`, `"glassOnly"`,
+ * `"moreMenu"`).
+ * A config object for one file replaces the rule's whole option list, so it
+ * spreads this after the app's own UI rules, as the new tree's object does.
+ *
+ * @param {(keyof typeof newTreeWebRules)[]} except
+ */
+export function newTreeWebSyntaxExcept(except) {
+  return Object.entries(newTreeWebRules)
+    .filter(([name]) => !except.includes(name))
+    .flatMap(([, entries]) => entries);
+}
+
 /** The new tree's web rules, added to the app's UI rules for `NEW_TREE_FILES`. */
-export const newTreeWebSyntax = [
-  ...rawColour,
-  ...classPattern(TAILWIND_ARBITRARY, TAILWIND_ARBITRARY_MESSAGE),
-  ...classPattern(TAILWIND_MODIFIER, TAILWIND_MODIFIER_MESSAGE),
-  ...classPattern(TAILWIND_BARE_NUMBER, TAILWIND_BARE_NUMBER_MESSAGE),
-  ...styleValue,
-  ...svgPaint,
-  ...namedColour,
-  ...classSource,
-];
+export const newTreeWebSyntax = newTreeWebSyntaxExcept([]);
+
+/**
+ * The Glass primitive: the one file in the web app's new tree that may name
+ * the `chrome-glass` tokens. Relative to `apps/web`.
+ */
+export const GLASS_PRIMITIVE_FILES = ["frapp/ui/glass.tsx"];
+
+/**
+ * The home of the new tree's one action menu, in `apps/web`: the only file
+ * that may draw a ⋯ (`moreMenu`).
+ */
+export const MENU_HOME_FILES = ["frapp/ui/menu.tsx"];
 
 // ---- Phone --------------------------------------------------------------
 
@@ -518,7 +572,7 @@ export const newTreeWebSyntax = [
 // `zIndex`, `aspectRatio` and border widths are not on the list.
 const PHONE_SIZE_KEYS =
   "/^(borderRadius|border(Top|Bottom|Start|End)(Left|Right|Start|End)Radius|(margin|padding)(Top|Bottom|Left|Right|Horizontal|Vertical|Start|End|Block|Inline|BlockStart|BlockEnd|InlineStart|InlineEnd)?|gap|rowGap|columnGap|width|height|minWidth|minHeight|maxWidth|maxHeight|top|right|bottom|left|start|end|inset|inset(Block|Inline)(Start|End)?|fontSize|lineHeight|letterSpacing)$/";
-const PHONE_SIZE_MESSAGE = `The new tree uses its size tokens only ${FENCE}: a number written for a radius, a space, a size, a position or a type size is a value nobody named. Read it from the new tree's theme, or add the token there if the board needs it.`;
+const PHONE_SIZE_MESSAGE = `The new tree uses its size tokens only ${FENCE}: a number written for a radius, a space, a size, a position or a type size is a value nobody named. Read it from the new tree's theme, or add the token to packages/theme/src/tokens.ts if the board needs it.`;
 
 // A colour is read from the theme (`color.pane`, `accent.text`), so any
 // string under a colour key is one written raw: "white", "transparent", or a

@@ -21,6 +21,7 @@ import { assertSafeStoragePath } from '#domain/utils/storage-path';
 import {
   buildChapterPalette,
   chapterPaletteColumns,
+  disclosedContrastChecks,
   logChapterPaletteWarnings,
   type FailedContrastCheck,
 } from './chapter-palette';
@@ -550,8 +551,9 @@ export class ChapterService {
   ): Promise<{
     chapter: Chapter;
     /**
-     * Signet §8 text-contrast checks that came back below AA for this save's
-     * generated accent, or empty. Empty in effectively every real case — the
+     * Accent-engine §8 text-contrast checks that came back below AA for this
+     * save's generated accent, or empty, named as `disclosedContrastChecks`
+     * names them. Empty in effectively every real case — the
      * generator's text roles are contrast-correct by construction for the
      * whole directory-seed corpus and every hue this repo has sampled — but an
      * officer can enter arbitrary hex, and the guarantee is by construction,
@@ -617,8 +619,8 @@ export class ChapterService {
     // started reading the generated scale: mobile would paint the wizard's
     // original colour forever, with no in-product way to change it.
     //
-    // `buildChapterPalette` never throws and always yields at least the Signet
-    // map, so this cannot turn a legitimate accent save into a failed request.
+    // `buildChapterPalette` never throws and always yields the accent map, so
+    // this cannot turn a legitimate accent save into a failed request.
     const build = buildChapterPalette({ accent: colors.accent });
     logChapterPaletteWarnings(
       this.logger,
@@ -666,7 +668,7 @@ export class ChapterService {
         : undefined,
     );
 
-    return { chapter, failedContrastChecks: build.failedContrastChecks };
+    return { chapter, failedContrastChecks: disclosedContrastChecks(build) };
   }
 
   /**

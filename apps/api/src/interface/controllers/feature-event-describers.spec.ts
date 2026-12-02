@@ -130,6 +130,28 @@ const CASES: Record<string, Partial<Record<FeatureEventName, Case[]>>> = {
       ],
     ],
   },
+  'AttendanceController.setMark': {
+    'attendance-mark-set': [
+      ['a Late', { body: { status: 'LATE' } }, { status: 'LATE' }],
+      ['a clear', { body: { status: null } }, { status: 'CLEARED' }],
+    ],
+  },
+  'AttendanceController.markAllHere': {
+    'attendance-marked-all-here': [
+      [
+        'three marked of the ten sent',
+        {
+          body: { user_ids: Array(10).fill('a') },
+          result: {
+            marked: ['a', 'b', 'c'],
+            already_marked: 6,
+            not_invited: 1,
+          },
+        },
+        { count: 3 },
+      ],
+    ],
+  },
   'AttendanceController.rollCallCheckIn': {
     'attendance-roll-call': [['a tick', {}, { ticked: true }]],
   },
@@ -568,6 +590,12 @@ const CASES: Record<string, Partial<Record<FeatureEventName, Case[]>>> = {
         { upload_count: 2, chat_count: 1 },
       ],
       ['no body', {}, { upload_count: 0, chat_count: 0 }],
+    ],
+  },
+  'PhotoAlbumController.setChannelAlbum': {
+    'channel-album-set': [
+      ['on', { body: { following: true } }, { following: true }],
+      ['off', { body: { following: false } }, { following: false }],
     ],
   },
   'PointsController.adjust': {

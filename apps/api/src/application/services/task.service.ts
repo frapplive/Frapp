@@ -29,6 +29,7 @@ import type {
 } from '#domain/entities/task.entity';
 import { TaskStatus } from '#domain/entities/task.entity';
 import { taskDueInstant } from '#domain/utils/member-nudge';
+import { mayReadTask, taskDisplayStatus } from '#domain/utils/task-read';
 import {
   normalizeProofLink,
   proofLinkOpens,
@@ -148,11 +149,7 @@ function displayStatusOf(
   task: Pick<Task, 'status' | 'due_date' | 'due_at'>,
   now: Date,
 ): TaskStatus {
-  return (task.status === TaskStatus.TODO ||
-    task.status === TaskStatus.IN_PROGRESS) &&
-    isPastDue(task, now)
-    ? TaskStatus.OVERDUE
-    : task.status;
+  return taskDisplayStatus(task, now);
 }
 
 /**
@@ -963,6 +960,54 @@ export class TaskService {
   }
 
   /**
+   * The groups `tasks` belong to, each with its progress and every copy's
+   * state under its display status, confirmed copies included: what a row
+   * for the whole group is built from (`activityTaskGroup`). One read of the
+   * groups and one of their copies, whatever `tasks` holds.
+   */
+  async groupsWithCopies(
+    chapterId: string,
+    tasks: Task[],
+    now: Date = new Date(),
+  ): Promise<{
+    summaries: Map<string, TaskGroupSummary>;
+    copies: Map<string, TaskGroupCopyView[]>;
+  }> {
+    const { summaries, copies } = await this.readGroups(chapterId, tasks);
+    const byGroup = new Map<string, TaskGroupCopyView[]>();
+    for (const state of copies) {
+      if (!state.group_id) continue;
+      const list = byGroup.get(state.group_id) ?? [];
+      list.push({
+        ...state,
+        status: displayStatusOf(state, now),
+        stored_status: state.status,
+      });
+      byGroup.set(state.group_id, list);
+    }
+    return { summaries, copies: byGroup };
+  }
+
+  /**
+   * How many proof photos each of `taskIds` holds, by task id; a task with
+   * none is absent. For a list that says "1 photo" on a completion without
+   * reading the photos themselves.
+   */
+  async proofPhotoCounts(
+    chapterId: string,
+    taskIds: string[],
+  ): Promise<Map<string, number>> {
+    const counts = new Map<string, number>();
+    if (taskIds.length === 0) return counts;
+    const photos = await this.taskRepo.findPhotos(chapterId, taskIds);
+    for (const photo of photos) {
+      if (photo.kind !== 'proof') continue;
+      counts.set(photo.task_id, (counts.get(photo.task_id) ?? 0) + 1);
+    }
+    return counts;
+  }
+
+  /**
    * {@link groupSummaries}, with the copies it counted, for a caller that
    * also names a group's people (`doneMarks`, #6051).
    */
@@ -1234,10 +1279,9 @@ export class TaskService {
     userId: string,
     isAdmin: boolean,
   ): Promise<boolean> {
-    if (isAdmin || task.assignee_id === userId) return true;
-    if (!task.followed_by) return false;
-    const follows = await this.audiences.followEntriesOf(chapterId, userId);
-    return follows.includes(task.followed_by);
+    return mayReadTask(task, userId, isAdmin, () =>
+      this.audiences.followEntriesOf(chapterId, userId),
+    );
   }
 
   /** The follower entries a member is in now (#5473). */

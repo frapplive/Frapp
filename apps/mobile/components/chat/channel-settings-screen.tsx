@@ -7,6 +7,7 @@ import {
   errorCopy,
   useCategories,
   useChannelAccessOptions,
+  useChannelAlbumRow,
   useChannels,
   useDeleteChannel,
   useMemberDisplayNames,
@@ -31,6 +32,7 @@ import {
   CHANNEL_DEFAULT_LEVEL_LABELS,
   CHANNEL_SETTINGS_COPY as copy,
   channelAccessFootnote,
+  channelAlbumLine,
   matchCategoryLabel,
   pinnedMessagesValue,
   sameChannelAccessList,
@@ -83,9 +85,10 @@ import { typeRole, useFrappTheme } from "@/lib/theme";
 const NONE = null;
 
 /**
- * One channel's settings, on the phone (#6031): a pushed screen from a
- * channel row's Edit channel, in the shape and the words of web's
- * `/settings?tab=chat&channel=<id>` (`CHANNEL_SETTINGS_COPY`), after
+ * One channel's settings, on the phone (#6031): a pushed screen, opened
+ * through `channelSettingsRoute` (which lists its doors), in the shape and
+ * the words of web's `/settings?tab=chat&channel=<id>`
+ * (`CHANNEL_SETTINGS_COPY`), after
  * Discord's channel settings (Paul, 2026-11-20): the name and description on
  * top, then Access, Defaults and Moderation, then Delete channel, red and
  * alone. It replaced the Edit channel sheet, which held only half of these
@@ -102,8 +105,14 @@ const NONE = null;
  * follow-up). Pinned messages opens the thread's own Pinned list.
  */
 export default function ChannelSettingsScreen() {
-  const params = useLocalSearchParams<{ channelId?: string | string[] }>();
+  const params = useLocalSearchParams<{
+    channelId?: string | string[];
+    focus?: string | string[];
+  }>();
   const channelId = firstParam(params.channelId);
+  // Add a description at the channel's start opens on that field, as web's
+  // does (`channelSettingsRoute`).
+  const focusDescription = firstParam(params.focus) === "description";
   // The permission read decides, so "still loading" and "failed" are never
   // read as "your role can't" (as `invite.tsx` waits for it).
   const permissionsQuery = useMyPermissions();
@@ -205,6 +214,7 @@ export default function ChannelSettingsScreen() {
       key={channel.id}
       channel={channel}
       categories={categories}
+      focusDescription={focusDescription}
     />
   );
 }
@@ -212,9 +222,12 @@ export default function ChannelSettingsScreen() {
 function ChannelSettings({
   channel,
   categories,
+  focusDescription,
 }: {
   channel: ChannelSummary;
   categories: ReturnType<typeof selectCategories>;
+  /** Open with the description field focused (Add a description). */
+  focusDescription: boolean;
 }) {
   const router = useRouter();
   const { tokens } = useFrappTheme();
@@ -229,6 +242,7 @@ function ChannelSettings({
     [accessOptionsQuery.data],
   );
   const pins = usePinnedMessages(channel.id);
+  const albumRow = useChannelAlbumRow(channel.id, channel.who_can_see);
   const { nameFor } = useMemberDisplayNames();
 
   const category = categories.find((c) => c.id === channel.category_id) ?? null;
@@ -424,6 +438,7 @@ function ChannelSettings({
               maxLength={500}
               multiline
               onChangeText={setDescription}
+              autoFocus={focusDescription}
               onFocus={() => setFocused("description")}
               onBlur={() => setFocused(null)}
               placeholder="What it's for"
@@ -576,6 +591,37 @@ function ChannelSettings({
             }
           />
         </ListSection>
+
+        {albumRow.shown ? (
+          <>
+            <SectionHeader>{copy.photos}</SectionHeader>
+            <ListSection>
+              <ListRow
+                label={copy.keepPhotoAlbum}
+                description={channelAlbumLine({
+                  following: albumRow.following,
+                  open: albumRow.open,
+                  albumTitle: albumRow.album?.title ?? null,
+                })}
+                trailing={
+                  <Toggle
+                    value={albumRow.following}
+                    disabled={albumRow.busy}
+                    accessibilityLabel={copy.keepPhotoAlbum}
+                    onValueChange={(next) => {
+                      setFailure(null);
+                      void albumRow.set(next).then((error) => {
+                        if (error) {
+                          setFailure(errorCopy(error, copy.photoAlbumFailed));
+                        }
+                      });
+                    }}
+                  />
+                }
+              />
+            </ListSection>
+          </>
+        ) : null}
 
         <SectionHeader>{copy.moderation}</SectionHeader>
         <ListSection>

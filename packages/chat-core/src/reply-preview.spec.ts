@@ -12,6 +12,17 @@ function preview(overrides: MessagePreviewSource = {}): MessagePreviewSource {
  * web cannot drift.
  */
 describe("replyPreviewText", () => {
+  it("reads a task mention as 'a task', never its title or address (#6485)", () => {
+    expect(
+      replyPreviewText(
+        preview({
+          content:
+            "do https://app.frapp.live/activity?task=0b8c7a52-1f0e-4c4a-9d55-1d2b3c4d5e6f today",
+        }),
+      ),
+    ).toBe("do a task today");
+  });
+
   it("uses the message body when there is one", () => {
     expect(replyPreviewText(preview({ content: "hey there" }))).toBe(
       "hey there",
@@ -162,6 +173,27 @@ describe("replyPreviewText", () => {
   it("falls back to a generic label for a kind the map does not name", () => {
     expect(replyPreviewText(preview({ content: "", kind: "imported" }))).toBe(
       "Message",
+    );
+  });
+});
+
+describe("replyPreviewText and titles (#6415)", () => {
+  it("shows a title's words without its #s", () => {
+    expect(replyPreviewText({ content: "# Rush week\nSee you there" })).toBe(
+      "Rush week See you there",
+    );
+    expect(replyPreviewText({ content: "### Agenda #" })).toBe("Agenda");
+  });
+
+  it("keeps a # that isn't a title's", () => {
+    expect(replyPreviewText({ content: "see #general, item #1" })).toBe(
+      "see #general, item #1",
+    );
+    expect(replyPreviewText({ content: "\\# not a title" })).toBe(
+      "# not a title",
+    );
+    expect(replyPreviewText({ content: "```\n# a comment\n```" })).toMatch(
+      /^# a comment/,
     );
   });
 });

@@ -906,7 +906,7 @@ function activityEventRow(
 }
 
 /** A task as an Activity row, with names from `names` (empty when unknown). */
-function activityTaskRow(
+export function activityTaskRow(
   task: TaskView,
   names: Map<string, string>,
 ): ActivityTask {
@@ -938,7 +938,7 @@ function activityTaskRow(
  * A task for everyone as one row (#5492), from its copies: which one opens
  * it, what they share, whether any is overdue, and who to show.
  */
-function activityTaskGroup(
+export function activityTaskGroup(
   item: Extract<AssignedTaskItem, { kind: 'group' }>,
   userId: string,
 ): ActivityTaskGroup {
@@ -2688,7 +2688,7 @@ export class ActivityService {
    *   marked present: check-in refuses them (`toEventRows`), so the event is
    *   never theirs to do.
    * - A required event from before the member joined does not hold them, as
-   *   the standing has it (`ActivityStandingService.readRequiredEvents`).
+   *   the standing has it (`readRequiredEvents` in `required-events.ts`).
    */
   private async readWeekEvents(
     userId: string,

@@ -49,12 +49,25 @@ describe("updateMenuItem", () => {
 });
 
 describe("updatesSupported", () => {
-  const release = { isPackaged: true, hasUpdateConfig: true };
+  const release = { isPackaged: true, hasUpdateConfig: true, isAppImage: false };
 
-  it("is the released Mac and Windows apps only", () => {
+  it("is the released Mac and Windows apps, and the Linux app as an AppImage", () => {
     expect(updatesSupported({ ...release, platform: "darwin" })).toBe(true);
     expect(updatesSupported({ ...release, platform: "win32" })).toBe(true);
+    // The unpacked folder, or any other Linux package, has no one file to replace.
     expect(updatesSupported({ ...release, platform: "linux" })).toBe(false);
+    expect(
+      updatesSupported({ ...release, platform: "linux", isAppImage: true }),
+    ).toBe(true);
+    expect(
+      updatesSupported({
+        ...release,
+        platform: "linux",
+        isAppImage: true,
+        hasUpdateConfig: false,
+      }),
+    ).toBe(false);
+    expect(updatesSupported({ ...release, platform: "freebsd" })).toBe(false);
     expect(
       updatesSupported({ ...release, isPackaged: false, platform: "darwin" }),
     ).toBe(false);

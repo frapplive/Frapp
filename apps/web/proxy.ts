@@ -39,8 +39,11 @@ export const PROTECTED_ROUTE_PREFIXES = [
   "/welcome",
   "/start-council",
   // The new Frapp's pages (#6443, `frapp/preview.js`), for a direct visit;
-  // its real URLs are gated by their own entries above.
+  // its real URLs are gated by their own entries above, and a page today's
+  // app has no route for by its entry below. `tests/proxy.spec.ts` holds
+  // every `NEW_FRAPP_ROUTES` entry to being in this list.
   "/x",
+  "/gallery",
 ];
 
 function needsAuth(pathname: string) {
@@ -259,7 +262,7 @@ export const config = {
     "/dashboard/:path*",
     {
       source:
-        "/((?:activity|members|alumni|roles|events|tasks|service|documents|backwork|discord-import|geofences|study|chat|chat-admin|points|billing|reports|profile|preferences|settings|ask|meetings|messages|rush|photos|whats-new|chapters|affiliations|x)(?:/.*)?)",
+        "/((?:activity|members|alumni|roles|events|tasks|service|documents|backwork|discord-import|geofences|study|chat|chat-admin|points|billing|reports|profile|preferences|settings|ask|meetings|messages|rush|photos|whats-new|chapters|affiliations|x|gallery)(?:/.*)?)",
       missing: [{ type: "header", key: "next-router-prefetch" }],
     },
   ],

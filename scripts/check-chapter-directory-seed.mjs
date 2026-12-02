@@ -5,7 +5,7 @@
 // This exists because of issue #840: the seed shipped with 50 of its 100 color
 // values missing the leading `#`, and nothing noticed. It could not notice —
 // nothing loaded the file at all, and the accent engine degrades an unparseable
-// hex to the house seed silently (it never throws — see `deriveSignetPalette`),
+// hex to the house seed silently (it never throws — see `deriveChapterPalette`),
 // so even once loaded a bad value produces a plausible-looking wrong brand
 // color rather than an error.
 //

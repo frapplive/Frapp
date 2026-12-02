@@ -3,7 +3,11 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useMeeting } from "@repo/hooks";
 import { SignetTokens } from "@repo/theme/signet";
-import { AI_SUGGESTION_COPY, taskSeriesLine } from "@repo/validation";
+import {
+  AI_SUGGESTION_COPY,
+  remindedTimesLabel,
+  taskSeriesLine,
+} from "@repo/validation";
 import {
   SkeletonBlock,
   SkeletonRegion,
@@ -136,6 +140,23 @@ export function TaskRepeatFact({ row }: { row: TaskRowModel }) {
         <Text style={styles.factValue}>{line}</Text>
       </View>
     </View>
+  );
+}
+
+/**
+ * How many times the task was reminded from chat (#6485, `tasks.md`
+ * § Reminders from chat), one quiet line under the facts as web's task panel
+ * says it beside the status: "Reminded 3 times". Nothing at 0.
+ */
+export function TaskReminderFact({ count }: { count: number }) {
+  const { tokens } = useFrappTheme();
+  const styles = createTaskFactStyles(tokens);
+  const label = remindedTimesLabel(count);
+  if (!label) return null;
+  return (
+    <Text style={styles.factLabel} testID="task-reminded">
+      {label}
+    </Text>
   );
 }
 

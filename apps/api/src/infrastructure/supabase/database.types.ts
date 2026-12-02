@@ -18,6 +18,8 @@ import type {
   AskFeedbackRow,
   AskTraceRow,
   AskTraceStepRow,
+  AttendanceMark,
+  AttendanceMarkWrite,
   BackworkCourse,
   BackworkDepartment,
   BackworkProfessor,
@@ -160,6 +162,7 @@ import type {
   TaskExtensionRequest,
   TaskGroup,
   TaskPhoto,
+  TaskReminder,
   TaskSeries,
   TaskSubtask,
   TenantSlug,
@@ -382,6 +385,7 @@ export interface Database {
       task_extension_requests: TableDefinition<TaskExtensionRequest>;
       task_groups: TableDefinition<TaskGroup>;
       task_photos: TableDefinition<TaskPhoto>;
+      task_reminders: TableDefinition<TaskReminder>;
       task_series: TableDefinition<TaskSeries>;
       task_subtasks: TableDefinition<TaskSubtask>;
       tasks: TableDefinition<Task>;
@@ -1297,6 +1301,23 @@ export interface Database {
         }[];
       };
       /**
+       * `20261202135954` (#6449). "Mark all here": `set_event_attendance_mark`
+       * as PRESENT for each listed member who has no mark yet, in one
+       * transaction; the ids marked now.
+       */
+      mark_event_attendance_here: {
+        Args: {
+          p_event_id: string;
+          p_user_ids: string[];
+          p_chapter_id: string;
+          p_marked_by: string;
+          p_point_value: number;
+          p_event_name: string;
+          p_check_in_time: string | null;
+        };
+        Returns: string[];
+      };
+      /**
        * `20261112165050` (#720) — retrieval candidates for one chapter, for a
        * member of it only.
        */
@@ -1356,10 +1377,16 @@ export interface Database {
       };
       /**
        * `20261129223009` (#6263). Every album of the chapter with the photo
-       * count and cover the reader sees; service role only.
+       * count and cover the reader sees; service role only. `20261201193846`
+       * (#6438): an album linked to a channel shows only for a channel open
+       * to the whole chapter or one in `p_readable_channel_ids`.
        */
       photo_album_summaries: {
-        Args: { p_chapter_id: string; p_hidden_user_ids: string[] };
+        Args: {
+          p_chapter_id: string;
+          p_hidden_user_ids: string[];
+          p_readable_channel_ids?: string[];
+        };
         Returns: PhotoAlbumSummary[];
       };
       /** `20261116135639` (#5133) — one stake, locked on the staker then the market. */
@@ -1452,6 +1479,23 @@ export interface Database {
           p_term: string | null;
         };
         Returns: Json;
+      };
+      /**
+       * `20261201185031` (#6485). Records one chat reminder about a task, or
+       * answers false when it isn't counted: the sender reminded about it
+       * within the window already, or this message already counted.
+       */
+      record_task_reminder: {
+        Args: {
+          p_chapter_id: string;
+          p_task_id: string;
+          p_group_id: string | null;
+          p_sender_id: string;
+          p_assignee_id: string;
+          p_message_id: string;
+          p_window_seconds: number;
+        };
+        Returns: boolean;
       };
       /**
        * `20261119181810` (#5471). Undoes a minutes reminder the API could not
@@ -1745,6 +1789,23 @@ export interface Database {
         }[];
       };
       /**
+       * `20261201193755` (#6438). Turns a channel's "Keep a photo album" on
+       * (reusing or making its album, then adding the channel's photos once)
+       * or off; returns the album's id, or null turning off a channel with
+       * none. Raises 42501 for a channel not open to the whole chapter.
+       * Service role only.
+       */
+      set_channel_photo_album: {
+        Args: {
+          p_chapter_id: string;
+          p_channel_id: string;
+          p_follow: boolean;
+          p_title: string;
+          p_user_id: string;
+        };
+        Returns: string | null;
+      };
+      /**
        * `20261111233000` (#3722). Sets a category's who-can-see and
        * who-can-post lists, and the same lists on every channel in it that
        * matched the category before, in one transaction. Returns the ids of
@@ -1803,6 +1864,27 @@ export interface Database {
           p_link_id: string | null;
         };
         Returns: Json;
+      };
+      /**
+       * `20261202135954` (#6449) — `returns jsonb`: `AttendanceMarkWrite`.
+       * Sets or clears (`p_status` null) one organizer's mark with the points
+       * and the excuse it implies, in one transaction.
+       */
+      set_event_attendance_mark: {
+        Args: {
+          p_event_id: string;
+          p_user_id: string;
+          p_chapter_id: string;
+          p_status: AttendanceMark | null;
+          p_marked_by: string;
+          p_point_value: number;
+          p_event_name: string;
+          p_check_in_time: string | null;
+          p_only_unmarked: boolean;
+          p_absent_when_cleared: boolean;
+          p_keep_others_absent: boolean;
+        };
+        Returns: AttendanceMarkWrite;
       };
       /**
        * `20261113184311` (#4830). Writes a member's `role_ids` only if the row
@@ -1973,12 +2055,17 @@ export interface Database {
        * (every album's with `p_album_id` null): uploads, and pulled photos
        * whose message stands in a channel still open to the whole chapter;
        * none by an author in `p_hidden_user_ids`. Service role only.
+       * `20261201193846` (#6438): an album linked to a channel shows only for
+       * a channel open to the whole chapter or one in
+       * `p_readable_channel_ids`, and a photo from a channel that isn't open
+       * only in that channel's own album.
        */
       visible_photo_album_photos: {
         Args: {
           p_chapter_id: string;
           p_album_id: string | null;
           p_hidden_user_ids: string[];
+          p_readable_channel_ids?: string[];
         };
         Returns: VisibleAlbumPhoto[];
       };

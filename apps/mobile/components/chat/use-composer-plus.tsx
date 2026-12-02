@@ -31,6 +31,7 @@ import {
   type DispatchResult,
 } from "@repo/chat-core/dispatch";
 import { ComposerPlusSheet } from "@/components/chat/composer-plus-sheet";
+import { toggleTitleLine } from "@/lib/chat/title-line";
 import { NewPollSheet } from "@/components/chat/new-poll-sheet";
 import { NewFindTimeSheet } from "@/components/chat/new-find-time-sheet";
 import { GifPickerSheet } from "@/components/chat/gif-picker-sheet";
@@ -132,6 +133,7 @@ export function useComposerPlus({
   replying,
   offline,
   onPhoto,
+  draft,
 }: {
   channelId: string | null | undefined;
   channel: Pick<
@@ -149,6 +151,11 @@ export function useComposerPlus({
   offline: boolean;
   /** Opens the photo library. */
   onPhoto: () => void;
+  /**
+   * The composer's text, which the Title row makes a title (#6415,
+   * `toggleTitleLine`); left out, the row is too.
+   */
+  draft?: { value: string; onChangeText: (next: string) => void };
 }): { openPlus: () => void; sheets: ReactNode } {
   const permissionsQuery = useMyPermissions();
   const chapterQuery = useCurrentChapter();
@@ -390,6 +397,11 @@ export function useComposerPlus({
         onGif={gifs.available ? openGif : undefined}
         gifDisabledReason={
           offline ? "Reconnect first" : replying ? "Not while replying" : null
+        }
+        onTitle={
+          draft
+            ? () => draft.onChangeText(toggleTitleLine(draft.value))
+            : undefined
         }
         onOpenForm={openForm}
       />

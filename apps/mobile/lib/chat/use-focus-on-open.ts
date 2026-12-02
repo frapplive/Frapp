@@ -54,7 +54,8 @@ export function useFocusOnOpen({
     const id = focusMessageId;
     latest.current.jump(id, {
       onMiss: (reason) => {
-        if (reason === "error") {
+        // Neither a failed read nor a deleted message changes on a retry.
+        if (reason === "error" || reason === "deleted") {
           latest.current.onMiss(reason);
           return;
         }

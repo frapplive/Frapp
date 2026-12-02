@@ -26,8 +26,13 @@ Stage 5.
 2. **The principles and rulings:** [`ui-development`](../ui-development/SKILL.md), its
    [`principles.md`](../ui-development/principles.md) and [`rulebook.md`](../ui-development/rulebook.md),
    and the self-review in [`review-checklist.md`](../ui-development/review-checklist.md).
-3. **The new design system:** `spec/ui/design-system/` and the components in the new tree, once Stage 1
-   rewrites them. Until then the legacy design-system docs describe the legacy UI only.
+3. **The new design system:** the tokens
+   ([`tokens.md`](../../../spec/ui/design-system/tokens.md), values in `packages/theme/src/tokens.ts`)
+   and the components ([`frapp-ui.md`](../../../spec/ui/design-system/frapp-ui.md), code in
+   `apps/web/frapp/ui/` and `apps/mobile/frapp/ui/`, each landing with its Stage 1 brief, #6445 and
+   #6446). The code holds every value; the two pages hold
+   what each thing is for and its rules. `foundations.md` and `components.md` in the same folder are
+   the legacy design system's and bind legacy code only.
 4. **Behaviour:** [`spec/behavior/`](../../../spec/behavior/README.md) and the API. A board that needs
    behaviour the API doesn't have goes to the cutover's backend brief (B0) before anything is invented.
 5. **Your brief:** each sub-issue of the epic is one brief with its acceptance criteria as a checklist,
@@ -53,8 +58,8 @@ Paul's concept canvases are his private artifacts; nothing an agent needs is onl
 
 From Stage 1, legacy UI gets bug fixes only (Paul, 2026-11-30). A new UI idea, a polish pass or a
 redesign goes into the new tree, for the screen's family, not onto the legacy screen. Legacy specs
-(`spec/ui/design-system/`, `spec/ui/mobile/`, `spec/ui/web-dashboard/`) bind legacy code only, and are
-rewritten or deleted as the stages land.
+(`spec/ui/mobile/`, `spec/ui/web-dashboard/`, and the pages of `spec/ui/design-system/` under a legacy
+banner) bind legacy code only. Each says at its top what the sweep deletes and what it keeps.
 
 ## Stages, and how to tell what's done
 

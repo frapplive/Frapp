@@ -274,6 +274,7 @@ const sidebarState = {
     channel_id: string;
     level: string;
     from_chapter_level?: boolean;
+    set_on_channel?: boolean;
   }[],
   /** `users.id` → display name, as the roster read serves it. */
   memberNames: {} as Record<string, string>,
@@ -1600,10 +1601,10 @@ vi.mock("./channel-menu", () => ({
     displayLock,
     searchChannels,
     searchMembers,
-    notificationFromChapterLevel,
+    notificationLevelSource,
   }: {
     threads?: { unread: number };
-    notificationFromChapterLevel?: boolean;
+    notificationLevelSource?: string;
     displayLock?: { saving: boolean; onChange: (locked: boolean) => void };
     searchChannels: Array<{ id: string; label: string }>;
     searchMembers: Array<{ id: string; label: string }>;
@@ -1622,8 +1623,8 @@ vi.mock("./channel-menu", () => ({
       {threads ? (
         <span data-testid="menu-threads">{threads.unread}</span>
       ) : null}
-      <span data-testid="menu-from-chapter-level">
-        {String(Boolean(notificationFromChapterLevel))}
+      <span data-testid="menu-level-source">
+        {String(notificationLevelSource)}
       </span>
       {/* What the Pinned panel would read: the block list's cases assert on it. */}
       <span data-testid="menu-messages">
@@ -6558,27 +6559,33 @@ describe("ChatShell rail row menu (owner, 2026-11-06)", () => {
     );
   });
 
-  // #4124: a level Settings → Chat messages decided reaches both menus, so
-  // each can say "(your default)"; one the member set on the channel doesn't.
-  it("marks levels from the chapter-wide setting for the rail and the header", () => {
+  // Where each level came from reaches both menus, so each selects "Follow
+  // my setting" unless the member set the channel (2026-12-02).
+  it("tells the rail and the header where each level came from", () => {
     sidebarState.levels = [
       {
         channel_id: "chan-general",
         level: "mentions",
         from_chapter_level: true,
+        set_on_channel: false,
       },
-      { channel_id: "chan-random", level: "mentions" },
+      { channel_id: "chan-random", level: "mentions", set_on_channel: true },
+      // A server from before 2026-12-02 sends no `set_on_channel`.
+      { channel_id: "chan-old", level: "mentions" },
     ];
     try {
       render(<ChatShell initialChannelId="chan-general" />);
       expect(
-        railRowActions.value!.notificationFromChapterLevel!("chan-general"),
-      ).toBe(true);
+        railRowActions.value!.notificationLevelSource!("chan-general"),
+      ).toBe("chapter");
       expect(
-        railRowActions.value!.notificationFromChapterLevel!("chan-random"),
-      ).toBe(false);
-      expect(screen.getByTestId("menu-from-chapter-level").textContent).toBe(
-        "true",
+        railRowActions.value!.notificationLevelSource!("chan-random"),
+      ).toBe("channel");
+      expect(
+        railRowActions.value!.notificationLevelSource!("chan-old"),
+      ).toBeUndefined();
+      expect(screen.getByTestId("menu-level-source").textContent).toBe(
+        "chapter",
       );
     } finally {
       sidebarState.levels = [];

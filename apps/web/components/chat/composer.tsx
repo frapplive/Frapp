@@ -43,14 +43,20 @@ import { compactControlClassName } from "@/components/shared/table-controls";
 import {
   buildEditDoc,
   chatMentionExtension,
+  chatTaskMentionExtension,
   chatText,
   composerMentionPicks,
   chatTextKit,
   createKeymap,
   pasteAsLines,
+  toggleTitleLine,
   useMentionSourceRefs,
 } from "./chat-editor";
-import { useRequestChatUploadUrl, useUploadSignedUrl } from "@repo/hooks";
+import {
+  useRefreshTaskMentionsAfterSend,
+  useRequestChatUploadUrl,
+  useUploadSignedUrl,
+} from "@repo/hooks";
 import * as Sentry from "@sentry/nextjs";
 import type { OutboxAttachment } from "@repo/chat-core/adapters";
 import { describeChatPhoto } from "@/lib/chat/photo-preview";
@@ -98,6 +104,8 @@ import {
   getSlashCommand,
   paletteCommandArgs,
   parseSlashInput,
+  titleCommandLevel,
+  titleCommandText,
   type SlashCommand,
 } from "@repo/chat-core/integrations";
 import { MODULE_CATALOG } from "@repo/org-archetypes";
@@ -736,6 +744,13 @@ export function Composer({
   const mayAskRef = useRef(false);
   const spacedNamesRef = useRef(spacedNames);
   const askAccess: AskAccess = ask ? "yes" : askUnknown ? "unknown" : "no";
+  // Whether `+` opens the task search (#6485): only once the module read has
+  // settled and Tasks is on, the way the palette waits on the same gate.
+  const tasksOn = slashCommandsStatus === "ready" && isModuleEnabled("tasks");
+  const tasksOnRef = useRef(tasksOn);
+  useEffect(() => {
+    tasksOnRef.current = tasksOn;
+  }, [tasksOn]);
   useEffect(() => {
     askRef.current = ask !== null;
     mayAskRef.current = askAccess !== "no";
@@ -833,6 +848,10 @@ export function Composer({
       // keystroke events, never synchronously during render.
       // eslint-disable-next-line react-hooks/refs -- read in items(), on a keystroke
       chatMentionExtension(rosterRef, rolesRef, { askRef }),
+      // `+` searches tasks (#6485) while the chapter has Tasks on; read on
+      // each keystroke, since the module read can land after the editor.
+      // eslint-disable-next-line react-hooks/refs -- read in the matcher, on a keystroke
+      chatTaskMentionExtension(tasksOnRef),
       // Submit on Enter; Shift+Enter falls through to StarterKit's hard
       // break. Tiptap registers this shortcut while constructing the editor;
       // the handler reads `sendRef.current` only on Enter, not during render.
@@ -1133,6 +1152,7 @@ export function Composer({
     },
     [renderPlusForm],
   );
+  const refreshTaskMentions = useRefreshTaskMentionsAfterSend();
   const submit = useCallback(() => {
     if (!editor) return;
     const typed = chatText(editor).trim();
@@ -1142,7 +1162,9 @@ export function Composer({
     // is dropped: with a file staged the file goes alone, and with nothing
     // else Enter does nothing, as the muted Send button says. Only the bare
     // slash: `/ shrug` has no command either, and is text.
-    const text = isBareSlash(typed) ? "" : typed;
+    // `/title Rush week` is the message `# Rush week` (#6415): a title is a
+    // line of text, so it goes as one, with its reply, files and mentions.
+    const text = titleCommandText(typed) ?? (isBareSlash(typed) ? "" : typed);
     // An attachment-only message is a real message. Returning early on empty
     // text would have been correct while the filename WAS the text; now that a
     // file travels beside the body it would silently swallow the send.
@@ -1239,6 +1261,12 @@ export function Composer({
     const sentUploads = uploadsStartedRef.current;
     const sentPicks = composerMentionPicks(channelId, editor);
     const sent = (async () => onSend(text, sentPending, sentPicks))();
+    // A task mention's reminder counts as the send lands: read the chips
+    // again then, so the sender sees the count they just added (#6485).
+    void sent.then(
+      () => refreshTaskMentions(text),
+      () => undefined,
+    );
     editor.commands.clearContent(true);
     setPending([]);
     void sent.catch((error: unknown) => {
@@ -1288,6 +1316,7 @@ export function Composer({
     onOpenCommandForm,
     pending,
     recruitmentVocab,
+    refreshTaskMentions,
     replyTo,
     reportDispatch,
     showPlusForm,
@@ -1313,7 +1342,9 @@ export function Composer({
         toast({ title: SCHEDULE_COPY.busy });
         throw new Error(SCHEDULE_COPY.busy);
       }
-      const typed = chatText(editor).trim();
+      // A `/title` is a message (#6415), so it can be scheduled as one.
+      const written = chatText(editor).trim();
+      const typed = titleCommandText(written) ?? written;
       const parsed = parseSlashInput(typed);
       const command =
         parsed.isSlash && parsed.command
@@ -1687,6 +1718,28 @@ export function Composer({
         paletteCommandArgs(palette.query, command, {
           recruitment: recruitmentVocab,
         }) ?? "";
+      // A title command (#6415) writes, it doesn't post, so none of a
+      // dispatch's refusals apply. An empty box (or the `/` that opened the
+      // palette) becomes the title and whatever was typed after the
+      // command; a draft keeps every word, and the cursor's line becomes the
+      // title, with that text added at the line's end.
+      const titleLevel = titleCommandLevel(command.name);
+      if (titleLevel) {
+        setPalette({ open: false, query: "" });
+        if (!editor) return;
+        const current = chatText(editor).trim();
+        if (current === "" || isBareSlash(current)) {
+          editor
+            .chain()
+            .clearContent(true)
+            .insertContent(`${"#".repeat(titleLevel)} ${paletteArgs}`)
+            .focus("end")
+            .run();
+          return;
+        }
+        toggleTitleLine(editor, titleLevel, paletteArgs);
+        return;
+      }
       // Implemented commands route through dispatch; unimplemented ones keep
       // the "coming soon" toast so the Chunk 10 stubs still surface intent.
       if (!command.implemented || !onSlashDispatch) {
@@ -1925,6 +1978,13 @@ export function Composer({
                 onGif={
                   onSendGif
                     ? () => setTimeout(() => setGifOpen(true), 0)
+                    : undefined
+                }
+                // After the card has closed and handed focus back to the +,
+                // so the editor keeps the focus the toggle gives it.
+                onTitle={
+                  editor
+                    ? () => setTimeout(() => toggleTitleLine(editor), 0)
                     : undefined
                 }
                 onPick={openPlusMenuForm}
