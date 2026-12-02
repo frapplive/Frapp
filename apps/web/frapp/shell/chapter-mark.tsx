@@ -1,3 +1,4 @@
+import { orgHidingGreekLettersIn } from "@repo/org-archetypes";
 import { resolveChapterMark } from "@repo/validation";
 import { cn } from "../ui/cn";
 
@@ -11,7 +12,9 @@ const MARK_SIZE_CLASSES = {
  * boards' `.mk`). One of the two places that colour is a solid fill, with
  * what is selected. The letters follow the chapter's own rule
  * (`resolveChapterMark`: the short name or the letters it picked, else its
- * initials), never a person's initials.
+ * initials), never a person's initials. An organization that never shows
+ * its Greek letters keeps them out of the mark even where its stored switch
+ * was never turned off (P2.6), the rule the current app's crest follows.
  */
 export function ChapterMark({
   name,
@@ -28,7 +31,9 @@ export function ChapterMark({
 }) {
   const mark = resolveChapterMark({
     logoUrl,
-    branding: branding ?? {},
+    branding: orgHidingGreekLettersIn(name)
+      ? { ...branding, show_greek_letters: false }
+      : (branding ?? {}),
     name,
   });
   return (

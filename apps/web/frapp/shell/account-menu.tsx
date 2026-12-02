@@ -1,0 +1,233 @@
+"use client";
+
+import {
+  Circle,
+  LogOut,
+  SlidersHorizontal,
+  Sparkles,
+  Undo2,
+  User,
+} from "lucide-react";
+import { usePathname } from "next/navigation";
+import {
+  newFrappFailureCopy,
+  useCurrentUser,
+  useMemberAvatarPaint,
+  useNewFrappPreview,
+  useOwnStatusAt,
+  useSetNewFrappPreview,
+  useUpdateUserSettings,
+  useUserSettings,
+} from "@repo/hooks";
+import {
+  MEMBER_STATUS_HINT,
+  MEMBER_STATUS_LABEL,
+  type MemberStatus,
+} from "@repo/hooks/member-status";
+import { SHELL_WORDS, TERMS_PROMPT_COPY } from "@repo/validation";
+import { signOutCurrentSession } from "@/lib/auth/session";
+import { currentAppPathFor, writeNewFrappCookie } from "../preview.js";
+import { SIGN_IN_PATH } from "../routes";
+import { cn } from "../ui/cn";
+import { Face } from "../ui/face";
+import { FOCUS_CLASS } from "../ui/focus";
+import { Menu, type MenuEntry } from "../ui/menu";
+import { toast } from "../ui/toast";
+
+export const ACCOUNT_MENU_WORDS = {
+  /** Leaves the preview. Goes with the preview switch, at the flip. */
+  leavePreview: "Back to the current Frapp",
+  statusFailed: "Your status didn't change. Check your connection.",
+} as const;
+
+/** The statuses a member sets, in the order the current app lists them. */
+const STATUSES: readonly MemberStatus[] = [
+  "online",
+  "idle",
+  "dnd",
+  "invisible",
+];
+
+const ACCOUNT_BUTTON_CLASS =
+  "fr:flex fr:w-full fr:min-w-0 fr:cursor-pointer fr:items-center fr:gap-2.5 fr:rounded-control fr:border-0 fr:bg-transparent fr:p-2 fr:text-left fr:text-text fr:hover:bg-fill-hover fr:data-[state=open]:bg-fill-active";
+
+const ACCOUNT_RAIL_BUTTON_CLASS =
+  "fr:cursor-pointer fr:rounded-full fr:border-0 fr:bg-transparent fr:p-0";
+
+/**
+ * Your own menu at the foot of the sidebar (R10MenuB, "yours only"): your
+ * status, your Profile and your Settings, then What's new and Sign out.
+ * The chapter's things are not here: they open from the chapter's name
+ * (Paul, 2026-11-30, 11:36 AM).
+ *
+ * The row shows who is signed in and their status in words. The menu is
+ * headed by your name and sign-in address, never by a title. An account
+ * previewing the new Frapp also has the way back to the current one here,
+ * last; that row goes with the preview switch at the flip.
+ */
+export function AccountMenu({
+  form,
+  onOpen,
+}: {
+  form: "full" | "rail";
+  /** Opens one of your pages, by its address. */
+  onOpen: (path: string) => void;
+}) {
+  const pathname = usePathname();
+  const user = useCurrentUser().data as
+    | {
+        id?: string;
+        display_name?: string | null;
+        email?: string | null;
+        avatar_url?: string | null;
+      }
+    | undefined;
+  const settings = useUserSettings();
+  const own = useOwnStatusAt(settings.data ?? null);
+  const updateSettings = useUpdateUserSettings();
+  const paint = useMemberAvatarPaint();
+  const preview = useNewFrappPreview();
+  const setPreview = useSetNewFrappPreview();
+
+  const name = user?.display_name ?? "";
+  const status = own?.status ?? null;
+  // Your own line if you wrote one, else your status in a word.
+  const statusLine = own?.line ?? (status ? MEMBER_STATUS_LABEL[status] : "");
+
+  const setStatus = (next: MemberStatus) => {
+    updateSettings.mutate(
+      { status: next, status_expires_at: null },
+      { onError: () => toast({ line: ACCOUNT_MENU_WORDS.statusFailed }) },
+    );
+  };
+
+  const leavePreview = () => {
+    setPreview.mutate(false, {
+      onSuccess: () => {
+        writeNewFrappCookie(false);
+        window.location.replace(
+          `${currentAppPathFor(pathname)}${window.location.search}`,
+        );
+      },
+      onError: (error) => {
+        const { title, body } = newFrappFailureCopy("leave", error);
+        toast({ line: `${title}. ${body}` });
+      },
+    });
+  };
+
+  const signOut = () => {
+    void signOutCurrentSession().then(
+      () => window.location.assign(SIGN_IN_PATH),
+      () => toast({ line: TERMS_PROMPT_COPY.signOutFailed }),
+    );
+  };
+
+  const entries: MenuEntry[] = [
+    ...(status
+      ? [
+          {
+            label: MEMBER_STATUS_LABEL[status],
+            icon: <Circle aria-hidden="true" />,
+            onSelect: () => undefined,
+            submenu: STATUSES.map((option) => ({
+              label: MEMBER_STATUS_LABEL[option],
+              detail: MEMBER_STATUS_HINT[option],
+              icon: <Circle aria-hidden="true" />,
+              checked: option === status,
+              onSelect: () => setStatus(option),
+            })),
+          } satisfies MenuEntry,
+        ]
+      : []),
+    {
+      label: SHELL_WORDS.profile,
+      icon: <User aria-hidden="true" />,
+      onSelect: () => onOpen("/profile"),
+    },
+    {
+      label: SHELL_WORDS.settings,
+      icon: <SlidersHorizontal aria-hidden="true" />,
+      onSelect: () => onOpen("/settings"),
+    },
+    "separator",
+    {
+      label: SHELL_WORDS.whatsNew,
+      icon: <Sparkles aria-hidden="true" />,
+      onSelect: () => onOpen("/whats-new"),
+    },
+    {
+      label: SHELL_WORDS.signOut,
+      icon: <LogOut aria-hidden="true" />,
+      onSelect: signOut,
+    },
+    ...(preview.data?.on
+      ? [
+          "separator" as const,
+          {
+            label: ACCOUNT_MENU_WORDS.leavePreview,
+            icon: <Undo2 aria-hidden="true" />,
+            disabled: setPreview.isPending,
+            onSelect: leavePreview,
+          } satisfies MenuEntry,
+        ]
+      : []),
+  ];
+
+  const face = (
+    <Face
+      name={name || null}
+      src={user?.avatar_url}
+      tint={user?.id ? paint(user.id, null) : null}
+      size="medium"
+      away={status === "idle" || status === "invisible"}
+    />
+  );
+  const label = name ? `${name}, your menu` : "Your menu";
+
+  return (
+    <Menu
+      label={label}
+      align="start"
+      side="top"
+      entries={entries}
+      head={
+        <div className="fr:min-w-0">
+          <p className="fr:truncate fr:text-label fr:font-semibold">{name}</p>
+          {user?.email ? (
+            <p className="fr:truncate fr:text-small fr:text-text-faint">
+              {user.email}
+            </p>
+          ) : null}
+        </div>
+      }
+      trigger={
+        form === "rail" ? (
+          <button
+            type="button"
+            aria-label={label}
+            className={cn(ACCOUNT_RAIL_BUTTON_CLASS, FOCUS_CLASS)}
+          >
+            {face}
+          </button>
+        ) : (
+          <button
+            type="button"
+            aria-label={label}
+            className={cn(ACCOUNT_BUTTON_CLASS, FOCUS_CLASS)}
+          >
+            {face}
+            <span className="fr:min-w-0 fr:flex-1">
+              <span className="fr:block fr:truncate fr:text-body fr:font-semibold">
+                {name}
+              </span>
+              <span className="fr:block fr:truncate fr:text-meta fr:text-text-muted">
+                {statusLine}
+              </span>
+            </span>
+          </button>
+        )
+      }
+    />
+  );
+}

@@ -1,11 +1,6 @@
 "use client";
 
-import {
-  createContext,
-  useContext,
-  useState,
-  type ReactNode,
-} from "react";
+import { createContext, useContext, useState, type ReactNode } from "react";
 
 /**
  * Where every floating layer mounts (a menu, a popover, a picker, a dialog, a
@@ -29,7 +24,14 @@ export function LayerHost({ children }: { children: ReactNode }) {
   return (
     <LayerHostContext value={host}>
       {children}
-      <div ref={setHost} data-frapp-layers="" className="fr:contents" />
+      {/* A hover word never takes a press: the wrapper Radix positions it
+          in would otherwise sit over the control under it and swallow one
+          (the bell's word over Search, once the bell's panel has closed). */}
+      <div
+        ref={setHost}
+        data-frapp-layers=""
+        className="fr:contents fr:[&>[data-radix-popper-content-wrapper]:has([role=tooltip])]:pointer-events-none"
+      />
     </LayerHostContext>
   );
 }

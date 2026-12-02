@@ -26,7 +26,7 @@ export function PlaceholderPage({ path }: { path: string }) {
         onClose={page.closes ? () => router.push(CHAT_PATH) : undefined}
       />
       <PaneBody>
-        <EmptyLine line={PLACEHOLDER_LINE} />
+        <EmptyLine>{PLACEHOLDER_LINE}</EmptyLine>
       </PaneBody>
     </Pane>
   );

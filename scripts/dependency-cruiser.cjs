@@ -51,6 +51,8 @@
  * boundary rules silently disappear. Someone running `npx depcruise` by hand to
  * check a layering import would get a green result and push.
  */
+const { WEB_PLUMBING_MODULES } = require("./web-plumbing-modules.cjs");
+
 const WORKSPACE = process.env.DEPCRUISE_WORKSPACE;
 if (!WORKSPACE) {
   throw new Error(
@@ -310,23 +312,14 @@ const APP_LEGACY =
 
 /**
  * Web's `lib/` is fenced whole, but for the plumbing a root must go through
- * to stand up at all: the session and its token, the API client and the
- * query client, the chapter the app is showing, error and usage reporting,
- * and the caches the session provider clears when the account or the chapter
- * changes. The new tree mounts its own root from these since #6447 (until
- * then the current app's root wrapped it and handed them over in context,
- * which no import rule could see). One sign-in and one stored chapter serve
- * both apps while a tester moves between them, so there is one
- * implementation, not a copy per tree.
- *
- * Named by directory or by module, on purpose: a `lib/` module crosses only
- * by being added here. An open module that itself leads to anything still
- * fenced (a legacy component, the legacy theme, another `lib/` module) is
- * caught by the reachability rule below, as on the phone.
+ * to stand up at all, named one by one in `web-plumbing-modules.cjs` (the
+ * list and its reasons are there). An open module that itself leads to
+ * anything still fenced is caught by the reachability rule below, as on the
+ * phone.
  */
-const WEB_PLUMBING =
-  "^lib/(providers|supabase|auth|stores|sentry|posthog|observability|shell-cache)/" +
-  "|^lib/chat/first-chunk-wipe\\.|^lib/theme/accent-cache\\.";
+const WEB_PLUMBING = `^lib/(${WEB_PLUMBING_MODULES.map((name) =>
+  name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
+).join("|")})\\.`;
 
 /** What the new tree may import though `APP_LEGACY` names it. */
 const NEW_TREE_OPEN = [

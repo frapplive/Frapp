@@ -30,7 +30,7 @@ vi.mock("@repo/hooks", async () => {
     newFrappFailureCopy: (kind: "open" | "leave", error: unknown) =>
       shared.copy ?? actual.newFrappFailureCopy(kind, error),
     useCurrentChapter: () => ({ data: shared.chapter }),
-  useSetNewFrappPreview: () => write,
+    useSetNewFrappPreview: () => write,
   };
 });
 
@@ -140,9 +140,19 @@ describe("FrappShell: the chapter's colour", () => {
   afterEach(() => {
     shared.chapter = undefined;
   });
-  const ROLES = ["primary", "hover", "ring", "subtle-bg", "border", "text", "on-primary"];
+  const ROLES = [
+    "primary",
+    "hover",
+    "ring",
+    "subtle-bg",
+    "border",
+    "text",
+    "on-primary",
+  ];
   const palette = (prefix: string) =>
-    Object.fromEntries(ROLES.map((role, i) => [`${prefix}${role}`, `#00000${i}`]));
+    Object.fromEntries(
+      ROLES.map((role, i) => [`${prefix}${role}`, `#00000${i}`]),
+    );
   const shell = () => screen.getByRole("navigation").parentElement!;
 
   it("sets the palette's roles on the shell", () => {
@@ -163,6 +173,10 @@ describe("FrappShell: the chapter's colour", () => {
     expect(shell().getAttribute("style")).toBeNull();
     shared.chapter = { theme_palette: { "--accent-text": "#000005" } };
     render(<FrappShell>page</FrappShell>);
-    expect(screen.getAllByRole("navigation")[1]!.parentElement!.getAttribute("style")).toBeNull();
+    expect(
+      screen
+        .getAllByRole("navigation")[1]!
+        .parentElement!.getAttribute("style"),
+    ).toBeNull();
   });
 });

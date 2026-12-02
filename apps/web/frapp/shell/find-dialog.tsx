@@ -1,0 +1,464 @@
+"use client";
+
+import * as RadixDialog from "@radix-ui/react-dialog";
+import { Command } from "cmdk";
+import {
+  CalendarDays,
+  ChevronRight,
+  Hash,
+  MessageSquare,
+  Search,
+  Sparkle,
+  User,
+  type LucideIcon,
+} from "lucide-react";
+import { useMemo, useState } from "react";
+import {
+  JUMP_RECENT_LIMIT,
+  JUMP_UNREAD_LIMIT,
+  SEARCH_MIN_QUERY_LENGTH,
+  buildFindResults,
+  jumpModeOf,
+  parseRecentChannels,
+  rankChannelMatches,
+  recentChannelsStorageKey,
+  useActiveChapterId,
+  useChannelJump,
+  useCurrentChapter,
+  useCurrentUser,
+  useDebouncedValue,
+  useMyPermissions,
+  useSearch,
+  type FindFilter,
+  type FindGroup,
+  type FindResult,
+} from "@repo/hooks";
+import {
+  SEARCH_WORDS,
+  can,
+  hasShellPlace,
+  isTenantKind,
+  lookedInLine,
+  newCountLabel,
+  nothingForLine,
+  searchPlaceholder,
+} from "@repo/validation";
+import { Chip } from "../ui/chip";
+import { cn } from "../ui/cn";
+import { useLayerHost } from "../ui/layer-host";
+import { OPTION_ROW_CLASS } from "../ui/picker";
+import { FLOAT_ENTER_CLASS } from "../ui/popover";
+import { ErrorCard } from "../ui/states";
+
+/** How long typing rests before the search goes out. */
+const SEARCH_DEBOUNCE_MS = 200;
+
+/** The kinds search finds, in the order its chips and its results show. */
+const KINDS: readonly { group: FindGroup; label: string; icon: LucideIcon }[] =
+  [
+    { group: "Channels", label: SEARCH_WORDS.channels, icon: Hash },
+    { group: "Messages", label: SEARCH_WORDS.messages, icon: MessageSquare },
+    { group: "Members", label: SEARCH_WORDS.people, icon: User },
+    { group: "Events", label: SEARCH_WORDS.events, icon: CalendarDays },
+  ];
+
+/** "Ask Frapp Intelligence about "banquet"". */
+export function askAboutLabel(query: string): string {
+  return `Ask Frapp Intelligence about "${query.trim()}"`;
+}
+
+/**
+ * The dialog's surface: a solid floating layer, above the scrim, near the
+ * top of the window so the results grow down without the field moving.
+ */
+const FIND_SURFACE_CLASS =
+  "fr:fixed fr:top-16 fr:left-1/2 fr:z-dialog fr:w-search fr:max-w-full fr:-translate-x-1/2 fr:overflow-hidden fr:rounded-pane fr:border fr:border-line-strong fr:bg-float fr:font-sans fr:text-label fr:text-text fr:shadow-dialog fr:outline-none";
+
+const HEADING_CLASS =
+  "fr:px-2.5 fr:pt-3 fr:pb-1 fr:text-meta fr:font-semibold fr:text-text-muted";
+
+const LEAD_TILE_CLASS =
+  "fr:grid fr:size-control-small fr:shrink-0 fr:place-items-center fr:rounded-tile fr:bg-fill-active fr:text-text-muted fr:[&>svg]:size-icon-small";
+
+function ResultRow({
+  value,
+  icon: Icon,
+  label,
+  hint,
+  trailing,
+  onSelect,
+}: {
+  value: string;
+  icon: LucideIcon;
+  label: string;
+  hint?: string;
+  trailing?: string;
+  onSelect: () => void;
+}) {
+  return (
+    <Command.Item
+      value={value}
+      onSelect={onSelect}
+      className={cn(OPTION_ROW_CLASS, "fr:min-h-row-compact")}
+    >
+      <span aria-hidden="true" className={LEAD_TILE_CLASS}>
+        <Icon />
+      </span>
+      <span className="fr:min-w-0 fr:flex-1">
+        <span className="fr:block fr:truncate fr:font-semibold">{label}</span>
+        {hint ? (
+          <span className="fr:block fr:truncate fr:text-meta fr:font-regular fr:text-text-muted">
+            {hint}
+          </span>
+        ) : null}
+      </span>
+      {trailing ? (
+        <span className="fr:shrink-0 fr:text-meta fr:font-regular fr:text-text-muted">
+          {trailing}
+        </span>
+      ) : null}
+    </Command.Item>
+  );
+}
+
+/**
+ * Search (R10Find, R10FindTyped; R15Shell for nothing found): a dialog in
+ * the middle of the window, opened from the sidebar's Search or with
+ * Control or Command and K. It is never empty: before anything is typed it
+ * lists the channels with something new and the ones opened last. A letter
+ * or two narrows the channels; from three letters the chapter is searched,
+ * and the chips narrow the results to one kind. The shell mounts it only
+ * while it is open, so each opening starts clean.
+ *
+ * What it finds and how it ranks them is `@repo/hooks` (`useChannelJump`,
+ * `useSearch`, `buildFindResults`), the same as the current app's Find. A
+ * result opens the page it lives on; opening the very message, member or
+ * event is that page's stage, as for a notification.
+ *
+ * A miss repeats the word and says what was looked through, with no
+ * advice. Someone who may use Frapp Intelligence is offered the question
+ * as the last row, so a search always leads somewhere.
+ *
+ * Named in the PR as not built: results from files (the boards' Files
+ * chip), which the search endpoint doesn't return, and counts on the chips.
+ */
+export function FindDialog({
+  open,
+  onOpenChange,
+  onNavigate,
+  onOpenChannel,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onNavigate: (path: string) => void;
+  onOpenChannel: (channelId: string) => void;
+}) {
+  const host = useLayerHost();
+  const [typed, setTyped] = useState("");
+  const [filter, setFilter] = useState<FindFilter>("All");
+  const chapterId = useActiveChapterId();
+  const chapter = useCurrentChapter().data as
+    | {
+        name?: string;
+        enabled_modules?: Record<string, boolean>;
+        kind?: unknown;
+      }
+    | undefined;
+  const userId = (useCurrentUser().data as { id?: string } | undefined)?.id;
+  const permissions = useMyPermissions().data?.permissions as
+    string[] | undefined;
+
+  const recentIds = useMemo(() => {
+    if (!open || !userId || !chapterId) return [];
+    try {
+      return parseRecentChannels(
+        window.localStorage.getItem(
+          recentChannelsStorageKey(userId, chapterId),
+        ),
+      );
+    } catch {
+      return [];
+    }
+  }, [open, userId, chapterId]);
+  const jump = useChannelJump(recentIds);
+
+  const { mode, letters } = jumpModeOf(typed, SEARCH_MIN_QUERY_LENGTH);
+  const query = useDebouncedValue(letters, SEARCH_DEBOUNCE_MS);
+  const access = {
+    permissions,
+    enabledModules: chapter?.enabled_modules,
+    kind: isTenantKind(chapter?.kind) ? chapter.kind : undefined,
+  };
+  const council = access.kind === "council";
+  // The search endpoint is a chapter route that reads the roster: without
+  // the grant, or in a council's space, only channels are found.
+  const searches = !council && can("members:view", permissions);
+  const running =
+    searches && mode === null && query.length >= SEARCH_MIN_QUERY_LENGTH;
+  const search = useSearch(running ? query : "");
+
+  const hiddenGroups = useMemo(() => {
+    const hidden = new Set<FindGroup>(["Settings", "Backwork"]);
+    if (!searches) {
+      hidden.add("Members");
+      hidden.add("Messages");
+      hidden.add("Events");
+    } else if (!hasShellPlace("calendar", access)) {
+      hidden.add("Events");
+    }
+    return hidden;
+    // `access` is rebuilt each render from these three.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searches, permissions, chapter?.enabled_modules, chapter?.kind]);
+  const kinds = KINDS.filter((kind) => !hiddenGroups.has(kind.group));
+
+  const results = useMemo<FindResult[]>(
+    () =>
+      mode === null
+        ? buildFindResults({
+            query: letters,
+            filter,
+            channels: jump.channels,
+            payload: running ? search.data?.payload : undefined,
+            hiddenGroups,
+          })
+        : [],
+    [mode, letters, filter, jump.channels, running, search.data, hiddenGroups],
+  );
+  const lettersMatches = useMemo(
+    () =>
+      mode === "letters"
+        ? rankChannelMatches(jump.findChannels, letters, JUMP_UNREAD_LIMIT)
+        : [],
+    [mode, letters, jump.findChannels],
+  );
+
+  const close = () => onOpenChange(false);
+  const openChannel = (channelId: string | null) => {
+    close();
+    if (channelId) onOpenChannel(channelId);
+  };
+  const openResult = (result: FindResult) => {
+    const target = result.target;
+    if (target.type === "channel" || target.type === "message") {
+      openChannel(target.channelId);
+      return;
+    }
+    close();
+    if (target.type === "member") onNavigate("/members");
+    else if (target.type === "event") onNavigate("/events");
+  };
+
+  const mayAsk = !council && can("ai:use", permissions);
+  const waiting = running && search.isFetching && results.length === 0;
+  const missed =
+    mode !== "lists" &&
+    !waiting &&
+    results.length === 0 &&
+    lettersMatches.length === 0 &&
+    !(running && search.isError);
+
+  return (
+    <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
+      <RadixDialog.Portal container={host}>
+        <RadixDialog.Overlay className="fr:fixed fr:inset-0 fr:z-scrim fr:bg-scrim fr:backdrop-blur-scrim" />
+        <RadixDialog.Content
+          aria-describedby={undefined}
+          className={cn(FIND_SURFACE_CLASS, FLOAT_ENTER_CLASS)}
+        >
+          <RadixDialog.Title className="fr:sr-only">
+            {searchPlaceholder(chapter?.name)}
+          </RadixDialog.Title>
+          <Command shouldFilter={false} loop label={SEARCH_WORDS.all}>
+            <div className="fr:flex fr:h-row fr:items-center fr:gap-3 fr:border-b fr:border-line fr:px-5">
+              <Search
+                aria-hidden="true"
+                className="fr:size-icon fr:shrink-0 fr:text-text-muted"
+              />
+              <Command.Input
+                autoFocus
+                value={typed}
+                onValueChange={setTyped}
+                placeholder={searchPlaceholder(chapter?.name)}
+                className="fr:h-full fr:min-w-0 fr:flex-1 fr:border-0 fr:bg-transparent fr:p-0 fr:font-sans fr:text-title fr:font-regular fr:text-text fr:outline-none fr:placeholder:text-text-faint"
+              />
+              <kbd className="fr:rounded-mark fr:border fr:border-line-strong fr:px-1.5 fr:font-sans fr:text-caption fr:text-text-muted">
+                esc
+              </kbd>
+            </div>
+            {kinds.length > 1 ? (
+              <div className="fr:flex fr:flex-wrap fr:gap-2 fr:px-4 fr:pt-3">
+                <Chip
+                  pressed={filter === "All"}
+                  onPress={() => setFilter("All")}
+                >
+                  {SEARCH_WORDS.all}
+                </Chip>
+                {kinds.map((kind) => (
+                  <Chip
+                    key={kind.group}
+                    pressed={filter === kind.group}
+                    onPress={() =>
+                      setFilter(filter === kind.group ? "All" : kind.group)
+                    }
+                  >
+                    {kind.label}
+                  </Chip>
+                ))}
+              </div>
+            ) : null}
+            <Command.List className="fr:max-h-search-list fr:overflow-y-auto fr:p-1.5 fr:outline-none">
+              {mode === "lists" ? (
+                <>
+                  {jump.recent.length > 0 ? (
+                    <Command.Group
+                      heading={
+                        <span className={HEADING_CLASS}>
+                          {SEARCH_WORDS.recent}
+                        </span>
+                      }
+                    >
+                      {jump.recent
+                        .slice(0, JUMP_RECENT_LIMIT)
+                        .map((channel) => (
+                          <ResultRow
+                            key={channel.id}
+                            value={`recent-${channel.id}`}
+                            icon={Hash}
+                            label={channel.name ?? ""}
+                            hint={jump.categoryOf(channel)}
+                            onSelect={() => openChannel(channel.id)}
+                          />
+                        ))}
+                    </Command.Group>
+                  ) : null}
+                  {jump.unread.length > 0 ? (
+                    <Command.Group
+                      heading={
+                        <span className={HEADING_CLASS}>
+                          {SEARCH_WORDS.unread}
+                        </span>
+                      }
+                    >
+                      {jump.unread
+                        .slice(0, JUMP_UNREAD_LIMIT)
+                        .map((channel) => {
+                          const counts = jump.countsFor(channel.id);
+                          const count = counts
+                            ? counts.mentionCount || counts.unreadCount
+                            : 0;
+                          return (
+                            <ResultRow
+                              key={channel.id}
+                              value={`unread-${channel.id}`}
+                              icon={Hash}
+                              label={channel.name ?? ""}
+                              trailing={
+                                count > 0 ? newCountLabel(count) : undefined
+                              }
+                              onSelect={() => openChannel(channel.id)}
+                            />
+                          );
+                        })}
+                    </Command.Group>
+                  ) : null}
+                </>
+              ) : null}
+              {lettersMatches.map((channel) => (
+                <ResultRow
+                  key={channel.id}
+                  value={`letters-${channel.id}`}
+                  icon={Hash}
+                  label={channel.name ?? ""}
+                  hint={channel.category}
+                  onSelect={() => openChannel(channel.id)}
+                />
+              ))}
+              {kinds.map((kind) => {
+                const rows = results.filter(
+                  (result) => result.group === kind.group,
+                );
+                return rows.length === 0 ? null : (
+                  <Command.Group
+                    key={kind.group}
+                    heading={
+                      <span className={HEADING_CLASS}>{kind.label}</span>
+                    }
+                  >
+                    {rows.map((result) => (
+                      <ResultRow
+                        key={result.id}
+                        value={result.id}
+                        icon={kind.icon}
+                        label={result.label}
+                        hint={result.hint}
+                        onSelect={() => openResult(result)}
+                      />
+                    ))}
+                  </Command.Group>
+                );
+              })}
+              {waiting ? (
+                <p
+                  role="status"
+                  className="fr:m-0 fr:px-2.5 fr:py-6 fr:text-center fr:text-label fr:text-text-muted"
+                >
+                  {SEARCH_WORDS.searching}
+                </p>
+              ) : null}
+              {running && search.isError && results.length === 0 ? (
+                <ErrorCard
+                  title={SEARCH_WORDS.failed}
+                  error={search.error}
+                  retrying={search.isFetching}
+                  onRetry={() => void search.refetch()}
+                  className="fr:m-2"
+                />
+              ) : null}
+              {missed ? (
+                <div className="fr:grid fr:justify-items-center fr:gap-1 fr:px-4 fr:py-8 fr:text-center">
+                  <p className="fr:m-0 fr:text-body fr:font-semibold">
+                    {nothingForLine(letters)}
+                  </p>
+                  <p className="fr:m-0 fr:text-meta fr:text-text-muted">
+                    {lookedInLine(
+                      filter === "All"
+                        ? kinds.map((kind) => kind.label)
+                        : kinds
+                            .filter((kind) => kind.group === filter)
+                            .map((kind) => kind.label),
+                    )}
+                  </p>
+                </div>
+              ) : null}
+              {mayAsk && mode !== "lists" ? (
+                <Command.Item
+                  value="ask-frapp-intelligence"
+                  onSelect={() => {
+                    close();
+                    onNavigate("/ask");
+                  }}
+                  className={cn(
+                    OPTION_ROW_CLASS,
+                    "fr:mt-1 fr:min-h-row-compact fr:border-t fr:border-line",
+                  )}
+                >
+                  <span aria-hidden="true" className={LEAD_TILE_CLASS}>
+                    <Sparkle />
+                  </span>
+                  <span className="fr:min-w-0 fr:flex-1 fr:truncate fr:font-semibold">
+                    {askAboutLabel(letters)}
+                  </span>
+                  <ChevronRight
+                    aria-hidden="true"
+                    className="fr:size-icon-small fr:shrink-0 fr:text-text-muted"
+                  />
+                </Command.Item>
+              ) : null}
+            </Command.List>
+          </Command>
+        </RadixDialog.Content>
+      </RadixDialog.Portal>
+    </RadixDialog.Root>
+  );
+}

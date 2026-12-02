@@ -310,6 +310,18 @@ export const size = {
   countSmall: 20,
   /** The dot that says a channel has something new, and the bell's. */
   unreadDot: 8,
+  /**
+   * The notifications panel under the bell: its width, and the tallest it
+   * grows before its list scrolls (R10Bell).
+   */
+  notifications: 400,
+  notificationsTall: 560,
+  /**
+   * The search dialog: its width, and the tallest its results grow before
+   * they scroll (R10Find).
+   */
+  search: 640,
+  searchList: 456,
   /** The narrowest a pane beside chat gets. */
   paneNarrow: 576,
 

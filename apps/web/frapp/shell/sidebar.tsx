@@ -1,0 +1,330 @@
+"use client";
+
+import Link from "next/link";
+import {
+  CalendarDays,
+  ChevronDown,
+  FileText,
+  LayoutGrid,
+  Plus,
+  Search,
+  Send,
+  UserPlus,
+  Users,
+  type LucideIcon,
+} from "lucide-react";
+import type { ReactNode } from "react";
+import {
+  sidebarUnreadCounts,
+  useChannelUnreadCounts,
+  useChannels,
+  useCurrentChapter,
+  useMyPermissions,
+} from "@repo/hooks";
+import {
+  SHELL_PLACE_NAMES,
+  SHELL_WORDS,
+  isDirectChannel,
+  isTenantKind,
+  shellPlaces,
+  type ShellPlace,
+} from "@repo/validation";
+import { Button } from "../ui/button";
+import { cn } from "../ui/cn";
+import { FOCUS_CLASS } from "../ui/focus";
+import { Glass } from "../ui/glass";
+import { HoverWord } from "../ui/hover-word";
+import { IconButton } from "../ui/icon-button";
+import { Menu } from "../ui/menu";
+import { AccountMenu } from "./account-menu";
+import { ChannelList } from "./channel-list";
+import { ChapterButton } from "./chapter-button";
+import { Count } from "./count";
+import type { ShellRowId } from "./pages";
+
+/** A place's symbol and address. Its name is `SHELL_PLACE_NAMES`. */
+const PLACES: Record<
+  Exclude<ShellPlace, "chapterSettings">,
+  { href: string; icon: LucideIcon; row: ShellRowId }
+> = {
+  messages: { href: "/messages", icon: Send, row: "messages" },
+  calendar: { href: "/events", icon: CalendarDays, row: "calendar" },
+  resources: { href: "/documents", icon: FileText, row: "resources" },
+  directory: { href: "/members", icon: Users, row: "more" },
+  recruitment: { href: "/rush", icon: UserPlus, row: "more" },
+};
+
+/** The sidebar's own rows; More holds the rest (Paul, 2026-11-30, 1:54 PM). */
+const ROW_PLACES = ["messages", "calendar", "resources"] as const;
+const MORE_PLACES = ["directory", "recruitment"] as const;
+
+const NAV_ROW_BASE_CLASS =
+  "fr:flex fr:h-nav-row fr:w-full fr:shrink-0 fr:cursor-pointer fr:items-center fr:gap-3 fr:rounded-control fr:border-0 fr:px-3 fr:text-left fr:text-body fr:font-semibold";
+
+/** A whole list per state: `cn` joins and never merges. */
+const NAV_ROW_CLASSES = {
+  current: "fr:bg-accent-subtle-bg fr:text-accent-text",
+  rest: "fr:bg-transparent fr:text-text-muted fr:hover:bg-fill-hover fr:hover:text-text fr:data-[state=open]:bg-fill-active",
+} as const;
+
+const RAIL_ROW_BASE_CLASS =
+  "fr:relative fr:grid fr:size-control fr:shrink-0 fr:cursor-pointer fr:place-items-center fr:rounded-control fr:border-0";
+
+/**
+ * How many direct conversations hold something for the member: the count
+ * on the Messages row. A conversation, not a message, as the current app
+ * counts it, so one long thread is one thing to open. `0` while the counts
+ * can't be read: an unknown count is never drawn as a number.
+ */
+export function useMessagesCount(): number {
+  const channels = useChannels().data as
+    { id: string; type: string }[] | undefined;
+  const unread = sidebarUnreadCounts(useChannelUnreadCounts());
+  if (!channels || !unread) return 0;
+  return channels.filter((channel) => {
+    if (!isDirectChannel(channel)) return false;
+    const counts = unread.get(channel.id);
+    return counts ? counts.unreadCount > 0 || counts.mentionCount > 0 : false;
+  }).length;
+}
+
+/**
+ * The new Frapp's sidebar (R10ChapterWeb, R10MenuB, R6Side, R15Shell):
+ * glass, floating at the window's inset. From the top: the chapter's name
+ * with the chapter's menu behind it, and the bell; New and Search; the
+ * places (Messages, Calendar, Resources, and More holding the Directory
+ * and Recruitment); the channel list; and you at the foot, with your menu.
+ *
+ * A place the member doesn't have is not drawn (`shellPlaces` in
+ * `@repo/validation`, the rule the phone's chapter page reads too), and
+ * More is not drawn when it would hold nothing.
+ *
+ * In a window too narrow for it the sidebar folds to a rail of symbols
+ * (`form="rail"`): the same controls in the same order, each named on
+ * hover, and the channel list one press away under Messages.
+ */
+export function Sidebar({
+  form,
+  currentRow,
+  newOpen,
+  openChannelId,
+  onOpenChannel,
+  onNavigate,
+  onSearch,
+  bell,
+}: {
+  form: "full" | "rail";
+  /** The row the open page lights. */
+  currentRow: ShellRowId | null;
+  /** New's own page is open: its button is held. */
+  newOpen: boolean;
+  openChannelId: string | null;
+  onOpenChannel: (channelId: string) => void;
+  /** Opens a page by its address. */
+  onNavigate: (path: string) => void;
+  onSearch: () => void;
+  /** The bell, with its panel. */
+  bell: ReactNode;
+}) {
+  const chapter = useCurrentChapter().data as
+    { enabled_modules?: Record<string, boolean>; kind?: unknown } | undefined;
+  const permissions = useMyPermissions().data?.permissions as
+    string[] | undefined;
+  const messagesCount = useMessagesCount();
+  const places = new Set(
+    shellPlaces({
+      permissions,
+      enabledModules: chapter?.enabled_modules,
+      kind: isTenantKind(chapter?.kind) ? chapter.kind : undefined,
+    }),
+  );
+  const rows = ROW_PLACES.filter((place) => places.has(place));
+  const more = MORE_PLACES.filter((place) => places.has(place));
+  const rail = form === "rail";
+  const moreState = currentRow === "more" ? "current" : "rest";
+
+  const moreEntries = more.map((place) => {
+    const Icon = PLACES[place].icon;
+    return {
+      label: SHELL_PLACE_NAMES[place],
+      icon: <Icon aria-hidden="true" />,
+      onSelect: () => onNavigate(PLACES[place].href),
+    };
+  });
+
+  return (
+    <Glass
+      as="nav"
+      aria-label="Frapp"
+      className={cn(
+        "fr:flex fr:shrink-0 fr:flex-col fr:rounded-pane fr:p-2.5",
+        rail ? "fr:w-sidebar-rail fr:items-center fr:gap-1" : "fr:w-sidebar",
+      )}
+    >
+      {rail ? (
+        <>
+          <div className="fr:grid fr:size-control fr:place-items-center">
+            <ChapterButton
+              form="rail"
+              onOpenSettings={() => onNavigate("/settings")}
+            />
+          </div>
+          {bell}
+          <IconButton
+            label={SHELL_WORDS.new}
+            aria-pressed={newOpen}
+            onClick={() => onNavigate("/ask")}
+          >
+            <Plus aria-hidden="true" />
+          </IconButton>
+          <IconButton label={SHELL_WORDS.search} onClick={onSearch}>
+            <Search aria-hidden="true" />
+          </IconButton>
+          <span
+            aria-hidden="true"
+            className="fr:my-1.5 fr:h-px fr:w-6 fr:bg-line"
+          />
+        </>
+      ) : (
+        <>
+          <div className="fr:flex fr:h-12 fr:shrink-0 fr:items-center fr:gap-2.5 fr:px-2">
+            <ChapterButton
+              form="full"
+              onOpenSettings={() => onNavigate("/settings")}
+            />
+            <span className="fr:flex-1" />
+            {bell}
+          </div>
+          <div className="fr:flex fr:shrink-0 fr:items-center fr:gap-2 fr:px-1 fr:pt-2 fr:pb-2.5">
+            <Button
+              variant={newOpen ? "quietOn" : "quiet"}
+              className="fr:flex-1"
+              onClick={() => onNavigate("/ask")}
+            >
+              <Plus aria-hidden="true" className="fr:size-icon-small" />
+              {SHELL_WORDS.new}
+            </Button>
+            <IconButton
+              label={SHELL_WORDS.search}
+              onClick={onSearch}
+              edge="outlined"
+            >
+              <Search aria-hidden="true" />
+            </IconButton>
+          </div>
+        </>
+      )}
+
+      {rows.map((place) => {
+        const { href, icon: Icon, row } = PLACES[place];
+        const current = currentRow === row;
+        const state = current ? "current" : "rest";
+        const count = place === "messages" ? messagesCount : 0;
+        const name = SHELL_PLACE_NAMES[place];
+        return rail ? (
+          <HoverWord key={place} word={name} side="right">
+            <Link
+              href={href}
+              aria-label={name}
+              aria-current={current ? "page" : undefined}
+              className={cn(
+                RAIL_ROW_BASE_CLASS,
+                NAV_ROW_CLASSES[state],
+                FOCUS_CLASS,
+              )}
+            >
+              <Icon aria-hidden="true" className="fr:size-icon" />
+              {count > 0 ? (
+                <Count
+                  count={count}
+                  size="small"
+                  className="fr:absolute fr:-top-1 fr:-right-1"
+                />
+              ) : null}
+            </Link>
+          </HoverWord>
+        ) : (
+          <Link
+            key={place}
+            href={href}
+            aria-current={current ? "page" : undefined}
+            className={cn(
+              NAV_ROW_BASE_CLASS,
+              NAV_ROW_CLASSES[state],
+              FOCUS_CLASS,
+            )}
+          >
+            <Icon aria-hidden="true" className="fr:size-icon fr:shrink-0" />
+            <span className="fr:min-w-0 fr:flex-1 fr:truncate">{name}</span>
+            {count > 0 ? (
+              <>
+                <Count count={count} />
+                <span className="fr:sr-only">{`${count} with something new`}</span>
+              </>
+            ) : null}
+          </Link>
+        );
+      })}
+
+      {more.length > 0 ? (
+        <Menu
+          label={SHELL_WORDS.more}
+          align="start"
+          entries={moreEntries}
+          trigger={
+            rail ? (
+              <button
+                type="button"
+                aria-label={SHELL_WORDS.more}
+                className={cn(
+                  RAIL_ROW_BASE_CLASS,
+                  NAV_ROW_CLASSES[moreState],
+                  FOCUS_CLASS,
+                )}
+              >
+                <LayoutGrid aria-hidden="true" className="fr:size-icon" />
+              </button>
+            ) : (
+              <button
+                type="button"
+                className={cn(
+                  NAV_ROW_BASE_CLASS,
+                  NAV_ROW_CLASSES[moreState],
+                  FOCUS_CLASS,
+                )}
+              >
+                <LayoutGrid
+                  aria-hidden="true"
+                  className="fr:size-icon fr:shrink-0"
+                />
+                <span className="fr:min-w-0 fr:flex-1 fr:truncate">
+                  {SHELL_WORDS.more}
+                </span>
+                <ChevronDown
+                  aria-hidden="true"
+                  className="fr:size-icon-small fr:shrink-0"
+                />
+              </button>
+            )
+          }
+        />
+      ) : null}
+
+      {rail ? (
+        <span className="fr:flex-1" />
+      ) : (
+        <>
+          <span
+            aria-hidden="true"
+            className="fr:mx-1 fr:my-2.5 fr:h-px fr:shrink-0 fr:bg-line"
+          />
+          <ChannelList openChannelId={openChannelId} onOpen={onOpenChannel} />
+        </>
+      )}
+
+      <div className={rail ? "fr:pb-0.5" : "fr:shrink-0 fr:pt-1"}>
+        <AccountMenu form={form} onOpen={onNavigate} />
+      </div>
+    </Glass>
+  );
+}
