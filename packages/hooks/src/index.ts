@@ -128,8 +128,8 @@ export {
   useSetChannelPinned,
   useSetSidebarFilter,
   useSetSidebarSectionCollapsed,
-  useSidebarPreferences,
   useSidebarPinsKnown,
+  useSidebarPreferences,
   useSidebarPreferencesRefetch,
 } from "./use-chat-sidebar";
 export * from "./use-chat-timeout";
