@@ -31,7 +31,8 @@ import { AttendanceService } from './attendance.service';
 import { NotificationService } from './notification.service';
 import { RbacService } from './rbac.service';
 import {
-  isEventVisibleTo,
+  actingCreatorOf,
+  eventOrganizerRole,
   visibleEventOrNotFound,
 } from './event-role-targeting';
 
@@ -95,28 +96,19 @@ export class EventExcuseService {
     );
   }
 
+  private get lookups() {
+    return { rbac: this.rbac, memberRepo: this.memberRepo };
+  }
+
   /**
-   * The event's creator, while they can act on its excuses: still a member of
-   * its chapter, and able to see the event (`isEventVisibleTo`). A creator who
-   * lost `events:update` and isn't invited to their own role-limited event
-   * would get the 404 every excuse route answers, so they don't receive it.
+   * The event's creator, while they can act on its excuses
+   * (`actingCreatorOf`): still a member of its chapter and able to see it.
    */
-  private async actingCreator(
+  private actingCreator(
     event: Event,
     chapterId: string,
   ): Promise<string | null> {
-    const creator = event.created_by;
-    if (!creator) return null;
-    const member = await this.memberRepo.findByUserAndChapter(
-      creator,
-      chapterId,
-    );
-    if (!member) return null;
-    const sees = await isEventVisibleTo(event, chapterId, creator, {
-      rbac: this.rbac,
-      memberRepo: this.memberRepo,
-    });
-    return sees ? creator : null;
+    return actingCreatorOf(event, chapterId, this.lookups);
   }
 
   private officerIds(chapterId: string): Promise<string[]> {
@@ -149,8 +141,9 @@ export class EventExcuseService {
   }
 
   /**
-   * Whether `userId` may decide excuses for `event`: its acting creator, or
-   * anyone with `events:update`. Nobody decides their own, unless they hold
+   * Whether `userId` may decide excuses for `event`: an organizer of it
+   * (`eventOrganizerRole`), its acting creator or anyone with
+   * `events:update`. Nobody decides their own, unless they hold
    * `events:update` (an officer can already mark themselves excused).
    */
   private async canDecide(
@@ -159,12 +152,15 @@ export class EventExcuseService {
     userId: string,
     excuseUserId?: string,
   ): Promise<boolean> {
-    const officer = await this.rbac.memberHasAnyPermission(chapterId, userId, [
-      SystemPermissions.EVENTS_UPDATE,
-    ]);
-    if (officer) return true;
-    if (event.created_by !== userId || excuseUserId === userId) return false;
-    return (await this.actingCreator(event, chapterId)) === userId;
+    const role = await eventOrganizerRole(
+      event,
+      chapterId,
+      userId,
+      this.lookups,
+    );
+    return (
+      role === 'officer' || (role === 'creator' && excuseUserId !== userId)
+    );
   }
 
   private async displayNames(ids: string[]): Promise<Map<string, string>> {
@@ -393,7 +389,27 @@ export class EventExcuseService {
     }
   }
 
-  /** Every excuse for the event, for whoever may decide them. */
+  /**
+   * The members marked Here or Late at the event. A waiting excuse asks
+   * nothing of its receiver while such a mark stands for its sender: they
+   * came (`events.md` § Take attendance). It is kept rather than withdrawn,
+   * so clearing a mis-tapped mark brings the ask back, and meanwhile it stays
+   * off the receiver's list and out of the reminder, where Approve and
+   * Decline could only answer 409.
+   */
+  private async cameAnyway(eventId: string): Promise<Set<string>> {
+    const rows = await this.attendanceRepo.findByEvent(eventId);
+    return new Set(
+      rows
+        .filter((row) => row.status === 'PRESENT' || row.status === 'LATE')
+        .map((row) => row.user_id),
+    );
+  }
+
+  /**
+   * Every excuse for the event, for whoever may decide them. A waiting one
+   * whose sender is marked Here or Late is left out ({@link cameAnyway}).
+   */
   async list(
     eventId: string,
     chapterId: string,
@@ -408,12 +424,17 @@ export class EventExcuseService {
     // Only current members: an excuse outlives its sender's membership (the
     // row cascades with the user, not the member), and is no longer anyone's
     // to decide.
-    const [all, members] = await Promise.all([
+    const [all, members, came] = await Promise.all([
       this.excuseRepo.findByEvent(chapterId, eventId),
       this.memberRepo.findByChapter(chapterId),
+      this.cameAnyway(eventId),
     ]);
     const memberIds = new Set(members.map((m) => m.user_id));
-    const excuses = all.filter((e) => memberIds.has(e.user_id));
+    const excuses = all.filter(
+      (e) =>
+        memberIds.has(e.user_id) &&
+        !(e.status === 'PENDING' && came.has(e.user_id)),
+    );
     const names = await this.displayNames(excuses.map((e) => e.user_id));
     return excuses.map((e) => ({
       ...e,
@@ -517,11 +538,14 @@ export class EventExcuseService {
     try {
       const event = await this.eventRepo.findById(eventId, chapterId);
       if (!event) return;
-      const pending = await this.excuseRepo.findUserIdsByEventAndStatus(
+      const asked = await this.excuseRepo.findUserIdsByEventAndStatus(
         chapterId,
         eventId,
         ['PENDING'],
       );
+      if (asked.length === 0) return;
+      const came = await this.cameAnyway(eventId);
+      const pending = asked.filter((id) => !came.has(id));
       if (pending.length === 0) return;
       const receivers = await this.receiverIds(event, chapterId, pending);
       if (receivers.length === 0) return;
@@ -584,7 +608,12 @@ export class EventExcuseService {
     }
   }
 
-  private async notifyDecision(
+  /**
+   * Tells the sender how their excuse was decided. Also called when an
+   * organizer's Excused mark approves it (`AttendanceMarkService`), so that
+   * approval reads to the member as any other.
+   */
+  async notifyDecision(
     event: Event,
     chapterId: string,
     excuse: EventExcuse,

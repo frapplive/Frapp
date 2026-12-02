@@ -130,6 +130,21 @@ const CASES: Record<string, Partial<Record<FeatureEventName, Case[]>>> = {
       ],
     ],
   },
+  'AttendanceController.setMark': {
+    'attendance-mark-set': [
+      ['a Late', { body: { status: 'LATE' } }, { status: 'LATE' }],
+      ['a clear', { body: { status: null } }, { status: 'CLEARED' }],
+    ],
+  },
+  'AttendanceController.markAllHere': {
+    'attendance-marked-all-here': [
+      [
+        'ten members',
+        { body: { user_ids: Array(10).fill('a') } },
+        { count: 10 },
+      ],
+    ],
+  },
   'AttendanceController.rollCallCheckIn': {
     'attendance-roll-call': [['a tick', {}, { ticked: true }]],
   },

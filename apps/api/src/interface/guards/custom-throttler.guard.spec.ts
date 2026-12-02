@@ -35,6 +35,7 @@ import { ActController } from '../controllers/act.controller';
 import { ChatHintController } from '../controllers/chat-hint.controller';
 import { EventController } from '../controllers/event.controller';
 import { AskController } from '../controllers/ask.controller';
+import { AttendanceController } from '../controllers/attendance.controller';
 import { ChatCatchUpController } from '../controllers/chat-catch-up.controller';
 import { ChapterDocumentController } from '../controllers/chapter-document.controller';
 import { BackworkController } from '../controllers/backwork.controller';
@@ -1331,6 +1332,13 @@ describe('CustomThrottlerGuard', () => {
         UserController,
         US.requestAvatarUploadUrl,
         10,
+      ),
+      // Higher than the default, not lower: a tap per person down the list.
+      route(
+        'PUT /events/:eventId/attendance/marks/:userId',
+        AttendanceController,
+        AttendanceController.prototype.setMark,
+        240,
       ),
       route('GET /search', SearchController, SR.search, 20),
       route(

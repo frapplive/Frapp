@@ -88,3 +88,13 @@ export const ThrottlePersonalNudge = () =>
  */
 export const ThrottleChatHint = () =>
   Throttle({ write: { limit: CHAT_HINT_HOURLY_MAX, ttl: 60 * MINUTE_MS } });
+
+/**
+ * 240/min: one tap per person down a list, such as Take attendance (#6449).
+ * Higher than the default `write` bucket rather than lower: an organizer
+ * marking a 50-person meeting taps about once a second, which the default 30
+ * a minute would stop at the thirty-first name. Each tap is one small
+ * transaction for one member; four a second is still faster than a hand.
+ */
+export const ThrottleListTap = () =>
+  Throttle({ write: { limit: 240, ttl: MINUTE_MS } });

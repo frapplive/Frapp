@@ -18,6 +18,8 @@ import type {
   AskFeedbackRow,
   AskTraceRow,
   AskTraceStepRow,
+  AttendanceMark,
+  AttendanceMarkWrite,
   BackworkCourse,
   BackworkDepartment,
   BackworkProfessor,
@@ -1299,6 +1301,23 @@ export interface Database {
         }[];
       };
       /**
+       * `20261202135954` (#6449). "Mark all here": `set_event_attendance_mark`
+       * as PRESENT for each listed member who has no mark yet, in one
+       * transaction; the ids marked now.
+       */
+      mark_event_attendance_here: {
+        Args: {
+          p_event_id: string;
+          p_user_ids: string[];
+          p_chapter_id: string;
+          p_marked_by: string;
+          p_point_value: number;
+          p_event_name: string;
+          p_check_in_time: string | null;
+        };
+        Returns: string[];
+      };
+      /**
        * `20261112165050` (#720) — retrieval candidates for one chapter, for a
        * member of it only.
        */
@@ -1845,6 +1864,25 @@ export interface Database {
           p_link_id: string | null;
         };
         Returns: Json;
+      };
+      /**
+       * `20261202135954` (#6449) — `returns jsonb`: `AttendanceMarkWrite`.
+       * Sets or clears (`p_status` null) one organizer's mark with the points
+       * and the excuse it implies, in one transaction.
+       */
+      set_event_attendance_mark: {
+        Args: {
+          p_event_id: string;
+          p_user_id: string;
+          p_chapter_id: string;
+          p_status: AttendanceMark | null;
+          p_marked_by: string;
+          p_point_value: number;
+          p_event_name: string;
+          p_check_in_time: string | null;
+          p_only_unmarked: boolean;
+        };
+        Returns: AttendanceMarkWrite;
       };
       /**
        * `20261113184311` (#4830). Writes a member's `role_ids` only if the row

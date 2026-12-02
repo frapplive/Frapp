@@ -53,6 +53,15 @@ export const FEATURE_EVENTS = {
     feature: 'events',
     properties: ['ticked'],
   },
+  // Take attendance (#6449): one mark set or cleared, and "Mark all here".
+  'attendance-mark-set': {
+    feature: 'events',
+    properties: ['status'],
+  },
+  'attendance-marked-all-here': {
+    feature: 'events',
+    properties: ['count'],
+  },
   // Absence excuses (#3735): never the reason a member wrote.
   'event-excuse-sent': {
     feature: 'events',

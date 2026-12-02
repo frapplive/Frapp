@@ -2,7 +2,9 @@ import { NotFoundException } from '@nestjs/common';
 import type { EventAttendanceFields } from '@repo/validation';
 import { SystemPermissions } from '#domain/constants/permissions';
 import {
+  actingCreatorOf,
   checkInAdmits,
+  eventOrganizerRole,
   filterVisibleEvents,
   isEventVisibleTo,
   isEventVisibleWith,
@@ -300,5 +302,71 @@ describe('people one by one (#6304)', () => {
         'user-alum',
       ),
     ).toBe('optional');
+  });
+});
+
+describe('who organizes an event (#6449)', () => {
+  const MINE = { ...OPEN, created_by: 'creator' };
+  const MINE_OFFICERS_ONLY = { ...OFFICERS_ONLY, created_by: 'creator' };
+
+  describe('actingCreatorOf', () => {
+    it('is the creator while they are a member who can see the event', async () => {
+      await expect(
+        actingCreatorOf(MINE, 'ch-1', lookups({ member: { role_ids: [] } })),
+      ).resolves.toBe('creator');
+    });
+
+    it('is nobody once the creator has left, or when none was recorded', async () => {
+      await expect(
+        actingCreatorOf(MINE, 'ch-1', lookups({ member: null })),
+      ).resolves.toBeNull();
+      await expect(
+        actingCreatorOf(
+          { ...OPEN, created_by: null },
+          'ch-1',
+          lookups({ member: { role_ids: [] } }),
+        ),
+      ).resolves.toBeNull();
+    });
+
+    it('is nobody when the creator can no longer see their own role-limited event', async () => {
+      await expect(
+        actingCreatorOf(
+          MINE_OFFICERS_ONLY,
+          'ch-1',
+          lookups({ member: { role_ids: ['role-member'] } }),
+        ),
+      ).resolves.toBeNull();
+    });
+  });
+
+  describe('eventOrganizerRole', () => {
+    it('calls an events:update holder an officer, whoever made the event', async () => {
+      const l = lookups({ manages: true, member: { role_ids: [] } });
+      await expect(
+        eventOrganizerRole(MINE, 'ch-1', 'someone-else', l),
+      ).resolves.toBe('officer');
+      expect(l.rbac.memberHasAnyPermission).toHaveBeenCalledWith(
+        'ch-1',
+        'someone-else',
+        [SystemPermissions.EVENTS_UPDATE],
+      );
+    });
+
+    it('calls the creator a creator, and anyone else nothing', async () => {
+      const l = lookups({ member: { role_ids: [] } });
+      await expect(
+        eventOrganizerRole(MINE, 'ch-1', 'creator', l),
+      ).resolves.toBe('creator');
+      await expect(
+        eventOrganizerRole(MINE, 'ch-1', 'member', l),
+      ).resolves.toBeNull();
+    });
+
+    it('is nothing for a creator who has left the chapter', async () => {
+      await expect(
+        eventOrganizerRole(MINE, 'ch-1', 'creator', lookups({ member: null })),
+      ).resolves.toBeNull();
+    });
   });
 });

@@ -188,6 +188,56 @@ export async function isEventVisibleTo(
 }
 
 /**
+ * The event's creator, while they can act for it: still a member of its
+ * chapter, and able to see the event ({@link isEventVisibleTo}). A creator
+ * who lost `events:update` and isn't invited to their own role-limited event
+ * would get the 404 every event route answers, so they act for nothing.
+ */
+export async function actingCreatorOf(
+  event: EventAttendanceFields & { created_by: string | null },
+  chapterId: string,
+  lookups: EventViewerLookups,
+): Promise<string | null> {
+  const creator = event.created_by;
+  if (!creator) return null;
+  const member = await lookups.memberRepo.findByUserAndChapter(
+    creator,
+    chapterId,
+  );
+  if (!member) return null;
+  return (await isEventVisibleTo(event, chapterId, creator, lookups))
+    ? creator
+    : null;
+}
+
+/**
+ * How `userId` stands as an organizer of `event`: an `'officer'` holds
+ * `events:update` (any event's), a `'creator'` made this one and can still
+ * act for it ({@link actingCreatorOf}), and `null` is neither. One rule for
+ * who decides an event's excuses and who takes its attendance (Paul,
+ * 2026-11-29: "whoever created the event, or has the permission"), so the two
+ * can't drift.
+ */
+export async function eventOrganizerRole(
+  event: EventAttendanceFields & { created_by: string | null },
+  chapterId: string,
+  userId: string,
+  lookups: EventViewerLookups,
+): Promise<'officer' | 'creator' | null> {
+  if (
+    await lookups.rbac.memberHasAnyPermission(chapterId, userId, [
+      SystemPermissions.EVENTS_UPDATE,
+    ])
+  ) {
+    return 'officer';
+  }
+  if (event.created_by !== userId) return null;
+  return (await actingCreatorOf(event, chapterId, lookups)) === userId
+    ? 'creator'
+    : null;
+}
+
+/**
  * `event` when `userId` may see it (`isEventVisibleTo`), else the same
  * `Event not found` 404 a missing event (`null`) gets.
  */

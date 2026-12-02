@@ -33,7 +33,7 @@ describe('EventExcuseService', () => {
   };
   let eventRepo: { findById: jest.Mock };
   let memberRepo: { findByUserAndChapter: jest.Mock; findByChapter: jest.Mock };
-  let attendanceRepo: { findByEventAndUser: jest.Mock };
+  let attendanceRepo: { findByEventAndUser: jest.Mock; findByEvent: jest.Mock };
   let userRepo: { findDisplayIdentitiesByIds: jest.Mock };
   let attendance: { requiresMember: jest.Mock };
   let rbac: {
@@ -125,7 +125,10 @@ describe('EventExcuseService', () => {
           Promise.resolve({ user_id: userId, role_ids: ['role-member'] }),
         ),
     };
-    attendanceRepo = { findByEventAndUser: jest.fn().mockResolvedValue(null) };
+    attendanceRepo = {
+      findByEventAndUser: jest.fn().mockResolvedValue(null),
+      findByEvent: jest.fn().mockResolvedValue([]),
+    };
     userRepo = {
       findDisplayIdentitiesByIds: jest
         .fn()
@@ -680,6 +683,43 @@ describe('EventExcuseService', () => {
       expect(rows.map((r) => r.id)).toEqual(['exc-1']);
     });
 
+    it('leaves out a waiting excuse while its sender is marked Here or Late', async () => {
+      // They came: Approve and Decline would both answer 409. The excuse is
+      // kept, so clearing the mark brings it back to the list.
+      memberRepo.findByChapter.mockResolvedValue(
+        ['here', 'late', 'excused', 'unmarked'].map((user_id) => ({
+          user_id,
+          role_ids: [],
+        })),
+      );
+      excuseRepo.findByEvent.mockResolvedValue([
+        excuse({ id: 'exc-here', user_id: 'here' }),
+        excuse({ id: 'exc-late', user_id: 'late' }),
+        excuse({ id: 'exc-excused', user_id: 'excused', status: 'APPROVED' }),
+        excuse({ id: 'exc-unmarked', user_id: 'unmarked' }),
+      ]);
+      attendanceRepo.findByEvent.mockResolvedValue([
+        { user_id: 'here', status: 'PRESENT' },
+        { user_id: 'late', status: 'LATE' },
+        { user_id: 'excused', status: 'EXCUSED' },
+      ]);
+
+      const rows = await service.list('evt-1', 'ch-1', 'creator');
+      expect(rows.map((r) => r.id)).toEqual(['exc-excused', 'exc-unmarked']);
+    });
+
+    it('keeps a decided excuse on the list whatever the mark says', async () => {
+      excuseRepo.findByEvent.mockResolvedValue([
+        excuse({ status: 'DECLINED', decided_by: 'creator' }),
+      ]);
+      attendanceRepo.findByEvent.mockResolvedValue([
+        { user_id: 'member', status: 'PRESENT' },
+      ]);
+
+      const rows = await service.list('evt-1', 'ch-1', 'creator');
+      expect(rows.map((r) => r.id)).toEqual(['exc-1']);
+    });
+
     it('refuses a member who is neither the creator nor an officer', async () => {
       await expect(service.list('evt-1', 'ch-1', 'member')).rejects.toThrow(
         ForbiddenException,
@@ -729,6 +769,34 @@ describe('EventExcuseService', () => {
         ['officer-1', 'officer-2'],
         expect.anything(),
       );
+    });
+
+    it('counts only the excuses still asking: not one whose sender is marked Here', async () => {
+      excuseRepo.findUserIdsByEventAndStatus.mockResolvedValue(['a', 'b']);
+      attendanceRepo.findByEvent.mockResolvedValue([
+        { user_id: 'a', status: 'PRESENT' },
+      ]);
+
+      await service.remindPending('evt-1', 'ch-1');
+
+      expect(notifications.notifyMembers).toHaveBeenCalledWith(
+        'ch-1',
+        ['creator'],
+        expect.objectContaining({
+          body: '1 excuse for Chapter meeting still needs a decision.',
+        }),
+      );
+    });
+
+    it('sends nothing when everyone who asked was marked Here or Late', async () => {
+      excuseRepo.findUserIdsByEventAndStatus.mockResolvedValue(['a', 'b']);
+      attendanceRepo.findByEvent.mockResolvedValue([
+        { user_id: 'a', status: 'PRESENT' },
+        { user_id: 'b', status: 'LATE' },
+      ]);
+
+      await service.remindPending('evt-1', 'ch-1');
+      expect(notifications.notifyMembers).not.toHaveBeenCalled();
     });
 
     it('sends nothing when no excuse is pending', async () => {

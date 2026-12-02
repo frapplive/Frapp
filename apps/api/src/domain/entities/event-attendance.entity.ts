@@ -14,5 +14,28 @@ export interface EventAttendance {
    * unticked.
    */
   checked_in_by: string | null;
+  /**
+   * When a person set the row's current mark (`marked_by`). Null on a
+   * member's own check-in, on the absence sweep's rows and on rows marked
+   * before the column existed (#6449). Optional so a fixture, or a row read
+   * before the column, still fits.
+   */
+  marked_at?: string | null;
   created_at: string;
+}
+
+/** The three marks an organizer sets on Take attendance (#6449). */
+export type AttendanceMark = Exclude<EventAttendanceStatus, 'ABSENT'>;
+
+/**
+ * What one mark write did (RPC `set_event_attendance_mark`). `changed` is
+ * false when the member already stood as asked, and then nothing was written:
+ * no row, no points, no excuse. `attendance` is the member's row afterwards,
+ * or null when they have none.
+ */
+export interface AttendanceMarkWrite {
+  changed: boolean;
+  attendance: EventAttendance | null;
+  /** The mark approved the member's waiting excuse, so they are told. */
+  excuse_approved: boolean;
 }
