@@ -222,6 +222,8 @@ import {
   threadTitleFor,
 } from "@/lib/chat/channel-list";
 import { ChannelStart } from "@/components/chat/channel-start";
+import { useChannelHeaderMenu } from "@/components/chat/channel-actions-menu";
+import { CHANNEL_OPTIONS_HINT } from "@/lib/chat/thread-header";
 import {
   ChannelMemberSheet,
   ChannelMembersButton,
@@ -1114,6 +1116,18 @@ function ChannelThreadScreen() {
       return () => listSheetRef.current?.dismiss();
     }, [channelId]),
   );
+  // The channel's own menu (#6535): a tap on its name, or Display below.
+  const channelMenuOpen = openIsChannel;
+  // Shared with the header's level control, so a failure is said once.
+  const setNotificationLevel = useSetChannelNotificationLevel();
+  const channelMenu = useChannelHeaderMenu({
+    channel: openIsChannel ? openChannel.channel : null,
+    name: headerTitle,
+    viewerId,
+    onSetLevel: (id, level) =>
+      setNotificationLevel.mutate({ channelId: id, level }),
+  });
+  const openChannelMenu = channelMenu.open;
   const headerMenuActions = useMemo(
     () => [
       ...(canCatchUpHere
@@ -1126,8 +1140,24 @@ function ChannelThreadScreen() {
       ...(channelId
         ? [{ label: LINKS_TITLE, onPress: () => openList("links") }]
         : []),
+      // Where web keeps it, in the channel's ⋯ (#6535).
+      ...(channelMenuOpen
+        ? [
+            {
+              label: "Display",
+              onPress: () => openChannelMenu(undefined, "display"),
+            },
+          ]
+        : []),
     ],
-    [canCatchUpHere, startChannelCatchUp, openList, channelId],
+    [
+      canCatchUpHere,
+      startChannelCatchUp,
+      openList,
+      channelId,
+      channelMenuOpen,
+      openChannelMenu,
+    ],
   );
   // FlatList refuses a new `onViewableItemsChanged` after mount, so the pair
   // is made once and reads the latest report through a ref when it fires.
@@ -2063,7 +2093,6 @@ function ChannelThreadScreen() {
   });
 
   const notificationPrefsQuery = useChannelNotificationPreferences();
-  const setNotificationLevel = useSetChannelNotificationLevel();
   const notificationLevel = useMemo(
     () =>
       selectChannelNotificationLevel(notificationPrefsQuery.data, channelId),
@@ -2217,31 +2246,34 @@ function ChannelThreadScreen() {
               "# name • description" has no room at this width.
             */}
             {/*
-              For a viewer who can manage channels, the name opens the
-              channel's settings (#6031): members looked for them here and
-              found nothing to tap. Otherwise it is the screen's title only.
+              In a chapter channel the name opens the channel's menu (#6535,
+              Winston, 2026-12-01): the Chats list's long-press actions,
+              Display included, and for a manager Edit channel, the door to
+              its settings (#6555 opened them from here directly), as Slack,
+              Discord and WhatsApp open a conversation's details from its
+              name. A DM's name opens nothing.
             */}
             <Pressable
               style={({ pressed }) => [
                 styles.headerText,
                 pressed ? styles.pressed : null,
               ]}
-              disabled={!settingsChannelId}
+              disabled={!channelMenuOpen}
               // One element only when it opens something, and still the
               // screen's heading then, so heading navigation finds it and the
               // description is read with the name; the hint says what a
               // double tap does.
-              accessible={settingsChannelId !== null}
-              accessibilityRole={settingsChannelId ? "header" : undefined}
+              accessible={channelMenuOpen}
+              accessibilityRole={channelMenuOpen ? "header" : undefined}
               accessibilityLabel={
-                settingsChannelId
+                channelMenuOpen
                   ? [headerTitle, headerDescription].filter(Boolean).join(", ")
                   : undefined
               }
               accessibilityHint={
-                settingsChannelId ? "Opens the channel's settings." : undefined
+                channelMenuOpen ? CHANNEL_OPTIONS_HINT : undefined
               }
-              onPress={() => openChannelSettings()}
+              onPress={openChannelMenu}
               testID="chat-thread-header-title"
             >
               <Text
@@ -2697,6 +2729,7 @@ function ChannelThreadScreen() {
           the header as an overflowing absolute child: it drew over the list,
           but its taps landed on the list.
         */}
+        {channelMenu.menu}
         <NotificationLevelMenu
           menu={muteMenu}
           actions={headerMenuActions}

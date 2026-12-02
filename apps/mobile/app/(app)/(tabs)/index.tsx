@@ -11,7 +11,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { BottomSheetModal } from "@gorhom/bottom-sheet";
-import { setChannelLocked, syncLockedChannels } from "@repo/chat-core/density";
+import { syncLockedChannels } from "@repo/chat-core/density";
 import {
   arrangeChannelSidebar,
   countsLookUnread,
@@ -41,9 +41,6 @@ import {
   useChapterScope,
   canSetChannelBackground,
   canSetChannelDisplayLock,
-  useRequestChatBackgroundPhotoUrl,
-  useSetChannelBackground,
-  useSetChannelDisplayLock,
   useChapterSetupChecklist,
   useChapterRoster,
   useCurrentUser,
@@ -63,7 +60,6 @@ import {
   useDeleteChannel,
   useMarkChannelRead,
   usePermissionList,
-  useSetChannelNotificationLevel,
   type ChannelRowActionKey,
   type ChatNotificationLevel,
   resolveAuthorLabel,
@@ -151,12 +147,11 @@ import {
   isWelcomeDue,
 } from "@/lib/onboarding/welcome-due";
 import { useShownUnreadCounts } from "@/lib/chat/unread-first-paint";
-import { saveChatBackgroundPick } from "@/lib/chat/chat-background-photo";
 import {
   ChannelActionsMenu,
+  useChannelMenuWrites,
   type ChannelActionsMenuTarget,
 } from "@/components/chat/channel-actions-menu";
-import { useConnection } from "@/lib/connection/use-connection";
 import { pressHaptic } from "@/lib/haptics";
 import { focusReturnOf } from "@/lib/overlay";
 import { openItemMenu } from "@/components/item-actions-menu";
@@ -214,9 +209,6 @@ export default function ChatHomeScreen() {
   // `none` when the server can't scope a chat read (#4094): the reads then
   // never go out, so the list would otherwise sit on its skeleton.
   const chapterScope = useChapterScope();
-  const setDisplayLock = useSetChannelDisplayLock();
-  const setChannelBackground = useSetChannelBackground();
-  const requestBackgroundPhotoUrl = useRequestChatBackgroundPhotoUrl();
   const channelsError = channelsErrorCopy(channelsQuery.error, chapterName);
   useEffect(() => {
     if (channelsQuery.isError) reportChannelsRefused(channelsQuery.error);
@@ -309,7 +301,6 @@ export default function ChatHomeScreen() {
   // member's permissions, so Delete channel needs `channels:manage`.
   const permissions = usePermissionList();
   const markRead = useMarkChannelRead();
-  const setNotificationLevel = useSetChannelNotificationLevel();
   const deleteChannel = useDeleteChannel();
   const createChannelAndOpen = useCreateChannelAndOpen();
   const canManageChannels = can(MANAGE_CHANNELS_PERMISSION, permissions);
@@ -356,9 +347,9 @@ export default function ChatHomeScreen() {
     },
     [channelForm, createChannelAndOpen],
   );
-  // A level pick is a queueless write, so the menu locks it offline the way
-  // the thread header's level control does (connection-state.md).
-  const { writeBlockedReason } = useConnection();
+  // Notifications, Always formal and Background, as the thread header's
+  // channel menu writes them (#6535).
+  const menuWrites = useChannelMenuWrites();
   const [menuTarget, setMenuTarget] = useState<
     | (ChannelActionsMenuTarget & {
         onTogglePin: () => void;
@@ -1302,51 +1293,7 @@ export default function ChatHomeScreen() {
           target={menuTarget}
           onClose={closeMenu}
           onAction={(key) => runMenuAction(key)}
-          writeBlockedReason={writeBlockedReason}
-          onSetDisplayLock={(channelId, locked) => {
-            setDisplayLock
-              .mutateAsync({ id: channelId, locked })
-              .then(() => setChannelLocked(channelId, locked))
-              .catch(() =>
-                Alert.alert(
-                  "Couldn't change Always formal",
-                  "Nothing changed. Check your connection and try again.",
-                ),
-              );
-          }}
-          onSetBackground={(channelId, pick) => {
-            void saveChatBackgroundPick(pick, {
-              requestPhotoUrl: ({ filename, contentType }) =>
-                requestBackgroundPhotoUrl.mutateAsync({
-                  scope: "channel",
-                  filename,
-                  contentType,
-                }),
-              save: ({ background, storagePath }) =>
-                setChannelBackground.mutateAsync({
-                  channelId,
-                  background,
-                  storagePath,
-                }),
-            }).then((result) => {
-              if (result.status === "refused") {
-                Alert.alert("Couldn't change the background", result.reason);
-              }
-            });
-          }}
-          onSetLevel={(channelId, level) => {
-            // Per call, not `mutate`'s per-call `onError`: TanStack runs that
-            // only for the latest call, so a quick second change would swallow
-            // the first one's failure.
-            setNotificationLevel
-              .mutateAsync({ channelId, level })
-              .catch(() =>
-                Alert.alert(
-                  "Couldn't change notifications",
-                  "Nothing changed. Check your connection and try again.",
-                ),
-              );
-          }}
+          {...menuWrites}
         />
       </ScreenShell>
     </ScreenScrollWatchProvider>

@@ -199,7 +199,7 @@ Added 2026-11-06, owner request ([#2252](https://github.com/pdcarlson/Frapp/issu
   [#3787](https://github.com/pdcarlson/Frapp/issues/3787);
   Paul's opt-in OK is [his comment there](https://github.com/pdcarlson/Frapp/issues/3787#issuecomment-6771881257)).
   Cozy stays the default; nobody is put on Bubbles.
-- **A channel can have its own display**, per device like the default: the channel's menu (web: the header's ⋯ → Display; mobile: long-press the channel → Display) offers "Your default (…)", then Cozy, Compact or Bubbles "here".
+- **A channel can have its own display**, per device like the default: the channel's menu (web: the header's ⋯ → Display; mobile: long-press the channel → Display, or in the open channel a tap on its name → Display, or the header's ⋯ → Display, #6535) offers "Your default (…)", then Cozy, Compact or Bubbles "here".
   Unset, the channel follows the default.
   Kept as one map of channel id to density under its own key in `@repo/chat-core/density`, so the default's key is unchanged.
 - **A new member picks their display while setting up** (added 2026-11-10, Winston's decision on [#3787](https://github.com/pdcarlson/Frapp/issues/3787#issuecomment-6760395975)): a founder gets a `Pick your chat display` step in chapter setup on both surfaces (#4056), and a member who joined finds the same choice under the welcome card's Finish your profile ([`onboarding.md`](../onboarding.md#after-joining)). Until #5627 the web first-run tour and mobile s03 each carried the step.
@@ -528,6 +528,7 @@ The categories themselves stay the chapter's (§ Channels).
   Mobile leaves out Copy link, since a phone has no address bar; it asks for the typed name in a sheet, since an Android alert can't hold a text field.
   Edit and Delete are never offered on a DM or a group DM.
   On web every action is also reachable without the menu: the open channel's `⋯` menu, opening the channel, the address bar, or Chat settings.
+  On mobile the open channel's header opens the same menu from a tap on its name (#6535), without Mark as read, Arrange channels or Delete channel ([`../../ui/mobile/screens.md` § s05](../../ui/mobile/screens.md#s05-chat-thread)).
 - **Rows carry no read-only mark.**
   Web used to draw a lock at the end of every read-only row, the same glyph that marks a private channel at the start of a row.
   Until 2026-11-08 (#3697) the Discord import made every channel it created read-only, so the lock appeared on nearly every row.
