@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_SIZE, MIN_SIZE, parseWindowState, restoreBounds } from "./window-state";
+import { awayMode, DEFAULT_SIZE, MIN_SIZE, parseWindowState, restoreBounds, windowIsAway } from "./window-state";
 
 const laptop = { x: 0, y: 0, width: 1440, height: 900 };
 
@@ -37,5 +37,20 @@ describe("restoreBounds", () => {
   it("never restores smaller than the minimum", () => {
     const saved = { bounds: { x: 0, y: 0, width: 10, height: 10 }, maximized: false };
     expect(restoreBounds(saved, [laptop])).toMatchObject({ width: MIN_SIZE.width, height: MIN_SIZE.height });
+  });
+});
+
+describe("a closed window on each system (#6603)", () => {
+  it("minimizes on Windows, where only a taskbar button carries the unread mark", () => {
+    expect(awayMode("win32")).toBe("minimize");
+    expect(awayMode("darwin")).toBe("hide");
+    expect(awayMode("linux")).toBe("hide");
+  });
+
+  it("counts a hidden, minimized or missing window as put away", () => {
+    expect(windowIsAway(null)).toBe(true);
+    expect(windowIsAway({ visible: false, minimized: false })).toBe(true);
+    expect(windowIsAway({ visible: true, minimized: true })).toBe(true);
+    expect(windowIsAway({ visible: true, minimized: false })).toBe(false);
   });
 });

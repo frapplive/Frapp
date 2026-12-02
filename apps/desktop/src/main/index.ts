@@ -17,7 +17,7 @@ import { decideNavigation, isPermissionAllowed } from "../shared/navigation";
 import { offlinePageHtml, WINDOW_BACKGROUND } from "../shared/offline-page";
 import { appViewBounds, titleStripHtml, titleStripWindowOptions } from "../shared/title-strip";
 import { variantNamed } from "../shared/variant";
-import { MIN_SIZE } from "../shared/window-state";
+import { awayMode, MIN_SIZE, windowIsAway } from "../shared/window-state";
 import { installContextMenu } from "./context-menu";
 import { installLinuxEntry } from "./linux-entry";
 import { installAppMenu, launchedHidden } from "./menu";
@@ -126,7 +126,12 @@ if (!app.requestSingleInstanceLock()) {
     const quietRestart = takeQuietRestart();
     const updater = startUpdater({
       onChange: () => rebuildMenus(),
-      windowHidden: () => !mainWindow || mainWindow.isDestroyed() || !mainWindow.isVisible(),
+      windowHidden: () =>
+        windowIsAway(
+          !mainWindow || mainWindow.isDestroyed()
+            ? null
+            : { visible: mainWindow.isVisible(), minimized: mainWindow.isMinimized() },
+        ),
       quietFailedVersion: quietRestart.failedVersion,
       // The updater closes the window before `before-quit` fires, and a
       // window that only hides would stop the restart.
@@ -196,6 +201,8 @@ function createWindow(options: { hidden?: boolean } = {}): BrowserWindow {
 
   win.once("ready-to-show", () => {
     if (!options.hidden) reveal(win);
+    // Out of sight on Windows is on the taskbar, where the unread mark shows.
+    else if (awayMode(process.platform) === "minimize") win.minimize();
   });
   // Closing the window keeps Frapp running for notifications; Quit ends it.
   // Windows signing out or shutting down closes windows without `before-quit`;
@@ -211,7 +218,8 @@ function createWindow(options: { hidden?: boolean } = {}): BrowserWindow {
   win.on("close", (event) => {
     if (quitting) return;
     event.preventDefault();
-    win.hide();
+    if (awayMode(process.platform) === "minimize") win.minimize();
+    else win.hide();
   });
   view.webContents.on("did-fail-load", (_event, code, _description, url, isMainFrame) => {
     // -3 is ERR_ABORTED: a navigation the page or we cancelled, not a failure.
