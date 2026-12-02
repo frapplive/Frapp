@@ -204,6 +204,7 @@ const HTTP_LEDGER: Record<string, Entry> = {
   // ── Preferences ────────────────────────────────────────────────────
   ChatController_getChannelNotificationPreferences_v1: OWN_PREFERENCES,
   ChatController_setChannelNotificationLevel_v1: OWN_PREFERENCES,
+  ChatController_clearChannelNotificationLevel_v1: OWN_PREFERENCES,
   ChatController_getKindNotificationPreferences_v1: OWN_PREFERENCES,
   ChatController_setKindNotificationLevel_v1: OWN_PREFERENCES,
   ChatController_clearKindNotificationLevel_v1: OWN_PREFERENCES,
