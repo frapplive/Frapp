@@ -10,6 +10,7 @@ const WHO_SOLO = {
 };
 const OFFICER = '22222222-2222-4222-8222-222222222222';
 const JAKE = '33333333-3333-4333-8333-333333333333';
+const SAM = '44444444-4444-4444-8444-444444444444';
 const MEETING = '55555555-5555-4555-8555-555555555555';
 
 const meeting = (over: Partial<Meeting> = {}): Meeting => ({
@@ -46,7 +47,9 @@ function build(switchOn = true) {
       rows: [] as Meeting[],
       facts: new Map<string, { series_key: string | null }>(),
     })),
+    invitedForTasks: jest.fn(async () => [OFFICER, JAKE, SAM]),
   };
+  const rbac = { memberHasAnyPermission: jest.fn(async () => true) };
   const suggestions = {
     reconcileSource: jest.fn(async () => ({ created: [], withdrawn: 0 })),
     accept: jest.fn(async () => ({})),
@@ -88,6 +91,7 @@ function build(switchOn = true) {
     tasks as never,
     repo as never,
     itemTasks as never,
+    rbac as never,
   );
   return {
     service,
@@ -98,6 +102,7 @@ function build(switchOn = true) {
     tasks,
     repo,
     itemTasks,
+    rbac,
   };
 }
 
@@ -985,5 +990,304 @@ describe('seriesOpenActionItems: what a repeating meeting still owes (#5482)', (
     await expect(
       service.seriesOpenActionItems(CHAPTER, OFFICER, 'head'),
     ).resolves.toEqual([]);
+  });
+});
+
+describe('makePostedTasks: named action items become tasks as minutes post (#6449)', () => {
+  const ALL_ON = { tasks: true, meetings: true };
+  const env = process.env.AI_ENABLED;
+  beforeEach(() => {
+    process.env.AI_ENABLED = 'true';
+  });
+  afterAll(() => {
+    if (env === undefined) delete process.env.AI_ENABLED;
+    else process.env.AI_ENABLED = env;
+  });
+  const posted = (items: unknown[]) =>
+    meeting({ content: { action_items: items } });
+  const line = (text: string, over: Record<string, unknown> = {}) => ({
+    text,
+    owner_user_id: null,
+    due_date: null,
+    ...over,
+  });
+
+  it('makes a task of each item that names someone, in order, and leaves the rest in the minutes', async () => {
+    const { service, tasks, itemTasks, rbac } = build();
+    const made = await service.makePostedTasks(
+      posted([
+        line('Book the bus', {
+          owner_user_id: JAKE,
+          due_date: '2026-11-14',
+          details: 'Forty seats, back by midnight.',
+        }),
+        line('Ask the university about a second washer', {
+          due_date: '2026-11-20',
+        }),
+        line('Sweep the porch', { assignee_ids: [JAKE, SAM] }),
+      ]),
+      OFFICER,
+      ALL_ON,
+    );
+
+    expect(made).toBe(2);
+    expect(rbac.memberHasAnyPermission).toHaveBeenCalledWith(CHAPTER, OFFICER, [
+      'tasks:manage',
+    ]);
+    expect(tasks.create).toHaveBeenCalledTimes(2);
+    expect(tasks.create).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({
+        chapter_id: CHAPTER,
+        title: 'Book the bus',
+        description: 'Forty seats, back by midnight.',
+        assignee_id: null,
+        assignee_ids: [JAKE],
+        created_by: OFFICER,
+        due_date: '2026-11-14',
+        point_reward: null,
+        meeting_id: MEETING,
+      }),
+    );
+    expect(tasks.create).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({
+        title: 'Sweep the porch',
+        assignee_ids: [JAKE, SAM],
+        due_date: null,
+      }),
+    );
+    // One row per item, so the row's Create task and a second post make none.
+    expect(
+      (itemTasks.claim.mock.calls as unknown as [{ item_key: string }][]).map(
+        ([row]) => row.item_key,
+      ),
+    ).toEqual([
+      actionItemKey('Book the bus'),
+      actionItemKey('Sweep the porch'),
+    ]);
+    expect(itemTasks.setTask).toHaveBeenCalledTimes(2);
+  });
+
+  it('makes none for a poster who cannot give tasks: posting minutes hands out no permission (Paul, 2026-12-02)', async () => {
+    const { service, tasks, itemTasks, rbac } = build();
+    rbac.memberHasAnyPermission.mockResolvedValue(false);
+    const made = await service.makePostedTasks(
+      posted([line('Book the bus', { owner_user_id: JAKE })]),
+      SAM,
+      ALL_ON,
+    );
+    expect(made).toBe(0);
+    expect(itemTasks.claim).not.toHaveBeenCalled();
+    expect(tasks.create).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['Tasks', { tasks: false, meetings: true }],
+    ['Meetings', { tasks: true, meetings: false }],
+  ])('makes none in a chapter with %s off', async (_name, modules) => {
+    const { service, tasks, itemTasks } = build();
+    const made = await service.makePostedTasks(
+      posted([line('Book the bus', { owner_user_id: JAKE })]),
+      OFFICER,
+      modules,
+    );
+    expect(made).toBe(0);
+    expect(itemTasks.claim).not.toHaveBeenCalled();
+    expect(tasks.create).not.toHaveBeenCalled();
+  });
+
+  it('makes none of a draft', async () => {
+    const { service, tasks } = build();
+    const made = await service.makePostedTasks(
+      meeting({
+        status: 'draft',
+        content: {
+          action_items: [line('Book the bus', { owner_user_id: JAKE })],
+        },
+      }),
+      OFFICER,
+      ALL_ON,
+    );
+    expect(made).toBe(0);
+    expect(tasks.create).not.toHaveBeenCalled();
+  });
+
+  it('gives an item for everyone to each member the meeting invites, read once (Paul, 2026-12-02)', async () => {
+    const { service, tasks, meetings } = build();
+    const minutes = posted([
+      line('Submit your housing form', { audience: 'invited' }),
+      line('Bring a wrapped gift', { audience: 'invited' }),
+    ]);
+    const made = await service.makePostedTasks(minutes, OFFICER, ALL_ON);
+    expect(made).toBe(2);
+    expect(meetings.invitedForTasks).toHaveBeenCalledTimes(1);
+    expect(meetings.invitedForTasks).toHaveBeenCalledWith(CHAPTER, minutes);
+    expect(tasks.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: 'Submit your housing form',
+        assignee_ids: [OFFICER, JAKE, SAM],
+      }),
+    );
+  });
+
+  it('leaves an item for everyone alone when the meeting invites nobody who can be given a task', async () => {
+    const { service, tasks, meetings, itemTasks } = build();
+    meetings.invitedForTasks.mockResolvedValue([]);
+    const made = await service.makePostedTasks(
+      posted([line('Submit your housing form', { audience: 'invited' })]),
+      OFFICER,
+      ALL_ON,
+    );
+    expect(made).toBe(0);
+    expect(itemTasks.claim).not.toHaveBeenCalled();
+    expect(tasks.create).not.toHaveBeenCalled();
+  });
+
+  it('keeps going past an item whose task cannot be made, and gives its claim back', async () => {
+    const { service, tasks, itemTasks } = build();
+    tasks.create
+      .mockRejectedValueOnce(new Error('Assignee must be an active member'))
+      .mockResolvedValueOnce({ id: 't-2', group_id: null });
+    const made = await service.makePostedTasks(
+      posted([
+        line('Book the bus', { owner_user_id: JAKE }),
+        line('Order shirts', { owner_user_id: SAM }),
+      ]),
+      OFFICER,
+      ALL_ON,
+    );
+    expect(made).toBe(1);
+    expect(itemTasks.release).toHaveBeenCalledWith(
+      CHAPTER,
+      MEETING,
+      actionItemKey('Book the bus'),
+    );
+    expect(itemTasks.setTask).toHaveBeenCalledWith(
+      CHAPTER,
+      MEETING,
+      actionItemKey('Order shirts'),
+      { id: 't-2', group_id: null },
+    );
+  });
+
+  it('makes one task for two items that read the same, and none for an item someone else is already making', async () => {
+    const { service, tasks, itemTasks } = build();
+    itemTasks.claim.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+    const made = await service.makePostedTasks(
+      posted([
+        line('Book the bus', { owner_user_id: JAKE }),
+        line('book the bus.', { owner_user_id: SAM }),
+        line('Order shirts', { owner_user_id: SAM }),
+      ]),
+      OFFICER,
+      ALL_ON,
+    );
+    expect(made).toBe(1);
+    expect(itemTasks.claim).toHaveBeenCalledTimes(2);
+    expect(tasks.create).toHaveBeenCalledTimes(1);
+  });
+
+  describe('from the posted listener', () => {
+    const run = async (
+      change: Record<string, unknown>,
+      setup: (built: ReturnType<typeof build>) => void = () => undefined,
+    ) => {
+      const built = build();
+      setup(built);
+      built.service.onModuleInit();
+      await built.listeners[0](
+        posted([
+          line('Book the bus', { owner_user_id: JAKE }),
+          line('Order shirts'),
+        ]),
+        change as never,
+      );
+      return built;
+    };
+
+    it('makes the tasks before the suggestions, so a made item is not also suggested', async () => {
+      const order: string[] = [];
+      const { tasks, suggestions } = await run(
+        {
+          reason: 'posted',
+          actorId: OFFICER,
+          tasks: { enabledModules: ALL_ON },
+        },
+        (built) => {
+          built.tasks.create.mockImplementation(async () => {
+            order.push('task');
+            return { id: 't-new', group_id: null };
+          });
+          built.itemTasks.listForMeeting.mockImplementation(async () => {
+            order.push('read made');
+            return [
+              { item_key: actionItemKey('Book the bus'), task_id: 't-new' },
+            ];
+          });
+        },
+      );
+      expect(tasks.create).toHaveBeenCalledTimes(1);
+      expect(order).toEqual(['task', 'read made']);
+      expect(suggestions.reconcileSource).toHaveBeenCalledWith(
+        expect.objectContaining({
+          proposals: [
+            expect.objectContaining({
+              dedupeKey: actionItemKey('Order shirts'),
+            }),
+          ],
+        }),
+      );
+    });
+
+    it('makes no task on a post that did not ask for them, as every app before #6449 posts', async () => {
+      const { tasks, suggestions, rbac } = await run({
+        reason: 'posted',
+        actorId: OFFICER,
+      });
+      expect(rbac.memberHasAnyPermission).not.toHaveBeenCalled();
+      expect(tasks.create).not.toHaveBeenCalled();
+      expect(suggestions.reconcileSource).toHaveBeenCalledWith(
+        expect.objectContaining({
+          proposals: [
+            expect.objectContaining({
+              dedupeKey: actionItemKey('Book the bus'),
+            }),
+            expect.objectContaining({
+              dedupeKey: actionItemKey('Order shirts'),
+            }),
+          ],
+        }),
+      );
+    });
+
+    it('makes no task when posted minutes are saved again', async () => {
+      const { tasks } = await run({
+        reason: 'edited',
+        actorId: OFFICER,
+        tasks: { enabledModules: ALL_ON },
+      });
+      expect(tasks.create).not.toHaveBeenCalled();
+    });
+
+    it('still suggests every item to an officer when the poster could not give tasks', async () => {
+      const { tasks, suggestions } = await run(
+        { reason: 'posted', actorId: SAM, tasks: { enabledModules: ALL_ON } },
+        (built) => built.rbac.memberHasAnyPermission.mockResolvedValue(false),
+      );
+      expect(tasks.create).not.toHaveBeenCalled();
+      expect(suggestions.reconcileSource).toHaveBeenCalledWith(
+        expect.objectContaining({
+          proposals: [
+            expect.objectContaining({
+              payload: expect.objectContaining({ assignee_id: JAKE }),
+            }),
+            expect.objectContaining({
+              dedupeKey: actionItemKey('Order shirts'),
+            }),
+          ],
+        }),
+      );
+    });
   });
 });

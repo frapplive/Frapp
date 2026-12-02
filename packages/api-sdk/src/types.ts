@@ -2902,7 +2902,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Post minutes to the members their event invites, who are each told once */
+        /** Post minutes to the members their event invites, who are each told once. With `create_tasks`, each action item that names someone becomes a task as they post, when the poster holds `tasks:manage` and Tasks is on (#6449); otherwise, and for an item nobody is named for, posting makes no task */
         post: operations["MeetingController_post_v1"];
         delete?: never;
         options?: never;
@@ -11778,6 +11778,13 @@ export interface components {
              * @description A calendar day, YYYY-MM-DD.
              */
             due_date: string | null;
+            /** @description Several members named for it, each given a copy of the task it becomes (#6449). One member is `owner_user_id`; an item has one of `owner_user_id`, this and `audience`, or none. A save that leaves this and `audience` out keeps the stored item’s unless it names an owner. */
+            assignee_ids?: string[] | null;
+            /**
+             * @description `invited`: for everyone the meeting invites, counted when the minutes post (#6449).
+             * @enum {string|null}
+             */
+            audience?: "invited" | null;
         };
         MeetingTabledItemDto: {
             text: string;
@@ -11914,6 +11921,8 @@ export interface components {
         PostMeetingDto: {
             /** Format: date-time */
             expected_updated_at: string;
+            /** @description Make each action item that names someone a task as the minutes post (#6449). The poster needs `tasks:manage` with Tasks on; without them the minutes post and no task is made. Left out, posting makes no task. */
+            create_tasks?: boolean;
         };
         LinkMeetingEventDto: {
             /**

@@ -28,6 +28,7 @@ import {
   recordId,
 } from './conversation-lines';
 import { MINUTES_SOURCE_TYPE } from './search-records.tool';
+import { actionItemNamedMembers } from '#domain/utils/minutes-action-item-who';
 
 /** A decision or an action item is at most 1,000 characters as stored. */
 const ITEM_TEXT_MAX = 1000;
@@ -112,9 +113,7 @@ export class ReadMinutesTool implements AgentReadTool<Args> {
     }
 
     const owners = new Set(
-      content.action_items.flatMap((item) =>
-        item.owner_user_id ? [item.owner_user_id] : [],
-      ),
+      content.action_items.flatMap((item) => actionItemNamedMembers(item)),
     );
     const nameOf = new Map<string, string>();
     // Who posted them, by the rule a search's passages use
@@ -235,15 +234,17 @@ export class ReadMinutesTool implements AgentReadTool<Args> {
       case 'action_items':
         return content.action_items
           .map((item) => {
-            const owner = item.owner_user_id
-              ? with_.nameOf.get(item.owner_user_id)
-              : undefined;
+            // One member, several, or everyone the meeting invited (#6449).
+            const named = actionItemNamedMembers(item);
+            const names = named.flatMap((id) => with_.nameOf.get(id) ?? []);
             const facts = [
-              owner
-                ? `for ${owner}`
-                : item.owner_user_id
-                  ? 'for a member no longer on the roster'
-                  : 'with no owner named',
+              item.audience === 'invited'
+                ? 'for everyone the meeting invited'
+                : names.length > 0
+                  ? `for ${names.join(', ')}`
+                  : named.length > 0
+                    ? 'for a member no longer on the roster'
+                    : 'with no owner named',
               item.due_date
                 ? `due ${longDay(item.due_date, with_.timeZone)}`
                 : 'with no due day',

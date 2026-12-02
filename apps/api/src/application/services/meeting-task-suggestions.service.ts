@@ -3,13 +3,17 @@ import {
   ConflictException,
   Inject,
   Injectable,
+  Logger,
   type OnModuleInit,
 } from '@nestjs/common';
 import {
+  isModuleEnabled,
   readMeetingContent,
   TASK_TITLE_MAX_LENGTH,
   taskTitleFrom,
+  type MeetingActionItem,
 } from '@repo/validation';
+import { SystemPermissions } from '#domain/constants/permissions';
 import type { AiSuggestion } from '#domain/entities/ai-suggestion.entity';
 import type { MeetingActionItemTaskLink } from '#domain/entities/meeting-action-item-task.entity';
 import type { Meeting } from '#domain/entities/meeting.entity';
@@ -22,6 +26,7 @@ import {
   type IAiSuggestionRepository,
 } from '#domain/repositories/ai-suggestion.repository.interface';
 import { isAiEnabled } from '#domain/utils/ai-enabled';
+import { namedActionItems } from '#domain/utils/minutes-action-item-who';
 import {
   actionItemKey,
   actionItemsText,
@@ -33,8 +38,10 @@ import {
   AiSuggestionService,
   type ReconcileAiSuggestionsResult,
 } from './ai-suggestion.service';
+import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 import { MeetingService } from './meeting.service';
 import { assertModuleEnabled, type EnabledModules } from './module-gate';
+import { RbacService } from './rbac.service';
 import { TaskService, type TaskDoneMark } from './task.service';
 
 /**
@@ -124,6 +131,8 @@ export interface SeriesOpenActionItems {
  */
 @Injectable()
 export class MeetingTaskSuggestionsService implements OnModuleInit {
+  private readonly logger = new Logger(MeetingTaskSuggestionsService.name);
+
   constructor(
     private readonly meetings: MeetingService,
     private readonly suggestions: AiSuggestionService,
@@ -133,6 +142,7 @@ export class MeetingTaskSuggestionsService implements OnModuleInit {
     private readonly suggestionRepo: IAiSuggestionRepository,
     @Inject(MEETING_ACTION_ITEM_TASK_REPOSITORY)
     private readonly itemTasks: IMeetingActionItemTaskRepository,
+    private readonly rbac: RbacService,
   ) {}
 
   /**
@@ -342,53 +352,17 @@ export class MeetingTaskSuggestionsService implements OnModuleInit {
       return this.madeMark(chapterId, meeting.id, key, index);
     }
 
-    const claimed = await this.itemTasks.claim(
-      {
-        meeting_id: meeting.id,
-        item_key: key,
-        chapter_id: chapterId,
-        created_by: userId,
-      },
-      new Date(nowMs - CLAIM_STALE_MS).toISOString(),
-    );
-    if (!claimed) {
+    const task = await this.claimAndMake(chapterId, userId, meeting.id, key, {
+      title,
+      description,
+      people,
+      dueDate: input.due_date === undefined ? item.due_date : input.due_date,
+    });
+    if (!task) {
       throw new ConflictException({
         code: 'meeting.action_item.already_task',
         message: 'Someone just made this a task.',
       });
-    }
-    let task: { id: string; group_id: string | null };
-    try {
-      task = await this.tasks.create({
-        chapter_id: chapterId,
-        title,
-        description,
-        assignee_id: null,
-        assignee_ids: people,
-        audience: null,
-        audience_role_id: null,
-        audience_group_id: null,
-        created_by: userId,
-        due_date: input.due_date === undefined ? item.due_date : input.due_date,
-        due_at: null,
-        subtasks: [],
-        point_reward: null,
-        meeting_id: meeting.id,
-      });
-    } catch (error) {
-      await this.releaseQuietly(chapterId, meeting.id, key);
-      throw error;
-    }
-    try {
-      await this.itemTasks.setTask(chapterId, meeting.id, key, task);
-    } catch (error) {
-      // Unlinked, the task would sit beside an item that reads as free. Take
-      // it back so the officer's retry makes it once.
-      await this.tasks
-        .delete(task.id, chapterId)
-        .catch(() => undefined)
-        .then(() => this.releaseQuietly(chapterId, meeting.id, key));
-      throw error;
     }
     const mark = (await this.tasks.doneMarks(chapterId, [task.id])).get(
       task.id,
@@ -396,6 +370,173 @@ export class MeetingTaskSuggestionsService implements OnModuleInit {
     return mark
       ? { index, ...this.toMark(task.id, mark) }
       : this.madeMark(chapterId, meeting.id, key, index);
+  }
+
+  /**
+   * Claims an item, makes its task and fills the claim in: the one way an
+   * action item gets a task of its own, from the row (`makeTask`) or as the
+   * minutes post (`makePostedTasks`). Null when the item already has a row,
+   * made or being made, so two requests at once make one task. A task that
+   * couldn't be made gives the claim back, and one that couldn't be linked
+   * is taken back too, so a retry makes it once.
+   */
+  private async claimAndMake(
+    chapterId: string,
+    userId: string,
+    meetingId: string,
+    key: string,
+    task: {
+      title: string;
+      description: string | null;
+      people: string[];
+      dueDate: string | null;
+    },
+  ): Promise<{ id: string; group_id: string | null } | null> {
+    const claimed = await this.itemTasks.claim(
+      {
+        meeting_id: meetingId,
+        item_key: key,
+        chapter_id: chapterId,
+        created_by: userId,
+      },
+      new Date(Date.now() - CLAIM_STALE_MS).toISOString(),
+    );
+    if (!claimed) return null;
+    let made: { id: string; group_id: string | null };
+    try {
+      made = await this.tasks.create({
+        chapter_id: chapterId,
+        title: task.title,
+        description: task.description,
+        assignee_id: null,
+        // A list, even of one, so every pick is held to the task form's rule
+        // that it is an active member.
+        assignee_ids: task.people,
+        audience: null,
+        audience_role_id: null,
+        audience_group_id: null,
+        created_by: userId,
+        due_date: task.dueDate,
+        due_at: null,
+        subtasks: [],
+        point_reward: null,
+        meeting_id: meetingId,
+      });
+    } catch (error) {
+      await this.releaseQuietly(chapterId, meetingId, key);
+      throw error;
+    }
+    try {
+      await this.itemTasks.setTask(chapterId, meetingId, key, made);
+    } catch (error) {
+      // Unlinked, the task would sit beside an item that reads as free. Take
+      // it back so a retry makes it once.
+      await this.tasks
+        .delete(made.id, chapterId)
+        .catch(() => undefined)
+        .then(() => this.releaseQuietly(chapterId, meetingId, key));
+      throw error;
+    }
+    return made;
+  }
+
+  /**
+   * Makes the action items that name someone tasks, as their minutes post
+   * (#6449; R7Draft: "Lines with a name become tasks when it posts"). Only
+   * on a post that asked for it, so the apps from before it post as they
+   * always did.
+   *
+   * - **Under the poster's own permission** (Paul, 2026-12-02): posting takes
+   *   being the minutes' author or `meetings:edit`, and giving a task takes
+   *   `tasks:manage` with Tasks on. A poster without them makes no task, and
+   *   the named items wait as suggested tasks for an officer who can, as
+   *   every item did before. Posting minutes never hands out a permission.
+   * - **A name is what makes it a task.** A day is optional, as on any task.
+   *   An item with nobody stays in the minutes and is offered as a suggested
+   *   task by the rule above.
+   * - **Everyone** is everyone the meeting invites who can be given a task,
+   *   read once when the minutes post (Paul, 2026-12-02).
+   * - **One item, one task** (`claimAndMake`), in the minutes' order, one
+   *   after another. An item whose task can't be made (its member has left
+   *   the chapter since the draft was saved) stays an ordinary item, and
+   *   never fails the post or the items after it.
+   *
+   * Returns how many items became tasks.
+   */
+  async makePostedTasks(
+    meeting: Meeting,
+    posterId: string,
+    enabledModules: EnabledModules,
+  ): Promise<number> {
+    if (meeting.status !== 'posted') return 0;
+    const named = namedActionItems(
+      readMeetingContent(meeting.content).action_items,
+      actionItemKey,
+    );
+    if (named.length === 0) return 0;
+    if (
+      !isModuleEnabled(enabledModules, 'tasks') ||
+      !isModuleEnabled(enabledModules, 'meetings')
+    ) {
+      return 0;
+    }
+    const mayGive = await this.rbac.memberHasAnyPermission(
+      meeting.chapter_id,
+      posterId,
+      [SystemPermissions.TASKS_MANAGE],
+    );
+    if (!mayGive) return 0;
+
+    let invited: string[] | null = null;
+    let made = 0;
+    for (const { key, item, who } of named) {
+      try {
+        const people =
+          who.kind === 'invited'
+            ? (invited ??= await this.meetings.invitedForTasks(
+                meeting.chapter_id,
+                meeting,
+              ))
+            : who.userIds;
+        if (people.length === 0) continue;
+        const task = await this.claimAndMake(
+          meeting.chapter_id,
+          posterId,
+          meeting.id,
+          key,
+          this.taskWordsOf(item, people),
+        );
+        if (task) made += 1;
+      } catch (error) {
+        reportCaughtFailure(this.logger, {
+          level: 'warning',
+          site: 'meeting-posted-task',
+          message: `an action item of minutes ${meeting.id} could not be made a task as they posted`,
+          error,
+        });
+      }
+    }
+    return made;
+  }
+
+  /** An item's task as posting makes it: worded as its suggestion would be. */
+  private taskWordsOf(
+    item: MeetingActionItem,
+    people: string[],
+  ): {
+    title: string;
+    description: string | null;
+    people: string[];
+    dueDate: string | null;
+  } {
+    const text = item.text.trim();
+    const title = taskTitleFrom(text);
+    return {
+      title,
+      description: descriptionFrom(text, title, item.details),
+      people,
+      dueDate: item.due_date,
+    };
   }
 
   /** Gives a claim back without hiding the error that made it go. */
@@ -539,6 +680,15 @@ export class MeetingTaskSuggestionsService implements OnModuleInit {
 
   onModuleInit(): void {
     this.meetings.onPostedMinutesSaved(async (meeting, change) => {
+      // Before the suggestions are made, so an item that just became a task
+      // is not also suggested (`unmadeProposals`).
+      if (change.reason === 'posted' && change.tasks) {
+        await this.makePostedTasks(
+          meeting,
+          change.actorId,
+          change.tasks.enabledModules,
+        );
+      }
       await this.sync(meeting, change);
     });
   }

@@ -82,6 +82,9 @@ export const CLIENT_CONTRACT_ERROR_CODES = [
   // of only punctuation: the row never offers either.
   "meeting.action_item.not_posted",
   "meeting.action_item.empty",
+  // An action item saved for more than one of a member, several members and
+  // everyone invited (#6449): the draft's pickers set one.
+  "meeting.action_item.who",
   // The new Frapp preview switch (#6443): the clients draw no switch for an
   // account not on the allowlist, so turning it on from one is a client bug.
   // Turning it off is never refused.

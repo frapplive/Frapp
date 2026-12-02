@@ -92,6 +92,8 @@ const event = (overrides: Partial<Event> = {}): Event => ({
 });
 
 const CHAPTER_EVENT = event();
+/** The chapter's Alumni role, for `invitedForTasks`; none unless a test sets it. */
+let alumniRoleId: string | null = null;
 // Invites only the exec roles, the way an Exec meeting is set up.
 const EXEC_EVENT = event({
   id: 'evt-exec',
@@ -372,6 +374,7 @@ describe('MeetingService', () => {
       }),
     };
     notifyMembers = jest.fn().mockResolvedValue(undefined);
+    alumniRoleId = null;
     const rbac = {
       getEffectivePermissions: jest.fn(
         async (_chapterId: string, userId: string) => PERMISSIONS[userId] ?? [],
@@ -380,6 +383,7 @@ describe('MeetingService', () => {
         async (_chapterId: string, userId: string, wanted: string[]) =>
           wanted.some((permission) => has(userId, permission)),
       ),
+      getAlumniRoleId: jest.fn(async () => alumniRoleId),
       findByChapter: jest
         .fn()
         .mockResolvedValue([{ id: EXEC_ROLE }, { id: MEMBER_ROLE }]),
@@ -1584,6 +1588,132 @@ describe('MeetingService', () => {
       await service.post(CHAPTER, 'mtg-exec', SECRETARY, meeting().updated_at);
       const [, audience] = notifyMembers.mock.calls[0];
       expect(audience).not.toContain(JAKE);
+    });
+  });
+
+  describe('who an action item is for (#6449)', () => {
+    const SAM = '00000000-0000-4000-8000-00000000000b';
+    const line = (over: Record<string, unknown>) => ({
+      text: 'Sweep the porch',
+      owner_user_id: null,
+      due_date: null,
+      ...over,
+    });
+    const save = (
+      items: Record<string, unknown>[],
+      at = meeting().updated_at,
+    ) =>
+      service.update(CHAPTER, 'mtg-1', SECRETARY, {
+        expected_updated_at: at,
+        content: { action_items: items as never },
+      });
+
+    it('saves several named members or everyone invited on a draft item, and reads them back', async () => {
+      rows.set('mtg-1', meeting());
+      MEMBERS.push(member(SAM, [MEMBER_ROLE]));
+      try {
+        const view = await save([
+          line({ assignee_ids: [JAKE, SAM] }),
+          line({ text: 'Submit your housing form', audience: 'invited' }),
+        ]);
+        expect(view.content.action_items).toEqual([
+          line({ assignee_ids: [JAKE, SAM] }),
+          line({ text: 'Submit your housing form', audience: 'invited' }),
+        ]);
+      } finally {
+        MEMBERS.pop();
+      }
+    });
+
+    it('stores a list of one as the item’s owner', async () => {
+      rows.set('mtg-1', meeting());
+      const view = await save([line({ assignee_ids: [JAKE] })]);
+      expect(view.content.action_items).toEqual([
+        line({ owner_user_id: JAKE }),
+      ]);
+    });
+
+    it('refuses an item that names more than one kind of who', async () => {
+      rows.set('mtg-1', meeting());
+      await expect(
+        save([line({ owner_user_id: JAKE, audience: 'invited' })]),
+      ).rejects.toMatchObject({
+        response: { code: 'meeting.action_item.who' },
+      });
+    });
+
+    it('refuses a named member who is not in the chapter', async () => {
+      rows.set('mtg-1', meeting());
+      await expect(
+        save([line({ assignee_ids: [JAKE, SAM] })]),
+      ).rejects.toBeInstanceOf(BadRequestException);
+    });
+
+    it('keeps the wider who through a save from a build that sends the owner alone, until that build names an owner', async () => {
+      rows.set('mtg-1', meeting());
+      const first = await save([line({ audience: 'invited' })]);
+      const second = await save(
+        [line({ due_date: '2026-12-04' })],
+        first.meeting.updated_at,
+      );
+      expect(second.content.action_items).toEqual([
+        line({ due_date: '2026-12-04', audience: 'invited' }),
+      ]);
+      const third = await save(
+        [line({ owner_user_id: JAKE })],
+        second.meeting.updated_at,
+      );
+      expect(third.content.action_items).toEqual([
+        line({ owner_user_id: JAKE }),
+      ]);
+    });
+  });
+
+  describe('post with tasks (#6449)', () => {
+    it('tells the listeners a post asked for tasks, with the chapter’s modules, and not otherwise', async () => {
+      const seen: unknown[] = [];
+      service.onPostedMinutesSaved(async (_saved, change) => {
+        seen.push(change);
+      });
+      rows.set('mtg-1', meeting());
+      rows.set(
+        'mtg-exec',
+        meeting({ id: 'mtg-exec', event_id: EXEC_EVENT.id }),
+      );
+      await service.post(CHAPTER, 'mtg-1', SECRETARY, meeting().updated_at, {
+        tasks: { enabledModules: { tasks: true } },
+      });
+      await service.post(CHAPTER, 'mtg-exec', SECRETARY, meeting().updated_at);
+      expect(seen).toEqual([
+        {
+          reason: 'posted',
+          actorId: SECRETARY,
+          tasks: { enabledModules: { tasks: true } },
+        },
+        { reason: 'posted', actorId: SECRETARY },
+      ]);
+    });
+
+    it('reads everyone the meeting invites, the poster included and alumni left out', async () => {
+      await expect(
+        service.invitedForTasks(CHAPTER, meeting()),
+      ).resolves.toEqual([SECRETARY, VP, PRESIDENT, JAKE]);
+      await expect(
+        service.invitedForTasks(
+          CHAPTER,
+          meeting({ id: 'mtg-exec', event_id: EXEC_EVENT.id }),
+        ),
+      ).resolves.toEqual([SECRETARY, VP, PRESIDENT]);
+      alumniRoleId = MEMBER_ROLE;
+      await expect(
+        service.invitedForTasks(CHAPTER, meeting()),
+      ).resolves.toEqual([SECRETARY, VP, PRESIDENT]);
+    });
+
+    it('reads nobody for minutes with no meeting', async () => {
+      await expect(
+        service.invitedForTasks(CHAPTER, meeting({ event_id: null })),
+      ).resolves.toEqual([]);
     });
   });
 

@@ -160,6 +160,19 @@ export const MEETING_ITEM_TEXT_MAX_LENGTH = 1_000;
 /** An action item's context, the description of the task it becomes. */
 export const MEETING_ACTION_ITEM_DETAILS_MAX_LENGTH = 500;
 export const MEETING_LIST_MAX_ITEMS = 100;
+/**
+ * The most members one action item names one by one. Past this the line is
+ * for everyone the meeting invites; the task form sends larger lists.
+ */
+export const MEETING_ACTION_ITEM_PEOPLE_MAX = 25;
+/**
+ * Who an action item can be for besides named members: `invited` is everyone
+ * the meeting invites (Paul, 2026-12-02, #6449), counted when the minutes
+ * post.
+ */
+export const MEETING_ACTION_ITEM_AUDIENCES = ["invited"] as const;
+export type MeetingActionItemAudience =
+  (typeof MEETING_ACTION_ITEM_AUDIENCES)[number];
 export const MEETING_OTHER_LABEL_MAX_LENGTH = 60;
 /** A vote count; no chapter seats more than this. */
 export const MEETING_VOTE_MAX = 10_000;
@@ -226,6 +239,20 @@ export const MeetingActionItemSchema = z.object({
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/)
     .nullable(),
+  /**
+   * Several members named for it (#6449): each gets their own copy of the
+   * task the item becomes. Two or more; one member is `owner_user_id`. An
+   * item has one of `owner_user_id`, this and `audience`, or none. Absent on
+   * items written before it.
+   */
+  assignee_ids: z
+    .array(z.string().uuid())
+    .min(2)
+    .max(MEETING_ACTION_ITEM_PEOPLE_MAX)
+    .nullable()
+    .optional(),
+  /** For everyone the meeting invites (#6449), in place of named members. */
+  audience: z.enum(MEETING_ACTION_ITEM_AUDIENCES).nullable().optional(),
 });
 
 /** The most matters one meeting tables. */
