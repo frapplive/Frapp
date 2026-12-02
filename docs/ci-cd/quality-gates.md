@@ -98,7 +98,8 @@ Enforces five things the codebase already asserted in prose and nothing checked:
   `check:dep-cruiser:rules` proves each line of it on both apps. The direct import is a
   dependency-cruiser rule. The chain is not: `check-dep-cruiser.mjs` walks the graph each app's
   cruise already built, once, breadth-first from the new tree's files, and reports each import that
-  crosses the fence once, with the shortest chain to it (#6516). Both read the fence from
+  crosses the fence once, with the shortest chain to it (#6516). A chain is never grandfathered:
+  the baseline neither waives nor records one. Both read the fence from
   [`scripts/ui-fence.cjs`](../../scripts/ui-fence.cjs). The chain was first dependency-cruiser's own
   `reachable` rule, which searches from every new-tree file to every legacy file. Measured on
   2026-12-02, one app's cruise with synthetic files added to the new tree:

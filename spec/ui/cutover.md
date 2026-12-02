@@ -197,7 +197,8 @@ that lands on something fenced. It is reported once. The line names the two ends
 with the shortest way to it and the fenced module, with every module on the way, in order, on a
 `through:` line under it, and an `also reached from` line counts the other new-tree files that lead
 to the same import. What the fenced module itself goes on to import is not listed, and an import
-written in a new-tree file is reported by the direct rule only.
+written in a new-tree file is reported by the direct rule only. A chain is never grandfathered:
+the gate's baseline can't record one.
 
 **Open:**
 
@@ -255,7 +256,7 @@ the chain rule now catches without being named a look module.*
 
 *Changed 2026-12-02 ([#6516](https://github.com/frapplive/Frapp/issues/6516)): until then the chain
 was dependency-cruiser's own `reachable` rule. It gave the same verdict, but its cost grew steeply
-with the new tree (about a minute an app at 600 more files, on a gate every PR waits for), and it
+with the new tree, on a gate every PR waits for, and it
 printed one line for every legacy module a bad import led to, for every new-tree file that reached
 it. The numbers are in [`quality-gates.md`](../../docs/ci-cd/quality-gates.md#dependency-cruiser--architectural-boundaries).*
 

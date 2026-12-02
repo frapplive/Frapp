@@ -176,15 +176,19 @@ function hasCruisableSource(workspace) {
  *
  * One breadth-first pass over the graph the cruise already built, from every checked new-tree
  * file at once. dependency-cruiser's own `reachable` rule gave the same verdict by searching
- * from each new-tree file to each legacy file, which cost 60 to 90 s an app with 600 files in
- * the new tree (#6516), and it printed one line per legacy module a bad import led to, for
- * every new-tree file that reached it.
+ * from each new-tree file to each legacy file, whose cost grew steeply with the new tree
+ * (#6516; the numbers are in docs/ci-cd/quality-gates.md), and it printed one line per legacy
+ * module a bad import led to, for every new-tree file that reached it.
  *
  * A violation is one import that crosses the fence: an edge from a module the new tree
  * reaches into a fenced one. It is reported once, as the shortest chain to it, and
  * `alsoFrom` names the other new-tree files that lead to the same import. The walk stops at
  * the fenced module, so what legacy itself imports is never listed. An import written in a
  * checked new-tree file is left to `new-ui-no-legacy`, which reports exactly those.
+ *
+ * A chain is never grandfathered (`newViolations`, `fenceChainRefusal`): the file it is named
+ * by is whichever new-tree file is nearest, which another file can change, so a baseline entry
+ * for one could neither stay matched nor tell two imports to one module apart.
  *
  * `modules` is the cruise report's `modules`; `fence` is `uiFence(workspace)`. Paths in and
  * out are relative to the app.
@@ -289,7 +293,14 @@ function cruise(workspace, allWorkspaces) {
     }
   }
 
-  const report = JSON.parse(stdout);
+  return reportViolations(JSON.parse(stdout), workspace);
+}
+
+/**
+ * One workspace's violations from its cruise report, paths repo-root-relative: what
+ * dependency-cruiser's rules found in the workspace's own files, then the fence's chains.
+ */
+export function reportViolations(report, workspace) {
   const fence = uiFence(workspace);
   const chains = fence
     ? fenceChainViolations(report.modules ?? [], fence).map((v) => ({
@@ -360,10 +371,32 @@ function loadBaseline() {
   }
 }
 
-/** Violations not covered by the baseline — the ones that fail the gate. */
+/**
+ * Violations not covered by the baseline — the ones that fail the gate. A fence chain always
+ * is one, whatever the baseline holds (see `fenceChainViolations`).
+ */
 export function newViolations(violations, baseline) {
   const known = new Set(baseline.map(violationKey));
-  return violations.filter((v) => !known.has(violationKey(v)));
+  return violations.filter((v) => v.rule === FENCE_CHAIN_RULE || !known.has(violationKey(v)));
+}
+
+/**
+ * A violation's identity within one run. A chain's includes its hops: two imports can cross
+ * the fence to one module from one new-tree file, and each is its own chain.
+ */
+export function runKey(v) {
+  return v.via ? `${violationKey(v)}\u0000${v.via.join("\u0000")}` : violationKey(v);
+}
+
+/** Why `--update-baseline` must not record this run because of the fence, or null when it may. */
+export function fenceChainRefusal(violations) {
+  const chains = violations.filter((v) => v.rule === FENCE_CHAIN_RULE);
+  if (chains.length === 0) return null;
+  return (
+    `check-dep-cruiser: refusing to record the baseline — ${chains.length} ${FENCE_CHAIN_RULE} ` +
+    "violation(s) stand, and the UI cutover's fence is never grandfathered. Fix them first " +
+    "(`npm run check:dep-cruiser` lists each with its chain)."
+  );
 }
 
 /** Baseline entries that no longer match anything, so the file can shrink. */
@@ -509,8 +542,7 @@ function main() {
   const violations = [];
   for (const workspace of workspaces) {
     for (const v of cruise(workspace, allWorkspaces)) {
-      // Two imports can cross the fence to one module from one new-tree file; each is its own chain.
-      const key = v.via ? `${violationKey(v)}\u0000${v.via.join("\u0000")}` : violationKey(v);
+      const key = runKey(v);
       if (seen.has(key)) continue;
       seen.add(key);
       violations.push(v);
@@ -519,7 +551,7 @@ function main() {
   violations.sort((a, b) => violationKey(a).localeCompare(violationKey(b)));
 
   if (updateBaseline) {
-    const refusal = baselineRefusal(violations, unbuiltImportCheck());
+    const refusal = baselineRefusal(violations, unbuiltImportCheck()) ?? fenceChainRefusal(violations);
     if (refusal) {
       console.error(refusal);
       return 2;
@@ -580,6 +612,13 @@ function main() {
       console.error(`  ${v.rule}: ${v.from} → ${v.to}`);
       if (v.cycle) console.error(`    cycle: ${v.cycle.join(" → ")}`);
       for (const line of chainLines(v)) console.error(`    ${line}`);
+    }
+    if (genuine.some((v) => v.rule === FENCE_CHAIN_RULE)) {
+      console.error("");
+      console.error(`${FENCE_CHAIN_RULE}: the import to fix is the last hop on a \`through:\` line, where an`);
+      console.error("open module or a shared package reaches something fenced. Move what the new screen");
+      console.error("needs out of that module, or have it take the look from its caller. What is fenced");
+      console.error("and open is in scripts/ui-fence.cjs (spec/ui/cutover.md § The fence), not the file below.");
     }
     console.error("");
     console.error("These are NOT in the baseline, so this change introduced them.");

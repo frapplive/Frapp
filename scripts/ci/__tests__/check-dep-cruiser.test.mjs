@@ -10,10 +10,13 @@ import {
   baselineRefusal,
   chainLines,
   distTargets,
+  fenceChainRefusal,
   fenceChainViolations,
   missingDistTargets,
   newViolations,
   packageNameOf,
+  reportViolations,
+  runKey,
   splitIntroduced,
   staleBaselineEntries,
   toRepoRelative,
@@ -390,4 +393,51 @@ test("the lines under a chain name it, then at most five of the other files that
     "through: a → x → b",
     "also reached from 7 other new-tree file(s): c, d, e, f, g, and 2 more",
   ]);
+});
+
+// The gate's own wiring, on the real fence: a report's chains reach the gate's violations for
+// the two apps and no other workspace, beside what dependency-cruiser's rules found.
+const REPORT = {
+  modules: graph({
+    "frapp/a.ts": ["lib/open-one.ts", "lib/open-two.ts"],
+    "lib/open-one.ts": ["components/button.ts"],
+    "lib/open-two.ts": ["components/button.ts"],
+    "components/button.ts": [],
+  }),
+  summary: {
+    violations: [
+      { rule: { name: "no-circular", severity: "error" }, from: "lib/x.ts", to: "lib/y.ts" },
+      { rule: { name: "no-circular", severity: "error" }, from: "../../packages/hooks/src/x.ts", to: "lib/y.ts" },
+    ],
+  },
+};
+
+test("the gate reports a cruise's chains for the phone, beside the rules' own violations", () => {
+  const found = reportViolations(REPORT, "apps/mobile");
+  assert.deepEqual(
+    found.map((v) => `${v.rule}: ${(v.via ?? [v.from, v.to]).join(" > ")}`),
+    [
+      "no-circular: apps/mobile/lib/x.ts > apps/mobile/lib/y.ts",
+      "new-ui-no-legacy-reachable: apps/mobile/frapp/a.ts > apps/mobile/lib/open-one.ts > apps/mobile/components/button.ts",
+      "new-ui-no-legacy-reachable: apps/mobile/frapp/a.ts > apps/mobile/lib/open-two.ts > apps/mobile/components/button.ts",
+    ],
+  );
+  // Same rule, same ends, two imports: both survive the run's dedupe.
+  assert.equal(new Set(found.map(runKey)).size, 3);
+  assert.equal(new Set(found.map(violationKey)).size, 2);
+});
+
+test("a workspace with no fence gets no chains, and web's lib/ is fenced at the direct import", () => {
+  assert.deepEqual(reportViolations(REPORT, "apps/api").map((v) => v.rule), ["no-circular"]);
+  // On web `lib/open-one` is fenced itself, so the direct rule owns that import and no chain is left.
+  assert.deepEqual(reportViolations(REPORT, "apps/web").map((v) => v.rule), ["no-circular"]);
+});
+
+test("a fence chain is never grandfathered: the baseline neither waives nor records one", () => {
+  const [chain] = reportViolations(REPORT, "apps/mobile").filter((v) => v.via);
+  const other = { rule: "no-circular", from: "a", to: "b" };
+  const baseline = [chain, other].map(({ rule, from, to }) => ({ rule, from, to }));
+  assert.deepEqual(newViolations([chain, other], baseline), [chain]);
+  assert.equal(fenceChainRefusal([other]), null);
+  assert.match(fenceChainRefusal([chain, other]), /refusing to record the baseline — 1 new-ui-no-legacy-reachable/);
 });

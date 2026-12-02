@@ -256,8 +256,9 @@ const boundaryRules = [
  * `ui-fence.cjs`, read here for the direct import and by
  * `check-dep-cruiser.mjs` for the chain (`new-ui-no-legacy-reachable`), which
  * is not a rule in this file: dependency-cruiser's own `reachable` form
- * searches from every new-tree file to every legacy file, and cost 60 to 90
- * seconds an app with 600 files in the new tree (#6516).
+ * searches from every new-tree file to every legacy file, and its cost grew
+ * steeply with the new tree (#6516; the numbers are in
+ * docs/ci-cd/quality-gates.md).
  * `scripts/dependency-cruiser.rules.test.mjs` pins each line of both.
  */
 const fence = uiFence(WORKSPACE);
