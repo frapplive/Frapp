@@ -1,4 +1,6 @@
 import {
+  ArrayMaxSize,
+  ArrayMinSize,
   IsArray,
   IsIn,
   IsInt,
@@ -14,6 +16,7 @@ import {
 import { IsStrictBoolean } from '../decorators/is-strict-boolean.decorator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  GIVE_ROLE_MEMBERS_MAX,
   GRADUATION_YEAR_MAX,
   GRADUATION_YEAR_MIN,
   MEMBER_DISMISSAL_KEYS,
@@ -21,6 +24,10 @@ import {
   BLANK_NAME_REFUSAL,
 } from '@repo/validation';
 import { Trim } from '../decorators/trim.decorator';
+import type {
+  GiveRoleOutcome,
+  GiveRoleResult,
+} from '../../application/services/member.service';
 
 /**
  * An officer's fix to another member's profile (#4367,
@@ -72,6 +79,61 @@ export class UpdateMemberRolesDto {
   @IsArray()
   @IsUUID(undefined, { each: true })
   custom_role_ids?: string[];
+}
+
+export class GiveRoleDto {
+  @ApiProperty({ format: 'uuid', description: 'The role to give.' })
+  @IsUUID()
+  role_id: string;
+
+  @ApiProperty({
+    type: [String],
+    format: 'uuid',
+    minItems: 1,
+    maxItems: GIVE_ROLE_MEMBERS_MAX,
+    description:
+      'The members to give it to, by member id. Each is saved on its own; a repeated id is saved once.',
+  })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(GIVE_ROLE_MEMBERS_MAX)
+  @IsUUID(undefined, { each: true })
+  member_ids: string[];
+}
+
+export class GiveRoleResultDto implements GiveRoleResult {
+  @ApiProperty({ format: 'uuid' })
+  member_id: string;
+
+  @ApiProperty({
+    enum: ['given', 'already_held', 'refused'],
+    description:
+      'given: they hold the role now. already_held: they did before, and nothing was written. refused: a single save of this member would have been refused; `message` says why.',
+  })
+  outcome: GiveRoleOutcome;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'The refusal’s stable code when it has one, as `PATCH /v1/members/:id/roles` answers it (`role.assign_out_of_reach`, `role.base_conflict` and the like). Null otherwise.',
+  })
+  code: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Why this member was refused. Null unless `refused`.',
+  })
+  message: string | null;
+}
+
+export class GiveRoleResponseDto {
+  @ApiProperty({
+    type: () => [GiveRoleResultDto],
+    description: 'One per member asked about, in the order asked.',
+  })
+  results: GiveRoleResultDto[];
 }
 
 export class UpdateOnboardingDto {

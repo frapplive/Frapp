@@ -6,6 +6,7 @@ import {
   ForbiddenException,
   BadRequestException,
   ConflictException,
+  HttpException,
 } from '@nestjs/common';
 import { MEMBER_REPOSITORY } from '#domain/repositories/member.repository.interface';
 import { CHAT_CHANNEL_REPOSITORY } from '#domain/repositories/chat.repository.interface';
@@ -202,6 +203,45 @@ export interface MemberRosterEntry {
    * surface needs no second roles read and never sees `role_ids`.
    */
   role_color: string | null;
+}
+
+/** What giving a role did for one member (`MemberService.giveRole`). */
+export type GiveRoleOutcome = 'given' | 'already_held' | 'refused';
+
+export interface GiveRoleResult {
+  member_id: string;
+  outcome: GiveRoleOutcome;
+  /** The refusal's stable code, when it has one; null otherwise. */
+  code: string | null;
+  /** Why it was refused, as a single save would say it; null otherwise. */
+  message: string | null;
+}
+
+function giveRoleResult(
+  memberId: string,
+  outcome: GiveRoleOutcome,
+  refusal?: HttpException,
+): GiveRoleResult {
+  if (!refusal) {
+    return { member_id: memberId, outcome, code: null, message: null };
+  }
+  const body: unknown = refusal.getResponse();
+  const field = (key: string): unknown =>
+    typeof body === 'object' && body !== null
+      ? (body as Record<string, unknown>)[key]
+      : undefined;
+  const code = field('code');
+  const message = field('message');
+  return {
+    member_id: memberId,
+    outcome,
+    code: typeof code === 'string' ? code : null,
+    message: Array.isArray(message)
+      ? message.join(', ')
+      : typeof message === 'string'
+        ? message
+        : refusal.message,
+  };
 }
 
 @Injectable()
@@ -500,6 +540,54 @@ export class MemberService {
       );
     }
     return withoutChatTimeout(written);
+  }
+
+  /**
+   * Gives one role to several members (#6449, Directory's "give a role to
+   * several members"). Each member is saved on its own through
+   * {@link updateRoles}, with the role added to what they hold, so every
+   * rule of a single save applies to each: rank and permissions within the
+   * caller's reach, one base role at a time (giving Actives takes New
+   * Member), no wildcard role, and the write refused if their roles moved
+   * meanwhile. One member's refusal doesn't stop the rest: the answer says
+   * what happened to each, in the order asked.
+   */
+  async giveRole(
+    roleId: string,
+    memberIds: readonly string[],
+    chapterId: string,
+    actorUserId: string,
+  ): Promise<GiveRoleResult[]> {
+    const roles = await this.roleRepo.findByChapter(chapterId);
+    if (!roles.some((role) => role.id === roleId)) {
+      throw new BadRequestException('That role is not in this chapter');
+    }
+    const results: GiveRoleResult[] = [];
+    // One at a time: each save reads the caller's reach as it is then.
+    for (const memberId of [...new Set(memberIds)]) {
+      try {
+        const member = await this.memberRepo.findById(memberId);
+        if (!member || member.chapter_id !== chapterId) {
+          throw new NotFoundException('Member not found');
+        }
+        if (member.role_ids.includes(roleId)) {
+          results.push(giveRoleResult(memberId, 'already_held'));
+          continue;
+        }
+        await this.updateRoles(
+          memberId,
+          [...member.role_ids, roleId],
+          chapterId,
+          actorUserId,
+        );
+        results.push(giveRoleResult(memberId, 'given'));
+      } catch (error) {
+        // A refusal is this member's answer; anything else fails the request.
+        if (!(error instanceof HttpException)) throw error;
+        results.push(giveRoleResult(memberId, 'refused', error));
+      }
+    }
+    return results;
   }
 
   /** The rank rules of {@link updateRoles}; see there. */
