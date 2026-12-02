@@ -2,6 +2,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import userEvent from "@testing-library/user-event";
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { memberAvatarTint } from "@repo/theme/member-avatar-tint";
 import { ROLE_NAME_CLASS } from "@/components/roles/role-name-paint";
 
 /*
@@ -97,7 +98,6 @@ vi.mock("@repo/hooks", async (importOriginal) => {
     useMarkNotificationScreensSeen: mockScreensSeen,
     useClearNotifications: () => ({ mutate: mockClear, isPending: false }),
     useInvalidateChatReports: () => mockInvalidateReports,
-    memberAvatarTint: actual.memberAvatarTint,
     useNowDate: () => now.value,
     useChapterRoster: () => ({ data: roster.value }),
     useMemberDisplayNames: () => {
@@ -107,7 +107,7 @@ vi.mock("@repo/hooks", async (importOriginal) => {
         avatarFor: (id: string) => row(id)?.avatar_url ?? null,
         roleColorFor: (id: string) => row(id)?.role_color ?? null,
         avatarTintFor: (id: string) =>
-          actual.memberAvatarTint(
+          memberAvatarTint(
             actual.memberAvatarHue(id, row(id)?.role_color ?? null),
           ),
       };

@@ -329,9 +329,13 @@ const newUiRules =
           // A `reachable` rule takes `path` and `pathNot` only, on both sides
           // (dependency-cruiser 18: `IReachabilityToRestrictionType`); it
           // cannot be limited to a kind of edge or to the modules it passes
-          // through. So it names the app's own legacy only: `@repo/hooks`
-          // still reaches `@repo/theme` (its member-avatar-color reads the
-          // legacy tokens), and the new tree imports `@repo/hooks`.
+          // through. So it could not name `@repo/theme` while a shared
+          // package the new tree imports still read it: until #6515
+          // `@repo/hooks` did (its avatar tint and default chapter colour),
+          // and every new-tree import of the hooks would have failed. The
+          // packages are clean now, so the chain is followed into
+          // `packages/theme` too, whatever it passes through: an app module,
+          // or a shared package.
           //
           // It is the one rule here whose cost grows: a search from every
           // new-tree file to every legacy file. Nothing today; the numbers
@@ -339,14 +343,20 @@ const newUiRules =
           name: "new-ui-no-legacy-reachable",
           severity: "error",
           comment:
-            "Nothing in the app's own legacy UI is reachable from the new tree through any chain " +
-            "of imports (spec/ui/cutover.md § The fence). The edge named is the two ends of the " +
-            "chain: the new-tree file, and the legacy module one of its imports leads to. The " +
-            "`through:` line under it (npm run check:dep-cruiser) lists the modules on the way. " +
-            "The module to fix is on it, usually a lib/ helper that wraps a legacy component or " +
-            "reads the legacy theme: move what the new screen needs out of it.",
+            "Nothing in the app's own legacy UI or the legacy theme (`@repo/theme`, but for its " +
+            "token modules) is reachable from the new tree through any chain of imports, a " +
+            "shared package's included (spec/ui/cutover.md § The fence). The edge named is the " +
+            "two ends of the chain: the new-tree file, and the legacy module one of its imports " +
+            "leads to. The `through:` line under it (npm run check:dep-cruiser) lists the " +
+            "modules on the way. The module to fix is on it, usually a lib/ helper or a shared " +
+            "package's module that wraps a legacy component or reads the legacy theme: move " +
+            "what the new screen needs out of it, or have it take the look from its caller.",
           from: { path: NEW_TREE, pathNot: NEW_TREE_TESTS },
-          to: { path: APP_LEGACY, pathNot: NEW_TREE, reachable: true },
+          to: {
+            path: `${APP_LEGACY}|${THEME_PACKAGE}`,
+            pathNot: [NEW_TREE, THEME_PACKAGE_OPEN],
+            reachable: true,
+          },
         },
       ]
     : [];

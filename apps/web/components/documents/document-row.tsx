@@ -11,7 +11,8 @@ import {
   Users,
 } from "lucide-react";
 import { formatDay, formatWeekdayDay } from "@repo/formatting";
-import { memberAvatarTint, useMyPermissions } from "@repo/hooks";
+import { useMyPermissions } from "@repo/hooks";
+import { memberAvatarTint } from "@repo/theme/member-avatar-tint";
 import { can } from "@repo/validation";
 import {
   effectiveLine,

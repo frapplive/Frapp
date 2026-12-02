@@ -1,5 +1,6 @@
 import type { SuggestionOptions } from "@tiptap/suggestion";
-import { memberAvatarHue, memberAvatarTint } from "@repo/hooks";
+import { memberAvatarHue } from "@repo/hooks";
+import { memberAvatarTint } from "@repo/theme/member-avatar-tint";
 import { mentionPickerRows } from "@repo/validation";
 import { MentionList, type MentionSuggestionItem } from "./mention-list";
 import { suggestionPopupRender } from "./suggestion-list";
