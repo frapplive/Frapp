@@ -16,10 +16,13 @@ import {
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
+import { IsStrictBoolean } from '../decorators/is-strict-boolean.decorator';
 import { POSITION_MAX } from '#domain/constants/field-limits';
+import { FOLDER_LEVELS, type FolderLevel } from '#domain/utils/document-access';
 import {
   CHANNEL_ACCESS_ENTRY_PATTERN,
   CHANNEL_ACCESS_LIST_MAX,
+  DOCUMENT_FOLDER_NAME_MAX,
   DOCUMENT_TITLE_MAX_LENGTH,
   DOCUMENT_TYPE_NAME_MAX_LENGTH,
   MAX_UPLOAD_BYTES,
@@ -27,6 +30,31 @@ import {
   type MeetingType,
 } from '@repo/validation';
 import { ChannelAccessOptionDto } from './chat.dto';
+
+/**
+ * An entry that can hold Can edit or Can manage on a folder (#6449): a tier
+ * or a role, never a group (the database's `document_level_list_valid`).
+ */
+const LEVEL_ENTRY_PATTERN =
+  /^(tier|role):[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/** The decorators a folder's Can edit and Can manage lists share. */
+function LevelList(description: string): PropertyDecorator {
+  return (target, key) => {
+    ApiProperty({
+      type: [String],
+      maxItems: CHANNEL_ACCESS_LIST_MAX,
+      description,
+    })(target, key);
+    IsArray()(target, key);
+    ArrayMaxSize(CHANNEL_ACCESS_LIST_MAX)(target, key);
+    IsString({ each: true })(target, key);
+    Matches(LEVEL_ENTRY_PATTERN, {
+      each: true,
+      message: 'each entry must be tier:<id> or role:<id>',
+    })(target, key);
+  };
+}
 
 const ACCESS_ENTRY_MESSAGE =
   'each entry must be tier:<id>, role:<id> or group:<id>, as GET /v1/documents/access-options lists them';
@@ -142,7 +170,7 @@ export class ConfirmDocumentUploadDto {
   })
   @IsOptional()
   @IsString()
-  @MaxLength(100)
+  @MaxLength(DOCUMENT_FOLDER_NAME_MAX)
   folder?: string;
 
   @ApiPropertyOptional({
@@ -235,11 +263,11 @@ export class UpdateDocumentDto {
     nullable: true,
     description:
       'Folder name to move it into; null for no folder. A name the chapter has no folder for makes one, as an upload does.',
-    maxLength: 100,
+    maxLength: DOCUMENT_FOLDER_NAME_MAX,
   })
   @ValidateIf((_object, value) => value !== undefined && value !== null)
   @IsString()
-  @MaxLength(100)
+  @MaxLength(DOCUMENT_FOLDER_NAME_MAX)
   folder?: string | null;
 }
 
@@ -259,11 +287,11 @@ export class MoveDocumentsDto {
     type: String,
     nullable: true,
     description: 'Folder name to move them into; null for no folder.',
-    maxLength: 100,
+    maxLength: DOCUMENT_FOLDER_NAME_MAX,
   })
   @ValidateIf((_object, value) => value !== null)
   @IsString()
-  @MaxLength(100)
+  @MaxLength(DOCUMENT_FOLDER_NAME_MAX)
   folder: string | null;
 }
 
@@ -283,6 +311,59 @@ export class DocumentAccessOptionsDto {
       "The tiers every list the caller sets keeps (their own and those above), shown fixed; empty for the President, null when the caller ranks outside the tiers and can't set a list",
   })
   always: string[] | null;
+  @ApiProperty({
+    type: [String],
+    description:
+      "The tiers a folder's lists keep when the caller saves them with PUT /v1/documents/folders/{id}/access (#6449): their own and those above, and every tier for a caller outside them; empty for the President",
+  })
+  kept_tiers: string[];
+  @ApiProperty({
+    type: [String],
+    description:
+      'The tiers and roles that outrank the caller (#6449): a folder save that takes Can edit or Can manage from one, or moves it down a level, is refused; empty for the President',
+  })
+  outranking: string[];
+}
+
+/**
+ * A folder's three lists together (`PUT /v1/documents/folders/{id}/access`,
+ * #6449). Every field is sent: a list left out would read as "nobody".
+ */
+export class SetDocumentFolderAccessDto {
+  @ApiProperty({
+    type: [String],
+    nullable: true,
+    maxItems: CHANNEL_ACCESS_LIST_MAX,
+    description:
+      'Who can see the folder: null when everyone who can open Documents sees it ("Everyone else: Can view"), or the tiers, roles and pledge classes named ("Everyone else: No access"). Anyone given Can edit or Can manage is added to a list, and so are the caller\'s own tier and every tier above it.',
+  })
+  @ValidateIf((_, value) => value !== null)
+  @IsArray()
+  @ArrayMaxSize(CHANNEL_ACCESS_LIST_MAX)
+  @IsString({ each: true })
+  @Matches(CHANNEL_ACCESS_ENTRY_PATTERN, {
+    each: true,
+    message: ACCESS_ENTRY_MESSAGE,
+  })
+  who_can_see: string[] | null;
+
+  @LevelList(
+    'The tiers and roles that can edit: add files and folders, rename, move and delete what was added in Frapp, and upload new versions. Empty for none.',
+  )
+  can_edit: string[];
+
+  @LevelList(
+    'The tiers and roles that can manage: everything Can edit allows, plus pinning and changing these lists. An entry in both lists is stored as Can manage. Empty for none.',
+  )
+  can_manage: string[];
+
+  @ApiPropertyOptional({
+    description:
+      'Also save the lists on the folders inside this one (named under it, "Rush / Flyers") that held the same lists. A folder inside with lists of its own keeps them. Default false.',
+  })
+  @IsOptional()
+  @IsStrictBoolean()
+  include_folders_inside?: boolean;
 }
 
 /**
@@ -333,7 +414,7 @@ export class CreateDocumentFolderDto {
   @ApiProperty({ description: 'Folder name (unique within the chapter)' })
   @IsString()
   @MinLength(1)
-  @MaxLength(100)
+  @MaxLength(DOCUMENT_FOLDER_NAME_MAX)
   name: string;
 
   @ApiPropertyOptional({
@@ -348,6 +429,15 @@ export class CreateDocumentFolderDto {
 
   @WhoCanSee(FOLDER_WHO_CAN_SEE)
   who_can_see?: string[] | null;
+
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description:
+      'Make the folder inside this one (#6449): it is named under it ("Rush / Flyers") and starts with its lists, so `who_can_see` is not sent with it. For anyone who may add a file there. Not inside a folder from Google Drive.',
+  })
+  @IsOptional()
+  @IsUUID()
+  inside_folder_id?: string;
 }
 
 export class UpdateDocumentFolderDto {
@@ -358,7 +448,7 @@ export class UpdateDocumentFolderDto {
   @IsOptional()
   @IsString()
   @MinLength(1)
-  @MaxLength(100)
+  @MaxLength(DOCUMENT_FOLDER_NAME_MAX)
   name?: string;
 
   @ApiPropertyOptional({
@@ -587,6 +677,29 @@ export class DocumentFolderDto {
   })
   who_can_see: string[] | null;
   @ApiProperty({
+    type: [String],
+    description:
+      'The tiers and roles that can edit in the folder (#6449): add, rename, move and delete files, and upload new versions',
+  })
+  can_edit: string[];
+  @ApiProperty({
+    type: [String],
+    description:
+      'The tiers and roles that can manage the folder (#6449): also pin, and change its lists',
+  })
+  can_manage: string[];
+  @ApiProperty({
+    enum: FOLDER_LEVELS,
+    description:
+      "The caller's own level in the folder (#6449): `manage` for chapter_docs:manage and the President wherever they see",
+  })
+  my_level: FolderLevel;
+  @ApiProperty({
+    description:
+      'Whether the caller may add a file here: Can edit, or chapter_docs:upload, which adds wherever its holder sees',
+  })
+  my_can_add: boolean;
+  @ApiProperty({
     type: String,
     nullable: true,
     description:
@@ -600,6 +713,22 @@ export class DocumentFolderDto {
       "Set on a folder the minutes flow files into (#5949): `root` for the chapter's Minutes folder, or a repeating meeting's series for that series' folder.",
   })
   minutes_series_key: string | null;
+}
+
+/** What `PUT /v1/documents/folders/{id}/access` answers (#6449). */
+export class DocumentFolderAccessSavedDto {
+  @ApiProperty({ type: () => DocumentFolderDto })
+  folder: DocumentFolderDto;
+  @ApiProperty({
+    description:
+      'Folders inside it that held the same lists and took the new ones (0 unless include_folders_inside was sent)',
+  })
+  folders_inside_changed: number;
+  @ApiProperty({
+    description:
+      'Folders inside it that had lists of their own and kept them (0 unless include_folders_inside was sent)',
+  })
+  folders_inside_kept: number;
 }
 
 /** One grid preview link (#4647): the document and its inline signed URL. */

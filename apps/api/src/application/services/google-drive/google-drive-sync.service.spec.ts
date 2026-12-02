@@ -102,6 +102,8 @@ const frappFolder = (
   created_at: NOW.toISOString(),
   pinned_at: null,
   who_can_see: null,
+  can_edit: [],
+  can_manage: [],
   drive_folder_id: null,
   minutes_series_key: null,
   ...over,
@@ -197,6 +199,8 @@ describe('GoogleDriveSyncService', () => {
           name: data.name,
           sort_order: data.sort_order,
           who_can_see: data.who_can_see ?? null,
+          can_edit: data.can_edit ?? [],
+          can_manage: data.can_manage ?? [],
           drive_folder_id: data.drive_folder_id ?? null,
         });
         folderRows.push(row);
@@ -214,6 +218,8 @@ describe('GoogleDriveSyncService', () => {
         return Promise.resolve(true);
       }),
       setPinnedAt: jest.fn(),
+      setAccess: jest.fn(),
+      createInside: jest.fn(),
     };
     service = new GoogleDriveSyncService(
       drive,
@@ -837,14 +843,20 @@ describe('GoogleDriveSyncService', () => {
           name: 'Chapter files / Exec',
           drive_folder_id: 'sub',
           who_can_see: EXEC,
+          // #6449: and with its levels, so whoever edits or manages a
+          // folder does the same in one Drive adds under it.
+          can_edit: ['role:r-scribe'],
+          can_manage: ['role:r-vp'],
         }),
       ];
 
       await service.process(connection(), NOW);
 
-      expect(byName('Chapter files / Exec / Minutes')?.who_can_see).toEqual(
-        EXEC,
-      );
+      expect(byName('Chapter files / Exec / Minutes')).toMatchObject({
+        who_can_see: EXEC,
+        can_edit: ['role:r-scribe'],
+        can_manage: ['role:r-vp'],
+      });
     });
 
     it('renames the same folder when Drive renames it, keeping its list', async () => {

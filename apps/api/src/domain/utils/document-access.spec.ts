@@ -3,9 +3,16 @@ import {
   canSeeDocument,
   canSeeFolder,
   documentListAdmits,
+  entriesOutranking,
   folderListsByName,
+  levelAtLeast,
   listNoWiderThan,
+  levelOfSeer,
   listsInPlay,
+  loweredOutranking,
+  mayAddAt,
+  settledFolderAccess,
+  tiersAFolderKeeps,
   tiersAListKeeps,
 } from './document-access';
 import type { ChannelAccessHolder } from './channel-access';
@@ -330,6 +337,201 @@ describe('document-access (#3642 piece 1)', () => {
       expect(
         listNoWiderThan(['tier:exec', 'tier:members'], ['tier:exec']),
       ).toBe(false);
+    });
+  });
+});
+
+// #6449 item 6: Can view, Can edit and Can manage on a folder (Paul's pick of
+// 2026-11-28). Seeing stays `who_can_see`'s; a level says what a member who
+// sees a folder may do there.
+describe('folder levels (#6449)', () => {
+  const NEITHER = { upload: false, manage: false };
+  const folder = (
+    who_can_see: string[] | null,
+    can_edit: string[] = [],
+    can_manage: string[] = [],
+  ) => ({ who_can_see, can_edit, can_manage });
+
+  describe('levelOfSeer', () => {
+    const lists = folder(null, ['tier:chairs'], ['role:treasurer']);
+
+    it('is Can view for a member the folder names at no level', () => {
+      expect(levelOfSeer(folder(null), holder(), NEITHER)).toBe('view');
+      expect(levelOfSeer(lists, holder(['role:scribe']), NEITHER)).toBe('view');
+    });
+
+    it('is the level an entry they hold was given, the higher of two', () => {
+      expect(levelOfSeer(lists, holder(['tier:chairs']), NEITHER)).toBe('edit');
+      expect(
+        levelOfSeer(lists, holder(['tier:chairs', 'role:treasurer']), NEITHER),
+      ).toBe('manage');
+    });
+
+    it('is Can manage for chapter_docs:manage and for *, whatever the lists say', () => {
+      expect(levelOfSeer(folder(null), holder(), { manage: true })).toBe(
+        'manage',
+      );
+      expect(levelOfSeer(folder([]), holder([], true), NEITHER)).toBe('manage');
+    });
+  });
+
+  describe('levelAtLeast and mayAddAt', () => {
+    it('orders view, edit, manage, with no level below them all', () => {
+      expect(levelAtLeast('manage', 'edit')).toBe(true);
+      expect(levelAtLeast('edit', 'edit')).toBe(true);
+      expect(levelAtLeast('view', 'edit')).toBe(false);
+      expect(levelAtLeast(null, 'view')).toBe(false);
+    });
+
+    it('lets Can edit add, and chapter_docs:upload add wherever its holder sees', () => {
+      expect(mayAddAt('edit', { upload: false })).toBe(true);
+      expect(mayAddAt('view', { upload: false })).toBe(false);
+      expect(mayAddAt('view', { upload: true })).toBe(true);
+      // Upload is no way into a folder the member can't see.
+      expect(mayAddAt(null, { upload: true })).toBe(false);
+    });
+  });
+
+  const tiers = [
+    { id: 'president', position: 0 },
+    { id: 'exec', position: 1 },
+    { id: 'chairs', position: 2 },
+  ];
+  const roles = [
+    { id: 'president', tier_id: 'president', permissions: ['*'] },
+    { id: 'treasurer', tier_id: 'exec', permissions: [] },
+    { id: 'steward', tier_id: 'chairs', permissions: [] },
+    { id: 'alumni', tier_id: null, permissions: [] },
+    // `*` ranks above everything wherever its role sits.
+    { id: 'founder', tier_id: null, permissions: ['*'] },
+  ];
+  const positions = new Map(tiers.map((tier) => [tier.id, tier.position]));
+
+  describe('tiersAFolderKeeps', () => {
+    it("keeps the caller's tier and those above, as a file's list does", () => {
+      expect(tiersAFolderKeeps({ rank: 1, wildcard: false }, tiers)).toEqual([
+        'tier:president',
+        'tier:exec',
+      ]);
+      expect(tiersAFolderKeeps({ rank: 0, wildcard: true }, tiers)).toEqual([]);
+    });
+
+    it('keeps every tier for a caller outside them, whom they all outrank', () => {
+      expect(
+        tiersAFolderKeeps({ rank: OUTSIDE_TIERS_RANK, wildcard: false }, tiers),
+      ).toEqual(['tier:president', 'tier:exec', 'tier:chairs']);
+    });
+  });
+
+  describe('entriesOutranking', () => {
+    const outranking = (rank: number, wildcard = false) =>
+      entriesOutranking({ rank, wildcard }, tiers, roles, positions);
+
+    it('names the tiers above the caller and the roles in them, never their own rank', () => {
+      expect(outranking(2)).toEqual([
+        'tier:president',
+        'tier:exec',
+        'role:president',
+        'role:treasurer',
+        'role:founder',
+      ]);
+      expect(outranking(1)).toEqual([
+        'tier:president',
+        'role:president',
+        'role:founder',
+      ]);
+    });
+
+    it('names every tier and tiered role for a caller outside the tiers, and none for *', () => {
+      expect(outranking(OUTSIDE_TIERS_RANK)).toEqual([
+        'tier:president',
+        'tier:exec',
+        'tier:chairs',
+        'role:president',
+        'role:treasurer',
+        'role:steward',
+        'role:founder',
+      ]);
+      expect(outranking(0, true)).toEqual([]);
+    });
+  });
+
+  describe('settledFolderAccess', () => {
+    it('gives an entry one level, Can manage over Can edit', () => {
+      expect(
+        settledFolderAccess(
+          folder(null, ['role:b', 'role:a', 'role:a'], ['role:a']),
+          [],
+        ),
+      ).toEqual({
+        who_can_see: null,
+        can_edit: ['role:b'],
+        can_manage: ['role:a'],
+      });
+    });
+
+    it('puts everyone given a level, and the kept tiers, on a limited list', () => {
+      expect(
+        settledFolderAccess(
+          folder(['role:scribe'], ['role:chair'], ['role:treasurer']),
+          ['tier:exec'],
+        ),
+      ).toEqual({
+        who_can_see: [
+          'role:chair',
+          'role:scribe',
+          'role:treasurer',
+          'tier:exec',
+        ],
+        can_edit: ['role:chair'],
+        can_manage: ['role:treasurer'],
+      });
+    });
+
+    it('leaves an open folder open: the kept tiers already see it', () => {
+      expect(
+        settledFolderAccess(folder(null, ['role:chair']), ['tier:exec'])
+          .who_can_see,
+      ).toBeNull();
+    });
+  });
+
+  describe('loweredOutranking', () => {
+    const above = ['tier:exec', 'role:treasurer'];
+
+    it('names an outranking entry that loses Can manage or Can edit, or steps down', () => {
+      expect(
+        loweredOutranking(
+          folder(null, ['tier:exec'], ['role:treasurer']),
+          folder(null, [], ['tier:exec']),
+          above,
+        ),
+      ).toEqual(['role:treasurer']);
+      expect(
+        loweredOutranking(
+          folder(null, [], ['role:treasurer']),
+          folder(null, ['role:treasurer'], []),
+          above,
+        ),
+      ).toEqual(['role:treasurer']);
+    });
+
+    it('lets them be raised, and anyone else be lowered', () => {
+      expect(
+        loweredOutranking(
+          folder(null, ['tier:exec', 'role:steward'], []),
+          folder(null, [], ['tier:exec']),
+          above,
+        ),
+      ).toEqual([]);
+    });
+
+    // Limiting an open folder takes Can view from no one who outranks the
+    // caller: the kept tiers put them all on the list.
+    it("doesn't count leaving a list of who sees as lowering", () => {
+      expect(
+        loweredOutranking(folder(null), folder(['tier:chairs']), above),
+      ).toEqual([]);
     });
   });
 });

@@ -54,13 +54,20 @@ describe('ChapterDocumentController', () => {
         documentId: 'doc-1',
       });
 
-      const result = await controller.requestUploadUrl(chapterId, dto);
-
-      expect(service.requestUploadUrl).toHaveBeenCalledWith({
+      const result = await controller.requestUploadUrl(
         chapterId,
-        filename: dto.filename,
-        contentType: dto.content_type,
-      });
+        'user-1',
+        dto,
+      );
+
+      expect(service.requestUploadUrl).toHaveBeenCalledWith(
+        {
+          chapterId,
+          filename: dto.filename,
+          contentType: dto.content_type,
+        },
+        'user-1',
+      );
       expect(result).toEqual({
         upload_url: 'https://storage.example/put',
         storage_path: 'chapters/chapter-123/documents/doc-1/bylaws.pdf',
@@ -76,30 +83,12 @@ describe('ChapterDocumentController', () => {
       });
 
       await expect(
-        controller.requestUploadUrl(chapterId, dto),
+        controller.requestUploadUrl(chapterId, 'user-1', dto),
       ).rejects.toBeInstanceOf(InternalServerErrorException);
     });
   });
 
   describe('pins and stars (#3934)', () => {
-    // `PermissionsGuard` enforces whatever the metadata says; what can
-    // silently regress is the metadata. Without `chapter_docs:manage` here,
-    // any member holding the class floor (`members:view`) could pin for the
-    // whole chapter.
-    it.each([
-      'pinFolder',
-      'unpinFolder',
-      'pinDocument',
-      'unpinDocument',
-    ] as const)(
-      '%s requires chapter_docs:manage on top of the class floor',
-      (handler) => {
-        expect(
-          Reflect.getMetadata(PERMISSIONS_KEY, controller[handler] as object),
-        ).toEqual([SystemPermissions.CHAPTER_DOCS_MANAGE]);
-      },
-    );
-
     // A star is the member's own, so it needs only the class floor: a
     // method-level permission here would lock ordinary members out.
     it.each([
@@ -118,39 +107,7 @@ describe('ChapterDocumentController', () => {
     });
   });
 
-  describe('folder import batches (#2242)', () => {
-    it.each(['requestUploadUrls', 'confirmUploads'] as const)(
-      '%s requires chapter_docs:upload, as the single routes do',
-      (handler) => {
-        expect(
-          Reflect.getMetadata(PERMISSIONS_KEY, controller[handler] as object),
-        ).toEqual([SystemPermissions.CHAPTER_DOCS_UPLOAD]);
-      },
-    );
-  });
-
   describe('a new version (#6055)', () => {
-    // Storing a new file is an upload: an uploader who has lost upload (and
-    // doesn't manage) is refused at the guard, before the service's
-    // uploader-or-manager check runs.
-    it.each(['requestVersionUploadUrl', 'replaceFile'] as const)(
-      '%s takes chapter_docs:upload or chapter_docs:manage',
-      (handler) => {
-        expect(
-          Reflect.getMetadata(PERMISSIONS_KEY, controller[handler] as object),
-        ).toBeUndefined();
-        expect(
-          Reflect.getMetadata(
-            PERMISSIONS_ANY_KEY,
-            controller[handler] as object,
-          ),
-        ).toEqual([
-          SystemPermissions.CHAPTER_DOCS_UPLOAD,
-          SystemPermissions.CHAPTER_DOCS_MANAGE,
-        ]);
-      },
-    );
-
     it('maps the version ticket as an upload ticket, and fails closed without one', async () => {
       const dto = { filename: 'bylaws.pdf', content_type: 'application/pdf' };
       mockChapterDocumentService.requestVersionUploadUrl.mockResolvedValueOnce({
@@ -193,26 +150,6 @@ describe('ChapterDocumentController', () => {
       expect(
         Reflect.getMetadata(PERMISSIONS_KEY, controller.setAccess as object),
       ).toBeUndefined();
-    });
-
-    // A manager without upload sets folder lists, so either permission
-    // reads the choices.
-    it('accessOptions takes chapter_docs:upload or chapter_docs:manage', () => {
-      expect(
-        Reflect.getMetadata(
-          PERMISSIONS_KEY,
-          controller.accessOptions as object,
-        ),
-      ).toBeUndefined();
-      expect(
-        Reflect.getMetadata(
-          PERMISSIONS_ANY_KEY,
-          controller.accessOptions as object,
-        ),
-      ).toEqual([
-        SystemPermissions.CHAPTER_DOCS_UPLOAD,
-        SystemPermissions.CHAPTER_DOCS_MANAGE,
-      ]);
     });
 
     it('passes the caller through to every read, so the list is theirs', async () => {
@@ -320,5 +257,167 @@ describe('ChapterDocumentController', () => {
         ).toEqual([SystemPermissions.CHAPTER_DOCS_MANAGE]);
       },
     );
+  });
+
+  describe('folder levels (#6449)', () => {
+    // A level is a folder's, so no route decorator can read one: these
+    // handlers add nothing past the class floor, and the service refuses a
+    // member whose level in the folder is too low
+    // (`chapter-document.service.spec.ts` › 'folder levels' refuses a plain
+    // member on each). Until #6449 each carried `chapter_docs:upload` or
+    // `chapter_docs:manage` here.
+    const LEVEL_CHECKED = [
+      'requestUploadUrl',
+      'requestUploadUrls',
+      'confirmUploads',
+      'confirmUpload',
+      'accessOptions',
+      'createFolder',
+      'updateFolder',
+      'deleteFolder',
+      'setFolderAccess',
+      'pinFolder',
+      'unpinFolder',
+      'delete',
+      'requestVersionUploadUrl',
+      'replaceFile',
+      'pinDocument',
+      'unpinDocument',
+      // Its uploader's too, so the service already decided these (#3642, #5563).
+      'setAccess',
+      'update',
+      'move',
+    ] as const;
+    /** Reads every member makes, and stars, which are each member's own. */
+    const CLASS_FLOOR = [
+      'list',
+      'listTypes',
+      'previewUrls',
+      'listFolders',
+      'listStars',
+      'getOne',
+      'starFolder',
+      'unstarFolder',
+      'starDocument',
+      'unstarDocument',
+    ] as const;
+
+    // What can silently regress is a new handler with no gate at all: every
+    // one is a read on the class floor, level-checked in the service, or
+    // carries a permission of its own.
+    it('accounts for every handler: a class-floor read, a level check, or a permission', () => {
+      const handlers = Object.getOwnPropertyNames(
+        ChapterDocumentController.prototype,
+      ).filter((name) => name !== 'constructor');
+      const known = new Set<string>([...LEVEL_CHECKED, ...CLASS_FLOOR]);
+      const decorated = handlers.filter(
+        (name) =>
+          Reflect.getMetadata(
+            PERMISSIONS_KEY,
+            ChapterDocumentController.prototype[
+              name as keyof ChapterDocumentController
+            ] as object,
+          ) !== undefined,
+      );
+      expect(decorated.filter((name) => known.has(name))).toEqual([]);
+      expect(
+        handlers.filter(
+          (name) => !known.has(name) && !decorated.includes(name),
+        ),
+      ).toEqual([]);
+      expect([...known].filter((name) => !handlers.includes(name))).toEqual([]);
+    });
+
+    it('hands the caller to the service on every level-checked write', async () => {
+      const calls = {
+        requestUploadUrls: jest.fn().mockResolvedValue([]),
+        confirmUploads: jest.fn().mockResolvedValue([]),
+        confirmUpload: jest.fn().mockResolvedValue({}),
+        accessOptions: jest.fn().mockResolvedValue({}),
+        createFolder: jest.fn().mockResolvedValue({}),
+        updateFolder: jest.fn().mockResolvedValue({}),
+        deleteFolder: jest.fn().mockResolvedValue(undefined),
+        setFolderAccess: jest.fn().mockResolvedValue({}),
+        setFolderPinned: jest.fn().mockResolvedValue({}),
+        delete: jest.fn().mockResolvedValue(undefined),
+        replaceFile: jest.fn().mockResolvedValue({}),
+        setDocumentPinned: jest.fn().mockResolvedValue({}),
+      };
+      Object.assign(mockChapterDocumentService, calls);
+      const [CH, USER, ID] = ['chapter-123', 'user-1', 'id-1'];
+      const upload = {
+        title: 'Bylaws',
+        storage_path: 'chapters/chapter-123/documents/d/bylaws.pdf',
+      };
+
+      await controller.requestUploadUrls(CH, USER, { files: [] });
+      expect(calls.requestUploadUrls).toHaveBeenCalledWith(CH, [], USER);
+      await controller.confirmUploads(CH, USER, { documents: [upload] });
+      expect(calls.confirmUploads).toHaveBeenCalledWith([
+        expect.objectContaining({ chapter_id: CH, uploaded_by: USER }),
+      ]);
+      await controller.confirmUpload(CH, USER, upload);
+      expect(calls.confirmUpload).toHaveBeenCalledWith(
+        expect.objectContaining({ chapter_id: CH, uploaded_by: USER }),
+      );
+      await controller.accessOptions(CH, USER);
+      expect(calls.accessOptions).toHaveBeenCalledWith(CH, USER);
+      await controller.createFolder(CH, USER, {
+        name: 'Flyers',
+        inside_folder_id: ID,
+      });
+      expect(calls.createFolder).toHaveBeenCalledWith(
+        CH,
+        'Flyers',
+        undefined,
+        USER,
+        undefined,
+        ID,
+      );
+      await controller.updateFolder(CH, USER, ID, { name: 'Rush' });
+      expect(calls.updateFolder).toHaveBeenCalledWith(ID, CH, USER, {
+        name: 'Rush',
+        sort_order: undefined,
+        who_can_see: undefined,
+      });
+      await controller.deleteFolder(CH, USER, ID);
+      expect(calls.deleteFolder).toHaveBeenCalledWith(ID, CH, USER);
+      await controller.setFolderAccess(CH, USER, ID, {
+        who_can_see: null,
+        can_edit: [],
+        can_manage: [],
+        include_folders_inside: true,
+      });
+      expect(calls.setFolderAccess).toHaveBeenCalledWith(ID, CH, USER, {
+        who_can_see: null,
+        can_edit: [],
+        can_manage: [],
+        inside: true,
+      });
+      await controller.pinFolder(CH, USER, ID);
+      await controller.unpinFolder(CH, USER, ID);
+      expect(calls.setFolderPinned.mock.calls).toEqual([
+        [ID, CH, USER, true],
+        [ID, CH, USER, false],
+      ]);
+      await controller.delete(CH, USER, ID);
+      expect(calls.delete).toHaveBeenCalledWith(ID, CH, USER);
+      await controller.replaceFile(CH, USER, ID, {
+        storage_path: upload.storage_path,
+        content_type: 'application/pdf',
+      });
+      expect(calls.replaceFile).toHaveBeenCalledWith(
+        ID,
+        CH,
+        USER,
+        expect.objectContaining({ storage_path: upload.storage_path }),
+      );
+      await controller.pinDocument(CH, USER, ID);
+      await controller.unpinDocument(CH, USER, ID);
+      expect(calls.setDocumentPinned.mock.calls).toEqual([
+        [ID, CH, USER, true],
+        [ID, CH, USER, false],
+      ]);
+    });
   });
 });

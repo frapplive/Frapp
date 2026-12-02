@@ -30,7 +30,7 @@ import type {
   ChapterDocument,
   ChapterDocumentFolder,
 } from '../entities/chapter-document.entity';
-import { OUTSIDE_TIERS_RANK, type ActorReach } from './role-rank';
+import { OUTSIDE_TIERS_RANK, roleRank, type ActorReach } from './role-rank';
 
 /** The member reading Documents, as the gate needs them. */
 export interface DocumentViewer {
@@ -190,4 +190,173 @@ export function listNoWiderThan(
   if (next == null) return false;
   const held = new Set(current);
   return next.every((entry) => held.has(entry));
+}
+
+// ---------------------------------------------------------------------------
+// Folder levels: Can view, Can edit, Can manage (#6449 item 6, Paul's pick of
+// 2026-11-28; `spec/behavior/chapter-docs.md` § Folder levels)
+// ---------------------------------------------------------------------------
+
+/** What a member may do in a folder they see, lowest first. */
+export const FOLDER_LEVELS = ['view', 'edit', 'manage'] as const;
+export type FolderLevel = (typeof FOLDER_LEVELS)[number];
+
+const LEVEL_ORDER: Record<FolderLevel, number> = {
+  view: 1,
+  edit: 2,
+  manage: 3,
+};
+
+/** Whether `level` is `least` or higher; no level (a folder not seen) never is. */
+export function levelAtLeast(
+  level: FolderLevel | null,
+  least: FolderLevel,
+): boolean {
+  return level !== null && LEVEL_ORDER[level] >= LEVEL_ORDER[least];
+}
+
+/**
+ * The two chapter-wide Documents permissions a member holds. They decided
+ * everything before folders had levels, and keep deciding beside them until
+ * the legacy screens go (Stage 5 of #6440): a level only ever adds to what
+ * they allow.
+ */
+export interface DocumentPermissionsHeld {
+  /** `chapter_docs:upload`: adds files wherever they see. */
+  upload: boolean;
+  /** `chapter_docs:manage`: manages every folder they see. */
+  manage: boolean;
+}
+
+/** A folder's three lists. */
+export type FolderAccessLists = Pick<
+  ChapterDocumentFolder,
+  'who_can_see' | 'can_edit' | 'can_manage'
+>;
+
+/**
+ * The level of a member who sees the folder: `*` manages every folder, and
+ * so does `chapter_docs:manage` wherever its holder sees; past those, the
+ * highest level an entry they hold was given, else Can view. Seeing is
+ * asked first and apart (`canSeeFolder`, and the minutes rule the service
+ * adds), so a level never shows anyone a folder: a member who doesn't see
+ * one has no level in it (`ChapterDocumentService.levelIn`).
+ */
+export function levelOfSeer(
+  folder: Pick<FolderAccessLists, 'can_edit' | 'can_manage'>,
+  holder: ChannelAccessHolder,
+  held: Pick<DocumentPermissionsHeld, 'manage'>,
+): FolderLevel {
+  if (holder.wildcard || held.manage) return 'manage';
+  const holds = (list: readonly string[]) =>
+    list.some((entry) => holder.entries.has(entry));
+  if (holds(folder.can_manage)) return 'manage';
+  if (holds(folder.can_edit)) return 'edit';
+  return 'view';
+}
+
+/**
+ * Whether the member may add a file to a folder at `level`: Can edit there,
+ * or `chapter_docs:upload`, which adds wherever its holder sees.
+ */
+export function mayAddAt(
+  level: FolderLevel | null,
+  held: Pick<DocumentPermissionsHeld, 'upload'>,
+): boolean {
+  return levelAtLeast(level, 'edit') || (level !== null && held.upload);
+}
+
+/**
+ * The tiers a folder's lists keep when `actor` saves them: their own and
+ * every tier above (`tiersAListKeeps`), and every tier for a caller outside
+ * them, who is outranked by all of them. `*` keeps none.
+ */
+export function tiersAFolderKeeps(
+  actor: Pick<ActorReach, 'rank' | 'wildcard'>,
+  tiers: readonly { id: string; position: number }[],
+): string[] {
+  return (
+    tiersAListKeeps(actor, tiers) ??
+    tiers.map((tier) => channelAccessEntry('tier', tier.id))
+  );
+}
+
+/**
+ * The entries that outrank `actor`: tiers above their own, and roles in
+ * those tiers (a role carrying `*` wherever it sits). Nobody lowers the level
+ * one of these holds on a folder ({@link loweredOutranking}), as nobody edits
+ * a role ranked above their own (`role-rank.ts`). `*` is outranked by none.
+ */
+export function entriesOutranking(
+  actor: Pick<ActorReach, 'rank' | 'wildcard'>,
+  tiers: readonly { id: string; position: number }[],
+  roles: readonly {
+    id: string;
+    tier_id: string | null;
+    permissions: readonly string[] | null;
+  }[],
+  positions: ReadonlyMap<string, number>,
+): string[] {
+  if (actor.wildcard) return [];
+  // A lower number ranks higher (`role-rank.ts`).
+  const above = (rank: number) => rank < actor.rank;
+  return [
+    ...tiers
+      .filter((tier) => above(tier.position))
+      .map((tier) => channelAccessEntry('tier', tier.id)),
+    ...roles
+      .filter((role) => above(roleRank(role, positions)))
+      .map((role) => channelAccessEntry('role', role.id)),
+  ];
+}
+
+/**
+ * A save's lists as they are stored: an entry holds one level (Can manage
+ * wins over Can edit), and while the folder is limited, everyone given a
+ * level and every tier in `kept` is on `who_can_see`, since nobody edits a
+ * folder they can't see and nobody hides one from those who outrank them.
+ * Sorted, as `normalizeChannelAccessList` sorts.
+ */
+export function settledFolderAccess(
+  asked: FolderAccessLists,
+  kept: readonly string[],
+): FolderAccessLists {
+  const sorted = (entries: Iterable<string>) => [...new Set(entries)].sort();
+  const manage = sorted(asked.can_manage);
+  const edit = sorted(asked.can_edit).filter(
+    (entry) => !manage.includes(entry),
+  );
+  return {
+    who_can_see:
+      asked.who_can_see === null
+        ? null
+        : sorted([...asked.who_can_see, ...edit, ...manage, ...kept]),
+    can_edit: edit,
+    can_manage: manage,
+  };
+}
+
+/**
+ * The entries among `outranking` that `after` takes Can edit or Can manage
+ * from, or moves from Can manage down to Can edit: a save that names any is
+ * refused. Whether they still see the folder isn't asked here: the tiers a
+ * save keeps (`tiersAFolderKeeps`) already hold everyone who outranks its
+ * caller on the list.
+ */
+export function loweredOutranking(
+  before: Pick<FolderAccessLists, 'can_edit' | 'can_manage'>,
+  after: Pick<FolderAccessLists, 'can_edit' | 'can_manage'>,
+  outranking: readonly string[],
+): string[] {
+  const order = (
+    lists: Pick<FolderAccessLists, 'can_edit' | 'can_manage'>,
+    entry: string,
+  ) => {
+    if (lists.can_manage.includes(entry)) return LEVEL_ORDER.manage;
+    if (lists.can_edit.includes(entry)) return LEVEL_ORDER.edit;
+    return LEVEL_ORDER.view;
+  };
+  return outranking.filter(
+    (entry) => order(after, entry) < order(before, entry),
+  );
 }

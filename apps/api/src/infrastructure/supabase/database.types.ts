@@ -37,6 +37,8 @@ import type {
   ChapterDirectoryRequest,
   ChapterDocument,
   ChapterDocumentFolder,
+  ChapterDocumentFolderAccessResult,
+  ChapterDocumentFolderInsideResult,
   ChapterDocumentStar,
   ChapterDocumentType,
   ChapterDriveConnection,
@@ -801,6 +803,21 @@ export interface Database {
       confirm_task_completion: {
         Args: { p_task_id: string; p_chapter_id: string };
         Returns: Task[];
+      };
+      /**
+       * `20261202161540` (#6449) — `returns jsonb`. Makes a folder inside
+       * another, named under it and starting with its three lists, under the
+       * parent's lock.
+       */
+      create_document_folder_inside: {
+        Args: {
+          p_chapter_id: string;
+          p_parent_id: string;
+          p_name: string;
+          p_sort_order: number | null;
+          p_name_max: number;
+        };
+        Returns: ChapterDocumentFolderInsideResult;
       };
       /** `20261117172019` — `p_invites` is `jsonb`; `returns jsonb`. */
       create_emailed_invites: {
@@ -1864,6 +1881,25 @@ export interface Database {
           p_link_id: string | null;
         };
         Returns: Json;
+      };
+      /**
+       * `20261202161540` (#6449) — `returns jsonb`. Saves a folder's three
+       * lists under its lock, only while they are still the expected ones,
+       * and with `p_inside` on the folders inside it that held the same.
+       */
+      set_document_folder_access: {
+        Args: {
+          p_chapter_id: string;
+          p_folder_id: string;
+          p_expected_who_can_see: string[] | null;
+          p_expected_can_edit: string[];
+          p_expected_can_manage: string[];
+          p_who_can_see: string[] | null;
+          p_can_edit: string[];
+          p_can_manage: string[];
+          p_inside: boolean;
+        };
+        Returns: ChapterDocumentFolderAccessResult;
       };
       /**
        * `20261202135954` (#6449) — `returns jsonb`: `AttendanceMarkWrite`.
