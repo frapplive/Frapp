@@ -286,12 +286,14 @@ branches to be up to date before merging" is off, written by `REQUIRE_UP_TO_DATE
 restarted CI on every other open PR and PRs merged no faster than one CI run each. A PR now merges on
 the checks of its own test merge; a break that only two PRs cause together shows up on `main`'s push
 run. While the flag is off the sweep below handles **conflicts only** (the wake comment, the
-registry merge, or the keep-both merge), and migrations that no longer sort after `main`'s (the renumber, or its wake), leaves
-an otherwise clean PR alone whether or not it is behind, deletes base-sync comments that
+registry merge, or the keep-both merge), and migrations that no longer sort after `main`'s (the renumber, or its wake), brings a clean PR whose required checks are red
+up to date through update-branch, because the merge may be its fix and a red PR cannot enter the merge
+queue (#6576, Paul 2026-12-02; not again within 3 hours of its own refresh, `RED_REFRESH_COOLDOWN_MS`),
+leaves any other clean PR alone whether or not it is behind, deletes base-sync comments that
 no longer apply, and runs no auto-merge slot: a slot run (`mode: "checks"`) exits at once. A push
 sweep first waits 60 seconds (`MERGEABLE_SETTLE_MS`), because no failed update-branch is left to
 catch a stale `mergeable: true` read just after the push. The token alert below is neither raised nor
-closed, since nothing calls update-branch; close an open one by hand. The rest of this section, and
+closed, since only the red refresh calls update-branch, and it is not counted as proof; close an open one by hand. The rest of this section, and
 the base-sync rows of the wake table above, describe the sweep with the flag on, which is what turning
 it back on restores.
 
