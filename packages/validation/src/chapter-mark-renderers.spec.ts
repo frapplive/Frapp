@@ -20,16 +20,29 @@ import { describe, expect, it } from "vitest";
  * concatenation (`printsTheField`).
  */
 const REPO_ROOT = join(__dirname, "..", "..", "..");
-const SCANNED = ["apps/web", "apps/mobile", "apps/api/src", "apps/landing", "packages"];
-const SKIPPED_DIRS = new Set(["node_modules", "dist", ".next", ".expo", "coverage"]);
+const SCANNED = [
+  "apps/web",
+  "apps/mobile",
+  "apps/api/src",
+  "apps/landing",
+  "packages",
+];
+const SKIPPED_DIRS = new Set([
+  "node_modules",
+  "dist",
+  ".next",
+  ".expo",
+  "coverage",
+]);
 const FIELD = /greek_letters|greekLetters/;
 
 const ALLOWED: Record<string, string> = {
   "packages/validation/src/chapter-mark.ts":
     "the resolver itself: the one place that decides whether the letters show",
-  "packages/validation/src/chapter-branding.ts": "the branding schema declares the field",
+  "packages/validation/src/chapter-branding.ts":
+    "the branding schema declares the field",
   "packages/hooks/src/chapter-identity.ts":
-    "the wizards' identity form and the onboarding payload it builds",
+    "the wizards' identity form and the onboarding payload it builds; and chapterMarkFor, which turns show_greek_letters off for an organization that hides its letters (FIJI) before the mark goes through resolveChapterMark: every crest web draws reads it, in the current app (crest-tile.tsx) and the new one (frapp/shell/chapter-mark.tsx), so they never disagree (#6447)",
   "packages/hooks/src/use-chapters.ts": "the onboarding request type",
   "apps/api/src/interface/dtos/chapter-config.dto.ts":
     "the DTO validates the field on write",
@@ -47,8 +60,6 @@ const ALLOWED: Record<string, string> = {
     "the phone's Chapter mark preview (#6027), which feeds resolveChapterMark",
   "apps/web/components/settings/settings-chapter-mark-card.tsx":
     "the Settings preview, which feeds resolveChapterMark",
-  "apps/web/components/layout/crest-tile.tsx":
-    "chapterMarkFor turns show_greek_letters off for an organization that hides its letters (FIJI) before the mark goes through resolveChapterMark; every crest web draws (the sidebar's head, the chapter picker) uses it",
   "apps/mobile/app/(auth)/create-chapter.tsx":
     "the mobile wizard's input for the field",
   "apps/mobile/lib/chapter-branding.ts":
@@ -69,11 +80,15 @@ function printsTheField(source: string): boolean {
   return [
     // JSX child: `{…}` on one line, not an attribute value (`={`), not a
     // template interpolation (`${`) and not a spread of props (`{...`).
-    new RegExp(`(?<![=$\\w])\\{(?!\\.\\.\\.)[^{}\\n]*\\b${field}\\b[^{}\\n]*\\}`),
+    new RegExp(
+      `(?<![=$\\w])\\{(?!\\.\\.\\.)[^{}\\n]*\\b${field}\\b[^{}\\n]*\\}`,
+    ),
     // Template interpolation: `${…}`
     new RegExp(`\\$\\{[^}\\n]*\\b${field}\\b[^}\\n]*\\}`),
     // Concatenation: `"…" + x.greek_letters` or `x.greek_letters + "…"`
-    new RegExp(`["'\`]\\s*\\+\\s*[\\w.?]*\\b${field}\\b|\\b${field}\\b\\s*\\+\\s*["'\`]`),
+    new RegExp(
+      `["'\`]\\s*\\+\\s*[\\w.?]*\\b${field}\\b|\\b${field}\\b\\s*\\+\\s*["'\`]`,
+    ),
   ].some((pattern) => pattern.test(source));
 }
 
@@ -133,7 +148,7 @@ describe("greek_letters readers (#2876)", () => {
     const printed = [
       "<p>{identity.greekLetters}</p>",
       '<p className="text-xs">Letters: {identity.greekLetters}</p>',
-      "<span>{branding.greek_letters ?? \"\"}</span>",
+      '<span>{branding.greek_letters ?? ""}</span>',
       "<p>\n  {branding.greek_letters}\n</p>",
       "const t = `Welcome to ${branding.greek_letters}`;",
       'const t = "Welcome to " + branding.greek_letters;',
@@ -141,7 +156,7 @@ describe("greek_letters readers (#2876)", () => {
     const bound = [
       "value={identity.greekLetters}",
       'onChange={(e) => set("greekLetters", e.target.value)}',
-      "setGreekLetters(branding.greek_letters ?? \"\");",
+      'setGreekLetters(branding.greek_letters ?? "");',
       "if (letters !== undefined) brandingDiff.greek_letters = letters;",
       "greek_letters: identity.greekLetters.trim() || undefined,",
       '<TextInput {...chain("greekLetters")} />',
@@ -151,8 +166,8 @@ describe("greek_letters readers (#2876)", () => {
   });
 
   it("lists no file that no longer touches the field", () => {
-    expect(Object.keys(ALLOWED).filter((path) => !readers.includes(path))).toEqual(
-      [],
-    );
+    expect(
+      Object.keys(ALLOWED).filter((path) => !readers.includes(path)),
+    ).toEqual([]);
   });
 });

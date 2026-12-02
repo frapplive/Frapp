@@ -5,8 +5,18 @@
  * when it doesn't notice.
  */
 
-/** Signet's background (`packages/theme/src/signet.ts`, surface.background). */
-export const WINDOW_BACKGROUND = "#0B0A0D";
+import { color, radius, size, space, type } from "@repo/theme/tokens";
+
+/**
+ * The window's ground, from the new Frapp's tokens (`@repo/theme/tokens`,
+ * #6447): the frame reads its colours, sizes and type there and nowhere
+ * else, so the strip, this page and the web app under them are one black.
+ */
+export const WINDOW_BACKGROUND = color.ground;
+
+/** A type role as a CSS `font` size and line height. */
+const sized = (role: { size: number; lineHeight: number }) =>
+  `${role.size}px/${role.lineHeight}px`;
 
 export function offlinePageHtml(appUrl: string, appName: string): string {
   // The URL goes into a script as a JSON string, so a quote can't break out.
@@ -23,17 +33,20 @@ export function offlinePageHtml(appUrl: string, appName: string): string {
   html, body { height: 100%; margin: 0; }
   body {
     display: flex; align-items: center; justify-content: center;
-    background: ${WINDOW_BACKGROUND}; color: #f5f5f5;
-    font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: ${WINDOW_BACKGROUND}; color: ${color.text};
+    font: ${sized(type.label)} system-ui, -apple-system, "Segoe UI", sans-serif;
   }
-  main { max-width: 320px; text-align: center; padding: 24px; }
-  h1 { font-size: 16px; font-weight: 600; margin: 0 0 4px; }
-  p { margin: 0 0 16px; color: rgba(255,255,255,0.64); }
+  main { max-width: ${size.dialogPhone}px; text-align: center; padding: ${space[6]}px; }
+  h1 { font: 600 ${sized(type.title)} system-ui, -apple-system, "Segoe UI", sans-serif; margin: 0 0 ${space[1]}px; }
+  p { margin: 0 0 ${space[4]}px; color: ${color.textMuted}; }
   button {
-    font: inherit; color: inherit; background: #1F1D25; cursor: pointer;
-    border: 1px solid rgba(255,255,255,0.14); border-radius: 8px; padding: 6px 14px;
+    font: inherit; font-weight: 700; color: inherit; background: transparent; cursor: pointer;
+    height: ${size.control}px; padding: 0 ${space[4]}px;
+    border: 1px solid ${color.controlEdge}; border-radius: ${radius.full}px;
   }
-  button:hover { background: #2A2830; }
+  button:hover { background: ${color.fillHover}; }
+  button:active { background: ${color.fillActive}; }
+  button:focus-visible { outline: 3px solid ${color.focus}; outline-offset: 2px; }
 </style>
 </head>
 <body>

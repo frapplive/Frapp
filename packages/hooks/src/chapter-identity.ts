@@ -24,6 +24,7 @@ import {
   type OrgMarkFields,
 } from "@repo/org-archetypes";
 import { HOUSE_SEED } from "@repo/chapter-theme/accent-vars";
+import { resolveChapterMark } from "@repo/validation";
 
 /**
  * The accent a chapter starts with when the directory has none and the founder
@@ -256,4 +257,35 @@ export function directoryMatchMarkFields(
     matchedOrgName ?? identity.name,
     identity,
   );
+}
+
+/**
+ * A chapter's mark for any screen that draws one: its logo, or its letters,
+ * resolved from the logo and the `chapters.branding` jsonb; a chapter that
+ * set none of it gets initials.
+ *
+ * It is `resolveChapterMark` with one rule in front: an organization that
+ * never displays its Greek letters (FIJI) keeps them out of the mark even
+ * when its stored switch was never turned off, as for a chapter created
+ * before the profile knew to. The match reads the organization's name
+ * inside the chapter's ("Phi Gamma Delta Tau Nu"), and it can hide letters,
+ * never show them.
+ *
+ * One function for every crest web draws, in the current app
+ * (`components/layout/crest-tile.tsx`) and the new one
+ * (`frapp/shell/chapter-mark.tsx`), so the two never disagree (#6447).
+ */
+export function chapterMarkFor(chapter: {
+  name: string | null | undefined;
+  logo_url?: string | null;
+  branding?: Parameters<typeof resolveChapterMark>[0]["branding"];
+}): ReturnType<typeof resolveChapterMark> {
+  const branding = orgHidingGreekLettersIn(chapter.name)
+    ? { ...chapter.branding, show_greek_letters: false }
+    : chapter.branding;
+  return resolveChapterMark({
+    logoUrl: chapter.logo_url,
+    branding,
+    name: chapter.name,
+  });
 }

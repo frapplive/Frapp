@@ -1,4 +1,4 @@
-import { signetDarkTokens } from "@repo/theme/signet";
+import { color, size } from "@repo/theme/tokens";
 import { describe, expect, it } from "vitest";
 import { WINDOW_BACKGROUND } from "./offline-page";
 import {
@@ -26,12 +26,14 @@ describe("the window's title strip", () => {
   it("hides the system title bar and keeps the system's window buttons, in the app's colour", () => {
     expect(titleStripWindowOptions("win32")).toEqual({
       titleBarStyle: "hidden",
-      titleBarOverlay: { color: WINDOW_BACKGROUND, symbolColor: signetDarkTokens.color.text.muted, height: TITLE_STRIP_HEIGHT },
+      titleBarOverlay: { color: WINDOW_BACKGROUND, symbolColor: color.windowButton, height: TITLE_STRIP_HEIGHT },
     });
   });
 
-  it("draws the window buttons in Signet's muted text", () => {
-    expect(WINDOW_BUTTON_GLYPH).toBe(signetDarkTokens.color.text.muted);
+  it("draws the window buttons and sizes the strip from the new tokens", () => {
+    expect(WINDOW_BUTTON_GLYPH).toBe(color.windowButton);
+    expect(TITLE_STRIP_HEIGHT).toBe(size.titleStrip);
+    expect(WINDOW_BACKGROUND).toBe(color.ground);
   });
 
   it("centres the traffic lights in the strip on a Mac", () => {

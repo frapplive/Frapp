@@ -265,6 +265,15 @@ describe("contrast: every text colour clears 4.5:1 where it is used", () => {
     }
   });
 
+  it("the desktop frame's window buttons are muted text over the ground, as a solid", () => {
+    // The system draws those buttons and is handed one colour, so the token
+    // is the blend written out (`apps/desktop/src/shared/title-strip.ts`).
+    expect(parse(color.windowButton)).toEqual({
+      rgb: over(color.textMuted, color.ground),
+      alpha: 1,
+    });
+  });
+
   it("status colours on their own wash, over a pane", () => {
     const pairs = [
       [color.ok, color.okWash],

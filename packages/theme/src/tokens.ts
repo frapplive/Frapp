@@ -100,6 +100,13 @@ export const color = {
    * because a button whose work is in flight is still read.
    */
   mainButtonOff: "#7c7b80",
+  /**
+   * The desktop frame's own window buttons (minimize, maximize, close on
+   * Windows and Linux): `textMuted` over `ground`, written as a solid
+   * because the system draws them and is handed one colour, not a layer.
+   * `tokens.spec.ts` holds it to that blend.
+   */
+  windowButton: "#acacad",
   /** A danger button under the pointer and held down, and the words on it. */
   badHover: "#ff8a8a",
   badPressed: "#f47c7c",
@@ -305,6 +312,11 @@ export const size = {
    */
   windowNarrow: 1040,
   windowRail: 720,
+  /**
+   * The desktop app's strip over the web app: tall enough for Windows'
+   * caption buttons and macOS's traffic lights (`apps/desktop`).
+   */
+  titleStrip: 30,
   /** A count on a sidebar row, and the smaller one on a channel. */
   count: 22,
   countSmall: 20,

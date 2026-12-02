@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { orgHidingGreekLettersIn } from "@repo/org-archetypes";
+import { chapterMarkFor as sharedChapterMarkFor } from "@repo/hooks/chapter-identity";
 import { resolveChapterMark, type ChapterMark } from "@repo/validation";
 import { cn } from "@/lib/utils";
 
@@ -42,14 +42,9 @@ export function chapterMarkFor(chapter: {
   logo_url?: string | null;
   branding?: Parameters<typeof resolveChapterMark>[0]["branding"];
 }): ChapterMark {
-  const branding = orgHidingGreekLettersIn(chapter.name)
-    ? { ...chapter.branding, show_greek_letters: false }
-    : chapter.branding;
-  return resolveChapterMark({
-    logoUrl: chapter.logo_url,
-    branding,
-    name: chapter.name,
-  });
+  // The rule lives in `@repo/hooks` since #6447, so the new Frapp's mark
+  // (`frapp/shell/chapter-mark.tsx`) is this one too.
+  return sharedChapterMarkFor(chapter);
 }
 
 /**

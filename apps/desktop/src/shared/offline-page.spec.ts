@@ -1,4 +1,4 @@
-import { signetDarkTokens } from "@repo/theme/signet";
+import { color } from "@repo/theme/tokens";
 import { describe, expect, it } from "vitest";
 import { offlinePageHtml, WINDOW_BACKGROUND } from "./offline-page";
 
@@ -19,7 +19,17 @@ describe("offlinePageHtml", () => {
     expect(offlinePageHtml("https://app.frapp.live", "<b>x")).not.toContain("<b>x");
   });
 
-  it("uses Signet's background, so the window doesn't flash a different black", () => {
-    expect(WINDOW_BACKGROUND).toBe(signetDarkTokens.color.surface.background);
+  it("uses the new Frapp's ground, so the window doesn't flash a different black", () => {
+    expect(WINDOW_BACKGROUND).toBe(color.ground);
+  });
+
+  it("draws from the tokens: no colour of its own", () => {
+    const html = offlinePageHtml("https://app.frapp.live", "Frapp");
+    const style = html.slice(html.indexOf("<style>"), html.indexOf("</style>"));
+    // Every colour on the page is one the tokens name.
+    const named: string[] = Object.values(color);
+    const written = style.match(/#[0-9a-fA-F]{3,8}\b|rgba?\([^)]*\)/g) ?? [];
+    expect(written.length).toBeGreaterThan(0);
+    for (const value of written) expect(named).toContain(value);
   });
 });

@@ -5,6 +5,7 @@ import {
   CalendarDays,
   ChevronDown,
   FileText,
+  Hash,
   LayoutGrid,
   Plus,
   Search,
@@ -36,8 +37,9 @@ import { Glass } from "../ui/glass";
 import { HoverWord } from "../ui/hover-word";
 import { IconButton } from "../ui/icon-button";
 import { Menu } from "../ui/menu";
+import { Popover } from "../ui/popover";
 import { AccountMenu } from "./account-menu";
-import { ChannelList } from "./channel-list";
+import { CHANNEL_LIST_WORDS, ChannelList } from "./channel-list";
 import { ChapterButton } from "./chapter-button";
 import { Count } from "./count";
 import type { ShellRowId } from "./pages";
@@ -311,7 +313,31 @@ export function Sidebar({
       ) : null}
 
       {rail ? (
-        <span className="fr:flex-1" />
+        <>
+          {/* The channel list, one press away (R15Shell, "Narrower still"):
+              a list under its button, never a card over the page. */}
+          <Popover
+            side="right"
+            align="start"
+            width="content"
+            padded={false}
+            label={CHANNEL_LIST_WORDS.list}
+            className="fr:flex fr:max-h-dvh fr:w-sidebar fr:flex-col fr:overflow-hidden"
+            trigger={
+              <IconButton label={CHANNEL_LIST_WORDS.list}>
+                <Hash aria-hidden="true" />
+              </IconButton>
+            }
+          >
+            <div className="fr:flex fr:max-h-notifications-tall fr:min-h-0 fr:flex-col fr:p-2">
+              <ChannelList
+                openChannelId={openChannelId}
+                onOpen={onOpenChannel}
+              />
+            </div>
+          </Popover>
+          <span className="fr:flex-1" />
+        </>
       ) : (
         <>
           <span

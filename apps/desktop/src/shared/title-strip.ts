@@ -14,12 +14,16 @@
  * (Slack, Notion), which every header in the web app would have to make room
  * for.
  */
+import { color, size } from "@repo/theme/tokens";
 import { WINDOW_BACKGROUND } from "./offline-page";
 
 /** Tall enough for Windows' caption buttons and macOS's traffic lights. */
-export const TITLE_STRIP_HEIGHT = 30;
-/** The minimize, maximize and close glyphs: Signet's muted text (`packages/theme/src/signet.ts`, text.muted). */
-export const WINDOW_BUTTON_GLYPH = "#A8A8A8";
+export const TITLE_STRIP_HEIGHT = size.titleStrip;
+/**
+ * The minimize, maximize and close glyphs: the new Frapp's muted text, as
+ * the solid the system is handed (`color.windowButton`, #6447).
+ */
+export const WINDOW_BUTTON_GLYPH = color.windowButton;
 
 /**
  * The window options that swap the system title bar for the strip. The

@@ -18,16 +18,64 @@ and how the flip and the sweep after it move it into place. Why and in what orde
 
 The tokens have one source for both apps and the desktop frame, `packages/theme/src/tokens.ts`
 ([`design-system/tokens.md`](design-system/tokens.md)); neither app writes a value of its own. The
-desktop frame still draws from the legacy theme until the shell brief (#6447) moves it.
+desktop frame reads the same tokens since the shell brief (#6447): the title strip, the window
+buttons and the offline page (`apps/desktop/src/shared/`). Its unread marks keep the app icon's own
+gold and cream, which are the emblem's and not the UI's.
 
 Every new route sits under the `/x` prefix, so the new tree and legacy can both serve `/messages` until
 the flip. On web the prefix never shows: a switched-on browser asking for `/messages` is served
 `/x/messages` (a rewrite in `next.config.js`, from `frapp/preview.js`), and anyone typing `/x/...` without
 the switch is sent to the plain path. The phone's routes are internal, so `/x/...` is used directly.
 
-A route joins the new tree by adding its page under `x/` on both apps and its path to
-`NEW_FRAPP_ROUTES` in `apps/web/frapp/preview.js`. On the phone it joins the shell's tabs
+A route joins the new tree by adding its page under `x/` on both apps, its path to
+`NEW_FRAPP_ROUTES` in `apps/web/frapp/preview.js`, and on web its line in the shell's table,
+`SHELL_PAGES` (`apps/web/frapp/shell/pages.ts`): its name, the sidebar row it lights and whether it
+closes. The way-back walk fails a page the table doesn't name. On the phone it joins the shell's tabs
 (`apps/mobile/frapp/shell/frapp-shell.tsx`) or is pushed from a new screen.
+
+### The new tree's own root
+
+Since the shell brief (#6447) nothing of today's app wraps a page of the new tree on web. Next has
+no second root layout short of moving every route of today's app into a group, so the two apps share
+`app/layout.tsx`, which holds only the document and the typeface, and part ways under it:
+
+- Today's app mounts its providers, connection pill and toaster through `CurrentAppRoot`
+  (`app/current-app-root.tsx`), which stands aside when the page is in the `(frapp)` group. Its
+  stylesheet is imported by each of its own layouts and root boundaries, because one imported by the
+  root would load for the new tree too. `app/current-app-root.spec.tsx` walks every route file of
+  today's app and fails one that would lose either.
+- The new tree mounts its own in `app/(frapp)/x/layout.tsx`: its stylesheet with its own reset, its
+  providers (`frapp/root/frapp-root.tsx`), the preview gate, then its own gate
+  (`frapp/gate/app-gate.tsx`), then the shell.
+
+Moving between the two apps is always a full page load: the preview switch reloads, and so does
+every gate that hands an account to a page of today's app. A previewing account that follows a link
+inside today's app to an address the new tree serves arrives by a client navigation instead, with
+today's stylesheet still loaded beside the new one; the new tree's classes are all prefixed, so it
+draws as it should, and the next full load drops the old sheet.
+
+### The new tree's gate
+
+No page of the new tree draws until the account is known to be in a chapter, to have agreed to the
+current Terms, to hold a role that grants something, and to have finished joining. The rule is
+`resolveAppGate` in `@repo/hooks` (`app-gate.ts`), one function for both apps, and it holds until
+every read it depends on has answered: today's shell draws the page and redirects once a read
+answers, which is a page of member data on screen first. What the gate does with each answer:
+
+| Answer | Web's new tree |
+| --- | --- |
+| A read has not answered | Draws nothing |
+| A read failed with nothing to go on | An error card with Try again, in place of the app |
+| In no chapter | Hands the account to today's `/join` |
+| The current Terms are not agreed to | The Terms page in the new look (`frapp/gate/terms-page.tsx`), in place of the app |
+| In several chapters with none chosen | A list of them to open one; a member of one has it opened for them |
+| Roles grant nothing in an only chapter | Hands the account to today's `/no-access` |
+| Joined, but the welcome was never finished | Hands the account to today's `/welcome`, except on Settings |
+| A council's space, on a page it does not serve | The app's first page, inside the new tree |
+
+Joining, the welcome and the no-access page are onboarding's screens (Stage 4), so the gate hands
+the account to the ones that exist and draws none of its own. Founding a chapter (today's chapter
+wizard) is onboarding's too: an account in no chapter is sent to join, where today's app takes over.
 
 ## The preview switch
 
@@ -117,8 +165,8 @@ the new tree is checked like any other file, because a shipped file can import i
 
 **Fenced** (`new-ui-no-legacy`, a direct import):
 
-- Web: the app's own `components/`, `lib/` and `hooks/`, everything under `app/` outside a `(frapp)`
-  group, and the root `tailwind.config.*`.
+- Web: the app's own `components/`, `lib/` (but for the plumbing named under Open, below) and
+  `hooks/`, everything under `app/` outside a `(frapp)` group, and the root `tailwind.config.*`.
 - Phone: `components/`, everything under `app/` outside a `(frapp)` group, and the look modules in
   `lib/`: `theme`, `navigation-theme`, `glass-paint`, `surfaces`, `chapter-branding`,
   `activity/badge-hue`, `tasks/status-hue` and `onboarding/step-fade`. Each holds or hands out the
@@ -139,6 +187,16 @@ order, on a `through:` line under them.
 
 **Open:**
 
+- Web's root plumbing, named module by module in `scripts/web-plumbing-modules.cjs`: the root's five
+  providers (the query client, the session and API client, error and usage reporting, the connection
+  state), the session (its browser client, its token, who is signed in, signing out, a session the
+  API stops accepting), the chapter the app is showing (its store, the sign-in's claim, choosing
+  another), the role preview's store, the caches the session provider drops when the account or the
+  chapter changes, and the reporting set-up. One sign-in and one stored chapter serve both apps
+  while a tester moves between them, so these are one implementation, not a copy per tree. A module
+  crosses only by being added to that file on purpose; no folder and no pattern is open. The chain
+  rule still fails any of them that leads to a legacy component, the legacy theme or a `lib/` module
+  not on the list, and `npm run check:dep-cruiser:rules` proves both halves for every line.
 - The phone's other `lib/` modules: the plumbing a screen must go through (the API client, the auth
   session, the Expo Go isolation modules) and any other that leads to nothing fenced. On 2026-12-01,
   36 of its 333 modules led to a legacy component or the legacy theme (half of `lib/tasks/` among
@@ -156,14 +214,22 @@ order, on a `through:` line under them.
 **Not caught:**
 
 - Anything that isn't an import: a value handed over in props or through a context, a route named in
-  a string. The new tree draws under the legacy root until the shell brief (#6447) gives it its own,
-  so anything legacy mounts there in a context reaches a new screen unless the new tree mounts its
-  own over it, as it does for the avatar paint above. A context added to a legacy root is checked
-  for that in review. CSS has its own check, below.
+  a string. On web the new tree has its own root since the shell brief (#6447), so nothing today's
+  app mounts in a context reaches a new page ([§ The new tree's own root](#the-new-trees-own-root)).
+  On the phone the new routes still sit under today's root layout, so anything it mounts in a
+  context reaches a new screen unless the new tree mounts its own over it, as it does for the avatar
+  paint above; a context added there is checked for that in review. CSS has its own check, below.
 - A raw colour written as data in a shared package: the role palette and the event-type hues in
   `@repo/validation` and the accent presets in `@repo/hooks` are stored values (a role's colour, a
   chapter's seed), which is why they are there. Whether the new tree draws with them is each family
   brief's to settle; the token lint holds the new tree's own files, not a value a package hands it.
+
+*Changed 2026-12-02 ([#6447](https://github.com/frapplive/Frapp/issues/6447)): until then web's
+`lib/` was fenced whole, and the new tree got its API client, its session and its query client from
+today's root, in context, where no rule could see them. Giving the new tree its own root needed them
+by import. The session provider (`lib/providers/frapp-client-provider.tsx`) led to today's UI
+through the bulk-upload clean-up it ran when the account changed; that clean-up moved to today's
+root, which hands it in, so the provider is the same for both apps and leads to nothing fenced.*
 
 *Changed 2026-12-01 ([#6515](https://github.com/frapplive/Frapp/issues/6515)): until then this list
 opened with what a shared package reaches inside `packages/`. `@repo/hooks` read the legacy theme
@@ -266,8 +332,9 @@ so one line there could switch that check off. `npm run check:ui-rules` holds it
 - The new tree has one stylesheet, `apps/web/frapp/frapp.css`. Any other stylesheet under the new tree
   fails, in either app.
 - That file sets up the new tree's Tailwind build and nothing else. It may hold the layer order, an
-  `@import` of `tailwindcss/theme.css`, `tailwindcss/utilities.css` or `@repo/theme/frapp.css`, an
-  `@source` path inside the new tree.
+  `@import` of `tailwindcss/theme.css`, `tailwindcss/preflight.css` (the browser reset, added with
+  #6447: the new tree has its own root, so today's stylesheet no longer resets the page for it),
+  `tailwindcss/utilities.css` or `@repo/theme/frapp.css`, an `@source` path inside the new tree.
 - Everything else in it fails: any other `@import`, `@config`, `@plugin`, an `@source` that leaves the
   new tree, an `@theme` (a token is added to `packages/theme/src/tokens.ts`, never written here), `@utility`, `@custom-variant`, `@media` and every other at-rule, and a style rule written
   by hand. One is added to the check's list on purpose, with its reason.
@@ -282,6 +349,19 @@ Messages pane; on the phone the glass tab bar (Chat, Calendar, Messages, Profile
 Messages pane. Messages is the only new page of the app. The other sidebar rows and tabs open
 today's screens until their stage builds them.
 
+**On web, since the shell (Stage 1.4, [#6447](https://github.com/frapplive/Frapp/issues/6447)),**
+the switch shows the whole shell and nothing of today's app from inside it. The sidebar is built
+from the new components on the chapter's real data: the chapter's name with its menu (Chapter
+settings, Switch chapter, each only for who has it), the bell and its panel, New and Search,
+Messages, Calendar, Resources and More (the Directory and Recruitment), the channel list, and your
+own menu at the foot (your status, Profile, Settings, What's new, Sign out, and the way back to
+today's app). Under 720 pixels it folds to a rail of symbols. Every one of those opens a page of
+the new tree, served at today's address (Calendar at `/events`, Resources at `/documents`, the
+Directory at `/members`, Recruitment at `/rush`, New at `/ask`, and `/chat`, `/profile`,
+`/settings`, `/whats-new`), and every page but the gallery is a placeholder that says "Not built
+yet." until its stage builds it. A channel pressed in the list opens the chat placeholder; which
+channel is kept by the shell, not the address, until Stage 2 builds chat.
+
 Since Stage 1 ([#6445](https://github.com/frapplive/Frapp/issues/6445)) web has one more new
 route, which is not a page of the app: `/gallery`, the new tree's component gallery, showing every
 component in every state, on made-up people and files. It is served only to a signed-in,
@@ -294,27 +374,18 @@ address would be a 404 there. The flip PR decides whether it stays as an interna
 
 Known limits until Stage 1:
 
-- On web the root layout (its stylesheet, connection pill, toaster and providers) is still legacy and
-  wraps the new tree. Stage 1 gives the new tree its own root.
-- On web, `/x/*` sits outside the legacy shell, so none of the gates that shell runs mount there:
-  the Terms prompt, the no-access redirect, the council-route gate, the welcome flow and the chapter
-  wizard (`TermsPromptGate`, `NoAccessRedirect`, `CouncilRouteGate`, `WelcomeGate` and
-  `ChapterWizardGate` in `apps/web/components/layout/dashboard-shell.tsx`). The new tree's gate checks
-  the preview switch and nothing else. That is harmless while no new page loads member data (the
-  two that exist are an empty Messages pane and the gallery, which draws made-up content and reads
-  only the chapter's colour for the shell), and it becomes a way round those gates the moment a page
-  there does, so the new tree must have its own before one does. The fence forbids importing the legacy ones. The shell brief owns it
-  ([#6447](https://github.com/frapplive/Frapp/issues/6447): "gates (terms, welcome, no access), in the
-  new look"). The phone is covered today: its new routes sit under `(app)`, behind the sign-in gate,
-  and its join, Terms and welcome redirects run from the root layout for every path
-  (`useOnboardingRedirect`, mounted by `apps/mobile/components/app-runtime.tsx`). Those are legacy
-  modules, so the same brief gives the phone its own before the sweep.
+- The phone's new routes sit under `(app)`, behind the sign-in gate, and its join, Terms and
+  welcome redirects still run from today's root layout for every path (`useOnboardingRedirect`,
+  mounted by `apps/mobile/components/app-runtime.tsx`). Those are legacy modules; the phone's half
+  of the shell brief (#6447) gives the new tree its own. Web's are done:
+  [§ The new tree's gate](#the-new-trees-gate) and [§ The new tree's own root](#the-new-trees-own-root).
 - The phone opens on Chat home for a moment before the new Frapp, while it reads the switch.
 - Links and notifications open today's screens, because no new screen they could name exists yet. On
-  web an address that names a conversation or a "new message" (`/messages?channel=...`, `?new=1`)
-  stays on today's Messages page even with the switch on (`LEGACY_ADDRESS_PARAMS` in
-  `apps/web/frapp/preview.js`); only the bare `/messages` opens the new pane. Each screen's stage maps
-  its links when it lands and empties that list.
+  web an address that names a thing (a conversation, an event, a folder, a member, a settings page,
+  or a "new" intent: `/messages?channel=...`, `/events?event=...`, `?new=1`) stays on today's page
+  even with the switch on (`LEGACY_ADDRESS_PARAMS` in `apps/web/frapp/preview.js`); only the bare
+  address opens the new page. The new shell's own bell and search open the bare page a thing lives
+  on for the same reason. Each screen's stage maps its links when it lands and empties its list.
 - Every signed-in member's app reads the switch once a session (`GET /v1/users/me/new-frapp`, cached
   for the session), production included, where it always answers off. The same code runs everywhere,
   as staging and production share one system; the read goes at the flip.
