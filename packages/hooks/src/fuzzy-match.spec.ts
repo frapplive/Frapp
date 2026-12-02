@@ -5,6 +5,7 @@ import {
   fuzzyMatchWords,
   highlightRuns,
   matchesWordStarts,
+  optionMatchesSearch,
   matchQueryWord,
   normalizeWords,
   withNumeralVariants,
@@ -228,6 +229,20 @@ describe("matchQueryWord", () => {
       "homework",
     );
     expect(matchQueryWord("hw", ["homework"]).score).toBe(0);
+  });
+});
+
+describe("optionMatchesSearch", () => {
+  it("matches a picker's option by its label and its detail line together", () => {
+    const jose = { label: "José Ramírez", detail: "Recruitment Chair" };
+    expect(optionMatchesSearch({ label: "Vice President" }, "vi pre")).toBe(
+      true,
+    );
+    expect(optionMatchesSearch(jose, "jose")).toBe(true);
+    expect(optionMatchesSearch(jose, "rec ch")).toBe(true);
+    expect(optionMatchesSearch(jose, "jose chair")).toBe(true);
+    expect(optionMatchesSearch({ label: "Vice President" }, "ice")).toBe(false);
+    expect(optionMatchesSearch(jose, "")).toBe(true);
   });
 });
 

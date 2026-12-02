@@ -9,7 +9,7 @@ import {
   type ComponentPropsWithRef,
   type ReactNode,
 } from "react";
-import { matchesWordStarts } from "@repo/hooks/fuzzy-match";
+import { optionMatchesSearch } from "@repo/hooks/fuzzy-match";
 import { CONTROL_WORDS, nothingMatchesLine } from "@repo/validation";
 import { cn } from "./cn";
 import { useFieldControl } from "./field";
@@ -145,19 +145,6 @@ export type PickerOption<T extends string> = {
 };
 
 /**
- * Whether an option stays while its picker is searched: every word typed
- * starts a word of its label or its detail line, case and accents ignored
- * (`matchesWordStarts`), so "vi pre" finds "Vice President" and "ice" does
- * not. The phone's `Picker` matches by the same rule (`matchingOptions`
- * there), so the same letters leave the same rows in both apps (P6.3).
- * cmdk's own scorer matches letters in order anywhere and re-sorts by its
- * score; one and nought keep the options in the order they were given.
- */
-function searchFilter(_value: string, search: string, keywords?: string[]) {
-  return matchesWordStarts((keywords ?? []).join(" "), search) ? 1 : 0;
-}
-
-/**
  * Picks one value from a list (rulebook § 9): the pill shows the current
  * value, and its list marks the current one with a check. Picking is the
  * commit: there is no Save, no Cancel and no title. Past eight options a
@@ -238,13 +225,18 @@ function PickerList<T extends string>({
   const searchable = options.length > PICKER_SEARCH_PAST;
   const [query, setQuery] = useState("");
   const root = useFocusOnOpen<HTMLDivElement>(!searchable);
+  // The match is ours, not cmdk's: its scorer finds letters in order anywhere
+  // and re-sorts by its score. `optionMatchesSearch` is what the phone's
+  // `Picker` asks too, so the same letters leave the same rows in both apps
+  // (P6.3), in the order they were given.
+  const shown = options.filter((option) => optionMatchesSearch(option, query));
   return (
     <Command
       ref={root}
       tabIndex={-1}
       label={label}
       defaultValue={value ?? undefined}
-      filter={searchFilter}
+      shouldFilter={false}
       className="fr:outline-none"
     >
       {searchable ? (
@@ -259,11 +251,10 @@ function PickerList<T extends string>({
         <Command.Empty className={OPTION_EMPTY_CLASS}>
           {nothingMatchesLine(query)}
         </Command.Empty>
-        {options.map((option) => (
+        {shown.map((option) => (
           <Command.Item
             key={option.value}
             value={option.value}
-            keywords={[option.label, option.detail ?? ""]}
             onSelect={() => onPick(option.value)}
             className={OPTION_ROW_CLASS}
           >
