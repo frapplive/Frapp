@@ -162,7 +162,9 @@ Legacy keeps its own rules. Nothing here applies outside the new tree.
 
 ### Imports
 
-Two dependency-cruiser rules in `scripts/dependency-cruiser.cjs`, run by `npm run check:dep-cruiser`.
+Two checks run by `npm run check:dep-cruiser`, reading one statement of the fence
+(`scripts/ui-fence.cjs`): a dependency-cruiser rule in `scripts/dependency-cruiser.cjs` for a direct
+import, and for a chain a walk of the same cruise's graph in `scripts/check-dep-cruiser.mjs`.
 `npm run check:dep-cruiser:rules` proves each line.
 
 **Checked:** every file under `frapp/` or a route group named `(frapp)`, in `apps/web` and
@@ -188,9 +190,15 @@ any chain of imports. This is what stops an open module carrying legacy across. 
 `lib/events/use-event-menu` is open by its path, but it imports three legacy components, so a new
 screen that imports it fails. A shared package is followed the same way: one whose module reads the
 legacy theme fails every new-tree file that leads to it, whether or not the new screen uses that
-module (a package's barrel leads to everything in it). The failure names the two ends of the chain,
-the new-tree file and the legacy module, and prints the modules on the way from one to the other, in
-order, on a `through:` line under them.
+module (a package's barrel leads to everything in it).
+
+A failure is one import that crosses the fence: the import, in an open module or a shared package,
+that lands on something fenced. It is reported once. The line names the two ends, the new-tree file
+with the shortest way to it and the fenced module, with every module on the way, in order, on a
+`through:` line under it, and an `also reached from` line counts the other new-tree files that lead
+to the same import. What the fenced module itself goes on to import is not listed, and an import
+written in a new-tree file is reported by the direct rule only. A chain is never grandfathered:
+the gate's baseline can't record one.
 
 **Open:**
 
@@ -244,8 +252,13 @@ root, which hands it in, so the provider is the same for both apps and leads to 
 opened with what a shared package reaches inside `packages/`. `@repo/hooks` read the legacy theme
 (its avatar tint and default chapter colour, and two glyph-name types), so the chain rule had to stop
 at the app's own legacy. It also listed a phone `lib/` module that imports only `@repo/theme`, which
-the chain rule now catches without being named a look module. The chain rule's own cost as the new
-tree grows is [#6516](https://github.com/frapplive/Frapp/issues/6516).*
+the chain rule now catches without being named a look module.*
+
+*Changed 2026-12-02 ([#6516](https://github.com/frapplive/Frapp/issues/6516)): until then the chain
+was dependency-cruiser's own `reachable` rule. It gave the same verdict, but its cost grew steeply
+with the new tree, on a gate every PR waits for, and it
+printed one line for every legacy module a bad import led to, for every new-tree file that reached
+it. The numbers are in [`quality-gates.md`](../../docs/ci-cd/quality-gates.md#dependency-cruiser--architectural-boundaries).*
 
 ### Tokens
 

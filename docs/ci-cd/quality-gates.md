@@ -93,12 +93,24 @@ Enforces five things the codebase already asserted in prose and nothing checked:
   never directly.
 - **The UI cutover's fence.** In `apps/web` and `apps/mobile` only, the new tree never imports legacy
   UI: `new-ui-no-legacy` for a direct import, `new-ui-no-legacy-reachable` for one reached through a
-  chain of the app's own modules or of a shared package's (#6515). What is fenced, what is open and what neither rule catches is in
+  chain of the app's own modules or of a shared package's (#6515). What is fenced, what is open and what neither catches is in
   [`spec/ui/cutover.md` § The fence](../../spec/ui/cutover.md#the-fence), and
-  `check:dep-cruiser:rules` proves each line of it on both apps. The chain rule is the one rule here
-  whose cost grows: it searches from every new-tree file to every legacy file. Measured on
-  2026-12-01, it adds under half a second to each app's cruise today (5 to 6 s each), 10 to 13 s per app
-  with 200 files in the new tree, and 75 to 95 s per app with 600. Both rules go with legacy at the flip.
+  `check:dep-cruiser:rules` proves each line of it on both apps. The direct import is a
+  dependency-cruiser rule. The chain is not: `check-dep-cruiser.mjs` walks the graph each app's
+  cruise already built, once, breadth-first from the new tree's files, and reports each import that
+  crosses the fence once, with the shortest chain to it (#6516). A chain is never grandfathered:
+  the baseline neither waives nor records one. Both read the fence from
+  [`scripts/ui-fence.cjs`](../../scripts/ui-fence.cjs). The chain was first dependency-cruiser's own
+  `reachable` rule, which searches from every new-tree file to every legacy file. Measured on
+  2026-12-02, one app's cruise with synthetic files added to the new tree:
+
+  | New-tree files added | Web, `reachable` rule → the walk | Phone, `reachable` rule → the walk |
+  | --- | --- | --- |
+  | 0 (94 web, 53 phone that day) | 4.4 to 4.7 s → 4.1 to 4.5 s | 4.0 to 4.5 s → 3.6 to 4.0 s |
+  | 200 | 15.2 to 15.4 s → 3.7 to 3.8 s | 10.8 to 11.2 s → 3.6 to 4.0 s |
+  | 600 | 87.6 s → 3.8 to 4.0 s | 58.8 s → 4.0 to 4.1 s |
+
+  Both checks go with legacy at the flip.
 
 Plus `no-circular`, `not-to-dev-dep`, `not-to-unresolvable`, and `no-deprecated-core`.
 
