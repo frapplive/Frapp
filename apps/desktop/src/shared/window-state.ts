@@ -54,3 +54,20 @@ function overlap(a: Rect, b: Rect): number {
   const h = Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y);
   return w > 0 && h > 0 ? w * h : 0;
 }
+
+/**
+ * Where a closed window goes while the app keeps running (#6603; Paul,
+ * 2026-12-02: "X minimizes to the taskbar"). Windows draws the unread speech
+ * bubble only on a window that has a taskbar button, so a window hidden in
+ * the tray could show none: there the X minimizes instead, and the same goes
+ * for a launch that starts out of sight. Quit stays in the menus. macOS keeps
+ * the Dock icon and Linux the tray, where the system draws the mark itself.
+ */
+export function awayMode(platform: string): "minimize" | "hide" {
+  return platform === "win32" ? "minimize" : "hide";
+}
+
+/** Whether the member has the window put away: hidden, or minimized. */
+export function windowIsAway(win: { visible: boolean; minimized: boolean } | null): boolean {
+  return win === null || !win.visible || win.minimized;
+}
