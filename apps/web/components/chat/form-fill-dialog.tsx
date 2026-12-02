@@ -109,6 +109,22 @@ export function useSyncOpenForm(message: ChatMessage) {
   }, [refresh, message]);
 }
 
+/**
+ * Hands the host every loaded form card that was deleted. A deleted message
+ * draws no row (`drawnInConversation`), so its card can't pass on the delete
+ * through `useSyncOpenForm`; without this an open page would stay on the
+ * copy taken before the delete.
+ */
+export function useSyncDeletedForms(messages: readonly ChatMessage[]) {
+  const refresh = useContext(FormFillContext)?.refresh;
+  useEffect(() => {
+    if (!refresh) return;
+    for (const message of messages) {
+      if (message.is_deleted && message.kind === "form") refresh(message);
+    }
+  }, [refresh, messages]);
+}
+
 export function FormFillHost({ children }: { children: ReactNode }) {
   const [message, setMessage] = useState<ChatMessage | null>(null);
   const api = useMemo<FormFillApi>(

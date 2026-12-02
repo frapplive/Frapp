@@ -4740,6 +4740,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/albums/channels/{channelId}/album": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A channel's "Keep a photo album" switch: whether it can be on, whether it is, and its album. 404 for a channel the caller can't read */
+        get: operations["PhotoAlbumController_channelAlbum_v1"];
+        /** Turn a channel's "Keep a photo album" on or off: `channels:manage`, and the caller must read the channel (404 otherwise). On is refused for a DM, a group DM or the audit log. The album's readers are exactly the channel's readers */
+        put: operations["PhotoAlbumController_setChannelAlbum_v1"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/albums/{id}": {
         parameters: {
             query?: never;
@@ -13537,6 +13555,27 @@ export interface components {
             /** @description A cursor: pass it as `before` for the next page; null when this is the last. */
             next_before: string | null;
         };
+        ChannelAlbumRefDto: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+        };
+        ChannelAlbumDto: {
+            /** Format: uuid */
+            channel_id: string;
+            /** @description Whether the whole chapter can read the channel. When it can't, the album shows only to the channel's readers. */
+            open: boolean;
+            /** @description Whether the channel can keep an album: any channel but a DM, a group DM or the audit log. */
+            can_keep: boolean;
+            /** @description On: every photo posted in the channel joins `album` as it is posted. */
+            following: boolean;
+            /** @description The album made for this channel, kept while the switch is off; null when it never had one or it was deleted. */
+            album: components["schemas"]["ChannelAlbumRefDto"] | null;
+        };
+        SetChannelAlbumDto: {
+            /** @description On: link the channel's album (made the first time, named after the channel), add the channel's photos once, and add every photo posted from now on. Off: stop adding; the album and its photos stay. */
+            following: boolean;
+        };
         UpdatePhotoAlbumDto: {
             title?: string;
             /**
@@ -14597,6 +14636,7 @@ export interface components {
         DesktopDownloadsDto: {
             windows: components["schemas"]["DesktopDownloadDto"] | null;
             mac: components["schemas"]["DesktopDownloadDto"] | null;
+            linux: components["schemas"]["DesktopDownloadDto"] | null;
         };
         CreatePollDto: {
             /** @description Poll question */
@@ -27972,6 +28012,70 @@ export interface operations {
             };
         };
     };
+    PhotoAlbumController_channelAlbum_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channelId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChannelAlbumDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    PhotoAlbumController_setChannelAlbum_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channelId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetChannelAlbumDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChannelAlbumDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
     PhotoAlbumController_get_v1: {
         parameters: {
             query?: never;
@@ -31121,7 +31225,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                platform: "windows" | "mac";
+                platform: "windows" | "mac" | "linux";
             };
             cookie?: never;
         };
