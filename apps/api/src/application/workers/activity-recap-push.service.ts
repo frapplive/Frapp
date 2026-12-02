@@ -28,6 +28,8 @@ import { reportCaughtFailure } from '../../infrastructure/observability/report-c
  * out: Sunday from 9 AM to noon, the first hourly tick in it. The same
  * morning window as the daily task reminders (#4788), on the first day of
  * the member's week, when Activity's "Last week" card starts showing.
+ * `morning_work_pending` (`20261202204747_wake_api_for_morning_reminders.sql`) wakes a
+ * sleeping staging API before 09:00 on Sunday; change both together.
  */
 const RECAP_PUSH_FROM_HOUR = 9;
 const RECAP_PUSH_UNTIL_HOUR = 12;

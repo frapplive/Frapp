@@ -233,6 +233,10 @@ export const RUSH_FOLLOW_UP_NOTE_MAX = 120;
 export const RUSH_CONTACT_LOOKBACK_DAYS = 120;
 /** How far ahead a follow-up may be set. */
 export const RUSH_FOLLOW_UP_AHEAD_DAYS = 180;
+/**
+ * A chapter's stale days when it set none. `morning_work_pending`
+ * (`20261202204747_wake_api_for_morning_reminders.sql`) copies it; change both together.
+ */
 export const RUSH_STALE_DAYS_DEFAULT = 7;
 export const RUSH_STALE_DAYS_MIN = 1;
 export const RUSH_STALE_DAYS_MAX = 60;

@@ -113,6 +113,10 @@ const EVENT_REMINDER_LEAD_MINUTES = 30;
 /**
  * Reminder lead time. `spec/behavior/tasks.md` fixes this at 1 day for tasks;
  * invoices follow the same convention (`spec/behavior/billing.md`).
+ *
+ * `morning_work_pending` (`20261202204747_wake_api_for_morning_reminders.sql`) copies it, and
+ * {@link OVERDUE_LOOKBACK_DAYS}, to wake a sleeping staging API before the
+ * morning reminders; change both together.
  */
 const DUE_SOON_LEAD_DAYS = 1;
 
@@ -163,6 +167,9 @@ const MAX_DUES_GRACE_DAYS = 365;
  * the reminder that morning, and a zone on a half-hour offset still gets a
  * tick inside it. Gmail's and Todoist's daily digests work the same way: a
  * fixed morning hour in the reader's own zone, not the server's.
+ *
+ * `api_morning_work_due` (`20261202204747_wake_api_for_morning_reminders.sql`) wakes a
+ * sleeping staging API before each of these hours; change both together.
  */
 const DAILY_REMINDER_FROM_HOUR = 9;
 const DAILY_REMINDER_UNTIL_HOUR = 12;

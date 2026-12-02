@@ -41,7 +41,8 @@ import { reportCaughtFailure } from '../../infrastructure/observability/report-c
 /**
  * The hour, in the member's own time zone, from which their birthday post
  * may go out: morning, not midnight, the way a Discord birthday bot posts in
- * each member's zone.
+ * each member's zone. `api_morning_work_due` (`20261202204747_wake_api_for_morning_reminders.sql`)
+ * wakes a sleeping staging API just before it; change both together.
  */
 const BIRTHDAY_POST_HOUR = 9;
 /**
