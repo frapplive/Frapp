@@ -55,6 +55,12 @@ const WEB_PLUMBING_MODULES = [
   "sentry/auth-failures",
   "posthog/config",
   "observability/reset",
+  // What's new's markers (#6447): which entry this browser has shown, and
+  // which lines the last deploy brought. Browser storage both apps' hosts
+  // read, so a tester moving between them is shown an entry once.
+  "whats-new",
+  "whats-new-fresh",
+  "onboarding/welcome-due",
 ];
 
 module.exports = { WEB_PLUMBING_MODULES };

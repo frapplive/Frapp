@@ -12,6 +12,7 @@ import { OpenChannelProvider, useOpenChannel } from "./open-channel";
 import { CHAT_PATH, shellPageFor } from "./pages";
 import { Sidebar } from "./sidebar";
 import { useWindowForm } from "./use-window-form";
+import { WhatsNewHost } from "./whats-new-host";
 
 /**
  * The new Frapp's web shell (Stage 1.4, #6447): the window, the glass
@@ -91,6 +92,7 @@ function ShellBody({ children }: { children: ReactNode }) {
           }}
         />
       ) : null}
+      <WhatsNewHost />
     </>
   );
 }

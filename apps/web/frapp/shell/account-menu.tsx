@@ -26,6 +26,7 @@ import {
 } from "@repo/hooks/member-status";
 import { SHELL_WORDS, TERMS_PROMPT_COPY } from "@repo/validation";
 import { signOutCurrentSession } from "@/lib/auth/session";
+import { useWhatsNewUnread } from "@/lib/whats-new";
 import { currentAppPathFor, writeNewFrappCookie } from "../preview.js";
 import { SIGN_IN_PATH } from "../routes";
 import { cn } from "../ui/cn";
@@ -33,11 +34,14 @@ import { Face } from "../ui/face";
 import { FOCUS_CLASS } from "../ui/focus";
 import { Menu, type MenuEntry } from "../ui/menu";
 import { toast } from "../ui/toast";
+import { UnreadDot } from "./count";
 
 export const ACCOUNT_MENU_WORDS = {
   /** Leaves the preview. Goes with the preview switch, at the flip. */
   leavePreview: "Back to the current Frapp",
   statusFailed: "Your status didn't change. Check your connection.",
+  /** Under What's new while an entry waits to be read. */
+  whatsNewUnread: "New since you last looked",
 } as const;
 
 /** The statuses a member sets, in the order the current app lists them. */
@@ -74,6 +78,7 @@ export function AccountMenu({
   onOpen: (path: string) => void;
 }) {
   const pathname = usePathname();
+  const whatsNewUnread = useWhatsNewUnread();
   const user = useCurrentUser().data as
     | {
         id?: string;
@@ -154,6 +159,9 @@ export function AccountMenu({
     {
       label: SHELL_WORDS.whatsNew,
       icon: <Sparkles aria-hidden="true" />,
+      // Entries this browser stood down from showing (`WhatsNewHost`).
+      detail: whatsNewUnread ? ACCOUNT_MENU_WORDS.whatsNewUnread : undefined,
+      trailing: whatsNewUnread ? <UnreadDot /> : undefined,
       onSelect: () => onOpen("/whats-new"),
     },
     {

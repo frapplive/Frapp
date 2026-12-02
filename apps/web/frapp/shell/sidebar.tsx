@@ -41,6 +41,7 @@ import { Popover } from "../ui/popover";
 import { AccountMenu } from "./account-menu";
 import { CHANNEL_LIST_WORDS, ChannelList } from "./channel-list";
 import { ChapterButton } from "./chapter-button";
+import { ConnectionMark } from "./connection-mark";
 import { Count } from "./count";
 import type { ShellRowId } from "./pages";
 
@@ -171,6 +172,7 @@ export function Sidebar({
               onOpenSettings={() => onNavigate("/settings")}
             />
           </div>
+          <ConnectionMark />
           {bell}
           <IconButton
             label={SHELL_WORDS.new}
@@ -195,6 +197,7 @@ export function Sidebar({
               onOpenSettings={() => onNavigate("/settings")}
             />
             <span className="fr:flex-1" />
+            <ConnectionMark />
             {bell}
           </div>
           <div className="fr:flex fr:shrink-0 fr:items-center fr:gap-2 fr:px-1 fr:pt-2 fr:pb-2.5">

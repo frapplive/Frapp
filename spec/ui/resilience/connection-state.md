@@ -268,6 +268,11 @@ Indicator behavior:
   float the same pill at the top of the viewport, taking no pointer; that one hides
   itself whenever the dashboard shell is mounted, so only one is ever drawn or in the
   accessibility tree. No dismiss control on web: the pill covers nothing.
+- **The new Frapp on web** (behind the preview switch, #6447): a symbol in the glass
+  sidebar's head, before the bell (on the rail, above it), only while there is something
+  to say: a struck-through cloud in the bad colour for offline, a cloud with a mark in the
+  warn colour for the rest. Its name is the sentence, and a press opens the sentence in a
+  popover. The new tree's gate pages (Terms, choosing a chapter) draw no indicator yet.
 - **A chat reports only while it is the screen in front.** Web's chat unmounts on a
   route change. Mobile's thread is a tab screen that stays mounted after the member
   leaves it, so it reports while focused and clears on blur; otherwise Events would

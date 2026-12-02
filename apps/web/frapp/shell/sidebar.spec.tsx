@@ -1,0 +1,175 @@
+import type { ReactNode } from "react";
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const data = vi.hoisted(() => ({
+  chapter: undefined as
+    { enabled_modules?: Record<string, boolean>; kind?: string } | undefined,
+  permissions: undefined as string[] | undefined,
+  network: "ONLINE" as "ONLINE" | "DEGRADED" | "OFFLINE",
+  transport: null as null | "polling" | "reconnecting" | "offline",
+}));
+
+vi.mock("next/link", () => ({
+  default: ({
+    href,
+    children,
+    ...rest
+  }: {
+    href: string;
+    children: ReactNode;
+  }) => (
+    <a href={href} {...rest}>
+      {children}
+    </a>
+  ),
+}));
+vi.mock("@repo/hooks", async () => {
+  const actual =
+    await vi.importActual<typeof import("@repo/hooks")>("@repo/hooks");
+  return {
+    sidebarUnreadCounts: actual.sidebarUnreadCounts,
+    useChannelUnreadCounts: () => ({ data: undefined }),
+    useChannels: () => ({ data: [] }),
+    useCurrentChapter: () => ({ data: data.chapter }),
+    useMyPermissions: () => ({ data: { permissions: data.permissions } }),
+  };
+});
+vi.mock("@repo/hooks/open-chat-transport", () => ({
+  useOpenChatTransport: () => data.transport,
+}));
+vi.mock("@/lib/providers/network-provider", () => ({
+  useNetwork: () => ({ state: data.network }),
+}));
+// Each has its own spec; here they only hold their place.
+vi.mock("./chapter-button", () => ({
+  ChapterButton: () => <span>Northfield</span>,
+}));
+vi.mock("./account-menu", () => ({
+  AccountMenu: () => <span>Your menu</span>,
+}));
+vi.mock("./channel-list", () => ({
+  CHANNEL_LIST_WORDS: { list: "Channels" },
+  ChannelList: () => <span>The channel list</span>,
+}));
+
+import { Sidebar } from "./sidebar";
+
+function draw(
+  form: "full" | "rail" = "full",
+  currentRow: "messages" | "calendar" | "more" | null = null,
+) {
+  return render(
+    <Sidebar
+      form={form}
+      currentRow={currentRow}
+      newOpen={false}
+      openChannelId={null}
+      onOpenChannel={vi.fn()}
+      onNavigate={vi.fn()}
+      onSearch={vi.fn()}
+      bell={<button type="button">Notifications</button>}
+    />,
+  );
+}
+
+const places = () =>
+  within(screen.getByRole("navigation", { name: "Frapp" }))
+    .getAllByRole("link")
+    .map((link) => link.getAttribute("aria-label") ?? link.textContent);
+
+/** The sidebar by place (R10ChapterWeb, R10MenuB): what each person has. */
+describe("the sidebar's places", () => {
+  beforeEach(() => {
+    data.chapter = { enabled_modules: {}, kind: "chapter" };
+    data.permissions = [];
+    data.network = "ONLINE";
+    data.transport = null;
+  });
+
+  it("gives a member with no permissions Messages, Calendar and Resources, and no More", () => {
+    draw();
+    expect(places()).toEqual(["Messages", "Calendar", "Resources"]);
+    expect(screen.queryByRole("button", { name: "More" })).toBeNull();
+  });
+
+  it("puts the Directory and Recruitment under More for those who have them", async () => {
+    data.permissions = ["members:view", "rush:view"];
+    const user = userEvent.setup();
+    draw();
+    await user.click(screen.getByRole("button", { name: "More" }));
+    const menu = await screen.findByRole("menu");
+    expect(
+      within(menu)
+        .getAllByRole("menuitem")
+        .map((row) => row.textContent),
+    ).toEqual(["Directory", "Recruitment"]);
+  });
+
+  it("leaves out a place the chapter turned off", () => {
+    data.chapter = { enabled_modules: { events: false }, kind: "chapter" };
+    draw();
+    expect(places()).toEqual(["Messages", "Resources"]);
+  });
+
+  it("gives a council Messages alone", () => {
+    data.chapter = { enabled_modules: {}, kind: "council" };
+    draw();
+    expect(places()).toEqual(["Messages"]);
+  });
+
+  it("lights the open page's row, and names each row on the rail", () => {
+    draw("rail", "calendar");
+    expect(screen.getByRole("link", { name: "Calendar" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    expect(screen.getByRole("link", { name: "Messages" })).not.toHaveAttribute(
+      "aria-current",
+    );
+  });
+
+  it("keeps the channel list in the full sidebar", () => {
+    draw("full");
+    expect(screen.getByText("The channel list")).toBeInTheDocument();
+  });
+});
+
+/** The one connection indicator, beside the bell (#6447). */
+describe("the connection mark", () => {
+  beforeEach(() => {
+    data.chapter = { enabled_modules: {}, kind: "chapter" };
+    data.permissions = [];
+    data.network = "ONLINE";
+    data.transport = null;
+  });
+
+  it("draws nothing while the connection is fine", () => {
+    draw();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: /offline|connection/i }),
+    ).toBeNull();
+  });
+
+  it("says offline in a sentence, and opens it on a press", async () => {
+    data.network = "OFFLINE";
+    const user = userEvent.setup();
+    draw();
+    const sentence = "You're offline. Showing cached data.";
+    expect(screen.getByRole("alert")).toHaveTextContent(sentence);
+    await user.click(screen.getByRole("button", { name: sentence }));
+    expect(await screen.findByRole("dialog")).toHaveTextContent(sentence);
+  });
+
+  it("says the app's state over the open chat's, never both", () => {
+    data.network = "DEGRADED";
+    data.transport = "reconnecting";
+    draw("rail");
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Slow connection. Some features may be delayed.",
+    );
+  });
+});

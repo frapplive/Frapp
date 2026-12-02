@@ -1,0 +1,135 @@
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { NOTIFICATIONS_WORDS } from "@repo/validation";
+
+type Row = {
+  id: string;
+  title: string;
+  body?: string | null;
+  read_at?: string | null;
+  created_at: string;
+};
+const state = vi.hoisted(() => ({
+  rows: undefined as Row[] | undefined,
+  isError: false,
+  markOne: vi.fn(),
+  markAll: vi.fn(),
+}));
+
+vi.mock("@repo/hooks", () => ({
+  useNotifications: () => ({
+    data: state.rows,
+    isError: state.isError,
+    error: state.isError ? new TypeError("Failed to fetch") : null,
+    isFetching: false,
+    refetch: vi.fn(),
+  }),
+  useMarkNotificationRead: () => ({ mutate: state.markOne }),
+  useMarkNotificationsRead: () => ({ mutate: state.markAll, isPending: false }),
+  useMemberDisplayNames: () => ({
+    nameFor: () => null,
+    avatarFor: () => null,
+    avatarTintFor: () => null,
+  }),
+}));
+
+import { Bell } from "./bell";
+
+const now = new Date().toISOString();
+const row = (id: string, readAt: string | null): Row => ({
+  id,
+  title: `Reminder ${id}`,
+  body: "Chapter meeting at 7",
+  read_at: readAt,
+  created_at: now,
+});
+
+async function openBell(name: RegExp | string = /Notifications/) {
+  const user = userEvent.setup();
+  render(<Bell onNavigate={vi.fn()} />);
+  await user.click(screen.getByRole("button", { name }));
+  return {
+    user,
+    panel: await screen.findByRole("dialog", { name: "Notifications" }),
+  };
+}
+
+/** The bell and its panel (R10Bell, R15Shell's empty bell), as drawn. */
+describe("the bell", () => {
+  beforeEach(() => {
+    state.rows = [];
+    state.isError = false;
+    state.markOne.mockReset();
+    state.markAll.mockReset();
+  });
+
+  it("says how many are unread in its name, and nothing when none are", () => {
+    state.rows = [row("1", null), row("2", null), row("3", now)];
+    const { unmount } = render(<Bell onNavigate={vi.fn()} />);
+    expect(
+      screen.getByRole("button", { name: "Notifications, 2 unread" }),
+    ).toBeInTheDocument();
+    unmount();
+    state.rows = [row("3", now)];
+    render(<Bell onNavigate={vi.fn()} />);
+    expect(
+      screen.getByRole("button", { name: "Notifications" }),
+    ).toBeInTheDocument();
+  });
+
+  it("tells someone new what will land here", async () => {
+    const { panel } = await openBell();
+    expect(panel).toHaveTextContent(NOTIFICATIONS_WORDS.nothingYet);
+    expect(panel).toHaveTextContent(NOTIFICATIONS_WORDS.nothingYetLine);
+    expect(
+      within(panel).getByRole("button", {
+        name: NOTIFICATIONS_WORDS.markAllRead,
+      }),
+    ).toBeDisabled();
+  });
+
+  it("lists today's under Today, and marks an unread one", async () => {
+    state.rows = [row("1", null)];
+    const { panel } = await openBell("Notifications, 1 unread");
+    const today = within(panel).getByRole("region", {
+      name: NOTIFICATIONS_WORDS.today,
+    });
+    expect(
+      within(today).getByRole("button", { name: /Reminder 1/ }),
+    ).toHaveTextContent("Unread");
+  });
+
+  it("filters to unread, and offers the way back when nothing is", async () => {
+    state.rows = [row("1", now)];
+    const { user, panel } = await openBell();
+    await user.click(
+      within(panel).getByRole("button", { name: NOTIFICATIONS_WORDS.unread }),
+    );
+    expect(panel).toHaveTextContent(NOTIFICATIONS_WORDS.nothingUnread);
+    await user.click(
+      within(panel).getByRole("button", { name: NOTIFICATIONS_WORDS.showAll }),
+    );
+    expect(
+      within(panel).getByRole("button", { name: /Reminder 1/ }),
+    ).toBeInTheDocument();
+  });
+
+  it("marks everything read in one press", async () => {
+    state.rows = [row("1", null), row("2", null)];
+    const { user, panel } = await openBell("Notifications, 2 unread");
+    await user.click(
+      within(panel).getByRole("button", {
+        name: NOTIFICATIONS_WORDS.markAllRead,
+      }),
+    );
+    expect(state.markAll).toHaveBeenCalledTimes(1);
+  });
+
+  it("says plainly when the list didn't load", async () => {
+    state.rows = undefined;
+    state.isError = true;
+    const { panel } = await openBell();
+    expect(panel).toHaveTextContent(NOTIFICATIONS_WORDS.failed);
+  });
+});

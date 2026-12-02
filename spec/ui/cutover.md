@@ -192,7 +192,9 @@ order, on a `through:` line under them.
   state), the session (its browser client, its token, who is signed in, signing out, a session the
   API stops accepting), the chapter the app is showing (its store, the sign-in's claim, choosing
   another), the role preview's store, the caches the session provider drops when the account or the
-  chapter changes, and the reporting set-up. One sign-in and one stored chapter serve both apps
+  chapter changes, the reporting set-up, and What's new's markers (which entry this browser has shown,
+  which lines the last deploy brought, and whether a new member's welcome card is due, so both apps'
+  hosts show an entry once; added 2026-12-02 with the new tree's What's new host, #6447). One sign-in and one stored chapter serve both apps
   while a tester moves between them, so these are one implementation, not a copy per tree. A module
   crosses only by being added to that file on purpose; no folder and no pattern is open. The chain
   rule still fails any of them that leads to a legacy component, the legacy theme or a `lib/` module
@@ -361,6 +363,15 @@ Directory at `/members`, Recruitment at `/rush`, New at `/ask`, and `/chat`, `/p
 `/settings`, `/whats-new`), and every page but the gallery is a placeholder that says "Not built
 yet." until its stage builds it. A channel pressed in the list opens the chat placeholder; which
 channel is kept by the shell, not the address, until Stage 2 builds chat.
+
+The shell carries the app-wide pieces too. The one connection indicator is a symbol beside the bell,
+only while something is wrong, saying what today's pill says (`connectionIndicator`). What's new
+opens by itself on today's rule and markers (`decideWhatsNew`), so an entry shown in one app is not
+shown again in the other, and your menu's What's new row carries a dot while one waits. Two pieces
+wait for their stage: the channel list, the Messages count and the bell read on load and on refetch,
+not live, until Stage 2 opens the realtime plumbing chat needs anyway ([#6450](https://github.com/frapplive/Frapp/issues/6450));
+and web has no recording bar, because recording minutes happens on the phone (its bar comes with
+the phone's shell) and today's live-meeting card belongs to the meetings family in Stage 3.
 
 Since Stage 1 ([#6445](https://github.com/frapplive/Frapp/issues/6445)) web has one more new
 route, which is not a page of the app: `/gallery`, the new tree's component gallery, showing every
