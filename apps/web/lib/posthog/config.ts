@@ -21,6 +21,16 @@ export function webPostHogHost(): string {
   return process.env.NEXT_PUBLIC_POSTHOG_HOST || "https://us.i.posthog.com";
 }
 
+/**
+ * `production`, `staging` or `development`, derived at build from Vercel's
+ * own `VERCEL_ENV` (never configured). Staging and production share one
+ * PostHog project (Paul, 2026-12-02), so every event carries it as the
+ * `environment` super property.
+ */
+export function webPostHogEnvironment(): string {
+  return process.env.NEXT_PUBLIC_SENTRY_ENVIRONMENT ?? "development";
+}
+
 export function isPostHogConfigured(): boolean {
   return Boolean(webPostHogKey());
 }
@@ -54,10 +64,7 @@ export type WebPostHogInitOptions = Pick<
 export function buildWebPostHogInitOptions(opts?: {
   environment?: string;
 }): WebPostHogInitOptions {
-  const environment =
-    opts?.environment ??
-    process.env.NEXT_PUBLIC_SENTRY_ENVIRONMENT ??
-    "development";
+  const environment = opts?.environment ?? webPostHogEnvironment();
 
   return {
     ...buildAnonymousPostHogBrowserOptions({

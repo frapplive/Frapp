@@ -1,6 +1,9 @@
 import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { selectAnalyticsProvider } from './analytics.module';
+import {
+  posthogEnvironment,
+  selectAnalyticsProvider,
+} from './analytics.module';
 import { NoopAnalyticsProvider } from '../../infrastructure/analytics/noop-analytics.provider';
 import { PosthogAnalyticsProvider } from '../../infrastructure/analytics/posthog-runtime';
 import { resetPosthogRuntimeForTests } from '../../infrastructure/analytics/posthog-runtime';
@@ -117,5 +120,16 @@ describe('selectAnalyticsProvider', () => {
       expect.stringContaining('malformed_host'),
       'AnalyticsProvider',
     );
+  });
+});
+
+// Staging and production share one PostHog project (Paul, 2026-12-02); this
+// is the tag that tells them apart.
+describe('posthogEnvironment', () => {
+  it('names the deployment, and calls everything else development', () => {
+    expect(posthogEnvironment({ NODE_ENV: 'production' })).toBe('production');
+    expect(posthogEnvironment({ NODE_ENV: 'staging' })).toBe('staging');
+    expect(posthogEnvironment({ NODE_ENV: 'test' })).toBe('development');
+    expect(posthogEnvironment({})).toBe('development');
   });
 });

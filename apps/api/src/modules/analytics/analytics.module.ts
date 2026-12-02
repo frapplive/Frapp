@@ -13,12 +13,26 @@ import { parsePosthogConfig } from '../../infrastructure/analytics/posthog-confi
 import {
   ensurePosthogRuntime,
   shutdownPosthogRuntime,
+  type PosthogEnvironment,
 } from '../../infrastructure/analytics/posthog-runtime';
+import { deploymentEnvironment } from '../../interface/http/deployment-environment';
 import { AuthModule } from '../auth/auth.module';
 import { CHAPTER_REPOSITORY } from '#domain/repositories/chapter.repository.interface';
 import { SupabaseChapterRepository } from '../../infrastructure/supabase/repositories/supabase-chapter.repository';
 import { SupabaseMemberRepository } from '../../infrastructure/supabase/repositories/supabase-member.repository';
 import { MEMBER_REPOSITORY } from '#domain/repositories/member.repository.interface';
+
+/**
+ * The `environment` every PostHog event and log carries. Staging and
+ * production share one project (Paul, 2026-12-02), so this is how they are
+ * told apart; a laptop or CI run is `development`.
+ */
+export function posthogEnvironment(
+  env: { NODE_ENV?: string; SUPABASE_URL?: string } = process.env,
+): PosthogEnvironment {
+  const deployment = deploymentEnvironment(env);
+  return deployment === 'local' ? 'development' : deployment;
+}
 
 /** Log context for the provider-selection lines emitted by {@link selectAnalyticsProvider}. */
 const ANALYTICS_PROVIDER_LOG_CONTEXT = 'AnalyticsProvider';
@@ -46,7 +60,9 @@ export function selectAnalyticsProvider(
     POSTHOG_API_KEY: config.get<string>('POSTHOG_API_KEY'),
     POSTHOG_HOST: config.get<string>('POSTHOG_HOST'),
   });
-  const runtime = ensurePosthogRuntime(config);
+  const runtime = ensurePosthogRuntime(config, {
+    environment: posthogEnvironment(),
+  });
 
   if (!parsed.config) {
     const salt = config.get<string>('ANALYTICS_HMAC_SALT');

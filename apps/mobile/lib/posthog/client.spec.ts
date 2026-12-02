@@ -49,6 +49,7 @@ describe("initMobilePostHog", () => {
       vi.stubEnv("EXPO_PUBLIC_POSTHOG_KEY", "phc_test_write_only");
       initMobilePostHog();
       const running = expect.objectContaining({
+        environment: "development",
         app_launch: "update",
         app_update_id: "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
         app_runtime_version: "0.12.0",

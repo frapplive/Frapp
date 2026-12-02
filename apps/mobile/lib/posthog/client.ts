@@ -7,7 +7,11 @@ import {
   setLivePostHogAdapter,
 } from "@repo/observability/identified-posthog";
 import { runningUpdateProperties } from "@/lib/updates/running-update";
-import { buildMobilePostHogInitOptions, mobilePostHogKey } from "./config";
+import {
+  buildMobilePostHogInitOptions,
+  mobilePostHogEnvironment,
+  mobilePostHogKey,
+} from "./config";
 
 /**
  * The React Native SDK has no `resetGroups()`. JS `resetGroups` is
@@ -20,12 +24,14 @@ function resetLiveGroups(client: PostHog): void {
 
 /**
  * Every event says which JavaScript this launch runs: the store build or an
- * over-the-air update, and which (`lib/updates/running-update.ts`). Super
+ * over-the-air update, and which (`lib/updates/running-update.ts`), and which
+ * environment sent it (staging and production share one project). Super
  * properties persist, and `reset()` clears them, so this runs at init and
  * after every reset.
  */
 function registerRunningUpdate(client: PostHog): void {
   void client.register({
+    environment: mobilePostHogEnvironment(),
     ...runningUpdateProperties({
       isEnabled: Updates.isEnabled,
       isEmbeddedLaunch: Updates.isEmbeddedLaunch,

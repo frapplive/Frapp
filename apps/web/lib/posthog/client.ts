@@ -7,7 +7,11 @@ import {
   setLivePostHogAdapter,
 } from "@repo/observability/identified-posthog";
 import { afterFirstPaint } from "@/lib/after-first-paint";
-import { buildWebPostHogInitOptions, webPostHogKey } from "./config";
+import {
+  buildWebPostHogInitOptions,
+  webPostHogEnvironment,
+  webPostHogKey,
+} from "./config";
 
 /** Runs `start` once the page has loaded and the main thread is idle. */
 export type PostHogLoadSchedule = (start: () => void) => void;
@@ -52,6 +56,11 @@ export function initWebPostHog(
   if (!key) return undefined;
   if (typeof window === "undefined") return undefined;
   const options = buildWebPostHogInitOptions();
+  /**
+   * Super properties on every event. `reset()` clears them, so they are
+   * registered at init and again after every reset.
+   */
+  const superProperties = { environment: webPostHogEnvironment() };
 
   let client: PostHog | null = null;
   let queue: Call[] | null = [];
@@ -81,7 +90,10 @@ export function initWebPostHog(
       run((posthog) => posthog.identify(distinctId));
     },
     reset() {
-      run((posthog) => posthog.reset());
+      run((posthog) => {
+        posthog.reset();
+        posthog.register(superProperties);
+      });
     },
     group(groupType, groupKey) {
       run((posthog) => posthog.group(groupType, groupKey));
@@ -149,6 +161,7 @@ export function initWebPostHog(
       import("posthog-js")
         .then(({ default: posthog }) => {
           posthog.init(key, options);
+          posthog.register(superProperties);
           client = posthog;
           const pending = queue ?? [];
           queue = null;

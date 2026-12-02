@@ -93,13 +93,19 @@ export function mobilePostHogBeforeSend<
  * deep-link `frapp://join?token=`) still go path-only. RN has no
  * `property_denylist`; those keys are dropped in the sanitizer.
  */
+/**
+ * `production`, `staging`, `development` or `e2e`, from the build profile in
+ * the committed `eas.json`. Staging and production share one PostHog project
+ * (Paul, 2026-12-02), so every event carries it as `environment`.
+ */
+export function mobilePostHogEnvironment(): string {
+  return process.env.EXPO_PUBLIC_SENTRY_ENVIRONMENT ?? "development";
+}
+
 export function buildMobilePostHogInitOptions(opts?: {
   environment?: string;
 }): MobilePostHogInitOptions {
-  const environment =
-    opts?.environment ??
-    process.env.EXPO_PUBLIC_SENTRY_ENVIRONMENT ??
-    "development";
+  const environment = opts?.environment ?? mobilePostHogEnvironment();
   const replayOn = shouldEnablePostHogReplay({ environment });
 
   return {
