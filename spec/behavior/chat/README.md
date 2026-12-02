@@ -982,8 +982,14 @@ WhatsApp marks the copy "Forwarded".
   It opens a picker titled Forward to, which searches the viewer's channels and direct messages, offers only those whose `can_post` isn't false (the current channel included), leaves out hidden DMs and the audit log, and has an optional comment field.
   Typing `@` in the comment shows the composer's member and role list in the conversations' place (Frapp is not offered, since a forward can't ask), and a member picked there is sent as a `mention_picks` entry, so the comment reaches them as a post's mention does (#4907).
   On web, Forward is the first item in a message's More menu (the `…` on its action bar), on the viewer's own messages too, as on Discord's and Slack's desktop menus;
-  it opens a Forward to dialog with the same search, the same destinations and an optional message, whose `@` mentions resolve by the server's text match (#4907).
+  it opens a Forward to dialog with the same search, the same destinations and an optional message.
+  The message is the chat's own editor, the one Edit uses: `@` opens the composer's member and role list (Frapp is not offered), a pick is the same chip, and the picks are sent as `mention_picks`, as on the phone; the list mounts inside the dialog, and Escape with it open closes the list only (#6525; before it, the message was plain text whose `@` mentions resolved only by the server's text match, #4907).
   Both pickers read their destinations from `@repo/hooks/forward-destinations`.
+- **Where it goes next (2026-12-01, #6524).**
+  Forward is to become pick-then-go, the way Telegram and WhatsApp work: the picker asks only where, and picking a channel or DM opens that conversation with the forwarded message staged above the normal composer as a quote the member can remove, so their note is typed in the composer with every composer rule, and Send posts the forward with the note.
+  Removing the staged quote, or leaving, forwards nothing.
+  Shawn (`shawnatomklein-eng`) asked for it; it changes the picker-with-comment flow recorded above (#4864/#4907).
+  Legacy UI is frozen to bug fixes during the UI cutover, so it is built in the new chat (cutover Stage 2, #6450) on web and phone, and the Where bullet above describes the app until that ships (what is sent, below, doesn't change).
 - **What is sent.**
   `POST /v1/channels/messages/{messageId}/forward` with `channel_id`, an optional `content` and the comment's `mention_picks` creates one ordinary text message in the destination, sent by the forwarder.
   Its `content` is the comment, which may be empty, and its `forwarded_from` is a snapshot of the original: `message_id`, `channel_id`, `sender_id`, `author_name`, `content`, `gif`, `attachment_count`, `created_at` and `deleted`.
