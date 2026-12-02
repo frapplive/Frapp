@@ -1222,7 +1222,10 @@ export class NotificationService {
         | 'desktop_app_windows'
         | 'desktop_app_mac'
       >
-    >,
+    > & {
+      desktop_app_version?: string | null;
+      desktop_app_platform?: 'windows' | 'mac' | 'linux' | null;
+    },
   ): Promise<UserSettingsValues> {
     const now = new Date();
 
@@ -1234,7 +1237,11 @@ export class NotificationService {
     // can materialize a declared DTO property as an own key set to undefined,
     // and keying on presence once made a theme-only PATCH wipe the member's
     // whole quiet-hours window.
-    const write: Partial<UserSettingsValues> = {};
+    const write: Partial<UserSettingsValues> &
+      Pick<
+        UserSettings,
+        'desktop_app_version' | 'desktop_app_platform' | 'desktop_app_seen_at'
+      > = {};
     for (const field of [
       'quiet_hours_start',
       'quiet_hours_end',
@@ -1253,6 +1260,21 @@ export class NotificationService {
     }
     if (data.desktop_app_mac != null) {
       write.desktop_app_mac = data.desktop_app_mac;
+    }
+    // The copy the member is running, for counting installs (#6614). A
+    // version without its kind of computer, or the reverse, counts nothing.
+    if (data.desktop_app_version != null || data.desktop_app_platform != null) {
+      if (
+        data.desktop_app_version == null ||
+        data.desktop_app_platform == null
+      ) {
+        throw new BadRequestException(
+          'desktop_app_version and desktop_app_platform are accepted only together',
+        );
+      }
+      write.desktop_app_version = data.desktop_app_version;
+      write.desktop_app_platform = data.desktop_app_platform;
+      write.desktop_app_seen_at = now.toISOString();
     }
 
     // A status and its end time are one choice: picking a status replaces the

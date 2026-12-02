@@ -2585,6 +2585,30 @@ describe('NotificationService', () => {
         expect(result.desktop_app_mac).toBe(false);
       });
 
+      it('records the desktop app copy a member runs, and when (#6614)', async () => {
+        mockSettingsRepo.upsert.mockResolvedValue({ ...baseSettings });
+
+        const result = await service.updateSettings('u-1', {
+          desktop_app_version: '0.1.3061',
+          desktop_app_platform: 'windows',
+        });
+
+        expect(mockSettingsRepo.upsert).toHaveBeenCalledWith({
+          user_id: 'u-1',
+          desktop_app_version: '0.1.3061',
+          desktop_app_platform: 'windows',
+          desktop_app_seen_at: expect.any(String),
+        });
+        expect(result).not.toHaveProperty('desktop_app_version');
+      });
+
+      it('refuses a desktop app version without its kind of computer', async () => {
+        await expect(
+          service.updateSettings('u-1', { desktop_app_version: '0.1.3061' }),
+        ).rejects.toThrow(BadRequestException);
+        expect(mockSettingsRepo.upsert).not.toHaveBeenCalled();
+      });
+
       it('treats autoplay_gifs: null as not supplied, since the column is NOT NULL', async () => {
         await service.updateSettings('u-1', { autoplay_gifs: null as never });
 
