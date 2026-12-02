@@ -297,9 +297,9 @@ const PHONE_LOOK_MODULES = [
 ];
 
 /**
- * The app's own legacy UI. On web that is all of `components/`, `lib/`,
- * `hooks/` and legacy `app/`, and the root Tailwind config (it presets the
- * legacy theme). On the phone, `components/`, legacy `app/` and the look
+ * The app's own legacy UI. On web that is all of `components/`, `lib/` (but
+ * for `WEB_PLUMBING` below), `hooks/` and legacy `app/`, and the root
+ * Tailwind config (it presets the legacy theme). On the phone, `components/`, legacy `app/` and the look
  * modules above. An open `lib/` module that itself imports any of it is
  * caught by the reachability rule below.
  */
@@ -307,6 +307,33 @@ const APP_LEGACY =
   WORKSPACE === "apps/web"
     ? "^(components|lib|hooks|app)/|^tailwind\\.config\\."
     : `^(components|app)/|^lib/(${PHONE_LOOK_MODULES.join("|")})\\.`;
+
+/**
+ * Web's `lib/` is fenced whole, but for the plumbing a root must go through
+ * to stand up at all: the session and its token, the API client and the
+ * query client, the chapter the app is showing, error and usage reporting,
+ * and the caches the session provider clears when the account or the chapter
+ * changes. The new tree mounts its own root from these since #6447 (until
+ * then the current app's root wrapped it and handed them over in context,
+ * which no import rule could see). One sign-in and one stored chapter serve
+ * both apps while a tester moves between them, so there is one
+ * implementation, not a copy per tree.
+ *
+ * Named by directory or by module, on purpose: a `lib/` module crosses only
+ * by being added here. An open module that itself leads to anything still
+ * fenced (a legacy component, the legacy theme, another `lib/` module) is
+ * caught by the reachability rule below, as on the phone.
+ */
+const WEB_PLUMBING =
+  "^lib/(providers|supabase|auth|stores|sentry|posthog|observability|shell-cache)/" +
+  "|^lib/chat/first-chunk-wipe\\.|^lib/theme/accent-cache\\.";
+
+/** What the new tree may import though `APP_LEGACY` names it. */
+const NEW_TREE_OPEN = [
+  NEW_TREE,
+  THEME_PACKAGE_OPEN,
+  ...(WORKSPACE === "apps/web" ? [WEB_PLUMBING] : []),
+];
 
 const newUiRules =
   WORKSPACE === "apps/web" || WORKSPACE === "apps/mobile"
@@ -322,7 +349,7 @@ const newUiRules =
           from: { path: NEW_TREE, pathNot: NEW_TREE_TESTS },
           to: {
             path: `${APP_LEGACY}|${THEME_PACKAGE}`,
-            pathNot: [NEW_TREE, THEME_PACKAGE_OPEN],
+            pathNot: NEW_TREE_OPEN,
           },
         },
         {
@@ -354,7 +381,7 @@ const newUiRules =
           from: { path: NEW_TREE, pathNot: NEW_TREE_TESTS },
           to: {
             path: `${APP_LEGACY}|${THEME_PACKAGE}`,
-            pathNot: [NEW_TREE, THEME_PACKAGE_OPEN],
+            pathNot: NEW_TREE_OPEN,
             reachable: true,
           },
         },

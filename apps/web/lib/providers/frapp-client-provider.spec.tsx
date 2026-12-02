@@ -46,8 +46,9 @@ vi.mock("@/lib/auth/use-claim-chapter-sync", () => ({
 }));
 
 let authUserId: string | null = "test-auth-user";
-const endBulkSessions = vi.hoisted(() => vi.fn());
-vi.mock("@/lib/backwork-bulk/session", () => ({ endBulkSessions }));
+// What the mounting root does when another account takes the tab over. The
+// current app's root ends bulk upload batches there (`app/providers.tsx`).
+const onAccountSwap = vi.fn();
 vi.mock("@/lib/auth/use-auth-user-id", () => ({
   useAuthUserId: () => authUserId,
 }));
@@ -69,8 +70,9 @@ vi.mock("@/lib/supabase/client", () => ({
 
 let activeChapterId: string | null = null;
 vi.mock("@/lib/stores/chapter-store", () => ({
-  useChapterStore: (selector: (s: { activeChapterId: string | null }) => unknown) =>
-    selector({ activeChapterId }),
+  useChapterStore: (
+    selector: (s: { activeChapterId: string | null }) => unknown,
+  ) => selector({ activeChapterId }),
 }));
 
 const { FrappProvider } = await import("./frapp-client-provider");
@@ -98,7 +100,7 @@ function makeClient() {
  */
 describe("FrappProvider chapter-change cache drop", () => {
   beforeEach(() => {
-    endBulkSessions.mockClear();
+    onAccountSwap.mockClear();
     seen.length = 0;
     activeChapterId = null;
     authUserId = "test-auth-user";
@@ -147,7 +149,9 @@ describe("FrappProvider chapter-change cache drop", () => {
       );
     });
 
-    expect(localStorage.getItem("frapp.shell.v1|auth-x|chap-1|roster")).toBeNull();
+    expect(
+      localStorage.getItem("frapp.shell.v1|auth-x|chap-1|roster"),
+    ).toBeNull();
     expect(localStorage.getItem("frapp.nav.collapsed")).toBe("1");
     localStorage.clear();
   });
@@ -256,7 +260,7 @@ describe("FrappProvider chapter-change cache drop", () => {
     await act(async () => {
       rerender(
         <QueryClientProvider client={qc}>
-          <FrappProvider>
+          <FrappProvider onAccountSwap={onAccountSwap}>
             <div />
           </FrappProvider>
         </QueryClientProvider>,
@@ -266,8 +270,9 @@ describe("FrappProvider chapter-change cache drop", () => {
     expect(qc.getQueryData(["user", "me"])).toBeUndefined();
     expect(qc.getQueryData(["settings"])).toBeUndefined();
     expect(qc.getQueryData(["members", "shared-chapter"])).toBeUndefined();
-    // And ends every bulk upload batch but the new account's.
-    expect(endBulkSessions).toHaveBeenCalledWith({ except: "auth-user-b" });
+    // And tells the root which account now has the tab, once.
+    expect(onAccountSwap).toHaveBeenCalledTimes(1);
+    expect(onAccountSwap).toHaveBeenCalledWith("auth-user-b");
   });
 
   it("does not drop the cache when the first auth uid hydrates from null", async () => {
@@ -281,7 +286,7 @@ describe("FrappProvider chapter-change cache drop", () => {
     await act(async () => {
       rerender(
         <QueryClientProvider client={qc}>
-          <FrappProvider>
+          <FrappProvider onAccountSwap={onAccountSwap}>
             <div />
           </FrappProvider>
         </QueryClientProvider>,
@@ -289,7 +294,7 @@ describe("FrappProvider chapter-change cache drop", () => {
     });
 
     expect(qc.getQueryData(["user", "me"])).toEqual({ id: "bootstrap" });
-    expect(endBulkSessions).not.toHaveBeenCalled();
+    expect(onAccountSwap).not.toHaveBeenCalled();
   });
 });
 

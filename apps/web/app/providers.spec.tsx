@@ -9,14 +9,31 @@ import {
 import { memberAvatarTint } from "@repo/theme/member-avatar-tint";
 
 // Each provider has its own spec; here they only have to pass children on.
-const { passThrough } = vi.hoisted(() => ({
-  passThrough: ({ children }: { children: ReactNode }) => children,
-}));
+const { passThrough, sessionProviderProps, endBulkSessions } = vi.hoisted(
+  () => ({
+    passThrough: ({ children }: { children: ReactNode }) => children,
+    sessionProviderProps: {
+      onAccountSwap: undefined as
+        ((authUserId: string | null) => void) | undefined,
+    },
+    endBulkSessions: vi.fn(),
+  }),
+);
+vi.mock("@/lib/backwork-bulk/session", () => ({ endBulkSessions }));
 vi.mock("@/lib/providers/query-provider", () => ({
   QueryProvider: passThrough,
 }));
 vi.mock("@/lib/providers/frapp-client-provider", () => ({
-  FrappProvider: passThrough,
+  FrappProvider: ({
+    children,
+    onAccountSwap,
+  }: {
+    children: ReactNode;
+    onAccountSwap?: (authUserId: string | null) => void;
+  }) => {
+    sessionProviderProps.onAccountSwap = onAccountSwap;
+    return children;
+  },
 }));
 vi.mock("@/lib/providers/network-provider", () => ({
   NetworkProvider: passThrough,
@@ -52,5 +69,21 @@ describe("AppProviders mounts the legacy avatar paint (#6515)", () => {
     // No role color: the member's stable hashed hue, painted the same way.
     const hashed = memberHashHue("user-1");
     expect(paint!("user-1", null)).toEqual(memberAvatarTint(hashed));
+  });
+});
+
+describe("AppProviders ends another account's bulk uploads (#6447)", () => {
+  it("hands the session provider the clean-up it no longer imports", () => {
+    // The provider is shared with the new Frapp's root and must not lead to
+    // this app's UI, so the root that owns bulk uploads passes the clean-up
+    // in. Without it, a batch started by one account would keep running
+    // under the next one to sign in on this tab.
+    render(
+      <AppProviders>
+        <div />
+      </AppProviders>,
+    );
+    sessionProviderProps.onAccountSwap?.("auth-user-b");
+    expect(endBulkSessions).toHaveBeenCalledWith({ except: "auth-user-b" });
   });
 });

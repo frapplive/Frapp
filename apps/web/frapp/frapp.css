@@ -15,13 +15,16 @@
  *   this file, and lint fails any class it doesn't know and any arbitrary
  *   value (`eslint.config.js`).
  * - It scans only the new tree, so the legacy app's classes never land here.
- * - No preflight: the root layout's legacy sheet already resets the page.
+ * - It brings its own reset (Tailwind's preflight, in the `base` layer). The
+ *   new tree has its own root since #6447, so the current app's stylesheet,
+ *   which used to reset the page for it, no longer loads here.
  *
  * A value a board needs and no token names is added to `tokens.ts`, never
  * written here.
  */
 @layer theme, base, components, utilities;
 @import "tailwindcss/theme.css" layer(theme) prefix(fr);
+@import "tailwindcss/preflight.css" layer(base);
 @import "tailwindcss/utilities.css" layer(utilities) source(none);
 @import "@repo/theme/frapp.css";
 @source "./";

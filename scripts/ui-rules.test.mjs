@@ -719,8 +719,15 @@ const STYLESHEET = /\.(css|pcss|scss|sass|less)$/;
 // `@repo/theme/frapp.css` is the stylesheet generated from the new tree's
 // tokens. It arrives with #6444 and is allowed ahead of it, so that change
 // does not have to touch this check.
+//
+// `tailwindcss/preflight.css` is the browser reset. It was added on purpose
+// with #6447: the new tree has its own root there, so the current app's
+// stylesheet no longer loads for it, and that sheet had been resetting the
+// page (margins, a button's own paint, a heading's size) for both. It holds
+// no value of the look and names no class.
 const SHEET_IMPORTS = [
   "tailwindcss/theme.css",
+  "tailwindcss/preflight.css",
   "tailwindcss/utilities.css",
   "@repo/theme/frapp.css",
 ];

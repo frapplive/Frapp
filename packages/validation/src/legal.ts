@@ -86,4 +86,26 @@ export const TERMS_PROMPT_COPY = {
   unticked: "Agree to the Terms of Service and Privacy Policy to continue.",
   deleted: "This account has been deleted. Sign out to continue.",
   failed: "Couldn't save your agreement. Check your connection and try again.",
+  signOut: "Sign out",
+  signOutFailed:
+    "Couldn't sign out. Retry in a moment, or close this tab to end the session.",
+} as const;
+
+/**
+ * Deleting your own account: the question, its one line, the confirming
+ * press, and what a failure says. Asked from the Terms prompt (an account
+ * that won't agree can still leave for good) and from your own settings, in
+ * both the current web app and the new Frapp, so the words live here. The
+ * line is legal copy: it says what is erased and what is kept, and changes
+ * only with the Privacy Policy.
+ */
+export const DELETE_ACCOUNT_WORDS = {
+  action: "Delete account",
+  title: "Delete your account?",
+  line: 'This cannot be undone. Your profile and contact details are erased; chapter history you took part in stays, anonymized as "Deleted User". See the Privacy Policy for what is kept and for how long.',
+  confirm: "Delete account",
+  cancel: "Cancel",
+  failedTitle: "Deletion didn't finish",
+  failedLine:
+    "Part of it may already have gone through, and running it again is safe. Try once more in a moment.",
 } as const;

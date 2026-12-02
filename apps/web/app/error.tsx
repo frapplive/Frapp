@@ -1,5 +1,9 @@
 "use client";
 
+// The current app's stylesheet. Each of its layouts and root boundaries
+// imports it, because the root layout no longer does: one imported there
+// would load for the new Frapp too (`app/current-app-root.tsx`, #6447).
+import "./globals.css";
 import * as Sentry from "@sentry/nextjs";
 import { useEffect } from "react";
 import { CrestPage } from "@/components/shared/crest-page";

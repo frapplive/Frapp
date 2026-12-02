@@ -1,10 +1,7 @@
-import "./globals.css";
 import type { Metadata } from "next";
 import localFont from "next/font/local";
 import { SEARCH_ROBOTS_METADATA } from "@repo/validation/search-indexing";
-import { AppProviders } from "./providers";
-import { ConnectionPill } from "@/components/shared/connection-pill";
-import { Toaster } from "@/components/ui/toaster";
+import { CurrentAppRoot } from "./current-app-root";
 
 /*
  * Figtree is Frapp's typeface (brand-identity.md §3 — Geist is explicitly
@@ -58,6 +55,14 @@ export const metadata: Metadata = {
   robots: SEARCH_ROBOTS_METADATA,
 };
 
+/*
+ * This layout holds only what both apps share: the document and the
+ * typeface. The current app's providers, connection pill and toaster mount
+ * through `CurrentAppRoot`, which stands aside for the new Frapp
+ * (`app/(frapp)`), and its stylesheet is imported by each of its own
+ * layouts, so neither reaches a page of the new tree, which has its own root
+ * (#6447, `spec/ui/cutover.md`).
+ */
 export default function RootLayout({
   children,
 }: {
@@ -66,12 +71,7 @@ export default function RootLayout({
   return (
     <html lang="en" className={figtree.variable}>
       <body className="font-sans antialiased">
-        <AppProviders>
-          {/* Only for routes with no top bar; the bar carries its own. */}
-          <ConnectionPill />
-          {children}
-          <Toaster />
-        </AppProviders>
+        <CurrentAppRoot>{children}</CurrentAppRoot>
       </body>
     </html>
   );
