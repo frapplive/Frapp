@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import {
   isOutsideSpace,
@@ -80,15 +80,19 @@ export function AppGate({ children }: { children: ReactNode }) {
       ? (memberships[0]?.chapter_id ?? null)
       : null;
   const openingOnly = useRef<string | null>(null);
+  // The one chapter that failed to open by itself. The gate then stops
+  // holding and shows the chooser with that one chapter, whose press tries
+  // again and says why it failed, rather than a blank window (#6447 review).
+  const [onlyFailed, setOnlyFailed] = useState<string | null>(null);
   useEffect(() => {
     if (!onlyChapterId || openingOnly.current === onlyChapterId) return;
     openingOnly.current = onlyChapterId;
     void selectChapter(onlyChapterId).then((opened) => {
-      // A failure leaves no chapter chosen; forgetting the attempt lets the
-      // next answer from the chapters read try again.
-      if (!opened) openingOnly.current = null;
+      if (!opened) setOnlyFailed(onlyChapterId);
     });
   }, [onlyChapterId, selectChapter]);
+  const openingOnlyChapter =
+    onlyChapterId !== null && onlyFailed !== onlyChapterId;
 
   const kind = current.data
     ? isTenantKind((current.data as { kind?: unknown }).kind)
@@ -99,7 +103,7 @@ export function AppGate({ children }: { children: ReactNode }) {
   const verdict = resolveAppGate({
     memberships: { data: memberships, failed: chapters.isError },
     activeChapterId,
-    chapterSettling: !storeRead || onlyChapterId !== null,
+    chapterSettling: !storeRead || openingOnlyChapter,
     legal: { data: legal.data, failed: legal.isError },
     permissions: {
       data: Array.isArray(permissions.data?.permissions)

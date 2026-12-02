@@ -6,7 +6,15 @@ import { moreUnreadLabel, showAllLabel } from "./channel-list";
 import { chapterMenuEntries } from "./chapter-button";
 import { countLabel } from "./count";
 import { askAboutLabel } from "./find-dialog";
-import { CHAT_PATH, SHELL_PAGES, shellPage, shellPageFor } from "./pages";
+import { hasShellPlace, SHELL_PLACES } from "@repo/validation";
+import { COUNCIL_ONLY_ROUTES, COUNCIL_ROUTES } from "../routes";
+import {
+  CHAT_PATH,
+  PLACE_PATHS,
+  SHELL_PAGES,
+  shellPage,
+  shellPageFor,
+} from "./pages";
 import { windowFormFor } from "./use-window-form";
 
 /** A menu's rows by their words, a row with a second list as [word, [...]]. */
@@ -135,6 +143,43 @@ describe("the shell's pages", () => {
     );
     expect(stays.sort()).toEqual([CHAT_PATH, "/messages"].sort());
     expect(() => shellPage("/nowhere")).toThrow();
+  });
+});
+
+/**
+ * The gate's council list names real pages of the new tree, and every place
+ * the shell draws for a council opens one of them: a row that leads to a
+ * page the gate refuses would bounce the member home.
+ */
+describe("a council's space", () => {
+  it("lists only pages the new tree serves", () => {
+    for (const route of [...COUNCIL_ROUTES, ...COUNCIL_ONLY_ROUTES]) {
+      expect(NEW_FRAPP_ROUTES).toContain(route);
+    }
+  });
+
+  it("serves every place the shell draws for a council", () => {
+    const access = {
+      permissions: [
+        "members:view",
+        "rush:view",
+        "chapter-config:view",
+        "roles:manage",
+      ],
+      enabledModules: {},
+      kind: "council" as const,
+    };
+    const drawn = SHELL_PLACES.filter((place) => hasShellPlace(place, access));
+    expect(drawn.length).toBeGreaterThan(0);
+    for (const place of drawn) {
+      expect(COUNCIL_ROUTES).toContain(PLACE_PATHS[place]);
+    }
+  });
+
+  it("serves the places every member has, in a chapter, at the shell's pages", () => {
+    for (const path of Object.values(PLACE_PATHS)) {
+      expect(SHELL_PAGES.map((page) => page.path)).toContain(path);
+    }
   });
 });
 

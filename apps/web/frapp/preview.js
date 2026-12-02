@@ -61,6 +61,19 @@ export const NEW_FRAPP_ROUTES = Object.freeze([
 export const PREVIEW_ONLY_ROUTES = Object.freeze(["/gallery"]);
 
 /**
+ * Addresses something outside the page sends a member back to, which only
+ * today's page acts on (#6447 review): `/join`'s Start a chapter opens
+ * today's chapter wizard at `/chat?setup=chapter` (`CREATE_CHAPTER_PATH`),
+ * and Google Calendar's sign-in returns to today's Events with a one-time
+ * code only its page spends (`GOOGLE_CALENDAR_RETURN_PARAMS`). Held to both
+ * by `preview.spec.ts`.
+ */
+export const RETURN_ADDRESS_PARAMS = Object.freeze({
+  "/chat": Object.freeze(["setup"]),
+  "/events": Object.freeze(["gcal", "gcal_code", "gcal_state"]),
+});
+
+/**
  * Addresses that name something only today's page can open (a conversation,
  * an event, a folder, a "new message" intent), by the query parameters that
  * name it. While the new page can't open them, they stay on today's page
@@ -72,8 +85,22 @@ export const PREVIEW_ONLY_ROUTES = Object.freeze(["/gallery"]);
  */
 export const LEGACY_ADDRESS_PARAMS = Object.freeze({
   "/messages": Object.freeze(["channel", "thread", "message", "new"]),
-  "/chat": Object.freeze(["channel", "thread", "message", "new"]),
-  "/events": Object.freeze(["day", "event", "edit", "hours", "excuse", "new"]),
+  "/chat": Object.freeze([
+    "channel",
+    "thread",
+    "message",
+    "new",
+    ...RETURN_ADDRESS_PARAMS["/chat"],
+  ]),
+  "/events": Object.freeze([
+    "day",
+    "event",
+    "edit",
+    "hours",
+    "excuse",
+    "new",
+    ...RETURN_ADDRESS_PARAMS["/events"],
+  ]),
   "/documents": Object.freeze([
     "folder",
     "document",

@@ -6,6 +6,7 @@ const announcements = { id: "ch1", name: "announcements", type: "text" };
 const state = vi.hoisted(() => ({
   permissions: ["members:view"] as string[],
   searchedFor: [] as string[],
+  lagging: false,
 }));
 
 vi.mock("@repo/hooks", async () => {
@@ -29,7 +30,7 @@ vi.mock("@repo/hooks", async () => {
       data: { name: "Northfield", enabled_modules: {}, kind: "chapter" },
     }),
     useCurrentUser: () => ({ data: { id: "u1" } }),
-    useDebouncedValue: <T,>(value: T) => value,
+    useDebouncedValue: <T,>(value: T) => (state.lagging ? "" : value) as T,
     useMyPermissions: () => ({ data: { permissions: state.permissions } }),
     useSearch: (query: string) => {
       state.searchedFor.push(query);
@@ -62,6 +63,21 @@ describe("the search dialog", () => {
   beforeEach(() => {
     state.permissions = ["members:view"];
     state.searchedFor = [];
+    state.lagging = false;
+  });
+
+  it("never calls a miss before the typed words have gone out", async () => {
+    state.lagging = true;
+    const { user, field } = draw();
+    await user.type(field, "banquet");
+    expect(screen.queryByText('Nothing for "banquet"')).toBeNull();
+    expect(screen.getByText("Searching")).toBeInTheDocument();
+  });
+
+  it("says only channels were looked through under three letters", async () => {
+    const { user, field } = draw();
+    await user.type(field, "zq");
+    expect(await screen.findByText("Looked in channels")).toBeInTheDocument();
   });
 
   it("names what it searches, and has the field ready to type in", () => {

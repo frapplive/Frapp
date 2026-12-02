@@ -33,7 +33,7 @@ import { IconButton } from "../ui/icon-button";
 import { Popover } from "../ui/popover";
 import { LinkButton } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
-import { UnreadDot } from "./count";
+import { countLabel, UnreadDot } from "./count";
 import { CHAT_PATH } from "./pages";
 
 /** A notification, as far as the panel reads it. */
@@ -278,7 +278,7 @@ export function Bell({ onNavigate }: { onNavigate: (path: string) => void }) {
             )}
           >
             {unreadCount > 0
-              ? `${NOTIFICATIONS_WORDS.unread} ${unreadCount > 99 ? "99+" : unreadCount}`
+              ? `${NOTIFICATIONS_WORDS.unread} ${countLabel(unreadCount)}`
               : NOTIFICATIONS_WORDS.unread}
           </button>
           <span className="fr:flex-1" />

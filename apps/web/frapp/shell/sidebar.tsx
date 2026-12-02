@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 import {
+  isAddressed,
   sidebarUnreadCounts,
   useChannelUnreadCounts,
   useChannels,
@@ -43,18 +44,18 @@ import { CHANNEL_LIST_WORDS, ChannelList } from "./channel-list";
 import { ChapterButton } from "./chapter-button";
 import { ConnectionMark } from "./connection-mark";
 import { Count } from "./count";
-import type { ShellRowId } from "./pages";
+import { PLACE_PATHS, type ShellRowId } from "./pages";
 
 /** A place's symbol and address. Its name is `SHELL_PLACE_NAMES`. */
 const PLACES: Record<
   Exclude<ShellPlace, "chapterSettings">,
   { href: string; icon: LucideIcon; row: ShellRowId }
 > = {
-  messages: { href: "/messages", icon: Send, row: "messages" },
-  calendar: { href: "/events", icon: CalendarDays, row: "calendar" },
-  resources: { href: "/documents", icon: FileText, row: "resources" },
-  directory: { href: "/members", icon: Users, row: "more" },
-  recruitment: { href: "/rush", icon: UserPlus, row: "more" },
+  messages: { href: PLACE_PATHS.messages, icon: Send, row: "messages" },
+  calendar: { href: PLACE_PATHS.calendar, icon: CalendarDays, row: "calendar" },
+  resources: { href: PLACE_PATHS.resources, icon: FileText, row: "resources" },
+  directory: { href: PLACE_PATHS.directory, icon: Users, row: "more" },
+  recruitment: { href: PLACE_PATHS.recruitment, icon: UserPlus, row: "more" },
 };
 
 /** The sidebar's own rows; More holds the rest (Paul, 2026-11-30, 1:54 PM). */
@@ -87,7 +88,8 @@ export function useMessagesCount(): number {
   return channels.filter((channel) => {
     if (!isDirectChannel(channel)) return false;
     const counts = unread.get(channel.id);
-    return counts ? counts.unreadCount > 0 || counts.mentionCount > 0 : false;
+    // The shared rule today's Messages count reads (`useChatUnread`).
+    return counts ? isAddressed(channel, counts) : false;
   }).length;
 }
 

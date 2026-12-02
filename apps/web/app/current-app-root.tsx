@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { useSelectedLayoutSegments } from "next/navigation";
 import { ConnectionPill } from "@/components/shared/connection-pill";
 import { Toaster } from "@/components/ui/toaster";
@@ -25,13 +25,26 @@ export const NEW_FRAPP_GROUP = "(frapp)";
  * by the root would load for the new tree too: each of this app's layouts
  * imports `globals.css` itself.
  *
- * Moving between the two apps is always a full page load (the preview
- * switch reloads, and so does every gate that leaves the new tree), so this
- * never swaps one set of providers for the other under a mounted page.
+ * Moving between the two apps is a full page load, so this never swaps one
+ * set of providers for the other under a mounted page and never leaves one
+ * app's stylesheet loaded under the other. The preview switch reloads, and
+ * so does every gate that leaves the new tree. A client navigation can
+ * still cross (today's welcome and join pages finish with
+ * `router.replace("/chat")`, which a previewing browser is served from the
+ * new tree, and any link in either app may name the other's address), so a
+ * crossing is caught here: nothing of either app is drawn and the address
+ * it reached is loaded afresh (#6447 review).
  */
 export function CurrentAppRoot({ children }: { children: ReactNode }) {
   const [group] = useSelectedLayoutSegments();
-  if (group === NEW_FRAPP_GROUP) return children;
+  const isNew = group === NEW_FRAPP_GROUP;
+  const loadedNew = useRef(isNew);
+  const crossed = isNew !== loadedNew.current;
+  useEffect(() => {
+    if (crossed) window.location.reload();
+  }, [crossed]);
+  if (crossed) return null;
+  if (isNew) return children;
   return (
     <AppProviders>
       {/* Only for routes with no top bar; the bar carries its own. */}

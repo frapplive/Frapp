@@ -250,7 +250,11 @@ export function FindDialog({
   };
 
   const mayAsk = !council && can("ai:use", permissions);
-  const waiting = running && search.isFetching && results.length === 0;
+  // The typed words have reached the search but the debounce hasn't let
+  // them go yet: still on the way, never a miss.
+  const settling = searches && mode === null && query !== letters;
+  const waiting =
+    (settling || (running && search.isFetching)) && results.length === 0;
   const missed =
     mode !== "lists" &&
     !waiting &&
@@ -422,11 +426,16 @@ export function FindDialog({
                   </p>
                   <p className="fr:m-0 fr:text-meta fr:text-text-muted">
                     {lookedInLine(
-                      filter === "All"
-                        ? kinds.map((kind) => kind.label)
+                      // Under three letters only channel names are looked
+                      // through; the search itself waits for the third.
+                      (mode === "letters"
+                        ? kinds.filter((kind) => kind.group === "Channels")
                         : kinds
-                            .filter((kind) => kind.group === filter)
-                            .map((kind) => kind.label),
+                      )
+                        .filter(
+                          (kind) => filter === "All" || kind.group === filter,
+                        )
+                        .map((kind) => kind.label),
                     )}
                   </p>
                 </div>

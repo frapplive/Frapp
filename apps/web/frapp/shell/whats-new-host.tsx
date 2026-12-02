@@ -2,55 +2,24 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  useAccessibleChapters,
-  useAccountWhatsNewSeen,
-  useCurrentUser,
-  useRecordWhatsNewSeen,
-} from "@repo/hooks";
-import {
-  RELEASE_NOTES,
   RELEASE_NOTE_PLACES,
   SHELL_WORDS,
-  accountHasSeenNewest,
-  decideWhatsNew,
   formatReleaseNoteDate,
   releaseNoteArea,
   releaseNoteChangesByDate,
   whatsNewPreview,
-  type ReleaseNote,
   type ReleaseNotePlace,
 } from "@repo/validation";
-import { isWelcomeDue } from "@/lib/onboarding/welcome-due";
-import { useChapterStore } from "@/lib/stores/chapter-store";
-import {
-  accountPredatesNote,
-  clearWhatsNewPending,
-  clearWhatsNewQuiet,
-  markWhatsNewQuiet,
-  markWhatsNewSeen,
-  markWhatsNewUnread,
-  readWhatsNewSeen,
-  restoreWhatsNewQuiet,
-  skipWhatsNew,
-  useWhatsNewPending,
-} from "@/lib/whats-new";
-import {
-  startWhatsNewFresh,
-  useFreshReleaseLines,
-} from "@/lib/whats-new-fresh";
+import { useWhatsNewDecision } from "@/lib/whats-new-decision";
+import { useFreshReleaseLines } from "@/lib/whats-new-fresh";
 import { realPathFor } from "../preview.js";
 import { cn } from "../ui/cn";
 import { Dialog } from "../ui/dialog";
 import { FOCUS_CLASS } from "../ui/focus";
 
-/** Long enough for a page's own dialogs to have opened first. */
-export const WHATS_NEW_OPEN_DELAY_MS = 800;
-
-/** Anything modal or menu-like already on screen. */
-const BLOCKING_LAYER =
-  '[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]';
+/** The notes themselves: never opened over. */
+const SUPPRESSED_PREFIXES = ["/whats-new"] as const;
 
 export const WHATS_NEW_HOST_WORDS = {
   title: SHELL_WORDS.whatsNew,
@@ -59,8 +28,6 @@ export const WHATS_NEW_HOST_WORDS = {
 
 const SEE_ALL_CLASS =
   "fr:self-start fr:rounded-control fr:text-label fr:font-semibold fr:text-accent-text";
-
-type Membership = { chapter_id: string };
 
 /**
  * What's new opening by itself in the new Frapp (#6447), once, after an
@@ -81,89 +48,14 @@ type Membership = { chapter_id: string };
  * each with the part of the app it changed, and the one way to the rest.
  * No Got it: Escape and a click on the dim close it.
  */
+export { WHATS_NEW_OPEN_DELAY_MS } from "@/lib/whats-new-decision";
+
 export function WhatsNewHost() {
   const pathname = realPathFor(usePathname());
-  const activeChapterId = useChapterStore((s) => s.activeChapterId);
-  const chaptersQuery = useAccessibleChapters();
-  const user = useCurrentUser().data as
-    { id?: string; created_at?: string | null } | undefined;
-  const account = useAccountWhatsNewSeen({ enabled: Boolean(user) });
-  const { mutate: recordOnAccount } = useRecordWhatsNewSeen();
-
-  const membership = useMemo(() => {
-    const memberships = Array.isArray(chaptersQuery.data)
-      ? (chaptersQuery.data as Membership[])
-      : [];
-    if (!activeChapterId) return null;
-    return memberships.find((m) => m.chapter_id === activeChapterId) ?? null;
-  }, [activeChapterId, chaptersQuery.data]);
-
-  const pending = useWhatsNewPending();
   const fresh = useFreshReleaseLines();
-  const [shown, setShown] = useState<readonly ReleaseNote[] | null>(null);
-  // Once per page load: a new entry only arrives with a new bundle.
-  const decided = useRef(false);
-
-  useEffect(() => {
-    restoreWhatsNewQuiet();
-    startWhatsNewFresh();
-  }, []);
-
-  useEffect(() => {
-    const newest = RELEASE_NOTES[0];
-    if (decided.current || !newest || !user || !membership) return;
-    if (!account.settled) return;
-    decided.current = true;
-    if (
-      account.seen !== undefined &&
-      !accountHasSeenNewest(RELEASE_NOTES, account.seen)
-    ) {
-      clearWhatsNewQuiet();
-    }
-    const existingInstall = accountPredatesNote(user.created_at, newest);
-    const decision = decideWhatsNew({
-      notes: RELEASE_NOTES,
-      seen: readWhatsNewSeen(),
-      welcomeDue: isWelcomeDue(user.id ?? null, membership.chapter_id),
-      existingInstall,
-    });
-    if (decision.show.length === 0) {
-      if (decision.record) skipWhatsNew(decision.record);
-      return;
-    }
-    if (decision.record && accountHasSeenNewest(RELEASE_NOTES, account.seen)) {
-      markWhatsNewQuiet(decision.record);
-      return;
-    }
-    markWhatsNewUnread(existingInstall);
-  }, [user, membership, account.settled, account.seen]);
-
-  useEffect(() => {
-    if (!pending) return;
-    if (pathname === "/whats-new" || pathname.startsWith("/whats-new/")) return;
-    const timer = setTimeout(() => {
-      if (document.querySelector(BLOCKING_LAYER)) return;
-      // Again, against the marker as it is now: the notes may have been
-      // read, or another tab may have shown them, since the first check.
-      const decision = decideWhatsNew({
-        notes: RELEASE_NOTES,
-        seen: readWhatsNewSeen(),
-        welcomeDue: false,
-        existingInstall: pending.existingInstall,
-      });
-      if (decision.show.length === 0) {
-        clearWhatsNewPending();
-        return;
-      }
-      const version = markWhatsNewSeen();
-      setShown(decision.show);
-      if (version) recordOnAccount(version);
-    }, WHATS_NEW_OPEN_DELAY_MS);
-    return () => clearTimeout(timer);
-  }, [pending, pathname, recordOnAccount]);
+  const { shown, close } = useWhatsNewDecision(pathname, SUPPRESSED_PREFIXES);
 
   if (!shown) return null;
-  const close = () => setShown(null);
   const preview = whatsNewPreview(shown, "web", fresh);
 
   return (

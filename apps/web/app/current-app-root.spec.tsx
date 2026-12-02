@@ -208,6 +208,33 @@ describe("every page of today's app still gets its providers", () => {
     });
   });
 
+  it("loads the address afresh when a client navigation crosses between the apps", () => {
+    const reload = vi.fn();
+    vi.stubGlobal("location", { ...window.location, reload });
+    try {
+      segments.current = ["(dashboard)", "welcome"];
+      const view = render(
+        <CurrentAppRoot>
+          <p data-testid="page" />
+        </CurrentAppRoot>,
+      );
+      expect(reload).not.toHaveBeenCalled();
+      segments.current = [NEW_TREE, "x", "chat"];
+      view.rerender(
+        <CurrentAppRoot>
+          <p data-testid="page" />
+        </CurrentAppRoot>,
+      );
+      // Neither app draws under the other while the page reloads.
+      expect(view.queryByTestId("page")).toBeNull();
+      expect(view.queryByTestId("current-providers")).toBeNull();
+      expect(reload).toHaveBeenCalledTimes(1);
+      view.unmount();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("is what the root layout wraps every page in", () => {
     const layout = source("layout.tsx");
     expect(layout).toContain("<CurrentAppRoot>{children}</CurrentAppRoot>");

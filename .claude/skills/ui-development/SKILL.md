@@ -253,11 +253,14 @@ constraints web habits most often break:
 - **API client:** `@repo/api-sdk` is the `openapi-fetch` client generated from
   `apps/api/openapi.json`. Regenerate it through the contract steps in
   [`api-development`](../api-development/SKILL.md) rather than editing `types.ts`.
-- **Web provider chain:** `AppProviders` in `apps/web/app/providers.tsx`, wired into
-  `app/layout.tsx`, nests `QueryProvider` > `FrappProvider` (API client with the Supabase token and
-  chapter id) > `ObservabilityIdentityProvider` > `AnalyticsProvider` > `NetworkProvider`. The
-  providers live in `apps/web/lib/providers/`. New pages inherit all of them, so don't re-wrap.
-  There is no theme provider.
+- **Web provider chain:** `QueryProvider` > `FrappProvider` (API client with the Supabase token and
+  chapter id) > `ObservabilityIdentityProvider` > `AnalyticsProvider` > `NetworkProvider`, from
+  `apps/web/lib/providers/`. Since #6447 the root layout mounts none of them: today's app gets them
+  from `AppProviders` (`apps/web/app/providers.tsx`) through `CurrentAppRoot`, which stands aside
+  for the `(frapp)` group, and the new tree mounts its own in `frapp/root/frapp-root.tsx`. A page
+  under either inherits its app's set, so don't re-wrap; a provider both apps need is added to
+  both ([`spec/ui/cutover.md` § The new tree's root](../../../spec/ui/cutover.md)). There is no
+  theme provider.
 - **Forms:** shared Zod schemas come from `@repo/validation`, used with React Hook Form or
   `parse`/`safeParse`. They are UX only, because the API DTOs are the enforcement. The same package
   owns the client gates (`can`/`canAll`/`canAny`, `isModuleEnabled`, `subscriptionWriteState`,

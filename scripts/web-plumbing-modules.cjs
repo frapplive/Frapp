@@ -56,11 +56,16 @@ const WEB_PLUMBING_MODULES = [
   "posthog/config",
   "observability/reset",
   // What's new's markers (#6447): which entry this browser has shown, and
-  // which lines the last deploy brought. Browser storage both apps' hosts
-  // read, so a tester moving between them is shown an entry once.
+  // which lines the last deploy brought, and when an entry opens by itself.
+  // One decision over one set of markers for both apps' hosts, so a tester
+  // moving between them is shown an entry once.
   "whats-new",
   "whats-new-fresh",
+  "whats-new-decision",
   "onboarding/welcome-due",
+  // A stale chunk told apart from any other failure (#6447 review): the new
+  // tree's error pages offer a reload for it, on today's rule.
+  "chunk-load-error",
 ];
 
 module.exports = { WEB_PLUMBING_MODULES };

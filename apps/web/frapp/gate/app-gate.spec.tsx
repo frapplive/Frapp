@@ -192,6 +192,16 @@ describe("AppGate", () => {
     await waitFor(() => expect(state.selectChapter).toHaveBeenCalledWith("c1"));
   });
 
+  it("offers the one chapter to press when opening it failed, never a blank window", async () => {
+    state.activeChapterId = null;
+    state.permissions = read(undefined);
+    state.selectChapter.mockResolvedValueOnce(false);
+    drawGate();
+    expect(await screen.findByText("choose among 1")).toBeTruthy();
+    expect(state.selectChapter).toHaveBeenCalledTimes(1);
+    expect(pageShows()).toBe(false);
+  });
+
   it("asks which chapter when several are joined and none is chosen", () => {
     state.activeChapterId = null;
     state.permissions = read(undefined);

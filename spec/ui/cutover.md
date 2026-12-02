@@ -49,10 +49,17 @@ no second root layout short of moving every route of today's app into a group, s
   (`frapp/gate/app-gate.tsx`), then the shell.
 
 Moving between the two apps is always a full page load: the preview switch reloads, and so does
-every gate that hands an account to a page of today's app. A previewing account that follows a link
-inside today's app to an address the new tree serves arrives by a client navigation instead, with
-today's stylesheet still loaded beside the new one; the new tree's classes are all prefixed, so it
-draws as it should, and the next full load drops the old sheet.
+every gate that hands an account to a page of today's app. A client navigation that crosses anyway
+(today's welcome and join pages finish with `router.replace("/chat")`, and a link in either app may
+name the other's address) is caught by `CurrentAppRoot`, which draws nothing of either app and
+loads the address afresh, so neither app's providers or stylesheet run under the other (#6447
+review).
+
+A page of the new tree that throws lands on the new tree's own error page (`app/(frapp)/x/error.tsx`,
+inside the shell), and its layout throwing on one with a window of its own (`app/(frapp)/error.tsx`),
+never on today's. An address the new tree takes but has no page for (`/events/anything`) still gets
+today's not-found page, which runs under today's root: Next serves unmatched addresses from the root
+`not-found.tsx` only, and the new tree's pages that take a path under them come with their stages.
 
 ### The new tree's gate
 
@@ -353,11 +360,10 @@ today's screens until their stage builds them.
 
 **On web, since the shell (Stage 1.4, [#6447](https://github.com/frapplive/Frapp/issues/6447)),**
 the switch shows the whole shell and nothing of today's app from inside it. The sidebar is built
-from the new components on the chapter's real data: the chapter's name with its menu (Chapter
-settings, Switch chapter, each only for who has it), the bell and its panel, New and Search,
-Messages, Calendar, Resources and More (the Directory and Recruitment), the channel list, and your
-own menu at the foot (your status, Profile, Settings, What's new, Sign out, and the way back to
-today's app). Under 720 pixels it folds to a rail of symbols. Every one of those opens a page of
+from the new components on the chapter's real data; what it holds, and who sees each place, is
+[`spec/product/surfaces.md` § The new app's shell](../product/surfaces.md#the-new-apps-shell-ui-cutover-behind-the-preview-switch),
+plus the way back to today's app at the foot of your menu, which goes with the switch. Under 720
+pixels it folds to a rail of symbols. Every one of those opens a page of
 the new tree, served at today's address (Calendar at `/events`, Resources at `/documents`, the
 Directory at `/members`, Recruitment at `/rush`, New at `/ask`, and `/chat`, `/profile`,
 `/settings`, `/whats-new`), and every page but the gallery is a placeholder that says "Not built

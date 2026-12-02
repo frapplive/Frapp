@@ -1,3 +1,5 @@
+import type { ShellPlace } from "@repo/validation";
+
 /**
  * The new shell's pages: every page the shell opens, with the name its
  * header shows, the sidebar row it lights, and whether it can close.
@@ -35,6 +37,20 @@ export type ShellPage = {
 };
 
 export const CHAT_PATH = "/chat";
+
+/**
+ * Where each of the member's places opens (`shellPlaces` in
+ * `@repo/validation`): the one table the sidebar's rows and the gate's
+ * council list are held to (`shell.spec.tsx`).
+ */
+export const PLACE_PATHS = {
+  messages: "/messages",
+  calendar: "/events",
+  resources: "/documents",
+  directory: "/members",
+  recruitment: "/rush",
+  chapterSettings: "/settings",
+} as const satisfies Record<ShellPlace, string>;
 
 export const SHELL_PAGES: readonly ShellPage[] = [
   { path: CHAT_PATH, title: "Chat", row: null, closes: false },

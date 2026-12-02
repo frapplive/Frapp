@@ -4,7 +4,9 @@ import {
   matchHas,
   prepareDestination,
 } from "next/dist/shared/lib/router/utils/prepare-destination";
+import { GOOGLE_CALENDAR_RETURN_PARAMS } from "@repo/hooks";
 import nextConfig from "../next.config.js";
+import { CREATE_CHAPTER_PATH } from "../lib/auth/join-visit";
 import {
   ONE_SHOT_ADDRESS_PARAMS,
   WEB_ADDRESS_PARAMS,
@@ -15,6 +17,7 @@ import {
   NEW_FRAPP_COOKIE,
   NEW_FRAPP_ROUTES,
   PREVIEW_ONLY_ROUTES,
+  RETURN_ADDRESS_PARAMS,
   currentAppAddress,
   currentAppPathFor,
   newFrappRedirects,
@@ -201,11 +204,29 @@ describe("new Frapp preview routing", () => {
     (route, params) => {
       const kept: Readonly<Record<string, readonly string[]>> =
         LEGACY_ADDRESS_PARAMS;
+      const returns: Readonly<Record<string, readonly string[]>> =
+        RETURN_ADDRESS_PARAMS;
       expect([...(kept[route] ?? [])].sort()).toEqual(
-        [...Object.values(params), ONE_SHOT_ADDRESS_PARAMS.new].sort(),
+        [
+          ...Object.values(params),
+          ONE_SHOT_ADDRESS_PARAMS.new,
+          ...(returns[route] ?? []),
+        ].sort(),
       );
     },
   );
+
+  it("keeps the returns only today's pages act on", () => {
+    expect(RETURN_ADDRESS_PARAMS["/events"]).toEqual([
+      ...GOOGLE_CALENDAR_RETURN_PARAMS,
+    ]);
+    expect([
+      ...new URL(
+        CREATE_CHAPTER_PATH,
+        "https://example.test",
+      ).searchParams.keys(),
+    ]).toEqual([...RETURN_ADDRESS_PARAMS["/chat"]]);
+  });
 
   it("keeps only addresses the new app serves", () => {
     for (const route of Object.keys(LEGACY_ADDRESS_PARAMS)) {
