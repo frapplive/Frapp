@@ -10,6 +10,7 @@ import {
   isEventVisibleWith,
   memberAttendance,
   visibleEventOrNotFound,
+  visibleEventWithOrganizerRole,
   type EventViewerLookups,
 } from './event-role-targeting';
 
@@ -367,6 +368,64 @@ describe('who organizes an event (#6449)', () => {
       await expect(
         eventOrganizerRole(MINE, 'ch-1', 'creator', lookups({ member: null })),
       ).resolves.toBeNull();
+    });
+  });
+
+  describe('visibleEventWithOrganizerRole', () => {
+    it('answers the event and the role from one read of the caller', async () => {
+      const l = lookups({ member: { role_ids: ['role-officer'] } });
+      await expect(
+        visibleEventWithOrganizerRole(MINE_OFFICERS_ONLY, 'ch-1', 'creator', l),
+      ).resolves.toEqual({ event: MINE_OFFICERS_ONLY, role: 'creator' });
+      expect(l.rbac.memberHasAnyPermission).toHaveBeenCalledTimes(1);
+      expect(l.memberRepo.findByUserAndChapter).toHaveBeenCalledTimes(1);
+    });
+
+    it('calls an events:update holder an officer on an event that leaves them out', async () => {
+      await expect(
+        visibleEventWithOrganizerRole(
+          MINE_OFFICERS_ONLY,
+          'ch-1',
+          'someone-else',
+          lookups({ manages: true }),
+        ),
+      ).resolves.toMatchObject({ role: 'officer' });
+    });
+
+    it('answers no role, not a 404, for a member who can see the event but neither made it nor manages events', async () => {
+      await expect(
+        visibleEventWithOrganizerRole(
+          MINE,
+          'ch-1',
+          'member',
+          lookups({ member: { role_ids: [] } }),
+        ),
+      ).resolves.toEqual({ event: MINE, role: null });
+    });
+
+    it("is the same 404 for a missing event and for one the caller can't see, its own creator included", async () => {
+      await expect(
+        visibleEventWithOrganizerRole(null, 'ch-1', 'creator', lookups({})),
+      ).rejects.toThrow(NotFoundException);
+      await expect(
+        visibleEventWithOrganizerRole(
+          MINE_OFFICERS_ONLY,
+          'ch-1',
+          'creator',
+          lookups({ member: { role_ids: ['role-member'] } }),
+        ),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it('answers no role for someone who is not a member of the chapter', async () => {
+      await expect(
+        visibleEventWithOrganizerRole(
+          MINE,
+          'ch-1',
+          'creator',
+          lookups({ member: null }),
+        ),
+      ).resolves.toEqual({ event: MINE, role: null });
     });
   });
 });

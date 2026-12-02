@@ -424,16 +424,18 @@ export class EventExcuseService {
     // Only current members: an excuse outlives its sender's membership (the
     // row cascades with the user, not the member), and is no longer anyone's
     // to decide.
-    const [all, members, came] = await Promise.all([
+    const [all, members] = await Promise.all([
       this.excuseRepo.findByEvent(chapterId, eventId),
       this.memberRepo.findByChapter(chapterId),
-      this.cameAnyway(eventId),
     ]);
     const memberIds = new Set(members.map((m) => m.user_id));
-    const excuses = all.filter(
-      (e) =>
-        memberIds.has(e.user_id) &&
-        !(e.status === 'PENDING' && came.has(e.user_id)),
+    const current = all.filter((e) => memberIds.has(e.user_id));
+    // Read only when an excuse is waiting, the one case it decides.
+    const came = current.some((e) => e.status === 'PENDING')
+      ? await this.cameAnyway(eventId)
+      : new Set<string>();
+    const excuses = current.filter(
+      (e) => !(e.status === 'PENDING' && came.has(e.user_id)),
     );
     const names = await this.displayNames(excuses.map((e) => e.user_id));
     return excuses.map((e) => ({

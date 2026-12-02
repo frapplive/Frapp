@@ -98,6 +98,8 @@ describeIntegration("An organizer's attendance marks under concurrency", () => {
       pointValue: 10,
       eventName: 'Chapter',
       checkInTime: null,
+      absentWhenCleared: false,
+      keepOthersAbsent: false,
     });
 
   const allHere = (userIds: string[]) =>

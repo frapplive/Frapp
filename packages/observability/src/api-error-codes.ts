@@ -306,6 +306,9 @@ export const MEMBER_CAUSED_ERROR_CODES = [
   "attendance.organizer_only",
   "attendance.mark.not_open",
   "attendance.mark.not_invited",
+  // A creator without `events:update` changing an ABSENT someone else set
+  // since the list was read; the message says who can.
+  "attendance.mark.absent_by_officer",
   // A check-in, code screen or hand mark on an event that takes no
   // attendance (#6098): one on the calendar only, or one whose time isn't
   // set yet. The member did nothing wrong; the event says why.

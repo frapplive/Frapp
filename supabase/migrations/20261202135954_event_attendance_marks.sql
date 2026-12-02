@@ -13,6 +13,8 @@
 --                                with the points and the excuse it implies.
 --   mark_event_attendance_here   "Mark all here": the same write for a list
 --                                of members, leaving anyone already marked.
+--   decide_event_excuse          Unchanged but for stamping `marked_at` on
+--                                the attendance row it writes.
 --
 -- WHY ONE FUNCTION
 --
@@ -51,6 +53,33 @@
 -- the member's ask back; the API keeps it off the receiver's list while a
 -- Here or Late stands.
 --
+-- CLEARING AFTER THE EVENT
+--
+-- The absence sweep runs once per event, when check-in closes, and skips
+-- anyone who has a row. A mark cleared after that would leave a member the
+-- event requires with no row at all: read as absent by the standing, but
+-- missing from the attendance report, which lists rows. So the API passes
+-- `p_absent_when_cleared` for such a member, and the clear then leaves the row
+-- the sweep would have written (ABSENT, marked_by null) instead of deleting
+-- it. Not when their excuse is waiting, or goes back to waiting with this
+-- clear: the sweep leaves that member unmarked until someone decides, and a
+-- decline after the close writes the ABSENT itself (`decide_event_excuse`).
+--
+-- AN ABSENT ANOTHER PERSON SET
+--
+-- `decide_event_excuse` never writes over an ABSENT an officer set, because
+-- the excuse's receiver may not hold the permission to reverse that decision.
+-- The same holds here for an organizer who is the event's creator without
+-- `events:update`: the API passes `p_keep_others_absent`, and the write then
+-- leaves an ABSENT whose marked_by is someone else. The API reads the row it
+-- gets back and answers 409.
+--
+-- WHEN A MARK WAS SET
+--
+-- `decide_event_excuse` is redefined below only to stamp `marked_at` on the
+-- attendance row it writes, so an approval laid over the sweep's ABSENT shows
+-- when it was approved, not when the sweep ran.
+--
 -- The excuse row is locked before the attendance row, the order
 -- `decide_event_excuse` and `withdraw_event_excuse` take them in, so a mark
 -- and a decision on the same member wait for each other instead of
@@ -60,7 +89,7 @@ alter table public.event_attendance
   add column if not exists marked_at timestamptz;
 
 comment on column public.event_attendance.marked_at is
-  'When a person set this row''s current mark (marked_by). Null on a member''s own check-in, the absence sweep''s rows, and rows marked before 20261202135954.';
+  'When a person set this row''s current mark (marked_by). Null on a member''s own check-in, the absence sweep''s rows, a roll-call tick (whose row is made by the tick, so created_at is its time) and rows marked before 20261202135954.';
 
 create or replace function public.set_event_attendance_mark(
   p_event_id uuid,
@@ -71,7 +100,9 @@ create or replace function public.set_event_attendance_mark(
   p_point_value integer,
   p_event_name text,
   p_check_in_time timestamptz,
-  p_only_unmarked boolean
+  p_only_unmarked boolean,
+  p_absent_when_cleared boolean,
+  p_keep_others_absent boolean
 )
 returns jsonb
 language plpgsql
@@ -102,10 +133,27 @@ begin
   if p_status is null then
     -- Clearing removes one of the three marks. An ABSENT row is not one: the
     -- sweep's, or an officer's decision, stays.
-    delete from public.event_attendance
-     where event_id = p_event_id
-       and user_id = p_user_id
-       and status in ('PRESENT', 'LATE', 'EXCUSED');
+    if p_absent_when_cleared
+       and (v_excuse.status is null or v_excuse.status = 'DECLINED') then
+      -- See CLEARING AFTER THE EVENT above: the row the sweep would have
+      -- written, with nothing left of the mark.
+      update public.event_attendance
+         set status = 'ABSENT',
+             check_in_time = null,
+             excuse_reason = null,
+             marked_by = null,
+             marked_at = null,
+             checked_in_by = null
+       where event_id = p_event_id
+         and user_id = p_user_id
+         and status in ('PRESENT', 'LATE', 'EXCUSED')
+      returning * into v_row;
+    else
+      delete from public.event_attendance
+       where event_id = p_event_id
+         and user_id = p_user_id
+         and status in ('PRESENT', 'LATE', 'EXCUSED');
+    end if;
     v_changed := found;
   else
     -- A new PRESENT row is written as a roll-call tick writes it
@@ -136,6 +184,13 @@ begin
           not p_only_unmarked
           or (public.event_attendance.status = 'ABSENT'
               and public.event_attendance.marked_by is null)
+        )
+        -- See AN ABSENT ANOTHER PERSON SET above.
+        and not (
+          p_keep_others_absent
+          and public.event_attendance.status = 'ABSENT'
+          and public.event_attendance.marked_by is not null
+          and public.event_attendance.marked_by <> p_marked_by
         )
     returning * into v_row;
     v_changed := found;
@@ -216,7 +271,7 @@ begin
 
   return jsonb_build_object(
     'changed', true,
-    'attendance', case when p_status is null then null else to_jsonb(v_row) end,
+    'attendance', case when v_row.id is null then null else to_jsonb(v_row) end,
     'excuse_approved', v_approved
   );
 end;
@@ -250,7 +305,7 @@ begin
   loop
     if (public.set_event_attendance_mark(
           p_event_id, v_user_id, p_chapter_id, 'PRESENT', p_marked_by,
-          p_point_value, p_event_name, p_check_in_time, true
+          p_point_value, p_event_name, p_check_in_time, true, false, false
         ) ->> 'changed')::boolean then
       v_marked := v_marked || v_user_id;
     end if;
@@ -259,24 +314,91 @@ begin
 end;
 $$;
 
+-- `decide_event_excuse` as 20261113040003 wrote it, with one change: the
+-- attendance row it writes (EXCUSED on an approval, ABSENT on a decline after
+-- the close) carries `marked_at`. Same signature, so its grants stand.
+create or replace function public.decide_event_excuse(
+  p_excuse_id uuid,
+  p_chapter_id uuid,
+  p_decision text,
+  p_decided_by uuid,
+  p_mark_absent boolean
+)
+returns setof public.event_excuses
+language plpgsql
+volatile
+security invoker
+set search_path = public, pg_temp
+as $$
+declare
+  v_excuse public.event_excuses;
+begin
+  if p_decision not in ('APPROVED', 'DECLINED') then
+    raise exception 'decision must be APPROVED or DECLINED'
+      using errcode = '22023';
+  end if;
+
+  -- Compare-and-set on PENDING: a concurrent decision or withdrawal wins and
+  -- this one returns no row.
+  update public.event_excuses
+     set status = p_decision,
+         decided_by = p_decided_by,
+         decided_at = now()
+   where id = p_excuse_id
+     and chapter_id = p_chapter_id
+     and status = 'PENDING'
+  returning * into v_excuse;
+
+  if not found then
+    return;
+  end if;
+
+  if p_decision = 'APPROVED' then
+    -- Over the sweep's ABSENT (marked_by null: a late excuse) or an EXCUSED.
+    -- Never over PRESENT or LATE, so a member who came anyway keeps their
+    -- check-in, and never over an ABSENT an officer set: that was a decision
+    -- about this member the excuse's receiver may not hold the permission to
+    -- reverse. The API refuses both before calling (409); this is the guard.
+    insert into public.event_attendance (event_id, user_id, status, excuse_reason, marked_by, marked_at)
+    values (v_excuse.event_id, v_excuse.user_id, 'EXCUSED', v_excuse.reason, p_decided_by, now())
+    on conflict (event_id, user_id) do update
+      set status = 'EXCUSED',
+          excuse_reason = excluded.excuse_reason,
+          marked_by = excluded.marked_by,
+          marked_at = excluded.marked_at
+      where public.event_attendance.status = 'EXCUSED'
+         or (public.event_attendance.status = 'ABSENT'
+             and public.event_attendance.marked_by is null);
+  elsif p_mark_absent then
+    -- The sweep already ran for this event and skipped the member while the
+    -- excuse was pending: count them as it would have, recording who decided.
+    insert into public.event_attendance (event_id, user_id, status, marked_by, marked_at)
+    values (v_excuse.event_id, v_excuse.user_id, 'ABSENT', p_decided_by, now())
+    on conflict (event_id, user_id) do nothing;
+  end if;
+
+  return next v_excuse;
+end;
+$$;
+
 -- Both write the point ledger, and who may call them is decided in the API
 -- (the event's organizer, the event's invitees), not in table RLS, so EXECUTE
 -- is the service role's alone, as `roll_call_check_in`'s is.
-revoke execute on function public.set_event_attendance_mark(uuid, uuid, uuid, text, uuid, integer, text, timestamptz, boolean) from public;
+revoke execute on function public.set_event_attendance_mark(uuid, uuid, uuid, text, uuid, integer, text, timestamptz, boolean, boolean, boolean) from public;
 revoke execute on function public.mark_event_attendance_here(uuid, uuid[], uuid, uuid, integer, text, timestamptz) from public;
 
 do $$
 begin
   if exists (select 1 from pg_roles where rolname = 'anon') then
-    revoke execute on function public.set_event_attendance_mark(uuid, uuid, uuid, text, uuid, integer, text, timestamptz, boolean) from anon;
+    revoke execute on function public.set_event_attendance_mark(uuid, uuid, uuid, text, uuid, integer, text, timestamptz, boolean, boolean, boolean) from anon;
     revoke execute on function public.mark_event_attendance_here(uuid, uuid[], uuid, uuid, integer, text, timestamptz) from anon;
   end if;
   if exists (select 1 from pg_roles where rolname = 'authenticated') then
-    revoke execute on function public.set_event_attendance_mark(uuid, uuid, uuid, text, uuid, integer, text, timestamptz, boolean) from authenticated;
+    revoke execute on function public.set_event_attendance_mark(uuid, uuid, uuid, text, uuid, integer, text, timestamptz, boolean, boolean, boolean) from authenticated;
     revoke execute on function public.mark_event_attendance_here(uuid, uuid[], uuid, uuid, integer, text, timestamptz) from authenticated;
   end if;
   if exists (select 1 from pg_roles where rolname = 'service_role') then
-    grant execute on function public.set_event_attendance_mark(uuid, uuid, uuid, text, uuid, integer, text, timestamptz, boolean) to service_role;
+    grant execute on function public.set_event_attendance_mark(uuid, uuid, uuid, text, uuid, integer, text, timestamptz, boolean, boolean, boolean) to service_role;
     grant execute on function public.mark_event_attendance_here(uuid, uuid[], uuid, uuid, integer, text, timestamptz) to service_role;
   end if;
 end

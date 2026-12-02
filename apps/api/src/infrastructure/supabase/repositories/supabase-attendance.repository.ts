@@ -8,6 +8,7 @@ import type {
 } from '../database.types';
 import type {
   AttendanceMarkArgs,
+  AttendanceMarkHereArgs,
   IAttendanceRepository,
 } from '#domain/repositories/attendance.repository.interface';
 import type {
@@ -192,17 +193,15 @@ export class SupabaseAttendanceRepository implements IAttendanceRepository {
         p_event_name: mark.eventName,
         p_check_in_time: mark.checkInTime,
         p_only_unmarked: false,
+        p_absent_when_cleared: mark.absentWhenCleared,
+        p_keep_others_absent: mark.keepOthersAbsent,
       },
     );
     if (error) throw new SupabaseQueryError(error);
     return data;
   }
 
-  async markHereAtomic(
-    mark: Omit<AttendanceMarkArgs, 'userId' | 'status'> & {
-      userIds: readonly string[];
-    },
-  ): Promise<string[]> {
+  async markHereAtomic(mark: AttendanceMarkHereArgs): Promise<string[]> {
     if (mark.userIds.length === 0) return [];
     const { data, error } = await this.supabase.rpc(
       'mark_event_attendance_here',

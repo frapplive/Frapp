@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Inject,
   Injectable,
@@ -30,9 +31,8 @@ import { assertTakesAttendance } from './attendance.service';
 import { EventExcuseService } from './event-excuse.service';
 import {
   checkInAdmits,
-  eventOrganizerRole,
   memberAttendance,
-  visibleEventOrNotFound,
+  visibleEventWithOrganizerRole,
 } from './event-role-targeting';
 import { RbacService } from './rbac.service';
 import { requiredEventMark } from './required-events';
@@ -96,13 +96,15 @@ type MemberRow = Awaited<
  * person Here, Late or Excused; a tap on the chosen one clears it, and anyone
  * left unmarked counts as absent once check-in closes.
  *
- * The organizer is whoever made the event or holds `events:update` (Paul,
- * 2026-11-29; `eventOrganizerRole`), which is why these routes carry no
- * `events:update` at the controller. Here and Late earn the event's points
- * (Paul, 2026-12-02); the write that moves the row, the points and the
- * member's excuse together is one database transaction
- * (`set_event_attendance_mark`), so nothing here reads a row and then writes
- * from what it read.
+ * The organizer is whoever holds `events:update`, or whoever made the event
+ * (Paul, 2026-11-29; `eventOrganizerRole`), which is why these routes carry
+ * no `events:update` at the controller. Here and Late earn the event's points
+ * (Paul, 2026-12-02), and attaching points is the officers' call
+ * (`events.md` § Event Creation, #3709), so a creator without the permission
+ * takes attendance only while the event carries none. The write that moves
+ * the row, the points and the member's excuse together is one database
+ * transaction (`set_event_attendance_mark`), so nothing here reads a row and
+ * then writes from what it read.
  */
 @Injectable()
 export class AttendanceMarkService {
@@ -126,25 +128,36 @@ export class AttendanceMarkService {
    * see is the 404 every event route answers; one they can see but don't
    * organize is a 403; one that takes no attendance is the 409 the other
    * attendance routes give.
+   *
+   * A creator without `events:update` organizes their event only while it
+   * carries no points. A member's own event is stored with none (#3709), so
+   * that is every event a member makes; it stops being theirs to take when an
+   * officer gives it points, and an officer who made a points event and then
+   * left office doesn't keep paying its points out.
    */
   private async organized(
     eventId: string,
     chapterId: string,
     callerId: string,
   ): Promise<{ event: Event; role: 'officer' | 'creator' }> {
-    const lookups = { rbac: this.rbac, memberRepo: this.memberRepo };
-    const event = await visibleEventOrNotFound(
+    const { event, role } = await visibleEventWithOrganizerRole(
       await this.eventRepo.findById(eventId, chapterId),
       chapterId,
       callerId,
-      lookups,
+      { rbac: this.rbac, memberRepo: this.memberRepo },
     );
-    const role = await eventOrganizerRole(event, chapterId, callerId, lookups);
     if (!role) {
       throw new ForbiddenException({
         code: 'attendance.organizer_only',
         message:
           'Only whoever made this event, or an officer who can edit events, takes its attendance.',
+      });
+    }
+    if (role === 'creator' && event.point_value !== 0) {
+      throw new ForbiddenException({
+        code: 'attendance.organizer_only',
+        message:
+          'This event carries points, so an officer who can edit events takes its attendance.',
       });
     }
     assertTakesAttendance(event);
@@ -300,15 +313,16 @@ export class AttendanceMarkService {
    * Sets one person's mark, or clears it (`status` null), and answers their
    * row as the list now shows it.
    *
-   * Here and Late wait for check-in to open, as the roll call does: nobody
-   * is there before it. Excused can be set any time, as an excuse can be
-   * approved days ahead. Setting a mark holds the member to check-in's rules
-   * (in the chapter, invited, not an alumnus the event doesn't name);
-   * clearing one does not, so a mark on someone who has since left the list
-   * can still be taken off. The organizer may mark themselves, since on this
-   * screen nobody checks themselves in, with one exception that keeps the
-   * excuse rule (`events.md` § Excuses): a creator without `events:update`
-   * doesn't excuse themselves.
+   * A mark waits for check-in to open, as the roll call does: before the
+   * event the page shows who is expected, and an excuse is approved on the
+   * excuse. Setting a mark holds the member to check-in's rules (in the
+   * chapter, invited, not an alumnus the event doesn't name); clearing one
+   * does not, so a mark on someone who has since left the list can still be
+   * taken off. The organizer may mark themselves, since on this screen
+   * nobody checks themselves in. Two things stay with `events:update`, as
+   * they do for excuses (`events.md` § Excuses): a creator without it
+   * doesn't excuse themselves, and doesn't change an ABSENT another person
+   * set.
    */
   async setMark(
     eventId: string,
@@ -320,7 +334,7 @@ export class AttendanceMarkService {
     const { event, role } = await this.organized(eventId, chapterId, callerId);
     const now = new Date();
     const { opensAt, closesAt } = this.windowOf(event);
-    if ((status === 'PRESENT' || status === 'LATE') && now < opensAt) {
+    if (status !== null && now < opensAt) {
       throw new BadRequestException({
         code: 'attendance.mark.not_open',
         message: 'Attendance opens when check-in does.',
@@ -345,6 +359,7 @@ export class AttendanceMarkService {
       });
     }
 
+    const closed = now > closesAt;
     const write = await this.attendanceRepo.setMarkAtomic({
       eventId,
       userId,
@@ -353,8 +368,29 @@ export class AttendanceMarkService {
       markedBy: callerId,
       pointValue: event.point_value,
       eventName: event.name,
-      checkInTime: now <= closesAt ? now.toISOString() : null,
+      checkInTime: closed ? null : now.toISOString(),
+      // The sweep has passed a closed event and won't come back for a row
+      // cleared now, so the clear leaves the ABSENT it would have written
+      // for a member the event holds to it.
+      absentWhenCleared:
+        closed &&
+        member !== null &&
+        memberAttendance(event, member.role_ids, alumniRoleId, userId) ===
+          'required',
+      keepOthersAbsent: role !== 'officer',
     });
+    if (
+      status !== null &&
+      !write.changed &&
+      write.attendance?.status === 'ABSENT'
+    ) {
+      // Only `keepOthersAbsent` leaves an ABSENT standing under a set.
+      throw new ConflictException({
+        code: 'attendance.mark.absent_by_officer',
+        message:
+          'An officer marked this member absent, so an officer who can edit events changes it.',
+      });
+    }
 
     const excuse = member
       ? await this.excuseRepo.findByEventAndUser(chapterId, eventId, userId)

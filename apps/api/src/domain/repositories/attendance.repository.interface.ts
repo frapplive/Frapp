@@ -81,11 +81,7 @@ export interface IAttendanceRepository {
    * `userIds` who has no mark yet (no row, or the absence sweep's), in one
    * transaction. The ids marked now; anyone already marked is left out.
    */
-  markHereAtomic(
-    mark: Omit<AttendanceMarkArgs, 'userId' | 'status'> & {
-      userIds: readonly string[];
-    },
-  ): Promise<string[]>;
+  markHereAtomic(mark: AttendanceMarkHereArgs): Promise<string[]>;
 }
 
 /** What {@link IAttendanceRepository.setMarkAtomic} writes. */
@@ -100,4 +96,22 @@ export interface AttendanceMarkArgs {
   eventName: string;
   /** Now while check-in is open, else null (a late mark is no check-in). */
   checkInTime: string | null;
+  /**
+   * A clear leaves the row the absence sweep would have written (ABSENT, no
+   * marker) instead of none: for a member the event requires, once check-in
+   * has closed and the sweep has passed. Ignored when a mark is set.
+   */
+  absentWhenCleared: boolean;
+  /**
+   * Leave an ABSENT another person set as it is: for an organizer without
+   * `events:update`, who may not reverse an officer's decision. The write
+   * then answers `changed: false` with that row.
+   */
+  keepOthersAbsent: boolean;
 }
+
+/** What {@link IAttendanceRepository.markHereAtomic} writes. */
+export type AttendanceMarkHereArgs = Omit<
+  AttendanceMarkArgs,
+  'userId' | 'status' | 'absentWhenCleared' | 'keepOthersAbsent'
+> & { userIds: readonly string[] };

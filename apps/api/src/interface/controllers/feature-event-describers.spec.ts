@@ -139,9 +139,16 @@ const CASES: Record<string, Partial<Record<FeatureEventName, Case[]>>> = {
   'AttendanceController.markAllHere': {
     'attendance-marked-all-here': [
       [
-        'ten members',
-        { body: { user_ids: Array(10).fill('a') } },
-        { count: 10 },
+        'three marked of the ten sent',
+        {
+          body: { user_ids: Array(10).fill('a') },
+          result: {
+            marked: ['a', 'b', 'c'],
+            already_marked: 6,
+            not_invited: 1,
+          },
+        },
+        { count: 3 },
       ],
     ],
   },

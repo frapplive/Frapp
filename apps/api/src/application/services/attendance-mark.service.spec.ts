@@ -23,6 +23,7 @@ const HOUR = 60 * MINUTE;
 
 const NAMES: Record<string, string> = {
   organizer: 'Elias Brandt',
+  chair: 'Caleb Rhodes',
   officer: 'Tess Vaughn',
   ben: 'Ben Carver',
   devin: 'Devin Okafor',
@@ -132,15 +133,24 @@ describe('AttendanceMarkService', () => {
       role_ids,
     }));
 
-  /** Makes `userId` an `events:update` holder. */
-  const officerIs = (userId: string) =>
+  /** Makes exactly these users `events:update` holders. */
+  const officerIs = (...userIds: string[]) =>
     rbac.memberHasAnyPermission.mockImplementation(
       (_chapter: string, who: string, permissions: string[]) =>
         Promise.resolve(
-          who === userId &&
+          userIds.includes(who) &&
             permissions.includes(SystemPermissions.EVENTS_UPDATE),
         ),
     );
+
+  /** A plain member's own event: stored worth nothing (#3709). */
+  const chairsEvent = (over: Partial<Event> = {}): Event =>
+    eventStarted(5, {
+      created_by: 'chair',
+      point_value: 0,
+      is_mandatory: false,
+      ...over,
+    });
 
   beforeEach(async () => {
     attendanceRepo = {
@@ -191,6 +201,9 @@ describe('AttendanceMarkService', () => {
       memberHasAnyPermission: jest.fn().mockResolvedValue(false),
       getAlumniRoleId: jest.fn().mockResolvedValue('role-alumni'),
     };
+    // The organizer made the event and holds events:update, as whoever makes
+    // a chapter meeting worth points does.
+    officerIs('organizer');
     excuses = { notifyDecision: jest.fn().mockResolvedValue(undefined) };
 
     const module = await Test.createTestingModule({
@@ -209,11 +222,40 @@ describe('AttendanceMarkService', () => {
   });
 
   describe('who may take attendance', () => {
-    it("lets the event's creator, who holds no events:update", async () => {
+    it('lets the creator of an event that carries no points, who holds no events:update', async () => {
+      eventRepo.findById.mockResolvedValue(chairsEvent());
       await expect(
-        service.setMark('evt-1', 'ch-1', 'ben', 'PRESENT', 'organizer'),
+        service.setMark('evt-1', 'ch-1', 'ben', 'PRESENT', 'chair'),
       ).resolves.toMatchObject({ user_id: 'ben', status: 'PRESENT' });
+      expect(attendanceRepo.setMarkAtomic).toHaveBeenCalledWith(
+        expect.objectContaining({ markedBy: 'chair', pointValue: 0 }),
+      );
     });
+
+    it.each([
+      ['the list', () => service.getRoster('evt-1', 'ch-1', 'chair')],
+      [
+        'a mark',
+        () => service.setMark('evt-1', 'ch-1', 'ben', 'PRESENT', 'chair'),
+      ],
+      [
+        'mark all here',
+        () => service.markAllHere('evt-1', 'ch-1', ['ben'], 'chair'),
+      ],
+    ])(
+      'refuses %s to a creator without events:update once the event carries points',
+      async (_what, call) => {
+        // An officer gave the member's event points, or the creator made a
+        // points event and has since left office: paying points out is the
+        // officers' call.
+        eventRepo.findById.mockResolvedValue(chairsEvent({ point_value: 10 }));
+        await expect(refusal(call())).resolves.toMatchObject({
+          code: 'attendance.organizer_only',
+        });
+        expect(attendanceRepo.setMarkAtomic).not.toHaveBeenCalled();
+        expect(attendanceRepo.markHereAtomic).not.toHaveBeenCalled();
+      },
+    );
 
     it("lets an events:update holder who didn't make the event", async () => {
       officerIs('officer');
@@ -221,8 +263,20 @@ describe('AttendanceMarkService', () => {
         service.setMark('evt-1', 'ch-1', 'ben', 'PRESENT', 'officer'),
       ).resolves.toMatchObject({ status: 'PRESENT' });
       expect(attendanceRepo.setMarkAtomic).toHaveBeenCalledWith(
-        expect.objectContaining({ markedBy: 'officer' }),
+        expect.objectContaining({ markedBy: 'officer', pointValue: 10 }),
       );
+    });
+
+    it("resolves the caller's permission once per request", async () => {
+      // This route is answered on every tap down a list.
+      eventRepo.findById.mockResolvedValue(
+        eventStarted(5, {
+          required_role_ids: ['role-member'],
+          others_invited: false,
+        }),
+      );
+      await service.setMark('evt-1', 'ch-1', 'ben', 'PRESENT', 'organizer');
+      expect(rbac.memberHasAnyPermission).toHaveBeenCalledTimes(1);
     });
 
     it.each([
@@ -244,13 +298,14 @@ describe('AttendanceMarkService', () => {
     });
 
     it('refuses a creator who has left the chapter', async () => {
+      eventRepo.findById.mockResolvedValue(chairsEvent());
       memberRepo.findByUserAndChapter.mockImplementation((userId: string) =>
         Promise.resolve(
-          userId === 'organizer' ? null : { user_id: userId, role_ids: [] },
+          userId === 'chair' ? null : { user_id: userId, role_ids: [] },
         ),
       );
       await expect(
-        service.setMark('evt-1', 'ch-1', 'ben', 'PRESENT', 'organizer'),
+        service.setMark('evt-1', 'ch-1', 'ben', 'PRESENT', 'chair'),
       ).rejects.toThrow(ForbiddenException);
     });
 
@@ -300,6 +355,10 @@ describe('AttendanceMarkService', () => {
         pointValue: 10,
         eventName: 'Chapter meeting',
         checkInTime: expect.any(String),
+        // Check-in is open, so the sweep hasn't passed; an officer may
+        // change anyone's ABSENT.
+        absentWhenCleared: false,
+        keepOthersAbsent: false,
       });
     });
 
@@ -311,9 +370,11 @@ describe('AttendanceMarkService', () => {
       );
     });
 
-    it.each(['PRESENT', 'LATE'] as const)(
+    it.each(['PRESENT', 'LATE', 'EXCUSED'] as const)(
       'refuses %s before check-in opens',
       async (status) => {
+        // Before the event an excuse is approved on the excuse. An Excused
+        // set ahead by hand would also turn the member's own check-in away.
         eventRepo.findById.mockResolvedValue(eventStarted(-2 * 60));
         await expect(
           refusal(service.setMark('evt-1', 'ch-1', 'ben', status, 'organizer')),
@@ -322,16 +383,109 @@ describe('AttendanceMarkService', () => {
       },
     );
 
-    it('sets Excused days ahead, as an excuse can be approved days ahead', async () => {
-      eventRepo.findById.mockResolvedValue(eventStarted(-72 * 60));
+    it('clears a mark before check-in opens: an approved excuse can stand there', async () => {
+      eventRepo.findById.mockResolvedValue(eventStarted(-2 * 60));
       attendanceRepo.setMarkAtomic.mockResolvedValue({
         changed: true,
-        attendance: attendance({ status: 'EXCUSED', checked_in_by: null }),
+        attendance: null,
         excuse_approved: false,
       });
       await expect(
-        service.setMark('evt-1', 'ch-1', 'ben', 'EXCUSED', 'organizer'),
-      ).resolves.toMatchObject({ status: 'EXCUSED' });
+        service.setMark('evt-1', 'ch-1', 'ben', null, 'organizer'),
+      ).resolves.toMatchObject({ status: null });
+    });
+
+    describe('a clear after check-in has closed', () => {
+      const cleared = {
+        changed: true,
+        attendance: null,
+        excuse_approved: false,
+      };
+
+      it('leaves the absence the sweep would have written, for a member the event requires', async () => {
+        // The sweep ran once at the close and skipped them for their row. It
+        // won't come back, and the attendance report lists rows.
+        eventRepo.findById.mockResolvedValue(eventStarted(3 * 60));
+        attendanceRepo.setMarkAtomic.mockResolvedValue({
+          ...cleared,
+          attendance: attendance({
+            status: 'ABSENT',
+            marked_by: null,
+            marked_at: null,
+            checked_in_by: null,
+          }),
+        });
+
+        await expect(
+          service.setMark('evt-1', 'ch-1', 'ben', null, 'organizer'),
+        ).resolves.toMatchObject({ status: 'ABSENT', marked_by: null });
+        expect(attendanceRepo.setMarkAtomic).toHaveBeenCalledWith(
+          expect.objectContaining({ status: null, absentWhenCleared: true }),
+        );
+      });
+
+      it.each([
+        ['while check-in is still open', eventStarted(5)],
+        [
+          "for a member the event doesn't require",
+          eventStarted(3 * 60, { is_mandatory: false }),
+        ],
+      ])('just removes the mark %s', async (_when, event) => {
+        eventRepo.findById.mockResolvedValue(event);
+        attendanceRepo.setMarkAtomic.mockResolvedValue(cleared);
+        await service.setMark('evt-1', 'ch-1', 'ben', null, 'organizer');
+        expect(attendanceRepo.setMarkAtomic).toHaveBeenCalledWith(
+          expect.objectContaining({ absentWhenCleared: false }),
+        );
+      });
+
+      it('just removes it for someone who has left the chapter', async () => {
+        eventRepo.findById.mockResolvedValue(eventStarted(3 * 60));
+        memberRepo.findByUserAndChapter.mockResolvedValue(null);
+        attendanceRepo.setMarkAtomic.mockResolvedValue(cleared);
+        await service.setMark('evt-1', 'ch-1', 'gone', null, 'organizer');
+        expect(attendanceRepo.setMarkAtomic).toHaveBeenCalledWith(
+          expect.objectContaining({ absentWhenCleared: false }),
+        );
+      });
+    });
+
+    describe('an ABSENT another person set, and a creator without events:update', () => {
+      const officersAbsent = attendance({
+        status: 'ABSENT',
+        marked_by: 'officer',
+        checked_in_by: null,
+      });
+
+      it('is left standing, and the creator is told who changes it', async () => {
+        // The excuse rule (`decide`): the receiver may not hold the
+        // permission to reverse an officer's decision.
+        eventRepo.findById.mockResolvedValue(chairsEvent());
+        attendanceRepo.setMarkAtomic.mockResolvedValue({
+          changed: false,
+          attendance: officersAbsent,
+          excuse_approved: false,
+        });
+
+        await expect(
+          refusal(service.setMark('evt-1', 'ch-1', 'ben', 'EXCUSED', 'chair')),
+        ).resolves.toMatchObject({ code: 'attendance.mark.absent_by_officer' });
+        expect(attendanceRepo.setMarkAtomic).toHaveBeenCalledWith(
+          expect.objectContaining({ keepOthersAbsent: true }),
+        );
+      });
+
+      it("doesn't turn a clear that found nothing to clear into a refusal", async () => {
+        eventRepo.findById.mockResolvedValue(chairsEvent());
+        attendanceRepo.setMarkAtomic.mockResolvedValue({
+          changed: false,
+          attendance: officersAbsent,
+          excuse_approved: false,
+        });
+        await expect(
+          service.setMark('evt-1', 'ch-1', 'ben', null, 'chair'),
+        ).resolves.toMatchObject({ user_id: 'ben' });
+      });
     });
 
     it("refuses a member the event doesn't invite", async () => {
@@ -406,10 +560,9 @@ describe('AttendanceMarkService', () => {
     });
 
     it("doesn't let a creator without events:update excuse themselves", async () => {
+      eventRepo.findById.mockResolvedValue(chairsEvent());
       await expect(
-        refusal(
-          service.setMark('evt-1', 'ch-1', 'organizer', 'EXCUSED', 'organizer'),
-        ),
+        refusal(service.setMark('evt-1', 'ch-1', 'chair', 'EXCUSED', 'chair')),
       ).resolves.toMatchObject({ code: 'attendance.mark.own_excused' });
       expect(attendanceRepo.setMarkAtomic).not.toHaveBeenCalled();
     });
@@ -475,6 +628,26 @@ describe('AttendanceMarkService', () => {
     it('sends no push for a mark that approved nothing', async () => {
       excuseRepo.findByEventAndUser.mockResolvedValue(excuse());
       await service.setMark('evt-1', 'ch-1', 'devin', 'PRESENT', 'organizer');
+      expect(excuses.notifyDecision).not.toHaveBeenCalled();
+    });
+
+    it('sends no second push when Excused lands again on an excuse already approved', async () => {
+      // A retry, a double tap, or an organizer re-saving: the write says it
+      // approved nothing this time, and that is what the push follows.
+      excuseRepo.findByEventAndUser.mockResolvedValue(
+        excuse({
+          status: 'APPROVED',
+          decided_by: 'organizer',
+          decided_at: '2026-12-06T23:50:00.000Z',
+        }),
+      );
+      attendanceRepo.setMarkAtomic.mockResolvedValue({
+        changed: false,
+        attendance: attendance({ user_id: 'devin', status: 'EXCUSED' }),
+        excuse_approved: false,
+      });
+
+      await service.setMark('evt-1', 'ch-1', 'devin', 'EXCUSED', 'organizer');
       expect(excuses.notifyDecision).not.toHaveBeenCalled();
     });
 
@@ -547,6 +720,16 @@ describe('AttendanceMarkService', () => {
       ).rejects.toThrow(BadRequestException);
       expect(attendanceRepo.markHereAtomic).not.toHaveBeenCalled();
     });
+
+    it('stamps no check-in time once check-in has closed', async () => {
+      // Pressed from Edit attendance the next day, it must not read as
+      // everyone checking in at that hour.
+      eventRepo.findById.mockResolvedValue(eventStarted(3 * 60));
+      await service.markAllHere('evt-1', 'ch-1', ['ben'], 'organizer');
+      expect(attendanceRepo.markHereAtomic).toHaveBeenCalledWith(
+        expect.objectContaining({ checkInTime: null }),
+      );
+    });
   });
 
   describe('getRoster', () => {
@@ -590,6 +773,24 @@ describe('AttendanceMarkService', () => {
         marked_by: 'officer',
         marked_by_name: 'Tess Vaughn',
         marked_at: '2026-12-07T00:02:00.000Z',
+      });
+    });
+
+    it('counts each mark under its own heading', async () => {
+      attendanceRepo.findByEvent.mockResolvedValue([
+        attendance({ id: 'a1', user_id: 'marcus' }),
+        attendance({ id: 'a2', user_id: 'ben', status: 'LATE' }),
+        attendance({ id: 'a3', user_id: 'devin', status: 'EXCUSED' }),
+        attendance({ id: 'a4', user_id: 'officer', status: 'EXCUSED' }),
+      ]);
+
+      const roster = await service.getRoster('evt-1', 'ch-1', 'organizer');
+      expect(roster.counts).toEqual({
+        here: 1,
+        late: 1,
+        excused: 2,
+        absent: 0,
+        not_marked: 1,
       });
     });
 

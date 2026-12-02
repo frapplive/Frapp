@@ -2994,7 +2994,7 @@ export interface paths {
         };
         /**
          * Take attendance: the organizer's list
-         * @description Everyone the event invites, each with the mark that stands (Here is PRESENT, Late, Excused), who set it and when, and their excuse. Once check-in has closed, anyone left unmarked reads ABSENT. For whoever made the event or holds `events:update`; 403 `attendance.organizer_only` otherwise.
+         * @description Everyone the event invites, each with the mark that stands (Here is PRESENT, Late, Excused), who set it and when, and their excuse. Once check-in has closed, anyone left unmarked reads ABSENT. For an `events:update` holder, or whoever made the event while it carries no points; 403 `attendance.organizer_only` otherwise.
          */
         get: operations["AttendanceController_roster_v1"];
         put?: never;
@@ -3015,7 +3015,7 @@ export interface paths {
         get?: never;
         /**
          * Take attendance: set or clear one person's mark
-         * @description Marks the member Here (PRESENT), Late or Excused, or clears the mark that stands (`status: null`), and answers their row as the list now shows it. Here and Late earn the event's points once; Excused and a cleared mark take them back. Excused approves the member's waiting excuse. Here and Late wait for check-in to open (400 `attendance.mark.not_open`). The organizer may mark themselves. 403 `attendance.organizer_only` for anyone who neither made the event nor holds `events:update`; 403 `attendance.mark.not_invited` for a member the event doesn't invite.
+         * @description Marks the member Here (PRESENT), Late or Excused, or clears the mark that stands (`status: null`), and answers their row as the list now shows it. Here and Late earn the event's points once; Excused and a cleared mark take them back. Excused approves the member's waiting excuse. A mark waits for check-in to open (400 `attendance.mark.not_open`). The organizer may mark themselves. 403 `attendance.organizer_only` for anyone who neither holds `events:update` nor made the event, and for a creator without the permission once the event carries points; 403 `attendance.mark.not_invited` for a member the event doesn't invite; 409 `attendance.mark.absent_by_officer` when a creator without the permission would change an ABSENT someone else set.
          */
         put: operations["AttendanceController_setMark_v1"];
         post?: never;

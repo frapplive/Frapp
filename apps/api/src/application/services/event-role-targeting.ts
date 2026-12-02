@@ -210,31 +210,68 @@ export async function actingCreatorOf(
     : null;
 }
 
+/** How a member stands as an organizer of an event. */
+export type EventOrganizerRole = 'officer' | 'creator' | null;
+
 /**
- * How `userId` stands as an organizer of `event`: an `'officer'` holds
- * `events:update` (any event's), a `'creator'` made this one and can still
- * act for it ({@link actingCreatorOf}), and `null` is neither. One rule for
- * who decides an event's excuses and who takes its attendance (Paul,
- * 2026-11-29: "whoever created the event, or has the permission"), so the two
- * can't drift.
+ * The one statement of who organizes an event, for a viewer already
+ * resolved: an `'officer'` holds `events:update` (any event's), a
+ * `'creator'` made this one and is still a member who can see it, and `null`
+ * is neither.
+ */
+function organizerRoleWith(
+  event: EventAttendanceFields & { created_by: string | null },
+  viewer: EventViewer | null,
+  userId: string,
+): EventOrganizerRole {
+  if (!viewer) return null;
+  if (viewer.permissions.has(SystemPermissions.EVENTS_UPDATE)) return 'officer';
+  return event.created_by === userId && isEventVisibleWith(event, viewer)
+    ? 'creator'
+    : null;
+}
+
+/**
+ * How `userId` stands as an organizer of `event` (Paul, 2026-11-29: "whoever
+ * created the event, or has the permission"). One rule for who decides an
+ * event's excuses and who takes its attendance, so the two can't drift. The
+ * creator's half is {@link actingCreatorOf}'s rule, read from one resolved
+ * viewer.
  */
 export async function eventOrganizerRole(
   event: EventAttendanceFields & { created_by: string | null },
   chapterId: string,
   userId: string,
   lookups: EventViewerLookups,
-): Promise<'officer' | 'creator' | null> {
-  if (
-    await lookups.rbac.memberHasAnyPermission(chapterId, userId, [
-      SystemPermissions.EVENTS_UPDATE,
-    ])
-  ) {
-    return 'officer';
-  }
-  if (event.created_by !== userId) return null;
-  return (await actingCreatorOf(event, chapterId, lookups)) === userId
-    ? 'creator'
-    : null;
+): Promise<EventOrganizerRole> {
+  return organizerRoleWith(
+    event,
+    await resolveEventViewer(chapterId, userId, lookups),
+    userId,
+  );
+}
+
+/**
+ * {@link visibleEventOrNotFound} and {@link eventOrganizerRole} from one read
+ * of the caller: the event when they may see it (else the 404), with how they
+ * stand as its organizer. For a route answered on every tap down a list,
+ * where asking each separately would resolve the caller's permissions twice.
+ */
+export async function visibleEventWithOrganizerRole<
+  E extends EventAttendanceFields & { created_by: string | null },
+>(
+  event: E | null,
+  chapterId: string,
+  userId: string,
+  lookups: EventViewerLookups,
+): Promise<{ event: E; role: EventOrganizerRole }> {
+  if (!event) throw new NotFoundException('Event not found');
+  const viewer = await resolveEventViewer(chapterId, userId, lookups);
+  const visible = viewer
+    ? isEventVisibleWith(event, viewer)
+    : !eventLimitsAudience(event);
+  if (!visible) throw new NotFoundException('Event not found');
+  return { event, role: organizerRoleWith(event, viewer, userId) };
 }
 
 /**

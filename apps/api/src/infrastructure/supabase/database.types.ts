@@ -1881,6 +1881,8 @@ export interface Database {
           p_event_name: string;
           p_check_in_time: string | null;
           p_only_unmarked: boolean;
+          p_absent_when_cleared: boolean;
+          p_keep_others_absent: boolean;
         };
         Returns: AttendanceMarkWrite;
       };

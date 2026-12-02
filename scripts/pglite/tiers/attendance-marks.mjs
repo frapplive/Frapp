@@ -23,11 +23,31 @@ console.log(
   const results = [];
   const check = (name, ok, detail) => results.push({ name, ok, detail });
   const one = async (sql, params) => (await db.query(sql, params)).rows[0];
-  const mark = async (userId, status, { points = 10, time = null } = {}) =>
+  const mark = async (
+    userId,
+    status,
+    {
+      points = 10,
+      time = null,
+      by = ORGANIZER,
+      absentWhenCleared = false,
+      keepOthersAbsent = false,
+    } = {},
+  ) =>
     (
       await one(
-        `select set_event_attendance_mark($1, $2, $3, $4, $5, $6, 'Chapter', $7, false) as r`,
-        [EVENT, userId, CHAPTER, status, ORGANIZER, points, time],
+        `select set_event_attendance_mark($1, $2, $3, $4, $5, $6, 'Chapter', $7, false, $8, $9) as r`,
+        [
+          EVENT,
+          userId,
+          CHAPTER,
+          status,
+          by,
+          points,
+          time,
+          absentWhenCleared,
+          keepOthersAbsent,
+        ],
       )
     ).r;
   const allHere = async (userIds) =>
@@ -284,6 +304,137 @@ console.log(
       { overAbsent, clearAbsent },
     );
 
+    // ── A clear after the sweep has passed ──
+    await db.exec(`delete from event_attendance where event_id = '${EVENT}';`);
+    await mark(MEMBER, "PRESENT", { time: new Date().toISOString() });
+    const lateClear = await mark(MEMBER, null, { absentWhenCleared: true });
+    const lateClearRow = await row(MEMBER);
+    const lateClearAgain = await mark(MEMBER, null, {
+      absentWhenCleared: true,
+    });
+    check(
+      "a clear the API marks as after the close leaves the sweep's ABSENT row, with nothing left of the mark, and takes the points back",
+      lateClear.changed === true &&
+        lateClear.attendance.status === "ABSENT" &&
+        lateClearRow.status === "ABSENT" &&
+        lateClearRow.marked_by === null &&
+        lateClearRow.marked_at === null &&
+        lateClearRow.checked_in_by === null &&
+        lateClearRow.check_in_time === null &&
+        (await ledger(MEMBER)).total === 0 &&
+        lateClearAgain.changed === false,
+      { lateClear, lateClearRow, lateClearAgain },
+    );
+
+    await mark(ASKED, "EXCUSED");
+    const askedBefore = await excuse(ASKED);
+    const lateClearAsked = await mark(ASKED, null, { absentWhenCleared: true });
+    check(
+      "but not for a member whose excuse goes back to waiting: no row, as the sweep leaves them until someone decides",
+      askedBefore.status === "APPROVED" &&
+        lateClearAsked.changed === true &&
+        lateClearAsked.attendance === null &&
+        (await row(ASKED)) === undefined &&
+        (await excuse(ASKED)).status === "PENDING",
+      { askedBefore, lateClearAsked },
+    );
+
+    // ── An ABSENT another person set ──
+    const OFFICER = SELF;
+    await db.exec(`
+      delete from event_attendance where event_id = '${EVENT}';
+      insert into event_attendance (event_id, user_id, status, marked_by) values
+        ('${EVENT}', '${MEMBER}', 'ABSENT', '${OFFICER}'),
+        ('${EVENT}', '${SWEPT}', 'ABSENT', null),
+        ('${EVENT}', '${FRESH}', 'ABSENT', '${ORGANIZER}');
+    `);
+    const kept = await mark(MEMBER, "PRESENT", { keepOthersAbsent: true });
+    const overSweep = await mark(SWEPT, "PRESENT", { keepOthersAbsent: true });
+    const overOwn = await mark(FRESH, "LATE", { keepOthersAbsent: true });
+    check(
+      "a creator without the permission leaves an ABSENT someone else set (and is paid nothing for it), but changes the sweep's and their own",
+      kept.changed === false &&
+        kept.attendance.status === "ABSENT" &&
+        kept.attendance.marked_by === OFFICER &&
+        (await ledger(MEMBER)).total === 0 &&
+        overSweep.changed === true &&
+        overOwn.changed === true &&
+        (await row(FRESH)).status === "LATE",
+      { kept, overSweep, overOwn },
+    );
+
+    // ── An excuse decided on the excuse stamps when ──
+    await db.exec(`
+      delete from event_attendance where event_id = '${EVENT}';
+      delete from event_excuses where event_id = '${EVENT}';
+      insert into event_attendance (event_id, user_id, status, marked_by, created_at) values
+        ('${EVENT}', '${ASKED}', 'ABSENT', null, now() - interval '1 day');
+      insert into event_excuses (id, chapter_id, event_id, user_id, reason) values
+        ('a6449000-0000-4000-8000-0000000000f1', '${CHAPTER}', '${EVENT}', '${ASKED}', 'Late excuse'),
+        ('a6449000-0000-4000-8000-0000000000f2', '${CHAPTER}', '${EVENT}', '${DECIDED}', 'Slept in');
+    `);
+    await db.query(
+      `select id from decide_event_excuse('a6449000-0000-4000-8000-0000000000f1', $1, 'APPROVED', $2, false)`,
+      [CHAPTER, ORGANIZER],
+    );
+    await db.query(
+      `select id from decide_event_excuse('a6449000-0000-4000-8000-0000000000f2', $1, 'DECLINED', $2, true)`,
+      [CHAPTER, ORGANIZER],
+    );
+    const approvedLate = await one(
+      `select status, marked_by, marked_at > created_at as stamped_now
+         from event_attendance where event_id = $1 and user_id = $2`,
+      [EVENT, ASKED],
+    );
+    const declinedLate = await row(DECIDED);
+    check(
+      "approving an excuse over the sweep's ABSENT, and declining one after the close, stamp when the decider did it",
+      approvedLate.status === "EXCUSED" &&
+        approvedLate.marked_by === ORGANIZER &&
+        approvedLate.stamped_now === true &&
+        declinedLate.status === "ABSENT" &&
+        declinedLate.marked_by === ORGANIZER &&
+        declinedLate.marked_at !== null,
+      { approvedLate, declinedLate },
+    );
+
+    // ── The lock order, as text ──
+    // One connection can't overlap two writers
+    // (`apps/api/test/integration/attendance-marks.integration-spec.ts` does,
+    // against a real database, outside CI). What CI can hold is the two
+    // things that spec relies on: the excuse row is locked before the
+    // attendance row is written, as `decide_event_excuse` takes them, and
+    // "Mark all here" takes its members in id order.
+    const source = async (name) =>
+      (
+        await one(
+          `select prosrc from pg_proc where proname = $1 and pronamespace = 'public'::regnamespace`,
+          [name],
+        )
+      ).prosrc;
+    const single = await source("set_event_attendance_mark");
+    const many = await source("mark_event_attendance_here");
+    const excuseLock = single.search(
+      /from public\.event_excuses[\s\S]*?for update/,
+    );
+    const firstAttendanceWrite = single.search(
+      /(delete from|update|insert into) public\.event_attendance/,
+    );
+    const ledgerRead = single.search(/from public\.point_transactions/);
+    check(
+      "the mark locks the excuse row before it writes the attendance row, and reads the ledger only after that write",
+      excuseLock !== -1 &&
+        firstAttendanceWrite !== -1 &&
+        excuseLock < firstAttendanceWrite &&
+        firstAttendanceWrite < ledgerRead,
+      { excuseLock, firstAttendanceWrite, ledgerRead },
+    );
+    check(
+      "Mark all here takes its members in id order, so two presses lock rows in the same order",
+      /unnest\(p_user_ids\)[\s\S]*?order by u/.test(many),
+      { many: many.slice(0, 200) },
+    );
+
     let refused = false;
     try {
       await db.exec("savepoint bad_status;");
@@ -297,7 +448,7 @@ console.log(
 
     const granted = await one(
       `select
-         has_function_privilege('authenticated', 'set_event_attendance_mark(uuid, uuid, uuid, text, uuid, integer, text, timestamptz, boolean)', 'execute') as one,
+         has_function_privilege('authenticated', 'set_event_attendance_mark(uuid, uuid, uuid, text, uuid, integer, text, timestamptz, boolean, boolean, boolean)', 'execute') as one,
          has_function_privilege('authenticated', 'mark_event_attendance_here(uuid, uuid[], uuid, uuid, integer, text, timestamptz)', 'execute') as many
        where exists (select 1 from pg_roles where rolname = 'authenticated')`,
     );

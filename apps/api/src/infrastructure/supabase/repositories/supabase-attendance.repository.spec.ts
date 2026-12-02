@@ -133,6 +133,8 @@ describe('SupabaseAttendanceRepository — tenant scope', () => {
         pointValue: 10,
         eventName: 'Chapter meeting',
         checkInTime: null,
+        absentWhenCleared: true,
+        keepOthersAbsent: true,
       }),
     );
 
@@ -153,6 +155,8 @@ describe('SupabaseAttendanceRepository — tenant scope', () => {
         p_check_in_time: null,
         // A single mark overwrites; only "Mark all here" fills in.
         p_only_unmarked: false,
+        p_absent_when_cleared: true,
+        p_keep_others_absent: true,
       },
     });
   });
@@ -167,6 +171,8 @@ describe('SupabaseAttendanceRepository — tenant scope', () => {
       pointValue: 10,
       eventName: 'Chapter meeting',
       checkInTime: null,
+      absentWhenCleared: false,
+      keepOthersAbsent: false,
     });
 
     expect(harness.rpcCalls[0].args).toMatchObject({ p_status: null });

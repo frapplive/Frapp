@@ -708,6 +708,14 @@ describe('EventExcuseService', () => {
       expect(rows.map((r) => r.id)).toEqual(['exc-excused', 'exc-unmarked']);
     });
 
+    it("doesn't read the event's attendance when no excuse is waiting", async () => {
+      excuseRepo.findByEvent.mockResolvedValue([
+        excuse({ status: 'APPROVED', decided_by: 'creator' }),
+      ]);
+      await service.list('evt-1', 'ch-1', 'creator');
+      expect(attendanceRepo.findByEvent).not.toHaveBeenCalled();
+    });
+
     it('keeps a decided excuse on the list whatever the mark says', async () => {
       excuseRepo.findByEvent.mockResolvedValue([
         excuse({ status: 'DECLINED', decided_by: 'creator' }),

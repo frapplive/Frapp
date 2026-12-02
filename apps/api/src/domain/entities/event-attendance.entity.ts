@@ -16,9 +16,10 @@ export interface EventAttendance {
   checked_in_by: string | null;
   /**
    * When a person set the row's current mark (`marked_by`). Null on a
-   * member's own check-in, on the absence sweep's rows and on rows marked
-   * before the column existed (#6449). Optional so a fixture, or a row read
-   * before the column, still fits.
+   * member's own check-in, on the absence sweep's rows, on a roll-call tick
+   * (its row is made by the tick, so `created_at` is its time) and on rows
+   * marked before the column existed (#6449). Optional so a fixture, or a
+   * row read before the column, still fits.
    */
   marked_at?: string | null;
   created_at: string;
