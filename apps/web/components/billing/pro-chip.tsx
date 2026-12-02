@@ -24,7 +24,7 @@ import { cn } from "@/lib/utils";
  * **The paints are `--accent-*`, and that is the decision most worth stating.**
  * The board writes the chip as `#6B5A24` border on `#DDB844` text, which under
  * the demo tenant is its `--accent-border` and its mark gold at once — the trap
- * [`tokens.md`](../../../../spec/ui/web-dashboard/tokens.md) §L-01 names, where
+ * where
  * the house seed and the house gold coincide and make the fixed Ask family look
  * identical to the retinting accent family. Two readings follow from that, and
  * only one is allowed:

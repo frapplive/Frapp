@@ -40,8 +40,9 @@ without being told:
 ### Shared components, by job
 
 Reach for these before writing markup. A screen that hand-builds one of these jobs fails P8. These are
-the legacy UI's components, for legacy bug fixes; the new tree may not import them and gets its own for
-each job in cutover Stage 1.
+the legacy UI's components, for legacy bug fixes. The new tree may not import them: it has its own for
+each job, listed by job in
+[`spec/ui/design-system/frapp-ui.md`](../../../spec/ui/design-system/frapp-ui.md).
 
 | Job                            | Web (`apps/web/components/`)                                                                           | Phone (`apps/mobile/components/`)                                                                              |
 | ------------------------------ | ------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
@@ -129,7 +130,7 @@ and [§ The fence](../../../spec/ui/cutover.md#the-fence) says what the new tree
 Signet (dark-only, Figtree) is the legacy design system, and every legacy surface and the landing is
 on it. The design
 contract (component ownership, state completeness, accessibility gates, token extension) is
-[`spec/ui/design-system/README.md`](../../../spec/ui/design-system/README.md). For token values,
+[`spec/ui/design-system/README.md` § Legacy](../../../spec/ui/design-system/README.md#legacy-the-signet-design-system). For token values,
 read the files that compile rather than any table:
 
 - `packages/theme/src/signet.css` holds the CSS variables: surface and text ladders, hairlines,

@@ -23,7 +23,8 @@ import { cn } from "@/lib/utils";
  *
  * ## Three places this transcribes the board rather than lifting it
  *
- * The reference is rank 1 on visuals, and `tokens.md` L-01 records the standing
+ * The reference is rank 1 on visuals, and the deleted web token record's L-01
+ * (`spec/ui/README.md` § The cutover) records the standing
  * rule that came out of lane 2's scrollbars: *transcribe the reference, never
  * lift it*. Three values here are off a locked map, and a locked map is what the
  * board is drawn against rather than something it overrules:
@@ -73,7 +74,8 @@ import { cn } from "@/lib/utils";
  *
  * `1k` draws both in `#DDB844`, and on its demo tenant that single hex is both
  * the chapter accent and the house gold — the board cannot tell them apart, and
- * `tokens.md` L-01 names reading a distinction off it as the house-tenant trap.
+ * the deleted web token record's L-01 names reading a distinction off it as the
+ * house-tenant trap.
  * `components.md` §10 can: **"Error surfaces MUST NOT use the chapter accent."**
  *
  * So the 404 takes `--primary` and the 500 takes `--gold-house`. A 404 is not a
@@ -116,7 +118,8 @@ export function CrestPage({
         of a page that already says what happened in text, the same call
         `signet-mark.tsx` makes. `priority` because it is the page's only
         visual — lazily loaded, it would paint a hole where the board draws the
-        subject (the failure mode `tokens.md` L-08 records for the app-bar
+        subject (the failure mode the deleted web token record's L-08
+        records for the app-bar
         chip).
       */}
       <Image

@@ -32,8 +32,7 @@ import { signetDarkTokens } from "@repo/theme/signet";
  *
  * Read from `@repo/theme/signet`, not `@repo/chapter-theme`'s `HOUSE_SEED`: that
  * package's `index.ts` re-exports through a `./signet.js` specifier Turbopack
- * cannot resolve from source, so the import passes vitest and fails `next build`
- * (`spec/ui/web-dashboard/tokens.md` § One duplicate removed).
+ * cannot resolve from source, so the import passes vitest and fails `next build`.
  */
 export const DEFAULT_CHAPTER_ACCENT = signetDarkTokens.color.gold.seed;
 
