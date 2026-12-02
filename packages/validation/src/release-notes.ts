@@ -130,6 +130,10 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Chat notifies you for every message in your channels, and any channel can follow your setting again.",
       "The desktop app now comes for Linux, and the web app offers the download there.",
       "Chat on the phone no longer leaves a sent message in the box when the keyboard fixes a word after Send.",
+      "Officers can open a channel's settings by tapping its name at the top of the channel.",
+    ],
+    web: [
+      "When you forward a chat message, you can mention people in your note, and they're notified.",
     ],
   },
   {
