@@ -1,12 +1,12 @@
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { FRAPP_UI_COPY } from "@repo/validation";
 import { color, radius, size, space, text } from "../theme";
 import { IconButton } from "./button";
 import { Glass } from "./glass";
 import { useAccent } from "./provider";
 import { Symbol, type SymbolName } from "./symbol";
+import { PHONE_WORDS } from "./words";
 
 export type Tab<Key extends string = string> = {
   key: Key;
@@ -78,7 +78,7 @@ export function GlassTabBar<Key extends string>({
           surface="glass"
           size="bar"
           symbol="plus"
-          label={FRAPP_UI_COPY.create}
+          label={PHONE_WORDS.plus}
           onPress={onPlus}
         />
       ) : null}

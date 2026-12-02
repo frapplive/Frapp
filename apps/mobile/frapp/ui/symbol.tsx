@@ -21,6 +21,8 @@ const GLYPH = {
   open: "chevron-right",
   expand: "chevron-down",
   check: "check",
+  /** Leaves the app: a link that opens somewhere else. */
+  opens: "arrow-up-right",
 
   chat: "message-circle",
   calendar: "calendar",

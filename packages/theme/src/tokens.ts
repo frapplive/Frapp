@@ -90,6 +90,18 @@ export const color = {
   /** The one main action on a screen, and the unread count. */
   mainButton: "#f5f5f5",
   onMainButton: "#0b0a0d",
+  /** The main button under the pointer, and held down. */
+  mainButtonHover: "#e6e6e9",
+  mainButtonPressed: "#d3d3d8",
+  /**
+   * A filled button that can't be pressed yet: the boards' 38% over a pane,
+   * written as a solid so the button's focus ring stays whole.
+   */
+  mainButtonOff: "#69686c",
+  /** A danger button under the pointer and held down, and the words on it. */
+  badHover: "#ff8a8a",
+  badPressed: "#f47c7c",
+  onBad: "#0b0a0d",
 
   /** Frapp's own gold, only where Frapp speaks as itself (principle 25). */
   houseGold: "#e7c86b",
@@ -293,8 +305,7 @@ export const size = {
   grabHeight: 4,
   /** A round tile in the phone's plus sheet: one thing to start. */
   quickAction: 56,
-  /** A menu, and the widest a dialog gets on a phone. */
-  menu: 236,
+  /** The widest a dialog gets on a phone. */
   dialogPhone: 320,
 
   /** A sidebar row, a channel row, and a channel row when the list is long. */
@@ -331,6 +342,22 @@ export const size = {
   faceLarge: 40,
   /** The chapter's mark in the sidebar. */
   mark: 30,
+
+  /** A menu, a popover, and a hover word at its widest. */
+  menu: 236,
+  popover: 340,
+  hoverWord: 280,
+  /** A dialog that asks a short question, and one that holds a small form. */
+  dialog: 420,
+  dialogWide: 580,
+  /** A toast. */
+  toast: 360,
+  /** A text area before it grows. */
+  fieldArea: 96,
+  /** The tallest a picker's list grows before it scrolls: eight rows. */
+  pickerList: 288,
+  /** The button around a status symbol. */
+  statusButton: 28,
 } as const;
 
 export type SizeToken = keyof typeof size;
@@ -445,6 +472,8 @@ export type ShadowToken = keyof typeof shadow;
 
 /** Stacking order, bottom to top. */
 export const layer = {
+  /** Behind everything in the window: the wash. */
+  wash: -1,
   /** Something stuck to the top of a scrolling pane. */
   sticky: 10,
   /** Floating chrome: the sidebar, the tab bar, an action bar. */
@@ -460,12 +489,17 @@ export const layer = {
 export type LayerToken = keyof typeof layer;
 
 export const opacity = {
+  /** Where a layer that fades in starts from. */
+  hidden: 0,
   /** A main action that cannot be pressed yet, and anything else disabled. */
   disabled: 0.38,
   /** Someone who is away: their face, dimmed. */
   away: 0.55,
-  /** A filled control under a finger: the phone's answer to a press. */
-  pressed: 0.8,
+  /**
+   * A link or a symbol under a finger: the phone's answer to a press where
+   * there is no fill to change.
+   */
+  pressed: 0.6,
 } as const;
 
 export type OpacityToken = keyof typeof opacity;

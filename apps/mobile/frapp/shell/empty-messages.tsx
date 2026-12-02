@@ -1,8 +1,9 @@
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text } from "react-native";
 
-import { color, radius, size, space, text } from "../theme";
+import { color, space, text } from "../theme";
 import { Header } from "../ui/header";
 import { useAccent } from "../ui/provider";
+import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { Symbol } from "../ui/symbol";
 
@@ -32,7 +33,7 @@ export function EmptyMessages({
       header={
         <Header
           title="Messages"
-          actions={
+          action={
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Current Frapp"
@@ -54,48 +55,24 @@ export function EmptyMessages({
         />
       }
     >
-      <View style={styles.pane}>
-        <Pressable
-          accessibilityRole="button"
-          onPress={onGallery}
-          style={({ pressed }) => [styles.row, pressed && styles.rowHeld]}
-        >
-          <Text style={styles.rowText}>Gallery</Text>
-          <Symbol name="open" tint={color.textFaint} />
-        </Pressable>
-        <View style={styles.rule} />
-        <Pressable
-          accessibilityRole="button"
-          onPress={onGlassTest}
-          style={({ pressed }) => [styles.row, pressed && styles.rowHeld]}
-        >
-          <Text style={styles.rowText}>Glass test</Text>
-          <Symbol name="open" tint={color.textFaint} />
-        </Pressable>
-      </View>
+      <Group>
+        <Row
+          size="base"
+          title="Gallery"
+          trailing={<Symbol name="open" tint={color.textFaint} />}
+          onOpen={onGallery}
+        />
+        <Row
+          size="base"
+          title="Glass test"
+          trailing={<Symbol name="open" tint={color.textFaint} />}
+          onOpen={onGlassTest}
+        />
+      </Group>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
   back: { ...text("label", "semibold") },
-  pane: {
-    marginTop: space[3],
-    marginHorizontal: size.screenInset,
-    borderRadius: radius.pane,
-    borderWidth: 1,
-    borderColor: color.line,
-    backgroundColor: color.pane,
-    overflow: "hidden",
-  },
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    minHeight: size.rowLarge,
-    paddingHorizontal: space[3.5],
-  },
-  rowHeld: { backgroundColor: color.fillHover },
-  rowText: { ...text("bodyLarge", "semibold"), color: color.text },
-  rule: { height: StyleSheet.hairlineWidth, backgroundColor: color.line },
 });

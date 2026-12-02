@@ -1,33 +1,43 @@
-import { useEffect, useRef, useState } from "react";
 import {
-  AccessibilityInfo,
   type GestureResponderEvent,
   Pressable,
   StyleSheet,
   Text,
   View,
 } from "react-native";
+import { newThingLabel } from "@repo/validation";
 import { commitHaptic } from "@/lib/haptics";
-import { color, elevation, opacity, radius, size, space, text } from "../theme";
+import { color, radius, size, space, text } from "../theme";
 import { Glass } from "./glass";
+import { useHoverWord } from "./hover-word";
+import { useAccent } from "./provider";
 import { Symbol, type SymbolName } from "./symbol";
 
-/** How long a greyed button's reason stays up after a press. */
-const REASON_MILLISECONDS = 2400;
+type ButtonVariant = "main" | "quiet" | "danger" | "quietOn" | "quietDanger";
 
-type ButtonProps = {
+export type ButtonProps = {
   /** The words: a verb and its thing ("Mark done", "New event"). */
   label: string;
   onPress: () => void;
   /**
-   * `main` is the screen's one main action, white. `quiet` is everything
-   * beside it. `danger` is a destructive commit, filled. `quietDanger` is a
-   * destructive answer beside a safe one, outlined like `quiet` with its
-   * words in the destructive tone (Discard, R9bPhones).
+   * The same five as web's button:
+   *
+   * - `main`: the screen's one main action, white.
+   * - `quiet`: everything worded beside it.
+   * - `danger`: the confirming press of something that destroys, filled.
+   * - `quietOn`: a quiet button whose thing is on, in the chapter's colour
+   *   (the Filter button with filters on).
+   * - `quietDanger`: a quiet button in red words, for the press that throws
+   *   work away beside the one that keeps it (Discard, R9bPhones).
    */
-  kind?: "main" | "quiet" | "danger" | "quietDanger";
-  size?: "regular" | "small";
+  variant?: ButtonVariant;
+  /** `base` is 44 tall, `small` 36: a header, a dialog, a row. */
+  size?: "base" | "small";
   symbol?: SymbolName;
+  /** Shown after the words: how many filters are on. */
+  count?: number;
+  /** What a screen reader hears, when it is more than the words. */
+  accessibilityLabel?: string;
   /**
    * Why the action can't be done yet ("Add the link first"). The button is
    * greyed and stays pressable: a press says the reason instead of acting
@@ -38,71 +48,93 @@ type ButtonProps = {
   pending?: boolean;
 };
 
+const FILLED: Record<ButtonVariant, boolean> = {
+  main: true,
+  danger: true,
+  quiet: false,
+  quietOn: false,
+  quietDanger: false,
+};
+
 /**
  * A button, sized to its words, never stretched (principle 12). A press on
  * the main action is a commit, and is felt.
+ *
+ * Held back (greyed until its requirement is met, or dimmed while its work
+ * is in flight) it changes colour, as web's does, never its size or place
+ * (principle 14).
  */
 export function Button({
   label,
   onPress,
-  kind = "quiet",
-  size: step = "regular",
+  variant = "quiet",
+  size: step = "base",
   symbol,
+  count,
+  accessibilityLabel,
   unmet = null,
   pending = false,
 }: ButtonProps) {
-  const [saying, setSaying] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(
-    () => () => {
-      if (timer.current) clearTimeout(timer.current);
-    },
-    [],
-  );
+  const accent = useAccent();
+  // Taken apart here: lint reads the whole object as a ref once one part of
+  // it is handed to `ref`.
+  const { anchor, show: say, node: reason } = useHoverWord();
   const greyed = unmet !== null;
-  const ink =
-    kind === "quiet"
+  const held = greyed || pending;
+  const filled = FILLED[variant];
+  const ink = held
+    ? filled
+      ? color.onMainButton
+      : color.textOff
+    : variant === "quiet"
       ? color.text
-      : kind === "quietDanger"
+      : variant === "quietDanger"
         ? color.bad
-        : color.onMainButton;
+        : variant === "quietOn"
+          ? accent.text
+          : variant === "danger"
+            ? color.onBad
+            : color.onMainButton;
 
   const press = () => {
     if (pending) return;
     if (unmet !== null) {
-      setSaying(true);
-      AccessibilityInfo.announceForAccessibility(unmet);
-      if (timer.current) clearTimeout(timer.current);
-      timer.current = setTimeout(() => setSaying(false), REASON_MILLISECONDS);
+      say(unmet);
       return;
     }
-    if (kind === "main") commitHaptic();
+    if (variant === "main") commitHaptic();
     onPress();
   };
 
   return (
-    <View style={styles.wrap}>
-      {saying && unmet !== null ? (
-        <View style={styles.reason} accessibilityLiveRegion="polite">
-          <Text style={styles.reasonText} numberOfLines={2}>
-            {unmet}
-          </Text>
-        </View>
-      ) : null}
+    // The anchor is a plain view so the reason can be placed beside the
+    // button wherever it sits; `collapsable` keeps it measurable on Android.
+    <View ref={anchor} collapsable={false} style={styles.wrap}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={label}
+        accessibilityLabel={accessibilityLabel ?? label}
         accessibilityHint={unmet ?? undefined}
-        accessibilityState={{ disabled: greyed || pending, busy: pending }}
+        accessibilityState={{ disabled: held, busy: pending }}
         onPress={press}
         style={({ pressed }) => [
           styles.button,
           step === "small" && styles.small,
-          kind === "main" && styles.main,
-          kind === "danger" && styles.danger,
-          (kind === "quiet" || kind === "quietDanger") && styles.quiet,
-          pressed && !greyed && !pending && styles.pressed,
-          (greyed || pending) && styles.greyed,
+          !filled && styles.quiet,
+          held
+            ? filled
+              ? styles.filledHeld
+              : styles.quietHeld
+            : [
+                variant === "main" &&
+                  (pressed ? styles.mainPressed : styles.main),
+                variant === "danger" &&
+                  (pressed ? styles.dangerPressed : styles.danger),
+                !filled && pressed && styles.quietPressed,
+                variant === "quietOn" && {
+                  borderColor: accent.border,
+                  backgroundColor: accent.subtleBg,
+                },
+              ],
         ]}
       >
         {symbol ? <Symbol name={symbol} size="small" tint={ink} /> : null}
@@ -115,9 +147,30 @@ export function Button({
         >
           {label}
         </Text>
+        {count === undefined ? null : (
+          <Text style={[styles.labelSmall, styles.count, { color: ink }]}>
+            {count}
+          </Text>
+        )}
       </Pressable>
+      {reason}
     </View>
   );
+}
+
+/**
+ * The one create control (P8.2): the white main button, worded "New
+ * <thing>", the same on every page and on both apps. A page whose main
+ * action isn't "New" uses a main `Button` that names the thing.
+ */
+export function NewButton({
+  thing,
+  ...props
+}: Omit<ButtonProps, "variant" | "label"> & {
+  /** What it makes, in lower case: "event", "task", "folder". */
+  thing: string;
+}) {
+  return <Button variant="main" label={newThingLabel(thing)} {...props} />;
 }
 
 type IconButtonProps = {
@@ -131,10 +184,16 @@ type IconButtonProps = {
    * bar's plus. `plain` sits on a pane or inside a bar.
    */
   surface?: "glass" | "plain";
+  /** `on`: its thing is on, so it wears the chapter's colour. */
+  tone?: "plain" | "on";
   /** Its menu or panel is open. */
   held?: boolean;
-  /** The tab bar's plus is the size of the bar it sits beside. */
-  size?: "regular" | "bar";
+  /**
+   * `base` is the touch size, 44. `small` is 36, for a row's own control;
+   * its touch area still reaches 44. `bar` is the tab bar's plus, the size
+   * of the bar it sits beside.
+   */
+  size?: "base" | "small" | "bar";
 };
 
 /** A round button that is only a symbol everyone reads the same (principle 18). */
@@ -143,15 +202,29 @@ export function IconButton({
   label,
   onPress,
   surface = "plain",
+  tone = "plain",
   held = false,
-  size: step = "regular",
+  size: step = "base",
 }: IconButtonProps) {
-  const shape = step === "bar" ? styles.iconBar : styles.icon;
+  const accent = useAccent();
+  const shape =
+    step === "bar"
+      ? styles.iconBar
+      : step === "small"
+        ? styles.iconSmall
+        : styles.icon;
+  const tint =
+    tone === "on"
+      ? accent.text
+      : surface === "glass" || held
+        ? color.text
+        : color.textMuted;
   const face = (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ expanded: held || undefined }}
+      hitSlop={step === "small" ? space[1] : undefined}
       onPress={onPress}
       style={({ pressed }) => [
         shape,
@@ -159,7 +232,11 @@ export function IconButton({
         (pressed || held) && styles.iconHeld,
       ]}
     >
-      <Symbol name={symbol} size={step === "bar" ? "large" : "regular"} />
+      <Symbol
+        name={symbol}
+        size={step === "bar" ? "large" : "regular"}
+        tint={tint}
+      />
     </Pressable>
   );
   return surface === "glass" ? <Glass style={shape}>{face}</Glass> : face;
@@ -178,28 +255,22 @@ const styles = StyleSheet.create({
   },
   small: { height: size.control, paddingHorizontal: space[3.5] },
   main: { backgroundColor: color.mainButton },
+  mainPressed: { backgroundColor: color.mainButtonPressed },
   danger: { backgroundColor: color.bad },
+  dangerPressed: { backgroundColor: color.badPressed },
   quiet: { borderWidth: 1, borderColor: color.controlEdge },
-  pressed: { opacity: opacity.pressed },
-  greyed: { opacity: opacity.disabled },
+  quietPressed: { backgroundColor: color.fillActive },
+  filledHeld: { backgroundColor: color.mainButtonOff },
+  quietHeld: { borderColor: color.lineStrong },
   label: { ...text("body", "bold") },
   labelSmall: { ...text("label", "bold") },
-  reason: {
-    position: "absolute",
-    right: 0,
-    bottom: "100%",
-    marginBottom: space[2],
-    maxWidth: size.menu,
-    paddingVertical: space[2],
-    paddingHorizontal: space[3],
-    borderRadius: radius.control,
-    borderWidth: 1,
-    borderColor: color.lineStrong,
-    backgroundColor: color.float,
-    ...elevation("bar"),
-  },
-  reasonText: { ...text("label", "semibold"), color: color.text },
+  count: { fontVariant: ["tabular-nums"] },
   icon: { width: size.touch, height: size.touch, borderRadius: radius.full },
+  iconSmall: {
+    width: size.control,
+    height: size.control,
+    borderRadius: radius.full,
+  },
   iconBar: {
     width: size.floatingBar,
     height: size.floatingBar,

@@ -24,8 +24,10 @@ import { BackHandler, StyleSheet, View } from "react-native";
  * colour, the accessibility settings), not the context of the screen that
  * opened it.
  */
+type Entry = { node: ReactNode; passive: boolean };
+
 type Layers = {
-  put: (id: string, node: ReactNode) => void;
+  put: (id: string, node: ReactNode, passive: boolean) => void;
   drop: (id: string) => void;
 };
 
@@ -33,15 +35,15 @@ const LayerContext = createContext<Layers | null>(null);
 
 export function LayerHost({ children }: { children: ReactNode }) {
   // Insertion order is drawing order: the layer opened last is on top.
-  const [layers, setLayers] = useState<ReadonlyMap<string, ReactNode>>(
+  const [layers, setLayers] = useState<ReadonlyMap<string, Entry>>(
     () => new Map(),
   );
   const api = useMemo<Layers>(
     () => ({
-      put: (id, node) =>
+      put: (id, node, passive) =>
         setLayers((before) => {
           const next = new Map(before);
-          next.set(id, node);
+          next.set(id, { node, passive });
           return next;
         }),
       drop: (id) =>
@@ -55,6 +57,9 @@ export function LayerHost({ children }: { children: ReactNode }) {
     [],
   );
   const entries = [...layers];
+  // A passive layer (a word shown over a control, a toast) takes nothing
+  // over: the screen under it stays reachable and pressable.
+  const taken = entries.some(([, entry]) => !entry.passive);
   return (
     <LayerContext value={api}>
       <View style={styles.fill}>
@@ -63,16 +68,18 @@ export function LayerHost({ children }: { children: ReactNode }) {
             and Android has no such flag at all. */}
         <View
           style={styles.fill}
-          accessibilityElementsHidden={entries.length > 0}
-          importantForAccessibility={
-            entries.length > 0 ? "no-hide-descendants" : "auto"
-          }
+          accessibilityElementsHidden={taken}
+          importantForAccessibility={taken ? "no-hide-descendants" : "auto"}
           testID="layer-host-screen"
         >
           {children}
         </View>
-        {entries.map(([id, node], index) => {
-          const under = index < entries.length - 1;
+        {entries.map(([id, entry], index) => {
+          // Under another layer that takes the screen: hidden from a screen
+          // reader, as the screen is.
+          const under = entries
+            .slice(index + 1)
+            .some(([, above]) => !above.passive);
           return (
             <View
               key={id}
@@ -80,9 +87,9 @@ export function LayerHost({ children }: { children: ReactNode }) {
               pointerEvents="box-none"
               accessibilityElementsHidden={under}
               importantForAccessibility={under ? "no-hide-descendants" : "auto"}
-              testID="layer"
+              testID={entry.passive ? "passive-layer" : "layer"}
             >
-              {node}
+              {entry.node}
             </View>
           );
         })}
@@ -95,19 +102,25 @@ export function LayerHost({ children }: { children: ReactNode }) {
  * Draws `children` over the whole screen, in the host. `onBack` is what
  * Android's back button does while the layer is up (close it): the top
  * layer answers first, and the screen under it doesn't go back (P7.1).
+ *
+ * `passive` is for something that only shows and never takes the screen: a
+ * control's word, a toast. A screen reader still reaches the screen under
+ * it, and it must leave touches outside itself alone.
  */
 export function Layer({
   children,
   onBack,
+  passive = false,
 }: {
   children: ReactNode;
   onBack?: () => void;
+  passive?: boolean;
 }) {
   const host = useContext(LayerContext);
   const id = useId();
   useEffect(() => {
-    host?.put(id, children);
-  }, [host, id, children]);
+    host?.put(id, children, passive);
+  }, [host, id, children, passive]);
   useEffect(() => () => host?.drop(id), [host, id]);
   // One subscription for the layer's life, reading the latest `onBack`.
   // Android calls the handler registered last first, so the layer opened

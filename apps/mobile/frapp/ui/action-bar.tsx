@@ -52,7 +52,7 @@ export function ActionBar({ main, summary, options }: ActionBarProps) {
       ) : null}
       {options ? <View style={styles.options}>{options}</View> : null}
       <View style={styles.fill} />
-      <Button kind="main" {...main} />
+      <Button variant="main" {...main} />
     </View>
   );
 }

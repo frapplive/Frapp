@@ -13,19 +13,21 @@ const palette = vi.hoisted(() => ({
   value: null as null | Record<string, string>,
 }));
 
-import { FRAPP_UI_COPY } from "@repo/validation";
-import { accent, color, opacity } from "@/frapp/theme";
+import { CONTROL_WORDS, UNSAVED_CHANGES_WORDS } from "@repo/validation";
+import { accent, color } from "@/frapp/theme";
 import { ActionBar } from "@/frapp/ui/action-bar";
 import { Button } from "@/frapp/ui/button";
-import { DiscardChanges } from "@/frapp/ui/dialog";
 import { GlassTabBar } from "@/frapp/ui/glass-tab-bar";
 import {
   LongPress,
-  type MenuItem,
+  type MenuEntry,
   menuOrder,
   menuPosition,
+  MoreMenu,
 } from "@/frapp/ui/menu";
 import { FrappUi } from "@/frapp/ui/provider";
+import { useUnsavedGuard } from "@/frapp/ui/unsaved-guard";
+import { PHONE_WORDS } from "@/frapp/ui/words";
 
 const flat = (style: unknown): Record<string, unknown> =>
   Object.assign({}, ...[style].flat(Infinity).filter(Boolean));
@@ -71,7 +73,7 @@ afterEach(() => {
 describe("what a press feels like", () => {
   it("a commit is felt: the main action taps once, lightly, and acts", async () => {
     const onPress = vi.fn();
-    await draw(<Button kind="main" label="Mark done" onPress={onPress} />);
+    await draw(<Button variant="main" label="Mark done" onPress={onPress} />);
     act(() => pressable("Mark done").props.onPress());
     expect(onPress).toHaveBeenCalledTimes(1);
     expect(vi.mocked(Haptics.impactAsync).mock.calls).toEqual([
@@ -97,11 +99,11 @@ describe("what a press feels like", () => {
 
   it("a long press taps firmly and opens the menu where the finger is", async () => {
     const open = vi.fn();
-    const items: MenuItem[] = [
-      { key: "reply", label: "Reply", symbol: "reply", onPress: vi.fn() },
+    const entries: MenuEntry[] = [
+      { label: "Reply", icon: "reply", onSelect: vi.fn() },
     ];
     await draw(
-      <LongPress label="A message" items={items} onPress={open}>
+      <LongPress label="A message" entries={entries} onPress={open}>
         <Text>A message</Text>
       </LongPress>,
     );
@@ -132,9 +134,7 @@ describe("what a press feels like", () => {
     await draw(
       <LongPress
         label="A message"
-        items={[
-          { key: "reply", label: "Reply", symbol: "reply", onPress: vi.fn() },
-        ]}
+        entries={[{ label: "Reply", icon: "reply", onSelect: vi.fn() }]}
       >
         <Text>A message</Text>
       </LongPress>,
@@ -159,7 +159,7 @@ describe("a greyed main action", () => {
     const onPress = vi.fn();
     await draw(
       <Button
-        kind="main"
+        variant="main"
         label="Mark done"
         unmet="Add the link first"
         onPress={onPress}
@@ -168,7 +168,8 @@ describe("a greyed main action", () => {
     const button = pressable("Mark done");
     expect(button.props.accessibilityState).toMatchObject({ disabled: true });
     expect(button.props.accessibilityHint).toBe("Add the link first");
-    expect(drawnStyle(button).opacity).toBe(opacity.disabled);
+    // Greyed by colour, as web's is, never by its size or its place.
+    expect(drawnStyle(button).backgroundColor).toBe(color.mainButtonOff);
     expect(texts()).not.toContain("Add the link first");
 
     act(() => button.props.onPress());
@@ -188,7 +189,9 @@ describe("a greyed main action", () => {
 
   it("does nothing while its request is in flight", async () => {
     const onPress = vi.fn();
-    await draw(<Button kind="main" label="Save" pending onPress={onPress} />);
+    await draw(
+      <Button variant="main" label="Save" pending onPress={onPress} />,
+    );
     act(() => pressable("Save").props.onPress());
     expect(onPress).not.toHaveBeenCalled();
     expect(pressable("Save").props.accessibilityState).toMatchObject({
@@ -198,20 +201,114 @@ describe("a greyed main action", () => {
 });
 
 describe("the menu", () => {
-  const item = (key: string, danger = false): MenuItem => ({
-    key,
-    label: key,
-    symbol: "copy",
+  const entry = (label: string, danger = false): MenuEntry => ({
+    label,
+    icon: "copy",
     danger,
-    onPress: vi.fn(),
+    onSelect: vi.fn(),
+  });
+  const names = (entries: readonly MenuEntry[]) =>
+    entries.map((each) => (each === "separator" ? "line" : each.label));
+
+  it("puts destructive rows last under a line, whatever order they came in", () => {
+    expect(
+      names(menuOrder([entry("delete", true), entry("reply"), entry("copy")])),
+    ).toEqual(["reply", "copy", "line", "delete"]);
   });
 
-  it("puts destructive rows last, whatever order they came in", () => {
+  it("draws no line that divides nothing", () => {
     expect(
-      menuOrder([item("delete", true), item("reply"), item("copy")]).map(
-        (each) => each.key,
+      names(
+        menuOrder([
+          "separator",
+          entry("reply"),
+          "separator",
+          "separator",
+          entry("report"),
+          "separator",
+        ]),
       ),
-    ).toEqual(["reply", "copy", "delete"]);
+    ).toEqual(["reply", "line", "report"]);
+    expect(names(menuOrder([entry("delete", true)]))).toEqual(["delete"]);
+  });
+
+  it("a row that can't be done right now does nothing and stays open", async () => {
+    const forward = vi.fn();
+    await draw(
+      <LongPress
+        label="A message"
+        entries={[
+          {
+            label: "Forward",
+            icon: "forward",
+            disabled: true,
+            onSelect: forward,
+          },
+        ]}
+      >
+        <Text>A message</Text>
+      </LongPress>,
+    );
+    act(() =>
+      pressable("A message").props.onLongPress({
+        nativeEvent: { pageX: 10, pageY: 10 },
+      }),
+    );
+    act(() => pressable("Forward").props.onPress());
+    expect(forward).not.toHaveBeenCalled();
+    expect(pressable("Forward").props.accessibilityState).toMatchObject({
+      disabled: true,
+    });
+  });
+
+  it("with the thing to head it, a long press opens the same rows as a sheet", async () => {
+    await draw(
+      <LongPress
+        label="Bylaws"
+        head={<Text>Bylaws, the file</Text>}
+        entries={[{ label: "Copy link", icon: "link", onSelect: vi.fn() }]}
+      >
+        <Text>Bylaws</Text>
+      </LongPress>,
+    );
+    act(() =>
+      pressable("Bylaws").props.onLongPress({
+        nativeEvent: { pageX: 10, pageY: 10 },
+      }),
+    );
+    expect(texts()).toContain("Bylaws, the file");
+    expect(pressable("Copy link").props.accessibilityRole).toBe("menuitem");
+    // The sheet's own scrim, not a menu floating at the finger.
+    expect(
+      tree!.root.findAll(
+        (node) =>
+          typeof node.type === "string" &&
+          node.props.accessibilityViewIsModal === true &&
+          node.props.accessibilityLabel === "Bylaws",
+      ),
+    ).toHaveLength(1);
+  });
+
+  it("the More button opens the same rows, and is not drawn for an empty menu", async () => {
+    const reply = vi.fn();
+    await draw(
+      <MoreMenu
+        label="More for this message"
+        entries={[{ label: "Reply", icon: "reply", onSelect: reply }]}
+      />,
+    );
+    act(() =>
+      pressable("More for this message").props.onPress({
+        nativeEvent: { pageX: 300, pageY: 80 },
+      }),
+    );
+    act(() => pressable("Reply").props.onPress());
+    expect(reply).toHaveBeenCalledTimes(1);
+    await act(async () => tree!.unmount());
+    await draw(<MoreMenu label="More for this message" entries={[]} />);
+    expect(tree!.root.findAllByProps({ accessibilityRole: "button" })).toEqual(
+      [],
+    );
   });
 
   it("opens at the press, pulled back inside the window so no row is cut off", () => {
@@ -237,9 +334,7 @@ describe("the menu", () => {
     await draw(
       <LongPress
         label="A message"
-        items={[
-          { key: "reply", label: "Reply", symbol: "reply", onPress: reply },
-        ]}
+        entries={[{ label: "Reply", icon: "reply", onSelect: reply }]}
       >
         <Text>A message</Text>
       </LongPress>,
@@ -305,7 +400,7 @@ describe("the tab bar", () => {
   it("draws the plus only when it opens something", async () => {
     await draw(<GlassTabBar tabs={tabs} current="chat" onTab={vi.fn()} />);
     expect(
-      tree!.root.findAllByProps({ accessibilityLabel: FRAPP_UI_COPY.create }),
+      tree!.root.findAllByProps({ accessibilityLabel: PHONE_WORDS.plus }),
     ).toEqual([]);
     const onPlus = vi.fn();
     await act(async () => tree!.unmount());
@@ -317,29 +412,67 @@ describe("the tab bar", () => {
         onPlus={onPlus}
       />,
     );
-    act(() => pressable(FRAPP_UI_COPY.create).props.onPress());
+    act(() => pressable(PHONE_WORDS.plus).props.onPress());
     expect(onPlus).toHaveBeenCalledTimes(1);
   });
 });
 
 describe("closing a form with changes not saved", () => {
-  it("asks in the shared words, and a tap outside keeps editing", async () => {
-    const onKeep = vi.fn();
-    const onDiscard = vi.fn();
-    await draw(<DiscardChanges open onKeep={onKeep} onDiscard={onDiscard} />);
-    const copy = FRAPP_UI_COPY.discardChanges;
-    expect(texts()).toEqual(
-      expect.arrayContaining([copy.title, copy.keep, copy.discard]),
+  function Form({
+    changed,
+    onLeave,
+  }: {
+    changed: boolean;
+    onLeave: () => void;
+  }) {
+    const guard = useUnsavedGuard({
+      changed,
+      line: "You changed your major and have not saved it.",
+    });
+    return (
+      <>
+        <Button label="Cancel" onPress={() => guard.attempt(onLeave)} />
+        {guard.dialog}
+      </>
     );
-    act(() => pressable(FRAPP_UI_COPY.close).props.onPress());
-    expect(onKeep).toHaveBeenCalledTimes(1);
-    act(() => pressable(copy.discard).props.onPress());
-    expect(onDiscard).toHaveBeenCalledTimes(1);
+  }
+  const copy = UNSAVED_CHANGES_WORDS;
+
+  it("with nothing changed, Cancel just leaves", async () => {
+    const onLeave = vi.fn();
+    await draw(<Form changed={false} onLeave={onLeave} />);
+    act(() => pressable("Cancel").props.onPress());
+    expect(onLeave).toHaveBeenCalledTimes(1);
+    expect(texts()).not.toContain(copy.title);
+  });
+
+  it("with a change it asks in the shared words, and a tap outside keeps editing", async () => {
+    const onLeave = vi.fn();
+    await draw(<Form changed onLeave={onLeave} />);
+    act(() => pressable("Cancel").props.onPress());
+    expect(onLeave).not.toHaveBeenCalled();
+    expect(texts()).toEqual(
+      expect.arrayContaining([
+        copy.title,
+        "You changed your major and have not saved it.",
+        copy.keep,
+        copy.discard,
+      ]),
+    );
     // Discard is the destructive answer: outlined like Keep editing, its
     // words in the destructive tone (R9bPhones).
     const ink = (label: string) =>
       flat(pressable(label).findByType(Text).props.style).color;
     expect(ink(copy.discard)).toBe(color.bad);
     expect(ink(copy.keep)).toBe(color.text);
+
+    act(() => pressable(CONTROL_WORDS.close).props.onPress());
+    expect(onLeave).not.toHaveBeenCalled();
+    expect(texts()).not.toContain(copy.title);
+
+    act(() => pressable("Cancel").props.onPress());
+    act(() => pressable(copy.discard).props.onPress());
+    expect(onLeave).toHaveBeenCalledTimes(1);
+    expect(texts()).not.toContain(copy.title);
   });
 });

@@ -1,0 +1,210 @@
+import type { ReactNode } from "react";
+import { StyleSheet, Text, View } from "react-native";
+import { ERROR_CARD_WORDS } from "@repo/validation";
+import { color, radius, size, space, text } from "../theme";
+import { Button } from "./button";
+import { Symbol } from "./symbol";
+
+/**
+ * The empty line: one muted line where the rows would be, and at most one
+ * quiet action after it. A search that matched nothing, a quiet week, a
+ * list with nothing in it yet. Never a card, never a picture, never a
+ * paragraph (P1.3). Inside a `Group` it reads as the group's only row.
+ */
+export function EmptyLine({
+  line,
+  action,
+}: {
+  /** The screen's line, or `nothingMatchesLine(query)` for a search miss. */
+  line: string;
+  /** The first action, as a `LinkButton`: "Give a task". */
+  action?: ReactNode;
+}) {
+  return (
+    <View style={styles.empty}>
+      <Text style={styles.emptyLine}>{line}</Text>
+      {action}
+    </View>
+  );
+}
+
+/**
+ * The error card: the one place a card survives (rulebook § 5). It says in
+ * plain words what happened and what to do, with one quiet button to try
+ * again; never a status code or a server's message (P2.3). A part of a page
+ * that failed to load draws this where it would have been, so it never
+ * reads as empty or zero (P5.9).
+ */
+export function ErrorCard({
+  title = ERROR_CARD_WORDS.title,
+  body = ERROR_CARD_WORDS.body,
+  onRetry,
+  retryLabel = ERROR_CARD_WORDS.retry,
+  retrying = false,
+}: {
+  title?: string;
+  body?: string | null;
+  onRetry?: () => void;
+  retryLabel?: string;
+  /** The retry is in flight: the button dims in place. */
+  retrying?: boolean;
+}) {
+  return (
+    <View style={styles.error} accessibilityRole="alert">
+      <Symbol name="problem" tint={color.bad} />
+      <View style={styles.errorWords}>
+        <Text style={styles.errorTitle}>{title}</Text>
+        {body ? <Text style={styles.errorBody}>{body}</Text> : null}
+      </View>
+      {onRetry ? (
+        <Button
+          size="small"
+          label={retryLabel}
+          pending={retrying}
+          onPress={onRetry}
+        />
+      ) : null}
+    </View>
+  );
+}
+
+type SkeletonWidth = "short" | "medium" | "long" | "full";
+
+/** One bar where a line of text will be. */
+export function SkeletonLine({
+  width = "medium",
+  size: line = "title",
+}: {
+  width?: SkeletonWidth;
+  /** Which line it stands for: a row's title or its meta line. */
+  size?: "title" | "meta";
+}) {
+  return (
+    <View
+      style={[
+        styles.bar,
+        line === "meta" && styles.barMeta,
+        { width: WIDTH[width] },
+      ]}
+    />
+  );
+}
+
+/** A row that is loading: its lead's shape, its title and its meta line. */
+export function SkeletonRow({
+  lead = "person",
+  size: step = "large",
+  width = "medium",
+}: {
+  lead?: "person" | "thing" | "none";
+  /** The size of the `Row` it becomes. */
+  size?: "large" | "base" | "compact";
+  width?: SkeletonWidth;
+}) {
+  return (
+    <View
+      style={[
+        styles.row,
+        step === "base" && styles.rowBase,
+        step === "compact" && styles.rowCompact,
+      ]}
+    >
+      {lead === "none" ? null : (
+        <View style={[styles.lead, lead === "thing" && styles.leadThing]} />
+      )}
+      <View style={styles.rowWords}>
+        <SkeletonLine width={width} />
+        {step === "large" ? <SkeletonLine width="short" size="meta" /> : null}
+      </View>
+    </View>
+  );
+}
+
+/**
+ * Loading, in the shape of what loads (P4.3): the same group, the same row
+ * heights, a bar where each line of text will be. Still, not shimmering: the
+ * new look has four motion classes and none of them is a loop. It tells a
+ * screen reader once that it is loading, and the bars themselves stay
+ * silent.
+ */
+export function Skeleton({
+  label,
+  children,
+}: {
+  /** What is loading: "Loading the directory". */
+  label: string;
+  children: ReactNode;
+}) {
+  return (
+    <View
+      accessible
+      accessibilityRole="progressbar"
+      accessibilityLabel={label}
+      accessibilityState={{ busy: true }}
+    >
+      <View
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+      >
+        {children}
+      </View>
+    </View>
+  );
+}
+
+const WIDTH = {
+  short: "25%",
+  medium: "40%",
+  long: "60%",
+  full: "100%",
+} as const;
+
+const styles = StyleSheet.create({
+  empty: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    columnGap: space[2],
+    paddingHorizontal: space[3.5],
+    paddingVertical: space[3.5],
+  },
+  emptyLine: { ...text("label"), color: color.textMuted },
+  error: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space[3],
+    marginHorizontal: size.screenInset,
+    paddingHorizontal: space[3.5],
+    paddingVertical: space[3],
+    borderRadius: radius.group,
+    borderWidth: 1,
+    borderColor: color.line,
+    backgroundColor: color.raised,
+  },
+  errorWords: { flex: 1 },
+  errorTitle: { ...text("body", "medium"), color: color.text },
+  errorBody: { ...text("meta"), color: color.textMuted },
+  bar: {
+    height: space[2.5],
+    borderRadius: radius.bar,
+    backgroundColor: color.fillActive,
+  },
+  barMeta: { height: space[2] },
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space[3],
+    minHeight: size.rowLarge,
+    paddingHorizontal: space[3.5],
+  },
+  rowBase: { minHeight: size.row },
+  rowCompact: { minHeight: size.rowCompact },
+  lead: {
+    width: size.faceMedium,
+    height: size.faceMedium,
+    borderRadius: radius.full,
+    backgroundColor: color.fillActive,
+  },
+  leadThing: { borderRadius: radius.tile },
+  rowWords: { flex: 1, gap: space[2] },
+});

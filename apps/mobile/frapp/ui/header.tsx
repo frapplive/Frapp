@@ -1,9 +1,15 @@
 import type { ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
-import { FRAPP_UI_COPY } from "@repo/validation";
+import {
+  backLabel,
+  closeLabel,
+  CONTROL_WORDS,
+  moreLabel,
+} from "@repo/validation";
 import { color, size, space, text } from "../theme";
 import { IconButton } from "./button";
+import { type MenuEntry, MoreMenu } from "./menu";
 
 type HeaderProps = {
   /**
@@ -11,6 +17,11 @@ type HeaderProps = {
    * title is the first thing in its content, under the header's buttons.
    */
   title?: string;
+  /**
+   * What the page is, when it draws no title, so its buttons still have a
+   * name: "this event" reads "More for this event".
+   */
+  thing?: string;
   /**
    * What sits before the title. `none` on a tab's own screen, which has
    * nothing under it; `back` on a pushed screen; `close` on a form.
@@ -20,10 +31,18 @@ type HeaderProps = {
   backTo?: string;
   /** What the lead does. Back by default, so the arrow and the swipe agree. */
   onLead?: () => void;
-  /** The trailing buttons: glass icon buttons, or one small labelled button. */
-  actions?: ReactNode;
   /** The page's views: one `ViewSwitch`, on its own line under the title. */
   views?: ReactNode;
+  /**
+   * The trailing controls, always in this order, the same as web's page
+   * header: search, filter, More, then the one action.
+   */
+  search?: ReactNode;
+  filter?: ReactNode;
+  /** The page's menu: the same entries a long press on the thing opens. */
+  more?: readonly MenuEntry[];
+  /** The one worded action: a small main button ("Save", "Done"). */
+  action?: ReactNode;
 };
 
 /**
@@ -33,23 +52,32 @@ type HeaderProps = {
  *
  * The title is the light display face, large on a tab's own screen and a
  * step down beside a back arrow or a close, as the boards draw them
- * (R10Phones, R9bPhones).
+ * (R10Phones, R9bPhones). Its slots are web's page header's, in web's
+ * order, so a page reads the same on both apps (P6).
  */
 export function Header({
   title,
+  thing,
   lead = "none",
   backTo,
   onLead,
-  actions,
   views,
+  search,
+  filter,
+  more,
+  action,
 }: HeaderProps) {
   const router = useRouter();
+  const name = title ?? thing;
   const leadLabel =
     lead === "close"
-      ? FRAPP_UI_COPY.close
+      ? name
+        ? closeLabel(name)
+        : CONTROL_WORDS.close
       : backTo
-        ? FRAPP_UI_COPY.backTo(backTo)
-        : FRAPP_UI_COPY.back;
+        ? backLabel(backTo)
+        : CONTROL_WORDS.back;
+  const trails = search || filter || (more && more.length > 0) || action;
   return (
     <View>
       <View style={[styles.row, lead !== "none" && styles.rowLed]}>
@@ -76,7 +104,20 @@ export function Header({
         ) : (
           <View style={styles.fill} />
         )}
-        {actions ? <View style={styles.actions}>{actions}</View> : null}
+        {trails ? (
+          <View style={styles.actions}>
+            {search}
+            {filter}
+            {more ? (
+              <MoreMenu
+                surface="glass"
+                label={name ? moreLabel(name) : CONTROL_WORDS.more}
+                entries={more}
+              />
+            ) : null}
+            {action}
+          </View>
+        ) : null}
       </View>
       {views ? <View style={styles.views}>{views}</View> : null}
     </View>
@@ -98,9 +139,5 @@ const styles = StyleSheet.create({
   titleLed: { ...text("display") },
   titleForm: { ...text("displaySmall") },
   actions: { flexDirection: "row", alignItems: "center", gap: space[2] },
-  views: {
-    flexDirection: "row",
-    paddingHorizontal: size.screenInset,
-    paddingTop: space[3],
-  },
+  views: { paddingHorizontal: size.screenInset, paddingTop: space[3] },
 });

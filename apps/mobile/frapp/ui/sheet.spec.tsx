@@ -9,7 +9,7 @@ vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
 
-import { FRAPP_UI_COPY } from "@repo/validation";
+import { CONTROL_WORDS } from "@repo/validation";
 import { FrappUi } from "@/frapp/ui/provider";
 import { QuickActions, Sheet } from "@/frapp/ui/sheet";
 
@@ -122,7 +122,7 @@ describe("Sheet", () => {
 
   it("closes by a tap outside it", async () => {
     const onClose = await draw(true);
-    act(() => labelled(FRAPP_UI_COPY.close)[0]!.props.onPress());
+    act(() => labelled(CONTROL_WORDS.close)[0]!.props.onPress());
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 

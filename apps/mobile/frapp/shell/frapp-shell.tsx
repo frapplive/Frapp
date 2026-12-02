@@ -3,6 +3,7 @@ import { StyleSheet, View } from "react-native";
 import { type Href, usePathname, useRouter } from "expo-router";
 import { color } from "../theme";
 import { GlassTabBar, type Tab } from "../ui/glass-tab-bar";
+import { Toaster } from "../ui/toast";
 
 type ShellTab = Tab & {
   href: Href;
@@ -44,7 +45,8 @@ const TABS: readonly ShellTab[] = [
 /**
  * The new Frapp's phone shell: the ground under every new screen, and the
  * floating glass tab bar on a tab's own screen. A pushed screen has no tab
- * bar; its foot is its own action bar's.
+ * bar; its foot is its own action bar's. It also mounts the one toast, over
+ * every screen.
  *
  * The bar is the gallery's `GlassTabBar` without its plus: what the plus
  * opens is the shell brief's (#6447), and a control that does nothing is
@@ -72,6 +74,7 @@ export function FrappShell({ children }: { children: ReactNode }) {
           }}
         />
       ) : null}
+      <Toaster />
     </View>
   );
 }

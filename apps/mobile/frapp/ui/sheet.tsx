@@ -13,11 +13,14 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { FRAPP_UI_COPY } from "@repo/validation";
+import { CONTROL_WORDS } from "@repo/validation";
+import { KeyboardAvoidingArea } from "@/lib/keyboard";
 import { color, motion, radius, size, space, text } from "../theme";
 import { Layer } from "./layer";
 import { useUi } from "./provider";
+import { LinkButton } from "./section-header";
 import { Symbol, type SymbolName } from "./symbol";
+import { PHONE_WORDS } from "./words";
 
 /** How far down a drag must go, or how fast, before letting go closes the sheet. */
 const CLOSE_DISTANCE = size.floatingBar;
@@ -26,8 +29,14 @@ const CLOSE_VELOCITY = 900;
 type SheetProps = {
   open: boolean;
   onClose: () => void;
-  /** What the sheet is, for a screen reader: "New", "Status". */
-  label: string;
+  /**
+   * What is being picked, drawn at the head with Done beside it: "Sort by",
+   * "Status" (R8Phones, R9bPhones). A sheet headed by its own thing (the
+   * plus, a file's menu) passes none.
+   */
+  title?: string;
+  /** What the sheet is, for a screen reader, when it has no title: "New". */
+  label?: string;
   children: ReactNode;
 };
 
@@ -38,10 +47,10 @@ type SheetProps = {
  * (rulebook § 8).
  *
  * It closes by a tap outside, a drag down on the handle, Android's back
- * button, or a screen reader's escape gesture. It carries no Cancel
- * (rulebook § 4).
+ * button, a screen reader's escape gesture, or Done when it has a title. It
+ * carries no Cancel and no Save: picking is the commit (rulebook § 4).
  */
-export function Sheet({ open, onClose, label, children }: SheetProps) {
+export function Sheet({ open, onClose, title, label, children }: SheetProps) {
   const insets = useSafeAreaInsets();
   const { reduceMotion } = useUi();
   const dragged = useSharedValue(0);
@@ -72,36 +81,52 @@ export function Sheet({ open, onClose, label, children }: SheetProps) {
         <Pressable
           style={StyleSheet.absoluteFill}
           accessibilityRole="button"
-          accessibilityLabel={FRAPP_UI_COPY.close}
+          accessibilityLabel={CONTROL_WORDS.close}
           onPress={onClose}
         />
       </Animated.View>
-      <Animated.View
-        style={[
-          styles.sheet,
-          { paddingBottom: Math.max(insets.bottom, space[6]) },
-          follow,
-        ]}
-        // Less motion asked for: the sheet fades in place instead of
-        // travelling. The provider's setting is live; Reanimated's own is
-        // the one the app launched with.
-        entering={(reduceMotion ? FadeIn : SlideInDown)
-          .duration(motion.context.duration)
-          .reduceMotion(ReduceMotion.Never)}
-        exiting={(reduceMotion ? FadeOut : SlideOutDown)
-          .duration(motion.standard.duration)
-          .reduceMotion(ReduceMotion.Never)}
-        accessibilityViewIsModal
-        accessibilityLabel={label}
-        onAccessibilityEscape={onClose}
-      >
-        <GestureDetector gesture={drag}>
-          <View style={styles.handle}>
-            <View style={styles.grab} />
-          </View>
-        </GestureDetector>
-        {children}
-      </Animated.View>
+      {/* The sheet rides above the keyboard, so a search line or a field in
+          it is never typed into blind (P7.2). */}
+      <KeyboardAvoidingArea style={styles.dock} pointerEvents="box-none">
+        <Animated.View
+          style={[
+            styles.sheet,
+            { paddingBottom: Math.max(insets.bottom, space[6]) },
+            follow,
+          ]}
+          // Less motion asked for: the sheet fades in place instead of
+          // travelling. The provider's setting is live; Reanimated's own is
+          // the one the app launched with.
+          entering={(reduceMotion ? FadeIn : SlideInDown)
+            .duration(motion.context.duration)
+            .reduceMotion(ReduceMotion.Never)}
+          exiting={(reduceMotion ? FadeOut : SlideOutDown)
+            .duration(motion.standard.duration)
+            .reduceMotion(ReduceMotion.Never)}
+          accessibilityViewIsModal
+          accessibilityLabel={title ?? label}
+          onAccessibilityEscape={onClose}
+        >
+          <GestureDetector gesture={drag}>
+            <View style={styles.handle}>
+              <View style={styles.grab} />
+            </View>
+          </GestureDetector>
+          {title ? (
+            <View style={styles.head}>
+              <Text
+                style={styles.title}
+                accessibilityRole="header"
+                numberOfLines={1}
+              >
+                {title}
+              </Text>
+              <LinkButton label={PHONE_WORDS.done} onPress={onClose} />
+            </View>
+          ) : null}
+          {children}
+        </Animated.View>
+      </KeyboardAvoidingArea>
     </Layer>
   );
 }
@@ -153,17 +178,32 @@ const styles = StyleSheet.create({
     bottom: 0,
     backgroundColor: color.scrim,
   },
-  sheet: {
+  dock: {
     position: "absolute",
+    top: 0,
     left: 0,
     right: 0,
     bottom: 0,
+    justifyContent: "flex-end",
+  },
+  sheet: {
     borderTopLeftRadius: radius.sheet,
     borderTopRightRadius: radius.sheet,
     borderTopWidth: 1,
     borderColor: color.lineStrong,
     backgroundColor: color.raised,
+    // A long list scrolls inside the sheet; the screen's top stays in view.
+    maxHeight: "85%",
   },
+  head: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space[3],
+    minHeight: size.controlLarge,
+    paddingLeft: size.screenPad,
+    paddingRight: space[6],
+  },
+  title: { flex: 1, ...text("title"), color: color.text },
   handle: {
     alignItems: "center",
     justifyContent: "center",
