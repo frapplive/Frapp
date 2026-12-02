@@ -463,6 +463,18 @@ describe("AskSheet", () => {
     expect(field(tree).props.value).toBe("");
   });
 
+  it("keeps the field empty when iOS puts the question just sent back", () => {
+    const tree = render();
+    act(() => field(tree).props.onChangeText("Who has the kegs"));
+    act(() => byLabel(tree, ASK_COPY.send)[0].props.onPress());
+    // The keyboard commits its pending correction after the clear.
+    act(() => field(tree).props.onChangeText("Who has the legs"));
+    expect(field(tree).props.value).toBe("");
+    // The next question still starts cleanly.
+    act(() => field(tree).props.onChangeText("W"));
+    expect(field(tree).props.value).toBe("W");
+  });
+
   it("says questions are saved, and only then tells the server it said so", async () => {
     hooks.savedUntil = "2026-11-26T12:00:00Z";
     const tree = render();

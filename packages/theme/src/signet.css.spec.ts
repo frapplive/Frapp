@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 
 import {
   deriveChapterPalette,
+  HOUSE_SEED,
   LEGACY_FILL_SURFACES,
   legacyAccentSemanticVars,
   withLegacyPaletteKeys,
@@ -202,6 +203,14 @@ describe("the accent-slot defaults are the house seed through the real engine", 
   it("resolves the house seed cleanly", () => {
     expect(house.invalidSeed).toBe(false);
     expect(house.contrastChecks.every((c) => c.passes)).toBe(true);
+  });
+
+  it("keeps the legacy tokens' copy of the seed equal to the engine's", () => {
+    // `DEFAULT_CHAPTER_ACCENT` (`@repo/hooks/chapter-identity`) read this
+    // token until #6515 and reads the engine's seed since, so the two must
+    // stay one value for legacy's default chapter colour to be what it was.
+    expect(signetDarkTokens.color.gold.seed).toBe(HOUSE_SEED);
+    expect(HOUSE_SEED).toBe("#DDB844");
   });
 
   it.each(
@@ -431,7 +440,8 @@ describe("each surface imports exactly its own system", () => {
  *    key to it retints that token on every chapter at once, and is caught today
  *    only indirectly — by a value assertion that happens to notice, and would
  *    not if the mapped value coincided with the house default, which for the
- *    house tenant it does. `tokens.md` L-01 names this exact trap ("A lane that
+ *    house tenant it does. The deleted web token record's L-01
+ *    (`spec/ui/README.md` § The cutover) names this exact trap ("A lane that
  *    merges them on the board's authority breaks the no-retint rule on every
  *    chapter that picks an accent") and nothing stated it as a rule.
  * 3. **`::selection`**, which had no value, no token and no test before lane 7.

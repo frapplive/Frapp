@@ -28,8 +28,9 @@ import { roleColor, type RoleColorHex } from "@repo/validation";
  * gold and red on purpose, so no tile can read as the accent or as a
  * mention. `LeadTile` paints a hue the way the Notifications tile and an
  * initials avatar do (`memberAvatarTint`: the hue at 14% over the card under
- * the glyph at full strength), and `member-avatar-color.spec.ts` holds that
- * pair at AA for every hue in the palette.
+ * the glyph at full strength), and `@repo/theme`'s
+ * `member-avatar-tint.spec.ts` holds that pair at AA for every hue in the
+ * palette.
  *
  * Settings is slate. Chapter settings shared it, the same kind of place,
  * until it left You for Chat home's chapter menu (2026-11-19).

@@ -3,7 +3,8 @@
 The values the new UI tree draws with: every colour, size, radius, type role, shadow and motion class, on web and the phone, and on the desktop frame once the shell brief (#6447) moves it off the legacy theme.
 The code holds the values; this page holds what they are for, the rules for using them, and where the reference boards were rounded to get them.
 Written in Stage 1 of the UI cutover ([#6444](https://github.com/frapplive/Frapp/issues/6444), epic [#6440](https://github.com/frapplive/Frapp/issues/6440)).
-The legacy UI's tokens are in [`foundations.md`](foundations.md) and bind legacy code only, until the cutover deletes it.
+The components built from these tokens are in [`frapp-ui.md`](frapp-ui.md).
+The legacy UI's tokens are in [`foundations.md`](foundations.md) and bind legacy code only, until the cutover's sweep deletes both ([#6461](https://github.com/frapplive/Frapp/issues/6461)).
 
 ## Where they live
 
@@ -33,10 +34,10 @@ Neither app has a token file of its own: Stage 0 gave each app one (`apps/web/fr
 - **Text** has four levels: `text`, `text-muted` (meta lines, section titles), `text-faint` (counts, timestamps, placeholders), `text-off` (cannot be used).
 - **Status** is `ok`, `warn`, `bad`, drawn as a symbol's colour, each with a wash and an edge for the rare boxed state.
 - **The chapter's colour** (`accent-*`) marks only what is selected, on or a link, plus the chapter's mark. Its seven roles come from the accent engine ([`accent-engine.md`](accent-engine.md)) at runtime; the defaults are the house gold run through the same engine. Web's shell sets a chapter's palette on its own element, and each class reads it there (the theme's accent block is `@theme inline` for that reason). The phone's new tree draws the default until its provider reads the palette (#6446, which also adds the engine package to the phone's dependencies).
-- **The main button** is white (`main-button`). **House gold** only where Frapp speaks as itself.
+- **The main button** is white (`main-button`). The states no board draws are tokens too: a filled button under the pointer, held down, and held back (`main-button-off`, a solid grey and not an opacity, so a button that stays focusable keeps a whole focus ring). **House gold** only where Frapp speaks as itself.
 - **Event types** take one of eight fixed colours (`event-*`). The keys are stored with the type once the backend lands (#6449): add a key, never rename one.
 - **Glass** (`chrome-glass*`) is for chrome only: the sidebar, bars, headers, the tab bar. Only the Glass primitive draws it. **The wash** is the field of colour at the top of the window; only the Wash primitive draws it.
-- **Space** is a closed scale on a 2px grid, keyed like Tailwind's (four px to the step). **Sizes** have jobs: the window's inset and gaps, row and control heights, icons, faces.
+- **Space** is a closed scale on a 2px grid, keyed like Tailwind's (four px to the step). **Sizes** have jobs: the window's inset and gaps, row and control heights, icons, faces, and the width or height one component needs (a menu, a dialog), added with that component (web's in #6445, the phone's in #6446). `tokens.ts` is the list.
 - **Radius**: panes 20, groups 14, controls 12. States are squared and controls are round: a chip is 8, a button is a pill.
 - **Type** is eleven roles in Figtree. A role sets size, line height, tracking and a default weight; a component changes only the weight, and only where one line has two states (an unread row is bold). Display titles are light (300).
 - **Shadows**: a pane casts none. It floats by the gap around it, its line and its luminance. Only a layer above the page casts one (`bar`, `float`, `dialog`), as the boards draw it.
@@ -89,5 +90,4 @@ Each was lifted onto a scale; anything within a pixel or two of a step took the 
 - **The onboarding house's art** (the rooms, windows, lamplight, the warm glows): about 200 one-off colours and gradients that belong to one illustration. Stage 4 builds it as art, with its own palette beside it.
 - **Pictures standing in for content** on the boards (photo and document placeholders, the page inside the file viewer): they are content, not chrome.
 - **The phone's bezel and the board frames** (`.fone`, `.bo`, `.bf`): the drawing's own furniture.
-- **Component-only sizes** (a menu's width, a dialog's width, the month grid's cell): added with the component that needs them, in #6445 and #6446.
 - **Border widths** stay Tailwind's and React Native's own (1, 2, 3): they have never been how a look drifts.

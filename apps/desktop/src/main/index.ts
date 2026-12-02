@@ -19,6 +19,7 @@ import { appViewBounds, titleStripHtml, titleStripWindowOptions } from "../share
 import { variantNamed } from "../shared/variant";
 import { MIN_SIZE } from "../shared/window-state";
 import { installContextMenu } from "./context-menu";
+import { installLinuxEntry } from "./linux-entry";
 import { installAppMenu, launchedHidden } from "./menu";
 import { createTray } from "./tray";
 import { startUpdater } from "./updater";
@@ -337,9 +338,11 @@ function showUnreadMark(): void {
 /**
  * Claim the sign-in link scheme for this app. A packaged app registers itself; an
  * unpackaged `npm start` has to name its entry script, or the link would
- * start a bare Electron.
+ * start a bare Electron. The Linux AppImage has no installer to register it
+ * with, so it writes its own menu entry, which claims the scheme (#6550).
  */
 function registerAuthLinkScheme(): void {
+  if (installLinuxEntry(variant)) return;
   const entry = process.argv[1];
   if (process.defaultApp && entry) {
     app.setAsDefaultProtocolClient(variant.authScheme, process.execPath, [path.resolve(entry)]);

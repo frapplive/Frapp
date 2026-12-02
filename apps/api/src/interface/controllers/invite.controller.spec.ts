@@ -5,6 +5,7 @@ import { GUARDS_METADATA, ROUTE_ARGS_METADATA } from '@nestjs/common/constants';
 import { ChapterGuard } from '../guards/chapter.guard';
 import { createUnguardedTestingModule } from '#test/helpers/guard-stubs.factory';
 import { InviteController } from './invite.controller';
+import { PERMISSIONS_KEY } from '../decorators/permissions.decorator';
 import { InviteService } from '../../application/services/invite.service';
 import { AuthService } from '../../application/services/auth.service';
 import {
@@ -25,6 +26,7 @@ describe('InviteController', () => {
       createWithEmails: jest.fn(),
       redeem: jest.fn(),
       findByChapter: jest.fn(),
+      findInvited: jest.fn(),
       findPendingForVerifiedEmail: jest.fn(),
       revoke: jest.fn(),
       findInvitableRoleIds: jest.fn(),
@@ -268,6 +270,33 @@ describe('InviteController', () => {
         'user-1',
       );
       expect(result).toEqual(expectedResult);
+    });
+  });
+
+  describe('invited (#6449)', () => {
+    it("answers Directory's Invited list for the caller", async () => {
+      const list = { waiting: [], recent: [] };
+      jest.spyOn(inviteService, 'findInvited').mockResolvedValue(list);
+
+      const result = await controller.invited('chapter-1', 'user-1');
+
+      // The caller decides which invites they see (#4546).
+      expect(inviteService.findInvited).toHaveBeenCalledWith(
+        'chapter-1',
+        'user-1',
+      );
+      expect(result).toBe(list);
+    });
+
+    it('needs members:invite, as the invites list does', () => {
+      expect(
+        Reflect.getMetadata(
+          PERMISSIONS_KEY,
+          InviteController.prototype.invited,
+        ),
+      ).toEqual(
+        Reflect.getMetadata(PERMISSIONS_KEY, InviteController.prototype.list),
+      );
     });
   });
 

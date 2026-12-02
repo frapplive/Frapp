@@ -16,7 +16,10 @@ import {
   isAnnouncementChannel,
   isDirectChannel,
 } from '@repo/validation';
-import type { ChatNotificationLevel } from '#domain/entities/chat-notification-preference.entity';
+import type {
+  ChatNotificationLevel,
+  ChatStoredLevel,
+} from '#domain/entities/chat-notification-preference.entity';
 import type { ChatNotificationPreferenceRow } from '#domain/repositories/chat-notification-preference.repository.interface';
 
 /**
@@ -44,7 +47,7 @@ export interface PushDecisionInput {
   recipientIsPresent: boolean;
   /** `true` if the message mentions the recipient — drives the `mentions` level. */
   hasMention: boolean;
-  /** Pref rows for the (user, chapter). Empty means "no preference set". */
+  /** Pref rows for the (user, chapter). Empty means "no preference set": Every message. */
   preferences: ChatNotificationPreferenceRow[];
   /**
    * Set when the row is a reply inside a message thread (#3785): the
@@ -80,17 +83,25 @@ export type ChatLevelSource =
  * `system_audit` opt-in keeps reaching system messages posted into DMs (the
  * invite-accept notice, a DM poll's expiry), as it did before.
  *
- * **The chapter-wide row** (#3840) speaks only for ordinary channels: it never
- * reaches a DM, a group DM or the announcements channel, which already notify
- * every message (the announcements channel at URGENT).
+ * **The chapter-wide level** (#3840) speaks only for ordinary channels: it
+ * never reaches a DM, a group DM or the announcements channel, which already
+ * notify every message (the announcements channel at URGENT).
  *
+ * - No chapter row, or a row of `all`, is "Every message" (#6372; the
+ *   default for every member since 2026-12-02, Paul's pick on 11-30). It
+ *   raises every ordinary channel on `mentions` to `all`, an officer's
+ *   `mentions` default included, as a member's own choice outranks an
+ *   officer's (#2771). A channel whose default is `off` stays off: an
+ *   officer's mute (or `#chapter-audit`'s built-in one) and the kinds that are
+ *   off by design (`system_audit`, `imported`, `ask_answer`), which are not
+ *   chat a member reads. Before 2026-12-02 an explicit Every message raised
+ *   an officer's `off` too; with it now everyone's default, that would page a
+ *   whole chapter from every channel an officer muted.
+ * - `default` ("Each channel's default") leaves each channel at its own
+ *   default.
  * - `mentions` ("Mentions and DMs only") only ever lowers: it never raises a
  *   channel whose default is already quieter (an officer's `off`, the
  *   `system_audit` kind's `off`).
- * - `all` ("Every message", #6372) raises every ordinary channel to `all`,
- *   above an officer's default, as a member's own choice outranks an
- *   officer's (#2771). The kinds that are off by design (`system_audit`,
- *   `imported`, `ask_answer`) stay off: they are not chat a member reads.
  */
 export function resolveLevel(
   channel: PushRuleChannel,
@@ -109,10 +120,13 @@ export function resolveLevelWithSource(
   const channelPref = preferences.find(
     (p) => p.scope === 'channel' && p.scope_id === channel.id,
   );
-  if (channelPref) return { level: channelPref.level, source: 'channel' };
-  const kindPref = preferences.find(
+  if (channelPref) {
+    return { level: asPushLevel(channelPref.level), source: 'channel' };
+  }
+  const kindRow = preferences.find(
     (p) => p.scope === 'kind' && p.scope_kind === messageKind,
   );
+  const kindPref = kindRow && { level: asPushLevel(kindRow.level) };
   const fallback = defaultLevelFor(channel, messageKind);
   if (isDirectChannel(channel)) {
     return kindPref && LOUDNESS[kindPref.level] > LOUDNESS[fallback]
@@ -120,21 +134,31 @@ export function resolveLevelWithSource(
       : { level: fallback, source: 'default' };
   }
   if (kindPref) return { level: kindPref.level, source: 'kind' };
-  const chapterPref = preferences.find((p) => p.scope === 'chapter');
-  if (chapterPref && !isAnnouncementChannel(channel)) {
+  // No chapter row is Every message (2026-12-02).
+  const chapterLevel =
+    preferences.find((p) => p.scope === 'chapter')?.level ?? 'all';
+  if (chapterLevel !== 'default' && !isAnnouncementChannel(channel)) {
     const applies =
-      chapterPref.level === 'all'
-        ? !OFF_BY_DESIGN_KINDS.has(messageKind)
-        : LOUDNESS[chapterPref.level] < LOUDNESS[fallback];
-    if (applies) return { level: chapterPref.level, source: 'chapter' };
+      chapterLevel === 'all'
+        ? fallback !== 'off'
+        : LOUDNESS[chapterLevel] < LOUDNESS[fallback];
+    if (applies) return { level: chapterLevel, source: 'chapter' };
   }
   return { level: fallback, source: 'default' };
 }
 
 /**
- * The kinds that are `off` whatever the channel says, so "Every message"
- * (#6372) leaves them off too. `defaultLevelFor` says why each is off; a
- * member's own kind row still opts in to `system_audit`.
+ * A channel or kind row's level. The table's CHECK allows `default` only on a
+ * chapter row, so this never meets one; were it to, `mentions` is the
+ * built-in default for an ordinary channel, the safe reading.
+ */
+function asPushLevel(level: ChatStoredLevel): ChatNotificationLevel {
+  return level === 'default' ? 'mentions' : level;
+}
+
+/**
+ * The kinds that are `off` whatever the channel says. `defaultLevelFor` says
+ * why each is off; a member's own kind row still opts in to `system_audit`.
  */
 const OFF_BY_DESIGN_KINDS: ReadonlySet<string> = new Set([
   'system_audit',

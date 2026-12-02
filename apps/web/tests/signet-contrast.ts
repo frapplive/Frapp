@@ -228,8 +228,8 @@ export const AA_NON_TEXT = 3;
  * three steps stayed warm, so the ladder is no longer one hue family and a
  * pure-luminance model understates the difference. (That value was adopted as
  * "the mark's field", was not it while the raster measured `#151515`, and is
- * it again since #2153 re-exported the mark. See
- * `spec/ui/web-dashboard/tokens.md` L-08. The hue argument here holds either
+ * it again since #2153 re-exported the mark, whose issue has the record.
+ * The hue argument here holds either
  * way: achromatic beside warm is the point, not which achromatic.)
  *
  * (neutral ladder, 2026-11-05) The ladder is now pure neutral and darker

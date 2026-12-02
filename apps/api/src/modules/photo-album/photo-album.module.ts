@@ -10,10 +10,13 @@ import { RbacModule } from '../rbac/rbac.module';
 // ChatBlockModule → ChatBlockService: an album hides photos by someone the
 // reader blocked, as chat does.
 import { ChatBlockModule } from '../chat-block/chat-block.module';
+// ChannelAccessModule → ChannelAccessService: an album a channel keeps shows
+// only to the channel's readers (#6438, #6439 A), by chat's own predicate.
+import { ChannelAccessModule } from '../channel-access/channel-access.module';
 
 /** Photos (#6263): `/v1/albums` and one album's routes. */
 @Module({
-  imports: [RbacModule, ChatBlockModule],
+  imports: [RbacModule, ChatBlockModule, ChannelAccessModule],
   controllers: [PhotoAlbumController],
   providers: [
     PhotoAlbumService,

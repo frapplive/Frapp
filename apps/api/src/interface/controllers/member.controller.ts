@@ -5,9 +5,11 @@ import {
   Controller,
   Delete,
   Get,
+  HttpCode,
   Param,
   ParseUUIDPipe,
   Patch,
+  Post,
   Query,
   UseGuards,
 } from '@nestjs/common';
@@ -27,6 +29,7 @@ import { ChapterGuard } from '../guards/chapter.guard';
 import { PermissionsGuard } from '../guards/permissions.guard';
 import { RequirePermissions } from '../decorators/permissions.decorator';
 import { FreeTier } from '../decorators/subscription.decorator';
+import { ThrottleExpensiveWrite } from '../decorators/throttle-profiles.decorator';
 import {
   CurrentChapterId,
   CurrentMember,
@@ -35,6 +38,8 @@ import {
 import {
   CorrectMemberProfileDto,
   DismissOpsNudgeDto,
+  GiveRoleDto,
+  GiveRoleResponseDto,
   UpdateMemberRolesDto,
   UpdateOnboardingDto,
 } from '../dtos/member.dto';
@@ -210,6 +215,34 @@ export class MemberController {
     @Param('id', ParseUUIDPipe) id: string,
   ) {
     return this.memberService.findProfileById(id, chapterId, viewerUserId);
+  }
+
+  @Post('give-role')
+  // 200, not Nest's default 201: nothing is created, and a request that gives
+  // the role to nobody still answers with what happened to each member.
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Give one role to several members',
+    description:
+      'Adds the role to each member named, one save per member under the rules of `PATCH /v1/members/:id/roles`: the role and the member within the caller’s reach, one base role at a time (giving a base role takes the one they held), never a wildcard role. A member who can’t be given it is reported as `refused` with the reason, and the rest are still saved. A role that isn’t the chapter’s is a 400. 5 requests a minute.',
+  })
+  @ApiOkResponse({ type: GiveRoleResponseDto })
+  @RequirePermissions(SystemPermissions.ROLES_MANAGE)
+  // One request saves up to GIVE_ROLE_MEMBERS_MAX members.
+  @ThrottleExpensiveWrite()
+  async giveRole(
+    @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') userId: string,
+    @Body() dto: GiveRoleDto,
+  ): Promise<GiveRoleResponseDto> {
+    return {
+      results: await this.memberService.giveRole(
+        dto.role_id,
+        dto.member_ids,
+        chapterId,
+        userId,
+      ),
+    };
   }
 
   @Patch(':id/roles')

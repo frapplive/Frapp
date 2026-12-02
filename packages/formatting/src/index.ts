@@ -23,7 +23,14 @@ export {
   parseBareDateLocalNoon,
   parseInstantOrBareLocalNoon,
 } from "./bare-date";
-export { dayDelta, monthGrid, startOfMonth } from "./calendar-days";
+export {
+  addIsoDays,
+  addIsoMonths,
+  clampIsoDay,
+  dayDelta,
+  monthGrid,
+  startOfMonth,
+} from "./calendar-days";
 export { formatMinutesExact, formatMinutesRounded } from "./minutes";
 export { recapFigures, type RecapFigure } from "./recap-figures";
 export { formatBytes } from "./bytes";
@@ -75,6 +82,7 @@ export {
   parseDateEntryWithTime,
   parseTimeEntry,
   addMinutesToTime,
+  TIME_OF_DAY,
   timeSpanMinutes,
 } from "./date-entry";
 export { nextUpLine } from "./next-up";

@@ -155,7 +155,7 @@ import {
   NotificationLevelControl,
   NotificationLevelMenu,
   selectChannelNotificationLevel,
-  selectFromChapterLevel,
+  selectLevelSource,
   useNotificationLevelMenu,
 } from "@/components/chat/notification-level-control";
 import { ThreadHistoryEdge } from "@/components/chat/thread-history-edge";
@@ -2082,10 +2082,7 @@ function ChannelThreadScreen() {
   // overlay's `right`.
   const muteMenu = useNotificationLevelMenu({
     level: notificationLevel,
-    fromChapterLevel: selectFromChapterLevel(
-      notificationPrefsQuery.data,
-      channelId,
-    ),
+    levelSource: selectLevelSource(notificationPrefsQuery.data, channelId),
     disabled: !channelId,
     writeBlockedReason,
     hasActions: true,

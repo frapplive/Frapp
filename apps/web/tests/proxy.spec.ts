@@ -195,4 +195,18 @@ describe("apps/web/proxy.ts", () => {
     // Only /join: every other gated page still bounces to sign-in.
     expect(visit("https://app.frapp.live/chat?token=abc")).toBe(false);
   });
+
+  test("every real URL the new Frapp serves is behind the sign-in gate", async () => {
+    // `/x/...` is gated as a prefix, but a rewrite serves the new app at its
+    // real URL, and the proxy sees that URL. `/messages` was gated because
+    // today's app has the page; a page only the new app has (`/gallery`) is
+    // gated only by being listed. Without this, a signed-out browser that
+    // still holds the preview cookie is served the new page's shell.
+    const { PROTECTED_ROUTE_PREFIXES } = await import("../proxy");
+    const { NEW_FRAPP_ROUTES } = await import("../frapp/preview.js");
+    expect(NEW_FRAPP_ROUTES.length).toBeGreaterThan(0);
+    for (const route of NEW_FRAPP_ROUTES) {
+      expect(PROTECTED_ROUTE_PREFIXES, route).toContain(route);
+    }
+  });
 });

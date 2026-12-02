@@ -288,7 +288,7 @@ describe("Channel settings on the phone (#6031)", () => {
     expect(screenText(tree)).toContain(copy.photoAlbumFailed);
   });
 
-  it("offers no photo album for a channel the whole chapter can't see", () => {
+  it("offers no photo album for a channel that can't keep one", () => {
     h.album = { ...h.album, shown: false, open: false };
     const text = screenText(render());
     expect(text).not.toContain(copy.keepPhotoAlbum);

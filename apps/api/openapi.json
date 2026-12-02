@@ -2803,6 +2803,54 @@
         ]
       }
     },
+    "/v1/members/give-role": {
+      "post": {
+        "description": "Adds the role to each member named, one save per member under the rules of `PATCH /v1/members/:id/roles`: the role and the member within the caller’s reach, one base role at a time (giving a base role takes the one they held), never a wildcard role. A member who can’t be given it is reported as `refused` with the reason, and the rest are still saved. A role that isn’t the chapter’s is a 400. 5 requests a minute.",
+        "operationId": "MemberController_giveRole_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GiveRoleDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GiveRoleResponseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Give one role to several members",
+        "tags": [
+          "Members"
+        ]
+      }
+    },
     "/v1/members/{id}/roles": {
       "patch": {
         "operationId": "MemberController_updateRoles_v1",
@@ -3505,6 +3553,44 @@
           }
         ],
         "summary": "The roles the caller may invite someone into",
+        "tags": [
+          "Invites"
+        ]
+      }
+    },
+    "/v1/invites/invited": {
+      "get": {
+        "description": "Directory’s Invited list (`spec/behavior/members.md` § Invited list): the invites still joinable, chapter links among them, and who joined or whose invite ran out in the last 14 days, each with who sent it. Only invites granting a role the caller could invite someone into now, as `GET /v1/invites` lists them (#4546).",
+        "operationId": "InviteController_invited_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvitedListDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Who was invited and has not joined, and who joined lately",
         "tags": [
           "Invites"
         ]
@@ -6706,6 +6792,50 @@
           }
         ],
         "summary": "Set the caller's notification level for a channel",
+        "tags": [
+          "Chat"
+        ]
+      },
+      "delete": {
+        "operationId": "ChatController_clearChannelNotificationLevel_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClearedChannelNotificationPreferenceDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Clear the caller's own level for a channel, so it follows their chapter-wide chat level again",
         "tags": [
           "Chat"
         ]
@@ -15815,7 +15945,7 @@
             "bearer": []
           }
         ],
-        "summary": "A channel's \"Keep a photo album\" switch: whether it can be on, whether it is, and its album",
+        "summary": "A channel's \"Keep a photo album\" switch: whether it can be on, whether it is, and its album. 404 for a channel the caller can't read",
         "tags": [
           "Photos"
         ]
@@ -15869,7 +15999,7 @@
             "bearer": []
           }
         ],
-        "summary": "Turn a channel's \"Keep a photo album\" on or off: `channels:manage`. On is refused for a channel the whole chapter can't read",
+        "summary": "Turn a channel's \"Keep a photo album\" on or off: `channels:manage`, and the caller must read the channel (404 otherwise). On is refused for a DM, a group DM or the audit log. The album's readers are exactly the channel's readers",
         "tags": [
           "Photos"
         ]
@@ -20482,7 +20612,8 @@
             "schema": {
               "enum": [
                 "windows",
-                "mac"
+                "mac",
+                "linux"
               ],
               "type": "string"
             }
@@ -21875,6 +22006,58 @@
         ]
       }
     },
+    "/v1/activity/given": {
+      "get": {
+        "description": "What the Calendar’s \"Given by you\" draws (`spec/behavior/activity.md` § Given by you): the tasks the caller gave to others that wait on a sign-off, the ones still open with how many are overdue, the caller’s own postings nobody has claimed, and how many were marked done since `week_start`. A task for everyone is one open row. Everything is empty unless the caller holds `tasks:manage`, and when the chapter has Tasks off.",
+        "operationId": "ActivityController_getGiven_v1",
+        "parameters": [
+          {
+            "name": "week_start",
+            "required": false,
+            "in": "query",
+            "description": "Where the caller’s week begins, in their own time zone (the Study screen’s week: Sunday at midnight). Between eight days ago and a day from now: outside that, the standing answers 400 and `GET /v1/activity` counts the default week. Omitted: last Sunday at midnight UTC.",
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityGivenDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`week_start` is more than eight days back or a day ahead."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get the tasks the caller gave out",
+        "tags": [
+          "Activity"
+        ]
+      }
+    },
     "/v1/activity/standing": {
       "get": {
         "description": "The standing at the top of the Activity page (`spec/behavior/activity.md` § Standing): the caller’s points this semester and their place on the board, the required events they attended, their approved and pending service hours this semester, and their study time this week. Each part is the caller’s own, read through the module that owns it; a module the chapter has off is served null, and a part that fails is served null and named in `unavailable`.",
@@ -21922,6 +22105,47 @@
           }
         ],
         "summary": "Get how the caller is doing this semester",
+        "tags": [
+          "Activity"
+        ]
+      }
+    },
+    "/v1/activity/required-events": {
+      "get": {
+        "description": "The events that hold the caller to them since the semester began (or since they joined, if later), oldest first, each with their own mark (`spec/behavior/activity.md` § Required events). The list behind the standing’s `required_events` count, under the same rule, and what the Calendar’s Required filter shows: the ones still to come carry no mark, the ones that have closed say present, late, excused or absent. Empty when the chapter has Events off.",
+        "operationId": "ActivityController_listRequiredEvents_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RequiredEventDto"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List the caller’s required events this semester",
         "tags": [
           "Activity"
         ]
@@ -30931,6 +31155,80 @@
           "values"
         ]
       },
+      "GiveRoleDto": {
+        "type": "object",
+        "properties": {
+          "role_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The role to give."
+          },
+          "member_ids": {
+            "minItems": 1,
+            "maxItems": 100,
+            "description": "The members to give it to, by member id. Each is saved on its own; a repeated id is saved once.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": [
+          "role_id",
+          "member_ids"
+        ]
+      },
+      "GiveRoleResultDto": {
+        "type": "object",
+        "properties": {
+          "member_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "given",
+              "already_held",
+              "refused",
+              "failed"
+            ],
+            "description": "given: they hold the role now. already_held: they did before, and nothing was written. refused: a single save of this member would have been refused; `message` says why. failed: their save broke on the server and nothing changed for them; asking again is safe."
+          },
+          "code": {
+            "type": "string",
+            "nullable": true,
+            "description": "The refusal’s stable code when it has one, as `PATCH /v1/members/:id/roles` answers it (`role.assign_out_of_reach`, `role.base_conflict` and the like). Null otherwise."
+          },
+          "message": {
+            "type": "string",
+            "nullable": true,
+            "description": "Why this member was refused, or that their save failed. Null for `given` and `already_held`."
+          }
+        },
+        "required": [
+          "member_id",
+          "outcome",
+          "code",
+          "message"
+        ]
+      },
+      "GiveRoleResponseDto": {
+        "type": "object",
+        "properties": {
+          "results": {
+            "description": "One per member asked about, in the order asked.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GiveRoleResultDto"
+            }
+          }
+        },
+        "required": [
+          "results"
+        ]
+      },
       "UpdateMemberRolesDto": {
         "type": "object",
         "properties": {
@@ -31309,6 +31607,117 @@
         },
         "required": [
           "role_ids"
+        ]
+      },
+      "InvitedRowDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The invite’s id: what revoke names."
+          },
+          "token": {
+            "type": "string",
+            "description": "The token. Clients build the join link from it; they never show it."
+          },
+          "role": {
+            "type": "string",
+            "description": "The role name joining grants"
+          },
+          "email": {
+            "type": "string",
+            "nullable": true,
+            "description": "The address it was emailed to, or null for a link"
+          },
+          "reusable": {
+            "type": "boolean",
+            "description": "True for a chapter link, which many people join with."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "joined",
+              "expired"
+            ],
+            "description": "pending: still joinable (every `waiting` row). joined: this row is about someone who joined with it. expired: it ran out unused."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "invited_by_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Who sent or made it."
+          },
+          "invited_by_name": {
+            "type": "string",
+            "description": "Their name; empty when they can’t be resolved."
+          },
+          "joined_user_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Who joined, on a `joined` row. Null on the others, and on a join that can’t be tied to a current member."
+          },
+          "joined_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "joined_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When they joined; null unless `joined`."
+          },
+          "use_count": {
+            "type": "number",
+            "description": "How many current members joined with this invite: 0 or 1 for an emailed invite, any number for a chapter link."
+          }
+        },
+        "required": [
+          "id",
+          "token",
+          "role",
+          "email",
+          "reusable",
+          "status",
+          "created_at",
+          "expires_at",
+          "invited_by_id",
+          "invited_by_name",
+          "joined_user_id",
+          "joined_name",
+          "joined_at",
+          "use_count"
+        ]
+      },
+      "InvitedListDto": {
+        "type": "object",
+        "properties": {
+          "waiting": {
+            "description": "Still joinable, newest first: emailed invites and live chapter links. Its length is the Invited count.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InvitedRowDto"
+            }
+          },
+          "recent": {
+            "description": "Joined, or ran out, in the last 14 days, the most recent first. One row per person who joined, so a chapter link two people used is two rows. Revoked invites are not listed.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InvitedRowDto"
+            }
+          }
+        },
+        "required": [
+          "waiting",
+          "recent"
         ]
       },
       "InviteDetailsResponseDto": {
@@ -33405,6 +33814,10 @@
           "from_chapter_level": {
             "type": "boolean",
             "description": "True when the level comes from the member's chapter-wide chat level (GET /v1/channels/notification-preferences/chapter), not from this channel's own setting or default, so a client can label it \"your default\"."
+          },
+          "set_on_channel": {
+            "type": "boolean",
+            "description": "True when the member set this channel themselves; false when it follows their chapter-wide chat level or the channel default. DELETE /v1/channels/{id}/notification-preference clears it (\"Follow my setting\")."
           }
         },
         "required": [
@@ -33536,7 +33949,7 @@
               "all",
               "mentions"
             ],
-            "description": "every = \"Every message\": every ordinary channel acts as all, above an officer-set channel default; the system_audit, imported and ask_answer kinds stay off. all = \"Each channel's default\": each channel at its own default. mentions = \"Mentions and DMs only\": every ordinary channel acts as mentions, while DMs, group DMs and the announcements channel keep notifying. A level the member set on one channel, or on a message kind, still wins."
+            "description": "every = \"Every message\", where every member starts: every ordinary channel acts as all, above an officer-set channel default; the system_audit, imported and ask_answer kinds stay off. all = \"Each channel's default\": each channel at its own default. mentions = \"Mentions and DMs only\": every ordinary channel acts as mentions, while DMs, group DMs and the announcements channel keep notifying. A level the member set on one channel, or on a message kind, still wins."
           }
         },
         "required": [
@@ -34746,6 +35159,18 @@
         },
         "required": [
           "level"
+        ]
+      },
+      "ClearedChannelNotificationPreferenceDto": {
+        "type": "object",
+        "properties": {
+          "channel_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "channel_id"
         ]
       },
       "FormResponseDto": {
@@ -42113,7 +42538,11 @@
           },
           "open": {
             "type": "boolean",
-            "description": "Whether the whole chapter can read the channel. Only such a channel can keep an album."
+            "description": "Whether the whole chapter can read the channel. When it can't, the album shows only to the channel's readers."
+          },
+          "can_keep": {
+            "type": "boolean",
+            "description": "Whether the channel can keep an album: any channel but a DM, a group DM or the audit log."
           },
           "following": {
             "type": "boolean",
@@ -42133,6 +42562,7 @@
         "required": [
           "channel_id",
           "open",
+          "can_keep",
           "following",
           "album"
         ]
@@ -45306,11 +45736,21 @@
                 "$ref": "#/components/schemas/DesktopDownloadDto"
               }
             ]
+          },
+          "linux": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DesktopDownloadDto"
+              }
+            ]
           }
         },
         "required": [
           "windows",
-          "mac"
+          "mac",
+          "linux"
         ]
       },
       "CreatePollDto": {
@@ -47382,6 +47822,261 @@
           "unavailable"
         ]
       },
+      "ActivityGivenWaitingTaskDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "due_date": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "example": "2026-11-20",
+            "description": "Null for a task with no due date (#5761)."
+          },
+          "due_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "The moment it is due, when it has a time of day."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "TODO",
+              "IN_PROGRESS",
+              "COMPLETED",
+              "OVERDUE"
+            ],
+            "description": "Display status: OVERDUE for an open task past its due date."
+          },
+          "stored_status": {
+            "type": "string",
+            "enum": [
+              "TODO",
+              "IN_PROGRESS",
+              "COMPLETED",
+              "OVERDUE"
+            ],
+            "description": "The status actually stored, which the next transition is checked against."
+          },
+          "assignee_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "assignee_name": {
+            "type": "string",
+            "description": "Empty when the member cannot be resolved (they have left)."
+          },
+          "created_by": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "created_by_name": {
+            "type": "string",
+            "description": "Empty when the member cannot be resolved (they have left)."
+          },
+          "point_reward": {
+            "type": "number",
+            "nullable": true
+          },
+          "completed_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "confirmed_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When an officer confirmed the completion; null until then. A completed task with no confirmation is still waiting on one."
+          },
+          "sent_back_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When an officer last sent the completion back to the assignee; null if never."
+          },
+          "proof_kind": {
+            "type": "string",
+            "enum": [
+              "none",
+              "photo",
+              "link"
+            ],
+            "description": "What Mark done needs (#4635). A completed task with no `point_reward` and `none` needed no sign-off: it reads Done."
+          },
+          "group": {
+            "nullable": true,
+            "description": "On a task for everyone, its group (#5492), as every task read carries it: each member’s copy has the same `id`, and the counts say how far the group is. Null for a one-person task.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TaskGroupSummaryDto"
+              }
+            ]
+          },
+          "fixed_deadline": {
+            "type": "boolean",
+            "description": "A fixed deadline (#6096): no extensions, and its assignee’s row reads more urgent."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "unread": {
+            "type": "boolean",
+            "description": "Whether the caller hasn’t opened it from Activity since it started waiting on them: since it was assigned or last sent back, or for a confirmation since it was completed (`POST /v1/activity/reads`). Always false while `unread_since` is null, in `made_by_you`, and for a task the caller assigned to themselves that was never sent back."
+          },
+          "snoozed_until": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Until when the caller snoozed it (`PUT /v1/activity/snoozes`), while the snooze lasts; null when it isn’t snoozed. A snoozed row is not counted in `needs_you_count`; a client lists it apart and brings it back at that time, unread unless opened since. Always null in `made_by_you`."
+          },
+          "proof_photo_count": {
+            "type": "number",
+            "description": "How many proof photos came with the completion; each is read through `GET /v1/tasks/:id`."
+          },
+          "proof_link": {
+            "type": "string",
+            "nullable": true,
+            "description": "The link sent as proof, or null."
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "due_date",
+          "due_at",
+          "status",
+          "stored_status",
+          "assignee_id",
+          "assignee_name",
+          "created_by",
+          "created_by_name",
+          "point_reward",
+          "completed_at",
+          "confirmed_at",
+          "sent_back_at",
+          "proof_kind",
+          "group",
+          "fixed_deadline",
+          "created_at",
+          "unread",
+          "snoozed_until",
+          "proof_photo_count",
+          "proof_link"
+        ]
+      },
+      "ActivityGivenWaitingDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "description": "Tasks the caller gave that are marked done and wait on a sign-off, longest waiting first, at most 25. A copy of a task for everyone is its own row.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ActivityGivenWaitingTaskDto"
+            }
+          },
+          "total": {
+            "type": "number",
+            "description": "How many wait in all, past the 25 served."
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ]
+      },
+      "ActivityGivenOpenDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/ActivityTaskItemTaskDto"
+                },
+                {
+                  "$ref": "#/components/schemas/ActivityTaskItemGroupDto"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "kind",
+                "mapping": {
+                  "task": "#/components/schemas/ActivityTaskItemTaskDto",
+                  "group": "#/components/schemas/ActivityTaskItemGroupDto"
+                }
+              }
+            },
+            "description": "At most 25, what is overdue first, then soonest due, one with no due date last. `kind: task` is a one-person task; `kind: group` is a task for everyone as one row, while any copy of it is not marked done, due when its soonest copy still owed is."
+          },
+          "total": {
+            "type": "number",
+            "description": "How many are open in all, a task for everyone counted once, past the 25 served."
+          },
+          "overdue": {
+            "type": "number",
+            "description": "How many of `total` are overdue; a task for everyone is overdue while any copy is."
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "overdue"
+        ]
+      },
+      "ActivityGivenDoneDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "number",
+            "description": "Tasks the caller gave that were marked done since `week_start` and still stand, each copy of a task for everyone counted."
+          },
+          "confirmed": {
+            "type": "number",
+            "description": "Of `total`, those signed off."
+          }
+        },
+        "required": [
+          "total",
+          "confirmed"
+        ]
+      },
+      "ActivityGivenDto": {
+        "type": "object",
+        "properties": {
+          "waiting": {
+            "$ref": "#/components/schemas/ActivityGivenWaitingDto"
+          },
+          "open": {
+            "$ref": "#/components/schemas/ActivityGivenOpenDto"
+          },
+          "up_for_grabs": {
+            "description": "The caller’s own postings nobody has claimed yet, oldest due first, as `GET /v1/open-tasks` returns them.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OpenTaskDto"
+            }
+          },
+          "done_this_week": {
+            "$ref": "#/components/schemas/ActivityGivenDoneDto"
+          }
+        },
+        "required": [
+          "waiting",
+          "open",
+          "up_for_grabs",
+          "done_this_week"
+        ]
+      },
       "StandingPointsDto": {
         "type": "object",
         "properties": {
@@ -47547,6 +48242,41 @@
           "service",
           "study",
           "unavailable"
+        ]
+      },
+      "RequiredEventDto": {
+        "type": "object",
+        "properties": {
+          "event": {
+            "$ref": "#/components/schemas/EventResponseDto"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PRESENT",
+              "LATE",
+              "EXCUSED",
+              "ABSENT"
+            ],
+            "nullable": true,
+            "description": "How the event went for the caller. Present, late and excused stand as soon as they are written. `ABSENT` is a miss: check-in has closed and they were not marked present, late or excused. Null while the event is not held against them yet: it has not happened, its check-in is still open, or their excuse is still pending (`excuse_pending`)."
+          },
+          "marked_by": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Who set the mark, when a person did: an officer marking by hand, or whoever decided the caller’s excuse. Null for the caller’s own check-in, for the absence sweep, and while `status` is null."
+          },
+          "excuse_pending": {
+            "type": "boolean",
+            "description": "Whether the caller asked to be excused and nobody has decided yet. While true and nothing says they came, `status` is null even after check-in closes: it is not a miss until the excuse is decided."
+          }
+        },
+        "required": [
+          "event",
+          "status",
+          "marked_by",
+          "excuse_pending"
         ]
       },
       "ActivityRecapDto": {

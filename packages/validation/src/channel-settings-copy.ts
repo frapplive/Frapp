@@ -69,19 +69,18 @@ export function matchCategoryLabel(categoryName: string): string {
 
 /**
  * The muted line under "Keep a photo album" (#6438): which album the photos
- * go to while it's on, or why nothing is added while the channel is closed.
- * Off says nothing, since the label already does (rulebook § 4).
+ * go to while it's on, and, for a channel not everyone can see, that the
+ * album is just as private (#6439 A). Off says nothing, since the label
+ * already does (rulebook § 4).
  */
 export function channelAlbumLine(state: {
   following: boolean;
   open: boolean;
   albumTitle: string | null;
 }): string | null {
-  if (!state.following) return null;
-  if (!state.open) return "Paused while not everyone can see this channel.";
-  return state.albumTitle
-    ? `Photos posted here go to “${state.albumTitle}”.`
-    : null;
+  if (!state.following || !state.albumTitle) return null;
+  const goesTo = `Photos posted here go to “${state.albumTitle}”.`;
+  return state.open ? goesTo : `${goesTo} Only people in this channel see it.`;
 }
 
 /** A channel's pinned messages as a row's value. */

@@ -6,7 +6,7 @@ import { useNewFrappPreview } from "@repo/hooks";
 import {
   currentAppAddress,
   readNewFrappCookie,
-  realPathFor,
+  currentAppPathFor,
   writeNewFrappCookie,
 } from "./preview.js";
 
@@ -57,7 +57,7 @@ export function PreviewGate({ children }: { children: ReactNode }) {
     if (!refused || leaving.current) return;
     leaving.current = true;
     writeNewFrappCookie(false);
-    const path = realPathFor(pathname);
+    const path = currentAppPathFor(pathname);
     const search = window.location.search;
     const reloadLeaves = !readNewFrappCookie() && firstReload();
     window.location.replace(

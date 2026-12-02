@@ -18,14 +18,16 @@ test("a wrapper staging's latest already offers builds nothing", async () => {
   assert.equal(result.publish, "");
 });
 
-test("a changed wrapper builds Frapp Staging to publish and Frapp beside it, on both OSes", async () => {
+test("a changed wrapper builds Frapp Staging to publish and Frapp beside it, on every OS", async () => {
   // A kept Frapp build of this wrapper doesn't stop a fresh one at the new version.
   const result = await auto({});
   assert.deepEqual(result.entries, [
     { variant: "staging", os: "mac", runner: "macos-latest" },
     { variant: "staging", os: "windows", runner: "windows-latest" },
+    { variant: "staging", os: "linux", runner: "ubuntu-latest" },
     { variant: "production", os: "mac", runner: "macos-latest" },
     { variant: "production", os: "windows", runner: "windows-latest" },
+    { variant: "production", os: "linux", runner: "ubuntu-latest" },
   ]);
   assert.equal(result.publish, "staging");
 });
@@ -34,23 +36,23 @@ test("a changed wrapper builds Frapp Staging to publish and Frapp beside it, on 
 // wrapper is built again, at the new and higher version.
 test("a revert to an earlier wrapper ships again", async () => {
   const result = await auto({ offered: async () => OLD, has: async () => true });
-  assert.equal(result.entries.filter((e) => e.variant === "staging").length, 2);
+  assert.equal(result.entries.filter((e) => e.variant === "staging").length, 3);
 });
 
 test("a release with no recorded wrapper (from before #6409) counts as another wrapper", async () => {
-  assert.equal((await auto({ offered: async () => null })).entries.length, 4);
+  assert.equal((await auto({ offered: async () => null })).entries.length, 6);
 });
 
 test("a wrapper pulled back by hand is left alone until it changes", async () => {
   const result = await auto({ held: FP });
   assert.deepEqual(result.entries, []);
   assert.match(result.reasons.join("\n"), /pulled back by hand/);
-  assert.equal((await auto({ held: OLD })).entries.length, 4);
+  assert.equal((await auto({ held: OLD })).entries.length, 6);
 });
 
-// Windows is out; the Mac build failed last time, so latest-mac still offers another wrapper.
+// Windows and Linux are out; the Mac build failed last time, so latest-mac still offers another wrapper.
 test("each OS is planned from what its own latest offers", async () => {
-  const result = await auto({ offered: async (os) => (os === "windows" ? FP : OLD) });
+  const result = await auto({ offered: async (os) => (os === "mac" ? OLD : FP) });
   assert.deepEqual(result.entries, [
     { variant: "staging", os: "mac", runner: "macos-latest" },
     { variant: "production", os: "mac", runner: "macos-latest" },
@@ -67,8 +69,12 @@ test("a run by hand builds what it names, every time, and reads nothing out", as
     { variant: "production", os: "windows", runner: "windows-latest" },
   ]);
   const staging = await plan({ mode: "release", environment: "staging", platforms: "all", fingerprint: FP, has: no, offered: no });
-  assert.equal(staging.entries.length, 2);
+  assert.equal(staging.entries.length, 3);
   assert.equal(staging.publish, "staging");
+  // Linux (#6550) is named like the others, and needs no signing secret.
+  assert.deepEqual((await plan({ mode: "release", environment: "staging", platforms: "linux", fingerprint: FP, has: no, offered: no })).entries, [
+    { variant: "staging", os: "linux", runner: "ubuntu-latest" },
+  ]);
 });
 
 test("the version is package.json's major.minor and the commit count", () => {
@@ -143,7 +149,7 @@ test("main writes the outputs the workflow reads", async () => {
     };
     const gcloud = async ([verb, url]) => {
       assert.equal(verb, "cat");
-      if (url.endsWith("/latest.yml") || url.endsWith("/latest-mac.yml")) return "version: 0.1.5\n";
+      if (/\/latest(-mac|-linux)?\.yml$/.test(url)) return "version: 0.1.5\n";
       if (url.endsWith("/feeds/0.1.5/wrapper.json")) return JSON.stringify({ fingerprint: offered, version: "0.1.5" });
       throw Object.assign(new Error("gone"), { stderr: "One or more URLs matched no objects." });
     };
@@ -172,7 +178,7 @@ test("main writes the outputs the workflow reads", async () => {
   assert.equal(changed.build, "true");
   assert.equal(changed.publish, "staging");
   assert.deepEqual(JSON.parse(changed.variants), ["staging", "production"]);
-  assert.equal(JSON.parse(changed.entries).length, 4);
+  assert.equal(JSON.parse(changed.entries).length, 6);
 
   const byHand = await run({ env: { MODE: "release", ENVIRONMENT: "production", PLATFORMS: "mac" }, offered: OLD });
   assert.equal(byHand.publish, "production");

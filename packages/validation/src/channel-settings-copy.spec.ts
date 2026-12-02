@@ -14,9 +14,11 @@ describe("channelAlbumLine (#6438)", () => {
     ).toBe("Photos posted here go to “flicks”.");
   });
 
-  it("says it's paused while the channel isn't open to everyone", () => {
+  it("says the album is as private as a channel not everyone can see (#6439 A)", () => {
     expect(
       channelAlbumLine({ following: true, open: false, albumTitle: "flicks" }),
-    ).toBe("Paused while not everyone can see this channel.");
+    ).toBe(
+      "Photos posted here go to “flicks”. Only people in this channel see it.",
+    );
   });
 });

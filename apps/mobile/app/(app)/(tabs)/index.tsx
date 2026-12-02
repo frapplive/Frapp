@@ -83,7 +83,7 @@ import { chapterSettingsAccess } from "@/lib/more/chapter-settings";
 import { useRefetchAll } from "@/components/pull-to-refresh";
 import { PushReminder } from "@/components/notifications/push-reminder";
 import { ScreenShell, StickyHeader } from "@/components/screen-shell";
-import { selectFromChapterLevel } from "@/components/chat/notification-level-control";
+import { selectLevelSource } from "@/components/chat/notification-level-control";
 import {
   NotificationsButton,
   SearchButton,
@@ -834,7 +834,7 @@ export default function ChatHomeScreen() {
               trigger: focusReturnOf(event) ?? trigger ?? null,
               pinned,
               level: levelFor(channel.id),
-              fromChapterLevel: selectFromChapterLevel(
+              levelSource: selectLevelSource(
                 notificationPrefsQuery.data,
                 channel.id,
               ),

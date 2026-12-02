@@ -41,6 +41,7 @@ export interface IPhotoAlbumRepository {
   listSummaries(
     chapterId: string,
     hiddenUserIds: readonly string[],
+    readableChannelIds: readonly string[],
   ): Promise<PhotoAlbumSummary[]>;
   findById(id: string, chapterId: string): Promise<PhotoAlbum | null>;
   create(data: {
@@ -64,7 +65,14 @@ export interface IPhotoAlbumRepository {
     chapterId: string,
     albumId: string,
     hiddenUserIds: readonly string[],
+    readableChannelIds: readonly string[],
   ): Promise<VisibleAlbumPhoto[]>;
+  /**
+   * The channels the chapter's albums keep (#6438), for deciding which of
+   * them the reader may read: an album linked to a channel shows only to its
+   * readers (#6439 A).
+   */
+  findLinkedChannelIds(chapterId: string): Promise<string[]>;
   /** Every photo row the album holds, shown or not, for the size cap. */
   countPhotos(chapterId: string, albumId: string): Promise<number>;
   /** Which of these chat attachments the album already holds. */

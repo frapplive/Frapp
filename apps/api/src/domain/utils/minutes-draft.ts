@@ -43,8 +43,10 @@ import {
 import {
   BACKGROUND_RULES,
   backgroundBlock,
+  TASK_OUTCOME_RULE,
   checkFollowUps,
   echoChecker,
+  outcomeCopyChecker,
   followUpGaps,
   followUpLines,
   hasBackground,
@@ -378,7 +380,13 @@ export function buildMinutesDraftPrompt(
   ].join('\n');
 
   const rules = hasBackground(request.background)
-    ? `${SYSTEM_RULES}\n${BACKGROUND_RULES}`
+    ? [
+        SYSTEM_RULES,
+        BACKGROUND_RULES,
+        ...((request.background.taskOutcomes?.length ?? 0) > 0
+          ? [TASK_OUTCOME_RULE]
+          : []),
+      ].join('\n')
     : SYSTEM_RULES;
   return {
     promptVersion: MEETING_DRAFT_PROMPT_VERSION,
@@ -463,6 +471,19 @@ export function verifyMinutesDraft(
   let leftOut = 0;
   let ownersCleared = 0;
   let votesCleared = 0;
+  let echoes = 0;
+  // What tonight said: its sources, and its agenda, which the drafter
+  // follows. Whatever earlier minutes said only counts when one of these
+  // says it too (#5477).
+  const sourcesText = sources.map((source) => source.text).join('\n');
+  const agendaText = minutesAgenda(request)
+    .map((item) => item.text)
+    .join('\n');
+  const copiesOutcome = outcomeCopyChecker(
+    request.background,
+    sourcesText,
+    agendaText,
+  );
 
   const decisions: MeetingDecision[] = [];
   const actionItems: MeetingActionItem[] = [];
@@ -553,6 +574,10 @@ export function verifyMinutesDraft(
   ): void => {
     if (actionItems.some((a) => a.text === kept.text)) return;
     if (actionItems.length >= MEETING_LIST_MAX_ITEMS) return;
+    if (copiesOutcome(kept.text)) {
+      echoes += 1;
+      return;
+    }
     if (kept.ownerCleared) ownersCleared += 1;
     actionItems.push({
       text: kept.text,
@@ -654,11 +679,7 @@ export function verifyMinutesDraft(
 
   // Nothing from earlier minutes is written as said tonight (#5477): a line
   // that repeats the background and no source goes, and is counted.
-  const dropEchoes = echoChecker(
-    request.background,
-    sources.map((source) => source.text).join('\n'),
-  );
-  let echoes = 0;
+  const dropEchoes = echoChecker(request.background, sourcesText, agendaText);
   const content: Partial<MeetingContent> = {};
   for (const key of MEETING_TEXT_SECTIONS) {
     if (!wants(key)) continue;

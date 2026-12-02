@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import "@/frapp/frapp.css";
+import { FacePaint } from "@/frapp/face-paint";
 import { FrappShell } from "@/frapp/shell/frapp-shell";
 import { PreviewGate } from "@/frapp/preview-gate";
 
@@ -12,7 +13,9 @@ import { PreviewGate } from "@/frapp/preview-gate";
 export default function NewFrappLayout({ children }: { children: ReactNode }) {
   return (
     <PreviewGate>
-      <FrappShell>{children}</FrappShell>
+      <FacePaint>
+        <FrappShell>{children}</FrappShell>
+      </FacePaint>
     </PreviewGate>
   );
 }

@@ -145,14 +145,15 @@ export class PhotoAlbumController {
   @Get('channels/:channelId/album')
   @ApiOperation({
     summary:
-      'A channel\'s "Keep a photo album" switch: whether it can be on, whether it is, and its album',
+      'A channel\'s "Keep a photo album" switch: whether it can be on, whether it is, and its album. 404 for a channel the caller can\'t read',
   })
   @ApiOkResponse({ type: ChannelAlbumDto })
   channelAlbum(
     @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') userId: string,
     @Param('channelId', ParseUUIDPipe) channelId: string,
   ) {
-    return this.albums.channelAlbum(chapterId, channelId);
+    return this.albums.channelAlbum(chapterId, userId, channelId);
   }
 
   @Put('channels/:channelId/album')
@@ -165,7 +166,7 @@ export class PhotoAlbumController {
   )
   @ApiOperation({
     summary:
-      'Turn a channel\'s "Keep a photo album" on or off: `channels:manage`. On is refused for a channel the whole chapter can\'t read',
+      "Turn a channel's \"Keep a photo album\" on or off: `channels:manage`, and the caller must read the channel (404 otherwise). On is refused for a DM, a group DM or the audit log. The album's readers are exactly the channel's readers",
   })
   @ApiOkResponse({ type: ChannelAlbumDto })
   setChannelAlbum(

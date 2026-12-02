@@ -1,8 +1,11 @@
 import { nextJsConfig } from "@repo/eslint-config/next-js";
 import {
+  GLASS_PRIMITIVE_FILES,
+  MENU_HOME_FILES,
   NEW_TREE_FILES,
   newTreeClassSelectors,
   newTreeWebSyntax,
+  newTreeWebSyntaxExcept,
   TEST_FILES,
   webUiSyntax,
   webUiSyntaxExcept,
@@ -68,8 +71,40 @@ export default [
       },
     },
     rules: {
-      "no-restricted-syntax": ["error", ...webUiSyntax, ...newTreeWebSyntax],
+      // The current app's `moreMenu` names its own RowMenu; the new tree's
+      // rule of that name (in `newTreeWebSyntax`) names its own instead.
+      "no-restricted-syntax": [
+        "error",
+        ...webUiSyntaxExcept(["moreMenu"]),
+        ...newTreeWebSyntax,
+      ],
       "better-tailwindcss/no-unknown-classes": "error",
+    },
+  },
+  {
+    // Glass is drawn by one primitive (frapp/ui/glass.tsx), so it alone may
+    // name the `chrome-glass` tokens; every other new-tree rule still holds
+    // there. A later object replaces the rule's options, so this carries the
+    // whole list minus that one rule.
+    files: GLASS_PRIMITIVE_FILES,
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...webUiSyntaxExcept(["moreMenu"]),
+        ...newTreeWebSyntaxExcept(["glassOnly"]),
+      ],
+    },
+  },
+  {
+    // The new tree's one action menu draws its own ⋯ (MoreMenu), as the
+    // current app's row-menu.tsx does below.
+    files: MENU_HOME_FILES,
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...webUiSyntaxExcept(["moreMenu"]),
+        ...newTreeWebSyntaxExcept(["moreMenu"]),
+      ],
     },
   },
   {

@@ -100,6 +100,7 @@ Routes whose cost or blast radius is not proportional to the request. Everything
 | --- | --- | --- |
 | `POST /v1/reports/attendance`, `/points`, `/roster`, `/service` | 5/min | Full-chapter aggregation plus export rendering. |
 | `POST /v1/invites/batch` | 5/min | Mints `count` invite tokens in one call. |
+| `POST /v1/members/give-role` | 5/min | Saves up to 100 members' roles in one call ([`rbac.md` § Rank](rbac.md#rank)). |
 | `POST /v1/invites/email` | 5/min | Mints a token and sends an email per address in one call. The daily ceilings below bound the total. |
 | `POST /v1/invites/redeem` | 10/min | Token-guessing surface. |
 | `POST /v1/events/:id/agenda-suggestions/refresh` | 5/min | One model call per request ([`events.md` § Suggested agenda items](events.md#suggested-agenda-items)). |

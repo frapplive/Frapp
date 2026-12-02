@@ -11,11 +11,11 @@ import {
   authorInitialsFallback,
   authorNameAwaitsRoster,
   memberAvatarHue,
-  memberAvatarTint,
   resolveAuthorLabel,
   resolveAuthorName,
   useNow,
 } from "@repo/hooks";
+import { memberAvatarTint } from "@repo/theme/member-avatar-tint";
 import { SignetTokens } from "@repo/theme/signet";
 import { DisclosureGlyph } from "@/components/control-glyphs";
 import { MemberAvatar } from "@/components/member-avatar";
