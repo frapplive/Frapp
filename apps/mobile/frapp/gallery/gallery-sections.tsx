@@ -1,0 +1,1079 @@
+import { useState } from "react";
+import { StyleSheet, Text, View } from "react-native";
+import {
+  CONTROL_WORDS,
+  moreLabel,
+  nothingMatchesLine,
+  TOAST_UNDO_WORD,
+} from "@repo/validation";
+import { color, radius, size, space, text } from "../theme";
+import { Button, IconButton, NewButton } from "../ui/button";
+import { Chip, EventDot } from "../ui/chip";
+import { DateField, TimeField } from "../ui/date-field";
+import { Dialog } from "../ui/dialog";
+import { Face } from "../ui/face";
+import { Field, SearchField, TextArea, TextField } from "../ui/field";
+import { FilterButton } from "../ui/filter-button";
+import { Glass, type GlassMode } from "../ui/glass";
+import { GlassTabBar, type Tab, useFloatingBarRoom } from "../ui/glass-tab-bar";
+import { Header } from "../ui/header";
+import { LongPress, type MenuEntry, MoreMenu } from "../ui/menu";
+import { Picker } from "../ui/picker";
+import { Group, Row } from "../ui/row";
+import { LinkButton, SectionHeader } from "../ui/section-header";
+import { Choice, Tabs } from "../ui/segments";
+import { type QuickAction, QuickActions, Sheet } from "../ui/sheet";
+import {
+  EmptyLine,
+  ErrorCard,
+  Skeleton,
+  SkeletonLine,
+  SkeletonRow,
+} from "../ui/states";
+import { StatusSymbol } from "../ui/status-symbol";
+import { Symbol } from "../ui/symbol";
+import { toast } from "../ui/toast";
+import { DraftRestored, useUnsavedGuard } from "../ui/unsaved-guard";
+import { PHONE_WORDS } from "../ui/words";
+import {
+  Line,
+  Note,
+  PEOPLE,
+  ROLES,
+  type Say,
+  Section,
+  Stack,
+  tintOf,
+} from "./gallery-kit";
+
+const GLASS_MODES: readonly {
+  mode: GlassMode;
+  label: string;
+  where: string;
+}[] = [
+  { mode: "system", label: "System", where: "iPhone on iOS 26" },
+  { mode: "blur", label: "Blur", where: "Older iPhone" },
+  { mode: "tinted", label: "Near solid", where: "Android" },
+  { mode: "solid", label: "Solid", where: "Reduce Transparency" },
+];
+
+/** Glass, buttons, symbols, faces and chips. */
+export function Controls({
+  say,
+  linked,
+  onLinked,
+}: {
+  say: Say;
+  linked: boolean;
+  onLinked: (linked: boolean) => void;
+}) {
+  const [following, setFollowing] = useState(true);
+  const [people, setPeople] = useState(["Jordan Ellis", "Devin Okafor"]);
+  return (
+    <>
+      <Section title="Glass">
+        <View style={styles.glassRow}>
+          {GLASS_MODES.map(({ mode, label, where }) => (
+            <View key={mode} style={styles.glassCell}>
+              <Glass mode={mode} style={styles.glassSample}>
+                <Symbol name="chat" />
+              </Glass>
+              <Text style={styles.cellTitle}>{label}</Text>
+              <Text style={styles.cellMeta}>{where}</Text>
+            </View>
+          ))}
+        </View>
+      </Section>
+
+      <Section title="Buttons">
+        <Line>
+          <Button
+            variant="main"
+            label="Take attendance"
+            onPress={() => say("Take attendance")}
+          />
+          <Button label="More time" onPress={() => say("More time")} />
+        </Line>
+        <Line>
+          <Button
+            variant="danger"
+            label="Remove"
+            onPress={() => say("Remove")}
+          />
+          <Button
+            variant="quietDanger"
+            label="Discard"
+            onPress={() => say("Discard")}
+          />
+          <Button
+            variant="quietOn"
+            label="Following"
+            onPress={() => say("Following")}
+          />
+        </Line>
+        <Note>Small, in a header, a dialog or a row</Note>
+        <Line>
+          <Button
+            variant="main"
+            size="small"
+            label="Save"
+            onPress={() => say("Save")}
+          />
+          <Button
+            size="small"
+            symbol="edit"
+            label="Edit"
+            onPress={() => say("Edit")}
+          />
+          <NewButton
+            size="small"
+            thing="event"
+            onPress={() => say("New event")}
+          />
+        </Line>
+        <Note>Work in flight: dimmed in place</Note>
+        <Line>
+          <Button
+            variant="main"
+            size="small"
+            label="Saving"
+            pending
+            onPress={() => undefined}
+          />
+          <Button
+            size="small"
+            label="Sending back"
+            pending
+            onPress={() => undefined}
+          />
+        </Line>
+        <Note>Greyed until it can be done: a press says why</Note>
+        <Line>
+          <Button
+            variant="main"
+            label="Mark done"
+            unmet={linked ? null : "Add the link first"}
+            onPress={() => say("Mark done")}
+          />
+          <Button
+            size="small"
+            label={linked ? "Remove the link" : "Add the link"}
+            onPress={() => onLinked(!linked)}
+          />
+        </Line>
+      </Section>
+
+      <Section title="Icon buttons">
+        <Line>
+          <IconButton
+            surface="glass"
+            symbol="search"
+            label={CONTROL_WORDS.search}
+            onPress={() => say("Search")}
+          />
+          <IconButton
+            surface="glass"
+            symbol="notifications"
+            label="Notifications"
+            onPress={() => say("Notifications")}
+          />
+          <IconButton
+            surface="glass"
+            symbol="filter"
+            tone="on"
+            label="Filter, 2 on"
+            onPress={() => say("Filter")}
+          />
+          <IconButton
+            symbol="compose"
+            label="New message"
+            onPress={() => say("New message")}
+          />
+          <IconButton
+            symbol="more"
+            label="More"
+            held
+            onPress={() => say("More")}
+          />
+          <IconButton
+            size="small"
+            symbol="copy"
+            label="Copy link"
+            onPress={() => say("Copy link")}
+          />
+        </Line>
+      </Section>
+
+      <Section title="Status symbols">
+        <Note>Tap one for its word</Note>
+        <Line>
+          <StatusSymbol status="done" />
+          <StatusSymbol status="waiting" />
+          <StatusSymbol status="late" />
+          <StatusSymbol status="excused" />
+          <StatusSymbol status="absent" />
+        </Line>
+        <Note>{"With the screen's own word and a second line"}</Note>
+        <Line>
+          <StatusSymbol
+            status="done"
+            word="Approved"
+            detail="Luke Anders · Monday, November 2"
+          />
+          <StatusSymbol
+            status="waiting"
+            word="Waiting for approval"
+            detail="Sent Sunday, November 22"
+          />
+          <StatusSymbol status="absent" word="Not approved" />
+        </Line>
+      </Section>
+
+      <Section title="Faces">
+        <Line>
+          <Face name="Maya Kim" tint={tintOf(3)} size="small" />
+          <Face name="Cole Hartman" tint={tintOf(1)} />
+          <Face name="Jordan Ellis" tint={tintOf(2)} size="medium" />
+          <Face name="Devin Okafor" tint={tintOf(4)} size="large" />
+          <Face name="Marcus Hale" tint={tintOf(0)} size="large" />
+          <Face name="Devin Okafor" tint={tintOf(4)} size="large" away />
+        </Line>
+        <Note>A thing is a rounded square; no name draws the bare shape</Note>
+        <Line>
+          <Face name="general" shape="thing" symbol="channel" size="medium" />
+          <Face name="Bylaws" shape="thing" symbol="folder" size="medium" />
+          <Face name="Minutes" shape="thing" symbol="minutes" size="large" />
+          <Face name={null} size="medium" />
+          <Face name={null} shape="thing" size="medium" />
+        </Line>
+      </Section>
+
+      <Section title="Chips">
+        <Line>
+          <Chip label="Required" />
+          <Chip label="Chapter meeting" lead={<EventDot type="amber" />} />
+          <Chip label="Recruitment Committee" lead={<EventDot type="pink" />} />
+          <Chip label="Picked" tone="on" />
+          <Chip label="Happening now" tone="ok" />
+        </Line>
+        <Note>A chip that turns on and off</Note>
+        <Line>
+          <Chip
+            label="Following"
+            pressed={following}
+            onPress={() => setFollowing((before) => !before)}
+          />
+          <Chip
+            label="Channels"
+            pressed={false}
+            onPress={() => say("Channels")}
+          />
+        </Line>
+        <Note>A picked value is a pill with an X</Note>
+        <Line>
+          {people.map((name, index) => (
+            <Chip
+              key={name}
+              label={name}
+              lead={<Face name={name} tint={tintOf(index + 2)} size="small" />}
+              removeLabel={`Remove ${name}`}
+              onRemove={() =>
+                setPeople((before) => before.filter((each) => each !== name))
+              }
+            />
+          ))}
+          {people.length < 2 ? (
+            <LinkButton
+              label="Put them back"
+              onPress={() => setPeople(["Jordan Ellis", "Devin Okafor"])}
+            />
+          ) : null}
+        </Line>
+      </Section>
+    </>
+  );
+}
+
+type Loading = "loaded" | "loading" | "failed" | "empty";
+
+/** Section headers, groups and rows, tabs, and the three states of a list. */
+export function Lists({ say }: { say: Say }) {
+  const [folded, setFolded] = useState(false);
+  const [state, setState] = useState<Loading>("loaded");
+  const [tab, setTab] = useState<"about" | "points" | "hours">("about");
+  const [retrying, setRetrying] = useState(false);
+  const rowMenu = (name: string): MenuEntry[] => [
+    {
+      label: "Message",
+      icon: "message",
+      onSelect: () => say(`Message ${name}`),
+    },
+    { label: "Copy link", icon: "link", onSelect: () => say("Copy link") },
+    "separator",
+    {
+      label: "Remove from the chapter",
+      icon: "delete",
+      danger: true,
+      onSelect: () => say(`Remove ${name}`),
+    },
+  ];
+  return (
+    <>
+      <Section title="Section header">
+        <SectionHeader
+          title="People"
+          count="4 people · 1 done"
+          action={
+            <LinkButton label="Add people" onPress={() => say("Add people")} />
+          }
+        />
+        <SectionHeader
+          title="Not here"
+          count={11}
+          folded={folded}
+          onFoldedChange={setFolded}
+        />
+        {folded ? null : (
+          <Group>
+            <Row
+              size="base"
+              lead={<Face name="Marcus Hale" tint={tintOf(1)} />}
+              title="Marcus Hale"
+            />
+            <Row
+              size="base"
+              lead={<Face name="Owen Park" tint={tintOf(3)} />}
+              title="Owen Park"
+            />
+          </Group>
+        )}
+      </Section>
+
+      <Section title="Rows">
+        <Note>Press and hold a person for their menu</Note>
+        <Group>
+          {PEOPLE.map((person, index) => (
+            <Row
+              key={person.id}
+              lead={
+                <Face name={person.name} tint={tintOf(index)} size="medium" />
+              }
+              title={person.name}
+              meta={person.meta}
+              current={index === 1}
+              trailing={
+                index === 0 ? (
+                  <StatusSymbol status="done" word="Here" />
+                ) : index === 2 ? (
+                  <StatusSymbol status="late" detail="7:02 PM" />
+                ) : undefined
+              }
+              onOpen={() => say(`Opened ${person.name}`)}
+              menu={rowMenu(person.name)}
+            />
+          ))}
+        </Group>
+        <Note>Unread is white and bold, read is grey</Note>
+        <Group>
+          <Row
+            size="base"
+            emphasis="unread"
+            lead={<Face name="general" shape="thing" symbol="channel" />}
+            title="general"
+            trailing={<Text style={styles.count}>12</Text>}
+            onOpen={() => say("Opened general")}
+          />
+          <Row
+            size="base"
+            emphasis="read"
+            lead={<Face name="house" shape="thing" symbol="channel" />}
+            title="house"
+            onOpen={() => say("Opened house")}
+          />
+        </Group>
+        <Note>A row that opens a place</Note>
+        <Group>
+          {(
+            [
+              ["Directory", "people"],
+              ["Resources", "folder"],
+              ["Settings", "settings"],
+            ] as const
+          ).map(([title, symbol]) => (
+            <Row
+              key={title}
+              size="base"
+              lead={
+                <Face
+                  name={title}
+                  shape="thing"
+                  symbol={symbol}
+                  size="medium"
+                />
+              }
+              title={title}
+              trailing={<Symbol name="open" tint={color.textMuted} />}
+              onOpen={() => say(`Opened ${title}`)}
+            />
+          ))}
+        </Group>
+        <Note>Compact, for a long plain list</Note>
+        <Group>
+          {ROLES.slice(0, 3).map((role) => (
+            <Row key={role} size="compact" title={role} />
+          ))}
+        </Group>
+      </Section>
+
+      <Section title="Tabs">
+        <Tabs
+          label="Maya Kim"
+          value={tab}
+          onChange={setTab}
+          tabs={[
+            {
+              value: "about",
+              label: "About",
+              content: (
+                <Group>
+                  <Row size="base" title="Computer Science" meta="Major" />
+                </Group>
+              ),
+            },
+            {
+              value: "points",
+              label: "Points",
+              count: 47,
+              content: (
+                <Group>
+                  <Row size="base" title="Chapter" meta="10 points" />
+                </Group>
+              ),
+            },
+            {
+              value: "hours",
+              label: "Hours",
+              content: (
+                <Group>
+                  <Row
+                    size="base"
+                    title="Campus cleanup"
+                    meta="Sunday, November 22 · 1 hour"
+                    trailing={
+                      <StatusSymbol
+                        status="waiting"
+                        word="Waiting for approval"
+                      />
+                    }
+                  />
+                </Group>
+              ),
+            },
+          ]}
+        />
+      </Section>
+
+      <Section title="Empty, loading, and a part that failed">
+        <Line>
+          <Choice
+            label="What the list shows"
+            value={state}
+            onChange={setState}
+            options={[
+              { value: "loaded", label: "Loaded" },
+              { value: "loading", label: "Loading" },
+              { value: "failed", label: "Failed" },
+              { value: "empty", label: "Empty" },
+            ]}
+          />
+        </Line>
+        {state === "failed" ? (
+          <ErrorCard
+            retrying={retrying}
+            onRetry={() => {
+              setRetrying(true);
+              setTimeout(() => {
+                setRetrying(false);
+                setState("loaded");
+              }, 1200);
+            }}
+          />
+        ) : (
+          <Group>
+            {state === "loading" ? (
+              <Skeleton label="Loading the directory">
+                <SkeletonRow width="long" />
+                <SkeletonRow />
+                <SkeletonRow width="long" />
+              </Skeleton>
+            ) : state === "empty" ? (
+              <EmptyLine
+                line="No tasks yet."
+                action={
+                  <LinkButton
+                    label="Give a task"
+                    onPress={() => say("Give a task")}
+                  />
+                }
+              />
+            ) : (
+              PEOPLE.slice(0, 3).map((person, index) => (
+                <Row
+                  key={person.id}
+                  lead={
+                    <Face
+                      name={person.name}
+                      tint={tintOf(index)}
+                      size="medium"
+                    />
+                  }
+                  title={person.name}
+                  meta={person.meta}
+                />
+              ))
+            )}
+          </Group>
+        )}
+        <Note>A search that matched nothing, and a line that is loading</Note>
+        <Group>
+          <EmptyLine line={nothingMatchesLine("bylaws 2019")} />
+        </Group>
+        <Stack>
+          <Skeleton label="Loading">
+            <SkeletonLine width="long" />
+          </Skeleton>
+        </Stack>
+      </Section>
+    </>
+  );
+}
+
+/** Fields, pickers, choices, filters and the unsaved-changes guard. */
+export function Forms({ say }: { say: Say }) {
+  const [name, setName] = useState("Maya Kim");
+  const [major, setMajor] = useState("Computer Science");
+  const [bio, setBio] = useState("");
+  const [query, setQuery] = useState("");
+  const [left, setLeft] = useState(false);
+  const [sort, setSort] = useState<string | null>("class");
+  const [role, setRole] = useState<string | null>(null);
+  const [day, setDay] = useState<string | null>("2026-12-12");
+  const [due, setDue] = useState<string | null>(null);
+  const [starts, setStarts] = useState<string | null>("18:30");
+  const [ends, setEnds] = useState<string | null>(null);
+  const [proof, setProof] = useState<"none" | "photo" | "link">("none");
+  const [mark, setMark] = useState<"here" | "late" | "excused" | null>(null);
+  const [shown, setShown] = useState<"mine" | "all">("mine");
+  const [types, setTypes] = useState<readonly string[]>(["Chapter"]);
+  const [draft, setDraft] = useState(true);
+  const guard = useUnsavedGuard({
+    changed: major !== "Computer Science",
+    line: "You changed your major and have not saved it.",
+  });
+  const filters = (shown === "all" ? 1 : 0) + (types.length > 0 ? 1 : 0);
+  return (
+    <>
+      <Section title="Fields">
+        <Stack>
+          <Field label="Name">
+            <TextField value={name} onChangeText={setName} />
+          </Field>
+          <Field
+            label="Major"
+            error={left && major.trim() === "" ? "Add your major" : null}
+          >
+            <TextField
+              value={major}
+              onChangeText={setMajor}
+              placeholder="What you study"
+              onBlur={() => setLeft(true)}
+            />
+          </Field>
+          <Field label="Phone">
+            <TextField value="(518) 555-0117" disabled />
+          </Field>
+          <Field label="In a dialog">
+            <TextField size="small" placeholder="Folder name" />
+          </Field>
+          <Field label="Bio">
+            <TextArea
+              value={bio}
+              onChangeText={setBio}
+              placeholder="A few lines about you"
+            />
+          </Field>
+          {draft ? <DraftRestored onDiscard={() => setDraft(false)} /> : null}
+        </Stack>
+        <Note>Clear the major and leave the field for its error</Note>
+        <Line>
+          <Button
+            size="small"
+            label="Cancel"
+            onPress={() =>
+              guard.attempt(() => {
+                setMajor("Computer Science");
+                say("Left the form");
+              })
+            }
+          />
+          <Button
+            variant="main"
+            size="small"
+            label="Save"
+            unmet={major.trim() === "" ? "Add your major first" : null}
+            onPress={() => say("Saved")}
+          />
+        </Line>
+        <Note>Change the major, then Cancel: it asks first</Note>
+      </Section>
+
+      <Section title="Search">
+        <Stack>
+          <SearchField
+            value={query}
+            onChange={setQuery}
+            placeholder="Find a name"
+          />
+          <SearchField
+            value="chapter"
+            onChange={() => undefined}
+            size="small"
+          />
+        </Stack>
+      </Section>
+
+      <Section title="Pickers">
+        <Line>
+          <Picker
+            label="Sort by"
+            value={sort}
+            onChange={setSort}
+            options={[
+              { value: "name", label: "Name" },
+              { value: "office", label: "Office" },
+              { value: "class", label: "Pledge class" },
+              { value: "points", label: "Most points" },
+              { value: "hours", label: "Most service hours" },
+            ]}
+          />
+          <Picker
+            label="Role"
+            placeholder="Add a role"
+            value={role}
+            onChange={setRole}
+            options={ROLES.map((each) => ({ value: each, label: each }))}
+          />
+          <Picker
+            size="small"
+            label="Clear after"
+            value="today"
+            onChange={() => undefined}
+            options={[
+              { value: "today", label: "Today" },
+              { value: "week", label: "This week" },
+              { value: "never", label: "Never" },
+            ]}
+          />
+        </Line>
+        <Note>Past eight choices the list gets a search line</Note>
+      </Section>
+
+      <Section title="Date and time">
+        <Line>
+          <DateField label="Date" value={day} onChange={setDay} />
+          <DateField
+            label="Due"
+            placeholder="Add a date"
+            value={due}
+            onChange={setDue}
+          />
+        </Line>
+        <Line>
+          <TimeField label="Starts" value={starts} onChange={setStarts} />
+          <TimeField
+            label="Ends"
+            placeholder="Add a time"
+            anchor={starts ?? undefined}
+            value={ends}
+            onChange={setEnds}
+          />
+        </Line>
+      </Section>
+
+      <Section title="Choice">
+        <Line>
+          <Choice
+            label="Proof"
+            value={proof}
+            onChange={setProof}
+            options={[
+              { value: "none", label: "None" },
+              { value: "photo", label: "Photo" },
+              { value: "link", label: "Link" },
+            ]}
+          />
+        </Line>
+        <Group>
+          <Row
+            size="base"
+            title="Ben Carver"
+            trailing={
+              <Choice
+                label="Ben Carver"
+                value={mark}
+                onChange={setMark}
+                options={[
+                  { value: "here", label: "Here", tone: "ok" },
+                  { value: "late", label: "Late", tone: "warn" },
+                  { value: "excused", label: "Excused" },
+                ]}
+              />
+            }
+          />
+        </Group>
+      </Section>
+
+      <Section title="Filter">
+        <Line>
+          <FilterButton count={filters} form="worded">
+            <Choice
+              label="Shown on Calendar"
+              value={shown}
+              onChange={setShown}
+              options={[
+                { value: "mine", label: "Mine" },
+                { value: "all", label: "Whole chapter" },
+              ]}
+            />
+            <View style={styles.filterChips}>
+              {(
+                [
+                  ["Chapter", "amber"],
+                  ["Brotherhood", "coral"],
+                  ["Study", "sky"],
+                  ["Recruitment", "pink"],
+                ] as const
+              ).map(([type, hue]) => (
+                <Chip
+                  key={type}
+                  label={type}
+                  lead={<EventDot type={hue} />}
+                  pressed={types.includes(type)}
+                  onPress={() =>
+                    setTypes((before) =>
+                      before.includes(type)
+                        ? before.filter((each) => each !== type)
+                        : [...before, type],
+                    )
+                  }
+                />
+              ))}
+            </View>
+          </FilterButton>
+          <FilterButton count={filters}>
+            <Text style={styles.cellMeta}>
+              {"The same filters open from a header's round button."}
+            </Text>
+          </FilterButton>
+        </Line>
+      </Section>
+      {guard.dialog}
+    </>
+  );
+}
+
+const TABS: readonly Tab[] = [
+  { key: "chat", label: "Chat", symbol: "chat" },
+  { key: "calendar", label: "Calendar", symbol: "calendar" },
+  { key: "messages", label: "Messages", symbol: "messages" },
+  {
+    key: "profile",
+    label: "Profile",
+    symbol: "profile",
+    glyph: <Face name="Maya Kim" tint={tintOf(3)} size="small" />,
+  },
+];
+
+/** Headers, the menu, the sheet, the dialog, the toast and the tab bar. */
+export function Layers({ say }: { say: Say }) {
+  const [tab, setTab] = useState("chat");
+  const [plus, setPlus] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const stage = useFloatingBarRoom();
+  const messageMenu: MenuEntry[] = [
+    { label: "Reply", icon: "reply", onSelect: () => say("Reply") },
+    { label: "Copy text", icon: "copy", onSelect: () => say("Copy text") },
+    {
+      label: "Open in Google Drive",
+      icon: "link",
+      opens: true,
+      onSelect: () => say("Open in Google Drive"),
+    },
+    {
+      label: "Pin for the chapter",
+      icon: "pin",
+      checked: true,
+      onSelect: () => say("Pin for the chapter"),
+    },
+    {
+      label: "Remind me",
+      icon: "remind",
+      detail: "Only you see this",
+      onSelect: () => say("Remind me"),
+    },
+    {
+      label: "Forward",
+      icon: "forward",
+      disabled: true,
+      onSelect: () => say("Forward"),
+    },
+    {
+      label: "Delete",
+      icon: "delete",
+      danger: true,
+      onSelect: () => say("Delete"),
+    },
+    "separator",
+    { label: "Report", icon: "report", onSelect: () => say("Report") },
+  ];
+  const quick: QuickAction[] = (
+    [
+      ["event", "New event", "event"],
+      ["task", "New task", "task"],
+      ["message", "New message", "message"],
+      ["hours", "Log hours", "hours"],
+      ["upload", "Upload", "upload"],
+      ["minutes", "New minutes", "minutes"],
+    ] as const
+  ).map(([key, label, symbol]) => ({
+    key,
+    label,
+    symbol,
+    onPress: () => {
+      setPlus(false);
+      say(label);
+    },
+  }));
+  const file = (
+    <View style={styles.fileHead}>
+      <Face
+        name="How to Order Letters"
+        shape="thing"
+        symbol="minutes"
+        size="medium"
+      />
+      <View style={styles.fileWords}>
+        <Text style={styles.rowTitle} numberOfLines={1}>
+          How to Order Letters
+        </Text>
+        <Text style={styles.rowMeta} numberOfLines={1}>
+          PDF · From Google Drive
+        </Text>
+      </View>
+    </View>
+  );
+  return (
+    <>
+      <Section title="Headers">
+        <View style={styles.pane}>
+          <Header
+            title="Calendar"
+            search={
+              <IconButton
+                surface="glass"
+                symbol="search"
+                label={CONTROL_WORDS.search}
+                onPress={() => say("Search")}
+              />
+            }
+            filter={
+              <FilterButton count={1}>
+                <Text style={styles.cellMeta}>
+                  {"The page's filters go here."}
+                </Text>
+              </FilterButton>
+            }
+          />
+          <View style={styles.rule} />
+          <Header
+            title="Notifications"
+            lead="back"
+            onLead={() => say("Back")}
+          />
+          <View style={styles.rule} />
+          <Header
+            title="Edit profile"
+            lead="close"
+            onLead={() => setAsking(true)}
+            action={
+              <Button
+                variant="main"
+                size="small"
+                label="Save"
+                onPress={() => say("Save")}
+              />
+            }
+          />
+          <View style={styles.rule} />
+          <Header
+            thing="this event"
+            lead="back"
+            backTo="Calendar"
+            onLead={() => say("Back to Calendar")}
+            more={messageMenu.slice(0, 3)}
+          />
+        </View>
+      </Section>
+
+      <Section title="Menu">
+        <Note>The same rows from the More button and from a long press</Note>
+        <View style={styles.pane}>
+          <LongPress
+            label="Chapter is Sunday at 6:48"
+            entries={messageMenu}
+            onPress={() => say("Opened the message")}
+            style={styles.row}
+          >
+            <View style={styles.fileWords}>
+              <Text style={styles.rowTitle}>Chapter is Sunday at 6:48</Text>
+              <Text style={styles.rowMeta}>Press and hold for the menu</Text>
+            </View>
+            <MoreMenu
+              size="small"
+              label={moreLabel("this message")}
+              entries={messageMenu}
+            />
+          </LongPress>
+          <View style={styles.rule} />
+          <LongPress
+            label="How to Order Letters"
+            entries={messageMenu}
+            head={file}
+            onPress={() => say("Opened the file")}
+            style={styles.row}
+          >
+            {file}
+          </LongPress>
+        </View>
+        <Note>{"A file's menu opens as a sheet headed by the file"}</Note>
+      </Section>
+
+      <Section title="Sheet, dialog and toast">
+        <Line>
+          <Button label="Open the plus sheet" onPress={() => setPlus(true)} />
+          <Button label="Ask a question" onPress={() => setAsking(true)} />
+          <Button
+            label="Delete a file"
+            onPress={() =>
+              toast({
+                line: "Deleted",
+                action: {
+                  label: TOAST_UNDO_WORD,
+                  onAction: () => say("Brought it back"),
+                },
+              })
+            }
+          />
+          <Button
+            label="Move a file"
+            onPress={() => toast({ line: "Moved to Minutes" })}
+          />
+        </Line>
+      </Section>
+
+      <Section title="Tab bar">
+        <View style={[styles.stage, { height: stage }]}>
+          <GlassTabBar
+            tabs={TABS}
+            current={tab}
+            onTab={setTab}
+            onPlus={() => setPlus(true)}
+          />
+        </View>
+      </Section>
+
+      <Sheet
+        open={plus}
+        onClose={() => setPlus(false)}
+        label={PHONE_WORDS.plus}
+      >
+        <QuickActions actions={quick} />
+      </Sheet>
+      <Dialog
+        open={asking}
+        onClose={() => setAsking(false)}
+        title="Remove Cole Hartman?"
+        line="He loses his roles and his place in every channel."
+        actions={
+          <>
+            <Button
+              size="small"
+              label="Keep him"
+              onPress={() => setAsking(false)}
+            />
+            <Button
+              size="small"
+              variant="danger"
+              label="Remove"
+              onPress={() => {
+                setAsking(false);
+                say("Removed");
+              }}
+            />
+          </>
+        }
+      />
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  glassRow: {
+    flexDirection: "row",
+    gap: space[2],
+    paddingHorizontal: size.screenInset,
+  },
+  glassCell: { flex: 1, gap: space[1] },
+  glassSample: {
+    height: size.floatingBar,
+    borderRadius: radius.full,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  cellTitle: { ...text("meta", "semibold"), color: color.text },
+  cellMeta: { ...text("small"), color: color.textMuted },
+  count: {
+    ...text("small", "bold"),
+    color: color.text,
+    fontVariant: ["tabular-nums"],
+  },
+  filterChips: { flexDirection: "row", flexWrap: "wrap", gap: space[2] },
+  pane: {
+    marginHorizontal: size.screenInset,
+    borderRadius: radius.pane,
+    borderWidth: 1,
+    borderColor: color.line,
+    backgroundColor: color.pane,
+    overflow: "hidden",
+  },
+  rule: { height: StyleSheet.hairlineWidth, backgroundColor: color.line },
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space[3],
+    minHeight: size.rowLarge,
+    paddingHorizontal: space[3.5],
+    paddingVertical: space[2.5],
+  },
+  rowTitle: { ...text("bodyLarge", "semibold"), color: color.text },
+  rowMeta: { ...text("meta"), color: color.textMuted },
+  fileHead: { flexDirection: "row", alignItems: "center", gap: space[3] },
+  fileWords: { flex: 1 },
+  stage: {
+    marginHorizontal: size.screenInset,
+    borderRadius: radius.pane,
+    borderWidth: 1,
+    borderColor: color.line,
+    overflow: "hidden",
+  },
+});

@@ -507,6 +507,10 @@ vi.mock("react-native-reanimated", () => {
     FadeIn: entering({ animation: "FadeIn" }),
     // The quick-actions panel and its scrim fade out as they close.
     FadeOut: entering({ animation: "FadeOut" }),
+    // The new Frapp's sheet rises from the foot and leaves the same way
+    // (`frapp/ui/sheet.tsx`).
+    SlideInDown: entering({ animation: "SlideInDown" }),
+    SlideOutDown: entering({ animation: "SlideOutDown" }),
     ReduceMotion: { System: "system", Always: "always", Never: "never" },
   };
 });

@@ -1,0 +1,260 @@
+import { type ReactNode, useEffect, useState } from "react";
+import { Keyboard, Pressable, StyleSheet, Text, View } from "react-native";
+import { Gesture, GestureDetector } from "react-native-gesture-handler";
+import Animated, {
+  FadeIn,
+  FadeOut,
+  ReduceMotion,
+  runOnJS,
+  SlideInDown,
+  SlideOutDown,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from "react-native-reanimated";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { CONTROL_WORDS } from "@repo/validation";
+import { KeyboardAvoidingArea } from "@/lib/keyboard";
+import { color, motion, radius, size, space, text } from "../theme";
+import { Layer } from "./layer";
+import { useUi } from "./provider";
+import { LinkButton } from "./section-header";
+import { Symbol, type SymbolName } from "./symbol";
+import { PHONE_WORDS } from "./words";
+
+/** How far down a drag must go, or how fast, before letting go closes the sheet. */
+const CLOSE_DISTANCE = size.floatingBar;
+const CLOSE_VELOCITY = 900;
+
+type SheetProps = {
+  open: boolean;
+  onClose: () => void;
+  /**
+   * What is being picked, drawn at the head with Done beside it: "Sort by",
+   * "Status" (R8Phones, R9bPhones). A sheet headed by its own thing (the
+   * plus, a file's menu) passes none.
+   */
+  title?: string;
+  /** What the sheet is, for a screen reader, when it has no title: "New". */
+  label?: string;
+  children: ReactNode;
+};
+
+/**
+ * A short sheet over what is under it: one pick, or the plus (R10Phones,
+ * R9bPhones). Solid, like every layer that is read (Paul, 2026-12-01). A
+ * page with sections to fill in is a pushed screen, never a sheet
+ * (rulebook § 8).
+ *
+ * It closes by a tap outside, a drag down on the handle, Android's back
+ * button, a screen reader's escape gesture, or Done when it has a title. It
+ * carries no Cancel and no Save: picking is the commit (rulebook § 4).
+ */
+export function Sheet({ open, onClose, title, label, children }: SheetProps) {
+  const insets = useSafeAreaInsets();
+  const { reduceMotion } = useUi();
+  // Over the keyboard the sheet's foot rests on it: the home indicator's
+  // room is under the keyboard then, and counting it again leaves a dead
+  // band above the keys.
+  const [typing, setTyping] = useState(false);
+  useEffect(() => {
+    const shown = Keyboard.addListener("keyboardDidShow", () =>
+      setTyping(true),
+    );
+    const hidden = Keyboard.addListener("keyboardDidHide", () =>
+      setTyping(false),
+    );
+    return () => {
+      shown.remove();
+      hidden.remove();
+    };
+  }, []);
+  const dragged = useSharedValue(0);
+  const drag = Gesture.Pan()
+    .onChange((event) => {
+      dragged.set(Math.max(0, event.translationY));
+    })
+    .onEnd((event) => {
+      if (
+        event.translationY > CLOSE_DISTANCE ||
+        event.velocityY > CLOSE_VELOCITY
+      ) {
+        runOnJS(onClose)();
+      }
+      dragged.set(withTiming(0, { duration: motion.standard.duration }));
+    });
+  const follow = useAnimatedStyle(() => ({
+    transform: [{ translateY: dragged.get() }],
+  }));
+  if (!open) return null;
+  return (
+    <Layer onBack={onClose}>
+      <Animated.View
+        style={styles.scrim}
+        entering={FadeIn.duration(motion.standard.duration)}
+        exiting={FadeOut.duration(motion.standard.duration)}
+      >
+        <Pressable
+          style={StyleSheet.absoluteFill}
+          accessibilityRole="button"
+          accessibilityLabel={CONTROL_WORDS.close}
+          onPress={onClose}
+        />
+      </Animated.View>
+      {/* The sheet rides above the keyboard, so a search line or a field in
+          it is never typed into blind (P7.2). */}
+      <KeyboardAvoidingArea style={styles.dock} pointerEvents="box-none">
+        <Animated.View
+          style={[
+            styles.sheet,
+            {
+              paddingBottom: typing
+                ? space[2]
+                : Math.max(insets.bottom, space[6]),
+            },
+            follow,
+          ]}
+          // Less motion asked for: the sheet fades in place instead of
+          // travelling. The provider's setting is live; Reanimated's own is
+          // the one the app launched with.
+          entering={(reduceMotion ? FadeIn : SlideInDown)
+            .duration(motion.context.duration)
+            .reduceMotion(ReduceMotion.Never)}
+          exiting={(reduceMotion ? FadeOut : SlideOutDown)
+            .duration(motion.standard.duration)
+            .reduceMotion(ReduceMotion.Never)}
+          accessibilityViewIsModal
+          accessibilityLabel={title ?? label}
+          onAccessibilityEscape={onClose}
+        >
+          <GestureDetector gesture={drag}>
+            <View style={styles.handle}>
+              <View style={styles.grab} />
+            </View>
+          </GestureDetector>
+          {title ? (
+            <View style={styles.head}>
+              <Text
+                style={styles.title}
+                accessibilityRole="header"
+                numberOfLines={1}
+              >
+                {title}
+              </Text>
+              <LinkButton label={PHONE_WORDS.done} onPress={onClose} />
+            </View>
+          ) : null}
+          {children}
+        </Animated.View>
+      </KeyboardAvoidingArea>
+    </Layer>
+  );
+}
+
+export type QuickAction = {
+  key: string;
+  label: string;
+  symbol: SymbolName;
+  onPress: () => void;
+};
+
+/**
+ * The plus sheet's grid: the things a member starts most, three to a row,
+ * each a round tile with its words under it (R10Phones, "The plus").
+ */
+export function QuickActions({ actions }: { actions: readonly QuickAction[] }) {
+  return (
+    <View style={styles.grid}>
+      {actions.map((action) => (
+        <Pressable
+          key={action.key}
+          accessibilityRole="button"
+          accessibilityLabel={action.label}
+          onPress={action.onPress}
+          style={styles.cell}
+        >
+          {({ pressed }) => (
+            <>
+              <View style={[styles.tile, pressed && styles.tilePressed]}>
+                <Symbol name={action.symbol} size="large" />
+              </View>
+              <Text style={styles.cellLabel} numberOfLines={1}>
+                {action.label}
+              </Text>
+            </>
+          )}
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  scrim: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: color.scrim,
+  },
+  dock: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    justifyContent: "flex-end",
+  },
+  sheet: {
+    borderTopLeftRadius: radius.sheet,
+    borderTopRightRadius: radius.sheet,
+    borderTopWidth: 1,
+    borderColor: color.lineStrong,
+    backgroundColor: color.raised,
+    // A long list scrolls inside the sheet; the screen's top stays in view.
+    maxHeight: "85%",
+  },
+  head: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space[3],
+    minHeight: size.controlLarge,
+    paddingLeft: size.screenPad,
+    paddingRight: space[6],
+  },
+  title: { flex: 1, ...text("title"), color: color.text },
+  handle: {
+    alignItems: "center",
+    justifyContent: "center",
+    paddingTop: space[2],
+    paddingBottom: space[2],
+  },
+  grab: {
+    width: size.grabWidth,
+    height: size.grabHeight,
+    borderRadius: radius.bar,
+    backgroundColor: color.controlEdge,
+  },
+  grid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    rowGap: space[5],
+    paddingTop: space[4],
+    paddingHorizontal: space[4.5],
+    paddingBottom: space[2],
+  },
+  cell: { width: "33.333%", alignItems: "center", gap: space[2] },
+  tile: {
+    width: size.quickAction,
+    height: size.quickAction,
+    borderRadius: radius.full,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1,
+    borderColor: color.lineStrong,
+    backgroundColor: color.fillActive,
+  },
+  tilePressed: { backgroundColor: color.held },
+  cellLabel: { ...text("meta", "semibold"), color: color.text },
+});
