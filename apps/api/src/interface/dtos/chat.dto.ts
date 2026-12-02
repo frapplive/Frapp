@@ -1208,13 +1208,25 @@ export class ChannelNotificationPreferenceDto {
       'True when the level comes from the member\'s chapter-wide chat level (GET /v1/channels/notification-preferences/chapter), not from this channel\'s own setting or default, so a client can label it "your default".',
   })
   from_chapter_level?: boolean;
+
+  @ApiProperty({
+    required: false,
+    description:
+      'True when the member set this channel themselves; false when it follows their chapter-wide chat level or the channel default. DELETE /v1/channels/{id}/notification-preference clears it ("Follow my setting").',
+  })
+  set_on_channel?: boolean;
+}
+
+export class ClearedChannelNotificationPreferenceDto {
+  @ApiProperty({ format: 'uuid' })
+  channel_id: string;
 }
 
 export class SetChapterChatLevelDto {
   @ApiProperty({
     enum: CHAT_CHAPTER_LEVELS,
     description:
-      'every = "Every message": every ordinary channel acts as all, above an officer-set channel default; the system_audit, imported and ask_answer kinds stay off. all = "Each channel\'s default": each channel at its own default. mentions = "Mentions and DMs only": every ordinary channel acts as mentions, while DMs, group DMs and the announcements channel keep notifying. A level the member set on one channel, or on a message kind, still wins.',
+      'every = "Every message", where every member starts: every ordinary channel acts as all, above an officer-set channel default; the system_audit, imported and ask_answer kinds stay off. all = "Each channel\'s default": each channel at its own default. mentions = "Mentions and DMs only": every ordinary channel acts as mentions, while DMs, group DMs and the announcements channel keep notifying. A level the member set on one channel, or on a message kind, still wins.',
   })
   @IsIn(CHAT_CHAPTER_LEVELS)
   level: ChatChapterLevel;

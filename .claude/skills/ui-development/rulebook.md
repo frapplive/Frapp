@@ -257,6 +257,9 @@ These cause most of the iterations, so they come first.
   OVER THE PLACE". (11-06)
 - **Words for primary verbs only.** An icon says Download, Copy or Close; pickers and menus carry no
   Cancel and no title. (11-05, P3.6)
+- **No heading that names the picked option** when the picked row already shows it in colour
+  ("Notifications: every message" over a list whose Every message row is lit). A screen reader gets it
+  from the list's name and the row's selected state. (11-30)
 - **No helper sentence under a control** whose label already says it: "you don't need to explain how
   each button works." (11-07, P1.2)
 - **Show nothing for an option that's off** (quiet hours off shows no times). (11-06)

@@ -2,6 +2,13 @@
 
 import { cn } from "@/lib/utils";
 import type { ChatNotificationLevel } from "@repo/hooks";
+import {
+  FOLLOW_MY_SETTING_LABEL,
+  followMySettingDescription,
+  selectedChannelPick,
+  type ChannelLevelSource,
+  type ChannelNotificationPick,
+} from "@repo/validation";
 
 /**
  * Per-channel notification level (#296), rendered as the "Notifications" view
@@ -27,14 +34,16 @@ import type { ChatNotificationLevel } from "@repo/hooks";
  * no-op guard below then swallowed the corrective click. The server resolves
  * the default so this component never has to know one.
  *
- * **The state line and the lock are behaviour, not chrome.** The trigger this
- * panel replaces named the current level in its `aria-label` ("Notifications:
- * muted"), so a screen reader user learned the channel was muted without
- * opening anything, and it was `disabled` whenever no channel was active or the
- * level was unknown. Neither could simply be dropped: the name is now a line of
- * copy at the top of the panel, and the refusal now disables the three option
- * controls, so an unknown level still cannot be read as a real one or be
- * overwritten by a stray click.
+ * **No heading names the selected row** (Paul, 2026-11-30): the selected
+ * row's colour already shows it, and the list's accessible name carries it
+ * for a screen reader. A visible line stays only when the level can't be
+ * read. The lock disables every row while the level is unknown, so an unknown
+ * level cannot be read as a real one or be overwritten by a stray click.
+ *
+ * **"Follow my setting"** (2026-12-02) leads the list when the server says
+ * where the level came from: selected unless the member set this channel, and
+ * picking it clears the channel's own level so it follows Settings → Chat
+ * messages again.
  */
 
 /** The three levels and their words, shared with the rail's right-click menu. */
@@ -63,39 +72,30 @@ export const NOTIFICATION_LEVEL_OPTIONS: {
   },
 ];
 
-// The words the deleted trigger's `aria-label` used for each level. The panel
-// states the same thing now that there is no trigger left to carry it.
+// The words the list's accessible name uses for each level.
 const CURRENT_LABEL: Record<ChatNotificationLevel, string> = {
   all: "every message",
   mentions: "only @mentions",
   off: "muted",
 };
 
-/** What the checked option adds when Settings → Chat messages decided it. */
-export const YOUR_DEFAULT_SUFFIX = " (your default)";
-
 export function NotificationLevelPanel({
   level,
-  fromChapterLevel = false,
+  levelSource,
   onChange,
   disabled,
   isSaving,
 }: {
   /**
-   * The channel's server-resolved EFFECTIVE level (stored row, else the
-   * channel's default), or `null` when it is not known yet. `null` renders a
-   * neutral, disabled panel: a `mentions` stand-in would state a level, and
-   * stating the wrong one is the defect this whole change exists to remove.
+   * The channel's server-resolved EFFECTIVE level, or `null` when it is not
+   * known yet. `null` renders a neutral, disabled panel: a `mentions`
+   * stand-in would state a level, and stating the wrong one is the defect
+   * this whole change exists to remove.
    */
   level: ChatNotificationLevel | null;
-  /**
-   * The level came from the member's chapter-wide "Chat messages" setting
-   * (#3840, `from_chapter_level`), not from this channel, so the checked
-   * option reads "Only @mentions (your default)" or "Every message (your
-   * default)", as on the phone (#4124, #6372).
-   */
-  fromChapterLevel?: boolean;
-  onChange: (level: ChatNotificationLevel) => void;
+  /** Where `level` came from; `undefined` offers no "Follow my setting". */
+  levelSource?: ChannelLevelSource;
+  onChange: (pick: ChannelNotificationPick) => void;
   disabled?: boolean;
   isSaving?: boolean;
 }) {
@@ -104,41 +104,61 @@ export function NotificationLevelPanel({
   // `spec/ui/design-system/README.md` §5 rule 2 bans a control that silently
   // no-ops.
   const locked = disabled || unknown;
+  const picked = unknown ? null : selectedChannelPick(level, levelSource);
+  const rows: {
+    pick: ChannelNotificationPick;
+    label: string;
+    description: string;
+  }[] = [
+    ...(levelSource !== undefined && !unknown
+      ? [
+          {
+            pick: "follow" as const,
+            label: FOLLOW_MY_SETTING_LABEL,
+            description: followMySettingDescription(
+              level,
+              picked === "follow" ? levelSource : "channel",
+            ),
+          },
+        ]
+      : []),
+    ...NOTIFICATION_LEVEL_OPTIONS.map((option) => ({
+      pick: option.level,
+      label: option.label,
+      description: option.description,
+    })),
+  ];
 
   return (
     <>
-      <div className="border-b border-border px-3 py-3">
-        <p className="text-caption text-foreground">
-          {unknown
-            ? "Notification level unavailable"
-            : `Notifications: ${CURRENT_LABEL[level]}${fromChapterLevel ? YOUR_DEFAULT_SUFFIX : ""}`}
+      {unknown ? (
+        <p className="border-b border-border px-3 py-3 text-caption text-foreground">
+          Notification level unavailable. Try again in a moment.
         </p>
-      </div>
-      <ul className="divide-y divide-border">
-        {NOTIFICATION_LEVEL_OPTIONS.map((option) => {
-          const selected = option.level === level;
+      ) : null}
+      <ul
+        aria-label={
+          unknown
+            ? "Notification level unavailable"
+            : `Notifications: ${picked === "follow" ? `${FOLLOW_MY_SETTING_LABEL.toLowerCase()}, ` : ""}${CURRENT_LABEL[level]}`
+        }
+        className="divide-y divide-border"
+      >
+        {rows.map((row) => {
+          const selected = row.pick === picked;
           return (
-            <li key={option.level}>
+            <li key={row.pick}>
               <button
                 type="button"
                 disabled={isSaving || locked}
                 aria-current={selected ? "true" : undefined}
                 onClick={() => {
-                  // Nothing here waits on the write. An earlier revision kept
-                  // the menu open until it landed so a failure had somewhere to
-                  // render; that made dismissal depend on an `isPending`
-                  // transition, which never arrived while TanStack PAUSED the
-                  // mutation offline — the menu froze with every option
-                  // disabled and no explanation, on a surface that is
-                  // explicitly offline-capable.
-                  //
-                  // #1707 fixed that pause provider-wide (`query-provider.tsx`
-                  // now rejects offline writes rather than parking them), so
-                  // that specific hang can no longer happen. The lesson still
-                  // holds either way: the failure is reported in the channel
-                  // header, which does not unmount, and dismissal is the
-                  // overflow menu's business rather than this panel's.
-                  if (!selected) onChange(option.level);
+                  // Nothing here waits on the write: the failure is reported
+                  // in the channel header, which does not unmount, and
+                  // dismissal is the overflow menu's business. Holding the
+                  // menu open for the write once froze it while TanStack
+                  // paused the mutation offline (#1707).
+                  if (!selected) onChange(row.pick);
                 }}
                 className={cn(
                   "flex w-full flex-col gap-0.5 px-3 py-2.5 text-left transition-colors disabled:opacity-60",
@@ -147,17 +167,14 @@ export function NotificationLevelPanel({
                     : "text-foreground hover:bg-card-hover",
                 )}
               >
-                <span className="text-label font-semibold">
-                  {option.label}
-                  {selected && fromChapterLevel ? YOUR_DEFAULT_SUFFIX : null}
-                </span>
+                <span className="text-label font-semibold">{row.label}</span>
                 <span
                   className={cn(
                     "text-caption",
                     selected ? "text-accent-text" : "text-muted-foreground",
                   )}
                 >
-                  {option.description}
+                  {row.description}
                 </span>
               </button>
             </li>

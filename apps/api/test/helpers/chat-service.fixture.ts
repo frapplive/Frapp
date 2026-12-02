@@ -234,7 +234,7 @@ export async function createChatServiceFixture() {
     deleteKindLevel: jest.fn(),
     findChapterPreferencesForUser: jest.fn().mockResolvedValue([]),
     upsertChapterLevel: jest.fn(),
-    deleteChapterLevel: jest.fn(),
+    deleteChannelLevel: jest.fn(),
   };
 
   const mockGroupRepo = createChapterGroupRepoMock();

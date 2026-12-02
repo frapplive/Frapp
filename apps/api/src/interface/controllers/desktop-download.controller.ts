@@ -62,7 +62,7 @@ export class DesktopDownloadController {
       // CI) it offers nothing. The reason is logged, since on staging or
       // production it is a fault.
       this.logger.warn(`Desktop downloads unavailable: ${error.reason}`);
-      return { windows: null, mac: null };
+      return { windows: null, mac: null, linux: null };
     }
   }
 

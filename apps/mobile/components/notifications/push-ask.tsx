@@ -20,12 +20,11 @@ import { pageSurfaces } from "@/lib/surfaces";
  * The step says what a push is *for* in this app, in the app's own nouns,
  * before the OS asks in its generic words. Three rows, each a tab's glyph so a
  * new member meets the shapes they will tap next: chat, events and tasks.
- * The chat row names what pushes by default: every message in a DM,
- * #announcements and #general (`builtInChannelDefault` in
- * `@repo/validation`), and a mention anywhere (`chat-push-worker`). Events and
- * tasks are `NOTIFICATION_CATEGORIES`. The footnote names where each is
- * changed: chat per conversation from its menu (there is no chat switch in
- * Settings since 2026-11-06), the rest in Settings.
+ * The chat row names what pushes by default: every message in every channel
+ * and DM, since every member starts on Every message (2026-12-02,
+ * `push-rules.ts`). Events and tasks are `NOTIFICATION_CATEGORIES`. The
+ * footnote names where each is changed: chat per conversation from its menu,
+ * the rest in Settings.
  *
  * Signet gold, not the chapter accent: this is Frapp asking for a device
  * permission on its own behalf, not chapter chrome.
@@ -40,7 +39,7 @@ const ROWS: {
 }[] = [
   {
     key: "chat",
-    label: "DMs, mentions, #general, and #announcements",
+    label: "Messages in your channels and DMs",
     glyph: (color) => <ChatGlyph focused accent={color} muted={color} />,
   },
   {

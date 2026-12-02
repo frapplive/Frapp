@@ -14,21 +14,19 @@ import { NotificationLevelPanel } from "./notification-level-popover";
  * three options stay the schema's three levels.
  */
 describe("NotificationLevelPanel", () => {
-  it("states the muted level in words, not just as a highlighted row", () => {
+  it("draws no heading naming the selected row (Paul, 2026-11-30)", () => {
     render(<NotificationLevelPanel level="off" onChange={vi.fn()} />);
 
-    // The trigger this panel replaced named the level in its accessible name,
-    // so a screen reader user learned the channel was muted without opening
-    // anything. With the trigger gone that has to be real copy: the selected
-    // row's styling alone would leave the state purely visual.
-    expect(screen.getByText(/notifications: muted/i)).toBeInTheDocument();
-  });
-
-  it("names the current level when not muted", () => {
-    render(<NotificationLevelPanel level="all" onChange={vi.fn()} />);
+    // The selected row's colour shows it. A screen reader gets it from the
+    // list's name and the row's `aria-current` instead.
+    expect(screen.queryByText(/notifications:/i)).toBeNull();
     expect(
-      screen.getByText(/notifications: every message/i),
+      screen.getByRole("list", { name: "Notifications: muted" }),
     ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^mute/i })).toHaveAttribute(
+      "aria-current",
+      "true",
+    );
   });
 
   it("offers exactly the three levels the schema allows", () => {
@@ -113,42 +111,67 @@ describe("NotificationLevelPanel", () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
-  it("marks a level Settings → Chat messages decided as your default (#4124)", () => {
-    render(
-      <NotificationLevelPanel
-        level="mentions"
-        fromChapterLevel
-        onChange={vi.fn()}
-      />,
-    );
-    expect(
-      screen.getByText("Notifications: only @mentions (your default)"),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: /Only @mentions \(your default\)/ }),
-    ).toHaveAttribute("aria-current", "true");
-    // Only the checked option carries it.
-    expect(screen.getAllByText(/\(your default\)/)).toHaveLength(2);
-  });
-
-  it("marks Every message as your default when Chat messages raised it (#6372)", () => {
+  it("selects Follow my setting when the level isn't set on the channel (2026-12-02)", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
     render(
       <NotificationLevelPanel
         level="all"
-        fromChapterLevel
+        levelSource="chapter"
+        onChange={onChange}
+      />,
+    );
+    const follow = screen.getByRole("button", { name: /Follow my setting/ });
+    expect(follow).toHaveAttribute("aria-current", "true");
+    expect(follow).toHaveTextContent("Every message, from Settings");
+    expect(
+      screen.getByRole("button", { name: /^Every message/ }),
+    ).not.toHaveAttribute("aria-current");
+    expect(
+      screen.getByRole("list", {
+        name: "Notifications: follow my setting, every message",
+      }),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /^Every message/ }));
+    expect(onChange).toHaveBeenCalledWith("all");
+  });
+
+  it("names the channel's own default when Settings doesn't reach it", () => {
+    render(
+      <NotificationLevelPanel
+        level="off"
+        levelSource="default"
         onChange={vi.fn()}
       />,
     );
     expect(
-      screen.getByText("Notifications: every message (your default)"),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: /Every message \(your default\)/ }),
-    ).toHaveAttribute("aria-current", "true");
+      screen.getByRole("button", { name: /Follow my setting/ }),
+    ).toHaveTextContent("Muted, this channel's default");
   });
 
-  it("says nothing about a default for a level set on the channel", () => {
+  it("selects the member's own level and offers Follow my setting to undo it", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(
+      <NotificationLevelPanel
+        level="mentions"
+        levelSource="channel"
+        onChange={onChange}
+      />,
+    );
+    expect(
+      screen.getByRole("button", { name: /^Only @mentions/ }),
+    ).toHaveAttribute("aria-current", "true");
+    const follow = screen.getByRole("button", { name: /Follow my setting/ });
+    expect(follow).toHaveTextContent("Your choice in Settings");
+    await user.click(follow);
+    expect(onChange).toHaveBeenCalledWith("follow");
+  });
+
+  it("offers no Follow my setting when the server doesn't say where the level came from", () => {
     render(<NotificationLevelPanel level="mentions" onChange={vi.fn()} />);
-    expect(screen.queryByText(/your default/)).toBeNull();
+    expect(screen.queryByText("Follow my setting")).toBeNull();
+    expect(screen.getAllByRole("button")).toHaveLength(3);
   });
 });

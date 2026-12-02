@@ -204,6 +204,7 @@ const HTTP_LEDGER: Record<string, Entry> = {
   // ── Preferences ────────────────────────────────────────────────────
   ChatController_getChannelNotificationPreferences_v1: OWN_PREFERENCES,
   ChatController_setChannelNotificationLevel_v1: OWN_PREFERENCES,
+  ChatController_clearChannelNotificationLevel_v1: OWN_PREFERENCES,
   ChatController_getKindNotificationPreferences_v1: OWN_PREFERENCES,
   ChatController_setKindNotificationLevel_v1: OWN_PREFERENCES,
   ChatController_clearKindNotificationLevel_v1: OWN_PREFERENCES,
@@ -475,7 +476,9 @@ const HTTP_LEDGER: Record<string, Entry> = {
     },
   },
   // Photos (#6263): an album serves chat photos other members posted, pulled
-  // from channels the whole chapter can read. Every read passes the viewer's
+  // from channels the whole chapter can read, and an album a channel keeps
+  // (#6438) serves that channel's photos to its readers only, by chat's own
+  // predicate (`PhotoAlbumService.readableAlbum`). Every read passes the viewer's
   // block list to the database functions, which leave out a blocked member's
   // uploads and chat photos; the writes answer with the album the same way.
   PhotoAlbumController_list_v1: {

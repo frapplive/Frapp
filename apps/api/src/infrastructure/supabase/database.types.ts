@@ -1358,10 +1358,16 @@ export interface Database {
       };
       /**
        * `20261129223009` (#6263). Every album of the chapter with the photo
-       * count and cover the reader sees; service role only.
+       * count and cover the reader sees; service role only. `20261201193846`
+       * (#6438): an album linked to a channel shows only for a channel open
+       * to the whole chapter or one in `p_readable_channel_ids`.
        */
       photo_album_summaries: {
-        Args: { p_chapter_id: string; p_hidden_user_ids: string[] };
+        Args: {
+          p_chapter_id: string;
+          p_hidden_user_ids: string[];
+          p_readable_channel_ids?: string[];
+        };
         Returns: PhotoAlbumSummary[];
       };
       /** `20261116135639` (#5133) — one stake, locked on the staker then the market. */
@@ -1764,6 +1770,23 @@ export interface Database {
         }[];
       };
       /**
+       * `20261201193755` (#6438). Turns a channel's "Keep a photo album" on
+       * (reusing or making its album, then adding the channel's photos once)
+       * or off; returns the album's id, or null turning off a channel with
+       * none. Raises 42501 for a channel not open to the whole chapter.
+       * Service role only.
+       */
+      set_channel_photo_album: {
+        Args: {
+          p_chapter_id: string;
+          p_channel_id: string;
+          p_follow: boolean;
+          p_title: string;
+          p_user_id: string;
+        };
+        Returns: string | null;
+      };
+      /**
        * `20261111233000` (#3722). Sets a category's who-can-see and
        * who-can-post lists, and the same lists on every channel in it that
        * matched the category before, in one transaction. Returns the ids of
@@ -1992,12 +2015,17 @@ export interface Database {
        * (every album's with `p_album_id` null): uploads, and pulled photos
        * whose message stands in a channel still open to the whole chapter;
        * none by an author in `p_hidden_user_ids`. Service role only.
+       * `20261201193846` (#6438): an album linked to a channel shows only for
+       * a channel open to the whole chapter or one in
+       * `p_readable_channel_ids`, and a photo from a channel that isn't open
+       * only in that channel's own album.
        */
       visible_photo_album_photos: {
         Args: {
           p_chapter_id: string;
           p_album_id: string | null;
           p_hidden_user_ids: string[];
+          p_readable_channel_ids?: string[];
         };
         Returns: VisibleAlbumPhoto[];
       };

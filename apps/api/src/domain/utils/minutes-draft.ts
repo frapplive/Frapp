@@ -43,8 +43,10 @@ import {
 import {
   BACKGROUND_RULES,
   backgroundBlock,
+  TASK_OUTCOME_RULE,
   checkFollowUps,
   echoChecker,
+  outcomeCopyChecker,
   followUpGaps,
   followUpLines,
   hasBackground,
@@ -309,7 +311,7 @@ const SYSTEM_RULES = [
   '- decisions: give the vote only when the notes give the count ("passed 22-5" is 22 for, 5 against, 0 abstaining). Otherwise vote is null.',
   '- action_items: start each with a verb. Give an owner only when the notes name the person or office who does that item, written as the full name exactly as the roster has it; never someone the item is sent to, asked, told or about ("Send the items to Mark Holloway", "Ask Ryan Ellis whether\u2026" name no owner). When the name could be more than one member, when two people share the item, or when nobody is named, owner is null.',
   '- An action item becomes a task, read weeks later by someone who may not have been there. Its text is the task\u2019s title: short (about 12 words at most), and clear on its own. Name the things it is about ("Send Ben\u2019s two reimbursement items to Mark Holloway"), never "both items", "it", "that", "the form" or "the issue" without saying which.',
-  '- details, on each action item and each action item version of a conflict: the context the person doing it needs from the discussion, in one or two short plain sentences: why it is needed, what exactly is involved, the amounts and dates said, and who else is involved. Name who someone is when they are not on the member list and the sources say it ("Mark Holloway, the house corporation treasurer"). Only what the sources say. An empty string when the text already says it all.',
+  '- details, on each action item: the context the person doing it needs from the discussion, in one or two short plain sentences: why it is needed, what exactly is involved, the amounts and dates said, and who else is involved. Name who someone is when they are not on the member list and the sources say it ("Mark Holloway, the house corporation treasurer"). Only what the sources say. An empty string when the text already says it all.',
   '- Points are never an action item. Officers award points by hand.',
   '- due_date is YYYY-MM-DD, worked out from the meeting date when the notes say a weekday; null when the notes say no day.',
   '- quote, on every decision and action item: copy the words of its source where it was settled, character for character, typos and filler included: one line, or for a transcript one or two sentences of it. Never join two lines, never mix two sources, never stitch words from different places, and never quote the roster.',
@@ -378,7 +380,13 @@ export function buildMinutesDraftPrompt(
   ].join('\n');
 
   const rules = hasBackground(request.background)
-    ? `${SYSTEM_RULES}\n${BACKGROUND_RULES}`
+    ? [
+        SYSTEM_RULES,
+        BACKGROUND_RULES,
+        ...((request.background.taskOutcomes?.length ?? 0) > 0
+          ? [TASK_OUTCOME_RULE]
+          : []),
+      ].join('\n')
     : SYSTEM_RULES;
   return {
     promptVersion: MEETING_DRAFT_PROMPT_VERSION,
@@ -463,6 +471,19 @@ export function verifyMinutesDraft(
   let leftOut = 0;
   let ownersCleared = 0;
   let votesCleared = 0;
+  let echoes = 0;
+  // What tonight said: its sources, and its agenda, which the drafter
+  // follows. Whatever earlier minutes said only counts when one of these
+  // says it too (#5477).
+  const sourcesText = sources.map((source) => source.text).join('\n');
+  const agendaText = minutesAgenda(request)
+    .map((item) => item.text)
+    .join('\n');
+  const copiesOutcome = outcomeCopyChecker(
+    request.background,
+    sourcesText,
+    agendaText,
+  );
 
   const decisions: MeetingDecision[] = [];
   const actionItems: MeetingActionItem[] = [];
@@ -553,6 +574,10 @@ export function verifyMinutesDraft(
   ): void => {
     if (actionItems.some((a) => a.text === kept.text)) return;
     if (actionItems.length >= MEETING_LIST_MAX_ITEMS) return;
+    if (copiesOutcome(kept.text)) {
+      echoes += 1;
+      return;
+    }
     if (kept.ownerCleared) ownersCleared += 1;
     actionItems.push({
       text: kept.text,
@@ -654,11 +679,7 @@ export function verifyMinutesDraft(
 
   // Nothing from earlier minutes is written as said tonight (#5477): a line
   // that repeats the background and no source goes, and is counted.
-  const dropEchoes = echoChecker(
-    request.background,
-    sources.map((source) => source.text).join('\n'),
-  );
-  let echoes = 0;
+  const dropEchoes = echoChecker(request.background, sourcesText, agendaText);
   const content: Partial<MeetingContent> = {};
   for (const key of MEETING_TEXT_SECTIONS) {
     if (!wants(key)) continue;
