@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useSelectedLayoutSegments } from "next/navigation";
 import { ConnectionPill } from "@/components/shared/connection-pill";
 import { Toaster } from "@/components/ui/toaster";
@@ -38,8 +38,9 @@ export const NEW_FRAPP_GROUP = "(frapp)";
 export function CurrentAppRoot({ children }: { children: ReactNode }) {
   const [group] = useSelectedLayoutSegments();
   const isNew = group === NEW_FRAPP_GROUP;
-  const loadedNew = useRef(isNew);
-  const crossed = isNew !== loadedNew.current;
+  // Which app this page load began in; it never changes after mount.
+  const [loadedNew] = useState(isNew);
+  const crossed = isNew !== loadedNew;
   useEffect(() => {
     if (crossed) window.location.reload();
   }, [crossed]);

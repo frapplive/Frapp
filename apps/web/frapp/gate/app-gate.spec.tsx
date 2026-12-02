@@ -27,7 +27,7 @@ const state = vi.hoisted(() => ({
   legal: undefined as unknown,
   permissions: undefined as unknown,
   current: undefined as unknown,
-  selectChapter: vi.fn(async (_id: string) => true),
+  selectChapter: vi.fn<(id: string) => Promise<boolean>>(async () => true),
   routerReplace: vi.fn(),
 }));
 
