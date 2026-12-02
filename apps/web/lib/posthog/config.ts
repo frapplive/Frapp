@@ -21,6 +21,16 @@ export function webPostHogHost(): string {
   return process.env.NEXT_PUBLIC_POSTHOG_HOST || "https://us.i.posthog.com";
 }
 
+/**
+ * `production`, `staging` or `development`, derived at build from Vercel's
+ * own `VERCEL_ENV` (never configured). Staging and production share one
+ * PostHog project (Paul, 2026-12-02), so every event carries it as the
+ * `environment` super property.
+ */
+export function webPostHogEnvironment(): string {
+  return process.env.NEXT_PUBLIC_SENTRY_ENVIRONMENT ?? "development";
+}
+
 export function isPostHogConfigured(): boolean {
   return Boolean(webPostHogKey());
 }
@@ -38,7 +48,8 @@ export type WebPostHogInitOptions = Pick<
   | "session_recording"
   | "property_denylist"
   | "before_send"
->;
+> &
+  Partial<Pick<PostHogConfig, "persistence_name">>;
 
 /**
  * Web extras on the anonymous Next PostHog options. Identity is *not* in
@@ -50,14 +61,17 @@ export type WebPostHogInitOptions = Pick<
  * `before_send` is the identified sanitizer, not landing's anonymous one:
  * `$set` / hex `$groups` must survive. URL-shaped SDK properties still go
  * path-only so `/join?token=` never leaves.
+ *
+ * `persistence_name` keeps staging's identity apart from production's.
+ * Both send to one project with one token (Paul, 2026-12-02), and posthog-js
+ * names its cookie after the token on `.frapp.live`, so without it
+ * `app.staging.frapp.live` and `app.frapp.live` would share one browser
+ * identity. Production keeps the default name, so its cookies are untouched.
  */
 export function buildWebPostHogInitOptions(opts?: {
   environment?: string;
 }): WebPostHogInitOptions {
-  const environment =
-    opts?.environment ??
-    process.env.NEXT_PUBLIC_SENTRY_ENVIRONMENT ??
-    "development";
+  const environment = opts?.environment ?? webPostHogEnvironment();
 
   return {
     ...buildAnonymousPostHogBrowserOptions({
@@ -67,5 +81,8 @@ export function buildWebPostHogInitOptions(opts?: {
     person_profiles: "identified_only",
     property_denylist: [...POSTHOG_PROPERTY_DENYLIST],
     before_send: sanitizeIdentifiedPostHogCapture,
+    ...(environment === "production"
+      ? {}
+      : { persistence_name: `frapp_${environment}` }),
   };
 }

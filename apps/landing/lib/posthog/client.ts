@@ -7,6 +7,7 @@ import {
 import { sanitizeAnonymousPostHogProperties } from "@repo/observability/next";
 import {
   buildLandingPostHogInitOptions,
+  landingPostHogEnvironment,
   landingPostHogKey,
 } from "./config";
 import {
@@ -144,6 +145,7 @@ export function initLandingPostHog(): void {
   if (typeof window === "undefined") return;
   liveInitialized = true;
   posthog.init(key, buildLandingPostHogInitOptions());
+  posthog.register({ environment: landingPostHogEnvironment() });
   liveAdapter = {
     capture(event, properties) {
       posthog.capture(event, properties);

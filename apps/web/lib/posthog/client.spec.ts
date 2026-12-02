@@ -6,6 +6,7 @@ import {
   captureSentryErrorCorrelated,
   createRouteViewRecorder,
   isAnalyticsCaptureOptedOut,
+  resetPostHog,
 } from "@repo/observability/identified-posthog";
 import { initWebPostHog, type PostHogLoadSchedule } from "./client";
 
@@ -13,6 +14,8 @@ import { initWebPostHog, type PostHogLoadSchedule } from "./client";
 const now: PostHogLoadSchedule = (start) => start();
 
 const posthogInit = vi.hoisted(() => vi.fn());
+const posthogRegister = vi.hoisted(() => vi.fn());
+const posthogReset = vi.hoisted(() => vi.fn());
 const reloadFeatureFlags = vi.hoisted(() => vi.fn());
 const setConfig = vi.hoisted(() => vi.fn());
 const optInCapturing = vi.hoisted(() => vi.fn());
@@ -38,7 +41,8 @@ vi.mock("posthog-js", () => ({
   default: {
     init: posthogInit,
     identify: posthogIdentify,
-    reset: vi.fn(),
+    register: posthogRegister,
+    reset: posthogReset,
     group: vi.fn(),
     resetGroups: vi.fn(),
     opt_out_capturing: optOutCapturing,
@@ -58,6 +62,8 @@ afterEach(() => {
   bindPostHogAdapterForTests(null);
   vi.unstubAllEnvs();
   posthogInit.mockClear();
+  posthogRegister.mockClear();
+  posthogReset.mockClear();
   reloadFeatureFlags.mockClear();
   setConfig.mockClear();
   optInCapturing.mockClear();
@@ -86,6 +92,22 @@ describe("initWebPostHog", () => {
     };
     expect(options.capture_exceptions).toBe(false);
     expect(options.disable_session_recording).toBe(true);
+  });
+
+  // Staging and production share one PostHog project (Paul, 2026-12-02).
+  // `reset()` clears super properties, so the tag is registered again.
+  it("tags every event with the environment, again after a reset", async () => {
+    vi.stubEnv("NEXT_PUBLIC_POSTHOG_KEY", "phc_test_write_only");
+    vi.stubEnv("NEXT_PUBLIC_SENTRY_ENVIRONMENT", "staging");
+    await initWebPostHog(now);
+    expect(posthogRegister).toHaveBeenCalledWith({ environment: "staging" });
+    posthogRegister.mockClear();
+    resetPostHog();
+    expect(posthogReset).toHaveBeenCalledTimes(1);
+    expect(posthogRegister).toHaveBeenCalledWith({ environment: "staging" });
+    expect(posthogReset.mock.invocationCallOrder[0]).toBeLessThan(
+      posthogRegister.mock.invocationCallOrder[0] ?? 0,
+    );
   });
 
   it("reloads vendor flags after a hex identify", async () => {

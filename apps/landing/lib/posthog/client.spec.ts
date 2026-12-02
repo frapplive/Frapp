@@ -14,10 +14,12 @@ const EMAIL = "treasurer@chapter.example.edu";
 const ANON_UUID = "3f2a1b4c-5d6e-4f70-8a9b-0c1d2e3f4a5b";
 
 const posthogInit = vi.hoisted(() => vi.fn());
+const posthogRegister = vi.hoisted(() => vi.fn());
 
 vi.mock("posthog-js", () => ({
   default: {
     init: posthogInit,
+    register: posthogRegister,
     capture: vi.fn(),
     get_session_id: () => "",
     get_distinct_id: () => "",
@@ -29,6 +31,7 @@ afterEach(() => {
   bindPostHogAdapterForTests(null);
   vi.unstubAllEnvs();
   posthogInit.mockClear();
+  posthogRegister.mockClear();
 });
 
 describe("initLandingPostHog", () => {
@@ -55,6 +58,15 @@ describe("initLandingPostHog", () => {
     expect(options.disable_session_recording).toBe(true);
     expect(options.person_profiles).toBe("never");
     expect(options.cross_subdomain_cookie).toBe(false);
+  });
+
+  // Staging and production share one PostHog project (Paul, 2026-12-02).
+  it("tags every event with the environment that sent it", () => {
+    vi.stubEnv("NEXT_PUBLIC_POSTHOG_KEY", "phc_test_write_only");
+    vi.stubEnv("NEXT_PUBLIC_SENTRY_ENVIRONMENT", "staging");
+    vi.stubGlobal("window", {});
+    initLandingPostHog();
+    expect(posthogRegister).toHaveBeenCalledWith({ environment: "staging" });
   });
 });
 

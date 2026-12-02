@@ -230,4 +230,4 @@ Session replay, exception autocapture, and which provider **counts** errors are 
 [`observability.md` § Privacy and replay](observability.md#privacy-and-replay) — this file does
 not restate those rules. What belongs here: **`chapters.analytics_opt_out` applies to replay
 the same way it applies to events**, and production PostHog ingest — including replay — waits
-on the deleted-users automation (#709) plus a production project (#1173). (Updated 2026-11-06: both now exist. Project `569878` is production's alone and staging sends nothing, and the workflow is live; replay still waits on its own approval gate.)
+on the deleted-users automation (#709) plus a production project (#1173). (Updated 2026-11-06: both now exist, and the workflow is live; replay still waits on its own approval gate. Updated 2026-12-02: staging sends to the same project `569878`, every event tagged `environment`, and the same workflow deletes both.)

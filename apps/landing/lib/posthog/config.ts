@@ -40,6 +40,15 @@ export type LandingPostHogInitOptions = Pick<
 >;
 
 /**
+ * `production`, `staging` or `development`, derived at build from Vercel's
+ * `VERCEL_ENV`. Staging and production share one PostHog project (Paul,
+ * 2026-12-02), so every event carries it as `environment`.
+ */
+export function landingPostHogEnvironment(): string {
+  return process.env.NEXT_PUBLIC_SENTRY_ENVIRONMENT ?? "development";
+}
+
+/**
  * Landing-only extras on the anonymous Next PostHog options.
  *
  * `person_profiles: "never"` and `cross_subdomain_cookie: false` keep this
@@ -52,10 +61,7 @@ export type LandingPostHogInitOptions = Pick<
 export function buildLandingPostHogInitOptions(opts?: {
   environment?: string;
 }): LandingPostHogInitOptions {
-  const environment =
-    opts?.environment ??
-    process.env.NEXT_PUBLIC_SENTRY_ENVIRONMENT ??
-    "development";
+  const environment = opts?.environment ?? landingPostHogEnvironment();
 
   return {
     ...buildAnonymousPostHogBrowserOptions({

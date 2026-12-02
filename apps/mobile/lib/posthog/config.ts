@@ -82,6 +82,15 @@ export function mobilePostHogBeforeSend<
 }
 
 /**
+ * `production`, `staging`, `development` or `e2e`, from the build profile in
+ * the committed `eas.json`. Staging and production share one PostHog project
+ * (Paul, 2026-12-02), so every event carries it as `environment`.
+ */
+export function mobilePostHogEnvironment(): string {
+  return process.env.EXPO_PUBLIC_SENTRY_ENVIRONMENT || "development";
+}
+
+/**
  * Options the app actually passes to `new PostHog`. Specs assert against this
  * object rather than a copy of the literals.
  *
@@ -96,10 +105,7 @@ export function mobilePostHogBeforeSend<
 export function buildMobilePostHogInitOptions(opts?: {
   environment?: string;
 }): MobilePostHogInitOptions {
-  const environment =
-    opts?.environment ??
-    process.env.EXPO_PUBLIC_SENTRY_ENVIRONMENT ??
-    "development";
+  const environment = opts?.environment ?? mobilePostHogEnvironment();
   const replayOn = shouldEnablePostHogReplay({ environment });
 
   return {
