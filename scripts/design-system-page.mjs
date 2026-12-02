@@ -295,7 +295,21 @@ const KNOWN_GROUPS = [
 ];
 /** The glass keys that are colours, and the name `frapp.css` gives each. */
 const GLASS_COLOURS = { fill: "chrome-glass", fillSolid: "chrome-glass-solid", edge: "chrome-glass-edge" };
-const KNOWN_GLASS = [...Object.keys(GLASS_COLOURS), "blur", "sheen", "sheenStop", "scrimBlur"];
+/**
+ * The rest are listed in the Glass table only. `fillSystem`, `sheenTint` and
+ * `sheenOpacity` are the phone's (#6446): `frapp.css` gives them no variable,
+ * so they are not colours on the page.
+ */
+const KNOWN_GLASS = [
+  ...Object.keys(GLASS_COLOURS),
+  "fillSystem",
+  "blur",
+  "sheen",
+  "sheenTint",
+  "sheenOpacity",
+  "sheenStop",
+  "scrimBlur",
+];
 const KNOWN_WASH = ["base", "baseMiddle", "angle", "blobs", "blobBlur", "height", "heightPhone"];
 
 function checkKnown(tokens) {
