@@ -9,11 +9,11 @@ import {
   filterChannelMembers,
   groupChannelMembersByTier,
   memberAvatarHue,
-  memberAvatarTint,
   memberLabel,
   useChannelMembers,
   useMemberDisplayNames,
 } from "@repo/hooks";
+import { memberAvatarTint } from "@repo/theme/member-avatar-tint";
 import { avatarRadius, typeRole, useFrappTheme } from "@/lib/theme";
 import { MemberAvatar } from "@/components/member-avatar";
 import { initialsFor } from "@/lib/chat/display-name";

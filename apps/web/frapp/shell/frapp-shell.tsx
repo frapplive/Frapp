@@ -20,18 +20,27 @@ import {
   chapterAccentVars,
   readChapterAccent,
 } from "@repo/chapter-theme/accent-vars";
-import { realPathFor, writeNewFrappCookie } from "../preview.js";
+import {
+  currentAppPathFor,
+  realPathFor,
+  writeNewFrappCookie,
+} from "../preview.js";
+import { Glass } from "../ui/glass";
+import { Window } from "../ui/window";
 
 /**
  * The new Frapp's web shell, empty (cutover Stage 0, #6443): the glass
  * sidebar of the picked shell boards (`spec/ui/reference/app/R10*`, R15Shell)
  * with the web sidebar Paul ruled on 2026-11-30 (Messages, Calendar,
- * Resources, More), and a solid pane floating beside it for the page.
+ * Resources, More). It stands on the new tree's own primitives (#6445): the
+ * `Window` carries the ground, the wash, the chapter's colour and the layer
+ * host, the sidebar is `Glass`, and each page draws its own `Pane` (or two,
+ * side by side) in the room beside it.
  *
  * Only Messages is built so far. The other rows open the current app's page
- * until their stage lands, and the foot row turns the preview off. Stage 1
- * rebuilds this from the new components (the chapter's name and mark at the
- * top, your menu at the foot).
+ * until their stage lands, and the foot row turns the preview off. The shell
+ * brief (#6447) rebuilds the rest from the new components (the chapter's
+ * name and mark at the top, your menu at the foot).
  */
 const ROWS: readonly { label: string; href: string; icon: LucideIcon }[] = [
   { label: "Messages", href: "/messages", icon: MessageCircle },
@@ -46,12 +55,13 @@ export function FrappShell({ children }: { children: ReactNode }) {
   // carries. Either key set a stored palette can hold is read (#6444).
   const accent = readChapterAccent(useCurrentChapter().data?.theme_palette);
   return (
-    <div
-      style={accent ? (chapterAccentVars(accent) as CSSProperties) : undefined}
-      className="fr:fixed fr:inset-0 fr:flex fr:gap-pane-gap fr:bg-ground fr:p-window-inset fr:font-sans fr:text-body fr:text-text">
-      <nav
+    <Window
+      accent={accent ? (chapterAccentVars(accent) as CSSProperties) : undefined}
+    >
+      <Glass
+        as="nav"
         aria-label="Frapp"
-        className="fr:flex fr:w-sidebar fr:shrink-0 fr:flex-col fr:gap-1 fr:rounded-pane fr:border fr:border-chrome-glass-edge fr:bg-chrome-glass fr:bg-chrome-glass-sheen fr:p-2.5 fr:backdrop-blur-chrome-glass"
+        className="fr:flex fr:w-sidebar fr:shrink-0 fr:flex-col fr:gap-1 fr:rounded-pane fr:p-2.5"
       >
         {ROWS.map((row) => {
           const current =
@@ -75,11 +85,11 @@ export function FrappShell({ children }: { children: ReactNode }) {
         <div className="fr:mt-auto">
           <LeavePreview />
         </div>
-      </nav>
-      <main className="fr:flex fr:min-w-0 fr:flex-1 fr:flex-col fr:overflow-hidden fr:rounded-pane fr:border fr:border-line fr:bg-pane">
+      </Glass>
+      <main className="fr:flex fr:min-w-0 fr:flex-1 fr:gap-pane-gap">
         {children}
       </main>
-    </div>
+    </Window>
   );
 }
 
@@ -89,7 +99,9 @@ export function FrappShell({ children }: { children: ReactNode }) {
  * words both apps share (`newFrappFailureCopy`).
  */
 function LeavePreview() {
-  const pathname = realPathFor(usePathname());
+  // The same address in today's app, or its front door from a page today's
+  // app doesn't have (the gallery).
+  const pathname = currentAppPathFor(usePathname());
   const setPreview = useSetNewFrappPreview();
   const failed = setPreview.isError
     ? newFrappFailureCopy("leave", setPreview.error)

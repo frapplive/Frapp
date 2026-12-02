@@ -3,7 +3,11 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { WEB_ADDRESSES, webAddressRow } from "@repo/validation";
 import { dashboardRoutes } from "@/components/layout/dashboard-routes";
-import { LEGACY_ADDRESS_PARAMS, realPathFor } from "@/frapp/preview.js";
+import {
+  LEGACY_ADDRESS_PARAMS,
+  PREVIEW_ONLY_ROUTES,
+  realPathFor,
+} from "@/frapp/preview.js";
 
 /**
  * Everything that draws its own back arrow or X has an address, and Back does
@@ -87,8 +91,26 @@ const NEW_TREE_OWES: Readonly<Record<string, string>> = {
     "its LEGACY_ADDRESS_PARAMS entry and removes this line.",
 };
 
+/**
+ * New-tree pages that are not part of the product: a workbench only an
+ * account previewing the new app is served, which nothing in the app links
+ * to and the phone never maps a link to. The address table is the product's
+ * (`WEB_ADDRESSES`, which the phone reads, and the spec's § Addresses), so a
+ * page here must stay out of it; it is named with why instead. A member's
+ * page never belongs in this list: it gets its row.
+ */
+const NEW_TREE_PREVIEW_ONLY: Readonly<Record<string, string>> = {
+  "/x/gallery":
+    "Stage 1's component gallery (#6445): every component of the new tree " +
+    "in every state, for the people building and reviewing it. It draws " +
+    "nothing with a back arrow or an X and holds no view worth a link.",
+};
+
 const NEW_TREE_ROUTES = dashboardRoutes(
   path.resolve(__dirname, "../../app/(frapp)"),
+);
+const NEW_TREE_PAGES = NEW_TREE_ROUTES.filter(
+  (route) => !(route in NEW_TREE_PREVIEW_ONLY),
 );
 const kept: Readonly<Record<string, readonly string[]>> = LEGACY_ADDRESS_PARAMS;
 
@@ -97,7 +119,7 @@ describe("every new-tree page has an address", () => {
     expect(NEW_TREE_ROUTES.length).toBeGreaterThan(0);
   });
 
-  it.each(NEW_TREE_ROUTES)(
+  it.each(NEW_TREE_PAGES)(
     "%s is served at an address the table has",
     (route) => {
       const address = realPathFor(route);
@@ -105,7 +127,7 @@ describe("every new-tree page has an address", () => {
     },
   );
 
-  it.each(NEW_TREE_ROUTES)(
+  it.each(NEW_TREE_PAGES)(
     "%s opens its address's parameters, or is named with what its stage owes",
     (route) => {
       const stillOnTodaysPage = (kept[realPathFor(route)] ?? []).length > 0;
@@ -116,4 +138,25 @@ describe("every new-tree page has an address", () => {
   it.each(Object.keys(NEW_TREE_OWES))("%s is still a page", (route) => {
     expect(NEW_TREE_ROUTES).toContain(route);
   });
+
+  it("names the same preview-only pages the routing does", () => {
+    // `PREVIEW_ONLY_ROUTES` is what sends someone leaving the preview from
+    // one of these to today's front door, since today's app has no such page.
+    expect(Object.keys(NEW_TREE_PREVIEW_ONLY).map(realPathFor).sort()).toEqual(
+      [...PREVIEW_ONLY_ROUTES].sort(),
+    );
+  });
+
+  it.each(Object.keys(NEW_TREE_PREVIEW_ONLY))(
+    "%s is a preview-only page, kept out of the product's address table",
+    (route) => {
+      expect(NEW_TREE_ROUTES).toContain(route);
+      const address = realPathFor(route);
+      expect(webAddressRow(address)).toBeNull();
+      expect(TABLE.has(address)).toBe(false);
+      // It holds nothing an address names, so it owes no parameters either.
+      expect(route in NEW_TREE_OWES).toBe(false);
+      expect(kept[address] ?? []).toEqual([]);
+    },
+  );
 });

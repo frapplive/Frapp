@@ -498,17 +498,71 @@ export const newTreeClassSelectors = [
   },
 ];
 
+// Glass is for chrome only (the sidebar, a bar, a header, the tab bar), and
+// one primitive draws it: `apps/web/frapp/ui/glass.tsx`. A `chrome-glass`
+// token named anywhere else, as a class (`fr:bg-chrome-glass`,
+// `fr:backdrop-blur-chrome-glass`) or as a variable read
+// (`var(--fr-color-chrome-glass)`), is a second recipe waiting to drift, or
+// glass on something that is read (Paul, 2026-11-28 and 2026-12-01, #6445).
+const GLASS_TOKEN = "/chrome-glass/";
+const GLASS_ONLY_MESSAGE = `Only the Glass primitive draws glass in the new tree ${FENCE}: wrap chrome (a sidebar, a bar, a header) in <Glass> from frapp/ui/glass.tsx. A menu, a popover, a dialog and anything that is read are solid.`;
+
+/**
+ * The new tree's web rules, by name, so the one file a rule is about can be
+ * excused from that rule alone (`newTreeWebSyntaxExcept`).
+ */
+const newTreeWebRules = {
+  tokens: [
+    ...rawColour,
+    ...classPattern(TAILWIND_ARBITRARY, TAILWIND_ARBITRARY_MESSAGE),
+    ...classPattern(TAILWIND_MODIFIER, TAILWIND_MODIFIER_MESSAGE),
+    ...classPattern(TAILWIND_BARE_NUMBER, TAILWIND_BARE_NUMBER_MESSAGE),
+    ...styleValue,
+    ...svgPaint,
+    ...namedColour,
+    ...classSource,
+  ],
+  glassOnly: classPattern(GLASS_TOKEN, GLASS_ONLY_MESSAGE),
+  // The new tree's one action menu (rulebook § 9). The current app's rule of
+  // the same name points at its own RowMenu, which the fence forbids here,
+  // so the new tree's config drops that one and takes this in its place.
+  moreMenu: [
+    {
+      selector: webUiRules.moreMenu[0].selector,
+      message:
+        "One action menu (rulebook § 9). In the new tree a row's or a header's ⋯ is MoreMenu from @/frapp/ui/menu, and right click is ContextMenu from the same file with the same entries, so both always show the same list.",
+    },
+  ],
+};
+
+/**
+ * The new tree's web rules minus the named ones (`"tokens"`, `"glassOnly"`,
+ * `"moreMenu"`).
+ * A config object for one file replaces the rule's whole option list, so it
+ * spreads this after the app's own UI rules, as the new tree's object does.
+ *
+ * @param {(keyof typeof newTreeWebRules)[]} except
+ */
+export function newTreeWebSyntaxExcept(except) {
+  return Object.entries(newTreeWebRules)
+    .filter(([name]) => !except.includes(name))
+    .flatMap(([, entries]) => entries);
+}
+
 /** The new tree's web rules, added to the app's UI rules for `NEW_TREE_FILES`. */
-export const newTreeWebSyntax = [
-  ...rawColour,
-  ...classPattern(TAILWIND_ARBITRARY, TAILWIND_ARBITRARY_MESSAGE),
-  ...classPattern(TAILWIND_MODIFIER, TAILWIND_MODIFIER_MESSAGE),
-  ...classPattern(TAILWIND_BARE_NUMBER, TAILWIND_BARE_NUMBER_MESSAGE),
-  ...styleValue,
-  ...svgPaint,
-  ...namedColour,
-  ...classSource,
-];
+export const newTreeWebSyntax = newTreeWebSyntaxExcept([]);
+
+/**
+ * The Glass primitive: the one file in the web app's new tree that may name
+ * the `chrome-glass` tokens. Relative to `apps/web`.
+ */
+export const GLASS_PRIMITIVE_FILES = ["frapp/ui/glass.tsx"];
+
+/**
+ * The home of the new tree's one action menu, in `apps/web`: the only file
+ * that may draw a ⋯ (`moreMenu`).
+ */
+export const MENU_HOME_FILES = ["frapp/ui/menu.tsx"];
 
 // ---- Phone --------------------------------------------------------------
 

@@ -22,6 +22,7 @@
     "check:dep-cruiser": "node scripts/check-dep-cruiser.mjs",
     "check:dep-cruiser:rules": "node --test scripts/dependency-cruiser.rules.test.mjs",
     "check:ui-rules": "node --test scripts/ui-rules.test.mjs",
+    "design-system:page": "node scripts/design-system-page.mjs",
     "check:duplication": "jscpd --config .jscpd.json",
     "check:knip": "knip",
     "check:api-breaking": "node scripts/check-api-breaking-changes.mjs",
@@ -69,7 +70,7 @@
     "knip": "^6.49.0",
     "pg": "^8.23.1",
     "prettier": "^3.10.1",
-    "sharp": "0.35.5",
+    "sharp": "0.35.6",
     "squawk-cli": "2.74.0",
     "turbo": "^2.11.13",
     "typescript": "npm:@typescript/typescript6@6.0.2"
@@ -104,7 +105,7 @@
     "@redocly/openapi-core": {
       "js-yaml": "4.3.2"
     },
-    "sharp": "0.35.5",
+    "sharp": "0.35.6",
     "@typescript/old": "npm:typescript@6.0.3"
   },
   "engines": {

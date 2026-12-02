@@ -127,12 +127,15 @@ the new tree is checked like any other file, because a shipped file can import i
   stylesheet generated from them ([#6444](https://github.com/frapplive/Frapp/issues/6444)). Another
   module of that package crosses only by being added to that list on purpose.
 
-**Fenced through a chain** (`new-ui-no-legacy-reachable`): nothing in the app's own fenced list above
-may be reachable from the new tree through any chain of imports. This is what stops an open module
-carrying legacy across. The phone's `lib/events/use-event-menu` is open by its path, but it imports
-three legacy components, so a new screen that imports it fails. The failure names the two ends of the
-chain, the new-tree file and the legacy module, and prints the modules on the way from one to the
-other, in order, on a `through:` line under them.
+**Fenced through a chain** (`new-ui-no-legacy-reachable`): nothing in the app's own fenced list above,
+and nothing in `@repo/theme` but its two token modules, may be reachable from the new tree through
+any chain of imports. This is what stops an open module carrying legacy across. The phone's
+`lib/events/use-event-menu` is open by its path, but it imports three legacy components, so a new
+screen that imports it fails. A shared package is followed the same way: one whose module reads the
+legacy theme fails every new-tree file that leads to it, whether or not the new screen uses that
+module (a package's barrel leads to everything in it). The failure names the two ends of the chain,
+the new-tree file and the legacy module, and prints the modules on the way from one to the other, in
+order, on a `through:` line under them.
 
 **Open:**
 
@@ -142,21 +145,32 @@ other, in order, on a `through:` line under them.
   them); the chain rule closes those until what a new screen needs is moved out of them.
 - Every package other than `@repo/theme`: `@repo/hooks`, `api-sdk`, `validation`, `formatting`,
   `color`, `chat-core`, `observability`, `org-archetypes`, and `@repo/chapter-theme` (the accent
-  engine: logic, not look). And anything from npm.
+  engine: logic, not look). And anything from npm. None of them imports the legacy theme, and the
+  chain rule keeps it so: a shared package says who or what a thing is (whose face, which kind of
+  row, which seed a chapter starts from) and each UI tree draws it from its own tokens. Where a hook
+  must hand back something drawn, the tree hands it the paint: `@repo/hooks` tints a member's
+  initials with whatever `MemberAvatarPaintContext` holds, which legacy mounts at its roots from
+  `@repo/theme/member-avatar-tint` and the new tree mounts over them from its `faceTint` tokens, in
+  its own layout (`frapp/face-paint.tsx` in each app, pinned by a spec beside it).
 
 **Not caught:**
 
-- What a shared package reaches inside `packages/`. `@repo/hooks` reads the legacy theme today (its
-  `member-avatar-color` and `chapter-identity` read legacy tokens, and two more modules take glyph
-  names from it), so a new screen that calls those draws legacy values with both rules green, and the
-  flip can't delete `@repo/theme` until that is undone. The chain rule can't be limited to the modules
-  it passes through, so it stops at the app's own legacy until the packages are clean
-  ([#6515](https://github.com/frapplive/Frapp/issues/6515)). The chain rule's own cost as the new
-  tree grows is [#6516](https://github.com/frapplive/Frapp/issues/6516).
-- A phone `lib/` module that imports `@repo/theme` and nothing else fenced, for the same reason. The
-  three that exist are in the list above; a new one is caught only once it is named there.
-- Anything that isn't an import: a value handed over in props, a route named in a string. CSS has its
-  own check, below.
+- Anything that isn't an import: a value handed over in props or through a context, a route named in
+  a string. The new tree draws under the legacy root until the shell brief (#6447) gives it its own,
+  so anything legacy mounts there in a context reaches a new screen unless the new tree mounts its
+  own over it, as it does for the avatar paint above. A context added to a legacy root is checked
+  for that in review. CSS has its own check, below.
+- A raw colour written as data in a shared package: the role palette and the event-type hues in
+  `@repo/validation` and the accent presets in `@repo/hooks` are stored values (a role's colour, a
+  chapter's seed), which is why they are there. Whether the new tree draws with them is each family
+  brief's to settle; the token lint holds the new tree's own files, not a value a package hands it.
+
+*Changed 2026-12-01 ([#6515](https://github.com/frapplive/Frapp/issues/6515)): until then this list
+opened with what a shared package reaches inside `packages/`. `@repo/hooks` read the legacy theme
+(its avatar tint and default chapter colour, and two glyph-name types), so the chain rule had to stop
+at the app's own legacy. It also listed a phone `lib/` module that imports only `@repo/theme`, which
+the chain rule now catches without being named a look module. The chain rule's own cost as the new
+tree grows is [#6516](https://github.com/frapplive/Frapp/issues/6516).*
 
 ### Tokens
 
@@ -195,6 +209,11 @@ wrapped read of a token (`space[2] as number`, `text("body" as const)`) is still
   `currentColor`, `transparent`, and a read of a token (`var(--fr-...)`).
 - A raw paint on an SVG's `fill`, `stroke`, `stopColor`, `floodColor` or `lightingColor`. Legal:
   `currentColor`, `none`, `transparent`, `inherit`, a reference (`url(#id)`), and a token read.
+- A `chrome-glass` token named anywhere but the Glass primitive (`frapp/ui/glass.tsx`), as a class
+  (`fr:bg-chrome-glass`, `fr:backdrop-blur-chrome-glass`) or as a variable read
+  (`var(--fr-color-chrome-glass)`). Glass is for chrome only and has one recipe, so chrome is wrapped
+  in `<Glass>`; the primitive is excused from this rule alone and held to every other
+  ([#6445](https://github.com/frapplive/Frapp/issues/6445)).
 
 **Web leaves alone,** each on purpose:
 
@@ -260,8 +279,18 @@ Not checked here: `@repo/theme/frapp.css`, which is generated from the tokens an
 
 The empty shell: on web the glass sidebar (Messages, Calendar, Resources, More) beside an empty
 Messages pane; on the phone the glass tab bar (Chat, Calendar, Messages, Profile) under an empty
-Messages pane. Messages is the only new route. The other sidebar rows and tabs open today's screens
-until their stage builds them.
+Messages pane. Messages is the only new page of the app. The other sidebar rows and tabs open
+today's screens until their stage builds them.
+
+Since Stage 1 ([#6445](https://github.com/frapplive/Frapp/issues/6445)) web has one more new
+route, which is not a page of the app: `/gallery`, the new tree's component gallery, showing every
+component in every state, on made-up people and files. It is served only to a signed-in,
+switched-on account (the proxy sends anyone signed out to sign-in, and today's app has no page at
+that address, so anyone else gets a 404), no sidebar row leads to it, and it has no row in the
+address table. The address walk exempts it as preview only (`NEW_TREE_PREVIEW_ONLY`, pinned to
+`PREVIEW_ONLY_ROUTES` in `frapp/preview.js`), and the way-back walk names it in `NEW_TREE_OWES`
+with what the flip owes. Leaving the preview from it lands on today's front door, since the same
+address would be a 404 there. The flip PR decides whether it stays as an internal page.
 
 Known limits until Stage 1:
 
@@ -271,9 +300,10 @@ Known limits until Stage 1:
   the Terms prompt, the no-access redirect, the council-route gate, the welcome flow and the chapter
   wizard (`TermsPromptGate`, `NoAccessRedirect`, `CouncilRouteGate`, `WelcomeGate` and
   `ChapterWizardGate` in `apps/web/components/layout/dashboard-shell.tsx`). The new tree's gate checks
-  the preview switch and nothing else. That is harmless while the only new page is an empty pane, and
-  it becomes a way round those gates the moment a page there loads member data, so the new tree must
-  have its own before one does. The fence forbids importing the legacy ones. The shell brief owns it
+  the preview switch and nothing else. That is harmless while no new page loads member data (the
+  two that exist are an empty Messages pane and the gallery, which draws made-up content and reads
+  only the chapter's colour for the shell), and it becomes a way round those gates the moment a page
+  there does, so the new tree must have its own before one does. The fence forbids importing the legacy ones. The shell brief owns it
   ([#6447](https://github.com/frapplive/Frapp/issues/6447): "gates (terms, welcome, no access), in the
   new look"). The phone is covered today: its new routes sit under `(app)`, behind the sign-in gate,
   and its join, Terms and welcome redirects run from the root layout for every path
@@ -358,7 +388,16 @@ The next PR, opened once the flip is merged and staging serves the new app to ev
 5. Every legacy file nothing routes to any more: the legacy components, hooks and `lib/` modules on
    both apps, the Signet theme and its tokens in `@repo/theme`, the legacy specs, the Signet name in
    code, and the features the cutover removes (the epic names Groups: its screens and API here, its
-   tables after that API is live, by the rule in step 7).
+   tables after that API is live, by the rule in step 7). The Signet theme goes only once nothing
+   outside the app reads it. Checked 2026-12-01 with
+   `git grep -l -E "@repo/theme/(signet|tailwind)" -- apps/landing apps/desktop`: the marketing site,
+   which is outside the cutover, draws from it (its stylesheet, its typed tokens and the shared
+   Tailwind preset), and two of the desktop app's specs import it. So the sweep moves those off it
+   first, or leaves the theme's modules, `packages/theme/src/signet.spec.ts` and the page that spec
+   reads (`spec/ui/design-system/foundations.md`) for the PR that does. The spec pages and sections
+   the sweep deletes or rewrites are listed on
+   [#6461](https://github.com/frapplive/Frapp/issues/6461#issuecomment-7325261357), and each legacy
+   page says the same at its own top.
 6. The API stops reading `public.new_frapp_preview`: `GET` and `PUT /v1/users/me/new-frapp` and what
    is behind them are removed. `npm run check:api-breaking:shipped` decides whether a phone build
    still installed needs the `GET` kept for now; if it does, the route stays and answers

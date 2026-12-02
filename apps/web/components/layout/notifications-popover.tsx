@@ -19,13 +19,13 @@ import {
   useInvalidateChatReports,
   useMarkNotificationRead,
   useMarkNotificationScreensSeen,
-  memberAvatarTint,
   useChapterRoster,
   useMarkNotificationsRead,
   useMemberDisplayNames,
   useNotifications,
   useNowDate,
 } from "@repo/hooks";
+import { memberAvatarTint } from "@repo/theme/member-avatar-tint";
 import {
   NOTIFICATION_BADGE,
   NOTIFICATION_KIND_LABEL,

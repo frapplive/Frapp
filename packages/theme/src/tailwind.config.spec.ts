@@ -205,7 +205,7 @@ describe("every token the preset reads is defined", () => {
     // Every `var()` in the value is checked, not just the first: a `fontSize`
     // entry is `[size, { lineHeight, fontWeight }]`, and the weight is a token
     // too. The literal line heights are not tokens and are skipped by the same
-    // pass (tracked as L-09).
+    // pass (tracked as #2154).
     const { borderRadius, boxShadow, fontSize, minHeight, minWidth } =
       config.theme!.extend!;
     for (const [group, values] of Object.entries({

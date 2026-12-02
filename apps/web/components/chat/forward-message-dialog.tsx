@@ -22,7 +22,12 @@ import {
   forwardFailureBody,
   type ForwardableChannel,
 } from "@repo/hooks/forward-destinations";
-import { CHAT_MESSAGE_CONTENT_MAX_LENGTH } from "@repo/validation";
+import {
+  CHAT_MESSAGE_CONTENT_MAX_LENGTH,
+  apiTextLength,
+  tooLongRefusal,
+  type MentionPick,
+} from "@repo/validation";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -34,10 +39,22 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { FOCUS_RING_OFFSET_HAS_VISIBLE } from "@/components/ui/focus";
-import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/lib/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { ForwardedCard } from "./forwarded-card";
+// Deferred, as the Edit box is (#5050): the chat shell mounts this dialog's
+// module on every dashboard route, and the editor brings Tiptap with it.
+import { InlineMessageEditor } from "./deferred-inline-editor";
+import type { InlineMessageEditorHandle } from "./inline-message-editor";
+
+/**
+ * Said when the message is over the limit a post has, in the API's own words
+ * for a field past its limit.
+ */
+export const FORWARD_TOO_LONG_BODY = tooLongRefusal(
+  "your message",
+  CHAT_MESSAGE_CONTENT_MAX_LENGTH,
+);
 
 /**
  * Forward to (#4907, `spec/behavior/chat/README.md` § Forward), web's half of
@@ -47,7 +64,17 @@ import { ForwardedCard } from "./forwarded-card";
  * conversations, the message being passed on and a field for your own words;
  * this is that, one destination at a time as the phone does.
  *
- * The conversations, the search and the failure wording are
+ * The message is the chat's own editor, the one Edit uses (#6525): `@` opens
+ * the composer's member-and-role list, a pick is the same chip, and the picks
+ * ride the forward as `mention_picks`, so the member is notified as by any
+ * post. It used to be a plain textarea, where a mention only landed if the
+ * typed text matched a name exactly (Shawn, 2026-12-01). Discord's and
+ * Slack's forward boxes both take mentions. Frapp isn't offered, since a
+ * forward can't ask. The list mounts inside the dialog, which blocks the
+ * pointer everywhere else, and Escape with it open closes the list only.
+ *
+ * The conversations, the search and the failure wording (but the too-long
+ * line, which is the API's own `tooLongRefusal`) are
  * `@repo/hooks/forward-destinations`', the phone's own, so both pickers offer
  * the same places (postable only, no hidden DMs, no audit log) and say the
  * same things.
@@ -79,10 +106,14 @@ export function ForwardMessageDialog({
   const [query, setQuery] = useState("");
   const [destination, setDestination] = useState<string | null>(null);
   const [comment, setComment] = useState("");
+  const [picks, setPicks] = useState<MentionPick[]>([]);
   const [failure, setFailure] = useState<string | null>(null);
   const draftKey = useRef<string | null>(null);
+  const editorRef = useRef<InlineMessageEditorHandle>(null);
   const listLabelId = useId();
-  const commentId = useId();
+  // Where the editor's `@` list mounts: inside the dialog (`chatMentionExtension`).
+  const dialogKey = useId();
+  const dialogSelector = `[data-forward-dialog="${dialogKey}"]`;
 
   const destinations = useMemo(
     () =>
@@ -111,6 +142,11 @@ export function ForwardMessageDialog({
 
   async function send() {
     if (!target || !destination || sending) return;
+    // Measured as the API measures it: what is sent, untrimmed.
+    if (apiTextLength(comment) > CHAT_MESSAGE_CONTENT_MAX_LENGTH) {
+      setFailure(FORWARD_TOO_LONG_BODY);
+      return;
+    }
     setFailure(null);
     draftKey.current ??= randomClientId();
     try {
@@ -118,6 +154,7 @@ export function ForwardMessageDialog({
         messageId: target.messageId,
         channelId: destination,
         content: comment,
+        mentionPicks: picks,
         clientMessageId: draftKey.current,
       });
       toast({ title: FORWARD_DONE_ANNOUNCEMENT });
@@ -134,7 +171,17 @@ export function ForwardMessageDialog({
         if (!open && !sending) onClose();
       }}
     >
-      <DialogContent className="max-w-md">
+      <DialogContent
+        className="max-w-md"
+        data-forward-dialog={dialogKey}
+        onEscapeKeyDown={(event) => {
+          // The dialog hears Escape before the editor, so it closes an open
+          // `@` list itself and waits for the next Escape to close.
+          if (editorRef.current?.closeMentionList()) {
+            event.preventDefault();
+          }
+        }}
+      >
         <form
           className="flex min-w-0 flex-col gap-4"
           onSubmit={(event) => {
@@ -225,23 +272,27 @@ export function ForwardMessageDialog({
               className="mt-0"
             />
           ) : null}
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor={commentId} className="sr-only">
-              {FORWARD_COMMENT_PLACEHOLDER}
-            </label>
-            <Textarea
-              id={commentId}
-              value={comment}
-              onChange={(event) => {
-                draftKey.current = null;
-                setComment(event.target.value);
-              }}
-              placeholder={FORWARD_COMMENT_PLACEHOLDER}
-              maxLength={CHAT_MESSAGE_CONTENT_MAX_LENGTH}
-              disabled={sending}
-              className="min-h-[72px] resize-none"
-            />
-          </div>
+          <InlineMessageEditor
+            ref={editorRef}
+            value=""
+            ariaLabel={FORWARD_COMMENT_PLACEHOLDER}
+            placeholder={FORWARD_COMMENT_PLACEHOLDER}
+            // The dialog opens on its search; the message is the last step.
+            autoFocus={false}
+            mentionContainer={dialogSelector}
+            disabled={sending}
+            className="min-h-[72px]"
+            onChange={(text, picked) => {
+              draftKey.current = null;
+              setComment(text);
+              setPicks(picked);
+            }}
+            // Enter sends, as it does in the composer, once a conversation is
+            // picked; Shift+Enter is a line break.
+            onSave={() => void send()}
+            // Escape is the dialog's (above).
+            onCancel={() => {}}
+          />
           {failure ? (
             <p role="alert" className="text-sm text-destructive-text">
               {failure}

@@ -25,6 +25,7 @@ import {
   eventTypeColor,
   faceTint,
   fontWeight,
+  glass,
   motion,
   curve,
   radius,
@@ -146,6 +147,12 @@ describe("the brief's fixed values (#6444)", () => {
       "signature",
     ]);
   });
+
+  it("writes the glass sheen once: its colour and opacity are the CSS value's two halves", () => {
+    // The phone's gradient stops take a colour and an opacity apart (#6446).
+    const { r, g, b } = parseHex(glass.sheenTint)!;
+    expect(glass.sheen).toBe(`rgba(${r}, ${g}, ${b}, ${glass.sheenOpacity})`);
+  });
 });
 
 describe("the tokens and the accent engine agree", () => {
@@ -266,9 +273,9 @@ describe("contrast: every text colour clears 4.5:1 where it is used", () => {
     ] as const;
     for (const [text, washColour] of pairs) {
       const washed = over(washColour, color.pane);
-      expect(
-        contrastRatio(parse(text).rgb, washed),
-      ).toBeGreaterThanOrEqual(AA_NORMAL);
+      expect(contrastRatio(parse(text).rgb, washed)).toBeGreaterThanOrEqual(
+        AA_NORMAL,
+      );
     }
   });
 
@@ -281,9 +288,9 @@ describe("contrast: every text colour clears 4.5:1 where it is used", () => {
   );
 
   it("the main button's label on the main button", () => {
-    expect(
-      ratio(color.onMainButton, color.mainButton),
-    ).toBeGreaterThanOrEqual(AA_NORMAL);
+    expect(ratio(color.onMainButton, color.mainButton)).toBeGreaterThanOrEqual(
+      AA_NORMAL,
+    );
   });
 
   it("house gold as text on every surface it can sit on", () => {

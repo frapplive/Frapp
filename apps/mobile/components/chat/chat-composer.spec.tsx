@@ -1079,6 +1079,32 @@ describe("ChatComposer clears the box on send", () => {
     }
   });
 
+  it("takes the next message's first letter after a three-letter word", () => {
+    vi.useFakeTimers();
+    try {
+      const { props, type } = sendFrom("hey");
+      type("h");
+      expect(props.onChangeText).toHaveBeenLastCalledWith("h");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  // A member's report, 2026-12-02 (iOS staging): the corrected copy came
+  // back with Send lit. One path there: an empty change reached JS first and
+  // closed the window before the copy arrived.
+  it("keeps watching for the copy through an empty change", () => {
+    vi.useFakeTimers();
+    try {
+      const { props, type } = sendFrom("Meet at noon");
+      type("");
+      type("Meet at Noon");
+      expect(props.onChangeText).not.toHaveBeenCalledWith("Meet at Noon");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("clears the field again a frame later, and on through the next three seconds", () => {
     vi.useFakeTimers();
     try {

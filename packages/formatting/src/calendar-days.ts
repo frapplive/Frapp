@@ -1,3 +1,6 @@
+import { parseBareDateLocalNoon } from "./bare-date";
+import { localIsoDate } from "./local-date";
+
 /**
  * Whole-calendar-day arithmetic between two instants.
  *
@@ -66,4 +69,42 @@ export function monthGrid(anchor: Date): Date[] {
     );
   }
   return days;
+}
+
+/**
+ * The ISO day (`YYYY-MM-DD`) `days` calendar days after `day`, in the
+ * person's own time zone. Calendar arithmetic, so a clock change never loses
+ * or repeats a day. An unreadable day comes back unchanged.
+ *
+ * With {@link addIsoMonths} and {@link clampIsoDay}, the arithmetic a date
+ * picker's keys run on, here so web and the phone land on the same day for
+ * the same key (#6445, #6446).
+ */
+export function addIsoDays(day: string, days: number): string {
+  const at = parseBareDateLocalNoon(day);
+  if (!at) return day;
+  return localIsoDate(
+    new Date(at.getFullYear(), at.getMonth(), at.getDate() + days),
+  );
+}
+
+/**
+ * The same day of the month `months` later, or that month's last day where
+ * it has no such day (January 31 to February 28).
+ */
+export function addIsoMonths(day: string, months: number): string {
+  const at = parseBareDateLocalNoon(day);
+  if (!at) return day;
+  const first = new Date(at.getFullYear(), at.getMonth() + months, 1);
+  const last = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+  return localIsoDate(
+    new Date(first.getFullYear(), first.getMonth(), Math.min(at.getDate(), last)),
+  );
+}
+
+/** An ISO day held inside `min` and `max`, both ISO days and both optional. */
+export function clampIsoDay(day: string, min?: string, max?: string): string {
+  if (min && day < min) return min;
+  if (max && day > max) return max;
+  return day;
 }

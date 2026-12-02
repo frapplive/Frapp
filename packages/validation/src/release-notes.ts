@@ -123,6 +123,16 @@ export function releaseNoteLineCount(note: ReleaseNote): number {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
   {
+    date: "2026-12-02",
+    title: "New in this update",
+    changes: [
+      "A private channel can keep a photo album too, and only people in the channel see it.",
+      "Chat notifies you for every message in your channels, and any channel can follow your setting again.",
+      "The desktop app now comes for Linux, and the web app offers the download there.",
+      "Chat on the phone no longer leaves a sent message in the box when the keyboard fixes a word after Send.",
+    ],
+  },
+  {
     date: "2026-12-01",
     title: "New in this update",
     changes: [

@@ -33,6 +33,7 @@ describe('MemberController', () => {
       searchByChapterAndName: jest.fn(),
       findAlumniByChapter: jest.fn(),
       updateRoles: jest.fn(),
+      giveRole: jest.fn(),
       correctProfile: jest.fn(),
       updateOnboarding: jest.fn(),
       dismissOpsNudge: jest.fn(),
@@ -179,6 +180,42 @@ describe('MemberController', () => {
         'viewer-1',
       );
       expect(result).toEqual(profile);
+    });
+  });
+
+  describe('giveRole (#6449)', () => {
+    it('hands the service the role, the members, the chapter and the caller', async () => {
+      const results = [
+        { member_id: 'member-1', outcome: 'given', code: null, message: null },
+      ];
+      memberService.giveRole.mockResolvedValue(results as any);
+
+      const answer = await controller.giveRole('chapter-1', 'user-1', {
+        role_id: 'role-1',
+        member_ids: ['member-1'],
+      });
+
+      expect(memberService.giveRole).toHaveBeenCalledWith(
+        'role-1',
+        ['member-1'],
+        'chapter-1',
+        'user-1',
+      );
+      expect(answer).toEqual({ results });
+    });
+
+    it('needs roles:manage, as a single save does', () => {
+      expect(
+        Reflect.getMetadata(
+          PERMISSIONS_KEY,
+          MemberController.prototype.giveRole,
+        ),
+      ).toEqual(
+        Reflect.getMetadata(
+          PERMISSIONS_KEY,
+          MemberController.prototype.updateRoles,
+        ),
+      );
     });
   });
 

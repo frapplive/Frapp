@@ -1,6 +1,10 @@
 # UX Writing
 
-> Voice, microcopy patterns, and the approved per-surface state copy for Signet — one vocabulary across the web dashboard, the mobile app, and the landing site.
+> Voice, microcopy patterns, and the approved per-surface state copy — one vocabulary across the web app, the phone app, and the landing site.
+>
+> Both design systems read this page until the cutover's sweep ([#6461](https://github.com/frapplive/Frapp/issues/6461)).
+> The voice and the patterns (§1 to §6) hold for the new UI.
+> §7's tables are the legacy screens' strings: each screen family's PR carries over the ones its new screens keep and fixes the ones they change, and the words the new components show themselves are in `packages/validation/src/component-words.ts`.
 
 ---
 

@@ -90,6 +90,20 @@ export const color = {
   /** The one main action on a screen, and the unread count. */
   mainButton: "#f5f5f5",
   onMainButton: "#0b0a0d",
+  /** The main button under the pointer, and held down. */
+  mainButtonHover: "#e6e6e9",
+  mainButtonPressed: "#d3d3d8",
+  /**
+   * A filled button that can't be pressed yet. The boards draw it as the
+   * button at 38%; it is a solid here so the button's focus ring stays
+   * whole, and a step lighter than that 38% so its words still clear 4.5:1,
+   * because a button whose work is in flight is still read.
+   */
+  mainButtonOff: "#7c7b80",
+  /** A danger button under the pointer and held down, and the words on it. */
+  badHover: "#ff8a8a",
+  badPressed: "#f47c7c",
+  onBad: "#0b0a0d",
 
   /** Frapp's own gold, only where Frapp speaks as itself (principle 25). */
   houseGold: "#e7c86b",
@@ -106,7 +120,7 @@ export type ColorToken = keyof typeof color;
  * run through the accent engine (`@repo/chapter-theme`, pinned by
  * `tokens.spec.ts`), which is what a chapter with no colour of its own gets.
  * A chapter's own palette replaces them at runtime, by the same role names
- * (`chapterAccentVars` on web; the phone's provider follows in #6446).
+ * (`chapterAccentVars` on web; `useAccent()` from the phone's provider).
  *
  * The chapter's colour marks only what is selected, on, or a link, plus the
  * chapter's mark (Paul, 2026-11-27 and 11-28).
@@ -175,18 +189,31 @@ export const faceTint = [
  *
  * The same recipe the phone has measured since 2026-11-05: a dark fill thin
  * enough to show colour through, a blur under it, a 1px light edge and a
- * sheen fading down from the top. Where nothing can blur (Reduce
- * Transparency, Android until #3545 measures it) the fill is near solid, so
- * a label never sits on raw content.
+ * sheen fading down from the top. Where nothing can blur (Android until
+ * #3545 measures it) the fill is near solid, so a label never sits on raw
+ * content; under Reduce Transparency the phone draws an opaque `float`
+ * surface instead.
  */
 export const glass = {
   fill: "rgba(21, 20, 25, 0.56)",
   fillSolid: "rgba(21, 20, 25, 0.92)",
+  /**
+   * The tint handed to the system's own glass where a phone has it (iOS 26):
+   * half the fill, because that material brings its own dimming.
+   */
+  fillSystem: "rgba(21, 20, 25, 0.28)",
   edge: "rgba(255, 255, 255, 0.1)",
   /** Backdrop blur radius, in px. */
   blur: 26,
   /** White at the top of the sheen, fading to nothing by `sheenStop`. */
   sheen: "rgba(255, 255, 255, 0.07)",
+  /**
+   * The same sheen as a colour and an opacity, for a renderer that takes a
+   * gradient stop's two apart (the phone's). `tokens.spec.ts` holds them to
+   * `sheen`.
+   */
+  sheenTint: "#ffffff",
+  sheenOpacity: 0.07,
   sheenStop: 0.46,
   /** Blur under a dialog's or a sheet's scrim, in px. */
   scrimBlur: 6,
@@ -273,6 +300,15 @@ export const size = {
   screenPad: 22,
   /** The phone's floating tab bar and action bar. */
   floatingBar: 62,
+  /** A tab in the phone's tab bar: the pill its glyph and label sit on. */
+  tab: 48,
+  /** The grab handle at the top of a phone sheet. */
+  grabWidth: 40,
+  grabHeight: 4,
+  /** A round tile in the phone's plus sheet: one thing to start. */
+  quickAction: 56,
+  /** The widest a dialog gets on a phone. */
+  dialogPhone: 320,
 
   /** A sidebar row, a channel row, and a channel row when the list is long. */
   navRow: 40,
@@ -308,6 +344,22 @@ export const size = {
   faceLarge: 40,
   /** The chapter's mark in the sidebar. */
   mark: 30,
+
+  /** A menu, a popover, and a hover word at its widest. */
+  menu: 236,
+  popover: 340,
+  hoverWord: 280,
+  /** A dialog that asks a short question, and one that holds a small form. */
+  dialog: 420,
+  dialogWide: 580,
+  /** A toast. */
+  toast: 360,
+  /** A text area before it grows. */
+  fieldArea: 96,
+  /** The tallest a picker's list grows before it scrolls: eight rows. */
+  pickerList: 288,
+  /** The button around a status symbol. */
+  statusButton: 28,
 } as const;
 
 export type SizeToken = keyof typeof size;
@@ -422,6 +474,8 @@ export type ShadowToken = keyof typeof shadow;
 
 /** Stacking order, bottom to top. */
 export const layer = {
+  /** Behind everything in the window: the wash. */
+  wash: -1,
   /** Something stuck to the top of a scrolling pane. */
   sticky: 10,
   /** Floating chrome: the sidebar, the tab bar, an action bar. */
@@ -437,10 +491,17 @@ export const layer = {
 export type LayerToken = keyof typeof layer;
 
 export const opacity = {
+  /** Where a layer that fades in starts from. */
+  hidden: 0,
   /** A main action that cannot be pressed yet, and anything else disabled. */
   disabled: 0.38,
   /** Someone who is away: their face, dimmed. */
   away: 0.55,
+  /**
+   * A link or a symbol under a finger: the phone's answer to a press where
+   * there is no fill to change.
+   */
+  pressed: 0.6,
 } as const;
 
 export type OpacityToken = keyof typeof opacity;

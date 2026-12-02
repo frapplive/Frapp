@@ -1,0 +1,74 @@
+"use client";
+
+import type { ComponentPropsWithRef } from "react";
+import { cn } from "./cn";
+import { FOCUS_CLASS } from "./focus";
+import { HoverWord } from "./hover-word";
+
+/**
+ * A round button that is only a symbol. Its `label` is required: it is the
+ * accessible name and the word shown on hover, so no control is a guess
+ * (principle 17). Use it for a symbol everyone reads the same (close, more,
+ * search, back); anything else gets a worded Button.
+ *
+ * `aria-pressed` is the held look for a toggle that is on; an open menu holds
+ * it too. Pass `aria-disabled` and not `disabled` for a button that can lose
+ * its use while it has the focus (the month's arrows at a limit): it greys,
+ * a press does nothing, and the focus stays where it was.
+ */
+const ICON_BUTTON_CLASS =
+  "fr:grid fr:shrink-0 fr:cursor-pointer fr:place-items-center fr:rounded-full fr:border-0 fr:bg-transparent fr:p-0 fr:transition-colors fr:hover:bg-fill-hover fr:active:bg-fill-active fr:disabled:cursor-default fr:disabled:text-text-off fr:disabled:hover:bg-transparent fr:aria-disabled:cursor-default fr:aria-disabled:text-text-off fr:aria-disabled:hover:bg-transparent fr:aria-disabled:hover:text-text-off fr:aria-disabled:active:bg-transparent fr:data-[state=open]:bg-fill-active fr:data-[state=open]:text-text fr:aria-pressed:bg-fill-active fr:aria-pressed:text-text";
+
+const ICON_BUTTON_TONE_CLASSES = {
+  plain: "fr:text-text-muted fr:hover:text-text",
+  /** Its thing is on: the chapter's colour. */
+  on: "fr:text-accent-text",
+} as const;
+
+const ICON_BUTTON_SIZE_CLASSES = {
+  base: "fr:size-control",
+  small: "fr:size-control-small",
+} as const;
+
+export type IconButtonProps = Omit<
+  ComponentPropsWithRef<"button">,
+  "aria-label"
+> & {
+  /** What it does, in a word or two: "Close", "More for Calendar". */
+  label: string;
+  size?: keyof typeof ICON_BUTTON_SIZE_CLASSES;
+  tone?: keyof typeof ICON_BUTTON_TONE_CLASSES;
+  /** Don't show the word on hover: for a control whose word is beside it. */
+  quietLabel?: boolean;
+};
+
+export function IconButton({
+  label,
+  size = "base",
+  tone = "plain",
+  quietLabel = false,
+  className,
+  type,
+  children,
+  ...props
+}: IconButtonProps) {
+  return (
+    <HoverWord word={quietLabel ? null : label}>
+      <button
+        type={type ?? "button"}
+        aria-label={label}
+        className={cn(
+          ICON_BUTTON_CLASS,
+          ICON_BUTTON_SIZE_CLASSES[size],
+          ICON_BUTTON_TONE_CLASSES[tone],
+          FOCUS_CLASS,
+          "fr:[&>svg]:size-icon",
+          className,
+        )}
+        {...props}
+      >
+        {children}
+      </button>
+    </HoverWord>
+  );
+}

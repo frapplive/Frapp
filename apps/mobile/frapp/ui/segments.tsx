@@ -1,0 +1,255 @@
+import type { ReactNode } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { selectionHaptic } from "@/lib/haptics";
+import { color, radius, size, space, text } from "../theme";
+
+/**
+ * The boards' segment (`.seg`), in its three jobs, named as web names them.
+ * One drawing: a rounded track, the current segment on the held grey. Never
+ * the chapter's colour: a view is not a selection of a thing (Paul,
+ * 2026-12-01, #6445).
+ *
+ * - `ViewSwitch`: a page's views (Schedule, Month, Tasks; About, Points,
+ *   Hours). It lives in the page's `Header` and nowhere else: a switcher
+ *   sitting over a list stays banned (rulebook § 2).
+ * - `Tabs`: sections inside one page, across the body.
+ * - `Choice`: two to four short answers that stay visible in a form or on a
+ *   row (Proof: None, Photo, Link; attendance: Here, Late, Excused).
+ */
+type SegmentTone = "plain" | "ok" | "warn";
+export type SegmentSize = "base" | "small";
+
+export type SegmentOption<T extends string> = {
+  value: T;
+  label: string;
+  /** How many are in it: "Actives 47". */
+  count?: number;
+  /** A `Choice` only: what holding this answer means. */
+  tone?: SegmentTone;
+  disabled?: boolean;
+};
+
+const HELD_INK: Record<SegmentTone, string> = {
+  plain: color.text,
+  ok: color.ok,
+  warn: color.warn,
+};
+
+function Segments<T extends string>({
+  role,
+  options,
+  value,
+  onChange,
+  label,
+  size: step,
+  stretch,
+}: {
+  role: "tablist" | "radiogroup";
+  options: readonly SegmentOption<T>[];
+  value: T | null;
+  onChange: (value: T) => void;
+  label: string;
+  size: SegmentSize;
+  /** Share the width of what holds it, instead of sizing to its words. */
+  stretch: boolean;
+}) {
+  return (
+    <View
+      accessibilityRole={role}
+      accessibilityLabel={label}
+      style={[styles.track, !stretch && styles.trackHug]}
+    >
+      {options.map((option) => {
+        const held = option.value === value;
+        const tone = option.tone ?? "plain";
+        const ink = option.disabled
+          ? color.textOff
+          : held
+            ? HELD_INK[tone]
+            : color.textMuted;
+        return (
+          <Pressable
+            key={option.value}
+            accessibilityRole={role === "tablist" ? "tab" : "radio"}
+            accessibilityLabel={
+              option.count === undefined
+                ? option.label
+                : `${option.label}, ${option.count}`
+            }
+            accessibilityState={
+              role === "tablist"
+                ? { selected: held, disabled: option.disabled }
+                : { checked: held, disabled: option.disabled }
+            }
+            disabled={option.disabled}
+            // A segment is 36 or 32 tall: the slop makes up the touch size.
+            hitSlop={{ top: space[1.5], bottom: space[1.5] }}
+            onPress={() => {
+              if (held) return;
+              selectionHaptic();
+              onChange(option.value);
+            }}
+            style={({ pressed }) => [
+              styles.segment,
+              step === "small" && styles.segmentSmall,
+              stretch && styles.segmentStretch,
+              held && styles.held,
+              held && tone === "ok" && styles.heldOk,
+              held && tone === "warn" && styles.heldWarn,
+              pressed && !held && styles.pressed,
+            ]}
+          >
+            <Text
+              numberOfLines={1}
+              style={[
+                step === "small" ? styles.labelSmall : styles.label,
+                { color: ink },
+              ]}
+            >
+              {option.label}
+            </Text>
+            {option.count === undefined ? null : (
+              <Text
+                style={[
+                  step === "small" ? styles.labelSmall : styles.label,
+                  styles.count,
+                  { color: ink },
+                ]}
+              >
+                {option.count}
+              </Text>
+            )}
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+/**
+ * A page's views, for the `Header`'s `views` slot. On the phone the switch
+ * runs the width of the screen under the title, each view an equal share,
+ * as the boards draw it (R9bPhones; R2Phones). A page with one view draws no
+ * switch: pass one option, or none, and nothing is drawn.
+ */
+export function ViewSwitch<T extends string>({
+  views,
+  value,
+  onChange,
+  label,
+}: {
+  views: readonly SegmentOption<T>[];
+  value: T;
+  onChange: (value: T) => void;
+  /** What the views are of, for a screen reader: "Calendar views". */
+  label: string;
+}) {
+  if (views.length < 2) return null;
+  return (
+    <Segments
+      role="tablist"
+      options={views}
+      value={value}
+      onChange={onChange}
+      label={label}
+      size="base"
+      stretch
+    />
+  );
+}
+
+/** Two to four short answers that stay visible in a form or on a row. */
+export function Choice<T extends string>({
+  options,
+  value,
+  onChange,
+  label,
+  size: step = "small",
+}: {
+  options: readonly SegmentOption<T>[];
+  /** `null` while nothing is answered: no segment is held. */
+  value: T | null;
+  onChange: (value: T) => void;
+  /** What is being answered, for a screen reader: "Proof". */
+  label: string;
+  size?: SegmentSize;
+}) {
+  return (
+    <Segments
+      role="radiogroup"
+      options={options}
+      value={value}
+      onChange={onChange}
+      label={label}
+      size={step}
+      stretch={false}
+    />
+  );
+}
+
+/**
+ * Sections inside one page: a full-width segment across the body, and the
+ * section it shows under it. Only the shown section is mounted.
+ */
+export function Tabs<T extends string>({
+  tabs,
+  value,
+  onChange,
+  label,
+}: {
+  tabs: readonly (SegmentOption<T> & { content: ReactNode })[];
+  value: T;
+  onChange: (value: T) => void;
+  /** What the sections are of, for a screen reader: "Maya Kim". */
+  label: string;
+}) {
+  const shown = tabs.find((tab) => tab.value === value);
+  return (
+    <View style={styles.tabs}>
+      <View style={styles.tabsTrack}>
+        <Segments
+          role="tablist"
+          options={tabs}
+          value={value}
+          onChange={onChange}
+          label={label}
+          size="base"
+          stretch
+        />
+      </View>
+      {shown ? <View>{shown.content}</View> : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  track: {
+    flexDirection: "row",
+    padding: space[0.5],
+    borderRadius: radius.full,
+    borderWidth: 1,
+    borderColor: color.line,
+    backgroundColor: color.fillHover,
+  },
+  trackHug: { alignSelf: "flex-start" },
+  segment: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: space[1.5],
+    height: size.control,
+    paddingHorizontal: space[3.5],
+    borderRadius: radius.full,
+  },
+  segmentSmall: { height: size.controlSmall, paddingHorizontal: space[3] },
+  segmentStretch: { flex: 1, paddingHorizontal: space[1] },
+  held: { backgroundColor: color.held },
+  heldOk: { backgroundColor: color.okWash },
+  heldWarn: { backgroundColor: color.warnWash },
+  pressed: { backgroundColor: color.fillHover },
+  label: { ...text("label", "semibold") },
+  labelSmall: { ...text("meta", "semibold") },
+  count: { fontVariant: ["tabular-nums"] },
+  tabs: { gap: space[4] },
+  tabsTrack: { paddingHorizontal: size.screenInset },
+});

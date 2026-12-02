@@ -13,7 +13,10 @@ import {
   CURRENT_APP_PARAM,
   LEGACY_ADDRESS_PARAMS,
   NEW_FRAPP_COOKIE,
+  NEW_FRAPP_ROUTES,
+  PREVIEW_ONLY_ROUTES,
   currentAppAddress,
+  currentAppPathFor,
   newFrappRedirects,
   newFrappRewrites,
   realPathFor,
@@ -45,6 +48,20 @@ describe("new Frapp preview routing", () => {
         missing: [{ type: "query", key: CURRENT_APP_PARAM }],
         destination: "/x/messages/:path+",
       },
+      // The component gallery (#6445): no page of today's app sits at this
+      // address, so it has no parameters to leave to one.
+      {
+        source: "/gallery",
+        has: [{ type: "cookie", key: NEW_FRAPP_COOKIE, value: "1" }],
+        missing: [{ type: "query", key: CURRENT_APP_PARAM }],
+        destination: "/x/gallery",
+      },
+      {
+        source: "/gallery/:path+",
+        has: [{ type: "cookie", key: NEW_FRAPP_COOKIE, value: "1" }],
+        missing: [{ type: "query", key: CURRENT_APP_PARAM }],
+        destination: "/x/gallery/:path+",
+      },
     ]);
   });
 
@@ -58,6 +75,7 @@ describe("new Frapp preview routing", () => {
       ["/messages", "/x/messages"],
       ["/messages/a", "/x/messages/a"],
       ["/messages/a/b", "/x/messages/a/b"],
+      ["/gallery", "/x/gallery"],
     ])("with the cookie on, %s is served from %s", (address, served) => {
       expect(servedFrom(newFrappRewrites(), address, ON)).toBe(served);
     });
@@ -94,7 +112,9 @@ describe("new Frapp preview routing", () => {
       },
     );
 
-    it.each(["/messages", "/messages/a", "/messages?channel=x"])(
+    // `/gallery` has no page in today's app, so "stays" there is a 404: the
+    // gallery is preview only.
+    it.each(["/messages", "/messages/a", "/messages?channel=x", "/gallery"])(
       "without the cookie, %s stays on today's page",
       (address) => {
         expect(servedFrom(newFrappRewrites(), address, "")).toBeNull();
@@ -108,6 +128,7 @@ describe("new Frapp preview routing", () => {
       ["/x", "/"],
       ["/x/messages", "/messages"],
       ["/x/messages/a", "/messages/a"],
+      ["/x/gallery", "/gallery"],
     ])("without the cookie, %s is sent to %s", (address, sent) => {
       expect(servedFrom(newFrappRedirects(), address, "")).toBe(sent);
     });
@@ -214,3 +235,22 @@ function servedFrom(
   }
   return null;
 }
+
+describe("leaving the preview", () => {
+  it("lands on the same address, or the front door from a page today's app lacks", () => {
+    expect(currentAppPathFor("/x/messages")).toBe("/messages");
+    expect(currentAppPathFor("/messages")).toBe("/messages");
+    // Today's app has no /gallery: the same address would be a 404.
+    expect(currentAppPathFor("/x/gallery")).toBe("/");
+    expect(currentAppPathFor("/gallery")).toBe("/");
+    expect(currentAppPathFor("/x/gallery/anything")).toBe("/");
+    // A route that only starts the same is its own page.
+    expect(currentAppPathFor("/x/galleryish")).toBe("/galleryish");
+  });
+
+  it("lists only pages the new app serves as preview only", () => {
+    for (const route of PREVIEW_ONLY_ROUTES) {
+      expect(NEW_FRAPP_ROUTES).toContain(route);
+    }
+  });
+});
