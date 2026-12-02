@@ -81,7 +81,7 @@ export const CHANNELS = ["latest", "beta"];
 export const FEED_FILES = ["latest.yml", "latest-mac.yml", "latest-linux.yml"];
 
 /** The feed each OS's installs read (#6550 added Linux, an AppImage). */
-const OS_FEED = { windows: "latest.yml", mac: "latest-mac.yml", linux: "latest-linux.yml" };
+export const OS_FEED = { windows: "latest.yml", mac: "latest-mac.yml", linux: "latest-linux.yml" };
 
 /**
  * The feed files for `platforms`: `all` (also unset), one OS, or several

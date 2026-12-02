@@ -48,7 +48,7 @@ import { appendFileSync, readFileSync } from "node:fs";
 import path from "node:path";
 
 import { fingerprint as fingerprintOf } from "./desktop-fingerprint.mjs";
-import { gcloudFor, heldWrapper, offeredWrapper } from "./desktop-publish.mjs";
+import { OS_FEED, gcloudFor, heldWrapper, offeredWrapper } from "./desktop-publish.mjs";
 import { deployerAccessToken } from "./lib/gcp.mjs";
 import { GITHUB_API, githubHeaders } from "./lib/github.mjs";
 import { fetchWithRetry } from "./lib/http.mjs";
@@ -62,8 +62,6 @@ export const RUNNERS = { mac: "macos-latest", windows: "windows-latest", linux: 
 const SHA = /^[0-9a-f]{40}$/;
 
 export const signedName = (os, fingerprint) => `desktop-production-signed-${os}-${fingerprint}`;
-/** The feed each OS's installs read (desktop-publish.mjs FEED_FILES). */
-export const FEEDS = { mac: "latest-mac.yml", windows: "latest.yml", linux: "latest-linux.yml" };
 
 /** How many commits `sha`'s history holds: the last page of a one-per-page listing. */
 export async function commitCount({ sha, repository, token, fetchImpl = fetch, sleep }) {
@@ -180,7 +178,7 @@ export async function main({
         throw new Error("an automatic run needs DESKTOP_BUCKET, CLOUD_RUN_PROVIDER and CLOUD_RUN_DEPLOYER");
       }
       const gcloud = makeGcloud({ token: await signIn({ provider: env.CLOUD_RUN_PROVIDER, serviceAccount: env.CLOUD_RUN_DEPLOYER }) });
-      offered = async (os) => (await offeredWrapper(gcloud, bucket, FEEDS[os])).fingerprint;
+      offered = async (os) => (await offeredWrapper(gcloud, bucket, OS_FEED[os])).fingerprint;
       held = await heldWrapper(gcloud, bucket);
     }
     const planned = await plan({

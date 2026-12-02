@@ -43,7 +43,7 @@ import path from "node:path";
 import { promisify } from "node:util";
 
 import { fingerprint as fingerprintOf } from "./desktop-fingerprint.mjs";
-import { gcloudFor, heldWrapper, offeredWrapper, release } from "./desktop-publish.mjs";
+import { OS_FEED, gcloudFor, heldWrapper, offeredWrapper, release } from "./desktop-publish.mjs";
 import { requireEnv } from "./lib/env.mjs";
 import { deployerAccessToken } from "./lib/gcp.mjs";
 import { ghRequest } from "./lib/github.mjs";
@@ -51,8 +51,6 @@ import { isInvokedDirectly } from "./lib/invoked-directly.mjs";
 import { createClock, pollUntilTerminal } from "./lib/polling.mjs";
 import { OSES, commitCount, signedName } from "./plan-desktop-release.mjs";
 import { trustedArtifact } from "./plan-staging-app.mjs";
-
-export const FEED = { mac: "latest-mac.yml", windows: "latest.yml", linux: "latest-linux.yml" };
 
 /**
  * Waits until every job named `jobName` (or, as a called workflow's jobs are
@@ -101,7 +99,7 @@ export async function waitForJob({
 export async function outdated({ gcloud, bucket, fingerprint }) {
   const out = [];
   for (const os of OSES) {
-    const { version, fingerprint: current } = await offeredWrapper(gcloud, bucket, FEED[os]);
+    const { version, fingerprint: current } = await offeredWrapper(gcloud, bucket, OS_FEED[os]);
     if (current !== fingerprint) out.push({ os, version });
   }
   return out;
