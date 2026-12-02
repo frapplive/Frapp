@@ -352,7 +352,7 @@ export function proposalNote(outcome: ActOutcome): string {
         return 'No card was made: that is more members than one card can hold.';
       }
       if (outcome.missing === 'invitees') {
-        return "No card was made: a name in invite's role lists is not one of the chapter's roles or tiers, or could be two of them; or a name in its people lists is not one member of the chapter, or could be two; or the list invites nobody (a tier with no roles counts as nobody). For a role or tier, call chapter_roles with for_card event and use its names exactly. For a person, use the full name the member or a source gives, or ask the member in one sentence who they meant.";
+        return "No card was made: a name in invite's role lists is not one of the chapter's roles or tiers, or could be two of them; or a name in its people lists did not find exactly one member by that name; or the list invites nobody (a tier with no roles counts as nobody). For a role or tier, call chapter_roles with for_card event and use its names exactly. For a person, use the full name the member or a source gives, or ask the member in one sentence who they meant.";
       }
       if (outcome.missing === 'audience') {
         return "No card was made: for_set is not one of the chapter's roles, tiers or groups, or could be two of them. Call chapter_roles with for_card task and use its names exactly, or name the members in people instead.";

@@ -238,3 +238,22 @@ describe('ActPeopleResolver', () => {
     expect(members.findProfilesByChapter).not.toHaveBeenCalled();
   });
 });
+
+describe('ActPeopleResolver: an event invite places names by the lookup alone (#6359)', () => {
+  it('reads no roster of its own when given one, and asks no model', async () => {
+    const { resolver, members, generateObject } = build(() => ({
+      matches: [{ name: 'Jrdn', member: 2 }],
+    }));
+    const found = await resolver.resolve(['Jordan Reyes', 'Jrdn'], context, {
+      roles: false,
+      profiles: ROSTER as never,
+      match: false,
+    });
+    expect(found).toEqual({
+      userIds: [JORDAN],
+      notes: [{ type: 'unmatched_name', name: 'Jrdn' }],
+    });
+    expect(members.findProfilesByChapter).not.toHaveBeenCalled();
+    expect(generateObject).not.toHaveBeenCalled();
+  });
+});

@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import {
+  DISPLAY_NAME_MAX_LENGTH,
   EVENT_DESCRIPTION_MAX_LENGTH,
   EVENT_LOCATION_MAX_LENGTH,
   EVENT_NAME_MAX_LENGTH,
@@ -112,8 +113,14 @@ const ATTENDANCE_ENTRIES_MAX = 100;
 const ATTENDANCE_KEY =
   /^(tier:)?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ATTENDANCE_LINE_MAX = 300;
-/** Two answers of a dozen names each, and their counts. */
-const INVITEES_LINE_MAX = 800;
+/** Names `invitees_line` lists for each answer before it says "+N" (#6359). */
+export const INVITEES_SHOWN = 12;
+/**
+ * `invitees_line` at its longest: two answers of `INVITEES_SHOWN` names at
+ * their longest, each with ", ", and each answer's count, label and "+N".
+ */
+const INVITEES_LINE_MAX =
+  2 * (INVITEES_SHOWN * (DISPLAY_NAME_MAX_LENGTH + 2) + 40);
 /** A person an invite names one by one (#6304): a `users.id`. */
 const PERSON_KEY =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

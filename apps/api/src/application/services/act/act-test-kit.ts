@@ -86,9 +86,11 @@ export function audienceOver(
 ): ActAudienceResolver {
   return {
     options: () => Promise.resolve(options),
-    roster: () => Promise.resolve([...roster]),
-    memberNames: () =>
-      Promise.resolve(new Map(roster.map((one) => [one.userId, one.name]))),
+    // The roster as profiles, the shape `MemberService` reads.
+    profiles: () =>
+      Promise.resolve(
+        roster.map((one) => profile(one.userId, one.name, one.roleIds)),
+      ),
     resolve: (
       names: readonly string[],
       _chapterId: string,

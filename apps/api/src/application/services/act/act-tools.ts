@@ -16,6 +16,7 @@ import {
   attendanceToWire,
   describeAttendance,
   EVENT_ATTENDANCE_LABELS,
+  EVENT_ATTENDANCE_STATUSES,
   eventAttendanceFor,
   eventSetsRolesApart,
   formatRepeatRule,
@@ -37,6 +38,8 @@ import {
 } from '#domain/utils/zoned-time';
 import { POINTS_SUGGESTION_MAX_MEMBERS } from '../ai-suggestion-points-kind';
 import { TASK_SUGGESTION_DESCRIPTION_MAX_LENGTH } from '../ai-suggestion-task-kind';
+import { INVITEES_SHOWN } from '../ai-suggestion-new-event-kind';
+import type { MemberProfile } from '../member.service';
 import { AttendanceService } from '../attendance.service';
 import { EventService } from '../event.service';
 import { TaskAudienceService } from '../task-audience.service';
@@ -46,6 +49,7 @@ import {
   ActAudienceResolver,
   attendanceKeyOf,
   entriesNamed,
+  rosterOf,
   type AudienceEntry,
   type AudienceMember,
 } from './act-audience';
@@ -176,12 +180,7 @@ function withoutRequired(draft: EventAttendanceDraft): EventAttendanceDraft {
 
 interface ActDraftInvite {
   draft: EventAttendanceDraft;
-  /** Names the model placed in the roster, for the member to check. */
-  notes: ActNote[];
 }
-
-/** Names the card lists for each answer before it says "+N". */
-const INVITEES_SHOWN = 12;
 
 /**
  * Who the invite brings in, as people (#6359): each answer set apart from
@@ -200,8 +199,13 @@ export function inviteesLine(
   const setApart = Object.entries(attendance.roles).filter(
     ([, status]) => status !== attendance.everyone,
   );
-  const named = Object.keys(attendance.people ?? {}).length;
-  if (attendance.calendarOnly || (setApart.length === 0 && named <= 2)) {
+  // `describeAttendance` names up to two people in each answer in full; past
+  // that it reads "A, B +1", and only this line names the rest.
+  const named = Object.values(attendance.people ?? {});
+  const namedInFull = EVENT_ATTENDANCE_STATUSES.every(
+    (status) => named.filter((one) => one === status).length <= 2,
+  );
+  if (attendance.calendarOnly || (setApart.length === 0 && namedInFull)) {
     return null;
   }
   const wire = attendanceToWire(attendance);
@@ -826,9 +830,14 @@ export class CreateEventActTool implements ActTool {
       type = types ? matchingType(name, types) : null;
     }
 
+    // The chapter's roster, read at most once for this card: to place the
+    // people named, and to say who the roles bring in (#6359).
+    let profiles: Promise<MemberProfile[]> | null = null;
+    const roster = () =>
+      (profiles ??= this.audience.profiles(context.chapterId));
     let invite: ActDraftInvite | null = null;
     if (plan.invite) {
-      const read = await this.inviteOf(plan.invite, type, context);
+      const read = await this.inviteOf(plan.invite, type, context, roster);
       if (!read) return { status: 'unclear', missing: 'invitees' };
       invite = read;
     }
@@ -884,11 +893,9 @@ export class CreateEventActTool implements ActTool {
     const setsApart =
       Object.keys(attendance.people ?? {}).length > 0 ||
       Object.keys(attendance.roles).length > 0;
-    const roster = setsApart
-      ? await this.audience.roster(context.chapterId)
-      : [];
+    const members = setsApart ? rosterOf(await roster()) : [];
     const personNames = new Map(
-      roster.map((member) => [member.userId, member.name]),
+      members.map((member) => [member.userId, member.name]),
     );
     if (attendance.people) {
       // Someone who has left since isn't carried over: the create would
@@ -943,13 +950,13 @@ export class CreateEventActTool implements ActTool {
         is_mandatory: attendance.everyone === 'required',
         attendance,
         attendance_line: line,
-        invitees_line: inviteesLine(attendance, tierRoles, roster),
+        invitees_line: inviteesLine(attendance, tierRoles, members),
         attendance_from: attendanceFrom,
         recurrence_rule: plan.repeats
           ? proposedRepeatRule(plan.repeats, plan.date, context.timeZone)
           : null,
       },
-      notes: invite?.notes ?? [],
+      notes: [],
     };
   }
 
@@ -964,6 +971,7 @@ export class CreateEventActTool implements ActTool {
     invite: ActInvite,
     type: EventType | null,
     context: ActToolContext,
+    roster: () => Promise<MemberProfile[]>,
   ): Promise<ActDraftInvite | null> {
     const byStatus = [
       ['not_invited', invite.not_invited],
@@ -977,25 +985,21 @@ export class CreateEventActTool implements ActTool {
     ]);
     if (resolved.notes.length > 0) return null;
     // A person named is invited as a person, never through a role they hold,
-    // which would bring in everyone else holding it too (#6359).
+    // which would bring in everyone else holding it too (#6359). Only a name
+    // the roster lookup places counts: no model guesses who is meant, since
+    // an event card shows no "check this match" note, and one the lookup
+    // can't place, or could be two members, sends the card back to ask.
     const people: Record<string, EventAttendanceStatus> = {};
-    const notes: ActNote[] = [];
     // Lowest first, so a person named twice keeps the stronger status.
     for (const status of ['not_invited', 'optional', 'required'] as const) {
       const names = invite.people?.[status] ?? [];
       if (names.length === 0) continue;
       const found = await this.people.resolve(names, context, {
         roles: false,
+        profiles: await roster(),
+        match: false,
       });
-      if (
-        found.notes.some(
-          (note) =>
-            note.type === 'unmatched_name' || note.type === 'ambiguous_name',
-        )
-      ) {
-        return null;
-      }
-      notes.push(...found.notes);
+      if (found.notes.length > 0) return null;
       for (const id of found.userIds) people[id] = status;
     }
     const everyone: EventAttendanceStatus =
@@ -1011,7 +1015,7 @@ export class CreateEventActTool implements ActTool {
         if (key) roles[key] = status;
       }
     }
-    return { draft: { everyone, roles, people }, notes };
+    return { draft: { everyone, roles, people } };
   }
 
   /**

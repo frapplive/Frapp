@@ -4,7 +4,7 @@ import {
   ChapterGroupService,
   type ChapterGroupView,
 } from '../chapter-group.service';
-import { MemberService } from '../member.service';
+import { MemberService, type MemberProfile } from '../member.service';
 import { RbacService } from '../rbac.service';
 import { RoleTierService } from '../role-tier.service';
 import { askableGroups } from '../ask/agent/tools-chapter/people';
@@ -46,6 +46,23 @@ export interface AudienceMember {
   /** Their display name. */
   name: string;
   roleIds: string[];
+}
+
+/**
+ * Profiles as an invite reaches them. A member with no name set yet (an
+ * empty display name) reads "A member", as `describeAttendance` names one.
+ */
+export function rosterOf(profiles: readonly MemberProfile[]): AudienceMember[] {
+  return profiles.map((profile) => ({
+    userId: profile.user_id,
+    name: profile.display_name?.trim() || 'A member',
+    roleIds: [
+      ...new Set([
+        ...(profile.role_ids ?? []),
+        ...(profile.custom_role_ids ?? []),
+      ]),
+    ],
+  }));
 }
 
 /** What the chapter can invite or assign by, as a model is shown it. */
@@ -165,17 +182,15 @@ export class ActAudienceResolver {
    * names the people its roles bring in (#6359).
    */
   async roster(chapterId: string): Promise<AudienceMember[]> {
-    const profiles = await this.members.findProfilesByChapter(chapterId);
-    return profiles.map((profile) => ({
-      userId: profile.user_id,
-      name: profile.display_name,
-      roleIds: [
-        ...new Set([
-          ...(profile.role_ids ?? []),
-          ...(profile.custom_role_ids ?? []),
-        ]),
-      ],
-    }));
+    return rosterOf(await this.profiles(chapterId));
+  }
+
+  /**
+   * The chapter's member profiles as read, for a caller that also hands
+   * them to the people resolver, so one card reads the roster once.
+   */
+  profiles(chapterId: string): Promise<MemberProfile[]> {
+    return this.members.findProfilesByChapter(chapterId);
   }
 
   /**

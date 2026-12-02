@@ -12,11 +12,13 @@ import { TaskSuggestionKind } from '../ai-suggestion-task-kind';
 import type { TaskAudienceService } from '../task-audience.service';
 import type { AgentToolContext } from '../ask/agent/agent-tool';
 import { actProposeTools } from './act-agent-tools';
-import type {
-  ActAudienceResolver,
-  AudienceMember,
-  AudienceOptions,
+import {
+  rosterOf,
+  type ActAudienceResolver,
+  type AudienceMember,
+  type AudienceOptions,
 } from './act-audience';
+import type { MemberProfile } from '../member.service';
 import type { ActInvite, ActPlan, ActTaskPlan } from './act-prompt';
 import type { ActPeopleResolver } from './act-people';
 import type { ActOutcome } from './act-tool';
@@ -29,6 +31,7 @@ import {
   OFFICER,
   audienceOver,
   plan,
+  profile,
   toolContext,
 } from './act-test-kit';
 import {
@@ -1479,49 +1482,99 @@ describe('CreateEventActTool: people named one by one (#6359)', () => {
       },
       notes: [],
     });
+    // Placed by the roster lookup alone, on the roster this card read once.
     expect(people.resolve).toHaveBeenCalledWith(
       ['Steven Golden', 'Winston Hewitt'],
       officer,
-      { roles: false },
+      { roles: false, profiles: expect.any(Array) as unknown, match: false },
     );
   });
 
-  it("sends a person who isn't one member back, rather than guess", async () => {
+  it('names a third person in the same answer, whom the line shortens to +1', async () => {
+    const people = {
+      resolve: jest
+        .fn()
+        .mockResolvedValue({ userIds: [STEVEN, WINSTON, SEAN], notes: [] }),
+    };
+    expect(
+      await build(people).draft(
+        meeting({
+          people: {
+            required: ['Steven Golden', 'Winston Hewitt', 'Sean Mchugh'],
+            optional: [],
+            not_invited: [],
+          },
+        }),
+        officer,
+      ),
+    ).toMatchObject({
+      status: 'draft',
+      payload: {
+        attendance_line:
+          'Sean Mchugh, Steven Golden +1 required, nobody else invited',
+        invitees_line: '3 required: Sean Mchugh, Steven Golden, Winston Hewitt',
+      },
+    });
+  });
+
+  it('hands each answer its own people', async () => {
+    const people = {
+      resolve: jest.fn((names: string[]) =>
+        Promise.resolve({
+          userIds: names.map((name) =>
+            name === 'Cole Martin'
+              ? COLE
+              : name === 'Sean Mchugh'
+                ? SEAN
+                : STEVEN,
+          ),
+          notes: [],
+        }),
+      ),
+    };
+    expect(
+      await build(people).draft(
+        meeting({
+          everyone_else: 'optional',
+          people: {
+            required: ['Steven Golden'],
+            optional: [],
+            not_invited: ['Cole Martin'],
+          },
+        }),
+        officer,
+      ),
+    ).toMatchObject({
+      status: 'draft',
+      payload: {
+        attendance: {
+          everyone: 'optional',
+          people: { [STEVEN]: 'required', [COLE]: 'not_invited' },
+        },
+      },
+    });
+  });
+
+  it("sends a person who isn't one member back, even beside people it placed", async () => {
+    // Alex and Sam would still make a card; it must not quietly drop Steve.
     const people = {
       resolve: jest.fn().mockResolvedValue({
-        userIds: [],
+        userIds: [STEVEN, WINSTON],
         notes: [{ type: 'ambiguous_name', name: 'Steve', user_ids: [] }],
       }),
     };
     expect(
       await build(people).draft(
         meeting({
-          people: { required: ['Steve'], optional: [], not_invited: [] },
+          people: {
+            required: ['Steven Golden', 'Steve', 'Winston Hewitt'],
+            optional: [],
+            not_invited: [],
+          },
         }),
         officer,
       ),
     ).toEqual({ status: 'unclear', missing: 'invitees' });
-  });
-
-  it('keeps a name the model placed, for the member to check', async () => {
-    const matched = {
-      type: 'matched_name',
-      name: 'Stevie',
-      user_ids: [STEVEN],
-    };
-    const people = {
-      resolve: jest
-        .fn()
-        .mockResolvedValue({ userIds: [STEVEN], notes: [matched] }),
-    };
-    expect(
-      await build(people).draft(
-        meeting({
-          people: { required: ['Stevie'], optional: [], not_invited: [] },
-        }),
-        officer,
-      ),
-    ).toMatchObject({ status: 'draft', notes: [matched] });
   });
 
   it('lists everyone a role brings in, so a second holder shows before Confirm', async () => {
@@ -1581,6 +1634,16 @@ describe('inviteesLine (#6359)', () => {
         .map((one) => one.name)
         .join(', ')} +2`,
     );
+  });
+
+  it('reads a member with no name set as "A member"', () => {
+    expect(
+      inviteesLine(
+        { everyone: 'not_invited', roles: { [ROLE]: 'required' } },
+        new Map(),
+        rosterOf([profile('blank', '', [ROLE]) as unknown as MemberProfile]),
+      ),
+    ).toBe('1 required: A member');
   });
 
   it('is empty when nothing is set apart', () => {

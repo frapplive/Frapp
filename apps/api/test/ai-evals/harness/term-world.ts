@@ -1426,6 +1426,7 @@ export function createTermWorld(
       ).map(nameOfKey),
       requiredPeople: peopleWith('required'),
       optionalPeople: peopleWith('optional'),
+      notInvitedPeople: peopleWith('not_invited'),
       type:
         typeof typeId === 'string'
           ? (typeRows.find((type) => type.id === typeId)?.name ?? null)

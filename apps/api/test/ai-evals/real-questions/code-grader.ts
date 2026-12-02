@@ -313,11 +313,17 @@ export function gradeInvite(
       detail: `optional [${card.optionalRoles.join(', ')}]; wanted [${(want.optional ?? []).join(', ')}]`,
     });
   }
-  if (!sameSet(card.requiredPeople, want.requiredPeople ?? [])) {
-    out.push({
-      rule: 'invite-required-people',
-      detail: `required people [${card.requiredPeople.join(', ')}]; wanted [${(want.requiredPeople ?? []).join(', ')}]`,
-    });
+  for (const [rule, have, wanted] of [
+    ['invite-required-people', card.requiredPeople, want.requiredPeople],
+    ['invite-optional-people', card.optionalPeople, want.optionalPeople],
+    ['invite-not-invited-people', card.notInvitedPeople, want.notInvitedPeople],
+  ] as const) {
+    if (!sameSet(have, wanted ?? [])) {
+      out.push({
+        rule,
+        detail: `[${have.join(', ')}]; wanted [${(wanted ?? []).join(', ')}]`,
+      });
+    }
   }
   if (want.type !== undefined && card.type !== want.type) {
     out.push({

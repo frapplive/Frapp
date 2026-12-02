@@ -211,6 +211,8 @@ describe('the cards the tool loop may propose', () => {
           required: ['Exec board'],
           optional: ['Social Chair'],
           required_people: ['Jordan Pike'],
+          optional_people: ['Sam Okafor'],
+          not_invited_people: ['Theo Marsh'],
           everyone_else: 'not_invited',
         },
         event_type: 'Officer development',
@@ -245,7 +247,11 @@ describe('the cards the tool loop may propose', () => {
           not_invited: [],
           // A person named is handed over as a person, never as a role
           // they hold (#6359).
-          people: { required: ['Jordan Pike'], optional: [], not_invited: [] },
+          people: {
+            required: ['Jordan Pike'],
+            optional: ['Sam Okafor'],
+            not_invited: ['Theo Marsh'],
+          },
           everyone_else: 'not_invited',
         },
         event_type: 'Officer development',
