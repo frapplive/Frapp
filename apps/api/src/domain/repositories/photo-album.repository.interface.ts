@@ -1,4 +1,5 @@
 import type {
+  AlbumSourceChannel,
   ChannelPhotoAttachment,
   PhotoAlbum,
   PhotoAlbumPhoto,
@@ -40,6 +41,7 @@ export interface IPhotoAlbumRepository {
   listSummaries(
     chapterId: string,
     hiddenUserIds: readonly string[],
+    readableChannelIds: readonly string[],
   ): Promise<PhotoAlbumSummary[]>;
   findById(id: string, chapterId: string): Promise<PhotoAlbum | null>;
   create(data: {
@@ -63,7 +65,14 @@ export interface IPhotoAlbumRepository {
     chapterId: string,
     albumId: string,
     hiddenUserIds: readonly string[],
+    readableChannelIds: readonly string[],
   ): Promise<VisibleAlbumPhoto[]>;
+  /**
+   * The channels the chapter's albums keep (#6438), for deciding which of
+   * them the reader may read: an album linked to a channel shows only to its
+   * readers (#6439 A).
+   */
+  findLinkedChannelIds(chapterId: string): Promise<string[]>;
   /** Every photo row the album holds, shown or not, for the size cap. */
   countPhotos(chapterId: string, albumId: string): Promise<number>;
   /** Which of these chat attachments the album already holds. */
@@ -106,7 +115,24 @@ export interface IPhotoAlbumRepository {
   findChannel(
     chapterId: string,
     channelId: string,
-  ): Promise<PullableChatAttachment['channel'] | null>;
+  ): Promise<AlbumSourceChannel | null>;
+  /** The album made for this channel (#6438), on or off; `null` when none. */
+  findChannelAlbum(
+    chapterId: string,
+    channelId: string,
+  ): Promise<PhotoAlbum | null>;
+  /**
+   * Turns the channel's album on (reusing it or making one titled `title`,
+   * then adding the channel's photos once) or off. Resolves `'closed'` when
+   * the channel isn't open to the whole chapter.
+   */
+  setChannelAlbum(
+    chapterId: string,
+    channelId: string,
+    follow: boolean,
+    title: string,
+    userId: string,
+  ): Promise<'set' | 'closed'>;
   /**
    * The channel's photos, newest first, after the `before` row (its time
    * and id) when given.

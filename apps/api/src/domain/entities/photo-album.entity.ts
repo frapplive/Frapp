@@ -1,9 +1,13 @@
 /**
- * Photos (#6263, `spec/behavior/photos.md`): chapter-wide photo albums.
- * Migration `20261129223009_photo_albums.sql`.
+ * Photos (#6263, `spec/behavior/photos.md`): chapter photo albums.
+ * Migration `20261129223009_photo_albums.sql`; a channel's album,
+ * `20261201193755` and `20261201193846` (#6438).
  */
 
-/** An album (`photo_albums`). Every member of the chapter sees it. */
+/**
+ * An album (`photo_albums`). Every member of the chapter sees it, except one
+ * a channel keeps, which only the channel's readers see (#6439 A).
+ */
 export interface PhotoAlbum {
   id: string;
   chapter_id: string;
@@ -11,6 +15,19 @@ export interface PhotoAlbum {
   /** The photo it shows as its cover; `null` is the first photo added. */
   cover_photo_id: string | null;
   created_by: string | null;
+  /**
+   * The channel this album keeps (#6438); stays set while `follows_channel`
+   * is off, so turning it back on reuses this album.
+   */
+  channel_id: string | null;
+  /** On: every image posted in `channel_id` joins the album as it's posted. */
+  follows_channel: boolean;
+  /**
+   * Set when its channel was deleted while not open to the whole chapter:
+   * the album then shows to nobody (`20261201193846`). Optional so a row
+   * read before that migration still types.
+   */
+  channel_deleted_at?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -106,4 +123,12 @@ export interface PullableChatAttachment {
     is_audit_log: boolean | null;
   };
   message_is_deleted: boolean;
+}
+
+/** A channel's own fields, for the open-to-the-chapter check and an album's title. */
+export interface AlbumSourceChannel {
+  name: string;
+  type: string;
+  who_can_see: string[] | null;
+  is_audit_log: boolean | null;
 }

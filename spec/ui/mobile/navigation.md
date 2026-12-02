@@ -1,3 +1,5 @@
+> **LEGACY since 2026-12-01.** This page describes the legacy phone app's tabs, routes and deep links. It binds legacy code only, which the UI cutover (epic [#6440](https://github.com/frapplive/Frapp/issues/6440)) freezes to bug fixes and then deletes. The new phone app's tabs and routes are in [`../cutover.md` § Where the new tree lives](../cutover.md#where-the-new-tree-lives) and its shell (#6447). The sweep ([#6461](https://github.com/frapplive/Frapp/issues/6461)) deletes this page's look and layout with the legacy app; deep links, the typed-route rules and the hotspot freeze are rewritten or dropped there.
+
 # Mobile Navigation
 
 > The locked 4-tab information architecture, the You tab, the global entries that live outside the tab bar, deep links, and typed-route rules.
@@ -512,7 +514,10 @@ the camera path ("why not?"), so 0.13.0 ships `expo-camera` again, for s18's Sca
   with the text "Frapp uses the camera to scan an event's check-in code when you tap Scan
   code." `expo-image-picker`'s `cameraPermission` now carries the same text rather than
   being omitted, so the key is the scanner's whichever plugin runs last. `false` there is
-  still the #2296 defect.
+  still the #2296 defect. *2026-12-01 (#6464, #6463):* both plugins now say "Frapp uses the
+  camera to scan an event's check-in code when you tap Scan code, and to take a photo to send
+  in chat or add to an album." (wording Paul approved), since chat and Add photos take photos
+  with `expo-image-picker`'s `launchCameraAsync`.
 - **`android.permission.CAMERA`** is declared by `expo-camera` and requested by the
   scanner, as before #4762; nothing removes it.
 

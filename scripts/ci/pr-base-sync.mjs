@@ -52,7 +52,7 @@
 // Up to date no longer required (2026-11-11, REQUIRE_UP_TO_DATE in
 // lib/required-checks.mjs). A PR that is behind but merges cleanly can merge as
 // it is, so updating it would only restart its CI. While the flag is off the
-// sweep updates no clean PR and runs no slot: it handles conflicts (the wake,
+// sweep updates no clean PR except a red one (refreshRedPr, #6576) and runs no slot: it handles conflicts (the wake,
 // the registry merge, or the keep-both merge) and migrations that no longer sort after main's (the
 // renumber, or its wake), and clears wakes that no longer apply, and a slot
 // sweep (`mode: "checks"`) does nothing. Points 1 and 3 above, and the slot,
@@ -394,6 +394,12 @@ export const MERGE_GRACE_MS = 5 * 60 * 1000;
  * per-PR pass, as before #3599.
  */
 export const MAX_AUTO_MERGE_PRS = 10;
+
+// A red PR this sweep already refreshed from the base is not refreshed again
+// for this long (#6576). Its next merge-in then waits for a later base move, so
+// a PR red for its own reasons re-runs CI at most every few hours, not on every
+// merge to main.
+export const RED_REFRESH_COOLDOWN_MS = 3 * 60 * 60 * 1000;
 
 const timeMs = (value) => {
   const parsed = Date.parse(value ?? "");
@@ -1227,6 +1233,74 @@ function logRecovery(recovery, why, logger) {
   }
 }
 
+/**
+ * A clean PR whose required checks are red is brought up to date with the base
+ * (#6576, Paul 2026-12-02), even though up to date is not required: the merge
+ * that just moved the base may be what fixes it (a shared test fixed on main,
+ * an advisory cleared), and a red PR cannot enter the merge queue, so without a
+ * fresh CI run it stays red until a person pushes to it. Green and running PRs
+ * are still left as they are, so their CI is never restarted for nothing.
+ *
+ * Returns a result when it acted (or rerouted to the conflict wake), and null
+ * to fall through to "left as is": no app token, a fork, a draft, checks not
+ * red or unreadable, already containing the tip, or refreshed by this sweep
+ * within RED_REFRESH_COOLDOWN_MS (its head is update-branch's own merge commit).
+ */
+export async function refreshRedPr({
+  token,
+  updateToken,
+  repo,
+  baseRef,
+  number,
+  pr,
+  fetchImpl,
+  logger,
+  updateBranch,
+  updateBranchTimeoutMs,
+  postConflictComment,
+  now = Date.now,
+  readChecks = readRequiredChecks,
+}) {
+  if (!updateToken || pr.draft || updateBranch?.stoppedDetail) return null;
+  if (pr.head?.repo?.full_name !== repo) return null;
+  const headSha = pr.head?.sha;
+  const checks = await readChecks({ token, repo, sha: headSha, fetchImpl });
+  if (checks?.state !== "failed") return null;
+  const commit = await ghRequest({ token, fetchImpl, path: `/repos/${repo}/commits/${headSha}`, retry: true });
+  if (!commit.ok) return null;
+  const message = commit.data?.commit?.message ?? "";
+  if (message.startsWith(`Merge branch '${baseRef}' into `)) {
+    const pushedAt = await headPushedAtMs({ token, repo, sha: headSha, fetchImpl });
+    if (pushedAt === null || now() - pushedAt < RED_REFRESH_COOLDOWN_MS) {
+      logger.log?.(
+        `[pr-base-sync] #${number}: red, but its head is a recent merge of ${baseRef} — not refreshed again yet`,
+      );
+      return null;
+    }
+  }
+  const behindBy = await compareBehindBy({ token, repo, baseRef, headSha, fetchImpl });
+  if (!behindBy) return null;
+  const result = await updatePrBranch({
+    updateToken,
+    repo,
+    number,
+    expectedHeadSha: headSha,
+    fetchImpl,
+    timeoutMs: updateBranchTimeoutMs,
+  });
+  if (updateBranch) updateBranch.stalls = result.stalled ? updateBranch.stalls + 1 : 0;
+  if (result.updated) {
+    logger.log?.(
+      `[pr-base-sync] #${number}: required checks red and behind by ${behindBy} — refreshed from ${baseRef} via update-branch`,
+    );
+    // Not "updated": that action is the token alert's proof and the slot's.
+    return { number, verdict: "red", action: "red-refreshed" };
+  }
+  if (/conflict/i.test(result.error)) return postConflictComment();
+  logger.log?.(`[pr-base-sync] #${number}: red, refresh from ${baseRef} failed (${result.error}) — left as is`);
+  return null;
+}
+
 async function processOnePr({
   token,
   updateToken,
@@ -1372,6 +1446,21 @@ async function processOnePr({
   // not it is behind. An update would only restart its CI. A wake left from an
   // earlier conflict or behind verdict no longer applies.
   if (!requireUpToDate) {
+    const refreshed = await refreshRedPr({
+      token,
+      updateToken,
+      repo,
+      baseRef,
+      number,
+      pr,
+      fetchImpl,
+      logger,
+      updateBranch,
+      updateBranchTimeoutMs,
+      postConflictComment,
+      now,
+    });
+    if (refreshed) return refreshed;
     const cleared = await clearWakeComments({ token, repo, prNumber: number, fetchImpl });
     logger.log?.(
       `[pr-base-sync] #${number}: merges cleanly with ${baseRef} — left as is, up to date not required${cleared ? `, cleared ${cleared} stale wake comment(s)` : ""}`,

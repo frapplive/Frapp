@@ -5,6 +5,7 @@ import {
   canTimeOutSender,
 } from "@repo/chat-core/chat-timeout";
 import { canMuteSender } from "@repo/chat-core/chat-mute";
+import { drawnInConversation } from "@repo/chat-core/deleted";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -117,10 +118,10 @@ import {
   authorInitialsFallback,
   authorNameAwaitsRoster,
   memberAvatarHue,
-  memberAvatarTint,
   resolveAuthorLabel,
   resolveAuthorName,
 } from "@repo/hooks";
+import { memberAvatarTint } from "@repo/theme/member-avatar-tint";
 import {
   formatTimeOfDay,
   formatTimeOfDayShort,
@@ -959,7 +960,8 @@ export function MessageItem({
           }
           hidden={hiddenParent}
           onOpen={
-            replyParent && onJumpToParent
+            // A deleted parent is quoted but not drawn: nothing to jump to.
+            replyParent && onJumpToParent && drawnInConversation(replyParent)
               ? () => onJumpToParent(replyParent)
               : undefined
           }

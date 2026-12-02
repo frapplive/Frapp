@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { eventTypeColor } from "@repo/theme/tokens";
 import {
   EVENT_TYPE_COLOR_KEYS,
   eventTypeColorKeyOrNull,
@@ -7,12 +6,12 @@ import {
 } from "./event-type-colors";
 
 describe("EVENT_TYPE_COLOR_KEYS", () => {
-  // The API stores and validates these keys; the tokens give each its value.
-  // A key in one list and not the other is a type the new tree can't draw, or
-  // a swatch the API refuses.
-  it("is the tokens' eight, in the tokens' order", () => {
-    expect([...EVENT_TYPE_COLOR_KEYS]).toEqual(Object.keys(eventTypeColor));
+  // Held to the tokens that draw each key in `@repo/theme`
+  // (`event-type-color-keys.spec.ts` there): that package depends on this
+  // one, so the check lives on its side.
+  it("lists eight keys, each once", () => {
     expect(EVENT_TYPE_COLOR_KEYS).toHaveLength(8);
+    expect(new Set(EVENT_TYPE_COLOR_KEYS).size).toBe(8);
   });
 
   it("fits the column's shape check", () => {

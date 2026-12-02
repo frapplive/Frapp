@@ -11,11 +11,12 @@ The #920 slices reskinned this surface onto Signet, and [#2140](https://github.c
 Both have closed, and the rules each settled that still bind are folded in here ([History](#history)).
 So this page is the truth for the legacy web app, and a gap between it and the legacy code in `apps/web` is drift to fix or file, as anywhere else in `spec/`.
 Until 2026-12-01 this line read "Active (Signet)" and called the page current truth for the web surface.
+**What the cutover's sweep keeps** ([#6461](https://github.com/frapplive/Frapp/issues/6461)): [Addresses](#addresses), [Gating & routing semantics](#gating--routing-semantics) and [Surviving data contracts](#surviving-data-contracts), rewritten there for the new app.
+Every other section describes the legacy app's look and layout and is deleted with it; a per-route decision under [Surface decisions](#surface-decisions) that still binds is carried into its screen family's own spec by the PR that builds that family.
 
 | File                                | Owns                                                                                                                                                                                                                                                |
 | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `README.md` (this page)             | Sources and precedence, brand and copy locks, navigation, page grammar, per-route decisions, gating and routing, the responsive contract, standing bans, data contracts                                                                             |
-| [`tokens.md`](tokens.md)            | The surface's token record: what the #2140 ladder moved, where the board and the theme package disagree, and the locks L-01 to L-09, open and closed. Token **values** stay in [`../design-system/foundations.md`](../design-system/foundations.md) |
 | [`reference/`](reference/README.md) | The framework board, `web-framework.dc.html` (retired board, deleted 2026-12-01 by #6441): how to read it as it was, and where the legacy app departs from it                                                                                                 |
 
 ## Sources and precedence
@@ -37,12 +38,13 @@ Two rules for reading the board, each learned by breaking it once:
 
 - **Transcribe it, never lift it.**
   Its CSS was written for one demo tenant in a design tool.
-  Copied verbatim, its scrollbar rule renders none of what it specifies in Chromium 121 and later ([`tokens.md`](tokens.md) § L-01), its 404 crest at `opacity:.9` composites to a gold that is not the mark's, and its 24px radius is off [`foundations.md`](../design-system/foundations.md)'s §8 radius map, and its 40px buttons, on the §9 scale to a mouse since 2026-11-05, were under the touch floor before the scale split by pointer.
+  Copied verbatim, its scrollbar rule renders none of what it specifies in Chromium 121 and later (L-01 of the web token record, below), its 404 crest at `opacity:.9` composites to a gold that is not the mark's, and its 24px radius is off [`foundations.md`](../design-system/foundations.md)'s §8 radius map, and its 40px buttons, on the §9 scale to a mouse since 2026-11-05, were under the touch floor before the scale split by pointer.
   Take its intent at this repo's tokens.
 - **Where the board draws a product this codebase does not have, the product wins.**
   It draws a two-tier plan with a price, seats and a card on file, and a Join code tab and a Subscription tab.
   None of those exists, so none is drawn ([Billing](#billing), [Settings](#settings)).
-  Its demo tenant is also the house tenant, so a gold on the board may be the chapter accent, the fixed Ask family or the mark, and the board cannot say which: [`tokens.md`](tokens.md) § L-01 names that trap.
+  Its demo tenant is also the house tenant, so a gold on the board may be the chapter accent, the fixed Ask family or the mark, and the board cannot say which: the web token record's L-01 named that trap.
+  That record, `tokens.md` in this folder, was deleted on 2026-12-01 by #6448 ([`../README.md` § The cutover](../README.md#the-cutover) says how to read it as it was).
 
 ## Brand and copy locks
 
@@ -930,7 +932,7 @@ Flushed last ([#2500](https://github.com/pdcarlson/Frapp/issues/2500)); the boar
   While the read is in flight, each of these routes and the Study zones page draw the body's skeleton rather than a "Checking your chapter permissions…" line (2026-11-05).
   The report queue has no denied state: a role that can't review reports simply doesn't see the queue (Paul, 2026-11-11).
 - **Two pages on one route, scoped like Discord's channel settings** (Paul, 2026-11-11: "scope the chat admin panel to whatever channel you're editing"; "reported messages should be at the bottom"; "don't need a list of all the channels right here").
-  `?channel=<id>` is that channel's page alone, in the settings-row shape of Discord's channel settings ([#6031](https://github.com/frapplive/Frapp/issues/6031), Paul's pick on its concept page, 2026-11-25; `components.md` § Settings rows): a "‹ Chat admin" back line and a `<h2>` naming the channel, then Name and Description with Save channel under them, then three groups of rows, **Access** (Category, Who can see, Who can post, and Match <category> while it differs, with the match state as the footnote), **Defaults** (Default notifications, Chapter default channel, Leave out of Activity) and **Moderation** (Pinned messages with its count, Reports with its open count), then Delete channel, red and alone, last.
+  `?channel=<id>` is that channel's page alone, in the settings-row shape of Discord's channel settings ([#6031](https://github.com/frapplive/Frapp/issues/6031), Paul's pick on its concept page, 2026-11-25; `components.md` § Settings rows): a "‹ Chat admin" back line and a `<h2>` naming the channel, then Name and Description with Save channel under them, then the groups of rows, **Access** (Category, Who can see, Who can post, and Match <category> while it differs, with the match state as the footnote), **Defaults** (Default notifications, Chapter default channel, Leave out of Activity), **Photos** (Keep a photo album, on any channel but a DM, a group DM or the audit log, its album seen only by the channel's readers; [`photos.md`](../../behavior/photos.md#a-channels-album), #6438) and **Moderation** (Pinned messages with its count, Reports with its open count), then Delete channel, red and alone, last.
   Every row saves on its own the moment it changes; Save channel covers only the two typed fields (#6033 makes those save on their own too).
   Who can see, Who can post, Pinned messages and Reports each open a page of their own with a way back to the channel (`&page=see|post|pins|reports`); an access page has its own Save, since an empty chosen list must never save by accident. The type badge went: a private channel's Who can see reads "Only people added".
   It shows no other channel, no categories and no chapter background.
@@ -1262,8 +1264,8 @@ Its strings: [`writing.md` § Get the app (dashboard, phones)](../design-system/
 
 ### Get the desktop app (computers)
 
-In a browser on a Windows or Mac computer (`desktopPlatform` in [`lib/desktop/get-the-desktop-app.ts`](../../../apps/web/lib/desktop/get-the-desktop-app.ts)), every dashboard page shows one slim line in the same place that points at the desktop app ([`get-the-desktop-app-bar.tsx`](../../../apps/web/components/layout/get-the-desktop-app-bar.tsx), #6423; Paul, 2026-11-30: "do something similar in the web UI to discord and tell people to download the app").
-It says what the app adds, the unread count first ("the badges are more important than the notifications themselves. most people turn off notifications on desktop"), with one **Download for Windows** or **Download for Mac** button and a close.
+In a browser on a Windows, Mac or Linux computer (`desktopPlatform` in [`lib/desktop/get-the-desktop-app.ts`](../../../apps/web/lib/desktop/get-the-desktop-app.ts)), every dashboard page shows one slim line in the same place that points at the desktop app ([`get-the-desktop-app-bar.tsx`](../../../apps/web/components/layout/get-the-desktop-app-bar.tsx), #6423; Paul, 2026-11-30: "do something similar in the web UI to discord and tell people to download the app").
+It says what the app adds, the unread count first ("the badges are more important than the notifications themselves. most people turn off notifications on desktop"), with one **Download for Windows**, **Download for Mac** or **Download for Linux** button and a close. On Linux (#6550) the line leads with the app's own window instead, because only some Linux desktops draw an unread mark.
 The button follows `GET /v1/desktop/downloads/{platform}` on the environment's API, which always redirects to the newest installer.
 The bar shows only once that environment has released a version to everyone on the visitor's kind of computer (`GET /v1/desktop/downloads`), so it never offers a dead link: production shows nothing until Frapp itself is released.
 It never shows inside the desktop app, on a phone or a tablet (an iPad says it is a Mac and is told apart by its touch screen), or on Linux.
@@ -1625,7 +1627,7 @@ Their rules that still bind are stated in the sections above; what follows is th
 Its goal was a surface that reads dense, consumer-dark and FITFO: more content space, less generated chrome.
 A lane was done when the thing it replaced was gone, not when the new surface rendered.
 
-Its lane record lived in `spec/ui/web-greenfield/`, which outranked this page until [#2743](https://github.com/pdcarlson/Frapp/issues/2743) folded the rules that still bind into this page and [`tokens.md`](tokens.md), moved the board here, and deleted the rest.
+Its lane record lived in `spec/ui/web-greenfield/`, which outranked this page until [#2743](https://github.com/pdcarlson/Frapp/issues/2743) folded the rules that still bind into this page and `tokens.md` (the web token record, itself deleted 2026-12-01 by #6448), moved the board here, and deleted the rest.
 The per-lane narrative, including each corrected draft and the commands each lane ran, is in git: `git log --diff-filter=D -- spec/ui/web-greenfield/deletion-checklist.md` names the commit that deleted it.
 
 ### #920 reskin

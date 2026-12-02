@@ -49,6 +49,7 @@ export * from "./legal-acceptance";
 export * from "./linked-apps";
 export * from "./member-assignments";
 export * from "./member-avatar-color";
+export * from "./member-avatar-paint";
 export * from "./member-phone-reach";
 export * from "./member-threads";
 // The new Frapp preview switch (cutover Stage 0, #6443).

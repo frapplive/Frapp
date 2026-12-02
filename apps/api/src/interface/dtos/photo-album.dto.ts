@@ -193,6 +193,51 @@ export class AlbumSourceChannelDto {
   name: string;
 }
 
+/** The album a channel keeps, named for its settings row. */
+export class ChannelAlbumRefDto {
+  @ApiProperty({ format: 'uuid' })
+  id: string;
+
+  @ApiProperty()
+  title: string;
+}
+
+/**
+ * A channel's "Keep a photo album" switch (#6438): whether it can be on,
+ * whether it is, and the album. The album's readers are exactly the
+ * channel's readers (#6439 A).
+ */
+export class ChannelAlbumDto {
+  @ApiProperty({ format: 'uuid' })
+  channel_id: string;
+
+  @ApiProperty({
+    description:
+      "Whether the whole chapter can read the channel. When it can't, the album shows only to the channel's readers.",
+  })
+  open: boolean;
+
+  @ApiProperty({
+    description:
+      'Whether the channel can keep an album: any channel but a DM, a group DM or the audit log.',
+  })
+  can_keep: boolean;
+
+  @ApiProperty({
+    description:
+      'On: every photo posted in the channel joins `album` as it is posted.',
+  })
+  following: boolean;
+
+  @ApiProperty({
+    type: ChannelAlbumRefDto,
+    nullable: true,
+    description:
+      'The album made for this channel, kept while the switch is off; null when it never had one or it was deleted.',
+  })
+  album: ChannelAlbumRefDto | null;
+}
+
 /** One photo posted in a channel. */
 export class ChannelPhotoDto extends AlbumPhotoImageDto {
   @ApiProperty({
@@ -264,6 +309,15 @@ export class UpdatePhotoAlbumDto {
   @ValidateIf((_object, value) => value !== undefined && value !== null)
   @IsUUID()
   cover_photo_id?: string | null;
+}
+
+export class SetChannelAlbumDto {
+  @ApiProperty({
+    description:
+      "On: link the channel's album (made the first time, named after the channel), add the channel's photos once, and add every photo posted from now on. Off: stop adding; the album and its photos stay.",
+  })
+  @IsStrictBoolean()
+  following: boolean;
 }
 
 export class AlbumUploadFileDto {

@@ -11,12 +11,12 @@
 // (apps/api/src/domain/constants/desktop-updates.ts names the same buckets
 // and prefix):
 //
-//   desktop/Frapp-Setup-0.2.0.exe, Frapp-0.2.0-universal.dmg, ...  the files
-//   desktop/feeds/0.2.0/latest.yml, latest-mac.yml                 that release's feeds, kept
-//   desktop/feeds/0.2.0/wrapper.json                               which wrapper and commit it is
-//   desktop/beta.yml,   beta-mac.yml                               what beta apps read
-//   desktop/latest.yml, latest-mac.yml                             what every other app reads
-//   desktop/hold.json                                              a wrapper pulled back by hand
+//   desktop/Frapp-Setup-0.2.0.exe, Frapp-0.2.0-universal.dmg, Frapp-0.2.0.AppImage, ...  the files
+//   desktop/feeds/0.2.0/latest.yml, latest-mac.yml, latest-linux.yml   that release's feeds, kept
+//   desktop/feeds/0.2.0/wrapper.json                                   which wrapper and commit it is
+//   desktop/beta.yml,   beta-mac.yml,   beta-linux.yml                 what beta apps read
+//   desktop/latest.yml, latest-mac.yml, latest-linux.yml               what every other app reads
+//   desktop/hold.json                                                  a wrapper pulled back by hand
 //
 // A feed names its files by bare filename, so it resolves beside itself. Two
 // actions:
@@ -38,10 +38,13 @@
 //            releases don't put it straight back (#6409); pointing `latest`
 //            at that wrapper again lifts the hold.
 //
-// `--platforms mac` or `--platforms windows` does either action for one OS
-// only: its files and its feed, leaving the other OS's installs where they
-// are. That is how the Mac app ships while the Windows signing certificate is
-// still being issued, and how Windows joins the same version afterwards.
+// `--platforms mac`, `windows` or `linux` does either action for one OS only:
+// its files and its feed, leaving the other OSes' installs where they are.
+// That is how the Mac app shipped while the Windows signing certificate was
+// still being issued, and how Windows joined the same version afterwards.
+// Several joined by commas (`windows,linux`) does it for those. A version
+// from before Linux shipped (#6550) has no Linux feed, so `point` at one
+// names its OSes.
 //
 // The uploads go through `gcloud storage`, which the runner has, signed in as
 // the environment's deployer with the job's OIDC token and no key
@@ -55,7 +58,7 @@
 //   DESKTOP_RELEASE_DIR     release only; electron-builder's output, every OS's files together
 //
 // Usage:
-//   node scripts/ci/desktop-publish.mjs release [--platforms mac|windows|all|found] [--channels beta,latest]
+//   node scripts/ci/desktop-publish.mjs release [--platforms all|found|mac|windows|linux|windows,linux] [--channels beta,latest]
 //   node scripts/ci/desktop-publish.mjs point --channel latest --version 0.2.0 [--percent 20] [--platforms mac]
 //
 // Unit tests: `scripts/ci/__tests__/desktop-publish.test.mjs`.
@@ -75,28 +78,33 @@ export const PREFIX = "desktop";
 /** The channels an installed app can read (apps/desktop/src/shared/update-policy.ts). */
 export const CHANNELS = ["latest", "beta"];
 /** The feed files electron-builder writes, one per OS that updates itself. */
-export const FEED_FILES = ["latest.yml", "latest-mac.yml"];
+export const FEED_FILES = ["latest.yml", "latest-mac.yml", "latest-linux.yml"];
 
-/** Which feeds a run is about: both OSes unless it names one. */
-const PLATFORM_FEEDS = { all: FEED_FILES, mac: ["latest-mac.yml"], windows: ["latest.yml"] };
+/** The feed each OS's installs read (#6550 added Linux, an AppImage). */
+export const OS_FEED = { windows: "latest.yml", mac: "latest-mac.yml", linux: "latest-linux.yml" };
 
-/** The feed files for `platforms` (`all`, `mac` or `windows`; unset is `all`). */
+/**
+ * The feed files for `platforms`: `all` (also unset), one OS, or several
+ * joined by commas (`windows,linux`), which is how `platformsFound` names
+ * the OSes of a run where one failed to sign.
+ */
 export function feedsFor(platforms) {
-  const feeds = PLATFORM_FEEDS[platforms === undefined || platforms === "" ? "all" : platforms];
-  if (!feeds) throw new Error(`--platforms takes all, mac or windows, not "${platforms}".`);
-  return feeds;
+  if (platforms === undefined || platforms === "" || platforms === "all") return FEED_FILES;
+  const names = platforms.split(",");
+  if (new Set(names).size !== names.length || names.some((name) => !Object.hasOwn(OS_FEED, name))) {
+    throw new Error(`--platforms takes all, or any of ${Object.keys(OS_FEED).join(", ")} joined by commas, not "${platforms}".`);
+  }
+  return FEED_FILES.filter((feed) => names.some((name) => OS_FEED[name] === feed));
 }
 
 /**
  * The `platforms` a folder of signed files is: an automatic run publishes
- * whichever OSes signed, so one OS failing never holds the other back.
+ * whichever OSes signed, so one OS failing never holds the others back.
  */
 export function platformsFound(files) {
-  const has = FEED_FILES.map((feed) => files.includes(feed));
-  if (has[0] && has[1]) return "all";
-  if (has[0]) return "windows";
-  if (has[1]) return "mac";
-  throw new Error("The release folder holds no feed: no OS signed.");
+  const found = Object.keys(OS_FEED).filter((os) => files.includes(OS_FEED[os]));
+  if (found.length === 0) throw new Error("The release folder holds no feed: no OS signed.");
+  return found.length === FEED_FILES.length ? "all" : found.join(",");
 }
 
 /** " for mac only", for the log line of a run that named one OS. */
@@ -115,7 +123,7 @@ const VERSION = /^\d+\.\d+\.\d+$/;
  * together). A file named any other way would upload fine and then answer
  * 404 to every installed app, so a release that has one stops here.
  */
-export const SERVED_FILE = /^Frapp-[A-Za-z0-9.-]{1,60}\.(exe|dmg|zip)$/;
+export const SERVED_FILE = /^Frapp-[A-Za-z0-9.-]{1,60}\.(exe|dmg|zip|AppImage)$/;
 
 /** A plain `1.2.3`: channels are feeds here, never version suffixes. */
 export function assertVersion(version) {
@@ -194,7 +202,7 @@ export function releasePlan({ dir, files, read, platforms, channels = ["beta"] }
   // Exactly the feeds the run is about: a missing one means a build failed,
   // and an extra one means the run would publish an OS nobody asked for.
   if (feeds.length !== wanted.length || feeds.some((name) => !wanted.includes(name))) {
-    throw new Error(`The release folder needs ${wanted.join(" and ")}; it has ${feeds.join(", ") || "neither"}.`);
+    throw new Error(`The release folder needs ${wanted.join(" and ")}; it has ${feeds.join(", ") || "none"}.`);
   }
   if (channels.length === 0 || channels.some((channel) => !CHANNELS.includes(channel))) {
     throw new Error(`--channels takes ${CHANNELS.join(" and/or ")}, not "${channels.join(",")}".`);
@@ -443,7 +451,7 @@ export async function point({
   const dir = temp();
   try {
     // Every feed the run is about is read and checked before any is written,
-    // so a version missing one never leaves Windows and Mac installs on
+    // so a version missing one never leaves one OS's installs on
     // different versions unless the run asked for one OS by name.
     const steps = [];
     const before = [];

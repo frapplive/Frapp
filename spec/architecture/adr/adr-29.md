@@ -174,5 +174,9 @@ channels that both use production, Developer ID plus Azure signing.
 - Linux. `electron-builder` can produce an AppImage cheaply, but it is unsigned and untested;
   ship it only if someone asks. *Updated 2026-11-13:* the `Desktop build` workflow does build an
   AppImage, to catch packaging breaks, but it isn't offered to members.
+  *Updated 2026-12-01 ([#6550](https://github.com/frapplive/Frapp/issues/6550)):* a chapter member
+  asked, and Paul said to build it. Both apps ship for Linux as an AppImage through the same
+  automatic releases, unsigned (nothing signs an AppImage), updating themselves from the same
+  feeds ([`desktop-releases.md` § Linux](../../../docs/ops/deployment/desktop-releases.md#linux)).
 - The Mac App Store and Microsoft Store. Direct download first.
 - Whether the desktop app counts as presence for phone push (decision 6, settled in #4842).

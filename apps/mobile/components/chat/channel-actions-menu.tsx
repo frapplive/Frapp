@@ -28,7 +28,11 @@ import { ChevronGlyph } from "@/components/chat/viewer-glyphs";
 import { type FocusReturn, useFocusOnOpen } from "@/lib/overlay";
 import { useChapterBranding } from "@/lib/chapter-branding";
 import { typeRole, useFrappTheme } from "@/lib/theme";
-import { NOTIFICATION_LEVEL_OPTIONS } from "./notification-level-control";
+import type {
+  ChannelLevelSource,
+  ChannelNotificationPick,
+} from "@repo/validation";
+import { channelLevelRows } from "./notification-level-control";
 import { ChatBackgroundSwatches } from "./chat-background-picker";
 import {
   ALWAYS_FORMAL_LABEL,
@@ -61,10 +65,10 @@ export interface ChannelActionsMenuTarget {
   /** The effective level, or `undefined` while the levels are unknown. */
   level: ChatNotificationLevel | undefined;
   /**
-   * `level` comes from the member's chapter-wide chat level (#3840), so the
-   * option is marked "(your default)", as the thread header's menu does.
+   * Where `level` came from, so "Follow my setting" is checked unless the
+   * member set this channel (2026-12-02), as in the thread header's menu.
    */
-  fromChapterLevel?: boolean;
+  levelSource?: ChannelLevelSource;
   /** From `channelRowActions` in `@repo/hooks`, the rule web's menu reads too. */
   actions: ChannelRowActionGroups;
   /**
@@ -113,7 +117,7 @@ export function ChannelActionsMenu({
     key: ChannelRowActionKey,
     target: ChannelActionsMenuTarget,
   ) => void;
-  onSetLevel: (channelId: string, level: ChatNotificationLevel) => void;
+  onSetLevel: (channelId: string, level: ChannelNotificationPick) => void;
   /** Sets or clears Always formal (#3787); offered only with `canSetDisplayLock`. */
   onSetDisplayLock?: (channelId: string, locked: boolean) => void;
   /**
@@ -177,7 +181,7 @@ function MenuBody({
     key: ChannelRowActionKey,
     target: ChannelActionsMenuTarget,
   ) => void;
-  onSetLevel: (channelId: string, level: ChatNotificationLevel) => void;
+  onSetLevel: (channelId: string, level: ChannelNotificationPick) => void;
   onSetDisplayLock?: (channelId: string, locked: boolean) => void;
   /** Closes the menu itself, then sets (see `ChannelActionsMenu`). */
   onSetBackground?: (channelId: string, pick: ChatBackgroundKey | null) => void;
@@ -477,41 +481,39 @@ function MenuBody({
             />
             <Text style={styles.backLabel}>{CHANNEL_NOTIFICATIONS_LABEL}</Text>
           </Pressable>
-          {NOTIFICATION_LEVEL_OPTIONS.map((option) => {
-            const selected = option.level === target.level;
-            const label =
-              selected && target.fromChapterLevel
-                ? `${option.label} (your default)`
-                : option.label;
-            return (
-              <Pressable
-                key={option.level}
-                accessibilityRole="menuitem"
-                accessibilityLabel={`${label}. ${option.description}`}
-                accessibilityState={{ selected }}
-                onPress={() => {
-                  onClose();
-                  if (!selected) onSetLevel(target.channelId, option.level);
-                }}
-                style={({ pressed }) => [
-                  styles.row,
-                  styles.divided,
-                  pressed ? styles.pressed : null,
-                ]}
-              >
-                <Text style={styles.rowLabel}>{label}</Text>
-                <View
-                  style={styles.check}
-                  accessibilityElementsHidden
-                  importantForAccessibility="no-hide-descendants"
+          {channelLevelRows(target.level ?? null, target.levelSource).map(
+            (option) => {
+              const { selected, label } = option;
+              return (
+                <Pressable
+                  key={option.pick}
+                  accessibilityRole="menuitem"
+                  accessibilityLabel={`${label}. ${option.description}`}
+                  accessibilityState={{ selected }}
+                  onPress={() => {
+                    onClose();
+                    if (!selected) onSetLevel(target.channelId, option.pick);
+                  }}
+                  style={({ pressed }) => [
+                    styles.row,
+                    styles.divided,
+                    pressed ? styles.pressed : null,
+                  ]}
                 >
-                  {selected ? (
-                    <CheckGlyph color={brand.accent} size={16} />
-                  ) : null}
-                </View>
-              </Pressable>
-            );
-          })}
+                  <Text style={styles.rowLabel}>{label}</Text>
+                  <View
+                    style={styles.check}
+                    accessibilityElementsHidden
+                    importantForAccessibility="no-hide-descendants"
+                  >
+                    {selected ? (
+                      <CheckGlyph color={brand.accent} size={16} />
+                    ) : null}
+                  </View>
+                </Pressable>
+              );
+            },
+          )}
         </View>
       )}
     </>

@@ -5,7 +5,8 @@
  *
  * These are keys, not values: `event_types.color_key` stores one, the API's
  * contract lists them, and `eventTypeColor` in `@repo/theme/tokens` gives each
- * its value (`event-type-colors.spec.ts` holds the two lists together). So a
+ * its value (`event-type-color-keys.spec.ts` in `@repo/theme` holds the two
+ * lists together, since that package depends on this one). So a
  * key is added, never renamed or removed.
  *
  * In the order the swatches are offered, which is also the order types take

@@ -1,4 +1,8 @@
 /** @vitest-environment jsdom */
+import type {
+  ChannelLevelSource,
+  ChannelNotificationPick,
+} from "@repo/validation";
 import React from "react";
 import { create, type ReactTestRenderer } from "react-test-renderer";
 import { act } from "react";
@@ -25,7 +29,7 @@ import {
   NotificationLevelMenu,
   NOTIFICATION_LEVEL_OPTIONS,
   selectChannelNotificationLevel,
-  selectFromChapterLevel,
+  selectLevelSource,
   triggerAccessibilityLabel,
   useNotificationLevelMenu,
 } from "./notification-level-control";
@@ -42,11 +46,11 @@ import {
 
 type ControlProps = {
   level: ChatNotificationLevel | null;
-  onChange: (level: ChatNotificationLevel) => void;
+  onChange: (level: ChannelNotificationPick) => void;
   disabled?: boolean;
   isSaving?: boolean;
   writeBlockedReason?: string | null;
-  fromChapterLevel?: boolean;
+  levelSource?: ChannelLevelSource;
   actions?: readonly { label: string; onPress: () => void }[];
 };
 
@@ -74,12 +78,12 @@ function Thread({
   disabled,
   isSaving,
   writeBlockedReason,
-  fromChapterLevel,
+  levelSource,
   actions,
 }: ControlProps) {
   const menu = useNotificationLevelMenu({
     level,
-    fromChapterLevel,
+    levelSource,
     disabled,
     writeBlockedReason,
     hasActions: (actions?.length ?? 0) > 0,
@@ -201,41 +205,57 @@ describe("selectChannelNotificationLevel", () => {
   });
 });
 
-describe("the chapter-wide level (#3840)", () => {
-  it("reads from_chapter_level for the channel, false when unknown", () => {
+describe("Follow my setting (2026-12-02)", () => {
+  it("reads where each channel's level came from", () => {
     const rows = [
-      { channel_id: "general", from_chapter_level: true },
-      { channel_id: "rush" },
+      {
+        channel_id: "general",
+        from_chapter_level: true,
+        set_on_channel: false,
+      },
+      { channel_id: "rush", set_on_channel: true },
+      { channel_id: "dm", from_chapter_level: false, set_on_channel: false },
+      { channel_id: "old" },
     ];
-    expect(selectFromChapterLevel(rows, "general")).toBe(true);
-    expect(selectFromChapterLevel(rows, "rush")).toBe(false);
-    expect(selectFromChapterLevel(undefined, "general")).toBe(false);
+    expect(selectLevelSource(rows, "general")).toBe("chapter");
+    expect(selectLevelSource(rows, "rush")).toBe("channel");
+    expect(selectLevelSource(rows, "dm")).toBe("default");
+    // A server from before 2026-12-02 doesn't say.
+    expect(selectLevelSource(rows, "old")).toBeUndefined();
+    expect(selectLevelSource(undefined, "general")).toBeUndefined();
   });
 
-  it('marks the current option "your default"', () => {
-    const tree = renderControl({ level: "mentions", fromChapterLevel: true });
-    press(
-      byLabel(tree, "Notifications: only @mentions. Change notification level"),
-    );
-    expect(
-      byLabel(
-        tree,
-        "Only @mentions (your default). Notify me when someone addresses me.",
-      ).props.accessibilityState.selected,
-    ).toBe(true);
-  });
-
-  it('marks Every message "your default" when Chat messages raised it (#6372)', () => {
-    const tree = renderControl({ level: "all", fromChapterLevel: true });
+  it("selects Follow my setting when the level isn't set on the channel", () => {
+    const tree = renderControl({ level: "all", levelSource: "chapter" });
     press(
       byLabel(tree, "Notifications: every message. Change notification level"),
     );
     expect(
-      byLabel(
-        tree,
-        "Every message (your default). Notify me whenever anyone posts here.",
-      ).props.accessibilityState.selected,
+      byLabel(tree, "Follow my setting. Every message, from Settings").props
+        .accessibilityState.selected,
     ).toBe(true);
+    expect(
+      byLabel(tree, "Every message. Notify me whenever anyone posts here.")
+        .props.accessibilityState.selected,
+    ).toBe(false);
+  });
+
+  it("selects the member's own level, and picking Follow my setting clears it", () => {
+    const onChange = vi.fn();
+    const tree = renderControl({
+      level: "mentions",
+      levelSource: "channel",
+      onChange,
+    });
+    press(
+      byLabel(tree, "Notifications: only @mentions. Change notification level"),
+    );
+    expect(
+      byLabel(tree, "Only @mentions. Notify me when someone addresses me.")
+        .props.accessibilityState.selected,
+    ).toBe(true);
+    press(byLabel(tree, "Follow my setting. Your choice in Settings"));
+    expect(onChange).toHaveBeenCalledWith("follow");
   });
 });
 
