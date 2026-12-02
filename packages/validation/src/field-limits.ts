@@ -293,6 +293,31 @@ export const HEADCOUNT_SLOTS: readonly {
 export const SIGNUP_CLOSES_AT_MAX_AHEAD_DAYS = 366;
 
 /**
+ * A Find a time card in chat (`kind: 'find_time'`, #6335): the organizer
+ * proposes {@link FIND_TIME_OPTIONS_MIN} to {@link FIND_TIME_OPTIONS_MAX}
+ * start times for one event of a set length, and each member answers Yes,
+ * If needed or No for each. The chat send route checks the card against these
+ * (`normalizeFindTimeCard` in the API) and both clients' forms stop at the
+ * same numbers. Its title is the event's name, so it is held to the event's.
+ */
+export const FIND_TIME_TITLE_MAX_LENGTH = 200;
+export const FIND_TIME_NOTE_MAX_LENGTH = 1_000;
+export const FIND_TIME_OPTIONS_MIN = 3;
+export const FIND_TIME_OPTIONS_MAX = 8;
+/** How long the event would run, in minutes: 15 minutes to a day. */
+export const FIND_TIME_DURATION_MIN_MINUTES = 15;
+export const FIND_TIME_DURATION_MAX_MINUTES = 24 * 60;
+/** The furthest ahead a proposed time may be, as for a card's end time. */
+export const FIND_TIME_OPTION_MAX_AHEAD_DAYS = SIGNUP_CLOSES_AT_MAX_AHEAD_DAYS;
+/**
+ * A member's answer for one proposed time: free, free if it has to be, or
+ * busy. The keys are what a member's `availability` action stores
+ * (`payload.answers`), so they never change.
+ */
+export const FIND_TIME_ANSWERS = ["yes", "maybe", "no"] as const;
+export type FindTimeAnswer = (typeof FIND_TIME_ANSWERS)[number];
+
+/**
  * A form card in chat (`kind: 'form'`, #3926 step 3): a questionnaire posted
  * as a card that opens a full-page form, like Google Forms. The chat send
  * route checks the card against these (`normalizeFormCard` in the API), the
@@ -344,6 +369,11 @@ export const PLEDGE_CLASSES_MAX = 200;
 export const MEMBER_ORDER_NUMBER_MAX = 1_000_000;
 /** Members one `PUT /v1/pledge-classes/assignments` may carry. */
 export const PLEDGE_CLASS_ASSIGNMENTS_MAX = 500;
+/**
+ * Members one `POST /v1/members/give-role` may carry (#6449): each is saved
+ * on its own, under the single-member rules, so the request is bounded.
+ */
+export const GIVE_ROLE_MEMBERS_MAX = 100;
 
 /**
  * Groups (#4076). The bounds on the group write routes that answer 410 Gone

@@ -35,6 +35,27 @@ function message(overrides: Partial<ChatMessage> = {}): ChatMessage {
 const nameFor = (id: string) => (id === OTHER ? "Alice Chen" : null);
 
 describe("PinsPanel", () => {
+  it("leaves out a deleted message that kept its pin (2026-12-01)", () => {
+    render(
+      <PinsPanel
+        messages={[
+          message({
+            is_deleted: true,
+            content: "[message deleted]",
+            thread: {
+              reply_count: 1,
+              last_reply_at: null,
+              recent_sender_ids: [],
+            },
+          }),
+        ]}
+        nameFor={nameFor}
+      />,
+    );
+    expect(screen.getByText(/Nothing pinned yet/)).toBeInTheDocument();
+    expect(screen.queryByText("[message deleted]")).not.toBeInTheDocument();
+  });
+
   it("says pins the block list hides are hidden, never that nothing is pinned (#2313)", () => {
     render(
       <PinsPanel

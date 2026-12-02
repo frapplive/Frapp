@@ -800,34 +800,58 @@ export class ForwardMessageDto {
 }
 
 /**
+ * `POST /v1/channels/messages/{messageId}/schedule` (#6335): record that the
+ * organizer of a Find a time card made one of its times into an event. The
+ * client makes the event first through the events route, then links it here.
+ */
+export class ScheduleFindTimeDto {
+  @ApiProperty({
+    maxLength: 32,
+    description: 'The id of the card’s proposed time that was scheduled.',
+  })
+  @IsString()
+  @MaxLength(32)
+  option_id: string;
+
+  @ApiProperty({
+    format: 'uuid',
+    description:
+      'The event the organizer made for that time. It must be in this chapter and made by the caller.',
+  })
+  @IsUUID()
+  event_id: string;
+}
+
+/**
  * Per-user reaction / vote / sign-up claim. Writes to `chat_message_actions`
  * (Chunk 02). For `action_type === "vote"` the server UPSERTS — same row,
  * replaced `payload` — so a poll vote can be changed without thrashing the
  * Realtime subscription.
  *
- * `action_type` is one of the three the apps send
+ * `action_type` is one of the four the apps send
  * (`MESSAGE_ACTION_TYPE_PATTERN`); it was free-form, and every reader of the
  * channel loads every row with the message.
  */
 export class ChatMessageActionDto {
   @ApiProperty({
     description:
-      'Action discriminator: `reaction:<emoji>` for an emoji reaction, `vote` for a poll vote (UPSERT), or `signup` for a sign-up sheet claim (payload `{ slot_ids: string[] }`, every slot the member holds; 400 on a card that is not a sign-up or an unknown slot, 409 when a slot is full). Anything else is a 400.',
+      'Action discriminator: `reaction:<emoji>` for an emoji reaction, `vote` for a poll vote (UPSERT), `signup` for a sign-up sheet claim (payload `{ slot_ids: string[] }`, every slot the member holds; 400 on a card that is not a sign-up or an unknown slot, 409 when a slot is full), or `availability` for a member’s answers on a Find a time card (payload `{ answers: { [timeId]: "yes" | "maybe" | "no" } }`, every time they answered; UPSERT; 400 on a card that is not Find a time, is closed, or an unknown time or answer). Anything else is a 400.',
     // No `pattern` in the schema: the shipped-build contract check reads a
-    // new one as a break, though every shipped app sends only these three.
+    // new one as a break, though every shipped app sends only these four.
     maxLength: 50,
   })
   @IsString()
   @MinLength(1)
   @MaxLength(50)
   @Matches(MESSAGE_ACTION_TYPE_PATTERN, {
-    message: 'action_type must be vote, signup, or reaction:<emoji>',
+    message:
+      'action_type must be vote, signup, availability, or reaction:<emoji>',
   })
   action_type: string;
 
   @ApiPropertyOptional({
     type: Object,
-    description: `The vote or claim (\`{ option_id }\` or \`{ slot_ids, note? }\`), at most ${MESSAGE_ACTION_PAYLOAD_MAX_CHARS} characters as JSON. A reaction carries none and any sent is not stored.`,
+    description: `The vote, claim or answers (\`{ option_id }\`, \`{ slot_ids, note? }\` or \`{ answers }\`), at most ${MESSAGE_ACTION_PAYLOAD_MAX_CHARS} characters as JSON. A reaction carries none and any sent is not stored.`,
   })
   @IsOptional()
   @IsObject()
@@ -1184,13 +1208,25 @@ export class ChannelNotificationPreferenceDto {
       'True when the level comes from the member\'s chapter-wide chat level (GET /v1/channels/notification-preferences/chapter), not from this channel\'s own setting or default, so a client can label it "your default".',
   })
   from_chapter_level?: boolean;
+
+  @ApiProperty({
+    required: false,
+    description:
+      'True when the member set this channel themselves; false when it follows their chapter-wide chat level or the channel default. DELETE /v1/channels/{id}/notification-preference clears it ("Follow my setting").',
+  })
+  set_on_channel?: boolean;
+}
+
+export class ClearedChannelNotificationPreferenceDto {
+  @ApiProperty({ format: 'uuid' })
+  channel_id: string;
 }
 
 export class SetChapterChatLevelDto {
   @ApiProperty({
     enum: CHAT_CHAPTER_LEVELS,
     description:
-      'every = "Every message": every ordinary channel acts as all, above an officer-set channel default; the system_audit, imported and ask_answer kinds stay off. all = "Each channel\'s default": each channel at its own default. mentions = "Mentions and DMs only": every ordinary channel acts as mentions, while DMs, group DMs and the announcements channel keep notifying. A level the member set on one channel, or on a message kind, still wins.',
+      'every = "Every message", where every member starts: every ordinary channel acts as all, above an officer-set channel default; the system_audit, imported and ask_answer kinds stay off. all = "Each channel\'s default": each channel at its own default. mentions = "Mentions and DMs only": every ordinary channel acts as mentions, while DMs, group DMs and the announcements channel keep notifying. A level the member set on one channel, or on a message kind, still wins.',
   })
   @IsIn(CHAT_CHAPTER_LEVELS)
   level: ChatChapterLevel;

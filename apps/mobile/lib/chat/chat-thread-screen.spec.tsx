@@ -2,6 +2,9 @@
 import React from "react";
 import { act } from "react";
 import { Alert } from "react-native";
+import * as ImagePicker from "expo-image-picker";
+import { CAMERA_COPY } from "@/lib/chat/attachment-upload";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as expoRouter from "expo-router";
 import {
   create,
@@ -113,6 +116,12 @@ const importantState = vi.hoisted(() => ({
 }));
 /** The actions sheet's `dismiss`, as the screen calls it through its ref. */
 const dismissSheet = vi.hoisted(() => vi.fn());
+// The camera's Settings alert (#6464), observed rather than drawn.
+const offerCameraSettings = vi.fn();
+vi.mock("@/lib/camera-settings", () => ({
+  offerCameraSettings: (reason: string) => offerCameraSettings(reason),
+}));
+
 vi.mock("@/lib/haptics", () => ({
   selectionHaptic: () => selectionHaptic(),
   successHaptic: vi.fn(),
@@ -172,6 +181,24 @@ vi.mock("@/components/chat/new-poll-sheet", async () => {
         dismiss: dismissPollSheet,
       }));
       return createElement("NewPollSheet", props);
+    }),
+  };
+});
+
+const presentFindTimeSheet = vi.fn();
+vi.mock("@/components/chat/new-find-time-sheet", async () => {
+  const { createElement, forwardRef, useImperativeHandle } =
+    await import("react");
+  return {
+    NewFindTimeSheet: forwardRef(function NewFindTimeSheet(
+      props: Record<string, unknown>,
+      ref,
+    ) {
+      useImperativeHandle(ref, () => ({
+        present: presentFindTimeSheet,
+        dismiss: vi.fn(),
+      }));
+      return createElement("NewFindTimeSheet", props);
     }),
   };
 });
@@ -324,6 +351,7 @@ function channelState(
     send: vi.fn(async () => true),
     sendInFlight: () => false,
     sendPoll: vi.fn(async () => ({ ok: true as const })),
+    sendFindTime: vi.fn(async () => ({ ok: true as const })),
     sendGif: vi.fn(async () => ({ ok: true as const })),
     postTask: vi.fn(async () => ({ ok: true })),
     linkTask: vi.fn(async () => ({ ok: true })),
@@ -337,6 +365,7 @@ function channelState(
     removePreview: vi.fn(async () => {}),
     closePoll: vi.fn(async () => {}),
     closeCard: vi.fn(async () => {}),
+    scheduleFindTime: vi.fn(async () => {}),
     flag: vi.fn(async () => {}),
     setPinned: vi.fn(async () => {}),
     react: vi.fn(async () => {}),
@@ -428,6 +457,7 @@ const NOTIFICATION_PREFS: {
   channel_id: string;
   level: "all" | "mentions" | "off";
   from_chapter_level?: boolean;
+  set_on_channel?: boolean;
 }[] = [
   { channel_id: CHANNEL, level: "all" },
   { channel_id: OTHER_CHANNEL, level: "all" },
@@ -537,6 +567,7 @@ vi.mock("@repo/hooks", async (importOriginal) => {
     // GIFs (#4631): off here, so the + sheet offers no GIF row.
     useGifAvailability: () => ({ available: false, provider: "" }),
     useActiveChapterId: () => "chapter-1",
+    useRefreshTaskMentionsAfterSend: () => () => {},
     // Pinned and Saved (#3723): nothing saved, no pins, writes that succeed.
     useBookmarkedMessageIds: () => SAVED,
     useBookmarkMessage: () => bookmarkWrites.save,
@@ -1211,11 +1242,12 @@ describe("chat thread mute menu (#2033)", () => {
   // drew over the inverted list, but React Native hit-tested the list, so
   // every option tap landed on a thread row and the level never changed.
 
-  it('marks a level from Settings → Chat messages "(your default)" (#3840)', () => {
+  it("offers Follow my setting, selected while Settings decides the level (2026-12-02)", () => {
     NOTIFICATION_PREFS[0] = {
       channel_id: CHANNEL,
       level: "mentions",
       from_chapter_level: true,
+      set_on_channel: false,
     };
     try {
       const tree = render();
@@ -1226,11 +1258,9 @@ describe("chat thread mute menu (#2033)", () => {
         ).props.onPress(),
       );
       expect(
-        byLabel(
-          tree,
-          "Only @mentions (your default). Notify me when someone addresses me.",
-        ),
-      ).toBeTruthy();
+        byLabel(tree, "Follow my setting. Only @mentions, from Settings").props
+          .accessibilityState.selected,
+      ).toBe(true);
     } finally {
       NOTIFICATION_PREFS[0] = { channel_id: CHANNEL, level: "all" };
     }
@@ -2204,7 +2234,9 @@ describe("chat thread jump to latest", () => {
       ],
     };
     rerender(tree);
-    expect(rows(tree)).toHaveLength(4);
+    // The blocked member's row draws as a tombstone; the deleted one draws no
+    // row at all (a deleted message leaves the conversation, 2026-12-01).
+    expect(rows(tree)).toHaveLength(3);
     expect(jumpButtons(tree)).toHaveLength(0);
     act(() => tree.unmount());
   });
@@ -2775,6 +2807,93 @@ describe("chat thread claims the viewed channel while focused (#3698)", () => {
   });
 });
 
+describe("chat thread composer: the camera beside the mic (#6464)", () => {
+  const camera = (tree: ReactTestRenderer) =>
+    tree.root.findByType(ChatComposer).props.onCamera as () => void;
+  const picker = vi.mocked(ImagePicker);
+
+  beforeEach(() => {
+    offerCameraSettings.mockReset();
+    picker.launchImageLibraryAsync.mockClear();
+    picker.launchCameraAsync.mockReset().mockResolvedValue({
+      canceled: true,
+    } as never);
+    picker.requestCameraPermissionsAsync
+      .mockReset()
+      .mockResolvedValue({ granted: false, canAskAgain: true } as never);
+  });
+
+  it("opens the camera, not the library, and offers Settings when it's off", async () => {
+    picker.getCameraPermissionsAsync
+      .mockReset()
+      .mockResolvedValue({ granted: false, canAskAgain: false } as never);
+    const tree = render();
+    await act(async () => camera(tree)());
+    expect(offerCameraSettings).toHaveBeenCalledWith(
+      CAMERA_COPY.settingsAccess,
+    );
+    expect(picker.launchImageLibraryAsync).not.toHaveBeenCalled();
+    act(() => tree.unmount());
+  });
+
+  it("says a just-declined camera in the composer hint", async () => {
+    picker.getCameraPermissionsAsync
+      .mockReset()
+      .mockResolvedValue({ granted: false, canAskAgain: true } as never);
+    const tree = render();
+    await act(async () => camera(tree)());
+    expect(offerCameraSettings).not.toHaveBeenCalled();
+    expect(tree.root.findByType(ChatComposer).props.disabledHint).toBe(
+      CAMERA_COPY.askAccess,
+    );
+    act(() => tree.unmount());
+  });
+
+  it("puts the camera in the field, not the + sheet, ready to use", () => {
+    const tree = render();
+    const composer = tree.root.findByType(ChatComposer);
+    expect(composer.props.onCamera).toEqual(expect.any(Function));
+    expect(composer.props.cameraDisabled).toBe(false);
+    expect(
+      tree.root.findByType("ComposerPlusSheet" as never).props,
+    ).not.toHaveProperty("onCamera");
+    act(() => tree.unmount());
+  });
+
+  it("puts a shot Android stranded behind chat's camera back in its channel's tray", async () => {
+    vi.mocked(AsyncStorage.getItem).mockResolvedValueOnce(
+      JSON.stringify({ channelId: CHANNEL, at: Date.now() }),
+    );
+    picker.getPendingResultAsync.mockResolvedValueOnce({
+      canceled: false,
+      assets: [{ uri: "file:///stranded.jpg", width: 4032, height: 3024 }],
+    } as never);
+    const tree = render();
+    await act(async () => {});
+    expect(channel.addPhotos).toHaveBeenCalledWith([
+      expect.objectContaining({ previewUri: "file:///stranded.jpg" }),
+    ]);
+    act(() => tree.unmount());
+  });
+
+  it("stages a shot in the tray", async () => {
+    picker.getCameraPermissionsAsync
+      .mockReset()
+      .mockResolvedValue({ granted: true, canAskAgain: true } as never);
+    picker.launchCameraAsync.mockResolvedValue({
+      canceled: false,
+      assets: [{ uri: "file:///shot.jpg", width: 4032, height: 3024 }],
+    } as never);
+    const tree = render();
+    await act(async () => camera(tree)());
+    expect(picker.launchCameraAsync).toHaveBeenCalledTimes(1);
+    expect(channel.addPhotos).toHaveBeenCalledWith([
+      expect.objectContaining({ previewUri: "file:///shot.jpg" }),
+    ]);
+    act(() => tree.unmount());
+  });
+});
+
 describe("chat thread + sheet (#3865)", () => {
   const composer = (tree: ReactTestRenderer) =>
     tree.root.findByType(ChatComposer);
@@ -2796,17 +2915,18 @@ describe("chat thread + sheet (#3865)", () => {
     expect(presentPlusSheet).toHaveBeenCalledTimes(1);
     expect(rowsOf(tree)).toEqual([]);
     expect(footerOf(tree)).toEqual([
-      "Your role can't create polls, events or tasks.",
+      "Your role can't create polls, events, Find a time polls or tasks.",
     ]);
     act(() => tree.unmount());
   });
 
-  it("offers Poll, Event and Task, in web's order (#5772)", () => {
+  it("offers Poll, Event, Find a time and Task, in web's order (#5772, #6335)", () => {
     permissionList = ["*"];
     const tree = render();
     expect(rowsOf(tree).map((row) => row.command)).toEqual([
       "poll",
       "event",
+      "find_time",
       "task",
     ]);
     act(() => tree.unmount());
@@ -2877,6 +2997,35 @@ describe("chat thread + sheet (#3865)", () => {
       await onPost(poll);
     });
     expect(channel.sendPoll).toHaveBeenCalledWith(poll);
+    act(() => tree.unmount());
+  });
+
+  it("opens Find a time from its row and posts through sendFindTime (#6335)", async () => {
+    permissionList = ["*"];
+    presentFindTimeSheet.mockClear();
+    const alert = vi.spyOn(Alert, "alert").mockImplementation(() => {});
+    channel = channelState({
+      sendFindTime: vi.fn(async () => ({
+        ok: true as const,
+        warning: "Posted, but not saved on this phone.",
+      })),
+    });
+    const tree = render();
+    const openForm = plusSheet(tree).props.onOpenForm as (c: string) => void;
+    act(() => openForm("find_time"));
+    expect(presentFindTimeSheet).toHaveBeenCalledTimes(1);
+    const onPost = tree.root.findByType("NewFindTimeSheet" as never).props
+      .onPost as (card: unknown) => Promise<unknown>;
+    const card = { content: "Formal", payload: {} };
+    await act(async () => {
+      await onPost(card);
+    });
+    expect(channel.sendFindTime).toHaveBeenCalledWith(card);
+    expect(alert).toHaveBeenLastCalledWith(
+      "Find a time posted",
+      "Posted, but not saved on this phone.",
+    );
+    alert.mockRestore();
     act(() => tree.unmount());
   });
 

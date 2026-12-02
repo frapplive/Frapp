@@ -46,7 +46,17 @@ import {
   ACTIVITY_WEEK_PARTS,
   ARCHIVE_SECTIONS,
 } from '../../application/services/activity.service';
+import type {
+  ActivityGiven,
+  ActivityGivenWaitingTask,
+} from '../../application/services/activity-given.service';
+import { OpenTaskDto } from './open-task.dto';
 import { STANDING_SECTIONS } from '../../application/services/activity-standing.service';
+import type {
+  RequiredEventMark,
+  RequiredEventOfMember,
+} from '../../application/services/required-events';
+import { EventResponseDto } from './event.dto';
 import { RECAP_PARTS } from '../../application/services/activity-recap.service';
 import type {
   ActivityRecap,
@@ -1399,6 +1409,35 @@ export class StandingRequiredEventsDto implements StandingRequiredEvents {
   excused: number;
 }
 
+export class RequiredEventDto implements RequiredEventOfMember {
+  @ApiProperty({ type: () => EventResponseDto })
+  event: EventResponseDto;
+
+  @ApiProperty({
+    type: String,
+    enum: ['PRESENT', 'LATE', 'EXCUSED', 'ABSENT'],
+    nullable: true,
+    description:
+      'How the event went for the caller. Present, late and excused stand as soon as they are written. `ABSENT` is a miss: check-in has closed and they were not marked present, late or excused. Null while the event is not held against them yet: it has not happened, its check-in is still open, or their excuse is still pending (`excuse_pending`).',
+  })
+  status: RequiredEventMark;
+
+  @ApiProperty({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description:
+      'Who set the mark, when a person did: an officer marking by hand, or whoever decided the caller’s excuse. Null for the caller’s own check-in, for the absence sweep, and while `status` is null.',
+  })
+  marked_by: string | null;
+
+  @ApiProperty({
+    description:
+      'Whether the caller asked to be excused and nobody has decided yet. While true and nothing says they came, `status` is null even after check-in closes: it is not a miss until the excuse is decided.',
+  })
+  excuse_pending: boolean;
+}
+
 export class StandingServiceDto implements StandingService {
   @ApiProperty({ description: 'Approved service minutes this semester.' })
   approved_minutes: number;
@@ -1573,4 +1612,101 @@ export class ActivityArchiveDto implements ActivityArchive {
       'Sections that could not be read this time. Each is served empty; the others are unaffected.',
   })
   unavailable: ArchiveSection[];
+}
+
+/** A completion waiting on a sign-off, with the proof that came with it. */
+export class ActivityGivenWaitingTaskDto
+  extends ActivityTaskDto
+  implements ActivityGivenWaitingTask
+{
+  @ApiProperty({
+    description:
+      'How many proof photos came with the completion; each is read through `GET /v1/tasks/:id`.',
+  })
+  proof_photo_count: number;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'The link sent as proof, or null.',
+  })
+  proof_link: string | null;
+}
+
+/** `GET /v1/activity/given`: completions waiting on the caller's sign-off. */
+export class ActivityGivenWaitingDto {
+  @ApiProperty({
+    type: () => [ActivityGivenWaitingTaskDto],
+    description:
+      'Tasks the caller gave that are marked done and wait on a sign-off, longest waiting first, at most 25. A copy of a task for everyone is its own row.',
+  })
+  items: ActivityGivenWaitingTaskDto[];
+
+  @ApiProperty({ description: 'How many wait in all, past the 25 served.' })
+  total: number;
+}
+
+/** `GET /v1/activity/given`: what the caller gave that isn't marked done. */
+export class ActivityGivenOpenDto {
+  @ApiProperty({
+    type: 'array',
+    items: {
+      oneOf: [
+        { $ref: getSchemaPath(ActivityTaskItemTaskDto) },
+        { $ref: getSchemaPath(ActivityTaskItemGroupDto) },
+      ],
+      discriminator: {
+        propertyName: 'kind',
+        mapping: {
+          task: getSchemaPath(ActivityTaskItemTaskDto),
+          group: getSchemaPath(ActivityTaskItemGroupDto),
+        },
+      },
+    },
+    description:
+      'At most 25, what is overdue first, then soonest due, one with no due date last. `kind: task` is a one-person task; `kind: group` is a task for everyone as one row, while any copy of it is not marked done, due when its soonest copy still owed is.',
+  })
+  items: ActivityTaskItem[];
+
+  @ApiProperty({
+    description:
+      'How many are open in all, a task for everyone counted once, past the 25 served.',
+  })
+  total: number;
+
+  @ApiProperty({
+    description:
+      'How many of `total` are overdue; a task for everyone is overdue while any copy is.',
+  })
+  overdue: number;
+}
+
+/** `GET /v1/activity/given`: what was marked done since the week began. */
+export class ActivityGivenDoneDto {
+  @ApiProperty({
+    description:
+      'Tasks the caller gave that were marked done since `week_start` and still stand, each copy of a task for everyone counted.',
+  })
+  total: number;
+
+  @ApiProperty({ description: 'Of `total`, those signed off.' })
+  confirmed: number;
+}
+
+export class ActivityGivenDto implements ActivityGiven {
+  @ApiProperty({ type: () => ActivityGivenWaitingDto })
+  waiting: ActivityGivenWaitingDto;
+
+  @ApiProperty({ type: () => ActivityGivenOpenDto })
+  open: ActivityGivenOpenDto;
+
+  @ApiProperty({
+    type: () => [OpenTaskDto],
+    description:
+      'The caller’s own postings nobody has claimed yet, oldest due first, as `GET /v1/open-tasks` returns them.',
+  })
+  up_for_grabs: OpenTaskDto[];
+
+  @ApiProperty({ type: () => ActivityGivenDoneDto })
+  done_this_week: ActivityGivenDoneDto;
 }

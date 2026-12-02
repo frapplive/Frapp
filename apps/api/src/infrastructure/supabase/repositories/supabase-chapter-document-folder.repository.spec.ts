@@ -120,3 +120,62 @@ describe('SupabaseChapterDocumentFolderRepository — tenant scope', () => {
     ).toBeUndefined();
   });
 });
+
+/**
+ * #6523: one select is cut at PostgREST's row cap with no error. A chapter
+ * whose Drive sync made 1,005 folders lost its five newest (highest
+ * `sort_order`), so a folder a member had just made never showed. Here the
+ * cap is 2, so seven folders take four pages.
+ */
+describe('SupabaseChapterDocumentFolderRepository.findByChapter — past the row cap', () => {
+  const folderId = (chapter: 'a' | 'b', n: number) =>
+    `0${chapter}000000-0000-4000-8000-00000000c${String(n).padStart(3, '0')}`;
+  const folder = (
+    chapter: 'a' | 'b',
+    n: number,
+    sortOrder: number,
+    name: string,
+  ) =>
+    (chapter === 'a' ? inA : inB)({
+      id: folderId(chapter, n),
+      name,
+      sort_order: sortOrder,
+      created_at: '2026-12-01T00:00:00.000Z',
+    });
+
+  it('reads every folder in display order, in the caller chapter only', async () => {
+    const harness = createTenantHarness({
+      tables: {
+        // The same folders in both chapters, so every read must name its own.
+        chapter_document_folders: (['a', 'b'] as const).flatMap((chapter) => [
+          // Ids run against display order, so a read that kept the first
+          // page by id, or by sort_order, both fail.
+          folder(chapter, 1, 1000, 'Cabinet Minutes'),
+          folder(chapter, 2, 1000, 'Chapter Minutes'),
+          folder(chapter, 3, 2, 'Bylaws'),
+          folder(chapter, 4, 0, 'Minutes'),
+          folder(chapter, 5, 1, 'Rush'),
+          folder(chapter, 6, 999, 'Tau Nu / Exams'),
+          folder(chapter, 7, 1, 'Budget'),
+        ]),
+      },
+      maxRows: 2,
+    });
+    const repo = new SupabaseChapterDocumentFolderRepository(harness.client);
+
+    const folders = await harness.expectTenantScoped(CHAPTER_A, () =>
+      repo.findByChapter(CHAPTER_A),
+    );
+
+    expect(folders.every((f) => f.chapter_id === CHAPTER_A)).toBe(true);
+    expect(folders.map((f) => f.name)).toEqual([
+      'Minutes',
+      'Budget',
+      'Rush',
+      'Bylaws',
+      'Tau Nu / Exams',
+      'Cabinet Minutes',
+      'Chapter Minutes',
+    ]);
+  });
+});

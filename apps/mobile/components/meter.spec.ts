@@ -38,7 +38,7 @@ describe("the meter's groove", () => {
 
   it("is always a ladder step, so the accent fill clears 3:1 against it", () => {
     // The accent engine holds every chapter's fill to 3:1 on the four ladder
-    // steps (`accent-engine.md` §8, `SIGNET_FILL_SURFACES`), so a groove that
+    // steps (`accent-engine.md` §8, `LEGACY_FILL_SURFACES`), so a groove that
     // is one of them inherits that floor.
     for (const on of STEPS) {
       expect(STEPS).toContain(meterGrooveOn(tokens, on));

@@ -32,6 +32,7 @@ import { ChatNotificationPreferenceService } from '../../application/services/ch
 import { ChatCategoryService } from '../../application/services/chat-category.service';
 import { ChannelAccessListService } from '../../application/services/channel-access-list.service';
 import { ChatReactionService } from '../../application/services/chat-reaction.service';
+import { ChatFindTimeService } from '../../application/services/chat-find-time.service';
 import { RbacService } from '../../application/services/rbac.service';
 import { SupabaseAuthGuard } from '../guards/supabase-auth.guard';
 import { ChapterGuard } from '../guards/chapter.guard';
@@ -79,6 +80,7 @@ import {
   MentionRoleDto,
   ChannelAccessOptionDto,
   SetChannelNotificationLevelDto,
+  ClearedChannelNotificationPreferenceDto,
   SetChapterChatLevelDto,
   ChapterChatLevelDto,
   ChannelNotificationPreferenceDto,
@@ -92,6 +94,7 @@ import {
   ChatMessageDto,
   ForwardMessageDto,
   ForwardResultDto,
+  ScheduleFindTimeDto,
 } from '../dtos/chat.dto';
 import type {
   ChannelType,
@@ -128,6 +131,7 @@ export class ChatController {
     private readonly accessLists: ChannelAccessListService,
     private readonly gifs: GifService,
     private readonly linkPreviews: ChatLinkPreviewService,
+    private readonly findTimes: ChatFindTimeService,
   ) {}
 
   // ── Channels ─────────────────────────────────────────────────────────
@@ -914,7 +918,7 @@ export class ChatController {
   @Post('messages/:messageId/close')
   @ApiOperation({
     summary:
-      'Close a sign-up or form card early (its creator, or channels:manage); answers already made stay',
+      'Close a sign-up, form or Find a time card early (its creator, or channels:manage); answers already made stay',
   })
   // The closed row, so a client can draw the close before its Realtime echo.
   @ApiCreatedResponse({ type: ChatMessageDto })
@@ -922,14 +926,51 @@ export class ChatController {
     @Param('messageId', ParseUUIDPipe) messageId: string,
     @CurrentChapterId() chapterId: string,
     @CurrentUser('id') userId: string,
+    // A Find a time card is the Events module's (#6335).
+    @CurrentEnabledModules() enabledModules: Record<string, boolean> | null,
   ) {
     // Resolved here rather than by `@RequirePermissions`, as `deleteMessage`
     // does: the card's creator needs no permission. Lazy: asked only when the
     // caller isn't the creator.
-    return this.chatService.closeCard(messageId, chapterId, userId, () =>
-      this.rbacService.memberHasAnyPermission(chapterId, userId, [
-        SystemPermissions.CHANNELS_MANAGE,
-      ]),
+    return this.chatService.closeCard(
+      messageId,
+      chapterId,
+      userId,
+      () =>
+        this.rbacService.memberHasAnyPermission(chapterId, userId, [
+          SystemPermissions.CHANNELS_MANAGE,
+        ]),
+      enabledModules,
+    );
+  }
+
+  // ── Find a time (#6335) ──────────────────────────────────────────────
+
+  @Post('messages/:messageId/schedule')
+  @ApiOperation({
+    summary:
+      'Link the event the organizer made from a Find a time card (its creator, or channels:manage); closes the card',
+  })
+  // The scheduled row, so a client can draw it before its Realtime echo.
+  @ApiCreatedResponse({ type: ChatMessageDto })
+  async scheduleFindTime(
+    @Param('messageId', ParseUUIDPipe) messageId: string,
+    @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') userId: string,
+    @Body() dto: ScheduleFindTimeDto,
+    @CurrentEnabledModules() enabledModules: Record<string, boolean> | null,
+  ) {
+    // Who may schedule is Close's rule, resolved the same way.
+    return this.findTimes.schedule(
+      messageId,
+      chapterId,
+      userId,
+      { option_id: dto.option_id, event_id: dto.event_id },
+      () =>
+        this.rbacService.memberHasAnyPermission(chapterId, userId, [
+          SystemPermissions.CHANNELS_MANAGE,
+        ]),
+      enabledModules,
     );
   }
 
@@ -1249,6 +1290,25 @@ export class ChatController {
       chapterId,
       userId,
       dto.level,
+    );
+  }
+
+  /** "Follow my setting": the channel follows the caller's chapter-wide level again. */
+  @Delete(':id/notification-preference')
+  @ApiOperation({
+    summary:
+      "Clear the caller's own level for a channel, so it follows their chapter-wide chat level again",
+  })
+  @ApiOkResponse({ type: ClearedChannelNotificationPreferenceDto })
+  async clearChannelNotificationLevel(
+    @Param('id', ParseUUIDPipe) channelId: string,
+    @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') userId: string,
+  ): Promise<ClearedChannelNotificationPreferenceDto> {
+    return this.notificationPreferences.clearChannelNotificationLevel(
+      channelId,
+      chapterId,
+      userId,
     );
   }
 }

@@ -1,6 +1,6 @@
 # Framework reference
 
-> **Retired 2026-12-01.** The board this page describes was deleted by [#6441](https://github.com/frapplive/Frapp/issues/6441) when the UI cutover ([#6440](https://github.com/frapplive/Frapp/issues/6440)) froze Paul's concept canvases into [`../../reference/`](../../reference/MANIFEST.md), which now rank first for every surface. This page stays as the record of the legacy web shell until the cutover deletes the legacy web app; read it in git history for the board itself.
+> **Retired 2026-12-01.** The board this page describes was deleted by [#6441](https://github.com/frapplive/Frapp/issues/6441) when the UI cutover ([#6440](https://github.com/frapplive/Frapp/issues/6440)) froze Paul's concept canvases into [`../../reference/`](../../reference/MANIFEST.md), which now rank first for every surface. This page stays as the record of the legacy web shell until the cutover deletes the legacy web app; for the board itself, `git show 57b5c72^:spec/ui/web-dashboard/reference/web-framework.dc.html` prints it as it was before PR [#6479](https://github.com/frapplive/Frapp/pull/6479) deleted it ([`../../README.md` § The cutover](../../README.md#the-cutover) lists all three retired boards). The token record this page cites as `../tokens.md` was deleted on 2026-12-01 by [#6448](https://github.com/frapplive/Frapp/issues/6448); the same section says how to read it as it was.
 
 The committed **Claude Design web framework**, which [#2140](https://github.com/pdcarlson/Frapp/issues/2140)
 rebuilt this surface from. Rank 1 in
@@ -14,7 +14,7 @@ departure from it: the board-wide ones in § What this board settles below, and 
 
 **One artifact landed, 2026-09-11:** `web-framework.dc.html` (retired board, deleted 2026-12-01 by #6441), the framework
 board. It is the rank-1 source for anything it covers, and it closes L-01 in
-[`../tokens.md`](../tokens.md). Where the product departs from it, the departure is recorded with
+`../tokens.md`. Where the product departs from it, the departure is recorded with
 its reason: board-wide below, per route in [`../README.md`](../README.md) § Surface decisions and §
 Page grammar.
 
@@ -92,7 +92,7 @@ scaffolding is not committed. The comment in
 surface hexes and the same accent seed that lane 1 shipped in
 [#2152](https://github.com/pdcarlson/Frapp/pull/2152). The ladder is now artifact-backed and no
 correction to it follows. The full comparison, including the twelve roles where the board and the
-theme package **do** differ, is in [`../tokens.md`](../tokens.md) § L-01.
+theme package **do** differ, is in `../tokens.md` § L-01.
 
 Two things the board does **not** settle, recorded so a later change does not over-read it:
 
@@ -124,13 +124,13 @@ drawer's toggles, and the nav's locked rows.
   border is `accent-11`, on the owner's decision of 2026-09-18. `accent-9` clears the 3:1 non-text
   floor with no headroom (the engine guarantees the floor and nothing more), and it drew nothing on a
   primary button's `accent-9` fill. A board can't lower a WCAG floor, so here its trust rank gives
-  way. [`../tokens.md`](../tokens.md) § L-07 has the measurements.
+  way. `../tokens.md` § L-07 has the measurements.
 - **The gold scrollbar** (added 2026-11-05, the owner's decision of the same day). The board paints
   every scroll region with a `#DDB844` thumb on a `#1A1A1A` track, applied at `:root` and "never
   hidden" (`:17-18`, `:419`). In use it was the loudest element on the chat screen, and the owner
   asked for it to blend in. The surface ships a thin neutral thumb on a clear track instead;
   [`foundations.md`](../../design-system/foundations.md) §12 owns the values and the contrast
-  exception. The board's engine-split finding ([`../tokens.md`](../tokens.md) § L-01) still holds.
+  exception. The board's engine-split finding (`../tokens.md` § L-01) still holds.
 
 ## What goes here
 
@@ -150,12 +150,18 @@ a question for the transcript, and getting it in is another run of the route abo
 
 ## Rules for adding an artifact
 
+**Retired with the board (2026-12-01): no artifact is added to this folder any more**
+([`DOCUMENTATION_CONVENTIONS.md` § Where things go](../../../../docs/internal/DOCUMENTATION_CONVENTIONS.md#where-things-go)).
+The rules below are kept only as the record of how the board was committed. Rules 2 and 4 name
+`../tokens.md`, the web token record, which #6448 deleted: nothing is recorded there now, and a
+conflict in the legacy web theme is a GitHub issue.
+
 1. **Commit the artifact itself, not a link to it.** The epic cites paths on a machine this
    repository cannot see. An artifact that is not committed is not a source of truth, because no
    agent and no reviewer can read it.
 2. **Do not edit an artifact to resolve a conflict.** These are handover records. If the framework
    contradicts a shipped token or a brand lock, record the conflict in
-   [`../tokens.md`](../tokens.md) under Open locks and resolve it there. `web-framework.dc.html` was
+   `../tokens.md` under Open locks and resolve it there. `web-framework.dc.html` was
    committed unedited under this rule, which is why its three dangling references are documented
    above rather than rewritten.
 3. **A committed `.dc.html` needs an exclusion in `.github/workflows/links.yml`, and the rule that
@@ -168,4 +174,4 @@ a question for the transcript, and getting it in is another run of the route abo
    links stay under the gate. Re-run `npm run check:links` when the next artifact lands; a board with
    no images may need no exclusion at all.
 4. **State what an artifact supersedes.** Add a row to the table above and note in
-   [`../tokens.md`](../tokens.md) which open lock the artifact closes.
+   `../tokens.md` which open lock the artifact closes.

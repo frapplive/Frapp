@@ -25,7 +25,14 @@ import { describe, expect, it } from "vitest";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const appDir = path.join(here, "..", "app");
-const scanRoots = [appDir, here, path.join(here, "..", "components")];
+const scanRoots = [
+  appDir,
+  here,
+  path.join(here, "..", "components"),
+  // The new tree (UI cutover, `spec/ui/cutover.md`): its shell's tabs and its
+  // screens navigate from here, outside `app/`.
+  path.join(here, "..", "frapp"),
+];
 
 function walk(dir: string): string[] {
   // The string form, matching `apps/api/.../dto-constraint-coverage.spec.ts`.
@@ -81,7 +88,7 @@ const LITERAL_PATTERNS = [
   // Object-property form. A role-gated row list is naturally written as
   // `[{ href: "/host-check-in", … }]`, which the JSX-attribute pattern misses.
   /href:\s*"([^"]+)"/g,
-  /router\.(?:replace|push|navigate)\(\s*"([^"]+)"\s*\)/g,
+  /router\.(?:replace|push|navigate|dismissTo)\(\s*"([^"]+)"\s*\)/g,
   // Object form. A route that takes a param has to be navigated as
   // `router.push({ pathname: "/chat-thread", params: { channelId } })`, which
   // every pattern above misses — the href is not a bare string literal at the
@@ -95,7 +102,7 @@ type Usage = { file: string; href: string };
 function collectUsages(): Usage[] {
   const usages: Usage[] = [];
 
-  // The three scan roots are disjoint siblings, so no dedupe is needed.
+  // The four scan roots are disjoint siblings, so no dedupe is needed.
   for (const root of scanRoots) {
     for (const file of walk(root)) {
       if (!/\.tsx?$/.test(file) || file.includes(".spec.")) continue;

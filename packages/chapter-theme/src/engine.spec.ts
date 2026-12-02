@@ -6,20 +6,21 @@ import { contrastRatio, normalizeHex, parseHex } from "@repo/color";
 import Color from "colorjs.io";
 
 import {
-  deriveSignetPalette,
+  CHAPTER_PALETTE_ENGINE_VERSION,
+  chapterAccentVars,
+  deriveChapterPalette,
   HOUSE_SEED,
+  LEGACY_FILL_SURFACES,
+  legacyAccentSemanticVars,
   liftAccent,
+  NEW_SURFACES,
+  paletteFillChecks,
+  readChapterAccent,
   scaleClears,
-  SIGNET_ENGINE_VERSION,
-  SIGNET_FILL_SURFACES,
-  signetAccentSemanticVars,
-  signetFillChecks,
-  type SignetPalette,
-} from "./signet.js";
-import {
-  hasSignetSemanticRoles,
-  SIGNET_SEMANTIC_ROLES,
-} from "./accent-vars.js";
+  withLegacyPaletteKeys,
+  type ChapterPalette,
+} from "./engine.js";
+import { hasLegacyPaletteRoles, LEGACY_PALETTE_ROLES } from "./accent-vars.js";
 import { generateRadixColors } from "./vendor/generate-radix-colors.js";
 
 /**
@@ -77,37 +78,37 @@ const REAL_CHAPTER_COLORS = [
 const ALL_SEEDS = [...REAL_CHAPTER_COLORS, HOUSE_SEED];
 
 const SOLID_TOKENS = [
-  "--signet-accent-primary",
-  "--signet-accent-hover",
-  "--signet-accent-ring",
-  "--signet-accent-subtle-bg",
-  "--signet-accent-border",
-  "--signet-accent-text",
-  "--signet-accent-on-primary",
-] as const satisfies readonly (keyof SignetPalette)[];
+  "--accent-primary",
+  "--accent-hover",
+  "--accent-ring",
+  "--accent-subtle-bg",
+  "--accent-border",
+  "--accent-text",
+  "--accent-on-primary",
+] as const satisfies readonly (keyof ChapterPalette)[];
 
 const ALPHA_TOKENS = [
-  "--signet-accent-primary-alpha",
-  "--signet-accent-hover-alpha",
-  "--signet-accent-ring-alpha",
-  "--signet-accent-subtle-bg-alpha",
-  "--signet-accent-border-alpha",
-  "--signet-accent-text-alpha",
-] as const satisfies readonly (keyof SignetPalette)[];
+  "--accent-primary-alpha",
+  "--accent-hover-alpha",
+  "--accent-ring-alpha",
+  "--accent-subtle-bg-alpha",
+  "--accent-border-alpha",
+  "--accent-text-alpha",
+] as const satisfies readonly (keyof ChapterPalette)[];
 
 const ratio = (a: string, b: string) =>
   contrastRatio(parseHex(a)!, parseHex(b)!);
 
 /**
- * The Signet neutral ladder, as the engine measures its fill floor against it.
+ * The legacy neutral ladder, as the engine measures its fill floor against it.
  * The engine's own constant, not a copy: `packages/theme/src/signet.css.spec.ts`
  * pins it to `signetDarkTokens` and `signet.css`, the ladder that ships.
  */
 const LADDER = {
-  background: SIGNET_FILL_SURFACES["--background"],
-  surface1: SIGNET_FILL_SURFACES["--surface-1"],
-  card: SIGNET_FILL_SURFACES["--card"],
-  popover: SIGNET_FILL_SURFACES["--popover"],
+  background: LEGACY_FILL_SURFACES["--background"],
+  surface1: LEGACY_FILL_SURFACES["--surface-1"],
+  card: LEGACY_FILL_SURFACES["--card"],
+  popover: LEGACY_FILL_SURFACES["--popover"],
 } as const;
 
 /**
@@ -192,10 +193,10 @@ const LIFTED_FILLS: Record<
   "#CC0000": { before: "#CC0000", after: "#EF3B2D", hover: "#E0291D" },
 };
 
-describe("deriveSignetPalette", () => {
+describe("deriveChapterPalette", () => {
   it("emits every token for every real chapter color", () => {
     for (const seed of ALL_SEEDS) {
-      const { palette } = deriveSignetPalette(seed);
+      const { palette } = deriveChapterPalette(seed);
 
       for (const token of SOLID_TOKENS) {
         // Six digits always. The generator emits shorthand for some seeds
@@ -220,7 +221,7 @@ describe("deriveSignetPalette", () => {
    */
   it("guarantees AA on the accent-derived text roles, for every seed", () => {
     for (const seed of ALL_SEEDS) {
-      const { contrastChecks } = deriveSignetPalette(seed);
+      const { contrastChecks } = deriveChapterPalette(seed);
 
       // accent-text on the background and on its tint, and on-primary on the
       // fill and on the hover shade (#2586).
@@ -245,11 +246,8 @@ describe("deriveSignetPalette", () => {
   describe("the accent-primary fill and its hover clear 3:1 on every ladder surface", () => {
     it("for every seed, as measured and as the engine reports it", () => {
       for (const seed of ALL_SEEDS) {
-        const { palette, fillChecks } = deriveSignetPalette(seed);
-        for (const role of [
-          "--signet-accent-primary",
-          "--signet-accent-hover",
-        ] as const) {
+        const { palette, fillChecks } = deriveChapterPalette(seed);
+        for (const role of ["--accent-primary", "--accent-hover"] as const) {
           for (const [name, surface] of Object.entries(LADDER)) {
             expect(
               ratio(palette[role], surface),
@@ -273,18 +271,15 @@ describe("deriveSignetPalette", () => {
       // measured some other colour, would silence it while every seed above
       // still cleared.
       const surfaceOf = (against: string) =>
-        SIGNET_FILL_SURFACES[against as keyof typeof SIGNET_FILL_SURFACES];
-      const roles = [
-        "--signet-accent-primary",
-        "--signet-accent-hover",
-      ] as const;
+        LEGACY_FILL_SURFACES[against as keyof typeof LEGACY_FILL_SURFACES];
+      const roles = ["--accent-primary", "--accent-hover"] as const;
       const expectedOrder = roles.flatMap((role) =>
-        Object.keys(SIGNET_FILL_SURFACES).map(
+        Object.keys(LEGACY_FILL_SURFACES).map(
           (surface) => `${role} ${surface}`,
         ),
       );
       for (const seed of ALL_SEEDS) {
-        const { palette, fillChecks } = deriveSignetPalette(seed);
+        const { palette, fillChecks } = deriveChapterPalette(seed);
         expect(
           fillChecks.map((check) => `${check.role} ${check.against}`),
         ).toEqual(expectedOrder);
@@ -299,16 +294,16 @@ describe("deriveSignetPalette", () => {
       // Crimson's own scale, before the lift, fails on every surface: fill
       // `#8B0000` and hover `#A4130C`.
       const crimson = unlifted("#8B0000");
-      const failing = signetFillChecks({
-        "--signet-accent-primary": crimson.fill,
-        "--signet-accent-hover": crimson.hover,
+      const failing = paletteFillChecks({
+        "--accent-primary": crimson.fill,
+        "--accent-hover": crimson.hover,
       });
       expect(failing.map((check) => check.passes)).toEqual(
         Array<boolean>(8).fill(false),
       );
       for (const check of failing) {
         const hex =
-          check.role === "--signet-accent-hover" ? crimson.hover : crimson.fill;
+          check.role === "--accent-hover" ? crimson.hover : crimson.fill;
         expect(check.ratio).toBeCloseTo(
           ratio(hex, surfaceOf(check.against)),
           6,
@@ -319,19 +314,19 @@ describe("deriveSignetPalette", () => {
       // 2026-11-19 ladder its fill clears every step but `--popover`, and its
       // hover only the floor.
       const navy = unlifted("#000000");
-      const navyChecks = signetFillChecks({
-        "--signet-accent-primary": navy.fill,
-        "--signet-accent-hover": navy.hover,
+      const navyChecks = paletteFillChecks({
+        "--accent-primary": navy.fill,
+        "--accent-hover": navy.hover,
       });
       expect(
         navyChecks
           .filter((check) => !check.passes)
           .map((check) => `${check.role} ${check.against}`),
       ).toEqual([
-        "--signet-accent-primary --popover",
-        "--signet-accent-hover --surface-1",
-        "--signet-accent-hover --card",
-        "--signet-accent-hover --popover",
+        "--accent-primary --popover",
+        "--accent-hover --surface-1",
+        "--accent-hover --card",
+        "--accent-hover --popover",
       ]);
     });
 
@@ -411,17 +406,17 @@ describe("deriveSignetPalette", () => {
         background: LADDER.background,
         accent: "#8B0000",
       });
-      const { palette } = deriveSignetPalette("#8B0000");
-      expect(palette["--signet-accent-hover"]).toBe(
+      const { palette } = deriveChapterPalette("#8B0000");
+      expect(palette["--accent-hover"]).toBe(
         normalizeHex(lifted.accentScale[9]!),
       );
-      expect(palette["--signet-accent-hover"]).not.toBe(
+      expect(palette["--accent-hover"]).not.toBe(
         normalizeHex(seeded.accentScale[9]!),
       );
-      expect(palette["--signet-accent-primary-alpha"]).toBe(
+      expect(palette["--accent-primary-alpha"]).toBe(
         lifted.accentScaleAlpha[8]!.toUpperCase(),
       );
-      expect(palette["--signet-accent-primary-alpha"]).not.toBe(
+      expect(palette["--accent-primary-alpha"]).not.toBe(
         seeded.accentScaleAlpha[8]!.toUpperCase(),
       );
     });
@@ -430,7 +425,7 @@ describe("deriveSignetPalette", () => {
       // The house seed and `#C9A56F` (45 of the 50 seeded chapters) must come
       // through untouched: the lift is a floor, not a restyle.
       const primaryOf = (seed: string) =>
-        deriveSignetPalette(seed).palette["--signet-accent-primary"];
+        deriveChapterPalette(seed).palette["--accent-primary"];
       const lifted = ALL_SEEDS.filter(
         (seed) => primaryOf(seed) !== unliftedFill(seed),
       );
@@ -442,17 +437,17 @@ describe("deriveSignetPalette", () => {
     it("lifts a crimson chapter to a light brick red, the worked example", () => {
       // #8B0000 paints 1.30:1 on `--popover` unlifted, and its hover `#A4130C`
       // 1.66:1. It is the largest shift in the corpus.
-      const { palette, resolvedSeed } = deriveSignetPalette("#8B0000");
+      const { palette, resolvedSeed } = deriveChapterPalette("#8B0000");
       expect(resolvedSeed).toBe("#8B0000");
       expect(unliftedFill("#8B0000")).toBe("#8B0000");
-      expect(palette["--signet-accent-primary"]).toBe("#D75748");
-      expect(palette["--signet-accent-hover"]).toBe("#C84A3C");
+      expect(palette["--accent-primary"]).toBe("#D75748");
+      expect(palette["--accent-hover"]).toBe("#C84A3C");
       expect(ratio("#C84A3C", LADDER.popover)).toBeGreaterThanOrEqual(3);
       // The label turns black. White cleared AA on #2541's `#C34437` (5.00:1),
       // but no label reads at 4.5:1 on both a fill and a hover this far apart
       // once the hover clears 3:1 (accent-engine.md §8), so the lift runs on
       // until black clears the hover.
-      expect(palette["--signet-accent-on-primary"]).toBe("#000000");
+      expect(palette["--accent-on-primary"]).toBe("#000000");
       expect(ratio("#000000", "#C84A3C")).toBeGreaterThanOrEqual(4.5);
       expect(ratio("#FFFFFF", "#D75748")).toBeLessThan(4.5);
     });
@@ -461,10 +456,10 @@ describe("deriveSignetPalette", () => {
       for (const [seed, { before, after, hover }] of Object.entries(
         LIFTED_FILLS,
       )) {
-        const { palette } = deriveSignetPalette(seed);
-        const primary = palette["--signet-accent-primary"];
+        const { palette } = deriveChapterPalette(seed);
+        const primary = palette["--accent-primary"];
         expect(primary, seed).toBe(after);
-        expect(palette["--signet-accent-hover"], seed).toBe(hover);
+        expect(palette["--accent-hover"], seed).toBe(hover);
         // `before` is what the seed painted unlifted, and that scale failed:
         // its fill, or (for `#000000` and `#472B62`) only its hover.
         const unliftedScale = unlifted(seed);
@@ -517,13 +512,10 @@ describe("deriveSignetPalette", () => {
 
     it("keeps on-primary legible on every lifted fill and its hover", () => {
       for (const seed of Object.keys(LIFTED_FILLS)) {
-        const { palette } = deriveSignetPalette(seed);
-        for (const role of [
-          "--signet-accent-primary",
-          "--signet-accent-hover",
-        ] as const) {
+        const { palette } = deriveChapterPalette(seed);
+        for (const role of ["--accent-primary", "--accent-hover"] as const) {
           expect(
-            ratio(palette["--signet-accent-on-primary"], palette[role]),
+            ratio(palette["--accent-on-primary"], palette[role]),
             `${seed} on ${role}`,
           ).toBeGreaterThanOrEqual(4.5);
         }
@@ -540,18 +532,15 @@ describe("deriveSignetPalette", () => {
     // `#F2B72E` over `#0E0D0B` it was `#2B2009` at 8.82:1. The assertion is the
     // value, but the property under test is that a legible generator choice
     // survives — a substituted `#000000` or `#FFFFFF` here is the regression.
-    const { palette } = deriveSignetPalette(HOUSE_SEED);
-    expect(palette["--signet-accent-on-primary"]).toBe("#292109");
+    const { palette } = deriveChapterPalette(HOUSE_SEED);
+    expect(palette["--accent-on-primary"]).toBe("#292109");
   });
 
   it("substitutes black or white only when the generator's choice fails", () => {
-    const { palette } = deriveSignetPalette("#C9A56F");
-    expect(palette["--signet-accent-on-primary"]).toBe("#000000");
+    const { palette } = deriveChapterPalette("#C9A56F");
+    expect(palette["--accent-on-primary"]).toBe("#000000");
     expect(
-      ratio(
-        palette["--signet-accent-on-primary"],
-        palette["--signet-accent-primary"],
-      ),
+      ratio(palette["--accent-on-primary"], palette["--accent-primary"]),
     ).toBeGreaterThanOrEqual(4.5);
   });
 
@@ -559,13 +548,13 @@ describe("deriveSignetPalette", () => {
     // Step 9 is the primary fill, and for a seed already suited to it the
     // generator returns the seed itself — the cheapest observable proof that
     // `accent-primary` reads step 9 and not a neighbour.
-    const { palette } = deriveSignetPalette(HOUSE_SEED);
-    expect(palette["--signet-accent-primary"]).toBe(HOUSE_SEED);
+    const { palette } = deriveChapterPalette(HOUSE_SEED);
+    expect(palette["--accent-primary"]).toBe(HOUSE_SEED);
   });
 
   it("is deterministic", () => {
-    expect(deriveSignetPalette("#8B0000")).toEqual(
-      deriveSignetPalette("#8B0000"),
+    expect(deriveChapterPalette("#8B0000")).toEqual(
+      deriveChapterPalette("#8B0000"),
     );
   });
 
@@ -577,7 +566,7 @@ describe("deriveSignetPalette", () => {
       // would make the API log a data-integrity warning for every default
       // chapter, which is how a real signal gets tuned out.
       for (const absent of [undefined, null, "", "   "]) {
-        const result = deriveSignetPalette(absent);
+        const result = deriveChapterPalette(absent);
         expect(result.resolvedSeed, String(absent)).toBe(HOUSE_SEED);
         expect(result.invalidSeed, String(absent)).toBe(false);
       }
@@ -586,23 +575,23 @@ describe("deriveSignetPalette", () => {
     it("reports an unparseable seed rather than swallowing it", () => {
       // Something was stored and it was not a color: always an upstream bug.
       for (const bad of ["nope", "#12", "#1234", "rgb(1,2,3)"]) {
-        const result = deriveSignetPalette(bad);
+        const result = deriveChapterPalette(bad);
         expect(result.resolvedSeed, bad).toBe(HOUSE_SEED);
         expect(result.invalidSeed, bad).toBe(true);
       }
     });
 
     it("normalizes shorthand and casing", () => {
-      expect(deriveSignetPalette("#abc").resolvedSeed).toBe("#AABBCC");
-      expect(deriveSignetPalette("#8b0000").resolvedSeed).toBe("#8B0000");
+      expect(deriveChapterPalette("#abc").resolvedSeed).toBe("#AABBCC");
+      expect(deriveChapterPalette("#8b0000").resolvedSeed).toBe("#8B0000");
     });
 
     it("never throws", () => {
       // Load-bearing: every API writer calls it bare, and onboarding calls it
       // before the chapter row exists, so a throw here fails chapter creation
-      // outright (`deriveSignetPalette`'s docstring says why).
+      // outright (`deriveChapterPalette`'s docstring says why).
       for (const input of [undefined, null, "", "☃", "#".repeat(64)]) {
-        expect(() => deriveSignetPalette(input)).not.toThrow();
+        expect(() => deriveChapterPalette(input)).not.toThrow();
       }
     });
   });
@@ -610,10 +599,10 @@ describe("deriveSignetPalette", () => {
 
 /**
  * What each engine version persists for the pinned corpus: one fingerprint per
- * `SIGNET_ENGINE_VERSION`, oldest first, never edited once merged.
+ * `CHAPTER_PALETTE_ENGINE_VERSION`, oldest first, never edited once merged.
  *
  * The API recomputes a stored palette only when its stamp is behind
- * `SIGNET_ENGINE_VERSION` (accent-engine.md §4), so an output change shipped
+ * `CHAPTER_PALETTE_ENGINE_VERSION` (accent-engine.md §4), so an output change shipped
  * without a bump reaches no stored chapter: exactly the silent staleness #1165
  * existed to end. This pin turns "remember to bump" into a failing test.
  *
@@ -626,7 +615,7 @@ describe("deriveSignetPalette", () => {
  * input-handling code.
  *
  * When it fails because you changed the engine on purpose: bump
- * `SIGNET_ENGINE_VERSION` in `signet.ts` and add its fingerprint here as a new
+ * `CHAPTER_PALETTE_ENGINE_VERSION` in `engine.ts` and add its fingerprint here as a new
  * entry. Don't overwrite the old entry to make the test pass: that ships the
  * new output under the old number, and the sweep leaves every stored row as it
  * was. When it fails and you meant no output change, the diff changed what the
@@ -637,6 +626,9 @@ const ENGINE_FINGERPRINTS: Readonly<Record<number, string>> = {
   2: "93b7e168eb5148ea62bf538a47ef22bb90dda9986347a90ae7967a59bb519d58",
   3: "89e1d6ea820edc21017c36d83fd2545ee22a1014426fc0f515d09766d7c05abb",
   4: "9d0cef43e2c11ded06d022c5b6004871c1e912a5aed25f332483ce4e66ccd411",
+  // The key rename (#6444). No value moved: the spec below holds the legacy
+  // half of a version-5 row to version 4's fingerprint.
+  5: "00e6fc39203c06e87a445dfdb0b6175fb1567892068c60b15171108b54001ede",
 };
 
 /**
@@ -706,59 +698,250 @@ const FINGERPRINT_EXTRA_SEEDS = [
 ] as const;
 
 /**
- * sha256 over what the engine persists for every corpus seed. Keys are sorted
- * because `jsonb` does not keep insertion order, so the order is not output.
+ * sha256 over one palette per corpus seed, `paletteOf` choosing which keys of
+ * the engine's output count. Keys are sorted because `jsonb` does not keep
+ * insertion order, so the order is not output.
  */
-const persistedOutputFingerprint = (): string => {
+const corpusFingerprint = (
+  paletteOf: (palette: ChapterPalette) => Record<string, string>,
+): string => {
   const corpus = [...ALL_SEEDS, ...FINGERPRINT_EXTRA_SEEDS].map((seed) => {
-    const { palette } = deriveSignetPalette(seed);
+    const { palette } = deriveChapterPalette(seed);
     return [
       seed,
-      Object.entries(palette).sort(([a], [b]) => a.localeCompare(b)),
+      Object.entries(paletteOf(palette)).sort(([a], [b]) => a.localeCompare(b)),
     ];
   });
   return createHash("sha256").update(JSON.stringify(corpus)).digest("hex");
 };
 
-describe("SIGNET_ENGINE_VERSION", () => {
+/** The fingerprint of what the engine returns: the `--accent-*` keys. */
+const persistedOutputFingerprint = (): string =>
+  corpusFingerprint((palette) => ({ ...palette }));
+
+/** The `--signet-accent-*` half of a stored row, alone. */
+const legacyHalf = (palette: ChapterPalette): Record<string, string> =>
+  Object.fromEntries(
+    Object.entries(withLegacyPaletteKeys(palette)).filter(([key]) =>
+      key.startsWith("--signet-"),
+    ),
+  );
+
+describe("CHAPTER_PALETTE_ENGINE_VERSION", () => {
   it("names the engine whose output this is", () => {
     expect(
       persistedOutputFingerprint(),
-      "deriveSignetPalette's output changed. Bump SIGNET_ENGINE_VERSION and " +
+      "deriveChapterPalette's output changed. Bump CHAPTER_PALETTE_ENGINE_VERSION and " +
         "record the new fingerprint as a new ENGINE_FINGERPRINTS entry, or " +
         "stored palettes will never be recomputed (see the docblock above).",
-    ).toBe(ENGINE_FINGERPRINTS[SIGNET_ENGINE_VERSION]);
+    ).toBe(ENGINE_FINGERPRINTS[CHAPTER_PALETTE_ENGINE_VERSION]);
   });
 
   it("has one fingerprint per version, 1 through the current one, all distinct", () => {
     const versions = Object.keys(ENGINE_FINGERPRINTS).map(Number);
     expect(versions).toEqual(
-      Array.from({ length: SIGNET_ENGINE_VERSION }, (_, i) => i + 1),
+      Array.from({ length: CHAPTER_PALETTE_ENGINE_VERSION }, (_, i) => i + 1),
     );
     const fingerprints = Object.values(ENGINE_FINGERPRINTS);
     expect(new Set(fingerprints).size).toBe(fingerprints.length);
   });
+
+  it("moved no value when version 5 renamed the keys", () => {
+    // Version 4 hashed the same corpus under the `--signet-accent-*` names. A
+    // version-5 row's legacy half hashing to the same value means every legacy
+    // key holds, byte for byte, what version 4 stored there, so a shipped
+    // phone build paints the same colours before and after the sweep.
+    expect(corpusFingerprint(legacyHalf)).toBe(ENGINE_FINGERPRINTS[4]);
+  });
 });
 
 /**
- * The bridge between the persisted `--signet-accent-*` names and the semantic
- * names `foundations.md` §6 gives the accent slot. Pure remapping — the whole
- * risk is that a role gets wired to the wrong step, which no type catches
- * because every value is a string.
+ * How a client reads a stored palette: `readChapterAccent` for the roles,
+ * `chapterAccentVars` for the properties a stylesheet reads them from.
  */
-describe("signetAccentSemanticVars", () => {
-  const { palette } = deriveSignetPalette("#8B0000");
-  const semantic = signetAccentSemanticVars(palette);
+describe("readChapterAccent", () => {
+  const { palette } = deriveChapterPalette("#8B0000");
+  /** Each role beside the engine key that holds it. */
+  const KEY_OF_ROLE = {
+    primary: "--accent-primary",
+    hover: "--accent-hover",
+    ring: "--accent-ring",
+    subtleBg: "--accent-subtle-bg",
+    border: "--accent-border",
+    text: "--accent-text",
+    onPrimary: "--accent-on-primary",
+  } as const;
+  const roles = {
+    primary: palette["--accent-primary"],
+    hover: palette["--accent-hover"],
+    ring: palette["--accent-ring"],
+    subtleBg: palette["--accent-subtle-bg"],
+    border: palette["--accent-border"],
+    text: palette["--accent-text"],
+    onPrimary: palette["--accent-on-primary"],
+  };
+  const stored = withLegacyPaletteKeys(palette);
+  /** A row no version-5 writer has reached: the legacy keys alone. */
+  const legacyOnly = legacyHalf(palette);
+
+  it("reads the seven solid roles off the palette the engine returns", () => {
+    expect(readChapterAccent(palette)).toEqual(roles);
+    // Seven different values, so a role wired to the wrong key cannot pass.
+    expect(new Set(Object.values(roles)).size).toBe(7);
+  });
+
+  it("reads the same roles off a stored row, which holds both key sets", () => {
+    expect(readChapterAccent(stored)).toEqual(roles);
+  });
+
+  it("falls back to the legacy keys for a row the sweep has not reached", () => {
+    expect(readChapterAccent(legacyOnly)).toEqual(roles);
+  });
+
+  it("returns the values as stored", () => {
+    // No normalising: what the row holds is what paints.
+    const lowerCase = Object.fromEntries(
+      Object.entries(legacyOnly).map(([key, value]) => [
+        key,
+        value.toLowerCase(),
+      ]),
+    );
+    expect(readChapterAccent(lowerCase)).toEqual(
+      Object.fromEntries(
+        Object.entries(roles).map(([role, value]) => [
+          role,
+          value.toLowerCase(),
+        ]),
+      ),
+    );
+  });
+
+  it("prefers the new keys when a row holds both", () => {
+    const disagreeing = { ...stored, "--signet-accent-primary": "#000000" };
+    expect(readChapterAccent(disagreeing)!.primary).toBe(
+      palette["--accent-primary"],
+    );
+  });
+
+  it("returns null for no palette and for an empty one", () => {
+    expect(readChapterAccent(null)).toBeNull();
+    expect(readChapterAccent(undefined)).toBeNull();
+    expect(readChapterAccent({})).toBeNull();
+  });
+
+  it.each(Object.values(KEY_OF_ROLE))(
+    "reads one key set or the other, never a mix: missing %s",
+    (key) => {
+      // Without one new key the row is read from its legacy half, whole.
+      const partial: Record<string, unknown> = { ...stored };
+      delete partial[key];
+      partial["--signet-accent-primary"] = "#123456";
+      expect(readChapterAccent(partial)).toEqual({
+        ...roles,
+        primary: "#123456",
+      });
+      // And with neither set whole, nothing is read.
+      delete partial[key.replace("--", "--signet-")];
+      expect(readChapterAccent(partial)).toBeNull();
+    },
+  );
+
+  it("rejects a role that is not a string, in either key set", () => {
+    expect(readChapterAccent({ ...palette, "--accent-ring": 7 })).toBeNull();
+    expect(
+      readChapterAccent({ ...legacyOnly, "--signet-accent-ring": 7 }),
+    ).toBeNull();
+  });
+});
+
+describe("chapterAccentVars", () => {
+  const { palette } = deriveChapterPalette("#8B0000");
+
+  it("writes each role under the property the new stylesheet reads", () => {
+    // Exactly the seven custom properties `packages/theme/src/frapp.css`
+    // reads the chapter accent from, and each holds its own role.
+    expect(chapterAccentVars(readChapterAccent(palette)!)).toEqual({
+      "--accent-primary": palette["--accent-primary"],
+      "--accent-hover": palette["--accent-hover"],
+      "--accent-ring": palette["--accent-ring"],
+      "--accent-subtle-bg": palette["--accent-subtle-bg"],
+      "--accent-border": palette["--accent-border"],
+      "--accent-text": palette["--accent-text"],
+      "--accent-on-primary": palette["--accent-on-primary"],
+    });
+  });
+
+  it("writes the same properties for a row read from its legacy keys", () => {
+    expect(chapterAccentVars(readChapterAccent(legacyHalf(palette))!)).toEqual(
+      chapterAccentVars(readChapterAccent(palette)!),
+    );
+  });
+});
+
+/**
+ * The legacy key bridge (`accent-vars.ts` says who reads it and until when).
+ */
+describe("withLegacyPaletteKeys", () => {
+  it("adds one legacy key per engine key, equal to its twin, for every seed", () => {
+    for (const seed of ALL_SEEDS) {
+      const { palette } = deriveChapterPalette(seed);
+      const stored: Record<string, string> = {
+        ...withLegacyPaletteKeys(palette),
+      };
+      const engineKeys = Object.keys(palette);
+      expect(engineKeys).toHaveLength(13);
+      expect(stored, seed).toMatchObject({ ...palette });
+      expect(Object.keys(stored).sort()).toEqual(
+        [
+          ...engineKeys,
+          ...engineKeys.map((key) => key.replace("--", "--signet-")),
+        ].sort(),
+      );
+      for (const key of engineKeys) {
+        const twin = stored[key.replace("--", "--signet-")];
+        expect(twin, `${seed} legacy ${key}`).toMatch(/^#[0-9A-F]{6,8}$/);
+        expect(twin, `${seed} legacy ${key}`).toBe(stored[key]);
+      }
+    }
+  });
+
+  it("holds the five keys shipped phone builds read", () => {
+    // `apps/mobile/lib/chapter-branding.ts`, as shipped. Listed by value: a
+    // binary in the store cannot be re-pointed at a renamed key.
+    const stored = withLegacyPaletteKeys(
+      deriveChapterPalette("#8B0000").palette,
+    );
+    expect(stored).toMatchObject({
+      "--signet-accent-text": stored["--accent-text"],
+      "--signet-accent-primary": stored["--accent-primary"],
+      "--signet-accent-on-primary": stored["--accent-on-primary"],
+      "--signet-accent-subtle-bg": stored["--accent-subtle-bg"],
+      "--signet-accent-border": stored["--accent-border"],
+    });
+  });
+});
+
+/**
+ * The legacy web bridge between the persisted `--signet-accent-*` keys and the
+ * semantic names the legacy stylesheet gives the accent slot. Pure remapping:
+ * the whole risk is that a role gets wired to the wrong step, which no type
+ * catches because every value is a string.
+ */
+describe("legacyAccentSemanticVars", () => {
+  const palette = withLegacyPaletteKeys(
+    deriveChapterPalette("#8B0000").palette,
+  );
+  const semantic = legacyAccentSemanticVars(palette);
 
   it("maps each semantic name to its specified role", () => {
     expect(semantic).toEqual({
-      "--primary": palette["--signet-accent-primary"],
-      "--primary-hover": palette["--signet-accent-hover"],
-      "--primary-foreground": palette["--signet-accent-on-primary"],
-      "--ring": palette["--signet-accent-ring"],
-      "--accent-subtle": palette["--signet-accent-subtle-bg"],
-      "--accent-border": palette["--signet-accent-border"],
-      "--accent-text": palette["--signet-accent-text"],
+      "--primary": palette["--accent-primary"],
+      "--primary-hover": palette["--accent-hover"],
+      "--primary-foreground": palette["--accent-on-primary"],
+      "--ring": palette["--accent-ring"],
+      "--accent-subtle": palette["--accent-subtle-bg"],
+      "--accent-border": palette["--accent-border"],
+      "--accent-text": palette["--accent-text"],
     });
   });
 
@@ -774,8 +957,10 @@ describe("signetAccentSemanticVars", () => {
     // It is a remap, not a regeneration, so §8's by-construction guarantees
     // must still hold on the renamed roles for every real chapter color.
     for (const seed of REAL_CHAPTER_COLORS) {
-      const result = deriveSignetPalette(seed);
-      const mapped = signetAccentSemanticVars(result.palette);
+      const result = deriveChapterPalette(seed);
+      const mapped = legacyAccentSemanticVars(
+        withLegacyPaletteKeys(result.palette),
+      );
       const fg = parseHex(mapped["--primary-foreground"]!);
       const bg = parseHex(mapped["--primary"]!);
       expect(fg, seed).not.toBeNull();
@@ -785,10 +970,10 @@ describe("signetAccentSemanticVars", () => {
   });
 
   it("is a pure function of the palette it is handed", () => {
-    expect(signetAccentSemanticVars(palette)).toEqual(semantic);
+    expect(legacyAccentSemanticVars(palette)).toEqual(semantic);
   });
 
-  it("reads exactly the roles SIGNET_SEMANTIC_ROLES names", () => {
+  it("reads exactly the roles LEGACY_PALETTE_ROLES names", () => {
     // The list is what a client checks a stored palette against before calling
     // the bridge, so a role the bridge reads but the list omits would write
     // `undefined` onto `:root` for a partial row.
@@ -799,38 +984,40 @@ describe("signetAccentSemanticVars", () => {
         return Reflect.get(target, key, receiver);
       },
     });
-    signetAccentSemanticVars(tracking);
-    expect([...read].sort()).toEqual([...SIGNET_SEMANTIC_ROLES].sort());
+    legacyAccentSemanticVars(tracking);
+    expect([...read].sort()).toEqual([...LEGACY_PALETTE_ROLES].sort());
   });
 });
 
-describe("hasSignetSemanticRoles", () => {
-  const { palette } = deriveSignetPalette("#8B0000");
+describe("hasLegacyPaletteRoles", () => {
+  const palette = withLegacyPaletteKeys(
+    deriveChapterPalette("#8B0000").palette,
+  );
 
-  it("accepts the palette the engine persists", () => {
-    expect(hasSignetSemanticRoles(palette)).toBe(true);
+  it("accepts the palette the API stores", () => {
+    expect(hasLegacyPaletteRoles(palette)).toBe(true);
   });
 
   it("accepts a palette with only the bridged roles", () => {
     const roles = Object.fromEntries(
-      SIGNET_SEMANTIC_ROLES.map((key) => [key, palette[key]]),
+      LEGACY_PALETTE_ROLES.map((key) => [key, palette[key]]),
     );
-    expect(hasSignetSemanticRoles(roles)).toBe(true);
+    expect(hasLegacyPaletteRoles(roles)).toBe(true);
   });
 
   it("rejects an empty palette", () => {
-    expect(hasSignetSemanticRoles({})).toBe(false);
+    expect(hasLegacyPaletteRoles({})).toBe(false);
   });
 
-  it.each(SIGNET_SEMANTIC_ROLES)("rejects a palette missing %s", (role) => {
+  it.each(LEGACY_PALETTE_ROLES)("rejects a palette missing %s", (role) => {
     const partial: Record<string, unknown> = { ...palette };
     delete partial[role];
-    expect(hasSignetSemanticRoles(partial)).toBe(false);
+    expect(hasLegacyPaletteRoles(partial)).toBe(false);
   });
 
   it("rejects a role that is not a string", () => {
     expect(
-      hasSignetSemanticRoles({ ...palette, "--signet-accent-ring": 7 }),
+      hasLegacyPaletteRoles({ ...palette, "--signet-accent-ring": 7 }),
     ).toBe(false);
   });
 });
@@ -847,7 +1034,7 @@ describe("hasSignetSemanticRoles", () => {
  */
 describe("accent-text is the foreground-safe role", () => {
   const SURFACES = LADDER;
-  /** Drawn on an accent fill — `gold.onHouse` in `@repo/theme`'s Signet tokens. */
+  /** Drawn on an accent fill: `gold.onHouse` in `@repo/theme`'s legacy tokens. */
   const ON_ACCENT_LABEL = "#2C2000";
 
   function ratio(a: string, b: string): number {
@@ -856,8 +1043,7 @@ describe("accent-text is the foreground-safe role", () => {
 
   it("clears AA on every step of the neutral ladder, for every real chapter colour", () => {
     for (const seed of REAL_CHAPTER_COLORS) {
-      const accentText =
-        deriveSignetPalette(seed).palette["--signet-accent-text"];
+      const accentText = deriveChapterPalette(seed).palette["--accent-text"];
       for (const [name, surface] of Object.entries(SURFACES)) {
         expect(
           ratio(accentText, surface),
@@ -869,8 +1055,7 @@ describe("accent-text is the foreground-safe role", () => {
 
   it("also works the other way round, as a chip fill under a fixed label", () => {
     for (const seed of REAL_CHAPTER_COLORS) {
-      const accentText =
-        deriveSignetPalette(seed).palette["--signet-accent-text"];
+      const accentText = deriveChapterPalette(seed).palette["--accent-text"];
       expect(
         ratio(ON_ACCENT_LABEL, accentText),
         `${seed} → label on ${accentText}`,
@@ -884,10 +1069,129 @@ describe("accent-text is the foreground-safe role", () => {
     // it to 3:1, not to 4.5:1, so this pins the reason a consumer must not
     // reach for it when it needs a text foreground.
     const illegible = REAL_CHAPTER_COLORS.filter((seed) => {
-      const primary =
-        deriveSignetPalette(seed).palette["--signet-accent-primary"];
+      const primary = deriveChapterPalette(seed).palette["--accent-primary"];
       return ratio(primary, SURFACES.card) < 4.5;
     });
     expect(illegible.length).toBeGreaterThan(0);
+  });
+});
+
+/**
+ * The version-5 palette on the new UI's surfaces (accent-engine.md §9).
+ *
+ * The engine derives against the legacy ladder (`LEGACY_FILL_SURFACES`), and
+ * the new look's surfaces are not that ladder: `held` is a shade lighter than
+ * `--popover`, the step the fill floor is solved on. So nothing guarantees
+ * these by construction. They are measured, over the fingerprint corpus and a
+ * hue sweep, and they hold with the derivation unchanged. A failure here
+ * means the engine or `NEW_SURFACES` moved: reseating the derivation on the
+ * new surfaces changes what chapters paint, which is the owner's call, not a
+ * fix to make in passing.
+ */
+describe("the palette on the new UI's surfaces", () => {
+  /** HSL to 6-digit hex, by arithmetic: no colour library moves these seeds. */
+  const hsl = (hue: number, saturation: number, lightness: number): string => {
+    const chroma = saturation * Math.min(lightness, 1 - lightness);
+    const channel = (n: number) => {
+      const k = (n + hue / 30) % 12;
+      const value =
+        lightness - chroma * Math.max(-1, Math.min(k - 3, 9 - k, 1));
+      return Math.round(value * 255)
+        .toString(16)
+        .padStart(2, "0");
+    };
+    return `#${channel(0)}${channel(8)}${channel(4)}`.toUpperCase();
+  };
+
+  /** Every 10 degrees of hue at four saturations and four lightnesses: 576 seeds. */
+  const HUE_SWEEP = [0.25, 0.5, 0.75, 1].flatMap((saturation) =>
+    [0.2, 0.4, 0.6, 0.8].flatMap((lightness) =>
+      Array.from({ length: 36 }, (_, i) => hsl(i * 10, saturation, lightness)),
+    ),
+  );
+
+  const MEASURED_SEEDS = [
+    ...new Set([
+      ...ALL_SEEDS,
+      ...FINGERPRINT_EXTRA_SEEDS.filter(
+        (seed): seed is Exclude<typeof seed, null> => seed !== null,
+      ),
+      ...HUE_SWEEP,
+    ]),
+  ];
+
+  it("pins the sweep's inputs", () => {
+    expect(HUE_SWEEP).toHaveLength(576);
+    expect(hsl(0, 1, 0.4)).toBe("#CC0000");
+    // The seed with the least headroom (hover on `held`).
+    expect(HUE_SWEEP).toContain("#4D806E");
+  });
+
+  it("clears every floor on every surface, for the corpus and the sweep", () => {
+    const failures: string[] = [];
+    const hold = (
+      seed: string,
+      role: string,
+      against: string,
+      measured: number,
+      floor: number,
+    ) => {
+      if (measured < floor) {
+        failures.push(
+          `${seed}: ${role} on ${against} = ${measured.toFixed(2)}:1, under ${floor}:1`,
+        );
+      }
+    };
+    for (const seed of MEASURED_SEEDS) {
+      const { palette } = deriveChapterPalette(seed);
+      for (const [name, surface] of Object.entries(NEW_SURFACES)) {
+        hold(
+          seed,
+          "--accent-text",
+          name,
+          ratio(palette["--accent-text"], surface),
+          4.5,
+        );
+        for (const fill of ["--accent-primary", "--accent-hover"] as const) {
+          hold(seed, fill, name, ratio(palette[fill], surface), 3);
+        }
+      }
+      hold(
+        seed,
+        "--accent-text",
+        "--accent-subtle-bg",
+        ratio(palette["--accent-text"], palette["--accent-subtle-bg"]),
+        4.5,
+      );
+      for (const fill of ["--accent-primary", "--accent-hover"] as const) {
+        hold(
+          seed,
+          "--accent-on-primary",
+          fill,
+          ratio(palette["--accent-on-primary"], palette[fill]),
+          4.5,
+        );
+      }
+    }
+    expect(failures).toEqual([]);
+  }, 60_000);
+
+  it("has its least headroom where the surfaces differ from the legacy ladder", () => {
+    // `held` is lighter than `--popover`, so the hover shade is the role with
+    // the least room: 3.04:1 at worst, for a muted green. Pinned so a surface
+    // or engine change that eats the margin is seen before it becomes a
+    // failure above.
+    const { palette } = deriveChapterPalette("#4D806E");
+    const onHeld = ratio(palette["--accent-hover"], NEW_SURFACES.held);
+    expect(onHeld).toBeGreaterThanOrEqual(3);
+    expect(onHeld).toBeLessThan(3.1);
+    expect(
+      ratio(NEW_SURFACES.held, LEGACY_FILL_SURFACES["--background"]),
+    ).toBeGreaterThan(
+      ratio(
+        LEGACY_FILL_SURFACES["--popover"],
+        LEGACY_FILL_SURFACES["--background"],
+      ),
+    );
   });
 });

@@ -40,6 +40,7 @@ import {
 } from '../decorators/current-user.decorator';
 import {
   CreateInviteDto,
+  InvitedListDto,
   BatchCreateInvitesDto,
   BulkEmailInviteDto,
   RedeemInviteDto,
@@ -288,6 +289,23 @@ export class InviteController {
         userId,
       ),
     };
+  }
+
+  @Get('invited')
+  @UseGuards(ChapterGuard, PermissionsGuard)
+  @TenantKinds('chapter', 'council')
+  @RequirePermissions(SystemPermissions.MEMBERS_INVITE)
+  @ApiOperation({
+    summary: 'Who was invited and has not joined, and who joined lately',
+    description:
+      'Directory’s Invited list (`spec/behavior/members.md` § Invited list): the invites still joinable, chapter links among them, and who joined or whose invite ran out in the last 14 days, each with who sent it. Only invites granting a role the caller could invite someone into now, as `GET /v1/invites` lists them (#4546).',
+  })
+  @ApiOkResponse({ type: InvitedListDto })
+  async invited(
+    @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') userId: string,
+  ): Promise<InvitedListDto> {
+    return this.inviteService.findInvited(chapterId, userId);
   }
 
   @Get()

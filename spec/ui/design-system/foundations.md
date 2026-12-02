@@ -1,3 +1,5 @@
+> **LEGACY since 2026-12-01, deleted with the Signet theme: by the cutover's sweep ([#6461](https://github.com/frapplive/Frapp/issues/6461)), or after it if the marketing site still reads that theme then ([`../cutover.md` § The sweep PR](../cutover.md#the-sweep-pr)).** This page is the token spec of Signet, the legacy design system. It binds legacy code only: the web, phone and desktop app members use until the flip (epic [#6440](https://github.com/frapplive/Frapp/issues/6440)), and the marketing site, which still draws from these tokens. Nothing in the new tree is built from it. The new UI's tokens are [`tokens.md`](tokens.md). This page stays until the sweep because `packages/theme/src/signet.spec.ts` holds the shipping legacy theme to its tables, and legacy code cites its sections by name.
+
 # Design Foundations
 
 > The Signet token foundation — fixed neutral and semantic colors, typography, radius, spacing, and elevation — transcribed from the written token spec (panel 4h) of the committed design reference, with the one recorded supersession (radius) called out below.
@@ -6,7 +8,7 @@
 
 ## 1. Sources & Scope
 
-- **Visual truth:** `reference/signet-design-system.dc.html` (retired board, deleted 2026-12-01 by #6441). Panel 4h is the written token spec this file transcribes; panels 4a–4g render the same tokens. `reference/canvas-screens.dc.html` (retired board, deleted 2026-12-01 by #6441) is the screen-level reference. Where the Canvas header and panel 4h disagree, **the Canvas header wins** — the only such case is radius (§8).
+- **Visual truth, until 2026-12-01:** `reference/signet-design-system.dc.html` (retired board, deleted 2026-12-01 by #6441) was the visual truth for these legacy tokens; how to read it and the other retired boards as they were is in [`../README.md` § The cutover](../README.md#the-cutover). Panel 4h is the written token spec this file transcribes; panels 4a–4g render the same tokens. `reference/canvas-screens.dc.html` (retired board, deleted 2026-12-01 by #6441) is the screen-level reference. Where the Canvas header and panel 4h disagree, **the Canvas header wins** — the only such case is radius (§8).
 - **Scope:** these tokens govern **Signet surfaces** — the mobile app and the web dashboard (`apps/web` ships them via `packages/theme/src/signet.css` since the #920 shell cutover), plus the landing site. The landing's token cutover has **merged** ([#2366](https://github.com/pdcarlson/Frapp/issues/2366), a slice of [#2364](https://github.com/pdcarlson/Frapp/issues/2364)): `apps/landing` imports `packages/theme/src/signet.css` and the legacy bone/bronze/ink tokens are off every shipping surface. The composition followed in slice 2 ([#2367](https://github.com/pdcarlson/Frapp/issues/2367)) and the polish in slice 3 ([#2368](https://github.com/pdcarlson/Frapp/issues/2368)), so that epic's build slices are all merged and what is left of it is owner decisions rather than work. The two systems MUST NOT mix on one surface, and there is no longer a surface on the other one.
 - **Naming:** "Signet" is this design system's internal name; the product is Frapp. The binding rule is [`brand-identity.md` § 1](../brand-identity.md#1-identity).
 - Brand identity (house gold, the mark, direction) is owned by [`brand-identity.md`](../brand-identity.md). Per-chapter accent generation is owned by [`accent-engine.md`](accent-engine.md). Component-level application of these tokens is owned by [`components.md`](components.md).
@@ -71,7 +73,7 @@ One module decides the step, `apps/mobile/lib/surfaces.ts`: `pageSurfaces` for w
 
 It previously ran `#0E0D0B` / `#171512` / `#1E1B17` / `#26221C`. Two things moved with it, and both are deliberate:
 
-- `--surface-1` is now `#1A1A1A`, stated at the time as the **mark's own field** ([`../brand-identity.md`](../brand-identity.md) §2), so locked emblem B would sit flush on the raised surface instead of on a warmer neighbour. **That rationale did not survive measurement at the time:** the committed mark's field measured `#151515` and its gold `#DDA220`, so `#1A1A1A` was close to but not the mark's field, and the emblem did not sit flush. [#2153](https://github.com/pdcarlson/Frapp/issues/2153) closed the gap by re-exporting the mark at the spec'd pair rather than by moving this rung, so the rationale now holds and the value never changed — see [`../web-dashboard/tokens.md`](../web-dashboard/tokens.md) L-08 for the measurements and the history.
+- `--surface-1` is now `#1A1A1A`, stated at the time as the **mark's own field** ([`../brand-identity.md`](../brand-identity.md) §2), so locked emblem B would sit flush on the raised surface instead of on a warmer neighbour. **That rationale did not survive measurement at the time:** the committed mark's field measured `#151515` and its gold `#DDA220`, so `#1A1A1A` was close to but not the mark's field, and the emblem did not sit flush. [#2153](https://github.com/pdcarlson/Frapp/issues/2153) closed the gap by re-exporting the mark at the spec'd pair rather than by moving this rung, so the rationale now holds and the value never changed — see [#2153](https://github.com/pdcarlson/Frapp/issues/2153) for the measurements and the history.
 - Every step is lighter than before, which lowers contrast for light text by 0.142 to 0.681 points. **Three pairs crossed** below the 4.5:1 gate in [`README.md`](README.md) §6 as a result, and are handled in §5: `--destructive` on `--popover` (4.717 → 4.482), `--info` on `--card` (4.577 → 4.429), and `--mention` on `--surface-1` (4.656 → 4.447).
 - **Three more pairs are sub-AA but were already sub-AA before this ladder**, and are not this change's doing: `--info` on `--popover` (4.220 → 4.010), `--mention` on `--card` (4.383 → 4.238) and `--mention` on `--popover` (4.040 → 3.839). They are named here so the next ladder change is not reasoned from an inflated cost, and so nobody tries to "restore" contrast by darkening the ladder to fix failures that predate it.
 
@@ -229,7 +231,7 @@ On mobile's You tab, a row that opens a place leads with a tile in that place's 
 - It is the same every day for every member, so it carries no news. It only makes a list of up to ten places findable without reading, as iOS Settings and Telegram's settings list are.
 - **A place keeps its hue wherever a tile draws it.** The You tab reads the hue of a place the Notifications rows already tile from their map, so a dues notice and the Dues row are both sand, and an event notice and Host check-in both sky (a service notice and the Service hours row were both teal until that row left You, #5950). The palette has ten hues and the app has more places than that, so a hue can stand for another place on another screen (green is a task in Notifications and Create a chapter on You), but never for two places on one screen; Settings is slate (Chapter settings shared it until it left You for Chat home's chapter menu, 2026-11-19).
 - A row that shows a state stays neutral: Chat home's Up next. On Activity and the Calendar (since #5311 above) the hue names the row's kind and nothing else: the lead tile on both apps, and on web's Events the bar and wash an event already drew in sky. A state never changes the hue. Required is the same hue, louder (a fuller wash and an edge); overdue stays red text, and what asks something of the member keeps the accent. Neither red nor the accent is ever a kind's hue.
-- The hues are the role palette's ([`components.md`](components.md), `ROLE_COLOR_PALETTE` in `@repo/validation`). The glyph on its tile is the pair `packages/hooks/src/member-avatar-color.spec.ts` holds at AA for every hue in the palette. That palette leaves out gold and red on purpose, so no tile can be taken for the accent, a mention or an error. Never the chapter accent.
+- The hues are the role palette's ([`components.md`](components.md), `ROLE_COLOR_PALETTE` in `@repo/validation`). The glyph on its tile is the pair `packages/theme/src/member-avatar-tint.spec.ts` holds at AA for every hue in the palette. That palette leaves out gold and red on purpose, so no tile can be taken for the accent, a mention or an error. Never the chapter accent.
 - A row that can't be opened now (Host check-in with nothing to host) goes grey with its label.
 
 | Place | Hue | | Place | Hue |
@@ -357,7 +359,7 @@ properties above) with a **literal** ratio — `1.15`, `1.2`, `1.3`, `1.3`, `1.3
 utilities landed rather than derived from anything here. So a screen written against this section and
 a screen written against `text-title` can disagree, with nothing to arbitrate. Either promote the
 five into this table as real tokens, or record here that the non-body roles take a ratio owned at the
-utility layer. Tracked as L-09 in [`../web-dashboard/tokens.md`](../web-dashboard/tokens.md).
+utility layer. Tracked as [#2154](https://github.com/pdcarlson/Frapp/issues/2154).
 
 ---
 
@@ -517,7 +519,7 @@ what it would have to be legible against.
 
 **The framework board takes no position on this.** Option `3a`'s token sheet does not mention
 selection, so this is an extension beyond what the board draws rather than a transcription of it;
-[`../web-dashboard/tokens.md`](../web-dashboard/tokens.md) records that as the lane note.
+The web token record held that as the lane note (deleted 2026-12-01 by #6448; [`../README.md` § The cutover](../README.md#the-cutover) says how to read it as it was).
 `::-moz-selection` is deliberately not duplicated: Firefox has supported unprefixed `::selection`
 since 62, and an invalid prefixed selector in the same rule list would drop the rule in every engine.
 

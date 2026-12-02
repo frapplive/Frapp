@@ -209,8 +209,44 @@ export interface IAiSuggestionRepository {
    */
   deleteChangesForUser(userId: string): Promise<number>;
 
+  /**
+   * Deletes one suggestion's change log row: its decision was taken back
+   * (Undo after it was sent to the agenda), so the decision it records no
+   * longer stands and the next one is kept in its place.
+   */
+  deleteChange(chapterId: string, suggestionId: string): Promise<void>;
+
   /** Deletes every change log row past its `expires_at`. Returns how many. */
   deleteExpiredChanges(now: string): Promise<number>;
+
+  /**
+   * One chapter's change log rows of one source type decided since `since`,
+   * newest first, at most `limit`: what a later suggestion in that chapter
+   * learns from (2026-12-01, `spec/behavior/ai.md` § Stored AI text).
+   */
+  listRecentChanges(query: {
+    chapterId: string;
+    sourceType: string;
+    since: string;
+    limit: number;
+  }): Promise<AiSuggestionChange[]>;
+
+  /**
+   * These suggestions' change log rows as codes (never the sealed words):
+   * the decision, the field verdicts and the dismiss reason. How a minutes
+   * draft learns which earlier action items officers made tasks, reworded,
+   * gave to someone else or dismissed (2026-12-01). A suggestion whose row
+   * is gone (a No on the AI sheet, past 90 days) has none.
+   */
+  listChangeCodes(
+    chapterId: string,
+    suggestionIds: readonly string[],
+  ): Promise<
+    Pick<
+      AiSuggestionChange,
+      'suggestion_id' | 'decision' | 'fields' | 'reason'
+    >[]
+  >;
 
   /**
    * Takes a person's words out of every suggestion that quotes them, in every

@@ -151,6 +151,7 @@ describe('TaskService', () => {
   beforeEach(async () => {
     mockTaskRepo = {
       findById: jest.fn(),
+      recordReminder: jest.fn().mockResolvedValue(false),
       findByIds: jest.fn().mockResolvedValue([]),
       findByChapter: jest.fn(),
       findSince: jest.fn(),
@@ -3669,6 +3670,101 @@ describe('TaskService', () => {
       ]);
       expect(mockTaskRepo.findGroups).toHaveBeenCalledTimes(1);
       expect(mockTaskRepo.findGroupCopyStates).toHaveBeenCalledTimes(1);
+    });
+
+    it("groupsWithCopies: each group's progress and every copy's state, confirmed ones too, from one read", async () => {
+      mockTaskRepo.findGroups.mockResolvedValue([
+        {
+          id: 'group-1',
+          chapter_id: 'ch-1',
+          created_by: 'admin-1',
+          audience: 'everyone',
+          target_id: null,
+          target_name: null,
+          created_at: '2026-11-01T00:00:00.000Z',
+        },
+      ]);
+      mockTaskRepo.findGroupCopyStates.mockResolvedValue([
+        {
+          id: 'copy-1',
+          group_id: 'group-1',
+          assignee_id: 'user-1',
+          status: TaskStatus.COMPLETED,
+          points_awarded: true,
+          due_date: '2026-11-20',
+          due_at: null,
+        },
+        {
+          id: 'copy-2',
+          group_id: 'group-1',
+          assignee_id: 'user-2',
+          status: TaskStatus.TODO,
+          points_awarded: false,
+          due_date: '2026-11-20',
+          due_at: null,
+        },
+      ]);
+      // Asked with one unconfirmed copy; the confirmed one still comes back.
+      const { summaries, copies } = await service.groupsWithCopies(
+        'ch-1',
+        [asView({ ...baseTask, id: 'copy-2', group_id: 'group-1' })],
+        new Date('2026-11-25T00:00:00.000Z'),
+      );
+
+      expect(summaries.get('group-1')).toMatchObject({ total: 2, done: 1 });
+      expect(
+        copies
+          .get('group-1')
+          ?.map((copy) => [copy.id, copy.status, copy.stored_status]),
+      ).toEqual([
+        ['copy-1', TaskStatus.COMPLETED, TaskStatus.COMPLETED],
+        // Past its due on the day asked about, so it displays overdue.
+        ['copy-2', TaskStatus.OVERDUE, TaskStatus.TODO],
+      ]);
+      expect(mockTaskRepo.findGroups).toHaveBeenCalledWith('ch-1', ['group-1']);
+      expect(mockTaskRepo.findGroupCopyStates).toHaveBeenCalledTimes(1);
+    });
+
+    it('groupsWithCopies: reads nothing for one-person tasks', async () => {
+      const result = await service.groupsWithCopies('ch-1', [asView(baseTask)]);
+      expect(result.summaries.size).toBe(0);
+      expect(result.copies.size).toBe(0);
+      expect(mockTaskRepo.findGroups).not.toHaveBeenCalled();
+    });
+
+    it('proofPhotoCounts: counts proof photos by task, never reference photos', async () => {
+      const photo = (task_id: string, kind: 'proof' | 'reference') => ({
+        id: `${task_id}-${kind}-${Math.random()}`,
+        task_id,
+        chapter_id: 'ch-1',
+        kind,
+        storage_path: 'chapters/ch-1/tasks/u/p/a.jpg',
+        position: 0,
+        created_by: 'user-1',
+        created_at: '2026-11-20T00:00:00.000Z',
+      });
+      mockTaskRepo.findPhotos.mockResolvedValue([
+        photo('task-a', 'proof'),
+        photo('task-a', 'proof'),
+        photo('task-a', 'reference'),
+        photo('task-b', 'reference'),
+      ]);
+
+      const counts = await service.proofPhotoCounts('ch-1', [
+        'task-a',
+        'task-b',
+      ]);
+
+      expect([...counts]).toEqual([['task-a', 2]]);
+      expect(mockTaskRepo.findPhotos).toHaveBeenCalledWith('ch-1', [
+        'task-a',
+        'task-b',
+      ]);
+    });
+
+    it('proofPhotoCounts: reads nothing for no tasks', async () => {
+      expect((await service.proofPhotoCounts('ch-1', [])).size).toBe(0);
+      expect(mockTaskRepo.findPhotos).not.toHaveBeenCalled();
     });
 
     it('refuses a calendar-invalid cursor with a 400, not a database 500', async () => {

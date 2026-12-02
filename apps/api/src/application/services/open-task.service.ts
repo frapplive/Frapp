@@ -111,14 +111,19 @@ export class OpenTaskService {
 
   /**
    * The open postings the reader may claim, oldest due first; a `tasks:manage`
-   * holder reads every open posting, claimable or not.
+   * holder reads every open posting, claimable or not. `createdBy` keeps one
+   * member's postings, before who may claim each is worked out.
    */
   async list(
     chapterId: string,
     userId: string,
     isManager: boolean,
+    options: { createdBy?: string } = {},
   ): Promise<OpenTaskView[]> {
-    const postings = await this.openTaskRepo.findOpen(chapterId);
+    const open = await this.openTaskRepo.findOpen(chapterId);
+    const postings = options.createdBy
+      ? open.filter((posting) => posting.created_by === options.createdBy)
+      : open;
     if (postings.length === 0) return [];
     const reader = await this.audiences.reader(chapterId);
     const views = await Promise.all(

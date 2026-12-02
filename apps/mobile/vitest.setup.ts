@@ -73,6 +73,16 @@ vi.mock("expo-image-picker", () => ({
     .fn()
     .mockResolvedValue({ granted: false, canAskAgain: true }),
   launchImageLibraryAsync: vi.fn().mockResolvedValue({ canceled: true }),
+  // The camera (#6464), denied and cancelled the same way.
+  getCameraPermissionsAsync: vi
+    .fn()
+    .mockResolvedValue({ granted: false, canAskAgain: true }),
+  requestCameraPermissionsAsync: vi
+    .fn()
+    .mockResolvedValue({ granted: false, canAskAgain: true }),
+  launchCameraAsync: vi.fn().mockResolvedValue({ canceled: true }),
+  // Android's stranded pick: none unless a spec sets one.
+  getPendingResultAsync: vi.fn().mockResolvedValue(null),
 }));
 
 // s21's Files pick (#3401). `expo` itself pulls in Metro's runtime, which
@@ -577,6 +587,24 @@ vi.mock("@expo-google-fonts/figtree", () => ({
   Figtree_700Bold_Italic: "Figtree_700Bold_Italic",
 }));
 
+// The new tree imports one face per file, so only the faces it uses reach
+// its bundle (`frapp/theme.ts`); each file `require`s a TTF Node can't load.
+vi.mock("@expo-google-fonts/figtree/300Light", () => ({
+  Figtree_300Light: "Figtree_300Light",
+}));
+vi.mock("@expo-google-fonts/figtree/400Regular", () => ({
+  Figtree_400Regular: "Figtree_400Regular",
+}));
+vi.mock("@expo-google-fonts/figtree/500Medium", () => ({
+  Figtree_500Medium: "Figtree_500Medium",
+}));
+vi.mock("@expo-google-fonts/figtree/600SemiBold", () => ({
+  Figtree_600SemiBold: "Figtree_600SemiBold",
+}));
+vi.mock("@expo-google-fonts/figtree/700Bold", () => ({
+  Figtree_700Bold: "Figtree_700Bold",
+}));
+
 vi.mock("expo-splash-screen", () => ({
   preventAutoHideAsync: vi.fn().mockResolvedValue(true),
   hideAsync: vi.fn().mockResolvedValue(true),
@@ -714,9 +742,10 @@ vi.mock("react-native-svg", () => ({
   Stop: "Stop",
 }));
 
-// The Holiday season's flair (#6149) reads the chapter's season switch; off in
-// every spec unless one turns it on (`holiday-flair.spec.tsx` does).
+// The Holiday season's flair (#6149) and Hanukkah's menorah (#6521) read the
+// chapter's season switch; off in every spec unless one turns it on.
 vi.mock("@/components/chat/holiday-flair", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/components/chat/holiday-flair")>()),
   useHolidayFlairOn: vi.fn(() => false),
+  useHanukkahCandlesOn: vi.fn((): number | null => null),
 }));

@@ -209,6 +209,8 @@ export class SupabaseChatMessageRepository implements IChatMessageRepository {
       .select(CHAT_MESSAGE_COLUMNS)
       .eq('channel_id', channelId)
       .eq('is_pinned', true)
+      // A deleted message leaves the conversation, its pin with it.
+      .eq('is_deleted', false)
       .order('pinned_at', { ascending: false });
     if (error) throw new SupabaseQueryError(error);
     return data || [];
@@ -246,7 +248,9 @@ export class SupabaseChatMessageRepository implements IChatMessageRepository {
       .from('chat_messages')
       .select('*', { count: 'exact', head: true })
       .eq('channel_id', channelId)
-      .eq('is_pinned', true);
+      .eq('is_pinned', true)
+      // A deleted pin is not listed, so it holds no place toward the cap.
+      .eq('is_deleted', false);
     if (error) throw new SupabaseQueryError(error);
     return count ?? 0;
   }
@@ -451,6 +455,22 @@ export class SupabaseChatMessageRepository implements IChatMessageRepository {
       .update(data)
       .eq('id', id)
       .eq('is_deleted', false)
+      .select(CHAT_MESSAGE_COLUMNS)
+      .maybeSingle();
+    if (error) throw new SupabaseQueryError(error);
+    return updated;
+  }
+
+  async updateIfLiveAndUnscheduled(
+    id: string,
+    data: TablesUpdate<'chat_messages'>,
+  ): Promise<ChatMessage | null> {
+    const { data: updated, error } = await this.supabase
+      .from('chat_messages')
+      .update(data)
+      .eq('id', id)
+      .eq('is_deleted', false)
+      .is('payload->event_id', null)
       .select(CHAT_MESSAGE_COLUMNS)
       .maybeSingle();
     if (error) throw new SupabaseQueryError(error);

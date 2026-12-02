@@ -1,7 +1,10 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, it, expect, vi } from "vitest";
-import { useHolidayFlairOn } from "@/components/chat/holiday-flair";
+import {
+  useHanukkahCandlesOn,
+  useHolidayFlairOn,
+} from "@/components/chat/holiday-flair";
 import { CHAT_DENSITY_STORAGE_KEY } from "@repo/chat-core/density";
 import {
   FrappClientProvider,
@@ -3080,6 +3083,21 @@ describe("MessageItem in the Holiday season", () => {
     renderItem(message());
     expect(screen.queryByTestId("holiday-santa-hat")).toBeNull();
     expect(screen.queryByTestId("holiday-holly")).toBeNull();
+  });
+
+  it("puts a menorah lit to the night in the holly's place during Hanukkah, and keeps the hat (#6521)", () => {
+    vi.mocked(useHolidayFlairOn).mockReturnValue(true);
+    vi.mocked(useHanukkahCandlesOn).mockReturnValue(3);
+    try {
+      renderItem(message());
+      expect(screen.getByTestId("holiday-santa-hat")).toBeInTheDocument();
+      const menorah = screen.getByTestId("holiday-menorah-3");
+      // Foot, stem, bar, shamash and its flame, eight candles, three flames.
+      expect(menorah.querySelectorAll("path")).toHaveLength(5 + 8 + 3);
+      expect(screen.queryByTestId("holiday-holly")).toBeNull();
+    } finally {
+      vi.mocked(useHanukkahCandlesOn).mockReturnValue(null);
+    }
   });
 });
 

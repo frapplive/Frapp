@@ -12,7 +12,7 @@ import { FOCUS_RING } from "@/components/ui/focus";
 import { IconButton } from "@/components/ui/icon-button";
 import { desktopAppName, desktopOpenLink } from "@/lib/desktop/bridge";
 import {
-  DESKTOP_APP_SETTING,
+  desktopAppSettingFor,
   desktopDownloadUrl,
   dismissGetTheDesktopApp,
   useDesktopPlatformInBrowser,
@@ -21,9 +21,11 @@ import {
 
 export const GET_THE_DESKTOP_APP_LABEL = "Get the desktop app";
 
-const COMPUTER: Record<DesktopPlatform, { name: string; iconSits: string }> = {
-  windows: { name: "Windows", iconSits: "taskbar" },
-  mac: { name: "Mac", iconSits: "Dock" },
+// Linux (#6550) promises no unread mark: only some Linux desktops draw one.
+const COMPUTER: Record<DesktopPlatform, { name: string; adds: string }> = {
+  windows: { name: "Windows", adds: "See unread messages on your taskbar" },
+  mac: { name: "Mac", adds: "See unread messages on your Dock" },
+  linux: { name: "Linux", adds: "Keep chat in its own window" },
 };
 
 const noSubscribe = () => () => {};
@@ -32,7 +34,7 @@ const noSubscribe = () => () => {};
  * The Get the desktop app bar (#6423; Paul, 2026-11-30: "do something
  * similar in the web UI to discord and tell people to download the app"): one
  * slim line under the top bar, on every dashboard page, in a browser on a
- * Windows or Mac computer, until this browser closes it.
+ * Windows, Mac or Linux computer, until this browser closes it.
  *
  * The way Discord's web app points at its desktop app: a line that says what
  * the app adds, a Download button and a close. It leads with the unread
@@ -82,7 +84,8 @@ function Bar({ platform }: { platform: DesktopPlatform }) {
   // Held until the account answers, so Download never flips to Open in view.
   // A failed read falls back to Download.
   if (settings.isPending) return null;
-  const hasApp = settings.data?.[DESKTOP_APP_SETTING[platform]] === true;
+  const setting = desktopAppSettingFor(platform);
+  const hasApp = setting !== null && settings.data?.[setting] === true;
   const released = Boolean(data?.[platform]);
   if (!hasApp && !released) return null;
   const computer = COMPUTER[platform];
@@ -94,7 +97,7 @@ function Bar({ platform }: { platform: DesktopPlatform }) {
       className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-accent-border bg-accent-subtle px-4 py-1.5"
     >
       <p className="min-w-0 flex-1 text-sm text-foreground">
-        See unread messages on your {computer.iconSits} and get notifications{" "}
+        {computer.adds} and get notifications{" "}
         {hasApp ? "in" : "with"} the {appName} desktop app.
       </p>
       {hasApp ? (

@@ -12,6 +12,7 @@ import {
   acceptAttribute,
   MAX_UPLOAD_LABEL,
   type ChatBackgroundKey,
+  type ChatBackgroundPaintKey,
 } from "@repo/validation";
 import { cn } from "@/lib/utils";
 import { paintStyle } from "./chat-background";
@@ -48,7 +49,7 @@ export function ChatBackgroundPicker({
    * What "Chapter default" would draw, so its swatch shows it. A photo
    * default previews as plain with the label saying so.
    */
-  inheritPreview?: ChatBackgroundKey;
+  inheritPreview?: ChatBackgroundPaintKey;
   /** The chapter's mark, for the Letters swatch. */
   letters: string;
   saving: boolean;

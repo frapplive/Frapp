@@ -1,8 +1,38 @@
-> **TARGET STATE — partly shipped.** This document specifies the Signet design system the product is being built toward; the mobile app and the web dashboard shell implement it today, and the remaining web screen families land per the #920 slices. Sequencing is tracked in GitHub Issues — do not file spec-vs-implementation drift issues against it.
+# Frapp's design system
 
-# Signet design system
+Two design systems share this folder until the UI cutover's sweep ([#6461](https://github.com/frapplive/Frapp/issues/6461), epic [#6440](https://github.com/frapplive/Frapp/issues/6440)): the new Frapp's, which every new screen is built from, and Signet, the legacy one that the app members use today still draws from.
+Know which you are reading before you build from a page.
 
-> The rules shared by every Signet surface: direction, guardrails, component ownership, state completeness, entitlement gating, accessibility, motion, and the quality gate. Token values live in the sibling docs below; the committed HTML references are the visual truth.
+## Start here: the new UI
+
+The look is drawn, not written: the picked boards in [`../reference/`](../reference/MANIFEST.md) rank first ([`../README.md` § Precedence](../README.md#precedence)).
+The code holds every value.
+These pages hold what neither can: what a thing is for, and the rules for using it.
+
+| Page | Holds | The values or the code |
+| --- | --- | --- |
+| [`tokens.md`](tokens.md) | What each group of tokens is for, the rules, and where the boards were rounded | `packages/theme/src/tokens.ts` |
+| [`frapp-ui.md`](frapp-ui.md) | The components: what each is for, and its rules | `apps/web/frapp/ui/`, `apps/mobile/frapp/ui/` |
+| [`accent-engine.md`](accent-engine.md) | How a chapter's one colour becomes the roles the UI paints with | `packages/chapter-theme/` |
+| [`iconography.md`](iconography.md) | Icons: the recipe, sizes, and which glyph means what | The glyph sources it names |
+| [`writing.md`](writing.md) | Voice, and the approved strings | The shared packages it names |
+| [`principles.md`](../../../.claude/skills/ui-development/principles.md) and [`rulebook.md`](../../../.claude/skills/ui-development/rulebook.md) | What good UI means for Frapp, the P1 to P8 checks, and every ruling Paul has given | The `ui-development` skill |
+
+`accent-engine.md`, `iconography.md` and `writing.md` serve both design systems until the sweep, so each still describes legacy readers, glyph sets and screens beside the new ones, and says which is which.
+A string or a glyph the new screens change is fixed in the PR that builds that screen.
+
+### The design system page
+
+Paul's design system page is a private Claude artifact generated from this repo, so it is never a third hand-kept copy: the tokens from `packages/theme/src/tokens.ts`, the principles, the rulings in the reference manifest, [`tokens.md`](tokens.md), [`frapp-ui.md`](frapp-ui.md) and captures of the galleries.
+`npm run design-system:page` writes its files (`scripts/design-system-page.mjs`; `--captures <dir>` adds a `<Component>.png` per component and any `gallery-*.png`), and a chat with the Artifact tool publishes them to the page, whose link is on [#6448](https://github.com/frapplive/Frapp/issues/6448).
+The page says the date and the commit it was generated from.
+Never edit the page itself: change the repo and run it again.
+
+## Legacy: the Signet design system
+
+> **LEGACY since 2026-12-01.** Everything from here down specifies Signet, the legacy design system. In the app (web, phone, desktop) it binds legacy code only, which the cutover freezes to bug fixes and then deletes; nothing new in the app is designed from it, and [`foundations.md`](foundations.md) and [`components.md`](components.md) are its token and component pages. The marketing site is outside the cutover: it still ships on these tokens and keeps its own boards ([`../landing/README.md`](../landing/README.md)). **What the sweep does with this page:** §4 (state completeness), §5 (entitlement gating) and §6 (accessibility) are standards, not look, and are rewritten to name the new components and kept. §1 to §3, §7 and §8 describe Signet and go with it; what the marketing site still reads (§7's motion budget and signature catalog, which `apps/landing/app/page.spec.ts` opens) moves to the landing's own spec first. Until 2026-12-01 this banner called Signet the target state the product was being built toward.
+
+> The rules shared by every Signet surface: direction, guardrails, component ownership, state completeness, entitlement gating, accessibility, motion, and the quality gate. Token values live in the sibling docs below; the committed HTML references were the visual truth until #6441 deleted them on 2026-12-01.
 
 **Scope.** The *process* standards — component ownership (§3), state completeness (§4), entitlement gating (§5), accessibility (§6), motion discipline (§7), the quality gate (§8), and the behavioral bans in §2 — bind **every** UI surface, including [`../landing/README.md`](../landing/README.md). The *visual* specification — §1, the visual bans in §2, and the token docs below — binds **every** surface: mobile, the web dashboard ([`../web-dashboard/README.md`](../web-dashboard/README.md)) and, since the token cutover merged ([#2366](https://github.com/pdcarlson/Frapp/issues/2366)), the landing. The carve-out that used to sit here is gone, and [`foundations.md`](foundations.md) §1 owns the wording of where [#2364](https://github.com/pdcarlson/Frapp/issues/2364) has got to — restating it here is what let this sentence go stale once already.
 
@@ -21,18 +51,18 @@ Principles:
 5. **Chat is home.** The mobile app opens into chat; the global "Ask" entry is the signature AI affordance.
 6. **Every surface ships its states.** Skeleton, empty, and error are designed variants, not afterthoughts (§4).
 
-Visual truth and precedence (references beat docs, Canvas beats the system panels) are defined in [`../README.md`](../README.md).
+Precedence is defined in [`../README.md` § Precedence](../README.md#precedence): the picked boards in `../reference/` rank first, and this folder binds legacy code only. Until 2026-12-01 the rule was that the two boards in this folder's `reference/` beat these docs, and Canvas beat the system panels; both boards are deleted, and [`../README.md` § The cutover](../README.md#the-cutover) says how to read them as they were.
 
 ### The family
 
-One row per doc in this folder and its `reference/` subfolder. No CI check asserts this table is
+One row per legacy doc in this folder, and the three that serve both design systems ([§ Start here](#start-here-the-new-ui) has the new UI's pages). No CI check asserts this table is
 complete, so add the row in the same change that adds the file.
 
 | Doc | Owns |
 | --- | --- |
 | [`principles.md`](../../../.claude/skills/ui-development/principles.md) | Moved 2026-12-01 to the `ui-development` skill: Frapp's UI principles and the P1 to P8 yes/no checks every screen passes ([`principles.md`](principles.md) is a pointer) |
-| [`foundations.md`](foundations.md) | Neutral ladder, semantic colors, type scale, radius map, spacing grid |
-| [`components.md`](components.md) | Buttons, inputs, cards, badges, sheets, tabs, and their variants |
+| [`foundations.md`](foundations.md) | Legacy UI: neutral ladder, semantic colors, type scale, radius map, spacing grid |
+| [`components.md`](components.md) | Legacy UI: buttons, inputs, cards, badges, sheets, tabs, and their variants |
 | [`iconography.md`](iconography.md) | Duotone icon recipe, sizing, usage |
 | [`writing.md`](writing.md) | UX writing: microcopy, errors, empty states, tone |
 | [`accent-engine.md`](accent-engine.md) | Chapter accent pipeline: seed → Radix scale → roles, caching |

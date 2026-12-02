@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { dayDelta, monthGrid, startOfMonth } from "./calendar-days";
+import {
+  addIsoDays,
+  addIsoMonths,
+  clampIsoDay,
+  dayDelta,
+  monthGrid,
+  startOfMonth,
+} from "./calendar-days";
 
 /** Local wall-clock construction — the suite pins `TZ=America/Los_Angeles`. */
 function at(year: number, month: number, day: number, hour: number): Date {
@@ -87,5 +94,36 @@ describe("monthGrid", () => {
 
   it("starts a month at its first day", () => {
     expect(startOfMonth(at(2026, 2, 28, 23))).toEqual(new Date(2026, 1, 1));
+  });
+});
+
+describe("ISO-day arithmetic for a date picker's keys", () => {
+  it("moves by calendar days across a month, a year and a clock change", () => {
+    expect(addIsoDays("2026-12-31", 1)).toBe("2027-01-01");
+    expect(addIsoDays("2026-03-01", -1)).toBe("2026-02-28");
+    // The US clocks go forward on March 8, 2026: no day is lost or repeated.
+    expect(addIsoDays("2026-03-07", 1)).toBe("2026-03-08");
+    expect(addIsoDays("2026-03-08", 1)).toBe("2026-03-09");
+    expect(addIsoDays("2026-11-01", 1)).toBe("2026-11-02");
+    expect(addIsoDays("2026-12-12", 0)).toBe("2026-12-12");
+  });
+
+  it("moves by months, landing on the month's last day where it has no such day", () => {
+    expect(addIsoMonths("2026-01-31", 1)).toBe("2026-02-28");
+    expect(addIsoMonths("2026-12-12", 1)).toBe("2027-01-12");
+    expect(addIsoMonths("2028-02-29", -12)).toBe("2027-02-28");
+    expect(addIsoMonths("2026-03-31", -1)).toBe("2026-02-28");
+  });
+
+  it("hands an unreadable day back unchanged", () => {
+    expect(addIsoDays("soon", 1)).toBe("soon");
+    expect(addIsoMonths("", 1)).toBe("");
+  });
+
+  it("holds a day inside its limits, either of which may be absent", () => {
+    expect(clampIsoDay("2026-11-30", "2026-12-01")).toBe("2026-12-01");
+    expect(clampIsoDay("2027-01-02", undefined, "2026-12-31")).toBe("2026-12-31");
+    expect(clampIsoDay("2026-12-12", "2026-12-01", "2026-12-31")).toBe("2026-12-12");
+    expect(clampIsoDay("2026-12-12")).toBe("2026-12-12");
   });
 });

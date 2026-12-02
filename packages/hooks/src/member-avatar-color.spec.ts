@@ -1,21 +1,14 @@
-import { contrastRatio, parseHex } from "@repo/color";
-import { hsvToHex } from "@repo/color";
-import { pickRoleColor, ROLE_COLOR_PALETTE } from "@repo/validation";
 import { describe, expect, it } from "vitest";
 
 import {
   MEMBER_HASH_HUES,
   fnv1a32,
   memberAvatarHue,
-  memberAvatarTint,
+  memberAvatarPaintByHue,
+  memberAvatarPaintBySlot,
   memberHashHue,
+  memberHashIndex,
 } from "./member-avatar-color";
-
-const AA_TEXT = 4.5;
-
-function ratio(a: string, b: string): number {
-  return contrastRatio(parseHex(a)!, parseHex(b)!);
-}
 
 describe("fnv1a32", () => {
   it("matches the published 32-bit FNV-1a test vectors", () => {
@@ -96,52 +89,71 @@ describe("memberAvatarHue", () => {
   });
 });
 
-describe("memberAvatarTint contrast", () => {
-  // Every role color can reach an avatar (officers), so all ten are checked,
-  // Sand (6.01) and Slate (5.44) included, not only the eight hashed hues.
-  it.each(ROLE_COLOR_PALETTE.map((s) => [s.label, s.hex] as const))(
-    "%s initials read at AA on their 14%% tint",
-    (_label, hex) => {
-      const tint = memberAvatarTint(hex);
-      expect(tint.text).toBe(hex);
-      expect(ratio(tint.text, tint.fill)).toBeGreaterThanOrEqual(AA_TEXT);
-    },
-  );
-
-  // A custom role color (#5784, #5966) reaches an avatar the same way; the
-  // picker's square is sampled across saturation and brightness, its darkest
-  // and greyest edges included, one hue every 2 degrees.
-  it("keeps every custom role color's initials at AA on their tint", () => {
-    const picks: [number, string][] = [];
-    for (let hue = 0; hue < 360; hue += 2) {
-      for (const s of [0, 0.5, 1]) {
-        for (const v of [0, 0.3, 1]) {
-          picks.push([hue, pickRoleColor(hsvToHex({ h: hue, s, v }))!.hex]);
-        }
-      }
-    }
-    for (const [hue, hex] of picks) {
-      const tint = memberAvatarTint(hex);
-      expect(
-        ratio(tint.text, tint.fill),
-        `${hue}° ${hex}`,
-      ).toBeGreaterThanOrEqual(AA_TEXT);
+describe("memberHashIndex", () => {
+  it("is the member's slot in a set of any size, whatever the id's case", () => {
+    const id = "3f2c9a10-5b7e-4c1d-9a44-0e6f2b8d7c15";
+    for (const count of [6, 8, 12]) {
+      const slot = memberHashIndex(id, count);
+      expect(slot).toBe(fnv1a32(id) % count);
+      expect(memberHashIndex(id.toUpperCase(), count)).toBe(slot);
+      expect(slot).toBeGreaterThanOrEqual(0);
+      expect(slot).toBeLessThan(count);
     }
   });
 
-  it("reproduces the #3860 measurements, re-seated for the #3826 ladder", () => {
-    // #3860 measured 18% over the old `--popover`: Orange `#443426` at 5.34:1,
-    // Violet 4.79:1. 14% over the `--card` paints nearly the same fill
-    // (`#43362B` on the 2026-11-12 card; `#3D2E2A` on the darker 2026-11-19
-    // violet card, which only raises the initials' contrast).
-    expect(memberAvatarTint("#F2994A").fill).toBe("#3D2E2A");
-    expect(ratio("#F2994A", memberAvatarTint("#F2994A").fill)).toBeCloseTo(
-      5.81,
-      1,
+  it("is the slot the hashed hue has always used", () => {
+    // `memberHashHue` is the legacy contract (#3860): the same member, the
+    // same one of eight hues. The index must not move it.
+    const id = "9d1b7c52-0a3e-4f66-8b21-6c5e4d3f2a10";
+    expect(memberHashHue(id)).toBe(
+      MEMBER_HASH_HUES[memberHashIndex(id, MEMBER_HASH_HUES.length)],
     );
-    expect(ratio("#B392F0", memberAvatarTint("#B392F0").fill)).toBeCloseTo(
-      5.19,
-      1,
+  });
+});
+
+describe("memberAvatarPaintByHue", () => {
+  it("hands a tree's tint the hue the member's name wears", () => {
+    const paint = memberAvatarPaintByHue((hue) => ({
+      fill: `over-${hue}`,
+      text: hue,
+    }));
+    const id = "3f2c9a10-5b7e-4c1d-9a44-0e6f2b8d7c15";
+    expect(paint(id, "#6FD08C")).toEqual({
+      fill: "over-#6FD08C",
+      text: "#6FD08C",
+    });
+    // No role color, or one off the palette: the stable hashed hue.
+    const hashed = memberHashHue(id);
+    expect(paint(id, null)).toEqual({ fill: `over-${hashed}`, text: hashed });
+    expect(paint(id, "#FFD700")).toEqual({
+      fill: `over-${hashed}`,
+      text: hashed,
+    });
+  });
+});
+
+describe("memberAvatarPaintBySlot", () => {
+  const tints = [
+    { fill: "fill-0", text: "text-0" },
+    { fill: "fill-1", text: "text-1" },
+    { fill: "fill-2", text: "text-2" },
+  ] as const;
+
+  it("gives a member their stable slot in the tree's own tints, whatever their role", () => {
+    const paint = memberAvatarPaintBySlot(tints);
+    const id = "3f2c9a10-5b7e-4c1d-9a44-0e6f2b8d7c15";
+    const slot = tints[memberHashIndex(id, tints.length)];
+    expect(paint(id, null)).toBe(slot);
+    // A role color paints a name, never a face, in a tree that tints by slot.
+    expect(paint(id, "#6FD08C")).toBe(slot);
+    expect(paint(id.toUpperCase(), undefined)).toBe(slot);
+  });
+
+  it("reaches every tint across a chapter's worth of members", () => {
+    const paint = memberAvatarPaintBySlot(tints);
+    const seen = new Set(
+      Array.from({ length: 60 }, (_, i) => paint(`member-${i}`, null).fill),
     );
+    expect(seen.size).toBe(tints.length);
   });
 });

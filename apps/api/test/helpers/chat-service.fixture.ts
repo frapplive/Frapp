@@ -149,6 +149,7 @@ export async function createChatServiceFixture() {
     insertIdempotent: jest.fn(),
     compareAndSetFlag: jest.fn(),
     updateIfLive: jest.fn(),
+    updateIfLiveAndUnscheduled: jest.fn(),
     update: jest.fn(),
   };
 
@@ -233,7 +234,7 @@ export async function createChatServiceFixture() {
     deleteKindLevel: jest.fn(),
     findChapterPreferencesForUser: jest.fn().mockResolvedValue([]),
     upsertChapterLevel: jest.fn(),
-    deleteChapterLevel: jest.fn(),
+    deleteChannelLevel: jest.fn(),
   };
 
   const mockGroupRepo = createChapterGroupRepoMock();

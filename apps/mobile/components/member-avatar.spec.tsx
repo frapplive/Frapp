@@ -4,7 +4,7 @@ import { act } from "react";
 import { create, type ReactTestRenderer } from "react-test-renderer";
 import { describe, expect, it } from "vitest";
 import { StyleSheet } from "react-native";
-import { memberAvatarTint } from "@repo/hooks";
+import { memberAvatarTint } from "@repo/theme/member-avatar-tint";
 import { MemberAvatar, photoCacheKey } from "./member-avatar";
 
 /**

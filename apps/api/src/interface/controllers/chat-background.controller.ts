@@ -142,7 +142,7 @@ export class ChatBackgroundController {
   @RequirePermissions(...CHAPTER_PROFILE_PERMISSIONS)
   @ApiOperation({
     summary:
-      'Turn the Holiday season (a Plain default shows Holiday, Dec 1 to 26) on or off for the chapter',
+      "Turn the Holiday season (a Plain default shows Holiday, Dec 1 to 26 and on Hanukkah's dates) on or off for the chapter",
   })
   @ApiOkResponse({ type: ChapterChatBackgroundResponseDto })
   async setHolidaySeason(

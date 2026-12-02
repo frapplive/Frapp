@@ -135,6 +135,11 @@ export interface AiSuggestionChange {
   via: 'card' | 'form' | null;
   fields: Record<string, unknown>;
   words_sealed: string | null;
+  /**
+   * Why it was dismissed, as a code (`AiSuggestionDismissReason`, or
+   * `to_agenda`), when the member said. Null otherwise (2026-12-01).
+   */
+  reason: string | null;
   decided_at: string;
   expires_at: string;
 }

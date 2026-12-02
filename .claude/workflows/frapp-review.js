@@ -19,6 +19,8 @@ export const meta = {
 //         { mode: 'full' | 'delta', base, head, branchBase, root, changedLines, dirty }
 //       or, for an explicit target, { mode: 'full', base, head }
 //       plus acceptance: the issue's acceptance criteria, when there is an issue
+//       plus model (optional): a model for every finder and verifier, such as 'opus'. Absent, each
+//         agent runs on the session's model, as before.
 
 const A = args || {}
 const SHA = /^[0-9a-f]{7,40}$/
@@ -63,6 +65,8 @@ const PINNED = 'The SHAs are pinned: use them as given and never re-resolve `ori
 // Every agent() call sets effort. Without it an agent inherits the session's effort, which can be
 // xhigh (.claude/skills/multi-agent/SKILL.md § Effort).
 const EFFORT = { finder: 'high', verifier: 'medium', escalation: 'high' }
+// args.model pins the model of every agent() call; without it nothing is passed and agents inherit.
+const MODEL = typeof A.model === 'string' && A.model ? A.model : null
 
 const candidatesSchema = (cap) => ({
   type: 'object',
@@ -133,7 +137,7 @@ function finderPrompt(b) {
 // denied tool pool). Either way the check didn't run, and the caller must be able to see that.
 async function safeAgent(prompt, opts) {
   try {
-    return await agent(prompt, opts)
+    return await agent(prompt, MODEL ? { ...opts, model: MODEL } : opts)
   } catch (err) {
     log(`${opts.label} threw: ${err && err.message ? err.message : err}`)
     return null

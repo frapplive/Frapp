@@ -12,6 +12,7 @@ import { describe, expect, it } from "vitest";
  */
 const DEFERRED = [
   "./poll-form",
+  "./find-time-form",
   "./event-quick-form",
   "@/components/tasks/task-form",
   "@/components/service/log-hours-form",

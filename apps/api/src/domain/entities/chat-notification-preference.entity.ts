@@ -19,6 +19,9 @@ export type ChatNotificationScope = 'channel' | 'kind' | 'chapter';
 /** The one definition lives beside `builtInChannelDefault` in `@repo/validation`. */
 export type { ChatNotificationLevel } from '@repo/validation';
 
+/** What the `level` column can hold: a push level, or `default` on a chapter row. */
+export type ChatStoredLevel = ChatNotificationLevel | 'default';
+
 export interface ChatNotificationPreference {
   id: string;
   user_id: string;
@@ -28,6 +31,10 @@ export interface ChatNotificationPreference {
   scope_id: string | null;
   /** Set when `scope` is `'kind'`; null otherwise. */
   scope_kind: string | null;
-  level: ChatNotificationLevel;
+  /**
+   * `default` ("Each channel's default") is stored only on a `chapter` row
+   * (2026-12-02); a channel or kind row is always a {@link ChatNotificationLevel}.
+   */
+  level: ChatStoredLevel;
   updated_at: string;
 }

@@ -1,0 +1,543 @@
+/**
+ * The new Frapp's design tokens (UI cutover Stage 1, #6444; epic #6440).
+ *
+ * The one source for every colour, size, radius, type role, shadow and motion
+ * value the new tree draws with, on web, the phone and the desktop frame.
+ * `frapp.css` beside this file is generated from it (`frapp-css.ts`) and
+ * pinned to it by `tokens.spec.ts`, so a value is written once, here:
+ *
+ * - web reads `@repo/theme/frapp.css` (a Tailwind 4 `@theme` block, imported
+ *   by `apps/web/frapp/frapp.css`), and so will the desktop frame (#6447);
+ * - the phone reads this module through `apps/mobile/frapp/theme.ts`, which
+ *   only adds what React Native needs (a font family per weight, tracking in
+ *   points).
+ *
+ * The values come from the picked reference boards' shared stylesheets
+ * (`spec/ui/reference/app/app.css`, `onboarding/onb.css`). Those are a
+ * drawing, not a system, so odd values are rounded onto the scales below;
+ * `spec/ui/design-system/tokens.md` records where. A board that needs a
+ * value no token names gets a new token here, named for its job, never a raw
+ * value in a component (lint rejects those in the new tree).
+ *
+ * Names say what a token is for, never what it looks like. This module has
+ * no imports on purpose: the new tree may import it, and it must never pull
+ * the legacy theme in behind the fence (`spec/ui/cutover.md` § The fence).
+ *
+ * Dark only until after the beta (Paul, 2026-11-30).
+ */
+
+/* -------------------------------------------------------------------------- */
+/* Colour                                                                      */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Every fixed colour. Strings both CSS and React Native accept as written.
+ *
+ * Surfaces step up by luminance: `ground` is the window, `pane` what is read,
+ * `raised` a group or card on a pane, `held` what is selected or held down,
+ * `float` a layer above the page (a menu, a popover). Text and lines are white
+ * at an alpha, so they sit correctly on every surface.
+ */
+export const color = {
+  /** The window behind everything. */
+  ground: "#0b0a0d",
+  /** A solid floating pane: anything that is read. */
+  pane: "#141317",
+  /** A group, a card, a dialog or a sheet: one step above a pane. */
+  raised: "#1c1b21",
+  /** Selected or held: the chosen segment, the picked day. */
+  held: "#2b2a31",
+  /** A layer floating over the page: a menu, a popover, a hover bar. */
+  float: "#211f27",
+  /** The dim under a dialog or a sheet. */
+  scrim: "rgba(5, 5, 6, 0.6)",
+
+  /** The edge of a pane or group, and the rule between rows. */
+  line: "rgba(255, 255, 255, 0.09)",
+  /** The edge of a floating layer, a field or a picture. */
+  lineStrong: "rgba(255, 255, 255, 0.16)",
+  /** The outline of a quiet button or a chip. */
+  controlEdge: "rgba(255, 255, 255, 0.26)",
+  /** The ring of an empty check or radio. */
+  controlMark: "rgba(255, 255, 255, 0.46)",
+
+  /** The fill of a text field, a search field or the composer. */
+  fillField: "rgba(255, 255, 255, 0.04)",
+  /** A row or a control under the pointer. */
+  fillHover: "rgba(255, 255, 255, 0.05)",
+  /** A pressed or open control, and a neutral tile behind a symbol. */
+  fillActive: "rgba(255, 255, 255, 0.1)",
+
+  text: "#f5f5f5",
+  /** Meta lines, section titles, quiet labels. */
+  textMuted: "rgba(255, 255, 255, 0.66)",
+  /** Placeholders, counts, timestamps. */
+  textFaint: "rgba(255, 255, 255, 0.52)",
+  /** Something that cannot be used: a day outside the month, a disabled label. */
+  textOff: "rgba(255, 255, 255, 0.34)",
+
+  /** Status, as a symbol's colour: done, waiting, a problem. */
+  ok: "#7fdc97",
+  warn: "#f2c063",
+  bad: "#ff9c9c",
+  okWash: "rgba(75, 194, 98, 0.14)",
+  okEdge: "rgba(75, 194, 98, 0.42)",
+  warnWash: "rgba(242, 192, 99, 0.1)",
+  warnEdge: "rgba(242, 192, 99, 0.34)",
+  badWash: "rgba(255, 156, 156, 0.1)",
+  badEdge: "rgba(255, 156, 156, 0.34)",
+
+  /** The one main action on a screen, and the unread count. */
+  mainButton: "#f5f5f5",
+  onMainButton: "#0b0a0d",
+  /** The main button under the pointer, and held down. */
+  mainButtonHover: "#e6e6e9",
+  mainButtonPressed: "#d3d3d8",
+  /**
+   * A filled button that can't be pressed yet. The boards draw it as the
+   * button at 38%; it is a solid here so the button's focus ring stays
+   * whole, and a step lighter than that 38% so its words still clear 4.5:1,
+   * because a button whose work is in flight is still read.
+   */
+  mainButtonOff: "#7c7b80",
+  /** A danger button under the pointer and held down, and the words on it. */
+  badHover: "#ff8a8a",
+  badPressed: "#f47c7c",
+  onBad: "#0b0a0d",
+
+  /** Frapp's own gold, only where Frapp speaks as itself (principle 25). */
+  houseGold: "#e7c86b",
+  houseGoldWash: "rgba(231, 200, 107, 0.14)",
+
+  /** The keyboard focus ring. */
+  focus: "rgba(255, 255, 255, 0.7)",
+} as const;
+
+export type ColorToken = keyof typeof color;
+
+/**
+ * The chapter's colour, by role. These are the defaults: Frapp's house gold
+ * run through the accent engine (`@repo/chapter-theme`, pinned by
+ * `tokens.spec.ts`), which is what a chapter with no colour of its own gets.
+ * A chapter's own palette replaces them at runtime, by the same role names
+ * (`chapterAccentVars` on web; the phone's provider follows in #6446).
+ *
+ * The chapter's colour marks only what is selected, on, or a link, plus the
+ * chapter's mark (Paul, 2026-11-27 and 11-28).
+ */
+export const accent = {
+  /** A solid fill: the chapter's mark, today's date, a switch that is on. */
+  primary: "#ddb844",
+  /** `primary` under the pointer. */
+  hover: "#d2ad37",
+  /** A focus ring in the chapter's colour. */
+  ring: "#796938",
+  /** The tint behind something selected. */
+  subtleBg: "#342b11",
+  /** The edge of something selected. */
+  border: "#5f522c",
+  /** Selected, on, and links, as text or a symbol. */
+  text: "#e7c86b",
+  /** Text and symbols on `primary`. */
+  onPrimary: "#292109",
+} as const;
+
+export type AccentRole = keyof typeof accent;
+
+/**
+ * The colour an event takes from its type: a fixed set of eight a chapter
+ * picks from (Paul, 2026-11-28). Each clears 4.5:1 as text on `pane` and
+ * `raised` (`tokens.spec.ts`). The keys are stored with an event type, so
+ * they are part of the API's contract once B0 (#6449) lands: add, never
+ * rename.
+ */
+export const eventTypeColor = {
+  amber: "#f2c063",
+  coral: "#ff8a7a",
+  sky: "#6cb8ff",
+  pink: "#f58fc0",
+  sand: "#d9b99b",
+  lime: "#c6e36b",
+  teal: "#4fd1c5",
+  green: "#7fdc97",
+} as const;
+
+export type EventTypeColor = keyof typeof eventTypeColor;
+
+/**
+ * The tints behind a person's initials when they have no photo: a fill and
+ * the colour of the letters on it. Picked by a stable hash of the person, so
+ * the same person is the same colour everywhere.
+ */
+export const faceTint = [
+  { fill: "#3a2a22", text: "#f2994a" },
+  { fill: "#3a2330", text: "#f47fa4" },
+  { fill: "#1e3526", text: "#7fdc97" },
+  { fill: "#1c3340", text: "#5cc8f0" },
+  { fill: "#2f2a44", text: "#b9a6ff" },
+  { fill: "#3a3320", text: "#e9c46a" },
+] as const;
+
+/* -------------------------------------------------------------------------- */
+/* Glass and the wash                                                          */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Glass, for chrome only: the sidebar, bars, headers and the tab bar. Anything
+ * that is read sits on a solid pane (Paul, 2026-11-28). Only the Glass
+ * primitive draws with these.
+ *
+ * The same recipe the phone has measured since 2026-11-05: a dark fill thin
+ * enough to show colour through, a blur under it, a 1px light edge and a
+ * sheen fading down from the top. Where nothing can blur (Reduce
+ * Transparency, Android until #3545 measures it) the fill is near solid, so
+ * a label never sits on raw content.
+ */
+export const glass = {
+  fill: "rgba(21, 20, 25, 0.56)",
+  fillSolid: "rgba(21, 20, 25, 0.92)",
+  edge: "rgba(255, 255, 255, 0.1)",
+  /** Backdrop blur radius, in px. */
+  blur: 26,
+  /** White at the top of the sheen, fading to nothing by `sheenStop`. */
+  sheen: "rgba(255, 255, 255, 0.07)",
+  sheenStop: 0.46,
+  /** Blur under a dialog's or a sheet's scrim, in px. */
+  scrimBlur: 6,
+} as const;
+
+/**
+ * Frapp's colour wash: the field of colour at the top of the window, behind
+ * the glass chrome. A base gradient with three soft blobs over it, fading out
+ * downwards. Only the Wash primitive draws it.
+ */
+export const wash = {
+  /** The base gradient's stops, left to right at `angle` degrees. */
+  base: ["#3a2f52", "#5a3b3b", "#2d4a55"],
+  /** Where the middle stop sits, 0 to 1. */
+  baseMiddle: 0.58,
+  angle: 120,
+  /** The blobs, left, middle, right. */
+  blobs: [
+    { color: "#4b3b86", opacity: 0.9 },
+    { color: "#8f4e3d", opacity: 0.5 },
+    { color: "#23636e", opacity: 0.7 },
+  ],
+  /** How far each blob is blurred, in px. */
+  blobBlur: 64,
+  /** How tall the wash is before it has faded out, in a window and on a phone. */
+  height: 520,
+  heightPhone: 420,
+} as const;
+
+/* -------------------------------------------------------------------------- */
+/* Space and size                                                              */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * The spacing scale, for padding, margins and gaps. A closed set: a step that
+ * is not here does not exist (`fr:p-3` is 12; `fr:p-9` is not a class, and
+ * `space[9]` is a type error). Keyed like Tailwind's scale, four px to the
+ * step, so the name and the number read the same on both apps.
+ */
+export const space = {
+  0: 0,
+  0.5: 2,
+  1: 4,
+  1.5: 6,
+  2: 8,
+  2.5: 10,
+  3: 12,
+  3.5: 14,
+  4: 16,
+  4.5: 18,
+  5: 20,
+  6: 24,
+  7: 28,
+  8: 32,
+  10: 40,
+  12: 48,
+  14: 56,
+  16: 64,
+} as const;
+
+export type SpaceStep = keyof typeof space;
+
+/**
+ * Sizes that have a job: the window's layout, and the heights and widths the
+ * components share. In px on web, points on the phone.
+ */
+export const size = {
+  /** The space between the window's edge and anything in it. */
+  windowInset: 12,
+  /** The space between two panes. */
+  paneGap: 12,
+  /** A pane's own inset: its header and its content start here. */
+  panePad: 28,
+  /** A pane's header, and the compact one over a file or a thread. */
+  paneHeader: 68,
+  paneHeaderCompact: 56,
+  /** The web sidebar. */
+  sidebar: 268,
+  /** The narrowest a pane beside chat gets. */
+  paneNarrow: 576,
+
+  /** The phone's screen inset for groups and bars, and for titles and text. */
+  screenInset: 14,
+  screenPad: 22,
+  /** The phone's floating tab bar and action bar. */
+  floatingBar: 62,
+
+  /** A sidebar row, a channel row, and a channel row when the list is long. */
+  navRow: 40,
+  navRowCompact: 36,
+  navRowDense: 32,
+  /** A list row (a title and one meta line), its compact form, and the phone's. */
+  row: 52,
+  rowCompact: 44,
+  rowLarge: 60,
+  /** A row in a menu. */
+  menuRow: 36,
+
+  /** A button or an icon button, its small form, and a field or search. */
+  control: 36,
+  controlSmall: 32,
+  controlLarge: 44,
+  /** The composer. */
+  composer: 48,
+  /** A chip. */
+  chip: 26,
+  /** The smallest thing a finger is asked to hit. */
+  touch: 44,
+
+  /** A symbol, small (in a chip, a menu's caret) and large (a tab). */
+  icon: 20,
+  iconSmall: 16,
+  iconLarge: 24,
+
+  /** A face (a person's or a thing's picture), from a stack to a message. */
+  faceSmall: 24,
+  face: 28,
+  faceMedium: 36,
+  faceLarge: 40,
+  /** The chapter's mark in the sidebar. */
+  mark: 30,
+
+  /** A menu, a popover, and a hover word at its widest. */
+  menu: 236,
+  popover: 340,
+  hoverWord: 280,
+  /** A dialog that asks a short question, and one that holds a small form. */
+  dialog: 420,
+  dialogWide: 580,
+  /** A toast. */
+  toast: 360,
+  /** A text area before it grows. */
+  fieldArea: 96,
+  /** The tallest a picker's list grows before it scrolls: eight rows. */
+  pickerList: 288,
+  /** The button around a status symbol. */
+  statusButton: 28,
+} as const;
+
+export type SizeToken = keyof typeof size;
+
+/**
+ * Corner radii. Panes are 20, groups 14, controls 12; `full` is a pill or a
+ * circle. States are squared and controls are round: a chip is 8, a button
+ * is a pill.
+ */
+export const radius = {
+  pane: 20,
+  group: 14,
+  control: 12,
+  /** A tile behind a symbol, a thumbnail, the chapter's mark. */
+  tile: 10,
+  chip: 8,
+  /** An event in a month cell, a small swatch. */
+  mark: 6,
+  /** A thin bar: a meter, a scroll thumb, an event's colour stripe. */
+  bar: 3,
+  /** The top of a phone sheet. */
+  sheet: 30,
+  full: 9999,
+} as const;
+
+export type RadiusToken = keyof typeof radius;
+
+/* -------------------------------------------------------------------------- */
+/* Type                                                                        */
+/* -------------------------------------------------------------------------- */
+
+/** The weights Figtree is used at. Display titles are light. */
+export const fontWeight = {
+  light: 300,
+  regular: 400,
+  medium: 500,
+  semibold: 600,
+  bold: 700,
+} as const;
+
+export type FontWeightToken = keyof typeof fontWeight;
+
+/** The family, for CSS. The phone names one face per weight instead. */
+export const fontFamily = "Figtree";
+
+/**
+ * A type role: a size, its line height, the weight it is set in by default,
+ * and its tracking in em. A component names a role, and changes only the
+ * weight where the same line has two states (an unread row is bold).
+ */
+export type TypeRole = {
+  size: number;
+  lineHeight: number;
+  weight: FontWeightToken;
+  /** Letter spacing in em; 0 when the role sets none. */
+  tracking: number;
+};
+
+export const type = {
+  /** A phone screen's title, and the title of an event's or a task's page. */
+  displayLarge: { size: 32, lineHeight: 40, weight: "light", tracking: -0.025 },
+  /** A pane's title on web. */
+  display: { size: 28, lineHeight: 36, weight: "light", tracking: -0.02 },
+  /** A dialog's title. */
+  displaySmall: { size: 24, lineHeight: 30, weight: "light", tracking: -0.015 },
+  /** The lead row of a page: what is on now, what is next. */
+  heading: { size: 22, lineHeight: 28, weight: "semibold", tracking: -0.01 },
+  /** A file's or a card's name, a figure. */
+  title: { size: 17, lineHeight: 24, weight: "semibold", tracking: 0 },
+  /** A row's title on the phone. */
+  bodyLarge: { size: 16, lineHeight: 22, weight: "regular", tracking: 0 },
+  /** What is read: a message, a description, a row's title on web. */
+  body: { size: 15, lineHeight: 22, weight: "regular", tracking: 0 },
+  /** A button, a section's title, a menu row, a value. */
+  label: { size: 14, lineHeight: 20, weight: "regular", tracking: 0 },
+  /** A row's meta line. */
+  meta: { size: 13, lineHeight: 19, weight: "regular", tracking: 0 },
+  /** A count, a timestamp, a group's label. */
+  small: { size: 12, lineHeight: 17, weight: "regular", tracking: 0 },
+  /** A tab's label. */
+  caption: { size: 11, lineHeight: 14, weight: "semibold", tracking: 0 },
+} as const satisfies Record<string, TypeRole>;
+
+export type TypeRoleName = keyof typeof type;
+
+/* -------------------------------------------------------------------------- */
+/* Elevation, layers, opacity                                                  */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Shadows. A pane has none: it floats by the gap around it, its line and its
+ * luminance. Only a layer above the page casts one, as the boards draw it: a
+ * soft, dark, downward shadow, never a glow.
+ */
+export type Shadow = {
+  /** Downward offset and blur radius, then the shadow's colour. */
+  y: number;
+  blur: number;
+  color: string;
+};
+
+export const shadow = {
+  /** A small bar over content: the actions over a hovered message. */
+  bar: { y: 8, blur: 24, color: "rgba(0, 0, 0, 0.45)" },
+  /** A menu or a popover. */
+  float: { y: 18, blur: 50, color: "rgba(0, 0, 0, 0.55)" },
+  /** A dialog. */
+  dialog: { y: 30, blur: 90, color: "rgba(0, 0, 0, 0.6)" },
+} as const satisfies Record<string, Shadow>;
+
+export type ShadowToken = keyof typeof shadow;
+
+/** Stacking order, bottom to top. */
+export const layer = {
+  /** Behind everything in the window: the wash. */
+  wash: -1,
+  /** Something stuck to the top of a scrolling pane. */
+  sticky: 10,
+  /** Floating chrome: the sidebar, the tab bar, an action bar. */
+  chrome: 20,
+  /** A menu or a popover. */
+  float: 40,
+  /** The dim under a dialog or a sheet. */
+  scrim: 50,
+  dialog: 60,
+  toast: 70,
+} as const;
+
+export type LayerToken = keyof typeof layer;
+
+export const opacity = {
+  /** Where a layer that fades in starts from. */
+  hidden: 0,
+  /** A main action that cannot be pressed yet, and anything else disabled. */
+  disabled: 0.38,
+  /** Someone who is away: their face, dimmed. */
+  away: 0.55,
+} as const;
+
+export type OpacityToken = keyof typeof opacity;
+
+/* -------------------------------------------------------------------------- */
+/* Motion                                                                      */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * The four motion classes, and nothing outside them. Durations in ms; a
+ * curve is a cubic bezier's four numbers, which CSS and Reanimated both take.
+ *
+ * - `micro`: a press, a hover, a tick.
+ * - `standard`: something opening, closing or moving in place.
+ * - `context`: the screen changing under you: a pane, a sheet, a page.
+ * - `signature`: the few moments that are meant to be felt (joining, a bid).
+ *   Once per flow, and never on something done every day.
+ *
+ * Someone who asks their device for less motion gets a cut or a fade instead;
+ * that is the component's job, with these numbers.
+ */
+export type Curve = readonly [number, number, number, number];
+
+export const motion = {
+  micro: { duration: 120, curve: "out" },
+  standard: { duration: 220, curve: "out" },
+  context: { duration: 360, curve: "settle" },
+  signature: { duration: 900, curve: "settle" },
+} as const;
+
+export type MotionClass = keyof typeof motion;
+
+export const curve = {
+  /** Quick out of the gate, easing in to rest. */
+  out: [0.2, 0.8, 0.2, 1],
+  /** A longer, softer landing. */
+  settle: [0.16, 1, 0.3, 1],
+} as const satisfies Record<string, Curve>;
+
+export type CurveToken = keyof typeof curve;
+
+/* -------------------------------------------------------------------------- */
+/* Everything, as one value                                                    */
+/* -------------------------------------------------------------------------- */
+
+export const tokens = {
+  color,
+  accent,
+  eventTypeColor,
+  faceTint,
+  glass,
+  wash,
+  space,
+  size,
+  radius,
+  fontFamily,
+  fontWeight,
+  type,
+  shadow,
+  layer,
+  opacity,
+  motion,
+  curve,
+} as const;
+
+export type Tokens = typeof tokens;

@@ -4,7 +4,7 @@ import { act } from "react";
 import { create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, describe, expect, it } from "vitest";
 import { View } from "react-native";
-import { memberAvatarTint } from "@repo/hooks";
+import { memberAvatarTint } from "@repo/theme/member-avatar-tint";
 import { signetDarkTokens } from "@repo/theme/signet";
 import { flatStyle } from "@/test/flat-style";
 import { FrappThemeProvider } from "@/lib/theme";

@@ -41,6 +41,8 @@ import {
   type MaskedRefreshState,
   type ThreadRow,
 } from "@repo/chat-core/blocks";
+import { loadedReachesCursor } from "@repo/chat-core/deleted";
+import { useSyncDeletedForms } from "./form-fill-dialog";
 import type { ChatMessage, ReplayRequest } from "@repo/chat-core/types";
 import type { ClosableCardKind } from "@repo/chat-core/chat-client";
 import {
@@ -779,6 +781,9 @@ export const MessageTimeline = forwardRef<
   // block list, or gone from the loaded window. Reset during render, so no
   // frame draws an image the thread no longer shows.
   const imageViewer = useImageViewer();
+  // A deleted form card draws no row to close its open page, so the loaded
+  // messages tell the host instead.
+  useSyncDeletedForms(messages);
   const viewedMessageId = imageViewer.target?.messageId;
   if (
     viewedMessageId &&
@@ -959,7 +964,10 @@ export const MessageTimeline = forwardRef<
     channelKey: channelId ?? null,
     mark: newMessages,
     rows: newMessagesRows,
-    hasOlder,
+    // Whether the loaded window reaches the read cursor is read off every
+    // loaded message: a deleted one is not drawn, so it isn't in the rows, but
+    // it still proves the window reaches back that far.
+    hasOlder: hasOlder && !loadedReachesCursor(messages, newMessages),
     isLoadingOlder,
     olderError,
     scrollToRow: scrollRowToTop,
@@ -1196,6 +1204,15 @@ export const MessageTimeline = forwardRef<
     olderError,
     onLoadOlder,
   ]);
+  // A loaded window whose every message was deleted draws no rows, so no list
+  // is there to reach its top and ask for older ones: ask here instead, page
+  // by page, until a message to draw arrives or the history runs out.
+  const onlyDeletedLoaded =
+    thread.rows.length === 0 && thread.heldCount === 0 && messages.length > 0;
+  useEffect(() => {
+    if (!onlyDeletedLoaded || !hasOlder || isLoadingOlder || olderError) return;
+    onLoadOlder?.();
+  }, [onlyDeletedLoaded, hasOlder, isLoadingOlder, olderError, onLoadOlder]);
   const handleAtTop = (next: boolean) => {
     setAtTop(next);
     if (next) setTopArrival((n) => n + 1);
@@ -1458,6 +1475,17 @@ export const MessageTimeline = forwardRef<
       return (
         <div className="h-full overflow-y-auto">
           {header}
+          {askTurnsAbove}
+        </div>
+      );
+    }
+    // Every loaded message was deleted, and older history remains: not the
+    // channel's start. The effect above is reading the next page; this says
+    // so, or offers Retry when that read failed.
+    if (hasOlder && messages.length > 0) {
+      return (
+        <div className="h-full overflow-y-auto">
+          <TimelineHeader context={headerContext} />
           {askTurnsAbove}
         </div>
       );

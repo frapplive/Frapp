@@ -9,6 +9,7 @@ import { MeetingModule } from '../meeting/meeting.module';
 import { ActivityMinutesService } from '../../application/services/activity-minutes.service';
 import { MemberNudgeModule } from '../member-nudge/member-nudge.module';
 import { ActivityService } from '../../application/services/activity.service';
+import { ActivityGivenService } from '../../application/services/activity-given.service';
 import { ActivityLinkService } from '../../application/services/activity-link.service';
 import { ActivityStandingService } from '../../application/services/activity-standing.service';
 import { ActivityRecapService } from '../../application/services/activity-recap.service';
@@ -36,6 +37,8 @@ import { SupabaseChatMessageActionRepository } from '../../infrastructure/supaba
 import { SupabaseAttendanceRepository } from '../../infrastructure/supabase/repositories/supabase-attendance.repository';
 import { SupabaseMemberRepository } from '../../infrastructure/supabase/repositories/supabase-member.repository';
 import { ATTENDANCE_REPOSITORY } from '#domain/repositories/attendance.repository.interface';
+import { EVENT_EXCUSE_REPOSITORY } from '#domain/repositories/event-excuse.repository.interface';
+import { SupabaseEventExcuseRepository } from '../../infrastructure/supabase/repositories/supabase-event-excuse.repository';
 import { MEMBER_REPOSITORY } from '#domain/repositories/member.repository.interface';
 import {
   CHAT_MESSAGE_ACTION_REPOSITORY,
@@ -89,6 +92,8 @@ import { TaskModule } from '../task/task.module';
   ],
   providers: [
     ActivityService,
+    // The Calendar's "Given by you" (#6449).
+    ActivityGivenService,
     // To do's minutes rows (#5949), read through `MeetingService` in one
     // round trip (#6061 step 2).
     ActivityMinutesService,
@@ -151,6 +156,12 @@ import { TaskModule } from '../task/task.module';
     // which events they may see.
     { provide: MEMBER_REPOSITORY, useClass: SupabaseMemberRepository },
     { provide: ATTENDANCE_REPOSITORY, useClass: SupabaseAttendanceRepository },
+    // Read-only here: a pending excuse keeps a required event from reading as
+    // a miss in the standing and its list. AttendanceModule owns the writes.
+    {
+      provide: EVENT_EXCUSE_REPOSITORY,
+      useClass: SupabaseEventExcuseRepository,
+    },
     // How each member ordered and hid their cards (#5520). This module is the
     // table's only reader and writer.
     ActivityLayoutService,

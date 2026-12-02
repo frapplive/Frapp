@@ -42,11 +42,13 @@ vi.mock("@repo/chat-core/chat-client", () => ({
   deleteMessage: dispatcher("delete"),
   closePoll: dispatcher("closePoll"),
   closeCard: dispatcher("closeCard"),
+  scheduleFindTime: dispatcher("scheduleFindTime"),
 }));
 vi.mock("./use-chat-channel", async () => {
   const { MemberFacingError } = await import("@repo/hooks/error-copy");
   return {
     closeCardFailure: (kind: string) => `Couldn't close ${kind}`,
+    SCHEDULE_FIND_TIME_FAILURE: "Couldn't link the event",
     // The channel hook's own wording helper, as it is.
     withFailureMessage: async (
       run: (onError: (input: ErrorInput) => void) => Promise<void>,

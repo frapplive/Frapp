@@ -73,11 +73,11 @@ export class SupabaseChatMessageActionRepository implements IChatMessageActionRe
     userId: string,
     actionType: string,
     payload: Record<string, unknown>,
+    keepCreatedAt = false,
   ): Promise<ChatMessageAction | null> {
-    const patch: TablesUpdate<'chat_message_actions'> = {
-      payload,
-      created_at: new Date().toISOString(),
-    };
+    const patch: TablesUpdate<'chat_message_actions'> = keepCreatedAt
+      ? { payload }
+      : { payload, created_at: new Date().toISOString() };
     const { data, error } = await this.supabase
       .from('chat_message_actions')
       .update(patch)

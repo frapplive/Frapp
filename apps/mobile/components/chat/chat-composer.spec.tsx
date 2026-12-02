@@ -21,10 +21,35 @@ const { cleanDictation } = vi.hoisted(() => ({
     current: (async () => null) as (text: string) => Promise<string | null>,
   },
 }));
-vi.mock("@repo/hooks", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@repo/hooks")>()),
-  useCleanDictation: () => (text: string) => cleanDictation.current(text),
-}));
+// The `+` task list's read (#6485), faked: the tasks below, filtered and
+// ordered by the shared rule.
+vi.mock("@repo/hooks", async (importOriginal) => {
+  const { taskMentionSuggestions } = await import("@repo/validation");
+  const tasks = [
+    {
+      id: "t-venue",
+      title: "Book the venue",
+      done: false,
+      due_date: null,
+      assignee_id: null,
+    },
+    {
+      id: "t-dues",
+      title: "Collect dues",
+      done: true,
+      due_date: null,
+      assignee_id: null,
+    },
+  ];
+  return {
+    ...(await importOriginal<typeof import("@repo/hooks")>()),
+    useCleanDictation: () => (text: string) => cleanDictation.current(text),
+    useTaskMentionOptions: (query: string | null) => ({
+      options: query === null ? [] : taskMentionSuggestions(tasks, query),
+      isLoading: false,
+    }),
+  };
+});
 
 // The phone's recogniser, faked; off unless the dictation suite turns it on.
 const speech = vi.hoisted(() => ({
@@ -62,6 +87,7 @@ import {
 } from "./chat-composer";
 import type { StagedPhoto } from "@/lib/chat/use-chat-channel";
 import { reactNativeStub } from "@/test/react-native-stub";
+import { drawnText } from "@/test/screen-text";
 
 /**
  * The composer's attachment half, pinned where review alone would not catch a
@@ -176,6 +202,55 @@ describe("ChatComposer + (#3865)", () => {
   it("locks while the composer can't send at all", () => {
     const { tree } = renderComposer({ onOpenPlus: vi.fn(), canSend: false });
     expect(byLabel(tree, PLUS).props.disabled).toBe(true);
+  });
+});
+
+describe("ChatComposer camera, in the field beside the mic (#6464)", () => {
+  const CAMERA = "Take a photo";
+
+  it("opens the camera from the empty field", () => {
+    const onCamera = vi.fn();
+    const { tree } = renderComposer({ onCamera });
+    const button = byLabel(tree, CAMERA);
+    expect(button.props.disabled).toBe(false);
+    act(() => button.props.onPress());
+    expect(onCamera).toHaveBeenCalledTimes(1);
+  });
+
+  it("stays out of the way once someone types, as WhatsApp's does", () => {
+    const { tree } = renderComposer({ onCamera: vi.fn(), value: "hi" });
+    expect(byLabel(tree, CAMERA)).toBeUndefined();
+  });
+
+  it("shows beside photos already in the tray, for another shot", () => {
+    const { tree } = renderComposer({
+      onCamera: vi.fn(),
+      photos: [photo()],
+    });
+    expect(byLabel(tree, CAMERA).props.disabled).toBe(false);
+  });
+
+  it("renders nothing without a handler, as while editing", () => {
+    const { tree } = renderComposer();
+    expect(byLabel(tree, CAMERA)).toBeUndefined();
+  });
+
+  it("greys, still visible, when it can't take a photo or while one is open", () => {
+    for (const overrides of [
+      { cameraDisabled: true },
+      { isPicking: true },
+    ] satisfies Partial<ChatComposerProps>[]) {
+      const { tree } = renderComposer({ onCamera: vi.fn(), ...overrides });
+      const button = byLabel(tree, CAMERA);
+      expect(button.props.disabled).toBe(true);
+      expect(button.props.accessibilityState).toEqual({ disabled: true });
+      act(() => tree.unmount());
+    }
+  });
+
+  it("is gone while the composer can't send at all", () => {
+    const { tree } = renderComposer({ onCamera: vi.fn(), canSend: false });
+    expect(byLabel(tree, CAMERA)).toBeUndefined();
   });
 });
 
@@ -1004,6 +1079,32 @@ describe("ChatComposer clears the box on send", () => {
     }
   });
 
+  it("takes the next message's first letter after a three-letter word", () => {
+    vi.useFakeTimers();
+    try {
+      const { props, type } = sendFrom("hey");
+      type("h");
+      expect(props.onChangeText).toHaveBeenLastCalledWith("h");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  // A member's report, 2026-12-02 (iOS staging): the corrected copy came
+  // back with Send lit. One path there: an empty change reached JS first and
+  // closed the window before the copy arrived.
+  it("keeps watching for the copy through an empty change", () => {
+    vi.useFakeTimers();
+    try {
+      const { props, type } = sendFrom("Meet at noon");
+      type("");
+      type("Meet at Noon");
+      expect(props.onChangeText).not.toHaveBeenCalledWith("Meet at Noon");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("clears the field again a frame later, and on through the next three seconds", () => {
     vi.useFakeTimers();
     try {
@@ -1402,5 +1503,89 @@ describe("ChatComposer dictation (#5772)", () => {
     expect(input(nearlyFull.tree).props.value.length).toBeLessThanOrEqual(
       10_000,
     );
+  });
+});
+
+describe("ChatComposer + task picker (#6485)", () => {
+  /** The draft, focused and typed, caret at the end. */
+  function typed(value: string, overrides: Partial<ChatComposerProps> = {}) {
+    const result = renderComposer({ value, taskMentions: true, ...overrides });
+    const input = result.tree.root.findByType("TextInput" as never);
+    act(() => {
+      input.props.onFocus?.();
+      input.props.onChangeText?.(value);
+      input.props.onSelectionChange?.({
+        nativeEvent: { selection: { start: value.length, end: value.length } },
+      });
+    });
+    return result;
+  }
+
+  const offered = (tree: ReactTestRenderer) =>
+    tree.root
+      .findAll(
+        (node) =>
+          typeof node.props?.accessibilityLabel === "string" &&
+          node.props.accessibilityLabel.startsWith("Mention task ") &&
+          typeof node.props.onPress === "function",
+      )
+      .map((node) => node.props.accessibilityLabel as string);
+
+  it("opens on `+`, open tasks first, a done one saying so", () => {
+    expect(offered(typed("+").tree)).toEqual([
+      "Mention task Book the venue",
+      "Mention task Collect dues. Done",
+    ]);
+    expect(offered(typed("remind +bo").tree)).toEqual([
+      "Mention task Book the venue",
+    ]);
+  });
+
+  it("stays shut on `+1`, math and `C++`", () => {
+    for (const text of ["+1", "2 + 2", "a+b", "C++", "+$5"]) {
+      expect(byLabel(typed(text).tree, "Tasks to mention")).toBeUndefined();
+      expect(offered(typed(text).tree)).toEqual([]);
+    }
+  });
+
+  it("stays shut where the chapter has Tasks off", () => {
+    expect(offered(typed("+", { taskMentions: false }).tree)).toEqual([]);
+  });
+
+  it("says so when no task matches", () => {
+    const { tree } = typed("+zzz");
+    expect(drawnText(tree.root)).toContain("No matching tasks");
+  });
+
+  it("writes `+` and the title for a pick, and hands the pick up", () => {
+    const onPickTask = vi.fn();
+    const { tree, props } = typed("see +bo", { onPickTask });
+    act(() => byLabel(tree, "Mention task Book the venue")!.props.onPress());
+    expect(props.onChangeText).toHaveBeenCalledWith("see +Book the venue ");
+    expect(onPickTask).toHaveBeenCalledWith({
+      task_id: "t-venue",
+      label: "+Book the venue",
+    });
+  });
+
+  it("stays shut while the member types on after a pick", () => {
+    const labels = { taskPickLabels: ["+Book the venue"] };
+    expect(offered(typed("see +Book the venue", labels).tree)).toEqual([]);
+    const typingOn = typed("see +Book the venue tomorrow", labels).tree;
+    expect(drawnText(typingOn.root)).not.toContain("No matching tasks");
+    // A fresh `+` after the pick is a new search.
+    expect(offered(typed("see +Book the venue and +co", labels).tree)).toEqual([
+      "Mention task Collect dues. Done",
+    ]);
+  });
+
+  it("leaves the + button's sheet alone", () => {
+    const onOpenPlus = vi.fn();
+    const { tree } = typed("", { onOpenPlus });
+    act(() =>
+      byLabel(tree, "Add a photo, poll, event and more")!.props.onPress(),
+    );
+    expect(onOpenPlus).toHaveBeenCalledTimes(1);
+    expect(offered(tree)).toEqual([]);
   });
 });

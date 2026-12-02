@@ -69,6 +69,7 @@ function row(overrides: Partial<TaskRowModel> = {}): TaskRowModel {
     openTaskId: null,
     series: null,
     fixedDeadline: false,
+    reminderCount: 0,
     extension: null,
     extensionRequestsBlocked: false,
     ...overrides,

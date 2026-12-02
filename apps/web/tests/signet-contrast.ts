@@ -3,9 +3,10 @@ import { join } from "node:path";
 
 import { applyAlpha, contrastRatio, mixHex, parseHex } from "@repo/color";
 import {
-  deriveSignetPalette,
+  deriveChapterPalette,
   HOUSE_SEED,
-  signetAccentSemanticVars,
+  legacyAccentSemanticVars,
+  withLegacyPaletteKeys,
 } from "@repo/chapter-theme";
 import { ACCENT_SUBTLE_HOVER_MIX, signetDarkTokens } from "@repo/theme/signet";
 
@@ -30,7 +31,7 @@ import { ACCENT_SUBTLE_HOVER_MIX, signetDarkTokens } from "@repo/theme/signet";
  * default.
  *
  * Frozen in code rather than read from `supabase/seed/chapter_directory.csv`.
- * `packages/chapter-theme/src/signet.spec.ts` owns the canonical copy and gives
+ * `packages/chapter-theme/src/engine.spec.ts` owns the canonical copy and gives
  * the reasoning: the seed file is real production data that gets edited (it was
  * repaired wholesale in #903), and a suite that read it would change what it
  * asserts whenever that data moved. #1225 is the case in point — it dropped the
@@ -227,8 +228,8 @@ export const AA_NON_TEXT = 3;
  * three steps stayed warm, so the ladder is no longer one hue family and a
  * pure-luminance model understates the difference. (That value was adopted as
  * "the mark's field", was not it while the raster measured `#151515`, and is
- * it again since #2153 re-exported the mark. See
- * `spec/ui/web-dashboard/tokens.md` L-08. The hue argument here holds either
+ * it again since #2153 re-exported the mark, whose issue has the record.
+ * The hue argument here holds either
  * way: achromatic beside warm is the point, not which achromatic.)
  *
  * (neutral ladder, 2026-11-05) The ladder is now pure neutral and darker
@@ -276,7 +277,9 @@ const rolesBySeed = new Map<string, Record<string, string>>();
 export function accentRolesFor(seed: string) {
   let roles = rolesBySeed.get(seed);
   if (!roles) {
-    roles = signetAccentSemanticVars(deriveSignetPalette(seed).palette);
+    roles = legacyAccentSemanticVars(
+      withLegacyPaletteKeys(deriveChapterPalette(seed).palette),
+    );
     rolesBySeed.set(seed, roles);
   }
   return roles;

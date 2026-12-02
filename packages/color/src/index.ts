@@ -6,8 +6,8 @@
  * theme's private helpers), and one in the API. The first two now import from
  * here (#797) — the resolver now at
  * `apps/web/components/settings/resolve-chapter-accent.ts` (#3227 moved it out
- * of `@repo/theme`) and `packages/chapter-theme/src/signet.ts`. The API's copy was deleted as dead
- * code once the contrast gate moved into `deriveSignetPalette`, so this is now
+ * of `@repo/theme`) and `packages/chapter-theme/src/engine.ts`. The API's copy was deleted as dead
+ * code once the contrast gate moved into `deriveChapterPalette`, so this is now
  * the only implementation, with no second copy to keep in agreement.
  *
  * No DOM, no dependencies. The API is a CommonJS consumer, so this package does
@@ -300,9 +300,9 @@ function toHex({ r, g, b }: Rgb): string {
  * gitignored and only exists after a build, so `npm test -w apps/api` on a clean
  * clone would fail before anything had been built. The API used to keep its own
  * copy of this math for that reason; that copy is gone, because the gate it
- * served moved into `@repo/chapter-theme`'s `deriveSignetPalette`. The API still
+ * served moved into `@repo/chapter-theme`'s `deriveChapterPalette`. The API still
  * *surfaces* contrast — `chapter-palette.ts` filters the `contrastChecks` that
- * `deriveSignetPalette` returns, and the chapter response carries
+ * `deriveChapterPalette` returns, and the chapter response carries
  * `failedContrastChecks` — but it no longer computes any of it, so there is no
  * API-side copy to keep in agreement with this file. The build-order constraint
  * above still applies to any future direct import from `apps/api`.

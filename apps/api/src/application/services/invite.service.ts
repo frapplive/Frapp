@@ -35,6 +35,13 @@ import { isSubscriptionHardLocked } from '#domain/constants/subscription-grace';
 import { isUniqueViolation } from '#domain/constants/postgres-error-codes';
 import { NotificationService } from './notification.service';
 import { RbacService } from './rbac.service';
+import { displayNamesById } from './display-names';
+import {
+  buildInvitedList,
+  invitedListUserIds,
+  nameInvitedList,
+  type InvitedList,
+} from './invited-list';
 import type { RankContext } from '#domain/utils/rank-context';
 import { inviteRefusal, everyoneRoleOf } from '#domain/utils/invite-reach';
 import {
@@ -1562,6 +1569,34 @@ export class InviteService {
     return invites
       .filter((invite) => !invite.reusable && visible(invite))
       .map((invite) => toListItem(invite, now));
+  }
+
+  /**
+   * Directory's Invited list (#6449): the invites the caller may see that
+   * are still joinable, and who joined or whose invite ran out in the last
+   * two weeks, each with who sent it. Unlike {@link findByChapter} it holds
+   * the chapter links too, and a row per person who joined with one.
+   */
+  async findInvited(
+    chapterId: string,
+    viewerUserId: string,
+    now: Date = new Date(),
+  ): Promise<InvitedList> {
+    const [invites, visible, members] = await Promise.all([
+      this.inviteRepo.findByChapter(chapterId),
+      this.inviteVisibility(chapterId, viewerUserId),
+      this.memberRepo.findByChapter(chapterId),
+    ]);
+    const list = buildInvitedList({
+      invites: invites.filter(visible),
+      members,
+      now,
+    });
+    // Names for the people on the list only, not everyone who ever joined.
+    return nameInvitedList(
+      list,
+      await displayNamesById(this.userRepo, invitedListUserIds(list)),
+    );
   }
 
   async revoke(id: string, chapterId: string, userId: string): Promise<void> {

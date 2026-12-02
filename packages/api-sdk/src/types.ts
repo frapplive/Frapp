@@ -940,6 +940,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/members/give-role": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Give one role to several members
+         * @description Adds the role to each member named, one save per member under the rules of `PATCH /v1/members/:id/roles`: the role and the member within the caller’s reach, one base role at a time (giving a base role takes the one they held), never a wildcard role. A member who can’t be given it is reported as `refused` with the reason, and the rest are still saved. A role that isn’t the chapter’s is a 400. 5 requests a minute.
+         */
+        post: operations["MemberController_giveRole_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/members/{id}/roles": {
         parameters: {
             query?: never;
@@ -1190,6 +1210,26 @@ export interface paths {
          * @description Roles ranked below the caller whose permissions they hold, never one carrying `*` (#4071, #4546, #1830). The Everyone role is always among them for a caller who may invite. The invite dialog offers only these; POST /v1/invites refuses the rest.
          */
         get: operations["InviteController_listInvitableRoles_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/invites/invited": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Who was invited and has not joined, and who joined lately
+         * @description Directory’s Invited list (`spec/behavior/members.md` § Invited list): the invites still joinable, chapter links among them, and who joined or whose invite ran out in the last 14 days, each with who sent it. Only invites granting a role the caller could invite someone into now, as `GET /v1/invites` lists them (#4546).
+         */
+        get: operations["InviteController_invited_v1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1935,8 +1975,25 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Close a sign-up or form card early (its creator, or channels:manage); answers already made stay */
+        /** Close a sign-up, form or Find a time card early (its creator, or channels:manage); answers already made stay */
         post: operations["ChatController_closeCard_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/channels/messages/{messageId}/schedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Link the event the organizer made from a Find a time card (its creator, or channels:manage); closes the card */
+        post: operations["ChatController_scheduleFindTime_v1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2110,7 +2167,8 @@ export interface paths {
         /** Set the caller's notification level for a channel */
         put: operations["ChatController_setChannelNotificationLevel_v1"];
         post?: never;
-        delete?: never;
+        /** Clear the caller's own level for a channel, so it follows their chapter-wide chat level again */
+        delete: operations["ChatController_clearChannelNotificationLevel_v1"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2513,7 +2571,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Turn the Holiday season (a Plain default shows Holiday, Dec 1 to 26) on or off for the chapter */
+        /** Turn the Holiday season (a Plain default shows Holiday, Dec 1 to 26 and on Hanukkah's dates) on or off for the chapter */
         put: operations["ChatBackgroundController_setHolidaySeason_v1"];
         post?: never;
         delete?: never;
@@ -3871,6 +3929,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/tasks/mentions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The tasks a chat message mentions, as the caller may see them (#6485)
+         * @description For the task chip a `+` mention draws. Each id answers `ok` with the task’s title, assignee, due, done and reminder count when the caller may read the task (its assignee, a `tasks:manage` holder, or a member of what follows it); `hidden` with nothing else when it is there and not theirs; `removed` when it is gone or another chapter’s. In the order asked, once each.
+         */
+        get: operations["TaskController_mentions_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/tasks/{id}": {
         parameters: {
             query?: never;
@@ -4696,6 +4774,24 @@ export interface paths {
         /** A page of a channel's photos, newest first. Refused for a channel not open to the whole chapter */
         get: operations["PhotoAlbumController_channelPhotos_v1"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/albums/channels/{channelId}/album": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A channel's "Keep a photo album" switch: whether it can be on, whether it is, and its album. 404 for a channel the caller can't read */
+        get: operations["PhotoAlbumController_channelAlbum_v1"];
+        /** Turn a channel's "Keep a photo album" on or off: `channels:manage`, and the caller must read the channel (404 otherwise). On is refused for a DM, a group DM or the audit log. The album's readers are exactly the channel's readers */
+        put: operations["PhotoAlbumController_setChannelAlbum_v1"];
         post?: never;
         delete?: never;
         options?: never;
@@ -6417,6 +6513,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/activity/given": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the tasks the caller gave out
+         * @description What the Calendar’s "Given by you" draws (`spec/behavior/activity.md` § Given by you): the tasks the caller gave to others that wait on a sign-off, the ones still open with how many are overdue, the caller’s own postings nobody has claimed, and how many were marked done since `week_start`. A task for everyone is one open row. Everything is empty unless the caller holds `tasks:manage`, and when the chapter has Tasks off.
+         */
+        get: operations["ActivityController_getGiven_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/activity/standing": {
         parameters: {
             query?: never;
@@ -6429,6 +6545,26 @@ export interface paths {
          * @description The standing at the top of the Activity page (`spec/behavior/activity.md` § Standing): the caller’s points this semester and their place on the board, the required events they attended, their approved and pending service hours this semester, and their study time this week. Each part is the caller’s own, read through the module that owns it; a module the chapter has off is served null, and a part that fails is served null and named in `unavailable`.
          */
         get: operations["ActivityController_getStanding_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/activity/required-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the caller’s required events this semester
+         * @description The events that hold the caller to them since the semester began (or since they joined, if later), oldest first, each with their own mark (`spec/behavior/activity.md` § Required events). The list behind the standing’s `required_events` count, under the same rule, and what the Calendar’s Required filter shows: the ones still to come carry no mark, the ones that have closed say present, late, excused or absent. Empty when the chapter has Events off.
+         */
+        get: operations["ActivityController_listRequiredEvents_v1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7295,7 +7431,7 @@ export interface paths {
         get: operations["NewFrappPreviewController_get_v1"];
         /**
          * Turn the caller’s new Frapp preview on or off
-         * @description Only for an account on the preview allowlist. Idempotent. The web app mirrors the answer into its `frapp_new` cookie.
+         * @description Only an account on the preview allowlist can turn it on. Turning it off is accepted from any account: one not on the allowlist is answered `{ allowed: false, on: false }` and nothing is written, so an account taken off the allowlist can still leave the new app. Idempotent. The web app mirrors the answer into its `frapp_new` cookie.
          */
         put: operations["NewFrappPreviewController_set_v1"];
         post?: never;
@@ -9485,6 +9621,32 @@ export interface components {
         UpdateOwnCustomFieldsDto: {
             values: components["schemas"]["OwnCustomFieldValueDto"][];
         };
+        GiveRoleDto: {
+            /**
+             * Format: uuid
+             * @description The role to give.
+             */
+            role_id: string;
+            /** @description The members to give it to, by member id. Each is saved on its own; a repeated id is saved once. */
+            member_ids: string[];
+        };
+        GiveRoleResultDto: {
+            /** Format: uuid */
+            member_id: string;
+            /**
+             * @description given: they hold the role now. already_held: they did before, and nothing was written. refused: a single save of this member would have been refused; `message` says why. failed: their save broke on the server and nothing changed for them; asking again is safe.
+             * @enum {string}
+             */
+            outcome: "given" | "already_held" | "refused" | "failed";
+            /** @description The refusal’s stable code when it has one, as `PATCH /v1/members/:id/roles` answers it (`role.assign_out_of_reach`, `role.base_conflict` and the like). Null otherwise. */
+            code: string | null;
+            /** @description Why this member was refused, or that their save failed. Null for `given` and `already_held`. */
+            message: string | null;
+        };
+        GiveRoleResponseDto: {
+            /** @description One per member asked about, in the order asked. */
+            results: components["schemas"]["GiveRoleResultDto"][];
+        };
         UpdateMemberRolesDto: {
             role_ids: string[];
             /**
@@ -9606,6 +9768,53 @@ export interface components {
         InvitableRolesDto: {
             /** @description Ids of the roles the caller may invite someone into. Match them against GET /v1/roles for names. */
             role_ids: string[];
+        };
+        InvitedRowDto: {
+            /** @description The invite’s id: what revoke names. */
+            id: string;
+            /** @description The token. Clients build the join link from it; they never show it. */
+            token: string;
+            /** @description The role name joining grants */
+            role: string;
+            /** @description The address it was emailed to, or null for a link */
+            email: string | null;
+            /** @description True for a chapter link, which many people join with. */
+            reusable: boolean;
+            /**
+             * @description pending: still joinable (every `waiting` row). joined: this row is about someone who joined with it. expired: it ran out unused.
+             * @enum {string}
+             */
+            status: "pending" | "joined" | "expired";
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            expires_at: string;
+            /**
+             * Format: uuid
+             * @description Who sent or made it.
+             */
+            invited_by_id: string;
+            /** @description Their name; empty when they can’t be resolved. */
+            invited_by_name: string;
+            /**
+             * Format: uuid
+             * @description Who joined, on a `joined` row. Null on the others, and on a join that can’t be tied to a current member.
+             */
+            joined_user_id: string | null;
+            joined_name: string | null;
+            /**
+             * Format: date-time
+             * @description When they joined; null unless `joined`.
+             */
+            joined_at: string | null;
+            /** @description How many current members joined with this invite: 0 or 1 for an emailed invite, any number for a chapter link. */
+            use_count: number;
+        };
+        InvitedListDto: {
+            /** @description Still joinable, newest first: emailed invites and live chapter links. Its length is the Invited count. */
+            waiting: components["schemas"]["InvitedRowDto"][];
+            /** @description Joined, or ran out, in the last 14 days, the most recent first. One row per person who joined, so a chapter link two people used is two rows. Revoked invites are not listed. */
+            recent: components["schemas"]["InvitedRowDto"][];
         };
         InviteDetailsResponseDto: {
             chapter_name: string;
@@ -10430,13 +10639,15 @@ export interface components {
             level: "all" | "mentions" | "off";
             /** @description True when the level comes from the member's chapter-wide chat level (GET /v1/channels/notification-preferences/chapter), not from this channel's own setting or default, so a client can label it "your default". */
             from_chapter_level?: boolean;
+            /** @description True when the member set this channel themselves; false when it follows their chapter-wide chat level or the channel default. DELETE /v1/channels/{id}/notification-preference clears it ("Follow my setting"). */
+            set_on_channel?: boolean;
         };
         KindNotificationPreferenceDto: {
             /**
              * @description A `chat_messages.kind`. `imported` and `loading` are absent by design — the first is refused by the push worker before any preference is read, and the second is an internal optimistic placeholder rather than a category of message a member receives.
              * @enum {string}
              */
-            kind: "text" | "event" | "task" | "poll" | "dues" | "points" | "hours" | "rush" | "system_audit" | "announcement" | "signup" | "form" | "role_picker";
+            kind: "text" | "event" | "task" | "poll" | "dues" | "points" | "hours" | "rush" | "system_audit" | "announcement" | "signup" | "form" | "role_picker" | "find_time";
             /**
              * @description The member's chapter-wide override for this kind, or null when they have set none. Null is not a level: what a kind falls back to depends on the channel a message lands in (the channel's own default: officer-set, else `all` in the announcements channel, #general and DMs, `mentions` elsewhere), so there is no single default to report here. For the effective level of a real message, read GET /v1/channels/notification-preferences.
              * @enum {string|null}
@@ -10455,7 +10666,7 @@ export interface components {
              * @description The kind whose override was cleared. Wider than the settable set on purpose — see the DELETE route.
              * @enum {string}
              */
-            kind: "text" | "event" | "task" | "poll" | "dues" | "points" | "hours" | "rush" | "system_audit" | "imported" | "loading" | "announcement" | "signup" | "form" | "ask_answer" | "role_picker";
+            kind: "text" | "event" | "task" | "poll" | "dues" | "points" | "hours" | "rush" | "system_audit" | "imported" | "loading" | "announcement" | "signup" | "form" | "ask_answer" | "role_picker" | "find_time";
             /**
              * @description Always null: the override is gone, and what the kind now falls back to depends on the channel.
              * @enum {string|null}
@@ -10468,7 +10679,7 @@ export interface components {
         };
         SetChapterChatLevelDto: {
             /**
-             * @description every = "Every message": every ordinary channel acts as all, above an officer-set channel default; the system_audit, imported and ask_answer kinds stay off. all = "Each channel's default": each channel at its own default. mentions = "Mentions and DMs only": every ordinary channel acts as mentions, while DMs, group DMs and the announcements channel keep notifying. A level the member set on one channel, or on a message kind, still wins.
+             * @description every = "Every message", where every member starts: every ordinary channel acts as all, above an officer-set channel default; the system_audit, imported and ask_answer kinds stay off. all = "Each channel's default": each channel at its own default. mentions = "Mentions and DMs only": every ordinary channel acts as mentions, while DMs, group DMs and the announcements channel keep notifying. A level the member set on one channel, or on a message kind, still wins.
              * @enum {string}
              */
             level: "every" | "all" | "mentions";
@@ -10646,7 +10857,7 @@ export interface components {
              * @description Null on rows written before the column existed; read as 'text'.
              * @enum {string|null}
              */
-            kind?: "text" | "event" | "task" | "poll" | "dues" | "points" | "hours" | "rush" | "system_audit" | "imported" | "loading" | "announcement" | "signup" | "form" | "ask_answer" | "role_picker" | null;
+            kind?: "text" | "event" | "task" | "poll" | "dues" | "points" | "hours" | "rush" | "system_audit" | "imported" | "loading" | "announcement" | "signup" | "form" | "ask_answer" | "role_picker" | "find_time" | null;
             /** @description Inline card payload for rich kinds. Null on a masked row — a points / task / event card is authored by the acting member and interpolates their free text — and on a deleted one, whose card data the delete removed (#1575). */
             payload?: Record<string, never> | null;
             client_message_id?: string | null;
@@ -10725,7 +10936,7 @@ export interface components {
             content: string;
             attachments?: components["schemas"]["MessageAttachmentDto"][];
             /** @enum {string} */
-            kind?: "text" | "event" | "task" | "poll" | "dues" | "points" | "hours" | "rush" | "system_audit" | "imported" | "loading" | "announcement" | "signup" | "form" | "ask_answer" | "role_picker";
+            kind?: "text" | "event" | "task" | "poll" | "dues" | "points" | "hours" | "rush" | "system_audit" | "imported" | "loading" | "announcement" | "signup" | "form" | "ask_answer" | "role_picker" | "find_time";
             gif?: components["schemas"]["MessageGifDto"];
             /** @description A rich card's data. Once checked, at most 16384 characters as JSON, or 65536 for a form. */
             payload?: Record<string, never>;
@@ -10780,7 +10991,7 @@ export interface components {
              * @description Null on rows written before the column existed; read as 'text'.
              * @enum {string|null}
              */
-            kind?: "text" | "event" | "task" | "poll" | "dues" | "points" | "hours" | "rush" | "system_audit" | "imported" | "loading" | "announcement" | "signup" | "form" | "ask_answer" | "role_picker" | null;
+            kind?: "text" | "event" | "task" | "poll" | "dues" | "points" | "hours" | "rush" | "system_audit" | "imported" | "loading" | "announcement" | "signup" | "form" | "ask_answer" | "role_picker" | "find_time" | null;
             /** @description Inline card payload for rich kinds. Null on a masked row — a points / task / event card is authored by the acting member and interpolates their free text — and on a deleted one, whose card data the delete removed (#1575). */
             payload?: Record<string, never> | null;
             client_message_id?: string | null;
@@ -10827,6 +11038,15 @@ export interface components {
             /** @description True when a retry on the same `client_message_id` answered the forward already made, rather than making a new one. */
             deduplicated: boolean;
         };
+        ScheduleFindTimeDto: {
+            /** @description The id of the card’s proposed time that was scheduled. */
+            option_id: string;
+            /**
+             * Format: uuid
+             * @description The event the organizer made for that time. It must be in this chapter and made by the caller.
+             */
+            event_id: string;
+        };
         SetMessageFlagDto: {
             /**
              * @description One flag per message (#3921). Anyone who can read the channel may flag an unflagged message; replacing a flag takes its sender, whoever added it, or `channels:manage`.
@@ -10835,9 +11055,9 @@ export interface components {
             flag: "important" | "funny" | "interesting" | "question" | "hype" | "fyi";
         };
         ChatMessageActionDto: {
-            /** @description Action discriminator: `reaction:<emoji>` for an emoji reaction, `vote` for a poll vote (UPSERT), or `signup` for a sign-up sheet claim (payload `{ slot_ids: string[] }`, every slot the member holds; 400 on a card that is not a sign-up or an unknown slot, 409 when a slot is full). Anything else is a 400. */
+            /** @description Action discriminator: `reaction:<emoji>` for an emoji reaction, `vote` for a poll vote (UPSERT), `signup` for a sign-up sheet claim (payload `{ slot_ids: string[] }`, every slot the member holds; 400 on a card that is not a sign-up or an unknown slot, 409 when a slot is full), or `availability` for a member’s answers on a Find a time card (payload `{ answers: { [timeId]: "yes" | "maybe" | "no" } }`, every time they answered; UPSERT; 400 on a card that is not Find a time, is closed, or an unknown time or answer). Anything else is a 400. */
             action_type: string;
-            /** @description The vote or claim (`{ option_id }` or `{ slot_ids, note? }`), at most 4096 characters as JSON. A reaction carries none and any sent is not stored. */
+            /** @description The vote, claim or answers (`{ option_id }`, `{ slot_ids, note? }` or `{ answers }`), at most 4096 characters as JSON. A reaction carries none and any sent is not stored. */
             payload?: Record<string, never>;
         };
         ReactionDto: {
@@ -10874,6 +11094,10 @@ export interface components {
              * @enum {string}
              */
             level: "all" | "mentions" | "off";
+        };
+        ClearedChannelNotificationPreferenceDto: {
+            /** Format: uuid */
+            channel_id: string;
         };
         FormResponseDto: {
             answers: {
@@ -11168,7 +11392,7 @@ export interface components {
             source: "channel" | "chapter" | "none";
             /** @description A signed URL for the photo when `background` is `photo`; null otherwise, or when signing failed (draw plain). */
             photo_url: string | null;
-            /** @description Whether the Holiday season (#6149) may swap this background: the chapter's switch when `source` is `chapter`, false for a channel's own choice or a DM. The clients show Holiday in place of a Plain chapter default from Dec 1 to 26 by the viewer's local date; the API never swaps the key. */
+            /** @description Whether the Holiday season (#6149) may swap this background: the chapter's switch when `source` is `chapter`, false for a channel's own choice or a DM. The clients show Holiday in place of a Plain chapter default from Dec 1 to 26 and on Hanukkah's dates (#6521) by the viewer's local date; the API never swaps the key. */
             holiday_season: boolean;
         };
         SetChannelBackgroundDto: {
@@ -11196,7 +11420,7 @@ export interface components {
             /** @enum {string} */
             background: "plain" | "gold-glow" | "midnight" | "game-day" | "letters" | "holiday" | "photo";
             photo_url: string | null;
-            /** @description Whether the chapter shows Holiday in place of a Plain default from Dec 1 to 26 (#6149). The clients apply the season by the viewer's local date; the API never swaps the key. */
+            /** @description Whether the chapter shows Holiday in place of a Plain default from Dec 1 to 26 and on Hanukkah's dates (#6149, #6521). The clients apply the season by the viewer's local date; the API never swaps the key. */
             holiday_season: boolean;
         };
         SetChapterChatBackgroundDto: {
@@ -11209,7 +11433,7 @@ export interface components {
             storage_path?: string;
         };
         SetChatBackgroundHolidaySeasonDto: {
-            /** @description On: a Plain default shows Holiday from Dec 1 to 26. Off: it stays Plain. */
+            /** @description On: a Plain default shows Holiday from Dec 1 to 26 and on Hanukkah's dates. Off: it stays Plain. */
             enabled: boolean;
         };
         ReorderChannelsDto: {
@@ -12117,6 +12341,32 @@ export interface components {
              */
             user_id: string;
         };
+        TaskMentionDto: {
+            /** Format: uuid */
+            task_id: string;
+            /**
+             * @description `ok` when the caller may read the task; `hidden` when it is there and not theirs to read; `removed` when it is gone or never this chapter’s. Every field below is null unless `ok`, so a hidden task’s title never leaves the server.
+             * @enum {string}
+             */
+            state: "ok" | "hidden" | "removed";
+            title: string | null;
+            /** Format: uuid */
+            assignee_id: string | null;
+            assignee_name: string | null;
+            /** Format: date */
+            due_date: string | null;
+            /** Format: date-time */
+            due_at: string | null;
+            /**
+             * @description `OVERDUE` for an open task past its due, as task reads say it.
+             * @enum {string|null}
+             */
+            status: "TODO" | "IN_PROGRESS" | "COMPLETED" | "OVERDUE" | null;
+            /** @description Completed or confirmed. */
+            done: boolean | null;
+            /** @description Counted chat reminders (#6485): at most one per task per sender per hour. */
+            reminder_count: number | null;
+        };
         RequestTaskPhotoUploadUrlDto: {
             /** @description Original filename (a JPEG, PNG, GIF or WebP) */
             filename: string;
@@ -12319,6 +12569,8 @@ export interface components {
             attachments: components["schemas"]["FrappLinkDto"][];
             /** @description A fixed deadline (#6096): never eligible for an extension, and shown more urgent to its assignee. */
             fixed_deadline: boolean;
+            /** @description Counted chat reminders (#6485): each `+` mention of the task that pinged its assignee, at most one per sender per hour. Every task read carries it; shown as "Reminded N times", hidden at 0. */
+            reminder_count?: number;
             /** Format: date-time */
             created_at: string;
             /** @description Whether the accompanying chat card was posted. Only an explicit `false` is actionable: the task row committed and the card did not, so no Realtime echo will arrive to reconcile the caller’s optimistic placeholder — drop it and warn, without implying the create failed. Absent means the server reported no outcome (a dashboard create, or a request that did not attempt a card) — leave the placeholder for the echo. Full contract: `spec/behavior/chat/integrations.md` § Slash command dispatch. */
@@ -12925,6 +13177,15 @@ export interface components {
             /** @description More waiting suggestions exist than one list returns. */
             has_more: boolean;
         };
+        AiSuggestionGuessDto: {
+            /**
+             * Format: uuid
+             * @description The member the card suggested where the suggestion named nobody.
+             */
+            assignee_id?: string;
+            /** @description The due day (YYYY-MM-DD) the card suggested where the suggestion named none. */
+            due_date?: string;
+        };
         TaskSuggestionEditsDto: {
             title?: string;
             description?: string | null;
@@ -13002,6 +13263,8 @@ export interface components {
             point_value?: number;
         };
         AcceptAiSuggestionDto: {
+            /** @description What the card guessed where the suggestion said nothing, for the change log only (2026-12-01). */
+            guessed?: components["schemas"]["AiSuggestionGuessDto"];
             /** @description Changes to a suggested task, for edit-then-accept. */
             task?: components["schemas"]["TaskSuggestionEditsDto"];
             /** @description Changes to a proposed points change, for edit-then-accept. */
@@ -13035,10 +13298,10 @@ export interface components {
         };
         DismissAiSuggestionDto: {
             /**
-             * @description `already_doing`: the chapter is already doing what was suggested. Left out for a plain dismissal.
+             * @description Why, when the member said: `already_doing` (the chapter already does what was suggested), `not_a_task`, `already_done`, `wrong_details` (wrong person, day or words) or `other`. Kept as a code in the change log (2026-12-01). Left out for a plain dismissal.
              * @enum {string}
              */
-            reason?: "already_doing";
+            reason?: "already_doing" | "not_a_task" | "already_done" | "wrong_details" | "other";
         };
         NextAgendaMeetingDto: {
             /** Format: uuid */
@@ -13061,6 +13324,8 @@ export interface components {
             text: string;
         };
         AiSuggestionDecideItemDto: {
+            /** @description What the card guessed where the suggestion said nothing, for the change log only (2026-12-01). */
+            guessed?: components["schemas"]["AiSuggestionGuessDto"];
             /** @description Changes to a suggested task, for edit-then-accept. */
             task?: components["schemas"]["TaskSuggestionEditsDto"];
             /** @description Changes to a proposed points change, for edit-then-accept. */
@@ -13073,6 +13338,11 @@ export interface components {
             id: string;
             /** @enum {string} */
             action: "accept" | "dismiss";
+            /**
+             * @description With `dismiss`: why, as `POST …/dismiss` takes it.
+             * @enum {string}
+             */
+            reason?: "already_doing" | "not_a_task" | "already_done" | "wrong_details" | "other";
         };
         DecideAiSuggestionsDto: {
             items: components["schemas"]["AiSuggestionDecideItemDto"][];
@@ -13444,6 +13714,27 @@ export interface components {
             photos: components["schemas"]["ChannelPhotoDto"][];
             /** @description A cursor: pass it as `before` for the next page; null when this is the last. */
             next_before: string | null;
+        };
+        ChannelAlbumRefDto: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+        };
+        ChannelAlbumDto: {
+            /** Format: uuid */
+            channel_id: string;
+            /** @description Whether the whole chapter can read the channel. When it can't, the album shows only to the channel's readers. */
+            open: boolean;
+            /** @description Whether the channel can keep an album: any channel but a DM, a group DM or the audit log. */
+            can_keep: boolean;
+            /** @description On: every photo posted in the channel joins `album` as it is posted. */
+            following: boolean;
+            /** @description The album made for this channel, kept while the switch is off; null when it never had one or it was deleted. */
+            album: components["schemas"]["ChannelAlbumRefDto"] | null;
+        };
+        SetChannelAlbumDto: {
+            /** @description On: link the channel's album (made the first time, named after the channel), add the channel's photos once, and add every photo posted from now on. Off: stop adding; the album and its photos stay. */
+            following: boolean;
         };
         UpdatePhotoAlbumDto: {
             title?: string;
@@ -14505,6 +14796,7 @@ export interface components {
         DesktopDownloadsDto: {
             windows: components["schemas"]["DesktopDownloadDto"] | null;
             mac: components["schemas"]["DesktopDownloadDto"] | null;
+            linux: components["schemas"]["DesktopDownloadDto"] | null;
         };
         CreatePollDto: {
             /** @description Poll question */
@@ -15342,6 +15634,102 @@ export interface components {
             /** @description Sections that could not be read this time. Each is served empty; the others are unaffected. */
             unavailable: ("events" | "tasks" | "polls")[];
         };
+        ActivityGivenWaitingTaskDto: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            /**
+             * Format: date
+             * @description Null for a task with no due date (#5761).
+             * @example 2026-11-20
+             */
+            due_date: string | null;
+            /**
+             * Format: date-time
+             * @description The moment it is due, when it has a time of day.
+             */
+            due_at: string | null;
+            /**
+             * @description Display status: OVERDUE for an open task past its due date.
+             * @enum {string}
+             */
+            status: "TODO" | "IN_PROGRESS" | "COMPLETED" | "OVERDUE";
+            /**
+             * @description The status actually stored, which the next transition is checked against.
+             * @enum {string}
+             */
+            stored_status: "TODO" | "IN_PROGRESS" | "COMPLETED" | "OVERDUE";
+            /** Format: uuid */
+            assignee_id: string;
+            /** @description Empty when the member cannot be resolved (they have left). */
+            assignee_name: string;
+            /** Format: uuid */
+            created_by: string;
+            /** @description Empty when the member cannot be resolved (they have left). */
+            created_by_name: string;
+            point_reward: number | null;
+            /** Format: date-time */
+            completed_at: string | null;
+            /**
+             * Format: date-time
+             * @description When an officer confirmed the completion; null until then. A completed task with no confirmation is still waiting on one.
+             */
+            confirmed_at: string | null;
+            /**
+             * Format: date-time
+             * @description When an officer last sent the completion back to the assignee; null if never.
+             */
+            sent_back_at: string | null;
+            /**
+             * @description What Mark done needs (#4635). A completed task with no `point_reward` and `none` needed no sign-off: it reads Done.
+             * @enum {string}
+             */
+            proof_kind: "none" | "photo" | "link";
+            /** @description On a task for everyone, its group (#5492), as every task read carries it: each member’s copy has the same `id`, and the counts say how far the group is. Null for a one-person task. */
+            group: components["schemas"]["TaskGroupSummaryDto"] | null;
+            /** @description A fixed deadline (#6096): no extensions, and its assignee’s row reads more urgent. */
+            fixed_deadline: boolean;
+            /** Format: date-time */
+            created_at: string;
+            /** @description Whether the caller hasn’t opened it from Activity since it started waiting on them: since it was assigned or last sent back, or for a confirmation since it was completed (`POST /v1/activity/reads`). Always false while `unread_since` is null, in `made_by_you`, and for a task the caller assigned to themselves that was never sent back. */
+            unread: boolean;
+            /**
+             * Format: date-time
+             * @description Until when the caller snoozed it (`PUT /v1/activity/snoozes`), while the snooze lasts; null when it isn’t snoozed. A snoozed row is not counted in `needs_you_count`; a client lists it apart and brings it back at that time, unread unless opened since. Always null in `made_by_you`.
+             */
+            snoozed_until: string | null;
+            /** @description How many proof photos came with the completion; each is read through `GET /v1/tasks/:id`. */
+            proof_photo_count: number;
+            /** @description The link sent as proof, or null. */
+            proof_link: string | null;
+        };
+        ActivityGivenWaitingDto: {
+            /** @description Tasks the caller gave that are marked done and wait on a sign-off, longest waiting first, at most 25. A copy of a task for everyone is its own row. */
+            items: components["schemas"]["ActivityGivenWaitingTaskDto"][];
+            /** @description How many wait in all, past the 25 served. */
+            total: number;
+        };
+        ActivityGivenOpenDto: {
+            /** @description At most 25, what is overdue first, then soonest due, one with no due date last. `kind: task` is a one-person task; `kind: group` is a task for everyone as one row, while any copy of it is not marked done, due when its soonest copy still owed is. */
+            items: (components["schemas"]["ActivityTaskItemTaskDto"] | components["schemas"]["ActivityTaskItemGroupDto"])[];
+            /** @description How many are open in all, a task for everyone counted once, past the 25 served. */
+            total: number;
+            /** @description How many of `total` are overdue; a task for everyone is overdue while any copy is. */
+            overdue: number;
+        };
+        ActivityGivenDoneDto: {
+            /** @description Tasks the caller gave that were marked done since `week_start` and still stand, each copy of a task for everyone counted. */
+            total: number;
+            /** @description Of `total`, those signed off. */
+            confirmed: number;
+        };
+        ActivityGivenDto: {
+            waiting: components["schemas"]["ActivityGivenWaitingDto"];
+            open: components["schemas"]["ActivityGivenOpenDto"];
+            /** @description The caller’s own postings nobody has claimed yet, oldest due first, as `GET /v1/open-tasks` returns them. */
+            up_for_grabs: components["schemas"]["OpenTaskDto"][];
+            done_this_week: components["schemas"]["ActivityGivenDoneDto"];
+        };
         StandingPointsDto: {
             /** @description Points earned this semester. */
             total: number;
@@ -15389,6 +15777,21 @@ export interface components {
             study: components["schemas"]["StandingStudyDto"] | null;
             /** @description Parts that could not be read this time. Each is served null; the others are unaffected. */
             unavailable: ("points" | "required_events" | "service" | "study")[];
+        };
+        RequiredEventDto: {
+            event: components["schemas"]["EventResponseDto"];
+            /**
+             * @description How the event went for the caller. Present, late and excused stand as soon as they are written. `ABSENT` is a miss: check-in has closed and they were not marked present, late or excused. Null while the event is not held against them yet: it has not happened, its check-in is still open, or their excuse is still pending (`excuse_pending`).
+             * @enum {string|null}
+             */
+            status: "PRESENT" | "LATE" | "EXCUSED" | "ABSENT" | null;
+            /**
+             * Format: uuid
+             * @description Who set the mark, when a person did: an officer marking by hand, or whoever decided the caller’s excuse. Null for the caller’s own check-in, for the absence sweep, and while `status` is null.
+             */
+            marked_by: string | null;
+            /** @description Whether the caller asked to be excused and nobody has decided yet. While true and nothing says they came, `status` is null even after check-in closes: it is not a miss until the excuse is decided. */
+            excuse_pending: boolean;
         };
         ActivityRecapDto: {
             /**
@@ -16040,7 +16443,7 @@ export interface components {
             on: boolean;
         };
         SetNewFrappPreviewDto: {
-            /** @description Turn the new app on (true) or off (false). */
+            /** @description Turn the new app on (true) or off (false). Only an account on the preview allowlist can turn it on. */
             on: boolean;
         };
         AskDiagnosticsDto: {
@@ -19267,6 +19670,38 @@ export interface operations {
             };
         };
     };
+    MemberController_giveRole_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GiveRoleDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GiveRoleResponseDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
     MemberController_updateRoles_v1: {
         parameters: {
             query?: never;
@@ -19743,6 +20178,34 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InvitableRolesDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    InviteController_invited_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitedListDto"];
                 };
             };
             /** @description Error */
@@ -21509,6 +21972,40 @@ export interface operations {
             };
         };
     };
+    ChatController_scheduleFindTime_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                messageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScheduleFindTimeDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatMessageDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
     ChatController_getPinnedMessages_v1: {
         parameters: {
             query?: never;
@@ -21892,6 +22389,36 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ChannelNotificationPreferenceDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    ChatController_clearChannelNotificationLevel_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClearedChannelNotificationPreferenceDto"];
                 };
             };
             /** @description Error */
@@ -25888,6 +26415,37 @@ export interface operations {
             };
         };
     };
+    TaskController_mentions_v1: {
+        parameters: {
+            query: {
+                /** @description Comma-separated task ids a message mentions, at most 40 */
+                ids: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskMentionDto"][];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
     TaskController_getOne_v1: {
         parameters: {
             query?: never;
@@ -27802,6 +28360,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ChannelPhotosPageDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    PhotoAlbumController_channelAlbum_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channelId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChannelAlbumDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    PhotoAlbumController_setChannelAlbum_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channelId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetChannelAlbumDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChannelAlbumDto"];
                 };
             };
             /** @description Error */
@@ -30964,7 +31586,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                platform: "windows" | "mac";
+                platform: "windows" | "mac" | "linux";
             };
             cookie?: never;
         };
@@ -31810,6 +32432,44 @@ export interface operations {
             };
         };
     };
+    ActivityController_getGiven_v1: {
+        parameters: {
+            query?: {
+                /** @description Where the caller’s week begins, in their own time zone (the Study screen’s week: Sunday at midnight). Between eight days ago and a day from now: outside that, the standing answers 400 and `GET /v1/activity` counts the default week. Omitted: last Sunday at midnight UTC. */
+                week_start?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityGivenDto"];
+                };
+            };
+            /** @description `week_start` is more than eight days back or a day ahead. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
     ActivityController_getStanding_v1: {
         parameters: {
             query?: {
@@ -31836,6 +32496,34 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    ActivityController_listRequiredEvents_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequiredEventDto"][];
+                };
             };
             /** @description Error */
             default: {
@@ -33608,7 +34296,7 @@ export interface operations {
                     "application/json": components["schemas"]["NewFrappPreviewDto"];
                 };
             };
-            /** @description The caller is not on the preview allowlist (`new_frapp.not_allowed`). Nothing is written. */
+            /** @description The caller asked to turn the preview on and is not on the preview allowlist (`new_frapp.not_allowed`). Nothing is written. */
             403: {
                 headers: {
                     [name: string]: unknown;

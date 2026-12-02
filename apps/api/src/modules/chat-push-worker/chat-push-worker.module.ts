@@ -1,4 +1,9 @@
 import { Module } from '@nestjs/common';
+import { TaskMentionService } from '../../application/services/task-mention.service';
+import { TaskAudienceService } from '../../application/services/task-audience.service';
+import { TASK_REPOSITORY } from '#domain/repositories/task.repository.interface';
+import { SupabaseTaskRepository } from '../../infrastructure/supabase/repositories/supabase-task.repository';
+import { ChannelAccessModule } from '../channel-access/channel-access.module';
 import { ChatPushWorkerService } from '../../application/workers/chat-push-worker.service';
 import { ApiWakeTargetService } from '../../application/workers/api-wake-target.service';
 import { SupabaseApiWakeRepository } from '../../infrastructure/supabase/repositories/supabase-api-wake.repository';
@@ -50,9 +55,16 @@ import { ProfilePhotoModule } from '../profile-photo/profile-photo.module';
     RbacModule,
     ChannelCacheModule,
     ChatBlockModule,
+    // Whether a task's assignee reads the channel, for a reminder (#6485).
+    ChannelAccessModule,
   ],
   providers: [
     ChatPushWorkerService,
+    // A task a message mentions reminds its assignee in place of the chat
+    // push (#6485): the reminder pass and the task reads it needs.
+    TaskMentionService,
+    TaskAudienceService,
+    { provide: TASK_REPOSITORY, useClass: SupabaseTaskRepository },
     // Records this API's address so a message sent while it sleeps wakes it
     // (#6123); the push worker then catches up on boot.
     ApiWakeTargetService,

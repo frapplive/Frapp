@@ -1,0 +1,261 @@
+/*
+ * The new Frapp's tokens, as a Tailwind 4 theme (UI cutover, #6440).
+ *
+ * GENERATED from tokens.ts by frapp-css.ts. Don't edit this file: change the
+ * token, then run `npm run tokens:write -w packages/theme`. tokens.spec.ts
+ * fails when the two disagree.
+ *
+ * Import it after Tailwind's own theme (apps/web/frapp/frapp.css shows how).
+ * `--*: initial` drops every Tailwind default, so the only colours, sizes,
+ * radii, type and motion a class can name are the tokens below.
+ */
+@theme {
+  --*: initial;
+
+  /* Colour */
+  --color-ground: #0b0a0d;
+  --color-pane: #141317;
+  --color-raised: #1c1b21;
+  --color-held: #2b2a31;
+  --color-float: #211f27;
+  --color-scrim: rgba(5, 5, 6, 0.6);
+  --color-line: rgba(255, 255, 255, 0.09);
+  --color-line-strong: rgba(255, 255, 255, 0.16);
+  --color-control-edge: rgba(255, 255, 255, 0.26);
+  --color-control-mark: rgba(255, 255, 255, 0.46);
+  --color-fill-field: rgba(255, 255, 255, 0.04);
+  --color-fill-hover: rgba(255, 255, 255, 0.05);
+  --color-fill-active: rgba(255, 255, 255, 0.1);
+  --color-text: #f5f5f5;
+  --color-text-muted: rgba(255, 255, 255, 0.66);
+  --color-text-faint: rgba(255, 255, 255, 0.52);
+  --color-text-off: rgba(255, 255, 255, 0.34);
+  --color-ok: #7fdc97;
+  --color-warn: #f2c063;
+  --color-bad: #ff9c9c;
+  --color-ok-wash: rgba(75, 194, 98, 0.14);
+  --color-ok-edge: rgba(75, 194, 98, 0.42);
+  --color-warn-wash: rgba(242, 192, 99, 0.1);
+  --color-warn-edge: rgba(242, 192, 99, 0.34);
+  --color-bad-wash: rgba(255, 156, 156, 0.1);
+  --color-bad-edge: rgba(255, 156, 156, 0.34);
+  --color-main-button: #f5f5f5;
+  --color-on-main-button: #0b0a0d;
+  --color-main-button-hover: #e6e6e9;
+  --color-main-button-pressed: #d3d3d8;
+  --color-main-button-off: #7c7b80;
+  --color-bad-hover: #ff8a8a;
+  --color-bad-pressed: #f47c7c;
+  --color-on-bad: #0b0a0d;
+  --color-house-gold: #e7c86b;
+  --color-house-gold-wash: rgba(231, 200, 107, 0.14);
+  --color-focus: rgba(255, 255, 255, 0.7);
+
+  /* Event types */
+  --color-event-amber: #f2c063;
+  --color-event-coral: #ff8a7a;
+  --color-event-sky: #6cb8ff;
+  --color-event-pink: #f58fc0;
+  --color-event-sand: #d9b99b;
+  --color-event-lime: #c6e36b;
+  --color-event-teal: #4fd1c5;
+  --color-event-green: #7fdc97;
+
+  /* Faces without a photo */
+  --color-face-1: #3a2a22;
+  --color-on-face-1: #f2994a;
+  --color-face-2: #3a2330;
+  --color-on-face-2: #f47fa4;
+  --color-face-3: #1e3526;
+  --color-on-face-3: #7fdc97;
+  --color-face-4: #1c3340;
+  --color-on-face-4: #5cc8f0;
+  --color-face-5: #2f2a44;
+  --color-on-face-5: #b9a6ff;
+  --color-face-6: #3a3320;
+  --color-on-face-6: #e9c46a;
+
+  /* Glass, for chrome only */
+  --color-chrome-glass: rgba(21, 20, 25, 0.56);
+  --color-chrome-glass-solid: rgba(21, 20, 25, 0.92);
+  --color-chrome-glass-edge: rgba(255, 255, 255, 0.1);
+  --blur-chrome-glass: 26px;
+  --blur-scrim: 6px;
+  --background-image-chrome-glass-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0) 46%);
+
+  /* The wash */
+  --background-image-wash: linear-gradient(120deg, #3a2f52, #5a3b3b 57.99999999999999%, #2d4a55);
+  --color-wash-1: #4b3b86;
+  --opacity-wash-1: 0.9;
+  --color-wash-2: #8f4e3d;
+  --opacity-wash-2: 0.5;
+  --color-wash-3: #23636e;
+  --opacity-wash-3: 0.7;
+  --blur-wash: 64px;
+  --spacing-wash: 520px;
+
+  /* Space: the closed scale */
+  --spacing-0: 0px;
+  --spacing-0_5: 2px;
+  --spacing-1: 4px;
+  --spacing-1_5: 6px;
+  --spacing-2: 8px;
+  --spacing-2_5: 10px;
+  --spacing-3: 12px;
+  --spacing-3_5: 14px;
+  --spacing-4: 16px;
+  --spacing-4_5: 18px;
+  --spacing-5: 20px;
+  --spacing-6: 24px;
+  --spacing-7: 28px;
+  --spacing-8: 32px;
+  --spacing-10: 40px;
+  --spacing-12: 48px;
+  --spacing-14: 56px;
+  --spacing-16: 64px;
+
+  /* Sizes with a job */
+  --spacing-window-inset: 12px;
+  --spacing-pane-gap: 12px;
+  --spacing-pane-pad: 28px;
+  --spacing-pane-header: 68px;
+  --spacing-pane-header-compact: 56px;
+  --spacing-sidebar: 268px;
+  --spacing-pane-narrow: 576px;
+  --spacing-screen-inset: 14px;
+  --spacing-screen-pad: 22px;
+  --spacing-floating-bar: 62px;
+  --spacing-nav-row: 40px;
+  --spacing-nav-row-compact: 36px;
+  --spacing-nav-row-dense: 32px;
+  --spacing-row: 52px;
+  --spacing-row-compact: 44px;
+  --spacing-row-large: 60px;
+  --spacing-menu-row: 36px;
+  --spacing-control: 36px;
+  --spacing-control-small: 32px;
+  --spacing-control-large: 44px;
+  --spacing-composer: 48px;
+  --spacing-chip: 26px;
+  --spacing-touch: 44px;
+  --spacing-icon: 20px;
+  --spacing-icon-small: 16px;
+  --spacing-icon-large: 24px;
+  --spacing-face-small: 24px;
+  --spacing-face: 28px;
+  --spacing-face-medium: 36px;
+  --spacing-face-large: 40px;
+  --spacing-mark: 30px;
+  --spacing-menu: 236px;
+  --spacing-popover: 340px;
+  --spacing-hover-word: 280px;
+  --spacing-dialog: 420px;
+  --spacing-dialog-wide: 580px;
+  --spacing-toast: 360px;
+  --spacing-field-area: 96px;
+  --spacing-picker-list: 288px;
+  --spacing-status-button: 28px;
+
+  /* Radius */
+  --radius-pane: 20px;
+  --radius-group: 14px;
+  --radius-control: 12px;
+  --radius-tile: 10px;
+  --radius-chip: 8px;
+  --radius-mark: 6px;
+  --radius-bar: 3px;
+  --radius-sheet: 30px;
+  --radius-full: 9999px;
+
+  /* Type */
+  --font-sans: var(--font-figtree, "Figtree"), system-ui, -apple-system, sans-serif;
+  --font-weight-light: 300;
+  --font-weight-regular: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+  --text-display-large: 32px;
+  --text-display-large--line-height: 40px;
+  --text-display-large--font-weight: 300;
+  --text-display-large--letter-spacing: -0.025em;
+  --text-display: 28px;
+  --text-display--line-height: 36px;
+  --text-display--font-weight: 300;
+  --text-display--letter-spacing: -0.02em;
+  --text-display-small: 24px;
+  --text-display-small--line-height: 30px;
+  --text-display-small--font-weight: 300;
+  --text-display-small--letter-spacing: -0.015em;
+  --text-heading: 22px;
+  --text-heading--line-height: 28px;
+  --text-heading--font-weight: 600;
+  --text-heading--letter-spacing: -0.01em;
+  --text-title: 17px;
+  --text-title--line-height: 24px;
+  --text-title--font-weight: 600;
+  --text-title--letter-spacing: 0em;
+  --text-body-large: 16px;
+  --text-body-large--line-height: 22px;
+  --text-body-large--font-weight: 400;
+  --text-body-large--letter-spacing: 0em;
+  --text-body: 15px;
+  --text-body--line-height: 22px;
+  --text-body--font-weight: 400;
+  --text-body--letter-spacing: 0em;
+  --text-label: 14px;
+  --text-label--line-height: 20px;
+  --text-label--font-weight: 400;
+  --text-label--letter-spacing: 0em;
+  --text-meta: 13px;
+  --text-meta--line-height: 19px;
+  --text-meta--font-weight: 400;
+  --text-meta--letter-spacing: 0em;
+  --text-small: 12px;
+  --text-small--line-height: 17px;
+  --text-small--font-weight: 400;
+  --text-small--letter-spacing: 0em;
+  --text-caption: 11px;
+  --text-caption--line-height: 14px;
+  --text-caption--font-weight: 600;
+  --text-caption--letter-spacing: 0em;
+
+  /* Shadows: only a layer above the page casts one */
+  --shadow-bar: 0 8px 24px rgba(0, 0, 0, 0.45);
+  --shadow-float: 0 18px 50px rgba(0, 0, 0, 0.55);
+  --shadow-dialog: 0 30px 90px rgba(0, 0, 0, 0.6);
+
+  /* Layers */
+  --z-index-wash: -1;
+  --z-index-sticky: 10;
+  --z-index-chrome: 20;
+  --z-index-float: 40;
+  --z-index-scrim: 50;
+  --z-index-dialog: 60;
+  --z-index-toast: 70;
+
+  /* Opacity */
+  --opacity-hidden: 0;
+  --opacity-disabled: 0.38;
+  --opacity-away: 0.55;
+
+  /* Motion: the four classes. A bare `transition` is the micro class */
+  --transition-duration-micro: 120ms;
+  --transition-duration-standard: 220ms;
+  --transition-duration-context: 360ms;
+  --transition-duration-signature: 900ms;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-settle: cubic-bezier(0.16, 1, 0.3, 1);
+  --default-transition-duration: 120ms;
+  --default-transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@theme inline {
+  /* The chapter's colour: its own palette at runtime, the house default otherwise */
+  --color-accent-primary: var(--accent-primary, #ddb844);
+  --color-accent-hover: var(--accent-hover, #d2ad37);
+  --color-accent-ring: var(--accent-ring, #796938);
+  --color-accent-subtle-bg: var(--accent-subtle-bg, #342b11);
+  --color-accent-border: var(--accent-border, #5f522c);
+  --color-accent-text: var(--accent-text, #e7c86b);
+  --color-accent-on-primary: var(--accent-on-primary, #292109);
+}

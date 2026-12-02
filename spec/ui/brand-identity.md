@@ -1,6 +1,6 @@
 # Frapp brand identity
 
-> The product brand: the name, the mark, and the identity decisions every other UI spec inherits. Design tokens live in [design-system/foundations.md](design-system/foundations.md); chapter theming lives in [design-system/accent-engine.md](design-system/accent-engine.md). This doc does not restate either.
+> The product brand: the name, the mark, and the identity decisions every other UI spec inherits. Design tokens live in [design-system/tokens.md](design-system/tokens.md) (the legacy UI's, until the cutover's sweep, in [design-system/foundations.md](design-system/foundations.md)); chapter theming lives in [design-system/accent-engine.md](design-system/accent-engine.md). This doc does not restate either.
 
 ---
 
@@ -17,6 +17,7 @@
 
 - **Everything a user can see says Frapp.** That covers UI copy, email, notifications, OS permission prompts, store listings, the landing and legal pages, and marketing. The store listing is `Frapp: Chapter Hub`, because plain "Frapp" is taken.
 - **"Signet" is the design system's internal name** until the post-beta internals rename (ADR-25). That covers the `--signet-*` tokens, identifiers, file names, and design-system prose in specs and skills. It never appears in user-visible text. New or edited product prose in specs says Frapp; existing spec prose is swept with the internals rename.
+  *(Corrected 2026-12-01, #6442: the UI cutover, epic #6440, supersedes the post-beta internals rename. The new tree never uses Signet in names, and Stage 5 removes it from the code.)*
 - **"Legacy Frapp" means the retired pre-Signet visuals and code** (bone, bronze, Geist, `#2563EB`), not the product name.
 - **Transition.** Until ADR-25's rename series lands, some specs still prescribe user-visible strings that say Signet: copy tables, screen and footer descriptions, and legal-page summaries. Each one changes to Frapp in the same series step as the code that renders it. The one list of those specs, per step, is in [ADR-25](../architecture/adr/adr-25.md), with the command that regenerates it. This rule sets the target. Until its step lands, a prescribed Signet string is what ships, not a license to add new Signet strings.
 - **Code identifiers are frapp permanently:** the repo and package names (`@repo/*`); `frapp.live` and its subdomains, including `app.frapp.live` and `api.frapp.live`, the API origin every mobile binary bakes in; the `frapp://` scheme; the Expo slug `frapp`; the Sentry org `frapp-live`; and `live.frapp.mobile` as both the iOS bundle id and the Android package (Google Play fixes the package on the first upload, as App Store Connect fixes the bundle id). When citing code, cite the real current names.
@@ -48,8 +49,7 @@ The shipping mark is **locked emblem B**: an abstract crest with a neck break, g
 > compression artifacts rather than brand values, and pinning the brand to them would have failed
 > the next clean export against the spec it was meant to define. The source of truth is a vector
 > now, and `check:brand-assets` reads pixels, so this table and the rasters cannot silently part
-> again. History and the full census are in
-> [`web-dashboard/tokens.md`](web-dashboard/tokens.md) L-08.
+> again. History and the census are in the issue.
 
 The mark and logo **MUST NOT** take the chapter accent — ever. Chapter theming recolors product UI through the accent engine; the brand itself never retints.
 
@@ -98,7 +98,7 @@ These were open questions in the research phase. This document closes them; do n
 
 | Decision          | Ruling                                                                                                                                                                                             |
 | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| UI typeface       | **Figtree** — humanist rounded sans, fitting the warm consumer lane. **Geist is explicitly rejected** for Signet. Weights and scale: [design-system/foundations.md](design-system/foundations.md). |
+| UI typeface       | **Figtree** — humanist rounded sans, fitting the warm consumer lane. **Geist is explicitly rejected**. Weights and scale: [design-system/tokens.md](design-system/tokens.md) (the legacy UI's: [design-system/foundations.md](design-system/foundations.md)). |
 | Mobile navigation | **4 tabs**, chat as home and no Home tab: [mobile/navigation.md § Tab bar](mobile/navigation.md#tab-bar--4-tabs-locked) owns which.                                                                |
 
 Note: the design-system reference board's panel 4g draws a stale 5-tab bar; the Canvas header and all 23 screens in design-system/reference/canvas-screens.dc.html (retired board, deleted 2026-12-01 by #6441) lock 4 tabs. Four tabs win.
@@ -107,22 +107,51 @@ Note: the design-system reference board's panel 4g draws a stale 5-tab bar; the 
 
 ## 4. Direction map
 
-Signet's direction is dark-first, warm, and consumer-grade. Every fact below has exactly one canonical doc — link it, never restate it:
+Rewritten 2026-12-01 for the UI cutover (epic [#6440](https://github.com/frapplive/Frapp/issues/6440), [#6448](https://github.com/frapplive/Frapp/issues/6448)).
+Until then this table pointed at the legacy design system's docs, which are now [§ 5](#5-what-still-ships-legacy)'s subject.
 
-| Topic                                                                  | Canonical doc                                                    |
-| ---------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| Neutral ladder, semantic colors, type scale, radii, spacing, elevation | [design-system/foundations.md](design-system/foundations.md)     |
-| Components and skeleton/empty/error states                             | [design-system/components.md](design-system/components.md)       |
-| Duotone icon recipe                                                    | [design-system/iconography.md](design-system/iconography.md)     |
-| Voice and UI writing                                                   | [design-system/writing.md](design-system/writing.md)             |
-| Chapter accent engine (seed → 12-step scale)                           | [design-system/accent-engine.md](design-system/accent-engine.md) |
-| Mobile screens, navigation, patterns                                   | [mobile/README.md](mobile/README.md)                             |
-| Design-system entry point                                              | [design-system/README.md](design-system/README.md)               |
+Frapp is dark, warm and consumer-grade, and its look is drawn rather than described: a near-black ground with a wash of colour at the top, glass for chrome only, solid panes that float with space around them, a white main button, light display titles, and the chapter's colour only on what is selected, on or a link.
+Each fact below has one home.
+Link it, never restate it.
+
+| Topic | Its one home |
+| --- | --- |
+| How every screen looks | The picked boards in [`reference/`](reference/MANIFEST.md), read with the rulings in the manifest |
+| What good UI means for Frapp, and Paul's rulings | `.claude/skills/ui-development/principles.md` and `rulebook.md` |
+| A colour, a size, a radius, a type role, a shadow, a duration | `packages/theme/src/tokens.ts`; what each is for and the rules for using it: [`design-system/tokens.md`](design-system/tokens.md) |
+| A component: what it is for and its rules | The code in `apps/web/frapp/ui/` and `apps/mobile/frapp/ui/`; [`design-system/frapp-ui.md`](design-system/frapp-ui.md) |
+| A chapter's colour | [`design-system/accent-engine.md`](design-system/accent-engine.md) |
+| Icons | [`design-system/iconography.md`](design-system/iconography.md) |
+| Voice and every string | [`design-system/writing.md`](design-system/writing.md) |
+| The mark's files and how they reach each app | [`assets.md`](assets.md) |
+| Where the new UI lives, the preview switch, the fence, the flip | [`cutover.md`](cutover.md) |
+| The marketing site | [`landing/README.md`](landing/README.md) and its own boards |
 
 ---
 
 ## 5. What still ships legacy
 
-**Nothing on `main` does.** The landing site shipped the legacy Frapp **bone/bronze** look until its token cutover ([#2366](https://github.com/pdcarlson/Frapp/issues/2366)) merged; it is now on the Signet tokens, and with it the last legacy surface is gone. Its README records the reskin's decisions — [landing/README.md](landing/README.md). The web dashboard cut over with the #920 shell slice — [web-dashboard/README.md](web-dashboard/README.md). Merged is not live: `www.frapp.live` serves whatever the last Deploy production run shipped ([vercel.md § 4.3](../../docs/ops/deployment/vercel.md#43-domain-configuration)).
+Rewritten 2026-12-01 ([#6448](https://github.com/frapplive/Frapp/issues/6448)).
+Until then this section said nothing on `main` was legacy, which meant the bone and bronze look that came before Signet; "Legacy Frapp" in [§ 1](#1-identity) still means that look.
 
-The landing reskin ([#2364](https://github.com/pdcarlson/Frapp/issues/2364)) is through its **composition** slice too ([#2367](https://github.com/pdcarlson/Frapp/issues/2367)): `apps/landing/app/page.tsx` renders the boards' section map, so the surface is safe to read on either tokens or structure. Slice 3 polish ([#2368](https://github.com/pdcarlson/Frapp/issues/2368)) closed on 2026-09-18. What remains is owner decisions, among them D4's signature moment on the crest, which is cut until brand sign-off on the reveal mask and backing light clears ([#2378](https://github.com/pdcarlson/Frapp/issues/2378)) — see [landing/README.md](landing/README.md).
+**Until the flip, everything a member opens.**
+The web app, the phone app and the desktop frame draw the legacy UI, the design system that was named Signet internally.
+The new UI is on `main` beside it, behind a preview switch only allowlisted accounts see ([`cutover.md`](cutover.md)).
+The flip PR moves everyone over at once, and the sweep after it ([#6461](https://github.com/frapplive/Frapp/issues/6461)) deletes what is listed here, in the order and with the one exception [`cutover.md` § The sweep PR](cutover.md#the-sweep-pr) states:
+
+| Legacy | Where | What replaces it |
+| --- | --- | --- |
+| The Signet theme | `packages/theme/src/signet.ts`, `signet.css` and the Tailwind preset beside them | `packages/theme/src/tokens.ts` and the generated `frapp.css` |
+| The legacy components and screens | `apps/web/components/`, `apps/mobile/components/` and every route outside a `(frapp)` group | `apps/web/frapp/` and `apps/mobile/frapp/` |
+| The legacy design-system docs | [`design-system/foundations.md`](design-system/foundations.md), [`design-system/components.md`](design-system/components.md) and the sections [`design-system/README.md`](design-system/README.md) marks | [`design-system/tokens.md`](design-system/tokens.md), [`design-system/frapp-ui.md`](design-system/frapp-ui.md) |
+| The legacy screen specs | [`web-dashboard/`](web-dashboard/README.md) and [`mobile/`](mobile/README.md), except the sections each marks as kept | One spec per screen family, written with that family's screens |
+| The Signet name in code | `--signet-*` variables, `Signet*` identifiers, the mark's files (`signet-emblem-B*` in `packages/brand-assets/assets/`, [`assets.md`](assets.md)) | Frapp's own names; the mark's files become `frapp-mark-*`. The mark itself does not change. |
+
+**The marketing site is not part of the cutover.**
+`apps/landing` draws from the Signet theme through the shared preset and keeps its own boards ([`landing/README.md`](landing/README.md)); its look is the marketing track's to change ([#6138](https://github.com/frapplive/Frapp/issues/6138)).
+So the Signet theme, and the legacy token page a test holds it to, outlive the sweep until the landing is off them ([`cutover.md` § The sweep PR](cutover.md#the-sweep-pr)).
+
+**Two golds until the flip.**
+The legacy UI's house gold is `#EFB63B` ([§ 2](#2-the-mark)), which is also what the push notification icon and the billing provider's branding use.
+The new UI's `house-gold` token is the accent engine's own output for the default seed, so the app has one gold that a chapter's palette and Frapp's own voice share ([`design-system/tokens.md` § Where the boards were rounded](design-system/tokens.md#where-the-boards-were-rounded)).
+Neither is the mark's gold, which stays `#DDB844` in every file.

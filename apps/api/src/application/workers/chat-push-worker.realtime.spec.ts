@@ -1,5 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import { TaskMentionService } from '../services/task-mention.service';
+import { CHAPTER_REPOSITORY } from '#domain/repositories/chapter.repository.interface';
 import type { RealtimePostgresInsertPayload } from '@supabase/supabase-js';
 import { SUPABASE_CLIENT } from '../../infrastructure/supabase/supabase.provider';
 import { MEMBER_REPOSITORY } from '#domain/repositories/member.repository.interface';
@@ -300,6 +302,16 @@ describe('ChatPushWorkerService — recipient filter over the Realtime payload p
     const mod = await Test.createTestingModule({
       providers: [
         ChatPushWorkerService,
+        {
+          provide: TaskMentionService,
+          useValue: { remindFrom: jest.fn().mockResolvedValue([]) },
+        },
+        {
+          provide: CHAPTER_REPOSITORY,
+          useValue: {
+            findById: jest.fn().mockResolvedValue({ enabled_modules: null }),
+          },
+        },
         ...profilePhotoProviders(),
         { provide: CHAT_THREAD_REPOSITORY, useValue: threadRepoStub },
         { provide: USER_REPOSITORY, useValue: { findDisplayIdentitiesByIds } },
@@ -768,6 +780,20 @@ describe('ChatPushWorkerService — recipient filter over the Realtime payload p
       // reaches this point at all rather than dying in the catch.
       service.__setChannelForTest(PUBLIC_CHANNEL);
       setMembers(['sender', 'other']);
+      // On "Each channel's default", so the channel stays at `mentions`; with
+      // no rows the member would be on Every message (2026-12-02).
+      setPrefs({
+        other: [
+          {
+            user_id: 'other',
+            chapter_id: 'chap-1',
+            scope: 'chapter',
+            scope_id: null,
+            scope_kind: null,
+            level: 'default',
+          },
+        ],
+      });
 
       await emitRow({
         id: 'm-null-mentions-tier',

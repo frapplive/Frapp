@@ -17,6 +17,7 @@ import {
   buildEditDoc,
   chatMentionExtension,
   closeMentionList,
+  chatTaskMentionExtension,
   chatText,
   chatTextKit,
   editorMentionPicks,
@@ -122,6 +123,9 @@ export const InlineMessageEditor = forwardRef<
         pluginKey: mentionKey,
       }),
       ...(placeholder ? [Placeholder.configure({ placeholder })] : []),
+      // A task the message mentions opens as its chip (#6485), so Edit changes
+      // nothing on screen; the `+` search is the composer's.
+      chatTaskMentionExtension(),
       createKeymap("inline-edit-keys", keysRef),
     ],
     content: buildEditDoc(value, chips),

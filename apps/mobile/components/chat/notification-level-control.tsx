@@ -8,6 +8,14 @@ import {
   View,
 } from "react-native";
 import type { ChatNotificationLevel } from "@repo/hooks";
+import {
+  channelLevelSource,
+  FOLLOW_MY_SETTING_LABEL,
+  followMySettingDescription,
+  selectedChannelPick,
+  type ChannelLevelSource,
+  type ChannelNotificationPick,
+} from "@repo/validation";
 import { SignetTokens } from "@repo/theme/signet";
 import { useBackToClose, useFocusOnOpen } from "@/lib/overlay";
 import { typeRole, useFrappTheme } from "@/lib/theme";
@@ -94,18 +102,63 @@ export function selectChannelNotificationLevel(
 }
 
 /**
- * Whether `channelId`'s level comes from the member's chapter-wide chat level
- * (#3840, #6372), so the menu can mark it "your default".
+ * Where `channelId`'s level came from, so the menu selects "Follow my
+ * setting" unless the member set the channel (2026-12-02). `undefined` while
+ * unknown, or from a server that doesn't say: the menu then offers no
+ * "Follow my setting".
  */
-export function selectFromChapterLevel(
-  rows: { channel_id: string; from_chapter_level?: boolean }[] | undefined,
+export function selectLevelSource(
+  rows:
+    | {
+        channel_id: string;
+        from_chapter_level?: boolean;
+        set_on_channel?: boolean;
+      }[]
+    | undefined,
   channelId: string | null,
-): boolean {
-  if (!channelId || !rows) return false;
-  return (
-    rows.find((row) => row.channel_id === channelId)?.from_chapter_level ===
-    true
-  );
+): ChannelLevelSource | undefined {
+  if (!channelId || !rows) return undefined;
+  const row = rows.find((r) => r.channel_id === channelId);
+  return row ? channelLevelSource(row) : undefined;
+}
+
+/**
+ * The rows of a channel's level list: "Follow my setting" first when the
+ * source is known, then the three levels. Shared by the header menu and the
+ * long-press menu so both draw the same rows and words.
+ */
+export function channelLevelRows(
+  level: ChatNotificationLevel | null,
+  levelSource: ChannelLevelSource | undefined,
+): {
+  pick: ChannelNotificationPick;
+  label: string;
+  description: string;
+  selected: boolean;
+}[] {
+  const picked =
+    level === null ? null : selectedChannelPick(level, levelSource);
+  const follow =
+    level !== null && levelSource !== undefined
+      ? [
+          {
+            pick: "follow" as const,
+            label: FOLLOW_MY_SETTING_LABEL,
+            description: followMySettingDescription(
+              level,
+              picked === "follow" ? levelSource : "channel",
+            ),
+          },
+        ]
+      : [];
+  return [
+    ...follow,
+    ...NOTIFICATION_LEVEL_OPTIONS.map((option) => ({
+      pick: option.level as ChannelNotificationPick,
+      label: option.label,
+      description: option.description,
+    })),
+  ].map((row) => ({ ...row, selected: row.pick === picked }));
 }
 
 /**
@@ -114,8 +167,8 @@ export function selectFromChapterLevel(
  */
 export type NotificationLevelMenuState = {
   level: ChatNotificationLevel | null;
-  /** `level` comes from the member's chapter-wide chat level (#3840). */
-  fromChapterLevel: boolean;
+  /** Where `level` came from; `undefined` offers no "Follow my setting". */
+  levelSource: ChannelLevelSource | undefined;
   /** Queueless-write reason from connection-state.md; `null` when the control may write. */
   writeBlockedReason: string | null;
   /**
@@ -139,13 +192,13 @@ export type NotificationLevelMenuState = {
 
 export function useNotificationLevelMenu({
   level,
-  fromChapterLevel = false,
+  levelSource,
   disabled = false,
   writeBlockedReason = null,
   hasActions = false,
 }: {
   level: ChatNotificationLevel | null;
-  fromChapterLevel?: boolean;
+  levelSource?: ChannelLevelSource;
   disabled?: boolean;
   writeBlockedReason?: string | null;
   /**
@@ -182,7 +235,7 @@ export function useNotificationLevelMenu({
 
   return {
     level,
-    fromChapterLevel,
+    levelSource,
     writeBlockedReason,
     blocked,
     levelLocked,
@@ -276,7 +329,7 @@ export function NotificationLevelMenu({
   actions,
 }: {
   menu: NotificationLevelMenuState;
-  onChange: (level: ChatNotificationLevel) => void;
+  onChange: (pick: ChannelNotificationPick) => void;
   isSaving?: boolean;
   /**
    * The channel's own actions, above the levels: this is the header's one
@@ -340,17 +393,11 @@ export function NotificationLevelMenu({
         <Text ref={titleRef} style={styles.menuTitle}>
           Notify me about
         </Text>
-        {NOTIFICATION_LEVEL_OPTIONS.map((option, index) => {
-          const selected = option.level === menu.level;
-          // "Only @mentions (your default)": the level came from Settings →
-          // Chat messages, not from this channel (#3840).
-          const label =
-            selected && menu.fromChapterLevel
-              ? `${option.label} (your default)`
-              : option.label;
+        {channelLevelRows(menu.level, menu.levelSource).map((option, index) => {
+          const { selected, label } = option;
           return (
             <Pressable
-              key={option.level}
+              key={option.pick}
               accessibilityRole="button"
               accessibilityLabel={`${label}. ${option.description}`}
               accessibilityState={{
@@ -364,7 +411,7 @@ export function NotificationLevelMenu({
               }
               disabled={isSaving || menu.levelLocked}
               onPress={() => {
-                if (!selected) onChange(option.level);
+                if (!selected) onChange(option.pick);
                 menu.close();
               }}
               style={({ pressed }) => [

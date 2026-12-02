@@ -8,6 +8,7 @@ import { AnnouncementCard } from "./announcement-card";
 import { AskAnswerCard } from "./ask-answer-card";
 import { ComingSoonCard } from "./coming-soon-card";
 import { EventCard } from "./event-card";
+import { FindTimeCard } from "./find-time-card";
 import { FormCard } from "./form-card";
 import { HoursCard } from "./hours-card";
 import { RushCard } from "./rush-card";
@@ -65,8 +66,9 @@ export interface MessageRendererProps {
   /** A poll card's Close poll: the creator's, or a `channels:manage` holder's (#3794, #4046). */
   onClosePoll?: (messageId: string) => void;
   /**
-   * A sign-up card's Close sign-ups or a form card's Close form: the
-   * creator's, or a `channels:manage` holder's (#3926).
+   * A sign-up card's Close sign-ups, a form card's Close form or a Find a
+   * time card's Close: the creator's, or a `channels:manage` holder's
+   * (#3926, #6335).
    */
   onCloseCard?: (messageId: string, kind: ClosableCardKind) => void;
 }
@@ -120,6 +122,17 @@ export function MessageRenderer({
           nameFor={nameFor}
           isConfirmed={isConfirmed}
           onClaim={onAct}
+          onCloseCard={onCloseCard}
+        />
+      );
+    case "find_time":
+      return (
+        <FindTimeCard
+          message={message}
+          viewerId={viewerId}
+          nameFor={nameFor}
+          isConfirmed={isConfirmed}
+          onAnswer={onAct}
           onCloseCard={onCloseCard}
         />
       );

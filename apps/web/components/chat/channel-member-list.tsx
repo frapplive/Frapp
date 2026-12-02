@@ -7,12 +7,12 @@ import {
   filterChannelMembers,
   groupChannelMembersByTier,
   memberAvatarHue,
-  memberAvatarTint,
   memberLabel,
   useChannelMembers,
   useMemberDisplayNames,
   type ChannelMemberGroup as SharedChannelMemberGroup,
 } from "@repo/hooks";
+import { memberAvatarTint } from "@repo/theme/member-avatar-tint";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Input } from "@/components/ui/input";
 import { EYEBROW } from "@/components/ui/typography";

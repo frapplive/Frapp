@@ -1,15 +1,11 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import {
-  MAX_CHECK_IN_OPENS_MINUTES,
-  checkInWindowBounds,
-  isModuleEnabled,
-  eventTakesAttendance,
-} from '@repo/validation';
+import { isModuleEnabled } from '@repo/validation';
 import { ATTENDANCE_REPOSITORY } from '#domain/repositories/attendance.repository.interface';
 import type { IAttendanceRepository } from '#domain/repositories/attendance.repository.interface';
+import { EVENT_EXCUSE_REPOSITORY } from '#domain/repositories/event-excuse.repository.interface';
+import type { IEventExcuseRepository } from '#domain/repositories/event-excuse.repository.interface';
 import { MEMBER_REPOSITORY } from '#domain/repositories/member.repository.interface';
 import type { IMemberRepository } from '#domain/repositories/member.repository.interface';
-import type { Event } from '#domain/entities/event.entity';
 import type {
   StudySession,
   StudySessionStatus,
@@ -18,9 +14,13 @@ import { reportCaughtFailure } from '../../infrastructure/observability/report-c
 import { ChapterGoalService } from './chapter-goal.service';
 import type { GoalMetric } from '#domain/entities/chapter-goal.entity';
 import { EventService } from './event.service';
-import { memberAttendance } from './event-role-targeting';
 import type { EnabledModules } from './module-gate';
 import { PointsService } from './points.service';
+import {
+  readRequiredEvents,
+  tallyRequiredEvents,
+  type RequiredEventOfMember,
+} from './required-events';
 import { RbacService } from './rbac.service';
 import { ServiceEntryService } from './service-entry.service';
 import { StudyService } from './study.service';
@@ -181,6 +181,8 @@ export class ActivityStandingService {
     private readonly memberRepo: IMemberRepository,
     @Inject(ATTENDANCE_REPOSITORY)
     private readonly attendanceRepo: IAttendanceRepository,
+    @Inject(EVENT_EXCUSE_REPOSITORY)
+    private readonly excuseRepo: IEventExcuseRepository,
   ) {}
 
   async getStanding(
@@ -311,6 +313,48 @@ export class ActivityStandingService {
     };
   }
 
+  /**
+   * The caller's required events this semester, oldest first, each with their
+   * own mark (`spec/behavior/activity.md` § Required events): the list behind
+   * the standing's count, and the Calendar's Required filter (#6449). Unlike
+   * the count it reaches every required event still to come, which carry no
+   * mark yet. Empty when the chapter has Events off.
+   *
+   * It throws where the count would be served `null`: this read is the whole
+   * answer, so a failure is the client's to show.
+   */
+  async listRequiredEvents(
+    chapterId: string,
+    userId: string,
+    enabledModules: EnabledModules,
+    now: Date,
+  ): Promise<RequiredEventOfMember[]> {
+    if (!isModuleEnabled(enabledModules, 'events')) return [];
+    const [member, since, alumniRoleId] = await Promise.all([
+      this.memberRepo.findByUserAndChapter(userId, chapterId),
+      this.pointsService.getActiveSemesterSince(chapterId),
+      this.rbacService.getAlumniRoleId(chapterId),
+    ]);
+    return readRequiredEvents(this.requiredEventReads(), {
+      chapterId,
+      userId,
+      member,
+      alumniRoleId,
+      since,
+      now,
+      reach: 'all_upcoming',
+    });
+  }
+
+  /** What the required-events rule reads through. */
+  private requiredEventReads(): Parameters<typeof readRequiredEvents>[0] {
+    return {
+      eventService: this.eventService,
+      attendanceRepo: this.attendanceRepo,
+      excuseRepo: this.excuseRepo,
+    };
+  }
+
   private async readPoints(
     chapterId: string,
     userId: string,
@@ -341,61 +385,17 @@ export class ActivityStandingService {
     now: Date,
   ): Promise<StandingRequiredEvents> {
     const alumniRoleId = await this.rbacService.getAlumniRoleId(chapterId);
-    if (!member) return { required: 0, attended: 0, excused: 0 };
-
-    // Nothing from before they joined holds them, however the event reads.
-    const joined = new Date(member.created_at);
-    const from = [since, Number.isNaN(joined.getTime()) ? null : joined]
-      .filter((date): date is Date => date !== null)
-      .reduce<Date | null>(
-        (latest, date) => (latest === null || date > latest ? date : latest),
-        null,
-      );
-
-    // With the viewer, as Activity's Coming up reads them, so an event that
-    // leaves the member out is never counted against them. The window reaches
-    // as far ahead as check-in can open, so an event checked in to (or
-    // excused) before it starts counts at once.
-    const events = await this.eventService.findByChapter(chapterId, userId, {
-      endsAfter: (from ?? new Date(0)).toISOString(),
-      startsBefore: new Date(
-        now.getTime() + MAX_CHECK_IN_OPENS_MINUTES * 60 * 1000,
-      ).toISOString(),
-    });
-    const required = events.filter(
-      (event) =>
-        (from === null || new Date(event.start_time) > from) &&
-        // Nobody can attend one that takes no attendance (#6098), so it
-        // counts neither way.
-        eventTakesAttendance(event) &&
-        memberAttendance(event, member.role_ids, alumniRoleId, userId) ===
-          'required',
+    return tallyRequiredEvents(
+      await readRequiredEvents(this.requiredEventReads(), {
+        chapterId,
+        userId,
+        member,
+        alumniRoleId,
+        since,
+        now,
+        reach: 'open_check_ins',
+      }),
     );
-    if (required.length === 0) return { required: 0, attended: 0, excused: 0 };
-
-    const rows = await this.attendanceRepo.findByUserForEvents(
-      userId,
-      required.map((event) => event.id),
-    );
-    const statusOf = new Map(rows.map((row) => [row.event_id, row.status]));
-
-    let counted = 0;
-    let attended = 0;
-    let excused = 0;
-    for (const event of required) {
-      const status = statusOf.get(event.id);
-      const present = status === 'PRESENT' || status === 'LATE';
-      if (status === 'EXCUSED') {
-        excused += 1;
-        continue;
-      }
-      // An event still open for check-in is not held against them yet; one
-      // they already checked in to counts at once.
-      if (!present && !checkInClosed(event, now)) continue;
-      counted += 1;
-      if (present) attended += 1;
-    }
-    return { required: counted, attended, excused };
   }
 
   private async readService(
@@ -469,18 +469,3 @@ const NO_GOALS: Readonly<Record<GoalMetric, number | null>> = {
 const OFF_RESULT = Symbol('off');
 const OFF: Promise<typeof OFF_RESULT> = Promise.resolve(OFF_RESULT);
 type Part<T> = Settled<T> | typeof OFF_RESULT;
-
-/** Whether the event's check-in has closed by `now` (its times unparseable: no). */
-function checkInClosed(event: Event, now: Date): boolean {
-  const start = new Date(event.start_time);
-  const end = new Date(event.end_time);
-  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
-    return false;
-  }
-  const { closesAt } = checkInWindowBounds(
-    start,
-    end,
-    event.check_in_opens_minutes,
-  );
-  return closesAt.getTime() <= now.getTime();
-}

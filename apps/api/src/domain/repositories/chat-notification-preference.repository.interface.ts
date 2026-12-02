@@ -1,6 +1,7 @@
 import type {
   ChatNotificationLevel,
   ChatNotificationPreference,
+  ChatStoredLevel,
 } from '../entities/chat-notification-preference.entity';
 
 export const CHAT_NOTIFICATION_PREFERENCE_REPOSITORY =
@@ -11,6 +12,11 @@ export type ChatNotificationPreferenceRow = Pick<
   ChatNotificationPreference,
   'user_id' | 'chapter_id' | 'scope' | 'scope_id' | 'scope_kind' | 'level'
 >;
+
+/** A channel or kind row, whose level is always a push level (never `default`). */
+export type PushLevelPreferenceRow = ChatNotificationPreferenceRow & {
+  level: ChatNotificationLevel;
+};
 
 /**
  * Per-channel and per-kind chat notification levels (ADR-06). The push worker
@@ -53,10 +59,18 @@ export interface IChatNotificationPreferenceRepository {
   upsertChapterLevel(
     userId: string,
     chapterId: string,
-    level: ChatNotificationLevel,
+    level: ChatStoredLevel,
   ): Promise<ChatNotificationPreferenceRow>;
-  /** Back to "Each channel's default". Deleting a missing row succeeds. */
-  deleteChapterLevel(userId: string, chapterId: string): Promise<void>;
+  /**
+   * Drop the caller's row for one channel, so the channel follows their
+   * chapter-wide level again ("Follow my setting"). Deleting a missing row
+   * succeeds.
+   */
+  deleteChannelLevel(
+    userId: string,
+    chapterId: string,
+    channelId: string,
+  ): Promise<void>;
   /** Return one kind to its default. Deleting a missing row succeeds. */
   deleteKindLevel(
     userId: string,
@@ -68,11 +82,11 @@ export interface IChatNotificationPreferenceRepository {
     chapterId: string,
     kind: string,
     level: ChatNotificationLevel,
-  ): Promise<ChatNotificationPreferenceRow>;
+  ): Promise<PushLevelPreferenceRow>;
   upsertChannelLevel(
     userId: string,
     chapterId: string,
     channelId: string,
     level: ChatNotificationLevel,
-  ): Promise<ChatNotificationPreferenceRow>;
+  ): Promise<PushLevelPreferenceRow>;
 }

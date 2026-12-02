@@ -11,10 +11,10 @@ jest.mock('@repo/org-archetypes', () => ({
   getArchetype: jest.fn((key: string) => ({ key })),
 }));
 jest.mock('@repo/chapter-theme', () => ({
-  // Mirrors the real DeriveSignetPaletteResult shape. `buildChapterPalette`
+  // Mirrors the real DeriveChapterPaletteResult shape. `buildChapterPalette`
   // reads `invalidSeed` and iterates `contrastChecks`, so a partial double
   // would throw if any test here ever reached the palette path.
-  deriveSignetPalette: jest.fn(() => ({
+  deriveChapterPalette: jest.fn(() => ({
     palette: {},
     resolvedSeed: '#F2B72E',
     invalidSeed: false,
@@ -23,9 +23,14 @@ jest.mock('@repo/chapter-theme', () => ({
   })),
   // The real constant, not a stand-in: a writer that dropped the stamp would
   // otherwise persist `undefined` here and still pass (#1165).
-  SIGNET_ENGINE_VERSION: jest.requireActual<{ SIGNET_ENGINE_VERSION: number }>(
-    '@repo/chapter-theme',
-  ).SIGNET_ENGINE_VERSION,
+  CHAPTER_PALETTE_ENGINE_VERSION: jest.requireActual<{
+    CHAPTER_PALETTE_ENGINE_VERSION: number;
+  }>('@repo/chapter-theme').CHAPTER_PALETTE_ENGINE_VERSION,
+  // The real bridge: `buildChapterPalette` stores the engine's map under both
+  // key sets, so the double has to carry the function that adds the second.
+  withLegacyPaletteKeys: jest.requireActual<
+    typeof import('@repo/chapter-theme')
+  >('@repo/chapter-theme').withLegacyPaletteKeys,
 }));
 
 import { TestingModule } from '@nestjs/testing';

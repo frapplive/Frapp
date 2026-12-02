@@ -1,3 +1,4 @@
+import { plainTaskMentions } from "@repo/validation";
 import { FORWARDED_LABEL } from "./forwarded";
 import type { ChatMessageKind, ForwardedFrom, MessageGif } from "./types";
 
@@ -37,6 +38,7 @@ const KIND_LABELS: Partial<Record<ChatMessageKind, string>> = {
   // says whose they are when the body is empty.
   ask_answer: "Answer from Frapp",
   role_picker: "Role picker",
+  find_time: "Find a time",
 };
 
 /**
@@ -173,7 +175,9 @@ export type MessagePreviewSource = {
 
 /** One flattened line of a body, or `""`. */
 function previewLine(content: string | null | undefined): string {
-  return flattenMarkdown(content ?? "")
+  // A task mention reads "a task", never its title or its address (#6485):
+  // a preview can't tell which readers may see the task.
+  return flattenMarkdown(plainTaskMentions(content ?? ""))
     .replace(/\s+/g, " ")
     .trim();
 }

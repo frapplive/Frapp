@@ -177,3 +177,12 @@ export function MuteGlyph({
 export function ServiceHoursGlyph(props: TabGlyphProps) {
   return <TabGlyph name="service" {...props} />;
 }
+
+/**
+ * Find a time (#6335): the nav set's `schedule` clock, the Schedule glyph
+ * web's event sheet and the phone's snooze draw, on the card's eyebrow and
+ * the composer's + row.
+ */
+export function FindTimeGlyph(props: TabGlyphProps) {
+  return <TabGlyph name="schedule" {...props} />;
+}

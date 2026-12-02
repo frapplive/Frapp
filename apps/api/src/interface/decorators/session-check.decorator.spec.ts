@@ -6,8 +6,9 @@ jest.mock('@repo/org-archetypes', () => ({
   getArchetype: jest.fn((key: string) => ({ key })),
 }));
 jest.mock('@repo/chapter-theme', () => ({
-  deriveSignetPalette: jest.fn(() => ({})),
-  SIGNET_ENGINE_VERSION: 0,
+  deriveChapterPalette: jest.fn(() => ({})),
+  withLegacyPaletteKeys: jest.fn((palette: object) => palette),
+  CHAPTER_PALETTE_ENGINE_VERSION: 0,
 }));
 
 import { readdirSync } from 'node:fs';
@@ -70,6 +71,7 @@ const ROSTER = [
   'GET search',
   'GET semesters',
   'GET tasks',
+  'GET tasks/mentions',
   'GET threads',
   'GET users/me/permissions',
 ];

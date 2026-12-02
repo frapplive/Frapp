@@ -22,6 +22,7 @@
     "check:dep-cruiser": "node scripts/check-dep-cruiser.mjs",
     "check:dep-cruiser:rules": "node --test scripts/dependency-cruiser.rules.test.mjs",
     "check:ui-rules": "node --test scripts/ui-rules.test.mjs",
+    "design-system:page": "node scripts/design-system-page.mjs",
     "check:duplication": "jscpd --config .jscpd.json",
     "check:knip": "knip",
     "check:api-breaking": "node scripts/check-api-breaking-changes.mjs",
@@ -58,24 +59,24 @@
     "prepare": "node -e \"try{const fs=require('fs');if(fs.existsSync('scripts/setup-git-hooks.mjs'))require('child_process').execFileSync(process.execPath,['scripts/setup-git-hooks.mjs'],{stdio:'inherit'})}catch{}\""
   },
   "devDependencies": {
-    "@electric-sql/pglite": "^0.6.0",
-    "@electric-sql/pglite-pgvector": "^0.1.0",
+    "@electric-sql/pglite": "^0.6.1",
+    "@electric-sql/pglite-pgvector": "^0.1.1",
     "@typescript/native": "npm:typescript@7.0.2",
     "@vitest/coverage-v8": "4.1.12",
     "concurrently": "^10.0.7",
-    "dependency-cruiser": "^18.8.0",
+    "dependency-cruiser": "^18.9.0",
     "jscpd": "^5.4.3",
     "jsdom": "^31.0.1",
-    "knip": "^6.47.0",
+    "knip": "^6.49.0",
     "pg": "^8.23.1",
     "prettier": "^3.10.1",
     "sharp": "0.35.5",
-    "squawk-cli": "2.73.0",
+    "squawk-cli": "2.74.0",
     "turbo": "^2.11.13",
     "typescript": "npm:@typescript/typescript6@6.0.2"
   },
   "optionalDependencies": {
-    "@infisical/cli": "0.45.13"
+    "@infisical/cli": "0.45.15"
   },
   "overrides": {
     "react": "19.2.3",

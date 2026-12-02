@@ -3,8 +3,13 @@
 import { useEffect } from "react";
 import { usePathname } from "next/navigation";
 import { Sparkle } from "lucide-react";
-import { useNewFrappPreview, useSetNewFrappPreview } from "@repo/hooks";
+import {
+  newFrappFailureCopy,
+  useNewFrappPreview,
+  useSetNewFrappPreview,
+} from "@repo/hooks";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
+import { toast } from "@/lib/hooks/use-toast";
 import {
   NEW_FRAPP_ROUTES,
   readNewFrappCookie,
@@ -33,6 +38,10 @@ export function NewFrappRow({ onDone }: { onDone?: () => void }) {
             writeNewFrappCookie(true);
             onDone?.();
             window.location.assign("/messages");
+          },
+          onError: (error) => {
+            const { title, body } = newFrappFailureCopy("open", error);
+            toast({ title: `${title}. ${body}`, variant: "destructive" });
           },
         });
       }}

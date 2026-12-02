@@ -2,9 +2,11 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 import {
-  deriveSignetPalette,
-  SIGNET_FILL_SURFACES,
-  signetAccentSemanticVars,
+  deriveChapterPalette,
+  HOUSE_SEED,
+  LEGACY_FILL_SURFACES,
+  legacyAccentSemanticVars,
+  withLegacyPaletteKeys,
 } from "@repo/chapter-theme";
 import { describe, expect, it } from "vitest";
 
@@ -34,7 +36,7 @@ import config from "./tailwind.config";
  *  1. The fixed foundations — `getSignetCssVars()` in `signet.ts`, itself
  *     pinned to `spec/ui/design-system/foundations.md` by `signet.spec.ts`.
  *  2. The accent-slot defaults — the house seed run through the real engine
- *     (`deriveSignetPalette`), because `accent-engine.md` §3 defines the
+ *     (`deriveChapterPalette`), because `accent-engine.md` §3 defines the
  *     no-accent chapter as exactly that pipeline output, and a hand-edited
  *     default would silently diverge from what a saved chapter gets.
  *  3. The Tailwind preset (shared + the `apps/web` AND `apps/landing`
@@ -176,7 +178,7 @@ describe("the engine's fill floor is measured against the ladder that ships", ()
   const { surface } = signetDarkTokens.color;
 
   it("matches signetDarkTokens", () => {
-    expect(SIGNET_FILL_SURFACES).toEqual({
+    expect(LEGACY_FILL_SURFACES).toEqual({
       "--background": surface.background,
       "--surface-1": surface.surface1,
       "--card": surface.card,
@@ -184,7 +186,7 @@ describe("the engine's fill floor is measured against the ladder that ships", ()
     });
   });
 
-  it.each(Object.entries(SIGNET_FILL_SURFACES))(
+  it.each(Object.entries(LEGACY_FILL_SURFACES))(
     "matches signet.css's %s",
     (token, value) => {
       expect(root.get(token)?.toUpperCase()).toBe(value);
@@ -196,19 +198,28 @@ describe("the accent-slot defaults are the house seed through the real engine", 
   // accent-engine.md §3: a chapter with no accent runs the house seed through
   // the same pipeline — so the stylesheet's static defaults must be exactly
   // that pipeline's output, not hand-tuned approximations of it.
-  const house = deriveSignetPalette();
+  const house = deriveChapterPalette();
 
   it("resolves the house seed cleanly", () => {
     expect(house.invalidSeed).toBe(false);
     expect(house.contrastChecks.every((c) => c.passes)).toBe(true);
   });
 
-  it.each(Object.entries(signetAccentSemanticVars(house.palette)))(
-    "%s is the engine's %s",
-    (token, value) => {
-      expect(root.get(token)).toBe(value);
-    },
-  );
+  it("keeps the legacy tokens' copy of the seed equal to the engine's", () => {
+    // `DEFAULT_CHAPTER_ACCENT` (`@repo/hooks/chapter-identity`) read this
+    // token until #6515 and reads the engine's seed since, so the two must
+    // stay one value for legacy's default chapter colour to be what it was.
+    expect(signetDarkTokens.color.gold.seed).toBe(HOUSE_SEED);
+    expect(HOUSE_SEED).toBe("#DDB844");
+  });
+
+  it.each(
+    Object.entries(
+      legacyAccentSemanticVars(withLegacyPaletteKeys(house.palette)),
+    ),
+  )("%s is the engine's %s", (token, value) => {
+    expect(root.get(token)).toBe(value);
+  });
 });
 
 describe("every token the presets read is defined as a complete color", () => {
@@ -424,12 +435,13 @@ describe("each surface imports exactly its own system", () => {
  *    the two in perfect agreement and every existing assertion green. The rule
  *    is that these values are self-contained colours, so it is asserted as a
  *    rule rather than inferred from a match.
- * 2. **The bridge's key set.** `signetAccentSemanticVars` is the only thing
+ * 2. **The bridge's key set.** `legacyAccentSemanticVars` is the only thing
  *    that turns a chapter seed into semantic token names. Adding a fixed-family
  *    key to it retints that token on every chapter at once, and is caught today
  *    only indirectly — by a value assertion that happens to notice, and would
  *    not if the mapped value coincided with the house default, which for the
- *    house tenant it does. `tokens.md` L-01 names this exact trap ("A lane that
+ *    house tenant it does. The deleted web token record's L-01
+ *    (`spec/ui/README.md` § The cutover) names this exact trap ("A lane that
  *    merges them on the board's authority breaks the no-retint rule on every
  *    chapter that picks an accent") and nothing stated it as a rule.
  * 3. **`::selection`**, which had no value, no token and no test before lane 7.
@@ -485,7 +497,7 @@ describe("the fixed families cannot be wired to the accent slot", () => {
   });
 
   it("the accent bridge emits no key that lands on one of them", () => {
-    // The structural half. `signetAccentSemanticVars` is the only thing that
+    // The structural half. `legacyAccentSemanticVars` is the only thing that
     // turns a chapter seed into semantic token names, and
     // `use-chapter-theme.ts` writes exactly its output onto `:root`. So the
     // whole no-retint guarantee for every token in this file reduces to: that
@@ -493,7 +505,9 @@ describe("the fixed families cannot be wired to the accent slot", () => {
     // `"--gold-ask-fill": palette[...]` to the bridge is the one edit that
     // breaks the lock everywhere at once, and it now fails here.
     const applied = Object.keys(
-      signetAccentSemanticVars(deriveSignetPalette("#9B4DD6").palette),
+      legacyAccentSemanticVars(
+        withLegacyPaletteKeys(deriveChapterPalette("#9B4DD6").palette),
+      ),
     );
     expect(
       applied.filter((key) => (FIXED as readonly string[]).includes(key)),
@@ -611,7 +625,9 @@ describe("text selection is neutral, and deliberately so", () => {
     // The structural half: `--foreground` and `--background` are outside the
     // bridge's output, so no chapter seed can move either one onto the other.
     const applied = Object.keys(
-      signetAccentSemanticVars(deriveSignetPalette("#9B4DD6").palette),
+      legacyAccentSemanticVars(
+        withLegacyPaletteKeys(deriveChapterPalette("#9B4DD6").palette),
+      ),
     );
     expect(applied).not.toContain("--foreground");
     expect(applied).not.toContain("--background");

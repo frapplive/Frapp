@@ -47,7 +47,7 @@ const {
   parseAccentCookie,
 } = await import("@/lib/theme/accent-cache");
 
-/** A complete engine map, as `deriveSignetPalette` persists it. */
+/** A complete legacy-key map, as the API stores it beside the engine's keys. */
 const SIGNET_KEYS = {
   "--signet-accent-primary": "#F2B72E",
   "--signet-accent-hover": "#E7AC1A",

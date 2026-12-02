@@ -124,6 +124,11 @@ export interface TaskRowModel {
   /** Its latest request for more time (#6096), or `null` for none. */
   extension: TaskExtensionSummary | null;
   /**
+   * How many times it was reminded from chat (#6485): counted task mentions,
+   * at most one per sender an hour. 0 from an older API.
+   */
+  reminderCount: number;
+  /**
    * On the assignee's own task (#6096): they used 3 extensions in 30 days and
    * can't ask again until an officer restores it.
    */
@@ -270,6 +275,10 @@ export function toTaskRow(row: Record<string, unknown>): TaskRowModel | null {
     series: readTaskSeries(row.series),
     fixedDeadline: row.fixed_deadline === true,
     extension: readExtension(row.extension),
+    reminderCount:
+      typeof row.reminder_count === "number" && row.reminder_count > 0
+        ? row.reminder_count
+        : 0,
     extensionRequestsBlocked: row.extension_requests_blocked === true,
   };
 }
@@ -379,10 +388,7 @@ export interface EveryonesTasks {
  * Completed until an officer confirms it (or it needed no sign-off), then
  * sits under Confirmed for `COMPLETED_RETENTION_DAYS`, as on My tasks.
  */
-export function selectEveryonesTasks(
-  data: unknown,
-  now: Date,
-): EveryonesTasks {
+export function selectEveryonesTasks(data: unknown, now: Date): EveryonesTasks {
   const lanes: Record<EveryonesTaskLane, RankedRow[]> = {
     overdue: [],
     todo: [],
