@@ -2,7 +2,7 @@
 
 import * as RadixContext from "@radix-ui/react-context-menu";
 import * as RadixDropdown from "@radix-ui/react-dropdown-menu";
-import { Check, Ellipsis } from "lucide-react";
+import { Check, ChevronRight, Ellipsis } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "./cn";
 import { IconButton } from "./icon-button";
@@ -40,6 +40,12 @@ export type MenuEntry =
       disabled?: boolean;
       /** A row that is a choice, and is the one chosen. */
       checked?: boolean;
+      /**
+       * The row opens a second, short list beside it instead of doing
+       * something: the chapters to switch to, the statuses to set. It draws
+       * its own arrow, and `onSelect` is not called.
+       */
+      submenu?: readonly MenuEntry[];
     };
 
 const MENU_CLASS = cn(
@@ -89,12 +95,65 @@ function EntryBody({ entry }: { entry: Exclude<MenuEntry, "separator"> }) {
 const entryKey = (entry: MenuEntry, index: number) =>
   entry === "separator" ? `separator-${index}` : entry.label;
 
+/** The rows of a menu, and of a list a row opens beside it. */
+function MenuRows({ entries }: { entries: readonly MenuEntry[] }) {
+  const host = useLayerHost();
+  return entries.map((entry, index) =>
+    entry === "separator" ? (
+      <RadixDropdown.Separator
+        key={entryKey(entry, index)}
+        className={MENU_SEPARATOR_CLASS}
+      />
+    ) : entry.submenu ? (
+      <RadixDropdown.Sub key={entryKey(entry, index)}>
+        <RadixDropdown.SubTrigger
+          disabled={entry.disabled}
+          className={cn(
+            MENU_ITEM_CLASS,
+            "fr:text-text fr:data-[state=open]:bg-fill-active",
+          )}
+        >
+          <EntryBody
+            entry={{
+              ...entry,
+              trailing: <ChevronRight aria-hidden="true" />,
+            }}
+          />
+        </RadixDropdown.SubTrigger>
+        <RadixDropdown.Portal container={host}>
+          <RadixDropdown.SubContent
+            sideOffset={8}
+            collisionPadding={12}
+            className={MENU_CLASS}
+          >
+            <MenuRows entries={entry.submenu} />
+          </RadixDropdown.SubContent>
+        </RadixDropdown.Portal>
+      </RadixDropdown.Sub>
+    ) : (
+      <RadixDropdown.Item
+        key={entryKey(entry, index)}
+        disabled={entry.disabled}
+        onSelect={entry.onSelect}
+        className={cn(
+          MENU_ITEM_CLASS,
+          entry.danger ? "fr:text-bad" : "fr:text-text",
+        )}
+      >
+        <EntryBody entry={entry} />
+      </RadixDropdown.Item>
+    ),
+  );
+}
+
 /** A thing's menu under its button: the "..." of a row or a header. */
 export function Menu({
   trigger,
   entries,
   label,
   align = "end",
+  side = "bottom",
+  head,
   open,
   onOpenChange,
 }: {
@@ -104,6 +163,13 @@ export function Menu({
   /** What the menu is for, for a screen reader: "More for Calendar". */
   label?: string;
   align?: "start" | "center" | "end";
+  /** Which side of its button it opens on: `top` for a menu at the foot. */
+  side?: "top" | "bottom";
+  /**
+   * Whose menu it is, above its rows and a line: your name and address on
+   * your own menu (R10MenuB). Never a title that names the menu.
+   */
+  head?: ReactNode;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
 }) {
@@ -114,28 +180,19 @@ export function Menu({
       <RadixDropdown.Portal container={host}>
         <RadixDropdown.Content
           align={align}
+          side={side}
           sideOffset={6}
           collisionPadding={12}
           aria-label={label}
           className={MENU_CLASS}
         >
-          {entries.map((entry, index) =>
-            entry === "separator" ? (
-              <RadixDropdown.Separator
-                key={entryKey(entry, index)}
-                className={MENU_SEPARATOR_CLASS}
-              />
-            ) : (
-              <RadixDropdown.Item
-                key={entryKey(entry, index)}
-                disabled={entry.disabled}
-                onSelect={entry.onSelect}
-                className={cn(MENU_ITEM_CLASS, entry.danger ? "fr:text-bad" : "fr:text-text")}
-              >
-                <EntryBody entry={entry} />
-              </RadixDropdown.Item>
-            ),
-          )}
+          {head ? (
+            <>
+              <div className="fr:px-2.5 fr:pt-1.5 fr:pb-1">{head}</div>
+              <RadixDropdown.Separator className={MENU_SEPARATOR_CLASS} />
+            </>
+          ) : null}
+          <MenuRows entries={entries} />
         </RadixDropdown.Content>
       </RadixDropdown.Portal>
     </RadixDropdown.Root>
@@ -176,7 +233,10 @@ export function ContextMenu({
                 key={entryKey(entry, index)}
                 disabled={entry.disabled}
                 onSelect={entry.onSelect}
-                className={cn(MENU_ITEM_CLASS, entry.danger ? "fr:text-bad" : "fr:text-text")}
+                className={cn(
+                  MENU_ITEM_CLASS,
+                  entry.danger ? "fr:text-bad" : "fr:text-text",
+                )}
               >
                 <EntryBody entry={entry} />
               </RadixContext.Item>

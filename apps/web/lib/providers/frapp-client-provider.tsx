@@ -27,7 +27,6 @@ import { wipeFirstChunkCache } from "@/lib/chat/first-chunk-wipe";
 import { clearCachedAccent } from "@/lib/theme/accent-cache";
 import { clearShellCache } from "@/lib/shell-cache/shell-cache-clear";
 import { ShellCacheSync } from "@/lib/shell-cache/shell-cache-sync";
-import { endBulkSessions } from "@/lib/backwork-bulk/session";
 import {
   handleRejectedSession,
   leaveWhenSignedOutElsewhere,
@@ -74,7 +73,12 @@ import {
  *
  * Bulk backwork upload batches (`lib/backwork-bulk/session.ts`) live outside
  * React for the life of the tab. They end themselves the moment the chapter
- * store moves; the uid effect below ends the ones another account left.
+ * store moves; the uid effect below tells the root that mounted this
+ * provider when the account changed (`onAccountSwap`), and the current
+ * app's root ends the ones another account left (`app/providers.tsx`). That
+ * clean-up is not imported here because it leads to the current app's UI,
+ * and the new Frapp's root mounts this same provider (#6447,
+ * `spec/ui/cutover.md` § The fence).
  */
 function dropCacheWhenIdentityChanges(
   previousRef: { current: string | null | undefined },
@@ -94,7 +98,18 @@ function dropCacheWhenIdentityChanges(
   dropAllKeptDrafts();
 }
 
-export function FrappProvider({ children }: { children: React.ReactNode }) {
+export function FrappProvider({
+  children,
+  onAccountSwap,
+}: {
+  children: React.ReactNode;
+  /**
+   * Called when a different account takes over this tab (a swap, or a
+   * sign-out), with the account now signed in. For what the mounting root
+   * keeps outside React per account.
+   */
+  onAccountSwap?: (authUserId: string | null) => void;
+}) {
   // The token's `active_chapter_id` claim seeds and corrects the store, so a
   // member arriving on a fresh browser is already in their chapter — see the
   // hook for why the store follows the claim and not the other way round.
@@ -104,6 +119,12 @@ export function FrappProvider({ children }: { children: React.ReactNode }) {
   const queryClient = useQueryClient();
   const previousChapterId = useRef<string | null | undefined>(undefined);
   const previousAuthUserId = useRef<string | null | undefined>(undefined);
+  // Read at the swap, so a root that passes a new function each render
+  // doesn't re-run the effect that watches the account.
+  const onAccountSwapRef = useRef(onAccountSwap);
+  useEffect(() => {
+    onAccountSwapRef.current = onAccountSwap;
+  });
 
   const preview = useRolePreviewStore((s) =>
     activePreview(s.preview, activeChapterId),
@@ -220,7 +241,7 @@ export function FrappProvider({ children }: { children: React.ReactNode }) {
     // Every batch but the new account's: the page may already have made one
     // for it in this commit, and that one stays.
     if (previous && previous !== authUserId) {
-      endBulkSessions({ except: authUserId });
+      onAccountSwapRef.current?.(authUserId ?? null);
       useRolePreviewStore.getState().stop();
     }
     // Signed out from somewhere else (another tab sharing this session, most

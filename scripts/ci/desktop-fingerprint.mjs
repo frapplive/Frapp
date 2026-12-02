@@ -38,8 +38,20 @@ export const BUNDLED = ["electron-updater"];
 /** Tracked paths whose every file counts, except TESTS. */
 export const TREES = ["apps/desktop", "tools/desktop-release"];
 
+/**
+ * Workspace modules scripts/bundle.mjs compiles into the shell, each with the
+ * one source file it is (#6447: the frame draws from the new Frapp's tokens).
+ * The file counts, so a token change builds a new app. A test holds this, with
+ * BUNDLED, to the shell's imports and to the package's own exports.
+ */
+export const WORKSPACE_SOURCES = { "@repo/theme/tokens": "packages/theme/src/tokens.ts" };
+
 /** Single files that count. */
-export const FILES = ["packages/typescript-config/base.json", ".github/workflows/desktop-release.yml"];
+export const FILES = [
+  "packages/typescript-config/base.json",
+  ".github/workflows/desktop-release.yml",
+  ...Object.values(WORKSPACE_SOURCES),
+];
 
 /** Unit tests are not in the app. */
 const TESTS = /\.(spec|test)\.[cm]?[jt]sx?$/;

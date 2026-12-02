@@ -1,9 +1,12 @@
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { DASHBOARD_NAV_ITEMS } from "@/components/layout/nav-config";
 import { currentFor } from "@/components/layout/sidebar";
 import { resolvePageTitle } from "@/components/layout/page-title";
 import { dashboardRoutes } from "@/components/layout/dashboard-routes";
+import { realPathFor } from "@/frapp/preview.js";
+import { CHAT_PATH, SHELL_PAGES } from "@/frapp/shell/pages";
 
 /**
  * Every page has a way back and the sidebar says where you are (rulebook § 8,
@@ -61,20 +64,17 @@ describe("every dashboard page has a way back and a place in the sidebar", () =>
 });
 
 /**
- * The new tree's pages (`app/(frapp)`, the UI cutover) are not walked above.
- * Those checks read the current shell's title table and nav config, which a
- * new page can't lean on (`spec/ui/cutover.md` § The fence), and the new shell
- * has no table of its own for a walk to read until Stage 1 builds it. Until
- * then a new page is named here with what its stage owes this rule, or fails:
- * it can't land unseen, the way the meeting's minutes page did.
+ * The new tree's pages (`app/(frapp)`, the UI cutover) are walked against
+ * the new shell's own table, `SHELL_PAGES` (`frapp/shell/pages.ts`, Stage
+ * 1.4, #6447): the current shell's title table and nav config are not
+ * theirs to lean on (`spec/ui/cutover.md` § The fence). Every new page is
+ * in that table with its name, the sidebar row it lights and whether it
+ * closes, and the page's file must draw through the table, so a page can't
+ * land unseen, the way the meeting's minutes page did.
+ *
+ * A page that is not a page of the app is named here instead, with why.
  */
 const NEW_TREE_OWES: Readonly<Record<string, string>> = {
-  "/x/messages":
-    "Stage 0's empty pane. Messages is the shell's own page, as on the " +
-    "current app, so it has no close to draw, and it lights its own row in " +
-    "the new sidebar (frapp/shell/frapp-shell.tsx), which nothing here " +
-    "reads. Stage 1's shell gives this walk a nav table to check that " +
-    "against, and Stage 2, which builds Messages, removes this line.",
   "/x/gallery":
     "Stage 1's component gallery (#6445), served at /gallery to an account " +
     "previewing the new app and to nobody else. It is the design system's " +
@@ -84,23 +84,67 @@ const NEW_TREE_OWES: Readonly<Record<string, string>> = {
     "either way.",
 };
 
-const NEW_TREE_ROUTES = dashboardRoutes(
-  path.resolve(__dirname, "../../app/(frapp)"),
+const NEW_TREE_DIR = path.resolve(__dirname, "../../app/(frapp)");
+const NEW_TREE_ROUTES = dashboardRoutes(NEW_TREE_DIR);
+const NEW_TREE_PAGES = NEW_TREE_ROUTES.filter(
+  (route) => !(route in NEW_TREE_OWES),
 );
 
-describe("every new-tree page is walked, or named with what it owes", () => {
+/** The source of a new-tree page's `page.tsx`. */
+function newTreePageSource(route: string): string {
+  return readFileSync(path.join(NEW_TREE_DIR, route, "page.tsx"), "utf8");
+}
+
+describe("every new-tree page is in the new shell's table", () => {
   it("finds the new tree's pages", () => {
     expect(NEW_TREE_ROUTES.length).toBeGreaterThan(0);
   });
 
-  it.each(NEW_TREE_ROUTES)("%s is named with what its stage owes", (route) => {
+  it.each(NEW_TREE_PAGES)("%s has a name in the shell's table", (route) => {
+    const page = SHELL_PAGES.find((entry) => entry.path === realPathFor(route));
     expect(
-      NEW_TREE_OWES[route],
-      `${route} is a new-tree page this walk can't check yet. Teach the walk ` +
-        "the new shell's title and nav, or name the page in NEW_TREE_OWES " +
-        "with what its stage must add.",
-    ).toBeTruthy();
+      page,
+      `${route} is a new-tree page the shell's table doesn't name. Add it to ` +
+        "SHELL_PAGES (frapp/shell/pages.ts) with its title, the sidebar row " +
+        "it lights and whether it closes.",
+    ).toBeDefined();
+    expect(page?.title.trim()).not.toBe("");
   });
+
+  it.each(NEW_TREE_PAGES)(
+    "%s closes, lights a sidebar row, or is the shell's own first page",
+    (route) => {
+      const page = SHELL_PAGES.find(
+        (entry) => entry.path === realPathFor(route),
+      );
+      // A page a member can't close and that lights nothing gives no sign
+      // of where they are or how to leave. Chat is the one exception: it is
+      // what every close goes back to, and its own channel is lit.
+      expect(
+        Boolean(page?.closes) || Boolean(page?.row) || page?.path === CHAT_PATH,
+      ).toBe(true);
+    },
+  );
+
+  it.each(NEW_TREE_PAGES)(
+    "%s draws its header from the table, by its own address",
+    (route) => {
+      // The header (the title, and the close where the page closes) is
+      // drawn from the table by whatever the page hands its address to: the
+      // placeholder today, the page's own header once its stage builds it.
+      // Either way the file names the address it is served at.
+      const source = newTreePageSource(route);
+      expect(source).toContain(`"${realPathFor(route)}"`);
+      expect(source).toMatch(/PlaceholderPage|shellPage\(/);
+    },
+  );
+
+  it.each(SHELL_PAGES.map((page) => page.path))(
+    "%s in the shell's table is a page",
+    (address) => {
+      expect(NEW_TREE_ROUTES).toContain(`/x${address}`);
+    },
+  );
 
   it.each(Object.keys(NEW_TREE_OWES))("%s is still a page", (route) => {
     expect(NEW_TREE_ROUTES).toContain(route);

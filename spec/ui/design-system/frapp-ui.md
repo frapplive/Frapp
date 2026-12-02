@@ -192,6 +192,13 @@ Its buttons are compact and on the right, and it opens on the first thing to do,
 - No helper line under a control whose label already says it (P1.2).
 - A date or a time is picked, never typed into a native input, and reads in full words (P7.6, principle 9).
 
+### Checkbox
+
+`Checkbox`, the boards' `.ck.sq`, first needed by the new tree's Terms page (#6447).
+- Its words are its label, and a link among them still opens.
+- Empty is a ring in `control-mark`; ticked is the main button's white with a dark tick, never the chapter's colour.
+- It is the browser's own checkbox drawn by hand, so a keyboard and a screen reader get it for free. The phone has none yet; when it needs one, the name and the look are these.
+
 ### UnsavedGuard
 
 `useUnsavedGuard` and `DraftRestored`: never lose someone's work (principle 21).
@@ -272,4 +279,4 @@ The phone's line symbols, asked for by meaning (`back`, `close`, `done`, `waitin
 
 ## Not built yet
 
-A switch, a checkbox and a radio are drawn on the boards and belong to the first screen family that needs one.
+A switch and a radio are drawn on the boards and belong to the first screen family that needs one. (The checkbox is built: § Checkbox.)

@@ -1,0 +1,114 @@
+import { describe, expect, it } from "vitest";
+import {
+  SHELL_PLACES,
+  SHELL_PLACE_NAMES,
+  hasShellPlace,
+  mayOpenChapterSettings,
+  shellPlaces,
+} from "./shell-places";
+
+const allOn = {};
+const member = ["members:view"];
+
+describe("shellPlaces", () => {
+  it("gives a plain member Messages, Calendar, Resources and the Directory", () => {
+    expect(shellPlaces({ permissions: member, enabledModules: allOn })).toEqual(
+      ["messages", "calendar", "resources", "directory"],
+    );
+  });
+
+  it("gives an exec every place, in the shell's order", () => {
+    expect(shellPlaces({ permissions: ["*"], enabledModules: allOn })).toEqual([
+      ...SHELL_PLACES,
+    ]);
+  });
+
+  it("hides a place whose module the chapter has off", () => {
+    const places = shellPlaces({
+      permissions: ["*"],
+      enabledModules: {
+        events: false,
+        documents: false,
+        meetings: false,
+        backwork: false,
+        rush: false,
+      },
+    });
+    expect(places).toEqual(["messages", "directory", "chapterSettings"]);
+  });
+
+  it("keeps Resources while any of its three shelves is open", () => {
+    const off = { documents: false, meetings: false, backwork: false };
+    expect(
+      hasShellPlace("resources", {
+        permissions: member,
+        enabledModules: { ...off, meetings: true },
+      }),
+    ).toBe(true);
+    // Backwork alone is a shelf only for those who may add to it.
+    const backworkOnly = { ...off, backwork: true };
+    expect(
+      hasShellPlace("resources", {
+        permissions: member,
+        enabledModules: backworkOnly,
+      }),
+    ).toBe(false);
+    expect(
+      hasShellPlace("resources", {
+        permissions: ["backwork:upload"],
+        enabledModules: backworkOnly,
+      }),
+    ).toBe(true);
+  });
+
+  it("shows Recruitment only to a member who holds both of its grants", () => {
+    const access = (permissions: string[]) => ({
+      permissions,
+      enabledModules: allOn,
+    });
+    expect(hasShellPlace("recruitment", access(["rush:view"]))).toBe(false);
+    expect(hasShellPlace("recruitment", access(member))).toBe(false);
+    expect(
+      hasShellPlace("recruitment", access(["members:view", "rush:view"])),
+    ).toBe(true);
+  });
+
+  it("gives a member with no grants only what needs none", () => {
+    expect(shellPlaces({ permissions: [], enabledModules: allOn })).toEqual([
+      "messages",
+      "calendar",
+      "resources",
+    ]);
+  });
+
+  it("gives a council's space Messages and the Directory, and its settings to who may open them", () => {
+    expect(
+      shellPlaces({
+        permissions: ["*"],
+        enabledModules: allOn,
+        kind: "council",
+      }),
+    ).toEqual(["messages", "directory", "chapterSettings"]);
+  });
+
+  it("names every place", () => {
+    for (const place of SHELL_PLACES) {
+      expect(SHELL_PLACE_NAMES[place].trim()).not.toBe("");
+    }
+  });
+});
+
+describe("mayOpenChapterSettings", () => {
+  it("opens for the chapter's configuration, its roles, or making a channel", () => {
+    expect(mayOpenChapterSettings(["chapter-config:view"])).toBe(true);
+    expect(mayOpenChapterSettings(["roles:manage"])).toBe(true);
+    expect(mayOpenChapterSettings(["*"])).toBe(true);
+  });
+
+  it("stays shut for a plain member, and while nothing is known", () => {
+    expect(mayOpenChapterSettings(member)).toBe(false);
+    expect(mayOpenChapterSettings([])).toBe(false);
+    expect(mayOpenChapterSettings(undefined)).toBe(false);
+    expect(mayOpenChapterSettings(null)).toBe(false);
+  });
+});

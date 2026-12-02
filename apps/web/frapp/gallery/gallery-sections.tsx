@@ -20,6 +20,7 @@ import {
 import { useState, type ReactNode } from "react";
 import { moreLabel, STATUS_SYMBOLS } from "@repo/validation";
 import { Button } from "../ui/button";
+import { Checkbox } from "../ui/checkbox";
 import { Chip, EventDot } from "../ui/chip";
 import { Dialog } from "../ui/dialog";
 import { Face } from "../ui/face";
@@ -822,6 +823,30 @@ function Contrast() {
   );
 }
 
+function Checkboxes() {
+  const [agreed, setAgreed] = useState(false);
+  const [reminded, setReminded] = useState(true);
+  return (
+    <Samples>
+      <Sample label="Checkbox, empty: a ring">
+        <Checkbox checked={agreed} onCheckedChange={setAgreed}>
+          I agree to the Terms of Service and the Privacy Policy
+        </Checkbox>
+      </Sample>
+      <Sample label="Checkbox, ticked: the main button's white, never the chapter's colour">
+        <Checkbox checked={reminded} onCheckedChange={setReminded}>
+          Remind me the day before
+        </Checkbox>
+      </Sample>
+      <Sample label="Checkbox that can't be changed">
+        <Checkbox checked disabled onCheckedChange={noop}>
+          Required by your chapter
+        </Checkbox>
+      </Sample>
+    </Samples>
+  );
+}
+
 export const GALLERY_SECTIONS: readonly GallerySection[] = [
   { name: "Window, Pane, Glass and Wash", body: <Surfaces /> },
   { name: "Header actions", body: <Headers /> },
@@ -833,6 +858,7 @@ export const GALLERY_SECTIONS: readonly GallerySection[] = [
   { name: "Menu", body: <Menus /> },
   { name: "Dialog", body: <Dialogs /> },
   { name: "Popover and Filter button", body: <Popovers /> },
+  { name: "Checkbox", body: <Checkboxes /> },
   { name: "Chip", body: <Chips /> },
   { name: "Status symbol", body: <StatusSymbols /> },
   { name: "Face", body: <Faces /> },

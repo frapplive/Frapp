@@ -17,12 +17,22 @@ import { HoverWord } from "./hover-word";
  * a press does nothing, and the focus stays where it was.
  */
 const ICON_BUTTON_CLASS =
-  "fr:grid fr:shrink-0 fr:cursor-pointer fr:place-items-center fr:rounded-full fr:border-0 fr:bg-transparent fr:p-0 fr:transition-colors fr:hover:bg-fill-hover fr:active:bg-fill-active fr:disabled:cursor-default fr:disabled:text-text-off fr:disabled:hover:bg-transparent fr:aria-disabled:cursor-default fr:aria-disabled:text-text-off fr:aria-disabled:hover:bg-transparent fr:aria-disabled:hover:text-text-off fr:aria-disabled:active:bg-transparent fr:data-[state=open]:bg-fill-active fr:data-[state=open]:text-text fr:aria-pressed:bg-fill-active fr:aria-pressed:text-text";
+  "fr:grid fr:shrink-0 fr:cursor-pointer fr:place-items-center fr:rounded-full fr:bg-transparent fr:p-0 fr:transition-colors fr:hover:bg-fill-hover fr:active:bg-fill-active fr:disabled:cursor-default fr:disabled:text-text-off fr:disabled:hover:bg-transparent fr:aria-disabled:cursor-default fr:aria-disabled:text-text-off fr:aria-disabled:hover:bg-transparent fr:aria-disabled:hover:text-text-off fr:aria-disabled:active:bg-transparent fr:data-[state=open]:bg-fill-active fr:data-[state=open]:text-text fr:aria-pressed:bg-fill-active fr:aria-pressed:text-text";
 
 const ICON_BUTTON_TONE_CLASSES = {
   plain: "fr:text-text-muted fr:hover:text-text",
   /** Its thing is on: the chapter's colour. */
   on: "fr:text-accent-text",
+} as const;
+
+/**
+ * Bare, or with the quiet button's outline: the one round button that sits
+ * beside a worded quiet button and must read as its pair (the sidebar's
+ * Search beside New, R10ChapterWeb).
+ */
+const ICON_BUTTON_EDGE_CLASSES = {
+  none: "fr:border-0",
+  outlined: "fr:border fr:border-control-edge",
 } as const;
 
 const ICON_BUTTON_SIZE_CLASSES = {
@@ -40,6 +50,7 @@ export type IconButtonProps = Omit<
   tone?: keyof typeof ICON_BUTTON_TONE_CLASSES;
   /** Don't show the word on hover: for a control whose word is beside it. */
   quietLabel?: boolean;
+  edge?: keyof typeof ICON_BUTTON_EDGE_CLASSES;
 };
 
 export function IconButton({
@@ -47,6 +58,7 @@ export function IconButton({
   size = "base",
   tone = "plain",
   quietLabel = false,
+  edge = "none",
   className,
   type,
   children,
@@ -61,6 +73,7 @@ export function IconButton({
           ICON_BUTTON_CLASS,
           ICON_BUTTON_SIZE_CLASSES[size],
           ICON_BUTTON_TONE_CLASSES[tone],
+          ICON_BUTTON_EDGE_CLASSES[edge],
           FOCUS_CLASS,
           "fr:[&>svg]:size-icon",
           className,

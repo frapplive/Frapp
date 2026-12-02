@@ -100,6 +100,13 @@ export const color = {
    * because a button whose work is in flight is still read.
    */
   mainButtonOff: "#7c7b80",
+  /**
+   * The desktop frame's own window buttons (minimize, maximize, close on
+   * Windows and Linux): `textMuted` over `ground`, written as a solid
+   * because the system draws them and is handed one colour, not a layer.
+   * `tokens.spec.ts` holds it to that blend.
+   */
+  windowButton: "#acacad",
   /** A danger button under the pointer and held down, and the words on it. */
   badHover: "#ff8a8a",
   badPressed: "#f47c7c",
@@ -294,6 +301,41 @@ export const size = {
   paneHeaderCompact: 56,
   /** The web sidebar. */
   sidebar: 268,
+  /**
+   * The web sidebar folded to symbols, in a window too narrow for it
+   * (R15Shell, "Narrower still"): a control and the sidebar's own inset.
+   */
+  sidebarRail: 56,
+  /**
+   * The window widths the web shell folds at (R15Shell). Under the first a
+   * third column goes, and what opened beside takes the middle; under the
+   * second the sidebar folds to its rail. Read by the shell's code, never
+   * as a class.
+   */
+  windowNarrow: 1040,
+  windowRail: 720,
+  /**
+   * The desktop app's strip over the web app: tall enough for Windows'
+   * caption buttons and macOS's traffic lights (`apps/desktop`).
+   */
+  titleStrip: 30,
+  /** A count on a sidebar row, and the smaller one on a channel. */
+  count: 22,
+  countSmall: 20,
+  /** The dot that says a channel has something new, and the bell's. */
+  unreadDot: 8,
+  /**
+   * The notifications panel under the bell: its width, and the tallest it
+   * grows before its list scrolls (R10Bell).
+   */
+  notifications: 400,
+  notificationsTall: 560,
+  /**
+   * The search dialog: its width, and the tallest its results grow before
+   * they scroll (R10Find).
+   */
+  search: 640,
+  searchList: 456,
   /** The narrowest a pane beside chat gets. */
   paneNarrow: 576,
 

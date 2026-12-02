@@ -317,6 +317,8 @@ export * from "./self-assignable-roles";
 export * from "./semester-settings";
 export * from "./service-points";
 export * from "./service-receipt";
+// The places the new shell leads to, and who sees each (#6447).
+export * from "./shell-places";
 // The sign-up hosts Activity gathers, shared by its kind label and the API's title read (#4215).
 export * from "./sign-up-links";
 export * from "./signed-upload";

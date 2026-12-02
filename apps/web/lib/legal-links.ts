@@ -3,10 +3,8 @@
  * per environment with NEXT_PUBLIC_LANDING_URL; the default is production, so
  * the links resolve even when nothing is configured. Mirrors mobile's
  * `EXPO_PUBLIC_LANDING_URL` in `apps/mobile/lib/more/legal.ts`.
+ *
+ * Defined once, in `frapp/legal-links.ts`, which the new Frapp reads too
+ * (#6447); this module keeps the path the current app imports.
  */
-const LEGAL_BASE_URL =
-  process.env.NEXT_PUBLIC_LANDING_URL ?? "https://frapp.live";
-
-export const TERMS_URL = `${LEGAL_BASE_URL}/terms`;
-export const PRIVACY_URL = `${LEGAL_BASE_URL}/privacy`;
-export const FERPA_URL = `${LEGAL_BASE_URL}/ferpa`;
+export { FERPA_URL, PRIVACY_URL, TERMS_URL } from "@/frapp/legal-links";

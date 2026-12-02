@@ -170,7 +170,9 @@ describe("NewFrappCookieSync", () => {
 
   it("sets the cookie for a switch that is on, without reloading a page the new app doesn't have", () => {
     state.read = { isSuccess: true, data: { allowed: true, on: true } };
-    state.pathname = "/events";
+    // Activity: a page of today's app the new one has none for. (`/events`
+    // stood here until the shell served Calendar there, #6447.)
+    state.pathname = "/activity";
     render(<NewFrappCookieSync />);
     expect(readNewFrappCookie()).toBe(true);
     expect(reload).not.toHaveBeenCalled();

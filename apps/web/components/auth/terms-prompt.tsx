@@ -26,8 +26,7 @@ import { asArray } from "@/lib/utils";
  * ignores that, so they navigate as if they had worked, sometimes with the
  * local session still stored (#2610). Only a thrown failure lands here.
  */
-export const TERMS_PROMPT_SIGN_OUT_FAILED =
-  "Couldn't sign out. Retry in a moment, or close this tab to end the session.";
+export const TERMS_PROMPT_SIGN_OUT_FAILED = TERMS_PROMPT_COPY.signOutFailed;
 
 /**
  * Web only: the prompt's account deletion didn't finish. Settings → Account's toast

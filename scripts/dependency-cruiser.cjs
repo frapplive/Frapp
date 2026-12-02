@@ -51,6 +51,8 @@
  * boundary rules silently disappear. Someone running `npx depcruise` by hand to
  * check a layering import would get a green result and push.
  */
+const { WEB_PLUMBING_MODULES } = require("./web-plumbing-modules.cjs");
+
 const WORKSPACE = process.env.DEPCRUISE_WORKSPACE;
 if (!WORKSPACE) {
   throw new Error(
@@ -297,9 +299,9 @@ const PHONE_LOOK_MODULES = [
 ];
 
 /**
- * The app's own legacy UI. On web that is all of `components/`, `lib/`,
- * `hooks/` and legacy `app/`, and the root Tailwind config (it presets the
- * legacy theme). On the phone, `components/`, legacy `app/` and the look
+ * The app's own legacy UI. On web that is all of `components/`, `lib/` (but
+ * for `WEB_PLUMBING` below), `hooks/` and legacy `app/`, and the root
+ * Tailwind config (it presets the legacy theme). On the phone, `components/`, legacy `app/` and the look
  * modules above. An open `lib/` module that itself imports any of it is
  * caught by the reachability rule below.
  */
@@ -307,6 +309,24 @@ const APP_LEGACY =
   WORKSPACE === "apps/web"
     ? "^(components|lib|hooks|app)/|^tailwind\\.config\\."
     : `^(components|app)/|^lib/(${PHONE_LOOK_MODULES.join("|")})\\.`;
+
+/**
+ * Web's `lib/` is fenced whole, but for the plumbing a root must go through
+ * to stand up at all, named one by one in `web-plumbing-modules.cjs` (the
+ * list and its reasons are there). An open module that itself leads to
+ * anything still fenced is caught by the reachability rule below, as on the
+ * phone.
+ */
+const WEB_PLUMBING = `^lib/(${WEB_PLUMBING_MODULES.map((name) =>
+  name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
+).join("|")})\\.`;
+
+/** What the new tree may import though `APP_LEGACY` names it. */
+const NEW_TREE_OPEN = [
+  NEW_TREE,
+  THEME_PACKAGE_OPEN,
+  ...(WORKSPACE === "apps/web" ? [WEB_PLUMBING] : []),
+];
 
 const newUiRules =
   WORKSPACE === "apps/web" || WORKSPACE === "apps/mobile"
@@ -322,7 +342,7 @@ const newUiRules =
           from: { path: NEW_TREE, pathNot: NEW_TREE_TESTS },
           to: {
             path: `${APP_LEGACY}|${THEME_PACKAGE}`,
-            pathNot: [NEW_TREE, THEME_PACKAGE_OPEN],
+            pathNot: NEW_TREE_OPEN,
           },
         },
         {
@@ -354,7 +374,7 @@ const newUiRules =
           from: { path: NEW_TREE, pathNot: NEW_TREE_TESTS },
           to: {
             path: `${APP_LEGACY}|${THEME_PACKAGE}`,
-            pathNot: [NEW_TREE, THEME_PACKAGE_OPEN],
+            pathNot: NEW_TREE_OPEN,
             reachable: true,
           },
         },

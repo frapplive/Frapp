@@ -44,6 +44,7 @@
   --color-main-button-hover: #e6e6e9;
   --color-main-button-pressed: #d3d3d8;
   --color-main-button-off: #7c7b80;
+  --color-window-button: #acacad;
   --color-bad-hover: #ff8a8a;
   --color-bad-pressed: #f47c7c;
   --color-on-bad: #0b0a0d;
@@ -121,6 +122,17 @@
   --spacing-pane-header: 68px;
   --spacing-pane-header-compact: 56px;
   --spacing-sidebar: 268px;
+  --spacing-sidebar-rail: 56px;
+  --spacing-window-narrow: 1040px;
+  --spacing-window-rail: 720px;
+  --spacing-title-strip: 30px;
+  --spacing-count: 22px;
+  --spacing-count-small: 20px;
+  --spacing-unread-dot: 8px;
+  --spacing-notifications: 400px;
+  --spacing-notifications-tall: 560px;
+  --spacing-search: 640px;
+  --spacing-search-list: 456px;
   --spacing-pane-narrow: 576px;
   --spacing-screen-inset: 14px;
   --spacing-screen-pad: 22px;

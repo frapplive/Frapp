@@ -15,10 +15,9 @@ import { useCurrentChapter } from "./use-chapters";
  *
  * The phone's provider reads it (#6446), so the phone parses no
  * `chapters.theme_palette` itself and needs no dependency of its own on the
- * accent engine's package. Web's new shell still reads the palette inline
- * (`apps/web/frapp/shell/frapp-shell.tsx`), in a file the web components
- * and shell briefs (#6445, #6447) are changing; it moves to this hook there,
- * and until it does a change to how the palette is read is made in both.
+ * accent engine's package. Web's new shell reads it here too since #6447
+ * (`apps/web/frapp/shell/frapp-shell.tsx`), so how a palette is read is
+ * decided once for both apps.
  * Either key set a stored palette can hold is read (`readChapterAccent`,
  * #6444).
  *

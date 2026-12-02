@@ -2,15 +2,15 @@
 
 import { useState } from "react";
 import { useDeleteAccount } from "@repo/hooks";
+import { DELETE_ACCOUNT_WORDS } from "@repo/validation";
 import { useConfirmDialog } from "@/components/shared/confirm-dialog";
 import { signOutCurrentSession } from "@/lib/auth/session";
 import { bulkDropNotice } from "@/lib/backwork-bulk/session";
 
 /** What both callers say when a deletion didn't finish. */
 export const DELETE_ACCOUNT_FAILED = {
-  title: "Deletion didn't finish",
-  description:
-    "Part of it may already have gone through, and running it again is safe. Try once more in a moment.",
+  title: DELETE_ACCOUNT_WORDS.failedTitle,
+  description: DELETE_ACCOUNT_WORDS.failedLine,
 } as const;
 
 /**
@@ -35,11 +35,11 @@ export function useDeleteAccountFlow({ onFailed }: { onFailed: () => void }) {
     // One dialog, not two: what Bulk upload would drop joins this one.
     const bulkDrop = bulkDropNotice("delete-account");
     const confirmed = await confirm({
-      title: "Delete your account?",
-      description: `This cannot be undone. Your profile and contact details are erased; chapter history you took part in stays, anonymized as "Deleted User". See the Privacy Policy for what is kept and for how long.${
+      title: DELETE_ACCOUNT_WORDS.title,
+      description: `${DELETE_ACCOUNT_WORDS.line}${
         bulkDrop ? ` ${bulkDrop}` : ""
       }`,
-      confirmLabel: "Delete account",
+      confirmLabel: DELETE_ACCOUNT_WORDS.confirm,
       tone: "destructive",
     });
     if (!confirmed) return;

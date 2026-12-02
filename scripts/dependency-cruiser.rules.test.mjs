@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -9,6 +10,7 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -395,6 +397,88 @@ test("new-ui-no-legacy: the new tree imports no legacy UI, on web", () => {
     `frapp/via-lib.ts -> ${THEME}/signet.ts`,
     "frapp/via-lib.ts -> lib/tinted.ts",
   ]);
+});
+
+// Web's `lib/` is fenced whole but for the plumbing a root must go through,
+// named module by module in `web-plumbing-modules.cjs` (#6447). Two cruises
+// of one probe prove every line of that list, both ways: a named module is
+// open to the new tree, and a named module that leads to legacy UI still
+// fails the new-tree file that imports it. A neighbour in the same folder
+// that is not on the list stays fenced, so no folder is open by accident.
+const { WEB_PLUMBING_MODULES } = createRequire(import.meta.url)(
+  "./web-plumbing-modules.cjs",
+);
+
+function cruiseWebPlumbing({ leadsToLegacy }) {
+  const stub = leadsToLegacy
+    ? "import { B } from '@/components/button';\nexport const P = B;"
+    : "export const P = 1;";
+  const files = {
+    "apps/app/tsconfig.json": JSON.stringify({
+      compilerOptions: { paths: { "@/*": ["./*"] } },
+      include: ["**/*.ts"],
+    }),
+    "apps/app/components/button.ts": TS("export const B = 1;"),
+    // In a folder the list names modules of, and not itself on the list.
+    "apps/app/lib/auth/neighbour.ts": TS("export const N = 1;"),
+    "apps/app/frapp/neighbour.ts": TS(
+      "import { N } from '@/lib/auth/neighbour';\nexport const X = N;",
+    ),
+  };
+  WEB_PLUMBING_MODULES.forEach((name, index) => {
+    files[`apps/app/lib/${name}.ts`] = TS(stub);
+    files[`apps/app/frapp/plumbing-${index}.ts`] = TS(
+      `import { P } from '@/lib/${name}';\nexport const X = P;`,
+    );
+  });
+  const root = mkdtempSync(path.join(tmpdir(), "depcruise-plumbing-"));
+  try {
+    writeTree(root, { ...THEME_PACKAGE, ...HOOKS_PACKAGE, ...files });
+    linkPackage(root, "theme", path.join(root, "packages/theme"));
+    linkPackage(root, "hooks", path.join(root, "packages/hooks"));
+    return cruiseFence("apps/web", root);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+
+test("new-ui-no-legacy: on web, every named plumbing module is open to the new tree, and nothing beside it", () => {
+  const hits = cruiseWebPlumbing({ leadsToLegacy: false });
+  const neighbour = ["frapp/neighbour.ts -> lib/auth/neighbour.ts"];
+  assert.deepEqual(hits["new-ui-no-legacy"], neighbour);
+  assert.deepEqual(hits["new-ui-no-legacy-reachable"], neighbour);
+});
+
+test("new-ui-no-legacy: on web, a named plumbing module that leads to legacy UI still fails, whichever it is", () => {
+  const hits = cruiseWebPlumbing({ leadsToLegacy: true });
+  // The import of the open module itself is still legal: the chain is what
+  // fails, at the legacy component each one now leads to.
+  assert.deepEqual(hits["new-ui-no-legacy"], [
+    "frapp/neighbour.ts -> lib/auth/neighbour.ts",
+  ]);
+  assert.deepEqual(
+    hits["new-ui-no-legacy-reachable"],
+    [
+      "frapp/neighbour.ts -> lib/auth/neighbour.ts",
+      ...WEB_PLUMBING_MODULES.map(
+        (_, index) => `frapp/plumbing-${index}.ts -> components/button.ts`,
+      ),
+    ].sort(),
+  );
+});
+
+test("new-ui-no-legacy: every named plumbing module is a module of web's lib/", () => {
+  // A renamed or deleted module must not leave a line that opens nothing,
+  // or opens whatever is later written at that path.
+  assert.ok(WEB_PLUMBING_MODULES.length > 0);
+  assert.equal(new Set(WEB_PLUMBING_MODULES).size, WEB_PLUMBING_MODULES.length);
+  for (const name of WEB_PLUMBING_MODULES) {
+    const base = path.join(REPO_ROOT, "apps/web/lib", name);
+    assert.ok(
+      existsSync(`${base}.ts`) || existsSync(`${base}.tsx`),
+      `apps/web/lib/${name} is named in web-plumbing-modules.cjs and is not a module`,
+    );
+  }
 });
 
 test("new-ui-no-legacy: on the phone, lib/ plumbing stays open but not its look modules, nor what a lib/ module leads to", () => {

@@ -163,6 +163,14 @@ for (const backdrop of glassBackdrops()) {
   const stack = [...backdrop, glass.fill, glass.sheen];
   add("A label on glass", "text", color.text, "glass, over the wash", stack);
   add("A quiet label on glass", "text-muted", color.textMuted, "glass, over the wash", stack);
+  // The shell's sidebar (#6447): its rows under the pointer and open, the
+  // page that is open, and the connection mark beside the bell.
+  add("A sidebar row under the pointer", "text", color.text, "hover on glass", [...stack, color.fillHover]);
+  add("A sidebar row's menu that is open", "text", color.text, "pressed on glass", [...stack, color.fillActive]);
+  add("A sidebar row that is not open", "text-muted", color.textMuted, "hover on glass", [...stack, color.fillHover]);
+  add("The sidebar row of the open page", "accent-text", accent.text, "the chapter's tint on glass", [...stack, accent.subtleBg]);
+  add("The connection mark, offline", "bad", color.bad, "glass, over the wash", stack);
+  add("The connection mark, slow", "warn", color.warn, "glass, over the wash", stack);
 }
 
 export const CONTRAST_PAIRS: readonly ContrastPair[] = pairs;
