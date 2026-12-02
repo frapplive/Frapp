@@ -771,9 +771,10 @@ export function MessageThreadScreen({
     avatarFor: memberAvatarFor,
     avatarTintFor,
   });
+  const openReactors = reactors.open;
   const seeAllReactions = useCallback(
-    (messageId: string) => reactors.open(messageId, null),
-    [reactors],
+    (messageId: string) => openReactors(messageId, null),
+    [openReactors],
   );
 
   // One sheet, retargeted per long-press, as the channel's.
@@ -902,33 +903,36 @@ export function MessageThreadScreen({
         : undefined;
       return (
         <MessageMenuCell messageId={row.message.id}>
-          <ThreadMessageRow
-            row={row}
-            startsRun={placement.startsRun}
-            endsRun={placement.endsRun}
-            startsDay={placement.startsDay}
-            viewerId={viewerId}
-            nameFor={nameFor}
-            rosterLoading={rosterLoading}
-            roleColorFor={roleColorFor}
-            avatarFor={avatarFor}
-            replyParent={replyParent}
-            blockState={blockState}
-            onVote={onVote}
-            onClosePoll={onClosePoll}
-            onCloseCard={onCloseCard}
-            onScheduleFindTime={scheduleFindTime}
-            onRetry={onRetry}
-            onDiscard={thread.discard}
-            onReact={onReact}
-            onUnreact={onUnreact}
-            onOpenActions={openActions}
-            onJumpToMessage={onJumpToMessage}
-            onUnblock={onUnblock}
-            maskedRefresh={maskedRefresh}
-            onReload={onReload}
-            memberAvatarFor={memberAvatarFor}
-          />
+          {/* Its reaction chips open who reacted (#6635). */}
+          <SeeReactionsContext.Provider value={openReactors}>
+            <ThreadMessageRow
+              row={row}
+              startsRun={placement.startsRun}
+              endsRun={placement.endsRun}
+              startsDay={placement.startsDay}
+              viewerId={viewerId}
+              nameFor={nameFor}
+              rosterLoading={rosterLoading}
+              roleColorFor={roleColorFor}
+              avatarFor={avatarFor}
+              replyParent={replyParent}
+              blockState={blockState}
+              onVote={onVote}
+              onClosePoll={onClosePoll}
+              onCloseCard={onCloseCard}
+              onScheduleFindTime={scheduleFindTime}
+              onRetry={onRetry}
+              onDiscard={thread.discard}
+              onReact={onReact}
+              onUnreact={onUnreact}
+              onOpenActions={openActions}
+              onJumpToMessage={onJumpToMessage}
+              onUnblock={onUnblock}
+              maskedRefresh={maskedRefresh}
+              onReload={onReload}
+              memberAvatarFor={memberAvatarFor}
+            />
+          </SeeReactionsContext.Provider>
         </MessageMenuCell>
       );
     },
@@ -955,6 +959,7 @@ export function MessageThreadScreen({
       maskedRefresh,
       onReload,
       memberAvatarFor,
+      openReactors,
     ],
   );
 
@@ -1074,227 +1079,223 @@ export function MessageThreadScreen({
       style={styles.safeArea}
       edges={["top", "left", "right", "bottom"]}
     >
-      <SeeReactionsContext.Provider value={reactors.open}>
-        {/* As s05's: rises by the keyboard less the bottom inset (#4010). The
+      {/* As s05's: rises by the keyboard less the bottom inset (#4010). The
           form page covers it, so it leaves the accessibility tree while the
           page is up (`spec/ui/mobile/patterns.md` § Overlays). */}
-        <FormFillContext.Provider value={formFill.open}>
-          <KeyboardAvoidingArea
-            style={styles.flex}
-            atScreenBottom
-            collapsable={false}
-            accessibilityElementsHidden={formFillOpen}
-            importantForAccessibility={
-              formFillOpen ? "no-hide-descendants" : "auto"
-            }
-          >
-            <View style={styles.header}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`Back to ${channelTitle}`}
-                hitSlop={12}
-                // Pops the thread back to its channel, as the edge swipe does.
-                onPress={() => (below ? below.goBack() : goBackTo(router, "/"))}
-                style={({ pressed }) => (pressed ? styles.pressed : null)}
-              >
-                <BackGlyph color={brand.accent} />
-              </Pressable>
-              <View style={styles.headerText}>
-                <Text
-                  accessibilityRole="header"
-                  numberOfLines={1}
-                  style={styles.headerName}
-                >
-                  {header.title}
-                </Text>
-                <Text numberOfLines={1} style={styles.headerChannel}>
-                  {header.subtitle}
-                </Text>
-              </View>
-              {thread.root ? (
-                <Chip
-                  label={following ? "Following" : "Follow"}
-                  on={following}
-                  onPress={() => {
-                    if (!followBusy) void toggleFollow();
-                  }}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: following, busy: followBusy }}
-                  accessibilityHint={
-                    following
-                      ? "Stops notifications for this thread"
-                      : "Notifies you of new replies"
-                  }
-                />
-              ) : null}
-            </View>
-
-            {catchUp.block}
-            {catchUp.waiting ? (
-              <CatchUpStrip
-                line={CHAT_CATCH_UP_COPY.resume_line}
-                action={CHAT_CATCH_UP_COPY.resume_action}
-                onAction={catchUp.resume}
-                onDismiss={catchUp.drop}
-                dismissLabel={CHAT_CATCH_UP_COPY.close}
-              />
-            ) : canSummarize &&
-              !catchUp.active &&
-              !offerDismissed &&
-              replyCount >= CHAT_CATCH_UP_OFFER_AT ? (
-              <CatchUpStrip
-                line={chatCatchUpThreadOfferLine(replyCount)}
-                action={CHAT_CATCH_UP_COPY.thread_action}
-                onAction={() => {
-                  setOfferDismissed(true);
-                  summarizeThread();
-                }}
-                onDismiss={() => setOfferDismissed(true)}
-              />
-            ) : null}
-
-            {/* Measured by the long-press menu (#5479), as the channel's. */}
-            <MessageMenuFocusProvider value={menuFocus}>
-              <View ref={menuListRef} collapsable={false} style={styles.flex}>
-                {/* The channel's chat background (#3973), as behind its list. */}
-                <ChatBackground channelId={channelId} />
-                {body}
-              </View>
-            </MessageMenuFocusProvider>
-
-            {/* Not a live region, and the blank hidden, as s05's line is: one
-            that changes with every pause would talk over the thread. */}
-            <View
-              testID="typing-line"
-              style={styles.typingSlot}
-              accessibilityElementsHidden={!typing}
-              importantForAccessibility={
-                typing ? "auto" : "no-hide-descendants"
-              }
+      <FormFillContext.Provider value={formFill.open}>
+        <KeyboardAvoidingArea
+          style={styles.flex}
+          atScreenBottom
+          collapsable={false}
+          accessibilityElementsHidden={formFillOpen}
+          importantForAccessibility={
+            formFillOpen ? "no-hide-descendants" : "auto"
+          }
+        >
+          <View style={styles.header}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Back to ${channelTitle}`}
+              hitSlop={12}
+              // Pops the thread back to its channel, as the edge swipe does.
+              onPress={() => (below ? below.goBack() : goBackTo(router, "/"))}
+              style={({ pressed }) => (pressed ? styles.pressed : null)}
             >
-              <Text style={styles.typing} numberOfLines={1}>
-                {typing ?? TYPING_LINE_BLANK}
+              <BackGlyph color={brand.accent} />
+            </Pressable>
+            <View style={styles.headerText}>
+              <Text
+                accessibilityRole="header"
+                numberOfLines={1}
+                style={styles.headerName}
+              >
+                {header.title}
+              </Text>
+              <Text numberOfLines={1} style={styles.headerChannel}>
+                {header.subtitle}
               </Text>
             </View>
-            {/* The channel's banner, for the channel's reason: a refused reaction
+            {thread.root ? (
+              <Chip
+                label={following ? "Following" : "Follow"}
+                on={following}
+                onPress={() => {
+                  if (!followBusy) void toggleFollow();
+                }}
+                accessibilityRole="button"
+                accessibilityState={{ selected: following, busy: followBusy }}
+                accessibilityHint={
+                  following
+                    ? "Stops notifications for this thread"
+                    : "Notifies you of new replies"
+                }
+              />
+            ) : null}
+          </View>
+
+          {catchUp.block}
+          {catchUp.waiting ? (
+            <CatchUpStrip
+              line={CHAT_CATCH_UP_COPY.resume_line}
+              action={CHAT_CATCH_UP_COPY.resume_action}
+              onAction={catchUp.resume}
+              onDismiss={catchUp.drop}
+              dismissLabel={CHAT_CATCH_UP_COPY.close}
+            />
+          ) : canSummarize &&
+            !catchUp.active &&
+            !offerDismissed &&
+            replyCount >= CHAT_CATCH_UP_OFFER_AT ? (
+            <CatchUpStrip
+              line={chatCatchUpThreadOfferLine(replyCount)}
+              action={CHAT_CATCH_UP_COPY.thread_action}
+              onAction={() => {
+                setOfferDismissed(true);
+                summarizeThread();
+              }}
+              onDismiss={() => setOfferDismissed(true)}
+            />
+          ) : null}
+
+          {/* Measured by the long-press menu (#5479), as the channel's. */}
+          <MessageMenuFocusProvider value={menuFocus}>
+            <View ref={menuListRef} collapsable={false} style={styles.flex}>
+              {/* The channel's chat background (#3973), as behind its list. */}
+              <ChatBackground channelId={channelId} />
+              {body}
+            </View>
+          </MessageMenuFocusProvider>
+
+          {/* Not a live region, and the blank hidden, as s05's line is: one
+            that changes with every pause would talk over the thread. */}
+          <View
+            testID="typing-line"
+            style={styles.typingSlot}
+            accessibilityElementsHidden={!typing}
+            importantForAccessibility={typing ? "auto" : "no-hide-descendants"}
+          >
+            <Text style={styles.typing} numberOfLines={1}>
+              {typing ?? TYPING_LINE_BLANK}
+            </Text>
+          </View>
+          {/* The channel's banner, for the channel's reason: a refused reaction
             or vote rolls back silently, so this is its only report (#999).
             Dismissible, as nothing is left to retry. */}
-            {writes.reactionError || writes.actionError ? (
-              <View
-                style={styles.rowErrorBanner}
-                accessibilityLiveRegion="polite"
+          {writes.reactionError || writes.actionError ? (
+            <View
+              style={styles.rowErrorBanner}
+              accessibilityLiveRegion="polite"
+            >
+              <Text style={styles.rowErrorText}>
+                {writes.reactionError ?? writes.actionError}
+              </Text>
+              <IconButton
+                label="Dismiss"
+                onPress={
+                  writes.reactionError
+                    ? writes.clearReactionError
+                    : writes.clearActionError
+                }
               >
-                <Text style={styles.rowErrorText}>
-                  {writes.reactionError ?? writes.actionError}
-                </Text>
-                <IconButton
-                  label="Dismiss"
-                  onPress={
-                    writes.reactionError
-                      ? writes.clearReactionError
-                      : writes.clearActionError
-                  }
-                >
-                  <CloseGlyph color={tokens.color.text.mutedForeground} />
-                </IconButton>
-              </View>
-            ) : null}
-            <ChatComposer
-              value={staging.value}
-              onChangeText={onChangeText}
-              onSend={staging.submit}
-              onPickMember={staging.addMentionPick}
-              taskMentions={taskMentions}
-              onPickTask={staging.addTaskPick}
-              taskPickLabels={staging.taskPickLabels}
-              dictationTarget={`${channelId}|${rootId}`}
-              tidyDictation={
-                !!openChannel && !isDirectChannel(openChannel.channel)
-              }
-              // Search needs the network, and the + isn't offered while editing.
-              onOpenPlus={
-                gifs.available && !staging.isEditing ? openGif : undefined
-              }
-              plusLabel="Send a GIF"
-              onSchedule={
-                !writeBlockedReason && !timedOutHint && !staging.isEditing
-                  ? scheduleSend.openSchedule
-                  : undefined
-              }
-              scheduled={scheduleSend.scheduled}
-              plusDisabled={!!writeBlockedReason || !canReply || !!timedOutHint}
-              canSend={
-                !!viewerId &&
-                !writeBlockedReason &&
-                // The composer keys its input's `editable` on this, so an emptied
-                // edit stays typeable; it greys Save out itself, and the hint says
-                // why (`useComposerStaging`).
-                !timedOutHint &&
-                (staging.isEditing ? !staging.isSavingEdit : canReply)
-              }
-              placeholder={
-                staging.isEditing ? "Edit message" : "Reply in thread…"
-              }
-              context={staging.context}
-              disabledHint={
-                staging.isEditing
-                  ? writeBlockedReason
-                    ? THREAD_OFFLINE_HINT
-                    : staging.editError
-                  : !canReply
-                    ? THREAD_NO_REPLY_HINT
-                    : timedOutHint
-                      ? timedOutHint
-                      : writeBlockedReason
-                        ? THREAD_OFFLINE_HINT
-                        : sendError
-              }
-              hintTone={
-                !writeBlockedReason &&
-                (staging.isEditing
-                  ? !!staging.editError
-                  : canReply && !!sendError)
-                  ? "error"
-                  : "muted"
-              }
-            />
-            {/* Where the keyboard would be, while the long-press menu is. */}
-            <MessageMenuRoom room={menuRoomHeight} shown={menuShown} />
-          </KeyboardAvoidingArea>
-        </FormFillContext.Provider>
-        {catchUp.sheets}
-        {scheduleSend.sheets}
-        {gifs.available ? (
-          <GifPickerSheet
-            key={`gif-${channelId}-${rootId}`}
-            ref={gifSheetRef}
-            provider={gifs.provider}
-            onPick={pickGif}
+                <CloseGlyph color={tokens.color.text.mutedForeground} />
+              </IconButton>
+            </View>
+          ) : null}
+          <ChatComposer
+            value={staging.value}
+            onChangeText={onChangeText}
+            onSend={staging.submit}
+            onPickMember={staging.addMentionPick}
+            taskMentions={taskMentions}
+            onPickTask={staging.addTaskPick}
+            taskPickLabels={staging.taskPickLabels}
+            dictationTarget={`${channelId}|${rootId}`}
+            tidyDictation={
+              !!openChannel && !isDirectChannel(openChannel.channel)
+            }
+            // Search needs the network, and the + isn't offered while editing.
+            onOpenPlus={
+              gifs.available && !staging.isEditing ? openGif : undefined
+            }
+            plusLabel="Send a GIF"
+            onSchedule={
+              !writeBlockedReason && !timedOutHint && !staging.isEditing
+                ? scheduleSend.openSchedule
+                : undefined
+            }
+            scheduled={scheduleSend.scheduled}
+            plusDisabled={!!writeBlockedReason || !canReply || !!timedOutHint}
+            canSend={
+              !!viewerId &&
+              !writeBlockedReason &&
+              // The composer keys its input's `editable` on this, so an emptied
+              // edit stays typeable; it greys Save out itself, and the hint says
+              // why (`useComposerStaging`).
+              !timedOutHint &&
+              (staging.isEditing ? !staging.isSavingEdit : canReply)
+            }
+            placeholder={
+              staging.isEditing ? "Edit message" : "Reply in thread…"
+            }
+            context={staging.context}
+            disabledHint={
+              staging.isEditing
+                ? writeBlockedReason
+                  ? THREAD_OFFLINE_HINT
+                  : staging.editError
+                : !canReply
+                  ? THREAD_NO_REPLY_HINT
+                  : timedOutHint
+                    ? timedOutHint
+                    : writeBlockedReason
+                      ? THREAD_OFFLINE_HINT
+                      : sendError
+            }
+            hintTone={
+              !writeBlockedReason &&
+              (staging.isEditing
+                ? !!staging.editError
+                : canReply && !!sendError)
+                ? "error"
+                : "muted"
+            }
           />
-        ) : null}
-        <MessageActionsSheet
-          ref={actionsSheetRef}
-          target={sheetTarget}
-          height={menuHeight}
-          onDismiss={() => onMenuOpenChange(null)}
-          nameFor={nameFor}
-          viewerId={viewerId}
-          onSenderDeparted={markDeparted}
-          onEdit={staging.startEdit}
-          onRemovePreview={onRemovePreview}
-          onDelete={onDelete}
-          onReact={onReact}
-          onUnreact={onUnreact}
-          onSeeReactions={seeAllReactions}
-          onSetSaved={setSaved}
-          onRemind={remind}
-          onTimeOut={timeoutHere.open}
-          onMute={timeoutHere.openMute}
+          {/* Where the keyboard would be, while the long-press menu is. */}
+          <MessageMenuRoom room={menuRoomHeight} shown={menuShown} />
+        </KeyboardAvoidingArea>
+      </FormFillContext.Provider>
+      {catchUp.sheets}
+      {scheduleSend.sheets}
+      {gifs.available ? (
+        <GifPickerSheet
+          key={`gif-${channelId}-${rootId}`}
+          ref={gifSheetRef}
+          provider={gifs.provider}
+          onPick={pickGif}
         />
-        {timeoutHere.sheet}
-        {reactors.sheet}
-        <FormFillPage state={formFill} message={filledRow} nameFor={nameFor} />
-      </SeeReactionsContext.Provider>
+      ) : null}
+      <MessageActionsSheet
+        ref={actionsSheetRef}
+        target={sheetTarget}
+        height={menuHeight}
+        onDismiss={() => onMenuOpenChange(null)}
+        nameFor={nameFor}
+        viewerId={viewerId}
+        onSenderDeparted={markDeparted}
+        onEdit={staging.startEdit}
+        onRemovePreview={onRemovePreview}
+        onDelete={onDelete}
+        onReact={onReact}
+        onUnreact={onUnreact}
+        onSeeReactions={seeAllReactions}
+        onSetSaved={setSaved}
+        onRemind={remind}
+        onTimeOut={timeoutHere.open}
+        onMute={timeoutHere.openMute}
+      />
+      {timeoutHere.sheet}
+      {reactors.sheet}
+      <FormFillPage state={formFill} message={filledRow} nameFor={nameFor} />
     </SafeAreaView>
   );
 }
