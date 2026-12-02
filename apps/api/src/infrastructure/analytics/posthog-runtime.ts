@@ -43,6 +43,13 @@ export interface SanitizedLogRecord {
 
 export interface PosthogRuntimeOptions {
   config: PosthogConfig;
+  /**
+   * Which deployment sends: `production`, `staging` or `development`. Staging
+   * and production share one PostHog project (Paul, 2026-12-02), so every
+   * event carries it as `environment` and every log batch as the
+   * `deployment.environment` resource attribute.
+   */
+  environment?: PosthogEnvironment;
   fetch?: PosthogFetch;
   flushAt?: number;
   flushInterval?: number;
@@ -51,6 +58,8 @@ export interface PosthogRuntimeOptions {
   disableCompression?: boolean;
   logsSampleRate?: number;
 }
+
+export type PosthogEnvironment = 'production' | 'staging' | 'development';
 
 /**
  * One PostHog Node client for the process: product events and sanitized
@@ -114,6 +123,10 @@ export class PosthogRuntime {
     // content or uuids) and records a lost forget sentinel.
     this.client.on('error', (error: unknown) => this.onCaptureError(error));
     this.analytics = new PosthogAnalyticsProvider(this);
+  }
+
+  get environment(): PosthogEnvironment {
+    return this.options.environment ?? 'development';
   }
 
   get logsSampleRate(): number {
@@ -276,7 +289,23 @@ export class PosthogRuntime {
     await Promise.resolve(this.client.shutdown(timeoutMs));
   }
 
+  /**
+   * Every event leaves with the deployment's `environment`, set last so an
+   * event's own properties can't claim another one.
+   */
   private beforeSend(event: EventMessage | null): EventMessage | null {
+    const next = this.dropOrSanitize(event);
+    if (!next) return null;
+    return {
+      ...next,
+      properties: {
+        ...((next.properties ?? {}) as Record<string, unknown>),
+        environment: this.environment,
+      },
+    };
+  }
+
+  private dropOrSanitize(event: EventMessage | null): EventMessage | null {
     if (!event) return null;
     if (event.event === '$exception') return null;
     if (event.event === SENTRY_ERROR_CORRELATED_EVENT) {
@@ -304,7 +333,7 @@ export class PosthogRuntime {
     if (this.logQueue.length === 0) return;
     const batch = this.logQueue.splice(0, this.logQueue.length);
     const url = `${this.options.config.host}/i/v1/logs`;
-    const payload = JSON.stringify(buildOtlpLogs(batch));
+    const payload = JSON.stringify(buildOtlpLogs(batch, this.environment));
     const fetchFn = this.options.fetch ?? defaultFetch;
     const retries = this.options.fetchRetryCount ?? 3;
     const delay = this.options.fetchRetryDelay ?? 0;
@@ -460,7 +489,10 @@ export function shouldSample(key: string, rate: number): boolean {
   return n < rate;
 }
 
-function buildOtlpLogs(records: SanitizedLogRecord[]): Record<string, unknown> {
+function buildOtlpLogs(
+  records: SanitizedLogRecord[],
+  environment: PosthogEnvironment,
+): Record<string, unknown> {
   const now = BigInt(Date.now()) * 1_000_000n;
   return {
     resourceLogs: [
@@ -470,6 +502,10 @@ function buildOtlpLogs(records: SanitizedLogRecord[]): Record<string, unknown> {
             {
               key: 'service.name',
               value: { stringValue: 'frapp-api' },
+            },
+            {
+              key: 'deployment.environment',
+              value: { stringValue: environment },
             },
           ],
         },

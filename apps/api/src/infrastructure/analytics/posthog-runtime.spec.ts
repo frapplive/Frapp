@@ -41,9 +41,14 @@ const CAPTURE_PATH = '/i/v1/analytics/events';
 
 function startRuntime(
   transport: RecordingPosthogTransport,
-  extras: { flushAt?: number; logsSampleRate?: number } = {},
+  extras: {
+    flushAt?: number;
+    logsSampleRate?: number;
+    environment?: 'production' | 'staging' | 'development';
+  } = {},
 ): PosthogRuntime {
   return startPosthogRuntime({
+    environment: extras.environment,
     config: { apiKey: 'phc_testkey', host: 'https://ph.example.test' },
     fetch: transport.fetch,
     flushAt: extras.flushAt ?? 20,
@@ -244,6 +249,45 @@ describe('PosthogRuntime', () => {
     ).batch;
     expect(event.properties.$geoip_disable).toBe(true);
     expect(event.options).toMatchObject({ process_person_profile: false });
+  });
+
+  // Staging and production share one PostHog project (Paul, 2026-12-02), so
+  // every event and log batch names the deployment that sent it, and an
+  // event's own properties can't claim another one.
+  it('stamps the environment on every event and log batch', async () => {
+    const transport = new RecordingPosthogTransport(FIXTURES);
+    const runtime = startRuntime(transport, { environment: 'staging' });
+
+    runtime.captureEvent({
+      name: 'search-completed',
+      distinctId: HEX,
+      properties: { result_count: 1, environment: 'production' },
+    });
+    runtime.captureSentryErrorCorrelated(HEX, { status_class: '5xx' });
+    runtime.enqueueSanitizedLog({
+      body: 'request',
+      severity: 'INFO',
+      attributes: { request_id: 'req-env' },
+    });
+    await runtime.flush();
+
+    const batch = transport.calls.find((call) =>
+      call.url.includes(CAPTURE_PATH),
+    );
+    const events = (
+      JSON.parse(batch!.decodedBody) as {
+        batch: { properties: Record<string, unknown> }[];
+      }
+    ).batch;
+    expect(events).toHaveLength(2);
+    for (const event of events) {
+      expect(event.properties.environment).toBe('staging');
+    }
+    const logs = transport.calls.find((call) =>
+      call.url.includes('/i/v1/logs'),
+    );
+    expect(logs?.decodedBody).toContain('"deployment.environment"');
+    expect(logs?.decodedBody).toContain('"stringValue":"staging"');
   });
 
   it('exports sanitized logs independently of capture and without raw ids', async () => {

@@ -149,6 +149,12 @@ breached the jscpd ratchet; the package is the cutover, not a second copy.
   **Correction (2026-11-06):** on the free plan's one-project limit, `569878` was renamed
   "Frapp production" and staging stops sending to it (its `POSTHOG_API_KEY` is removed), so it
   is production's alone, not shared (#1173).
+  **Correction (2026-12-02, Paul):** staging and production now share `569878`, because the free
+  plan allows one project and the chapter on staging had no product analytics. Every event
+  carries `environment` (production, staging, development), staging hashes with its own
+  `ANALYTICS_HMAC_SALT` so no person spans both, staging web keeps its own browser identity, and
+  the deleted-users workflow (#709) deletes either environment's events by the same hashed id.
+  How it is told apart: [`observability.md` § Provider ownership](../../behavior/observability.md#provider-ownership).
 - **Client-held `ANALYTICS_HMAC_SALT` or a PostHog personal API key.** A browser
   or RN bundle is readable; either secret would let the analytics dataset be
   rainbow-tabled or queried from the client. The write-only `phc_` project

@@ -8,7 +8,11 @@ import {
 } from "@repo/observability/identified-posthog";
 import { afterFirstPaint } from "@/lib/after-first-paint";
 import { desktopAnalyticsProperties } from "@/lib/desktop/analytics";
-import { buildWebPostHogInitOptions, webPostHogKey } from "./config";
+import {
+  buildWebPostHogInitOptions,
+  webPostHogEnvironment,
+  webPostHogKey,
+} from "./config";
 
 /** Runs `start` once the page has loaded and the main thread is idle. */
 export type PostHogLoadSchedule = (start: () => void) => void;
@@ -53,6 +57,17 @@ export function initWebPostHog(
   if (!key) return undefined;
   if (typeof window === "undefined") return undefined;
   const options = buildWebPostHogInitOptions();
+  /**
+   * Super properties on every event: which environment sent it (staging and
+   * production share one project), and inside the desktop app that it is
+   * the desktop app (#6614), or a desktop session reads as a browser one.
+   * `reset()` clears them, so they are registered at init and again after
+   * every reset.
+   */
+  const superProperties = () => ({
+    environment: webPostHogEnvironment(),
+    ...desktopAnalyticsProperties(),
+  });
 
   let client: PostHog | null = null;
   let queue: Call[] | null = [];
@@ -82,7 +97,10 @@ export function initWebPostHog(
       run((posthog) => posthog.identify(distinctId));
     },
     reset() {
-      run((posthog) => posthog.reset());
+      run((posthog) => {
+        posthog.reset();
+        posthog.register(superProperties());
+      });
     },
     group(groupType, groupKey) {
       run((posthog) => posthog.group(groupType, groupKey));
@@ -150,10 +168,7 @@ export function initWebPostHog(
       import("posthog-js")
         .then(({ default: posthog }) => {
           posthog.init(key, options);
-          // Inside the desktop app every event says so (#6614): without it a
-          // desktop session reads as a browser one.
-          const desktop = desktopAnalyticsProperties();
-          if (desktop) posthog.register(desktop);
+          posthog.register(superProperties());
           client = posthog;
           const pending = queue ?? [];
           queue = null;

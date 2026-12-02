@@ -12,7 +12,7 @@ Tracked by [#709](https://github.com/pdcarlson/Frapp/issues/709). Built and turn
 
 | What | Value |
 | --- | --- |
-| PostHog project | `569878` "Frapp production" (org Signet, US Cloud). Staging sends nothing to PostHog, so staging has no workflow ([`ENV_REFERENCE.md`](../internal/environment/ENV_REFERENCE.md), `POSTHOG_API_KEY` row) |
+| PostHog project | `569878` "Frapp production" (org Signet, US Cloud). Since 2026-12-02 staging sends to the same project, tagged `environment: staging`, so this one workflow also deletes staging accounts' events ([`ENV_REFERENCE.md`](../internal/environment/ENV_REFERENCE.md), `POSTHOG_API_KEY` row) |
 | Workflow | [Delete data for deleted accounts](https://us.posthog.com/project/569878/workflows/01a1b2cc-932d-0000-0d58-7025ccd41ba4/workflow), id `01a1b2cc-932d-0000-0d58-7025ccd41ba4` |
 | Trigger | Event `account-deleted`, every occurrence, test-account filter off |
 | Step | HTTP Webhook (`template-webhook`): `POST https://us.posthog.com/api/projects/569878/persons/bulk_delete/` with body `{"distinct_ids": ["{event.distinct_id}"], "delete_events": true, "delete_recordings": true}`. On error: abort. Log responses: on |

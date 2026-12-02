@@ -1,9 +1,15 @@
 import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { selectAnalyticsProvider } from './analytics.module';
+import {
+  posthogEnvironment,
+  selectAnalyticsProvider,
+} from './analytics.module';
 import { NoopAnalyticsProvider } from '../../infrastructure/analytics/noop-analytics.provider';
 import { PosthogAnalyticsProvider } from '../../infrastructure/analytics/posthog-runtime';
-import { resetPosthogRuntimeForTests } from '../../infrastructure/analytics/posthog-runtime';
+import {
+  ensurePosthogRuntime,
+  resetPosthogRuntimeForTests,
+} from '../../infrastructure/analytics/posthog-runtime';
 
 /** Minimal ConfigService stand-in: only `get` is exercised by the factory. */
 function makeConfig(env: Record<string, string | undefined>): ConfigService {
@@ -37,6 +43,18 @@ describe('selectAnalyticsProvider', () => {
       expect.stringContaining('https://us.i.posthog.com'),
       'AnalyticsProvider',
     );
+  });
+
+  it("binds the runtime to this deployment's environment", () => {
+    const nodeEnv = process.env.NODE_ENV;
+    process.env.NODE_ENV = 'staging';
+    try {
+      selectAnalyticsProvider(makeConfig({ POSTHOG_API_KEY: 'phc_test' }));
+      const runtime = ensurePosthogRuntime(makeConfig({}));
+      expect('environment' in runtime && runtime.environment).toBe('staging');
+    } finally {
+      process.env.NODE_ENV = nodeEnv;
+    }
   });
 
   it('names a POSTHOG_HOST override in the log line', () => {
@@ -117,5 +135,16 @@ describe('selectAnalyticsProvider', () => {
       expect.stringContaining('malformed_host'),
       'AnalyticsProvider',
     );
+  });
+});
+
+// Staging and production share one PostHog project (Paul, 2026-12-02); this
+// is the tag that tells them apart.
+describe('posthogEnvironment', () => {
+  it('names the deployment, and calls everything else development', () => {
+    expect(posthogEnvironment({ NODE_ENV: 'production' })).toBe('production');
+    expect(posthogEnvironment({ NODE_ENV: 'staging' })).toBe('staging');
+    expect(posthogEnvironment({ NODE_ENV: 'test' })).toBe('development');
+    expect(posthogEnvironment({})).toBe('development');
   });
 });
