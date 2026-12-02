@@ -396,6 +396,162 @@ describe('ActivityStandingService', () => {
     });
   });
 
+  describe('the required events list', () => {
+    const list = (
+      service: ActivityStandingService,
+      modules: Record<string, boolean> | null = null,
+    ) => service.listRequiredEvents(CHAPTER, ME, modules, NOW);
+
+    it("lists each required event with the caller's mark, oldest first as read", async () => {
+      const { service } = build({
+        events: [
+          event({ id: 'present' }),
+          event({ id: 'late' }),
+          event({ id: 'absent' }),
+          event({ id: 'no-row' }),
+          event({ id: 'excused' }),
+          event({ id: 'optional', is_mandatory: false }),
+        ],
+        rows: [
+          attendance('present', 'PRESENT'),
+          attendance('late', 'LATE'),
+          { ...attendance('absent', 'ABSENT'), marked_by: OTHER },
+          { ...attendance('excused', 'EXCUSED'), marked_by: OTHER },
+        ],
+      });
+      const rows = await list(service);
+      expect(
+        rows.map((row) => [row.event.id, row.status, row.marked_by]),
+      ).toEqual([
+        ['present', 'PRESENT', null],
+        ['late', 'LATE', null],
+        ['absent', 'ABSENT', OTHER],
+        // Closed with no row: a miss nobody has written down yet.
+        ['no-row', 'ABSENT', null],
+        ['excused', 'EXCUSED', OTHER],
+      ]);
+    });
+
+    it('agrees with the count on the same events', async () => {
+      const options = {
+        events: [
+          event({ id: 'present' }),
+          event({ id: 'absent' }),
+          event({ id: 'excused' }),
+          event({ id: 'open', start_time: at(-HOUR), end_time: at(HOUR) }),
+        ],
+        rows: [
+          attendance('present', 'PRESENT'),
+          attendance('excused', 'EXCUSED'),
+        ],
+      };
+      const rows = await list(build(options).service);
+      const counted = rows.filter(
+        (row) => row.status !== null && row.status !== 'EXCUSED',
+      );
+      expect((await read(build(options).service)).required_events).toEqual({
+        required: counted.length,
+        attended: counted.filter((row) => row.status === 'PRESENT').length,
+        excused: rows.filter((row) => row.status === 'EXCUSED').length,
+      });
+    });
+
+    it('reaches every required event still to come, with no mark on them', async () => {
+      const { service, eventService } = build({
+        events: [
+          event({ id: 'past' }),
+          event({ id: 'tonight', start_time: at(-HOUR), end_time: at(HOUR) }),
+          event({
+            id: 'next-month',
+            start_time: at(30 * DAY),
+            end_time: at(30 * DAY + HOUR),
+          }),
+        ],
+      });
+      const rows = await list(service);
+      expect(rows.map((row) => [row.event.id, row.status])).toEqual([
+        ['past', 'ABSENT'],
+        ['tonight', null],
+        ['next-month', null],
+      ]);
+      // From the semester's start, with no end: the count stops two hours out.
+      expect(eventService.findByChapter).toHaveBeenCalledWith(CHAPTER, ME, {
+        endsAfter: SEMESTER_SINCE.toISOString(),
+        startsBefore: '9999-12-31T23:59:59.999Z',
+      });
+    });
+
+    it('keeps a check-in or an excusal made before the event starts', async () => {
+      const soon = { start_time: at(HOUR), end_time: at(2 * HOUR) };
+      const { service } = build({
+        events: [
+          event({ id: 'early-in', ...soon }),
+          event({ id: 'excused-ahead', ...soon }),
+        ],
+        rows: [
+          attendance('early-in', 'PRESENT'),
+          attendance('excused-ahead', 'EXCUSED'),
+        ],
+      });
+      expect((await list(service)).map((row) => row.status)).toEqual([
+        'PRESENT',
+        'EXCUSED',
+      ]);
+    });
+
+    it('does not hold an absent mark against them while check-in is open', async () => {
+      const { service } = build({
+        events: [
+          event({ id: 'open', start_time: at(-HOUR), end_time: at(HOUR) }),
+        ],
+        rows: [{ ...attendance('open', 'ABSENT'), marked_by: OTHER }],
+      });
+      expect(await list(service)).toEqual([
+        expect.objectContaining({ status: null, marked_by: null }),
+      ]);
+    });
+
+    it('leaves out what does not hold the caller: before they joined, another role, an alumnus by default', async () => {
+      const joined = build({
+        joinedAt: at(-3 * DAY),
+        events: [event({ id: 'before-joining' })],
+      });
+      expect(await list(joined.service)).toEqual([]);
+
+      const otherRole = build({
+        events: [
+          event({
+            id: 'pledges-only',
+            is_mandatory: false,
+            required_role_ids: [PLEDGE_ROLE],
+          }),
+        ],
+      });
+      expect(await list(otherRole.service)).toEqual([]);
+
+      const alumnus = build({
+        roleIds: [ALUMNI_ROLE],
+        events: [event({ id: 'default-required' })],
+      });
+      expect(await list(alumnus.service)).toEqual([]);
+    });
+
+    it('is empty, and reads nothing, when the chapter has Events off', async () => {
+      const { service, eventService, memberRepo } = build({
+        events: [event({ id: 'present' })],
+      });
+      expect(await list(service, { events: false })).toEqual([]);
+      expect(eventService.findByChapter).not.toHaveBeenCalled();
+      expect(memberRepo.findByUserAndChapter).not.toHaveBeenCalled();
+    });
+
+    it('fails when a read fails, where the count would be served null', async () => {
+      const { service, eventService } = build();
+      eventService.findByChapter.mockRejectedValue(new Error('down'));
+      await expect(list(service)).rejects.toThrow('down');
+    });
+  });
+
   describe('service hours', () => {
     it('sums approved and pending minutes from the day after the archive', async () => {
       const { service, serviceEntryService } = build({

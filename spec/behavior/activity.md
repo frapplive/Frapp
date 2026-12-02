@@ -5,7 +5,8 @@ don't have to look through channels and module pages to find it (#3897). It is a
 chat, not a home: chat stays the first screen ([`../product/surfaces.md`](../product/surfaces.md)).
 
 This file owns the reads behind the page, `GET /v1/activity`, its
-[standing](#standing), `GET /v1/activity/standing`, its [recap](#recap),
+[standing](#standing), `GET /v1/activity/standing`, the standing's list of
+[required events](#required-events), `GET /v1/activity/required-events`, its [recap](#recap),
 `GET /v1/activity/recap`, its [archive](#archive), `GET /v1/activity/archive`, what is [on now](#now),
 `GET /v1/activity/now`, and how each member
 arranged its [cards](#cards), `/v1/activity/layout`. The page itself (where it sits, how
@@ -508,6 +509,17 @@ opens on the page ([`../ui/web-dashboard/README.md` § Activity](../ui/web-dashb
 - **Study:** minutes from the caller's sessions that started this week and have ended, the way the Study screen counts its week. The read settles nothing: a paused session whose grace ran out counts once Study settles it. The client names where its week begins (`week_start`, Sunday at local midnight); the server accepts a start from eight days back to a day ahead, and uses Sunday at midnight UTC when none is given.
 - **A module that is off is `null`**, and so is a part whose read fails, which is also named in `unavailable`. If the semester itself can't be read, the parts that depend on it fail rather than count all-time.
 - **Goals.** Each of points, service and study carries the caller's goal (`points.goal`, `service.goal_minutes`, `study.goal_minutes`), or `null` when the chapter sets none ([§ Goals](#goals)). A part with a goal reads "42 of 60" and draws a ring toward it, closed once the goal is met; a part without one draws no ring. Required events always have a target, the events themselves. If the goals can't be read, every goal is `null` and the numbers still show.
+
+### Required events
+
+(2026-12-02, [#6449](https://github.com/frapplive/Frapp/issues/6449), the UI cutover's backend; Paul, 2026-11-30, picked on a card: required events open from "The Calendar, as a filter", which "also shows past events with the same symbols".) `GET /v1/activity/required-events` is the list behind the standing's count: the caller's required events this semester, oldest first, each with their own mark. It requires `members:view`, and every row is the caller's own.
+
+- **Which events.** The same ones the count reads, under the same rule (above), from one piece of code (`required-events.ts`), so the count and the list never disagree. The list also reaches every required event still to come, where the count stops at check-ins that could already be open.
+- **Each row** is the event as `GET /v1/events` returns it, `status` and `marked_by`.
+- **`status`** is `PRESENT`, `LATE` or `EXCUSED` as soon as it is written, before the event starts included. `ABSENT` is a miss: check-in has closed and the caller was not marked present, late or excused, whether or not the absence sweep has written its row yet. It is `null` while the event is not held against them: it hasn't happened, or its check-in is still open. An absent mark made by hand while check-in is open reads `null` until it closes, as the count leaves it out until then.
+- **`marked_by`** is who set the mark when a person did (an officer marking by hand, or whoever decided the caller's excuse), and `null` for the caller's own check-in, the absence sweep and a miss with no row.
+- **Events off** serves an empty list. A failed read fails the request; nothing is served in its place.
+- The new Calendar's Required filter draws this: what is coming first, then "Earlier this semester", each with its symbol. No count is drawn (Paul's pick above takes "Required events 9 of 11" off Profile in the new look); the standing still serves the count for the screens before it.
 
 ## Recap
 
