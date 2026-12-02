@@ -209,6 +209,8 @@ export class SupabaseChatMessageRepository implements IChatMessageRepository {
       .select(CHAT_MESSAGE_COLUMNS)
       .eq('channel_id', channelId)
       .eq('is_pinned', true)
+      // A deleted message leaves the conversation, its pin with it.
+      .eq('is_deleted', false)
       .order('pinned_at', { ascending: false });
     if (error) throw new SupabaseQueryError(error);
     return data || [];
@@ -246,7 +248,9 @@ export class SupabaseChatMessageRepository implements IChatMessageRepository {
       .from('chat_messages')
       .select('*', { count: 'exact', head: true })
       .eq('channel_id', channelId)
-      .eq('is_pinned', true);
+      .eq('is_pinned', true)
+      // A deleted pin is not listed, so it holds no place toward the cap.
+      .eq('is_deleted', false);
     if (error) throw new SupabaseQueryError(error);
     return count ?? 0;
   }

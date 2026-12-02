@@ -61,7 +61,7 @@ const BACK_TO_PHOTOS: BackTarget = {
  * and swipes to the next (`PhotoPager`).
  *
  * **Add photos** is the floating glass "+", for every member
- * (`AddPhotosSheet`: Upload, or From a channel). The album's creator and an
+ * (`AddPhotosSheet`: Upload, Take photo, or From a channel). The album's creator and an
  * `albums:manage` holder (`can_edit`) get the rest: the header's ⋯ holds
  * Rename, Change cover and Delete album (red, last, confirmed), and a photo's
  * long press holds Make cover and Remove from album (confirmed, saying
