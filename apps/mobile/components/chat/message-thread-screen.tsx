@@ -21,13 +21,11 @@ import {
 import {
   applyBlockList,
   isBlockableSender,
-  visibleReactions,
   visibleTypingUsers,
   withForwardedMasked,
   type BlockState,
   type ThreadRow,
 } from "@repo/chat-core/blocks";
-import { reactorTabs } from "@repo/chat-core/reactors";
 import { drawnInConversation } from "@repo/chat-core/deleted";
 import { forwardTargetOf } from "@repo/chat-core/forward";
 import {
@@ -761,21 +759,27 @@ export function MessageThreadScreen({
     [roster.byId, roster.isPending, roster.isError, departedIds],
   );
 
-  // Who reacted (#6635), as the channel's. This screen opens no profiles, so
-  // its rows are read-only.
+  // Who reacted (#6635), as the channel's: a chip's long-press opens it, a
+  // row opens the member's profile over the thread, and back from it the
+  // sheet reopens. It closes when the thread blurs.
+  const openProfile = useCallback(
+    (userId: string) => {
+      Keyboard.dismiss();
+      router.push({ pathname: "/member", params: { userId, channelId } });
+    },
+    [router, channelId],
+  );
   const reactors = useReactorsSheet({
+    scope: rootId,
     messageFor: (messageId) => byId.get(messageId),
     blockState,
     viewerId,
     nameFor,
     avatarFor: memberAvatarFor,
     avatarTintFor,
+    onOpenProfile: openProfile,
   });
   const openReactors = reactors.open;
-  const seeAllReactions = useCallback(
-    (messageId: string) => openReactors(messageId, null),
-    [openReactors],
-  );
 
   // One sheet, retargeted per long-press, as the channel's.
   const actionsSheetRef = useRef<MessageActionsSheetHandle>(null);
@@ -872,15 +876,9 @@ export function MessageThreadScreen({
       ...actionTarget,
       reactedWith: groups.filter((group) => group.mine).map((g) => g.emoji),
       messageEmojis: groups.map((group) => group.emoji),
-      hasReactions:
-        !!current &&
-        reactorTabs(
-          visibleReactions(current.reactions, blockState, viewerId),
-          viewerId,
-        ).length > 0,
       save: { saved: savedIds.has(actionTarget.messageId) },
     };
-  }, [actionTarget, byId, viewerId, savedIds, blockState]);
+  }, [actionTarget, byId, viewerId, savedIds]);
   // Deleted, or gone, while its sheet is open: the sheet closes, as the
   // channel's does.
   const sheetMessageGone = actionTarget
@@ -1287,7 +1285,6 @@ export function MessageThreadScreen({
         onDelete={onDelete}
         onReact={onReact}
         onUnreact={onUnreact}
-        onSeeReactions={seeAllReactions}
         onSetSaved={setSaved}
         onRemind={remind}
         onTimeOut={timeoutHere.open}

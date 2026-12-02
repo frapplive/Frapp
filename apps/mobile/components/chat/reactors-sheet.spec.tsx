@@ -6,11 +6,18 @@ import { describe, expect, it, vi } from "vitest";
 import type { BlockState } from "@repo/chat-core/blocks";
 import { reactionActionType, type ChatMessage } from "@repo/chat-core/types";
 import { FrappThemeProvider } from "@/lib/theme";
+import * as expoRouter from "expo-router";
+import { wedgingModal } from "@/test/wedging-sheet";
 import { useReactorsSheet } from "./reactors-sheet";
+
+const { __blur: blur, __refocus: refocus } = expoRouter as unknown as {
+  __blur: () => void;
+  __refocus: () => void;
+};
 
 /**
  * Who reacted (#6635): the sheet a reaction chip's long-press opens on its
- * emoji, and the message menu's See reactions opens on All.
+ * emoji.
  */
 
 vi.mock("@/lib/chapter-branding", async () => {
@@ -47,16 +54,18 @@ const blockState: BlockState = {
   cleared: new Set(),
 };
 
-type Opener = (messageId: string, actionType: string | null) => void;
+type Opener = (messageId: string, actionType: string) => void;
 
 function mount(
   reactions: Record<string, string[]>,
-  onOpenProfile?: (userId: string) => void,
+  onOpenProfile: (userId: string) => void = vi.fn(),
 ) {
   let open!: Opener;
-  let current = message(reactions);
+  let current: ChatMessage | undefined = message(reactions);
+  const modal = wedgingModal();
   function Host() {
     const reactors = useReactorsSheet({
+      scope: "chan-1",
       messageFor: () => current,
       blockState,
       viewerId: VIEWER,
@@ -73,13 +82,29 @@ function mount(
       <FrappThemeProvider>
         <Host />
       </FrappThemeProvider>,
+      {
+        createNodeMock: (element) =>
+          element.type === "BottomSheetModal" ? modal : null,
+      },
     );
   });
+  const sheetProps = () =>
+    tree.root.find((node) => (node.type as unknown) === "BottomSheetModal")
+      .props as {
+      onAnimate: (from: number, to: number) => void;
+      onDismiss: () => void;
+    };
   return {
     tree,
-    open: (actionType: string | null) => act(() => open("msg-1", actionType)),
-    update: (next: Record<string, string[]>) => {
-      current = message(next);
+    modal,
+    closed: () => act(() => sheetProps().onDismiss()),
+    open: (actionType: string) => {
+      act(() => open("msg-1", actionType));
+      // gorhom reports the sheet up once it starts opening.
+      act(() => sheetProps().onAnimate(-1, 0));
+    },
+    update: (next: Record<string, string[]> | null) => {
+      current = next ? message(next) : undefined;
       act(() =>
         tree.update(
           <FrappThemeProvider>
@@ -135,11 +160,11 @@ describe("the who-reacted sheet", () => {
       [thumbs]: ["ana", VIEWER],
       [party]: ["ana"],
     });
-    open(null);
+    open(thumbs);
 
-    expect(rowLabels(tree)).toEqual(["You, 👍", "Ana Brother, 👍 🎉"]);
-    tabs(tree)[1]!.press();
     expect(rowLabels(tree)).toEqual(["You", "Ana Brother"]);
+    tabs(tree)[0]!.press();
+    expect(rowLabels(tree)).toEqual(["You, 👍", "Ana Brother, 👍 🎉"]);
   });
 
   it("never lists a blocked member, and its counts match the chips", () => {
@@ -147,7 +172,7 @@ describe("the who-reacted sheet", () => {
       [thumbs]: ["ana", "blocked"],
       [party]: ["blocked"],
     });
-    open(null);
+    open(thumbs);
 
     expect(tabs(tree).map(({ label }) => label)).toEqual(["All, 1", "👍, 1"]);
     expect(JSON.stringify(tree.toJSON())).not.toContain("Blocked Member");
@@ -170,7 +195,7 @@ describe("the who-reacted sheet", () => {
   it("opens a member's profile from their row", () => {
     const onOpenProfile = vi.fn();
     const { tree, open } = mount({ [thumbs]: ["ana"] }, onOpenProfile);
-    open(null);
+    open(thumbs);
 
     const row = tree.root.find(
       (node) =>
@@ -181,15 +206,41 @@ describe("the who-reacted sheet", () => {
     expect(onOpenProfile).toHaveBeenCalledWith("ana");
   });
 
-  it("leaves rows inert where the screen opens no profiles", () => {
-    const { tree, open } = mount({ [thumbs]: ["ana"] });
-    open(null);
+  it("closes when the last reaction goes, or the message does", () => {
+    const { modal, open, update, closed } = mount({ [thumbs]: ["ana"] });
+    open(thumbs);
+    expect(modal.present).toHaveBeenCalledTimes(1);
 
+    update({});
+    expect(modal.dismiss).toHaveBeenCalledTimes(1);
+    closed();
+
+    update({ [thumbs]: ["ana"] });
+    open(thumbs);
+    update(null);
+    expect(modal.dismiss).toHaveBeenCalledTimes(2);
+  });
+
+  it("closes on a blur, and comes back after a profile opened from a row", () => {
+    const onOpenProfile = vi.fn();
+    const { tree, modal, open } = mount({ [thumbs]: ["ana"] }, onOpenProfile);
+
+    open(thumbs);
+    act(() => blur());
+    expect(modal.dismiss).toHaveBeenCalledTimes(1);
+    act(() => refocus());
+    expect(modal.present).toHaveBeenCalledTimes(1);
+
+    open(thumbs);
     const row = tree.root.find(
       (node) =>
         (node.type as unknown) === "Pressable" &&
         node.props.testID === "reactor-row-ana",
     );
-    expect(row.props.disabled).toBe(true);
+    act(() => row.props.onPress());
+    act(() => blur());
+    act(() => refocus());
+    expect(onOpenProfile).toHaveBeenCalledWith("ana");
+    expect(modal.present).toHaveBeenCalledTimes(3);
   });
 });

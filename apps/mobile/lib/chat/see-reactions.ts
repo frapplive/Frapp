@@ -1,18 +1,13 @@
 import { createContext, useContext } from "react";
 
-/** The message menu's row that opens the who-reacted sheet on All (#6635). */
-export const SEE_REACTIONS_LABEL = "See reactions";
 /** A reaction chip's accessibility action beside its toggle (#6635). */
 export const SEE_WHO_REACTED_A11Y_LABEL = "See who reacted";
 
 /**
  * Opens the who-reacted sheet (#6635) on a message, at one emoji's tab
- * (its `action_type`) or, with `null`, at All.
+ * (its `action_type`).
  */
-export type SeeReactions = (
-  messageId: string,
-  actionType: string | null,
-) => void;
+export type SeeReactions = (messageId: string, actionType: string) => void;
 
 /**
  * Provided by a screen that hosts the who-reacted sheet (s05's thread and the

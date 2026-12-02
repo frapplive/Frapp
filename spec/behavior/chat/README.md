@@ -589,9 +589,10 @@ Both renderers apply it, from `packages/chat-core/src/markdown-parse-budget.ts`.
   Each reaction tracks the count and the list of users who reacted.
 - A user can add the same emoji only once per message.
   Adding it again removes the reaction (toggle).
-- **Who reacted** (phone, [#6635](https://github.com/frapplive/Frapp/issues/6635), asked by Winston, 2026-12-02): long-pressing a reaction chip opens a sheet of who reacted on that emoji's tab, and "See reactions" in the message's long-press menu opens it on All, as Slack's, Discord's and iMessage's do.
+- **Who reacted** (phone, [#6635](https://github.com/frapplive/Frapp/issues/6635), asked by Winston, 2026-12-02): long-pressing a reaction chip opens a sheet of who reacted on that emoji's tab, as Slack's, Discord's and iMessage's do. Only the chip opens it: Winston dropped a "See reactions" row in the message menu the same day, so a chip's long-press no longer opens the message actions.
   It has an All tab, then one tab per emoji with its count; each row is the member's photo and name, the viewer first as "You", and All shows what each member reacted with.
   It lists the chips' own set, after the viewer's block list (`visibleReactions`, then `reactorTabs` in `@repo/chat-core/reactors`), so a blocked member is never named and every count matches its chip.
+  A tap on a member opens their profile, and the sheet comes back on the way back.
   A tap on a chip still toggles it; a screen reader gets "See who reacted" as an action on the chip.
   Web has no who-reacted list yet.
 - Reactions are rows in `chat_message_actions` whose `action_type` is `reaction:<emoji>` (`REACTION_ACTION_PREFIX` in `@repo/chat-core`), so the table's unique `(message_id, user_id, action_type)` index is what allows one of each emoji per member.
@@ -1520,7 +1521,7 @@ The `chat_message_actions` read policy withholds a blocked member's reactions fr
 It fails on anything it enumerates and has not classified: every route on the chat controllers, every RLS policy a client could read through, every notify-named call in the API, and every Realtime `postgres_changes` subscription the API opens.
 What it cannot see is listed at the top of that file; read that before treating a green run as coverage.
 Its `open` entries are the known gaps, server and client, each with its tracking issue.
-**The mobile app consumes the member half**: a long-press anywhere on someone else's message or card (a poll, an event, a task, a rush candidate, or any other card kind mobile draws) — its text, a photo, a reaction chip — or the "Message actions" accessibility action opens Report, and the report form offers Block (Block for every sender who can be blocked at all — not the system actor or an imported row nobody has linked (§ Linking a member's Discord history) — unless a block attempt this session already came back as the API's 404 `Member not found`.
+**The mobile app consumes the member half**: a long-press anywhere on someone else's message or card (a poll, an event, a task, a rush candidate, or any other card kind mobile draws) — its text, a photo, a card's controls — or the "Message actions" accessibility action opens Report, and the report form offers Block (Block for every sender who can be blocked at all — not the system actor or an imported row nobody has linked (§ Linking a member's Discord history) — unless a block attempt this session already came back as the API's 404 `Member not found`.
 A sender the cached roster does not list still gets Block: that is what a brand-new member looks like, and the long-press re-reads the roster);
 the thread tombstones a blocked member's messages, quotes and reactions, and holds unmaskable rows while the list is **loading or unavailable**, per § The masking contract (`packages/chat-core/src/blocks.ts`, which both clients classify through);
 and Settings → Blocked members and the directory's member profile can undo a block.

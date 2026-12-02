@@ -37,12 +37,10 @@ import {
 } from "@repo/chat-core/block-copy";
 import {
   isBlockableSender,
-  visibleReactions,
   visibleTypingUsers,
   withForwardedMasked,
   type ThreadRow,
 } from "@repo/chat-core/blocks";
-import { reactorTabs } from "@repo/chat-core/reactors";
 import { forwardTargetOf } from "@repo/chat-core/forward";
 import {
   drawnInConversation,
@@ -1759,11 +1757,12 @@ function ChannelThreadScreen() {
     },
     [channelId, openProfile],
   );
-  // Who reacted (#6635): a reaction chip's long-press opens it on that emoji,
-  // the menu's See reactions on All. It reads the message live from the
-  // thread's cache through the block list, so it lists what the chips count.
-  // It closes on a blur or a channel switch, for the mute menu's reason.
+  // Who reacted (#6635): a reaction chip's long-press opens it on that emoji.
+  // It reads the message live from the thread's cache through the block
+  // list, so it lists what the chips count, and closes on a blur or a channel
+  // switch, for the mute menu's reason; back from a profile it reopens.
   const reactors = useReactorsSheet({
+    scope: channelId ?? null,
     messageFor: (messageId) => byId.get(messageId),
     blockState,
     viewerId,
@@ -1773,17 +1772,6 @@ function ChannelThreadScreen() {
     onOpenProfile: openProfile,
   });
   const openReactors = reactors.open;
-  const dismissReactors = reactors.dismiss;
-  useFocusEffect(
-    useCallback(() => {
-      if (!channelId) return;
-      return () => dismissReactors();
-    }, [channelId, dismissReactors]),
-  );
-  const seeAllReactions = useCallback(
-    (messageId: string) => openReactors(messageId, null),
-    [openReactors],
-  );
   const [actionTarget, setActionTarget] = useState<Omit<
     MessageActionsTarget,
     "reactedWith"
@@ -1925,17 +1913,11 @@ function ChannelThreadScreen() {
         .filter((group) => group.mine)
         .map((group) => group.emoji),
       messageEmojis: groups.map((group) => group.emoji),
-      hasReactions:
-        !!current &&
-        reactorTabs(
-          visibleReactions(current.reactions, blockState, viewerId),
-          viewerId,
-        ).length > 0,
       flag: sheetFlag(actionTarget.flag, current?.flag ?? null),
       pin: actionTarget.pin ? { pinned: !!current?.is_pinned } : undefined,
       save: { saved: savedIds.has(actionTarget.messageId) },
     };
-  }, [actionTarget, byId, viewerId, savedIds, blockState]);
+  }, [actionTarget, byId, viewerId, savedIds]);
 
   // A message deleted while its sheet is open (by its sender, a moderator, or
   // the viewer on another device) closes the sheet. A deleted message offers
@@ -2813,7 +2795,6 @@ function ChannelThreadScreen() {
         onMarkUnread={handleMarkUnread}
         onReact={handleReact}
         onUnreact={handleUnreact}
-        onSeeReactions={seeAllReactions}
         onFlag={handleFlag}
         onSetPinned={handleSetPinned}
         onSetSaved={handleSetSaved}

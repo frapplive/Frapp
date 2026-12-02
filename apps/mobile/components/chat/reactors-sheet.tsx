@@ -7,7 +7,8 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
+import { useFocusEffect } from "expo-router";
 import { BottomSheetModal } from "@gorhom/bottom-sheet";
 import { memberLabel } from "@repo/hooks";
 import type { MemberAvatarTint } from "@repo/hooks";
@@ -21,6 +22,8 @@ import {
 } from "@repo/chat-core/reactors";
 import type { ChatMessage, ReactionState } from "@repo/chat-core/types";
 import { MemberAvatar } from "@/components/member-avatar";
+import { FilterChips, type FilterChip } from "@/components/filter-chips";
+import { PressableRow } from "@/components/list-section";
 import {
   SheetBackToClose,
   SheetGrabber,
@@ -32,7 +35,6 @@ import {
   useSheetTopInset,
   SHEET_STACK_BEHAVIOR,
 } from "@/components/sheet-scaffold";
-import { useChapterBranding } from "@/lib/chapter-branding";
 import { initialsFor } from "@/lib/chat/display-name";
 import { selectionHaptic } from "@/lib/haptics";
 import { BottomSheetScrollView } from "@/lib/sheet-scrollables";
@@ -43,8 +45,8 @@ const YOU = "You";
 
 /**
  * Who reacted to a message (#6635): long-press a reaction chip and the sheet
- * opens on that emoji's tab; "See reactions" in the message's long-press menu
- * opens it on All. Slack's, Discord's and iMessage's reaction lists are laid
+ * opens on that emoji's tab, the only way in (Winston dropped a message-menu
+ * row for it, 2026-12-02). Slack's, Discord's and iMessage's reaction lists are laid
  * out this way: a row of tabs, All first and then one per emoji with its
  * count, over the list of who reacted, "You" first.
  *
@@ -57,7 +59,9 @@ const YOU = "You";
  *
  * Opens at half height, over a scrim that closes it, and drags to full height
  * for a long list (`components.md` § Surface size). A row opens that member's
- * profile, as their name in the thread does.
+ * profile, as their name in the thread does, and the sheet comes back when
+ * they return (`useReactorsSheet`). The tabs are the shared chip row
+ * (`FilterChips`), which scrolls the tab it opened on into view.
  */
 export interface ReactorsSheetProps {
   /** The message's reactions after the block list, or `null` for none. */
@@ -69,8 +73,8 @@ export interface ReactorsSheetProps {
   nameFor: (userId: string) => string | null;
   avatarFor: (userId: string) => string | null;
   avatarTintFor?: (userId: string) => MemberAvatarTint;
-  /** Opens a member's profile; without it rows are read-only. */
-  onOpenProfile?: (userId: string) => void;
+  /** Opens a member's profile, from their row. */
+  onOpenProfile: (userId: string) => void;
 }
 
 const SNAP_POINTS = ["55%", "100%"];
@@ -102,18 +106,19 @@ export const ReactorsSheet = forwardRef<BottomSheetModal, ReactorsSheetProps>(
     );
     const tab = tabs.find((each) => each.key === tabKey) ?? tabs[0] ?? null;
 
-    // Nothing left to list: the last reaction went, or the message did.
+    // Nothing left to list: the last reaction went, or the message did. Every
+    // render, not on a change of `empty`: a sheet reopened on the way back
+    // from a profile may find its message emptied meanwhile. The close is
+    // guarded, so it never reaches a sheet that isn't up (#3795).
     const empty = tabs.length === 0;
     useEffect(() => {
       if (empty) closeSheet();
-    }, [empty, closeSheet]);
+    });
 
-    const openProfile = onOpenProfile
-      ? (userId: string) => {
-          closeSheet();
-          onOpenProfile(userId);
-        }
-      : undefined;
+    const openProfile = (userId: string) => {
+      closeSheet();
+      onOpenProfile(userId);
+    };
 
     return (
       <BottomSheetModal
@@ -137,11 +142,15 @@ export const ReactorsSheet = forwardRef<BottomSheetModal, ReactorsSheetProps>(
         >
           <View style={styles.stickyHeader}>
             <TallSheetHeader title="Reactions" onClose={closeSheet} />
-            <ReactorTabs
-              tabs={tabs}
-              selected={tab?.key ?? null}
-              onSelect={onSelectTab}
-              styles={styles}
+            <FilterChips
+              scroll
+              accessibilityLabel="Reactions"
+              chips={tabs.map(tabChip)}
+              selected={tab && tab.key !== ALL_REACTORS_TAB ? tab.key : null}
+              onSelect={(value) => {
+                selectionHaptic();
+                onSelectTab(value ?? ALL_REACTORS_TAB);
+              }}
             />
           </View>
           <View>
@@ -165,73 +174,19 @@ export const ReactorsSheet = forwardRef<BottomSheetModal, ReactorsSheetProps>(
   },
 );
 
-/** The tab label's count: All counts people, an emoji tab its chip's number. */
-export function reactorTabLabel(tab: ReactorTab): string {
-  return `${tab.emoji ?? "All"} ${tab.rows.length}`;
-}
-
-function ReactorTabs({
-  tabs,
-  selected,
-  onSelect,
-  styles,
-}: {
-  tabs: ReactorTab[];
-  selected: string | null;
-  onSelect: (key: string) => void;
-  styles: ReturnType<typeof createStyles>;
-}) {
-  const { accent, accentSubtle, accentBorder } = useChapterBranding();
-  return (
-    <ScrollView
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      accessibilityRole="tablist"
-      contentContainerStyle={styles.tabs}
-    >
-      {tabs.map((tab) => {
-        const on = tab.key === selected;
-        const label = reactorTabLabel(tab);
-        return (
-          <Pressable
-            key={tab.key}
-            testID={`reactors-tab-${tab.key}`}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: on }}
-            accessibilityLabel={
-              tab.emoji
-                ? `${tab.emoji}, ${tab.rows.length}`
-                : `All, ${tab.rows.length}`
-            }
-            hitSlop={TAB_HIT_SLOP}
-            onPress={() => {
-              if (on) return;
-              selectionHaptic();
-              onSelect(tab.key);
-            }}
-            style={[
-              styles.tab,
-              on
-                ? [
-                    styles.tabOn,
-                    {
-                      backgroundColor: accentSubtle,
-                      borderColor: accentBorder,
-                    },
-                  ]
-                : null,
-            ]}
-          >
-            <Text
-              style={on ? [styles.tabText, { color: accent }] : styles.tabText}
-            >
-              {label}
-            </Text>
-          </Pressable>
-        );
-      })}
-    </ScrollView>
-  );
+/**
+ * A tab as the shared chip row draws it (`FilterChips`, which scrolls the
+ * lit chip into view): All is its `null` chip, and each count is the number
+ * on that emoji's chip under the message.
+ */
+function tabChip(tab: ReactorTab): FilterChip {
+  const label = tab.emoji ?? "All";
+  return {
+    value: tab.key === ALL_REACTORS_TAB ? null : tab.key,
+    label,
+    count: tab.rows.length,
+    accessibilityLabel: `${label}, ${tab.rows.length}`,
+  };
 }
 
 function ReactorListRow({
@@ -252,22 +207,18 @@ function ReactorListRow({
   avatarUrl: string | null;
   tint: MemberAvatarTint | null;
   styles: ReturnType<typeof createStyles>;
-  onOpenProfile?: (userId: string) => void;
+  onOpenProfile: (userId: string) => void;
 }) {
   const label = isViewer ? YOU : name;
   const emojis = row.emojis.join(" ");
   return (
-    <Pressable
+    <PressableRow
       testID={`reactor-row-${row.userId}`}
-      style={({ pressed }) => [
-        styles.row,
-        pressed && onOpenProfile ? styles.pressed : null,
-      ]}
-      accessibilityRole={onOpenProfile ? "button" : undefined}
+      style={styles.row}
+      accessibilityRole="button"
       accessibilityLabel={showEmojis ? `${label}, ${emojis}` : label}
-      accessibilityHint={onOpenProfile ? "Opens their profile" : undefined}
-      disabled={!onOpenProfile}
-      onPress={() => onOpenProfile?.(row.userId)}
+      accessibilityHint="Opens their profile"
+      onPress={() => onOpenProfile(row.userId)}
     >
       <MemberAvatar
         uri={avatarUrl}
@@ -285,16 +236,24 @@ function ReactorListRow({
           {emojis}
         </Text>
       ) : null}
-    </Pressable>
+    </PressableRow>
   );
 }
 
 /**
- * The thread's half: the sheet, and `open` for the chips' long-press and the
- * message menu's row. Reads the message from the thread's cache on every
- * render, so the list follows the chips.
+ * The screen's half: the sheet, and `open` for the chips' long-press. Reads
+ * the message from the screen's cache on every render, so the list follows
+ * the chips.
+ *
+ * It draws through the app's sheet provider, so it closes when the screen
+ * blurs or `scope` (the channel) changes, or it would sit over the next
+ * screen. A profile opened from a row pushes a screen, which blurs this one;
+ * coming back reopens the sheet on the tab it was on, so checking a second
+ * member doesn't start from the bare thread (`spec/ui/mobile/patterns.md`: a
+ * sheet's way on returns to it), as the channel's member list does.
  */
 export function useReactorsSheet({
+  scope,
   messageFor,
   blockState,
   viewerId,
@@ -303,16 +262,17 @@ export function useReactorsSheet({
   avatarTintFor,
   onOpenProfile,
 }: {
+  /** What the sheet belongs to (the channel, or the thread); a change closes it. */
+  scope: string | null;
   messageFor: (messageId: string) => ChatMessage | undefined;
   blockState: BlockState;
   viewerId: string | null;
   nameFor: (userId: string) => string | null;
   avatarFor: (userId: string) => string | null;
   avatarTintFor?: (userId: string) => MemberAvatarTint;
-  onOpenProfile?: (userId: string) => void;
+  onOpenProfile: (userId: string) => void;
 }): {
-  open: (messageId: string, actionType: string | null) => void;
-  dismiss: () => void;
+  open: (messageId: string, actionType: string) => void;
   sheet: ReactNode;
 } {
   const ref = useRef<BottomSheetModal>(null);
@@ -320,17 +280,33 @@ export function useReactorsSheet({
     messageId: string;
     tab: string;
   } | null>(null);
+  const reopenFor = useRef<string | null>(null);
 
-  const open = useCallback((messageId: string, actionType: string | null) => {
+  useFocusEffect(
+    useCallback(() => {
+      if (!scope) return;
+      if (reopenFor.current === scope) ref.current?.present();
+      reopenFor.current = null;
+      return () => ref.current?.dismiss();
+    }, [scope]),
+  );
+
+  const open = useCallback((messageId: string, actionType: string) => {
     selectionHaptic();
-    setTarget({ messageId, tab: actionType ?? ALL_REACTORS_TAB });
+    setTarget({ messageId, tab: actionType });
     ref.current?.present();
   }, []);
   const selectTab = useCallback(
     (tab: string) => setTarget((prev) => (prev ? { ...prev, tab } : prev)),
     [],
   );
-  const dismiss = useCallback(() => ref.current?.dismiss(), []);
+  const openProfile = useCallback(
+    (userId: string) => {
+      reopenFor.current = scope;
+      onOpenProfile(userId);
+    },
+    [scope, onOpenProfile],
+  );
 
   const message = target ? messageFor(target.messageId) : undefined;
   const reactions =
@@ -348,15 +324,13 @@ export function useReactorsSheet({
       nameFor={nameFor}
       avatarFor={avatarFor}
       avatarTintFor={avatarTintFor}
-      onOpenProfile={onOpenProfile}
+      onOpenProfile={openProfile}
     />
   ) : null;
 
-  return { open, dismiss, sheet };
+  return { open, sheet };
 }
 
-/** A tab chip's reach: up to the 44pt floor above and below its 28pt. */
-const TAB_HIT_SLOP = { top: 8, bottom: 8 } as const;
 /** `--touch-min`: a row that opens a profile is a control (foundations.md §9). */
 const TOUCH_ROW_HEIGHT = 44;
 /** The channel member list's avatar, so the two lists of people match. */
@@ -376,39 +350,11 @@ function createStyles(tokens: SignetTokens) {
       paddingHorizontal: tokens.spacing.lg,
       paddingBottom: tokens.spacing.xl,
     },
-    tabs: {
-      gap: tokens.spacing.sm - 2,
-      paddingVertical: tokens.spacing.xs,
-    },
-    // The reaction chip's recipe (`message-item.tsx`), a step up for a tab,
-    // on the raised fill since the sheet is already the popover surface.
-    tab: {
-      height: 28,
-      paddingHorizontal: tokens.spacing.md,
-      borderRadius: tokens.radius.chip + 1,
-      backgroundColor: tokens.color.surface.surface1,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    // Colors come from the chapter accent at render, as the viewer's own chip.
-    tabOn: {
-      borderWidth: 1,
-    },
-    tabText: {
-      ...typeRole({
-        ...tokens.typography.role.caption,
-        weight: tokens.typography.weight.semibold,
-      }),
-      color: tokens.color.text.mutedForeground,
-    },
     row: {
       minHeight: TOUCH_ROW_HEIGHT,
       flexDirection: "row",
       alignItems: "center",
       gap: tokens.spacing.sm,
-    },
-    pressed: {
-      opacity: 0.6,
     },
     avatar: {
       width: AVATAR_SIZE,
