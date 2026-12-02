@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
+import { canTryAgain, errorCopy } from "@repo/hooks/error-copy";
 import { ERROR_CARD_WORDS } from "@repo/validation";
 import { color, radius, size, space, text } from "../theme";
 import { Button } from "./button";
@@ -34,29 +35,43 @@ export function EmptyLine({
  * again; never a status code or a server's message (P2.3). A part of a page
  * that failed to load draws this where it would have been, so it never
  * reads as empty or zero (P5.9).
+ *
+ * Hand it the failure (`error`) and it reads its line from the words both
+ * apps share (`errorCopy`: no connection, signed out, your role can't, it
+ * may have been deleted), and offers Try again only where trying again can
+ * work (`canTryAgain`): a refusal is never offered a retry it would refuse
+ * again. A screen that knows better passes its own `body`. The same props
+ * and the same rule as web's.
  */
 export function ErrorCard({
   title = ERROR_CARD_WORDS.title,
-  body = ERROR_CARD_WORDS.body,
+  error,
+  body,
   onRetry,
   retryLabel = ERROR_CARD_WORDS.retry,
   retrying = false,
 }: {
+  /** What failed, in the screen's words: "The directory didn't load". */
   title?: string;
+  /** The failure itself, as the query or the mutation reports it. */
+  error?: unknown;
+  /** The screen's own line, in place of the failure's shared words. */
   body?: string | null;
   onRetry?: () => void;
   retryLabel?: string;
   /** The retry is in flight: the button dims in place. */
   retrying?: boolean;
 }) {
+  const line = body ?? (error === undefined ? null : errorCopy(error));
+  const retry = onRetry && (error === undefined || canTryAgain(error));
   return (
     <View style={styles.error} accessibilityRole="alert">
       <Symbol name="problem" tint={color.bad} />
       <View style={styles.errorWords}>
         <Text style={styles.errorTitle}>{title}</Text>
-        {body ? <Text style={styles.errorBody}>{body}</Text> : null}
+        {line ? <Text style={styles.errorBody}>{line}</Text> : null}
       </View>
-      {onRetry ? (
+      {retry ? (
         <Button
           size="small"
           label={retryLabel}

@@ -24,6 +24,7 @@ import {
   STATUS_WORDS,
   UNSAVED_CHANGES_WORDS,
 } from "@repo/validation";
+import { errorCopy } from "@repo/hooks/error-copy";
 import { accent, color, faceTint } from "@/frapp/theme";
 import { Button, IconButton, NewButton } from "@/frapp/ui/button";
 import { Chip } from "@/frapp/ui/chip";
@@ -188,7 +189,16 @@ describe("a status symbol", () => {
 });
 
 describe("a face", () => {
-  it("shows a person's initials on their own tint, the same two letters as web", async () => {
+  it("shows a person's initials on their own tint, the same letters as web", async () => {
+    // The first two words, as both apps already drew a member: never the
+    // first and the last.
+    await draw(
+      <>
+        <Face name="Mary Ann Smith" />
+        <Face name="Maya" />
+      </>,
+    );
+    expect(texts()).toEqual(["MA", "M"]);
     await draw(<Face name="Elias Brandt" tint={faceTint[2]} />);
     expect(texts()).toEqual(["EB"]);
     expect(inkOf("EB")).toBe(faceTint[2].text);
@@ -688,6 +698,10 @@ describe("a date and a time", () => {
       </>,
     );
     expect(texts()).toEqual(["Saturday, December 12", "6:30 PM"]);
+    // The minutes are written on the hour too, and the words are the shared
+    // ones: never the phone's locale, so a 24-hour phone reads the same.
+    expect(formatTimeLabel("21:00")).toBe("9:00 PM");
+    expect(formatTimeLabel("12:00")).toBe("12:00 PM");
     expect(formatTimeLabel("00:05")).toBe("12:05 AM");
     expect(formatTimeLabel("25:00")).toBe("");
     expect(formatTimeLabel(null)).toBe("");
@@ -779,19 +793,52 @@ describe("empty, failed and loading", () => {
     expect(onPress).toHaveBeenCalledTimes(1);
   });
 
-  it("a part that failed says so in the shared words, and retries in place", async () => {
+  it("a part that failed says so in the failure's shared words, and retries in place", async () => {
+    const noAnswer = Object.assign(new Error("Server error"), { status: 503 });
     const onRetry = vi.fn();
-    await draw(<ErrorCard onRetry={onRetry} />);
+    await draw(<ErrorCard error={noAnswer} onRetry={onRetry} />);
+    // The line is the words both apps share for this failure, never the
+    // status or the server's message.
     expect(texts()).toEqual([
       ERROR_CARD_WORDS.title,
-      ERROR_CARD_WORDS.body,
+      errorCopy(noAnswer),
       ERROR_CARD_WORDS.retry,
     ]);
+    expect(texts().join(" ")).not.toMatch(/503|Server error/);
     act(() => pressable(ERROR_CARD_WORDS.retry).props.onPress());
     expect(onRetry).toHaveBeenCalledTimes(1);
-    await draw(<ErrorCard onRetry={onRetry} retrying />);
+    await draw(<ErrorCard error={noAnswer} onRetry={onRetry} retrying />);
     act(() => pressable(ERROR_CARD_WORDS.retry).props.onPress());
     expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it("offers no retry for a refusal, which would only be refused again", async () => {
+    const refused = Object.assign(new Error("Forbidden"), { status: 403 });
+    await draw(
+      <ErrorCard
+        title="Recruitment didn't load"
+        error={refused}
+        onRetry={vi.fn()}
+      />,
+    );
+    expect(texts()).toEqual(["Recruitment didn't load", errorCopy(refused)]);
+    expect(texts().join(" ")).not.toMatch(/403|Forbidden/);
+  });
+
+  it("takes a screen's own line, and with no failure and no retry is only words", async () => {
+    await draw(
+      <ErrorCard
+        title="Google Drive stopped syncing"
+        body="The link expired on Tuesday."
+      />,
+    );
+    expect(texts()).toEqual([
+      "Google Drive stopped syncing",
+      "The link expired on Tuesday.",
+    ]);
+    // With nothing handed over it is the title and the retry: no made-up line.
+    await draw(<ErrorCard onRetry={vi.fn()} />);
+    expect(texts()).toEqual([ERROR_CARD_WORDS.title, ERROR_CARD_WORDS.retry]);
   });
 
   it("loading says so once, and its bars stay silent", async () => {
@@ -946,7 +993,7 @@ describe("the header", () => {
       )
       .map((node) => node.props.accessibilityLabel);
 
-  it("draws its controls in web's order: back, then search, filter, More, the action", async () => {
+  it("draws its controls in web's order: back, then search, filter, the action, More", async () => {
     await draw(
       <Header
         title="Calendar"
@@ -954,10 +1001,10 @@ describe("the header", () => {
         backTo="Chat"
         onLead={vi.fn()}
         // Handed over out of order on purpose: the header owns the order.
+        more={[{ label: "Subscribe", icon: "link", onSelect: vi.fn() }]}
         action={
           <Button variant="main" size="small" label="Save" onPress={vi.fn()} />
         }
-        more={[{ label: "Subscribe", icon: "link", onSelect: vi.fn() }]}
         filter={<FilterButton>{null}</FilterButton>}
         search={<IconButton symbol="search" label="Search" onPress={vi.fn()} />}
       />,
@@ -966,8 +1013,8 @@ describe("the header", () => {
       "Back to Chat",
       "Search",
       "Filter",
-      "More for Calendar",
       "Save",
+      "More for Calendar",
     ]);
   });
 
