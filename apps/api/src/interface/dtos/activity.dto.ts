@@ -46,7 +46,10 @@ import {
   ACTIVITY_WEEK_PARTS,
   ARCHIVE_SECTIONS,
 } from '../../application/services/activity.service';
-import type { ActivityGiven } from '../../application/services/activity-given.service';
+import type {
+  ActivityGiven,
+  ActivityGivenWaitingTask,
+} from '../../application/services/activity-given.service';
 import { OpenTaskDto } from './open-task.dto';
 import { STANDING_SECTIONS } from '../../application/services/activity-standing.service';
 import { RECAP_PARTS } from '../../application/services/activity-recap.service';
@@ -1577,14 +1580,33 @@ export class ActivityArchiveDto implements ActivityArchive {
   unavailable: ArchiveSection[];
 }
 
+/** A completion waiting on a sign-off, with the proof that came with it. */
+export class ActivityGivenWaitingTaskDto
+  extends ActivityTaskDto
+  implements ActivityGivenWaitingTask
+{
+  @ApiProperty({
+    description:
+      'How many proof photos came with the completion; each is read through `GET /v1/tasks/:id`.',
+  })
+  proof_photo_count: number;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'The link sent as proof, or null.',
+  })
+  proof_link: string | null;
+}
+
 /** `GET /v1/activity/given`: completions waiting on the caller's sign-off. */
 export class ActivityGivenWaitingDto {
   @ApiProperty({
-    type: () => [ActivityTaskDto],
+    type: () => [ActivityGivenWaitingTaskDto],
     description:
       'Tasks the caller gave that are marked done and wait on a sign-off, longest waiting first, at most 25. A copy of a task for everyone is its own row.',
   })
-  items: ActivityTaskDto[];
+  items: ActivityGivenWaitingTaskDto[];
 
   @ApiProperty({ description: 'How many wait in all, past the 25 served.' })
   total: number;
@@ -1608,7 +1630,7 @@ export class ActivityGivenOpenDto {
       },
     },
     description:
-      'At most 25, what is overdue first, then soonest due, one with no due date last. `kind: task` is a one-person task; `kind: group` is a task for everyone as one row, while any copy of it is not marked done.',
+      'At most 25, what is overdue first, then soonest due, one with no due date last. `kind: task` is a one-person task; `kind: group` is a task for everyone as one row, while any copy of it is not marked done, due when its soonest copy still owed is.',
   })
   items: ActivityTaskItem[];
 

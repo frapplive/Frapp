@@ -9,6 +9,7 @@ import {
   ActivityGivenService,
   GIVEN_LIST_LIMIT,
 } from './activity-given.service';
+import type { TaskGroupCopyView } from './task.service';
 
 const CHAPTER = 'chapter-1';
 const ME = 'user-me';
@@ -64,14 +65,30 @@ const summary = (id: string): TaskGroupSummary =>
 const posting = (id: string, createdBy: string): OpenTaskView =>
   ({ id, created_by: createdBy, status: 'open' }) as OpenTaskView;
 
+/** A copy's state as `groupsWithCopies` returns it. */
+const stateOf = (copy: TaskView): TaskGroupCopyView => ({
+  id: copy.id,
+  group_id: copy.group_id,
+  assignee_id: copy.assignee_id,
+  status: copy.status,
+  stored_status: copy.stored_status,
+  points_awarded: false,
+  due_date: copy.due_date,
+  due_at: copy.due_at ?? null,
+});
+
 function build(
   options: {
     canManage?: boolean;
     unconfirmed?: TaskView[];
-    doneSince?: TaskView[];
+    /** Confirmed and marked done since the week began. */
+    confirmedSince?: TaskView[];
     postings?: OpenTaskView[];
-    /** Group ids whose summary can't be read. */
+    /** Copies already confirmed: in the group's states, in neither list. */
+    confirmedCopies?: TaskView[];
+    /** Group ids deleted between the two reads. */
     lostGroups?: string[];
+    proofPhotos?: Record<string, number>;
   } = {},
 ) {
   const taskService = {
@@ -83,17 +100,27 @@ function build(
         query: { completedSince?: string },
       ) =>
         query.completedSince
-          ? (options.doneSince ?? [])
+          ? (options.confirmedSince ?? [])
           : (options.unconfirmed ?? []),
     ),
-    withGroupSummaries: jest.fn(async (_chapterId: string, rows: TaskView[]) =>
-      rows.map((row) => ({
-        ...row,
-        group:
-          row.group_id && !options.lostGroups?.includes(row.group_id)
-            ? summary(row.group_id)
-            : null,
-      })),
+    groupsWithCopies: jest.fn(async (_chapterId: string, rows: TaskView[]) => {
+      const summaries = new Map<string, TaskGroupSummary>();
+      const copies = new Map<string, TaskGroupCopyView[]>();
+      for (const copy of [...rows, ...(options.confirmedCopies ?? [])]) {
+        const id = copy.group_id;
+        if (!id || options.lostGroups?.includes(id)) continue;
+        summaries.set(id, summary(id));
+        copies.set(id, [...(copies.get(id) ?? []), stateOf(copy)]);
+      }
+      return { summaries, copies };
+    }),
+    proofPhotoCounts: jest.fn(
+      async (_chapterId: string, ids: string[]) =>
+        new Map(
+          ids.flatMap((id): [string, number][] =>
+            options.proofPhotos?.[id] ? [[id, options.proofPhotos[id]]] : [],
+          ),
+        ),
     ),
   };
   const openTaskService = {
@@ -115,7 +142,7 @@ function build(
     rbacService as never,
     userRepo as never,
   );
-  return { service, taskService, openTaskService, rbacService };
+  return { service, taskService, openTaskService, rbacService, userRepo };
 }
 
 const read = (
@@ -165,9 +192,13 @@ describe('ActivityGivenService', () => {
       expect(taskService.listRows).toHaveBeenCalledWith(CHAPTER, ME, true, {
         createdBy: ME,
         status: TaskStatus.COMPLETED,
+        confirmed: true,
         completedSince: WEEK_START.toISOString(),
       });
-      expect(openTaskService.list).toHaveBeenCalledWith(CHAPTER, ME, true);
+      // Only the caller's postings have who-may-claim worked out.
+      expect(openTaskService.list).toHaveBeenCalledWith(CHAPTER, ME, true, {
+        createdBy: ME,
+      });
     });
   });
 
@@ -212,13 +243,46 @@ describe('ActivityGivenService', () => {
       expect(waiting.items[0].group).toMatchObject({ id: 'group-1' });
     });
 
+    it('says what proof came with each: how many photos, or the link', async () => {
+      const photos = done({ title: 'Wash the rags', proof_kind: 'photo' });
+      const link = done({
+        title: 'Book the bus',
+        proof_kind: 'link',
+        proof_link: 'https://bus.example.org/booking/42',
+        completed_at: '2026-12-01T16:40:00.000Z',
+      });
+      const { service, taskService } = build({
+        unconfirmed: [photos, link, task()],
+        proofPhotos: { [photos.id]: 2 },
+      });
+      const { waiting } = await read(service);
+      expect(
+        waiting.items.map((row) => [
+          row.title,
+          row.proof_photo_count,
+          row.proof_link,
+        ]),
+      ).toEqual([
+        ['Wash the rags', 2, null],
+        ['Book the bus', 0, 'https://bus.example.org/booking/42'],
+      ]);
+      // Photos are counted for the rows served, not for what is still open.
+      expect(taskService.proofPhotoCounts).toHaveBeenCalledWith(CHAPTER, [
+        photos.id,
+        link.id,
+      ]);
+    });
+
     it('serves 25 and counts them all', async () => {
-      const { service } = build({
+      const { service, taskService } = build({
         unconfirmed: Array.from({ length: GIVEN_LIST_LIMIT + 5 }, () => done()),
       });
       const { waiting } = await read(service);
       expect(waiting.items).toHaveLength(GIVEN_LIST_LIMIT);
       expect(waiting.total).toBe(GIVEN_LIST_LIMIT + 5);
+      expect(taskService.proofPhotoCounts.mock.calls[0][1]).toHaveLength(
+        GIVEN_LIST_LIMIT,
+      );
     });
   });
 
@@ -260,8 +324,54 @@ describe('ActivityGivenService', () => {
       });
     });
 
-    it('counts a task for everyone once, overdue while any copy is, opened by an overdue copy', async () => {
-      const mine = task({ group_id: 'group-1', assignee_id: ME });
+    it('puts an overdue task above one due sooner by the calendar', async () => {
+      // Past its time today, but dated after a task that isn't overdue yet.
+      const { service } = build({
+        unconfirmed: [
+          task({ title: 'Due today, no time', due_date: '2026-12-02' }),
+          task({
+            title: 'Past its time',
+            due_date: '2026-12-03',
+            due_at: '2026-12-02T18:00:00.000Z',
+            status: TaskStatus.OVERDUE,
+          }),
+        ],
+      });
+      const { open } = await read(service);
+      expect(
+        open.items.map((item) => (item.kind === 'task' ? item.task.title : '')),
+      ).toEqual(['Past its time', 'Due today, no time']);
+    });
+
+    it('counts a task for everyone once, however many copies are overdue', async () => {
+      const { service } = build({
+        unconfirmed: [
+          task({ group_id: 'group-1', status: TaskStatus.OVERDUE }),
+          task({
+            group_id: 'group-1',
+            assignee_id: ALEX,
+            status: TaskStatus.OVERDUE,
+          }),
+          task({
+            group_id: 'group-1',
+            assignee_id: ME,
+            status: TaskStatus.OVERDUE,
+          }),
+          task({ title: 'On time' }),
+        ],
+      });
+      const { open } = await read(service);
+      expect(open.total).toBe(2);
+      expect(open.overdue).toBe(1);
+      expect(open.items.map((item) => item.kind)).toEqual(['group', 'task']);
+    });
+
+    it('draws a task for everyone from every copy, the confirmed ones too', async () => {
+      const mine = done({
+        group_id: 'group-1',
+        assignee_id: ME,
+        confirmed_at: '2026-12-01T12:00:00.000Z',
+      });
       const late = task({
         group_id: 'group-1',
         assignee_id: ALEX,
@@ -269,7 +379,10 @@ describe('ActivityGivenService', () => {
         title: 'Submit your housing form',
       });
       const finished = done({ group_id: 'group-1' });
-      const { service } = build({ unconfirmed: [mine, late, finished] });
+      const { service, userRepo } = build({
+        unconfirmed: [late, finished],
+        confirmedCopies: [mine],
+      });
       const { open, waiting } = await read(service);
       expect(open.total).toBe(1);
       expect(open.overdue).toBe(1);
@@ -280,17 +393,57 @@ describe('ActivityGivenService', () => {
             id: 'group-1',
             total: 50,
             done: 31,
-            // The caller's own copy opens it when they hold one.
+            // The caller's own copy opens it, confirmed or not, as Made by
+            // you opens it.
             task_id: mine.id,
             title: 'Submit your housing form',
             overdue: true,
             // Overdue first, then still open, then done.
-            preview_assignee_ids: [ALEX, ME, SAM],
+            preview_assignee_ids: [ALEX, SAM, ME],
           }),
         },
       ]);
-      // Its finished copy still waits on a sign-off.
+      // Its finished copy still waits on a sign-off, and is the only row
+      // that needs a name: a group's row draws none.
       expect(waiting.total).toBe(1);
+      expect(userRepo.findDisplayIdentitiesByIds).toHaveBeenCalledWith([
+        SAM,
+        ME,
+      ]);
+    });
+
+    it('orders a task for everyone by its soonest copy still owed, and draws that due', async () => {
+      // One copy was given more time; it is read first.
+      const extended = task({
+        group_id: 'group-1',
+        assignee_id: ALEX,
+        due_date: '2027-01-15',
+      });
+      const soon = task({ group_id: 'group-1', due_date: '2026-12-03' });
+      const single = task({ title: 'Next week', due_date: '2026-12-10' });
+      const { service } = build({ unconfirmed: [extended, soon, single] });
+      const { open } = await read(service);
+      expect(
+        open.items.map((item) =>
+          item.kind === 'group' ? item.group.due_date : item.task.due_date,
+        ),
+      ).toEqual(['2026-12-03', '2026-12-10']);
+    });
+
+    it('does not order a task for everyone by a copy already marked done', async () => {
+      const { service } = build({
+        unconfirmed: [
+          done({ group_id: 'group-1', due_date: '2026-12-01' }),
+          task({
+            group_id: 'group-1',
+            assignee_id: ALEX,
+            due_date: '2026-12-20',
+          }),
+          task({ title: 'Next week', due_date: '2026-12-10' }),
+        ],
+      });
+      const { open } = await read(service);
+      expect(open.items.map((item) => item.kind)).toEqual(['task', 'group']);
     });
 
     it('does not call a task for everyone open once every copy left is marked done', async () => {
@@ -305,18 +458,22 @@ describe('ActivityGivenService', () => {
       expect(waiting.total).toBe(2);
     });
 
-    it("draws no group row when the group can't be read, and still counts it", async () => {
+    it('leaves out, and does not count, a task for everyone deleted mid-read', async () => {
       const { service } = build({
-        unconfirmed: [task({ group_id: 'group-gone' })],
+        unconfirmed: [
+          task({ group_id: 'group-gone', status: TaskStatus.OVERDUE }),
+        ],
         lostGroups: ['group-gone'],
       });
-      const { open } = await read(service);
-      expect(open.items).toEqual([]);
-      expect(open.total).toBe(1);
+      expect((await read(service)).open).toEqual({
+        items: [],
+        total: 0,
+        overdue: 0,
+      });
     });
 
     it('serves 25 and counts them all, the overdue ones too', async () => {
-      const { service, taskService } = build({
+      const { service } = build({
         unconfirmed: Array.from({ length: GIVEN_LIST_LIMIT + 10 }, () =>
           task({ status: TaskStatus.OVERDUE }),
         ),
@@ -325,21 +482,13 @@ describe('ActivityGivenService', () => {
       expect(open.items).toHaveLength(GIVEN_LIST_LIMIT);
       expect(open.total).toBe(GIVEN_LIST_LIMIT + 10);
       expect(open.overdue).toBe(GIVEN_LIST_LIMIT + 10);
-      // Groups and names are read for the rows served only.
-      expect(taskService.withGroupSummaries.mock.calls[0][1]).toHaveLength(
-        GIVEN_LIST_LIMIT,
-      );
     });
   });
 
   describe('up for grabs', () => {
-    it("keeps the caller's own postings, in the order read", async () => {
+    it("serves the caller's postings as read", async () => {
       const { service } = build({
-        postings: [
-          posting('open-1', ME),
-          posting('open-2', SAM),
-          posting('open-3', ME),
-        ],
+        postings: [posting('open-1', ME), posting('open-3', ME)],
       });
       expect((await read(service)).up_for_grabs.map((row) => row.id)).toEqual([
         'open-1',
@@ -349,23 +498,37 @@ describe('ActivityGivenService', () => {
   });
 
   describe('done this week', () => {
-    it('counts what was marked done, and how many of those are signed off', async () => {
+    it('counts what was marked done since the week began, and how many are signed off', async () => {
+      const confirmed = { confirmed_at: '2026-12-01T12:00:00.000Z' };
       const { service } = build({
-        doneSince: [
-          done({ confirmed_at: '2026-12-01T12:00:00.000Z' }),
-          done({
-            group_id: 'group-1',
-            confirmed_at: '2026-12-01T12:00:00.000Z',
-          }),
+        unconfirmed: [
+          // Waiting on a sign-off, done this week: counted, not confirmed.
           done(),
+          done({ group_id: 'group-1' }),
+          // Done before the week began, still waiting: not this week's.
+          done({ completed_at: '2026-11-25T10:00:00.000Z' }),
+          // Still open.
+          task(),
           // The caller's own one-person task is not something they gave.
-          done({ assignee_id: ME, confirmed_at: '2026-12-01T12:00:00.000Z' }),
+          done({ assignee_id: ME }),
+        ],
+        confirmedSince: [
+          done(confirmed),
+          done({ group_id: 'group-1', assignee_id: ALEX, ...confirmed }),
+          done({ assignee_id: ME, ...confirmed }),
         ],
       });
       expect((await read(service)).done_this_week).toEqual({
-        total: 3,
+        total: 4,
         confirmed: 2,
       });
+    });
+
+    it('counts a completion made at the very start of the week', async () => {
+      const { service } = build({
+        unconfirmed: [done({ completed_at: WEEK_START.toISOString() })],
+      });
+      expect((await read(service)).done_this_week.total).toBe(1);
     });
   });
 });
