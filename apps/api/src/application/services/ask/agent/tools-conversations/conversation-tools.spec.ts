@@ -1763,7 +1763,7 @@ describe('conversation and record tools', () => {
       );
       expect(items?.text.split('\n')).toEqual([
         'Action item for everyone the meeting invited, with no due day: Submit your housing form',
-        'Action item for Lee Park, with no due day: Sweep the porch',
+        'Action item for Lee Park and a member no longer on the roster, with no due day: Sweep the porch',
       ]);
     });
 

@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  HttpException,
   Inject,
   Injectable,
   Logger,
@@ -11,7 +12,7 @@ import {
   readMeetingContent,
   TASK_TITLE_MAX_LENGTH,
   taskTitleFrom,
-  type MeetingActionItem,
+  type MeetingActionItemAudience,
 } from '@repo/validation';
 import { SystemPermissions } from '#domain/constants/permissions';
 import type { AiSuggestion } from '#domain/entities/ai-suggestion.entity';
@@ -30,6 +31,7 @@ import { namedActionItems } from '#domain/utils/minutes-action-item-who';
 import {
   actionItemKey,
   actionItemsText,
+  actionItemTaskWords,
   descriptionFrom,
   taskProposalsFromMinutes,
 } from '#domain/utils/minutes-task-proposals';
@@ -103,6 +105,10 @@ export interface SeriesOpenActionItems {
     index: number;
     text: string;
     owner_user_id: string | null;
+    /** Several members named for it, or null (#6449). */
+    assignee_ids: string[] | null;
+    /** `invited` when it is for everyone the meeting invites (#6449). */
+    audience: MeetingActionItemAudience | null;
     due_date: string | null;
     group: ActionItemTask['group'];
   }[];
@@ -218,6 +224,8 @@ export class MeetingTaskSuggestionsService implements OnModuleInit {
             index,
             text: item.text,
             owner_user_id: item.owner_user_id,
+            assignee_ids: item.assignee_ids ?? null,
+            audience: item.audience ?? null,
             due_date: item.due_date,
             group: mark?.group ?? null,
           },
@@ -471,7 +479,6 @@ export class MeetingTaskSuggestionsService implements OnModuleInit {
     if (meeting.status !== 'posted') return 0;
     const named = namedActionItems(
       readMeetingContent(meeting.content).action_items,
-      actionItemKey,
     );
     if (named.length === 0) return 0;
     if (
@@ -493,9 +500,12 @@ export class MeetingTaskSuggestionsService implements OnModuleInit {
       try {
         const people =
           who.kind === 'invited'
-            ? (invited ??= await this.meetings.invitedForTasks(
+            ? (invited ??= await this.tasks.activeAmong(
                 meeting.chapter_id,
-                meeting,
+                await this.meetings.invitedMemberIds(
+                  meeting.chapter_id,
+                  meeting,
+                ),
               ))
             : who.userIds;
         if (people.length === 0) continue;
@@ -504,39 +514,31 @@ export class MeetingTaskSuggestionsService implements OnModuleInit {
           posterId,
           meeting.id,
           key,
-          this.taskWordsOf(item, people),
+          {
+            ...actionItemTaskWords(item),
+            people,
+            dueDate: item.due_date,
+          },
         );
         if (task) made += 1;
       } catch (error) {
-        reportCaughtFailure(this.logger, {
-          level: 'warning',
-          site: 'meeting-posted-task',
-          message: `an action item of minutes ${meeting.id} could not be made a task as they posted`,
-          error,
-        });
+        const message = `an action item of minutes ${meeting.id} could not be made a task as they posted`;
+        // The task form's own refusal (a named member has left the chapter,
+        // or the list is past what one task takes) is the expected way an
+        // item stays an ordinary one: logged, and no fault to report.
+        if (error instanceof HttpException && error.getStatus() < 500) {
+          this.logger.warn(`${message}: ${error.message}`);
+        } else {
+          reportCaughtFailure(this.logger, {
+            level: 'warning',
+            site: 'meeting-posted-task',
+            message,
+            error,
+          });
+        }
       }
     }
     return made;
-  }
-
-  /** An item's task as posting makes it: worded as its suggestion would be. */
-  private taskWordsOf(
-    item: MeetingActionItem,
-    people: string[],
-  ): {
-    title: string;
-    description: string | null;
-    people: string[];
-    dueDate: string | null;
-  } {
-    const text = item.text.trim();
-    const title = taskTitleFrom(text);
-    return {
-      title,
-      description: descriptionFrom(text, title, item.details),
-      people,
-      dueDate: item.due_date,
-    };
   }
 
   /** Gives a claim back without hiding the error that made it go. */
@@ -682,12 +684,23 @@ export class MeetingTaskSuggestionsService implements OnModuleInit {
     this.meetings.onPostedMinutesSaved(async (meeting, change) => {
       // Before the suggestions are made, so an item that just became a task
       // is not also suggested (`unmadeProposals`).
+      // A failure there (the permission read, say) must not cost the minutes
+      // their suggestions, which nothing runs again after a post.
       if (change.reason === 'posted' && change.tasks) {
-        await this.makePostedTasks(
-          meeting,
-          change.actorId,
-          change.tasks.enabledModules,
-        );
+        try {
+          await this.makePostedTasks(
+            meeting,
+            change.actorId,
+            change.tasks.enabledModules,
+          );
+        } catch (error) {
+          reportCaughtFailure(this.logger, {
+            level: 'warning',
+            site: 'meeting-posted-task',
+            message: `making tasks of minutes ${meeting.id} as they posted failed`,
+            error,
+          });
+        }
       }
       await this.sync(meeting, change);
     });

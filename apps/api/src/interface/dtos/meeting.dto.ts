@@ -168,7 +168,7 @@ export class MeetingActionItemDto {
     nullable: true,
     maxItems: MEETING_ACTION_ITEM_PEOPLE_MAX,
     description:
-      'Several members named for it, each given a copy of the task it becomes (#6449). One member is `owner_user_id`; an item has one of `owner_user_id`, this and `audience`, or none. A save that leaves this and `audience` out keeps the stored item’s unless it names an owner.',
+      'Several members named for it, each given a copy of the task it becomes (#6449). One member is `owner_user_id`, sent null with this. An owner sent beside this or `audience` replaces them; this and `audience` together are refused. A save that leaves this and `audience` out keeps the stored item’s unless it names an owner.',
   })
   @IsOptional()
   @IsArray()

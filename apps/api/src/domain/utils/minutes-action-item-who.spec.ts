@@ -6,6 +6,7 @@ import {
   namedActionItems,
   normalizedActionItemWho,
 } from './minutes-action-item-who';
+import { actionItemKey } from './minutes-task-proposals';
 
 const JAKE = '33333333-3333-4333-8333-333333333333';
 const SAM = '44444444-4444-4444-8444-444444444444';
@@ -75,17 +76,20 @@ describe('normalizedActionItemWho', () => {
     ).toEqual(item('a', { audience: 'invited' }));
   });
 
-  it('refuses an item that names more than one kind of who', () => {
+  it('lets an owner win over a wider who sent beside it, as an editor that spreads what it read sends a pick of one member', () => {
     expect(
       normalizedActionItemWho(
         item('a', { owner_user_id: JAKE, audience: 'invited' }),
       ),
-    ).toBeNull();
+    ).toEqual(item('a', { owner_user_id: JAKE }));
     expect(
       normalizedActionItemWho(
-        item('a', { owner_user_id: JAKE, assignee_ids: [SAM] }),
+        item('a', { owner_user_id: JAKE, assignee_ids: [SAM, JAKE] }),
       ),
-    ).toBeNull();
+    ).toEqual(item('a', { owner_user_id: JAKE }));
+  });
+
+  it('refuses several members and everyone invited together', () => {
     expect(
       normalizedActionItemWho(
         item('a', { assignee_ids: [JAKE, SAM], audience: 'invited' }),
@@ -145,8 +149,6 @@ describe('keepActionItemWho: a save from a build that sends the owner alone', ()
 });
 
 describe('namedActionItems', () => {
-  const keyOf = (text: string) => text.toLowerCase().replace(/[^a-z]/g, '');
-
   it('returns the items that name someone, once each, in order', () => {
     const items = [
       item('Book the bus', { owner_user_id: JAKE }),
@@ -155,22 +157,31 @@ describe('namedActionItems', () => {
       item('...', { owner_user_id: SAM }),
       item('Submit your form', { audience: 'invited' }),
     ];
-    expect(namedActionItems(items, keyOf)).toEqual([
+    expect(namedActionItems(items)).toEqual([
       {
-        key: 'bookthebus',
+        key: actionItemKey('Book the bus'),
         item: items[0],
         who: { kind: 'members', userIds: [JAKE] },
       },
-      { key: 'submityourform', item: items[4], who: { kind: 'invited' } },
+      {
+        key: actionItemKey('Submit your form'),
+        item: items[4],
+        who: { kind: 'invited' },
+      },
     ]);
   });
 
-  it('follows the first of two items that read the same, even when only the second names someone', () => {
-    expect(
-      namedActionItems(
-        [item('Book the bus'), item('Book the bus', { owner_user_id: JAKE })],
-        keyOf,
-      ),
-    ).toEqual([]);
+  it('makes the task from the first of two same-worded items that names someone', () => {
+    const items = [
+      item('Book the bus'),
+      item('Book the bus', { owner_user_id: JAKE }),
+    ];
+    expect(namedActionItems(items)).toEqual([
+      {
+        key: actionItemKey('Book the bus'),
+        item: items[1],
+        who: { kind: 'members', userIds: [JAKE] },
+      },
+    ]);
   });
 });

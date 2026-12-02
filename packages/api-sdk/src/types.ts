@@ -11778,7 +11778,7 @@ export interface components {
              * @description A calendar day, YYYY-MM-DD.
              */
             due_date: string | null;
-            /** @description Several members named for it, each given a copy of the task it becomes (#6449). One member is `owner_user_id`; an item has one of `owner_user_id`, this and `audience`, or none. A save that leaves this and `audience` out keeps the stored item’s unless it names an owner. */
+            /** @description Several members named for it, each given a copy of the task it becomes (#6449). One member is `owner_user_id`, sent null with this. An owner sent beside this or `audience` replaces them; this and `audience` together are refused. A save that leaves this and `audience` out keeps the stored item’s unless it names an owner. */
             assignee_ids?: string[] | null;
             /**
              * @description `invited`: for everyone the meeting invites, counted when the minutes post (#6449).
@@ -13610,6 +13610,13 @@ export interface components {
             text: string;
             /** Format: uuid */
             owner_user_id: string | null;
+            /** @description Several members named for it (#6449); null otherwise. */
+            assignee_ids: string[] | null;
+            /**
+             * @description `invited` when it is for everyone the meeting invites (#6449).
+             * @enum {string|null}
+             */
+            audience: "invited" | null;
             /** @description A calendar day, `YYYY-MM-DD`. */
             due_date: string | null;
             /** @description A task for everyone: how many of its copies are done. */

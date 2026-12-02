@@ -1,4 +1,6 @@
+import { BadRequestException, Logger } from '@nestjs/common';
 import type { Meeting } from '#domain/entities/meeting.entity';
+import * as caught from '../../infrastructure/observability/report-caught-failure';
 import { actionItemKey } from '#domain/utils/minutes-task-proposals';
 import { MeetingTaskSuggestionsService } from './meeting-task-suggestions.service';
 
@@ -11,6 +13,7 @@ const WHO_SOLO = {
 const OFFICER = '22222222-2222-4222-8222-222222222222';
 const JAKE = '33333333-3333-4333-8333-333333333333';
 const SAM = '44444444-4444-4444-8444-444444444444';
+const ALUM = '66666666-6666-4666-8666-666666666666';
 const MEETING = '55555555-5555-4555-8555-555555555555';
 
 const meeting = (over: Partial<Meeting> = {}): Meeting => ({
@@ -47,7 +50,7 @@ function build(switchOn = true) {
       rows: [] as Meeting[],
       facts: new Map<string, { series_key: string | null }>(),
     })),
-    invitedForTasks: jest.fn(async () => [OFFICER, JAKE, SAM]),
+    invitedMemberIds: jest.fn(async () => [OFFICER, JAKE, SAM, ALUM]),
   };
   const rbac = { memberHasAnyPermission: jest.fn(async () => true) };
   const suggestions = {
@@ -65,6 +68,9 @@ function build(switchOn = true) {
     ),
     delete: jest.fn(async () => undefined),
     copyOfGroups: jest.fn(async () => new Map<string, string>()),
+    activeAmong: jest.fn(async (_chapterId: string, ids: string[]) =>
+      ids.filter((id) => id !== ALUM),
+    ),
   };
   const itemTasks = {
     claim: jest.fn(async () => true),
@@ -897,6 +903,8 @@ describe('seriesOpenActionItems: what a repeating meeting still owes (#5482)', (
   const item = (text: string) => ({
     text,
     owner_user_id: null,
+    assignee_ids: null,
+    audience: null,
     due_date: null,
   });
 
@@ -949,6 +957,8 @@ describe('seriesOpenActionItems: what a repeating meeting still owes (#5482)', (
             index: 1,
             text: 'Order shirts',
             owner_user_id: null,
+            assignee_ids: null,
+            audience: null,
             due_date: null,
             group: { done: 3, total: 20 },
           },
@@ -963,6 +973,8 @@ describe('seriesOpenActionItems: what a repeating meeting still owes (#5482)', (
             index: 0,
             text: 'Send the reminder',
             owner_user_id: null,
+            assignee_ids: null,
+            audience: null,
             due_date: null,
             group: null,
           },
@@ -1113,7 +1125,7 @@ describe('makePostedTasks: named action items become tasks as minutes post (#644
     expect(tasks.create).not.toHaveBeenCalled();
   });
 
-  it('gives an item for everyone to each member the meeting invites, read once (Paul, 2026-12-02)', async () => {
+  it('gives an item for everyone to each member the meeting invites who can be given a task, read once (Paul, 2026-12-02)', async () => {
     const { service, tasks, meetings } = build();
     const minutes = posted([
       line('Submit your housing form', { audience: 'invited' }),
@@ -1121,8 +1133,8 @@ describe('makePostedTasks: named action items become tasks as minutes post (#644
     ]);
     const made = await service.makePostedTasks(minutes, OFFICER, ALL_ON);
     expect(made).toBe(2);
-    expect(meetings.invitedForTasks).toHaveBeenCalledTimes(1);
-    expect(meetings.invitedForTasks).toHaveBeenCalledWith(CHAPTER, minutes);
+    expect(meetings.invitedMemberIds).toHaveBeenCalledTimes(1);
+    expect(meetings.invitedMemberIds).toHaveBeenCalledWith(CHAPTER, minutes);
     expect(tasks.create).toHaveBeenCalledWith(
       expect.objectContaining({
         title: 'Submit your housing form',
@@ -1133,7 +1145,7 @@ describe('makePostedTasks: named action items become tasks as minutes post (#644
 
   it('leaves an item for everyone alone when the meeting invites nobody who can be given a task', async () => {
     const { service, tasks, meetings, itemTasks } = build();
-    meetings.invitedForTasks.mockResolvedValue([]);
+    meetings.invitedMemberIds.mockResolvedValue([ALUM]);
     const made = await service.makePostedTasks(
       posted([line('Submit your housing form', { audience: 'invited' })]),
       OFFICER,
@@ -1186,6 +1198,42 @@ describe('makePostedTasks: named action items become tasks as minutes post (#644
     expect(made).toBe(1);
     expect(itemTasks.claim).toHaveBeenCalledTimes(2);
     expect(tasks.create).toHaveBeenCalledTimes(1);
+  });
+
+  it('logs the task form’s own refusal without reporting a fault, and reports anything else', async () => {
+    const { service, tasks } = build();
+    const warn = jest
+      .spyOn(Logger.prototype, 'warn')
+      .mockImplementation(() => undefined);
+    const report = jest.spyOn(caught, 'reportCaughtFailure');
+    try {
+      tasks.create.mockRejectedValueOnce(
+        new BadRequestException('Everyone you pick must be an active member'),
+      );
+      await service.makePostedTasks(
+        posted([line('Book the bus', { owner_user_id: JAKE })]),
+        OFFICER,
+        ALL_ON,
+      );
+      expect(report).not.toHaveBeenCalled();
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringContaining('Everyone you pick must be an active member'),
+      );
+
+      tasks.create.mockRejectedValueOnce(new Error('connection reset'));
+      await service.makePostedTasks(
+        posted([line('Book the bus', { owner_user_id: JAKE })]),
+        OFFICER,
+        ALL_ON,
+      );
+      expect(report).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ site: 'meeting-posted-task' }),
+      );
+    } finally {
+      warn.mockRestore();
+      report.mockRestore();
+    }
   });
 
   describe('from the posted listener', () => {
@@ -1257,6 +1305,34 @@ describe('makePostedTasks: named action items become tasks as minutes post (#644
               dedupeKey: actionItemKey('Order shirts'),
             }),
           ],
+        }),
+      );
+    });
+
+    it('still makes the suggestions when making the tasks fails outright', async () => {
+      const { tasks, suggestions } = await run(
+        {
+          reason: 'posted',
+          actorId: OFFICER,
+          tasks: { enabledModules: ALL_ON },
+        },
+        (built) =>
+          built.rbac.memberHasAnyPermission.mockRejectedValue(
+            new Error('permissions read failed'),
+          ),
+      );
+      expect(tasks.create).not.toHaveBeenCalled();
+      expect(suggestions.reconcileSource).toHaveBeenCalledWith(
+        expect.objectContaining({
+          proposals: [
+            expect.objectContaining({
+              dedupeKey: actionItemKey('Book the bus'),
+            }),
+            expect.objectContaining({
+              dedupeKey: actionItemKey('Order shirts'),
+            }),
+          ],
+          notify: [OFFICER],
         }),
       );
     });

@@ -12,10 +12,12 @@ import {
   ValidateIf,
 } from 'class-validator';
 import {
+  MEETING_ACTION_ITEM_AUDIENCES,
   MEETING_ITEM_TEXT_MAX_LENGTH,
   TASK_GROUP_AUDIENCES,
   TASK_PEOPLE_MAX,
   TASK_TITLE_MAX_LENGTH,
+  type MeetingActionItemAudience,
   type TaskGroupAudience,
 } from '@repo/validation';
 import {
@@ -155,6 +157,22 @@ export class OpenActionItemDto {
 
   @ApiProperty({ type: String, format: 'uuid', nullable: true })
   owner_user_id!: string | null;
+
+  @ApiProperty({
+    type: [String],
+    format: 'uuid',
+    nullable: true,
+    description: 'Several members named for it (#6449); null otherwise.',
+  })
+  assignee_ids!: string[] | null;
+
+  @ApiProperty({
+    enum: MEETING_ACTION_ITEM_AUDIENCES,
+    nullable: true,
+    description:
+      '`invited` when it is for everyone the meeting invites (#6449).',
+  })
+  audience!: MeetingActionItemAudience | null;
 
   @ApiProperty({
     type: String,

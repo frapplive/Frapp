@@ -1419,6 +1419,18 @@ export class TaskService {
     };
   }
 
+  /**
+   * Of `userIds`, the members who can be given a task now (active members,
+   * alumni left out), in the order given: the rule `create` holds a list of
+   * people to, for a caller that builds the list itself and would rather
+   * leave someone out than have the whole list refused.
+   */
+  async activeAmong(chapterId: string, userIds: string[]): Promise<string[]> {
+    if (userIds.length === 0) return [];
+    const { activeIds } = await this.audiences.reader(chapterId);
+    return userIds.filter((userId) => activeIds.has(userId));
+  }
+
   async create(input: CreateTaskInput): Promise<CreateTaskResult> {
     const people = [...new Set(input.assignee_ids ?? [])];
     const answers = [

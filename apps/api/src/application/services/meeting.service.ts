@@ -1559,27 +1559,20 @@ export class MeetingService {
   }
 
   /**
-   * The members these minutes' meeting invites who can be given a task:
-   * alumni left out, as they get no chapter tasks (`TaskAudienceService`).
-   * What "everyone" on an action item means when the minutes post (Paul,
-   * 2026-12-02, #6449). Empty for minutes whose event is gone.
+   * The members these minutes' meeting invites, by the event's own rule, the
+   * poster included: what "everyone" on an action item means when the
+   * minutes post (Paul, 2026-12-02, #6449). Who of them can be given a task
+   * is the task rule's to say (`TaskService.activeAmong`). Empty for minutes
+   * whose event is gone.
    */
-  async invitedForTasks(
+  async invitedMemberIds(
     chapterId: string,
     meeting: Meeting,
   ): Promise<string[]> {
     const event = await this.liveEvent(chapterId, meeting);
     if (!event) return [];
-    const [members, alumniRoleId] = await Promise.all([
-      this.memberRepo.findByChapter(chapterId),
-      this.rbac.getAlumniRoleId(chapterId),
-    ]);
-    return members
-      .filter(
-        (member) =>
-          !(alumniRoleId && (member.role_ids ?? []).includes(alumniRoleId)) &&
-          isInvited(event, member.role_ids, member.user_id),
-      )
+    return (await this.memberRepo.findByChapter(chapterId))
+      .filter((member) => isInvited(event, member.role_ids, member.user_id))
       .map((member) => member.user_id);
   }
 
@@ -1718,7 +1711,7 @@ function otherLabelFor(
 
 /**
  * The items as they are stored (`normalizedActionItemWho`), or the refusal
- * for one that names more than one kind of who.
+ * for one sent for several named members and for everyone invited at once.
  */
 function checkedActionItemWho(items: MeetingActionItem[]): MeetingActionItem[] {
   return items.map((item) => {
@@ -1727,7 +1720,7 @@ function checkedActionItemWho(items: MeetingActionItem[]): MeetingActionItem[] {
       throw new BadRequestException({
         code: 'meeting.action_item.who',
         message:
-          'An action item is for one member, several, or everyone invited, not more than one of those.',
+          'An action item is for several named members or for everyone invited, not both.',
       });
     }
     return normalized;

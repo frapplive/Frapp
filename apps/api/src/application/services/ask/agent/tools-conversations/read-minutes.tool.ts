@@ -237,11 +237,18 @@ export class ReadMinutesTool implements AgentReadTool<Args> {
             // One member, several, or everyone the meeting invited (#6449).
             const named = actionItemNamedMembers(item);
             const names = named.flatMap((id) => with_.nameOf.get(id) ?? []);
+            const gone = named.length - names.length;
             const facts = [
               item.audience === 'invited'
                 ? 'for everyone the meeting invited'
                 : names.length > 0
-                  ? `for ${names.join(', ')}`
+                  ? `for ${names.join(', ')}${
+                      gone === 0
+                        ? ''
+                        : gone === 1
+                          ? ' and a member no longer on the roster'
+                          : ` and ${gone} members no longer on the roster`
+                    }`
                   : named.length > 0
                     ? 'for a member no longer on the roster'
                     : 'with no owner named',
