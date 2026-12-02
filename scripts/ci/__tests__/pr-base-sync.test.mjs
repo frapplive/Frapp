@@ -7,6 +7,7 @@ import {
   MAX_PRS,
   MERGEABLE_POLL_ATTEMPTS,
   MERGEABLE_SETTLE_MS,
+  RED_REFRESH_COOLDOWN_MS,
   UPDATE_BRANCH_STALLS_BEFORE_STOP,
   buildBehindComment,
   buildConflictComment,
@@ -2322,7 +2323,9 @@ test("rule off: auto-merge PRs get no slot, and none is held", async () => {
     requireUpToDate: false,
   });
   assert.deepEqual(puts(calls), [], "nothing is updated");
-  assert.ok(!calls.some((c) => c.url.includes("/check-runs")), "no slot assessment");
+  // No slot assessment: the only checks read is each PR's own, once, to see
+  // whether it is red and should be refreshed (#6576). These are green.
+  assert.equal(calls.filter((c) => c.url.includes("/check-runs")).length, prs.length);
   assert.ok(results.every((r) => r.action === "none" && r.verdict === "clean"));
 });
 
@@ -2654,4 +2657,90 @@ test("the renumber wake names each migration and the reason", () => {
   assert.match(body, /git merge origin\/main/);
   assert.match(body, /`20261112150000_a\.sql`/);
   assert.match(body, /lives in a fork/);
+});
+
+// ── A red PR is refreshed from the base (#6576) ─────────────────────────────
+// Up to date is not required, so a clean PR is otherwise left as it is. A red
+// one is the exception: the merge that moved the base may be its fix, and a red
+// PR can't enter the merge queue until its CI runs again.
+const RED = checkRuns({ [ALL_REQUIRED_CHECKS[0]]: { conclusion: "failure" } });
+const headCommitRoute = (sha, message) => ({
+  method: "GET",
+  path: `/commits/${sha}`,
+  body: { commit: { message, committer: { date: minutesBefore(600) } } },
+});
+function redRoutes(pr, { runs = RED, message = "Fix the thing", pushedAt = minutesBefore(600), behind = 3 } = {}) {
+  return [
+    listRoute([pr]),
+    detailRoute(pr),
+    emptyCommentsRoute,
+    checksRoute(pr.head.sha, runs),
+    suitesRoute(pr.head.sha, pushedAt),
+    headCommitRoute(pr.head.sha, message),
+    compareRoute(pr.head.sha, behind),
+    updateRoute(pr.number),
+  ];
+}
+
+test("rule off: a red, clean, behind PR is refreshed from the base", async () => {
+  const pr = makePr(12);
+  const { results, calls } = await sweep({ routes: redRoutes(pr), updateToken: "app", requireUpToDate: false });
+  assert.deepEqual(results, [{ number: 12, verdict: "red", action: "red-refreshed" }]);
+  assert.deepEqual(puts(calls), ["12"]);
+  const put = calls.find((c) => c.method === "PUT");
+  assert.equal(put.token, "app", "through the app token, so CI runs");
+  assert.equal(JSON.parse(put.body).expected_head_sha, pr.head.sha);
+  assert.equal(commentPosts(calls).length, 0);
+});
+
+test("rule off: a green PR is still left as is", async () => {
+  const pr = makePr(12);
+  const { results, calls } = await sweep({ routes: redRoutes(pr, { runs: checkRuns() }), updateToken: "app", requireUpToDate: false });
+  assert.deepEqual(results, [{ number: 12, verdict: "clean", action: "none" }]);
+  assert.deepEqual(puts(calls), []);
+});
+
+test("rule off: a red PR whose head is a recent merge of the base is not refreshed again", async () => {
+  const pr = makePr(12);
+  const message = `Merge branch '${BASE_REF}' into claude/branch-12`;
+  const recent = await sweep({ routes: redRoutes(pr, { message, pushedAt: minutesBefore(30) }), updateToken: "app", requireUpToDate: false });
+  assert.deepEqual(recent.results, [{ number: 12, verdict: "clean", action: "none" }]);
+  assert.deepEqual(puts(recent.calls), []);
+  const stale = await sweep({
+    routes: redRoutes(pr, { message, pushedAt: minutesBefore(RED_REFRESH_COOLDOWN_MS / 60000 + 5) }),
+    updateToken: "app",
+    requireUpToDate: false,
+  });
+  assert.deepEqual(puts(stale.calls), ["12"], "past the cooldown it is refreshed again");
+});
+
+test("rule off: a red PR is not refreshed without an app token, as a draft, from a fork, or when already current", async () => {
+  const pr = makePr(12);
+  for (const [label, run] of [
+    ["no token", () => sweep({ routes: redRoutes(pr), requireUpToDate: false })],
+    ["draft", () => sweep({ routes: redRoutes(makePr(12, { draft: true })), updateToken: "app", requireUpToDate: false })],
+    [
+      "fork",
+      () =>
+        sweep({
+          routes: redRoutes(makePr(12, { head: { ...pr.head, repo: { full_name: "someone/fork" } } })),
+          updateToken: "app",
+          requireUpToDate: false,
+        }),
+    ],
+    ["current", () => sweep({ routes: redRoutes(pr, { behind: 0 }), updateToken: "app", requireUpToDate: false })],
+  ]) {
+    const { results, calls } = await run();
+    assert.deepEqual(puts(calls), [], label);
+    assert.equal(results[0].action, "none", label);
+  }
+});
+
+test("rule off: a red PR whose refresh hits a conflict gets the conflict wake", async () => {
+  const pr = makePr(12);
+  const routes = redRoutes(pr).filter((r) => r.method !== "PUT");
+  routes.push(updateRoute(12, 422, { message: "merge conflict between base and head" }));
+  routes.push({ method: "POST", path: "/issues/12/comments", body: { id: 1 } });
+  const { results } = await sweep({ routes, updateToken: "app", requireUpToDate: false });
+  assert.equal(results[0].verdict, "conflict");
 });

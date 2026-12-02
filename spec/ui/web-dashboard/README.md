@@ -11,11 +11,12 @@ The #920 slices reskinned this surface onto Signet, and [#2140](https://github.c
 Both have closed, and the rules each settled that still bind are folded in here ([History](#history)).
 So this page is the truth for the legacy web app, and a gap between it and the legacy code in `apps/web` is drift to fix or file, as anywhere else in `spec/`.
 Until 2026-12-01 this line read "Active (Signet)" and called the page current truth for the web surface.
+**What the cutover's sweep keeps** ([#6461](https://github.com/frapplive/Frapp/issues/6461)): [Addresses](#addresses), [Gating & routing semantics](#gating--routing-semantics) and [Surviving data contracts](#surviving-data-contracts), rewritten there for the new app.
+Every other section describes the legacy app's look and layout and is deleted with it; a per-route decision under [Surface decisions](#surface-decisions) that still binds is carried into its screen family's own spec by the PR that builds that family.
 
 | File                                | Owns                                                                                                                                                                                                                                                |
 | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `README.md` (this page)             | Sources and precedence, brand and copy locks, navigation, page grammar, per-route decisions, gating and routing, the responsive contract, standing bans, data contracts                                                                             |
-| [`tokens.md`](tokens.md)            | The surface's token record: what the #2140 ladder moved, where the board and the theme package disagree, and the locks L-01 to L-09, open and closed. Token **values** stay in [`../design-system/foundations.md`](../design-system/foundations.md) |
 | [`reference/`](reference/README.md) | The framework board, `web-framework.dc.html` (retired board, deleted 2026-12-01 by #6441): how to read it as it was, and where the legacy app departs from it                                                                                                 |
 
 ## Sources and precedence
@@ -37,12 +38,13 @@ Two rules for reading the board, each learned by breaking it once:
 
 - **Transcribe it, never lift it.**
   Its CSS was written for one demo tenant in a design tool.
-  Copied verbatim, its scrollbar rule renders none of what it specifies in Chromium 121 and later ([`tokens.md`](tokens.md) § L-01), its 404 crest at `opacity:.9` composites to a gold that is not the mark's, and its 24px radius is off [`foundations.md`](../design-system/foundations.md)'s §8 radius map, and its 40px buttons, on the §9 scale to a mouse since 2026-11-05, were under the touch floor before the scale split by pointer.
+  Copied verbatim, its scrollbar rule renders none of what it specifies in Chromium 121 and later (L-01 of the web token record, below), its 404 crest at `opacity:.9` composites to a gold that is not the mark's, and its 24px radius is off [`foundations.md`](../design-system/foundations.md)'s §8 radius map, and its 40px buttons, on the §9 scale to a mouse since 2026-11-05, were under the touch floor before the scale split by pointer.
   Take its intent at this repo's tokens.
 - **Where the board draws a product this codebase does not have, the product wins.**
   It draws a two-tier plan with a price, seats and a card on file, and a Join code tab and a Subscription tab.
   None of those exists, so none is drawn ([Billing](#billing), [Settings](#settings)).
-  Its demo tenant is also the house tenant, so a gold on the board may be the chapter accent, the fixed Ask family or the mark, and the board cannot say which: [`tokens.md`](tokens.md) § L-01 names that trap.
+  Its demo tenant is also the house tenant, so a gold on the board may be the chapter accent, the fixed Ask family or the mark, and the board cannot say which: the web token record's L-01 named that trap.
+  That record, `tokens.md` in this folder, was deleted on 2026-12-01 by #6448 ([`../README.md` § The cutover](../README.md#the-cutover) says how to read it as it was).
 
 ## Brand and copy locks
 
@@ -1625,7 +1627,7 @@ Their rules that still bind are stated in the sections above; what follows is th
 Its goal was a surface that reads dense, consumer-dark and FITFO: more content space, less generated chrome.
 A lane was done when the thing it replaced was gone, not when the new surface rendered.
 
-Its lane record lived in `spec/ui/web-greenfield/`, which outranked this page until [#2743](https://github.com/pdcarlson/Frapp/issues/2743) folded the rules that still bind into this page and [`tokens.md`](tokens.md), moved the board here, and deleted the rest.
+Its lane record lived in `spec/ui/web-greenfield/`, which outranked this page until [#2743](https://github.com/pdcarlson/Frapp/issues/2743) folded the rules that still bind into this page and `tokens.md` (the web token record, itself deleted 2026-12-01 by #6448), moved the board here, and deleted the rest.
 The per-lane narrative, including each corrected draft and the commands each lane ran, is in git: `git log --diff-filter=D -- spec/ui/web-greenfield/deletion-checklist.md` names the commit that deleted it.
 
 ### #920 reskin

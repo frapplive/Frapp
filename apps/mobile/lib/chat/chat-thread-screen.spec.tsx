@@ -457,6 +457,7 @@ const NOTIFICATION_PREFS: {
   channel_id: string;
   level: "all" | "mentions" | "off";
   from_chapter_level?: boolean;
+  set_on_channel?: boolean;
 }[] = [
   { channel_id: CHANNEL, level: "all" },
   { channel_id: OTHER_CHANNEL, level: "all" },
@@ -1241,11 +1242,12 @@ describe("chat thread mute menu (#2033)", () => {
   // drew over the inverted list, but React Native hit-tested the list, so
   // every option tap landed on a thread row and the level never changed.
 
-  it('marks a level from Settings → Chat messages "(your default)" (#3840)', () => {
+  it("offers Follow my setting, selected while Settings decides the level (2026-12-02)", () => {
     NOTIFICATION_PREFS[0] = {
       channel_id: CHANNEL,
       level: "mentions",
       from_chapter_level: true,
+      set_on_channel: false,
     };
     try {
       const tree = render();
@@ -1256,11 +1258,9 @@ describe("chat thread mute menu (#2033)", () => {
         ).props.onPress(),
       );
       expect(
-        byLabel(
-          tree,
-          "Only @mentions (your default). Notify me when someone addresses me.",
-        ),
-      ).toBeTruthy();
+        byLabel(tree, "Follow my setting. Only @mentions, from Settings").props
+          .accessibilityState.selected,
+      ).toBe(true);
     } finally {
       NOTIFICATION_PREFS[0] = { channel_id: CHANNEL, level: "all" };
     }

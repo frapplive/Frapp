@@ -6709,6 +6709,50 @@
         "tags": [
           "Chat"
         ]
+      },
+      "delete": {
+        "operationId": "ChatController_clearChannelNotificationLevel_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClearedChannelNotificationPreferenceDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Clear the caller's own level for a channel, so it follows their chapter-wide chat level again",
+        "tags": [
+          "Chat"
+        ]
       }
     },
     "/v1/channels/messages/{messageId}/form-response": {
@@ -21928,6 +21972,47 @@
         ]
       }
     },
+    "/v1/activity/required-events": {
+      "get": {
+        "description": "The events that hold the caller to them since the semester began (or since they joined, if later), oldest first, each with their own mark (`spec/behavior/activity.md` § Required events). The list behind the standing’s `required_events` count, under the same rule, and what the Calendar’s Required filter shows: the ones still to come carry no mark, the ones that have closed say present, late, excused or absent. Empty when the chapter has Events off.",
+        "operationId": "ActivityController_listRequiredEvents_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RequiredEventDto"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List the caller’s required events this semester",
+        "tags": [
+          "Activity"
+        ]
+      }
+    },
     "/v1/activity/recap": {
       "get": {
         "description": "The weekly recap on the Activity page (`spec/behavior/activity.md` § Recap): the caller’s last finished week, the week before `week_start` (the start of their current week, as the standing reads it), from `last_week_start` and `first_day` when the client sends them. Events attended, their own tasks marked done, net points, service minutes logged and study minutes, each read through the module that owns it. A module the chapter has off is served null, and a part that fails is served null and named in `unavailable`. Its own read, apart from `GET /v1/activity`, so the page’s read carries none of it.",
@@ -33406,6 +33491,10 @@
           "from_chapter_level": {
             "type": "boolean",
             "description": "True when the level comes from the member's chapter-wide chat level (GET /v1/channels/notification-preferences/chapter), not from this channel's own setting or default, so a client can label it \"your default\"."
+          },
+          "set_on_channel": {
+            "type": "boolean",
+            "description": "True when the member set this channel themselves; false when it follows their chapter-wide chat level or the channel default. DELETE /v1/channels/{id}/notification-preference clears it (\"Follow my setting\")."
           }
         },
         "required": [
@@ -33537,7 +33626,7 @@
               "all",
               "mentions"
             ],
-            "description": "every = \"Every message\": every ordinary channel acts as all, above an officer-set channel default; the system_audit, imported and ask_answer kinds stay off. all = \"Each channel's default\": each channel at its own default. mentions = \"Mentions and DMs only\": every ordinary channel acts as mentions, while DMs, group DMs and the announcements channel keep notifying. A level the member set on one channel, or on a message kind, still wins."
+            "description": "every = \"Every message\", where every member starts: every ordinary channel acts as all, above an officer-set channel default; the system_audit, imported and ask_answer kinds stay off. all = \"Each channel's default\": each channel at its own default. mentions = \"Mentions and DMs only\": every ordinary channel acts as mentions, while DMs, group DMs and the announcements channel keep notifying. A level the member set on one channel, or on a message kind, still wins."
           }
         },
         "required": [
@@ -34747,6 +34836,18 @@
         },
         "required": [
           "level"
+        ]
+      },
+      "ClearedChannelNotificationPreferenceDto": {
+        "type": "object",
+        "properties": {
+          "channel_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "channel_id"
         ]
       },
       "FormResponseDto": {
@@ -47563,6 +47664,41 @@
           "service",
           "study",
           "unavailable"
+        ]
+      },
+      "RequiredEventDto": {
+        "type": "object",
+        "properties": {
+          "event": {
+            "$ref": "#/components/schemas/EventResponseDto"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PRESENT",
+              "LATE",
+              "EXCUSED",
+              "ABSENT"
+            ],
+            "nullable": true,
+            "description": "How the event went for the caller. Present, late and excused stand as soon as they are written. `ABSENT` is a miss: check-in has closed and they were not marked present, late or excused. Null while the event is not held against them yet: it has not happened, its check-in is still open, or their excuse is still pending (`excuse_pending`)."
+          },
+          "marked_by": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Who set the mark, when a person did: an officer marking by hand, or whoever decided the caller’s excuse. Null for the caller’s own check-in, for the absence sweep, and while `status` is null."
+          },
+          "excuse_pending": {
+            "type": "boolean",
+            "description": "Whether the caller asked to be excused and nobody has decided yet. While true and nothing says they came, `status` is null even after check-in closes: it is not a miss until the excuse is decided."
+          }
+        },
+        "required": [
+          "event",
+          "status",
+          "marked_by",
+          "excuse_pending"
         ]
       },
       "ActivityRecapDto": {
