@@ -548,7 +548,7 @@ export function Lists({ say }: { say: Say }) {
           error={REFUSED}
           onRetry={() => say("Try again")}
         />
-        <Note>A screen's better words</Note>
+        <Note>{"A screen's better words"}</Note>
         <ErrorCard
           title="Google Drive stopped syncing"
           body="Northfield's link to Google expired on Tuesday."
