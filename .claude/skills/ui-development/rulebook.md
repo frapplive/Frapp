@@ -410,6 +410,10 @@ These cause most of the iterations, so they come first.
   `NEW_TREE_OWES` with what its stage must add: a new page there fails until it is named, or until
   the walk is taught the new shell. The address spec below holds a new-tree page to the address
   table in the same way.*
+  *Changed (2026-12-01, #6446): the phone's walk now reads the new tree's back control. A new phone
+  screen passes when the `Header` it hands its `Screen` has `lead="back"` or `lead="close"`; give it
+  one rather than a line in `NEW_TREE_OWES`, which is only for a screen with nothing under it to go
+  back to. Web's walk still works by the list.*
 - **Everything that draws its own back arrow or X has an address; Back does what that arrow does.** A folder, a
   record, an editor, a Settings page or a named view is in the web address's query, so Back, a reload and a shared
   link land on it (Paul, 2026-11-25, #6034; `spec/ui/web-dashboard/README.md` § Addresses). Every route and

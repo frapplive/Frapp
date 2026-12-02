@@ -39,6 +39,7 @@ export default function NewFrappMessages() {
     <EmptyMessages
       leaving={setPreview.isPending}
       onGlassTest={() => router.push("/x/glass-test")}
+      onGallery={() => router.push("/x/gallery")}
       onBack={switchBack}
     />
   );
