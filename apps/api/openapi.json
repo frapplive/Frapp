@@ -20482,7 +20482,8 @@
             "schema": {
               "enum": [
                 "windows",
-                "mac"
+                "mac",
+                "linux"
               ],
               "type": "string"
             }
@@ -45311,11 +45312,21 @@
                 "$ref": "#/components/schemas/DesktopDownloadDto"
               }
             ]
+          },
+          "linux": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DesktopDownloadDto"
+              }
+            ]
           }
         },
         "required": [
           "windows",
-          "mac"
+          "mac",
+          "linux"
         ]
       },
       "CreatePollDto": {

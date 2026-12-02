@@ -17,7 +17,7 @@ export class DesktopDownloadDto {
  * The desktop app this deployment offers for download: Frapp on production,
  * Frapp Staging on staging. A platform is null until a version has been
  * released to everyone on it (a version still on the beta channel is not
- * offered), and both are null where this API cannot reach its releases
+ * offered), and all are null where this API cannot reach its releases
  * bucket.
  */
 export class DesktopDownloadsDto {
@@ -26,4 +26,7 @@ export class DesktopDownloadsDto {
 
   @ApiProperty({ type: DesktopDownloadDto, nullable: true })
   mac: DesktopDownloadDto | null;
+
+  @ApiProperty({ type: DesktopDownloadDto, nullable: true })
+  linux: DesktopDownloadDto | null;
 }
