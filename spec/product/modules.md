@@ -157,7 +157,7 @@
 - Separate from Backwork (no academic metadata).
 - Optional flat folder structure (one level deep). Folders are first-class records: officers create, rename, reorder and delete them from the dashboard, and naming a new folder during upload still registers it. Renaming re-files the documents in it; deleting moves them to the root rather than deleting them.
 - Documents are searchable and filterable: on web by title, description, uploader, folder and type, with uploader and date filters and four sort orders; on mobile by title. See [`chapter-docs.md` § Search](../behavior/chapter-docs.md#search).
-- Reads are gated on `members:view`, which every seeded role holds or clears via `*`. Upload requires `chapter_docs:upload`; management requires `chapter_docs:manage`.
+- Reads are gated on `members:view`, which every seeded role holds or clears via `*`. Upload requires `chapter_docs:upload`; management requires `chapter_docs:manage`. Since 2026-12-02 a folder's own lists can also give a tier or role Can edit or Can manage in that folder ([`chapter-docs.md` § Folder levels](../behavior/chapter-docs.md#folder-levels)).
 
 ## Semester Rollover
 

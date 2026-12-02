@@ -1,12 +1,20 @@
-import type { ChapterDocumentFolder } from '../entities/chapter-document.entity';
+import type {
+  ChapterDocumentFolder,
+  ChapterDocumentFolderAccess,
+  ChapterDocumentFolderAccessResult,
+  ChapterDocumentFolderInsideResult,
+} from '../entities/chapter-document.entity';
 
 export const CHAPTER_DOCUMENT_FOLDER_REPOSITORY =
   'CHAPTER_DOCUMENT_FOLDER_REPOSITORY';
 
-/** A rename goes through `rename`, which re-files the documents with it. */
+/**
+ * A rename goes through `rename`, which re-files the documents with it, and
+ * the three lists through `setAccess`, which writes them under the folder's
+ * lock (#6449), so neither is a field here.
+ */
 export interface ChapterDocumentFolderUpdate {
   sort_order?: number;
-  who_can_see?: string[] | null;
 }
 
 export interface IChapterDocumentFolderRepository {
@@ -31,7 +39,24 @@ export interface IChapterDocumentFolderRepository {
     who_can_see?: string[] | null;
     /** For a folder Drive sync mirrors (#5220). */
     drive_folder_id?: string | null;
+    /** A synced folder starts with its parent's levels (#6449). */
+    can_edit?: string[];
+    can_manage?: string[];
   }): Promise<ChapterDocumentFolder>;
+  /**
+   * Makes a folder inside `parentId`, named under the parent's name and
+   * starting with its three lists, read and written under the parent's lock
+   * (`create_document_folder_inside`, #6449). `sortOrder` null puts it at the
+   * end of the chapter's order. A name the chapter uses is a unique violation
+   * (23505).
+   */
+  createInside(
+    parentId: string,
+    chapterId: string,
+    name: string,
+    sortOrder: number | null,
+    nameMax: number,
+  ): Promise<ChapterDocumentFolderInsideResult>;
   update(
     id: string,
     chapterId: string,
@@ -64,4 +89,18 @@ export interface IChapterDocumentFolderRepository {
     chapterId: string,
     pinnedAt: string | null,
   ): Promise<ChapterDocumentFolder | null>;
+  /**
+   * Saves a folder's three lists in one transaction under its lock
+   * (`set_document_folder_access`, #6449), only while they are still
+   * `expected`: the caller checked what it may save against those. Of
+   * `insideIds` (the folders inside it the caller sees), those that held the
+   * same lists take them too.
+   */
+  setAccess(
+    id: string,
+    chapterId: string,
+    expected: ChapterDocumentFolderAccess,
+    next: ChapterDocumentFolderAccess,
+    insideIds: string[],
+  ): Promise<ChapterDocumentFolderAccessResult>;
 }

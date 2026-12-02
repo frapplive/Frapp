@@ -1,5 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
+  DOCUMENT_FOLDER_NAME_MAX,
   DOCUMENT_FOLDER_PATH_SEPARATOR,
   isAllowedUploadMime,
   MAX_UPLOAD_BYTES,
@@ -81,7 +82,7 @@ export const DRIVE_LIST_TIME_MS = 10 * 60 * 1000;
  */
 export const DRIVE_COPY_TIME_MS = 25 * 60 * 1000;
 /** A Frapp folder name's longest. */
-const FOLDER_NAME_MAX = 100;
+const FOLDER_NAME_MAX = DOCUMENT_FOLDER_NAME_MAX;
 /** A shortened path's longest, leaving room for `freeName`'s " (2)". */
 const SHORTENED_MAX = FOLDER_NAME_MAX - 5;
 /** Stands for the middle of a synced folder's path too long to name whole. */
@@ -519,6 +520,15 @@ export class GoogleDriveSyncService {
             sort_order: nextOrder,
             who_can_see:
               parent === null ? connection.who_can_see : parent.who_can_see,
+            // And its levels (#6449), so whoever edits or manages a folder
+            // does the same in one Drive adds under it, and it follows its
+            // parent when that folder's lists are saved for those inside.
+            ...(parent === null
+              ? {}
+              : {
+                  can_edit: parent.can_edit,
+                  can_manage: parent.can_manage,
+                }),
             drive_folder_id: folder.driveId,
           }),
         );

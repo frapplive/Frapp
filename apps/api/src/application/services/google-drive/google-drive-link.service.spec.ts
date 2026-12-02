@@ -1,4 +1,5 @@
 import {
+  ForbiddenException,
   BadRequestException,
   ConflictException,
   ServiceUnavailableException,
@@ -145,7 +146,14 @@ describe('GoogleDriveLinkService', () => {
   >;
   let storage: jest.Mocked<Pick<IStorageProvider, 'uploadFile' | 'deleteFile'>>;
   let documents: jest.Mocked<
-    Pick<ChapterDocumentService, 'checkedFiling' | 'ensureFolder' | 'findById'>
+    Pick<
+      ChapterDocumentService,
+      | 'checkedFiling'
+      | 'ensureFolder'
+      | 'findById'
+      | 'assertMayAdd'
+      | 'assertMayAddSomewhere'
+    >
   >;
   let service: GoogleDriveLinkService;
 
@@ -184,7 +192,9 @@ describe('GoogleDriveLinkService', () => {
     documents = {
       checkedFiling: jest.fn().mockResolvedValue(null),
       ensureFolder: jest.fn().mockResolvedValue({}),
-      findById: jest.fn().mockResolvedValue({}),
+      findById: jest.fn().mockResolvedValue({ folder: 'Governance' }),
+      assertMayAdd: jest.fn().mockResolvedValue(undefined),
+      assertMayAddSomewhere: jest.fn().mockResolvedValue(undefined),
     };
     service = new GoogleDriveLinkService(
       drive,
@@ -193,6 +203,60 @@ describe('GoogleDriveLinkService', () => {
       storage as unknown as IStorageProvider,
       documents as unknown as ChapterDocumentService,
     );
+  });
+
+  // #6449: adding a file by its link takes what uploading one does, which
+  // the route's `chapter_docs:upload` used to hold: `ChapterDocumentService`
+  // decides (upload, or Can edit in the folder), and its refusal stops the
+  // call before Drive is read or anything is stored.
+  describe('who may add (#6449)', () => {
+    const refused = new ForbiddenException("You can't file into that folder");
+
+    it('asks what adding to the folder takes before reading Drive, and files nothing when refused', async () => {
+      documents.assertMayAdd.mockRejectedValue(refused);
+      await expect(
+        service.add(
+          'ch-1',
+          'user-1',
+          { link: DOC_LINK, folder: ' Rush ' },
+          NOW,
+        ),
+      ).rejects.toBe(refused);
+      expect(documents.assertMayAdd).toHaveBeenCalledWith(
+        'ch-1',
+        'user-1',
+        'Rush',
+      );
+      expect(drive.getItem).not.toHaveBeenCalled();
+      expect(storage.uploadFile).not.toHaveBeenCalled();
+      expect(documentRepo.create).not.toHaveBeenCalled();
+    });
+
+    it('checks a linked file now only for someone who could add to its folder', async () => {
+      documents.assertMayAdd.mockRejectedValue(refused);
+      await expect(service.syncNow('doc-1', 'ch-1', 'user-1')).rejects.toBe(
+        refused,
+      );
+      expect(documents.assertMayAdd).toHaveBeenCalledWith(
+        'ch-1',
+        'user-1',
+        'Governance',
+      );
+      expect(links.markDue).not.toHaveBeenCalled();
+    });
+
+    it('names the address to share with only to someone who may add a file somewhere', async () => {
+      await expect(service.infoFor('ch-1', 'user-1')).resolves.toEqual({
+        available: true,
+        service_account_email: expect.any(String),
+      });
+      expect(documents.assertMayAddSomewhere).toHaveBeenCalledWith(
+        'ch-1',
+        'user-1',
+      );
+      documents.assertMayAddSomewhere.mockRejectedValue(refused);
+      await expect(service.infoFor('ch-1', 'user-1')).rejects.toBe(refused);
+    });
   });
 
   describe('add', () => {

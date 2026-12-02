@@ -6,7 +6,12 @@ import type {
   TablesUpdate,
 } from '../database.types';
 import type { IChapterDocumentFolderRepository } from '#domain/repositories/chapter-document-folder.repository.interface';
-import type { ChapterDocumentFolder } from '#domain/entities/chapter-document.entity';
+import type {
+  ChapterDocumentFolder,
+  ChapterDocumentFolderAccess,
+  ChapterDocumentFolderAccessResult,
+  ChapterDocumentFolderInsideResult,
+} from '#domain/entities/chapter-document.entity';
 import { SupabaseQueryError } from '../supabase-query-error';
 import { fetchAllById } from '../supabase.utils';
 
@@ -90,6 +95,8 @@ export class SupabaseChapterDocumentFolderRepository implements IChapterDocument
     sort_order: number;
     who_can_see?: string[] | null;
     drive_folder_id?: string | null;
+    can_edit?: string[];
+    can_manage?: string[];
   }): Promise<ChapterDocumentFolder> {
     const row: TablesInsert<'chapter_document_folders'> = data;
     const { data: created, error } = await this.supabase
@@ -129,6 +136,52 @@ export class SupabaseChapterDocumentFolderRepository implements IChapterDocument
       .eq('chapter_id', chapterId)
       .select()
       .maybeSingle();
+    if (error) throw new SupabaseQueryError(error);
+    return data;
+  }
+
+  async createInside(
+    parentId: string,
+    chapterId: string,
+    name: string,
+    sortOrder: number | null,
+    nameMax: number,
+  ): Promise<ChapterDocumentFolderInsideResult> {
+    const { data, error } = await this.supabase.rpc(
+      'create_document_folder_inside',
+      {
+        p_chapter_id: chapterId,
+        p_parent_id: parentId,
+        p_name: name,
+        p_sort_order: sortOrder,
+        p_name_max: nameMax,
+      },
+    );
+    if (error) throw new SupabaseQueryError(error);
+    return data;
+  }
+
+  async setAccess(
+    id: string,
+    chapterId: string,
+    expected: ChapterDocumentFolderAccess,
+    next: ChapterDocumentFolderAccess,
+    insideIds: string[],
+  ): Promise<ChapterDocumentFolderAccessResult> {
+    const { data, error } = await this.supabase.rpc(
+      'set_document_folder_access',
+      {
+        p_chapter_id: chapterId,
+        p_folder_id: id,
+        p_expected_who_can_see: expected.who_can_see,
+        p_expected_can_edit: expected.can_edit,
+        p_expected_can_manage: expected.can_manage,
+        p_who_can_see: next.who_can_see,
+        p_can_edit: next.can_edit,
+        p_can_manage: next.can_manage,
+        p_inside_ids: insideIds,
+      },
+    );
     if (error) throw new SupabaseQueryError(error);
     return data;
   }

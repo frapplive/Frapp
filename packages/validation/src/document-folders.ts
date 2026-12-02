@@ -6,3 +6,11 @@
  * One constant, so the two sides can't drift apart and silently flatten the tree.
  */
 export const DOCUMENT_FOLDER_PATH_SEPARATOR = " / ";
+
+/**
+ * A Documents folder name's longest length, its whole path included
+ * ("Chapter files / Rush / 2024"): what the API's folder routes accept, what
+ * Drive sync shortens a deep path to, and what a folder made inside another
+ * (`POST /v1/documents/folders` with `inside_folder_id`) must fit in.
+ */
+export const DOCUMENT_FOLDER_NAME_MAX = 100;
