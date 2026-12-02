@@ -11,6 +11,13 @@ export interface PhotoAlbum {
   /** The photo it shows as its cover; `null` is the first photo added. */
   cover_photo_id: string | null;
   created_by: string | null;
+  /**
+   * The channel this album keeps (#6438); stays set while `follows_channel`
+   * is off, so turning it back on reuses this album.
+   */
+  channel_id: string | null;
+  /** On: every image posted in `channel_id` joins the album as it's posted. */
+  follows_channel: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -106,4 +113,12 @@ export interface PullableChatAttachment {
     is_audit_log: boolean | null;
   };
   message_is_deleted: boolean;
+}
+
+/** A channel's own fields, for the open-to-the-chapter check and an album's title. */
+export interface AlbumSourceChannel {
+  name: string;
+  type: string;
+  who_can_see: string[] | null;
+  is_audit_log: boolean | null;
 }

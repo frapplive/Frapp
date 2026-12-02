@@ -31,6 +31,8 @@ export const PHOTOS_COPY = {
   titlePlaceholder: "Spring formal",
   addPhotos: "Add photos",
   upload: "Upload",
+  /** The phone's camera (#6464); web has no camera row. */
+  takePhoto: "Take photo",
   fromChannel: "From a channel",
   pickChannel: "Pick a channel",
   noChannels: "No channel the whole chapter can read has photos to pull yet.",

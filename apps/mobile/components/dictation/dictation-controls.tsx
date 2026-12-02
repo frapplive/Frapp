@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, type ComponentType } from "react";
 import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
 import Animated, {
   Easing,
@@ -78,19 +78,47 @@ export const DICTATION_MIC_SIZE = 32;
 const MIC_SIZE = DICTATION_MIC_SIZE;
 
 export function DictationMic({ onPress }: { onPress: () => void }) {
+  return (
+    <FieldControl
+      label={DICTATION_COPY.dictate}
+      onPress={onPress}
+      glyph={MicGlyph}
+    />
+  );
+}
+
+/**
+ * A round control inside a text field's right end, in the muted glyph colour:
+ * the mic, and chat's camera beside it (#6464). Greyed, still visible, when
+ * `disabled`.
+ */
+export function FieldControl({
+  label,
+  onPress,
+  glyph: Glyph,
+  disabled = false,
+}: {
+  label: string;
+  onPress: () => void;
+  glyph: ComponentType<{ color: string }>;
+  disabled?: boolean;
+}) {
   const { tokens } = useFrappTheme();
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={DICTATION_COPY.dictate}
+      accessibilityLabel={label}
+      accessibilityState={disabled ? { disabled: true } : undefined}
+      disabled={disabled}
       hitSlop={6}
       onPress={onPress}
       style={({ pressed }) => [
         styles.mic,
+        disabled ? styles.fieldControlDisabled : null,
         pressed ? { backgroundColor: tokens.color.surface.card } : null,
       ]}
     >
-      <MicGlyph color={tokens.color.text.mutedForeground} />
+      <Glyph color={tokens.color.text.mutedForeground} />
     </Pressable>
   );
 }
@@ -307,6 +335,9 @@ const styles = StyleSheet.create({
     borderRadius: MIC_SIZE / 2,
     alignItems: "center",
     justifyContent: "center",
+  },
+  fieldControlDisabled: {
+    opacity: 0.4,
   },
   wave: {
     flex: 1,

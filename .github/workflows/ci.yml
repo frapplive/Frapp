@@ -101,6 +101,9 @@ jobs:
       # on a PR the failure fails `changes` instead, and on a push the steps skip
       # and the jobs' push arm runs them anyway.
       pglite: ${{ steps.filter.outputs.pglite == 'true' || steps.filter.outcome == 'failure' }}
+      # The audit runs only when the lockfile, a manifest or the gate itself
+      # changed (#6571); past GitHub's 3000-file list it runs anyway.
+      deps: ${{ steps.filter.outputs.deps == 'true' || github.event.pull_request.changed_files > 3000 || steps.filter.outcome == 'failure' }}
       # Either an area the job reads changed, or one of the few files it reads
       # from an area it otherwise skips (`apps` below), or the PR is past the
       # 3000 files GitHub's file list returns, so the filter saw only part of it
@@ -174,6 +177,16 @@ jobs:
               - '.github/workflows/ci.yml'
               - 'package.json'
               # The job installs through node-setup.
+              - '.github/actions/**'
+            # What the dependency audit reads (#6571): a new advisory against an
+            # untouched lockfile is not the PR's, and the daily watch
+            # (npm-audit-watch.yml) pages on it, so only these run the audit.
+            deps:
+              - 'package-lock.json'
+              - '**/package.json'
+              - 'scripts/check-npm-audit.mjs'
+              - 'scripts/npm-audit-allowlist.json'
+              - '.github/workflows/ci.yml'
               - '.github/actions/**'
             # What a mobile spec reads from apps/api, which `mobile` below skips
             # (pinned by app-filter-coverage.test.mjs).
@@ -1012,9 +1025,13 @@ jobs:
   # ── Dependency audit gate (issue #618) ──────────────────────────────────
   # No install: audits the lockfile. Allowlist entries need a reason, an issue and
   # an expiry (docs/security/security-fixes.md § npm audit sweep + CI gate).
+  # On a PR and in the merge queue it runs only when `deps` changed (#6571,
+  # Paul 2026-12-02): an advisory published against a lockfile nobody touched
+  # failed every queue entry three times in two days (#6511, #6546, #6569).
+  # npm-audit-watch.yml audits main daily and pages on a new one.
   dependency-audit:
     needs: changes
-    if: ${{ needs.changes.outputs.skip_suite != 'true' }}
+    if: ${{ needs.changes.outputs.skip_suite != 'true' && (github.event_name == 'push' || needs.changes.outputs.deps == 'true') }}
     runs-on: ubuntu-latest
     # Covers the gate's whole retry budget: three npm attempts at 330 s each
     # plus 70 s of backoff, about 18 minutes (check-npm-audit.mjs, "Transport

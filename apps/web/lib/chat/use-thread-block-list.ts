@@ -19,6 +19,7 @@ import {
   type BlockState,
   type MaskedRefreshState,
 } from "@repo/chat-core/blocks";
+import { drawnInConversation } from "@repo/chat-core/deleted";
 import { blockIdsWithFloor } from "@repo/chat-core/first-chunk";
 import type { ChatMessage } from "@repo/chat-core/types";
 import { useBlockedUserIds, type BlockedUserIds } from "@repo/hooks";
@@ -39,7 +40,12 @@ export interface ThreadBlockList {
   blockList: BlockedUserIds;
   /** What every row, quote and reaction in the thread is classified against. */
   blockState: BlockState;
-  /** The thread after the list: rendered rows, and how many are held. */
+  /**
+   * The thread after the list: rendered rows, and how many are held. Deleted
+   * messages are left out before the list classifies anything
+   * (`drawnInConversation`), so they are neither rows nor counted as held,
+   * except a thread parent whose replies are still there to read.
+   */
   thread: BlockedThread;
 }
 
@@ -97,9 +103,15 @@ export function useThreadBlockList(
     [blockList.status, ids, unblocked, cleared],
   );
 
+  // Deleted messages leave the conversation (Paul, 2026-12-01), so they are
+  // taken out first: a held count must not promise rows that never draw.
+  const drawnMessages = useMemo(() => {
+    const drawn = messages.filter(drawnInConversation);
+    return drawn.length === messages.length ? messages : drawn;
+  }, [messages]);
   const thread = useMemo(
-    () => applyBlockList(messages, blockState, viewerId),
-    [messages, blockState, viewerId],
+    () => applyBlockList(drawnMessages, blockState, viewerId),
+    [drawnMessages, blockState, viewerId],
   );
 
   useEffect(() => {
