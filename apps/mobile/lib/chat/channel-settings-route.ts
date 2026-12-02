@@ -1,6 +1,6 @@
 /**
  * One channel's settings screen (#6031), as every door to it pushes it: a
- * channel row's Edit channel, the thread header's channel name, the channel
+ * channel row's Edit channel, the thread header's channel menu (#6535), the channel
  * start's Edit channel or Add a description, and Announcements' channel row.
  *
  * `focus: "description"` opens it with the description field focused, as

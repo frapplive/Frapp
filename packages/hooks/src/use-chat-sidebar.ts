@@ -94,6 +94,15 @@ export function useSidebarPreferences(): SidebarPreferences {
 }
 
 /**
+ * Whether the member's pins are known: the arrangement's read has landed.
+ * Until then, and after a failed read, {@link useSidebarPreferences} gives
+ * nothing pinned, which a Pin or Unpin control must not trust (#6535).
+ */
+export function useSidebarPinsKnown(): boolean {
+  return useChatSidebar().data !== undefined;
+}
+
+/**
  * Sidebar writes in flight, per query client and chapter, so a write can tell
  * whether another one overlapped it. Kept outside TanStack's mutation cache on
  * purpose: a chapter switch clears that cache while the old chapter's writes
