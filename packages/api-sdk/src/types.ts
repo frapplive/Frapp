@@ -3888,6 +3888,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/tasks/mentions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The tasks a chat message mentions, as the caller may see them (#6485)
+         * @description For the task chip a `+` mention draws. Each id answers `ok` with the task’s title, assignee, due, done and reminder count when the caller may read the task (its assignee, a `tasks:manage` holder, or a member of what follows it); `hidden` with nothing else when it is there and not theirs; `removed` when it is gone or another chapter’s. In the order asked, once each.
+         */
+        get: operations["TaskController_mentions_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/tasks/{id}": {
         parameters: {
             query?: never;
@@ -12161,6 +12181,32 @@ export interface components {
              */
             user_id: string;
         };
+        TaskMentionDto: {
+            /** Format: uuid */
+            task_id: string;
+            /**
+             * @description `ok` when the caller may read the task; `hidden` when it is there and not theirs to read; `removed` when it is gone or never this chapter’s. Every field below is null unless `ok`, so a hidden task’s title never leaves the server.
+             * @enum {string}
+             */
+            state: "ok" | "hidden" | "removed";
+            title: string | null;
+            /** Format: uuid */
+            assignee_id: string | null;
+            assignee_name: string | null;
+            /** Format: date */
+            due_date: string | null;
+            /** Format: date-time */
+            due_at: string | null;
+            /**
+             * @description `OVERDUE` for an open task past its due, as task reads say it.
+             * @enum {string|null}
+             */
+            status: "TODO" | "IN_PROGRESS" | "COMPLETED" | "OVERDUE" | null;
+            /** @description Completed or confirmed. */
+            done: boolean | null;
+            /** @description Counted chat reminders (#6485): at most one per task per sender per hour. */
+            reminder_count: number | null;
+        };
         RequestTaskPhotoUploadUrlDto: {
             /** @description Original filename (a JPEG, PNG, GIF or WebP) */
             filename: string;
@@ -12363,6 +12409,8 @@ export interface components {
             attachments: components["schemas"]["FrappLinkDto"][];
             /** @description A fixed deadline (#6096): never eligible for an extension, and shown more urgent to its assignee. */
             fixed_deadline: boolean;
+            /** @description Counted chat reminders (#6485): each `+` mention of the task that pinged its assignee, at most one per sender per hour. Every task read carries it; shown as "Reminded N times", hidden at 0. */
+            reminder_count?: number;
             /** Format: date-time */
             created_at: string;
             /** @description Whether the accompanying chat card was posted. Only an explicit `false` is actionable: the task row committed and the card did not, so no Realtime echo will arrive to reconcile the caller’s optimistic placeholder — drop it and warn, without implying the create failed. Absent means the server reported no outcome (a dashboard create, or a request that did not attempt a card) — leave the placeholder for the echo. Full contract: `spec/behavior/chat/integrations.md` § Slash command dispatch. */
@@ -25993,6 +26041,37 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    TaskController_mentions_v1: {
+        parameters: {
+            query: {
+                /** @description Comma-separated task ids a message mentions, at most 40 */
+                ids: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskMentionDto"][];
+                };
             };
             /** @description Error */
             default: {

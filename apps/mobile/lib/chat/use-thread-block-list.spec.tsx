@@ -348,3 +348,29 @@ describe("useThreadBlockList — readable history is never wholesale held (#2315
     expect(result.current.thread.heldCount).toBe(1);
   });
 });
+
+describe("useThreadBlockList — deleted messages leave the conversation (2026-12-01)", () => {
+  it("draws no row for a deleted message, but keeps a deleted parent whose replies are left", () => {
+    setList("ready");
+    const messages = messagesOf([
+      restRow("m1", FRIEND),
+      restRow("m2", OTHER, { is_deleted: true, content: "[message deleted]" }),
+      restRow("m3", OTHER, {
+        is_deleted: true,
+        content: "[message deleted]",
+        thread_reply_count: 2,
+        thread_last_reply: {
+          id: "r1",
+          sender_id: FRIEND,
+          content: "on my way",
+          kind: "text",
+          created_at: "2026-09-15T18:01:00.000000+00:00",
+        },
+      }),
+      restRow("m4", FRIEND),
+    ]);
+    const { result } = renderHook(() => useThreadBlockList(messages, VIEWER));
+    expect(shownIds(result)).toEqual(["m1", "m3", "m4"]);
+    expect(result.current.thread.heldCount).toBe(0);
+  });
+});

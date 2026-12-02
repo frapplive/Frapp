@@ -73,6 +73,16 @@ vi.mock("expo-image-picker", () => ({
     .fn()
     .mockResolvedValue({ granted: false, canAskAgain: true }),
   launchImageLibraryAsync: vi.fn().mockResolvedValue({ canceled: true }),
+  // The camera (#6464), denied and cancelled the same way.
+  getCameraPermissionsAsync: vi
+    .fn()
+    .mockResolvedValue({ granted: false, canAskAgain: true }),
+  requestCameraPermissionsAsync: vi
+    .fn()
+    .mockResolvedValue({ granted: false, canAskAgain: true }),
+  launchCameraAsync: vi.fn().mockResolvedValue({ canceled: true }),
+  // Android's stranded pick: none unless a spec sets one.
+  getPendingResultAsync: vi.fn().mockResolvedValue(null),
 }));
 
 // s21's Files pick (#3401). `expo` itself pulls in Metro's runtime, which

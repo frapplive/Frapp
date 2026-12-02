@@ -50,6 +50,11 @@ export type BoardTask = {
   series?: TaskSeriesLine | null;
   /** The group task this is one member's copy of (#4295 step 3). */
   group_id?: string | null;
+  /**
+   * Counted chat reminders (#6485): each `+` mention that pinged its assignee,
+   * at most one per sender per hour. "Reminded N times", hidden at 0.
+   */
+  reminder_count?: number | null;
   /** The minutes it was suggested from (#5562): read for their name now. */
   meeting_id?: string | null;
   /** The group's who and progress over all its copies, as the API counts it. */

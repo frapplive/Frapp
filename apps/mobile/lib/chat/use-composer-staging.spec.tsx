@@ -2,6 +2,7 @@
 import { MemberFacingError } from "@repo/hooks/error-copy";
 import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { taskMentionToken } from "@repo/validation";
 import {
   emptyCache,
   mergeServerRow,
@@ -733,5 +734,130 @@ describe("useComposerStaging — picked mentions (#3835)", () => {
     expect(input.edit).toHaveBeenCalledWith("m2", "body m2 @Jane Doe", [
       { user_id: "u-jane", label: "Jane Doe" },
     ]);
+  });
+});
+
+describe("useComposerStaging — picked tasks (#6485)", () => {
+  const TASK = "4b6f1c2e-8a1d-4f3b-9c2a-1e2d3c4b5a69";
+  const pick = { task_id: TASK, label: "+Book the venue" };
+
+  it("sends the task's token in place of a label the draft still holds whole", async () => {
+    const { result, input } = setup({ draft: "+Book the venue please" });
+    act(() => result.current.addTaskPick(pick));
+    act(() => result.current.submit());
+    expect(input.send).toHaveBeenCalledWith(
+      `${taskMentionToken(TASK)} please`,
+      {
+        replyToId: null,
+        mentionPicks: [],
+        restoreText: "+Book the venue please",
+      },
+    );
+    // Queued: the pick goes, so the same words typed later mention nothing.
+    await act(async () => {});
+    expect(result.current.bodyFor("+Book the venue")).toBe("+Book the venue");
+  });
+
+  it("sends an edited label as the words written", () => {
+    const { result, input } = setup({ draft: "+Book the venues soon" });
+    act(() => result.current.addTaskPick(pick));
+    act(() => result.current.submit());
+    expect(input.send).toHaveBeenCalledWith("+Book the venues soon", {
+      replyToId: null,
+      mentionPicks: [],
+    });
+  });
+
+  it("keeps the pick when the send wasn't queued, for the words to go again", async () => {
+    const { result } = setup({
+      draft: "+Book the venue",
+      send: vi.fn().mockResolvedValue(false),
+    });
+    act(() => result.current.addTaskPick(pick));
+    act(() => result.current.submit());
+    await act(async () => {});
+    expect(result.current.bodyFor("+Book the venue")).toBe(
+      taskMentionToken(TASK),
+    );
+  });
+
+  it("sends each copy of a title picked twice as its own task", () => {
+    const OTHER = "9c1d2e3f-4a5b-4c6d-8e7f-0a1b2c3d4e5f";
+    const { result, input, rerender } = setup({ draft: "+Clean kitchen " });
+    act(() =>
+      result.current.addTaskPick({ task_id: TASK, label: "+Clean kitchen" }),
+    );
+    rerender({ ...input, draft: "+Clean kitchen and +cl" });
+    act(() =>
+      result.current.addTaskPick({ task_id: OTHER, label: "+Clean kitchen" }),
+    );
+    rerender({ ...input, draft: "+Clean kitchen and +Clean kitchen" });
+    act(() => result.current.submit());
+    expect(input.send).toHaveBeenCalledWith(
+      `${taskMentionToken(TASK)} and ${taskMentionToken(OTHER)}`,
+      expect.objectContaining({ replyToId: null }),
+    );
+    expect(result.current.taskPickLabels).toEqual(["+Clean kitchen"]);
+  });
+
+  it("forgets a pick whose label was erased before the same title is picked again", () => {
+    const OTHER = "9c1d2e3f-4a5b-4c6d-8e7f-0a1b2c3d4e5f";
+    const { result, input, rerender } = setup({ draft: "+Clean kitchen " });
+    act(() =>
+      result.current.addTaskPick({ task_id: TASK, label: "+Clean kitchen" }),
+    );
+    rerender({ ...input, draft: "+cl" });
+    act(() =>
+      result.current.addTaskPick({ task_id: OTHER, label: "+Clean kitchen" }),
+    );
+    expect(result.current.bodyFor("+Clean kitchen")).toBe(
+      taskMentionToken(OTHER),
+    );
+  });
+
+  it("hands the send the words typed, to put back if it can't be queued", () => {
+    const { result, input } = setup({ draft: "see +Book the venue" });
+    act(() => result.current.addTaskPick(pick));
+    act(() => result.current.submit());
+    expect(input.send).toHaveBeenCalledWith(
+      `see ${taskMentionToken(TASK)}`,
+      expect.objectContaining({ restoreText: "see +Book the venue" }),
+    );
+  });
+
+  it("reports the queued body so the sender's chips refresh", async () => {
+    const onSent = vi.fn();
+    const { result } = setup({ draft: "see +Book the venue", onSent });
+    act(() => result.current.addTaskPick(pick));
+    act(() => result.current.submit());
+    await act(async () => {});
+    expect(onSent).toHaveBeenCalledWith(`see ${taskMentionToken(TASK)}`);
+  });
+
+  it("reports nothing for a send that wasn't queued", async () => {
+    const onSent = vi.fn();
+    const { result } = setup({
+      draft: "see +Book the venue",
+      send: vi.fn().mockResolvedValue(false),
+      onSent,
+    });
+    act(() => result.current.submit());
+    await act(async () => {});
+    expect(onSent).not.toHaveBeenCalled();
+  });
+
+  it("saves an edit with the task picked into it", () => {
+    const { result, input } = setup();
+    act(() => result.current.startEdit("m2"));
+    act(() => {
+      result.current.onChangeText("see +Book the venue");
+      result.current.addTaskPick(pick);
+    });
+    act(() => result.current.submit());
+    expect(input.edit).toHaveBeenCalledWith(
+      "m2",
+      `see ${taskMentionToken(TASK)}`,
+      [],
+    );
   });
 });

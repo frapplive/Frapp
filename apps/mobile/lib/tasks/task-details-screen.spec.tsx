@@ -457,6 +457,16 @@ describe("A member's own plain task: a little", () => {
     expect(screenText(render())).not.toContain("Minutes");
   });
 
+  it("says how many times it was reminded from chat, and nothing at 0 (#6485)", () => {
+    task = { ...PLAIN, reminder_count: 3 };
+    expect(screenText(render())).toContain("Reminded 3 times");
+    task = { ...PLAIN, reminder_count: 1 };
+    expect(screenText(render())).toContain("Reminded 1 time");
+    task = { ...PLAIN, reminder_count: 0 };
+    expect(screenText(render())).not.toContain("Reminded");
+    task = PLAIN;
+  });
+
   it("goes back to Activity", () => {
     const tree = render();
     expectBackRow(tree, "Activity", "/activity");

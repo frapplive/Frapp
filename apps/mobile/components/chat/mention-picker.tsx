@@ -101,15 +101,29 @@ export function useMentionPicker(
       ),
     [candidates, roles],
   );
+  // The member is typing in the box right now: the only time either list
+  // (`@` here, `+` in `task-mention-picker.tsx`) opens.
+  const typing = focused && value === typed;
   const active =
-    focused && candidates && value === typed
-      ? activeMentionQuery(value, at, spacedNames)
-      : null;
+    typing && candidates ? activeMentionQuery(value, at, spacedNames) : null;
   // A filter over one chapter's roster, cheap enough to run every render.
   const suggestions: PickerEntry[] =
     active && candidates
       ? mentionPickerRows(candidates, roles ?? [], active.query, { ask })
       : [];
+
+  // Writes a pick's text into the draft and puts the caret after it, once
+  // that text has reached the input. Shared by the `@` and `+` lists.
+  const write = (next: string, nextCaret: number) => {
+    setCaret(nextCaret);
+    if (next === value) {
+      // Nothing to send to the input, so no render will run the effect.
+      inputRef.current?.setSelection?.(nextCaret, nextCaret);
+      return;
+    }
+    pendingCaret.current = nextCaret;
+    onChangeText(next);
+  };
 
   const pick = (label: string) => {
     if (!active) return;
@@ -121,21 +135,19 @@ export function useMentionPicker(
     const spaced = after.startsWith(" ");
     const inserted = `@${label}${spaced ? "" : " "}`;
     const next = value.slice(0, active.start) + inserted + after;
-    const nextCaret = active.start + inserted.length + (spaced ? 1 : 0);
-    setCaret(nextCaret);
-    if (next === value) {
-      // Nothing to send to the input, so no render will run the effect.
-      inputRef.current?.setSelection?.(nextCaret, nextCaret);
-      return;
-    }
-    pendingCaret.current = nextCaret;
-    onChangeText(next);
+    write(next, active.start + inserted.length + (spaced ? 1 : 0));
   };
 
   return {
     open: active !== null,
     suggestions,
     pick,
+    /**
+     * Where the caret sits while the member is typing (focused, on text the
+     * keyboard wrote), else `null`: what the `+` list reads.
+     */
+    typingCaret: typing ? at : null,
+    write,
     onChangeText: (next: string) => {
       setTyped(next);
       onChangeText(next);
@@ -180,7 +192,7 @@ export function MentionPicker({
   inScrollView?: boolean;
 }) {
   const { tokens } = useFrappTheme();
-  const styles = useMemo(() => createStyles(tokens), [tokens]);
+  const styles = useMemo(() => createMentionListStyles(tokens), [tokens]);
   const { accent } = useChapterBranding();
   if (suggestions.length === 0) {
     return (
@@ -297,10 +309,15 @@ export function MentionPicker({
 }
 
 const MENTION_AVATAR_SIZE = 24;
-const MENTION_ROLE_GLYPH_SIZE = 14;
+/** A row's glyph inside its 24pt tile: a role's, Frapp's crest, a task's. */
+export const MENTION_ROLE_GLYPH_SIZE = 14;
 const MENTION_ROWS_SHOWN = 4;
 
-function createStyles(tokens: SignetTokens) {
+/**
+ * The list's look, shared by the `@` list and the `+` task list
+ * (`task-mention-picker.tsx`), so the two read as one control.
+ */
+export function createMentionListStyles(tokens: SignetTokens) {
   return StyleSheet.create({
     // The composer's surface recipe, so the list reads as part of the field
     // it opens over rather than a floating card over the thread.

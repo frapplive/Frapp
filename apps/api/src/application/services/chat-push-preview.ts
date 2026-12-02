@@ -1,4 +1,4 @@
-import { withoutObjectReplacement } from '@repo/validation';
+import { plainTaskMentions, withoutObjectReplacement } from '@repo/validation';
 
 /**
  * The body of a single chat push: the first 200 characters of the message, or,
@@ -19,7 +19,11 @@ export function chatPushPreview(
 ): string {
   // U+FFFC drawn as an "OBJ" box on the lock screen and in the list (#4346).
   // `ChatService` cleans what it saves; this covers a row written any other way.
-  const text = withoutObjectReplacement(row.content ?? '').trim();
+  // A task mention reads "a task" (#6485): one push body goes to every
+  // reader, and only some of them may see the task's title.
+  const text = plainTaskMentions(
+    withoutObjectReplacement(row.content ?? ''),
+  ).trim();
   if (text) return cut(text);
   // A forward with no comment (#4864) previews the copy. A recipient who
   // blocked the original's author (`withholdForwarded`), or a copy whose
@@ -29,8 +33,10 @@ export function chatPushPreview(
     if (options.withholdForwarded || copy.deleted === true) {
       return 'Forwarded a message';
     }
-    const quoted = withoutObjectReplacement(
-      typeof copy.content === 'string' ? copy.content : '',
+    const quoted = plainTaskMentions(
+      withoutObjectReplacement(
+        typeof copy.content === 'string' ? copy.content : '',
+      ),
     ).trim();
     if (quoted) return cut(`Forwarded: ${quoted}`);
     if (copy.gif && typeof copy.gif === 'object') return 'Forwarded a GIF';
