@@ -17,7 +17,6 @@ describe('NotificationController', () => {
       NotificationService,
       | 'registerPushToken'
       | 'removePushToken'
-      | 'listNotifications'
       | 'markNotificationRead'
       | 'markNotificationsRead'
       | 'clearNotifications'
@@ -28,21 +27,13 @@ describe('NotificationController', () => {
     >
   >;
 
-  let notificationActions: jest.Mocked<
-    Pick<NotificationActionService, 'attach'>
-  >;
+  let notificationActions: jest.Mocked<Pick<NotificationActionService, 'list'>>;
 
   beforeEach(async () => {
-    // The real service's shape for a page with nothing to answer.
-    notificationActions = {
-      attach: jest.fn((_chapterId, rows) =>
-        Promise.resolve(rows.map((row) => ({ ...row, action: null }))),
-      ),
-    };
+    notificationActions = { list: jest.fn() };
     notificationService = {
       registerPushToken: jest.fn(),
       removePushToken: jest.fn(),
-      listNotifications: jest.fn(),
       markNotificationRead: jest.fn(),
       markNotificationsRead: jest.fn(),
       clearNotifications: jest.fn(),
@@ -159,61 +150,21 @@ describe('NotificationController', () => {
   });
 
   describe('listNotifications', () => {
-    it('should call notificationService.listNotifications with an empty query when limit is omitted', async () => {
-      const userId = 'user-1';
-      const chapterId = 'chapter-1';
-      const expectedResult = [{ id: 'notif-1' }];
+    const action = {
+      type: 'service_hours',
+      state: 'waiting',
+      user_id: 'member-1',
+      entry_id: 'entry-1',
+      event_id: null,
+      answered_by: null,
+    };
+    const listed = [
+      { id: 'notif-1', action },
+      { id: 'notif-2', action: null },
+    ];
 
-      notificationService.listNotifications.mockResolvedValue(
-        expectedResult as any,
-      );
-
-      const result = await controller.listNotifications(userId, chapterId, {});
-
-      expect(notificationService.listNotifications).toHaveBeenCalledWith(
-        userId,
-        chapterId,
-        { limit: undefined },
-      );
-      expect(result).toEqual([{ id: 'notif-1', action: null }]);
-    });
-
-    it('should call notificationService.listNotifications with limit option when limit is provided', async () => {
-      const userId = 'user-1';
-      const chapterId = 'chapter-1';
-      const expectedResult = [{ id: 'notif-1' }];
-
-      notificationService.listNotifications.mockResolvedValue(
-        expectedResult as any,
-      );
-
-      const result = await controller.listNotifications(userId, chapterId, {
-        limit: 10,
-      });
-
-      expect(notificationService.listNotifications).toHaveBeenCalledWith(
-        userId,
-        chapterId,
-        { limit: 10 },
-      );
-      expect(result).toEqual([{ id: 'notif-1', action: null }]);
-    });
-
-    it("answers the caller's rows with what each asks, read in their chapter", async () => {
-      const rows = [{ id: 'notif-1' }, { id: 'notif-2' }];
-      const action = {
-        type: 'service_hours',
-        state: 'waiting',
-        user_id: 'member-1',
-        entry_id: 'entry-1',
-        event_id: null,
-        answered_by: null,
-      };
-      notificationService.listNotifications.mockResolvedValue(rows as any);
-      notificationActions.attach.mockResolvedValue([
-        { id: 'notif-1', action },
-        { id: 'notif-2', action: null },
-      ] as any);
+    it("answers the caller's rows in their chapter, each with its action", async () => {
+      notificationActions.list.mockResolvedValue(listed as any);
 
       const result = await controller.listNotifications(
         'user-1',
@@ -221,14 +172,24 @@ describe('NotificationController', () => {
         {},
       );
 
-      expect(notificationActions.attach).toHaveBeenCalledWith(
+      expect(notificationActions.list).toHaveBeenCalledWith(
+        'user-1',
         'chapter-1',
-        rows,
+        { limit: undefined },
       );
-      expect(result).toEqual([
-        { id: 'notif-1', action },
-        { id: 'notif-2', action: null },
-      ]);
+      expect(result).toEqual(listed);
+    });
+
+    it('passes the limit through when one is given', async () => {
+      notificationActions.list.mockResolvedValue(listed as any);
+
+      await controller.listNotifications('user-1', 'chapter-1', { limit: 10 });
+
+      expect(notificationActions.list).toHaveBeenCalledWith(
+        'user-1',
+        'chapter-1',
+        { limit: 10 },
+      );
     });
   });
 

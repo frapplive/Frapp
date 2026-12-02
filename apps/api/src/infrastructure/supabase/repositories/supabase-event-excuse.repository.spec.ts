@@ -53,6 +53,18 @@ describe('SupabaseEventExcuseRepository — tenant scope', () => {
     repo = new SupabaseEventExcuseRepository(harness.client);
   });
 
+  it("findByEvents returns only the caller chapter's excuses for the events", async () => {
+    const rows = await harness.expectTenantScoped(CHAPTER_B, () =>
+      repo.findByEvents(CHAPTER_B, [EVENT]),
+    );
+
+    expect(rows.map((r) => r.id)).toEqual([EXCUSE_B]);
+  });
+
+  it('findByEvents reads nothing for no events', async () => {
+    await expect(repo.findByEvents(CHAPTER_B, [])).resolves.toEqual([]);
+  });
+
   it("findByEvent returns only the caller chapter's excuses", async () => {
     const rows = await harness.expectTenantScoped(CHAPTER_B, () =>
       repo.findByEvent(CHAPTER_B, EVENT),

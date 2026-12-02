@@ -17,6 +17,7 @@ import { GifService } from './gif.service';
 import { LegalAcceptanceService } from './legal-acceptance.service';
 import { MemberService } from './member.service';
 import { NotificationService } from './notification.service';
+import { NotificationActionService } from './notification-action.service';
 import { RbacService } from './rbac.service';
 import { StudyService } from './study.service';
 import { UserService } from './user.service';
@@ -44,6 +45,7 @@ function sectionReaders(s: {
   legalAcceptance: LegalAcceptanceService;
   chapters: ChapterService;
   notifications: NotificationService;
+  notificationActions: NotificationActionService;
   chat: ChatService;
   categories: ChatCategoryService;
   chatPreferences: ChatNotificationPreferenceService;
@@ -125,7 +127,7 @@ function sectionReaders(s: {
       s.members.findRosterByChapter(chapterId),
     /** `GET /v1/notifications` at the clients' default page (`INBOX_FIRST_PAGE_SIZE`) */
     notifications: ({ userId, chapterId }: Caller) =>
-      s.notifications.listNotifications(userId, chapterId, {
+      s.notificationActions.list(userId, chapterId, {
         limit: INBOX_FIRST_PAGE_SIZE,
       }),
   };
@@ -218,6 +220,7 @@ export class BootstrapService {
     legalAcceptance: LegalAcceptanceService,
     chapters: ChapterService,
     notifications: NotificationService,
+    notificationActions: NotificationActionService,
     chat: ChatService,
     categories: ChatCategoryService,
     chatPreferences: ChatNotificationPreferenceService,
@@ -238,6 +241,7 @@ export class BootstrapService {
       legalAcceptance,
       chapters,
       notifications,
+      notificationActions,
       chat,
       categories,
       chatPreferences,

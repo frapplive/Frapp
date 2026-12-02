@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import {
   BadRequestException,
   ForbiddenException,
@@ -27,6 +28,7 @@ import { NotificationService } from './notification.service';
 import { RbacService } from './rbac.service';
 import { SystemPermissions } from '#domain/constants/permissions';
 import { serviceLoggedCopy } from './push-copy';
+import { displayNameFor } from './task-push';
 import { serviceHoursActionData } from '#domain/utils/notification-action';
 import {
   ChapterWorkflowsService,
@@ -421,9 +423,14 @@ export class ServiceEntryService {
       await this.claimProofPath(input.chapter_id, input.user_id, proofPath);
     }
 
+    // The id is minted here so the answer says whether this request saved
+    // the entry: two creates for one receipt can race past the lookup above,
+    // and the repository hands the loser the winner's entry.
+    const id = randomUUID();
     const entry =
       existing ??
       (await this.serviceEntryRepo.create({
+        id,
         chapter_id: input.chapter_id,
         user_id: input.user_id,
         date: input.date,
@@ -440,9 +447,10 @@ export class ServiceEntryService {
       }));
     if (proofPath) this.assertOwnProofHolder(entry, input);
 
-    // Tell the members who approve hours, once: a resend answered with its
-    // saved entry already told them.
-    if (!existing) await this.notifyApprovers(entry);
+    // Tell the members who approve hours, once per entry: only the request
+    // that saved it does. A resend answered with its saved entry, and the
+    // loser of a race for one receipt, already had them told.
+    if (entry.id === id) await this.notifyApprovers(entry);
 
     // The `/hours log` slash command asks us to surface a read-only hours
     // card in chat. The card is server-originated (a client cannot forge
@@ -492,10 +500,9 @@ export class ServiceEntryService {
       ).filter((id) => id !== entry.user_id);
       if (approvers.length === 0) return;
 
-      const users = await this.userRepo.findByIds([entry.user_id]);
+      // A name that can't be read costs the name, not the notice.
       const memberName =
-        users.find((user) => user.id === entry.user_id)?.display_name?.trim() ||
-        'A member';
+        (await displayNameFor(this.userRepo, entry.user_id)) ?? 'A member';
 
       await this.notificationService.notifyMembers(
         entry.chapter_id,

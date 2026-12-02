@@ -301,13 +301,18 @@ export function serviceLoggedCopy(entry: {
   date: string;
   now?: Date;
 }): { title: string; body: string } {
-  const description = entry.description.trim();
+  // Cut by character, not UTF-16 unit, so the cut never splits an emoji (as
+  // `quotedLine` cuts).
+  const chars = Array.from(entry.description.trim());
   return {
     title: `${entry.memberName} logged ${serviceDurationWords(entry.durationMinutes)}`,
     body: joinFacts(
-      description.length > SERVICE_DESCRIPTION_MAX
-        ? `${description.slice(0, SERVICE_DESCRIPTION_MAX - 1).trimEnd()}…`
-        : description,
+      chars.length > SERVICE_DESCRIPTION_MAX
+        ? `${chars
+            .slice(0, SERVICE_DESCRIPTION_MAX - 1)
+            .join('')
+            .trimEnd()}…`
+        : chars.join(''),
       formatDueDate(entry.date, entry.now),
     ),
   };

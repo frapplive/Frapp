@@ -8,6 +8,14 @@ export const EVENT_EXCUSE_REPOSITORY = 'EVENT_EXCUSE_REPOSITORY';
 export interface IEventExcuseRepository {
   /** Every excuse for one event in the chapter, oldest first. */
   findByEvent(chapterId: string, eventId: string): Promise<EventExcuse[]>;
+  /**
+   * The chapter's excuses for any of `eventIds`, in one read. For a short
+   * list (the notification list's page, at most 100 events).
+   */
+  findByEvents(
+    chapterId: string,
+    eventIds: readonly string[],
+  ): Promise<EventExcuse[]>;
   findByEventAndUser(
     chapterId: string,
     eventId: string,

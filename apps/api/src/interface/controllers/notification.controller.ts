@@ -99,12 +99,9 @@ export class NotificationController {
     @CurrentChapterId() chapterId: string,
     @Query() query: ListNotificationsQueryDto,
   ): Promise<NotificationDto[]> {
-    const rows = await this.notificationService.listNotifications(
-      userId,
-      chapterId,
-      { limit: query.limit },
-    );
-    return this.notificationActions.attach(chapterId, rows);
+    return this.notificationActions.list(userId, chapterId, {
+      limit: query.limit,
+    });
   }
 
   @Post('notifications/read')

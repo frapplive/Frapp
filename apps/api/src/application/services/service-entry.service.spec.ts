@@ -216,6 +216,9 @@ describe('ServiceEntryService', () => {
       });
 
       expect(mockServiceEntryRepo.create).toHaveBeenCalledWith({
+        // Minted by the service, so it can tell its own insert from an entry
+        // the repository handed back.
+        id: expect.stringMatching(/^[0-9a-f-]{36}$/),
         chapter_id: 'ch-1',
         user_id: 'user-1',
         date: '2026-02-26',
@@ -582,10 +585,14 @@ describe('ServiceEntryService', () => {
       };
 
       beforeEach(() => {
-        mockServiceEntryRepo.create.mockResolvedValue({
-          ...baseEntry,
-          duration_minutes: 120,
-        });
+        // The insert landed: the entry comes back under the id it was sent.
+        mockServiceEntryRepo.create.mockImplementation((data) =>
+          Promise.resolve({
+            ...baseEntry,
+            duration_minutes: 120,
+            id: data.id as string,
+          }),
+        );
         mockUserRepo.findByIds.mockResolvedValue([
           { id: 'user-1', display_name: 'Luke Anders' } as User,
         ]);
@@ -598,7 +605,7 @@ describe('ServiceEntryService', () => {
           'officer-2',
         ]);
 
-        await service.create(input);
+        const { id: entryId } = await service.create(input);
 
         expect(mockRbac.findUserIdsWithPermissions).toHaveBeenCalledWith(
           'ch-1',
@@ -617,14 +624,40 @@ describe('ServiceEntryService', () => {
             priority: 'NORMAL',
             category: 'service',
             data: {
-              target: { screen: 'activity', view: 'hours', entryId: 'se-1' },
-              action: {
-                type: 'service_hours',
-                entryId: 'se-1',
-                userId: 'user-1',
-              },
+              target: { screen: 'activity', view: 'hours', entryId },
+              action: { type: 'service_hours', entryId, userId: 'user-1' },
             },
           },
+        );
+      });
+
+      it('does not tell them again when a racing create already saved the entry', async () => {
+        // Two creates for one receipt both got past the lookup; the
+        // repository answers the loser with the winner's entry.
+        mockRbac.findUserIdsWithPermissions.mockResolvedValue(['officer-1']);
+        mockServiceEntryRepo.create.mockResolvedValue({
+          ...baseEntry,
+          id: 'the-winners-entry',
+        });
+
+        await expect(service.create(input)).resolves.toMatchObject({
+          id: 'the-winners-entry',
+        });
+        expect(mockNotificationService.notifyMembers).not.toHaveBeenCalled();
+      });
+
+      it('sends the notice without the name when the name cannot be read', async () => {
+        mockRbac.findUserIdsWithPermissions.mockResolvedValue(['officer-1']);
+        mockUserRepo.findByIds.mockRejectedValue(new Error('down'));
+
+        await service.create(input);
+
+        expect(mockNotificationService.notifyMembers).toHaveBeenCalledWith(
+          'ch-1',
+          ['officer-1'],
+          expect.objectContaining({
+            title: 'A member logged 2 service hours',
+          }),
         );
       });
 
@@ -659,7 +692,7 @@ describe('ServiceEntryService', () => {
         );
 
         await expect(service.create(input)).resolves.toMatchObject({
-          id: 'se-1',
+          description: 'Community cleanup',
         });
         expect(report).toHaveBeenCalledWith(
           expect.anything(),

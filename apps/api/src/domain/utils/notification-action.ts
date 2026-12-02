@@ -60,8 +60,11 @@ export function notificationActionRef(
 /**
  * Where an ask stands. `waiting` is the only state a client offers Approve
  * and Decline in. `gone` is an ask nothing can answer any more: the entry was
- * deleted, the excuse withdrawn or its event removed, or its sender came to
- * the event after all (a Here or Late mark stands, so a decision would 409).
+ * deleted, the excuse withdrawn or its event removed, its sender came to the
+ * event after all (a Here or Late mark stands), or its sender left the
+ * chapter: the cases the event's own Excuses list leaves out. `waiting` does
+ * not promise a yes will be taken: Approve on a member an officer marked
+ * absent is still a 409, as it is from that list.
  */
 export const NOTIFICATION_ACTION_STATES = [
   'waiting',

@@ -62,6 +62,7 @@ import { ChatBlockModule } from '../chat-block/chat-block.module';
     },
     { provide: ATTENDANCE_REPOSITORY, useClass: SupabaseAttendanceRepository },
   ],
-  exports: [NotificationService],
+  // `BootstrapService` serves the same list as the route.
+  exports: [NotificationService, NotificationActionService],
 })
 export class NotificationModule {}

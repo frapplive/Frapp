@@ -92,9 +92,10 @@ export class SupabaseServiceEntryRepository implements IServiceEntryRepository {
 
   /**
    * Insert, and translate a hit on `service_entries_chapter_proof_path_key`
-   * into "here is the entry that already holds this proof file". The insert
-   * names no id, and that index is the table's only other unique key, so a
-   * `23505` here means the path is taken. That happens when two creates for
+   * into "here is the entry that already holds this proof file". The id an
+   * insert names is freshly minted (`ServiceEntryService.create`), and that
+   * index is the table's only other unique key, so a `23505` here means the
+   * path is taken. That happens when two creates for
    * one receipt (a resend after a lost response) race past the service's own
    * lookup. A null re-read means that entry was deleted between the failed
    * insert and the read, and the original error is the honest answer.

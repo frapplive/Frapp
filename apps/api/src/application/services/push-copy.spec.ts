@@ -379,4 +379,14 @@ describe('serviceLoggedCopy', () => {
     }).body;
     expect(body).toBe(`${'x'.repeat(79)}… · Saturday, November 28`);
   });
+
+  it('never cuts through an emoji', () => {
+    const body = serviceLoggedCopy({
+      ...entry,
+      durationMinutes: 60,
+      // The 79th character is the emoji: two UTF-16 units, kept whole.
+      description: `${'x'.repeat(78)}\u{1F331}${'y'.repeat(20)}`,
+    }).body;
+    expect(body).toBe(`${'x'.repeat(78)}\u{1F331}… · Saturday, November 28`);
+  });
 });

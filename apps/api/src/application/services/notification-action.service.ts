@@ -6,6 +6,9 @@ import { EVENT_EXCUSE_REPOSITORY } from '#domain/repositories/event-excuse.repos
 import type { IEventExcuseRepository } from '#domain/repositories/event-excuse.repository.interface';
 import { ATTENDANCE_REPOSITORY } from '#domain/repositories/attendance.repository.interface';
 import type { IAttendanceRepository } from '#domain/repositories/attendance.repository.interface';
+import { MEMBER_REPOSITORY } from '#domain/repositories/member.repository.interface';
+import type { IMemberRepository } from '#domain/repositories/member.repository.interface';
+import { NotificationService } from './notification.service';
 import {
   notificationActionRef,
   type NotificationAction,
@@ -27,8 +30,10 @@ const excuseKey = (eventId: string, userId: string) => `${eventId}:${userId}`;
  * The state is read from the entry or the excuse each time, never stored on
  * the row: an excuse is decided, withdrawn, re-sent or overtaken by a mark
  * from half a dozen places, and a row that had to be kept in step with all
- * of them would be wrong the first time one forgot. The cost is two or three
- * short reads, and only for a page that holds such a row.
+ * of them would be wrong the first time one forgot. The cost is one read of
+ * the entries and one of the excuses, plus the roster and the events'
+ * attendance while an excuse still waits, and only for a page that holds
+ * such a row.
  *
  * It states where the ask stands, not whether this reader may still answer
  * it: the two `PATCH` routes are the gate, and a reader who lost the
@@ -45,7 +50,29 @@ export class NotificationActionService {
     private readonly excuseRepo: IEventExcuseRepository,
     @Inject(ATTENDANCE_REPOSITORY)
     private readonly attendanceRepo: IAttendanceRepository,
+    @Inject(MEMBER_REPOSITORY)
+    private readonly memberRepo: IMemberRepository,
+    private readonly notifications: NotificationService,
   ) {}
+
+  /**
+   * `GET /v1/notifications`: the member's newest rows in the chapter, each
+   * with its action. The route and the bootstrap batch's `notifications`
+   * section both answer from here, so the first screen's copy of the list
+   * carries the same actions as the route's.
+   */
+  async list(
+    userId: string,
+    chapterId: string,
+    options?: { limit?: number },
+  ): Promise<NotificationWithAction[]> {
+    const rows = await this.notifications.listNotifications(
+      userId,
+      chapterId,
+      options,
+    );
+    return this.attach(chapterId, rows);
+  }
 
   /**
    * `rows` with each one's `action`, null for a row that only opens
@@ -138,41 +165,50 @@ export class NotificationActionService {
       if (ref?.type === 'excuse') eventIds.add(ref.eventId);
     }
     const answers = new Map<string, Answer>();
+    if (eventIds.size === 0) return answers;
 
-    await Promise.all(
-      [...eventIds].map(async (eventId) => {
-        const excuses = await this.excuseRepo.findByEvent(chapterId, eventId);
-        // A waiting excuse asks nothing while its sender is marked Here or
-        // Late (`EventExcuseService.cameAnyway`): Approve and Decline would
-        // only answer 409. Read only when something still waits.
-        const cameAnyway = excuses.some((excuse) => excuse.status === 'PENDING')
-          ? new Set(
-              (await this.attendanceRepo.findByEvent(eventId))
-                .filter(
-                  (row) => row.status === 'PRESENT' || row.status === 'LATE',
-                )
-                .map((row) => row.user_id),
-            )
-          : new Set<string>();
-
-        for (const excuse of excuses) {
-          const key = excuseKey(eventId, excuse.user_id);
-          if (excuse.status === 'PENDING') {
-            answers.set(
-              key,
-              cameAnyway.has(excuse.user_id)
-                ? GONE
-                : { state: 'waiting', answered_by: null },
-            );
-          } else {
-            answers.set(key, {
-              state: excuse.status === 'APPROVED' ? 'approved' : 'declined',
-              answered_by: excuse.decided_by,
-            });
-          }
-        }
-      }),
+    const excuses = await this.excuseRepo.findByEvents(chapterId, [
+      ...eventIds,
+    ]);
+    // A waiting excuse is `waiting` only while the event's own Excuses list
+    // would show it (`EventExcuseService.list`), since those are the ones a
+    // decision can answer: its sender is still a member (the row outlives the
+    // membership, and deciding it is a 409), and is not marked Here or Late
+    // (they came; the excuse is kept but asks nothing). Both are read only
+    // when something still waits.
+    const pending = excuses.filter((excuse) => excuse.status === 'PENDING');
+    const [members, attendance] =
+      pending.length > 0
+        ? await Promise.all([
+            this.memberRepo.findByChapter(chapterId),
+            this.attendanceRepo.findByEvents([
+              ...new Set(pending.map((excuse) => excuse.event_id)),
+            ]),
+          ])
+        : [[], []];
+    const memberIds = new Set(members.map((member) => member.user_id));
+    const came = new Set(
+      attendance
+        .filter((row) => row.status === 'PRESENT' || row.status === 'LATE')
+        .map((row) => excuseKey(row.event_id, row.user_id)),
     );
+
+    for (const excuse of excuses) {
+      const key = excuseKey(excuse.event_id, excuse.user_id);
+      if (excuse.status === 'PENDING') {
+        answers.set(
+          key,
+          memberIds.has(excuse.user_id) && !came.has(key)
+            ? { state: 'waiting', answered_by: null }
+            : GONE,
+        );
+      } else {
+        answers.set(key, {
+          state: excuse.status === 'APPROVED' ? 'approved' : 'declined',
+          answered_by: excuse.decided_by,
+        });
+      }
+    }
     return answers;
   }
 }
