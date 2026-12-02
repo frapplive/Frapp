@@ -10473,6 +10473,11 @@ export interface components {
              * @enum {string|null}
              */
             color: "#F2994A" | "#8FA8FF" | "#3DD6C4" | "#C5E06A" | "#D9B99B" | "#A9B4C2" | null;
+            /**
+             * @description The type’s colour in the new look: one of eight keys (`EVENT_TYPE_COLOR_KEYS`), each a token in `@repo/theme/tokens` (`eventTypeColor`). Every type carries one. Separate from `color`, which only the screens before the new look read.
+             * @enum {string}
+             */
+            color_key: "amber" | "coral" | "sky" | "pink" | "sand" | "lime" | "teal" | "green";
             /** @description The type's place in the chapter's list, lowest first. */
             position: number;
             /** Format: date-time */
@@ -10492,6 +10497,11 @@ export interface components {
              * @enum {string|null}
              */
             color?: "#F2994A" | "#8FA8FF" | "#3DD6C4" | "#C5E06A" | "#D9B99B" | "#A9B4C2" | null;
+            /**
+             * @description The type’s colour in the new look: one of eight keys (`EVENT_TYPE_COLOR_KEYS`), each a token in `@repo/theme/tokens` (`eventTypeColor`). Every type carries one. Separate from `color`, which only the screens before the new look read. Left out, the type takes the key the chapter’s types wear least, the first of the eight among equals.
+             * @enum {string}
+             */
+            color_key?: "amber" | "coral" | "sky" | "pink" | "sand" | "lime" | "teal" | "green";
         };
         UpdateEventTypeDto: {
             name?: string;
@@ -10502,6 +10512,11 @@ export interface components {
              * @enum {string|null}
              */
             color?: "#F2994A" | "#8FA8FF" | "#3DD6C4" | "#C5E06A" | "#D9B99B" | "#A9B4C2" | null;
+            /**
+             * @description The type’s colour in the new look: one of eight keys (`EVENT_TYPE_COLOR_KEYS`), each a token in `@repo/theme/tokens` (`eventTypeColor`). Every type carries one. Separate from `color`, which only the screens before the new look read.
+             * @enum {string}
+             */
+            color_key?: "amber" | "coral" | "sky" | "pink" | "sand" | "lime" | "teal" | "green";
         };
         ChannelUnreadCountDto: {
             /** Format: uuid */

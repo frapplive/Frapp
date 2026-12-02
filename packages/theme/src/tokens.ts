@@ -147,9 +147,11 @@ export type AccentRole = keyof typeof accent;
 /**
  * The colour an event takes from its type: a fixed set of eight a chapter
  * picks from (Paul, 2026-11-28). Each clears 4.5:1 as text on `pane` and
- * `raised` (`tokens.spec.ts`). The keys are stored with an event type, so
- * they are part of the API's contract once B0 (#6449) lands: add, never
- * rename.
+ * `raised` (`tokens.spec.ts`). The keys are stored with an event type
+ * (`event_types.color_key`, #6449) and are part of the API's contract, which
+ * lists them from `EVENT_TYPE_COLOR_KEYS` in `@repo/validation`;
+ * `event-type-color-keys.spec.ts` beside this file holds the two lists
+ * together. Add a key in both, never rename one.
  */
 export const eventTypeColor = {
   amber: "#f2c063",
