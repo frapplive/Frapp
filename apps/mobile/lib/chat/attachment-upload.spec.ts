@@ -7,7 +7,12 @@ import {
   PHOTO_JPEG_QUALITY,
   PHOTO_MAX_EDGE,
   pickChatPhotos,
+  recoverChatPhotos,
   resolveUploadable,
+  takeChatPhoto,
+  takeChatPhotoFor,
+  takeImage,
+  CAMERA_COPY,
   uploadChatPhoto,
   type RequestUploadUrl,
   safeBasename,
@@ -87,7 +92,30 @@ beforeEach(() => {
     granted: false,
     canAskAgain: true,
   } as never);
+  picker.requestCameraPermissionsAsync.mockResolvedValue({
+    granted: false,
+    canAskAgain: true,
+  } as never);
+  picker.getCameraPermissionsAsync.mockResolvedValue({
+    granted: false,
+    canAskAgain: true,
+  } as never);
+  picker.launchCameraAsync.mockResolvedValue({ canceled: true } as never);
 });
+
+function grantedCamera() {
+  picker.requestCameraPermissionsAsync.mockResolvedValue({
+    granted: true,
+    canAskAgain: true,
+  } as never);
+}
+
+function shot(asset: Record<string, unknown>) {
+  picker.launchCameraAsync.mockResolvedValue({
+    canceled: false,
+    assets: [asset],
+  } as never);
+}
 
 describe("safeBasename", () => {
   it("strips a directory part, so a URI fallback shows as a file name", () => {
@@ -883,5 +911,215 @@ describe("pickChatPhotos", () => {
     picker.launchImageLibraryAsync.mockRejectedValue(new Error("busy"));
     const result = await pickChatPhotos();
     expect(result.status).toBe("refused");
+  });
+});
+
+describe("takeChatPhoto (#6464)", () => {
+  it("opens the camera for one photo, without the crop or EXIF read-back", async () => {
+    grantedCamera();
+    shot({ uri: "file:///cam.jpg", width: 4032, height: 3024 });
+
+    const result = await takeChatPhoto();
+
+    expect(picker.launchImageLibraryAsync).not.toHaveBeenCalled();
+    expect(picker.launchCameraAsync).toHaveBeenCalledWith({
+      mediaTypes: ["images"],
+      allowsEditing: false,
+      exif: false,
+    });
+    expect(result).toMatchObject({
+      status: "picked",
+      photos: [
+        {
+          previewUri: "file:///cam.jpg",
+          width: 4032,
+          height: 3024,
+        },
+      ],
+    });
+    // Staged only: nothing goes up until the tray uploads it.
+    expect(fs.uploadAsync).not.toHaveBeenCalled();
+  });
+
+  it("asks again in a sentence while the OS still can", async () => {
+    expect(await takeChatPhoto()).toEqual({
+      status: "refused",
+      reason: CAMERA_COPY.askAccess,
+    });
+    expect(picker.launchCameraAsync).not.toHaveBeenCalled();
+  });
+
+  it("says the camera is off in Settings when it was off before the tap", async () => {
+    picker.getCameraPermissionsAsync.mockResolvedValue({
+      granted: false,
+      canAskAgain: false,
+    } as never);
+    expect(await takeChatPhoto()).toEqual({
+      status: "blocked",
+      reason: CAMERA_COPY.settingsAccess,
+    });
+    // The OS won't show its prompt again, so it isn't asked.
+    expect(picker.requestCameraPermissionsAsync).not.toHaveBeenCalled();
+  });
+
+  it("reads a first decline on iOS as the hint, not Settings", async () => {
+    // iOS reports canAskAgain false the moment the member taps Don't Allow.
+    picker.requestCameraPermissionsAsync.mockResolvedValue({
+      granted: false,
+      canAskAgain: false,
+    } as never);
+    expect(await takeChatPhoto()).toEqual({
+      status: "refused",
+      reason: CAMERA_COPY.askAccess,
+    });
+  });
+
+  it("reads a backed-out camera as cancelled, and a throw as a sentence", async () => {
+    grantedCamera();
+    expect(await takeChatPhoto()).toEqual({ status: "cancelled" });
+    picker.launchCameraAsync.mockRejectedValue(new Error("busy"));
+    expect((await takeChatPhoto()).status).toBe("refused");
+  });
+
+  it("re-encodes even a small camera JPEG on upload, so its metadata stays home", async () => {
+    grantedCamera();
+    shot({
+      uri: "file:///cam.jpg",
+      fileName: "cam.jpg",
+      mimeType: "image/jpeg",
+      width: 1200,
+      height: 900,
+      fileSize: 200 * 1024,
+    });
+    const taken = await takeChatPhoto();
+    if (taken.status !== "picked") throw new Error(taken.status);
+
+    const requestUploadUrl = vi.fn().mockResolvedValue(TICKET);
+    const result = await uploadChatPhoto(
+      "ch1",
+      taken.photos[0]!,
+      requestUploadUrl,
+    );
+
+    expect(manipulator.manipulate).toHaveBeenCalledWith("file:///cam.jpg");
+    expect(result.status).toBe("attached");
+    // The re-encode's bytes are what went up.
+    expect(fs.uploadAsync.mock.calls[0]![1]).toBe("file:///out.jpg");
+  });
+});
+
+describe("takeImage (#6464)", () => {
+  const copy = { askAccess: "a", settingsAccess: "s", type: "t", size: "z" };
+
+  it("gates one shot as a pick, re-encoded, uploading nothing", async () => {
+    grantedCamera();
+    shot({
+      uri: "file:///cam.jpg",
+      fileName: "cam.jpg",
+      mimeType: "image/jpeg",
+      width: 1200,
+      height: 900,
+    });
+    const result = await takeImage({ kind: "image", copy });
+    expect(result).toMatchObject({
+      status: "picked",
+      image: { uri: "file:///out.jpg", contentType: "image/jpeg" },
+    });
+    expect(fs.uploadAsync).not.toHaveBeenCalled();
+  });
+
+  it("says the camera's own refusal, not the library's", async () => {
+    expect(await takeImage({ kind: "image", copy })).toEqual({
+      status: "refused",
+      reason: CAMERA_COPY.askAccess,
+    });
+  });
+});
+
+describe("chat's camera note and recoverChatPhotos (Android, #6464)", () => {
+  const picker = vi.mocked(ImagePicker);
+  const stranded = {
+    canceled: false,
+    assets: [{ uri: "file:///stranded.jpg", width: 4032, height: 3024 }],
+  };
+  function memory(initial: Record<string, string> = {}) {
+    const items = new Map(Object.entries(initial));
+    return {
+      items,
+      getItem: vi.fn(async (key: string) => items.get(key) ?? null),
+      setItem: vi.fn(async (key: string, value: string) => {
+        items.set(key, value);
+      }),
+      removeItem: vi.fn(async (key: string) => {
+        items.delete(key);
+      }),
+    };
+  }
+  const note = (channelId: string, at = Date.now()) => ({
+    "frapp.mobile.chat-camera-open": JSON.stringify({ channelId, at }),
+  });
+
+  beforeEach(() => {
+    picker.getPendingResultAsync.mockReset().mockResolvedValue(null);
+  });
+
+  it("notes the channel while the camera is up, and clears it after", async () => {
+    const storage = memory();
+    let seen: string | undefined;
+    picker.launchCameraAsync.mockImplementationOnce(async () => {
+      seen = storage.items.get("frapp.mobile.chat-camera-open");
+      return { canceled: true } as never;
+    });
+    picker.getCameraPermissionsAsync.mockResolvedValueOnce({
+      granted: true,
+      canAskAgain: true,
+    } as never);
+    await takeChatPhotoFor("c1", storage);
+    expect(JSON.parse(seen!)).toMatchObject({ channelId: "c1" });
+    expect(storage.items.size).toBe(0);
+  });
+
+  it("hands the stranded shot back to its own channel, once", async () => {
+    const storage = memory(note("c1"));
+    picker.getPendingResultAsync.mockResolvedValue(stranded as never);
+    expect(await recoverChatPhotos("c1", storage)).toEqual([
+      expect.objectContaining({
+        previewUri: "file:///stranded.jpg",
+      }),
+    ]);
+    expect(await recoverChatPhotos("c1", storage)).toBeNull();
+  });
+
+  it("never takes a stranded pick when chat's camera wasn't open", async () => {
+    // An album, task or profile pick strands in the same app-wide slot.
+    picker.getPendingResultAsync.mockResolvedValue(stranded as never);
+    expect(await recoverChatPhotos("c1", memory())).toBeNull();
+    expect(picker.getPendingResultAsync).not.toHaveBeenCalled();
+  });
+
+  it("leaves another channel's shot for that channel", async () => {
+    const storage = memory(note("c2"));
+    expect(await recoverChatPhotos("c1", storage)).toBeNull();
+    expect(storage.items.size).toBe(1);
+    expect(picker.getPendingResultAsync).not.toHaveBeenCalled();
+  });
+
+  it("drops a stale note without asking", async () => {
+    const storage = memory(note("c1", Date.now() - 31 * 60 * 1000));
+    expect(await recoverChatPhotos("c1", storage)).toBeNull();
+    expect(storage.items.size).toBe(0);
+    expect(picker.getPendingResultAsync).not.toHaveBeenCalled();
+  });
+
+  it("finds nothing on a cancel, an error result, or a throw", async () => {
+    for (const pending of [
+      { canceled: true, assets: null },
+      { code: "ERR", message: "x" },
+    ]) {
+      picker.getPendingResultAsync.mockResolvedValueOnce(pending as never);
+      expect(await recoverChatPhotos("c1", memory(note("c1")))).toBeNull();
+    }
+    picker.getPendingResultAsync.mockRejectedValueOnce(new Error("boom"));
+    expect(await recoverChatPhotos("c1", memory(note("c1")))).toBeNull();
   });
 });

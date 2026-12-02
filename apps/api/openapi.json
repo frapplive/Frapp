@@ -15819,6 +15819,106 @@
         ]
       }
     },
+    "/v1/albums/channels/{channelId}/album": {
+      "get": {
+        "operationId": "PhotoAlbumController_channelAlbum_v1",
+        "parameters": [
+          {
+            "name": "channelId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChannelAlbumDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "A channel's \"Keep a photo album\" switch: whether it can be on, whether it is, and its album",
+        "tags": [
+          "Photos"
+        ]
+      },
+      "put": {
+        "operationId": "PhotoAlbumController_setChannelAlbum_v1",
+        "parameters": [
+          {
+            "name": "channelId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetChannelAlbumDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChannelAlbumDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Turn a channel's \"Keep a photo album\" on or off: `channels:manage`. On is refused for a channel the whole chapter can't read",
+        "tags": [
+          "Photos"
+        ]
+      }
+    },
     "/v1/albums/{id}": {
       "get": {
         "operationId": "PhotoAlbumController_get_v1",
@@ -42046,6 +42146,67 @@
         "required": [
           "photos",
           "next_before"
+        ]
+      },
+      "ChannelAlbumRefDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title"
+        ]
+      },
+      "ChannelAlbumDto": {
+        "type": "object",
+        "properties": {
+          "channel_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "open": {
+            "type": "boolean",
+            "description": "Whether the whole chapter can read the channel. Only such a channel can keep an album."
+          },
+          "following": {
+            "type": "boolean",
+            "description": "On: every photo posted in the channel joins `album` as it is posted."
+          },
+          "album": {
+            "nullable": true,
+            "description": "The album made for this channel, kept while the switch is off; null when it never had one or it was deleted.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ChannelAlbumRefDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "channel_id",
+          "open",
+          "following",
+          "album"
+        ]
+      },
+      "SetChannelAlbumDto": {
+        "type": "object",
+        "properties": {
+          "following": {
+            "type": "boolean",
+            "description": "On: link the channel's album (made the first time, named after the channel), add the channel's photos once, and add every photo posted from now on. Off: stop adding; the album and its photos stay."
+          }
+        },
+        "required": [
+          "following"
         ]
       },
       "UpdatePhotoAlbumDto": {
