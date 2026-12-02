@@ -8,7 +8,8 @@ This file owns the reads behind the page, `GET /v1/activity`, its
 [standing](#standing), `GET /v1/activity/standing`, its [recap](#recap),
 `GET /v1/activity/recap`, its [archive](#archive), `GET /v1/activity/archive`, what is [on now](#now),
 `GET /v1/activity/now`, and how each member
-arranged its [cards](#cards), `/v1/activity/layout`. The page itself (where it sits, how
+arranged its [cards](#cards), `/v1/activity/layout`, and what the caller
+[gave out](#given-by-you), `GET /v1/activity/given`. The page itself (where it sits, how
 a row opens chat's own card to act in place) is
 [`../ui/web-dashboard/README.md` § Activity](../ui/web-dashboard/README.md#activity) on web, and
 the phone's screen, the Activity tab (#4610), is in
@@ -534,6 +535,17 @@ What a chapter holds its members to, so a bar has an end ([#1062](https://github
 - **A deleted role** drops out of the goals when they are next read, and the next save leaves it out.
 - **Where a member sees it.** The "This semester" block on You (web: the profile) draws the ring ([§ Standing](#standing)); on the phone the Study screen's THIS WEEK line reads "4h 30m of 6h" over a meter (the shared duration format, #5579) (You's Study hours row, which read "4.0 / 6.0 hrs", went with #5950) ([`../ui/mobile/screens.md`](../ui/mobile/screens.md)).
 - **Audit.** Each save writes a `chapter_goals_updated` row to `chapter_audit_log`, with the measure's goals before and after as its diff.
+
+## Given by you
+
+(2026-12-02, [#6449](https://github.com/frapplive/Frapp/issues/6449), the UI cutover's backend, for the new Calendar's Tasks view: [`MANIFEST.md`](../ui/reference/MANIFEST.md) board R2Given holds what the screen draws. A member, shown the boards on 2026-11-29: "You should be able to look at everything that they've delegated." Given by you was added to the boards the next day.) `GET /v1/activity/given` is the tasks the caller gave to other people, in four lists. It requires `members:view`, as the page does. Everything is empty unless the caller holds `tasks:manage`, as Made by you is, and when the chapter has Tasks off.
+
+- **What counts as given.** A task the caller made for someone else. A one-person task they gave themselves is theirs to do and is not here; their own copy of a task for everyone is part of that task.
+- **`waiting`:** the ones marked done that wait on a sign-off, longest waiting first: at most 25 rows in the shape of the page's other task rows, and `total` past them. A copy of a task for everyone is its own row. The caller's own completion is never here, since nobody confirms their own.
+- **`open`:** the ones not marked done yet, what is overdue first, then soonest due, one with no due date last: at most 25 `items` shaped as Made by you's `task_items` are (`kind: "task"` or `kind: "group"`), `total`, and `overdue`, how many of `total` are overdue. A task for everyone is one row while any copy isn't marked done, and overdue while any copy is.
+- **`up_for_grabs`:** the caller's own postings nobody has claimed, oldest due first, as `GET /v1/open-tasks` returns them ([`tasks.md` § Up for grabs](tasks.md#up-for-grabs)).
+- **`done_this_week`:** `total`, how many were marked done since the week began and still stand (each copy of a task for everyone counted), and `confirmed`, how many of those are signed off. The week is the standing's: the client names where it begins (`week_start`), under the same bounds and default.
+- It reads every unconfirmed task of the caller's making, copies included, and counts in the API. That is bounded by open work, not by history. Unlike Made by you, which is capped in SQL, an officer with thousands of unconfirmed copies out would be a slow read.
 
 ## Unread
 

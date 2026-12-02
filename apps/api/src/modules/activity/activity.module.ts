@@ -9,6 +9,7 @@ import { MeetingModule } from '../meeting/meeting.module';
 import { ActivityMinutesService } from '../../application/services/activity-minutes.service';
 import { MemberNudgeModule } from '../member-nudge/member-nudge.module';
 import { ActivityService } from '../../application/services/activity.service';
+import { ActivityGivenService } from '../../application/services/activity-given.service';
 import { ActivityLinkService } from '../../application/services/activity-link.service';
 import { ActivityStandingService } from '../../application/services/activity-standing.service';
 import { ActivityRecapService } from '../../application/services/activity-recap.service';
@@ -89,6 +90,8 @@ import { TaskModule } from '../task/task.module';
   ],
   providers: [
     ActivityService,
+    // The Calendar's "Given by you" (#6449).
+    ActivityGivenService,
     // To do's minutes rows (#5949), read through `MeetingService` in one
     // round trip (#6061 step 2).
     ActivityMinutesService,

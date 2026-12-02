@@ -22,6 +22,8 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { ActivityService } from '../../application/services/activity.service';
+import { ActivityGivenService } from '../../application/services/activity-given.service';
+import type { ActivityGiven } from '../../application/services/activity-given.service';
 import { ActivityLinkService } from '../../application/services/activity-link.service';
 import type {
   ActivityArchive,
@@ -31,6 +33,7 @@ import type {
 import {
   ActivityStandingService,
   acceptableWeekStart,
+  defaultWeekStart,
 } from '../../application/services/activity-standing.service';
 import type { ActivityStanding } from '../../application/services/activity-standing.service';
 import { ActivityRecapService } from '../../application/services/activity-recap.service';
@@ -48,6 +51,7 @@ import { SystemPermissions } from '#domain/constants/permissions';
 import {
   ActivityArchiveDto,
   ActivityDto,
+  ActivityGivenDto,
   ActivityItemRefDto,
   ActivityNowDto,
   ActivityRecapDto,
@@ -94,6 +98,7 @@ export class ActivityController {
     private readonly linkService: ActivityLinkService,
     private readonly standingService: ActivityStandingService,
     private readonly recapService: ActivityRecapService,
+    private readonly givenService: ActivityGivenService,
   ) {}
 
   @Get()
@@ -158,6 +163,29 @@ export class ActivityController {
   ): Promise<ActivityArchive> {
     return this.activityService.getArchive(chapterId, userId, enabledModules, {
       now: new Date(),
+    });
+  }
+
+  @Get('given')
+  @ApiOperation({
+    summary: 'Get the tasks the caller gave out',
+    description:
+      'What the Calendar’s "Given by you" draws (`spec/behavior/activity.md` § Given by you): the tasks the caller gave to others that wait on a sign-off, the ones still open with how many are overdue, the caller’s own postings nobody has claimed, and how many were marked done since `week_start`. A task for everyone is one open row. Everything is empty unless the caller holds `tasks:manage`, and when the chapter has Tasks off.',
+  })
+  @ApiOkResponse({ type: ActivityGivenDto })
+  @ApiBadRequestResponse({
+    description: '`week_start` is more than eight days back or a day ahead.',
+  })
+  async getGiven(
+    @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') userId: string,
+    @CurrentEnabledModules() enabledModules: Record<string, boolean> | null,
+    @Query() query: ActivityWeekQueryDto,
+  ): Promise<ActivityGiven> {
+    const now = new Date();
+    return this.givenService.getGiven(chapterId, userId, enabledModules, {
+      // The standing's week, and its default when the client names none.
+      weekStart: weekStartOf(query, now) ?? defaultWeekStart(now),
     });
   }
 

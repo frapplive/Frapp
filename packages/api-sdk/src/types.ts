@@ -6472,6 +6472,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/activity/given": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the tasks the caller gave out
+         * @description What the Calendar’s "Given by you" draws (`spec/behavior/activity.md` § Given by you): the tasks the caller gave to others that wait on a sign-off, the ones still open with how many are overdue, the caller’s own postings nobody has claimed, and how many were marked done since `week_start`. A task for everyone is one open row. Everything is empty unless the caller holds `tasks:manage`, and when the chapter has Tasks off.
+         */
+        get: operations["ActivityController_getGiven_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/activity/standing": {
         parameters: {
             query?: never;
@@ -15470,6 +15490,33 @@ export interface components {
             polls: components["schemas"]["ActivityPollDto"][];
             /** @description Sections that could not be read this time. Each is served empty; the others are unaffected. */
             unavailable: ("events" | "tasks" | "polls")[];
+        };
+        ActivityGivenWaitingDto: {
+            /** @description Tasks the caller gave that are marked done and wait on a sign-off, longest waiting first, at most 25. A copy of a task for everyone is its own row. */
+            items: components["schemas"]["ActivityTaskDto"][];
+            /** @description How many wait in all, past the 25 served. */
+            total: number;
+        };
+        ActivityGivenOpenDto: {
+            /** @description At most 25, what is overdue first, then soonest due, one with no due date last. `kind: task` is a one-person task; `kind: group` is a task for everyone as one row, while any copy of it is not marked done. */
+            items: (components["schemas"]["ActivityTaskItemTaskDto"] | components["schemas"]["ActivityTaskItemGroupDto"])[];
+            /** @description How many are open in all, a task for everyone counted once, past the 25 served. */
+            total: number;
+            /** @description How many of `total` are overdue; a task for everyone is overdue while any copy is. */
+            overdue: number;
+        };
+        ActivityGivenDoneDto: {
+            /** @description Tasks the caller gave that were marked done since `week_start` and still stand, each copy of a task for everyone counted. */
+            total: number;
+            /** @description Of `total`, those signed off. */
+            confirmed: number;
+        };
+        ActivityGivenDto: {
+            waiting: components["schemas"]["ActivityGivenWaitingDto"];
+            open: components["schemas"]["ActivityGivenOpenDto"];
+            /** @description The caller’s own postings nobody has claimed yet, oldest due first, as `GET /v1/open-tasks` returns them. */
+            up_for_grabs: components["schemas"]["OpenTaskDto"][];
+            done_this_week: components["schemas"]["ActivityGivenDoneDto"];
         };
         StandingPointsDto: {
             /** @description Points earned this semester. */
@@ -32056,6 +32103,44 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ActivityArchiveDto"];
                 };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    ActivityController_getGiven_v1: {
+        parameters: {
+            query?: {
+                /** @description Where the caller’s week begins, in their own time zone (the Study screen’s week: Sunday at midnight). Between eight days ago and a day from now: outside that, the standing answers 400 and `GET /v1/activity` counts the default week. Omitted: last Sunday at midnight UTC. */
+                week_start?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityGivenDto"];
+                };
+            };
+            /** @description `week_start` is more than eight days back or a day ahead. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Error */
             default: {

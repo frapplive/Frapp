@@ -906,7 +906,7 @@ function activityEventRow(
 }
 
 /** A task as an Activity row, with names from `names` (empty when unknown). */
-function activityTaskRow(
+export function activityTaskRow(
   task: TaskView,
   names: Map<string, string>,
 ): ActivityTask {
@@ -938,7 +938,7 @@ function activityTaskRow(
  * A task for everyone as one row (#5492), from its copies: which one opens
  * it, what they share, whether any is overdue, and who to show.
  */
-function activityTaskGroup(
+export function activityTaskGroup(
   item: Extract<AssignedTaskItem, { kind: 'group' }>,
   userId: string,
 ): ActivityTaskGroup {

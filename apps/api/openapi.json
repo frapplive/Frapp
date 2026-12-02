@@ -21875,6 +21875,58 @@
         ]
       }
     },
+    "/v1/activity/given": {
+      "get": {
+        "description": "What the Calendar’s \"Given by you\" draws (`spec/behavior/activity.md` § Given by you): the tasks the caller gave to others that wait on a sign-off, the ones still open with how many are overdue, the caller’s own postings nobody has claimed, and how many were marked done since `week_start`. A task for everyone is one open row. Everything is empty unless the caller holds `tasks:manage`, and when the chapter has Tasks off.",
+        "operationId": "ActivityController_getGiven_v1",
+        "parameters": [
+          {
+            "name": "week_start",
+            "required": false,
+            "in": "query",
+            "description": "Where the caller’s week begins, in their own time zone (the Study screen’s week: Sunday at midnight). Between eight days ago and a day from now: outside that, the standing answers 400 and `GET /v1/activity` counts the default week. Omitted: last Sunday at midnight UTC.",
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityGivenDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`week_start` is more than eight days back or a day ahead."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get the tasks the caller gave out",
+        "tags": [
+          "Activity"
+        ]
+      }
+    },
     "/v1/activity/standing": {
       "get": {
         "description": "The standing at the top of the Activity page (`spec/behavior/activity.md` § Standing): the caller’s points this semester and their place on the board, the required events they attended, their approved and pending service hours this semester, and their study time this week. Each part is the caller’s own, read through the module that owns it; a module the chapter has off is served null, and a part that fails is served null and named in `unavailable`.",
@@ -47380,6 +47432,109 @@
           "tasks",
           "polls",
           "unavailable"
+        ]
+      },
+      "ActivityGivenWaitingDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "description": "Tasks the caller gave that are marked done and wait on a sign-off, longest waiting first, at most 25. A copy of a task for everyone is its own row.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ActivityTaskDto"
+            }
+          },
+          "total": {
+            "type": "number",
+            "description": "How many wait in all, past the 25 served."
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ]
+      },
+      "ActivityGivenOpenDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/ActivityTaskItemTaskDto"
+                },
+                {
+                  "$ref": "#/components/schemas/ActivityTaskItemGroupDto"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "kind",
+                "mapping": {
+                  "task": "#/components/schemas/ActivityTaskItemTaskDto",
+                  "group": "#/components/schemas/ActivityTaskItemGroupDto"
+                }
+              }
+            },
+            "description": "At most 25, what is overdue first, then soonest due, one with no due date last. `kind: task` is a one-person task; `kind: group` is a task for everyone as one row, while any copy of it is not marked done."
+          },
+          "total": {
+            "type": "number",
+            "description": "How many are open in all, a task for everyone counted once, past the 25 served."
+          },
+          "overdue": {
+            "type": "number",
+            "description": "How many of `total` are overdue; a task for everyone is overdue while any copy is."
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "overdue"
+        ]
+      },
+      "ActivityGivenDoneDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "number",
+            "description": "Tasks the caller gave that were marked done since `week_start` and still stand, each copy of a task for everyone counted."
+          },
+          "confirmed": {
+            "type": "number",
+            "description": "Of `total`, those signed off."
+          }
+        },
+        "required": [
+          "total",
+          "confirmed"
+        ]
+      },
+      "ActivityGivenDto": {
+        "type": "object",
+        "properties": {
+          "waiting": {
+            "$ref": "#/components/schemas/ActivityGivenWaitingDto"
+          },
+          "open": {
+            "$ref": "#/components/schemas/ActivityGivenOpenDto"
+          },
+          "up_for_grabs": {
+            "description": "The caller’s own postings nobody has claimed yet, oldest due first, as `GET /v1/open-tasks` returns them.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OpenTaskDto"
+            }
+          },
+          "done_this_week": {
+            "$ref": "#/components/schemas/ActivityGivenDoneDto"
+          }
+        },
+        "required": [
+          "waiting",
+          "open",
+          "up_for_grabs",
+          "done_this_week"
         ]
       },
       "StandingPointsDto": {

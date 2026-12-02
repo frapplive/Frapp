@@ -6,6 +6,7 @@ import { ActivityController } from './activity.controller';
 import { ActivityService } from '../../application/services/activity.service';
 import { ActivityStandingService } from '../../application/services/activity-standing.service';
 import { ActivityRecapService } from '../../application/services/activity-recap.service';
+import { ActivityGivenService } from '../../application/services/activity-given.service';
 import { ActivityLinkService } from '../../application/services/activity-link.service';
 import { SupabaseAuthGuard } from '../guards/supabase-auth.guard';
 import { ChapterGuard } from '../guards/chapter.guard';
@@ -26,6 +27,7 @@ describe('ActivityController', () => {
   };
   const standingService = { getStanding: jest.fn() };
   const recapService = { getRecap: jest.fn() };
+  const givenService = { getGiven: jest.fn() };
   const linkService = {
     setState: jest.fn(),
     clearState: jest.fn(),
@@ -40,6 +42,7 @@ describe('ActivityController', () => {
         { provide: ActivityLinkService, useValue: linkService },
         { provide: ActivityStandingService, useValue: standingService },
         { provide: ActivityRecapService, useValue: recapService },
+        { provide: ActivityGivenService, useValue: givenService },
       ],
     }).compile();
     controller = module.get(ActivityController);
@@ -150,6 +153,49 @@ describe('ActivityController', () => {
         extensions: true,
       },
     );
+  });
+
+  describe('given', () => {
+    it('hands the service the chapter, the caller, the toggles and the week', async () => {
+      const given = { open: { items: [], total: 0, overdue: 0 } };
+      givenService.getGiven.mockResolvedValue(given);
+      const weekStart = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000);
+      const enabledModules = { tasks: true };
+
+      const result = await controller.getGiven(
+        'chapter-1',
+        'user-1',
+        enabledModules,
+        { week_start: weekStart.toISOString() },
+      );
+
+      expect(givenService.getGiven).toHaveBeenCalledWith(
+        'chapter-1',
+        'user-1',
+        enabledModules,
+        { weekStart },
+      );
+      expect(result).toBe(given);
+    });
+
+    it('counts from last Sunday when the client names no week', async () => {
+      givenService.getGiven.mockResolvedValue({});
+      await controller.getGiven('chapter-1', 'user-1', null, {});
+      const { weekStart } = givenService.getGiven.mock.calls[0][3] as {
+        weekStart: Date;
+      };
+      expect(weekStart.getUTCDay()).toBe(0);
+      expect(weekStart.getUTCHours()).toBe(0);
+    });
+
+    it('refuses a week outside the standing’s bounds', async () => {
+      await expect(
+        controller.getGiven('chapter-1', 'user-1', null, {
+          week_start: '2020-01-01T00:00:00.000Z',
+        }),
+      ).rejects.toThrow('week_start must be between');
+      expect(givenService.getGiven).not.toHaveBeenCalled();
+    });
   });
 
   describe('standing', () => {

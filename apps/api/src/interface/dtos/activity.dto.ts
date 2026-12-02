@@ -46,6 +46,8 @@ import {
   ACTIVITY_WEEK_PARTS,
   ARCHIVE_SECTIONS,
 } from '../../application/services/activity.service';
+import type { ActivityGiven } from '../../application/services/activity-given.service';
+import { OpenTaskDto } from './open-task.dto';
 import { STANDING_SECTIONS } from '../../application/services/activity-standing.service';
 import { RECAP_PARTS } from '../../application/services/activity-recap.service';
 import type {
@@ -1573,4 +1575,82 @@ export class ActivityArchiveDto implements ActivityArchive {
       'Sections that could not be read this time. Each is served empty; the others are unaffected.',
   })
   unavailable: ArchiveSection[];
+}
+
+/** `GET /v1/activity/given`: completions waiting on the caller's sign-off. */
+export class ActivityGivenWaitingDto {
+  @ApiProperty({
+    type: () => [ActivityTaskDto],
+    description:
+      'Tasks the caller gave that are marked done and wait on a sign-off, longest waiting first, at most 25. A copy of a task for everyone is its own row.',
+  })
+  items: ActivityTaskDto[];
+
+  @ApiProperty({ description: 'How many wait in all, past the 25 served.' })
+  total: number;
+}
+
+/** `GET /v1/activity/given`: what the caller gave that isn't marked done. */
+export class ActivityGivenOpenDto {
+  @ApiProperty({
+    type: 'array',
+    items: {
+      oneOf: [
+        { $ref: getSchemaPath(ActivityTaskItemTaskDto) },
+        { $ref: getSchemaPath(ActivityTaskItemGroupDto) },
+      ],
+      discriminator: {
+        propertyName: 'kind',
+        mapping: {
+          task: getSchemaPath(ActivityTaskItemTaskDto),
+          group: getSchemaPath(ActivityTaskItemGroupDto),
+        },
+      },
+    },
+    description:
+      'At most 25, what is overdue first, then soonest due, one with no due date last. `kind: task` is a one-person task; `kind: group` is a task for everyone as one row, while any copy of it is not marked done.',
+  })
+  items: ActivityTaskItem[];
+
+  @ApiProperty({
+    description:
+      'How many are open in all, a task for everyone counted once, past the 25 served.',
+  })
+  total: number;
+
+  @ApiProperty({
+    description:
+      'How many of `total` are overdue; a task for everyone is overdue while any copy is.',
+  })
+  overdue: number;
+}
+
+/** `GET /v1/activity/given`: what was marked done since the week began. */
+export class ActivityGivenDoneDto {
+  @ApiProperty({
+    description:
+      'Tasks the caller gave that were marked done since `week_start` and still stand, each copy of a task for everyone counted.',
+  })
+  total: number;
+
+  @ApiProperty({ description: 'Of `total`, those signed off.' })
+  confirmed: number;
+}
+
+export class ActivityGivenDto implements ActivityGiven {
+  @ApiProperty({ type: () => ActivityGivenWaitingDto })
+  waiting: ActivityGivenWaitingDto;
+
+  @ApiProperty({ type: () => ActivityGivenOpenDto })
+  open: ActivityGivenOpenDto;
+
+  @ApiProperty({
+    type: () => [OpenTaskDto],
+    description:
+      'The caller’s own postings nobody has claimed yet, oldest due first, as `GET /v1/open-tasks` returns them.',
+  })
+  up_for_grabs: OpenTaskDto[];
+
+  @ApiProperty({ type: () => ActivityGivenDoneDto })
+  done_this_week: ActivityGivenDoneDto;
 }
