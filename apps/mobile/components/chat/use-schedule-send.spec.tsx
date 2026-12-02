@@ -129,6 +129,17 @@ describe("useScheduleSend", () => {
     });
   });
 
+  it("schedules a typed /title as the title it stands for (#6415)", async () => {
+    mutateAsync.mockResolvedValue({});
+    const { out, props, sheet } = setup({ draft: "/title2 Rush week" });
+    act(() => out.current!.openSchedule!());
+    await act(() => sheet().props.onSchedule(new Date(Date.now() + 3_600_000)));
+    expect(mutateAsync).toHaveBeenCalledWith(
+      expect.objectContaining({ content: "## Rush week" }),
+    );
+    expect(props.picksFor).toHaveBeenCalledWith("## Rush week");
+  });
+
   it("schedules the body with picked tasks as tokens, and refreshes their chips (#6485)", async () => {
     mutateAsync.mockResolvedValue({});
     const bodyFor = vi.fn((text: string) =>

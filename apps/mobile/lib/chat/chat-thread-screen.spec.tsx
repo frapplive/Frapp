@@ -2985,6 +2985,14 @@ describe("chat thread + sheet (#3865)", () => {
     act(() => tree.unmount());
   });
 
+  it("makes the line being written a title from the sheet's Title row (#6415)", () => {
+    channel = channelState({ draft: "hey all\nAgenda" });
+    const tree = render();
+    act(() => (plusSheet(tree).props.onTitle as () => void)());
+    expect(channel.setDraft).toHaveBeenLastCalledWith("hey all\n# Agenda");
+    act(() => tree.unmount());
+  });
+
   it("offers Poll, Event, Find a time and Task, in web's order (#5772, #6335)", () => {
     permissionList = ["*"];
     const tree = render();

@@ -429,7 +429,8 @@ composer controls, 16px in card eyebrows and inline metadata (§2).
 | Bookmarked message (personal), solid while bookmarked (#4292) | `BookmarkGlyph` |
 | Attach a file | `AttachGlyph` |
 | Add a reaction | `ReactionGlyph` |
-| The composer's **+**, which opens Attach a file, GIF, Poll, Event, Find a time and Task (#3865; cut to Poll, Event and Task in #5772; Find a time added in #6335): stroke only at 2, a plus has no area to fill | `PlusGlyph` |
+| The composer's **+**, which opens Attach a file, GIF, Title, Poll, Event, Find a time and Task (#3865; cut to Poll, Event and Task in #5772; Find a time added in #6335, Title in #6415): stroke only at 2, a plus has no area to fill | `PlusGlyph` |
+| Title, in the composer's **+** menu (#6415): an H, stroke only; the phone's `TitleRowGlyph` in `composer-plus-sheet.tsx` draws the same path | `TitleGlyph` |
 | Poll, in the composer's **+** menu | `PollsGlyph` (shared with the nav intent) |
 | Find a time, in the composer's **+** menu and its card's eyebrow (#6335) | `FindTimeGlyph`, the events family's `ScheduleGlyph` (the nav set's `schedule` clock, §1.1) |
 | Send a message: an up arrow, stroke only at 2.4 on the accent-filled round button, the web face of mobile's `↑` (2026-11-06) | `SendArrowGlyph` |

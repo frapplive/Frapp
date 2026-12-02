@@ -4,7 +4,7 @@ import {
   type AskAnswer,
   type AskEntity,
 } from "@repo/validation";
-import { MESSAGE_RENDER_ELEMENTS } from "./markdown";
+import { MESSAGE_RENDER_ELEMENTS, MESSAGE_TITLE_ELEMENTS } from "./markdown";
 import { flattenMessageMarkdown } from "./reply-preview";
 
 /**
@@ -94,10 +94,14 @@ interface MdastNode {
 
 /**
  * The elements an answer renders: chat's set without links (see the
- * header), plus Ask's marker and name.
+ * header) or titles, plus Ask's marker and name. A title is something a
+ * member chose to post (#6415); an answer's `##` reads as its text, as it
+ * did before titles.
  */
 export const ASK_RENDER_ELEMENTS: readonly string[] = [
-  ...MESSAGE_RENDER_ELEMENTS.filter((element) => element !== "a"),
+  ...MESSAGE_RENDER_ELEMENTS.filter(
+    (element) => element !== "a" && !MESSAGE_TITLE_ELEMENTS.includes(element),
+  ),
   "sup",
   "span",
 ];

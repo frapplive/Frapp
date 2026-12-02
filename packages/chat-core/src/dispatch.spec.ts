@@ -1805,3 +1805,42 @@ describe("one member guard and one status read for every command", () => {
     expect(post).not.toHaveBeenCalled();
   });
 });
+
+describe("dispatchSlashCommand — title commands (#6415)", () => {
+  const titleCommand = (name: string): SlashCommand => ({
+    name,
+    description: "Make your text a title",
+    requiredModule: null,
+    implemented: true,
+  });
+
+  it("posts a title command as the text message it stands for", async () => {
+    const post = postingApi();
+    const ctx = buildSimpleCtx(post, stubOutbox());
+    const result = await dispatchSlashCommand(ctx, {
+      command: titleCommand("title2"),
+      args: "Rush week",
+      channelId: CHANNEL_ID,
+      announcementsChannelId: null,
+    });
+    expect(result).toEqual({ ok: true });
+    expect(post).toHaveBeenCalledTimes(1);
+    const body = (
+      post.mock.calls[0]![1] as { body: { content: string; kind?: string } }
+    ).body;
+    expect(body.content).toBe("## Rush week");
+  });
+
+  it("refuses a title with no text, posting nothing", async () => {
+    const post = postingApi();
+    const ctx = buildSimpleCtx(post, stubOutbox());
+    const result = await dispatchSlashCommand(ctx, {
+      command: titleCommand("title"),
+      args: "  ",
+      channelId: CHANNEL_ID,
+      announcementsChannelId: null,
+    });
+    expect(result).toEqual({ ok: false, error: "Usage: /title <text>" });
+    expect(post).not.toHaveBeenCalled();
+  });
+});

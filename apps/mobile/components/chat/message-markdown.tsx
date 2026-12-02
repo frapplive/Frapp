@@ -28,6 +28,7 @@ import {
   remarkBareUrls,
   remarkDepthCap,
   remarkMentionChips,
+  remarkMessageTitles,
   remarkTaskMentions,
   skipsMarkdownParse,
   textOf,
@@ -40,6 +41,7 @@ import {
 } from "@repo/validation";
 import { SignetTokens } from "@repo/theme/signet";
 import { openMessageLink } from "@/lib/chat/open-link";
+import { FIGTREE_LINE_BOX_EM } from "@/components/state-block";
 import {
   openTaskMention,
   taskMentionOpens,
@@ -49,6 +51,7 @@ import {
   fontFamilyFor,
   italicFontFamilyFor,
   MONO_FONT_FAMILY,
+  typeRole,
   useFrappTheme,
 } from "@/lib/theme";
 
@@ -230,6 +233,8 @@ export function parseMessageMarkdown(
       : [
           // The depth cap goes first: every pass after it recurses once per level.
           [remarkDepthCap, { content, flatten }],
+          // Titles typed with `#`s only (#6415), while every node has its position.
+          [remarkMessageTitles, { content }],
           // A task's address is a URL too: lifted into its chip first, or
           // bare-URL linking would draw it as a plain link (#6485). Only on a
           // body holding one: the pass rebuilds text nodes without the source
@@ -363,8 +368,41 @@ function Mention({ children }: { children?: ReactNode }) {
   );
 }
 
+/**
+ * A title (#6415): a nested `Text` at its type role, on a line of its own
+ * because the shared layout puts the breaks around it. It reads as a heading
+ * only by its size: inside the body's one `Text` there is no heading element
+ * for a screen reader to land on, and the body is read whole anyway.
+ */
+function Title({
+  level,
+  children,
+}: {
+  level: "h1" | "h2" | "h3";
+  children?: ReactNode;
+}) {
+  const context = useMarkdownContext();
+  // A title is drawn bold, so emphasis inside it keeps the bold face.
+  const value = useMemo(() => ({ ...context, bold: true }), [context]);
+  return (
+    <MarkdownContext.Provider value={value}>
+      <Text
+        style={[
+          context.styles[level],
+          { fontFamily: faceFor(true, context.italic) },
+        ]}
+      >
+        {children}
+      </Text>
+    </MarkdownContext.Provider>
+  );
+}
+
 const COMPONENTS: Components = {
   p: ({ children }) => <>{children}</>,
+  h1: ({ children }) => <Title level="h1">{children}</Title>,
+  h2: ({ children }) => <Title level="h2">{children}</Title>,
+  h3: ({ children }) => <Title level="h3">{children}</Title>,
   strong: ({ children }) => <Emphasis bold>{children}</Emphasis>,
   em: ({ children }) => <Emphasis italic>{children}</Emphasis>,
   // Inline code only. A code block's `code` sits inside `pre`, which draws the
@@ -535,7 +573,21 @@ export function runLinkA11yAction(
 }
 
 function createStyles(tokens: SignetTokens) {
+  const { role } = tokens.typography;
   return StyleSheet.create({
+    // Titles (#6415), largest to smallest: headline, title, then body at
+    // bold, web's three sizes. The family comes from `Title`, which knows
+    // whether the run is italic. A title's line takes Figtree's natural line
+    // box: left to the body's 25pt line, a 24pt headline would be clipped.
+    h1: {
+      ...typeRole(role.headline),
+      lineHeight: Math.round(role.headline.size * FIGTREE_LINE_BOX_EM),
+    },
+    h2: {
+      ...typeRole(role.title),
+      lineHeight: Math.round(role.title.size * FIGTREE_LINE_BOX_EM),
+    },
+    h3: typeRole(role.body),
     link: {
       textDecorationLine: "underline",
     },

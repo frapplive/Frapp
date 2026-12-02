@@ -565,6 +565,7 @@ describe("MessageMarkdown: trailing markers", () => {
     ["a list, past a divider", "- a\n\n---", "a"],
     ["a code block, past a divider", "```\ncode\n```\n\n***", "code"],
     ["a list, past an image", "- a\n\n![x](https://x.test/i.png)", "a"],
+    ["a title (#6415)", "# Release notes", "Release notes"],
   ])(
     "take a line of their own after %s, as §11 says",
     (_label, content, body) => {
@@ -574,7 +575,7 @@ describe("MessageMarkdown: trailing markers", () => {
   );
 
   it.each([
-    ["a heading", "# Release notes", "Release notes"],
+    ["a heading deeper than a title", "#### Release notes", "Release notes"],
     ["raw HTML", "<div>x</div>", "<div>x</div>"],
   ])("trail %s on its line, as on web", (_label, content, body) => {
     const tree = render(content, { trailing: " (edited)" });
@@ -602,6 +603,69 @@ describe("parseMessageMarkdown: a body that draws nothing", () => {
     for (const content of ["hi", "`x`", "```\nx\n```", "https://x.test"]) {
       expect(parseMessageMarkdown(content).empty).toBe(false);
     }
+  });
+});
+
+describe("MessageMarkdown: titles (#6415)", () => {
+  /** Each nested run as `[fontSize, face, text]`. */
+  const sized = (content: string) =>
+    texts(render(content))
+      .slice(1)
+      .map((node) => {
+        const style = Object.assign(
+          {},
+          ...([node.props.style].flat(Infinity) as object[]),
+        ) as { fontSize?: number };
+        return [style.fontSize, fontOf(node), drawnText(node)];
+      });
+  const { role } = signetDarkTokens.typography;
+
+  it("draws #, ## and ### at the three title sizes, bold, on lines of their own", () => {
+    const content = "# Rush\nintro\n## Dues\n### Formal\nend";
+    expect(drawn(content)).toBe("Rush\nintro\nDues\nFormal\nend");
+    expect(sized(content)).toEqual([
+      [role.headline.size, "Figtree_700Bold", "Rush"],
+      [role.title.size, "Figtree_700Bold", "Dues"],
+      [role.body.size, "Figtree_700Bold", "Formal"],
+    ]);
+  });
+
+  it("puts compact density's lead on a line of its own above an opening title", () => {
+    expect(parseMessageMarkdown("# Rush\nbody").leadOnOwnLine).toBe(true);
+    expect(parseMessageMarkdown("#### Rush\nbody").leadOnOwnLine).toBe(false);
+  });
+
+  it("draws a title inside a quote, typed after its marker", () => {
+    expect(sized("> # Rush")).toEqual([
+      [role.headline.size, "Figtree_700Bold", "Rush"],
+    ]);
+  });
+
+  it("draws an underlined line that starts with # as text", () => {
+    expect(drawn("#general\n---")).toBe("#general");
+    expect(runs("#general\n---")).toEqual([]);
+  });
+
+  it("keeps italic inside a title in the bold italic face", () => {
+    expect(runs("# a *b*")).toContainEqual(["Figtree_700Bold_Italic", "b"]);
+  });
+
+  it.each([
+    ["a channel name", "#general is open", "#general is open"],
+    ["a number", "#1 pick", "#1 pick"],
+    ["an escaped mark", "\\# not a title", "# not a title"],
+  ])("leaves %s as text", (_label, content, expected) => {
+    expect(drawn(content)).toBe(expected);
+    expect(runs(content)).toEqual([]);
+  });
+
+  it.each([
+    ["a fourth level", "#### Small\nbody", "Small\nbody"],
+    ["a line underlined with ---", "Score\n---", "Score"],
+    ["a line underlined with ===", "Score\n===", "Score"],
+  ])("draws %s as plain text", (_label, content, expected) => {
+    expect(drawn(content)).toBe(expected);
+    expect(runs(content)).toEqual([]);
   });
 });
 
