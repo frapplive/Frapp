@@ -872,3 +872,61 @@ describe("useComposerStaging — picked tasks (#6485)", () => {
     );
   });
 });
+
+describe("useComposerStaging — editing a message that mentions a task (#6509)", () => {
+  const TASK = "4b6f1c2e-8a1d-4f3b-9c2a-1e2d3c4b5a69";
+  const OTHER = "9c1d2e3f-4a5b-4c6d-8e7f-0a1b2c3d4e5f";
+  const titles: Record<string, string> = {
+    [TASK]: "+Clean kitchen",
+    [OTHER]: "+Clean kitchen",
+  };
+  const taskLabelFor = (id: string) => titles[id] ?? "+Task";
+  const withBody = (content: string) => index(row("m2", VIEWER, { content }));
+
+  it("shows the chip's words in the box, not the token", () => {
+    const { result } = setup({
+      taskLabelFor,
+      byId: withBody(`do ${taskMentionToken(TASK)} today`),
+    });
+    act(() => result.current.startEdit("m2"));
+    expect(result.current.value).toBe("do +Clean kitchen today");
+    expect(result.current.taskPickLabels).toEqual(["+Clean kitchen"]);
+  });
+
+  it("saves the token the message held, not a draft's pick of another copy", () => {
+    const { result, input } = setup({
+      taskLabelFor,
+      draft: "+Clean kitchen ",
+      byId: withBody(`do ${taskMentionToken(TASK)} today`),
+    });
+    act(() =>
+      result.current.addTaskPick({ task_id: OTHER, label: "+Clean kitchen" }),
+    );
+    act(() => result.current.startEdit("m2"));
+    act(() => result.current.onChangeText("do +Clean kitchen tomorrow"));
+    act(() => result.current.submit());
+    expect(input.edit).toHaveBeenCalledWith(
+      "m2",
+      `do ${taskMentionToken(TASK)} tomorrow`,
+      [],
+    );
+  });
+
+  it("closes an unchanged edit without a save", () => {
+    const { result, input } = setup({
+      taskLabelFor,
+      byId: withBody(`do ${taskMentionToken(TASK)}`),
+    });
+    act(() => result.current.startEdit("m2"));
+    act(() => result.current.submit());
+    expect(input.edit).not.toHaveBeenCalled();
+    expect(result.current.isEditing).toBe(false);
+  });
+
+  it("shows the body as stored without a label source", () => {
+    const body = `do ${taskMentionToken(TASK)}`;
+    const { result } = setup({ byId: withBody(body) });
+    act(() => result.current.startEdit("m2"));
+    expect(result.current.value).toBe(body);
+  });
+});

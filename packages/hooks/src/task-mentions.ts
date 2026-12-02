@@ -9,6 +9,8 @@ import {
 } from "@repo/validation";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
 import { useChapterScope } from "./chapter-scope";
+import { taskDueLine } from "./task-card";
+import { useMemberDisplayNames } from "./use-members";
 import { taskKeys, useTasks } from "./use-tasks";
 
 /**
@@ -165,6 +167,31 @@ export function useRefreshTaskMentionsAfterSend(): (content: string) => void {
 /** A task the `+` list offers, with who has it. */
 export interface TaskMentionOption extends TaskMentionCandidate {
   assignee_id: string | null;
+  /** Who has it, from the roster, or `null` when nobody does or it isn't read. */
+  assignee_name: string | null;
+}
+
+/**
+ * What a `+` list row says after the title, on both apps (#6509): who has the
+ * task, then its due ("Due Friday", red once overdue) or "Done", the chip's
+ * facts in the chip's order. Who has it is what tells two copies of a group
+ * task apart, since they share a title.
+ */
+export function taskMentionOptionFacts(
+  option: Pick<TaskMentionOption, "assignee_name" | "done" | "due_date">,
+  now: Date,
+): { text: string; overdue: boolean }[] {
+  const facts: { text: string; overdue: boolean }[] = [];
+  if (option.assignee_name) {
+    facts.push({ text: option.assignee_name, overdue: false });
+  }
+  if (option.done) {
+    facts.push({ text: "Done", overdue: false });
+  } else {
+    const due = taskDueLine(option.due_date, "TODO", now);
+    if (due) facts.push(due);
+  }
+  return facts;
 }
 
 interface TaskRow {
@@ -188,6 +215,7 @@ export function useTaskMentionOptions(query: string | null): {
 } {
   const open = query !== null;
   const tasks = useTasks({ enabled: open });
+  const { nameFor } = useMemberDisplayNames();
   const options = useMemo(() => {
     if (!open) return [];
     const rows = (Array.isArray(tasks.data) ? tasks.data : []) as TaskRow[];
@@ -201,8 +229,9 @@ export function useTaskMentionOptions(query: string | null): {
         done: row.status === "COMPLETED" || Boolean(row.confirmed_at),
         due_date: row.due_date ?? null,
         assignee_id: row.assignee_id ?? null,
+        assignee_name: row.assignee_id ? nameFor(row.assignee_id) : null,
       }));
     return taskMentionSuggestions(candidates, query ?? "");
-  }, [open, query, tasks.data]);
+  }, [open, query, tasks.data, nameFor]);
   return { options, isLoading: open && tasks.isLoading };
 }

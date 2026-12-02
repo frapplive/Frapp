@@ -1,9 +1,10 @@
-import { useMemo } from "react";
+import { useCallback, useMemo } from "react";
 import { StyleSheet, Text } from "react-native";
 import { router } from "expo-router";
-import type { QueryClient } from "@tanstack/react-query";
+import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import {
   taskDueLine,
+  useActiveChapterId,
   taskMentionKeys,
   useTaskMention,
   type TaskMention,
@@ -11,6 +12,7 @@ import {
 import {
   remindedTimesLabel,
   TASK_MENTION_HIDDEN_LABEL,
+  taskPickLabel,
 } from "@repo/validation";
 import { SignetTokens } from "@repo/theme/signet";
 import { queryClient as appQueryClient } from "@/lib/query-client";
@@ -171,6 +173,30 @@ export function taskMentionOpens(
     },
   });
   return reads.some(([, read]) => taskMentionShown(read, new Date()).opens);
+}
+
+/**
+ * The label an edit shows in place of a task's token (#6509): the `+` pick's
+ * label of what this reader's chip says, read from the chip's cache, so the
+ * box says "+Book the venue" where the message showed that chip. A task this
+ * reader can't see reads "+a task", and one not read yet "+Task"; each still
+ * saves as its own token.
+ */
+export function useTaskMentionLabelFor(): (taskId: string) => string {
+  const queryClient = useQueryClient();
+  const chapterId = useActiveChapterId();
+  return useCallback(
+    (taskId: string) =>
+      taskPickLabel(
+        taskMentionShown(
+          queryClient.getQueryData<TaskMention | null>(
+            taskMentionKeys.one(chapterId, taskId),
+          ),
+          new Date(),
+        ).title,
+      ),
+    [queryClient, chapterId],
+  );
 }
 
 /** Opens a mentioned task's screen, as a task push does. */

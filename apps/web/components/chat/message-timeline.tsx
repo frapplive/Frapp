@@ -300,7 +300,12 @@ const STICK_TO_BOTTOM_SLACK_PX = 16;
  * "Left it there" is read from scroll events. Growth below the scroll
  * position changes `scrollHeight` without firing one, so the last scroll still
  * says where the member meant to be. Scrolling up, or a jump to an older
- * message, fires one that clears it. A fresh scroller (a list mounted after the
+ * message, fires one that clears it. Only a scroll up clears it (#6509): a
+ * new message's smooth follow scrolls down, and a row that grows while that
+ * animation runs (its task chips' read landing and wrapping a line at 375px)
+ * left it ending a line short of the new bottom. Read as "the member left",
+ * that kept the last line under the composer; read by direction, the list is
+ * still stuck and the growth is followed. A fresh scroller (a list mounted after the
  * skeleton, or after an empty channel) opens on its newest row, and so does a
  * channel switch (`pinned`), even when neither moves the list far enough to
  * fire one.
@@ -348,10 +353,18 @@ function useStickToBottom({
       detach.current = null;
       if (!(element instanceof HTMLElement)) return;
       stuck.current = opensAtBottom.current;
+      let lastTop = element.scrollTop;
       const onScroll = () => {
-        stuck.current =
-          element.scrollHeight - element.scrollTop - element.clientHeight <=
-          STICK_TO_BOTTOM_SLACK_PX;
+        const top = element.scrollTop;
+        if (
+          element.scrollHeight - top - element.clientHeight <=
+          STICK_TO_BOTTOM_SLACK_PX
+        ) {
+          stuck.current = true;
+        } else if (top < lastTop) {
+          stuck.current = false;
+        }
+        lastTop = top;
       };
       element.addEventListener("scroll", onScroll, { passive: true });
       detach.current = () => element.removeEventListener("scroll", onScroll);

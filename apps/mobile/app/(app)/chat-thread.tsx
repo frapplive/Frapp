@@ -122,6 +122,7 @@ import {
   useChannelAsk,
 } from "@/components/ask/ask-in-channel";
 import { ChatBackground } from "@/components/chat/chat-background";
+import { useTaskMentionLabelFor } from "@/components/chat/task-mention-chip";
 import { BlockListNotice } from "@/components/chat/block-list-notice";
 import { ImportantStrip } from "@/components/chat/important-strip";
 import { WelcomeCard } from "@/components/onboarding/welcome-card";
@@ -1397,6 +1398,7 @@ function ChannelThreadScreen() {
   // is on its way.
   // The sender's own task chips read again once a send counted its reminder.
   const refreshTaskMentions = useRefreshTaskMentionsAfterSend();
+  const taskLabelFor = useTaskMentionLabelFor();
   const staging = useComposerStaging({
     channelId,
     viewerId,
@@ -1406,6 +1408,7 @@ function ChannelThreadScreen() {
     draft,
     setDraft: handleChangeText,
     hasAttachments: photos.length > 0,
+    taskLabelFor,
     send,
     sendInFlight,
     edit,

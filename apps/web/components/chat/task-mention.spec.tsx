@@ -158,7 +158,8 @@ describe("TaskMentionList", () => {
         title: "Book the venue",
         done: false,
         due_date: null,
-        assignee_id: null,
+        assignee_id: "u1",
+        assignee_name: "Casey Lee",
       },
       {
         id: "t2",
@@ -166,6 +167,7 @@ describe("TaskMentionList", () => {
         done: true,
         due_date: null,
         assignee_id: null,
+        assignee_name: null,
       },
     ];
     const command = vi.fn();
@@ -175,6 +177,10 @@ describe("TaskMentionList", () => {
     expect(
       screen.getByRole("option", { name: /Order shirts/ }),
     ).toHaveTextContent("Done");
+    // Who has it, which tells two copies of a group task apart (#6509).
+    expect(
+      screen.getByRole("option", { name: /Book the venue/ }),
+    ).toHaveTextContent("Casey Lee");
     expect(press(ref, "ArrowDown")).toBe(true);
     expect(press(ref, "Enter")).toBe(true);
     expect(command).toHaveBeenCalledWith({ id: "t2", label: "Order shirts" });

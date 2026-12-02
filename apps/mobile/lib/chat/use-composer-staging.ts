@@ -57,6 +57,7 @@ import { resolveAuthorLabel } from "@repo/hooks";
 import {
   withMentionPick,
   mentionPicksIn,
+  taskTokensAsLabels,
   withTaskPicksApplied,
   type MentionPick,
   type TaskMentionPick,
@@ -85,6 +86,13 @@ interface EditState extends StagedTarget {
    * reloading with an empty cache doesn't hold.
    */
   original: string;
+  /**
+   * The task mentions the message held, shown as labels (#6509): each writes
+   * its own token back on save, ahead of any `+` pick made since, so an
+   * unchanged "+Clean kitchen" keeps the copy it named, not a draft's pick of
+   * another copy with that title.
+   */
+  taskPicks: readonly TaskMentionPick[];
   /** Why the last save of this edit didn't land, or `null`. */
   error: string | null;
 }
@@ -146,6 +154,12 @@ export interface ComposerStagingInput {
    * attachment-only send is a real one).
    */
   hasAttachments: boolean;
+  /**
+   * The label an edit shows for a task the message mentions (#6509): the
+   * `+` pick's label of what its chip says. Without it, an edit shows the
+   * body as stored, task tokens and all.
+   */
+  taskLabelFor?: (taskId: string) => string;
   /**
    * Resolves `true` once the message is queued, `false` when it was not.
    * Online it settles only after the server has answered, so nothing that
@@ -263,6 +277,7 @@ export function useComposerStaging({
   draft,
   setDraft,
   hasAttachments,
+  taskLabelFor,
   send,
   sendInFlight,
   edit,
@@ -325,6 +340,11 @@ export function useComposerStaging({
   }, []);
   const bodyFor = useCallback(
     (text: string) => withTaskPicksApplied(text, taskPicksRef.current),
+    [],
+  );
+  const editBodyFor = useCallback(
+    (text: string, seeded: readonly TaskMentionPick[]) =>
+      withTaskPicksApplied(text, [...seeded, ...taskPicksRef.current]),
     [],
   );
   const dropSentTaskPicks = useCallback(
@@ -428,19 +448,25 @@ export function useComposerStaging({
       const message = byId.get(messageId);
       if (!message) return;
       const channel = message.channel_id;
+      // Task tokens read as the labels a `+` pick writes, as an `@` name
+      // reads as the name (#6509): the member edits words, not addresses.
+      const shown = taskLabelFor
+        ? taskTokensAsLabels(message.content, taskLabelFor)
+        : { text: message.content, picks: [] };
       setReplies((current) => withoutKey(current, channel));
       setEdits((current) => ({
         ...current,
         [channel]: {
           channelId: channel,
           messageId: message.id,
-          value: message.content,
-          original: message.content,
+          value: shown.text,
+          original: shown.text,
+          taskPicks: shown.picks,
           error: null,
         },
       }));
     },
-    [byId],
+    [byId, taskLabelFor],
   );
 
   const onChangeText = useCallback(
@@ -474,7 +500,7 @@ export function useComposerStaging({
         cancelEdit();
         return;
       }
-      const content = bodyFor(typed);
+      const content = editBodyFor(typed, activeEdit.taskPicks);
       setEdits((current) =>
         updateEdit(current, channel, messageId, (open) => ({
           ...open,
@@ -571,8 +597,25 @@ export function useComposerStaging({
     sendInFlight,
     picksFor,
     bodyFor,
+    editBodyFor,
     dropSentTaskPicks,
   ]);
+
+  // An open edit's own labels count as picks too, so typing on after one
+  // never reopens the `+` list.
+  const seededTaskPicks = activeEdit?.taskPicks;
+  const shownTaskPickLabels = useMemo(
+    () =>
+      seededTaskPicks?.length
+        ? [
+            ...new Set([
+              ...seededTaskPicks.map((pick) => pick.label),
+              ...taskPickLabels,
+            ]),
+          ]
+        : taskPickLabels,
+    [seededTaskPicks, taskPickLabels],
+  );
 
   // An edit emptied of the text it had can't be saved, and the composer greys
   // Save out; this is what says why, rather than leaving a dead button. A
@@ -601,7 +644,7 @@ export function useComposerStaging({
     addMentionPick,
     picksFor,
     addTaskPick,
-    taskPickLabels,
+    taskPickLabels: shownTaskPickLabels,
     bodyFor,
   };
 }

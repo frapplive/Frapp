@@ -1,7 +1,7 @@
 /** @vitest-environment jsdom */
 import { renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { useTaskMention } from "./task-mentions";
+import { taskMentionOptionFacts, useTaskMention } from "./task-mentions";
 import { createHookWrapper, createTestQueryClient } from "./test-utils";
 
 const row = (task_id: string, state = "ok") => ({
@@ -49,5 +49,36 @@ describe("useTaskMention (#6485)", () => {
     const { result } = renderHook(() => useTaskMention("a"), { wrapper });
     await waitFor(() => expect(result.current.isError).toBe(true));
     expect(result.current.data).toBeUndefined();
+  });
+});
+
+describe("taskMentionOptionFacts (#6509)", () => {
+  const now = new Date("2026-12-02T12:00:00");
+
+  it("names who has it, then its due", () => {
+    expect(
+      taskMentionOptionFacts(
+        { assignee_name: "Casey", done: false, due_date: "2026-11-30" },
+        now,
+      ),
+    ).toEqual([
+      { text: "Casey", overdue: false },
+      expect.objectContaining({ overdue: true }),
+    ]);
+  });
+
+  it("says Done for a done task, and nothing for nobody and no due", () => {
+    expect(
+      taskMentionOptionFacts(
+        { assignee_name: null, done: true, due_date: "2026-11-30" },
+        now,
+      ),
+    ).toEqual([{ text: "Done", overdue: false }]);
+    expect(
+      taskMentionOptionFacts(
+        { assignee_name: null, done: false, due_date: null },
+        now,
+      ),
+    ).toEqual([]);
   });
 });
