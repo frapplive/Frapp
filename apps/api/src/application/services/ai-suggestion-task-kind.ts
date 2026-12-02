@@ -30,6 +30,7 @@ import type {
 } from './ai-suggestion-kinds';
 import { TaskService } from './task.service';
 import { OpenTaskService } from './open-task.service';
+import { MeetingService } from './meeting.service';
 import type { TaskAudienceTarget } from './task-audience.service';
 
 /** A drafted description longer than this is cut, not refused. */
@@ -74,6 +75,13 @@ export interface TaskSuggestionPayload {
    * 2026-11-22). Present only when set, so older payloads read the same.
    */
   audience_tier_id?: string;
+  /**
+   * For everyone the meeting invites (#6631): only on a suggestion from
+   * minutes, for an action item marked for everyone. Who that is is read
+   * when the suggestion is accepted, and each gets their own copy. Present
+   * only when set, and never with any other who.
+   */
+  meeting_invited?: true;
   /** YYYY-MM-DD, when a day was named. */
   due_date: string | null;
   /** The moment it is due, when a time of day was named. */
@@ -100,6 +108,9 @@ export interface TaskProposalContext {
   /** The suggestion source's type: `request` is Frapp Intelligence. */
   sourceType?: string;
 }
+
+/** The source type of posted minutes. */
+const MEETING_SOURCE_TYPE = 'meeting';
 
 /** The source type of an officer's own request to Frapp Intelligence. */
 const ASK_SOURCE_TYPE = 'request';
@@ -212,6 +223,7 @@ type TaskSuggestionWho = Pick<
   | 'audience_role_id'
   | 'audience_group_id'
   | 'audience_tier_id'
+  | 'meeting_invited'
 >;
 
 const WHO_KEYS = [
@@ -221,6 +233,7 @@ const WHO_KEYS = [
   'audience_role_id',
   'audience_group_id',
   'audience_tier_id',
+  'meeting_invited',
 ] as const;
 
 const NOBODY: TaskSuggestionWho = {
@@ -235,7 +248,8 @@ const NOBODY: TaskSuggestionWho = {
  * One answer to "who", read from whatever fields are set. A group wins over
  * people, and people over one person, as the wider ask: `audience` with a
  * role, else a group, else a tier, else (for `someone`) the listed people,
- * else the chapter; then several people, a copy each; then one person.
+ * else the chapter; then several people, a copy each; then one person; and
+ * only with none of those, everyone the meeting invites.
  */
 function who(input: Record<string, unknown>): TaskSuggestionWho {
   const audience = audienceOrNull(input.audience);
@@ -261,15 +275,28 @@ function who(input: Record<string, unknown>): TaskSuggestionWho {
     };
   }
   if (people.length > 1) return { ...NOBODY, assignee_ids: people };
-  return {
-    ...NOBODY,
-    assignee_id: people[0] ?? uuidOrNull(input.assignee_id),
-  };
+  const person = people[0] ?? uuidOrNull(input.assignee_id);
+  if (person) return { ...NOBODY, assignee_id: person };
+  return input.meeting_invited === true
+    ? { ...NOBODY, meeting_invited: true }
+    : NOBODY;
+}
+
+/** A who without the meeting's invitees, for a source that has no meeting. */
+function withoutInvited(task: TaskSuggestionWho): TaskSuggestionWho {
+  const rest = { ...task };
+  delete rest.meeting_invited;
+  return rest;
 }
 
 /** Whether a suggestion names anyone yet. */
 function namesSomeone(task: TaskSuggestionWho): boolean {
-  return !!(task.assignee_id || task.assignee_ids?.length || task.audience);
+  return !!(
+    task.assignee_id ||
+    task.assignee_ids?.length ||
+    task.audience ||
+    task.meeting_invited
+  );
 }
 
 /** The target a group suggestion's fields name. */
@@ -327,7 +354,10 @@ export function taskChangeView(payload: AiSuggestionPayload): ChangeView {
     title: task.title,
     description: task.description,
     assignee_ids: people,
-    audience: task.audience,
+    // "Everyone invited" reads as an audience of its own, so the card's
+    // guess never fills a member in beside it, and an officer who picks
+    // someone else is seen to have changed who.
+    audience: task.audience ?? (task.meeting_invited ? 'invited' : null),
     audience_role_id: task.audience_role_id,
     audience_group_id: task.audience_group_id,
     audience_tier_id: task.audience_tier_id ?? null,
@@ -430,6 +460,7 @@ export class TaskSuggestionKind implements AiSuggestionKindHandler {
   constructor(
     private readonly tasks: TaskService,
     private readonly openTasks: OpenTaskService,
+    private readonly meetings: MeetingService,
   ) {}
 
   describeBatch(count: number): string {
@@ -449,7 +480,11 @@ export class TaskSuggestionKind implements AiSuggestionKindHandler {
     const dueDate = dateOrNull(input.due_date);
     // Only the officer's own request to Ask may carry points.
     const fromAsk = context.sourceType === ASK_SOURCE_TYPE;
-    const asked = who(input);
+    // Only minutes have invitees to read when the suggestion is accepted.
+    const asked =
+      context.sourceType === MEETING_SOURCE_TYPE
+        ? who(input)
+        : withoutInvited(who(input));
     return toPayload({
       title,
       description: text(
@@ -505,9 +540,14 @@ export class TaskSuggestionKind implements AiSuggestionKindHandler {
     // picking a group clears the person. A build that sends only
     // `assignee_id` or only `audience` gets what it always did.
     if (WHO_KEYS.some(has)) {
+      delete next.meeting_invited;
       Object.assign(
         next,
-        who(Object.fromEntries(WHO_KEYS.map((key) => [key, edits[key]]))),
+        // An edit never sets the meeting's invitees: that is the minutes'
+        // own answer, and any pick the officer makes replaces it.
+        withoutInvited(
+          who(Object.fromEntries(WHO_KEYS.map((key) => [key, edits[key]]))),
+        ),
       );
     }
     if (has('due_date')) {
@@ -632,6 +672,12 @@ export class TaskSuggestionKind implements AiSuggestionKindHandler {
       });
       return { resultId: posting.id };
     }
+    // Everyone the meeting invites, read now (#6631), as posting reads it
+    // when the minutes post: those of them who can be given a task.
+    const invited = task.meeting_invited
+      ? await this.invitedPeople(input.chapterId, meetingId)
+      : null;
+    const people = invited ?? task.assignee_ids;
     const created = await this.tasks.create({
       chapter_id: input.chapterId,
       title: task.title,
@@ -650,8 +696,8 @@ export class TaskSuggestionKind implements AiSuggestionKindHandler {
               : {}),
           }
         : {
-            assignee_id: task.assignee_ids?.length ? null : task.assignee_id,
-            assignee_ids: task.assignee_ids?.length ? task.assignee_ids : null,
+            assignee_id: people?.length ? null : task.assignee_id,
+            assignee_ids: people?.length ? people : null,
             audience: null,
             audience_role_id: null,
             audience_group_id: null,
@@ -669,5 +715,30 @@ export class TaskSuggestionKind implements AiSuggestionKindHandler {
       ...(meetingId ? { meeting_id: meetingId } : {}),
     });
     return { resultId: created.id };
+  }
+
+  /**
+   * The members the suggestion's meeting invites who can be given a task.
+   * With none (the event is gone, or it invites nobody who can), the accept
+   * is refused in the card's own words, so the officer picks someone.
+   */
+  private async invitedPeople(
+    chapterId: string,
+    meetingId: string | null,
+  ): Promise<string[]> {
+    const invited = meetingId
+      ? await this.tasks.activeAmong(
+          chapterId,
+          await this.meetings.invitedMemberIdsOf(chapterId, meetingId),
+        )
+      : [];
+    if (invited.length === 0) {
+      throw new BadRequestException({
+        code: 'ai.suggestion.incomplete',
+        message:
+          'This meeting invites nobody who can be given a task. Pick who this task is for.',
+      });
+    }
+    return invited;
   }
 }

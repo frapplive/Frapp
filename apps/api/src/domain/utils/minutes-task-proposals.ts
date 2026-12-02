@@ -1,10 +1,12 @@
-import { createHash } from 'node:crypto';
 import {
-  minutesActionItemMatchKey,
   readMeetingContent,
   taskTitleFrom,
   type MeetingActionItem,
 } from '@repo/validation';
+import { actionItemKey } from './minutes-action-item-key';
+import { actionItemWho } from './minutes-action-item-who';
+
+export { actionItemKey };
 
 /**
  * Suggested tasks from posted minutes (#4313, `spec/behavior/meetings.md`
@@ -18,7 +20,7 @@ import {
  * consent question, a way to fail and a second place for a line in the notes
  * to be followed as an instruction. So a proposal is the action item, as
  * posted: its words as the title, its details as the description, the same
- * owner, the same day, and never points.
+ * people, the same day, and never points.
  */
 
 export interface MinutesTaskProposal {
@@ -32,23 +34,17 @@ export interface MinutesTaskProposal {
     title: string;
     description: string | null;
     assignee_id: string | null;
+    /** Several named members (#6631): a copy each when it is accepted. */
+    assignee_ids?: string[];
+    /**
+     * Everyone the meeting invites (#6631). Who that is is read when the
+     * suggestion is accepted, as posting reads it when the minutes post.
+     */
+    meeting_invited?: true;
     due_date: string | null;
   };
   /** The action item as the minutes write it: where the task came from. */
   quote: string;
-}
-
-/**
- * The same item after a fix to its capitals, spacing or punctuation is still
- * the same item, so an officer who tidies posted minutes is not asked about
- * a task twice. The words are matched as both apps match an item to its
- * suggestion (`minutesActionItemMatchKey`, #6051), so the two never drift.
- */
-export function actionItemKey(text: string): string {
-  return createHash('sha256')
-    .update(minutesActionItemMatchKey(text))
-    .digest('hex')
-    .slice(0, 32);
 }
 
 /**
@@ -84,6 +80,27 @@ export function actionItemTaskWords(
 }
 
 /**
+ * Who the item is for, as a suggested task says it: the one member, the
+ * several, or everyone the meeting invites (`actionItemWho`). With nobody
+ * the officer picks.
+ */
+function proposalWho(
+  item: MeetingActionItem,
+): Pick<
+  MinutesTaskProposal['payload'],
+  'assignee_id' | 'assignee_ids' | 'meeting_invited'
+> {
+  const who = actionItemWho(item);
+  if (who?.kind === 'invited') {
+    return { assignee_id: null, meeting_invited: true };
+  }
+  if (who && who.userIds.length > 1) {
+    return { assignee_id: null, assignee_ids: who.userIds };
+  }
+  return { assignee_id: who?.userIds[0] ?? null };
+}
+
+/**
  * One proposal per action item of these minutes, in their order. Two items
  * with the same words are one proposal (the first).
  */
@@ -104,7 +121,7 @@ export function taskProposalsFromMinutes(
       dedupeKey,
       payload: {
         ...actionItemTaskWords(item),
-        assignee_id: item.owner_user_id,
+        ...proposalWho(item),
         due_date: item.due_date,
       },
       quote: text,

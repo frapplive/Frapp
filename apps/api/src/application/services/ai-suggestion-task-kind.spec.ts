@@ -3,13 +3,14 @@ import {
   TASK_SUGGESTION_DESCRIPTION_MAX_LENGTH,
   TaskSuggestionKind,
   readTaskPayload,
+  taskChangeView,
   taskWithGuess,
 } from './ai-suggestion-task-kind';
 
 const MEMBER = '44444444-4444-4444-8444-444444444444';
 
 describe('TaskSuggestionKind (#4309)', () => {
-  const kind = new TaskSuggestionKind({} as never, {} as never);
+  const kind = new TaskSuggestionKind({} as never, {} as never, {} as never);
 
   it('normalizes a proposal: trims, caps, and keeps an owner only when it is a member id', () => {
     const payload = kind.normalizeProposal({
@@ -66,7 +67,11 @@ describe('TaskSuggestionKind (#4309)', () => {
 
   it('accepts one for everyone as the group task (#4295)', async () => {
     const create = jest.fn().mockResolvedValue({ id: 'copy-1' });
-    const groupKind = new TaskSuggestionKind({ create } as never, {} as never);
+    const groupKind = new TaskSuggestionKind(
+      { create } as never,
+      {} as never,
+      {} as never,
+    );
     const payload = groupKind.normalizeProposal({
       title: 'Fill out the form',
       audience: 'everyone',
@@ -236,6 +241,7 @@ describe('TaskSuggestionKind (#4309)', () => {
       const accepting = new TaskSuggestionKind(
         { create } as never,
         { create: post } as never,
+        {} as never,
       );
       const payload = accepting.normalizeProposal({
         title: 'Table at the fair',
@@ -328,6 +334,120 @@ describe('TaskSuggestionKind (#4309)', () => {
       expect(other.create).toHaveBeenCalledWith(
         expect.not.objectContaining({ meeting_id: expect.anything() }),
       );
+    });
+  });
+
+  describe('everyone the meeting invites (#6631)', () => {
+    const OTHER = '55555555-5555-4555-8555-555555555555';
+    const MEETING = { type: 'meeting', id: 'meeting-1' };
+    const fromMinutes = (raw: Record<string, unknown>) =>
+      kind.normalizeProposal(
+        { title: 'Bring a canned good', ...raw },
+        { sourceType: 'meeting' },
+      )!;
+
+    it('is kept only on a suggestion from minutes, and only with no other who', () => {
+      expect(fromMinutes({ meeting_invited: true })).toMatchObject({
+        meeting_invited: true,
+        assignee_id: null,
+        assignee_ids: null,
+        audience: null,
+      });
+      expect(fromMinutes({})).not.toHaveProperty('meeting_invited');
+      expect(
+        fromMinutes({ meeting_invited: true, assignee_id: MEMBER }),
+      ).not.toHaveProperty('meeting_invited');
+      // A model's own proposal can't ask for a meeting it doesn't have.
+      for (const sourceType of ['request', 'channel', undefined]) {
+        expect(
+          kind.normalizeProposal(
+            { title: 'Bring a canned good', meeting_invited: true },
+            { sourceType },
+          ),
+        ).not.toHaveProperty('meeting_invited');
+      }
+    });
+
+    it('names someone, so it can be accepted as shown', () => {
+      expect(() =>
+        kind.assertAcceptable(fromMinutes({ meeting_invited: true })),
+      ).not.toThrow();
+    });
+
+    it('is replaced by any pick the officer makes, and never set by an edit', () => {
+      const invited = fromMinutes({ meeting_invited: true });
+      const picked = kind.applyEdits(invited, { assignee_id: MEMBER });
+      expect(picked).toMatchObject({ assignee_id: MEMBER });
+      expect(picked).not.toHaveProperty('meeting_invited');
+      // Cleared to nobody, as a card from before the field sends it.
+      const cleared = kind.applyEdits(invited, { assignee_id: null });
+      expect(cleared).not.toHaveProperty('meeting_invited');
+      expect(() => kind.assertAcceptable(cleared)).toThrow(/Pick who/);
+      // An edit to anything else leaves who alone.
+      expect(kind.applyEdits(invited, { title: 'Bring two' })).toMatchObject({
+        meeting_invited: true,
+      });
+      const named = fromMinutes({ assignee_id: MEMBER });
+      expect(
+        kind.applyEdits(named, { meeting_invited: true, assignee_id: null }),
+      ).not.toHaveProperty('meeting_invited');
+    });
+
+    const accepting = (invitedIds: string[], activeIds: string[]) => {
+      const create = jest.fn().mockResolvedValue({ id: 'task-1' });
+      const activeAmong = jest.fn(async (_chapter: string, ids: string[]) =>
+        ids.filter((id) => activeIds.includes(id)),
+      );
+      const invitedMemberIdsOf = jest.fn().mockResolvedValue(invitedIds);
+      const handler = new TaskSuggestionKind(
+        { create, activeAmong } as never,
+        {} as never,
+        { invitedMemberIdsOf } as never,
+      );
+      return { handler, create, invitedMemberIdsOf };
+    };
+
+    it('gives each invited member who can be given a task a copy, read at the accept', async () => {
+      const { handler, create, invitedMemberIdsOf } = accepting(
+        [MEMBER, OTHER, 'alum-1'],
+        [MEMBER, OTHER],
+      );
+      await handler.commit({
+        chapterId: 'ch-1',
+        userId: 'admin-1',
+        payload: fromMinutes({ meeting_invited: true }),
+        source: MEETING,
+      });
+      expect(invitedMemberIdsOf).toHaveBeenCalledWith('ch-1', 'meeting-1');
+      expect(create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          assignee_id: null,
+          assignee_ids: [MEMBER, OTHER],
+          audience: null,
+          meeting_id: 'meeting-1',
+        }),
+      );
+    });
+
+    it('asks for a pick when the meeting invites nobody who can be given a task', async () => {
+      const { handler, create } = accepting(['alum-1'], []);
+      await expect(
+        handler.commit({
+          chapterId: 'ch-1',
+          userId: 'admin-1',
+          payload: fromMinutes({ meeting_invited: true }),
+          source: MEETING,
+        }),
+      ).rejects.toMatchObject({
+        response: { code: 'ai.suggestion.incomplete' },
+      });
+      expect(create).not.toHaveBeenCalled();
+    });
+
+    it('reads as an audience of its own in the change log, so no member is guessed beside it', () => {
+      const view = taskChangeView(fromMinutes({ meeting_invited: true }));
+      expect(view.audience).toBe('invited');
+      expect(taskWithGuess(view, { assignee_id: MEMBER }).guessed).toEqual([]);
     });
   });
 
@@ -434,7 +554,11 @@ describe('TaskSuggestionKind (#4309)', () => {
 
     it('makes the task with its tier, points, proof and From', async () => {
       const create = jest.fn().mockResolvedValue({ id: 'task-1' });
-      const making = new TaskSuggestionKind({ create } as never, {} as never);
+      const making = new TaskSuggestionKind(
+        { create } as never,
+        {} as never,
+        {} as never,
+      );
       const payload = making.normalizeProposal(
         {
           title: 'Table at the fair',
@@ -465,6 +589,7 @@ describe('TaskSuggestionKind (#4309)', () => {
       const posting = new TaskSuggestionKind(
         {} as never,
         { create: post } as never,
+        {} as never,
       );
       const payload = posting.normalizeProposal(
         {
@@ -494,6 +619,7 @@ describe('TaskSuggestionKind (#4309)', () => {
       const linking = new TaskSuggestionKind(
         { findById, create } as never,
         { create: post } as never,
+        {} as never,
       );
       const before = linking.normalizeProposal({ title: 'Book the hall' })!;
       const payload = linking.applyEdits(before, {

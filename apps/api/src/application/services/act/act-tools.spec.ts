@@ -721,7 +721,11 @@ describe('CreateTaskActTool', () => {
       id: 'task-1',
       ...input,
     }));
-    const kind = new TaskSuggestionKind({ create } as never, {} as never);
+    const kind = new TaskSuggestionKind(
+      { create } as never,
+      {} as never,
+      {} as never,
+    );
     const payload = kind.normalizeProposal(
       (drafted as { payload: Record<string, unknown> }).payload,
     );

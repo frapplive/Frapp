@@ -494,6 +494,14 @@ export class TaskSuggestionDto {
   audience_tier_id?: string;
 
   @ApiPropertyOptional({
+    type: Boolean,
+    enum: [true],
+    description:
+      'Present, and `true`, only on a suggestion from minutes whose action item is for everyone the meeting invites (#6631). No other who-field is set with it. Accepting it as shown gives each invited member who can be given a task their own copy, read at that moment; an edit that names anyone replaces it.',
+  })
+  meeting_invited?: true;
+
+  @ApiPropertyOptional({
     description:
       'Points on completion (2026-11-22). Only a Frapp Intelligence card proposes them, or an officer edit sets them.',
   })

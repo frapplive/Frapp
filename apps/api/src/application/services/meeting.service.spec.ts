@@ -1715,6 +1715,16 @@ describe('MeetingService', () => {
       ).resolves.toEqual([SECRETARY, VP, PRESIDENT]);
     });
 
+    it('reads the same for minutes named by id, and nobody for minutes that are gone (#6631)', async () => {
+      rows.set('mtg-1', meeting());
+      await expect(
+        service.invitedMemberIdsOf(CHAPTER, 'mtg-1'),
+      ).resolves.toEqual([SECRETARY, VP, PRESIDENT, JAKE]);
+      await expect(
+        service.invitedMemberIdsOf(CHAPTER, 'mtg-gone'),
+      ).resolves.toEqual([]);
+    });
+
     it('reads nobody for minutes with no meeting', async () => {
       await expect(
         service.invitedMemberIds(CHAPTER, meeting({ event_id: null })),

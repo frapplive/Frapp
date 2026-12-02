@@ -43,6 +43,32 @@ describe('taskProposalsFromMinutes (#4313)', () => {
     ]);
   });
 
+  it('keeps who an item is for: several members, or everyone invited (#6631)', () => {
+    const SAM = '22222222-2222-4222-8222-222222222222';
+    const who = (item: Record<string, unknown>) => {
+      const [{ payload }] = taskProposalsFromMinutes(
+        minutes([{ text: 'Book the bus', due_date: null, ...item }]),
+      );
+      return {
+        assignee_id: payload.assignee_id,
+        ...(payload.assignee_ids ? { assignee_ids: payload.assignee_ids } : {}),
+        ...(payload.meeting_invited ? { meeting_invited: true } : {}),
+      };
+    };
+    expect(who({ owner_user_id: null, assignee_ids: [JAKE, SAM] })).toEqual({
+      assignee_id: null,
+      assignee_ids: [JAKE, SAM],
+    });
+    expect(who({ owner_user_id: null, audience: 'invited' })).toEqual({
+      assignee_id: null,
+      meeting_invited: true,
+    });
+    // One member is the suggestion's one assignee, and an item for nobody
+    // leaves the pick to the officer.
+    expect(who({ owner_user_id: JAKE })).toEqual({ assignee_id: JAKE });
+    expect(who({ owner_user_id: null })).toEqual({ assignee_id: null });
+  });
+
   it('never carries points, even when the item is an award of them', () => {
     const [proposal] = taskProposalsFromMinutes(
       minutes([

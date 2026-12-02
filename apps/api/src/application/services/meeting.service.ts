@@ -1577,6 +1577,20 @@ export class MeetingService {
   }
 
   /**
+   * `invitedMemberIds` for minutes named by id: what "everyone" on a
+   * suggested task from them means when an officer accepts it (#6631). The
+   * caller has already been let at the suggestion, which is under the
+   * minutes' own read rule. Empty for minutes that are gone.
+   */
+  async invitedMemberIdsOf(
+    chapterId: string,
+    meetingId: string,
+  ): Promise<string[]> {
+    const meeting = await this.meetingRepo.findById(chapterId, meetingId);
+    return meeting ? this.invitedMemberIds(chapterId, meeting) : [];
+  }
+
+  /**
    * Tells the members who were at a meeting that a recording of it was
    * uploaded (`meetings.md` § Recording notice), leaving out the uploader.
    * "Who was there" is the event's check-ins; a meeting nobody checked in to

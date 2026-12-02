@@ -2,7 +2,7 @@ import {
   minutesActionItemMatchKey,
   type MeetingActionItem,
 } from '@repo/validation';
-import { actionItemKey } from './minutes-task-proposals';
+import { actionItemKey } from './minutes-action-item-key';
 
 /**
  * Who an action item is for (#6449, `spec/behavior/meetings.md` § Tasks made
