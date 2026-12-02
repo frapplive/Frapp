@@ -9,7 +9,9 @@ import {
 } from "@repo/validation";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
 import { useChapterScope } from "./chapter-scope";
-import { taskKeys, useTasks } from "./use-tasks";
+import { taskDueLine } from "./task-card";
+import { useMemberDisplayNames } from "./use-members";
+import { taskKeys, useTasks, type TaskStatus } from "./use-tasks";
 
 /**
  * Task mentions in chat (#6485, `spec/behavior/chat/README.md` § Mentioning a
@@ -165,6 +167,46 @@ export function useRefreshTaskMentionsAfterSend(): (content: string) => void {
 /** A task the `+` list offers, with who has it. */
 export interface TaskMentionOption extends TaskMentionCandidate {
   assignee_id: string | null;
+  /** Who has it, from the roster, or `null` when nobody does or it isn't read. */
+  assignee_name: string | null;
+  /** The due time, when the task has one; read before `due_date`. */
+  due_at: string | null;
+  status: TaskStatus | null;
+}
+
+/**
+ * The quiet facts a task mention says after its title, on the chip and the
+ * `+` list's row, on both apps (#6509): who has it, then "Done" or its due
+ * ("Due Friday", red once overdue, `taskDueLine` as the board reads it). One
+ * helper, so a row and the chip it becomes never disagree on a due or the red.
+ * Who has it is what tells two copies of a group task apart, since they share
+ * a title. The chip's "Reminded N times" is the chip's own.
+ */
+export function taskMentionFacts(
+  task: {
+    assignee_name?: string | null;
+    done?: boolean | null;
+    due_at?: string | null;
+    due_date?: string | null;
+    status?: string | null;
+  },
+  now: Date,
+): { text: string; overdue: boolean }[] {
+  const facts: { text: string; overdue: boolean }[] = [];
+  if (task.assignee_name) {
+    facts.push({ text: task.assignee_name, overdue: false });
+  }
+  if (task.done) {
+    facts.push({ text: "Done", overdue: false });
+  } else {
+    const due = taskDueLine(
+      task.due_at ?? task.due_date,
+      (task.status as TaskStatus | null | undefined) ?? "TODO",
+      now,
+    );
+    if (due) facts.push(due);
+  }
+  return facts;
 }
 
 interface TaskRow {
@@ -173,6 +215,7 @@ interface TaskRow {
   status?: string;
   confirmed_at?: string | null;
   due_date?: string | null;
+  due_at?: string | null;
   assignee_id?: string | null;
 }
 
@@ -188,6 +231,7 @@ export function useTaskMentionOptions(query: string | null): {
 } {
   const open = query !== null;
   const tasks = useTasks({ enabled: open });
+  const { nameFor } = useMemberDisplayNames();
   const options = useMemo(() => {
     if (!open) return [];
     const rows = (Array.isArray(tasks.data) ? tasks.data : []) as TaskRow[];
@@ -200,9 +244,12 @@ export function useTaskMentionOptions(query: string | null): {
         title: row.title,
         done: row.status === "COMPLETED" || Boolean(row.confirmed_at),
         due_date: row.due_date ?? null,
+        due_at: row.due_at ?? null,
+        status: (row.status as TaskStatus | undefined) ?? null,
         assignee_id: row.assignee_id ?? null,
+        assignee_name: row.assignee_id ? nameFor(row.assignee_id) : null,
       }));
     return taskMentionSuggestions(candidates, query ?? "");
-  }, [open, query, tasks.data]);
+  }, [open, query, tasks.data, nameFor]);
   return { options, isLoading: open && tasks.isLoading };
 }

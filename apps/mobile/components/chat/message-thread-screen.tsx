@@ -82,6 +82,7 @@ import type { SendOptions } from "@/lib/chat/use-chat-channel";
 import { useJumpToImportant } from "@/lib/chat/use-jump-to-important";
 import { useJumpToMessage } from "@/lib/chat/use-jump-to-message";
 import { ChatComposer } from "@/components/chat/chat-composer";
+import { useTaskMentionLabelFor } from "@/components/chat/task-mention-chip";
 import { GifPickerSheet } from "@/components/chat/gif-picker-sheet";
 import {
   MessageActionsSheet,
@@ -463,6 +464,7 @@ export function MessageThreadScreen({
   const refreshTaskMentions = useRefreshTaskMentionsAfterSend();
   // Edit opens in this composer, as it does in the channel's: the same strip,
   // the same unchanged-save and empty-save rules (`useComposerStaging`).
+  const taskLabelFor = useTaskMentionLabelFor();
   const staging = useComposerStaging({
     channelId,
     viewerId,
@@ -472,6 +474,7 @@ export function MessageThreadScreen({
     draft,
     setDraft,
     hasAttachments: false,
+    taskLabelFor,
     send: sendReply,
     sendInFlight: () => false,
     edit,

@@ -1392,6 +1392,33 @@ describe("MessageTimeline stays on its newest row while rows grow (#3863)", () =
     expect(virtuosoProps.scrollToIndex).toHaveBeenCalledTimes(1);
   });
 
+  // #6509: at 375px a new message's task chips landed while followOutput's
+  // smooth scroll was still running. The row grew a line, the animation ended
+  // short of the new bottom, and that last scroll read as the member leaving,
+  // so the last line stayed under the composer.
+  it("follows growth that lands while a new message's follow is animating (#6509)", () => {
+    const { rerender } = render(view(rows));
+    const element = scroller(1000, 400);
+    act(() => virtuosoProps.current.scrollerRef?.(element));
+    settle(element, 400);
+
+    rerender(
+      view([
+        ...rows,
+        message({ id: "hello-3", client_message_id: "cm-h3", content: "Hi" }),
+      ]),
+    );
+    Object.defineProperty(element, "scrollHeight", { value: 1060 });
+    // The smooth follow is on its way down when the chips land.
+    settle(element, 430);
+    grow(element, 20);
+    expect(virtuosoProps.scrollToIndex).toHaveBeenCalledTimes(1);
+    // The animation ending short of the bottom still reads as stuck.
+    settle(element, 460);
+    grow(element, 20);
+    expect(virtuosoProps.scrollToIndex).toHaveBeenCalledTimes(2);
+  });
+
   it("opens a freshly mounted list on its newest row, whatever the last one was", () => {
     renderTimeline(rows);
     const first = scroller(1000, 400);
@@ -1438,6 +1465,22 @@ describe("MessageTimeline stays on its newest row while rows grow (#3863)", () =
 
     // The jump scrolls up to its target, then the shell lets go of the hold.
     settle(element, 120);
+    jumping.rerender(view(rows));
+    grow(element, 256);
+
+    expect(virtuosoProps.scrollToIndex).not.toHaveBeenCalled();
+  });
+
+  it("leaves a jump that landed lower down where it is (#6509)", () => {
+    const jumping = renderTimeline(rows, { holdFollow: true });
+    const element = scroller(1000, 400);
+    act(() => virtuosoProps.current.scrollerRef?.(element));
+    settle(element, 100);
+    // Pinned again (a channel switch), then the jump scrolls down to a
+    // message short of the bottom.
+    settle(element, 400);
+    settle(element, 300);
+    settle(element, 350);
     jumping.rerender(view(rows));
     grow(element, 256);
 

@@ -110,21 +110,26 @@ export function findTaskMentionSpans(text: string): TaskMentionSpan[] {
   return spans;
 }
 
+/** A run blanked to spaces of its own length, its line breaks kept. */
+const blank = (run: string): string => run.replace(/[^\n]/g, " ");
+
 /**
  * A raw body with what the renderers never chip blanked out: fenced code
  * (backticks or tildes, closed or running to the end), indented code lines,
  * inline code spans, and Markdown links whole (label and address). Each run
- * becomes one space, so the prose around it keeps its boundaries.
+ * becomes spaces of its own length, so the prose around it keeps its
+ * boundaries and every offset still points into `content`
+ * ({@link taskTokensAsLabels} reads them).
  */
 export function mentionableProse(content: string): string {
   return content
     .replace(
       /^ {0,3}(`{3,}|~{3,})[^\n]*\n[\s\S]*?(?:^ {0,3}\1[ \t]*$|(?![\s\S]))/gm,
-      " ",
+      blank,
     )
-    .replace(/^(?: {4}|\t)[^\n]*$/gm, " ")
-    .replace(/(`+)[^`]*?\1/g, " ")
-    .replace(/!?\[[^\]\n]*\]\([^)\n]*\)/g, " ");
+    .replace(/^(?: {4}|\t)[^\n]*$/gm, blank)
+    .replace(/(`+)[^`]*?\1/g, blank)
+    .replace(/!?\[[^\]\n]*\]\([^)\n]*\)/g, blank);
 }
 
 /**
@@ -325,6 +330,52 @@ export function withTaskPicksApplied(
       out.slice(index + pick.label.length);
   }
   return out;
+}
+
+/**
+ * A sent body as the phone's plain-text composer shows it for an edit (#6509):
+ * each task token a chip draws becomes the label a `+` pick would have written
+ * (`labelFor`, normally `taskPickLabel` of the title the chip shows), with the
+ * pick that writes the token back on save. So the member edits "+Book the
+ * venue", as they edit an `@` name, and an unchanged mention saves as the
+ * same token.
+ *
+ * A token stays as written where its label couldn't come back as that token
+ * ({@link withTaskPicksApplied} would put it elsewhere or nowhere): in code or
+ * a Markdown link, which no chip draws, wrapped in `<…>` or emphasis, with
+ * the same label already standing earlier in the text, or after an earlier
+ * mention whose label is the same (two copies of a group task).
+ */
+export function taskTokensAsLabels(
+  content: string,
+  labelFor: (taskId: string) => string,
+): { text: string; picks: TaskMentionPick[] } {
+  const spans = findTaskMentionSpans(mentionableProse(content));
+  let kept: { span: TaskMentionSpan; label: string }[] = [];
+  let result = { text: content, picks: [] as TaskMentionPick[] };
+  for (const span of spans) {
+    const label = labelFor(span.taskId);
+    // Two copies of a group task share a title: a plain-text box can't say
+    // which "+Clean kitchen" the member deleted, so a save would hand the
+    // first copy's token to the one left. The later copy stays as written.
+    if (kept.some((done) => done.label === label)) continue;
+    const trial = [...kept, { span, label }];
+    let text = "";
+    let cursor = 0;
+    for (const { span: at, label } of trial) {
+      text += content.slice(cursor, at.start) + label;
+      cursor = at.end;
+    }
+    text += content.slice(cursor);
+    const picks = trial.map(({ span: at, label }) => ({
+      task_id: at.taskId,
+      label,
+    }));
+    if (withTaskPicksApplied(text, picks) !== content) continue;
+    kept = trial;
+    result = { text, picks };
+  }
+  return result;
 }
 
 /**
