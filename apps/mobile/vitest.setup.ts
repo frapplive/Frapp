@@ -73,6 +73,16 @@ vi.mock("expo-image-picker", () => ({
     .fn()
     .mockResolvedValue({ granted: false, canAskAgain: true }),
   launchImageLibraryAsync: vi.fn().mockResolvedValue({ canceled: true }),
+  // The camera (#6464), denied and cancelled the same way.
+  getCameraPermissionsAsync: vi
+    .fn()
+    .mockResolvedValue({ granted: false, canAskAgain: true }),
+  requestCameraPermissionsAsync: vi
+    .fn()
+    .mockResolvedValue({ granted: false, canAskAgain: true }),
+  launchCameraAsync: vi.fn().mockResolvedValue({ canceled: true }),
+  // Android's stranded pick: none unless a spec sets one.
+  getPendingResultAsync: vi.fn().mockResolvedValue(null),
 }));
 
 // s21's Files pick (#3401). `expo` itself pulls in Metro's runtime, which
@@ -732,9 +742,10 @@ vi.mock("react-native-svg", () => ({
   Stop: "Stop",
 }));
 
-// The Holiday season's flair (#6149) reads the chapter's season switch; off in
-// every spec unless one turns it on (`holiday-flair.spec.tsx` does).
+// The Holiday season's flair (#6149) and Hanukkah's menorah (#6521) read the
+// chapter's season switch; off in every spec unless one turns it on.
 vi.mock("@/components/chat/holiday-flair", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/components/chat/holiday-flair")>()),
   useHolidayFlairOn: vi.fn(() => false),
+  useHanukkahCandlesOn: vi.fn((): number | null => null),
 }));

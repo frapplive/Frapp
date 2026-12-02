@@ -25,7 +25,7 @@ export const MEETING_NOTES_MAX_LENGTH = 160_000;
 export const MEETING_DRAFT_SOURCES_MAX_LENGTH = 200_000;
 
 /** The prompt this build ships, stamped on the usage ledger. */
-export const MEETING_DRAFT_PROMPT_VERSION = "minutes-draft@v12";
+export const MEETING_DRAFT_PROMPT_VERSION = "minutes-draft@v13";
 
 const DueDate = z
   .string()
@@ -148,8 +148,13 @@ export const MeetingDraftOutputSchema = z.object({
             source: z.string(),
             quote: z.string(),
             text: z.string(),
-            /** An action item version's context, as on `action_items`. */
-            details: z.string().optional(),
+            // No `details` here (2026-12-01): with it the schema compiled
+            // past the provider's structured-output grammar limit ("The
+            // compiled grammar is too large"), and every draft failed. A
+            // contested action item settled from its versions has no
+            // details; the officer adds them. The schema sits near that
+            // limit: check any new field against the provider before it
+            // ships.
             vote: z
               .object({
                 for: z.number(),

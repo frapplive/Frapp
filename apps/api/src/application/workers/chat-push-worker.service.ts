@@ -37,6 +37,11 @@ import {
 } from '#domain/repositories/chat-thread.repository.interface';
 import type { IChatChannelRepository } from '#domain/repositories/chat.repository.interface';
 import { decidePush } from '../services/push-rules';
+import { TaskMentionService } from '../services/task-mention.service';
+import {
+  CHAPTER_REPOSITORY,
+  type IChapterRepository,
+} from '#domain/repositories/chapter.repository.interface';
 import {
   chatPushPreview,
   type ChatPushForwardedCopy,
@@ -44,6 +49,7 @@ import {
 import {
   isAnnouncementChannel,
   isDirectChannel,
+  hasTaskMention,
   SYSTEM_SENDER_ID,
 } from '@repo/validation';
 import {
@@ -413,6 +419,11 @@ export class ChatPushWorkerService
     /** Who follows or muted a thread, for a thread reply's audience (#3785). */
     @Inject(CHAT_THREAD_REPOSITORY)
     private readonly threads: IChatThreadRepository,
+    /** Task reminders a message carries (#6485), sent before its chat push. */
+    private readonly taskMentions: TaskMentionService,
+    /** The chapter's module toggles, for a message that mentions a task. */
+    @Inject(CHAPTER_REPOSITORY)
+    private readonly chapters: IChapterRepository,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -709,6 +720,12 @@ export class ChatPushWorkerService
     const channel = await this.resolveChannel(row.channel_id);
     if (!channel) return outcome;
 
+    // A task the message mentions reminds its assignee first (#6485). Whoever
+    // it reminds gets that push in place of this message's chat push
+    // (Winston, 2026-12-01: one push, not two), so it runs here, before the
+    // audience is pushed, rather than in the send, where it would race this.
+    const reminded = await this.remindAbout(row, channel.chapter_id);
+
     const members = await this.memberRepo.findByChapter(channel.chapter_id);
     const candidateIds = members
       .map((m) => m.user_id)
@@ -816,6 +833,8 @@ export class ChatPushWorkerService
     let sender: Promise<PushSender | null> | null = null;
 
     for (const recipientId of recipientIds) {
+      // Reminded about a task this message mentions: that push was theirs.
+      if (reminded.has(recipientId)) continue;
       const prefs = prefsByUser.get(recipientId) ?? [];
       const mentioned = mentions.includes(recipientId);
       const decision = decidePush({
@@ -875,6 +894,56 @@ export class ChatPushWorkerService
       }
     }
     return outcome;
+  }
+
+  /**
+   * Run the task reminders a member's own text message carries (#6485,
+   * `TaskMentionService.remindFrom`) and answer who was reminded. Nobody for
+   * a card, a server post, a body with no task token, or a chapter whose
+   * module toggles can't be read (the reminder is skipped, never the chat
+   * push). `remindFrom` never throws.
+   */
+  private async remindAbout(
+    row: ChatMessageRow,
+    chapterId: string,
+  ): Promise<Set<string>> {
+    const content = row.content ?? '';
+    if (
+      row.kind !== 'text' ||
+      !row.sender_id ||
+      row.sender_id === SYSTEM_SENDER_ID ||
+      !hasTaskMention(content)
+    ) {
+      return new Set();
+    }
+    let enabledModules: Record<string, boolean> | null;
+    try {
+      const chapter = await this.chapters.findById(chapterId);
+      if (!chapter) return new Set();
+      enabledModules = chapter.enabled_modules ?? null;
+    } catch (err) {
+      reportCaughtFailure(this.logger, {
+        level: 'warning',
+        site: 'chat-push-task-reminder-chapter',
+        message: `chat-push: could not read chapter ${chapterId}'s modules; no task reminders for message ${row.id}`,
+        error: err,
+      });
+      return new Set();
+    }
+    const outcomes = await this.taskMentions.remindFrom({
+      id: row.id,
+      chapter_id: chapterId,
+      channel_id: row.channel_id,
+      sender_id: row.sender_id,
+      content,
+      thread_root_id: row.thread_root_id ?? null,
+      enabled_modules: enabledModules,
+    });
+    return new Set(
+      outcomes
+        .filter((outcome) => outcome.reminded && outcome.user_id)
+        .map((outcome) => outcome.user_id!),
+    );
   }
 
   /**

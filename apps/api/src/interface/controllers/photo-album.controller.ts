@@ -8,6 +8,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Put,
   Query,
   UseGuards,
 } from '@nestjs/common';
@@ -40,12 +41,14 @@ import {
   AddAlbumPhotosDto,
   AlbumSourceChannelDto,
   AlbumUploadTicketsDto,
+  ChannelAlbumDto,
   ChannelPhotosPageDto,
   ChannelPhotosQueryDto,
   CreatePhotoAlbumDto,
   PhotoAlbumDto,
   PhotoAlbumSummaryDto,
   RequestAlbumUploadUrlsDto,
+  SetChannelAlbumDto,
   UpdatePhotoAlbumDto,
 } from '../dtos/photo-album.dto';
 
@@ -136,6 +139,46 @@ export class PhotoAlbumController {
       userId,
       channelId,
       query.before ? parseChannelPhotosCursor(query.before) : null,
+    );
+  }
+
+  @Get('channels/:channelId/album')
+  @ApiOperation({
+    summary:
+      'A channel\'s "Keep a photo album" switch: whether it can be on, whether it is, and its album',
+  })
+  @ApiOkResponse({ type: ChannelAlbumDto })
+  channelAlbum(
+    @CurrentChapterId() chapterId: string,
+    @Param('channelId', ParseUUIDPipe) channelId: string,
+  ) {
+    return this.albums.channelAlbum(chapterId, channelId);
+  }
+
+  @Put('channels/:channelId/album')
+  @RequirePermissions(SystemPermissions.CHANNELS_MANAGE)
+  @FeatureEvent(
+    'channel-album-set',
+    ({ body }: FeatureEventInput<SetChannelAlbumDto>) => ({
+      following: body?.following === true,
+    }),
+  )
+  @ApiOperation({
+    summary:
+      'Turn a channel\'s "Keep a photo album" on or off: `channels:manage`. On is refused for a channel the whole chapter can\'t read',
+  })
+  @ApiOkResponse({ type: ChannelAlbumDto })
+  setChannelAlbum(
+    @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') userId: string,
+    @Param('channelId', ParseUUIDPipe) channelId: string,
+    @Body() dto: SetChannelAlbumDto,
+  ) {
+    return this.albums.setChannelAlbum(
+      chapterId,
+      userId,
+      channelId,
+      dto.following,
     );
   }
 

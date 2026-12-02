@@ -151,6 +151,7 @@ describe('TaskService', () => {
   beforeEach(async () => {
     mockTaskRepo = {
       findById: jest.fn(),
+      recordReminder: jest.fn().mockResolvedValue(false),
       findByIds: jest.fn().mockResolvedValue([]),
       findByChapter: jest.fn(),
       findSince: jest.fn(),

@@ -1,5 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import { TaskMentionService } from '../services/task-mention.service';
+import { CHAPTER_REPOSITORY } from '#domain/repositories/chapter.repository.interface';
 import type { RealtimePostgresInsertPayload } from '@supabase/supabase-js';
 import { SUPABASE_CLIENT } from '../../infrastructure/supabase/supabase.provider';
 import { MEMBER_REPOSITORY } from '#domain/repositories/member.repository.interface';
@@ -300,6 +302,16 @@ describe('ChatPushWorkerService — recipient filter over the Realtime payload p
     const mod = await Test.createTestingModule({
       providers: [
         ChatPushWorkerService,
+        {
+          provide: TaskMentionService,
+          useValue: { remindFrom: jest.fn().mockResolvedValue([]) },
+        },
+        {
+          provide: CHAPTER_REPOSITORY,
+          useValue: {
+            findById: jest.fn().mockResolvedValue({ enabled_modules: null }),
+          },
+        },
         ...profilePhotoProviders(),
         { provide: CHAT_THREAD_REPOSITORY, useValue: threadRepoStub },
         { provide: USER_REPOSITORY, useValue: { findDisplayIdentitiesByIds } },

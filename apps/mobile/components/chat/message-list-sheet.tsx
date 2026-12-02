@@ -197,9 +197,11 @@ function PinnedRows({
 }) {
   const query = usePinnedMessages(channelId ?? "");
   const rows = useMemo<ListRowModel[]>(() => {
-    const pins = [...(query.data ?? [])].sort((a, b) =>
-      (b.pinned_at ?? "").localeCompare(a.pinned_at ?? ""),
-    );
+    // A deleted message leaves the conversation, its pin with it. The API
+    // lists none since 2026-12-01; this covers a list cached before that.
+    const pins = [...(query.data ?? [])]
+      .filter((message) => !message.is_deleted)
+      .sort((a, b) => (b.pinned_at ?? "").localeCompare(a.pinned_at ?? ""));
     return pins.map((message) => {
       const blocked =
         (message as { sender_blocked?: boolean }).sender_blocked === true;

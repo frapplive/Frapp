@@ -8,6 +8,22 @@ import type {
 import type { IChapterDocumentFolderRepository } from '#domain/repositories/chapter-document-folder.repository.interface';
 import type { ChapterDocumentFolder } from '#domain/entities/chapter-document.entity';
 import { SupabaseQueryError } from '../supabase-query-error';
+import { fetchAllById } from '../supabase.utils';
+
+/** Rows per page for the paged read; a request size, not the server's cap. */
+const PAGE_SIZE = 1000;
+
+/** Display order: `sort_order`, then name, then id so ties stay put. */
+function displayOrder(
+  a: ChapterDocumentFolder,
+  b: ChapterDocumentFolder,
+): number {
+  return (
+    a.sort_order - b.sort_order ||
+    a.name.localeCompare(b.name) ||
+    (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
+  );
+}
 
 @Injectable()
 export class SupabaseChapterDocumentFolderRepository implements IChapterDocumentFolderRepository {
@@ -16,15 +32,28 @@ export class SupabaseChapterDocumentFolderRepository implements IChapterDocument
     private readonly supabase: FrappSupabaseClient,
   ) {}
 
+  /**
+   * Every folder in the chapter, in display order. Paged (#6523): one select
+   * is cut at PostgREST's 1,000-row cap with no error, and a chapter whose
+   * Google Drive sync made hundreds of folders passed it, so its newest
+   * folders (the highest `sort_order`) fell off the end. A member's new
+   * folder never showed, a second create said it already existed, the next
+   * folder's `sort_order` was worked out from a cut list, and the Drive sync
+   * picked names the cut list didn't hold and hit the unique key every pass
+   * (#6514). The rows were never deleted: a full read shows them again.
+   * Paged by id, so a folder the sync adds or removes mid-read can't
+   * make a page repeat or skip another (`fetchAllById`), then sorted.
+   */
   async findByChapter(chapterId: string): Promise<ChapterDocumentFolder[]> {
-    const { data, error } = await this.supabase
-      .from('chapter_document_folders')
-      .select('*')
-      .eq('chapter_id', chapterId)
-      .order('sort_order', { ascending: true })
-      .order('name', { ascending: true });
-    if (error) throw new SupabaseQueryError(error);
-    return data ?? [];
+    const rows = await fetchAllById((after) => {
+      let query = this.supabase
+        .from('chapter_document_folders')
+        .select('*')
+        .eq('chapter_id', chapterId);
+      if (after !== null) query = query.gt('id', after);
+      return query.order('id', { ascending: true }).limit(PAGE_SIZE);
+    });
+    return rows.sort(displayOrder);
   }
 
   async findById(

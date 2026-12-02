@@ -29,12 +29,16 @@ const ATTACHMENT_A = '0a000000-0000-4000-8000-000000000633';
 const ATTACHMENT_B = '0b000000-0000-4000-8000-000000000633';
 const CHANNEL_A = '0a000000-0000-4000-8000-000000000634';
 const CHANNEL_B = '0b000000-0000-4000-8000-000000000634';
+const LINKED_CHANNEL = '0c000000-0000-4000-8000-000000000635';
 
 const album = (id: string) => ({
   id,
   title: 'Formal',
   cover_photo_id: null,
   created_by: USER_SHARED,
+  // Twins name the same channel, so only the chapter filter tells them apart.
+  channel_id: LINKED_CHANNEL,
+  follows_channel: true,
   created_at: '2026-11-01T00:00:00.000Z',
   updated_at: '2026-11-01T00:00:00.000Z',
 });
@@ -118,7 +122,7 @@ describe('SupabasePhotoAlbumRepository — tenant scope', () => {
   let harness: TenantHarness;
   let repo: SupabasePhotoAlbumRepository;
 
-  const build = (rpc?: Record<string, { data?: unknown }>) => {
+  const build = (rpc?: Record<string, { data?: unknown; error?: unknown }>) => {
     harness = createTenantHarness({
       tables: seed(),
       untenantedTables: ['chat_message_attachments'],
@@ -288,5 +292,52 @@ describe('SupabasePhotoAlbumRepository — tenant scope', () => {
       p_before: '2026-11-01T00:00:00.000Z',
       p_before_id: ATTACHMENT_B,
     });
+  });
+
+  it("findChannelAlbum reads only the caller chapter's album for the channel (#6438)", async () => {
+    const found = await harness.expectTenantScoped(CHAPTER_B, () =>
+      repo.findChannelAlbum(CHAPTER_B, LINKED_CHANNEL),
+    );
+    expect(found?.id).toBe(ALBUM_B);
+  });
+
+  it('setChannelAlbum passes the chapter, and reads a refusal as closed (#6438)', async () => {
+    build({ set_channel_photo_album: { data: ALBUM_B } });
+    await expect(
+      harness.expectTenantScoped(CHAPTER_B, () =>
+        repo.setChannelAlbum(
+          CHAPTER_B,
+          CHANNEL_B,
+          true,
+          'general',
+          USER_SHARED,
+        ),
+      ),
+    ).resolves.toBe('set');
+    expect(harness.rpcCalls[0].args).toEqual({
+      p_chapter_id: CHAPTER_B,
+      p_channel_id: CHANNEL_B,
+      p_follow: true,
+      p_title: 'general',
+      p_user_id: USER_SHARED,
+    });
+
+    build({
+      set_channel_photo_album: {
+        error: { code: '42501', message: 'not open' },
+      },
+    });
+    await expect(
+      repo.setChannelAlbum(CHAPTER_B, CHANNEL_B, true, 'general', USER_SHARED),
+    ).resolves.toBe('closed');
+
+    build({
+      set_channel_photo_album: {
+        error: { code: '57014', message: 'timeout' },
+      },
+    });
+    await expect(
+      repo.setChannelAlbum(CHAPTER_B, CHANNEL_B, true, 'general', USER_SHARED),
+    ).rejects.toThrow();
   });
 });

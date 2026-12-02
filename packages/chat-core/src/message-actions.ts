@@ -1,6 +1,5 @@
 import { auditLogAllowsChange, isAskAnswerPostedBy } from "@repo/validation";
 import { isBlockableSender } from "./blocks";
-import { DELETED_MESSAGE_PLACEHOLDER } from "./reply-preview";
 import type { ChatMessage } from "./types";
 
 /**
@@ -236,8 +235,7 @@ export function showsEditedMarker(message: {
 /** The delete confirmation, one wording for both clients. */
 export const DELETE_MESSAGE_CONFIRM_TITLE = "Delete this message?";
 export const DELETE_MESSAGE_CONFIRM_BODY =
-  "This can't be undone. Everyone in the channel will see " +
-  `"${DELETED_MESSAGE_PLACEHOLDER}" in its place.`;
+  "This can't be undone. It's removed for everyone in the channel.";
 export const DELETE_MESSAGE_CONFIRM_LABEL = "Delete message";
 
 /**

@@ -1,24 +1,32 @@
 "use client";
 
-import { useHolidayFlair } from "@repo/hooks";
+import { useHanukkahCandles, useHolidayFlair } from "@repo/hooks";
 import {
   HOLLY_SPRIG,
   SANTA_HAT,
+  menorahGlyph,
   type FlairGlyph,
 } from "@repo/theme/holiday-flair";
 import { cn } from "@/lib/utils";
 
 /**
  * The Holiday season's flair on web (#6149): a Santa hat on the nav crest and
- * on each message author's photo, and holly after their names. The shapes
- * are `@repo/theme/holiday-flair`, which the phone draws too.
+ * on each message author's photo, and holly after their names, or during
+ * Hanukkah a menorah lit to that night (#6521). The shapes are
+ * `@repo/theme/holiday-flair`, which the phone draws too.
  *
- * `useHolidayFlairOn` is the one switch every site reads. Specs stub it off
+ * `useHolidayFlairOn` is the one switch every site reads, and
+ * `useHanukkahCandlesOn` picks menorah over holly. Specs stub both off
  * (`tests/setup.ts`), so a spec that renders a message or the nav needs no
- * chapter read for it.
+ * chapter read for them.
  */
 export function useHolidayFlairOn(): boolean {
   return useHolidayFlair();
+}
+
+/** The menorah's lit candles during Hanukkah, else null (the holly shows). */
+export function useHanukkahCandlesOn(): number | null {
+  return useHanukkahCandles();
 }
 
 function Glyph({
@@ -66,8 +74,27 @@ export function SantaHat({ className }: { className?: string }) {
   );
 }
 
-/** A holly sprig, sized to sit in a line of text after a name. */
-export function HollySprig({ className }: { className?: string }) {
+/**
+ * What sits after an author's name, sized to a line of text: a holly sprig,
+ * or during Hanukkah a menorah with that night's candles lit (#6521).
+ */
+export function NameFlair({
+  candles,
+  className,
+}: {
+  /** `useHanukkahCandlesOn()`: lit candles during Hanukkah, else null. */
+  candles: number | null;
+  className?: string;
+}) {
+  if (candles !== null) {
+    return (
+      <Glyph
+        glyph={menorahGlyph(candles)}
+        testId={`holiday-menorah-${candles}`}
+        className={cn("h-4 w-[27px] self-center", className)}
+      />
+    );
+  }
   return (
     <Glyph
       glyph={HOLLY_SPRIG}
