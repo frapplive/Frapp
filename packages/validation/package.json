@@ -40,6 +40,7 @@
   },
   "devDependencies": {
     "@repo/eslint-config": "*",
+    "@repo/theme": "*",
     "@repo/typescript-config": "*",
     "typescript": "npm:@typescript/typescript6@6.0.2",
     "vitest": "^4.1.10"

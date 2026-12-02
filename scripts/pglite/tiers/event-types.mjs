@@ -9,7 +9,9 @@ import { db, miss } from "../harness.mjs";
 //   (20261120220934_stop_seeding_event_types.sql, #5776);
 // - a name is unique per chapter ignoring case and outer spaces;
 // - an event can't point at another chapter's type (composite foreign key);
-// - deleting a type clears only `event_type_id` on its events.
+// - deleting a type clears only `event_type_id` on its events;
+// - a type written without a colour still carries one, and a colour that
+//   isn't a lower-case word is refused (#6449).
 try {
   const CH_A = "c1c1c1c1-0000-4000-8000-000000003730";
   const CH_B = "c2c2c2c2-0000-4000-8000-000000003730";
@@ -66,6 +68,26 @@ try {
       `insert into event_types (chapter_id, name, position) values ('${CH_A}', E'\\t\\n ', 9);`,
     ),
     "a type name of only whitespace is refused (#4756)",
+  ]);
+
+  const colorKeys = (
+    await db.query(
+      `select color_key from event_types where chapter_id = $1 order by position`,
+      [CH_A],
+    )
+  ).rows.map((r) => r.color_key);
+  checks.push([
+    colorKeys.length === 2 && colorKeys.every((key) => key === "amber"),
+    "a type written without a colour takes the default, never null (#6449)",
+  ]);
+  checks.push([
+    (await rejects(
+      `insert into event_types (chapter_id, name, position, color_key) values ('${CH_A}', 'Formal', 9, '#F2C063');`,
+    )) &&
+      (await rejects(
+        `insert into event_types (chapter_id, name, position, color_key) values ('${CH_A}', 'Formal', 9, null);`,
+      )),
+    "a colour that isn't a lower-case word, or is null, is refused (#6449)",
   ]);
 
   const otherType = await typeId(CH_B, "Brotherhood");

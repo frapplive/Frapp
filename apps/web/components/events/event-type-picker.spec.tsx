@@ -39,6 +39,7 @@ function eventType(
     point_value,
     is_mandatory,
     color: null,
+    color_key: "amber",
     position: 1,
     created_at: "",
     updated_at: "",

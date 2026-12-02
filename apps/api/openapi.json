@@ -32885,6 +32885,20 @@
             ],
             "description": "The type’s hue on Activity and the Calendar, one of the six event-type hues (`EVENT_TYPE_HUES`). Null when nobody picked one: clients then give the type the chapter’s next unused hue, in list order."
           },
+          "color_key": {
+            "type": "string",
+            "enum": [
+              "amber",
+              "coral",
+              "sky",
+              "pink",
+              "sand",
+              "lime",
+              "teal",
+              "green"
+            ],
+            "description": "The type’s colour in the new look: one of eight keys (`EVENT_TYPE_COLOR_KEYS`), each a token in `@repo/theme/tokens` (`eventTypeColor`). Every type carries one. Separate from `color`, which only the screens before the new look read."
+          },
           "position": {
             "type": "number",
             "description": "The type's place in the chapter's list, lowest first."
@@ -32905,6 +32919,7 @@
           "point_value",
           "is_mandatory",
           "color",
+          "color_key",
           "position",
           "created_at",
           "updated_at"
@@ -32940,6 +32955,20 @@
               "#A9B4C2"
             ],
             "description": "The type’s hue on Activity and the Calendar, one of the six event-type hues (`EVENT_TYPE_HUES`). Null when nobody picked one: clients then give the type the chapter’s next unused hue, in list order."
+          },
+          "color_key": {
+            "type": "string",
+            "enum": [
+              "amber",
+              "coral",
+              "sky",
+              "pink",
+              "sand",
+              "lime",
+              "teal",
+              "green"
+            ],
+            "description": "The type’s colour in the new look: one of eight keys (`EVENT_TYPE_COLOR_KEYS`), each a token in `@repo/theme/tokens` (`eventTypeColor`). Every type carries one. Separate from `color`, which only the screens before the new look read. Left out, the type takes the key the chapter’s types wear least, the first of the eight among equals."
           }
         },
         "required": [
@@ -32973,6 +33002,20 @@
               "#A9B4C2"
             ],
             "description": "The type’s hue on Activity and the Calendar, one of the six event-type hues (`EVENT_TYPE_HUES`). Null when nobody picked one: clients then give the type the chapter’s next unused hue, in list order. Send null to go back to the derived hue."
+          },
+          "color_key": {
+            "type": "string",
+            "enum": [
+              "amber",
+              "coral",
+              "sky",
+              "pink",
+              "sand",
+              "lime",
+              "teal",
+              "green"
+            ],
+            "description": "The type’s colour in the new look: one of eight keys (`EVENT_TYPE_COLOR_KEYS`), each a token in `@repo/theme/tokens` (`eventTypeColor`). Every type carries one. Separate from `color`, which only the screens before the new look read."
           }
         }
       },

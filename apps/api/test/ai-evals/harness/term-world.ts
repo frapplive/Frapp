@@ -328,6 +328,7 @@ export function createTermWorld(
       name: type.name,
       position: index,
       color: null,
+      color_key: 'amber',
       point_value: type.points,
       is_mandatory: type.required,
       created_at: stamp,
