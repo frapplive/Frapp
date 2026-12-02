@@ -64,6 +64,7 @@ import {
   type MessageActionsTarget,
 } from "./message-actions-sheet";
 import { QUICK_REACTIONS } from "@repo/chat-core/emoji-recent";
+import { SEE_REACTIONS_LABEL } from "@/lib/chat/see-reactions";
 import {
   BLOCK_NOT_A_MEMBER_BODY,
   blockConfirmBody,
@@ -98,6 +99,7 @@ function render(
     onDelete?: (messageId: string) => void;
     onMention?: (messageId: string) => void;
     onMarkUnread?: (messageId: string) => void;
+    onSeeReactions?: (messageId: string) => void;
     onSetPinned?: (messageId: string, pinned: boolean) => void;
     onSetSaved?: (messageId: string, saved: boolean) => void;
   } = {},
@@ -261,6 +263,33 @@ describe("MessageActionsSheet — reply, edit and delete (#2775)", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("offers See reactions first on a message with reactions, and hands it to the thread (#6635)", () => {
+    const onSeeReactions = vi.fn();
+    const tree = render(
+      { ...OWN, canReply: true, hasReactions: true },
+      undefined,
+      { onSeeReactions, onReply: vi.fn() },
+    );
+    const labels = tree.root
+      .findAll(
+        (node) =>
+          typeof node.props.accessibilityLabel === "string" &&
+          typeof node.props.onPress === "function",
+      )
+      .map((node) => node.props.accessibilityLabel as string);
+    expect(labels.indexOf(SEE_REACTIONS_LABEL)).toBeLessThan(
+      labels.indexOf("Reply"),
+    );
+    pressByLabel(tree, SEE_REACTIONS_LABEL);
+    expect(onSeeReactions).toHaveBeenCalledWith(OWN.messageId);
+    expect(
+      hasRow(
+        render({ ...OWN, hasReactions: false }, undefined, { onSeeReactions }),
+        SEE_REACTIONS_LABEL,
+      ),
+    ).toBe(false);
   });
 
   it("offers Mark unread after Copy text and hands the message to the thread (#3723)", () => {

@@ -37,10 +37,12 @@ import {
 } from "@repo/chat-core/block-copy";
 import {
   isBlockableSender,
+  visibleReactions,
   visibleTypingUsers,
   withForwardedMasked,
   type ThreadRow,
 } from "@repo/chat-core/blocks";
+import { reactorTabs } from "@repo/chat-core/reactors";
 import { forwardTargetOf } from "@repo/chat-core/forward";
 import {
   drawnInConversation,
@@ -261,6 +263,8 @@ import {
 import { useConnection } from "@/lib/connection/use-connection";
 import { useReportOpenChatTransport } from "@repo/hooks/open-chat-transport";
 import { selectionHaptic } from "@/lib/haptics";
+import { SeeReactionsContext } from "@/lib/chat/see-reactions";
+import { useReactorsSheet } from "@/components/chat/reactors-sheet";
 import { errorCopy } from "@repo/hooks/error-copy";
 import { typeRole, useFrappTheme } from "@/lib/theme";
 import { useChapterBranding } from "@/lib/chapter-branding";
@@ -1755,6 +1759,30 @@ function ChannelThreadScreen() {
     },
     [channelId, openProfile],
   );
+  // Who reacted (#6635): a reaction chip's long-press opens it on that emoji,
+  // the menu's See reactions on All. It reads the message live from the
+  // thread's cache through the block list, so it lists what the chips count.
+  // It closes on a blur or a channel switch, for the mute menu's reason.
+  const reactors = useReactorsSheet({
+    messageFor: (messageId) => byId.get(messageId),
+    blockState,
+    viewerId,
+    nameFor,
+    avatarFor: memberAvatarFor,
+    avatarTintFor,
+    onOpenProfile: openProfile,
+  });
+  const dismissReactors = reactors.dismiss;
+  useFocusEffect(
+    useCallback(() => {
+      if (!channelId) return;
+      return () => dismissReactors();
+    }, [channelId, dismissReactors]),
+  );
+  const seeAllReactions = useCallback(
+    (messageId: string) => reactors.open(messageId, null),
+    [reactors],
+  );
   const [actionTarget, setActionTarget] = useState<Omit<
     MessageActionsTarget,
     "reactedWith"
@@ -1896,11 +1924,17 @@ function ChannelThreadScreen() {
         .filter((group) => group.mine)
         .map((group) => group.emoji),
       messageEmojis: groups.map((group) => group.emoji),
+      hasReactions:
+        !!current &&
+        reactorTabs(
+          visibleReactions(current.reactions, blockState, viewerId),
+          viewerId,
+        ).length > 0,
       flag: sheetFlag(actionTarget.flag, current?.flag ?? null),
       pin: actionTarget.pin ? { pinned: !!current?.is_pinned } : undefined,
       save: { saved: savedIds.has(actionTarget.messageId) },
     };
-  }, [actionTarget, byId, viewerId, savedIds]);
+  }, [actionTarget, byId, viewerId, savedIds, blockState]);
 
   // A message deleted while its sheet is open (by its sender, a moderator, or
   // the viewer on another device) closes the sheet. A deleted message offers
@@ -2191,19 +2225,22 @@ function ChannelThreadScreen() {
       style={styles.safeArea}
       edges={["top", "left", "right", "bottom"]}
     >
-      <KeyboardAvoidingArea
-        style={styles.flex}
-        // The area runs to the bottom inset this SafeAreaView pads, so on
-        // Android it rises by the keyboard's height less that inset (#4010).
-        atScreenBottom
-        // Everything the image viewer covers, out of the accessibility tree
-        // while it is open, as the mute menu's wrapper below does for the
-        // menu. Either avoiding view hands these to the View it renders.
-        collapsable={false}
-        accessibilityElementsHidden={overlayOpen}
-        importantForAccessibility={overlayOpen ? "no-hide-descendants" : "auto"}
-      >
-        {/*
+      <SeeReactionsContext.Provider value={reactors.open}>
+        <KeyboardAvoidingArea
+          style={styles.flex}
+          // The area runs to the bottom inset this SafeAreaView pads, so on
+          // Android it rises by the keyboard's height less that inset (#4010).
+          atScreenBottom
+          // Everything the image viewer covers, out of the accessibility tree
+          // while it is open, as the mute menu's wrapper below does for the
+          // menu. Either avoiding view hands these to the View it renders.
+          collapsable={false}
+          accessibilityElementsHidden={overlayOpen}
+          importantForAccessibility={
+            overlayOpen ? "no-hide-descendants" : "auto"
+          }
+        >
+          {/*
           Everything the mute menu covers, out of the accessibility tree while
           the menu is up: its overlay's `accessibilityViewIsModal` is iOS-only,
           so without this TalkBack could reach the thread, and the composer's
@@ -2211,44 +2248,44 @@ function ChannelThreadScreen() {
           otherwise toggling the two props re-parents the whole thread.
           spec/ui/mobile/patterns.md § Overlays.
         */}
-        <View
-          style={styles.flex}
-          collapsable={false}
-          accessibilityElementsHidden={muteMenu.visible}
-          importantForAccessibility={
-            muteMenu.visible ? "no-hide-descendants" : "auto"
-          }
-        >
-          {/*
+          <View
+            style={styles.flex}
+            collapsable={false}
+            accessibilityElementsHidden={muteMenu.visible}
+            importantForAccessibility={
+              muteMenu.visible ? "no-hide-descendants" : "auto"
+            }
+          >
+            {/*
           The Canvas draws a `‹` here (s05, canvas-screens.dc.html:163). It is
           the drawn twin of the iOS edge swipe and Android's back, which pop
           the thread off the stack (`spec/ui/mobile/navigation.md` § Going
           back).
         */}
-          <View
-            style={styles.header}
-            onLayout={(event) => {
-              const { y, height, width } = event.nativeEvent.layout;
-              setHeaderFrame({ bottom: y + height, width });
-            }}
-          >
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`Back to ${below?.title?.toLowerCase() ?? "chat"}`}
-              hitSlop={12}
-              // Pops the thread, as the edge swipe does, to whatever opened
-              // it (Chat home, a member's card, a notification), and to Chat
-              // home when nothing is under it (`lib/back-target.ts`).
-              onPress={() => (below ? below.goBack() : goBackTo(router, "/"))}
-              style={({ pressed }) => (pressed ? styles.pressed : null)}
+            <View
+              style={styles.header}
+              onLayout={(event) => {
+                const { y, height, width } = event.nativeEvent.layout;
+                setHeaderFrame({ bottom: y + height, width });
+              }}
             >
-              <BackGlyph color={brand.accent} />
-            </Pressable>
-            {/*
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Back to ${below?.title?.toLowerCase() ?? "chat"}`}
+                hitSlop={12}
+                // Pops the thread, as the edge swipe does, to whatever opened
+                // it (Chat home, a member's card, a notification), and to Chat
+                // home when nothing is under it (`lib/back-target.ts`).
+                onPress={() => (below ? below.goBack() : goBackTo(router, "/"))}
+                style={({ pressed }) => (pressed ? styles.pressed : null)}
+              >
+                <BackGlyph color={brand.accent} />
+              </Pressable>
+              {/*
               The description sits under the name on a phone: web's one-line
               "# name • description" has no room at this width.
             */}
-            {/*
+              {/*
               In a chapter channel the name opens the channel's menu (#6535,
               Winston, 2026-12-01): the Chats list's long-press actions,
               Display included, and for a manager Edit channel, the door to
@@ -2256,328 +2293,336 @@ function ChannelThreadScreen() {
               Discord and WhatsApp open a conversation's details from its
               name. A DM's name opens nothing.
             */}
-            <Pressable
-              style={({ pressed }) => [
-                styles.headerText,
-                pressed ? styles.pressed : null,
-              ]}
-              disabled={!channelMenuOpen}
-              // One element only when it opens something, and still the
-              // screen's heading then, so heading navigation finds it and the
-              // description is read with the name; the hint says what a
-              // double tap does.
-              accessible={channelMenuOpen}
-              accessibilityRole={channelMenuOpen ? "header" : undefined}
-              accessibilityLabel={
-                channelMenuOpen
-                  ? [headerTitle, headerDescription].filter(Boolean).join(", ")
-                  : undefined
-              }
-              accessibilityHint={
-                channelMenuOpen ? CHANNEL_OPTIONS_HINT : undefined
-              }
-              onPress={openChannelMenu}
-              testID="chat-thread-header-title"
-            >
-              <Text
-                accessibilityRole="header"
-                numberOfLines={1}
-                style={styles.headerName}
+              <Pressable
+                style={({ pressed }) => [
+                  styles.headerText,
+                  pressed ? styles.pressed : null,
+                ]}
+                disabled={!channelMenuOpen}
+                // One element only when it opens something, and still the
+                // screen's heading then, so heading navigation finds it and the
+                // description is read with the name; the hint says what a
+                // double tap does.
+                accessible={channelMenuOpen}
+                accessibilityRole={channelMenuOpen ? "header" : undefined}
+                accessibilityLabel={
+                  channelMenuOpen
+                    ? [headerTitle, headerDescription]
+                        .filter(Boolean)
+                        .join(", ")
+                    : undefined
+                }
+                accessibilityHint={
+                  channelMenuOpen ? CHANNEL_OPTIONS_HINT : undefined
+                }
+                onPress={openChannelMenu}
+                testID="chat-thread-header-title"
               >
-                {headerTitle}
-              </Text>
-              {headerDescription ? (
-                <Text numberOfLines={1} style={styles.headerDescription}>
-                  {headerDescription}
+                <Text
+                  accessibilityRole="header"
+                  numberOfLines={1}
+                  style={styles.headerName}
+                >
+                  {headerTitle}
                 </Text>
+                {headerDescription ? (
+                  <Text numberOfLines={1} style={styles.headerDescription}>
+                    {headerDescription}
+                  </Text>
+                ) : null}
+              </Pressable>
+              {channelId && showMemberList ? (
+                <ChannelMembersButton
+                  // The keyboard first, as every sheet door here does (#4142):
+                  // a sheet opened over the open keyboard sits under it on iOS.
+                  onPress={() => {
+                    Keyboard.dismiss();
+                    memberSheetRef.current?.present();
+                  }}
+                />
               ) : null}
-            </Pressable>
-            {channelId && showMemberList ? (
-              <ChannelMembersButton
-                // The keyboard first, as every sheet door here does (#4142):
-                // a sheet opened over the open keyboard sits under it on iOS.
-                onPress={() => {
-                  Keyboard.dismiss();
-                  memberSheetRef.current?.present();
-                }}
-              />
+              {channelId ? (
+                <NotificationLevelControl
+                  menu={muteMenu}
+                  onLayout={(event) => {
+                    const { x, width } = event.nativeEvent.layout;
+                    setMuteTriggerRight(x + width);
+                  }}
+                />
+              ) : null}
+            </View>
+            {channelId && failedChannelId === channelId ? (
+              <Text accessibilityRole="alert" style={styles.saveError}>
+                Notification level not saved
+              </Text>
             ) : null}
+
             {channelId ? (
-              <NotificationLevelControl
-                menu={muteMenu}
-                onLayout={(event) => {
-                  const { x, width } = event.nativeEvent.layout;
-                  setMuteTriggerRight(x + width);
-                }}
+              <BlockListNotice
+                status={blockList.status}
+                heldCount={thread.heldCount}
+                onRetry={blockList.retry}
+                isRetrying={blockList.isRetrying}
+                isPaused={blockList.isPaused}
               />
             ) : null}
-          </View>
-          {channelId && failedChannelId === channelId ? (
-            <Text accessibilityRole="alert" style={styles.saveError}>
-              Notification level not saved
-            </Text>
-          ) : null}
 
-          {channelId ? (
-            <BlockListNotice
-              status={blockList.status}
-              heldCount={thread.heldCount}
-              onRetry={blockList.retry}
-              isRetrying={blockList.isRetrying}
-              isPaused={blockList.isPaused}
-            />
-          ) : null}
-
-          {/*
+            {/*
             A new member's welcome card (#5627), in the chapter's default
             channel only, where chat home lands them after s03.
           */}
-          {openChannel && !isDirectChannel(openChannel.channel) ? (
-            <WelcomeCard channelId={openChannel.channel.id} />
-          ) : null}
+            {openChannel && !isDirectChannel(openChannel.channel) ? (
+              <WelcomeCard channelId={openChannel.channel.id} />
+            ) : null}
 
-          {channelId && important.total > 0 && nextImportant ? (
-            <ImportantStrip
-              total={important.total}
-              onShow={showImportant}
-              onDismiss={important.dismiss}
-            />
-          ) : null}
+            {channelId && important.total > 0 && nextImportant ? (
+              <ImportantStrip
+                total={important.total}
+                onShow={showImportant}
+                onDismiss={important.dismiss}
+              />
+            ) : null}
 
-          {/*
+            {/*
             The open summary, in the channel under its header; folded, one
             strip in the same place leads back to it. Otherwise the offer on
             a channel opened with many new messages.
           */}
-          {catchUp.block}
-          {catchUp.waiting ? (
-            <CatchUpStrip
-              line={CHAT_CATCH_UP_COPY.resume_line}
-              action={CHAT_CATCH_UP_COPY.resume_action}
-              onAction={catchUp.resume}
-              onDismiss={catchUp.drop}
-              dismissLabel={CHAT_CATCH_UP_COPY.close}
-            />
-          ) : catchUpOffer ? (
-            <CatchUpStrip
-              line={catchUpOffer}
-              action={CHAT_CATCH_UP_COPY.offer_action}
-              onAction={() => {
-                setArrival((previous) => ({
-                  ...previous,
-                  offerDismissed: true,
-                }));
-                startChannelCatchUp();
-              }}
-              onDismiss={() =>
-                setArrival((previous) => ({
-                  ...previous,
-                  offerDismissed: true,
-                }))
+            {catchUp.block}
+            {catchUp.waiting ? (
+              <CatchUpStrip
+                line={CHAT_CATCH_UP_COPY.resume_line}
+                action={CHAT_CATCH_UP_COPY.resume_action}
+                onAction={catchUp.resume}
+                onDismiss={catchUp.drop}
+                dismissLabel={CHAT_CATCH_UP_COPY.close}
+              />
+            ) : catchUpOffer ? (
+              <CatchUpStrip
+                line={catchUpOffer}
+                action={CHAT_CATCH_UP_COPY.offer_action}
+                onAction={() => {
+                  setArrival((previous) => ({
+                    ...previous,
+                    offerDismissed: true,
+                  }));
+                  startChannelCatchUp();
+                }}
+                onDismiss={() =>
+                  setArrival((previous) => ({
+                    ...previous,
+                    offerDismissed: true,
+                  }))
+                }
+              />
+            ) : null}
+
+            {/* Ready once the skeleton below gives way, to rows or to a state. */}
+            <ScreenReady
+              ready={
+                !channelId ||
+                unavailable ||
+                !!loadError ||
+                (!viewerId && viewerQuery.isError) ||
+                (!isLoading && !!viewerId)
               }
             />
-          ) : null}
-
-          {/* Ready once the skeleton below gives way, to rows or to a state. */}
-          <ScreenReady
-            ready={
-              !channelId ||
-              unavailable ||
-              !!loadError ||
-              (!viewerId && viewerQuery.isError) ||
-              (!isLoading && !!viewerId)
-            }
-          />
-          {!channelId ? (
-            <View style={styles.stateBlock}>
-              <Text style={styles.stateTitle}>No channel selected</Text>
-              <Text style={styles.stateBody}>
-                Open a channel from Chat to see its messages.
-              </Text>
-            </View>
-          ) : unavailable ? (
-            // Realtime refused the channel: deleted, or the member's access
-            // went (#5765). Ahead of the load error, because the channel's own
-            // reads are refused too once the list is read again. The header's
-            // Back is the way out, as on any thread; web's line carries a
-            // Browse channels link instead, having no Back.
-            <View style={styles.stateBlock} testID="chat-channel-unavailable">
-              <Text style={styles.stateTitle}>{CHANNEL_UNAVAILABLE_TITLE}</Text>
-              <Text style={styles.stateBody}>{CHANNEL_UNAVAILABLE_BODY}</Text>
-            </View>
-          ) : loadError ? (
-            // Ahead of the identity gate, as on web (#2243): a failed read
-            // must not hide behind the loading skeleton while `/users/me` is
-            // still in flight.
-            // With a Retry: the channel query never refetches on its own
-            // (`staleTime: Infinity`), so without one the member's only way
-            // back was leaving the channel and returning.
-            <View style={styles.stateBlock}>
-              <ErrorState
-                title="Couldn't load messages"
-                body={describeLoadFailure(loadError)}
-                onRetry={reload}
-                isRetrying={isReloading}
-              />
-            </View>
-          ) : !viewerId && viewerQuery.isError ? (
-            <View style={styles.stateBlock}>
-              <ErrorState
-                title="Couldn't load your account"
-                body="Chat needs to know which messages are yours before it can show them."
-                onRetry={() => void viewerQuery.refetch()}
-                isRetrying={viewerQuery.isFetching}
-              />
-            </View>
-          ) : isLoading || !viewerId ? (
-            // An unresolved viewer is "not readable yet", the same as messages
-            // still loading (#2250). Rendering rows now would paint the
-            // member's own messages as incoming, then flip them when identity
-            // lands; messages can arrive from cache well before `/users/me`.
-            // Message-shaped, at the bottom where the rows will land (§10).
-            <ThreadSkeleton channelId={channelId} />
-          ) : thread.rows.length === 0 && thread.heldCount === 0 ? (
-            // Counted after the block list, held rows included: a channel whose
-            // only messages are being held is not an empty channel, and the
-            // notice above is what explains the gap.
-            // Not an empty-state card: the channel's start, at the bottom
-            // where its first message will land (`writing.md` § Chat
-            // (dashboard), Channel start). It scrolls, so a long description
-            // on a short screen (keyboard up) stays reachable. Until the
-            // channel's row is known there is no name to welcome anyone to:
-            // nothing while it is still being read, then the bare
-            // start-of-history caption if the read found nothing.
-            <ScrollView
-              style={styles.flex}
-              contentContainerStyle={styles.channelStartSlot}
-              keyboardShouldPersistTaps="handled"
-            >
-              {onlyDeletedLoaded && hasOlder ? (
-                // Every loaded message was deleted and older history
-                // remains: not the channel's start. The effect beside
-                // `handleLoadOlder` is reading the next page; the edge says
-                // so, or offers Retry when that read failed.
-                <ThreadHistoryEdge
-                  hasOlder
-                  isLoadingOlder={isLoadingOlder}
-                  olderError={olderError}
-                  onLoadOlder={handleLoadOlder}
+            {!channelId ? (
+              <View style={styles.stateBlock}>
+                <Text style={styles.stateTitle}>No channel selected</Text>
+                <Text style={styles.stateBody}>
+                  Open a channel from Chat to see its messages.
+                </Text>
+              </View>
+            ) : unavailable ? (
+              // Realtime refused the channel: deleted, or the member's access
+              // went (#5765). Ahead of the load error, because the channel's own
+              // reads are refused too once the list is read again. The header's
+              // Back is the way out, as on any thread; web's line carries a
+              // Browse channels link instead, having no Back.
+              <View style={styles.stateBlock} testID="chat-channel-unavailable">
+                <Text style={styles.stateTitle}>
+                  {CHANNEL_UNAVAILABLE_TITLE}
+                </Text>
+                <Text style={styles.stateBody}>{CHANNEL_UNAVAILABLE_BODY}</Text>
+              </View>
+            ) : loadError ? (
+              // Ahead of the identity gate, as on web (#2243): a failed read
+              // must not hide behind the loading skeleton while `/users/me` is
+              // still in flight.
+              // With a Retry: the channel query never refetches on its own
+              // (`staleTime: Infinity`), so without one the member's only way
+              // back was leaving the channel and returning.
+              <View style={styles.stateBlock}>
+                <ErrorState
+                  title="Couldn't load messages"
+                  body={describeLoadFailure(loadError)}
+                  onRetry={reload}
+                  isRetrying={isReloading}
                 />
-              ) : (
-                (channelStart ??
-                (channelQuery.isFetching ? null : (
+              </View>
+            ) : !viewerId && viewerQuery.isError ? (
+              <View style={styles.stateBlock}>
+                <ErrorState
+                  title="Couldn't load your account"
+                  body="Chat needs to know which messages are yours before it can show them."
+                  onRetry={() => void viewerQuery.refetch()}
+                  isRetrying={viewerQuery.isFetching}
+                />
+              </View>
+            ) : isLoading || !viewerId ? (
+              // An unresolved viewer is "not readable yet", the same as messages
+              // still loading (#2250). Rendering rows now would paint the
+              // member's own messages as incoming, then flip them when identity
+              // lands; messages can arrive from cache well before `/users/me`.
+              // Message-shaped, at the bottom where the rows will land (§10).
+              <ThreadSkeleton channelId={channelId} />
+            ) : thread.rows.length === 0 && thread.heldCount === 0 ? (
+              // Counted after the block list, held rows included: a channel whose
+              // only messages are being held is not an empty channel, and the
+              // notice above is what explains the gap.
+              // Not an empty-state card: the channel's start, at the bottom
+              // where its first message will land (`writing.md` § Chat
+              // (dashboard), Channel start). It scrolls, so a long description
+              // on a short screen (keyboard up) stays reachable. Until the
+              // channel's row is known there is no name to welcome anyone to:
+              // nothing while it is still being read, then the bare
+              // start-of-history caption if the read found nothing.
+              <ScrollView
+                style={styles.flex}
+                contentContainerStyle={styles.channelStartSlot}
+                keyboardShouldPersistTaps="handled"
+              >
+                {onlyDeletedLoaded && hasOlder ? (
+                  // Every loaded message was deleted and older history
+                  // remains: not the channel's start. The effect beside
+                  // `handleLoadOlder` is reading the next page; the edge says
+                  // so, or offers Retry when that read failed.
                   <ThreadHistoryEdge
-                    hasOlder={false}
-                    isLoadingOlder={false}
-                    olderError={false}
+                    hasOlder
+                    isLoadingOlder={isLoadingOlder}
+                    olderError={olderError}
                     onLoadOlder={handleLoadOlder}
                   />
-                )))
-              )}
-              {/* Asked of Frapp in a channel with no messages yet (#4713). */}
-              <AskTurnsUnder
-                placement={askPlacement}
-                rowKey={ASK_TURNS_ABOVE_ALL}
-              />
-            </ScrollView>
-          ) : (
-            // The rows reach the image viewer through this, not through a
-            // prop threaded down the row and its body.
-            <ImageViewerContext.Provider value={imageViewer.open}>
-              <FormFillContext.Provider value={formFill.open}>
-                {/* Which `@`-tokens in the rows really pinged someone. */}
-                <MentionChipTargetsContext.Provider value={mentionChipTargets}>
-                  {/* The list and the jump control over its corner. Measured
+                ) : (
+                  (channelStart ??
+                  (channelQuery.isFetching ? null : (
+                    <ThreadHistoryEdge
+                      hasOlder={false}
+                      isLoadingOlder={false}
+                      olderError={false}
+                      onLoadOlder={handleLoadOlder}
+                    />
+                  )))
+                )}
+                {/* Asked of Frapp in a channel with no messages yet (#4713). */}
+                <AskTurnsUnder
+                  placement={askPlacement}
+                  rowKey={ASK_TURNS_ABOVE_ALL}
+                />
+              </ScrollView>
+            ) : (
+              // The rows reach the image viewer through this, not through a
+              // prop threaded down the row and its body.
+              <ImageViewerContext.Provider value={imageViewer.open}>
+                <FormFillContext.Provider value={formFill.open}>
+                  {/* Which `@`-tokens in the rows really pinged someone. */}
+                  <MentionChipTargetsContext.Provider
+                    value={mentionChipTargets}
+                  >
+                    {/* The list and the jump control over its corner. Measured
                       by the long-press menu, to tell whether the message it
                       acts on is still in view above it (#5479). */}
-                  <MessageMenuFocusProvider value={menuFocus}>
-                    <View
-                      ref={menuListRef}
-                      collapsable={false}
-                      style={styles.flex}
-                    >
-                      {/* Behind the messages only (#3973, #3779). */}
-                      <ChatBackground channelId={channelId ?? null} />
-                      <FlatList
-                        // One list per channel. The screen stays mounted across a
-                        // switch, so a shared list kept the last channel's scroll
-                        // offset and opened a cached channel mid-history, with no
-                        // jump control to say so. A fresh list opens at offset 0,
-                        // the newest message.
-                        key={channelId ?? undefined}
-                        ref={listRef}
-                        onScrollToIndexFailed={handleScrollToIndexFailed}
-                        viewabilityConfigCallbackPairs={viewabilityPairs}
-                        data={inverted}
-                        renderItem={renderItem}
-                        // `client_message_id` is always present and is stable across
-                        // the optimistic → confirmed transition, which the server id
-                        // is not.
-                        keyExtractor={(item) => item.message.client_message_id}
-                        inverted
-                        // A new message is inserted at index 0, the scroll origin of
-                        // an inverted list, so without this every arrival moved what
-                        // a member reading back through history was reading by a
-                        // row. The native scroll view keeps the first visible row
-                        // where it was (iOS, and Android's Fabric scroll view in RN
-                        // 0.86, which this app runs) and, within
-                        // `FOLLOW_ARRIVALS_WITHIN` of the newest message, scrolls on
-                        // to show the arrival instead. Older pages append at the far
-                        // end, which this never touches.
-                        maintainVisibleContentPosition={MAINTAIN_POSITION}
-                        onScroll={latest.onScroll}
-                        onLayout={latest.onLayout}
-                        // A tap on a reaction, link, photo, quote or Retry acts at
-                        // once with the keyboard up; React Native's default spent
-                        // that tap on dismissing the keyboard. Dragging the thread
-                        // puts the keyboard away, as every messenger does, and so
-                        // does a tap on a plain message (`MessageRowFrame`). A tap
-                        // on a card's body doesn't (#3461): the card's own
-                        // long-press Pressable takes it first.
-                        // `on-drag` rather than iOS's `interactive`, on both: the
-                        // avoiding view under the composer follows keyboard frame
-                        // events, which an interactive drag only sends at its end,
-                        // so the composer would hang in mid-air while the keyboard
-                        // followed the finger down.
-                        keyboardShouldPersistTaps="handled"
-                        keyboardDismissMode="on-drag"
-                        onEndReached={handleEndReached}
-                        onEndReachedThreshold={0.5}
-                        // An inverted list draws its footer at the top, above the
-                        // oldest loaded row.
-                        ListFooterComponent={historyEdge}
-                        contentContainerStyle={styles.listContent}
+                    <MessageMenuFocusProvider value={menuFocus}>
+                      <View
+                        ref={menuListRef}
+                        collapsable={false}
                         style={styles.flex}
-                      />
-                      {floatingDay || unread.direction ? (
-                        <ThreadTopFloat>
-                          {floatingDay ? (
-                            <FloatingDay label={floatingDay} />
-                          ) : null}
-                          {unread.direction ? (
-                            <NewMessagesPill
-                              count={unread.count}
-                              direction={unread.direction}
-                              onJump={unread.jump}
-                              onMarkRead={unread.markRead}
-                            />
-                          ) : null}
-                        </ThreadTopFloat>
-                      ) : null}
-                      {latest.showsJump ? (
-                        <JumpToLatestButton
-                          hasNew={latest.hasNewBelow}
-                          onPress={() => jumpToLatest()}
+                      >
+                        {/* Behind the messages only (#3973, #3779). */}
+                        <ChatBackground channelId={channelId ?? null} />
+                        <FlatList
+                          // One list per channel. The screen stays mounted across a
+                          // switch, so a shared list kept the last channel's scroll
+                          // offset and opened a cached channel mid-history, with no
+                          // jump control to say so. A fresh list opens at offset 0,
+                          // the newest message.
+                          key={channelId ?? undefined}
+                          ref={listRef}
+                          onScrollToIndexFailed={handleScrollToIndexFailed}
+                          viewabilityConfigCallbackPairs={viewabilityPairs}
+                          data={inverted}
+                          renderItem={renderItem}
+                          // `client_message_id` is always present and is stable across
+                          // the optimistic → confirmed transition, which the server id
+                          // is not.
+                          keyExtractor={(item) =>
+                            item.message.client_message_id
+                          }
+                          inverted
+                          // A new message is inserted at index 0, the scroll origin of
+                          // an inverted list, so without this every arrival moved what
+                          // a member reading back through history was reading by a
+                          // row. The native scroll view keeps the first visible row
+                          // where it was (iOS, and Android's Fabric scroll view in RN
+                          // 0.86, which this app runs) and, within
+                          // `FOLLOW_ARRIVALS_WITHIN` of the newest message, scrolls on
+                          // to show the arrival instead. Older pages append at the far
+                          // end, which this never touches.
+                          maintainVisibleContentPosition={MAINTAIN_POSITION}
+                          onScroll={latest.onScroll}
+                          onLayout={latest.onLayout}
+                          // A tap on a reaction, link, photo, quote or Retry acts at
+                          // once with the keyboard up; React Native's default spent
+                          // that tap on dismissing the keyboard. Dragging the thread
+                          // puts the keyboard away, as every messenger does, and so
+                          // does a tap on a plain message (`MessageRowFrame`). A tap
+                          // on a card's body doesn't (#3461): the card's own
+                          // long-press Pressable takes it first.
+                          // `on-drag` rather than iOS's `interactive`, on both: the
+                          // avoiding view under the composer follows keyboard frame
+                          // events, which an interactive drag only sends at its end,
+                          // so the composer would hang in mid-air while the keyboard
+                          // followed the finger down.
+                          keyboardShouldPersistTaps="handled"
+                          keyboardDismissMode="on-drag"
+                          onEndReached={handleEndReached}
+                          onEndReachedThreshold={0.5}
+                          // An inverted list draws its footer at the top, above the
+                          // oldest loaded row.
+                          ListFooterComponent={historyEdge}
+                          contentContainerStyle={styles.listContent}
+                          style={styles.flex}
                         />
-                      ) : null}
-                    </View>
-                  </MessageMenuFocusProvider>
-                </MentionChipTargetsContext.Provider>
-              </FormFillContext.Provider>
-            </ImageViewerContext.Provider>
-          )}
+                        {floatingDay || unread.direction ? (
+                          <ThreadTopFloat>
+                            {floatingDay ? (
+                              <FloatingDay label={floatingDay} />
+                            ) : null}
+                            {unread.direction ? (
+                              <NewMessagesPill
+                                count={unread.count}
+                                direction={unread.direction}
+                                onJump={unread.jump}
+                                onMarkRead={unread.markRead}
+                              />
+                            ) : null}
+                          </ThreadTopFloat>
+                        ) : null}
+                        {latest.showsJump ? (
+                          <JumpToLatestButton
+                            hasNew={latest.hasNewBelow}
+                            onPress={() => jumpToLatest()}
+                          />
+                        ) : null}
+                      </View>
+                    </MessageMenuFocusProvider>
+                  </MentionChipTargetsContext.Provider>
+                </FormFillContext.Provider>
+              </ImageViewerContext.Provider>
+            )}
 
-          {/*
+            {/*
           Always mounted, so someone starting or stopping typing moves nothing
           above it. While the draft names `@Frapp` it says instead what Send
           will do (#4713), before it does it: the line is already there, so
@@ -2589,20 +2634,20 @@ function ChannelThreadScreen() {
           line that changes with every keystroke pause would talk over the
           thread.
           */}
-          <View
-            testID="typing-line"
-            style={styles.typingSlot}
-            accessibilityElementsHidden={composerLine === null}
-            importantForAccessibility={
-              composerLine === null ? "no-hide-descendants" : "auto"
-            }
-          >
-            <Text style={styles.typing} numberOfLines={1}>
-              {composerLine ?? TYPING_LINE_BLANK}
-            </Text>
-          </View>
+            <View
+              testID="typing-line"
+              style={styles.typingSlot}
+              accessibilityElementsHidden={composerLine === null}
+              importantForAccessibility={
+                composerLine === null ? "no-hide-descendants" : "auto"
+              }
+            >
+              <Text style={styles.typing} numberOfLines={1}>
+                {composerLine ?? TYPING_LINE_BLANK}
+              </Text>
+            </View>
 
-          {/*
+            {/*
           react/unreact and inline card actions (poll votes, #528) have no
           failed-row equivalent to render inline — chat-core's rollback of
           the optimistic state is silent — so this banner is the only report
@@ -2610,24 +2655,26 @@ function ChannelThreadScreen() {
           priority since the two can't fire from the same tap; dismissible
           because, unlike `sendError`, there is nothing to retry or discard.
         */}
-          {reactionError || actionError ? (
-            <View
-              style={styles.reactionErrorBanner}
-              accessibilityLiveRegion="polite"
-            >
-              <Text style={styles.reactionErrorText}>
-                {reactionError ?? actionError}
-              </Text>
-              <IconButton
-                label="Dismiss"
-                onPress={reactionError ? clearReactionError : clearActionError}
+            {reactionError || actionError ? (
+              <View
+                style={styles.reactionErrorBanner}
+                accessibilityLiveRegion="polite"
               >
-                <CloseGlyph color={tokens.color.text.mutedForeground} />
-              </IconButton>
-            </View>
-          ) : null}
+                <Text style={styles.reactionErrorText}>
+                  {reactionError ?? actionError}
+                </Text>
+                <IconButton
+                  label="Dismiss"
+                  onPress={
+                    reactionError ? clearReactionError : clearActionError
+                  }
+                >
+                  <CloseGlyph color={tokens.color.text.mutedForeground} />
+                </IconButton>
+              </View>
+            ) : null}
 
-          {/*
+            {/*
           The composer stays enabled offline **on purpose**. `sendMessage`
           enqueues to the outbox and returns before it ever touches the network
           (`chat-client.ts` — "the row is safely queued; the reconnect flush
@@ -2636,170 +2683,175 @@ function ChannelThreadScreen() {
           impossible, which is the whole failure the outbox exists to prevent,
           and would contradict the banner directly above it.
         */}
-          {/* The audit log (#3909): only Frapp posts there, so there is no
+            {/* The audit log (#3909): only Frapp posts there, so there is no
               composer at all, just the line that says so. */}
-          {unavailable ? null : postCapability.isAuditLog ? (
-            <Text
-              style={styles.auditLogNote}
-              accessibilityRole="text"
-              testID="chat-audit-log-note"
-            >
-              {AUDIT_LOG_COMPOSER_NOTE}
-            </Text>
-          ) : (
-            <ChatComposer
-              value={staging.value}
-              onChangeText={staging.onChangeText}
-              onSend={handleSend}
-              canSend={canSend && canPostNow && !staging.isSavingEdit}
-              context={staging.context}
-              mentionCandidates={mentionRoster.data}
-              avatarFor={memberAvatarFor}
-              avatarTintFor={avatarTintFor}
-              mentionRoles={mentionRoles.data}
-              onPickMember={addMentionPick}
-              taskMentions={taskMentions}
-              onPickTask={staging.addTaskPick}
-              taskPickLabels={staging.taskPickLabels}
-              ask={mayAskHere ? { naming: asksFrapp } : null}
-              dictationTarget={channelId}
-              tidyDictation={
-                !!openChannel && !isDirectChannel(openChannel.channel)
-              }
-              placeholder={composerPlaceholder}
-              // A send that never reached the outbox has no failed row to show
-              // (nothing was queued), so this line is the only report of it.
-              //
-              // Offline is not said here: #501's "clearly labeled" half is the
-              // app-wide pill, whose sentence carries the queue's promise while
-              // a chat is open (`spec/ui/resilience/connection-state.md` § One
-              // indicator). `lib/connection/state.ts` holds the rule for the
-              // surfaces that have to block instead.
-              disabledHint={
-                // A failed pick is newer than a refusal to ask: Send clears
-                // `attachError` before it refuses.
-                attachError ??
-                askNotice ??
-                staging.editError ??
-                sendError ??
-                // `canSend` first. It is false until `ctx` resolves, and
-                // `ChatComposer` keys `editable` on it. The channel-level
-                // `can_post` gate (#704) comes next.
-                (!canSend
-                  ? "Connecting to chat…"
-                  : !channelCanPost
-                    ? postRefusalHint(postCapability)
-                    : timedOutHint)
-              }
-              hintTone={
-                askNotice || sendError || attachError || staging.editError
-                  ? "error"
-                  : "muted"
-              }
-              // An edit changes text only, so the staged photos and the + stand
-              // aside until it is saved or cancelled.
-              photos={staging.isEditing ? undefined : photos}
-              // The + (#3865): Photo, Poll, Sign-up sheet, Event, Task and Service hours, in
-              // a sheet that greys what can't work this second and says why
-              // (offline Photo among them: an upload has no outbox).
-              onOpenPlus={staging.isEditing ? undefined : composerPlus.openPlus}
-              plusDisabled={!canPostNow}
-              onRemovePhoto={removePhoto}
-              onRetryPhoto={retryPhoto}
-              isPicking={isPicking}
-              // The camera, in the field beside the mic (#6464; Paul's pick
-              // of 2026-12-01): its shot joins the tray like Photo's picks.
-              // Greyed where Photo's row is: offline (an upload has no
-              // outbox; the connection pill says so) or a full tray.
-              onCamera={
-                staging.isEditing || !canPostNow ? undefined : handleCamera
-              }
-              cameraDisabled={appOffline || photoRoom < 1}
-              onSchedule={
-                canSend && !timedOutHint && !staging.isSavingEdit
-                  ? scheduleSend.openSchedule
-                  : undefined
-              }
-              scheduled={scheduleSend.scheduled}
-            />
-          )}
-        </View>
-        {/* Where the keyboard would be, while the long-press menu is (#5479). */}
-        <MessageMenuRoom room={menuRoomHeight} shown={menuShown} />
-        {/*
+            {unavailable ? null : postCapability.isAuditLog ? (
+              <Text
+                style={styles.auditLogNote}
+                accessibilityRole="text"
+                testID="chat-audit-log-note"
+              >
+                {AUDIT_LOG_COMPOSER_NOTE}
+              </Text>
+            ) : (
+              <ChatComposer
+                value={staging.value}
+                onChangeText={staging.onChangeText}
+                onSend={handleSend}
+                canSend={canSend && canPostNow && !staging.isSavingEdit}
+                context={staging.context}
+                mentionCandidates={mentionRoster.data}
+                avatarFor={memberAvatarFor}
+                avatarTintFor={avatarTintFor}
+                mentionRoles={mentionRoles.data}
+                onPickMember={addMentionPick}
+                taskMentions={taskMentions}
+                onPickTask={staging.addTaskPick}
+                taskPickLabels={staging.taskPickLabels}
+                ask={mayAskHere ? { naming: asksFrapp } : null}
+                dictationTarget={channelId}
+                tidyDictation={
+                  !!openChannel && !isDirectChannel(openChannel.channel)
+                }
+                placeholder={composerPlaceholder}
+                // A send that never reached the outbox has no failed row to show
+                // (nothing was queued), so this line is the only report of it.
+                //
+                // Offline is not said here: #501's "clearly labeled" half is the
+                // app-wide pill, whose sentence carries the queue's promise while
+                // a chat is open (`spec/ui/resilience/connection-state.md` § One
+                // indicator). `lib/connection/state.ts` holds the rule for the
+                // surfaces that have to block instead.
+                disabledHint={
+                  // A failed pick is newer than a refusal to ask: Send clears
+                  // `attachError` before it refuses.
+                  attachError ??
+                  askNotice ??
+                  staging.editError ??
+                  sendError ??
+                  // `canSend` first. It is false until `ctx` resolves, and
+                  // `ChatComposer` keys `editable` on it. The channel-level
+                  // `can_post` gate (#704) comes next.
+                  (!canSend
+                    ? "Connecting to chat…"
+                    : !channelCanPost
+                      ? postRefusalHint(postCapability)
+                      : timedOutHint)
+                }
+                hintTone={
+                  askNotice || sendError || attachError || staging.editError
+                    ? "error"
+                    : "muted"
+                }
+                // An edit changes text only, so the staged photos and the + stand
+                // aside until it is saved or cancelled.
+                photos={staging.isEditing ? undefined : photos}
+                // The + (#3865): Photo, Poll, Sign-up sheet, Event, Task and Service hours, in
+                // a sheet that greys what can't work this second and says why
+                // (offline Photo among them: an upload has no outbox).
+                onOpenPlus={
+                  staging.isEditing ? undefined : composerPlus.openPlus
+                }
+                plusDisabled={!canPostNow}
+                onRemovePhoto={removePhoto}
+                onRetryPhoto={retryPhoto}
+                isPicking={isPicking}
+                // The camera, in the field beside the mic (#6464; Paul's pick
+                // of 2026-12-01): its shot joins the tray like Photo's picks.
+                // Greyed where Photo's row is: offline (an upload has no
+                // outbox; the connection pill says so) or a full tray.
+                onCamera={
+                  staging.isEditing || !canPostNow ? undefined : handleCamera
+                }
+                cameraDisabled={appOffline || photoRoom < 1}
+                onSchedule={
+                  canSend && !timedOutHint && !staging.isSavingEdit
+                    ? scheduleSend.openSchedule
+                    : undefined
+                }
+                scheduled={scheduleSend.scheduled}
+              />
+            )}
+          </View>
+          {/* Where the keyboard would be, while the long-press menu is (#5479). */}
+          <MessageMenuRoom room={menuRoomHeight} shown={menuShown} />
+          {/*
           Last, so it is above the header, the inverted list and the composer
           in paint order and in hit-testing (#2033). The menu used to hang off
           the header as an overflowing absolute child: it drew over the list,
           but its taps landed on the list.
         */}
-        {channelMenu.menu}
-        <NotificationLevelMenu
-          menu={muteMenu}
-          actions={headerMenuActions}
-          isSaving={setNotificationLevel.isPending}
-          anchor={{
-            top: headerFrame.bottom,
-            right: Math.max(0, headerFrame.width - muteTriggerRight),
-          }}
-          onChange={(level) => {
-            if (channelId) setNotificationLevel.mutate({ channelId, level });
-          }}
+          {channelMenu.menu}
+          <NotificationLevelMenu
+            menu={muteMenu}
+            actions={headerMenuActions}
+            isSaving={setNotificationLevel.isPending}
+            anchor={{
+              top: headerFrame.bottom,
+              right: Math.max(0, headerFrame.width - muteTriggerRight),
+            }}
+            onChange={(level) => {
+              if (channelId) setNotificationLevel.mutate({ channelId, level });
+            }}
+          />
+        </KeyboardAvoidingArea>
+        <ChannelMemberSheet
+          ref={memberSheetRef}
+          channelId={channelId ?? null}
+          onOpenProfile={openProfileFromList}
         />
-      </KeyboardAvoidingArea>
-      <ChannelMemberSheet
-        ref={memberSheetRef}
-        channelId={channelId ?? null}
-        onOpenProfile={openProfileFromList}
-      />
-      {composerPlus.sheets}
-      {scheduleSend.sheets}
-      {catchUp.sheets}
-      {channelAsk?.sheets}
-      <MessageActionsSheet
-        ref={actionsSheetRef}
-        target={sheetTarget}
-        height={menuHeight}
-        onDismiss={() => onMenuOpenChange(null)}
-        nameFor={nameFor}
-        viewerId={viewerId}
-        onSenderDeparted={markDeparted}
-        onReply={staging.startReply}
-        onStartThread={openThreadFor}
-        onEdit={staging.startEdit}
-        onRemovePreview={handleRemovePreview}
-        onDelete={handleDelete}
-        onMention={handleMention}
-        onTimeOut={timeoutHere.open}
-        onMute={timeoutHere.openMute}
-        onMarkUnread={handleMarkUnread}
-        onReact={handleReact}
-        onUnreact={handleUnreact}
-        onFlag={handleFlag}
-        onSetPinned={handleSetPinned}
-        onSetSaved={handleSetSaved}
-        onRemind={handleRemind}
-      />
-      {timeoutHere.sheet}
-      <MessageListSheet
-        ref={listSheetRef}
-        kind={listKind}
-        channelId={channelId ?? null}
-        nameFor={nameFor}
-        onOpen={openListedMessage}
-        onRemoveSaved={(messageId) => handleSetSaved(messageId, false)}
-        onOpenLink={channelLinks.openLink}
-      />
-      {channelLinks.sheet}
-      {/*
+        {composerPlus.sheets}
+        {scheduleSend.sheets}
+        {catchUp.sheets}
+        {channelAsk?.sheets}
+        <MessageActionsSheet
+          ref={actionsSheetRef}
+          target={sheetTarget}
+          height={menuHeight}
+          onDismiss={() => onMenuOpenChange(null)}
+          nameFor={nameFor}
+          viewerId={viewerId}
+          onSenderDeparted={markDeparted}
+          onReply={staging.startReply}
+          onStartThread={openThreadFor}
+          onEdit={staging.startEdit}
+          onRemovePreview={handleRemovePreview}
+          onDelete={handleDelete}
+          onMention={handleMention}
+          onTimeOut={timeoutHere.open}
+          onMute={timeoutHere.openMute}
+          onMarkUnread={handleMarkUnread}
+          onReact={handleReact}
+          onUnreact={handleUnreact}
+          onSeeReactions={seeAllReactions}
+          onFlag={handleFlag}
+          onSetPinned={handleSetPinned}
+          onSetSaved={handleSetSaved}
+          onRemind={handleRemind}
+        />
+        {timeoutHere.sheet}
+        {reactors.sheet}
+        <MessageListSheet
+          ref={listSheetRef}
+          kind={listKind}
+          channelId={channelId ?? null}
+          nameFor={nameFor}
+          onOpen={openListedMessage}
+          onRemoveSaved={(messageId) => handleSetSaved(messageId, false)}
+          onOpenLink={channelLinks.openLink}
+        />
+        {channelLinks.sheet}
+        {/*
         Last, so it is above the header, the thread, the composer and the mute
         menu in paint order and in hit-testing (#2033). The actions sheet
         before it draws through the app's sheet provider, not here.
       */}
-      <FormFillPage state={formFill} message={filledRow} nameFor={nameFor} />
-      <ImageViewer viewer={imageViewer} />
-      {/* Over the composer, as the task screen's: a Links row's Done, Hide
+        <FormFillPage state={formFill} message={filledRow} nameFor={nameFor} />
+        <ImageViewer viewer={imageViewer} />
+        {/* Over the composer, as the task screen's: a Links row's Done, Hide
           or Remove, for a few seconds (#5779). */}
-      {channelLinks.undoBar}
+        {channelLinks.undoBar}
+      </SeeReactionsContext.Provider>
     </SafeAreaView>
   );
 }

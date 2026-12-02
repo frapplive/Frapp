@@ -589,6 +589,11 @@ Both renderers apply it, from `packages/chat-core/src/markdown-parse-budget.ts`.
   Each reaction tracks the count and the list of users who reacted.
 - A user can add the same emoji only once per message.
   Adding it again removes the reaction (toggle).
+- **Who reacted** (phone, [#6635](https://github.com/frapplive/Frapp/issues/6635), asked by Winston, 2026-12-02): long-pressing a reaction chip opens a sheet of who reacted on that emoji's tab, and "See reactions" in the message's long-press menu opens it on All, as Slack's, Discord's and iMessage's do.
+  It has an All tab, then one tab per emoji with its count; each row is the member's photo and name, the viewer first as "You", and All shows what each member reacted with.
+  It lists the chips' own set, after the viewer's block list (`visibleReactions`, then `reactorTabs` in `@repo/chat-core/reactors`), so a blocked member is never named and every count matches its chip.
+  A tap on a chip still toggles it; a screen reader gets "See who reacted" as an action on the chip.
+  Web has no who-reacted list yet.
 - Reactions are rows in `chat_message_actions` whose `action_type` is `reaction:<emoji>` (`REACTION_ACTION_PREFIX` in `@repo/chat-core`), so the table's unique `(message_id, user_id, action_type)` index is what allows one of each emoji per member.
   Clients read them directly under RLS and receive new ones over Realtime.
   The older `message_reactions` table and its `POST|GET /v1/channels/messages/{messageId}/reactions` routes are still served, but no client reads them; retiring them is #879.

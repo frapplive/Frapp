@@ -69,6 +69,10 @@ import { PinGlyph } from "@/components/documents/document-glyphs";
 import { ThreadChip, threadCardMiddle } from "./thread-chip";
 import { initialsFor } from "@/lib/chat/display-name";
 import { useChatDensity } from "@/lib/chat/chat-density";
+import {
+  SEE_WHO_REACTED_A11Y_LABEL,
+  useSeeReactions,
+} from "@/lib/chat/see-reactions";
 import { MessageAttachments } from "./message-attachments";
 import { LinkPreviewCard } from "./link-preview-card";
 import { MessageGifImage } from "./message-gif";
@@ -1818,6 +1822,13 @@ function AccentText({
   return <Text style={[style, { color: accent }]}>{children}</Text>;
 }
 
+/** A chip's screen-reader twin of its long-press (#6635), beside its toggle. */
+const SEE_WHO_REACTED_ACTION = "seeWhoReacted";
+const SEE_WHO_REACTED_ACTIONS: AccessibilityActionInfo[] = [
+  { name: "activate" },
+  { name: SEE_WHO_REACTED_ACTION, label: SEE_WHO_REACTED_A11Y_LABEL },
+];
+
 /** A reaction chip's reach: up to the 44pt floor above and below its 26pt. */
 const CHIP_HIT_SLOP = { top: 9, bottom: 9 } as const;
 
@@ -1842,12 +1853,15 @@ function ReactionChip({
   styles,
   onPress,
   onLongPress,
+  onSeeReactions,
 }: {
   group: ReactionGroup;
   disabled: boolean;
   styles: ReactionChipStyles;
   onPress: () => void;
   onLongPress?: () => void;
+  /** Opens who reacted on this chip's tab (#6635); its long-press, and a screen-reader action. */
+  onSeeReactions?: () => void;
 }) {
   const { accent, accentSubtle, accentBorder } = useChapterBranding();
   return (
@@ -1855,6 +1869,20 @@ function ReactionChip({
       accessibilityRole="button"
       accessibilityState={{ selected: group.mine, disabled }}
       accessibilityLabel={`${group.emoji}, ${group.count}`}
+      accessibilityActions={
+        onSeeReactions ? SEE_WHO_REACTED_ACTIONS : undefined
+      }
+      onAccessibilityAction={
+        onSeeReactions
+          ? (event) => {
+              if (event.nativeEvent.actionName === SEE_WHO_REACTED_ACTION) {
+                onSeeReactions();
+              } else if (event.nativeEvent.actionName === "activate") {
+                onPress();
+              }
+            }
+          : undefined
+      }
       disabled={disabled}
       // A 26pt chip against the 44pt floor: hitSlop closes the gap without
       // inflating the drawn chip, vertically only (components.md §11). Chips
@@ -1862,7 +1890,7 @@ function ReactionChip({
       // neighbour, the `+` included, take the taps on its right edge.
       hitSlop={CHIP_HIT_SLOP}
       onPress={onPress}
-      onLongPress={onLongPress}
+      onLongPress={onSeeReactions ?? onLongPress}
       style={[
         styles.reactionChip,
         group.mine
@@ -1927,6 +1955,8 @@ export function ReactionRow({
    * chip is its own `Pressable` and claims the touch, so without this a long
    * press on one ends as a tap — a reaction toggled — instead of opening the
    * actions the rest of the message opens. It is also the `+` chip's tap.
+   * Where the screen hosts the who-reacted sheet (`SeeReactionsContext`,
+   * #6635), a chip's long-press opens that instead, on its own emoji.
    */
   onLongPress?: () => void;
   styles: Pick<
@@ -1938,6 +1968,8 @@ export function ReactionRow({
     | "reactionTextMine"
   >;
 }) {
+  // The thread's who-reacted sheet (#6635), when the screen hosts one.
+  const seeReactions = useSeeReactions();
   if (reactions.length === 0) return null;
   return (
     <View style={styles.reactionRow}>
@@ -1947,6 +1979,9 @@ export function ReactionRow({
           disabled,
           styles,
           onLongPress,
+          onSeeReactions: seeReactions
+            ? () => seeReactions(messageId, group.actionType)
+            : undefined,
           onPress: () =>
             group.mine
               ? onUnreact(messageId, group.emoji)

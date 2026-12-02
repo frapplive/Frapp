@@ -74,6 +74,7 @@ import { MESSAGE_FLAG_OPTIONS } from "@repo/chat-core/flags";
 import type { ChatMessageFlag } from "@repo/validation";
 import { BottomSheetScrollView } from "@/lib/sheet-scrollables";
 import { messageMenuHeight } from "@/lib/chat/message-menu-room";
+import { SEE_REACTIONS_LABEL } from "@/lib/chat/see-reactions";
 
 /**
  * The actions on one message: react to it, reply to it, edit or delete it
@@ -95,7 +96,9 @@ import { messageMenuHeight } from "@/lib/chat/message-menu-room";
  * chapters moving off Discord already know: the reaction row, then the
  * conversation actions (Reply, Start thread, Forward, Edit), then the copy-and-reference ones (Copy
  * text, Mark unread, Copy message link, Pin message, Save message, Mention), then the Flag
- * chips, then Report and Delete last. Flag sat above the copy rows until
+ * chips, then Report and Delete last. See reactions (#6635) leads the
+ * conversation actions on a message with reactions, right under the row it
+ * is about, and hands off to the thread's who-reacted sheet. Flag sat above the copy rows until
  * #5479; its six chips pushed Copy text out of a keyboard-high sheet. Rows are bare labels: a menu
  * row says what it does, and a sentence under it explaining the button is
  * noise (Paul, 2026-11-07).
@@ -288,6 +291,12 @@ export interface MessageActionsTarget {
    */
   reactedWith: readonly string[];
   /**
+   * See reactions (#6635): the message has reactions the viewer can see
+   * (after the block list), read live like `reactedWith`. The row opens the
+   * who-reacted sheet on All.
+   */
+  hasReactions?: boolean;
+  /**
    * Every emoji on the message, anyone's, so a pick from the picker joins an
    * existing chip spelled without U+FE0F rather than starting a twin.
    */
@@ -385,6 +394,8 @@ export interface MessageActionsSheetProps {
   onReact?: (messageId: string, emoji: string) => void;
   /** Take back a reaction the viewer already made, from the quick row. */
   onUnreact?: (messageId: string, emoji: string) => void;
+  /** Open who reacted, on All (#6635). Omit it and the row is not drawn. */
+  onSeeReactions?: (messageId: string) => void;
   /** Put a flag on the message, or (`null`) take its flag off (#3921). */
   onFlag?: (messageId: string, flag: ChatMessageFlag | null) => void;
   /** Pin (`true`) or unpin (`false`) the message for the channel (#3723). */
@@ -420,6 +431,7 @@ export const MessageActionsSheet = forwardRef<
     onMarkUnread,
     onReact,
     onUnreact,
+    onSeeReactions,
     onFlag,
     onSetPinned,
     onSetSaved,
@@ -817,12 +829,21 @@ export const MessageActionsSheet = forwardRef<
               </Pressable>
             </View>
           ) : null}
-          {target?.canReply ||
+          {(target?.hasReactions && onSeeReactions) ||
+          target?.canReply ||
           (target?.canStartThread && onStartThread) ||
           (target?.forward && nameFor) ||
           target?.canEdit ||
           (target?.canRemovePreview && onRemovePreview) ? (
             <ListSection>
+              {/* Right under the reactions it is about (#6635). */}
+              {target.hasReactions && onSeeReactions ? (
+                <ListRow
+                  label={SEE_REACTIONS_LABEL}
+                  action
+                  onPress={() => handOff(onSeeReactions)}
+                />
+              ) : null}
               {target.canReply ? (
                 <ListRow
                   label="Reply"
