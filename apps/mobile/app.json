@@ -101,7 +101,7 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Frapp uses the camera to scan an event's check-in code when you tap Scan code.",
+          "cameraPermission": "Frapp uses the camera to scan an event's check-in code when you tap Scan code, and to take a photo to send in chat or add to an album.",
           "recordAudioAndroid": false,
           "microphonePermission": "Frapp uses the microphone when you tap the mic to dictate a message or a question to Frapp Intelligence, and when an officer records a chapter meeting to write its minutes. It listens only after you tap."
         }
@@ -109,8 +109,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Frapp uses your photo library so you can set your profile photo, add your chapter's logo, send photos in chapter chat, add photos to your chapter's documents and to tasks, and attach photo proof to service hours.",
-          "cameraPermission": "Frapp uses the camera to scan an event's check-in code when you tap Scan code.",
+          "photosPermission": "Frapp uses your photo library so you can set your profile photo, add your chapter's logo, send photos in chapter chat, add photos to albums, documents and tasks, and attach photo proof to service hours.",
+          "cameraPermission": "Frapp uses the camera to scan an event's check-in code when you tap Scan code, and to take a photo to send in chat or add to an album.",
           "microphonePermission": "Frapp uses the microphone when you tap the mic to dictate a message or a question to Frapp Intelligence, and when an officer records a chapter meeting to write its minutes. It listens only after you tap."
         }
       ],
