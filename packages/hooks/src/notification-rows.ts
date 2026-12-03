@@ -542,8 +542,9 @@ export function notificationEntryCount(entry: {
 /**
  * Where a notification leads, by its kind: one of the shell's places, or
  * `null` when it has nowhere to go (a billing notice has no page a member
- * opens). Both apps read it, so a kind opens the same place on each; each
- * app's shell maps the place to its own route (#6447).
+ * opens). It is the one rule for both apps, each mapping a place to its own
+ * route. The phone reads it (#6447); web's bell still holds its own copy,
+ * `KIND_PAGE`, until #6671 moves it here.
  */
 export type NotificationPlace =
   "chat" | "messages" | "directory" | "calendar" | "profile";
@@ -572,7 +573,8 @@ export const NOTIFICATION_PLACE: Record<
 
 /**
  * The inbox's two groups: what came today, then everything earlier, each
- * keeping the order it was given (newest first).
+ * keeping the order it was given (newest first). The phone reads it; web's
+ * bell has the same split of its own (`splitByDay`) until #6671.
  */
 export function splitNotificationsByDay<Row extends { created_at: string }>(
   entries: readonly NotificationEntry<Row>[],

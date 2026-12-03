@@ -267,4 +267,16 @@ describe("the phone's search", () => {
     // One kind: no chips to choose between.
     expect(names()).not.toContain(SEARCH_WORDS.all);
   });
+
+  it("never sends a council's words to the chapter's search, and offers it no question", async () => {
+    // The search endpoint and Frapp Intelligence are a chapter's: a council
+    // is refused by both, whatever its grants say.
+    state.chapter = { ...state.chapter, kind: "council" };
+    await draw();
+    await type("banquet");
+    expect(state.asked.every((query) => query === "")).toBe(true);
+    expect(screenText(tree!)).not.toContain("Ask Frapp Intelligence");
+    await type("zzzz");
+    expect(screenText(tree!)).not.toContain("Ask Frapp Intelligence");
+  });
 });

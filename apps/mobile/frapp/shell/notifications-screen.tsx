@@ -29,7 +29,8 @@ import { LinkButton, SectionHeader } from "../ui/section-header";
 import { ViewSwitch } from "../ui/segments";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import type { SymbolName } from "../ui/symbol";
-import { NOTIFICATION_PATHS } from "./places";
+import { notificationPath } from "./places";
+import { useShellAccess } from "./use-shell-access";
 import { useShellNav } from "./use-shell-nav";
 
 type NotificationRow = {
@@ -66,11 +67,13 @@ const TILE_SYMBOLS: Record<
  * Earlier, newest first; what is unread is white and bold with a dot before
  * it. All and Unread are the page's two views, and Mark all read is greyed
  * when nothing is unread. A press marks the notification read and opens the
- * place it belongs to (`NOTIFICATION_PLACE`, the rule both apps read).
+ * place it belongs to (`NOTIFICATION_PLACE` in `@repo/hooks`).
  *
- * A notification about something with no page of its own (billing, a
- * report, an import) is pressable only while it is unread: the press reads
- * it, and a read one does nothing, so it is not drawn as a door.
+ * A notification with nowhere to go is pressable only while it is unread:
+ * the press reads it, and a read one does nothing, so it is not drawn as a
+ * door. That is one about something with no page of its own (billing, a
+ * report, an import), and one whose place this member's shell doesn't have
+ * (`notificationPath`: the chapter turned Calendar off, say).
  *
  * Not built, and named in the PR: a row that carries its own action
  * (the board's Approve and Decline), which needs the backend brief (B0);
@@ -80,6 +83,7 @@ const TILE_SYMBOLS: Record<
  */
 export function NotificationsScreen() {
   const open = useShellNav();
+  const { places } = useShellAccess();
   const [filter, setFilter] = useState<NotificationFilter>("all");
   const notifications = useNotifications();
   const markRead = useMarkNotificationRead();
@@ -122,8 +126,10 @@ export function NotificationsScreen() {
             const title = notificationTitle(row.title);
             const when = notificationWhen(row.created_at, now);
             const unread = entry.unreadIds.length > 0;
-            const place = NOTIFICATION_PLACE[look.kind];
-            const path = place ? NOTIFICATION_PATHS[place] : null;
+            const path = notificationPath(
+              NOTIFICATION_PLACE[look.kind],
+              places,
+            );
             const kind = NOTIFICATION_KIND_LABEL[look.kind];
             return (
               <Row

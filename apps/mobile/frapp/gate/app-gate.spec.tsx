@@ -23,6 +23,7 @@ const state = vi.hoisted(() => ({
   chapterId: "c1" as string | null,
   isChapterResolving: false,
   signOut: vi.fn(async () => undefined),
+  leave: vi.fn(),
   chapters: undefined as unknown,
   legal: undefined as unknown,
   permissions: undefined as unknown,
@@ -43,6 +44,9 @@ vi.mock("@repo/hooks", async () => {
     useCurrentChapter: () => state.current,
   };
 });
+vi.mock("@/frapp/shell/use-leave-preview", () => ({
+  useLeavePreview: () => ({ leave: state.leave, leaving: false }),
+}));
 vi.mock("@/lib/auth-session", () => ({
   useAuthSession: () => ({
     chapterId: state.chapterId,
@@ -51,7 +55,11 @@ vi.mock("@/lib/auth-session", () => ({
   }),
 }));
 
-import { APP_GATE_WORDS, NO_ACCESS_WORDS } from "@repo/validation";
+import {
+  APP_GATE_WORDS,
+  NO_ACCESS_WORDS,
+  PREVIEW_WORDS,
+} from "@repo/validation";
 import { AppGate } from "@/frapp/gate/app-gate";
 import { screenText } from "@/test/screen-text";
 
@@ -184,6 +192,22 @@ describe("the new Frapp's gate on the phone", () => {
     );
     act(() => button("Sign out").props.onPress());
     expect(state.signOut).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the preview's way out on the pages it stops at", () => {
+    // The Profile tab's menu is behind the gate, and the launch jump opens
+    // the new Frapp again on every start, so these two pages carry it.
+    state.permissions = read({ permissions: [] });
+    draw();
+    act(() => button(PREVIEW_WORDS.leave).props.onPress());
+    expect(state.leave).toHaveBeenCalledTimes(1);
+    act(() => tree?.unmount());
+
+    state.permissions = read({ permissions: ["members:view"] });
+    state.legal = read(undefined, true);
+    draw();
+    act(() => button(PREVIEW_WORDS.leave).props.onPress());
+    expect(state.leave).toHaveBeenCalledTimes(2);
   });
 
   it("sends a council that lands on a chapter-only page to the first tab", () => {

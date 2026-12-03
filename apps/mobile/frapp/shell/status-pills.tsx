@@ -65,6 +65,7 @@ export function StatusPills() {
       {connection ? (
         <Pressable
           accessibilityRole="alert"
+          accessibilityLiveRegion="polite"
           accessibilityLabel={connection.description}
           accessibilityState={{ expanded: sentenceOpen }}
           onPress={() => setOpenFor(sentenceOpen ? null : said)}

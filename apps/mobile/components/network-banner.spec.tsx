@@ -3,6 +3,7 @@ import React from "react";
 import { act } from "react";
 import { create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { usePathname } from "expo-router";
 import {
   resetOpenChatTransportForTests,
   useReportOpenChatTransport,
@@ -76,6 +77,17 @@ describe("NetworkBanner (one connection indicator)", () => {
     expect(tree.toJSON()).toBeNull();
   });
 
+  it("steps aside under the new Frapp's routes, which draw their own", () => {
+    connection.state = "OFFLINE";
+    vi.mocked(usePathname).mockReturnValue("/x/notifications");
+    try {
+      expect(render(<NetworkBanner />).toJSON()).toBeNull();
+    } finally {
+      vi.mocked(usePathname).mockReturnValue("/");
+    }
+    expect(render(<NetworkBanner />).toJSON()).not.toBeNull();
+  });
+
   it("draws the short label and names the whole sentence", () => {
     connection.state = "OFFLINE";
     const tree = render(<NetworkBanner />);
@@ -95,7 +107,11 @@ describe("NetworkBanner (one connection indicator)", () => {
       </>,
     );
     act(() => pillLabel(tree).props.onPress());
-    expect(tree.root.findAllByType("Text" as unknown as React.ElementType).map((t) => t.props.children)).toContain(
+    expect(
+      tree.root
+        .findAllByType("Text" as unknown as React.ElementType)
+        .map((t) => t.props.children),
+    ).toContain(
       "You're offline. Messages you send go out when you reconnect. Photos and files need a connection.",
     );
   });

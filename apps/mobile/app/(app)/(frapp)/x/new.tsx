@@ -1,6 +1,6 @@
 import { useLocalSearchParams } from "expo-router";
-import { NEW_ACTION_LABELS, SHELL_WORDS } from "@repo/validation";
 import { PlaceholderScreen } from "@/frapp/shell/placeholder-screen";
+import { newThingTitle } from "@/frapp/shell/places";
 
 /**
  * What a tile of the plus sheet opens until its family's stage builds the
@@ -8,9 +8,5 @@ import { PlaceholderScreen } from "@/frapp/shell/placeholder-screen";
  */
 export default function NewFrappNewThing() {
   const { action } = useLocalSearchParams<{ action?: string }>();
-  const title =
-    action && action in NEW_ACTION_LABELS
-      ? NEW_ACTION_LABELS[action as keyof typeof NEW_ACTION_LABELS]
-      : SHELL_WORDS.new;
-  return <PlaceholderScreen title={title} />;
+  return <PlaceholderScreen title={newThingTitle(action)} />;
 }

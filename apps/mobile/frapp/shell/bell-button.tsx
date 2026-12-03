@@ -24,7 +24,9 @@ export function BellButton({ onPress }: { onPress: () => void }) {
         label={notificationsLabel(unread)}
         onPress={onPress}
       />
-      {unread > 0 ? <View pointerEvents="none" style={styles.dot} /> : null}
+      {unread > 0 ? (
+        <View pointerEvents="none" style={styles.dot} testID="bell-dot" />
+      ) : null}
     </View>
   );
 }

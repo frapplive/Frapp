@@ -21,6 +21,8 @@ const state = vi.hoisted(() => ({
   },
   markRead: vi.fn(),
   markAllRead: vi.fn(),
+  modules: { events: true } as Record<string, boolean>,
+  permissions: ["members:view"] as string[],
 }));
 
 vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
@@ -29,6 +31,10 @@ vi.mock("@/frapp/face-paint", () => ({
 }));
 vi.mock("@repo/hooks", () => ({
   useChapterAccent: () => null,
+  useCurrentChapter: () => ({
+    data: { id: "c1", kind: "chapter", enabled_modules: state.modules },
+  }),
+  useMyPermissions: () => ({ data: { permissions: state.permissions } }),
   useNotifications: () => state.read,
   useMarkNotificationRead: () => ({ mutate: state.markRead }),
   useMarkNotificationsRead: () => ({
@@ -77,6 +83,8 @@ describe("the phone's notifications", () => {
       error: null,
       refetch: vi.fn(async () => undefined),
     };
+    state.modules = { events: true };
+    state.permissions = ["members:view"];
   });
   afterEach(() => {
     act(() => tree?.unmount());
@@ -197,6 +205,30 @@ describe("the phone's notifications", () => {
     ]);
     await open("asked to join");
     expect(vi.mocked(router.push).mock.calls).toEqual([["/x/directory"]]);
+  });
+
+  it("goes nowhere this member's shell doesn't have, and still reads it", async () => {
+    // The chapter turned Calendar off: its tab isn't drawn, so nothing
+    // may open it from here either.
+    state.modules = { events: false };
+    await draw([row("a", { title: "Chapter meeting moved" })]);
+    await open("Chapter meeting moved");
+    expect(state.markRead.mock.calls).toEqual([["a"]]);
+    expect(router.dismissTo).not.toHaveBeenCalled();
+    expect(router.push).not.toHaveBeenCalled();
+
+    // Someone who can't see the roster isn't sent to the Directory.
+    act(() => tree?.unmount());
+    state.modules = { events: true };
+    state.permissions = [];
+    await draw([
+      row("b", {
+        title: "Jordan Ellis asked to join",
+        data: { target: { screen: "members" }, memberUserId: "u2" },
+      }),
+    ]);
+    await open("asked to join");
+    expect(router.push).not.toHaveBeenCalled();
   });
 
   it("reads a notification with nowhere to go, and draws no door once it is read", async () => {

@@ -88,7 +88,7 @@ export function NewFrappRow({ leading }: { leading?: ReactNode }) {
       label="New Frapp"
       leading={leading}
       value={preview.data.on ? "On" : "Off"}
-      accessibilityHint="Opens the new Frapp. Current Frapp at its top brings you back."
+      accessibilityHint="Opens the new Frapp. Back to the current Frapp, in the Profile tab's menu, brings you back."
       onPress={() => {
         if (setPreview.isPending) return;
         if (preview.data?.on) open();

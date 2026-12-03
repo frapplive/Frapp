@@ -56,11 +56,13 @@ vi.mock("@/frapp/shell/use-leave-preview", () => ({
 vi.mock("@/frapp/ui/toast", () => ({ toast: state.toast }));
 
 import {
+  NEW_ACTION_LABELS,
   NEW_ACTION_ORDER,
   PLACEHOLDER_LINE,
   PLUS_SHEET_WORDS,
   PREVIEW_WORDS,
   SHELL_PLACES,
+  SHELL_WORDS,
   SWITCH_CHAPTER_FAILED,
 } from "@repo/validation";
 import { ChapterPage, chapterPageHasRows } from "@/frapp/shell/chapter-page";
@@ -75,6 +77,8 @@ import {
   TAB_KEYS,
   TABS,
   isTabPath,
+  newThingTitle,
+  notificationPath,
 } from "@/frapp/shell/places";
 import { PlaceholderScreen } from "@/frapp/shell/placeholder-screen";
 import { PlaceholderTab } from "@/frapp/shell/placeholder-tab";
@@ -160,6 +164,28 @@ describe("the phone shell's table of where things open", () => {
     for (const path of Object.values(NOTIFICATION_PATHS)) {
       expect(known).toContain(path);
     }
+  });
+
+  it("gives a notification nowhere to go when this member's shell lacks its place", () => {
+    const all = ["messages", "calendar", "directory"] as const;
+    expect(notificationPath("calendar", all)).toBe("/x/calendar");
+    expect(notificationPath("directory", all)).toBe("/x/directory");
+    // The chapter turned Calendar off, or the member can't see the roster.
+    expect(notificationPath("calendar", ["messages"])).toBeNull();
+    expect(notificationPath("directory", ["messages"])).toBeNull();
+    // Chat and Profile are every member's; a kind with no place has none.
+    expect(notificationPath("chat", [])).toBe("/x/chat");
+    expect(notificationPath("profile", [])).toBe("/x/profile");
+    expect(notificationPath(null, all)).toBeNull();
+  });
+
+  it("names a plus tile's page for the tile, and only for a tile", () => {
+    expect(newThingTitle("newEvent")).toBe(NEW_ACTION_LABELS.newEvent);
+    expect(newThingTitle(undefined)).toBe(SHELL_WORDS.new);
+    expect(newThingTitle("nothing-like-this")).toBe(SHELL_WORDS.new);
+    // A key every object inherits is not a tile.
+    expect(newThingTitle("constructor")).toBe(SHELL_WORDS.new);
+    expect(newThingTitle("toString")).toBe(SHELL_WORDS.new);
   });
 
   it("draws a symbol for every action the plus can hold", () => {
@@ -303,6 +329,13 @@ describe("the phone's shell", () => {
       expect(labels("button")).not.toContain(PLUS_SHEET_WORDS.ask);
     });
 
+    it("draws no ask line in a council's space, whatever its grants", async () => {
+      state.chapter = { ...state.chapter, kind: "council" };
+      await bar();
+      await press("New");
+      expect(labels("button")).not.toContain(PLUS_SHEET_WORDS.ask);
+    });
+
     it("opens Search from its tile, and a placeholder named for any other", async () => {
       await bar();
       await press("New");
@@ -345,6 +378,17 @@ describe("the phone's shell", () => {
       // One push a visit: a second press before the first screen covers
       // this one would stack a second copy.
       expect(vi.mocked(router.push).mock.calls).toEqual([["/x/search"]]);
+    });
+
+    it("wears the bell's dot only while something is unread", async () => {
+      const dots = () => tree!.root.findAllByProps({ testID: "bell-dot" });
+      state.notifications = [{ read_at: null }];
+      await draw(<ChatTab />);
+      expect(dots().length).toBeGreaterThan(0);
+      act(() => tree?.unmount());
+      state.notifications = [{ read_at: "2026-12-01" }];
+      await draw(<ChatTab />);
+      expect(dots()).toEqual([]);
     });
   });
 

@@ -115,19 +115,33 @@ export function Header({
           <View style={styles.fill}>{field}</View>
         ) : title && onTitle ? (
           <View style={styles.fill}>
+            {/* The whole title is the door to a finger. To a screen reader
+                it is two things, so the screen keeps its heading: the title,
+                still a heading, then the door as a button named for where
+                it leads. */}
             <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={titleLabel ?? title}
+              accessible={false}
               onPress={onTitle}
               style={({ pressed }) => [
                 styles.door,
                 pressed && styles.doorPressed,
               ]}
             >
-              <Text numberOfLines={1} style={[styles.doorTitle, titleStyle]}>
+              <Text
+                accessibilityRole="header"
+                numberOfLines={1}
+                style={[styles.doorTitle, titleStyle]}
+              >
                 {title}
               </Text>
-              <Symbol name="expand" size="small" tint={color.textMuted} />
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={titleLabel ?? title}
+                onPress={onTitle}
+                hitSlop={space[2]}
+              >
+                <Symbol name="expand" size="small" tint={color.textMuted} />
+              </Pressable>
             </Pressable>
           </View>
         ) : title ? (

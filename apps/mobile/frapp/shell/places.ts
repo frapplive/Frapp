@@ -1,5 +1,6 @@
 import type { NotificationPlace } from "@repo/hooks/notification-rows";
 import {
+  NEW_ACTION_LABELS,
   SHELL_PLACE_NAMES,
   SHELL_WORDS,
   type NewActionKey,
@@ -96,6 +97,23 @@ export const NOTIFICATION_PATHS: Record<NotificationPlace, string> = {
   profile: TABS.profile.path,
 };
 
+/**
+ * The path a notification opens for this member, or `null` when it has
+ * nowhere to go: its kind has no place, or the member's shell doesn't have
+ * that place (the chapter turned the module off, a council has no calendar,
+ * the member can't see the directory). Chat and Profile are every member's.
+ */
+export function notificationPath(
+  place: NotificationPlace | null,
+  places: readonly ShellPlace[],
+): string | null {
+  if (!place) return null;
+  if (place !== "chat" && place !== "profile" && !places.includes(place)) {
+    return null;
+  }
+  return NOTIFICATION_PATHS[place];
+}
+
 /** A tab's path is opened by going down to the tabs, never pushed over them. */
 export function isTabPath(path: string): boolean {
   return TAB_KEYS.some((key) => TABS[key].path === path);
@@ -125,3 +143,14 @@ export const NEW_ACTION_SYMBOLS: Record<NewActionKey, SymbolName> = {
   study: "study",
   upload: "upload",
 };
+
+/**
+ * The title of the page a plus-sheet tile opens, from the `?action=` its
+ * link carries. Only the list's own keys count (`in` would also answer yes
+ * to `constructor`); anything else is the plain "New".
+ */
+export function newThingTitle(action: string | undefined): string {
+  return action && Object.hasOwn(NEW_ACTION_LABELS, action)
+    ? NEW_ACTION_LABELS[action as NewActionKey]
+    : SHELL_WORDS.new;
+}

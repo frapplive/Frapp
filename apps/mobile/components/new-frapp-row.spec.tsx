@@ -63,7 +63,13 @@ vi.mock("@/lib/notifications/push", () => ({
   hasLaunchNotificationTap: () => false,
 }));
 
-import { NewFrappRow, useNewFrappLaunch } from "@/components/new-frapp-row";
+import {
+  NEW_FRAPP_HOME,
+  NewFrappRow,
+  isNewFrappPath,
+  useNewFrappLaunch,
+} from "@/components/new-frapp-row";
+import { HOME_PATH } from "@/frapp/shell/places";
 import {
   chatLaunchTaken,
   claimChatLaunch,
@@ -143,7 +149,7 @@ describe("useNewFrappLaunch (#6443)", () => {
     nav.params = { landing: "1" };
     preview.read = { isPending: false, data: { allowed: true, on: true } };
     mount();
-    // Not pushed over the channel: back from the new Messages lands on Chat
+    // Not pushed over the channel: leaving the new Frapp lands on Chat
     // home, as it does when the read answers first.
     expect(nav.dismissTo).toHaveBeenCalledWith("/x/chat");
     expect(nav.push).not.toHaveBeenCalled();
@@ -313,5 +319,20 @@ describe("NewFrappRow (#6443)", () => {
     press();
     act(() => handlers().onError({ statusCode: 400 }));
     expect(Alert.alert).toHaveBeenCalledWith("Shared title", "Shared body.");
+  });
+});
+
+describe("where the new Frapp opens", () => {
+  it("is the page the new shell calls home", () => {
+    // Typed here so `lib/routes.spec.ts` checks it against the route files;
+    // the gate sends a stray account to `HOME_PATH`, and the two must agree.
+    expect(NEW_FRAPP_HOME).toBe(HOME_PATH);
+  });
+
+  it("knows the new Frapp's routes from the current app's", () => {
+    expect(isNewFrappPath("/x")).toBe(true);
+    expect(isNewFrappPath("/x/chat")).toBe(true);
+    expect(isNewFrappPath("/")).toBe(false);
+    expect(isNewFrappPath("/xylophone")).toBe(false);
   });
 });

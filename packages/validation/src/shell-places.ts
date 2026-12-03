@@ -194,11 +194,14 @@ export function newCountLabel(count: number): string {
   return `${count > 99 ? "99+" : count} new`;
 }
 
-/**
- * The line a page shows until its stage of the cutover builds it. The
- * phone's shell reads it here; web's still types its own
- * (`apps/web/frapp/shell/placeholder-page.tsx`) until #6671 moves it.
+/*
+ * From here down the phone's shell reads these words (#6447). Web's shell
+ * still types its own copy of the ones it also says (`PLACEHOLDER_LINE`,
+ * `APP_GATE_WORDS`, `SWITCH_CHAPTER_FAILED`, `askAboutLabel`,
+ * `PREVIEW_WORDS.leave`) until #6671 moves it onto these.
  */
+
+/** The line a page shows until its stage of the cutover builds it. */
 export const PLACEHOLDER_LINE = "Not built yet.";
 
 /** The gate in front of every page, when a read it depends on fails. */

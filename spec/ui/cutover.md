@@ -30,8 +30,11 @@ the switch is sent to the plain path. The phone's routes are internal, so `/x/..
 A route joins the new tree by adding its page under `x/` on both apps, its path to
 `NEW_FRAPP_ROUTES` in `apps/web/frapp/preview.js`, and on web its line in the shell's table,
 `SHELL_PAGES` (`apps/web/frapp/shell/pages.ts`): its name, the sidebar row it lights and whether it
-closes. The way-back walk fails a page the table doesn't name. On the phone it joins the shell's tabs
-(`apps/mobile/frapp/shell/frapp-shell.tsx`) or is pushed from a new screen.
+closes. The way-back walk fails a page the table doesn't name. On the phone its path joins the
+shell's one table (`apps/mobile/frapp/shell/places.ts`: `TABS` for a tab, `PLACE_PATHS` or
+`SHELL_PATHS` for a pushed screen). A tab's page also goes in the tab folder, `x/(tabs)/`, where the
+phone's way-back walk expects exactly the tabs `TAB_KEYS` names; every other page is pushed from a
+new screen and draws its own way back.
 
 ### The new tree's own root
 
