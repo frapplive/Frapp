@@ -34,10 +34,12 @@ type GlassTabBarProps<Key extends string> = {
  * a glass circle beside it (R10Phones). The tab you are on sits on a grey
  * lens that fills its slot, an even `space[1]` inside the bar all round, and
  * its symbol and word wear the chapter's colour, which marks only what is
- * selected (principle 25). The lens is neutral, never a coloured fill (Paul's
- * pick, 2026-12-03, #6707; Slack, WhatsApp and Telegram on iOS 26 draw it
- * so). It is `fillActive`, white at an alpha rather than the solid `held`,
- * because it sits on glass: it lightens whatever the glass is over.
+ * selected (principle 25). The lens is the held grey, never a coloured fill
+ * (Paul's pick, 2026-12-03, #6707; Slack, WhatsApp and Telegram on iOS 26
+ * draw it so). It is solid on purpose: the chapter engine holds accent text
+ * to AA on `--popover`, the held grey's twin, so the word stays readable
+ * whatever the glass is over. A see-through lens over the wash fell to about
+ * 3.8:1 for most chapter colours.
  */
 export function GlassTabBar<Key extends string>({
   tabs,
@@ -131,7 +133,7 @@ const styles = StyleSheet.create({
     gap: space[0.5],
     borderRadius: radius.full,
   },
-  tabOn: { backgroundColor: color.fillActive },
+  tabOn: { backgroundColor: color.held },
   tabPressed: { backgroundColor: color.fillHover },
   label: { ...text("caption") },
 });

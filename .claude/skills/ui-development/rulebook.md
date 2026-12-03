@@ -375,7 +375,7 @@ These cause most of the iterations, so they come first.
   *Changed (2026-12-01) by Paul (#6445): menus, popovers and dialogs are solid, as the boards draw
   them; glass is the sidebar, bars, headers and the tab bar.* The phone's "glass menu" in § 3 and § 9
   (`GlassMenu`, `ItemActionsMenu`) is the legacy phone's menu, which the new tree does not follow.
-- **"You are here" is a neutral lens with the chapter's colour on its symbol and word, never a
+- **"You are here" is a held-grey lens with the chapter's colour on its symbol and word, never a
   coloured fill.** The phone's selected tab sits on a grey lens that fills its slot, an even margin inside
   the bar; every tab keeps its word; Profile is your face over its word; the plus stays its own glass
   circle beside the bar. Web's sidebar marks its current place the same way. "It feels a bit tacky: the

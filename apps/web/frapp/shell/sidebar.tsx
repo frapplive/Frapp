@@ -69,11 +69,12 @@ const NAV_ROW_BASE_CLASS =
  * A whole list per state: `cn` joins and never merges. The current place is
  * on a neutral lens with its symbol and word in the chapter's colour, as the
  * phone's tab bar marks its tab (Paul's pick, 2026-12-03, #6707). The lens is
- * `fill-active`, white at an alpha, because the sidebar is glass: a solid
- * fill would read darker than the wash behind it.
+ * the solid held grey, so the chapter's colour on it keeps AA over any wash
+ * (the engine measures accent text on `--popover`, the held grey's twin),
+ * and it never matches an open menu's `fill-active`.
  */
 const NAV_ROW_CLASSES = {
-  current: "fr:bg-fill-active fr:text-accent-text",
+  current: "fr:bg-held fr:text-accent-text",
   rest: "fr:bg-transparent fr:text-text-muted fr:hover:bg-fill-hover fr:hover:text-text fr:data-[state=open]:bg-fill-active",
 } as const;
 

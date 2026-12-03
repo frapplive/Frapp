@@ -385,7 +385,7 @@ describe("the tab bar", () => {
     expect(pressable("Calendar").props.accessibilityState).toEqual({
       selected: true,
     });
-    expect(drawnStyle(pressable("Calendar")).backgroundColor).toBe(color.fillActive);
+    expect(drawnStyle(pressable("Calendar")).backgroundColor).toBe(color.held);
     expect(drawnStyle(pressable("Chat")).backgroundColor).toBeUndefined();
     const word = (label: string) =>
       pressable(label).findAllByType(Text).find((t) => t.props.children === label)!;
