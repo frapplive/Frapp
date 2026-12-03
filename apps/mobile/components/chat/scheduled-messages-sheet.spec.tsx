@@ -34,7 +34,9 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useChapterRoster: () => ({
     data: [{ user_id: "u-alice", display_name: "Alice Chen" }],
   }),
-  useMentionRoles: () => ({ data: [] }),
+  useMentionRoles: () => ({
+    data: [{ role_id: "r-pledges", name: "Pledges", mentionable: true }],
+  }),
 }));
 
 import {
@@ -64,6 +66,8 @@ function message(overrides: Partial<ScheduledMessage>): ScheduledMessage {
   };
 }
 
+const setSelection = vi.fn();
+
 function render(list: ScheduledMessage[]) {
   rows.current = list;
   let tree!: ReactTestRenderer;
@@ -72,6 +76,13 @@ function render(list: ScheduledMessage[]) {
       <FrappThemeProvider>
         <ScheduledRows channelId="c1" />
       </FrappThemeProvider>,
+      {
+        // The edit's field, so the `@` list can move the caret after a pick.
+        createNodeMock: (el) =>
+          (el.type as unknown) === "BottomSheetTextInput"
+            ? { setSelection }
+            : null,
+      },
     );
   });
   return tree;
@@ -131,38 +142,79 @@ describe("ScheduledRows (#4956)", () => {
     });
   });
 
-  it("offers the composer's @ list in the edit and saves its pick ahead of the stored ones (#6644)", () => {
-    update.mockClear();
-    const tree = render([
-      message({
-        content: "@Jane chapter is at 8",
-        mention_picks: [{ user_id: "u-jane", label: "Jane" }],
-      }),
-    ]);
-    act(() => button(tree, "Edit")!.props.onPress());
-    const input = () =>
+  describe("the edit's @ list (#6644)", () => {
+    const input = (tree: ReactTestRenderer) =>
       tree.root.find(
         (node) => (node.type as unknown) === "BottomSheetTextInput",
       );
-    // Opening the edit on text ending in a handle opens no list.
-    act(() => input().props.onFocus());
-    expect(screenText(tree)).not.toContain("Alice Chen");
-    act(() => input().props.onChangeText("@Jane chapter is at 8, @ali"));
-    const alice = tree.root.find(
-      (node) =>
-        node.props.accessibilityLabel === "Mention Alice Chen" &&
-        typeof node.props.onPress === "function",
-    );
-    act(() => alice.props.onPress());
-    expect(input().props.value).toBe("@Jane chapter is at 8, @Alice Chen ");
-    act(() => button(tree, "Save")!.props.onPress());
-    expect(update.mock.calls[0]![0]).toEqual({
-      id: "s1",
-      content: "@Jane chapter is at 8, @Alice Chen ",
-      mentionPicks: [
-        { user_id: "u-alice", label: "Alice Chen" },
-        { user_id: "u-jane", label: "Jane" },
-      ],
+    const row = (tree: ReactTestRenderer, label: string) =>
+      tree.root.findAll(
+        (node) =>
+          node.props.accessibilityLabel === label &&
+          typeof node.props.onPress === "function",
+      )[0];
+
+    it("offers members and roles, and saves a pick ahead of the stored ones", () => {
+      update.mockClear();
+      setSelection.mockClear();
+      const tree = render([
+        message({
+          content: "@Jane chapter is at 8",
+          mention_picks: [{ user_id: "u-jane", label: "Jane" }],
+        }),
+      ]);
+      act(() => button(tree, "Edit")!.props.onPress());
+      act(() => input(tree).props.onFocus());
+      act(() => input(tree).props.onChangeText("@Jane chapter is at 8, @"));
+      expect(row(tree, "Mention Alice Chen")).toBeDefined();
+      expect(row(tree, "Mention everyone in the Pledges role")).toBeDefined();
+      act(() => input(tree).props.onChangeText("@Jane chapter is at 8, @ali"));
+      act(() => row(tree, "Mention Alice Chen")!.props.onPress());
+      const text = "@Jane chapter is at 8, @Alice Chen ";
+      expect(input(tree).props.value).toBe(text);
+      // The caret goes after the pick.
+      expect(setSelection).toHaveBeenLastCalledWith(text.length, text.length);
+      act(() => button(tree, "Save")!.props.onPress());
+      expect(update.mock.calls[0]![0]).toEqual({
+        id: "s1",
+        content: text,
+        mentionPicks: [
+          { user_id: "u-alice", label: "Alice Chen" },
+          { user_id: "u-jane", label: "Jane" },
+        ],
+      });
+    });
+
+    it("opens no list on starting an edit whose text ends in a handle", () => {
+      const tree = render([message({ content: "Bring snacks @ali" })]);
+      act(() => button(tree, "Edit")!.props.onPress());
+      act(() => input(tree).props.onFocus());
+      expect(row(tree, "Mention Alice Chen")).toBeUndefined();
+    });
+
+    it("reads the handle at the caret, mid-text, and closes on blur", () => {
+      const tree = render([message({ content: "chapter is at 8" })]);
+      act(() => button(tree, "Edit")!.props.onPress());
+      act(() => input(tree).props.onFocus());
+      act(() => input(tree).props.onChangeText("@ali chapter is at 8"));
+      act(() =>
+        input(tree).props.onSelectionChange({
+          nativeEvent: { selection: { start: 4, end: 4 } },
+        }),
+      );
+      act(() => row(tree, "Mention Alice Chen")!.props.onPress());
+      expect(input(tree).props.value).toBe("@Alice Chen chapter is at 8");
+      act(() =>
+        input(tree).props.onChangeText("@Alice Chen chapter is at 8 @a"),
+      );
+      act(() =>
+        input(tree).props.onSelectionChange({
+          nativeEvent: { selection: { start: 30, end: 30 } },
+        }),
+      );
+      expect(row(tree, "Mention Alice Chen")).toBeDefined();
+      act(() => input(tree).props.onBlur());
+      expect(row(tree, "Mention Alice Chen")).toBeUndefined();
     });
   });
 

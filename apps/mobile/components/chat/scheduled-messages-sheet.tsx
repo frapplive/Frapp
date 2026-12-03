@@ -246,8 +246,8 @@ function ScheduledRow({
  * member-and-role list (#6644), as the Forward sheet's comment does, and a
  * pick rides the save as a `mention_picks` entry, so the member is notified
  * when it posts. It used to be a plain field, where a mention added here only
- * landed if the typed text matched a name exactly. Web's edit is the chat's
- * own editor (#6532).
+ * landed if the typed text matched a name exactly. Web's edit gets the same
+ * list in #6532.
  */
 function ScheduledEditRow({
   row,
@@ -296,21 +296,6 @@ function ScheduledEditRow({
 
   return (
     <View style={styles.row}>
-      {/* Above the field, in the sheet's own scroll view: a nested plain
-          ScrollView would lose its drag to the sheet's pan (#4907). */}
-      {mention.open ? (
-        <MentionPicker
-          inScrollView
-          suggestions={mention.suggestions}
-          avatarFor={avatarFor}
-          avatarTintFor={avatarTintFor}
-          onPick={(entry) => {
-            mention.pick(entry.label);
-            const pick = mentionPickFor(entry);
-            if (pick) setPicks((current) => withMentionPick(current, pick));
-          }}
-        />
-      ) : null}
       <BottomSheetTextInput
         // gorhom types this ref as gesture-handler's TextInput component,
         // not the instance it hands over, which is React Native's
@@ -336,6 +321,23 @@ function ScheduledEditRow({
           focused ? styles.fieldFocused : null,
         ]}
       />
+      {/* Below the field, so opening it never moves the field being typed
+          in (the list has no height cap here), and in the sheet's own scroll
+          view: a nested plain ScrollView would lose its drag to the sheet's
+          pan (#4907). */}
+      {mention.open ? (
+        <MentionPicker
+          inScrollView
+          suggestions={mention.suggestions}
+          avatarFor={avatarFor}
+          avatarTintFor={avatarTintFor}
+          onPick={(entry) => {
+            mention.pick(entry.label);
+            const pick = mentionPickFor(entry);
+            if (pick) setPicks((current) => withMentionPick(current, pick));
+          }}
+        />
+      ) : null}
       {at ? (
         <ScheduleWhenField
           value={at}
