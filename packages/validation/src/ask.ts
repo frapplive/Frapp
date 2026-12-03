@@ -369,11 +369,12 @@ export const AskAnswerSchema = z.object({
    */
   proposals: z.array(z.string()).max(ASK_PROPOSALS_MAX).nullish(),
   /**
-   * What each card in `proposals` says beside it, by suggestion id: a name
-   * the member gave that was left off, or that could be two members
-   * (`ActNoteDto`, the `notes` a typed request's card has). Only cards with
-   * a note are in it. Live only: a card read back later has none. Absent
-   * from servers before #6645.
+   * What each card in `proposals` says beside it, by suggestion id: the
+   * `notes` a typed request's card has (`ActNoteDto`), such as a name that
+   * was left off or that could be two members. On a tool-loop card the name
+   * is the propose call's argument, written by the model. Only cards with a
+   * note are in it. Live only: a card read back later has none. Absent from
+   * servers before #6645.
    */
   proposal_notes: z.record(z.string(), z.array(AskCardNoteSchema)).nullish(),
   /**

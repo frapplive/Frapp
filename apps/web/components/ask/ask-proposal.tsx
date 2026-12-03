@@ -491,8 +491,8 @@ export function AskAnswerCards({
 }: {
   ids: readonly string[];
   /**
-   * What each card says beside it, by its id (`answer.proposal_notes`): a
-   * name left off, or one that could be two members (#6645).
+   * What each card says beside it, by its id (`answer.proposal_notes`,
+   * #6645): the notes a typed request's card shows.
    */
   notes?: AskAnswer["proposal_notes"];
   /** How each card that is no longer waiting ended, by its id. */
