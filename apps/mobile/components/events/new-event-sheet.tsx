@@ -60,6 +60,7 @@ import {
   repeatEditSeriesOf,
   repeatSummary,
   saveRequestFor,
+  saveConflictFor,
   saveScopeFor,
   SERIES_SCOPE_COPY,
   type EventEditScope,
@@ -606,6 +607,13 @@ export const NewEventSheet = forwardRef<BottomSheetModal, NewEventSheetProps>(
         return;
       }
       Keyboard.dismiss();
+      // Calendar only with All day or TBD on a repeating event can't go as
+      // one request (#6145), so say which to save first.
+      const conflict = saveConflictFor(target, result.patch);
+      if (conflict) {
+        setRejected(conflict);
+        return;
+      }
       let scope = saveScopeFor(target, result.patch, new Date());
       // Whether the officer picked the series: a Repeat change is always the
       // series, so a refusal of one can't point them to "this event only".

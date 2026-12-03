@@ -98,6 +98,13 @@ export const SERIES_SCOPE_COPY = {
   /** A 400 on a series save: sending it again can't win. */
   seriesRefused:
     "That change can't be made to the whole series. Save it to this event only, or open the next event and change that.",
+  /**
+   * On the calendar only and All day (or Time TBD) in one save on a repeating
+   * event (#6145): the first is the whole series', the second this meeting's
+   * alone, and one request can't be both.
+   */
+  calendarOnlyWithDatedTiming:
+    "Save On the calendar only on its own first, then change when this event is.",
 } as const;
 
 /**
@@ -522,6 +529,36 @@ export function saveScopeFor(
     return "instance";
   }
   return offersSeriesChoice(target, now) ? "ask" : "instance";
+}
+
+/**
+ * Why a save can't go as one request, or `null` when it can (#6145). On the
+ * calendar only goes to the whole series (`saveScopeFor`) without asking,
+ * and a series save can't carry a dated timing while the API takes
+ * calendar-only on no single meeting, so with All day or Time TBD the save is
+ * refused whichever scope is sent. A time change with it would go series-wide
+ * unasked, and from a dated meeting shift the series by the gap from its
+ * midnight, so any change to when is held back too. The forms say so before
+ * sending, rather than relaying the API's refusal.
+ */
+export function saveConflictFor(
+  target: EventEditTarget,
+  patch: EventEditPatch,
+): string | null {
+  const changesWhen =
+    patch.timing !== undefined ||
+    patch.start_time !== undefined ||
+    patch.end_time !== undefined ||
+    patch.start_date !== undefined ||
+    patch.end_date !== undefined;
+  if (
+    patch.calendar_only !== undefined &&
+    changesWhen &&
+    isInSeries(target.event)
+  ) {
+    return SERIES_SCOPE_COPY.calendarOnlyWithDatedTiming;
+  }
+  return null;
 }
 
 /**
