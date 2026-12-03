@@ -391,7 +391,7 @@ Since 2026-12-03 (the Messages pilot's first slice, [#6450](https://github.com/f
 `/chat` and `/messages` are built: a channel opens at `/chat?channel=<id>`, a direct conversation at
 `/messages?channel=<id>` (one named on `/chat`, as search names it, moves there, as today's chat
 does), and the address keeps it. An open thread is in the address too (`&thread=<id>`, since the
-pilot's second slice the same day), so a reload, Back and a notification's link reopen it.
+pilot's second slice the same day), so a reload and Back reopen it.
 
 The shell carries the app-wide pieces too. The one connection indicator is a symbol beside the bell,
 only while something is wrong, saying what today's pill says (`connectionIndicator`). What's new
@@ -423,10 +423,12 @@ Known limits until Stage 1:
 - The phone opens on Chat home for a moment before the new Frapp, while it reads the switch.
 - Links and notifications open today's screens wherever the new screen can't yet open what they name. On
   web an address that names a thing (a conversation, an event, a folder, a member, a settings page,
-  or a "new" intent: `/messages?thread=...`, `/events?event=...`, `?new=1`) stays on today's page
+  or a "new" intent: `/messages?message=...`, `/events?event=...`, `?new=1`) stays on today's page
   even with the switch on (`LEGACY_ADDRESS_PARAMS` in `apps/web/frapp/preview.js`); only the bare
   address opens the new page. A parameter a new page has learned leaves that list
-  (`LEARNED_ADDRESS_PARAMS`): `channel` on `/chat` and `/messages` since 2026-12-03 (#6450). The
+  (`LEARNED_ADDRESS_PARAMS`): `channel` and `thread` on `/chat` and `/messages` since 2026-12-03
+  (#6450). A thread reply's notification names its thread's first message as `message`, so it still
+  opens today's chat until the pilot learns `message`. The
   new shell's bell opens the bare page a thing lives on for the same reason. Its search did too
   until 2026-12-03; since then it opens a conversation at its own address. Each screen's stage maps
   its links when it lands and empties its list.

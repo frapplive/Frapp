@@ -19,7 +19,6 @@ import { visibleTypingUsers } from "@repo/chat-core/blocks";
 import { decorateThread } from "@repo/chat-core/grouping";
 import { typingLabel } from "@repo/chat-core/typing-label";
 import { reactionActionType, type ChatMessage } from "@repo/chat-core/types";
-import { errorCopy } from "@repo/hooks/error-copy";
 import {
   COMPOSER_WORDS,
   MESSAGE_MENU_WORDS,
@@ -27,6 +26,7 @@ import {
   SIDE_PANE_WORDS,
 } from "@repo/validation";
 import { useMessageThread } from "@/lib/chat/use-message-thread";
+import { useNetwork } from "@/lib/providers/network-provider";
 import { useThreadBlockList } from "@/lib/chat/use-thread-block-list";
 import { Button } from "../ui/button";
 import type { MenuEntry } from "../ui/menu";
@@ -166,6 +166,11 @@ export function ThreadPane({
   );
 
   const { send: sendReply, retry, discard } = thread;
+  const { isOffline } = useNetwork();
+  // A reply that didn't send stays as a row with Retry; the toast says why.
+  const notSent = useCallback((error: string | null) => {
+    if (error) toast({ line: `${SIDE_PANE_WORDS.replyNotSent} ${error}` });
+  }, []);
   const {
     authorOf,
     nameOf,
@@ -267,7 +272,9 @@ export function ThreadPane({
         void settle(message.id, write(message.id, emoji, rootOf(message.id)));
       },
       retry: (message) =>
-        void retry(message.client_message_id).catch(() => undefined),
+        void retry(message.client_message_id).then(({ error }) =>
+          notSent(error),
+        ),
       discard: (message) => discard(message.client_message_id),
       openThread: null,
       jumpTo: (messageId) =>
@@ -288,6 +295,7 @@ export function ThreadPane({
       rootOf,
       retry,
       discard,
+      notSent,
     ],
   );
 
@@ -295,10 +303,13 @@ export function ThreadPane({
   // first replies to load put it there.
   const atEnd = useRef(true);
   const replyCount = thread.messages.length;
+  // The list mounts once the first message is here, which may be after the
+  // replies, so its arrival scrolls too.
+  const hasRoot = root !== null;
   useLayoutEffect(() => {
     const node = list.current;
     if (node && atEnd.current) node.scrollTop = node.scrollHeight;
-  }, [replyCount]);
+  }, [replyCount, hasRoot]);
 
   // The line under the first message: the thread's own count while older
   // replies aren't loaded yet, else the replies held. Unsent ones never
@@ -420,7 +431,21 @@ export function ThreadPane({
   }
 
   return (
-    <Pane width={back ? "fill" : "side"} aria-label={SIDE_PANE_WORDS.thread}>
+    <Pane
+      width={back ? "fill" : "side"}
+      aria-label={SIDE_PANE_WORDS.thread}
+      // Escape closes the thread, or goes back from it in a narrow window,
+      // as today's does, once nothing inside (a menu, an edit) has used it.
+      onKeyDown={(event) => {
+        if (event.key !== "Escape" || event.defaultPrevented) return;
+        if (event.nativeEvent.isComposing) return;
+        // A menu or a dialog drawn elsewhere still bubbles its keys here
+        // through React; its own Escape closes only it.
+        if (!event.currentTarget.contains(event.target as Node)) return;
+        event.preventDefault();
+        (back?.onBack ?? onClose)();
+      }}
+    >
       <PaneHeader
         compact
         stacked
@@ -440,12 +465,17 @@ export function ThreadPane({
           target={target}
           onCancelTarget={() => setTarget(null)}
           onTyping={thread.emitTyping}
+          hold={isOffline ? SIDE_PANE_WORDS.offline : null}
           onSend={(text) => {
             setDraft("");
             atEnd.current = true;
-            void sendReply(text).catch((error: unknown) =>
-              toast({ line: errorCopy(error) }),
-            );
+            void sendReply(text).then(({ error }) => {
+              if (!error) return;
+              notSent(error);
+              // Refused before it became a row (signed out): the words
+              // come back to the box rather than vanish.
+              if (!viewerId) setDraft(text);
+            });
           }}
           // Rejects on failure, so the composer keeps the edit open.
           onSaveEdit={(messageId, text) =>

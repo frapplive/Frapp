@@ -11,24 +11,32 @@ import { CHAT_THREAD_PARAM } from "@/lib/chat/chat-links";
 export type SidePane = { kind: "members" } | { kind: "thread"; rootId: string };
 
 /**
- * Which pane is open: the thread the address names, else Members where the
- * member left it shown. The thread lives in the address (`?thread=`), as
- * today's chat keeps it, so a reload, Back and a copied link all reopen it.
+ * Which pane is open: the thread the address names, where the conversation
+ * has threads (`channelAllowsThreads`: not a one-to-one conversation or the
+ * audit log), else Members, where it has them and the member left them
+ * shown. The thread lives in the address (`?thread=`), as today's chat keeps
+ * it, so a reload and Back reopen it.
  */
 export function sidePaneFor(input: {
   threadId: string | null;
+  /** The conversation offers threads. */
+  threads: boolean;
+  /** The conversation lists its members: not a one-to-one one. */
+  hasMembers: boolean;
   membersShown: boolean;
 }): SidePane | null {
-  if (input.threadId) return { kind: "thread", rootId: input.threadId };
-  return input.membersShown ? { kind: "members" } : null;
+  if (input.threadId && input.threads) {
+    return { kind: "thread", rootId: input.threadId };
+  }
+  return input.hasMembers && input.membersShown ? { kind: "members" } : null;
 }
 
 /**
- * The address with its thread set or taken off, kept on the page the
- * window shows (`/chat` or `/messages`), with everything else it names.
+ * An address with its thread set, or taken off: a conversation moved to
+ * the page that shows its kind keeps the thread its link named.
  */
-export function threadAddress(href: string, rootId: string | null): string {
-  const url = new URL(href);
+export function withThread(address: string, rootId: string | null): string {
+  const url = new URL(address, "https://frapp.invalid");
   if (rootId) url.searchParams.set(CHAT_THREAD_PARAM, rootId);
   else url.searchParams.delete(CHAT_THREAD_PARAM);
   return `${url.pathname}${url.search}`;
@@ -36,27 +44,29 @@ export function threadAddress(href: string, rootId: string | null): string {
 
 /**
  * Whether a channel opens with its members beside it. On by default, as
- * R6Chat draws it and today's chat does, and remembered in this browser once
- * the member closes it. A convenience, so storage that can't be read or
- * written leaves it on.
+ * R6Chat draws it and today's chat does. Closing it is kept in today's own
+ * cookie (`frapp_chat_members_hidden`, `lib/chat/members-panel.ts`, written
+ * with `writePreferenceCookie`'s policy), so the choice is one setting while
+ * a tester moves between the two apps. The new tree draws only in the
+ * browser, so there is no server render to agree with.
  */
-const MEMBERS_HIDDEN_KEY = "frapp:chat-members-hidden";
+const MEMBERS_HIDDEN_COOKIE = "frapp_chat_members_hidden";
+/** A year, as today's preference cookies last. */
+const MEMBERS_HIDDEN_MAX_AGE = 60 * 60 * 24 * 365;
 
 function readMembersHidden(): boolean {
-  try {
-    return window.localStorage.getItem(MEMBERS_HIDDEN_KEY) === "1";
-  } catch {
-    return false;
-  }
+  if (typeof document === "undefined") return false;
+  return document.cookie
+    .split(";")
+    .some((part) => part.trim() === `${MEMBERS_HIDDEN_COOKIE}=1`);
 }
 
 function writeMembersHidden(hidden: boolean): void {
-  try {
-    if (hidden) window.localStorage.setItem(MEMBERS_HIDDEN_KEY, "1");
-    else window.localStorage.removeItem(MEMBERS_HIDDEN_KEY);
-  } catch {
-    // Kept for this visit only.
-  }
+  if (typeof document === "undefined") return;
+  const secure = window.location.protocol === "https:" ? "; Secure" : "";
+  document.cookie =
+    `${MEMBERS_HIDDEN_COOKIE}=${hidden ? "1" : "0"}` +
+    `; Path=/; Max-Age=${MEMBERS_HIDDEN_MAX_AGE}; SameSite=Lax${secure}`;
 }
 
 export function useMembersShown(): [boolean, (shown: boolean) => void] {

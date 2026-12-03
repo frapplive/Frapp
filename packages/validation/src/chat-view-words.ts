@@ -160,4 +160,8 @@ export const SIDE_PANE_WORDS = {
   follow: "Follow the thread",
   unfollow: "Stop following the thread",
   followFailed: "Couldn't change the thread. Try again.",
+  /** A reply that didn't send, with its reason after (today's thread). */
+  replyNotSent: "Your reply didn't send.",
+  /** Thread replies have no outbox, so the box waits for the connection. */
+  offline: "You're offline. You can reply once you're back online.",
 } as const;

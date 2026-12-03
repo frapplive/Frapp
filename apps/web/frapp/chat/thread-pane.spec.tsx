@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { normalizeRow, type ChatMessage } from "@repo/chat-core/types";
@@ -12,7 +12,6 @@ import {
   closeLabel,
   moreLabel,
 } from "@repo/validation";
-import { dismissToast } from "../ui/toast";
 import { ThreadPane, type ThreadTools } from "./thread-pane";
 
 /**
@@ -32,6 +31,15 @@ vi.mock("@/lib/chat/use-thread-block-list", () => ({
       heldCount: 0,
     },
   }),
+}));
+const network = vi.hoisted(() => ({ isOffline: false }));
+vi.mock("@/lib/providers/network-provider", () => ({
+  useNetwork: () => network,
+}));
+const toasts = vi.hoisted(() => ({ lines: [] as string[] }));
+vi.mock("../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../ui/toast")>()),
+  toast: (message: { line: string }) => toasts.lines.push(message.line),
 }));
 vi.mock("@repo/chat-core/blocks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/chat-core/blocks")>()),
@@ -111,8 +119,9 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  act(() => dismissToast());
   cleanup();
+  network.isOffline = false;
+  toasts.lines = [];
 });
 
 function pane(
@@ -325,5 +334,114 @@ describe("the thread pane", () => {
       }),
     );
     expect(remove).toHaveBeenCalledWith("r2", "root");
+  });
+
+  it("edits the first message as a channel message, not a reply", async () => {
+    const edit = vi.fn(async () => undefined);
+    pane({
+      heldRoot: { ...ROOT, sender_id: "u1" },
+      tools: tools({ edit }),
+    });
+    const first = screen
+      .getAllByRole("listitem")
+      .find((item) => item.dataset.messageId === "root")!;
+    await userEvent.click(
+      within(first).getByRole("button", { name: MESSAGE_MENU_WORDS.menuLabel }),
+    );
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: MESSAGE_MENU_WORDS.edit }),
+    );
+    const box = screen.getByPlaceholderText(SIDE_PANE_WORDS.threadPlaceholder);
+    await userEvent.clear(box);
+    await userEvent.type(box, "chapter is at 7{Enter}");
+    expect(edit).toHaveBeenCalledWith("root", "chapter is at 7", null);
+  });
+
+  it("reacts on a reply in the thread, and on the first message in the channel", async () => {
+    const react = vi.fn(async () => undefined);
+    pane({
+      tools: tools({ react }),
+    });
+    thread.current.messages = [
+      {
+        ...REPLIES[0]!,
+        reactions: { "reaction:\u{1F44D}": ["u3"] },
+      },
+    ];
+    cleanup();
+    pane({
+      heldRoot: { ...ROOT, reactions: { "reaction:\u{1F44D}": ["u2"] } },
+      tools: tools({ react }),
+    });
+    const chips = screen.getAllByRole("button", { name: /reacted with/ });
+    await userEvent.click(chips[0]!);
+    await userEvent.click(chips[1]!);
+    expect(react).toHaveBeenNthCalledWith(1, "root", "\u{1F44D}", null);
+    expect(react).toHaveBeenNthCalledWith(2, "r1", "\u{1F44D}", "root");
+  });
+
+  it("says why a reply didn't send, and keeps it as a row to retry", async () => {
+    thread.current.send = vi.fn(async () => ({ error: "Slow down." }));
+    pane();
+    await userEvent.type(
+      screen.getByPlaceholderText(SIDE_PANE_WORDS.threadPlaceholder),
+      "after roll call{Enter}",
+    );
+    await vi.waitFor(() =>
+      expect(toasts.lines).toEqual([
+        `${SIDE_PANE_WORDS.replyNotSent} Slow down.`,
+      ]),
+    );
+  });
+
+  it("puts the words back when the reply was refused before it became a row", async () => {
+    thread.current.send = vi.fn(async () => ({ error: "You're signed out." }));
+    pane({ tools: tools({ viewerId: null }) });
+    const box = screen.getByPlaceholderText(SIDE_PANE_WORDS.threadPlaceholder);
+    await userEvent.type(box, "after roll call{Enter}");
+    await vi.waitFor(() => expect(box).toHaveValue("after roll call"));
+  });
+
+  it("holds a reply offline and says why, since a reply has no outbox", async () => {
+    network.isOffline = true;
+    pane();
+    expect(screen.getByRole("status")).toHaveTextContent(
+      SIDE_PANE_WORDS.offline,
+    );
+    await userEvent.type(
+      screen.getByPlaceholderText(SIDE_PANE_WORDS.threadPlaceholder),
+      "after roll call{Enter}",
+    );
+    expect(thread.current.send).not.toHaveBeenCalled();
+  });
+
+  it("closes on Escape, and goes back on it in a narrow window", async () => {
+    const onClose = vi.fn();
+    pane({ onClose });
+    screen.getByPlaceholderText(SIDE_PANE_WORDS.threadPlaceholder).focus();
+    await userEvent.keyboard("{Escape}");
+    expect(onClose).toHaveBeenCalledTimes(1);
+    cleanup();
+    const onBack = vi.fn();
+    pane({ back: { to: "# Brothers", onBack } });
+    screen.getByPlaceholderText(SIDE_PANE_WORDS.threadPlaceholder).focus();
+    await userEvent.keyboard("{Escape}");
+    expect(onBack).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves Escape to an edit in progress, which it stops", async () => {
+    const onClose = vi.fn();
+    pane({ onClose });
+    const own = screen
+      .getAllByRole("listitem")
+      .find((item) => item.dataset.messageId === "r2")!;
+    await userEvent.click(
+      within(own).getByRole("button", { name: MESSAGE_MENU_WORDS.menuLabel }),
+    );
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: MESSAGE_MENU_WORDS.edit }),
+    );
+    await userEvent.keyboard("{Escape}");
+    expect(onClose).not.toHaveBeenCalled();
   });
 });

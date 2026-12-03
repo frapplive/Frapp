@@ -2,7 +2,7 @@
 
 import { useCallback, useMemo, useRef, useState } from "react";
 import { ChevronLeft, Users } from "lucide-react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { AUDIT_LOG_COMPOSER_NOTE } from "@repo/chat-core/audit-log-copy";
 import { decorateThread } from "@repo/chat-core/grouping";
 import {
@@ -48,6 +48,7 @@ import {
 } from "@repo/validation";
 import { useChapterPresenceContext } from "@/lib/providers/chapter-presence-provider";
 import type { ChatChannel } from "@/lib/chat/chat-channel";
+import { closeAddress, pushAddress } from "@/lib/address/address";
 import { CHAT_THREAD_PARAM, chatDeepLink } from "@/lib/chat/chat-links";
 import { useChatChannel } from "@/lib/chat/use-chat-channel";
 import { useThreadBlockList } from "@/lib/chat/use-thread-block-list";
@@ -66,7 +67,7 @@ import { messageMenu } from "./message-menu";
 import { opensThread, type RowKit } from "./message-row";
 import { ReportDialog } from "./report-dialog";
 import { useOpenMark, useReadCursor, useReceipt } from "./read-cursor";
-import { sidePaneFor, threadAddress, useMembersShown } from "./side-pane";
+import { sidePaneFor, useMembersShown } from "./side-pane";
 import { ThreadPane, type ThreadTools } from "./thread-pane";
 import { Timeline } from "./timeline";
 
@@ -148,26 +149,28 @@ export function Conversation({
   // The pane beside: a thread the address names, else Members where the
   // member left it open. A channel opens with its members (R6Chat); a group
   // conversation, and any conversation in a narrow window, only when asked.
-  const router = useRouter();
   const params = useSearchParams();
   const narrow = useWindowForm() !== "wide";
-  const named = params.get(CHAT_THREAD_PARAM);
-  const threadId = threads ? named : null;
   const hasMembers = channel.type !== "DM";
   const [membersShown, setMembersShown] = useMembersShown();
   const [membersHere, setMembersHere] = useState(false);
   const remembers = !narrow && !direct;
-  const membersOpen = hasMembers && (remembers ? membersShown : membersHere);
-  const side = sidePaneFor({ threadId, membersShown: membersOpen });
+  const side = sidePaneFor({
+    threadId: params.get(CHAT_THREAD_PARAM),
+    threads,
+    hasMembers,
+    membersShown: remembers ? membersShown : membersHere,
+  });
+  const membersOpen = side?.kind === "members";
   const setMembers = (shown: boolean) =>
     remembers ? setMembersShown(shown) : setMembersHere(shown);
+  // Opening is a step in history; closing goes Back over it when this tab
+  // pushed it, as today's chat does, so Back never lands on the same page.
   const openThread = useCallback(
-    (message: ChatMessage) =>
-      router.push(threadAddress(window.location.href, message.id)),
-    [router],
+    (message: ChatMessage) => pushAddress({ [CHAT_THREAD_PARAM]: message.id }),
+    [],
   );
-  const closeThread = () =>
-    router.replace(threadAddress(window.location.href, null));
+  const closeThread = () => closeAddress([CHAT_THREAD_PARAM]);
   const isMember = useMemo(
     () =>
       rosterMembership({
@@ -429,18 +432,13 @@ export function Conversation({
     </>
   );
 
-  if (narrow && sidePane) {
-    return (
-      <>
-        {sidePane}
-        {dialogs}
-      </>
-    );
-  }
+  // Narrow, the pane beside takes the middle and the conversation waits
+  // hidden under it, so going back finds the timeline where it was.
+  const covered = narrow && sidePane !== null;
 
   return (
     <>
-      <Pane aria-label={title}>
+      <Pane aria-label={title} hidden={covered}>
         <PaneHeader
           title={direct ? title : `# ${title}`}
           lead={

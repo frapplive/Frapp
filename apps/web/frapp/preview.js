@@ -76,9 +76,9 @@ export const RETURN_ADDRESS_PARAMS = Object.freeze({
 /**
  * The parameters a new page has learned to open, so they no longer keep its
  * address on today's page. The Messages pilot (#6450) opens a conversation
- * named by `channel` on `/chat` and `/messages`; a link that also names a
- * message or a thread still opens today's page until a later step of the
- * pilot learns those. `preview.spec.ts` holds each list to the route's own
+ * named by `channel` on `/chat` and `/messages`, and since its second step
+ * the thread a link names (`thread`); a link that also names a message
+ * still opens today's page until a later step of the pilot learns it. `preview.spec.ts` holds each list to the route's own
  * parameters less these.
  */
 export const LEARNED_ADDRESS_PARAMS = Object.freeze({

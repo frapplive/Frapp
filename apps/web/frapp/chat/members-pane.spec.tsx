@@ -1,0 +1,109 @@
+import { cleanup, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { SIDE_PANE_WORDS, closeLabel } from "@repo/validation";
+import { MembersPane } from "./members-pane";
+
+/**
+ * The members beside a channel (#6450's second slice, R6Chat). The grouping
+ * itself is `groupChannelMembersByTier`, specified where it lives; these pin
+ * what the pane draws from it.
+ */
+type Member = {
+  user_id: string;
+  role_rank: number | null;
+  title: string | null;
+  tier_id: string | null;
+  tier_name: string | null;
+  tier_rank: number | null;
+};
+const members = vi.hoisted(() => ({ data: [] as Member[] | undefined }));
+
+vi.mock("@repo/hooks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks")>()),
+  useChannelMembers: () => ({
+    data: members.data,
+    isError: false,
+    error: null,
+    refetch: vi.fn(),
+  }),
+  useMemberDisplayNames: () => ({
+    byId: Object.fromEntries(
+      (members.data ?? []).map((m) => [m.user_id, `Name ${m.user_id}`]),
+    ),
+    avatarFor: () => null,
+    avatarTintFor: () => null,
+  }),
+}));
+vi.mock("@/lib/providers/chapter-presence-provider", () => ({
+  useChapterPresenceContext: () => ({
+    isReady: true,
+    statusOf: () => "online",
+  }),
+}));
+
+afterEach(cleanup);
+
+function member(id: string, officer: boolean): Member {
+  return officer
+    ? {
+        user_id: id,
+        role_rank: 1,
+        title: "President",
+        tier_id: "t1",
+        tier_name: "Exec board",
+        tier_rank: 1,
+      }
+    : {
+        user_id: id,
+        role_rank: null,
+        title: null,
+        tier_id: null,
+        tier_name: null,
+        tier_rank: null,
+      };
+}
+
+describe("the members pane", () => {
+  it("groups readers by tier with their count, and an officer's title under their name", () => {
+    members.data = [member("a", true), member("b", false)];
+    render(<MembersPane channelId="c1" onClose={vi.fn()} />);
+    const exec = screen.getByRole("region", { name: "Exec board" });
+    expect(within(exec).getByText("Name a")).toBeInTheDocument();
+    expect(within(exec).getByText("President")).toBeInTheDocument();
+    expect(within(exec).getByText("1")).toBeInTheDocument();
+    // Two readers fit on screen: no search field.
+    expect(screen.queryByRole("searchbox")).toBeNull();
+    expect(screen.queryByPlaceholderText(/Search/)).toBeNull();
+  });
+
+  it("offers a search past twelve readers, and says when no one matches", async () => {
+    members.data = Array.from({ length: 13 }, (_, index) =>
+      member(`m${index}`, false),
+    );
+    render(<MembersPane channelId="c1" onClose={vi.fn()} />);
+    const field = screen.getByPlaceholderText(
+      SIDE_PANE_WORDS.searchMembers(13),
+    );
+    await userEvent.type(field, "zzz");
+    expect(screen.getByText(SIDE_PANE_WORDS.noMemberMatch)).toBeInTheDocument();
+  });
+
+  it("closes with its X", async () => {
+    members.data = [member("a", true)];
+    const onClose = vi.fn();
+    render(<MembersPane channelId="c1" onClose={onClose} />);
+    await userEvent.click(
+      screen.getByRole("button", { name: closeLabel(SIDE_PANE_WORDS.members) }),
+    );
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it("draws the list's shape while it loads", () => {
+    members.data = undefined;
+    render(<MembersPane channelId="c1" onClose={vi.fn()} />);
+    expect(
+      screen.getByLabelText(SIDE_PANE_WORDS.membersLoading),
+    ).toBeInTheDocument();
+  });
+});

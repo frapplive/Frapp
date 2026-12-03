@@ -20,6 +20,7 @@ const PANE_WIDTH_CLASSES = {
  */
 export function Pane({
   width = "fill",
+  hidden = false,
   className,
   ...props
 }: ComponentPropsWithRef<"section"> & {
@@ -27,9 +28,14 @@ export function Pane({
 }) {
   return (
     <section
+      hidden={hidden}
       className={cn(
-        "fr:flex fr:min-w-0 fr:flex-col fr:overflow-hidden fr:rounded-pane fr:border fr:border-line fr:bg-pane",
-        PANE_WIDTH_CLASSES[width],
+        // A hidden pane stays mounted (a conversation under its thread in a
+        // narrow window), so its class must not draw it back as a flex box.
+        hidden
+          ? "fr:hidden"
+          : "fr:flex fr:min-w-0 fr:flex-col fr:overflow-hidden fr:rounded-pane fr:border fr:border-line fr:bg-pane",
+        !hidden && PANE_WIDTH_CLASSES[width],
         className,
       )}
       {...props}

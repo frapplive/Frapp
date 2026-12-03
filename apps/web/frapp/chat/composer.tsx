@@ -45,6 +45,7 @@ export function Composer({
   onSaveEdit,
   onTyping,
   className = "fr:px-pane-pad fr:pt-3.5 fr:pb-5",
+  hold = null,
 }: {
   placeholder: string;
   draft: string;
@@ -58,6 +59,11 @@ export function Composer({
   onTyping: () => void;
   /** Its inset: the conversation's, or a thread's narrower one (R6Thread). */
   className?: string;
+  /**
+   * Why nothing can be sent right now, said under the box while it lasts:
+   * a thread reply offline, which has no outbox to wait in.
+   */
+  hold?: string | null;
 }) {
   const field = useRef<HTMLTextAreaElement | null>(null);
   const reasonId = useId();
@@ -78,8 +84,10 @@ export function Composer({
   }
   const text = editing ? editText : draft;
   const empty = text.trim().length === 0;
-  // Send can't be pressed: nothing written, or an edit still saving.
-  const blocked = empty || saving;
+  // Send can't be pressed: held, nothing written, or an edit still saving.
+  const blocked = Boolean(hold) || empty || saving;
+  // What Send says on hover and to a screen reader while it can't be pressed.
+  const reason = hold ?? (empty ? COMPOSER_WORDS.nothingToSend : null);
 
   // A strip opening, or a conversation changing, puts the cursor in the box.
   const targetKey = target ? `${target.kind}:${target.messageId}` : "";
@@ -107,6 +115,7 @@ export function Composer({
   const submit = () => {
     // A press with nothing written says why nothing happened (#6678): the
     // word under the pointer alone never shows for a quick click.
+    if (hold) return;
     if (empty) {
       setHeld(COMPOSER_WORDS.nothingToSend);
       return;
@@ -213,12 +222,12 @@ export function Composer({
             </IconButton>
           }
         />
-        <HoverWord word={empty ? COMPOSER_WORDS.nothingToSend : null}>
+        <HoverWord word={reason}>
           <button
             type="button"
             aria-label={editing ? COMPOSER_WORDS.saveEdit : COMPOSER_WORDS.send}
             aria-disabled={blocked}
-            aria-describedby={empty ? reasonId : undefined}
+            aria-describedby={reason ? reasonId : undefined}
             onClick={submit}
             className={cn(
               "fr:grid fr:size-control fr:shrink-0 fr:place-items-center fr:rounded-full fr:border-0 fr:p-0",
@@ -237,15 +246,15 @@ export function Composer({
         </HoverWord>
         {/* Send's reason, read with it whether or not the word is showing. */}
         <span id={reasonId} hidden>
-          {COMPOSER_WORDS.nothingToSend}
+          {reason}
         </span>
       </div>
-      {held ? (
+      {hold || held ? (
         <p
           role="status"
           className="fr:m-0 fr:mt-2 fr:pl-5 fr:text-meta fr:text-text-muted"
         >
-          {held}
+          {hold ?? held}
         </p>
       ) : null}
     </div>
