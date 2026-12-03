@@ -896,6 +896,14 @@ describe("AskAnswerCards", () => {
         'More than one member matched "Sam". Add the one you meant below.',
       ),
     ).toBeDefined();
+    // Above the control that adds the one they meant.
+    const sam = within(points!).getByText(/More than one member matched "Sam"/);
+    const add = within(points!).getByRole("combobox", {
+      name: ACT_COPY.add_member,
+    });
+    expect(
+      sam.compareDocumentPosition(add) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     // The card with nothing to say says nothing.
     expect(within(other!).queryByText(/matched/)).toBeNull();
   });

@@ -976,7 +976,16 @@ describe("AskAnswerCards", () => {
     expect(text).toContain(actNoteLine(ambiguous as never));
     // Once each: the card with nothing to say says nothing.
     expect(text.split(actNoteLine(unmatched as never))).toHaveLength(2);
-    expect(labelled(tree, ACT_COPY.add_member).length).toBeGreaterThan(0);
+    // Above the control that adds the one they meant, on that card.
+    const order = tree.root.findAll(
+      (node) =>
+        (typeof node.props.children === "string" &&
+          node.props.children === actNoteLine(ambiguous as never)) ||
+        ((node.type as unknown) === "Pressable" &&
+          node.props.accessibilityLabel === ACT_COPY.add_member),
+    );
+    expect(order[0]!.props.children).toBe(actNoteLine(ambiguous as never));
+    expect(order.at(-1)!.props.accessibilityLabel).toBe(ACT_COPY.add_member);
   });
 
   it("holds a frame while the cards are read, and says so when one is no longer waiting", () => {
