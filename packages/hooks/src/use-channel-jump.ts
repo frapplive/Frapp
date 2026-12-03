@@ -10,6 +10,7 @@ import {
 import {
   sidebarMutedChannelIds,
   sidebarUnreadCounts,
+  unreadStylingMutedIds,
   type SidebarUnreadCounts,
 } from "./channel-sidebar";
 import {
@@ -83,6 +84,13 @@ export function useChannelJump(recentIds: readonly string[]): ChannelJump {
       }),
     [levelsQuery.data, levelsQuery.isError],
   );
+  // The unread order reads the levels as the rail's rows do (#6649): the last
+  // good ones through a failed refetch, and plain unread quiet before any
+  // are known. `isMuted` keeps to the levels known now.
+  const stylingMutedIds = useMemo(
+    () => unreadStylingMutedIds(levelsQuery.data),
+    [levelsQuery.data],
+  );
   const categoryNames = useMemo(() => {
     const names = new Map<string, string>();
     const rows = Array.isArray(categoriesQuery.data)
@@ -96,12 +104,12 @@ export function useChannelJump(recentIds: readonly string[]): ChannelJump {
     const unreadIds = channelsThatLookUnread(
       channels,
       unreadByChannelId,
-      mutedChannelIds,
+      stylingMutedIds,
     );
     const { unread, recent } = channelJumpLists({
       channels,
       unreadByChannelId,
-      mutedChannelIds,
+      mutedIds: stylingMutedIds,
       recentIds,
       unreadIds,
     });
@@ -121,7 +129,14 @@ export function useChannelJump(recentIds: readonly string[]): ChannelJump {
       isMuted: (channelId) => mutedChannelIds?.has(channelId) ?? false,
       categoryOf,
     };
-  }, [channels, unreadByChannelId, mutedChannelIds, recentIds, categoryNames]);
+  }, [
+    channels,
+    unreadByChannelId,
+    stylingMutedIds,
+    mutedChannelIds,
+    recentIds,
+    categoryNames,
+  ]);
 }
 
 /**

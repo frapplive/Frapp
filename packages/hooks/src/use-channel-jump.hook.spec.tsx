@@ -97,4 +97,22 @@ describe("useChannelJump", () => {
     const failed = renderHook(() => useChannelJump(NO_RECENTS));
     expect(failed.result.current.countsKnown).toBe(false);
   });
+
+  it("keeps a muted channel out of the unread order through a failed levels refetch, as its row does (#6649)", () => {
+    reads.levels = {
+      data: [{ channel_id: "quiet", level: "off" }],
+      isError: true,
+    };
+    const { result } = renderHook(() => useChannelJump(NO_RECENTS));
+    expect(result.current.unread.map((c) => c.id)).toEqual(["rush"]);
+    expect(result.current.looksUnread("quiet")).toBe(false);
+  });
+
+  it("lists only what addresses the member while no levels are known yet", () => {
+    reads.levels = { data: undefined, isError: false };
+    const { result } = renderHook(() => useChannelJump(NO_RECENTS));
+    expect(result.current.unread.map((c) => c.id)).toEqual(["rush"]);
+    expect(result.current.looksUnread("quiet")).toBe(false);
+    expect(result.current.isMuted("quiet")).toBe(false);
+  });
 });

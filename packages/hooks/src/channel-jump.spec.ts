@@ -89,7 +89,7 @@ describe("channelJumpLists (#6053)", () => {
     const { unread } = channelJumpLists({
       channels,
       unreadByChannelId: counts({ a: [2, 0], c: [1, 1], d: [3, 0] }),
-      mutedChannelIds: new Set(),
+      mutedIds: new Set(),
       recentIds: [],
     });
     expect(unread.map((c) => c.id)).toEqual(["c", "a", "d"]);
@@ -99,7 +99,7 @@ describe("channelJumpLists (#6053)", () => {
     const { unread } = channelJumpLists({
       channels,
       unreadByChannelId: counts({ a: [2, 0], b: [1, 1] }),
-      mutedChannelIds: new Set(["a", "b"]),
+      mutedIds: new Set(["a", "b"]),
       recentIds: [],
     });
     expect(unread.map((c) => c.id)).toEqual(["b"]);
@@ -110,7 +110,7 @@ describe("channelJumpLists (#6053)", () => {
       channelJumpLists({
         channels,
         unreadByChannelId: undefined,
-        mutedChannelIds: undefined,
+        mutedIds: undefined,
         recentIds: ["a"],
       }),
     ).toEqual({ unread: [], recent: [channels[0]] });
@@ -120,7 +120,7 @@ describe("channelJumpLists (#6053)", () => {
     const { recent } = channelJumpLists({
       channels,
       unreadByChannelId: counts({ b: [1, 0] }),
-      mutedChannelIds: new Set(),
+      mutedIds: new Set(),
       recentIds: ["b", "gone", "d", "a"],
     });
     expect(recent.map((c) => c.id)).toEqual(["d", "a"]);
@@ -135,7 +135,7 @@ describe("channelJumpLists (#6053)", () => {
       unreadByChannelId: counts(
         Object.fromEntries(many.map((c) => [c.id, [1, 0]])),
       ),
-      mutedChannelIds: new Set(),
+      mutedIds: new Set(),
       recentIds: many.map((c) => c.id),
       unreadLimit: 3,
       recentLimit: 2,
@@ -153,6 +153,16 @@ describe("channelsThatLookUnread", () => {
         [ch("a"), ch("b")],
         counts({ a: [4, 0], b: [1, 1] }),
         new Set(["a", "b"]),
+      ),
+    ).toEqual(new Set(["b"]));
+  });
+
+  it("keeps plain unread quiet while no levels have ever been known, as the rows do (#6649)", () => {
+    expect(
+      channelsThatLookUnread(
+        [ch("a"), ch("b")],
+        counts({ a: [4, 0], b: [1, 1] }),
+        undefined,
       ),
     ).toEqual(new Set(["b"]));
   });
