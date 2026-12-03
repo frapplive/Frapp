@@ -136,6 +136,7 @@ const CALLS = new Set([
   'attendance.getMyAttendance',
   'attendance.getMyAttendanceForEvents',
   'excuses.getMine',
+  'excuses.pendingEventIdsOf',
   'groups.list',
   'rbac.getAlumniRoleId',
   'service.findByChapterFiltered',
