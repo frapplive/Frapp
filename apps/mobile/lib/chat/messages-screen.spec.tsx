@@ -191,7 +191,8 @@ vi.mock("@repo/hooks", async () => {
 vi.mock("@/components/chat/new-message-sheet", async () => {
   const { createElement } = await import("react");
   return {
-    NewMessageSheet: (props: object) => createElement("NewMessageSheet", props),
+    NewMessageSheet: (props: object) =>
+      createElement("NewMessageSheet", props),
   };
 });
 
@@ -475,9 +476,7 @@ describe("Messages previews", () => {
     const tree = render();
     expect(rowNamed(tree, "Alice Chen").props.readStatus).toBeNull();
     expect(rowNamed(tree, "Exec board").props.readStatus).toBeNull();
-    expect(rowNamed(tree, "Exec board").props.preview).toBe(
-      "You: see you at 6",
-    );
+    expect(rowNamed(tree, "Exec board").props.preview).toBe("You: see you at 6");
   });
 
   it("says You for the member's own last line in a DM", () => {
@@ -614,7 +613,9 @@ describe("Messages header, empty and error states", () => {
       onClose: () => void;
     };
     const newMessage = (tree: ReactTestRenderer) =>
-      tree.root.findAll((node) => (node.type as unknown) === "NewMessageSheet");
+      tree.root.findAll(
+        (node) => (node.type as unknown) === "NewMessageSheet",
+      );
     function openNewMessage() {
       const tree = render();
       const button = tree.root.find(
@@ -707,10 +708,14 @@ describe("Messages header, empty and error states", () => {
 
     it("drops a search start still on its way, and lets the sheet's own go", async () => {
       let resolve!: (value: unknown) => void;
-      startMutateAsync.mockReturnValueOnce(new Promise((r) => (resolve = r)));
+      startMutateAsync.mockReturnValueOnce(
+        new Promise((r) => (resolve = r)),
+      );
       groupMutateAsync.mockResolvedValue({ id: "c-new-group" });
       const tree = render();
-      act(() => tree.root.findByType(SearchField).props.onChangeText("carol"));
+      act(() =>
+        tree.root.findByType(SearchField).props.onChangeText("carol"),
+      );
       act(() => void rowNamed(tree, "Carol Alvarez").props.onPress());
       const pencil = tree.root.find(
         (node) =>
