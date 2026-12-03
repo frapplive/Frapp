@@ -27,6 +27,7 @@ import {
   type MinutesTaskOutcome,
 } from '#domain/utils/minutes-context';
 import { taskProposalsFromMinutes } from '#domain/utils/minutes-task-proposals';
+import { toldItemKeys, wasTold } from '#domain/utils/minutes-action-item-key';
 import { actionItemWhoSplit } from '#domain/utils/minutes-action-item-who';
 import {
   AI_SUGGESTION_REPOSITORY,
@@ -37,6 +38,10 @@ import {
   MEETING_ACTION_ITEM_TASK_REPOSITORY,
   type IMeetingActionItemTaskRepository,
 } from '#domain/repositories/meeting-action-item-task.repository.interface';
+import {
+  MEETING_ACTION_ITEM_MESSAGE_REPOSITORY,
+  type IMeetingActionItemMessageRepository,
+} from '#domain/repositories/meeting-action-item-message.repository.interface';
 import { SystemPermissions } from '#domain/constants/permissions';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 import type {
@@ -99,8 +104,9 @@ export interface MeetingDraftContext {
  *   first; at most three. The first is "last meeting".
  *
  * Last meeting's open action items are its own action items and the ones
- * its minutes carried over and still list as open (`stillOpenItems`).
- * Whether one is done is never known from records: the draft reads it from
+ * its minutes carried over and still list as open (`stillOpenItems`), less
+ * those told as messages when the minutes posted (#6693). Otherwise whether
+ * one is done is never known from records: the draft reads it from
  * tonight's sources or asks.
  */
 @Injectable()
@@ -115,6 +121,8 @@ export class MeetingDraftContextService {
     @Inject(MEETING_ACTION_ITEM_TASK_REPOSITORY)
     private readonly itemTasks: IMeetingActionItemTaskRepository,
     private readonly rbac: RbacService,
+    @Inject(MEETING_ACTION_ITEM_MESSAGE_REPOSITORY)
+    private readonly itemMessages: IMeetingActionItemMessageRepository,
   ) {}
 
   async contextFor(
@@ -167,20 +175,45 @@ export class MeetingDraftContextService {
         };
       },
     );
-    const taskOutcomes = await this.taskOutcomes(
-      chapterId,
-      userId,
-      earlier.map((entry) => entry.row),
-    );
+    const [taskOutcomes, sent] = await Promise.all([
+      this.taskOutcomes(
+        chapterId,
+        userId,
+        earlier.map((entry) => entry.row),
+      ),
+      this.sentAsMessages(chapterId, earlier[0].row.id),
+    ]);
     return {
       agenda,
       background: {
         meetings,
-        carried: carriedFrom(earlier[0].row, roster),
+        carried: carriedFrom(earlier[0].row, roster, sent),
         standingReports: standingReportsOf(meetings),
         ...(taskOutcomes.length > 0 ? { taskOutcomes } : {}),
       },
     };
+  }
+
+  /**
+   * Last meeting's items told as messages at posting (#6693, `toldItemKeys`).
+   * A read that fails leaves every item carried, never the background.
+   */
+  private async sentAsMessages(
+    chapterId: string,
+    meetingId: string,
+  ): Promise<ReadonlySet<string>> {
+    try {
+      const rows = await this.itemMessages.listForMeeting(chapterId, meetingId);
+      return toldItemKeys(rows);
+    } catch (error: unknown) {
+      reportCaughtFailure(this.logger, {
+        level: 'warning',
+        site: 'minutes-draft-sent-messages',
+        message: 'sent action items not read; the draft carries every item',
+        error,
+      });
+      return new Set();
+    }
   }
 
   /**
@@ -416,11 +449,13 @@ function reassignedIn(field: unknown): boolean {
 
 /**
  * Last meeting's open action items: its own, then the ones its minutes
- * carried over and still list as open, each once.
+ * carried over and still list as open, each once. An item already sent as a
+ * message (`sent`, by `actionItemKey`) was done at posting and is left out.
  */
 function carriedFrom(
   last: Meeting,
   roster: readonly MinutesRosterMember[],
+  sent: ReadonlySet<string>,
 ): MinutesCarriedItem[] {
   const content = readMeetingContent(last.content);
   const names = new Map(roster.map((member) => [member.userId, member.name]));
@@ -454,7 +489,9 @@ function carriedFrom(
       forInvited: false,
       dueDate: null,
     })),
-  ].filter((item) => item.text.length > 0);
+  ]
+    // Told as a message at posting (#6693): done, from any section.
+    .filter((item) => item.text.length > 0 && !wasTold(item.text, sent));
   const seen = new Set<string>();
   return items
     .filter((item) => {

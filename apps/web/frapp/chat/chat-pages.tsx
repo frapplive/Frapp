@@ -30,7 +30,11 @@ import {
   MESSAGES_PAGE_WORDS,
 } from "@repo/validation";
 import type { ChatChannel } from "@/lib/chat/chat-channel";
-import { CHAT_THREAD_PARAM, type ChatView } from "@/lib/chat/chat-links";
+import {
+  CHAT_MESSAGE_PARAM,
+  CHAT_THREAD_PARAM,
+  type ChatView,
+} from "@/lib/chat/chat-links";
 import { readLastChannel, writeLastChannel } from "@/lib/chat/last-channel";
 import { useChatViewerId } from "@/lib/chat/viewer-id";
 import { CHANNEL_LIST_WORDS } from "../shell/channel-list";
@@ -49,8 +53,9 @@ import { FOCUS_CLASS } from "../ui/focus";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
-import { Conversation, conversationTitle } from "./conversation";
-import { withThread } from "./side-pane";
+import { Conversation } from "./conversation";
+import { conversationTitle } from "./conversation-title";
+import { withMessage, withThread } from "./side-pane";
 import { ReadCheck } from "./read-check";
 
 /**
@@ -71,6 +76,7 @@ export function ChatPage() {
     listed,
     channels,
     query.isSuccess,
+    query.refetch,
   );
   if (query.isError && channels.length === 0) {
     return (
@@ -146,6 +152,7 @@ export function MessagesPage() {
     ordered,
     channels,
     query.isSuccess,
+    query.refetch,
     !single,
   );
   const open = state.kind === "open" ? state.channel : null;
@@ -273,11 +280,14 @@ export function MessagesPage() {
       ) : (
         <Pane>
           <PaneBody className="fr:items-center fr:justify-center">
-            <EmptyLine>
-              {state.kind === "gone"
-                ? CHANNEL_VIEW_WORDS.gone
-                : MESSAGES_PAGE_WORDS.pick}
-            </EmptyLine>
+            {/* Nothing is said while the list is read again for a name. */}
+            {state.kind === "checking" ? null : (
+              <EmptyLine>
+                {state.kind === "gone"
+                  ? CHANNEL_VIEW_WORDS.gone
+                  : MESSAGES_PAGE_WORDS.pick}
+              </EmptyLine>
+            )}
           </PaneBody>
         </Pane>
       )}
@@ -318,7 +328,12 @@ export type ConversationState =
   | { kind: "waiting" }
   /** Nothing is named and there is nothing to land on. */
   | { kind: "none" }
-  /** The named conversation isn't in the member's list. */
+  /**
+   * The named conversation isn't in the list held, which may be a minute
+   * old: the list is read again before anything is called gone.
+   */
+  | { kind: "checking" }
+  /** The named conversation isn't in the member's list, read afresh. */
   | { kind: "gone" }
   /** Nothing is named: open this one and say so in the address. */
   | { kind: "land"; channelId: string }
@@ -346,13 +361,22 @@ export function conversationState(input: {
   all: readonly ChatChannel[];
   /** The member's last conversation of this kind, `undefined` while unknown. */
   last: string | null | undefined;
+  /**
+   * The list was read again for this name. A link can name a conversation
+   * newer than the list held (a direct conversation someone just started, a
+   * channel the member was just added to), and a notification is exactly
+   * when that happens, so "not in the list" is only believed of a list
+   * read since the link arrived, as today's chat reads it again for every
+   * link's target.
+   */
+  verified: boolean;
 }): ConversationState {
   if (!input.loaded) return { kind: "waiting" };
   if (input.named) {
     const channel =
       input.all.find((entry) => entry.id === input.named) ??
       input.all.find((entry) => entry.name === input.named);
-    if (!channel) return { kind: "gone" };
+    if (!channel) return { kind: input.verified ? "gone" : "checking" };
     const kind: ChatView = isDirectChannel(channel) ? "direct" : "channels";
     return kind === input.view
       ? { kind: "open", channel }
@@ -368,6 +392,30 @@ export function conversationState(input: {
 }
 
 /**
+ * Where a page sends the address when it lands on a conversation or moves
+ * to the page that shows its kind, or `null` when it stays. Both replace
+ * the address, adding no step to Back, and both keep the message a link
+ * named, so the conversation they end on still goes to it; a move keeps the
+ * thread too, as today's chat does.
+ */
+export function redirectTarget(
+  state: ConversationState,
+  view: ChatView,
+  named: { thread: string | null; message: string | null },
+): string | null {
+  if (state.kind === "land") {
+    return withMessage(chatAddress(state.channelId, view), named.message);
+  }
+  if (state.kind === "move") {
+    return withMessage(
+      withThread(chatAddress(state.channelId, state.view), named.thread),
+      named.message,
+    );
+  }
+  return null;
+}
+
+/**
  * The conversation the address names on a page, or where the page lands
  * with none named. Tells the sidebar what is open, and remembers it as the
  * last one of its kind.
@@ -377,6 +425,7 @@ function useNamedConversation(
   candidates: readonly ChatChannel[],
   all: readonly ChatChannel[],
   loaded: boolean,
+  refetch: () => Promise<unknown>,
   land = true,
 ): ConversationState {
   const params = useSearchParams();
@@ -385,6 +434,8 @@ function useNamedConversation(
   const viewerId = useChatViewerId();
   const chapterId = useActiveChapterId();
   const { show } = useOpenChannel();
+  // The name the list was last read again for (`conversationState`).
+  const [verified, setVerified] = useState<string | null>(null);
   const state = conversationState({
     view,
     named,
@@ -393,19 +444,20 @@ function useNamedConversation(
     candidates,
     all,
     last: viewerId ? readLastChannel(viewerId, chapterId, view) : undefined,
+    verified: named !== null && verified === named,
   });
+  const checking = state.kind === "checking";
+  useEffect(() => {
+    if (!checking || !named) return;
+    // Whatever the read answers, the list is as fresh as it gets.
+    const done = () => setVerified(named);
+    void refetch().then(done, done);
+  }, [checking, named, refetch]);
 
-  // Landing and moving replace the address, adding no step to Back. A move
-  // keeps the thread its link named, as today's chat does.
-  const target =
-    state.kind === "land"
-      ? chatAddress(state.channelId, view)
-      : state.kind === "move"
-        ? withThread(
-            chatAddress(state.channelId, state.view),
-            params.get(CHAT_THREAD_PARAM),
-          )
-        : null;
+  const target = redirectTarget(state, view, {
+    thread: params.get(CHAT_THREAD_PARAM),
+    message: params.get(CHAT_MESSAGE_PARAM),
+  });
   useEffect(() => {
     if (target) router.replace(target);
   }, [target, router]);

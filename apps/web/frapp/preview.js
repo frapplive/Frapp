@@ -76,14 +76,15 @@ export const RETURN_ADDRESS_PARAMS = Object.freeze({
 /**
  * The parameters a new page has learned to open, so they no longer keep its
  * address on today's page. The Messages pilot (#6450) opens a conversation
- * named by `channel` on `/chat` and `/messages`, and since its second step
- * the thread a link names (`thread`); a link that also names a message
- * still opens today's page until a later step of the pilot learns it. `preview.spec.ts` holds each list to the route's own
- * parameters less these.
+ * named by `channel` on `/chat` and `/messages`, since its second step the
+ * thread a link names (`thread`), and since its third the message one names
+ * (`message`: a copied link, a notification, a search hit), which the
+ * conversation goes to as it opens. `preview.spec.ts` holds each list to the
+ * route's own parameters less these.
  */
 export const LEARNED_ADDRESS_PARAMS = Object.freeze({
-  "/messages": Object.freeze(["channel", "thread"]),
-  "/chat": Object.freeze(["channel", "thread"]),
+  "/messages": Object.freeze(["channel", "thread", "message"]),
+  "/chat": Object.freeze(["channel", "thread", "message"]),
 });
 
 /**
@@ -98,12 +99,8 @@ export const LEARNED_ADDRESS_PARAMS = Object.freeze({
  * this file; `preview.spec.ts` keeps them equal.
  */
 export const LEGACY_ADDRESS_PARAMS = Object.freeze({
-  "/messages": Object.freeze(["message", "new"]),
-  "/chat": Object.freeze([
-    "message",
-    "new",
-    ...RETURN_ADDRESS_PARAMS["/chat"],
-  ]),
+  "/messages": Object.freeze(["new"]),
+  "/chat": Object.freeze(["new", ...RETURN_ADDRESS_PARAMS["/chat"]]),
   "/events": Object.freeze([
     "day",
     "event",

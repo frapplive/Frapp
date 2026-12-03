@@ -68,6 +68,9 @@ export type ThreadTools = {
   setPinned: (id: string, pinned: boolean) => Promise<void>;
   copy: (text: string, done: string) => void;
   copyLink: (messageId: string) => void;
+  /** Reminds the viewer of a message, at a time or one they then pick. */
+  remind: (messageId: string, at: Date) => void;
+  remindPick: (messageId: string) => void;
   report: (messageId: string) => void;
 };
 
@@ -181,6 +184,8 @@ export function ThreadPane({
     setPinned,
     copy,
     copyLink,
+    remind,
+    remindPick,
     report,
     toggleSaved,
     saved,
@@ -209,11 +214,16 @@ export function ThreadPane({
         actions,
         copyText,
         saved: saved.has(message.id),
-        canPin: first && canChangeMessagePin(message, canManage, isAuditLog),
+        // Pins are a channel's: a group conversation's thread offers none.
+        canPin:
+          first &&
+          !direct &&
+          canChangeMessagePin(message, canManage, isAuditLog),
         pinned: message.is_pinned,
         canMarkUnread: false,
         canCopyLink: first,
         canThread: false,
+        canRemind: !message.is_deleted,
         on: {
           reply: () => undefined,
           thread: () => undefined,
@@ -231,12 +241,15 @@ export function ThreadPane({
             ),
           markUnread: () => undefined,
           copyLink: () => copyLink(message.id),
+          remind: (at) => remind(message.id, at),
+          remindPick: () => remindPick(message.id),
           report: () => report(message.id),
           delete: () => setDeleting(message),
         },
       });
     },
     [
+      direct,
       rootId,
       viewerId,
       isMember,
@@ -247,6 +260,8 @@ export function ThreadPane({
       saved,
       copy,
       copyLink,
+      remind,
+      remindPick,
       toggleSaved,
       setPinned,
       report,

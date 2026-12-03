@@ -37,6 +37,8 @@ import { AI_SUGGESTION_REPOSITORY } from '#domain/repositories/ai-suggestion.rep
 import { SupabaseAiSuggestionRepository } from '../../infrastructure/supabase/repositories/supabase-ai-suggestion.repository';
 import { MEETING_ACTION_ITEM_TASK_REPOSITORY } from '#domain/repositories/meeting-action-item-task.repository.interface';
 import { SupabaseMeetingActionItemTaskRepository } from '../../infrastructure/supabase/repositories/supabase-meeting-action-item-task.repository';
+import { MEETING_ACTION_ITEM_MESSAGE_REPOSITORY } from '#domain/repositories/meeting-action-item-message.repository.interface';
+import { SupabaseMeetingActionItemMessageRepository } from '../../infrastructure/supabase/repositories/supabase-meeting-action-item-message.repository';
 import { MEETING_NEXT_AGENDA_ITEM_REPOSITORY } from '#domain/repositories/meeting-next-agenda-item.repository.interface';
 import { SupabaseMeetingNextAgendaItemRepository } from '../../infrastructure/supabase/repositories/supabase-meeting-next-agenda-item.repository';
 
@@ -88,6 +90,11 @@ import { SupabaseMeetingNextAgendaItemRepository } from '../../infrastructure/su
     {
       provide: MEETING_ACTION_ITEM_TASK_REPOSITORY,
       useClass: SupabaseMeetingActionItemTaskRepository,
+    },
+    // And the items sent as messages at posting, which are not carried (#6693).
+    {
+      provide: MEETING_ACTION_ITEM_MESSAGE_REPOSITORY,
+      useClass: SupabaseMeetingActionItemMessageRepository,
     },
     {
       provide: MEETING_NOTES_REPOSITORY,

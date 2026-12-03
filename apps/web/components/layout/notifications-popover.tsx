@@ -36,6 +36,7 @@ import {
   notificationConversation,
   notificationEntryCount,
   notificationLook,
+  notificationMessageAt,
   notificationPreview,
   NOTIFICATIONS_EMPTY_COPY,
   notificationTitle,
@@ -142,22 +143,6 @@ type Notification = {
 };
 
 /**
- * The message a chat row opens at: the one it is tied to, or for a thread
- * reply its thread's first message, which the channel's timeline holds. A row
- * tied to none (a bundle, a row written before rows carried the id) opens the
- * channel at its newest messages, a thread bundle included.
- */
-function messageAt(
-  notification: Notification,
-  threadRootId: string | undefined,
-): string | null {
-  const tied =
-    notification.data?.messageId ?? notification.chat_message_id ?? null;
-  if (!tied) return null;
-  return threadRootId ?? tied;
-}
-
-/**
  * Map a notification target payload to an in-app dashboard path.
  *
  * The mobile app uses the same payload shape (see spec/behavior §7) but
@@ -180,7 +165,7 @@ export function deepLinkFor(notification: Notification): string {
     case "chat":
       return chatDeepLink({
         channelId: target.channelId,
-        messageId: messageAt(notification, target.threadRootId),
+        messageId: notificationMessageAt(notification),
       });
     case "events":
       return target.meetingId ? `/meetings/${target.meetingId}` : "/events";
@@ -200,8 +185,8 @@ export function deepLinkFor(notification: Notification): string {
           target.view === "extension" && target.taskId
           ? `/activity?extension=${encodeURIComponent(target.taskId)}`
           : target.taskId
-          ? tasksTaskLink(target.taskId)
-          : "/activity";
+            ? tasksTaskLink(target.taskId)
+            : "/activity";
     // Suggested tasks to review (#4313): on the minutes they came from, where
     // the action items are; from any other source, the suggestions strip on
     // Activity's Everyone's (#5948).
