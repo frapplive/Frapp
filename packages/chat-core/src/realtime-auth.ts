@@ -16,12 +16,14 @@ import type { SupabaseClient } from "@supabase/supabase-js";
  * topic`.
  *
  * On staging on 2026-12-03 that was 153 of the dashboard's 156 Realtime
- * errors in a day: every one a `chat:channel:`, `notif:`, `presence:chapter:`
- * or `events:` join checked with the API key, from phones opened after a
- * while asleep and from web page loads, on channels the member could read.
- * The refusal handling (#5765) rides out a short gap, but one that lasts past
- * `REFUSAL_CONFIRM_MS` gives the topic up until the next new token: the open
- * thread says it is no longer available, and notification pings stop.
+ * errors in the previous 24 hours (Supabase logs, `source = 'realtime_logs'`,
+ * grouped by `log_attributes['error_code']` and `['iss']`): every one a
+ * `chat:channel:`, `notif:`, `presence:chapter:` or `events:` join checked
+ * with the API key's claims, from phones opened after a while asleep and from
+ * web page loads, on channels the member could read. Most passed on the next
+ * attempt, but some were still refused 10 s on, past `REFUSAL_CONFIRM_MS`,
+ * which gives the topic up until the next new token (#5765): the open thread
+ * says it is no longer available, and notification pings stop.
  *
  * So, before a private join: when the cache holds no member token, ask
  * Realtime to read it (`setAuth()`, which goes through `getSession()` and so
@@ -31,8 +33,9 @@ import type { SupabaseClient } from "@supabase/supabase-js";
  * expired token) joins as before and the refusal handling takes it from there.
  *
  * Returns `null` when the cache already holds a member token, which is every
- * join after the first, so a caller can stay synchronous on that path (the
- * chat manager installs a first channel in the same tick as its attach).
+ * join once auth has loaded, so a caller can stay synchronous on that path
+ * (the chat manager installs a channel in the same tick as its attach then).
+ * Only a join made before that, on a cold start or a page load, waits.
  */
 export const REALTIME_AUTH_WAIT_MS = 5_000;
 

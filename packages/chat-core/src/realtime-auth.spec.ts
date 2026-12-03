@@ -1,4 +1,4 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { REALTIME_AUTH_WAIT_MS, realtimeAuthPending } from "./realtime-auth";
@@ -77,6 +77,57 @@ describe("realtimeAuthPending", () => {
       throw new Error("no session");
     });
     await expect(realtimeAuthPending(client)).resolves.toBeUndefined();
+  });
+
+  it("waits for a newer token read Realtime started meanwhile", async () => {
+    let finishNewer: () => void = () => {};
+    const { client, realtime } = fakeClient(null, async () => {
+      // Realtime's own read superseded ours: ours returns without a token,
+      // and the newer one is still in flight.
+      (realtime as unknown as { _authPromise: Promise<void> })._authPromise =
+        new Promise<void>((resolve) => {
+          finishNewer = () => {
+            realtime.accessTokenValue = MEMBER_TOKEN;
+            resolve();
+          };
+        });
+    });
+    let settled = false;
+    void realtimeAuthPending(client)?.then(() => {
+      settled = true;
+    });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(settled).toBe(false);
+    finishNewer();
+    await vi.waitFor(() => expect(settled).toBe(true));
+    expect(realtime.accessTokenValue).toBe(MEMBER_TOKEN);
+  });
+
+  it("asks again on the next join after a read that found no token", async () => {
+    const { client, realtime } = fakeClient(null, async () => {
+      throw new Error("offline");
+    });
+    await realtimeAuthPending(client);
+    await realtimeAuthPending(client);
+    expect(realtime.setAuth).toHaveBeenCalledTimes(2);
+  });
+
+  it("reads the fields it relies on from a real supabase-js client", async () => {
+    // Pins the internals the helper reads (`supabaseKey`, `accessTokenValue`,
+    // and a token read that falls back to the API key with no session), so
+    // a supabase-js upgrade that renames them fails here.
+    const real = createClient("http://localhost:54321", "anon-key", {
+      auth: { autoRefreshToken: false, persistSession: false },
+    });
+    expect((real as unknown as { supabaseKey: string }).supabaseKey).toBe(
+      "anon-key",
+    );
+    expect(real.realtime.accessTokenValue).toBeNull();
+    expect("_authPromise" in real.realtime).toBe(true);
+    await realtimeAuthPending(real);
+    // No session: Realtime holds the API key, which still counts as no token.
+    expect(real.realtime.accessTokenValue).toBe("anon-key");
+    expect(realtimeAuthPending(real)).not.toBeNull();
   });
 
   it("asks nothing of a client without Realtime auth", () => {

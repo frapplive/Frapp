@@ -224,6 +224,70 @@ describe("attachTopicChannel — a refused join (#5765)", () => {
   });
 });
 
+describe("attachTopicChannel — waits for the member's token", () => {
+  /**
+   * A private join sent before Realtime holds the member's token is checked
+   * as nobody and refused (`realtime-auth.ts`), so it waits for the token.
+   */
+  function withRealtime(fake: ReturnType<typeof makeFake>) {
+    let finish: () => void = () => {};
+    const realtime = {
+      accessTokenValue: null as string | null,
+      setAuth: vi.fn(
+        () =>
+          new Promise<void>((resolve) => {
+            finish = () => {
+              realtime.accessTokenValue = "member-token";
+              resolve();
+            };
+          }),
+      ),
+    };
+    Object.assign(fake.supabase, { realtime, supabaseKey: "api-key" });
+    return { realtime, finishAuth: () => finish() };
+  }
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  test("a private join goes out only once the token is there", async () => {
+    const fake = makeFake();
+    const { realtime, finishAuth } = withRealtime(fake);
+    attachTopicChannel(fake.supabase, TOPIC, (c) => c, { private: true });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(realtime.setAuth).toHaveBeenCalledTimes(1);
+    expect(fake.created).toHaveLength(0);
+
+    finishAuth();
+    await vi.waitFor(() => expect(fake.created).toHaveLength(1));
+    expect(fake.created[0]!.subscribe).toHaveBeenCalled();
+  });
+
+  test("a public topic doesn't wait", async () => {
+    const fake = makeFake();
+    const { realtime } = withRealtime(fake);
+    attachTopicChannel(fake.supabase, "public:topic", (c) => c);
+    await vi.waitFor(() => expect(fake.created).toHaveLength(1));
+    expect(realtime.setAuth).not.toHaveBeenCalled();
+  });
+
+  test("unmounting while it waits mints nothing", async () => {
+    const fake = makeFake();
+    const { finishAuth } = withRealtime(fake);
+    const detach = attachTopicChannel(fake.supabase, TOPIC, (c) => c, {
+      private: true,
+    });
+    await Promise.resolve();
+    detach();
+    finishAuth();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(fake.created).toHaveLength(0);
+    expect(fake.registry.size).toBe(0);
+  });
+});
+
 describe("isJoinDenied", () => {
   test("reads Realtime's RLS refusal from the message or the cause", () => {
     expect(isJoinDenied(denied("chat:channel:x"))).toBe(true);

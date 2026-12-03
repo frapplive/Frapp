@@ -1031,8 +1031,9 @@ class ChatRealtimeManager {
 
     try {
       // Only pay for a teardown when the topic is actually taken. A first join
-      // is the common case and stays fully synchronous, so `state.channel` is
-      // live before `subscribe()` returns.
+      // is the common case and stays fully synchronous once Realtime holds the
+      // member's token, so `state.channel` is live before `subscribe()`
+      // returns; before that (a cold start) it waits for the token below.
       if (this.isTopicOccupied(topic)) {
         await this.releaseTopic(topic);
         if (!this.isCurrentAttach(state, seq)) return;

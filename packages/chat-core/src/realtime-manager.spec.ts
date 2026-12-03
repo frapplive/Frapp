@@ -328,6 +328,65 @@ describe("ChatRealtimeManager — subscribe-then-backfill gate", () => {
   });
 });
 
+describe("ChatRealtimeManager — waits for the member's token (realtime-auth.ts)", () => {
+  let queryClient: QueryClient;
+  let channels: Map<string, FakeChannel>;
+  let supabase: SupabaseClient;
+  let finishAuth: () => void;
+
+  beforeEach(() => {
+    queryClient = new QueryClient();
+    ({ supabase, channels } = makeFakeSupabase());
+    finishAuth = () => {};
+    const realtime = {
+      accessTokenValue: null as string | null,
+      setAuth: vi.fn(
+        () =>
+          new Promise<void>((resolve) => {
+            finishAuth = () => {
+              realtime.accessTokenValue = "member-token";
+              resolve();
+            };
+          }),
+      ),
+    };
+    Object.assign(supabase, { realtime, supabaseKey: "api-key" });
+    chatRealtime.configure({
+      queryClient,
+      supabase,
+      backfill: vi.fn(async (): Promise<RawChatMessage[]> => []) as ReturnType<
+        typeof vi.fn
+      > &
+        BackfillFetcher,
+    });
+  });
+
+  afterEach(() => {
+    chatRealtime.destroy();
+    queryClient.clear();
+  });
+
+  test("a cold-start join goes out only once Realtime holds the token", async () => {
+    chatRealtime.subscribe("channel-1");
+    await Promise.resolve();
+    expect(channels.get("chat:channel:channel-1")).toBeUndefined();
+
+    finishAuth();
+    await vi.waitFor(() =>
+      expect(channels.get("chat:channel:channel-1")).toBeDefined(),
+    );
+  });
+
+  test("leaving the channel while it waits installs nothing", async () => {
+    chatRealtime.subscribe("channel-1");
+    await Promise.resolve();
+    chatRealtime.unsubscribe("channel-1");
+    finishAuth();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(channels.get("chat:channel:channel-1")).toBeUndefined();
+  });
+});
+
 describe("ChatRealtimeManager — polling fallback (spec/ui/resilience/message-delivery.md#receiving-messages-realtime)", () => {
   let backfill: ReturnType<typeof vi.fn> & BackfillFetcher;
   let queryClient: QueryClient;
