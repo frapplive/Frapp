@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { randomClientId } from "@repo/api-sdk";
+import type { MentionPick } from "@repo/validation";
 import { memberThreadKeys, useFrappClient } from "@repo/hooks";
 import {
   chatRealtime,
@@ -256,21 +258,32 @@ export function useMessageThread(
     [api, channelId, rootId, patchFollow],
   );
 
+  // A failed reply's picks, by its client id, until it sends or is
+  // discarded (#6532), as the phone's thread holds them.
+  const replyPicksRef = useRef(new Map<string, readonly MentionPick[]>());
   const send = useCallback(
     async (
       content: string,
       clientMessageId?: string,
+      mentionPicks?: readonly MentionPick[],
       gif?: OutgoingGif | null,
     ) => {
       if (!viewerId) return { error: "You're signed out." };
+      // The id is minted here, not in `sendThreadReply`, so a failed reply's
+      // picks can be held for its Retry (#3835): the row keeps only its text.
+      const clientId = clientMessageId ?? randomClientId();
+      const picks = mentionPicks ?? replyPicksRef.current.get(clientId);
+      if (picks?.length) replyPicksRef.current.set(clientId, picks);
       const result = await sendThreadReply(queryClient, api, {
         channelId,
         rootId,
         senderId: viewerId,
         content,
-        clientMessageId,
+        clientMessageId: clientId,
+        mentionPicks: picks,
         gif,
       });
+      if (!result.error) replyPicksRef.current.delete(clientId);
       // Replying follows the thread (the server's rule); show it now.
       if (!result.error && !meta.data?.follow_state) patchFollow("following");
       return result;
@@ -280,7 +293,7 @@ export function useMessageThread(
 
   /** A GIF from the picker as its own reply (#4657); the draft stays. */
   const sendGif = useCallback(
-    (gif: OutgoingGif) => send("", undefined, gif),
+    (gif: OutgoingGif) => send("", undefined, undefined, gif),
     [send],
   );
 
@@ -293,14 +306,21 @@ export function useMessageThread(
         (message) => message.client_message_id === clientMessageId,
       );
       if (!row) return Promise.resolve({ error: null as string | null });
-      return send(row.content, clientMessageId, outgoingGifOf(row.gif));
+      return send(
+        row.content,
+        clientMessageId,
+        undefined,
+        outgoingGifOf(row.gif),
+      );
     },
     [messages, send],
   );
 
   const discard = useCallback(
-    (clientMessageId: string) =>
-      discardThreadReply(queryClient, channelId, rootId, clientMessageId),
+    (clientMessageId: string) => {
+      replyPicksRef.current.delete(clientMessageId);
+      discardThreadReply(queryClient, channelId, rootId, clientMessageId);
+    },
     [queryClient, channelId, rootId],
   );
 

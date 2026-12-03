@@ -1,12 +1,20 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { lastStubEditorProps, STUB_PICKS } from "@/tests/inline-editor-stub";
 
 const mocks = vi.hoisted(() => ({
   rows: [] as unknown[],
   sendNow: vi.fn(),
   remove: vi.fn(),
   update: vi.fn(),
+}));
+
+// An edit's text is the chat's own editor (#6532), which draws no document in
+// jsdom: the shared stub keeps its contract.
+vi.mock("./deferred-inline-editor", async () => ({
+  InlineMessageEditor: (await import("@/tests/inline-editor-stub"))
+    .StubInlineEditor,
 }));
 
 vi.mock("@repo/hooks", async (importOriginal) => {
@@ -241,5 +249,39 @@ describe("ScheduledMessagesBar (#4956)", () => {
       expect.anything(),
     );
     void sendAt;
+  });
+
+  it("is the chat editor, its @ list mounted in the dialog (#6532)", async () => {
+    mocks.rows = [row()];
+    render(<ScheduledMessagesBar channelId="chan-1" />);
+    await userEvent.click(screen.getByRole("button", { name: /1 scheduled/ }));
+    await userEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    const props = lastStubEditorProps()!;
+    expect(props.value).toBe("Chapter at 8");
+    const dialog = screen.getByRole("dialog");
+    expect(dialog.matches(props.mentionContainer!)).toBe(true);
+  });
+
+  it("sends a new @ pick with the stored ones the text still writes (#6532)", async () => {
+    const devin = { user_id: "u-devin", label: "Devin" };
+    const sam = { user_id: "u-sam", label: "Sam" };
+    mocks.rows = [
+      row({ content: "@Devin @Sam chapter at 8", mention_picks: [devin, sam] }),
+    ];
+    render(<ScheduledMessagesBar channelId="chan-1" />);
+    await userEvent.click(screen.getByRole("button", { name: /1 scheduled/ }));
+    await userEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    const box = screen.getByRole("textbox", { name: "Message" });
+    await userEvent.clear(box);
+    // Enter saves, as in a message's Edit.
+    await userEvent.type(box, "@Devin @Alice Chen chapter at 9{Enter}");
+    expect(mocks.update).toHaveBeenCalledWith(
+      {
+        id: "s-1",
+        content: "@Devin @Alice Chen chapter at 9",
+        mentionPicks: [STUB_PICKS[0], devin],
+      },
+      expect.anything(),
+    );
   });
 });

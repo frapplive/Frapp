@@ -1392,6 +1392,7 @@ _(Added 2026-11-14, [#4956](https://github.com/pdcarlson/Frapp/issues/4956). Sha
   A member sees only their own scheduled messages, per channel from the line above its composer (thread replies included, each row saying "In a thread"), and per thread from the line above the thread's reply box (that thread's alone, #5005) (shown wherever they can read the channel, so a message that failed because they lost posting there can still be seen and deleted), soonest first, each with edit (text and time), send now and delete.
   Editing one that didn't send puts it back in line, checked again; with no new time it goes at the next sweep (web leaves its time empty for that).
   Editing the text keeps the `@` picks the new text still writes.
+  On web the text is the chat's own editor, the one Edit uses (#6532): `@` opens the composer's member and role list inside the dialog, a pick is the same chip and is saved with the stored picks, Enter saves, and Escape with the list open closes the list only.
   A message being sent right now can't be edited or deleted (409), since it may already be posting, and one that has already posted can't be edited.
   A member holds at most 50 pending in each chapter (a soft cap: two requests at once may land one over).
 - **Web.**
@@ -2074,8 +2075,9 @@ So a send carries `mention_picks: [{ user_id, label }]` beside the body, one per
 - **The clients hold their picks until the text stops writing them.**
   Mobile keeps one list for the draft and an open edit, never emptied by a send or a save, so saving an edit leaves the draft's picks and a send that fails and is tried again still carries them; a failed thread reply keeps its picks for Retry; the channel outbox stores them with the queued row.
   Web keeps them on the chips, and per channel for this tab, so a composer rebuilt from the text draft after a channel switch still has them.
-- **What it doesn't cover:** a draft restored from storage is text only (web after a reload; mobile whenever its composer starts again from a saved draft), so a pick in it sends as a name; the web thread panel's reply box has no picker.
-  Both resolve by name, as before this change.
+  Web's thread reply box is the chat's own editor (#6532), its picks kept with the thread's draft for this tab and, for a failed reply, by its id for Retry, as the phone's are.
+- **What it doesn't cover:** a draft restored from storage is text only (web after a reload; mobile whenever its composer starts again from a saved draft), so a pick in it sends as a name.
+  It resolves by name, as before this change.
 
 **`@Frapp` is reserved for the assistant** (#4713, 2026-11-13; [`ai.md` § Asking from a channel](../ai.md#asking-from-a-channel)).
 For a member with Ask, a message that names `@Frapp` is a question for Frapp and is never posted.

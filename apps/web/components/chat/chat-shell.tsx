@@ -4250,11 +4250,12 @@ export function ChatShell({
           // a thread reply, so it follows `canReply`, not `can_post`.
           onSchedule={
             channelAllowsThreadReplies(activeChannel)
-              ? async (content, at) => {
+              ? async (content, at, mentionPicks) => {
                   await scheduleMessage.mutateAsync({
                     channelId: activeChannel.id,
                     content,
                     sendAt: at,
+                    mentionPicks,
                     threadRootId,
                   });
                 }
