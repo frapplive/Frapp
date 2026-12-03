@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type {
   ActResponse,
   AskCardEnd,
@@ -78,6 +78,19 @@ vi.mock("@/components/events/event-editor-dialog", async () => {
       return props.open ? <OpenForm onClosed={props.onCloseAutoFocus} /> : null;
     },
   };
+});
+
+// vitest hands a mocked module's REAL code to a second import of it from the
+// same importer that starts while the first is still inside the mock
+// (vitest's self-import check shares one call stack per importer; its own
+// source notes `Promise.all(import(), import())` isn't handled). The card
+// imports the form twice, `deferredPanel`'s load and the preload that
+// `adopt`s it, and the slow async factory below stretched that window until,
+// on a busy runner, the real form was adopted for the rest of the file
+// (#6585, #6617). Settling the mock first shrinks the window to a few
+// microtasks; two event cards drawn in one render could still hit it.
+beforeAll(async () => {
+  await import("@/components/events/event-editor-dialog");
 });
 
 vi.mock("@repo/hooks", async (importOriginal) => ({

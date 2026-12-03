@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, it, expect, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import {
   useHanukkahCandlesOn,
   useHolidayFlairOn,
@@ -34,6 +34,15 @@ vi.mock("./inline-message-editor", async () => ({
   InlineMessageEditor: (await import("@/tests/inline-editor-stub"))
     .StubInlineEditor,
 }));
+
+// The row imports the editor twice (`deferred-inline-editor`'s load and its
+// preload). vitest hands the real module to a second import from the same
+// importer that starts while the first is inside the mock, and a slow async
+// factory widens that window (#6585, #6617, where the Ask card's event form
+// was hit). Settling the mock first shrinks it to a few microtasks.
+beforeAll(async () => {
+  await import("./inline-message-editor");
+});
 vi.mock("./message-attachments", () => ({
   MessageAttachments: (props: Record<string, unknown>) => {
     attachmentProps.push(props);
