@@ -770,6 +770,66 @@ describe('AttendanceService', () => {
     });
   });
 
+  // Who came (#6068): the officer's read, and the view-only read an officer
+  // or chair holding `events:view_attendance` gets.
+  describe('getAttendanceFor', () => {
+    const excused: EventAttendance = {
+      ...baseAttendance,
+      user_id: 'user-2',
+      status: 'EXCUSED',
+      excuse_reason: 'Family emergency',
+    };
+
+    it('reads every row as it stands for an events:update holder', async () => {
+      mockEventRepo.findById.mockResolvedValue(baseEvent);
+      mockRbac.memberHasAnyPermission.mockResolvedValue(true);
+      mockAttendanceRepo.findByEvent.mockResolvedValue([excused]);
+
+      await expect(
+        service.getAttendanceFor('evt-1', 'ch-1', 'user-1'),
+      ).resolves.toEqual([excused]);
+    });
+
+    it('leaves out every excuse reason for a view-only holder', async () => {
+      mockEventRepo.findById.mockResolvedValue(baseEvent);
+      mockRbac.memberHasAnyPermission.mockResolvedValue(false);
+      mockMemberRepo.findByUserAndChapter.mockResolvedValue({
+        role_ids: ['role-chair'],
+      } as never);
+      mockAttendanceRepo.findByEvent.mockResolvedValue([excused]);
+
+      await expect(
+        service.getAttendanceFor('evt-1', 'ch-1', 'user-1'),
+      ).resolves.toEqual([{ ...excused, excuse_reason: null }]);
+    });
+
+    it("404s a role-limited event the view-only holder can't see", async () => {
+      mockEventRepo.findById.mockResolvedValue({
+        ...baseEvent,
+        required_role_ids: ['role-officer'],
+        others_invited: false,
+      });
+      mockRbac.memberHasAnyPermission.mockResolvedValue(false);
+      mockMemberRepo.findByUserAndChapter.mockResolvedValue({
+        role_ids: ['role-chair'],
+      } as never);
+
+      await expect(
+        service.getAttendanceFor('evt-1', 'ch-1', 'user-1'),
+      ).rejects.toThrow(new NotFoundException('Event not found'));
+      expect(mockAttendanceRepo.findByEvent).not.toHaveBeenCalled();
+    });
+
+    it("404s an event outside the caller's chapter", async () => {
+      mockEventRepo.findById.mockResolvedValue(null);
+
+      await expect(
+        service.getAttendanceFor('evt-1', 'ch-1', 'user-1'),
+      ).rejects.toThrow(NotFoundException);
+      expect(mockAttendanceRepo.findByEvent).not.toHaveBeenCalled();
+    });
+  });
+
   describe('getMyAttendance', () => {
     it("returns the caller's own row", async () => {
       mockEventRepo.findById.mockResolvedValue(baseEvent);

@@ -3,8 +3,10 @@ import { attendancePersonName } from "@repo/hooks/attendance-people";
 import { statusOf } from "@repo/api-sdk";
 import {
   agendaCheckOffOpen,
+  ATTENDANCE_READ_PERMISSIONS,
   attendanceFromEvent,
   can,
+  canAny,
   checkInZoneLine,
   describeAttendance,
   EVENT_FORM_ROW_LABELS,
@@ -170,7 +172,10 @@ export default function EventDetailsScreen() {
   const styles = createStyles(tokens);
   const requiredOf = useRequiredOfViewer();
   const viewerId = useViewerUserId();
-  const canDecideExcuses = can("events:update", usePermissionList());
+  const permissionList = usePermissionList();
+  const canDecideExcuses = can("events:update", permissionList);
+  // Who came, read only, for an officer or chair (#6068).
+  const canSeeAttendance = canAny(ATTENDANCE_READ_PERMISSIONS, permissionList);
   const params = useLocalSearchParams<{
     id?: string | string[];
     excuse?: string | string[];
@@ -288,6 +293,7 @@ export default function EventDetailsScreen() {
   // invited: Take roll call brings it up with everyone showing.
   const rosterTakes = shows.roster && canDecideExcuses && !eventGone;
   const rosterShown = rosterTakes && phase !== "upcoming";
+  const rosterSees = shows.roster && canSeeAttendance && !eventGone;
   const takeRollCall = () => {
     setRollCallOpened((count) => count + 1);
     scrollRef.current?.scrollTo({
@@ -435,6 +441,7 @@ export default function EventDetailsScreen() {
           audience={event.attendance}
           phase={phase}
           canTakeAttendance={rosterTakes}
+          canSeeAttendance={rosterSees}
           viewerId={viewerId}
           rollCallOpened={rollCallOpened}
           onRosterLayout={(y) => {

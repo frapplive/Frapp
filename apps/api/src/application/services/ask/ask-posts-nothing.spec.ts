@@ -74,6 +74,7 @@ const CALLS = new Set([
   'audience.profiles',
   'tiers.list',
   'attendance.getAttendance',
+  'attendance.getAttendanceFor',
   'corpus.indexedAmong',
   'events.findByChapter',
   'events.findById',

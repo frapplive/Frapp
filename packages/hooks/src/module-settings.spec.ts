@@ -124,7 +124,12 @@ describe("modulePermissions", () => {
   it("lists a module's permissions from the registry", () => {
     expect(
       modulePermissions("events").map((entry) => entry.permission),
-    ).toEqual(["events:create", "events:update", "events:delete"]);
+    ).toEqual([
+      "events:create",
+      "events:update",
+      "events:delete",
+      "events:view_attendance",
+    ]);
   });
 
   it("leaves out the retired permissions, as the Roles page does (#5728)", () => {

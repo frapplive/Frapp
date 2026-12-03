@@ -229,6 +229,12 @@ export const PERMISSION_REGISTRY: readonly PermissionDefinition[] = [
     "Delete events",
     "Delete an event from the calendar.",
   ),
+  chapterPermission(
+    "events:view_attendance",
+    "events",
+    "See who came",
+    "See who came to any event they can see. Can't mark attendance or read excuse reasons.",
+  ),
 
   chapterPermission(
     "tasks:manage",
@@ -501,9 +507,23 @@ export const COUNCIL_SHARED_PERMISSIONS: ReadonlySet<string> = new Set([
   "events:create",
   "events:update",
   "events:delete",
+  // Who came (#6068): a council's events take attendance like a chapter's.
+  "events:view_attendance",
   "billing:view",
   "billing:manage",
 ]);
+
+/**
+ * Who may read an event's attendance (#6068): whoever takes it
+ * (`events:update`), and whoever may only see who came
+ * (`events:view_attendance`). `GET /v1/events/:id/attendance` takes either;
+ * web and phone show the roster, and the event card's count, to a holder of
+ * either, with the marking controls for `events:update` alone.
+ */
+export const ATTENDANCE_READ_PERMISSIONS = [
+  "events:update",
+  "events:view_attendance",
+] as const;
 
 /** A permission string in the council namespace, system or not. */
 export function isCouncilPermission(permission: string): boolean {

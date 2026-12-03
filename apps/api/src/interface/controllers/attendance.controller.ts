@@ -24,7 +24,10 @@ import { AttendanceMarkService } from '../../application/services/attendance-mar
 import { SupabaseAuthGuard } from '../guards/supabase-auth.guard';
 import { ChapterGuard } from '../guards/chapter.guard';
 import { PermissionsGuard } from '../guards/permissions.guard';
-import { RequirePermissions } from '../decorators/permissions.decorator';
+import {
+  RequireAnyOfPermissions,
+  RequirePermissions,
+} from '../decorators/permissions.decorator';
 import { RequireModule } from '../decorators/module.decorator';
 import { ThrottleListTap } from '../decorators/throttle-profiles.decorator';
 import {
@@ -285,15 +288,26 @@ export class AttendanceController {
     );
   }
 
+  // Who came (#6068): `events:view_attendance` reads it too, for any event
+  // its holder can see, without the members' excuse reasons. Every write on
+  // this controller stays on `events:update`.
   @Get()
   @UseGuards(PermissionsGuard)
-  @RequirePermissions(SystemPermissions.EVENTS_UPDATE)
-  @ApiOperation({ summary: 'List attendance for an event' })
+  @RequireAnyOfPermissions(
+    SystemPermissions.EVENTS_UPDATE,
+    SystemPermissions.EVENTS_VIEW_ATTENDANCE,
+  )
+  @ApiOperation({
+    summary: 'List attendance for an event',
+    description:
+      "Each member's row for the event. For an `events:update` holder, or a holder of `events:view_attendance`, which reads any event they can see (404 for one they can't) with every `excuse_reason` null.",
+  })
   async list(
     @Param('eventId', ParseUUIDPipe) eventId: string,
     @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') userId: string,
   ) {
-    return this.attendanceService.getAttendance(eventId, chapterId);
+    return this.attendanceService.getAttendanceFor(eventId, chapterId, userId);
   }
 
   @Patch(':userId')

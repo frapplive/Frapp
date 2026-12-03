@@ -504,7 +504,7 @@ describe('event_attendance', () => {
       findById: jest.fn(),
       ...over,
     };
-    const attendance = { getAttendance: jest.fn(async () => rows) };
+    const attendance = { getAttendanceFor: jest.fn(async () => rows) };
     return {
       events,
       attendance,
@@ -530,12 +530,26 @@ describe('event_attendance', () => {
       ]),
     });
     const result = await tool.run({ event: 'formal', on: '' }, host);
-    expect(attendance.getAttendance).not.toHaveBeenCalled();
+    expect(attendance.getAttendanceFor).not.toHaveBeenCalled();
     expect(result.sources).toEqual([]);
     expect(result.note).toMatch(/^2 different events fit that: /);
   });
 
-  it('runs only for a member who runs events', async () => {
+  it('runs for a member who may see who came (#6068), through the same read', async () => {
+    const { tool, attendance } = build(rows);
+    const chair = askerContext({
+      permissions: new Set(['members:view', 'events:view_attendance']),
+    });
+    const result = await tool.run({ event: 'meeting', on: '' }, chair);
+    expect(attendance.getAttendanceFor).toHaveBeenCalledWith(
+      'event-0',
+      'chapter-a',
+      chair.userId,
+    );
+    expect(linesOf(result)).toContain('Came (present or late): 2.');
+  });
+
+  it('runs only for a member who runs events or may see who came', async () => {
     const { tool, events } = build(rows);
     const result = await tool.run({ event: 'meeting', on: '' }, context);
     expect(result.sources).toEqual([]);
@@ -546,9 +560,10 @@ describe('event_attendance', () => {
     const { tool, attendance } = build(rows);
     const result = await tool.run({ event: 'meeting', on: '' }, host);
 
-    expect(attendance.getAttendance).toHaveBeenCalledWith(
+    expect(attendance.getAttendanceFor).toHaveBeenCalledWith(
       'event-0',
       'chapter-a',
+      'user-1',
     );
     expect(linesOf(result)).toEqual([
       'Today is Thursday, November 12, 2026. Times are in America/New_York.',
@@ -580,7 +595,7 @@ describe('event_attendance', () => {
     });
     const result = await tool.run({ event: id, on: '' }, host);
     expect(events.findById).toHaveBeenCalledWith(id, 'chapter-a', 'user-1');
-    expect(attendance.getAttendance).not.toHaveBeenCalled();
+    expect(attendance.getAttendanceFor).not.toHaveBeenCalled();
     expect(result.sources).toEqual([]);
   });
 
@@ -698,7 +713,10 @@ describe('attendance tools at the size of a real chapter', () => {
     row(`user-${index + 1}`, index % 3 === 0 ? 'ABSENT' : 'PRESENT'),
   );
   const events = { findByChapter: jest.fn(async () => [lastWeek]) };
-  const attendance = { getAttendance: jest.fn(async () => marks) };
+  const attendance = {
+    getAttendance: jest.fn(async () => marks),
+    getAttendanceFor: jest.fn(async () => marks),
+  };
 
   it('event_attendance lists what fits, says what it cut, and leaks nothing', async () => {
     const tool = new EventAttendanceAgentTool(
