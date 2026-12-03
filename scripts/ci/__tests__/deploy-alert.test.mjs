@@ -632,11 +632,11 @@ test("a retired title that could not be read makes the run unread, even though i
   // Titles are looked up in order: its own, then each retired one. The second
   // lookup failing means an old alert may still be open, so the run must not
   // log a clean closure. What did close is still reported. Lookup 1 is
-  // `findRepeatHold` reading the staging alert's history (#6734), so the
-  // retired title's lookup is the third.
+  // `findRepeatHold` reading the staging alert (#6734), which the resolve
+  // reuses, so the first retired title's lookup is still the second.
   const { fetchImpl } = makeFetchStub({
     issues: [OPEN_ALERT, alertIssue(961, RETIRED_VERCEL_TITLE)],
-    failGets: [3],
+    failGets: [2],
   });
   const { logger, lines } = capturingLogger();
   const result = await runDeployAlert({
@@ -1650,7 +1650,10 @@ test("every config's copy reads the same on every surface a responder reads", ()
   // deploy succeeds without closing it, so it says so (`closesOn`); a config
   // without a plan closes on any successful deploy (the default).
   const closesOn = new Map([
-    [DEPLOY_STAGING_CONFIG, "a later run for `main`'s tip deploys successfully or finds the API up to date"],
+    [
+      DEPLOY_STAGING_CONFIG,
+      "a later run for `main`'s tip deploys successfully or finds the API up to date, and no step has failed twice in the last 7 days",
+    ],
     [DEPLOY_PRODUCTION_CONFIG, "a later real `full` Deploy production run ships successfully"],
     [GATED_CONFIG, "a later run deploys successfully"],
   ]);
@@ -2048,9 +2051,10 @@ const succeed = (fetchImpl, logger = silentLogger) =>
 const closedNumbers = (calls) =>
   calls.filter((c) => c.method === "PATCH" && c.body?.state === "closed").map((c) => Number(c.path.split("/").pop()));
 
-test("the failed-steps marker round-trips, and falls back to the failed jobs", () => {
+test("the failed-steps marker round-trips, and a failure with no failed step records none", () => {
   assert.deepEqual(readFailedStepsMarker(`x\n${failedStepsMarker([BASE_PULL])}\ny`), [BASE_PULL]);
-  assert.deepEqual(readFailedStepsMarker(failedStepsMarker(null, ["deploy"])), ["job: deploy"]);
+  assert.equal(failedStepsMarker(null), "");
+  assert.equal(failedStepsMarker([]), "");
   assert.deepEqual(readFailedStepsMarker(failedStepsMarker(["a --> b"])), ["a --> b"]);
   assert.deepEqual(readFailedStepsMarker("no marker"), []);
   const comment = buildAlertCommentBody({
@@ -2139,5 +2143,77 @@ test("an unreadable history closes the alert rather than holding it on a guess",
 test("only the staging config holds repeats", async () => {
   assert.equal(DEPLOY_PRODUCTION_CONFIG.holdRepeats, undefined);
   const { fetchImpl } = withComments([failureComment([BASE_PULL], 50), failureComment([BASE_PULL], 2)]);
-  assert.equal(await findRepeatHold({ token: "t", repo: "o/r", fetchImpl, config: DEPLOY_PRODUCTION_CONFIG, now: NOW }), null);
+  assert.deepEqual(await findRepeatHold({ token: "t", repo: "o/r", fetchImpl, config: DEPLOY_PRODUCTION_CONFIG, now: NOW }), {
+    lookup: null,
+    hold: null,
+  });
+});
+
+
+test("a raise records the failed step it read in the comment and in a new issue's body", async () => {
+  const jobs = [{ name: "deploy / deploy", run_attempt: 2, conclusion: "failure", steps: [{ name: BASE_PULL, conclusion: "failure" }] }];
+  for (const issues of [[OPEN_ALERT], []]) {
+    const { fetchImpl, calls } = withJobs(jobs, makeFetchStub({ issues }));
+    await runDeployAlert({
+      ...RUN,
+      runId: "77",
+      runAttempt: "2",
+      needs: stagingNeeds("failure", "deploy"),
+      fetchImpl,
+      writeSummary: () => {},
+      logger: silentLogger,
+      config: DEPLOY_STAGING_CONFIG,
+    });
+    const written = calls.find((c) => c.method === "POST").body.body;
+    assert.deepEqual(readFailedStepsMarker(written), [BASE_PULL], issues.length ? "comment" : "new issue body");
+    assert.match(written, /- Failed step: `Build the API image`/);
+  }
+});
+
+test("a cancelled deploy records no failed step, so it never counts toward a hold", async () => {
+  const cancelled = [{ name: "deploy / deploy", run_attempt: 2, conclusion: "cancelled", steps: [] }];
+  assert.equal(
+    await readFailedSteps({ token: "t", repo: "o/r", runId: "77", runAttempt: "2", fetchImpl: withJobs(cancelled).fetchImpl }),
+    null,
+  );
+  const { fetchImpl, calls } = withJobs(cancelled, makeFetchStub({ issues: [OPEN_ALERT] }));
+  await runDeployAlert({
+    ...RUN,
+    runId: "77",
+    runAttempt: "2",
+    needs: stagingNeeds("cancelled", "deploy"),
+    fetchImpl,
+    writeSummary: () => {},
+    logger: silentLogger,
+    config: DEPLOY_STAGING_CONFIG,
+  });
+  const written = calls.find((c) => c.method === "POST").body.body;
+  assert.deepEqual(readFailedStepsMarker(written), []);
+  assert.doesNotMatch(written, /deploy-alert:failed-steps/);
+});
+
+test("a marker in a body opened before the window doesn't count", async () => {
+  const base = makeFetchStub({
+    issues: [{ ...OPEN_ALERT, created_at: hoursAgo(400), body: `first\n${failedStepsMarker([BASE_PULL])}` }],
+  });
+  const { fetchImpl, calls } = withComments([failureComment([BASE_PULL], 2)], base);
+  assert.equal((await succeed(fetchImpl)).alert.action, "closed");
+  assert.deepEqual(closedNumbers(calls), [900]);
+});
+
+test("a held alert closes its duplicates, counting failures across both", async () => {
+  const dup = { ...alertIssue(950, DEPLOY_STAGING_CONFIG.alert.title), created_at: hoursAgo(300), body: "dup" };
+  const base = makeFetchStub({ issues: [{ ...OPEN_ALERT, created_at: hoursAgo(400), body: "old" }, dup] });
+  const fetchImpl = async (url, options = {}) => {
+    const path = url.replace("https://api.github.com", "");
+    if ((options.method ?? "GET") === "GET" && /\/issues\/(900|950)\/comments\?/.test(path)) {
+      base.calls.push({ method: "GET", path, body: null });
+      return jsonResponse(200, [failureComment([BASE_PULL], path.includes("/900/") ? 2 : 50)]);
+    }
+    return base.fetchImpl(url, options);
+  };
+  const result = await succeed(fetchImpl);
+  assert.equal(result.alert.action, "held");
+  assert.equal(result.alert.issueNumber, 900);
+  assert.deepEqual(closedNumbers(base.calls), [950]);
 });
