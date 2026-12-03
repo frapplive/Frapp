@@ -12,7 +12,12 @@ import {
   REQUIRED_ENV,
   alertJobNames,
   deployNeverStarted,
+  failedStepsMarker,
+  findRepeatHold,
+  HELD_MARKER,
   main,
+  readFailedSteps,
+  readFailedStepsMarker,
   buildAlertCommentBody,
   buildAlertIssueBody,
   buildHeadline,
@@ -626,10 +631,12 @@ test("one run closes its own alert and every retired one together", async () => 
 test("a retired title that could not be read makes the run unread, even though its own alert closed", async () => {
   // Titles are looked up in order: its own, then each retired one. The second
   // lookup failing means an old alert may still be open, so the run must not
-  // log a clean closure. What did close is still reported.
+  // log a clean closure. What did close is still reported. Lookup 1 is
+  // `findRepeatHold` reading the staging alert's history (#6734), so the
+  // retired title's lookup is the third.
   const { fetchImpl } = makeFetchStub({
     issues: [OPEN_ALERT, alertIssue(961, RETIRED_VERCEL_TITLE)],
-    failGets: [2],
+    failGets: [3],
   });
   const { logger, lines } = capturingLogger();
   const result = await runDeployAlert({
@@ -2002,5 +2009,135 @@ test("only the production config asks whether the deploy job started", async () 
     config: DEPLOY_STAGING_CONFIG,
   });
   assert.equal(result.outcome, "failed");
-  assert.ok(!calls.some((c) => c.path.includes("/jobs")));
+  // One read of this attempt's jobs, for the failed steps the alert records
+  // (#6734), and no second one asking whether the job started.
+  assert.equal(calls.filter((c) => c.path.includes("/jobs")).length, 1);
+});
+
+
+// ── Repeat failures hold the staging alert open (#6734) ───────────────────
+
+const NOW = new Date("2026-12-03T22:00:00Z");
+const hoursAgo = (hours) => new Date(NOW.getTime() - hours * 3600 * 1000).toISOString();
+const BASE_PULL = "Build the API image";
+
+/** makeFetchStub, plus issue 900's comments (`comments === null` answers 502). */
+function withComments(comments, base = makeFetchStub({ issues: [{ ...OPEN_ALERT, created_at: hoursAgo(400), body: "old" }] })) {
+  const fetchImpl = async (url, options = {}) => {
+    const path = url.replace("https://api.github.com", "");
+    if ((options.method ?? "GET") === "GET" && path.startsWith("/repos/o/r/issues/900/comments?")) {
+      base.calls.push({ method: "GET", path, body: null });
+      return comments === null ? jsonResponse(502, { message: "bad gateway" }) : jsonResponse(200, comments);
+    }
+    return base.fetchImpl(url, options);
+  };
+  return { fetchImpl, calls: base.calls };
+}
+
+const failureComment = (steps, hours) => ({ created_at: hoursAgo(hours), body: `**failed**\n${failedStepsMarker(steps)}` });
+const succeed = (fetchImpl, logger = silentLogger) =>
+  runDeployAlert({
+    ...RUN,
+    needs: stagingNeeds("success", "deploy"),
+    fetchImpl,
+    writeSummary: () => {},
+    logger,
+    config: DEPLOY_STAGING_CONFIG,
+    now: () => NOW,
+  });
+const closedNumbers = (calls) =>
+  calls.filter((c) => c.method === "PATCH" && c.body?.state === "closed").map((c) => Number(c.path.split("/").pop()));
+
+test("the failed-steps marker round-trips, and falls back to the failed jobs", () => {
+  assert.deepEqual(readFailedStepsMarker(`x\n${failedStepsMarker([BASE_PULL])}\ny`), [BASE_PULL]);
+  assert.deepEqual(readFailedStepsMarker(failedStepsMarker(null, ["deploy"])), ["job: deploy"]);
+  assert.deepEqual(readFailedStepsMarker(failedStepsMarker(["a --> b"])), ["a --> b"]);
+  assert.deepEqual(readFailedStepsMarker("no marker"), []);
+  const comment = buildAlertCommentBody({
+    headline: "h",
+    failed: ["deploy"],
+    headBranch: "main",
+    headSha: "abc",
+    runUrl: "u",
+    reopened: true,
+    failedSteps: [BASE_PULL],
+  });
+  assert.match(comment, /- Failed step: `Build the API image`/);
+  assert.deepEqual(readFailedStepsMarker(comment), [BASE_PULL]);
+});
+
+test("readFailedSteps names the failed steps of this attempt's failed jobs", async () => {
+  const jobs = [
+    { name: "deploy / deploy", run_attempt: 2, conclusion: "failure", steps: [
+      { name: "Set up job", conclusion: "success" },
+      { name: BASE_PULL, conclusion: "failure" },
+    ] },
+    { name: "deploy / deploy", run_attempt: 1, conclusion: "failure", steps: [{ name: "Old", conclusion: "failure" }] },
+    { name: "other", run_attempt: 2, conclusion: "success", steps: [{ name: "Fine", conclusion: "failure" }] },
+  ];
+  const read = (j) => readFailedSteps({ token: "t", repo: "o/r", runId: "77", runAttempt: "2", fetchImpl: withJobs(j).fetchImpl });
+  assert.deepEqual(await read(jobs), [BASE_PULL]);
+  assert.equal(await read(null), null);
+  assert.equal(await readFailedSteps({ token: "t", repo: "o/r", runId: "", runAttempt: "2", fetchImpl: withJobs(jobs).fetchImpl }), null);
+});
+
+test("a step that failed twice in 7 days holds the staging alert open after a recovery", async () => {
+  const { fetchImpl, calls } = withComments([failureComment([BASE_PULL], 50), failureComment([BASE_PULL], 2)]);
+  const { logger, lines } = capturingLogger();
+  const result = await succeed(fetchImpl, logger);
+
+  assert.equal(result.alert.action, "held");
+  assert.equal(result.alert.issueNumber, 900);
+  assert.deepEqual(closedNumbers(calls), []);
+  const posted = calls.filter((c) => c.method === "POST" && c.path === "/repos/o/r/issues/900/comments");
+  assert.equal(posted.length, 1);
+  assert.ok(posted[0].body.body.startsWith(HELD_MARKER));
+  assert.match(posted[0].body.body, /`Build the API image` failed 2 times/);
+  assert.match(lines.find((line) => /::warning::/.test(line)), /#900 stays open/);
+});
+
+test("a held alert gains no second comment from the next green run", async () => {
+  const { fetchImpl, calls } = withComments([
+    failureComment([BASE_PULL], 50),
+    failureComment([BASE_PULL], 2),
+    { created_at: hoursAgo(1), body: `${HELD_MARKER}\nheld` },
+  ]);
+  const result = await succeed(fetchImpl);
+  assert.equal(result.alert.action, "held");
+  assert.equal(calls.filter((c) => c.method === "POST").length, 0);
+  assert.deepEqual(closedNumbers(calls), []);
+});
+
+test("one failure, different steps, or repeats older than the window close the alert as before", async () => {
+  for (const comments of [
+    [failureComment([BASE_PULL], 2)],
+    [failureComment([BASE_PULL], 30), failureComment(["Upload web + landing to staging"], 2)],
+    [failureComment([BASE_PULL], 200), failureComment([BASE_PULL], 2)],
+  ]) {
+    const { fetchImpl, calls } = withComments(comments);
+    const result = await succeed(fetchImpl);
+    assert.equal(result.alert.action, "closed");
+    assert.deepEqual(closedNumbers(calls), [900]);
+  }
+});
+
+test("the issue body counts when the alert was opened inside the window", async () => {
+  const base = makeFetchStub({
+    issues: [{ ...OPEN_ALERT, created_at: hoursAgo(30), body: `first\n${failedStepsMarker([BASE_PULL])}` }],
+  });
+  const { fetchImpl, calls } = withComments([failureComment([BASE_PULL], 2)], base);
+  assert.equal((await succeed(fetchImpl)).alert.action, "held");
+  assert.deepEqual(closedNumbers(calls), []);
+});
+
+test("an unreadable history closes the alert rather than holding it on a guess", async () => {
+  const { fetchImpl, calls } = withComments(null);
+  assert.equal((await succeed(fetchImpl)).alert.action, "closed");
+  assert.deepEqual(closedNumbers(calls), [900]);
+});
+
+test("only the staging config holds repeats", async () => {
+  assert.equal(DEPLOY_PRODUCTION_CONFIG.holdRepeats, undefined);
+  const { fetchImpl } = withComments([failureComment([BASE_PULL], 50), failureComment([BASE_PULL], 2)]);
+  assert.equal(await findRepeatHold({ token: "t", repo: "o/r", fetchImpl, config: DEPLOY_PRODUCTION_CONFIG, now: NOW }), null);
 });
