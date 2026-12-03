@@ -509,8 +509,15 @@ updates:
 
   # ── tools/desktop-release: electron-builder for the signing job (#6512) ──
   # Its own lockfile, outside the workspaces, so the root entry never sees
-  # it. One weekly PR for everything but majors; electron-builder's majors
-  # change what the signing job does, so each gets its own PR to read.
+  # it. Its one direct dependency, electron-builder, is ignored: it is pinned
+  # in lockstep with apps/desktop/package.json's `npx electron-builder@<v>`
+  # (dist, dist:staging), which Dependabot can't see, so a bump here alone
+  # would sign releases with a builder no Desktop build check has packaged
+  # with. Move both together by hand. Version updates only move direct
+  # dependencies, so what this entry carries is Dependabot's security updates
+  # for the tree under electron-builder, under this repo's labels and commit
+  # style. The ignore also holds security PRs for electron-builder itself;
+  # the audit gate, which audits this lockfile, still fails on those.
   - package-ecosystem: npm
     directory: "/tools/desktop-release"
     schedule:
@@ -525,8 +532,5 @@ updates:
       prefix: "chore"
       prefix-development: "chore"
       include: scope
-    groups:
-      desktop-release-minor-patch:
-        update-types:
-          - minor
-          - patch
+    ignore:
+      - dependency-name: "electron-builder"

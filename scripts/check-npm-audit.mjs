@@ -59,8 +59,9 @@
  *   is genuinely stuck, never for one still inside npm's own budget.
  *
  *   Worst case (auditWorstCaseMs) is AUDIT_ATTEMPTS × AUDIT_TIMEOUT_MS plus
- *   the backoff, about 18 minutes. Both jobs that run this, `dependency-audit` in ci.yml and the
- *   daily npm-audit-watch.yml, set `timeout-minutes: 20` to cover it, so a
+ *   the backoff, about 18 minutes per lockfile in AUDIT_DIRS, which run one
+ *   after another. Both jobs that run this, `dependency-audit` in ci.yml and
+ *   the daily npm-audit-watch.yml, set `timeout-minutes: 40` to cover two, so a
  *   slow registry ends in this gate's exit 2 rather than a cancelled job
  *   (#3571). A job cap below the budget would hide that verdict; a budget cut
  *   to fit a short cap would fail audits npm was about to finish. Raise both
@@ -637,7 +638,9 @@ async function main() {
       if (softNetwork && error instanceof AuditUnavailableError) {
         console.warn(`⚠️  npm audit gate: could not obtain an audit report for ${dir} (${error.message.split("\n")[0]}).`);
         console.warn("   Continuing because --soft-network is set (offline dev path); the CI dependency-audit job is the hard gate.");
-        return;
+        // Still judge the lockfiles that did answer: a finding already in
+        // hand is never dropped because another audit timed out.
+        continue;
       }
       throw error;
     }
@@ -652,6 +655,7 @@ async function main() {
     );
   }
 
+  if (audits.length === 0) return;
   const advisories = mergeAdvisories(audits);
   const today = new Date().toISOString().slice(0, 10);
   const outcome = evaluateAudit({ advisories, entries, today });
