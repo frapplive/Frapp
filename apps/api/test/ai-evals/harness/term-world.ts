@@ -1294,6 +1294,43 @@ export function createTermWorld(
     },
   };
 
+  // ---------------------------------------------------------- the library
+  // Documents' list as `find_documents` reads it (#6666): this chapter's
+  // documents in the corpus, by title, every one indexed. Files only.
+  const library = here
+    .filter((document) => document.sourceType === 'chapter_document')
+    .map((document) => ({
+      id: u(document.id),
+      chapter_id: chapterId,
+      title: document.title,
+      content_type: 'application/pdf',
+      storage_path: `${chapterId}/${u(document.id)}.pdf`,
+      document_type: null,
+      folder: null,
+      drive_file_id: null,
+      uploaded_by: null,
+      created_at: document.createdAt,
+      minutes: null,
+    }));
+  const chapterDocuments = {
+    findByChapter: (
+      askedChapter: string,
+      _userId: string,
+      filter?: { search?: string },
+    ) =>
+      Promise.resolve(
+        askedChapter !== chapterId
+          ? []
+          : library.filter(
+              (document) =>
+                !filter?.search ||
+                document.title
+                  .toLowerCase()
+                  .includes(filter.search.toLowerCase()),
+            ),
+      ),
+  };
+
   // ------------------------------------------------------------ the tools
   const scope = new ConversationScope(
     channelReads as never,
@@ -1318,6 +1355,7 @@ export function createTermWorld(
     SearchService: search,
     BackworkService: backwork,
     CorpusRetrievalService: corpus.retrieval,
+    ChapterDocumentService: chapterDocuments,
     MeetingService: meetings,
     RoleTierService: roleTiers,
     EventTypeService: eventTypes,

@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { documentFileKind } from '@repo/validation';
 import { z } from 'zod';
 import { SystemPermissions } from '#domain/constants/permissions';
 import type { ChapterDocument } from '#domain/entities/chapter-document.entity';
@@ -34,35 +35,32 @@ const input = z.object({
     .enum(KINDS)
     .default('any')
     .describe(
-      'Only files of one format: a spreadsheet (Excel or Google Sheet), slides, a pdf, a word document or an image.',
+      'Only files of one format: a spreadsheet (Excel or Google Sheet), slides (PowerPoint or Google Slides), a pdf, a word document (Word or Google Doc) or an image.',
     ),
 });
 type Args = z.infer<typeof input>;
 
-/** The format group a file is in, from its declared type or its extension. */
-export function fileKind(document: {
-  content_type: string | null;
-  storage_path: string | null;
-}): Exclude<Kind, 'any'> | 'other' {
-  const type = (document.content_type ?? '').toLowerCase();
-  const extension = (document.storage_path ?? '')
-    .toLowerCase()
-    .split('.')
-    .pop();
-  if (type === 'application/pdf' || extension === 'pdf') return 'pdf';
-  if (type.startsWith('image/')) return 'image';
-  if (/spreadsheetml|ms-excel|text\/csv/.test(type)) return 'spreadsheet';
-  if (/presentationml|ms-powerpoint/.test(type)) return 'slides';
-  if (/wordprocessingml|msword/.test(type)) return 'word';
-  if (['xlsx', 'xls', 'csv', 'ods'].includes(extension ?? '')) {
-    return 'spreadsheet';
-  }
-  if (['pptx', 'ppt', 'key', 'odp'].includes(extension ?? '')) return 'slides';
-  if (['docx', 'doc', 'odt', 'rtf'].includes(extension ?? '')) return 'word';
-  if (['png', 'jpg', 'jpeg', 'gif', 'webp', 'heic'].includes(extension ?? '')) {
-    return 'image';
-  }
-  return 'other';
+/**
+ * Whether a file is in the format group asked for, by Documents' own
+ * classifier. A Google Doc or Slides deck copied from Drive is stored as a
+ * PDF (only Sheets come over as a spreadsheet), so a Drive PDF also counts
+ * as a word document or a slide deck: the name still has to match.
+ */
+export function isOfKind(
+  document: Pick<
+    ChapterDocument,
+    'content_type' | 'storage_path' | 'drive_file_id'
+  >,
+  kind: Kind,
+): boolean {
+  if (kind === 'any') return true;
+  const found = documentFileKind(document);
+  return (
+    found === kind ||
+    (found === 'pdf' &&
+      document.drive_file_id !== null &&
+      (kind === 'word' || kind === 'slides'))
+  );
 }
 
 const KIND_WORDS: Record<Exclude<Kind, 'any'> | 'other', string> = {
@@ -74,31 +72,51 @@ const KIND_WORDS: Record<Exclude<Kind, 'any'> | 'other', string> = {
   other: 'a file',
 };
 
-/** Lowercase words of two or more letters or digits. */
+/**
+ * The words of a name, lowercase, each cut to its stem: two or more letters
+ * or digits, a plural's last s dropped ("rosters" finds "Fall Roster").
+ * A name with no such word ("W-9", "5") is looked up whole.
+ */
 export function nameWords(text: string): string[] {
-  return (text.toLowerCase().match(/[\p{L}\p{N}]{2,}/gu) ?? []).filter(
+  const words = (text.toLowerCase().match(/[\p{L}\p{N}]{2,}/gu) ?? []).map(
+    (word) =>
+      word.length > 4 && word.endsWith('s') && !word.endsWith('ss')
+        ? word.slice(0, -1)
+        : word,
+  );
+  const whole = text.trim().toLowerCase();
+  return (words.length ? words : whole ? [whole] : []).filter(
     (word, index, all) => all.indexOf(word) === index,
   );
 }
 
-/** How many of the query's words start a word of the title. */
+/**
+ * How well a title matches the words: ten for each word inside it, as the
+ * database lookup and Documents' search match ("laws" in "Bylaws",
+ * "schedule" in "RushSchedule"), and one more for each that starts one of
+ * its words, so "Housing Tasks" ranks above "Warehousing tasks".
+ */
 export function titleScore(title: string, words: readonly string[]): number {
-  const titleWords = nameWords(title);
-  return words.filter((word) =>
-    titleWords.some(
-      (t) => t.startsWith(word) || (word.startsWith(t) && t.length >= 4),
-    ),
-  ).length;
+  const lower = title.toLowerCase();
+  const starts = lower.match(/[\p{L}\p{N}]+/gu) ?? [];
+  return words.reduce(
+    (score, word) =>
+      lower.includes(word)
+        ? score + 10 + (starts.some((t) => t.startsWith(word)) ? 1 : 0)
+        : score,
+    0,
+  );
 }
 
 /**
- * The chapter's library looked up by a file's name, the way a member finds
- * one in Documents' search: `ChapterDocumentService.findByChapter`, which
- * returns only the files this member may see. It lists every file, read or
- * not, and says for each whether Frapp holds its text: a file the index
- * could not read (a scan, an image, an old .doc, .xls or .ppt) has no
- * passages, so `search_records` can never find it, and Ask would otherwise
- * say a file the member is looking at does not exist (#6666).
+ * The chapter's library looked up by the words of a file's title, through
+ * the lookup Documents' list uses (`ChapterDocumentService.findByChapter`,
+ * a match anywhere in the title), which returns only the files this member
+ * may see. It lists every file, read or not, and says for each whether Frapp
+ * holds its text: a file the index could not read (a format it doesn't
+ * read, or a scan; `spec/architecture/README.md` § 13 lists what it reads)
+ * has no passages, so `search_records` can never find it, and Ask would
+ * otherwise say a file the member is looking at does not exist (#6666).
  */
 @Injectable()
 export class FindDocumentsTool implements AgentReadTool<Args> {
@@ -137,7 +155,7 @@ export class FindDocumentsTool implements AgentReadTool<Args> {
     }
 
     const matching = [...found.values()]
-      .filter((doc) => args.kind === 'any' || fileKind(doc) === args.kind)
+      .filter((doc) => isOfKind(doc, args.kind))
       .map((doc) => ({ doc, score: titleScore(doc.title, words) }))
       .filter(({ score }) => words.length === 0 || score > 0)
       .sort(
@@ -163,7 +181,7 @@ export class FindDocumentsTool implements AgentReadTool<Args> {
     );
     const fitted = fitSources(
       ranked.map((doc): AgentSource => {
-        const kind = fileKind(doc);
+        const kind = documentFileKind(doc);
         const title = flat(doc.title, TITLE_MAX);
         const facts = [
           `${KIND_WORDS[kind]}`,
@@ -185,7 +203,7 @@ export class FindDocumentsTool implements AgentReadTool<Args> {
             `${facts.join(', ')}.`,
             readable.has(doc.id)
               ? 'Frapp has its text: read_document with this id reads it.'
-              : 'Frapp does not have its text (a scan, an image, an old .doc, .xls or .ppt file, or one still being read), so its contents cannot be read here. Say the file exists, by name, and that you cannot read what is in it.',
+              : 'Frapp does not have its text (a format it does not read, a scan, or a file still being read), so its contents cannot be read here. Say the file exists, by name, and that you cannot read what is in it.',
           ].join('\n'),
           chat: false,
           authorIds: [],

@@ -1,6 +1,6 @@
 import {
-  contentTypeByExtension,
-  fileExtension,
+  documentFileType,
+  documentKindOfType,
   minutesRowTags,
   ROLE_COLOR_PALETTE,
   roleColor,
@@ -140,59 +140,6 @@ const FILE_KIND_WORDS: Record<FileKind, readonly string[]> = {
   image: ["image", "photo", "picture"],
   other: [],
 };
-
-/**
- * The type a stored extension stands for, when a row recorded none: every
- * extension the upload allowlist binds (its widest table, `archive`, so the
- * two can't drift), plus the ones it never admitted that older rows still
- * carry, which need a group and a label too. No prototype, so a file named
- * `x.constructor` reads as unknown.
- */
-const EXTENSION_TYPE: Readonly<Record<string, string>> = Object.assign(
-  Object.create(null),
-  contentTypeByExtension("archive"),
-  {
-    odt: "application/vnd.oasis.opendocument.text",
-    rtf: "application/rtf",
-    key: "application/vnd.apple.keynote",
-    odp: "application/vnd.oasis.opendocument.presentation",
-    ods: "application/vnd.oasis.opendocument.spreadsheet",
-    heif: "image/heif",
-    svg: "image/svg+xml",
-  },
-);
-
-function kindOfMime(type: string): FileKind {
-  if (type === "application/pdf") return "pdf";
-  if (type.startsWith("image/")) return "image";
-  if (
-    type === "application/msword" ||
-    type.includes("wordprocessingml") ||
-    type === "application/vnd.oasis.opendocument.text" ||
-    type === "application/rtf" ||
-    type === "text/rtf"
-  ) {
-    return "word";
-  }
-  if (
-    type === "application/vnd.ms-powerpoint" ||
-    type.includes("presentationml") ||
-    type === "application/vnd.oasis.opendocument.presentation" ||
-    type === "application/vnd.apple.keynote" ||
-    type === "application/x-iwork-keynote-sffkey"
-  ) {
-    return "slides";
-  }
-  if (
-    type === "application/vnd.ms-excel" ||
-    type.includes("spreadsheetml") ||
-    type === "application/vnd.oasis.opendocument.spreadsheet" ||
-    type === "text/csv"
-  ) {
-    return "spreadsheet";
-  }
-  return "other";
-}
 
 /** The name a type goes by in the viewer ("Excel spreadsheets can't be previewed yet"). */
 const TYPE_LABEL: Readonly<Record<string, string>> = Object.assign(
@@ -344,23 +291,12 @@ export function classifyFile(
       groupType: null,
     };
   }
-  const declared =
-    doc.content_type?.split(";")[0]?.trim().toLowerCase() || null;
-  const type =
-    declared && declared !== "application/octet-stream" ? declared : null;
-  const name = doc.storage_path?.split("/").pop() ?? "";
-  const fromName = EXTENSION_TYPE[fileExtension(name)] ?? null;
-  if (type === null) return describe(fromName, fromName);
-  // A declared type nothing here recognises (`text/plain` on a `.csv`, an
-  // old `application/x-pdf`) groups and names by the extension, as the filter
-  // always has. `type` stays what was declared: preview never goes past it.
-  const kind = kindOfMime(type);
-  if (kind === "other" && fromName) return describe(type, fromName);
-  return describe(type, type);
+  const { type, groupBy } = documentFileType(doc);
+  return describe(type, groupBy);
 }
 
 function describe(type: string | null, groupBy: string | null): ClassifiedFile {
-  const kind = groupBy ? kindOfMime(groupBy) : "other";
+  const kind: FileKind = groupBy ? documentKindOfType(groupBy) : "other";
   return {
     type,
     kind,

@@ -223,8 +223,21 @@ export function createEvalCorpus(
 
   const repository: Pick<
     ICorpusRepository,
-    'match' | 'chatWindowChannels' | 'readSourceChunks'
+    'match' | 'chatWindowChannels' | 'readSourceChunks' | 'indexedSourceIds'
   > = {
+    indexedSourceIds(chapterId, sourceType, sourceIds) {
+      // Every document and minutes here is indexed (`find_documents`, #6666).
+      return Promise.resolve(
+        sourceIds.filter((id) =>
+          official.some(
+            (entry) =>
+              entry.chapterId === chapterId &&
+              entry.candidate.source_type === sourceType &&
+              entry.candidate.source_id === id,
+          ),
+        ),
+      );
+    },
     match(input: MatchCorpusInput): Promise<CorpusCandidate[]> {
       // The stand-in for `match_corpus_chunks`: this chapter's passages only,
       // narrowed as the SQL narrows them when a tool asks (#4900).

@@ -18,7 +18,7 @@ import {
 } from './conversation-lines';
 import {
   FindDocumentsTool,
-  fileKind,
+  isOfKind,
   nameWords,
   titleScore,
 } from './find-documents.tool';
@@ -191,8 +191,11 @@ describe('conversation and record tools', () => {
       expect(names(['members:view'], { meetings: false })).toContain(
         'read_document',
       );
-      expect(names(['members:view'], { documents: false })).not.toEqual(
-        expect.arrayContaining(['read_document', 'find_documents']),
+      expect(names(['members:view'], { documents: false })).not.toContain(
+        'read_document',
+      );
+      expect(names(['members:view'], { documents: false })).not.toContain(
+        'find_documents',
       );
     });
 
@@ -1532,7 +1535,7 @@ describe('conversation and record tools', () => {
         search: 'housing',
       });
       expect(documents.findByChapter).toHaveBeenCalledWith(CHAPTER, ASKER, {
-        search: 'tasks',
+        search: 'task',
       });
       expect(retrieval.indexedAmong).toHaveBeenCalledWith(
         CHAPTER,
@@ -1619,13 +1622,10 @@ describe('conversation and record tools', () => {
       const { tool, retrieval } = build([
         file(HOUSING, 'Housing Tasks', { chapter_id: OTHER_CHAPTER_ID }),
       ]);
-      const result = await tool.run(
-        { name: 'housing', kind: 'slides' },
-        context,
-      );
+      const result = await tool.run({ name: 'housing', kind: 'any' }, context);
       expect(result.sources).toEqual([]);
       expect(result.note).toBe(
-        'No file you can open in Documents that is a slide deck has a name with those words. Try fewer or other words from its name.',
+        'No file you can open in Documents has a name with those words. Try fewer or other words from its name.',
       );
       expect(retrieval.indexedAmong).not.toHaveBeenCalled();
     });
@@ -1645,27 +1645,71 @@ describe('conversation and record tools', () => {
       expect(result.note).toMatch(/^More files matched than are listed here/);
     });
 
-    it('tells formats apart, and matches words at their start', () => {
-      expect(
-        fileKind({ content_type: null, storage_path: 'a/deck.PPTX' }),
-      ).toBe('slides');
-      expect(
-        fileKind({ content_type: 'image/heic', storage_path: 'a/b' }),
-      ).toBe('image');
-      expect(
-        fileKind({ content_type: 'application/msword', storage_path: null }),
-      ).toBe('word');
-      expect(
-        fileKind({ content_type: 'text/plain', storage_path: 'a/notes.txt' }),
-      ).toBe('other');
+    it('finds a word anywhere in a name, a plural’s singular, and a name with no word', async () => {
+      const { tool, documents } = build([
+        file(HOUSING, 'SpringHousingTasks'),
+        file(ROSTER, 'Fall Roster'),
+        file(BYLAWS, 'W-9 form', { content_type: 'application/pdf' }),
+      ]);
+      const joined = await tool.run(
+        { name: 'housing tasks', kind: 'any' },
+        context,
+      );
+      expect(joined.sources.map((source) => source.title)).toEqual([
+        'SpringHousingTasks',
+      ]);
+      const plural = await tool.run({ name: 'rosters', kind: 'any' }, context);
+      expect(documents.findByChapter).toHaveBeenCalledWith(CHAPTER, ASKER, {
+        search: 'roster',
+      });
+      expect(plural.sources.map((source) => source.title)).toEqual([
+        'Fall Roster',
+      ]);
+      const short = await tool.run({ name: 'W-9', kind: 'any' }, context);
+      expect(short.sources.map((source) => source.title)).toEqual(['W-9 form']);
+    });
+
+    it('counts a Google Doc or Slides deck copied from Drive as either', async () => {
+      const { tool } = build([
+        file(HOUSING, 'Rush deck', {
+          content_type: 'application/pdf',
+          storage_path: `${CHAPTER}/rush.pdf`,
+          drive_file_id: 'drive-1',
+        }),
+        file(BYLAWS, 'Rush handout', {
+          content_type: 'application/pdf',
+          storage_path: `${CHAPTER}/handout.pdf`,
+        }),
+      ]);
+      const slides = await tool.run({ name: 'rush', kind: 'slides' }, context);
+      expect(slides.sources.map((source) => source.title)).toEqual([
+        'Rush deck',
+      ]);
+    });
+
+    it('reads formats with Documents’ own classifier, and ranks a word’s start above its middle', () => {
+      const of = (
+        content_type: string | null,
+        storage_path: string | null,
+      ) => ({ content_type, storage_path, drive_file_id: null });
+      expect(isOfKind(of(null, 'a/deck.PPTX'), 'slides')).toBe(true);
+      expect(isOfKind(of('image/heic', 'a/b'), 'image')).toBe(true);
+      expect(isOfKind(of(null, 'a/old.heif'), 'image')).toBe(true);
+      expect(isOfKind(of('application/msword', null), 'word')).toBe(true);
+      expect(isOfKind(of('text/plain', 'a/notes.txt'), 'pdf')).toBe(false);
+      expect(isOfKind(of('application/pdf', 'a/x.pdf'), 'slides')).toBe(false);
       expect(nameWords('Housing tasks, HOUSING 2026 a')).toEqual([
         'housing',
-        'tasks',
+        'task',
         '2026',
       ]);
-      expect(titleScore('Housing Tasks', ['house', 'task'])).toBe(1);
-      expect(titleScore('Housing Tasks', ['housing', 'taskss'])).toBe(2);
-      expect(titleScore('Multitask list', ['task'])).toBe(0);
+      expect(nameWords('class')).toEqual(['class']);
+      expect(nameWords(' W-9 ')).toEqual(['w-9']);
+      expect(titleScore('Housing Tasks', ['housing'])).toBeGreaterThan(
+        titleScore('Warehousing tasks', ['housing']),
+      );
+      expect(titleScore('Bylaws', ['laws'])).toBeGreaterThan(0);
+      expect(titleScore('Fall roster', ['budget'])).toBe(0);
     });
   });
 

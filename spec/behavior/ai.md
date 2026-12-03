@@ -83,8 +83,8 @@ An answer built on it warns before it is posted to a channel, because not everyo
 The AI that reads redacted pages to fill in upload fields ([#5233](https://github.com/frapplive/Frapp/issues/5233), 2026-11-16) is a separate system with its own rule, not this one: [`backwork.md`](backwork.md) § AI Fill.
 
 **A chapter document by its name** ([#6666](https://github.com/frapplive/Frapp/issues/6666), 2026-12-03).
-The index matches the words inside a file, never its name, and a file it could not read (a scan, an image, an old .doc, .xls or .ppt) has no words in it at all, so a search of the index alone told a member that a file they had just uploaded did not exist.
-Ask's `find_documents` tool looks a file up by the words of its name, as Documents' own search does, or lists the newest when no name is given, and can keep to one format (PDF, Word, spreadsheet, slides, image).
+The index holds only the files Frapp could read ([what it reads](../architecture/README.md#13-ai-corpus-architecture-v1)), so a search of the index alone told a member that a file they had just uploaded did not exist.
+Ask's `find_documents` tool looks a file up by the words of its title (a word anywhere in the title, as Documents' list lookup matches; not the typo-tolerant search box, nor a folder or description), or lists the newest when no name is given, and can keep to one format (PDF, Word, spreadsheet, slides, image; a Google Doc or Slides deck copied from Drive is stored as a PDF and counts as either).
 For each file it gives the model the file's name, format, type, folder and upload date, and whether Frapp holds its text: a file Frapp can read is then read with `read_document`, and one it cannot is named as there, with Ask saying it can't read what is in it.
 It lists only the files the asker can open in Documents, is offered with Documents' own permission and module, and an answer built on it is open to the same members as the files it names.
 
