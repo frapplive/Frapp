@@ -26,6 +26,15 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useSendScheduledMessageNow: () => ({ mutate: sendNow, isPending: false }),
   useDeleteScheduledMessage: () => ({ mutate: remove, isPending: false }),
   useUpdateScheduledMessage: () => ({ mutate: update, isPending: false }),
+  useMemberDisplayNames: () => ({
+    byId: { "u-alice": "Alice Chen" },
+    avatarFor: () => null,
+    avatarTintFor: () => null,
+  }),
+  useChapterRoster: () => ({
+    data: [{ user_id: "u-alice", display_name: "Alice Chen" }],
+  }),
+  useMentionRoles: () => ({ data: [] }),
 }));
 
 import {
@@ -119,6 +128,41 @@ describe("ScheduledRows (#4956)", () => {
       id: "s1",
       content: "@Jane chapter is at 9",
       mentionPicks: [{ user_id: "u-jane", label: "Jane" }],
+    });
+  });
+
+  it("offers the composer's @ list in the edit and saves its pick ahead of the stored ones (#6644)", () => {
+    update.mockClear();
+    const tree = render([
+      message({
+        content: "@Jane chapter is at 8",
+        mention_picks: [{ user_id: "u-jane", label: "Jane" }],
+      }),
+    ]);
+    act(() => button(tree, "Edit")!.props.onPress());
+    const input = () =>
+      tree.root.find(
+        (node) => (node.type as unknown) === "BottomSheetTextInput",
+      );
+    // Opening the edit on text ending in a handle opens no list.
+    act(() => input().props.onFocus());
+    expect(screenText(tree)).not.toContain("Alice Chen");
+    act(() => input().props.onChangeText("@Jane chapter is at 8, @ali"));
+    const alice = tree.root.find(
+      (node) =>
+        node.props.accessibilityLabel === "Mention Alice Chen" &&
+        typeof node.props.onPress === "function",
+    );
+    act(() => alice.props.onPress());
+    expect(input().props.value).toBe("@Jane chapter is at 8, @Alice Chen ");
+    act(() => button(tree, "Save")!.props.onPress());
+    expect(update.mock.calls[0]![0]).toEqual({
+      id: "s1",
+      content: "@Jane chapter is at 8, @Alice Chen ",
+      mentionPicks: [
+        { user_id: "u-alice", label: "Alice Chen" },
+        { user_id: "u-jane", label: "Jane" },
+      ],
     });
   });
 
