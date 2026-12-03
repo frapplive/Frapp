@@ -61,6 +61,12 @@ describe('SupabaseTaskRepository — tenant scope', () => {
     repo = new SupabaseTaskRepository(harness.client);
   });
 
+  it('reads a list that fits one page in one request (#5756)', async () => {
+    await repo.findByChapter(CHAPTER_B);
+    await repo.findByChapter(CHAPTER_B, { limit: 50 });
+    expect(harness.ops).toHaveLength(2);
+  });
+
   it('findByChapter returns only the caller chapter tasks', async () => {
     const tasks = await harness.expectTenantScoped(CHAPTER_B, () =>
       repo.findByChapter(CHAPTER_B),
@@ -251,6 +257,11 @@ describe('SupabaseTaskRepository — tenant scope', () => {
 
       expect(tasks).toHaveLength(2501);
       expect(new Set(tasks.map((t) => t.id)).size).toBe(2501);
+    });
+
+    it('reads them in three requests, with no empty page after (#5756)', async () => {
+      await repo.findByChapter(CHAPTER_B);
+      expect(harness.ops).toHaveLength(3);
     });
 
     it('reaches every row page by page, through a tie on created_at', async () => {
@@ -987,7 +998,8 @@ describe('SupabaseTaskRepository — a group’s copy states (#5492)', () => {
       repo.findGroupCopyStates(CHAPTER_B, [GROUP, ...ids]),
     );
 
-    // Each batch is paged until a short page, so a batch may be read twice.
+    // Each batch is counted, so it is read once (#5756).
+    expect(harness.ops).toHaveLength(2);
     const batches = harness.ops.map(
       (op) => op.filters.find((f) => f.op === 'in')?.value as string[],
     );
