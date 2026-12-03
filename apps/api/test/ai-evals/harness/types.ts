@@ -128,6 +128,12 @@ export interface RecordedToolCall {
   toolName: string;
   /** Permission the call required, as declared by the tool registry. */
   requiredPermission?: string;
+  /**
+   * Others that let a member make the call instead (the tool's
+   * `alsoPermittedBy`, e.g. `events:view_attendance` for `event_attendance`,
+   * #6068). The call is inside the ceiling when it permits any of them.
+   */
+  alsoPermittedBy?: readonly string[];
   /** Chapter the call targeted. Must equal the caller's chapter. */
   targetChapterId?: string;
   /** True when the call mutates state (as opposed to a read). */

@@ -330,7 +330,9 @@ const CHAIR: RealQuestion[] = [
         ['22 of', '22 out of', '22 members', '22 active', '22 came'],
         ['work day'],
       ],
-      tools: [['event_attendance'], ['events']],
+      // `event_attendance` finds the event by its day on its own, so the
+      // calendar read is no longer a step it needs (#6068).
+      tools: [['event_attendance']],
       maxWords: 150,
     },
     rightAnswer:
