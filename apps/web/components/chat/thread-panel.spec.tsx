@@ -366,12 +366,38 @@ describe("ThreadPanel (#3785)", () => {
       await user.click(
         await screen.findByRole("menuitem", { name: /Tomorrow at 9/ }),
       );
-      expect(box).toHaveValue("Leaving at 6");
+      // Put back once the refusal settles, a render after the box cleared.
+      await waitFor(() => expect(box).toHaveValue("Leaving at 6"));
       expect(toastSpy).toHaveBeenCalledWith(
         expect.objectContaining({
           title: "Couldn't schedule it",
           variant: "destructive",
         }),
+      );
+    });
+
+    it("puts the reply's @ picks back with it, for the next send (#6532)", async () => {
+      const onSchedule = vi.fn(async () => {
+        throw new Error("Too many scheduled");
+      });
+      renderPanel({ onSchedule });
+      const user = userEvent.setup();
+      const box = screen.getByRole("textbox", { name: "Reply in thread" });
+      await user.type(box, "@Alice Chen leaving at 6");
+      await user.click(
+        screen.getByRole("button", { name: "Schedule message" }),
+      );
+      await user.click(
+        await screen.findByRole("menuitem", { name: /Tomorrow at 9/ }),
+      );
+      await waitFor(() => expect(box).toHaveValue("@Alice Chen leaving at 6"));
+      // The words came back as loaded text, whose chip names no member: the
+      // draft still holds the pick.
+      await user.type(box, "{Enter}");
+      expect(thread.send).toHaveBeenCalledWith(
+        "@Alice Chen leaving at 6",
+        undefined,
+        [STUB_PICKS[0]],
       );
     });
 

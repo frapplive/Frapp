@@ -288,10 +288,10 @@ describe("useMessageThread", () => {
     );
   });
 
-  it("sends a reply's @ picks, and again on its Retry (#6532)", async () => {
+  it("sends a reply's @ picks, and again on its Retry after a remount (#6532)", async () => {
     const pick = { user_id: "u-alice", label: "Alice Chen" };
     mocks.sendThreadReply.mockResolvedValueOnce({ error: "Network" });
-    const { result } = open();
+    const { result, unmount } = open();
     await waitFor(() => expect(result.current.root).not.toBeNull());
     await act(async () => {
       await result.current.send("@Alice Chen drive?", undefined, [pick]);
@@ -317,9 +317,15 @@ describe("useMessageThread", () => {
         actionIndex: {},
       });
     });
-    await waitFor(() => expect(result.current.messages).toHaveLength(1));
+    // The panel remounting (closed and reopened, or moved) is a new hook,
+    // and the failed row is still in the cache: its Retry keeps the picks.
+    unmount();
+    const reopened = open();
+    await waitFor(() =>
+      expect(reopened.result.current.messages).toHaveLength(1),
+    );
     await act(async () => {
-      await result.current.retry(first.clientMessageId);
+      await reopened.result.current.retry(first.clientMessageId);
     });
     expect(mocks.sendThreadReply).toHaveBeenLastCalledWith(
       queryClient,

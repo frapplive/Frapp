@@ -1,7 +1,11 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { lastStubEditorProps, STUB_PICKS } from "@/tests/inline-editor-stub";
+import {
+  lastStubEditorProps,
+  STUB_PICKS,
+  stubMentionList,
+} from "@/tests/inline-editor-stub";
 
 const mocks = vi.hoisted(() => ({
   rows: [] as unknown[],
@@ -57,6 +61,7 @@ const row = (over: Record<string, unknown> = {}) => ({
 });
 
 beforeEach(() => {
+  stubMentionList.open = false;
   mocks.rows = [];
   mocks.sendNow.mockReset();
   mocks.remove.mockReset();
@@ -260,6 +265,19 @@ describe("ScheduledMessagesBar (#4956)", () => {
     expect(props.value).toBe("Chapter at 8");
     const dialog = screen.getByRole("dialog");
     expect(dialog.matches(props.mentionContainer!)).toBe(true);
+  });
+
+  it("closes an open @ list on Escape, keeping the edit, and only then the dialog (#6532)", async () => {
+    mocks.rows = [row()];
+    render(<ScheduledMessagesBar channelId="chan-1" />);
+    await userEvent.click(screen.getByRole("button", { name: /1 scheduled/ }));
+    await userEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    stubMentionList.open = true;
+    await userEvent.keyboard("{Escape}");
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Message" })).toBeInTheDocument();
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("sends a new @ pick with the stored ones the text still writes (#6532)", async () => {

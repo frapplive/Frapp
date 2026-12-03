@@ -1,6 +1,5 @@
 import {
   forwardRef,
-  useEffect,
   useImperativeHandle,
   useRef,
   useState,
@@ -12,15 +11,25 @@ import type {
 } from "@/components/chat/inline-message-editor";
 
 /**
- * A stand-in for the chat's own editor (`InlineMessageEditor`), which draws no
- * document in jsdom (see `inline-message-editor.spec`): a textbox that keeps
- * the editor's contract. It loads `value` on mount and again whenever
- * `resetKey` changes, Enter is `onSave` and Shift+Enter a line break, Escape
- * is `onCancel` and taken (as Tiptap's keymap takes it), and an `@` name from
- * `STUB_PICKS` reads as a pick from the `@` list. A name in the loaded text
- * is no pick, as a chip `buildEditDoc` loads carries no member id.
+ * The one stand-in for the chat's own editor (`InlineMessageEditor`), whose
+ * ProseMirror view draws no document in jsdom (see `composer.spec`'s note).
+ * Its users' contract with it is props, kept here on a textarea so their own
+ * behaviour stays testable; the editor's document and keys are tested in
+ * `inline-message-editor.spec.tsx`.
  *
- * Usage, in a spec whose component imports the editor:
+ * - It loads `value` on mount and again whenever `resetKey` changes.
+ * - Enter is `onSave`, Shift+Enter a line break; Escape is `onCancel` and
+ *   taken, as Tiptap's keymap takes it.
+ * - `focus()` focuses it, and `autoFocus` (on by default, as the editor's)
+ *   focuses it on mount. `data-chips` says whether `chips` was passed.
+ * - An `@` name from `STUB_PICKS` typed into it reads as a pick from the `@`
+ *   list. A name already in the loaded text is no pick, as a chip
+ *   `buildEditDoc` loads carries no member id.
+ * - `closeMentionList()` reads `stubMentionList.open`, and closes it: set it
+ *   to stand for an open `@` list.
+ *
+ * Usage, in a spec whose component imports the editor (or
+ * `./deferred-inline-editor`, which loads it):
  *
  * ```ts
  * vi.mock("./inline-message-editor", async () => ({
@@ -29,11 +38,15 @@ import type {
  * }));
  * ```
  *
- * `lastStubEditorProps()` is the props of the stub drawn last.
+ * `lastStubEditorProps()` is the props of the stub drawn last. Reset
+ * `stubMentionList.open` in `beforeEach` when a spec sets it.
  */
 export const STUB_PICKS: readonly MentionPick[] = [
   { user_id: "22222222-2222-4222-8222-222222222222", label: "Alice Chen" },
+  { user_id: "u-jane", label: "Jane Doe" },
 ];
+
+export const stubMentionList = { open: false };
 
 let lastProps: InlineMessageEditorProps | null = null;
 
@@ -46,24 +59,32 @@ export const StubInlineEditor = forwardRef<
   InlineMessageEditorProps
 >(function StubInlineEditor(props, ref) {
   lastProps = props;
+  const field = useRef<HTMLTextAreaElement | null>(null);
   const [text, setText] = useState(props.value);
-  const loadedText = useRef(props.value);
-  const loadedKey = useRef(props.resetKey ?? 0);
-  useEffect(() => {
-    const key = props.resetKey ?? 0;
-    if (loadedKey.current === key) return;
-    loadedKey.current = key;
-    loadedText.current = props.value;
+  const [loaded, setLoaded] = useState({
+    key: props.resetKey ?? 0,
+    text: props.value,
+  });
+  // A reload, in the render that brings the new key.
+  if ((props.resetKey ?? 0) !== loaded.key) {
+    setLoaded({ key: props.resetKey ?? 0, text: props.value });
     setText(props.value);
-  }, [props.resetKey, props.value]);
+  }
   useImperativeHandle(ref, () => ({
-    focus: () => {},
-    closeMentionList: () => false,
+    focus: () => field.current?.focus(),
+    closeMentionList: () => {
+      const was = stubMentionList.open;
+      stubMentionList.open = false;
+      return was;
+    },
   }));
   return (
     <textarea
+      ref={field}
       aria-label={props.ariaLabel ?? "Edit message"}
       placeholder={props.placeholder}
+      autoFocus={props.autoFocus ?? true}
+      data-chips={props.chips ? "passed" : "missing"}
       disabled={props.disabled}
       value={text}
       onChange={(event) => {
@@ -74,7 +95,7 @@ export const StubInlineEditor = forwardRef<
           STUB_PICKS.filter(
             (pick) =>
               next.includes(`@${pick.label}`) &&
-              !loadedText.current.includes(`@${pick.label}`),
+              !loaded.text.includes(`@${pick.label}`),
           ),
         );
       }}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef, useState, type RefObject } from "react";
+import { useRef, useState, type RefObject } from "react";
 import {
   CalendarClock,
   ChevronDown,
@@ -48,6 +48,7 @@ import { useToast } from "@/lib/hooks/use-toast";
 // every dashboard route, and the editor brings Tiptap with it.
 import { InlineMessageEditor } from "./deferred-inline-editor";
 import type { InlineMessageEditorHandle } from "./inline-message-editor";
+import { useEditorDialog } from "./editor-dialog";
 
 /**
  * Scheduling a chat message to post later (#4956), the way Slack's "Schedule
@@ -344,9 +345,8 @@ function ScheduledMessagesDialog({
   rows: ScheduledMessage[];
 }) {
   const [editing, setEditing] = useState<string | null>(null);
-  const editorRef = useRef<InlineMessageEditorHandle>(null);
-  // Where an edit's `@` list mounts: inside the dialog (`chatMentionExtension`).
-  const dialogKey = useId();
+  // An edit's `@` list inside the dialog, and Escape closing it first.
+  const { editorRef, mentionContainer, contentProps } = useEditorDialog();
   const now = new Date();
   return (
     <Dialog
@@ -356,17 +356,7 @@ function ScheduledMessagesDialog({
         onOpenChange(next);
       }}
     >
-      <DialogContent
-        className="max-w-lg"
-        data-scheduled-dialog={dialogKey}
-        onEscapeKeyDown={(event) => {
-          // The dialog hears Escape before the editor, so it closes an open
-          // `@` list itself and waits for the next Escape to close.
-          if (editorRef.current?.closeMentionList()) {
-            event.preventDefault();
-          }
-        }}
-      >
+      <DialogContent className="max-w-lg" {...contentProps}>
         <DialogHeader>
           <DialogTitle>Scheduled messages</DialogTitle>
           <DialogDescription>
@@ -385,7 +375,7 @@ function ScheduledMessagesDialog({
                   key={row.id}
                   row={row}
                   editorRef={editorRef}
-                  mentionContainer={`[data-scheduled-dialog="${dialogKey}"]`}
+                  mentionContainer={mentionContainer}
                   onDone={() => setEditing(null)}
                 />
               ) : (

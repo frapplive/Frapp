@@ -1,1 +1,1 @@
-You can mention people in a thread reply and when editing a scheduled message, and they're notified.
+Typing @ in a thread reply or a scheduled message's edit lists people to mention, as the message box does.

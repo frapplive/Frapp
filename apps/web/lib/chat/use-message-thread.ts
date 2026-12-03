@@ -37,6 +37,15 @@ import { cacheFromPage, emptyCache } from "@repo/chat-core/cache";
 import { getRealtimeClient } from "@/lib/realtime/supabase-realtime";
 
 /**
+ * A failed thread reply's `@` picks, by its client id, until it sends or is
+ * discarded (#3835, #6532): the row keeps only its text, and Retry sends them
+ * again. Held for the app's life, not the panel's, as the failed row is held
+ * in the query cache: closing and reopening the thread, or the panel moving,
+ * remounts the hook, and Retry must still carry them.
+ */
+const failedReplyPicks = new Map<string, readonly MentionPick[]>();
+
+/**
  * One open message thread (#3785): its parent, its replies, the viewer's
  * follow, who is typing in it, and the writes.
  *
@@ -258,9 +267,6 @@ export function useMessageThread(
     [api, channelId, rootId, patchFollow],
   );
 
-  // A failed reply's picks, by its client id, until it sends or is
-  // discarded (#6532), as the phone's thread holds them.
-  const replyPicksRef = useRef(new Map<string, readonly MentionPick[]>());
   const send = useCallback(
     async (
       content: string,
@@ -272,8 +278,8 @@ export function useMessageThread(
       // The id is minted here, not in `sendThreadReply`, so a failed reply's
       // picks can be held for its Retry (#3835): the row keeps only its text.
       const clientId = clientMessageId ?? randomClientId();
-      const picks = mentionPicks ?? replyPicksRef.current.get(clientId);
-      if (picks?.length) replyPicksRef.current.set(clientId, picks);
+      const picks = mentionPicks ?? failedReplyPicks.get(clientId);
+      if (picks?.length) failedReplyPicks.set(clientId, picks);
       const result = await sendThreadReply(queryClient, api, {
         channelId,
         rootId,
@@ -283,7 +289,7 @@ export function useMessageThread(
         mentionPicks: picks,
         gif,
       });
-      if (!result.error) replyPicksRef.current.delete(clientId);
+      if (!result.error) failedReplyPicks.delete(clientId);
       // Replying follows the thread (the server's rule); show it now.
       if (!result.error && !meta.data?.follow_state) patchFollow("following");
       return result;
@@ -318,7 +324,7 @@ export function useMessageThread(
 
   const discard = useCallback(
     (clientMessageId: string) => {
-      replyPicksRef.current.delete(clientMessageId);
+      failedReplyPicks.delete(clientMessageId);
       discardThreadReply(queryClient, channelId, rootId, clientMessageId);
     },
     [queryClient, channelId, rootId],
