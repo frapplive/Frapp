@@ -29,11 +29,12 @@ export interface DeletableMessage {
  * Whether a message is drawn in a conversation's list of messages.
  *
  * Every message that isn't deleted is. A deleted one is only while it is a
- * thread parent with a reply left to read: `reply_count` counts deleted
- * replies too, so it also needs `last_reply`, the newest reply that isn't
- * deleted. `normalizeRow` reads an absent one as `null`: no reply left, or a
- * read that withheld a blocked replier's (then the parent goes too, with the
- * only reply the viewer could have read).
+ * thread parent with a reply left to read: `last_reply`, the newest reply
+ * that isn't deleted. `reply_count` counts only those too since #6504, but a
+ * read that masks can withhold a blocked replier's `last_reply` while the
+ * count stays, so `last_reply` decides. `normalizeRow` reads an absent one as
+ * `null`: no reply left, or a read that withheld a blocked replier's (then the
+ * parent goes too, with the only reply the viewer could have read).
  */
 export function drawnInConversation(message: DeletableMessage): boolean {
   if (!message.is_deleted) return true;

@@ -345,10 +345,13 @@ export function ThreadPanel({
   const root = heldRoot ?? thread.root;
 
   // The divider's count: the thread's own while older replies are still
-  // unread here, the confirmed rows once they're all held. Unsent rows never
-  // count (mobile's `message-thread-screen.tsx` reads it the same way).
+  // unread here, the drawn confirmed rows once they're all held. Unsent rows
+  // and deleted ones never count (#6504; mobile's `message-thread-screen.tsx`
+  // reads it the same way).
   const shownReplies = Math.max(
-    thread.messages.filter((m) => m._status === "confirmed").length,
+    thread.messages
+      .filter(drawnInConversation)
+      .filter((m) => m._status === "confirmed").length,
     root?.thread?.reply_count ?? 0,
   );
 
