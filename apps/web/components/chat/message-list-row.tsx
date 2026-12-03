@@ -81,7 +81,7 @@ export function MessageListRow({
 }) {
   const content = (
     <>
-      <span className="block font-semibold text-foreground">{author}</span>
+      <span className="block font-bold text-foreground">{author}</span>
       <span className="block text-muted-foreground">{time}</span>
       <MessageRowBody italic={italic}>{body}</MessageRowBody>
     </>
