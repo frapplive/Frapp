@@ -109,7 +109,7 @@ describe('GivePointsActTool', () => {
     expect(people.resolve).toHaveBeenCalledWith(
       ['Jordan', 'Jake'],
       expect.objectContaining({ chapterId: CHAPTER, userId: OFFICER }),
-      { roles: true },
+      { roles: true, match: true },
     );
   });
 
@@ -172,6 +172,54 @@ describe('GivePointsActTool', () => {
     expect(draft).toMatchObject({
       status: 'draft',
       payload: { target_user_ids: [] },
+    });
+  });
+
+  describe('on a tool-loop card (lookupOnly, #6625)', () => {
+    it('places names by the lookup alone and gives points to whom it found', async () => {
+      const { tool, people } = buildPoints();
+      people.resolve.mockResolvedValue({ userIds: [JORDAN], notes: [] });
+      const draft = await tool.draft(
+        plan({ amount: 5, title: 'Cleanup', people: ['Jordan'] }),
+        toolContext(OFFICER_HOLDS, { lookupOnly: true }),
+      );
+      expect(people.resolve).toHaveBeenCalledWith(
+        ['Jordan'],
+        expect.anything(),
+        expect.objectContaining({ match: false }),
+      );
+      expect(draft).toMatchObject({
+        status: 'draft',
+        payload: { target_user_ids: [JORDAN] },
+      });
+    });
+
+    it.each([
+      [{ type: 'unmatched_name', name: 'Jake' }],
+      [{ type: 'ambiguous_name', name: 'Jo', user_ids: [JORDAN, JACOB] }],
+    ])('sends the card back when a name is not placed: %o', async (note) => {
+      const { tool, people } = buildPoints();
+      people.resolve.mockResolvedValue({ userIds: [JORDAN], notes: [note] });
+      expect(
+        await tool.draft(
+          plan({ amount: 5, title: 'Cleanup', people: ['Jordan', 'Jake'] }),
+          toolContext(OFFICER_HOLDS, { lookupOnly: true }),
+        ),
+      ).toEqual({ status: 'unclear', missing: 'people' });
+    });
+
+    it('still asks the model on a typed request', async () => {
+      const { tool, people } = buildPoints();
+      people.resolve.mockResolvedValue({ userIds: [], notes: [] });
+      await tool.draft(
+        plan({ amount: 5, title: 'Cleanup', people: ['Jake'] }),
+        toolContext(OFFICER_HOLDS),
+      );
+      expect(people.resolve).toHaveBeenCalledWith(
+        ['Jake'],
+        expect.anything(),
+        expect.objectContaining({ match: true }),
+      );
     });
   });
 
@@ -405,6 +453,38 @@ describe('CreateTaskActTool', () => {
     ...task,
   });
 
+  describe('on a tool-loop card (lookupOnly, #6625)', () => {
+    it('assigns only a member the lookup placed', async () => {
+      const { tool, people } = build({ userIds: [JORDAN], notes: [] });
+      const draft = await tool.draft(
+        plan({ title: 'Book the bus', people: ['Jordan'] }),
+        toolContext(['tasks:manage'], { lookupOnly: true }),
+      );
+      expect(people.resolve).toHaveBeenCalledWith(
+        ['Jordan'],
+        expect.anything(),
+        expect.objectContaining({ match: false }),
+      );
+      expect(draft).toMatchObject({
+        status: 'draft',
+        payload: { assignee_id: JORDAN },
+      });
+    });
+
+    it.each([
+      [{ type: 'unmatched_name', name: 'Jake' }],
+      [{ type: 'ambiguous_name', name: 'Jo', user_ids: [JORDAN, JACOB] }],
+    ])('sends the card back when a name is not placed: %o', async (note) => {
+      const { tool } = build({ userIds: [JORDAN], notes: [note] });
+      expect(
+        await tool.draft(
+          plan({ title: 'Book the bus', people: ['Jordan', 'Jake'] }),
+          toolContext(['tasks:manage'], { lookupOnly: true }),
+        ),
+      ).toEqual({ status: 'unclear', missing: 'people' });
+    });
+  });
+
   it('proposes a task for the one member named, due on the day said', async () => {
     const { tool, people } = build({ userIds: [JORDAN], notes: [] });
     const draft = await tool.draft(
@@ -426,6 +506,7 @@ describe('CreateTaskActTool', () => {
     });
     expect(people.resolve).toHaveBeenCalledWith(['Jordan'], expect.anything(), {
       roles: false,
+      match: true,
     });
   });
 

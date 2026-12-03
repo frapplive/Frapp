@@ -324,6 +324,16 @@ function holds(context: ActToolContext, permission: string): boolean {
   );
 }
 
+/**
+ * A name the lookup left unplaced or could not tell between members. On a
+ * tool-loop card (`lookupOnly`) that sends the card back to ask (#6625).
+ */
+function hasUnplacedName(notes: readonly ActNote[]): boolean {
+  return notes.some(
+    (note) => note.type === 'unmatched_name' || note.type === 'ambiguous_name',
+  );
+}
+
 function choice(event: Event): ActEventChoice {
   return { id: event.id, name: event.name, start_time: event.start_time };
 }
@@ -387,7 +397,11 @@ export class GivePointsActTool implements ActTool {
     if (!reason) return { status: 'unclear', missing: 'reason' };
     const resolved = await this.people.resolve(plan.people, context, {
       roles: true,
+      match: !context.lookupOnly,
     });
+    if (context.lookupOnly && hasUnplacedName(resolved.notes)) {
+      return { status: 'unclear', missing: 'people' };
+    }
     return this.finish(
       amount,
       reason,
@@ -600,6 +614,7 @@ export class CreateTaskActTool implements ActTool {
     // the loop reads the list again rather than a card asking about a
     // "member" that was never one.
     if (read === null) return { status: 'unclear', missing: 'audience' };
+    if (read === 'unplaced') return { status: 'unclear', missing: 'people' };
     const { who, notes } = read;
 
     // A time with no day is today's, as the task form reads it ("by 9pm").
@@ -670,7 +685,7 @@ export class CreateTaskActTool implements ActTool {
   private async whoOf(
     plan: ActPlan,
     context: ActToolContext,
-  ): Promise<{ who: TaskWho | null; notes: ActNote[] } | null> {
+  ): Promise<{ who: TaskWho | null; notes: ActNote[] } | 'unplaced' | null> {
     const task = plan.task ?? null;
     const kind = task?.who_does === 'one' ? 'someone' : 'each';
     const set = task?.for_set?.replace(/\s+/g, ' ').trim();
@@ -692,7 +707,10 @@ export class CreateTaskActTool implements ActTool {
     }
     const resolved = await this.people.resolve(plan.people, context, {
       roles: false,
+      match: !context.lookupOnly,
     });
+    if (context.lookupOnly && hasUnplacedName(resolved.notes))
+      return 'unplaced';
     const ids = resolved.userIds.slice(0, TASK_PEOPLE_MAX);
     const who: TaskWho | null =
       ids.length === 0
