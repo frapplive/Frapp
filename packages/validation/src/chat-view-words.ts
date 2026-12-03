@@ -25,6 +25,10 @@ export const MESSAGE_MENU_WORDS = {
   unpin: "Unpin",
   markUnread: "Mark unread from here",
   copyLink: "Copy link",
+  /** Opens when to be reminded of the message; only you see it (R6Menu). */
+  remindMe: "Remind me",
+  /** The last row under Remind me: your own day and time. */
+  remindPick: "Pick a day and time",
   report: "Report",
   edit: "Edit",
   delete: "Delete",
@@ -33,6 +37,16 @@ export const MESSAGE_MENU_WORDS = {
   copied: "Copied",
   linkCopied: "Link copied",
   copyFailed: "Couldn't copy. Select the text instead.",
+} as const;
+
+/** Remind me's own day and time: a short dialog (R6Menu). */
+export const REMINDER_WORDS = {
+  title: "Remind me",
+  day: "Day",
+  time: "Time",
+  set: "Set the reminder",
+  /** Why Set can't be pressed yet. */
+  needsBoth: "Pick a day and a time first",
 } as const;
 
 /** A message in the conversation. */
@@ -164,4 +178,78 @@ export const SIDE_PANE_WORDS = {
   replyNotSent: "Your reply didn't send.",
   /** Thread replies have no outbox, so the box waits for the connection. */
   offline: "You're offline. You can reply once you're back online.",
+
+  /**
+   * Search inside a conversation (R15Messages): the header's symbol and the
+   * pane's title. It starts inside this conversation; taking the chip off
+   * searches every conversation the member can read.
+   */
+  search: "Search",
+  searchPlaceholder: "Search messages",
+  /** The scope chip: "in # Brothers", or for a direct one "in this conversation". */
+  searchIn: (name: string, direct: boolean) =>
+    direct ? "in this conversation" : `in # ${name}`,
+  /** The two filters, and what each says with nothing picked. */
+  from: "From",
+  fromAnyone: "Anyone",
+  fromPicked: (name: string) => `From ${name}`,
+  date: "Date",
+  /** Under "Pick dates": the first and last day of the range. */
+  dateFrom: "First day",
+  dateTo: "Last day",
+  pickDates: "Pick dates",
+  resultCount: (count: number) =>
+    count === 1 ? "1 message" : `${count} messages`,
+  /** Before anything can be searched: what would start one. */
+  searchHint: (letters: number) =>
+    `Type ${letters} letters or more, or pick From or Date.`,
+  searching: "Searching",
+  searchFailed: "The search didn't finish",
+  noResults: "No messages match.",
+  /** The search stopped before it looked everywhere: not "nothing found". */
+  searchTimedOut: "The search took too long and stopped. Try fewer words.",
+  searchPartial: "The search stopped early. Some messages may be missing.",
+  /** On a result from another conversation: "in # Cabinet". */
+  resultIn: (name: string, direct: boolean) =>
+    direct ? `with ${name}` : `in # ${name}`,
+
+  /** The pinned list (R15Messages): the header's symbol and the pane's title. */
+  pinned: "Pinned",
+  pinnedLoading: "Loading the pinned messages",
+  pinnedFailed: "The pinned messages didn't load",
+  noPins: "Nothing is pinned yet.",
+  goToMessage: "Go to the message",
+  /** What a pin's "..." is for, for a screen reader. */
+  pinOf: (name: string) => `${name}'s pinned message`,
+  /** Under a pin: "Pinned November 22". */
+  pinnedOn: (day: string) => `Pinned ${day}`,
+  pinsHidden: (count: number) =>
+    count === 1
+      ? "1 pinned message from a member you blocked is hidden."
+      : `${count} pinned messages from members you blocked are hidden.`,
+  unpinFailed: "Couldn't unpin the message. Try again.",
+
+  /**
+   * A channel's details (R15Messages), from the three dots in its header:
+   * yours first, then the channel's.
+   */
+  details: "Details",
+  /** The three dots, named for their channel: "Details of # Brothers". */
+  detailsOf: (title: string) => `Details of ${title}`,
+  notifications: "Notifications",
+  notificationsFailed: "Couldn't change the notifications. Try again.",
+  pinToTop: "Pinned to the top of your list",
+  pinToTopFailed: "Couldn't change your list. Try again.",
+  theChannel: "The channel",
+  whoCanSee: "Who can see",
+  whoCanPost: "Who can post",
+  category: "Category",
+  noCategory: "None",
+  made: "Made",
+  /** "September 2 by Elias Brandt", or the day alone. */
+  madeBy: (day: string, name: string | null) =>
+    name ? `${day} by ${name}` : day,
+  /** After the first faces under Members: "and 41 more". */
+  andMore: (count: number) => `and ${count} more`,
+  seeAll: "See all",
 } as const;

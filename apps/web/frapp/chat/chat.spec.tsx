@@ -46,6 +46,8 @@ function menu(overrides: Partial<MessageMenuInput> = {}): MenuEntry[] {
     togglePinned: vi.fn(),
     markUnread: vi.fn(),
     copyLink: vi.fn(),
+    remind: vi.fn(),
+    remindPick: vi.fn(),
     report: vi.fn(),
     delete: vi.fn(),
   };
@@ -59,6 +61,7 @@ function menu(overrides: Partial<MessageMenuInput> = {}): MenuEntry[] {
     canMarkUnread: true,
     canCopyLink: true,
     canThread: false,
+    canRemind: false,
     on,
     ...overrides,
   });
@@ -74,6 +77,85 @@ function rows(entries: readonly MenuEntry[]): string[] {
       : [row];
   });
 }
+
+describe("Remind me (R6Menu)", () => {
+  it("sits in More after Pin, opening today's times and then your own", () => {
+    const more = menu({ canRemind: true, canPin: true }).find(
+      (entry) => entry !== "separator" && entry.label === CONTROL_WORDS.more,
+    );
+    const rare = more && more !== "separator" ? (more.submenu ?? []) : [];
+    expect(rows(rare).slice(0, 2)).toEqual([
+      MESSAGE_MENU_WORDS.pin,
+      MESSAGE_MENU_WORDS.remindMe,
+    ]);
+    expect(rows(rare).filter((row) => row.startsWith("> "))).toEqual([
+      "> In 20 minutes",
+      "> In 1 hour",
+      "> In 3 hours",
+      "> Tomorrow",
+      "> Next week",
+      "> -",
+      `> ${MESSAGE_MENU_WORDS.remindPick}`,
+    ]);
+  });
+
+  it("isn't offered on a message that can't be reminded of", () => {
+    expect(rows(menu()).join()).not.toContain(MESSAGE_MENU_WORDS.remindMe);
+  });
+
+  it("reminds at the time a preset names, worked out as it is pressed", () => {
+    const remind = vi.fn();
+    const remindPick = vi.fn();
+    const entries = messageMenu({
+      own: false,
+      actions: ALL,
+      copyText: null,
+      saved: false,
+      canPin: false,
+      pinned: false,
+      canMarkUnread: false,
+      canCopyLink: false,
+      canThread: false,
+      canRemind: true,
+      on: {
+        reply: vi.fn(),
+        thread: vi.fn(),
+        edit: vi.fn(),
+        copyText: vi.fn(),
+        toggleSaved: vi.fn(),
+        togglePinned: vi.fn(),
+        markUnread: vi.fn(),
+        copyLink: vi.fn(),
+        remind,
+        remindPick,
+        report: vi.fn(),
+        delete: vi.fn(),
+      },
+    });
+    const find = (
+      list: readonly MenuEntry[],
+      label: string,
+    ): Exclude<MenuEntry, "separator"> => {
+      const entry = list.find(
+        (row) => row !== "separator" && row.label === label,
+      );
+      if (!entry || entry === "separator") throw new Error(`no ${label}`);
+      return entry;
+    };
+    const times =
+      find(
+        find(entries, CONTROL_WORDS.more).submenu ?? [],
+        MESSAGE_MENU_WORDS.remindMe,
+      ).submenu ?? [];
+    const before = Date.now();
+    find(times, "In 1 hour").onSelect();
+    const at = remind.mock.calls[0]?.[0] as Date;
+    expect(at.getTime() - before).toBeGreaterThanOrEqual(60 * 60_000);
+    expect(at.getTime() - before).toBeLessThan(60 * 60_000 + 5_000);
+    find(times, MESSAGE_MENU_WORDS.remindPick).onSelect();
+    expect(remindPick).toHaveBeenCalled();
+  });
+});
 
 describe("the message menu", () => {
   it("puts Reply in a thread second, where the message opens one (R6Menu)", () => {

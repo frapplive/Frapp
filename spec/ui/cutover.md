@@ -223,7 +223,10 @@ the gate's baseline can't record one.
   the open channel's messages, the outbox, the draft, the first screenful kept for a fast open, the
   channel last open, and the toast store they report through; added 2026-12-03 with the Messages
   pilot, #6450; and an open thread's replies, read cursor and follow, added later that day with its
-  thread pane). One sign-in, one stored chapter and one realtime connection serve both apps
+  thread pane). The pilot's third slice opened no module: what its search, pinned list, reminders
+  and jump needed from today's components moved to shared packages instead (the search's date
+  filter and the reminder's words to `@repo/hooks`, a jump's rules and words to
+  `@repo/chat-core/jump`), which both apps now read. One sign-in, one stored chapter and one realtime connection serve both apps
   while a tester moves between them, so these are one implementation, not a copy per tree. A module
   crosses only by being added to that file on purpose; no folder and no pattern is open. The chain
   rule still fails any of them that leads to a legacy component, the legacy theme or a `lib/` module
@@ -400,7 +403,9 @@ Since 2026-12-03 (the Messages pilot's first slice, [#6450](https://github.com/f
 `/chat` and `/messages` are built: a channel opens at `/chat?channel=<id>`, a direct conversation at
 `/messages?channel=<id>` (one named on `/chat`, as search names it, moves there, as today's chat
 does), and the address keeps it. An open thread is in the address too (`&thread=<id>`, since the
-pilot's second slice the same day), so a reload and Back reopen it.
+pilot's second slice the same day), so a reload and Back reopen it. A message a link names
+(`&message=<id>`, since the third slice) is gone to as its conversation opens, by today's rules
+(`@repo/chat-core/jump`), and the mark then comes off the address, so a reload doesn't jump again.
 
 The shell carries the app-wide pieces too. The one connection indicator is a symbol beside the bell,
 only while something is wrong, saying what today's pill says (`connectionIndicator`). What's new
@@ -457,9 +462,10 @@ Known limits until Stage 1:
   or a "new" intent: `/messages?message=...`, `/events?event=...`, `?new=1`) stays on today's page
   even with the switch on (`LEGACY_ADDRESS_PARAMS` in `apps/web/frapp/preview.js`); only the bare
   address opens the new page. A parameter a new page has learned leaves that list
-  (`LEARNED_ADDRESS_PARAMS`): `channel` and `thread` on `/chat` and `/messages` since 2026-12-03
-  (#6450). A thread reply's notification names its thread's first message as `message`, so it still
-  opens today's chat until the pilot learns `message`. The
+  (`LEARNED_ADDRESS_PARAMS`): `channel`, `thread` and `message` on `/chat` and `/messages` since
+  2026-12-03 (#6450; `message` with the pilot's third slice, so a copied link, a search hit and a
+  notification that names a message, a thread reply's among them, open the new chat at it). What
+  still stays on today's chat: a new conversation (`new`) and the chapter wizard's return (`setup`). The
   new shell's bell opens the bare page a thing lives on for the same reason. Its search did too
   until 2026-12-03; since then it opens a conversation at its own address. Each screen's stage maps
   its links when it lands and empties its list.

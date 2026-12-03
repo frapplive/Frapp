@@ -30,7 +30,11 @@ import {
   MESSAGES_PAGE_WORDS,
 } from "@repo/validation";
 import type { ChatChannel } from "@/lib/chat/chat-channel";
-import { CHAT_THREAD_PARAM, type ChatView } from "@/lib/chat/chat-links";
+import {
+  CHAT_MESSAGE_PARAM,
+  CHAT_THREAD_PARAM,
+  type ChatView,
+} from "@/lib/chat/chat-links";
 import { readLastChannel, writeLastChannel } from "@/lib/chat/last-channel";
 import { useChatViewerId } from "@/lib/chat/viewer-id";
 import { CHANNEL_LIST_WORDS } from "../shell/channel-list";
@@ -50,7 +54,7 @@ import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Conversation, conversationTitle } from "./conversation";
-import { withThread } from "./side-pane";
+import { withMessage, withThread } from "./side-pane";
 import { ReadCheck } from "./read-check";
 
 /**
@@ -395,15 +399,20 @@ function useNamedConversation(
     last: viewerId ? readLastChannel(viewerId, chapterId, view) : undefined,
   });
 
-  // Landing and moving replace the address, adding no step to Back. A move
-  // keeps the thread its link named, as today's chat does.
+  // Landing and moving replace the address, adding no step to Back. Both
+  // keep the message a link named, so the conversation they end on still
+  // goes to it; a move keeps the thread too, as today's chat does.
+  const message = params.get(CHAT_MESSAGE_PARAM);
   const target =
     state.kind === "land"
-      ? chatAddress(state.channelId, view)
+      ? withMessage(chatAddress(state.channelId, view), message)
       : state.kind === "move"
-        ? withThread(
-            chatAddress(state.channelId, state.view),
-            params.get(CHAT_THREAD_PARAM),
+        ? withMessage(
+            withThread(
+              chatAddress(state.channelId, state.view),
+              params.get(CHAT_THREAD_PARAM),
+            ),
+            message,
           )
         : null;
   useEffect(() => {

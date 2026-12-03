@@ -95,7 +95,7 @@ function draw(
   overrides: Partial<Parameters<typeof Timeline>[0]> = {},
 ) {
   const loadOlder = vi.fn();
-  render(
+  const timeline = (extra: Partial<Parameters<typeof Timeline>[0]> = {}) => (
     <Timeline
       channelId="general"
       name="general"
@@ -108,11 +108,17 @@ function draw(
       isLoadingOlder={false}
       olderError={false}
       loadOlder={loadOlder}
-      jumpRef={{ current: null }}
       {...overrides}
-    />,
+      {...extra}
+    />
   );
-  return { loadOlder };
+  const view = render(timeline());
+  return {
+    loadOlder,
+    /** Draws it again with other props, as the conversation would. */
+    redraw: (extra: Partial<Parameters<typeof Timeline>[0]>) =>
+      view.rerender(timeline(extra)),
+  };
 }
 
 /** The row the "New" line sits over, by its words. */
@@ -188,5 +194,61 @@ describe("Timeline's other lines", () => {
     expect(screen.getByText(CHANNEL_VIEW_WORDS.olderFailed)).toBeTruthy();
     screen.getByRole("button", { name: CHANNEL_VIEW_WORDS.tryAgain }).click();
     expect(loadOlder).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("a jump's landing (#6450)", () => {
+  const MESSAGES = [
+    message("a", "10:00"),
+    message("b", "10:10"),
+    message("c", "10:20"),
+  ];
+  /** The rows a scroll went to, by the message each holds. */
+  const scrolledTo = () =>
+    vi
+      .mocked(Element.prototype.scrollIntoView)
+      .mock.contexts.map(
+        (node) =>
+          (node as HTMLElement)
+            .querySelector("[data-message-id]")
+            ?.getAttribute("data-message-id") ?? null,
+      );
+
+  it("scrolls to the message a jump reached, in the middle, and lights its row", () => {
+    draw(MESSAGES, { mark: null, landing: { id: "b", key: 1 } });
+    expect(scrolledTo()).toEqual(["b"]);
+    expect(Element.prototype.scrollIntoView).toHaveBeenCalledWith({
+      block: "center",
+    });
+    const lit = [...document.querySelectorAll("[data-message-id]")].filter(
+      (row) => row.className.includes("fr:bg-fill-active"),
+    );
+    expect(lit.map((row) => row.getAttribute("data-message-id"))).toEqual([
+      "b",
+    ]);
+  });
+
+  it("doesn't scroll back to it when a new message lands, and does for a new jump to it", () => {
+    const { redraw } = draw(MESSAGES, {
+      mark: null,
+      landing: { id: "b", key: 1 },
+    });
+    redraw({ rows: rows([...MESSAGES, message("d", "10:30")]) });
+    expect(scrolledTo()).toEqual(["b"]);
+    redraw({ landing: { id: "b", key: 2 } });
+    expect(scrolledTo()).toEqual(["b", "b"]);
+  });
+
+  it("lights nothing once the jump is over", () => {
+    const { redraw } = draw(MESSAGES, {
+      mark: null,
+      landing: { id: "b", key: 1 },
+    });
+    redraw({ landing: null });
+    expect(
+      [...document.querySelectorAll("[data-message-id]")].some((row) =>
+        row.className.includes("fr:bg-fill-active"),
+      ),
+    ).toBe(false);
   });
 });

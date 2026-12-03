@@ -11,7 +11,12 @@ import type { ChatMessage } from "@repo/chat-core/types";
 import { normalizeRow } from "@repo/chat-core/types";
 import { MESSAGE_MENU_WORDS, MESSAGE_WORDS } from "@repo/validation";
 import { MessageRow, opensThread, type RowKit } from "./message-row";
-import { sidePaneFor, useMembersShown, withThread } from "./side-pane";
+import {
+  sidePaneFor,
+  useMembersShown,
+  withMessage,
+  withThread,
+} from "./side-pane";
 
 /**
  * The one pane beside a conversation (#6450's second slice, R6Chat,
@@ -24,7 +29,62 @@ afterEach(() => {
 
 const OPEN = { threads: true, hasMembers: true };
 
+describe("withMessage", () => {
+  it("keeps the message a link named on the address a page moves to, beside its thread", () => {
+    expect(withMessage("/messages?channel=dm-1", "m9")).toBe(
+      "/messages?channel=dm-1&message=m9",
+    );
+    expect(withMessage(withThread("/chat?channel=c1", "root"), "m9")).toBe(
+      "/chat?channel=c1&thread=root&message=m9",
+    );
+  });
+
+  it("adds nothing where the link named no message", () => {
+    expect(withMessage("/chat?channel=c1", null)).toBe("/chat?channel=c1");
+  });
+});
+
 describe("sidePaneFor", () => {
+  it("opens the pane asked for from the header, over Members", () => {
+    for (const asked of ["search", "pinned", "details"] as const) {
+      expect(
+        sidePaneFor({
+          ...OPEN,
+          threadId: null,
+          membersShown: true,
+          asked,
+          channel: true,
+        }),
+      ).toEqual({ kind: asked });
+    }
+  });
+
+  it("lets a thread take the pane from a search, and gives it back when the thread closes", () => {
+    const search = { ...OPEN, membersShown: true, asked: "search" as const };
+    expect(sidePaneFor({ ...search, threadId: "m1", channel: true })).toEqual({
+      kind: "thread",
+      rootId: "m1",
+    });
+    expect(sidePaneFor({ ...search, threadId: null, channel: true })).toEqual({
+      kind: "search",
+    });
+  });
+
+  it("searches a direct conversation, which has no pinned list and no details", () => {
+    const direct = {
+      threads: false,
+      hasMembers: false,
+      threadId: null,
+      membersShown: false,
+      channel: false,
+    };
+    expect(sidePaneFor({ ...direct, asked: "search" })).toEqual({
+      kind: "search",
+    });
+    expect(sidePaneFor({ ...direct, asked: "pinned" })).toBeNull();
+    expect(sidePaneFor({ ...direct, asked: "details" })).toBeNull();
+  });
+
   it("opens the thread the address names, over Members", () => {
     expect(
       sidePaneFor({ ...OPEN, threadId: "m1", membersShown: true }),

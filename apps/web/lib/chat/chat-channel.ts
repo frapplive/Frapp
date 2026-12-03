@@ -57,6 +57,16 @@ export interface ChatChannel {
   display_locked?: boolean;
   /** Who created the channel, who may set Always formal; null when unrecorded. */
   created_by?: string | null;
+  /** When it was made. Optional for the reason `member_ids` is. */
+  created_at?: string;
+  /**
+   * Who can see a channel: `null` is everyone in the chapter, a list holds
+   * `tier:<id>` / `role:<id>` entries. Always `null` on a direct
+   * conversation. Optional for the reason `member_ids` is.
+   */
+  who_can_see?: string[] | null;
+  /** Who can post there: `null` is everyone who can see it. */
+  who_can_post?: string[] | null;
   /**
    * The chapter's order for this channel inside its section (#4178), set by
    * an officer dragging it; null until its section is first arranged.

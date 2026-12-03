@@ -1,8 +1,8 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState } from "react";
-import { ChevronLeft, Users } from "lucide-react";
-import { useSearchParams } from "next/navigation";
+import { useCallback, useMemo, useState } from "react";
+import { ChevronLeft, Pin, Search, Users, X } from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { AUDIT_LOG_COMPOSER_NOTE } from "@repo/chat-core/audit-log-copy";
 import { decorateThread } from "@repo/chat-core/grouping";
 import {
@@ -31,8 +31,10 @@ import {
   useBookmarkedMessageIds,
   useBookmarkMessage,
   useChannelMembers,
+  reminderSetDescription,
   useMemberDisplayNames,
   useMyPermissions,
+  useSetMessageReminder,
   useUnbookmarkMessage,
 } from "@repo/hooks";
 import { errorCopy } from "@repo/hooks/error-copy";
@@ -43,31 +45,42 @@ import {
   isDirectChannel,
   CHANNEL_VIEW_WORDS,
   COMPOSER_WORDS,
+  CONTROL_WORDS,
   MESSAGE_MENU_WORDS,
   SIDE_PANE_WORDS,
 } from "@repo/validation";
 import { useChapterPresenceContext } from "@/lib/providers/chapter-presence-provider";
 import type { ChatChannel } from "@/lib/chat/chat-channel";
 import { closeAddress, pushAddress } from "@/lib/address/address";
-import { CHAT_THREAD_PARAM, chatDeepLink } from "@/lib/chat/chat-links";
+import {
+  CHAT_MESSAGE_PARAM,
+  CHAT_THREAD_PARAM,
+  chatDeepLink,
+} from "@/lib/chat/chat-links";
 import { useChatChannel } from "@/lib/chat/use-chat-channel";
 import { useThreadBlockList } from "@/lib/chat/use-thread-block-list";
 import { useChatViewerId } from "@/lib/chat/viewer-id";
 import { useWindowForm } from "../shell/use-window-form";
 import { Face } from "../ui/face";
 import { IconButton } from "../ui/icon-button";
+import { MoreButton } from "../ui/menu";
 import { Pane } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { toast } from "../ui/toast";
 import { Composer, ComposerClosed, type ComposerTarget } from "./composer";
 import { DeleteMessageDialog } from "./delete-dialog";
+import { DetailsPane } from "./details-pane";
 import { MembersPane } from "./members-pane";
+import { useMessageJump, type JumpNotice } from "./message-jump";
 import { messageMenu } from "./message-menu";
 import { opensThread, type RowKit } from "./message-row";
+import { PinnedPane } from "./pinned-pane";
+import { RemindDialog } from "./remind-dialog";
 import { ReportDialog } from "./report-dialog";
 import { useOpenMark, useReadCursor, useReceipt } from "./read-cursor";
-import { sidePaneFor, useMembersShown } from "./side-pane";
+import { SearchPane, type SearchHit } from "./search-pane";
+import { sidePaneFor, useMembersShown, type AskedPane } from "./side-pane";
 import { ThreadPane, type ThreadTools } from "./thread-pane";
 import { Timeline } from "./timeline";
 
@@ -76,9 +89,14 @@ import { Timeline } from "./timeline";
  * composer. A channel reads "# Brothers" and how many are in it; a direct
  * conversation shows the person's face, and whether they're online.
  *
- * Beside it, one pane at a time (R6Chat, R6Thread): who is in it, or a
- * thread the address names. In a narrow window that pane takes the
- * conversation's place, with a back arrow to it (R15Shell).
+ * Beside it, one pane at a time (R6Chat, R6Thread, R15Messages): who is in
+ * it, a thread the address names, a search inside it, its pinned messages,
+ * or a channel's details behind the three dots. In a narrow window that
+ * pane takes the conversation's place, with a back arrow to it (R15Shell).
+ *
+ * A message the address names (`&message=`: a link, a notification, a
+ * search hit from another conversation) is gone to as the conversation
+ * opens, by today's rules (`useMessageJump`).
  *
  * Everything under it is today's chat, opened to the new tree by name
  * (`spec/ui/cutover.md` § The fence): the one realtime manager and its
@@ -146,20 +164,26 @@ export function Conversation({
       is_read_only: channel.is_read_only,
     });
 
-  // The pane beside: a thread the address names, else Members where the
-  // member left it open. A channel opens with its members (R6Chat); a group
-  // conversation, and any conversation in a narrow window, only when asked.
+  // The pane beside: a thread the address names, else the one asked for
+  // from the header (Search, Pinned, the channel's details), else Members
+  // where the member left it open. A channel opens with its members
+  // (R6Chat); a group conversation, and any conversation in a narrow
+  // window, only when asked.
   const params = useSearchParams();
+  const router = useRouter();
   const narrow = useWindowForm() !== "wide";
   const hasMembers = channel.type !== "DM";
   const [membersShown, setMembersShown] = useMembersShown();
   const [membersHere, setMembersHere] = useState(false);
+  const [asked, setAsked] = useState<AskedPane | null>(null);
   const remembers = !narrow && !direct;
   const side = sidePaneFor({
     threadId: params.get(CHAT_THREAD_PARAM),
     threads,
     hasMembers,
     membersShown: remembers ? membersShown : membersHere,
+    asked,
+    channel: !direct,
   });
   const membersOpen = side?.kind === "members";
   const setMembers = (shown: boolean) =>
@@ -171,6 +195,19 @@ export function Conversation({
     [],
   );
   const closeThread = () => closeAddress([CHAT_THREAD_PARAM]);
+  // A header symbol opens its pane, and closes it when it is the one open.
+  // Over a thread it takes the pane, and the thread closes.
+  const ask = (kind: AskedPane) => {
+    if (side?.kind === "thread") {
+      closeThread();
+      setAsked(kind);
+    } else setAsked(side?.kind === kind ? null : kind);
+  };
+  const showMembers = () => {
+    if (side?.kind === "thread") closeThread();
+    setAsked(null);
+    setMembers(true);
+  };
   const isMember = useMemo(
     () =>
       rosterMembership({
@@ -202,7 +239,54 @@ export function Conversation({
   const [target, setTarget] = useState<ComposerTarget | null>(null);
   const [deleting, setDeleting] = useState<ChatMessage | null>(null);
   const [reporting, setReporting] = useState<string | null>(null);
-  const jump = useRef<((messageId: string) => void) | null>(null);
+  const [reminding, setReminding] = useState<string | null>(null);
+
+  // Going to one message: the one the address names as the conversation
+  // opens, a pin, a search hit, a reply's quote.
+  const drawnIds = useMemo(
+    () => new Set(thread.rows.map((row) => row.message.id)),
+    [thread.rows],
+  );
+  const { loadOlder, loadNewer } = chat;
+  const jumping = useMessageJump({
+    named: params.get(CHAT_MESSAGE_PARAM),
+    ready: viewerId !== null,
+    messages: chat.messages,
+    drawnIds,
+    isLoading: chat.isLoading,
+    loadError: Boolean(chat.loadError),
+    hasOlder: chat.hasOlder,
+    isLoadingOlder: chat.isLoadingOlder,
+    olderError: Boolean(chat.olderError),
+    loadOlder,
+    loadNewer,
+  });
+  const { jumpTo } = jumping;
+  // From a pane: in a narrow window the pane covers the conversation, so it
+  // gives the middle back first.
+  const goTo = (messageId: string) => {
+    if (narrow) setAsked(null);
+    jumpTo(messageId);
+  };
+  const openHit = (hit: SearchHit) => {
+    if (hit.channelId === channelId) goTo(hit.messageId);
+    // Another conversation: its own address, with the message to go to. A
+    // direct one named on `/chat` moves to Messages, as every link does.
+    else router.push(chatDeepLink(hit));
+  };
+
+  const setReminder = useSetMessageReminder().mutate;
+  const remind = useCallback(
+    (messageId: string, at: Date) =>
+      setReminder(
+        { messageId, remindAt: at },
+        {
+          onSuccess: () => toast({ line: reminderSetDescription(at) }),
+          onError: (error) => toast({ line: errorCopy(error) }),
+        },
+      ),
+    [setReminder],
+  );
 
   const authorName = useCallback(
     (message: Pick<ChatMessage, "sender_id" | "author_name">) =>
@@ -243,6 +327,7 @@ export function Conversation({
         canMarkUnread: actions.canReport && message.kind !== "imported",
         canCopyLink: !message.thread_root_id,
         canThread: threads && opensThread(message),
+        canRemind: !message.is_deleted,
         on: {
           reply: () => startReply(message),
           thread: () => openThread(message),
@@ -260,12 +345,15 @@ export function Conversation({
             ),
           markUnread: () => markUnread(message.id),
           copyLink: () => copyLink(channelId, message.id),
+          remind: (at) => remind(message.id, at),
+          remindPick: () => setReminding(message.id),
           report: () => setReporting(message.id),
           delete: () => setDeleting(message),
         },
       });
     },
     [
+      remind,
       viewerId,
       isMember,
       canReply,
@@ -316,7 +404,7 @@ export function Conversation({
       retry: (message) => void retry(message.client_message_id),
       discard: (message) => void discard(message.client_message_id),
       openThread: threads ? openThread : null,
-      jumpTo: (messageId) => jump.current?.(messageId),
+      jumpTo,
       receiptOf: (message) =>
         message.id === receipt?.messageId ? receipt.status : null,
     }),
@@ -336,6 +424,7 @@ export function Conversation({
       discard,
       threads,
       openThread,
+      jumpTo,
       receipt,
     ],
   );
@@ -362,6 +451,8 @@ export function Conversation({
       setPinned: (id, pinned) => setPinned(id, pinned),
       copy,
       copyLink: (messageId) => copyLink(channelId, messageId),
+      remind,
+      remindPick: setReminding,
       report: setReporting,
     }),
     [
@@ -381,6 +472,7 @@ export function Conversation({
       deleteRow,
       setPinned,
       channelId,
+      remind,
     ],
   );
 
@@ -395,9 +487,23 @@ export function Conversation({
     ? {
         to: heading,
         onBack: () =>
-          side?.kind === "thread" ? closeThread() : setMembers(false),
+          side?.kind === "thread"
+            ? closeThread()
+            : side?.kind === "members"
+              ? setMembers(false)
+              : setAsked(null),
       }
     : undefined;
+  // The pinned messages the conversation holds: the pinned list is read
+  // again when someone pins or unpins while it is open.
+  const loadedPins = useMemo(
+    () =>
+      chat.messages
+        .filter((message) => message.is_pinned && !message.is_deleted)
+        .map((message) => message.id)
+        .join(","),
+    [chat.messages],
+  );
   const sidePane =
     side?.kind === "thread" ? (
       <ThreadPane
@@ -417,6 +523,35 @@ export function Conversation({
         onClose={() => setMembers(false)}
         back={backToConversation}
       />
+    ) : side?.kind === "search" ? (
+      <SearchPane
+        channelId={channelId}
+        name={title}
+        direct={direct}
+        onOpen={openHit}
+        onClose={() => setAsked(null)}
+        back={backToConversation}
+      />
+    ) : side?.kind === "pinned" ? (
+      <PinnedPane
+        channelId={channelId}
+        loadedPins={loadedPins}
+        canUnpin={canManage && !isAuditLog}
+        onGo={goTo}
+        onUnpin={(messageId) =>
+          void setPinned(messageId, false).catch(() => undefined)
+        }
+        onClose={() => setAsked(null)}
+        back={backToConversation}
+      />
+    ) : side?.kind === "details" ? (
+      <DetailsPane
+        channel={channel}
+        canManage={canManage}
+        onSeeMembers={showMembers}
+        onClose={() => setAsked(null)}
+        back={backToConversation}
+      />
     ) : null;
 
   const dialogs = (
@@ -429,6 +564,14 @@ export function Conversation({
         }
       />
       <ReportDialog messageId={reporting} onClose={() => setReporting(null)} />
+      <RemindDialog
+        open={reminding !== null}
+        onClose={() => setReminding(null)}
+        onPick={(at) => {
+          if (reminding) remind(reminding, at);
+          setReminding(null);
+        }}
+      />
     </>
   );
 
@@ -472,23 +615,48 @@ export function Conversation({
                 ? CHANNEL_VIEW_WORDS.memberCount(memberCount)
                 : undefined
           }
+          // R6Chat's order: Search, Pinned, Members, then the three dots.
+          // Pinned and the details are a channel's (R6DMs draws neither).
           panes={
-            hasMembers ? (
+            <>
               <IconButton
-                label={SIDE_PANE_WORDS.members}
-                aria-pressed={side?.kind === "members"}
-                onClick={() => {
-                  if (side?.kind === "thread") {
-                    closeThread();
-                    setMembers(true);
-                  } else setMembers(!membersOpen);
-                }}
+                label={SIDE_PANE_WORDS.search}
+                aria-pressed={side?.kind === "search"}
+                onClick={() => ask("search")}
               >
-                <Users aria-hidden="true" />
+                <Search aria-hidden="true" />
               </IconButton>
-            ) : undefined
+              {direct ? null : (
+                <IconButton
+                  label={SIDE_PANE_WORDS.pinned}
+                  aria-pressed={side?.kind === "pinned"}
+                  onClick={() => ask("pinned")}
+                >
+                  <Pin aria-hidden="true" />
+                </IconButton>
+              )}
+              {hasMembers ? (
+                <IconButton
+                  label={SIDE_PANE_WORDS.members}
+                  aria-pressed={membersOpen}
+                  onClick={() =>
+                    membersOpen ? setMembers(false) : showMembers()
+                  }
+                >
+                  <Users aria-hidden="true" />
+                </IconButton>
+              ) : null}
+              {direct ? null : (
+                <MoreButton
+                  label={SIDE_PANE_WORDS.detailsOf(heading)}
+                  pressed={side?.kind === "details"}
+                  onPress={() => ask("details")}
+                />
+              )}
+            </>
           }
         />
+        <JumpLine notice={jumping.notice} onDismiss={jumping.dismiss} />
         {chat.loadError && chat.messages.length === 0 ? (
           <div className="fr:flex fr:flex-1 fr:items-center fr:justify-center fr:px-pane-pad">
             <ErrorCard
@@ -531,7 +699,7 @@ export function Conversation({
             isLoadingOlder={chat.isLoadingOlder}
             olderError={Boolean(chat.olderError)}
             loadOlder={() => void chat.loadOlder()}
-            jumpRef={jump}
+            landing={jumping.landing}
             footer={
               <p
                 aria-live="polite"
@@ -577,6 +745,47 @@ export function Conversation({
       {sidePane}
       {dialogs}
     </>
+  );
+}
+
+/**
+ * What a jump that hasn't landed says, floating over the top of the
+ * messages so nothing moves (P4.2): that it is looking, or why it couldn't
+ * get there. The live region is always there and only its words change,
+ * because a region added with its words already in it isn't announced.
+ */
+function JumpLine({
+  notice,
+  onDismiss,
+}: {
+  notice: JumpNotice | null;
+  onDismiss: () => void;
+}) {
+  return (
+    <div className="fr:relative fr:z-sticky">
+      <div
+        role="status"
+        aria-live="polite"
+        // Only the notice itself takes the pointer: the row under the rest
+        // of this strip stays pressable.
+        className="fr:pointer-events-none fr:absolute fr:inset-x-0 fr:top-2 fr:flex fr:justify-center fr:px-pane-pad"
+      >
+        {notice ? (
+          <div className="fr:pointer-events-auto fr:flex fr:max-w-full fr:items-center fr:gap-2 fr:rounded-group fr:border fr:border-line fr:bg-float fr:py-1 fr:pr-1 fr:pl-3.5 fr:shadow-bar">
+            <p className="fr:m-0 fr:min-w-0 fr:text-meta fr:text-text-muted">
+              {notice.line}
+            </p>
+            <IconButton
+              size="small"
+              label={CONTROL_WORDS.dismiss}
+              onClick={onDismiss}
+            >
+              <X aria-hidden="true" />
+            </IconButton>
+          </div>
+        ) : null}
+      </div>
+    </div>
   );
 }
 

@@ -5,8 +5,8 @@ import { localIsoDate } from "@repo/formatting";
 // The pure presets, not the hooks barrel: the write is the caller's
 // (`onRemind`), so a surface that renders messages needs no new hook.
 import {
+  customReminderProblem,
   MESSAGE_REMINDER_LABEL,
-  MESSAGE_REMINDER_MAX_AHEAD_DAYS,
   MESSAGE_REMINDER_PRESETS,
   messageReminderPresetTime,
 } from "@repo/hooks/use-message-reminders";
@@ -84,23 +84,6 @@ export function MessageReminderSubmenu({
       </DropdownMenuSubContent>
     </DropdownMenuSub>
   );
-}
-
-/**
- * Why a custom time can't be set, or null when it can: the API takes from now
- * to a year ahead (`MESSAGE_REMINDER_MAX_AHEAD_DAYS`).
- */
-export function customReminderProblem(at: Date, now: Date): string | null {
-  if (at.getTime() <= now.getTime()) {
-    return "That time has already passed. Pick a later time.";
-  }
-  if (
-    at.getTime() >
-    now.getTime() + MESSAGE_REMINDER_MAX_AHEAD_DAYS * 24 * 60 * 60 * 1000
-  ) {
-    return "Pick a time within the next year.";
-  }
-  return null;
 }
 
 /**

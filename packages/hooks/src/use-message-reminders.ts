@@ -1,6 +1,7 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { formatActedLabel } from "@repo/formatting";
 import type { Activity } from "./activity-rows";
 import { activityKeys } from "./use-activity";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
@@ -70,6 +71,37 @@ export function messageReminderPresetTime(
       );
     }
   }
+}
+
+/**
+ * What a client says once a reminder is set or snoozed (#4957): "I'll remind
+ * you tomorrow at 9:00 AM." Slack confirms its "Remind me about this" the
+ * same way, naming when rather than just "Reminder set".
+ */
+export function reminderSetDescription(
+  remindAt: Date,
+  now: Date = new Date(),
+): string {
+  const said = formatActedLabel("I'll remind you", remindAt, now);
+  return said ? `${said}.` : "I'll remind you about this message.";
+}
+
+/**
+ * Why a time the member picked themselves can't be set, or null when it
+ * can: the API takes from now to a year ahead
+ * (`MESSAGE_REMINDER_MAX_AHEAD_DAYS`).
+ */
+export function customReminderProblem(at: Date, now: Date): string | null {
+  if (at.getTime() <= now.getTime()) {
+    return "That time has already passed. Pick a later time.";
+  }
+  if (
+    at.getTime() >
+    now.getTime() + MESSAGE_REMINDER_MAX_AHEAD_DAYS * 24 * 60 * 60 * 1000
+  ) {
+    return "Pick a time within the next year.";
+  }
+  return null;
 }
 
 function useReminderWrite<TVariables>(

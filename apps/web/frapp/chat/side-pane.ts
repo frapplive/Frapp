@@ -1,21 +1,36 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import { CHAT_THREAD_PARAM } from "@/lib/chat/chat-links";
+import { CHAT_MESSAGE_PARAM, CHAT_THREAD_PARAM } from "@/lib/chat/chat-links";
 
 /**
- * The one pane beside a conversation (R6Chat, R6Thread): who is in it, or a
- * thread. Only one is open at a time; a thread takes the pane from Members,
- * and closing the thread gives it back.
+ * The one pane beside a conversation (R6Chat, R6Thread, R15Messages): who is
+ * in it, a thread, a search inside it, its pinned messages, or a channel's
+ * details. Only one is open at a time.
  */
-export type SidePane = { kind: "members" } | { kind: "thread"; rootId: string };
+export type SidePane =
+  | { kind: "members" }
+  | { kind: "thread"; rootId: string }
+  | { kind: AskedPane };
 
 /**
- * Which pane is open: the thread the address names, where the conversation
- * has threads (`channelAllowsThreads`: not a one-to-one conversation or the
- * audit log), else Members, where it has them and the member left them
- * shown. The thread lives in the address (`?thread=`), as today's chat keeps
- * it, so a reload and Back reopen it.
+ * A pane the member opened from the header, for this visit only: Search,
+ * Pinned, or the channel's details behind "...". Not remembered as Members
+ * is; a conversation never opens on one.
+ */
+export type AskedPane = "search" | "pinned" | "details";
+
+/**
+ * Which pane is open. In order: the thread the address names, where the
+ * conversation has threads (`channelAllowsThreads`: not a one-to-one
+ * conversation or the audit log); the pane the member asked for from the
+ * header, where the conversation offers it; else Members, where it has them
+ * and the member left them shown.
+ *
+ * A thread takes the pane from whatever held it, and closing the thread
+ * gives it back: a search stays where it was under a thread opened from one
+ * of its results. The thread lives in the address (`?thread=`), as today's
+ * chat keeps it, so a reload and Back reopen it.
  */
 export function sidePaneFor(input: {
   threadId: string | null;
@@ -24,9 +39,16 @@ export function sidePaneFor(input: {
   /** The conversation lists its members: not a one-to-one one. */
   hasMembers: boolean;
   membersShown: boolean;
+  /** The pane the member opened from the header, if any. */
+  asked?: AskedPane | null;
+  /** Pinned and the details are a channel's: a direct conversation has neither. */
+  channel?: boolean;
 }): SidePane | null {
   if (input.threadId && input.threads) {
     return { kind: "thread", rootId: input.threadId };
+  }
+  if (input.asked && (input.asked === "search" || input.channel)) {
+    return { kind: input.asked };
   }
   return input.hasMembers && input.membersShown ? { kind: "members" } : null;
 }
@@ -39,6 +61,17 @@ export function withThread(address: string, rootId: string | null): string {
   const url = new URL(address, "https://frapp.invalid");
   if (rootId) url.searchParams.set(CHAT_THREAD_PARAM, rootId);
   else url.searchParams.delete(CHAT_THREAD_PARAM);
+  return `${url.pathname}${url.search}`;
+}
+
+/**
+ * An address with the message a link named set, or taken off: a
+ * conversation a page lands on or moves to still goes to that message.
+ */
+export function withMessage(address: string, messageId: string | null): string {
+  const url = new URL(address, "https://frapp.invalid");
+  if (messageId) url.searchParams.set(CHAT_MESSAGE_PARAM, messageId);
+  else url.searchParams.delete(CHAT_MESSAGE_PARAM);
   return `${url.pathname}${url.search}`;
 }
 

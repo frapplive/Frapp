@@ -166,12 +166,14 @@ It never changes a page's view.
 - Short: common entries first, a symbol on every row, rare ones last (principle 15).
 - A destructive entry is red, last, and under a line.
 - Right click and long press are shortcuts, never the only way to an action.
+- A header whose rest is too much for a menu opens its thing's details beside it with the same "..." (`MoreButton`, pressed while they are open): a channel's (R6Chat, R15Messages). The menu's file stays the only one that draws the "...".
 
 ### Picker
 
 Picks one value.
 It shows the current value, opens a list with a check on it, and adds a search line once the list is long.
 No Save, no Cancel and no title: the pick is the commit.
+A filter names itself on its pill while its list reads the plain choices (`says`): "From" over "Anyone", "From Ravi Shah" over "Ravi Shah" (R15Messages).
 
 ### Popover
 
@@ -200,6 +202,14 @@ Its buttons are compact and on the right, and it opens on the first thing to do,
 - Its words are its label, and a link among them still opens.
 - Empty is a ring in `control-mark`; ticked is the main button's white with a dark tick, never the chapter's colour.
 - It is the browser's own checkbox drawn by hand, so a keyboard and a screen reader get it for free. The phone has none yet; when it needs one, the name and the look are these.
+
+### Switch
+
+`Switch`, the boards' `.tg`, first needed by a channel's details (R15Messages, #6450).
+- One setting that is on or off, and saves the moment it is pressed: no Save beside it (rulebook § 9).
+- On wears the chapter's colour, since a switch that is on is a thing that is on (principle 25); off is a quiet track.
+- It has no words of its own: the row it sits in names it, and `label` says the same to a screen reader.
+- The phone has none yet; when it needs one, the name and the look are these.
 
 ### UnsavedGuard
 
@@ -283,4 +293,4 @@ The phone's line symbols, asked for by meaning (`back`, `close`, `done`, `waitin
 
 ## Not built yet
 
-A switch and a radio are drawn on the boards and belong to the first screen family that needs one. (The checkbox is built: § Checkbox.)
+A radio is drawn on the boards and belongs to the first screen family that needs one. (The checkbox and the switch are built: § Checkbox, § Switch.)
