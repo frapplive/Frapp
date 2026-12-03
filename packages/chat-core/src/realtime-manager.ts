@@ -104,6 +104,7 @@ import {
   onAccessTokenChange,
   REFUSAL_CONFIRM_MS,
 } from "./join-denied";
+import { realtimeAuthPending } from "./realtime-auth";
 
 export type ConnectionStatus = "live" | "polling" | "reconnecting" | "offline";
 
@@ -1030,10 +1031,19 @@ class ChatRealtimeManager {
 
     try {
       // Only pay for a teardown when the topic is actually taken. A first join
-      // is the common case and stays fully synchronous, so `state.channel` is
-      // live before `subscribe()` returns.
+      // is the common case and stays fully synchronous once Realtime holds the
+      // member's token, so `state.channel` is live before `subscribe()`
+      // returns; before that (a cold start) it waits for the token below.
       if (this.isTopicOccupied(topic)) {
         await this.releaseTopic(topic);
+        if (!this.isCurrentAttach(state, seq)) return;
+      }
+      // A join sent before Realtime has the member's token is checked as
+      // nobody and refused (`realtime-auth.ts`). Once the token is there this
+      // is `null` and the install stays in the same tick.
+      const authWait = realtimeAuthPending(this.ctx.supabase);
+      if (authWait) {
+        await authWait;
         if (!this.isCurrentAttach(state, seq)) return;
       }
       this.installChannel(state, topic);

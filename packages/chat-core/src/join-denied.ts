@@ -44,10 +44,12 @@ export function isJoinDenied(error: unknown): boolean {
  * How long a topic must go on being refused before the refusal counts (#5765).
  *
  * A join can be refused for a moment that passes: one sent before realtime-js
- * has the member's token (a cold start whose stored token has to be refreshed
- * first) is checked as nobody and refused, and its next attempt, a second
- * later, goes through. So the first refusal is handled like any failed join,
- * and only a refusal still coming back this long after it gives the topic up.
+ * has the member's token is checked as nobody and refused. Private joins wait
+ * for the token first (`realtimeAuthPending`, `realtime-auth.ts`), because
+ * such refusals didn't always pass within this window: on staging some were
+ * still coming back 10 s on. This window is the fallback for a wait that ran
+ * out. So the first refusal is handled like any failed join, and only a
+ * refusal still coming back this long after it gives the topic up.
  * Phoenix's rejoins (1, 2, 5 s) and the chat backoff (1, 2, 4 s) both get
  * several attempts in, so a deleted channel stops after about 8 s.
  */
