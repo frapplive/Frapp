@@ -46,7 +46,7 @@ export function tellLineAsksToAct(text: string): boolean {
   if (/^(?:ask|remind|get|have|make sure|follow up)\b/i.test(line)) return true;
   // The name, then "to" or "about": never a "to" further on in the news
   // ("Tell Ryan the retreat moved to Saturday" only tells).
-  return /^(?:[Tt]ell|[Ii]nform|[Nn]otify|[Ll]et)\s+(?:the\s+)?(?:[A-Z#@][\w'’.\-]*\s+){1,3}(?:to|about)\s/.test(
+  return /^(?:[Tt]ell|[Ii]nform|[Nn]otify|[Ll]et)\s+(?:the\s+)?(?:[A-Z#@][\w'’.-]*\s+){1,3}(?:to|about)\s/.test(
     line,
   );
 }
