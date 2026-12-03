@@ -2528,6 +2528,10 @@ function ChannelThreadScreen() {
                         // end, which this never touches.
                         maintainVisibleContentPosition={MAINTAIN_POSITION}
                         onScroll={latest.onScroll}
+                        // The member's own drag: from then on the open
+                        // leaves the list where they put it, rather than
+                        // holding the "New messages" line (`useNewMessages`).
+                        onScrollBeginDrag={unread.userScrolled}
                         onLayout={latest.onLayout}
                         // A tap on a reaction, link, photo, quote or Retry acts at
                         // once with the keyboard up; React Native's default spent

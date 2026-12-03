@@ -224,6 +224,17 @@ const TimelineScroller = forwardRef<
  */
 const FIRST_ITEM_INDEX_BASE = 100_000_000;
 
+/** Keys that scroll a focused list, so pressing one is the member scrolling. */
+const SCROLL_KEYS = new Set([
+  "ArrowUp",
+  "ArrowDown",
+  "PageUp",
+  "PageDown",
+  "Home",
+  "End",
+  " ",
+]);
+
 /**
  * The index of the first row, lowered by what a load prepended, and whether
  * the rows as they stand arrived by a prepend.
@@ -1270,6 +1281,30 @@ export const MessageTimeline = forwardRef<
     [stickScrollerRef, jumpScrollerRef, floatingDayScrollerRef],
   );
   const reportUnreadRange = unread.reportRange;
+  /*
+    What says the member scrolled this channel themselves, so the open stops
+    holding the "New messages" line (`useNewMessages`): a wheel, a touch drag,
+    a scrolling key, or a press on the list's own scroller (its scrollbar).
+    A scroll event alone can't say it, because the list scrolls itself too.
+  */
+  const userScrolledUnread = unread.userScrolled;
+  const onTimelineKeyDown = useCallback(
+    (event: React.KeyboardEvent) => {
+      if (SCROLL_KEYS.has(event.key)) userScrolledUnread();
+    },
+    [userScrolledUnread],
+  );
+  const onTimelinePointerDown = useCallback(
+    (event: React.PointerEvent) => {
+      if (
+        event.target instanceof HTMLElement &&
+        event.target.hasAttribute("data-virtuoso-scroller")
+      ) {
+        userScrolledUnread();
+      }
+    },
+    [userScrolledUnread],
+  );
   const reportVisible = useCallback(() => {
     const range = visibleRange.current;
     if (!range) return;
@@ -1526,7 +1561,13 @@ export const MessageTimeline = forwardRef<
 
   return (
     <ImageViewerProvider value={imageViewer.open}>
-      <div className="relative h-full">
+      <div
+        className="relative h-full"
+        onWheel={userScrolledUnread}
+        onTouchMove={userScrolledUnread}
+        onKeyDown={onTimelineKeyDown}
+        onPointerDown={onTimelinePointerDown}
+      >
         <Virtuoso
           ref={virtuoso}
           data={decorated}
