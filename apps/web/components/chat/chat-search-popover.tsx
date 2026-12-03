@@ -34,11 +34,11 @@ import {
   type SearchDateFilter,
   type SearchPickerOption,
   type SearchTokenKind,
-} from "./chat-search-filters";
+} from "@repo/hooks/chat-search-filters";
 import { MessageRowBody, messageRowButtonClass } from "./message-list-row";
 import { replyPreviewText } from "./reply-quote";
 
-export type { SearchPickerOption } from "./chat-search-filters";
+export type { SearchPickerOption } from "@repo/hooks/chat-search-filters";
 
 export interface ChatSearchHit {
   message: ChatMessage;

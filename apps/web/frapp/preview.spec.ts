@@ -38,9 +38,9 @@ describe("new Frapp preview routing", () => {
       {
         source: "/messages",
         has: on,
-        // `channel` and `thread` are the new Messages' own address (#6450),
-        // so they aren't left to today's page.
-        missing: [CURRENT_APP_PARAM, "message", "new"].map((key) => ({
+        // `channel`, `thread` and `message` are the new Messages' own
+        // address (#6450), so they aren't left to today's page.
+        missing: [CURRENT_APP_PARAM, "new"].map((key) => ({
           type: "query",
           key,
         })),
@@ -94,6 +94,10 @@ describe("new Frapp preview routing", () => {
       // A conversation the new chat opens itself (#6450).
       ["/messages?channel=x", "/x/messages"],
       ["/chat?channel=x", "/x/chat"],
+      // A link to a message, which the new chat goes to (#6450).
+      ["/messages?message=x", "/x/messages"],
+      ["/messages?channel=x&message=y", "/x/messages"],
+      ["/chat?channel=x&message=y", "/x/chat"],
       // The shell's placeholders (#6447), at today's addresses.
       ["/chat", "/x/chat"],
       ["/events", "/x/events"],
@@ -109,12 +113,10 @@ describe("new Frapp preview routing", () => {
     });
 
     it.each([
-      "/messages?message=x",
       "/messages?new=1",
-      "/messages?channel=x&message=y",
+      "/chat?new=1",
       "/messagesx",
       // A link or a notification that names a thing opens today's page.
-      "/chat?channel=x&message=y",
       "/events?event=x",
       "/documents?folder=x",
       "/members?member=x",
@@ -192,13 +194,16 @@ describe("new Frapp preview routing", () => {
     );
   });
 
-  // The Messages pilot (#6450) opens a conversation by its `channel`, and
-  // since its second step a thread in it, on both chat addresses.
-  it("serves a link that names a conversation or its thread from the new chat", () => {
+  // The Messages pilot (#6450) opens a conversation by its `channel`, since
+  // its second step a thread in it, and since its third a message in it, on
+  // both chat addresses.
+  it("serves a link that names a conversation, its thread or a message from the new chat", () => {
     expect(LEARNED_ADDRESS_PARAMS).toEqual({
-      "/messages": ["channel", "thread"],
-      "/chat": ["channel", "thread"],
+      "/messages": ["channel", "thread", "message"],
+      "/chat": ["channel", "thread", "message"],
     });
+    expect(WEB_ADDRESS_PARAMS.chat.message).toBe("message");
+    expect(WEB_ADDRESS_PARAMS.messages.message).toBe("message");
     expect(WEB_ADDRESS_PARAMS.chat.thread).toBe("thread");
     expect(WEB_ADDRESS_PARAMS.chat.channel).toBe("channel");
     expect(WEB_ADDRESS_PARAMS.messages.channel).toBe("channel");

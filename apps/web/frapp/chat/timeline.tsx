@@ -28,6 +28,7 @@ import { CHANNEL_VIEW_WORDS, MESSAGE_WORDS } from "@repo/validation";
 import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "../ui/focus";
+import type { JumpLanding } from "./message-jump";
 import { MessageRow, type RowKit } from "./message-row";
 
 /** How near the top an older page starts loading, in pixels. */
@@ -57,7 +58,8 @@ export function Timeline({
   isLoadingOlder,
   olderError,
   loadOlder,
-  jumpRef,
+  landing = null,
+  jumping = false,
   footer,
 }: {
   channelId: string;
@@ -74,8 +76,17 @@ export function Timeline({
   isLoadingOlder: boolean;
   olderError: boolean;
   loadOlder: () => void;
-  /** Filled with a way to scroll to a loaded message, by id. */
-  jumpRef: { current: ((messageId: string) => void) | null };
+  /**
+   * The message a jump reached (`useMessageJump`): scrolled to once for
+   * each `key`, and lit while it is here.
+   */
+  landing?: JumpLanding | null;
+  /**
+   * A jump to one message owns this open, landed or still looking: the
+   * "New" line is drawn where it is and never scrolled to over the jump
+   * (`useNewMessages`' `holdLanding`, as today's timeline passes it).
+   */
+  jumping?: boolean;
   /** Under the last message: who is typing. */
   footer?: ReactNode;
 }) {
@@ -95,12 +106,15 @@ export function Timeline({
     [rows, kit.viewerId],
   );
 
-  const scrollToRow = useCallback((index: number) => {
-    const node = scroller.current?.querySelector<HTMLElement>(
-      `[data-row-index="${index}"]`,
-    );
-    node?.scrollIntoView({ block: "start" });
-  }, []);
+  const scrollToRow = useCallback(
+    (index: number, block: ScrollLogicalPosition = "start") => {
+      const node = scroller.current?.querySelector<HTMLElement>(
+        `[data-row-index="${index}"]`,
+      );
+      node?.scrollIntoView({ block });
+    },
+    [],
+  );
 
   const unread = useNewMessages({
     channelKey: channelId,
@@ -112,17 +126,37 @@ export function Timeline({
     scrollToRow,
     loadOlder,
     onMarkRead,
+    holdLanding: jumping,
   });
   const { reportRange, userScrolled } = unread;
 
-  useEffect(() => {
-    jumpRef.current = (messageId: string) => {
+  // Where the reader is, for holding it when older rows land above.
+  const before = useRef<{ first: string | null; height: number; top: number }>({
+    first: null,
+    height: 0,
+    top: 0,
+  });
+
+  // How to scroll to a message's row, for the landing below. Kept in a ref,
+  // in a layout effect, so the landing's own effect can read today's rows
+  // without running again each time they change.
+  const toMessage = useRef<((messageId: string) => void) | null>(null);
+  useLayoutEffect(() => {
+    toMessage.current = (messageId: string) => {
       const index = rows.findIndex(({ row }) => row.message.id === messageId);
       if (index < 0) return;
       userScrolled();
-      scrollToRow(index);
+      // The reader is where the jump put them, not at the newest: a photo
+      // loading or a new message must not pull them back down.
+      atBottom.current = false;
+      scrollToRow(index, "center");
+      const node = scroller.current;
+      if (node) {
+        before.current.height = node.scrollHeight;
+        before.current.top = node.scrollTop;
+      }
     };
-  }, [jumpRef, rows, scrollToRow, userScrolled]);
+  }, [rows, scrollToRow, userScrolled]);
 
   // Reports which rows are at least half on screen, the rule both apps
   // count a row as seen by.
@@ -144,12 +178,6 @@ export function Timeline({
     }
     if (first >= 0) reportRange(first, last);
   }, [reportRange]);
-
-  const before = useRef<{ first: string | null; height: number; top: number }>({
-    first: null,
-    height: 0,
-    top: 0,
-  });
 
   const onScroll = () => {
     const node = scroller.current;
@@ -203,6 +231,18 @@ export function Timeline({
     };
     report();
   }, [firstKey, lastKey, rows.length, report]);
+
+  // A jump's landing: once for each jump, and after the two effects above,
+  // so a timeline drawn afresh opens on the message and not at its newest.
+  // A new message or an older page doesn't run it again, so the reader is
+  // never pulled back to the row while it is lit.
+  const landingKey = landing?.key ?? null;
+  const landingId = landing?.id ?? null;
+  useLayoutEffect(() => {
+    if (landingKey !== null && landingId !== null) {
+      toMessage.current?.(landingId);
+    }
+  }, [landingKey, landingId]);
 
   // The rows' own height changes (a photo loading, a reaction), and the
   // pane's (the reply strip opening, the composer growing), keep the newest
@@ -270,6 +310,7 @@ export function Timeline({
                     message={row.message}
                     startsRun={decorated.startsRun || unread.dividerKey === key}
                     tombstone={row.visibility === "tombstone"}
+                    lit={row.message.id === landingId}
                     kit={kit}
                   />
                 </div>

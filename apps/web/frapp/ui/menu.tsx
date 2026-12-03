@@ -310,3 +310,26 @@ export function MoreMenu({
     />
   );
 }
+
+/**
+ * The "..." of a header whose rest is too much for a menu: it opens the
+ * thing's details beside it, as a channel's does (R6Chat, R15Messages).
+ * Pressed while they are open. Here for the same reason as `MoreMenu`: this
+ * file is the only one that draws the "...".
+ */
+export function MoreButton({
+  label,
+  pressed,
+  onPress,
+}: {
+  /** What it opens, named for its thing: "Details of # Brothers". */
+  label: string;
+  pressed: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <IconButton label={label} aria-pressed={pressed} onClick={onPress}>
+      <Ellipsis aria-hidden="true" />
+    </IconButton>
+  );
+}

@@ -1,0 +1,211 @@
+"use client";
+
+import { useEffect, useMemo, useRef } from "react";
+import { ArrowRight, Pin, PinOff } from "lucide-react";
+import { normalizeRow, type ChatMessage } from "@repo/chat-core/types";
+import { formatDay, formatTimestampFull } from "@repo/formatting";
+import {
+  resolveAuthorAvatar,
+  resolveAuthorLabel,
+  useMemberDisplayNames,
+  usePinnedMessages,
+} from "@repo/hooks";
+import { useMentionChips } from "@repo/hooks/mention-chips";
+import {
+  MESSAGE_MENU_WORDS,
+  moreLabel,
+  SIDE_PANE_WORDS,
+} from "@repo/validation";
+import { Face } from "../ui/face";
+import { HoverWord } from "../ui/hover-word";
+import { MoreMenu, type MenuEntry } from "../ui/menu";
+import { Pane } from "../ui/pane";
+import { PaneHeader } from "../ui/pane-header";
+import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { MessageFiles } from "./message-files";
+import { Words } from "./message-row";
+
+/**
+ * A channel's pinned messages (R15Messages): beside the conversation, each
+ * pin as the whole message, newest pin first. Anyone who reads the channel
+ * reads them; Unpin shows only to people who can pin.
+ *
+ * It lists every pin the channel has (`GET /v1/channels/{id}/pins`), not
+ * only those in the part of the conversation already loaded, which is all
+ * today's web list shows. A pin from a member the viewer blocked is left
+ * out and counted, never drawn (`sender_blocked`, the timeline's rule).
+ *
+ * The pins route says when a message was pinned, not who pinned it, so the
+ * line under a pin reads "Pinned November 22" where the board draws a name.
+ */
+export function PinnedPane({
+  channelId,
+  loadedPins,
+  canUnpin,
+  onGo,
+  onUnpin,
+  onClose,
+  back,
+}: {
+  channelId: string;
+  /**
+   * The pinned messages the open conversation holds, by id: when someone
+   * pins or unpins while this is open, the list is read again.
+   */
+  loadedPins: string;
+  /** `channels:manage`: the viewer may pin and unpin here. */
+  canUnpin: boolean;
+  onGo: (messageId: string) => void;
+  onUnpin: (messageId: string) => void;
+  onClose: () => void;
+  /** In a narrow window, back to the conversation. */
+  back?: { to: string; onBack: () => void };
+}) {
+  const pins = usePinnedMessages(channelId);
+  const { refetch } = pins;
+
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    void refetch();
+  }, [loadedPins, refetch]);
+
+  const { shown, hidden } = useMemo(() => {
+    const rows = Array.isArray(pins.data)
+      ? (pins.data as Parameters<typeof normalizeRow>[0][]).map(normalizeRow)
+      : [];
+    const live = rows.filter((message) => !message.is_deleted);
+    return {
+      shown: live.filter((message) => !message.sender_blocked),
+      hidden: live.filter((message) => message.sender_blocked).length,
+    };
+  }, [pins.data]);
+
+  return (
+    <Pane width={back ? "fill" : "side"} aria-label={SIDE_PANE_WORDS.pinned}>
+      <PaneHeader
+        compact
+        title={SIDE_PANE_WORDS.pinned}
+        // A count once there is something to count: "Pinned 4", never "Pinned 0".
+        meta={shown.length > 0 ? String(shown.length) : undefined}
+        back={back}
+        onClose={back ? undefined : onClose}
+      />
+      {pins.isError && !pins.data ? (
+        <div className="fr:flex fr:flex-1 fr:items-center fr:justify-center fr:px-4">
+          <ErrorCard
+            title={SIDE_PANE_WORDS.pinnedFailed}
+            error={pins.error}
+            onRetry={() => void pins.refetch()}
+          />
+        </div>
+      ) : !pins.data ? (
+        <Skeleton
+          label={SIDE_PANE_WORDS.pinnedLoading}
+          className="fr:flex-1 fr:px-4 fr:pt-2"
+        >
+          <SkeletonRow lead="person" width="long" />
+          <SkeletonRow lead="person" />
+        </Skeleton>
+      ) : (
+        <div className="fr:min-h-0 fr:flex-1 fr:overflow-y-auto fr:px-3.5 fr:pb-4">
+          <div className="fr:flex fr:flex-col fr:gap-2.5">
+            {shown.length === 0 && hidden === 0 ? (
+              <EmptyLine>{SIDE_PANE_WORDS.noPins}</EmptyLine>
+            ) : null}
+            {shown.map((message) => (
+              <PinnedMessage
+                key={message.id}
+                message={message}
+                canUnpin={canUnpin}
+                onGo={onGo}
+                onUnpin={onUnpin}
+              />
+            ))}
+            {hidden > 0 ? (
+              <p className="fr:m-0 fr:px-1 fr:text-meta fr:text-text-faint">
+                {SIDE_PANE_WORDS.pinsHidden(hidden)}
+              </p>
+            ) : null}
+          </div>
+        </div>
+      )}
+    </Pane>
+  );
+}
+
+/** One pin: who wrote it and when, the whole message, and when it was pinned. */
+function PinnedMessage({
+  message,
+  canUnpin,
+  onGo,
+  onUnpin,
+}: {
+  message: ChatMessage;
+  canUnpin: boolean;
+  onGo: (messageId: string) => void;
+  onUnpin: (messageId: string) => void;
+}) {
+  const { nameFor, avatarFor, avatarTintFor } = useMemberDisplayNames();
+  const chips = useMentionChips(message);
+  const author = resolveAuthorLabel(message, nameFor, null);
+  const pinnedDay = formatDay(message.pinned_at);
+  const entries: MenuEntry[] = [
+    {
+      label: SIDE_PANE_WORDS.goToMessage,
+      icon: <ArrowRight />,
+      onSelect: () => onGo(message.id),
+    },
+  ];
+  if (canUnpin) {
+    entries.push({
+      label: MESSAGE_MENU_WORDS.unpin,
+      icon: <PinOff />,
+      onSelect: () => onUnpin(message.id),
+    });
+  }
+  return (
+    <article className="fr:rounded-group fr:border fr:border-line fr:bg-raised fr:px-3 fr:pt-2 fr:pb-3">
+      <header className="fr:flex fr:items-center fr:gap-2">
+        <Face
+          name={author}
+          src={resolveAuthorAvatar(message, avatarFor, undefined)}
+          tint={message.sender_id ? avatarTintFor(message.sender_id) : null}
+          size="small"
+        />
+        <span className="fr:min-w-0 fr:truncate fr:text-label fr:font-semibold">
+          {author}
+        </span>
+        <HoverWord word={formatTimestampFull(message.created_at) ?? undefined}>
+          <time
+            dateTime={message.created_at}
+            className="fr:shrink-0 fr:text-small fr:text-text-faint"
+          >
+            {formatDay(message.created_at)}
+          </time>
+        </HoverWord>
+        <span className="fr:flex-1" />
+        <MoreMenu
+          size="small"
+          label={moreLabel(SIDE_PANE_WORDS.pinOf(author))}
+          entries={entries}
+        />
+      </header>
+      <div className="fr:pt-1 fr:text-label fr:break-words fr:whitespace-pre-wrap">
+        <Words message={message} chips={chips} />
+      </div>
+      {message.attachment_count > 0 ? (
+        <MessageFiles message={message} confirmed />
+      ) : null}
+      {pinnedDay ? (
+        <p className="fr:m-0 fr:flex fr:items-center fr:gap-1.5 fr:pt-2 fr:text-small fr:text-text-faint">
+          <Pin aria-hidden="true" className="fr:size-icon-small" />
+          {SIDE_PANE_WORDS.pinnedOn(pinnedDay)}
+        </p>
+      ) : null}
+    </article>
+  );
+}

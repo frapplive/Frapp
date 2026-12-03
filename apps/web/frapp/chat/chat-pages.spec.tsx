@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { ChatChannel } from "@/lib/chat/chat-channel";
-import { conversationState, orderConversations } from "./chat-pages";
+import {
+  conversationState,
+  orderConversations,
+  redirectTarget,
+} from "./chat-pages";
 
 /**
  * Which conversation `/chat` and `/messages` show for their address, and
@@ -31,6 +35,7 @@ function chat(overrides: Partial<Input> = {}) {
     candidates: [GENERAL, RUSH],
     all: ALL,
     last: null,
+    verified: true,
     ...overrides,
   });
 }
@@ -105,6 +110,59 @@ describe("conversationState", () => {
     expect(messages({ land: false, named: "dm-1" })).toMatchObject({
       kind: "open",
     });
+  });
+});
+
+describe("a named conversation the list doesn't hold", () => {
+  it("reads the list again before calling it gone", () => {
+    // A link can name a conversation newer than the list held.
+    expect(chat({ named: "new-dm", verified: false })).toEqual({
+      kind: "checking",
+    });
+    expect(chat({ named: "new-dm", verified: true })).toEqual({
+      kind: "gone",
+    });
+  });
+
+  it("opens one the list does hold without reading it again", () => {
+    expect(chat({ named: GENERAL.id, verified: false })).toMatchObject({
+      kind: "open",
+    });
+  });
+});
+
+describe("redirectTarget", () => {
+  const named = { thread: "root-1", message: "m-9" };
+
+  it("keeps the message a link named when the page lands on a conversation", () => {
+    expect(
+      redirectTarget({ kind: "land", channelId: "c1" }, "channels", named),
+    ).toBe("/chat?channel=c1&message=m-9");
+  });
+
+  it("keeps the message and the thread when a conversation moves to its own page", () => {
+    // A link to a direct message is written for /chat, and moves to Messages.
+    expect(
+      redirectTarget(
+        { kind: "move", channelId: "dm-1", view: "direct" },
+        "channels",
+        named,
+      ),
+    ).toBe("/messages?channel=dm-1&thread=root-1&message=m-9");
+  });
+
+  it("adds nothing where the link named neither", () => {
+    expect(
+      redirectTarget({ kind: "land", channelId: "c1" }, "channels", {
+        thread: null,
+        message: null,
+      }),
+    ).toBe("/chat?channel=c1");
+  });
+
+  it("leaves the address alone otherwise", () => {
+    expect(redirectTarget({ kind: "waiting" }, "channels", named)).toBeNull();
+    expect(redirectTarget({ kind: "checking" }, "channels", named)).toBeNull();
   });
 });
 

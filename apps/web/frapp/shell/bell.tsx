@@ -17,6 +17,7 @@ import {
 } from "@repo/hooks";
 import {
   groupNotificationsBySource,
+  notificationChatTarget,
   notificationLook,
   notificationTitle,
   notificationWhen,
@@ -26,6 +27,7 @@ import {
   type NotificationKind,
 } from "@repo/hooks/notification-rows";
 import { NOTIFICATIONS_WORDS, notificationsLabel } from "@repo/validation";
+import { chatDeepLink } from "@/lib/chat/chat-links";
 import { cn } from "../ui/cn";
 import { Face } from "../ui/face";
 import { FOCUS_CLASS } from "../ui/focus";
@@ -42,6 +44,8 @@ type NotificationRow = {
   title: string;
   body?: string | null;
   data?: unknown;
+  /** The chat message a chat row is about, kept in its own column. */
+  chat_message_id?: string | null;
   read_at?: string | null;
   created_at: string;
 };
@@ -51,9 +55,10 @@ type NotificationRow = {
  * (the message, the event, the task) is each page's stage: until a new page
  * can open what an address names, a link that names a thing stays on
  * today's page (`LEGACY_ADDRESS_PARAMS`), so the panel opens the page and
- * nothing more. Chat's notices name a message, which the new chat can't
- * open yet (it opens a channel since 2026-12-03, #6450), so they open the
- * page too, landing where it lands.
+ * nothing more. Chat's notices are the exception since 2026-12-03 (#6450):
+ * the new chat opens a conversation and a message in it, so a notice about
+ * one opens there (`entryAddress`), and only a chat notice that names no
+ * conversation falls back to its page here.
  */
 const KIND_PAGE: Record<NotificationKind, string | null> = {
   mention: CHAT_PATH,
@@ -73,6 +78,19 @@ const KIND_PAGE: Record<NotificationKind, string | null> = {
   import: null,
   other: null,
 };
+
+/**
+ * Where a notification opens. A chat notice opens its conversation at the
+ * message it is about, a thread reply's at its thread's first message
+ * (`notificationChatTarget`, the rule today's panel follows); a direct
+ * conversation's address moves itself to Messages. Anything else opens the
+ * page of its kind, or nothing.
+ */
+export function entryAddress(row: NotificationRow): string | null {
+  const chat = notificationChatTarget(row);
+  if (chat) return chatDeepLink(chat);
+  return KIND_PAGE[notificationLook(row).kind];
+}
 
 /** The symbol of a notice no person is behind. */
 const KIND_SYMBOL: Partial<Record<NotificationKind, LucideIcon>> = {
@@ -150,7 +168,7 @@ export function Bell({ onNavigate }: { onNavigate: (path: string) => void }) {
     } else if (entry.unreadIds.length > 1) {
       markAllRead.mutate({ ids: entry.unreadIds });
     }
-    const page = KIND_PAGE[notificationLook(entry.lead).kind];
+    const page = entryAddress(entry.lead);
     if (page) {
       setOpen(false);
       onNavigate(page);

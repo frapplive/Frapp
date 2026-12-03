@@ -34,7 +34,7 @@ vi.mock("@repo/hooks", () => ({
   }),
 }));
 
-import { Bell } from "./bell";
+import { Bell, entryAddress } from "./bell";
 
 const now = new Date().toISOString();
 const row = (id: string, readAt: string | null): Row => ({
@@ -131,5 +131,52 @@ describe("the bell", () => {
     state.isError = true;
     const { panel } = await openBell();
     expect(panel).toHaveTextContent(NOTIFICATIONS_WORDS.failed);
+  });
+});
+
+/** Where a notice opens (#6450): a chat notice at its message. */
+describe("entryAddress", () => {
+  const chat = (data: Record<string, unknown>, column: string | null = null) =>
+    entryAddress({
+      id: "n1",
+      title: "Maya Kim mentioned you",
+      created_at: now,
+      chat_message_id: column,
+      data,
+    });
+
+  it("opens a chat notice in its conversation, at the message it is about", () => {
+    expect(
+      chat(
+        { target: { screen: "chat", channelId: "c1" }, mentioned: true },
+        "m7",
+      ),
+    ).toBe("/chat?channel=c1&message=m7");
+  });
+
+  it("opens a thread reply's notice at its thread's first message", () => {
+    expect(
+      chat(
+        { target: { screen: "chat", channelId: "c1", threadRootId: "root" } },
+        "reply-3",
+      ),
+    ).toBe("/chat?channel=c1&message=root");
+  });
+
+  it("opens the conversation alone for a notice tied to no message", () => {
+    expect(chat({ target: { screen: "chat", channelId: "c1" } })).toBe(
+      "/chat?channel=c1",
+    );
+  });
+
+  it("opens the page of its kind for anything else", () => {
+    expect(
+      entryAddress({
+        id: "n2",
+        title: "Task due",
+        created_at: now,
+        data: { target: { screen: "tasks" } },
+      }),
+    ).toBe("/events");
   });
 });
