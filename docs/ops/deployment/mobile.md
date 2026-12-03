@@ -362,7 +362,9 @@ calls [`_mobile-build.yml`](../../../.github/workflows/_mobile-build.yml) (#3111
    - builds with `eas build --local --platform <p> --profile production --non-interactive --output <archive>`.
      eas-cli takes the next build number from EAS and prints it ("Incremented buildNumber from 24
      to 25."); that line is the only place a local build reports it, so the job reads it from the
-     log, with the version from `expo.version`, and stops unless it finds exactly one. On iOS the
+     log with the trusted ref's `scripts/ci/eas-build-number.mjs` (which staging's builds share, so a
+     rollback to a commit without it still builds), with the version
+     from `expo.version`, and stops unless it finds exactly one. On iOS the
      binary's own `Info.plist` must agree before anything uploads.
    - runs the latest-tag check again: a ship made while the runner was building (a rollback, say)
      stops the upload.
