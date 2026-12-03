@@ -7,6 +7,11 @@ import type { FrappSupabaseClient } from '../database.types';
  * "New messages" line without paging back through imported history, and
  * nothing else would notice if the mapping dropped it: the clients quietly
  * page again.
+ *
+ * Named apart from `supabase-read-receipt.repository.spec.ts` on purpose:
+ * that name is the repository's tenant-scope spec in
+ * `tenant-scope-coverage.spec.ts`, which must drive the shared harness, and
+ * this one checks the mapping, not the tenant scope.
  */
 function clientAnswering(rows: Record<string, unknown>[]): FrappSupabaseClient {
   const builder = {
