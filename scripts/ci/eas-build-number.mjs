@@ -18,7 +18,10 @@
 // staging build warns and ships it unrecorded.
 //
 // Node built-ins only: the store build runs it in a job that holds
-// EXPO_TOKEN, from the checked-out commit it is building.
+// EXPO_TOKEN. Every caller runs it from a sparse checkout of the trusted ref
+// (the commit the workflow file came from), never from the commit it is
+// building, which may predate this file: a rollback, or a staging deploy that
+// finished after a newer merge.
 //
 // Usage: node scripts/ci/eas-build-number.mjs <log>
 // Unit tests: scripts/ci/__tests__/eas-build-number.test.mjs.

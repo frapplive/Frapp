@@ -400,6 +400,7 @@ const INSTALL_EAS = "Install EAS CLI";
 const FIREBASE = "Fetch the Firebase config from EAS";
 const SENTRY = "Turn the Sentry upload off when no token reached this job";
 const BUILD = "Build (Release, signed with EAS's credentials)";
+const TRUSTED = "Check out the trusted build-number reader";
 const PLIST = "Check the binary carries the version it is recorded as";
 const XCODE = "Pick the newest stable Xcode 26 on the runner";
 const JAVA = "Use Java 17 and give Gradle the memory the runner has";
@@ -457,19 +458,9 @@ function addStub(dir, name, script) {
   chmodSync(join(dir, "bin", name), 0o755);
 }
 
-/** The scripts a build step runs from the checked-out commit, by repo path. */
-const BUILD_SCRIPTS = ["scripts/ci/eas-build-number.mjs", "scripts/ci/lib/invoked-directly.mjs"];
-
-/**
- * A git repo with `apps/mobile/app.json` at `version` and the real
- * BUILD_SCRIPTS, committed; returns its HEAD.
- */
+/** A git repo with `apps/mobile/app.json` at `version`, committed; returns its HEAD. */
 function mobileRepo(dir, version = "0.13.0") {
   const git = (...args) => execFileSync("git", args, { cwd: dir, stdio: "pipe" }).toString().trim();
-  for (const file of BUILD_SCRIPTS) {
-    mkdirSync(dirname(join(dir, file)), { recursive: true });
-    copyFileSync(join(REPO_ROOT, file), join(dir, file));
-  }
   mkdirSync(join(dir, "apps", "mobile"), { recursive: true });
   writeFileSync(join(dir, "apps", "mobile", "app.json"), `${JSON.stringify({ expo: { version } })}\n`);
   writeFileSync(join(dir, ".gitignore"), "bin/\noutput\n*.log\nfrapp.*\nenv\nsummary\n");
@@ -477,6 +468,22 @@ function mobileRepo(dir, version = "0.13.0") {
   git("-c", "user.email=t@example.com", "-c", "user.name=t", "add", "-A");
   git("-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-qm", "seed");
   return git("rev-parse", "HEAD");
+}
+
+/** What the build steps' trusted checkout holds, by repo path (#6628). */
+const TRUSTED_SCRIPTS = ["scripts/ci/eas-build-number.mjs", "scripts/ci/lib/invoked-directly.mjs"];
+
+/**
+ * Puts the real TRUSTED_SCRIPTS at `<dir>/.trusted-ci`, untracked, where the
+ * trusted checkout step leaves them. The repo itself never gets them, so a
+ * step that reads the built tree's copy fails here, as it would building a
+ * commit from before the script.
+ */
+function trustedCheckout(dir) {
+  for (const file of TRUSTED_SCRIPTS) {
+    mkdirSync(dirname(join(dir, ".trusted-ci", file)), { recursive: true });
+    copyFileSync(join(REPO_ROOT, file), join(dir, ".trusted-ci", file));
+  }
 }
 
 describe("the build jobs, one per platform", () => {
@@ -573,9 +580,12 @@ describe("each build job builds the validated SHA and nothing else", () => {
     for (const id of BUILD_JOBS) {
       const steps = stepsOf(CALLED, id);
       const checkouts = steps.filter((s) => /uses:\s*actions\/checkout@/.test(s.body));
-      assert.equal(checkouts.length, 1, id);
+      // The shipped commit, then only the trusted ref's build-number reader,
+      // beside it (pinned in "staging-app.yml's build steps" below).
+      assert.equal(checkouts.length, 2, id);
       assert.match(checkouts[0].body, /^\s+ref: \$\{\{ inputs\.sha \}\}\s*$/m);
       assert.match(checkouts[0].body, /^\s+persist-credentials: false\s*$/m);
+      assert.equal(checkouts[1].name, TRUSTED, id);
       for (const step of steps) {
         assert.doesNotMatch(step.body, WORKSPACE_REWRITE_RE, `"${step.name}" moves the tree`);
         assert.ok(
@@ -604,6 +614,7 @@ describe("each build job builds the validated SHA and nothing else", () => {
       CONFIRM,
       TAG_STEPS.build,
       SENTRY,
+      TRUSTED,
       BUILD,
       PLIST,
       TAG_STEPS.upload,
@@ -622,6 +633,7 @@ describe("each build job builds the validated SHA and nothing else", () => {
       CONFIRM,
       TAG_STEPS.build,
       SENTRY,
+      TRUSTED,
       BUILD,
       TAG_STEPS.upload,
       UPLOAD_STEPS.android,
@@ -980,6 +992,7 @@ describe("the build step, against a stand-in eas", () => {
       ].join("\n"),
     );
     const head = mobileRepo(dir);
+    trustedCheckout(dir);
     const archivePath = join(dir, platform === "ios" ? "frapp.ipa" : "frapp.aab");
     const result = runStep(stepNamed(CALLED, platform, BUILD), {
       cwd: dir,
@@ -1060,6 +1073,7 @@ describe("staging-app.yml's build steps, against a stand-in npm", () => {
   function run(platform, printed) {
     const { dir, output, path } = withStub("npm", `printf '%b\\n' '${printed.replace(/'/g, "'\\''")}'`);
     mobileRepo(dir);
+    trustedCheckout(dir);
     const result = runStep(stepNamed(STAGING, platform, STAGING_BUILD[platform]), {
       cwd: dir,
       env: { PATH: path, RUNNER_TEMP: dir, GITHUB_OUTPUT: output },
@@ -1081,25 +1095,41 @@ describe("staging-app.yml's build steps, against a stand-in npm", () => {
   });
 
   it("warns and hands nothing on when it can't read one build number, but doesn't fail the build", () => {
-    for (const printed of ["Build successful", "✔ Incremented versionCode from 24 to 25.\\n✔ Incremented versionCode from 25 to 26."]) {
-      const { status, stdout, outputs } = run("android", printed);
-      assert.equal(status, 0, printed);
-      assert.match(stdout, /::warning::Couldn't read the one build number/, printed);
-      assert.deepEqual(outputs, {}, printed);
+    for (const platform of ["ios", "android"]) {
+      for (const printed of ["Build successful", "✔ Incremented versionCode from 24 to 25.\\n✔ Incremented versionCode from 25 to 26."]) {
+        const { status, stdout, outputs } = run(platform, printed);
+        assert.equal(status, 0, `${platform}: ${printed}`);
+        assert.match(stdout, /::warning::Couldn't read the one build number/, `${platform}: ${printed}`);
+        assert.deepEqual(outputs, {}, `${platform}: ${printed}`);
+      }
     }
   });
 
-  it("reads it through the store build's script, with no pattern of its own", () => {
-    for (const [path, steps] of [
-      [CALLED, { ios: BUILD, android: BUILD }],
-      [STAGING, STAGING_BUILD],
-    ]) {
-      for (const [id, name] of Object.entries(steps)) {
-        const script = scriptOf(stepNamed(path, id, name));
-        assert.match(script, /node scripts\/ci\/eas-build-number\.mjs /, `${id}: ${name}`);
-        assert.doesNotMatch(script, /Incremented|Initialized/, `${id}: ${name}`);
-      }
+  it("reads it through the trusted ref's script, with no pattern of its own", () => {
+    const builds = [
+      ...Object.entries({ ios: BUILD, android: BUILD }).map(([id, name]) => [CALLED, id, name]),
+      ...Object.entries(STAGING_BUILD).map(([id, name]) => [STAGING, id, name]),
+    ];
+    const [first] = builds;
+    for (const [path, id, name] of builds) {
+      const where = `${path.split("/").pop()} ${id}`;
+      const script = scriptOf(stepNamed(path, id, name));
+      assert.match(script, /^mv \.trusted-ci "\$RUNNER_TEMP\/trusted-ci"/m, where);
+      assert.match(script, /node "\$RUNNER_TEMP\/trusted-ci\/scripts\/ci\/eas-build-number\.mjs" /, where);
+      assert.doesNotMatch(script, /node scripts\/ci\/eas-build-number|Incremented|Initialized/, where);
+      // Right before the build, the trusted ref (no `ref:`), the scripts only,
+      // and the same step in all four jobs.
+      const steps = stepsOf(path, id);
+      const at = steps.findIndex((s) => s.name === name);
+      assert.equal(steps[at - 1].name, TRUSTED, where);
+      assert.equal(steps[at - 1].body, stepNamed(first[0], first[1], TRUSTED).body, where);
     }
+    const trusted = stepNamed(CALLED, "ios", TRUSTED).body;
+    assert.match(trusted, /uses: actions\/checkout@/);
+    assert.doesNotMatch(trusted, /^\s+ref:/m);
+    assert.match(trusted, /^\s+path: \.trusted-ci\s*$/m);
+    assert.match(trusted, /^\s+sparse-checkout: scripts\/ci\s*$/m);
+    assert.match(trusted, /^\s+persist-credentials: false\s*$/m);
   });
 });
 
