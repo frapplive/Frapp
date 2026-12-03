@@ -72,6 +72,12 @@ export interface IMeetingRepository {
   /** The chapter's minutes, newest meeting first, at most `limit`. */
   findByChapter(chapterId: string, limit: number): Promise<Meeting[]>;
   /**
+   * The chapter's unposted minutes that have an event, newest meeting first,
+   * at most `limit`: the drafts an officer who records minutes may join
+   * (#6434), without reading posted minutes to find them.
+   */
+  findDrafts(chapterId: string, limit: number): Promise<Meeting[]>;
+  /**
    * Activity's Minutes reads in one round trip (`activity_minutes_reads`,
    * #6061): which ended events have minutes or are marked "No minutes", the
    * caller's own drafts with their recorded, notes and live-recorder facts,

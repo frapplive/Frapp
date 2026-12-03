@@ -154,6 +154,13 @@ export type MinutesDeletedListener = (deleted: {
 /** The most minutes the list reads; a chapter meets about weekly. */
 const MEETING_LIST_LIMIT = 500;
 
+/**
+ * Which drafts `MeetingService.draftsVisibleTo` reads: one event's, or the
+ * ones named by id, with the chapter's newest drafts too when `everyDraft`.
+ */
+export type DraftScope =
+  { eventId: string } | { meetingIds: readonly string[]; everyDraft?: boolean };
+
 /** Who checked in, by the event's own attendance record. */
 export interface MeetingAttendees {
   present: string[];
@@ -1217,27 +1224,43 @@ export class MeetingService {
   }
 
   /**
-   * The unposted minutes of the chapter, or of one event, whose events show
-   * themselves to `userId`, for the note-taking list (#4935). Who may take
+   * The unposted minutes with an event whose events show themselves to
+   * `userId`, for note-taking (#4935): one event's, or the ones named by id
+   * (the caller's note rows), plus, with `everyDraft`, the chapter's newest
+   * `MEETING_LIST_LIMIT` drafts. Named drafts are read by id, so one stays
+   * listed however many newer meetings the chapter has (#6434). Who may take
    * notes on which is `MeetingNotesService`'s rule.
    */
   async draftsVisibleTo(
     chapterId: string,
     userId: string,
-    eventId?: string,
+    scope: DraftScope,
   ): Promise<Meeting[]> {
-    const rows = (
-      eventId
-        ? await this.meetingRepo
-            .findByEvent(chapterId, eventId)
-            .then((row) => (row ? [row] : []))
-        : await this.meetingRepo.findByChapter(chapterId, MEETING_LIST_LIMIT)
-    ).filter((row) => row.status === 'draft' && row.event_id);
+    let rows: Meeting[];
+    if ('eventId' in scope) {
+      const row = await this.meetingRepo.findByEvent(chapterId, scope.eventId);
+      rows = row ? [row] : [];
+    } else {
+      const [named, every] = await Promise.all([
+        this.meetingRepo.findByIds(chapterId, scope.meetingIds),
+        scope.everyDraft
+          ? this.meetingRepo.findDrafts(chapterId, MEETING_LIST_LIMIT)
+          : Promise.resolve([]),
+      ]);
+      // Newest meeting first, as the chapter's list reads.
+      rows = [
+        ...new Map([...every, ...named].map((row) => [row.id, row])).values(),
+      ].sort(
+        (a, b) =>
+          Date.parse(b.event_start_time) - Date.parse(a.event_start_time),
+      );
+    }
+    rows = rows.filter((row) => row.status === 'draft' && row.event_id);
     if (rows.length === 0) return [];
     const visible = new Set(
       (
         await this.events.findVisibleByIds(
-          rows.map((row) => row.event_id!),
+          [...new Set(rows.map((row) => row.event_id!))],
           chapterId,
           userId,
         )

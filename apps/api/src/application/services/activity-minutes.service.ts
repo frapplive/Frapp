@@ -117,10 +117,11 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  * drafts with their facts, and the caller's note-taker rows. Who may read
  * which draft is still `MeetingService`'s rule, which reads the drafts'
  * events when there are any. A recorder's name is read when someone else is
- * recording, and Taking notes reads the drafts and the roster when the caller
- * has note rows (`draftsVisibleTo`). The members table is read through its repository,
- * as this module does the chat ones, rather than importing its feature
- * module: an import would move that module's routes in the OpenAPI document.
+ * recording, and Taking notes reads the drafts the caller's note rows name, by
+ * id (#6434), and the roster, when the caller has note rows
+ * (`draftsVisibleTo`). The members table is read through its repository, as
+ * this module does the chat ones, rather than importing its feature module:
+ * an import would move that module's routes in the OpenAPI document.
  * The caller's module check is `ActivityService`'s: it asks only while the
  * chapter has Meetings on.
  */
@@ -225,7 +226,11 @@ export class ActivityMinutesService {
     // wait on them, so with none there is nothing more to read.
     if (mine.length === 0) return [];
     const [drafts, identities] = await Promise.all([
-      this.meetings.draftsVisibleTo(chapterId, userId),
+      // Read by the note rows' ids, so a noted draft stays listed however
+      // many newer meetings the chapter has (#6434).
+      this.meetings.draftsVisibleTo(chapterId, userId, {
+        meetingIds: mine.map((row) => row.meeting_id),
+      }),
       this.memberRepo.findChapterMemberIdentities(chapterId),
     ]);
     const rows = noteTakingRows({

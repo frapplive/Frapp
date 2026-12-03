@@ -303,7 +303,10 @@ describe('ActivityMinutesService (#5949)', () => {
 
       const minutes = await listFor(CHAPTER, ME, RECORDER, NOW);
 
-      expect(meetings.draftsVisibleTo).toHaveBeenCalledWith(CHAPTER, ME);
+      // By the note rows' ids, not the chapter's newest meetings (#6434).
+      expect(meetings.draftsVisibleTo).toHaveBeenCalledWith(CHAPTER, ME, {
+        meetingIds: ['older', 'newer', 'mine', 'standards'],
+      });
       expect(minutes.taking_notes.map((row) => row.meeting_id)).toEqual([
         'newer',
         'older',

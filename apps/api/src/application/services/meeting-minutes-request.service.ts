@@ -86,11 +86,9 @@ export class MeetingMinutesRequestService {
     userId: string,
     eventId: string,
   ): Promise<MinutesRequestState[]> {
-    const [meeting] = await this.meetings.draftsVisibleTo(
-      chapterId,
-      userId,
+    const [meeting] = await this.meetings.draftsVisibleTo(chapterId, userId, {
       eventId,
-    );
+    });
     if (!meeting) return [];
     const askable = await this.askable(chapterId, meeting, userId);
     if (!askable.ok) return [];

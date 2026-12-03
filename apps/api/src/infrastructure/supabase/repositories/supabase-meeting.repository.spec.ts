@@ -84,6 +84,27 @@ describe('SupabaseMeetingRepository — tenant scope', () => {
     expect(rows.map((r) => r.id)).toEqual([MEETING_B]);
   });
 
+  it("findDrafts returns only the caller chapter's drafts that have an event (#6434)", async () => {
+    harness = createTenantHarness({
+      tables: {
+        ...seed(),
+        meetings: [
+          inA({ id: MEETING_A, event_id: EVENT, ...row }),
+          inB({ id: MEETING_B, event_id: EVENT, ...row }),
+          inA({ id: 'posted-a', event_id: EVENT, ...row, status: 'posted' }),
+          inB({ id: 'posted-b', event_id: EVENT, ...row, status: 'posted' }),
+          inA({ id: 'loose-a', event_id: null, ...row }),
+          inB({ id: 'loose-b', event_id: null, ...row }),
+        ],
+      },
+    });
+    repo = new SupabaseMeetingRepository(harness.client);
+    const rows = await harness.expectTenantScoped(CHAPTER_B, () =>
+      repo.findDrafts(CHAPTER_B, 10),
+    );
+    expect(rows.map((r) => r.id)).toEqual([MEETING_B]);
+  });
+
   it('findPostedSince returns only the caller chapter’s posted minutes in the window', async () => {
     const posted = { ...row, status: 'posted' };
     const rows = [

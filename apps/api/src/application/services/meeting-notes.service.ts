@@ -305,11 +305,23 @@ export class MeetingNotesService {
     // An editor opens every draft as its editor.
     if (has(SystemPermissions.MEETINGS_EDIT)) return [];
     const canRecord = has(SystemPermissions.MEETINGS_RECORD);
-    const [drafts, mine, identities] = await Promise.all([
-      this.meetings.draftsVisibleTo(chapterId, userId, eventId),
+    const [mine, identities] = await Promise.all([
       this.notes.findByUser(chapterId, userId),
       this.memberRepo.findChapterMemberIdentities(chapterId),
     ]);
+    // The drafts the caller's note rows name are read by id, so one stays
+    // listed however many newer meetings the chapter has (#6434); an officer
+    // who records minutes may join any draft, so also gets the chapter's.
+    const drafts = await this.meetings.draftsVisibleTo(
+      chapterId,
+      userId,
+      eventId
+        ? { eventId }
+        : {
+            meetingIds: mine.map((row) => row.meeting_id),
+            everyDraft: canRecord,
+          },
+    );
     return noteTakingRows({ userId, canRecord, drafts, mine, identities });
   }
 
