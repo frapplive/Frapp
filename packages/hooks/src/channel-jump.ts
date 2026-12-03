@@ -1,9 +1,5 @@
 import { isDirectChannel } from "@repo/validation";
-import {
-  countsLookUnread,
-  quietsPlainUnread,
-  type SidebarUnreadCounts,
-} from "./channel-sidebar";
+import { countsLookUnread, type SidebarUnreadCounts } from "./channel-sidebar";
 
 /**
  * Jump to a channel (#6053, Paul's pick of 2026-11-25, from Winston's "scrolling
@@ -113,24 +109,21 @@ export function rankChannelMatches<C extends JumpChannel>(
  * plain unread is left out, its mention isn't. None while the counts are
  * unknown, so nothing is called unread on missing data.
  *
- * `mutedIds` are the unread-styling levels (`unreadStylingMutedIds`), the
- * ones the rail's rows read, so a channel never reads unread here while its
- * row reads read (#6649): `undefined` means no levels have ever been known,
- * and plain unread is quiet until they are (`quietsPlainUnread`).
+ * `quiets` says whether a channel's plain unread draws quiet, the rule the
+ * caller's rows read (`quietsPlainUnread` over `unreadStylingMutedIds`), so a
+ * channel never reads unread here while its row reads read, or the other way
+ * round (#6649).
  */
 export function channelsThatLookUnread(
   channels: readonly JumpChannel[],
   unreadByChannelId: ReadonlyMap<string, SidebarUnreadCounts> | undefined,
-  mutedIds: ReadonlySet<string> | undefined,
+  quiets: (channelId: string) => boolean,
 ): Set<string> {
   const ids = new Set<string>();
   if (!unreadByChannelId) return ids;
   for (const channel of channels) {
     const counts = unreadByChannelId.get(channel.id);
-    if (
-      counts &&
-      countsLookUnread(false, counts, quietsPlainUnread(mutedIds, channel.id))
-    ) {
+    if (counts && countsLookUnread(false, counts, quiets(channel.id))) {
       ids.add(channel.id);
     }
   }
@@ -143,11 +136,10 @@ export interface ChannelJumpListsInput<C extends JumpChannel> {
   /** The server's counts; `undefined` (unknown) lists nothing as unread. */
   unreadByChannelId: ReadonlyMap<string, SidebarUnreadCounts> | undefined;
   /**
-   * Muted channels as unread styling reads them (`unreadStylingMutedIds`): a
-   * muted channel's plain unread doesn't count, and while no levels have ever
-   * been known (`undefined`) no plain unread does.
+   * Whether a channel's plain unread draws quiet (`channelsThatLookUnread`):
+   * a muted channel's plain unread doesn't count, its mention does.
    */
-  mutedIds: ReadonlySet<string> | undefined;
+  quiets: (channelId: string) => boolean;
   /** This device's recently opened channels, newest first. */
   recentIds: readonly string[];
   unreadLimit?: number;
@@ -166,14 +158,14 @@ export interface ChannelJumpListsInput<C extends JumpChannel> {
 export function channelJumpLists<C extends JumpChannel>({
   channels,
   unreadByChannelId,
-  mutedIds,
+  quiets,
   recentIds,
   unreadLimit = JUMP_UNREAD_LIMIT,
   recentLimit = JUMP_RECENT_LIMIT,
   unreadIds,
 }: ChannelJumpListsInput<C>): { unread: C[]; recent: C[] } {
   const reads =
-    unreadIds ?? channelsThatLookUnread(channels, unreadByChannelId, mutedIds);
+    unreadIds ?? channelsThatLookUnread(channels, unreadByChannelId, quiets);
   const mentioned: C[] = [];
   const plain: C[] = [];
   for (const channel of channels) {

@@ -8,7 +8,7 @@ import {
   type JumpChannel,
 } from "./channel-jump";
 import {
-  sidebarMutedChannelIds,
+  quietsPlainUnread,
   sidebarUnreadCounts,
   unreadStylingMutedIds,
   type SidebarUnreadCounts,
@@ -41,10 +41,20 @@ export interface ChannelJump<C extends JumpChannel = JumpChannel> {
   countsFor: (channelId: string) => SidebarUnreadCounts | undefined;
   /** Whether a channel's row reads unread (bold). */
   looksUnread: (channelId: string) => boolean;
-  /** Whether the member muted the channel. */
+  /** Whether the member muted the channel, by the levels the rows read. */
   isMuted: (channelId: string) => boolean;
   /** A channel's category name, its row's hint. */
   categoryOf: (channel: JumpChannel) => string | undefined;
+}
+
+/**
+ * The mute levels as a client's rows read them for unread styling: the known
+ * muted channels (the mute mark) and whether a channel's plain unread draws
+ * quiet. The phone's `useShownMuteLevels` has this shape.
+ */
+export interface UnreadStylingLevels {
+  mutedIds: ReadonlySet<string> | undefined;
+  quiets: (channelId: string) => boolean;
 }
 
 /**
@@ -52,8 +62,14 @@ export interface ChannelJump<C extends JumpChannel = JumpChannel> {
  * levels are reads the shell keeps warm on every route; the categories are
  * warm only while chat is open, so elsewhere opening Find reads them once
  * (cached for a minute), and the hints fill in when it answers.
+ *
+ * `styling` is the levels the caller's rows read, so the unread order and the
+ * mute mark agree with them; without it, the hook reads the levels itself.
  */
-export function useChannelJump(recentIds: readonly string[]): ChannelJump {
+export function useChannelJump(
+  recentIds: readonly string[],
+  styling?: UnreadStylingLevels,
+): ChannelJump {
   const channelsQuery = useChannels();
   const unreadQuery = useChannelUnreadCounts();
   const levelsQuery = useChannelNotificationPreferences();
@@ -76,21 +92,18 @@ export function useChannelJump(recentIds: readonly string[]): ChannelJump {
       }),
     [unreadQuery.data, unreadQuery.isError],
   );
-  const mutedChannelIds = useMemo(
-    () =>
-      sidebarMutedChannelIds({
-        data: levelsQuery.data,
-        isError: levelsQuery.isError,
-      }),
-    [levelsQuery.data, levelsQuery.isError],
-  );
-  // The unread order reads the levels as the rail's rows do (#6649): the last
-  // good ones through a failed refetch, and plain unread quiet before any
-  // are known. `isMuted` keeps to the levels known now.
-  const stylingMutedIds = useMemo(
-    () => unreadStylingMutedIds(levelsQuery.data),
-    [levelsQuery.data],
-  );
+  // The levels as the caller's rows read them (#6649): the phone passes its
+  // own, which fall back to the saved levels and the tray's pushes; web reads
+  // the last good levels through a failed refetch, and plain unread is quiet
+  // before any are known (`unreadStylingMutedIds`, #6471).
+  const ownLevels = useMemo<UnreadStylingLevels>(() => {
+    const mutedIds = unreadStylingMutedIds(levelsQuery.data);
+    return {
+      mutedIds,
+      quiets: (channelId) => quietsPlainUnread(mutedIds, channelId),
+    };
+  }, [levelsQuery.data]);
+  const levels = styling ?? ownLevels;
   const categoryNames = useMemo(() => {
     const names = new Map<string, string>();
     const rows = Array.isArray(categoriesQuery.data)
@@ -104,12 +117,12 @@ export function useChannelJump(recentIds: readonly string[]): ChannelJump {
     const unreadIds = channelsThatLookUnread(
       channels,
       unreadByChannelId,
-      stylingMutedIds,
+      levels.quiets,
     );
     const { unread, recent } = channelJumpLists({
       channels,
       unreadByChannelId,
-      mutedIds: stylingMutedIds,
+      quiets: levels.quiets,
       recentIds,
       unreadIds,
     });
@@ -126,17 +139,10 @@ export function useChannelJump(recentIds: readonly string[]): ChannelJump {
       countsKnown: unreadByChannelId !== undefined,
       countsFor: (channelId) => unreadByChannelId?.get(channelId),
       looksUnread: (channelId) => unreadIds.has(channelId),
-      isMuted: (channelId) => mutedChannelIds?.has(channelId) ?? false,
+      isMuted: (channelId) => levels.mutedIds?.has(channelId) ?? false,
       categoryOf,
     };
-  }, [
-    channels,
-    unreadByChannelId,
-    stylingMutedIds,
-    mutedChannelIds,
-    recentIds,
-    categoryNames,
-  ]);
+  }, [channels, unreadByChannelId, levels, recentIds, categoryNames]);
 }
 
 /**

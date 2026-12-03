@@ -106,6 +106,7 @@ describe("useChannelJump", () => {
     const { result } = renderHook(() => useChannelJump(NO_RECENTS));
     expect(result.current.unread.map((c) => c.id)).toEqual(["rush"]);
     expect(result.current.looksUnread("quiet")).toBe(false);
+    expect(result.current.isMuted("quiet")).toBe(true);
   });
 
   it("lists only what addresses the member while no levels are known yet", () => {
@@ -113,6 +114,18 @@ describe("useChannelJump", () => {
     const { result } = renderHook(() => useChannelJump(NO_RECENTS));
     expect(result.current.unread.map((c) => c.id)).toEqual(["rush"]);
     expect(result.current.looksUnread("quiet")).toBe(false);
+    expect(result.current.isMuted("quiet")).toBe(false);
+  });
+
+  it("reads the caller's levels when given, for the order and the mute mark", () => {
+    reads.levels = { data: undefined, isError: false };
+    const styling = {
+      mutedIds: new Set(["rush"]),
+      quiets: (id: string) => id === "rush",
+    };
+    const { result } = renderHook(() => useChannelJump(NO_RECENTS, styling));
+    expect(result.current.unread.map((c) => c.id)).toEqual(["rush", "quiet"]);
+    expect(result.current.isMuted("rush")).toBe(true);
     expect(result.current.isMuted("quiet")).toBe(false);
   });
 });
