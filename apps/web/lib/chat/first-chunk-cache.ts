@@ -143,7 +143,7 @@ import {
 import type { ChatMessage, RawChatMessage } from "@repo/chat-core/types";
 // Type-only: erased at compile time, so the channel rail's component graph is
 // not on this module's runtime import graph.
-import type { ChatChannel } from "@/components/chat/channel-list";
+import type { ChatChannel } from "./chat-channel";
 import { landingChannelId, lastChannelLandingId } from "@repo/hooks";
 import { isDirectChannel } from "@repo/validation";
 import { readLastChannel } from "./last-channel";

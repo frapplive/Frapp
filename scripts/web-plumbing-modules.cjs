@@ -66,6 +66,43 @@ const WEB_PLUMBING_MODULES = [
   // A stale chunk told apart from any other failure (#6447 review): the new
   // tree's error pages offer a reload for it, on today's rule.
   "chunk-load-error",
+  // Chat's live wiring (#6450, the Messages pilot): the app-wide realtime
+  // binding that keeps the channel list, Messages and the bell live, the
+  // realtime client and its change pings, and the chapter's presence and
+  // your own status. One realtime manager and one presence channel per
+  // browser, whichever app is showing (`realtime-resilience`), so these are
+  // one implementation, not a copy per tree.
+  "realtime/supabase-realtime",
+  "realtime/use-realtime-table",
+  "chat/use-chat-realtime-binding",
+  "auth/use-frapp-user",
+  "realtime/use-chapter-presence",
+  "realtime/use-own-status",
+  "providers/chapter-presence-provider",
+  // Chat's hot path (#6450): the open channel's messages, sending, the
+  // outbox that keeps an unsent message across a reload, the draft, the
+  // first screenful kept for a fast open, and the channel a member last
+  // had open. The new chat draws them; it never runs a second outbox or
+  // cache beside today's (`spec/behavior/chat/README.md` § Hot-path client
+  // behavior).
+  "chat/chat-channel",
+  "chat/chat-provider",
+  "chat/use-chat-channel",
+  "chat/use-channel-draft",
+  "chat/offline-queue",
+  "chat/chat-scope",
+  "tenancy/scope",
+  "chat/viewer-id",
+  "chat/use-first-chunk-cache",
+  "chat/first-chunk-cache",
+  "chat/last-channel",
+  "chat/chat-links",
+  "chat/use-thread-block-list",
+  "chat/recent-emoji",
+  "chat/drawable-emoji",
+  // The toast store those report through. The new tree draws its toasts in
+  // its own look (`frapp/root/toast-bridge.tsx`).
+  "hooks/use-toast",
 ];
 
 module.exports = { WEB_PLUMBING_MODULES };

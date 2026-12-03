@@ -8,8 +8,13 @@ import { realPathFor } from "../preview.js";
 import { Window } from "../ui/window";
 import { Bell } from "./bell";
 import { FindDialog } from "./find-dialog";
-import { OpenChannelProvider, useOpenChannel } from "./open-channel";
+import {
+  OpenChannelProvider,
+  chatAddress,
+  useOpenChannel,
+} from "./open-channel";
 import { CHAT_PATH, shellPageFor } from "./pages";
+import { ShellLive } from "./shell-live";
 import { Sidebar } from "./sidebar";
 import { useWindowForm } from "./use-window-form";
 import { WhatsNewHost } from "./whats-new-host";
@@ -28,6 +33,9 @@ import { WhatsNewHost } from "./whats-new-host";
  * fold the sidebar becomes its rail. What a page does with its own columns
  * under the first fold is the page's to do; `useWindowForm` is exported
  * for it. Nothing in the shell ever slides over a page.
+ *
+ * `ShellLive` keeps it live on every page: the counts, the bell, presence
+ * and chat's outbox (#6450).
  */
 export function FrappShell({ children }: { children: ReactNode }) {
   const accent = useChapterAccent();
@@ -36,7 +44,9 @@ export function FrappShell({ children }: { children: ReactNode }) {
       accent={accent ? (chapterAccentVars(accent) as CSSProperties) : undefined}
     >
       <OpenChannelProvider>
-        <ShellBody>{children}</ShellBody>
+        <ShellLive>
+          <ShellBody>{children}</ShellBody>
+        </ShellLive>
       </OpenChannelProvider>
     </Window>
   );
@@ -70,10 +80,7 @@ function ShellBody({ children }: { children: ReactNode }) {
         currentRow={page?.row ?? null}
         newOpen={page?.path === "/ask"}
         openChannelId={onChat ? openChannel.channelId : null}
-        onOpenChannel={(channelId) => {
-          openChannel.open(channelId);
-          if (!onChat) router.push(CHAT_PATH);
-        }}
+        onOpenChannel={(channelId) => router.push(chatAddress(channelId))}
         onNavigate={(path) => router.push(path)}
         onSearch={() => setFinding(true)}
         bell={<Bell onNavigate={(path) => router.push(path)} />}
@@ -86,10 +93,7 @@ function ShellBody({ children }: { children: ReactNode }) {
           open
           onOpenChange={setFinding}
           onNavigate={(path) => router.push(path)}
-          onOpenChannel={(channelId) => {
-            openChannel.open(channelId);
-            router.push(CHAT_PATH);
-          }}
+          onOpenChannel={(channelId) => router.push(chatAddress(channelId))}
         />
       ) : null}
       <WhatsNewHost />

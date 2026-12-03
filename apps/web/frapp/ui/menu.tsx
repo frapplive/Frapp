@@ -4,6 +4,7 @@ import * as RadixContext from "@radix-ui/react-context-menu";
 import * as RadixDropdown from "@radix-ui/react-dropdown-menu";
 import { Check, ChevronRight, Ellipsis } from "lucide-react";
 import type { ReactNode } from "react";
+import { CONTROL_WORDS } from "@repo/validation";
 import { cn } from "./cn";
 import { IconButton } from "./icon-button";
 import { useLayerHost } from "./layer-host";
@@ -38,7 +39,11 @@ export type MenuEntry =
       danger?: boolean;
       /** Can't be done right now. */
       disabled?: boolean;
-      /** A row that is a choice, and is the one chosen. */
+      /**
+       * A row that is a choice or a toggle: `true` for the one chosen (or a
+       * toggle that is on), `false` for one that isn't. Either way it is
+       * announced as ticked or not; leave it out for a plain action.
+       */
       checked?: boolean;
       /**
        * The row opens a second, short list beside it instead of doing
@@ -92,21 +97,50 @@ function EntryBody({ entry }: { entry: Exclude<MenuEntry, "separator"> }) {
   );
 }
 
+/**
+ * A choice says whether it is ticked, since the check itself is a picture. A
+ * plain action keeps Radix's own `menuitem`, so nothing is passed for it.
+ */
+const choiceProps = (checked: boolean | undefined) =>
+  checked === undefined
+    ? {}
+    : ({ role: "menuitemcheckbox", "aria-checked": checked } as const);
+
 const entryKey = (entry: MenuEntry, index: number) =>
   entry === "separator" ? `separator-${index}` : entry.label;
 
+/**
+ * The two Radix families a menu is drawn with: under a button, and on right
+ * click. Their parts take the same props, so one list draws in either.
+ */
+const MENU_PARTS = {
+  dropdown: RadixDropdown,
+  context: RadixContext,
+} as const;
+
+type MenuKind = keyof typeof MENU_PARTS;
+
 /** The rows of a menu, and of a list a row opens beside it. */
-function MenuRows({ entries }: { entries: readonly MenuEntry[] }) {
+function MenuRows({
+  entries,
+  kind = "dropdown",
+}: {
+  entries: readonly MenuEntry[];
+  kind?: MenuKind;
+}) {
   const host = useLayerHost();
+  // Both families' parts take the same props; one set of names keeps the
+  // rows below written once.
+  const Parts = MENU_PARTS[kind] as typeof RadixDropdown;
   return entries.map((entry, index) =>
     entry === "separator" ? (
-      <RadixDropdown.Separator
+      <Parts.Separator
         key={entryKey(entry, index)}
         className={MENU_SEPARATOR_CLASS}
       />
     ) : entry.submenu ? (
-      <RadixDropdown.Sub key={entryKey(entry, index)}>
-        <RadixDropdown.SubTrigger
+      <Parts.Sub key={entryKey(entry, index)}>
+        <Parts.SubTrigger
           disabled={entry.disabled}
           className={cn(
             MENU_ITEM_CLASS,
@@ -119,29 +153,30 @@ function MenuRows({ entries }: { entries: readonly MenuEntry[] }) {
               trailing: <ChevronRight aria-hidden="true" />,
             }}
           />
-        </RadixDropdown.SubTrigger>
-        <RadixDropdown.Portal container={host}>
-          <RadixDropdown.SubContent
+        </Parts.SubTrigger>
+        <Parts.Portal container={host}>
+          <Parts.SubContent
             sideOffset={8}
             collisionPadding={12}
             className={MENU_CLASS}
           >
-            <MenuRows entries={entry.submenu} />
-          </RadixDropdown.SubContent>
-        </RadixDropdown.Portal>
-      </RadixDropdown.Sub>
+            <MenuRows entries={entry.submenu} kind={kind} />
+          </Parts.SubContent>
+        </Parts.Portal>
+      </Parts.Sub>
     ) : (
-      <RadixDropdown.Item
+      <Parts.Item
         key={entryKey(entry, index)}
         disabled={entry.disabled}
         onSelect={entry.onSelect}
+        {...choiceProps(entry.checked)}
         className={cn(
           MENU_ITEM_CLASS,
           entry.danger ? "fr:text-bad" : "fr:text-text",
         )}
       >
         <EntryBody entry={entry} />
-      </RadixDropdown.Item>
+      </Parts.Item>
     ),
   );
 }
@@ -222,30 +257,25 @@ export function ContextMenu({
           aria-label={label}
           className={MENU_CLASS}
         >
-          {entries.map((entry, index) =>
-            entry === "separator" ? (
-              <RadixContext.Separator
-                key={entryKey(entry, index)}
-                className={MENU_SEPARATOR_CLASS}
-              />
-            ) : (
-              <RadixContext.Item
-                key={entryKey(entry, index)}
-                disabled={entry.disabled}
-                onSelect={entry.onSelect}
-                className={cn(
-                  MENU_ITEM_CLASS,
-                  entry.danger ? "fr:text-bad" : "fr:text-text",
-                )}
-              >
-                <EntryBody entry={entry} />
-              </RadixContext.Item>
-            ),
-          )}
+          <MenuRows entries={entries} kind="context" />
         </RadixContext.Content>
       </RadixContext.Portal>
     </RadixContext.Root>
   );
+}
+
+/**
+ * The row that holds a menu's rare actions (R6Menu): "More", with the "..."
+ * symbol, opening them beside it. Written here because this file is the only
+ * one that draws the "..." (lint, `moreMenu`).
+ */
+export function moreEntry(entries: readonly MenuEntry[]): MenuEntry {
+  return {
+    label: CONTROL_WORDS.more,
+    icon: <Ellipsis />,
+    onSelect: () => undefined,
+    submenu: entries,
+  };
 }
 
 /**
@@ -257,17 +287,21 @@ export function MoreMenu({
   label,
   entries,
   size = "base",
+  onOpenChange,
 }: {
   /** Named for its thing: `moreLabel("Calendar")` is "More for Calendar". */
   label: string;
   entries: readonly MenuEntry[];
   size?: "base" | "small";
+  /** Told as it opens and closes: a row keeps itself lit while it's open. */
+  onOpenChange?: (open: boolean) => void;
 }) {
   if (entries.length === 0) return null;
   return (
     <Menu
       label={label}
       entries={entries}
+      onOpenChange={onOpenChange}
       trigger={
         <IconButton label={label} size={size}>
           <Ellipsis aria-hidden="true" />

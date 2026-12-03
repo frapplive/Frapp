@@ -44,6 +44,11 @@ import { Popover } from "./popover";
  * A page under another shows where it came from: `back` draws the crumb in
  * place of the big title, and the page's own name is its content's first
  * line, drawn by the page (R3Task).
+ *
+ * A conversation's header says a little more about it (R6Chat, R6DMs):
+ * `meta` is a quiet line beside the title ("47 members"), and `lead` a face
+ * before it, which stacks the two as a person's name and what they are
+ * ("Stewardship committee · Online").
  */
 /** Folds below this: the pane beside chat, and a little above it. */
 const FOLD_WIDTH = size.paneNarrow + size.row * 2;
@@ -65,6 +70,8 @@ function useNarrow<T extends HTMLElement>() {
 
 export function PaneHeader({
   title,
+  meta,
+  lead,
   back,
   views,
   search,
@@ -77,6 +84,10 @@ export function PaneHeader({
 }: {
   /** The page's name: the header's `h1`, and what Close and More are named for. */
   title: string;
+  /** A quiet line about the page beside its title: "47 members". */
+  meta?: string;
+  /** A face before the title: a person's, in a direct conversation. */
+  lead?: ReactNode;
   /** For a page under another: where back goes. Replaces the big title. */
   back?: { to: string; onBack: () => void };
   /** The page's `ViewSwitch`. */
@@ -175,6 +186,32 @@ export function PaneHeader({
                   {back.to}
                 </button>
               </>
+            ) : lead ? (
+              <div className="fr:flex fr:min-w-16 fr:flex-1 fr:items-center fr:gap-3">
+                {lead}
+                <div className="fr:min-w-0">
+                  <h1 className="fr:m-0 fr:truncate fr:text-title">{title}</h1>
+                  {meta ? (
+                    <p className="fr:m-0 fr:truncate fr:text-meta fr:text-text-muted">
+                      {meta}
+                    </p>
+                  ) : null}
+                </div>
+              </div>
+            ) : meta ? (
+              <div className="fr:flex fr:min-w-16 fr:flex-1 fr:items-baseline fr:gap-3">
+                <h1
+                  className={cn(
+                    "fr:m-0 fr:min-w-0 fr:truncate",
+                    compact ? "fr:text-title" : "fr:text-display",
+                  )}
+                >
+                  {title}
+                </h1>
+                <p className="fr:m-0 fr:shrink-0 fr:text-meta fr:text-text-muted">
+                  {meta}
+                </p>
+              </div>
             ) : (
               <h1
                 className={cn(

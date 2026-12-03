@@ -3,7 +3,18 @@
 // Inspired by react-hot-toast library
 import * as React from "react"
 
-import type { ToastProps } from "@/components/ui/toast"
+import type * as ToastPrimitives from "@radix-ui/react-toast"
+
+/**
+ * What a toast takes: Radix's root, and today's look's one variant. The same
+ * type `components/ui/toast.tsx` names `ToastProps`, written here so this
+ * store leads to no component: the new Frapp opens it by name as plumbing
+ * (#6450, `scripts/web-plumbing-modules.cjs`) and draws the same toasts in
+ * its own look (`frapp/root/toast-bridge.tsx`).
+ */
+type ToastProps = React.ComponentPropsWithoutRef<typeof ToastPrimitives.Root> & {
+  variant?: "default" | "destructive" | null
+}
 
 const TOAST_LIMIT = 1
 const TOAST_REMOVE_DELAY = 1000000

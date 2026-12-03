@@ -51,7 +51,9 @@ type NotificationRow = {
  * (the message, the event, the task) is each page's stage: until a new page
  * can open what an address names, a link that names a thing stays on
  * today's page (`LEGACY_ADDRESS_PARAMS`), so the panel opens the page and
- * nothing more.
+ * nothing more. Chat's notices name a message, which the new chat can't
+ * open yet (it opens a channel since 2026-12-03, #6450), so they open the
+ * page too, landing where it lands.
  */
 const KIND_PAGE: Record<NotificationKind, string | null> = {
   mention: CHAT_PATH,

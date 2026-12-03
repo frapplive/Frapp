@@ -170,6 +170,9 @@
   --spacing-dialog-wide: 580px;
   --spacing-toast: 360px;
   --spacing-field-area: 96px;
+  --spacing-list-pane: 340px;
+  --spacing-photo: 132px;
+  --spacing-photo-alone: 320px;
   --spacing-picker-list: 288px;
   --spacing-status-button: 28px;
 
@@ -186,6 +189,7 @@
 
   /* Type */
   --font-sans: var(--font-figtree, "Figtree"), system-ui, -apple-system, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --font-weight-light: 300;
   --font-weight-regular: 400;
   --font-weight-medium: 500;

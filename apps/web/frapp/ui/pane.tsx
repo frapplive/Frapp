@@ -1,26 +1,33 @@
 import type { ComponentPropsWithRef } from "react";
 import { cn } from "./cn";
 
+const PANE_WIDTH_CLASSES = {
+  fill: "fr:flex-1",
+  narrow: "fr:w-pane-narrow fr:shrink-0",
+  list: "fr:w-list-pane fr:shrink-0",
+} as const;
+
 /**
  * A solid floating pane: anything that is read. It floats by the gap around
  * it, its faint edge and its luminance, and casts no shadow.
  *
  * A pane takes the room the window leaves it. `narrow` holds it at the
  * narrowest a pane beside chat gets (576), which is the width every screen
- * must also work at.
+ * must also work at. `list` is the list beside a conversation: Messages'
+ * direct conversations (R6DMs).
  */
 export function Pane({
   width = "fill",
   className,
   ...props
 }: ComponentPropsWithRef<"section"> & {
-  width?: "fill" | "narrow";
+  width?: keyof typeof PANE_WIDTH_CLASSES;
 }) {
   return (
     <section
       className={cn(
         "fr:flex fr:min-w-0 fr:flex-col fr:overflow-hidden fr:rounded-pane fr:border fr:border-line fr:bg-pane",
-        width === "fill" ? "fr:flex-1" : "fr:w-pane-narrow fr:shrink-0",
+        PANE_WIDTH_CLASSES[width],
         className,
       )}
       {...props}

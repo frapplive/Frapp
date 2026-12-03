@@ -160,7 +160,8 @@ It never changes a page's view.
 
 ### Menu
 
-`Menu` and `ContextMenu` draw one list of entries, so a right click on web and a long press on the phone open the same menu as the "..." button (P7.4).
+`Menu` and `ContextMenu` draw one list of entries, so a right click on web and a long press on the phone open the same menu as the "..." button (P7.4), a row's second list included.
+- A row that is a choice or a toggle says whether it is ticked to a screen reader, not only by its check (#6675).
 - Short: common entries first, a symbol on every row, rare ones last (principle 15).
 - A destructive entry is red, last, and under a line.
 - Right click and long press are shortcuts, never the only way to an action.

@@ -62,6 +62,7 @@ export const CONTROL_WORDS = {
   filter: "Filter",
   more: "More",
   close: "Close",
+  cancel: "Cancel",
   back: "Back",
   dismiss: "Dismiss",
   previousMonth: "Previous month",

@@ -76,8 +76,7 @@ import {
   type ChannelCache,
   type ChatMessage,
 } from "@repo/chat-core/types";
-import { asArray } from "@/lib/utils";
-import type { ChatChannel } from "@/components/chat/channel-list";
+import type { ChatChannel } from "./chat-channel";
 import {
   pruneForeignScopes,
   readFirstChunk,
@@ -390,7 +389,7 @@ export function useFirstChunkCache(): FirstChunkIdentity {
     (current: FirstChunkScope) => {
       void writeChannelList(
         current,
-        asArray<ChatChannel>(channelsData),
+        Array.isArray(channelsData) ? (channelsData as ChatChannel[]) : [],
         channelsUpdatedAt,
       );
     },

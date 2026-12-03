@@ -120,6 +120,10 @@ test("every key of every token group is on the page", () => {
       assert.ok(tokens.type.families.sans.includes(value), "the typeface is missing");
       continue;
     }
+    if (group === "monoFontFamily") {
+      assert.equal(tokens.type.families.mono, value, "the monospace stack is missing");
+      continue;
+    }
     assert.ok(placed[group], `this test has no line for the ${group} group`);
     for (const key of Object.keys(value)) placed[group](key);
   }
@@ -206,6 +210,7 @@ test("lengths and type are in the page's grammar", () => {
   }
   assert.equal(tokens.type.fonts, undefined, "Figtree is hosted, so the page gets no font files");
   assert.doesNotMatch(tokens.type.families.sans, /[;{}<>\\()]/);
+  assert.doesNotMatch(tokens.type.families.mono, /[;{}<>\\()]/);
 });
 
 test("the first page says it was generated, and from where", () => {
