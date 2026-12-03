@@ -20,6 +20,8 @@ export const IPC = {
   openExternal: "frapp-desktop:open-external",
   showWindow: "frapp-desktop:show-window",
   takeUpdateProblem: "frapp-desktop:take-update-problem",
+  updateReady: "frapp-desktop:update-ready",
+  restartToUpdate: "frapp-desktop:restart-to-update",
 } as const;
 
 export type FrappDesktopBridge = {
@@ -52,6 +54,15 @@ export type FrappDesktopBridge = {
    * update itself.
    */
   takeUpdateProblem(): Promise<UpdateProblem | null>;
+  /**
+   * The version downloaded and waiting to install, or `null` (Paul,
+   * 2026-12-03). The page shows one Restart to update control while it is
+   * set; the shell raises no notification of its own. Always `null` in a
+   * build that doesn't update itself.
+   */
+  updateReady(): Promise<string | null>;
+  /** Install the waiting update now: the app quits, installs and reopens. */
+  restartToUpdate(): void;
 };
 
 /** The badge stops counting where the dock does: macOS shows up to 99999. */

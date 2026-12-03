@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 
 const WINDOWS =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) FrappStaging/0.1.0 Chrome/142.0.0.0 Electron/45.5.0 Safari/537.36";
@@ -18,6 +18,7 @@ vi.mock("@repo/hooks", () => ({
 }));
 
 import {
+  RESTART_TO_UPDATE_LABEL,
   UPDATE_THE_DESKTOP_APP_LABEL,
   UpdateTheDesktopAppBar,
 } from "./update-the-desktop-app-bar";
@@ -109,5 +110,42 @@ describe("Update the desktop app bar (#6593)", () => {
     expect(desktopVersionIsBehind("0.2.0", "0.1.3038")).toBe(false);
     expect(desktopVersionIsBehind("", "0.1.3038")).toBe(false);
     expect(desktopVersionIsBehind("0.1.0", undefined)).toBe(false);
+  });
+});
+
+describe("Restart to update (Paul, 2026-12-03)", () => {
+  it("leaves an app that updates itself alone: no download line for each release", () => {
+    (window as { frappDesktop?: unknown }).frappDesktop = {
+      openExternal: async () => true,
+      version: "0.1.3000",
+      takeUpdateProblem: async () => null,
+    };
+    render(<UpdateTheDesktopAppBar />);
+    expect(bar()).toBeNull();
+  });
+
+  it("offers Restart to update once the app says an update is waiting, and nothing before", async () => {
+    let waiting: string | null = null;
+    const restartToUpdate = vi.fn();
+    (window as { frappDesktop?: unknown }).frappDesktop = {
+      openExternal: async () => true,
+      version: "0.1.3000",
+      takeUpdateProblem: async () => null,
+      updateReady: async () => waiting,
+      restartToUpdate,
+    };
+    const first = render(<UpdateTheDesktopAppBar />);
+    await act(async () => {});
+    expect(bar()).toBeNull();
+    first.unmount();
+
+    waiting = "0.1.3120";
+    render(<UpdateTheDesktopAppBar />);
+    await act(async () => {});
+    expect(bar()?.textContent).toContain("Version 0.1.3120 is ready.");
+    // Never the download, however far behind the offered version is.
+    expect(screen.queryByRole("link", { name: "Download the update" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: RESTART_TO_UPDATE_LABEL }));
+    expect(restartToUpdate).toHaveBeenCalledTimes(1);
   });
 });

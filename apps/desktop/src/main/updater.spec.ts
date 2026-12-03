@@ -109,3 +109,24 @@ describe("startUpdater's update problems (#6595)", () => {
     expect(takeProblem()).toBeNull();
   });
 });
+
+describe("startUpdater's Restart to update (Paul, 2026-12-03)", () => {
+  it("names the waiting version for the page and installs it on the page's press", () => {
+    const { readyVersion, restart } = start();
+    expect(readyVersion()).toBeNull();
+    // Nothing is waiting yet: a press does nothing.
+    restart();
+    expect(updater.current!.quitAndInstall).not.toHaveBeenCalled();
+    updater.current!.emit("update-available", { version: "0.1.3120" });
+    expect(readyVersion()).toBeNull();
+    updater.current!.emit("update-downloaded", { version: "0.1.3120" });
+    expect(readyVersion()).toBe("0.1.3120");
+    restart();
+    expect(updater.current!.quitAndInstall).toHaveBeenCalledTimes(1);
+  });
+
+  it("offers nothing in a build that doesn't update itself", () => {
+    fs.rmSync(path.join(resources, "app-update.yml"));
+    expect(start().readyVersion()).toBeNull();
+  });
+});

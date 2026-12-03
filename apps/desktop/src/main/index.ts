@@ -141,6 +141,8 @@ if (!app.requestSingleInstanceLock()) {
       },
     });
     takeUpdateProblem = updater.takeProblem;
+    updateReady = updater.readyVersion;
+    restartToUpdate = updater.restart;
     const menus = {
       isPackaged: app.isPackaged,
       showWindow,
@@ -300,6 +302,12 @@ function installBridge(): void {
   });
   // A failed update, for the page to report (#6595). Handed over once.
   ipcMain.handle(IPC.takeUpdateProblem, (event) => (fromApp(event) ? takeUpdateProblem() : null));
+  // The page's Restart to update control: whether an update is waiting, and
+  // the press that installs it. Only the app's own page can ask.
+  ipcMain.handle(IPC.updateReady, (event) => (fromApp(event) ? updateReady() : null));
+  ipcMain.on(IPC.restartToUpdate, (event) => {
+    if (fromApp(event)) restartToUpdate();
+  });
   // Answers whether the browser was opened, so the page can say when it wasn't.
   ipcMain.handle(IPC.openExternal, async (event, value: unknown): Promise<boolean> => {
     const url = parseExternalUrl(value);
@@ -318,6 +326,8 @@ function installBridge(): void {
 
 /** Set once the updater starts; nothing failed before then. */
 let takeUpdateProblem: () => UpdateProblem | null = () => null;
+let updateReady: () => string | null = () => null;
+let restartToUpdate: () => void = () => {};
 
 /** The last marks sent, so a window made later (reopened from the tray) gets its mark. */
 let unreadBadge = 0;

@@ -1,4 +1,4 @@
-import { app, Notification, type MenuItemConstructorOptions } from "electron";
+import { app, type MenuItemConstructorOptions } from "electron";
 import { autoUpdater } from "electron-updater";
 import fs from "node:fs";
 import os from "node:os";
@@ -100,8 +100,11 @@ const hasUpdateConfig = (): boolean =>
  * in the background, and installs it the next time the app quits. Because the
  * app lives in the tray and may not quit for weeks, a downloaded update
  * installs by itself while the window is closed (`restartsQuietly`): the app
- * restarts and comes back hidden. With the window open it raises one
- * notification and puts "Restart to Update" in the menus instead.
+ * restarts and comes back hidden. With the window open it says so in the
+ * page instead (`readyVersion`, which the web app draws as one Restart to
+ * update control) and in the menus, and the update waits for the next
+ * restart or quit. No system notification: it is not news, and one per
+ * release read as nagging (Paul, 2026-12-03).
  *
  * `electron-updater` checks the download before installing it: on Windows
  * against the publisher name the installer was built with, on macOS through
@@ -114,7 +117,9 @@ const hasUpdateConfig = (): boolean =>
  * `takeProblem` hands it over once, and `null` where the build doesn't update
  * itself.
  *
- * Returns the menu rows, empty where the build doesn't update itself.
+ * Returns the menu rows, empty where the build doesn't update itself;
+ * `readyVersion`, the downloaded version waiting to install, or `null`; and
+ * `restart`, which installs it now (nothing while none is waiting).
  * `onChange` redraws the menus; `beforeRestart` lets the window really close,
  * since closing it normally only hides it. `windowHidden` says whether the
  * member has the window closed, and `quietFailedVersion` names a version
@@ -125,7 +130,12 @@ export function startUpdater(options: {
   beforeRestart: () => void;
   windowHidden: () => boolean;
   quietFailedVersion: string | null;
-}): { menuItems: () => MenuItemConstructorOptions[]; takeProblem: () => UpdateProblem | null } {
+}): {
+  menuItems: () => MenuItemConstructorOptions[];
+  takeProblem: () => UpdateProblem | null;
+  readyVersion: () => string | null;
+  restart: () => void;
+} {
   if (
     !updatesSupported({
       isPackaged: app.isPackaged,
@@ -134,7 +144,7 @@ export function startUpdater(options: {
       isAppImage: appImageRuntime(process.env) !== null,
     })
   ) {
-    return { menuItems: () => [], takeProblem: () => null };
+    return { menuItems: () => [], takeProblem: () => null, readyVersion: () => null, restart: () => {} };
   }
 
   const problems = createUpdateProblemQueue({
@@ -160,8 +170,6 @@ export function startUpdater(options: {
   let askedChannel = channel;
   // A version this install downloaded and then could not accept.
   let refusedVersion: string | null = null;
-  // Held here so the notification, and its click, outlive this function.
-  let notice: Notification | null = null;
 
   const setState = (next: UpdateState): void => {
     state = next;
@@ -262,14 +270,7 @@ export function startUpdater(options: {
       return;
     }
     setState({ kind: "ready", version: info.version });
-    if (restartQuietlyIfClosed()) return;
-    if (!Notification.isSupported()) return;
-    notice = new Notification({
-      title: `${app.getName()} ${info.version} is ready`,
-      body: `Restart ${app.getName()} to update.`,
-    });
-    notice.on("click", restart);
-    notice.show();
+    restartQuietlyIfClosed();
   });
 
   setTimeout(check, FIRST_UPDATE_CHECK_MS);
@@ -279,6 +280,8 @@ export function startUpdater(options: {
 
   return {
     takeProblem: () => problems.take(),
+    readyVersion: () => (state.kind === "ready" ? state.version : null),
+    restart,
     menuItems: () => {
       const row = updateMenuItem(state, app.getName());
       return [
