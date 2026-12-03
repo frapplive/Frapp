@@ -84,7 +84,7 @@ describe('buildMinutesDraftPrompt', () => {
   it('carries the notes whole, between markers, and reads them back', () => {
     const prompt = buildMinutesDraftPrompt(request());
     expect(notesInPrompt(prompt.messages[0].content)).toBe(NOTES);
-    expect(prompt.promptVersion).toBe('minutes-draft@v14');
+    expect(prompt.promptVersion).toBe('minutes-draft@v15');
   });
 
   it('says the day of the week, so "by Wednesday" resolves', () => {
@@ -529,6 +529,67 @@ describe('verifyMinutesDraft', () => {
         owner_user_id: 'u-priya',
         due_date: '2026-10-21',
       },
+    ]);
+  });
+
+  it('keeps the message of an item that only passes news on, for the member it names (2026-12-03)', () => {
+    const line = 'Marcus will tell Wes the retreat moved to saturday';
+    const { content } = verifyMinutesDraft(
+      output({
+        action_items: [
+          {
+            ...item(
+              'Tell Wes Tanaka the retreat moved to Saturday.',
+              'Marcus Bell',
+              line,
+              null,
+            ),
+            tell: {
+              to: 'Wes Tanaka',
+              message: 'The retreat moved to Saturday. Same cabin.',
+            },
+          },
+        ],
+      }),
+      request({ notes: `${NOTES}\n${line}` }),
+    );
+    expect(content.action_items?.[0]).toEqual(
+      expect.objectContaining({
+        tell: {
+          message: 'The retreat moved to Saturday. Same cabin.',
+          to_user_id: 'u-wes',
+          to_channel_id: null,
+        },
+      }),
+    );
+  });
+
+  it('reads a "Tell <member> <news>" item the model sent no message for, and leaves someone off the roster for the officer', () => {
+    const line =
+      'let the house corp know dues were paid. tell Wes the bus is booked';
+    const { content } = verifyMinutesDraft(
+      output({
+        action_items: [
+          item('Tell Wes Tanaka the bus is booked.', null, line, null),
+          item('Let Mark Holloway know dues were paid.', null, line, null),
+          item(
+            'Ask Wes Tanaka whether the bus has a cooler.',
+            null,
+            line,
+            null,
+          ),
+        ],
+      }),
+      request({ notes: `${NOTES}\n${line}` }),
+    );
+    expect(content.action_items?.map((a) => a.tell ?? null)).toEqual([
+      {
+        message: 'The bus is booked.',
+        to_user_id: 'u-wes',
+        to_channel_id: null,
+      },
+      { message: 'Dues were paid.', to_user_id: null, to_channel_id: null },
+      null,
     ]);
   });
 

@@ -5,6 +5,7 @@ import {
   MEETING_DATES_MAX_ITEMS,
   MEETING_DECISION_HEADLINE_MAX_LENGTH,
   MEETING_ACTION_ITEM_DETAILS_MAX_LENGTH,
+  MEETING_TELL_MESSAGE_MAX_LENGTH,
   MEETING_ITEM_TEXT_MAX_LENGTH,
   MEETING_LIST_MAX_ITEMS,
   MEETING_SECTIONS,
@@ -17,7 +18,9 @@ import {
   MEETING_DRAFT_CONFLICTS_MAX,
   MEETING_NOTES_COPY,
   meetingTypeLabel,
+  tellLineGuess,
   type MeetingActionItem,
+  type MeetingActionItemTell,
   type MeetingContent,
   type MeetingDateItem,
   type MeetingTabledItem,
@@ -312,6 +315,7 @@ const SYSTEM_RULES = [
   '- action_items: start each with a verb. Give an owner only when the notes name the person or office who does that item, written as the full name exactly as the roster has it; never someone the item is sent to, asked, told or about ("Send the items to Mark Holloway", "Ask Ryan Ellis whether\u2026" name no owner). When the name could be more than one member, when two people share the item, or when nobody is named, owner is null.',
   '- An action item becomes a task, read weeks later by someone who may not have been there. Its text is the task\u2019s title: short (about 12 words at most), and clear on its own. Name the things it is about ("Send Ben\u2019s two reimbursement items to Mark Holloway"), never "both items", "it", "that", "the form" or "the issue" without saying which.',
   '- details, on each action item: the context the person doing it needs from the discussion, in one or two short plain sentences: why it is needed, what exactly is involved, the amounts and dates said, and who else is involved. Name who someone is when they are not on the member list and the sources say it ("Mark Holloway, the house corporation treasurer"). Only what the sources say. An empty string when the text already says it all.',
+  '- tell, on each action item: when the item\u2019s whole job is passing news on to someone, so that one message would do it ("Tell Ryan Ellis the retreat moved to Saturday", "Let the house corporation know dues were paid"), write its text as "Tell <who> <the news>", and give to: that one member\u2019s full name exactly as the roster has it, or null for a group, an office or anyone not on the member list; and message: the news itself as the officer would text it to them, in one to three short plain sentences, never "Tell Ryan that\u2026" and never more than the sources say. Otherwise tell is null. An item that asks someone to do something ("Ask Ryan Ellis whether\u2026", "Tell Owen Price to book the bus") is never a tell.',
   '- Points are never an action item. Officers award points by hand.',
   '- due_date is YYYY-MM-DD, worked out from the meeting date when the notes say a weekday; null when the notes say no day.',
   '- quote, on every decision and action item: copy the words of its source where it was settled, character for character, typos and filler included: one line, or for a transcript one or two sentences of it. Never join two lines, never mix two sources, never stitch words from different places, and never quote the roster.',
@@ -517,6 +521,7 @@ export function verifyMinutesDraft(
     source?: string;
     owner: string | null;
     due_date: string | null;
+    tell?: { to: string | null; message: string } | null;
   }) => {
     const text = clamp(drafted.text, MEETING_ITEM_TEXT_MAX_LENGTH);
     if (!text) return 'empty' as const;
@@ -539,6 +544,7 @@ export function verifyMinutesDraft(
       quote: drafted.quote,
       source,
       owner,
+      tell: tellOf(drafted, text, request.roster),
       ownerCleared: !!drafted.owner?.trim() && !owner,
       due_date: NAMES_A_DAY.test(drafted.quote)
         ? realDate(drafted.due_date)
@@ -586,6 +592,7 @@ export function verifyMinutesDraft(
       details: kept.details,
       owner_user_id: kept.owner,
       due_date: kept.due_date,
+      ...(kept.tell ? { tell: kept.tell } : {}),
     });
     sourceNotes.push({
       kind: 'action_item',
@@ -855,6 +862,7 @@ function checkConflict(
     source?: string;
     owner: string | null;
     due_date: string | null;
+    tell?: { to: string | null; message: string } | null;
   }) =>
     | 'empty'
     | 'points'
@@ -865,6 +873,7 @@ function checkConflict(
         quote: string;
         source: MinutesSource;
         owner: string | null;
+        tell: MeetingActionItemTell | null;
         ownerCleared: boolean;
         due_date: string | null;
       },
@@ -1184,6 +1193,48 @@ interface Handle {
   text: string;
   /** Initials match only as written ("VP", never "vp" inside a word). */
   exactCase: boolean;
+}
+
+/**
+ * What an action item that only passes news on sends instead of becoming a
+ * task (2026-12-03): the drafted message, or for an item the model wrote as
+ * "Tell <who> <news>" without one, that line read as a message
+ * (`tellLineGuess`). It is for the one member the item names, when exactly
+ * one roster member has that full name and the item or its quote names
+ * them; otherwise for nobody yet, and the officer picks.
+ */
+function tellOf(
+  drafted: {
+    text: string;
+    quote: string;
+    tell?: { to: string | null; message: string } | null;
+  },
+  text: string,
+  roster: readonly MinutesRosterMember[],
+): MeetingActionItemTell | null {
+  const guess = tellLineGuess(text);
+  const message = clamp(
+    oneLine(drafted.tell?.message ?? '') || guess?.message || '',
+    MEETING_TELL_MESSAGE_MAX_LENGTH,
+  );
+  if (!message) return null;
+  const wanted = (drafted.tell?.to ?? guess?.to ?? '').trim().toLowerCase();
+  const matches = wanted
+    ? roster.filter((member) => member.name.trim().toLowerCase() === wanted)
+    : [];
+  const member = matches.length === 1 ? matches[0] : null;
+  const named =
+    !!member &&
+    handlesOf(member).some(
+      (handle) =>
+        mentionsMember(drafted.quote, handle, member) ||
+        mentionsMember(text, handle, member),
+    );
+  return {
+    message,
+    to_user_id: named ? member.userId : null,
+    to_channel_id: null,
+  };
 }
 
 function handlesOf(member: MinutesRosterMember): Handle[] {

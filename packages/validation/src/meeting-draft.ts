@@ -25,7 +25,7 @@ export const MEETING_NOTES_MAX_LENGTH = 160_000;
 export const MEETING_DRAFT_SOURCES_MAX_LENGTH = 200_000;
 
 /** The prompt this build ships, stamped on the usage ledger. */
-export const MEETING_DRAFT_PROMPT_VERSION = "minutes-draft@v14";
+export const MEETING_DRAFT_PROMPT_VERSION = "minutes-draft@v15";
 
 const DueDate = z
   .string()
@@ -79,6 +79,15 @@ export const MeetingDraftOutputSchema = z.object({
       details: z.string().optional(),
       /** The owner's full name as the roster writes it, or null. */
       owner: z.string().nullable(),
+      /**
+       * Set when the item only passes news to someone (2026-12-03): whom
+       * it is for, as the roster names one member (null for anyone else),
+       * and the message itself. Optional so a reply from before it fits.
+       */
+      tell: z
+        .object({ to: z.string().nullable(), message: z.string() })
+        .nullable()
+        .optional(),
       due_date: DueDate,
       quote: z.string(),
       source: z.string().optional(),

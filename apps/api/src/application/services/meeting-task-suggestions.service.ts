@@ -36,6 +36,7 @@ import {
   taskProposalsFromMinutes,
 } from '#domain/utils/minutes-task-proposals';
 import { AiConsentService } from './ai/ai-consent.service';
+import { MinutesMessagesService } from './minutes-messages.service';
 import {
   AiSuggestionService,
   type ReconcileAiSuggestionsResult,
@@ -149,6 +150,7 @@ export class MeetingTaskSuggestionsService implements OnModuleInit {
     @Inject(MEETING_ACTION_ITEM_TASK_REPOSITORY)
     private readonly itemTasks: IMeetingActionItemTaskRepository,
     private readonly rbac: RbacService,
+    private readonly messages: MinutesMessagesService,
   ) {}
 
   /**
@@ -475,11 +477,13 @@ export class MeetingTaskSuggestionsService implements OnModuleInit {
     meeting: Meeting,
     posterId: string,
     enabledModules: EnabledModules,
+    /** Items just sent as messages instead (`MinutesMessagesService`). */
+    sent: ReadonlySet<string> = new Set(),
   ): Promise<number> {
     if (meeting.status !== 'posted') return 0;
     const named = namedActionItems(
       readMeetingContent(meeting.content).action_items,
-    );
+    ).filter(({ key }) => !sent.has(key));
     if (named.length === 0) return 0;
     if (
       !isModuleEnabled(enabledModules, 'tasks') ||
@@ -686,12 +690,28 @@ export class MeetingTaskSuggestionsService implements OnModuleInit {
       // is not also suggested (`unmadeProposals`).
       // A failure there (the permission read, say) must not cost the minutes
       // their suggestions, which nothing runs again after a post.
+      // Messages first (Paul, 2026-12-03): an item sent as a message is
+      // not also made a task. A failure costs only the messages.
+      let sent = new Set<string>();
+      if (change.reason === 'posted' && change.messages) {
+        try {
+          sent = await this.messages.sendPosted(meeting, change.actorId);
+        } catch (error) {
+          reportCaughtFailure(this.logger, {
+            level: 'warning',
+            site: 'meeting-posted-message',
+            message: `sending messages of minutes ${meeting.id} as they posted failed`,
+            error,
+          });
+        }
+      }
       if (change.reason === 'posted' && change.tasks) {
         try {
           await this.makePostedTasks(
             meeting,
             change.actorId,
             change.tasks.enabledModules,
+            sent,
           );
         } catch (error) {
           reportCaughtFailure(this.logger, {
@@ -708,18 +728,20 @@ export class MeetingTaskSuggestionsService implements OnModuleInit {
 
   /**
    * The minutes' task proposals but the items an officer already made a
-   * task from the minutes (#6062), so none is suggested a second time.
+   * task from the minutes (#6062), or that were sent as messages when they
+   * posted, so none is suggested a second time.
    */
   private async unmadeProposals(
     meeting: Meeting,
   ): Promise<ReturnType<typeof taskProposalsFromMinutes>> {
     const proposals = taskProposalsFromMinutes(meeting.content);
     if (proposals.length === 0) return proposals;
-    const made = new Set(
-      (await this.itemTasks.listForMeeting(meeting.chapter_id, meeting.id)).map(
-        (row) => row.item_key,
-      ),
-    );
+    const [tasks, messages] = await Promise.all([
+      this.itemTasks.listForMeeting(meeting.chapter_id, meeting.id),
+      // An item sent as a message when the minutes posted is done.
+      this.messages.sentKeys(meeting.chapter_id, meeting.id),
+    ]);
+    const made = new Set([...tasks.map((row) => row.item_key), ...messages]);
     return proposals.filter((proposal) => !made.has(proposal.dedupeKey));
   }
 

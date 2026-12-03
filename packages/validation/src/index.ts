@@ -179,6 +179,7 @@ export * from "./meeting-recording";
 export * from "./meeting-start";
 // ── Meeting minutes (#4312) ──────────────────────────────────────────────────
 export * from "./meetings";
+export * from "./minutes-tell";
 // Copying a member's email or phone from their profile, web and phone.
 export * from "./member-contact-copy";
 // Both apps' Member fields rules: picker order, a new field's checks and body (#6029).

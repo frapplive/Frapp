@@ -159,6 +159,23 @@ export const MEETING_TEXT_MAX_LENGTH = 20_000;
 export const MEETING_ITEM_TEXT_MAX_LENGTH = 1_000;
 /** An action item's context, the description of the task it becomes. */
 export const MEETING_ACTION_ITEM_DETAILS_MAX_LENGTH = 500;
+/** The longest message an action item that only tells someone can send. */
+export const MEETING_TELL_MESSAGE_MAX_LENGTH = 1000;
+
+/**
+ * An action item whose whole job is telling someone something (Paul,
+ * 2026-12-03: "we should just tell people instead of assigning someone to do
+ * the job of sending a message"). The message is sent, from the officer who
+ * posts, when the minutes post, instead of the item becoming a task: a
+ * direct message to one member, or a post in one channel. With neither, the
+ * officer picks before posting; an item that still has neither then is
+ * suggested as a task like any other.
+ */
+export const MeetingActionItemTellSchema = z.object({
+  message: z.string().trim().min(1).max(MEETING_TELL_MESSAGE_MAX_LENGTH),
+  to_user_id: z.string().uuid().nullable(),
+  to_channel_id: z.string().uuid().nullable(),
+});
 export const MEETING_LIST_MAX_ITEMS = 100;
 /**
  * The most members one action item names one by one. Past this the line is
@@ -253,6 +270,11 @@ export const MeetingActionItemSchema = z.object({
     .optional(),
   /** For everyone the meeting invites (#6449), in place of named members. */
   audience: z.enum(MEETING_ACTION_ITEM_AUDIENCES).nullable().optional(),
+  /**
+   * Set when the item only tells someone something: the message sent in
+   * its place when the minutes post. Absent on every other item.
+   */
+  tell: MeetingActionItemTellSchema.nullable().optional(),
 });
 
 /** The most matters one meeting tables. */
@@ -305,6 +327,7 @@ export const MeetingContentSchema = z.object({
 export type MeetingVote = z.infer<typeof MeetingVoteSchema>;
 export type MeetingDecision = z.infer<typeof MeetingDecisionSchema>;
 export type MeetingActionItem = z.infer<typeof MeetingActionItemSchema>;
+export type MeetingActionItemTell = z.infer<typeof MeetingActionItemTellSchema>;
 export type MeetingTabledItem = z.infer<typeof MeetingTabledItemSchema>;
 export type MeetingDateItem = z.infer<typeof MeetingDateItemSchema>;
 export type MeetingContent = z.infer<typeof MeetingContentSchema>;

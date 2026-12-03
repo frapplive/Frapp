@@ -228,7 +228,7 @@ export class MeetingController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary:
-      'Post minutes to the members their event invites, who are each told once. With `create_tasks`, each action item that names someone becomes a task as they post, when the poster holds `tasks:manage` and Tasks is on (#6449); otherwise, and for an item nobody is named for, posting makes no task',
+      'Post minutes to the members their event invites, who are each told once. With `create_tasks`, each action item that names someone becomes a task as they post, when the poster holds `tasks:manage` and Tasks is on (#6449); otherwise, and for an item nobody is named for, posting makes no task. With `send_messages`, each action item with a `tell` is first sent as a message from the poster (a direct message or a channel post) instead of becoming a task',
   })
   @ApiOkResponse({ type: MeetingDto })
   @FeatureEvent(
@@ -247,13 +247,10 @@ export class MeetingController {
     @Body() dto: PostMeetingDto,
   ): Promise<MeetingDto> {
     return dtoOf(
-      await this.meetings.post(
-        chapterId,
-        id,
-        userId,
-        dto.expected_updated_at,
-        dto.create_tasks === true ? { tasks: { enabledModules } } : {},
-      ),
+      await this.meetings.post(chapterId, id, userId, dto.expected_updated_at, {
+        ...(dto.create_tasks === true ? { tasks: { enabledModules } } : {}),
+        ...(dto.send_messages === true ? { messages: true as const } : {}),
+      }),
     );
   }
 

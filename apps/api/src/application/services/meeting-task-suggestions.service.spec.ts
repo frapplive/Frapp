@@ -85,6 +85,10 @@ function build(switchOn = true) {
         }[],
     ),
   };
+  const messages = {
+    sendPosted: jest.fn(async () => new Set<string>()),
+    sentKeys: jest.fn(async () => new Set<string>()),
+  };
   const repo = {
     listKeyedForSource: jest.fn(
       async (_chapterId: string, _source: { id: string }) => [] as unknown[],
@@ -98,9 +102,11 @@ function build(switchOn = true) {
     repo as never,
     itemTasks as never,
     rbac as never,
+    messages as never,
   );
   return {
     service,
+    messages,
     meetings,
     suggestions,
     consent,
@@ -1286,6 +1292,45 @@ describe('makePostedTasks: named action items become tasks as minutes post (#644
           ],
         }),
       );
+    });
+
+    it('sends the messages first, and makes no task of an item sent and suggests none (2026-12-03)', async () => {
+      const sentKey = actionItemKey('Book the bus');
+      const { tasks, suggestions, messages } = await run(
+        {
+          reason: 'posted',
+          actorId: OFFICER,
+          tasks: { enabledModules: ALL_ON },
+          messages: true,
+        },
+        (built) => {
+          built.messages.sendPosted.mockResolvedValue(new Set([sentKey]));
+          built.messages.sentKeys.mockResolvedValue(new Set([sentKey]));
+        },
+      );
+      expect(messages.sendPosted).toHaveBeenCalledWith(
+        expect.anything(),
+        OFFICER,
+      );
+      expect(tasks.create).not.toHaveBeenCalled();
+      expect(suggestions.reconcileSource).toHaveBeenCalledWith(
+        expect.objectContaining({
+          proposals: [
+            expect.objectContaining({
+              dedupeKey: actionItemKey('Order shirts'),
+            }),
+          ],
+        }),
+      );
+    });
+
+    it('sends nothing on a post that did not ask to', async () => {
+      const { messages } = await run({
+        reason: 'posted',
+        actorId: OFFICER,
+        tasks: { enabledModules: ALL_ON },
+      });
+      expect(messages.sendPosted).not.toHaveBeenCalled();
     });
 
     it('makes no task on a post that did not ask for them, as every app before #6449 posts', async () => {

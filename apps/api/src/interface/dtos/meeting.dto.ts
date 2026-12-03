@@ -24,6 +24,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   MEETING_ACTION_ITEM_AUDIENCES,
   MEETING_ACTION_ITEM_DETAILS_MAX_LENGTH,
+  MEETING_TELL_MESSAGE_MAX_LENGTH,
   MEETING_ACTION_ITEM_PEOPLE_MAX,
   MEETING_DATES_MAX_ITEMS,
   MEETING_DECISION_HEADLINE_MAX_LENGTH,
@@ -122,6 +123,36 @@ export class MeetingDateItemDto {
   text: string;
 }
 
+/** What an action item that only tells someone sends instead (2026-12-03). */
+export class MeetingActionItemTellDto {
+  @ApiProperty({ maxLength: MEETING_TELL_MESSAGE_MAX_LENGTH })
+  @IsString()
+  @MinLength(1)
+  @MaxLength(MEETING_TELL_MESSAGE_MAX_LENGTH)
+  message: string;
+
+  @ApiProperty({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description: 'The member it is sent to as a direct message.',
+  })
+  @ValidateIf((_, value) => value !== null)
+  @IsUUID()
+  to_user_id: string | null;
+
+  @ApiProperty({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description:
+      'The channel it is posted in, in place of a member. With neither, the officer picks before posting.',
+  })
+  @ValidateIf((_, value) => value !== null)
+  @IsUUID()
+  to_channel_id: string | null;
+}
+
 export class MeetingActionItemDto {
   @ApiProperty({ maxLength: MEETING_ITEM_TEXT_MAX_LENGTH })
   @IsString()
@@ -185,6 +216,19 @@ export class MeetingActionItemDto {
   @IsOptional()
   @IsIn(MEETING_ACTION_ITEM_AUDIENCES)
   audience?: MeetingActionItemAudience | null;
+
+  @ApiPropertyOptional({
+    type: MeetingActionItemTellDto,
+    nullable: true,
+    description:
+      'Set when the item only tells someone something: sent as a message when the minutes post with `send_messages`, instead of becoming a task. A save that leaves it out keeps the stored item’s with the same words; null clears it.',
+  })
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null)
+  @IsObject()
+  @ValidateNested()
+  @Type(() => MeetingActionItemTellDto)
+  tell?: MeetingActionItemTellDto | null;
 }
 
 /** A matter the meeting tabled (#5522). */
@@ -496,6 +540,14 @@ export class PostMeetingDto {
   @IsOptional()
   @IsStrictBoolean()
   create_tasks?: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      "Send each action item with a `tell` as a message from the poster as the minutes post: a direct message to `tell.to_user_id`, or a post in `tell.to_channel_id` under the poster's own right to post there. An item sent is never made a task or suggested as one; one that can't be sent stays an ordinary item. Left out, posting sends nothing.",
+  })
+  @IsOptional()
+  @IsStrictBoolean()
+  send_messages?: boolean;
 }
 
 export class ListMeetingsQueryDto {
