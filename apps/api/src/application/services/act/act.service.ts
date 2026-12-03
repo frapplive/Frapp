@@ -238,7 +238,8 @@ export class ActService {
    * names the action and writes its details. No model call is made here.
    * Everything else is as on a typed request: `ai:act` and `members:view`,
    * the action one this member was offered, names looked up in this
-   * chapter's roster, and a proposal only the asker can open. Earlier cards
+   * chapter's roster, and a proposal only the asker can open. One thing is
+   * stricter: no model guesses who a name means (`lookupOnly`, #6625). Earlier cards
    * are left waiting, because a turn can come with several.
    */
   async proposePlanned(
@@ -255,7 +256,10 @@ export class ActService {
         available: offered.map((item) => item.name),
       };
     }
-    const draft = await tool.draft(plan, this.toolContext(member, held, now));
+    const draft = await tool.draft(plan, {
+      ...this.toolContext(member, held, now),
+      lookupOnly: true,
+    });
     return this.settle(tool, draft, member, true);
   }
 

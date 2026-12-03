@@ -334,7 +334,10 @@ export function proposalNote(outcome: ActOutcome): string {
         'A card is ready for the member to confirm. Nothing has changed yet. Do not describe the card or repeat what is on it.',
         ...(open > 0
           ? [
-              'A name on it could not be placed; the card asks the member to pick.',
+              // On a client that draws the card in place, its notes ask; under
+              // an answer the card shows the gap. Never retry with a member
+              // picked from a read: that is the guess #6625 removed.
+              'A name the member gave could not be placed, so the card leaves that person off for the member to add. Do not call again with a member you picked from a roster or find_member read.',
             ]
           : []),
       ].join(' ');

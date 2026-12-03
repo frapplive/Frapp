@@ -557,7 +557,12 @@ describe('ActService', () => {
       expect(generateObject).not.toHaveBeenCalled();
       expect(task.draft).toHaveBeenCalledWith(
         planned,
-        expect.objectContaining({ chapterId: CHAPTER, userId: OFFICER }),
+        // No model guesses who a name means on a tool-loop card (#6625).
+        expect.objectContaining({
+          chapterId: CHAPTER,
+          userId: OFFICER,
+          lookupOnly: true,
+        }),
       );
       expect(suggestions.withdrawSource).not.toHaveBeenCalled();
       expect(suggestions.proposeBatch).toHaveBeenCalledWith(

@@ -414,7 +414,9 @@ channel, event or task is read with a tool, as the asker.
 > 3. **The same card, built the same way.** A propose tool (`act-agent-tools.ts`) only reshapes the
 >    model's arguments into the plan a typed request is read into; the action's own `draft` looks
 >    names up in this chapter's roster, reads attendance only for a member who may, and applies
->    every limit. Arguments are names, days and numbers, never an id, a chapter or a user (C4).
+>    every limit. Arguments are names, days and numbers, never an id, a chapter or a user (C4). One
+   difference: no model call guesses which member a name means, since a card under an answer shows
+   no notes (`lookupOnly`, #6625; § C4 display names).
 > 4. **Bounded.** At most five cards a turn, one for a client that draws a card only in place of an
 >    answer, made one at a time; a propose call counts against the turn's ten tool calls.
 > 5. **The model is told the kind of outcome, never the card.** "A card is ready", or which detail
@@ -588,7 +590,9 @@ officer's typed request into a proposal they confirm
   the officer typed, once per name. The most a planted display name can do is move a typed name onto
   a different member of the same chapter, and the card flags every such match for the officer.
   An event card's invite never makes that call: a person it can't place by the lookup sends the card
-  back to ask (#6359).
+  back to ask (#6359). Nor does any card the tool loop proposes: a card under an answer shows no
+  notes, so a name its lookup can't place, or that could be two members, is left off the card for
+  the member to add, and the loop is told not to retry with a member it picked from a read (#6625).
 - **Nothing is changed by asking (C5).** No tool calls a method that writes to the chapter. (The
   tools do hold services that can: the events, attendance and member services they read through.
   That they call only reads is a convention a reviewer checks, backed by the tool specs, not
