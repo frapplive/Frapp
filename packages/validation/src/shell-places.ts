@@ -256,21 +256,15 @@ export const SHAPE_SWITCH_WORDS = {
   controls: "Buttons and fields",
   round: "Round ends",
   cornered: "Same corners as the set",
-  /** The phone builds its styles once, so it starts again to show a pick. */
-  restarts: "Frapp starts again to show a pick",
   /** The phone kept the pick but couldn't start itself again. */
   restartYourself: "Kept. Close Frapp and open it again to see it.",
   /** The phone couldn't keep the pick. */
   notKept: "That didn't save. Try again.",
 } as const;
 
-/** A set's line under its name: its corners and its margin, from the set. */
-export function shapeSetDetail(
-  pane: number,
-  control: number,
-  margin: number,
-): string {
-  return `Panes ${pane}, controls ${control}, margins ${margin}`;
+/** A set's line under its name: its corners, from the set. */
+export function shapeSetDetail(pane: number, control: number): string {
+  return `Panes ${pane}, controls ${control}`;
 }
 
 /**

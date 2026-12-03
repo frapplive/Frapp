@@ -193,7 +193,6 @@ export function AccountMenu({
                 detail: shapeSetDetail(
                   shapeSets[set].radius.pane,
                   shapeSets[set].radius.control,
-                  shapeSets[set].size.windowInset,
                 ),
                 icon: <SquareRoundCorner aria-hidden="true" />,
                 checked: shape.set === set,

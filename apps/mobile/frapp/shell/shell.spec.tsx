@@ -478,7 +478,7 @@ describe("the phone's shell", () => {
         "Gallery",
         "Glass test",
         // Preview only, until Paul picks a set (#6720).
-        "Corners and spacing. Frapp starts again to show a pick",
+        "Corners and spacing. Today",
         PREVIEW_WORDS.leave,
         "Sign out",
       ]);

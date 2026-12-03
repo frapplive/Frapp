@@ -28,6 +28,12 @@ export function readShapeChoice(): ShapeChoice {
 }
 
 /**
+ * The pick every style in this run was built with: read once, as this
+ * module loads, which is before `../theme` and so before any component.
+ */
+export const SHAPE_IN_FORCE: ShapeChoice = readShapeChoice();
+
+/**
  * Keeps a new pick and starts the app again so every style is built with
  * it. `kept` when it was kept but the app couldn't start itself again, and
  * `notKept` when it couldn't be kept: the caller says which.

@@ -443,7 +443,11 @@ export const radius = {
    * trying them with the corners of the rest instead.
    */
   button: 9999,
-  /** A text field, a search field and the composer. Round ends today (#6720). */
+  /**
+   * A search field, the composer, and a door drawn as one (the phone's ask
+   * line). Round ends today (#6720). A text field in a form is not one: it
+   * takes `control`.
+   */
   field: 9999,
   full: 9999,
 } as const;

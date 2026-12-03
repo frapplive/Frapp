@@ -14,7 +14,7 @@ import {
   type ShadowToken,
   type TypeRoleName,
 } from "@repo/theme/tokens";
-import { readShapeChoice } from "./shape-preview";
+import { SHAPE_IN_FORCE } from "./shape-preview";
 
 /**
  * The new Frapp's tokens on the phone (UI cutover, #6440; `spec/ui/cutover.md`).
@@ -50,7 +50,7 @@ export {
  * picked for good, his set is the tokens and these go back to being plain
  * re-exports.
  */
-const shape = shapeOverrides(readShapeChoice());
+const shape = shapeOverrides(SHAPE_IN_FORCE);
 
 export const radius: { readonly [K in keyof typeof tokenRadius]: number } = {
   ...tokenRadius,

@@ -280,7 +280,7 @@ const styles = StyleSheet.create({
   clear: {
     width: space[7],
     height: space[7],
-    borderRadius: radius.full,
+    borderRadius: radius.button,
     alignItems: "center",
     justifyContent: "center",
   },

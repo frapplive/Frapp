@@ -250,7 +250,7 @@ export function SearchField({
           aria-label={CONTROL_WORDS.clearSearch}
           onClick={clear}
           className={cn(
-            "fr:grid fr:shrink-0 fr:cursor-pointer fr:place-items-center fr:rounded-full fr:border-0 fr:bg-transparent fr:p-0 fr:text-text-muted fr:transition-colors fr:hover:bg-fill-hover fr:hover:text-text fr:active:bg-fill-active",
+            "fr:grid fr:shrink-0 fr:cursor-pointer fr:place-items-center fr:rounded-button fr:border-0 fr:bg-transparent fr:p-0 fr:text-text-muted fr:transition-colors fr:hover:bg-fill-hover fr:hover:text-text fr:active:bg-fill-active",
             size === "small" ? "fr:size-7" : "fr:size-control-small",
             FOCUS_CLASS,
           )}

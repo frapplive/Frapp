@@ -5,14 +5,16 @@ import {
   type ShapeChoice,
 } from "@repo/theme/tokens";
 import { SHAPE_SWITCH_WORDS, shapeSetDetail } from "@repo/validation";
-import { chooseShape, readShapeChoice } from "../shape-preview";
+import { chooseShape, readShapeChoice, SHAPE_IN_FORCE } from "../shape-preview";
 import type { MenuEntry } from "../ui/menu";
 import { PickerList } from "../ui/picker";
-import { SectionHeader } from "../ui/section-header";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
 
 type Controls = "round" | "cornered";
+
+const same = (a: ShapeChoice, b: ShapeChoice) =>
+  a.set === b.set && a.roundControls === b.roundControls;
 
 /**
  * The preview's corners-and-spacing switch on the phone (#6720): the row in
@@ -23,23 +25,30 @@ type Controls = "round" | "cornered";
  */
 export function useShapeSwitch(): { entry: MenuEntry; sheet: ReactElement } {
   const [open, setOpen] = useState(false);
-  // The pick in force: the app started again after the last one.
-  const [shown] = useState(readShapeChoice);
+  // The pick as kept. It is the pick in force, unless the app couldn't
+  // start itself again after the last one.
+  const [kept, setKept] = useState(readShapeChoice);
 
   const choose = (next: ShapeChoice) => {
     setOpen(false);
+    // Nothing to do only when it is both kept and drawn; a kept pick the
+    // app never restarted for is tried again.
+    if (same(next, kept) && same(next, SHAPE_IN_FORCE)) return;
     void chooseShape(next).then((outcome) => {
+      if (outcome === "notKept") {
+        toast({ line: SHAPE_SWITCH_WORDS.notKept });
+        return;
+      }
+      setKept(next);
       if (outcome === "kept") {
         toast({ line: SHAPE_SWITCH_WORDS.restartYourself });
-      } else if (outcome === "notKept") {
-        toast({ line: SHAPE_SWITCH_WORDS.notKept });
       }
     });
   };
 
   const entry: MenuEntry = {
     label: SHAPE_SWITCH_WORDS.title,
-    detail: SHAPE_SWITCH_WORDS.restarts,
+    detail: SHAPE_SWITCH_WORDS.sets[kept.set],
     icon: "edit",
     onSelect: () => setOpen(true),
   };
@@ -51,33 +60,34 @@ export function useShapeSwitch(): { entry: MenuEntry; sheet: ReactElement } {
       title={SHAPE_SWITCH_WORDS.title}
     >
       <PickerList
-        value={shown.set}
+        value={kept.set}
         options={SHAPE_SET_ORDER.map((set) => ({
           value: set,
           label: SHAPE_SWITCH_WORDS.sets[set],
           detail: shapeSetDetail(
             shapeSets[set].radius.pane,
             shapeSets[set].radius.control,
-            shapeSets[set].size.screenInset,
           ),
         }))}
-        onPick={(set) => {
-          if (set === shown.set) setOpen(false);
-          else choose({ ...shown, set });
-        }}
+        onPick={(set) => choose({ ...kept, set })}
       />
-      <SectionHeader title={SHAPE_SWITCH_WORDS.controls} />
       <PickerList<Controls>
-        value={shown.roundControls ? "round" : "cornered"}
+        value={kept.roundControls ? "round" : "cornered"}
         options={[
-          { value: "round", label: SHAPE_SWITCH_WORDS.round },
-          { value: "cornered", label: SHAPE_SWITCH_WORDS.cornered },
+          {
+            value: "round",
+            label: SHAPE_SWITCH_WORDS.round,
+            detail: SHAPE_SWITCH_WORDS.controls,
+          },
+          {
+            value: "cornered",
+            label: SHAPE_SWITCH_WORDS.cornered,
+            detail: SHAPE_SWITCH_WORDS.controls,
+          },
         ]}
-        onPick={(value) => {
-          const roundControls = value === "round";
-          if (roundControls === shown.roundControls) setOpen(false);
-          else choose({ ...shown, roundControls });
-        }}
+        onPick={(value) =>
+          choose({ ...kept, roundControls: value === "round" })
+        }
       />
     </Sheet>
   );
