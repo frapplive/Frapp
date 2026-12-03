@@ -140,6 +140,20 @@ describe("useDesktopRuntime", () => {
     expect(bridge.setUnreadMessages).toHaveBeenLastCalledWith(false);
   });
 
+  // #6471: the rows' rule. With no levels ever known, plain unread lights
+  // nothing, and a mention still does.
+  it("stays quiet for plain unread while the levels have never loaded", () => {
+    state.channels = [{ id: "c-1", type: "PUBLIC" }];
+    state.prefs = undefined as never;
+    state.unread = [{ channel_id: "c-1", unread_count: 2, mention_count: 0 }];
+    const { rerender } = renderHook(() => useDesktopRuntime());
+    expect(bridge.setUnreadMessages).toHaveBeenLastCalledWith(false);
+
+    state.prefs = [];
+    rerender();
+    expect(bridge.setUnreadMessages).toHaveBeenLastCalledWith(true);
+  });
+
   it("raises nothing for what was already waiting when the app opened", () => {
     state.notifications = [chatRow("n-1")];
     renderHook(() => useDesktopRuntime());

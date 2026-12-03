@@ -17,6 +17,8 @@ const state = vi.hoisted(() => ({
     unread_count: number;
     mention_count: number;
   }[],
+  levels: [] as { channel_id: string; level: string }[] | undefined,
+  levelsFailed: false,
   collapsed: [] as string[],
   setCollapsed: vi.fn(),
 }));
@@ -35,7 +37,10 @@ vi.mock("@repo/hooks", async () => {
     }),
     useCategories: () => ({ data: state.categories }),
     useChannelUnreadCounts: () => ({ data: state.unread, isError: false }),
-    useChannelNotificationPreferences: () => ({ data: [], isError: false }),
+    useChannelNotificationPreferences: () => ({
+      data: state.levels,
+      isError: state.levelsFailed,
+    }),
     useSidebarPreferences: () => ({
       pinnedIds: new Set<string>(),
       collapsed: new Set(state.collapsed),
@@ -66,6 +71,8 @@ describe("the channel list", () => {
     state.channelsFailed = false;
     state.categories = [];
     state.unread = [];
+    state.levels = [];
+    state.levelsFailed = false;
     state.collapsed = [];
     state.setCollapsed.mockReset();
   });
@@ -120,6 +127,35 @@ describe("the channel list", () => {
       "data-unread",
       "true",
     );
+  });
+
+  // #6471: one rule with the phone. A muted channel's plain unread stays
+  // quiet through a failed refetch of the levels, and every channel's does
+  // while they have never loaded; a mention lights either way.
+  it("keeps plain unread quiet while the levels are unknown or a refetch failed", () => {
+    state.channels = [channel("a", "announcements"), channel("b", "everyone")];
+    state.unread = [
+      { channel_id: "a", unread_count: 4, mention_count: 2 },
+      { channel_id: "b", unread_count: 1, mention_count: 0 },
+    ];
+    state.levels = undefined;
+    const { unmount } = render(
+      <ChannelList openChannelId={null} onOpen={vi.fn()} />,
+    );
+    expect(
+      screen.getByRole("button", { name: /announcements/ }),
+    ).toHaveAttribute("data-unread", "true");
+    expect(
+      screen.getByRole("button", { name: /everyone/ }),
+    ).not.toHaveAttribute("data-unread");
+    unmount();
+
+    state.levels = [{ channel_id: "b", level: "off" }];
+    state.levelsFailed = true;
+    render(<ChannelList openChannelId={null} onOpen={vi.fn()} />);
+    expect(
+      screen.getByRole("button", { name: /everyone/ }),
+    ).not.toHaveAttribute("data-unread");
   });
 
   it("folds a category to its heading, saved to the account", async () => {

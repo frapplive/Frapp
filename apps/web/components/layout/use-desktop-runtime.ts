@@ -8,8 +8,9 @@ import {
   addressedUnreadTotal,
   CHANNEL_UNREAD_COUNTS_KEY,
   countsLookUnread,
+  quietsPlainUnread,
   invalidateNotificationLists,
-  sidebarMutedChannelIds,
+  unreadStylingMutedIds,
   sidebarUnreadCounts,
   useActiveChapterId,
   useChannelNotificationPreferences,
@@ -140,28 +141,21 @@ export function useDesktopRuntime(): void {
       data: unread.data,
       isError: unread.isError,
     });
-    const muted = sidebarMutedChannelIds({
-      data: notificationPrefs.data,
-      isError: notificationPrefs.isError,
-    });
+    // The rows' styling set (#6471): the last good levels, and while none
+    // were ever known no channel's plain unread lights the dot.
+    const muted = unreadStylingMutedIds(notificationPrefs.data);
     const anyUnread = asArray<{ id: string; type: string }>(channels.data).some(
       (channel) => {
         if (isDirectChannel(channel)) return false;
         const row = counts?.get(channel.id);
         return (
           row !== undefined &&
-          countsLookUnread(false, row, muted?.has(channel.id) ?? false)
+          countsLookUnread(false, row, quietsPlainUnread(muted, channel.id))
         );
       },
     );
     bridge.setUnreadMessages(anyUnread);
-  }, [
-    unread.data,
-    unread.isError,
-    channels.data,
-    notificationPrefs.data,
-    notificationPrefs.isError,
-  ]);
+  }, [unread.data, unread.isError, channels.data, notificationPrefs.data]);
 
   // Tell the account this member uses the desktop app on this kind of
   // computer (#6491), once: a browser can't tell an app is installed, so the
@@ -191,7 +185,8 @@ export function useDesktopRuntime(): void {
     const version = desktopBridge()?.version;
     // A shell from before #6413 names no platform; its browser engine does.
     const platform = desktopPlatform(navigator.userAgent, 0);
-    if (!version || !/^\d+\.\d+\.\d+$/.test(version) || platform === null) return;
+    if (!version || !/^\d+\.\d+\.\d+$/.test(version) || platform === null)
+      return;
     reported.current = true;
     updateSettings({
       desktop_app_version: version,

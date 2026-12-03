@@ -14,7 +14,7 @@ const state = vi.hoisted(() => ({
   unread: [] as
     | { channel_id: string; unread_count: number; mention_count: number }[]
     | undefined,
-  prefs: [] as { channel_id: string; level: string }[],
+  prefs: [] as { channel_id: string; level: string }[] | undefined,
   threads: new Map<string, { unread_count: number }[]>(),
 }));
 
@@ -26,9 +26,21 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     isError: false,
   }),
 }));
-vi.mock("@/lib/chat/unread-first-paint", () => ({
-  useShownUnreadCounts: () => ({ data: state.unread, isError: false }),
-}));
+vi.mock("@/lib/chat/unread-first-paint", async () => {
+  const hooks =
+    await vi.importActual<typeof import("@repo/hooks")>("@repo/hooks");
+  return {
+    useShownUnreadCounts: () => ({ data: state.unread, isError: false }),
+    // The levels as the overlay gives them: `undefined` while none are known.
+    useShownMuteLevels: () => {
+      const mutedIds = hooks.unreadStylingMutedIds(state.prefs);
+      return {
+        mutedIds,
+        quiets: (id: string) => hooks.quietsPlainUnread(mutedIds, id),
+      };
+    },
+  };
+});
 vi.mock("@/components/chat/channel-thread-rows", () => ({
   useChannelThreads: () => ({ byChannel: state.threads }),
 }));
@@ -133,6 +145,15 @@ describe("useTabUnread: Chat", () => {
     state.unread = [row(general.id, 5, 2), row(social.id, 1, 1)];
     state.prefs = [muted(social.id)];
     expect(marks().channels).toEqual({ kind: "mentions", count: 3 });
+  });
+
+  // #6471: a cold start paints the saved counts before the levels answer.
+  it("is quiet for plain unread while no levels are known, but counts mentions", () => {
+    state.prefs = undefined;
+    state.unread = [row(general.id, 3)];
+    expect(marks().channels).toBeNull();
+    state.unread = [row(general.id, 3), row(social.id, 2, 1)];
+    expect(marks().channels).toEqual({ kind: "mentions", count: 1 });
   });
 
   // #5277: thread replies never count toward the channel's own unread, and a
