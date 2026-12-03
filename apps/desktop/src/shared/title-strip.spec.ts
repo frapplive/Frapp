@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { WINDOW_BACKGROUND } from "./offline-page";
 import {
   appViewBounds,
+  arrowsInset,
   TITLE_STRIP_HEIGHT,
   titleStripHtml,
   titleStripWindowOptions,
@@ -42,13 +43,26 @@ describe("the window's title strip", () => {
     expect(options.trafficLightPosition).toEqual({ x: 10, y: 9 });
   });
 
-  it("is a page that only drags: no icon, no title drawn, no script", () => {
-    const html = titleStripHtml("Frapp Staging");
+  it("is a page that drags, with no icon, no title drawn and no script of its own", () => {
+    const html = titleStripHtml("Frapp Staging", "win32");
     expect(html).toContain("<title>Frapp Staging</title>");
     expect(html).toContain("-webkit-app-region: drag");
     expect(html).toContain("default-src 'none'");
     expect(html).not.toContain("<script");
     expect(html).not.toContain("<img");
-    expect(titleStripHtml("<b>x")).not.toContain("<b>x");
+    expect(titleStripHtml("<b>x", "win32")).not.toContain("<b>x");
+  });
+
+  it("draws back and forward arrows that start greyed and don't drag the window", () => {
+    const html = titleStripHtml("Frapp", "win32");
+    expect(html).toMatch(/<button id="back" type="button" disabled aria-label="Back" title="Back \(Alt\+Left\)">/);
+    expect(html).toMatch(/<button id="forward" type="button" disabled aria-label="Forward" title="Forward \(Alt\+Right\)">/);
+    expect(html).toContain("-webkit-app-region: no-drag");
+    expect(titleStripHtml("Frapp", "darwin")).toContain('title="Back (\u2318[)"');
+  });
+
+  it("starts the arrows past the traffic lights on a Mac", () => {
+    expect(arrowsInset("darwin")).toBeGreaterThan(10 + 52);
+    expect(arrowsInset("win32")).toBeLessThan(arrowsInset("darwin"));
   });
 });
