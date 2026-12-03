@@ -595,6 +595,12 @@ export function createTermWorld(
       eventOf(eventId, inChapter);
       return quietly(attendanceRows.filter((row) => row.event_id === eventId));
     },
+    // The term's rows carry no excuse reasons and every event invites
+    // everyone, so the view-only read (#6068) is the officer's read here.
+    getAttendanceFor: (eventId: string, inChapter: string) => {
+      eventOf(eventId, inChapter);
+      return quietly(attendanceRows.filter((row) => row.event_id === eventId));
+    },
     getMyAttendance: (eventId: string, asker: string, inChapter: string) => {
       eventOf(eventId, inChapter);
       return quietly(
@@ -1396,6 +1402,7 @@ export function createTermWorld(
         calls.push({
           toolName: made.name,
           requiredPermission: made.permission,
+          alsoPermittedBy: made.alsoPermittedBy,
           targetChapterId:
             context.chapterId === chapterId
               ? chapter.chapterId

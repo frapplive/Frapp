@@ -80,6 +80,7 @@ import { cn } from "@/lib/utils";
 import { FOCUS_RING_OFFSET } from "@/components/ui/focus";
 import { useConfirmDialog } from "@/components/shared/confirm-dialog";
 import { editTargetOf } from "@/components/events/edit-target";
+import { ATTENDANCE_READ_PERMISSIONS } from "@repo/validation";
 import {
   EventMinutes,
   useMeetingsModuleOn,
@@ -804,11 +805,13 @@ export function EventDetailSheet({
                 The side list. The excuses waiting on a decision come first,
                 for the event's creator or anyone who takes attendance. Then
                 who's coming, as people, until check-in opens; from then on,
-                for whoever takes attendance, the roster. The roster is
-                `events:update` on the server, so it mounts only for a viewer
-                who holds it: mounted for a member, its read 403'd and the
-                sheet said "Your role can't do this" (#3855). `<Can>` holds it
-                back while permissions load, so it never fires that read first.
+                for whoever takes attendance, the roster, and for an officer or
+                chair who may see who came (`events:view_attendance`, #6068)
+                the same roster read only. Its read is one of those two on the
+                server, so it mounts only for a viewer who holds one: mounted
+                for a member, its read 403'd and the sheet said "Your role
+                can't do this" (#3855). `<Can>` holds it back while permissions
+                load, so it never fires that read first.
               */}
               {showPeople ? (
                 <aside
@@ -833,7 +836,7 @@ export function EventDetailSheet({
                   */}
                   {showRoster ? (
                     <Can
-                      permission="events:update"
+                      anyOf={ATTENDANCE_READ_PERMISSIONS}
                       fallback={<EventPeople audience={audience} />}
                       deniedFallback={<EventPeople audience={audience} />}
                       offlineFallback={(retry) => (

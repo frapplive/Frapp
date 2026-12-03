@@ -44,7 +44,9 @@ import { avatarRadius, typeRole, useFrappTheme } from "@/lib/theme";
  *
  * - **Who's coming**, the people the event invites, for everyone before
  *   check-in opens and for anyone who doesn't take attendance after.
- * - **Attendance**, from when check-in opens, for an `events:update` holder:
+ * - **Attendance**, from when check-in opens, for an `events:update` holder
+ *   (and read only, with no tick, menu or bulk action, for an officer or chair
+ *   holding `events:view_attendance` alone, #6068):
  *   "9 of 15 checked in", the tally, and one row a person whose status opens
  *   the glass menu with the four answers. The phone had no roster until
  *   this; an exec at the door could not fix a missed check-in.
@@ -57,6 +59,7 @@ export function EventPeopleSection({
   audience,
   phase,
   canTakeAttendance,
+  canSeeAttendance = false,
   viewerId = null,
   rollCallOpened = 0,
   onRosterLayout,
@@ -65,6 +68,8 @@ export function EventPeopleSection({
   audience: EventAttendanceFields;
   phase: EventPagePhase;
   canTakeAttendance: boolean;
+  /** Reads who came without marking it: `events:view_attendance` (#6068). */
+  canSeeAttendance?: boolean;
   /** The signed-in member, whose own row has no tick. */
   viewerId?: string | null;
   /** Counts each Take roll call, which shows the whole roster. */
@@ -72,9 +77,10 @@ export function EventPeopleSection({
   /** Where the section sits in the screen's scroll. */
   onRosterLayout?: (y: number) => void;
 }) {
-  if (canTakeAttendance && phase !== "upcoming") {
+  if ((canTakeAttendance || canSeeAttendance) && phase !== "upcoming") {
     return (
       <EventRoster
+        readOnly={!canTakeAttendance}
         eventId={eventId}
         audience={audience}
         phase={phase}
@@ -134,6 +140,7 @@ function EventPeople({ audience }: { audience: EventAttendanceFields }) {
 }
 
 function EventRoster({
+  readOnly,
   eventId,
   audience,
   phase,
@@ -141,6 +148,8 @@ function EventRoster({
   rollCallOpened,
   onRosterLayout,
 }: {
+  /** Who came, with no tick, menu or bulk action (#6068). */
+  readOnly: boolean;
   eventId: string;
   audience: EventAttendanceFields;
   phase: Exclude<EventPagePhase, "upcoming">;
@@ -271,6 +280,48 @@ function EventRoster({
                 ? row.excuseReason
                 : null;
           const rollCall = eventRosterTick(row, phase, viewerId);
+          const chip = rosterStatusHue(row.status, tokens) ? (
+            <StatusChip
+              label={text}
+              hue={rosterStatusHue(row.status, tokens) as string}
+            />
+          ) : (
+            <HairlineChip label={text} />
+          );
+          const person = (
+            <>
+              <MemberAvatar
+                uri={row.avatarUrl}
+                initials={initialsFor(row.displayName)}
+                size={tokens.spacing.xl}
+                style={styles.avatar}
+                textStyle={styles.avatarText}
+              />
+              <View style={styles.grow}>
+                <Text style={styles.name} numberOfLines={1}>
+                  {row.displayName}
+                </Text>
+                {detail ? (
+                  <Text style={styles.detail} numberOfLines={1}>
+                    {detail}
+                  </Text>
+                ) : null}
+              </View>
+              {chip}
+            </>
+          );
+          if (readOnly) {
+            return (
+              <View
+                key={row.userId}
+                accessible
+                accessibilityLabel={`${row.displayName}, ${text}`}
+                style={[styles.row, index > 0 ? styles.divider : null]}
+              >
+                {person}
+              </View>
+            );
+          }
           return (
             <PressableRow
               key={row.userId}
@@ -317,31 +368,7 @@ function EventRoster({
                   disabled={!rollCall.enabled}
                 />
               </Pressable>
-              <MemberAvatar
-                uri={row.avatarUrl}
-                initials={initialsFor(row.displayName)}
-                size={tokens.spacing.xl}
-                style={styles.avatar}
-                textStyle={styles.avatarText}
-              />
-              <View style={styles.grow}>
-                <Text style={styles.name} numberOfLines={1}>
-                  {row.displayName}
-                </Text>
-                {detail ? (
-                  <Text style={styles.detail} numberOfLines={1}>
-                    {detail}
-                  </Text>
-                ) : null}
-              </View>
-              {rosterStatusHue(row.status, tokens) ? (
-                <StatusChip
-                  label={text}
-                  hue={rosterStatusHue(row.status, tokens) as string}
-                />
-              ) : (
-                <HairlineChip label={text} />
-              )}
+              {person}
             </PressableRow>
           );
         })}
@@ -352,7 +379,7 @@ function EventRoster({
           styles={styles}
         />
       </ListPanel>
-      {phase === "past" ? (
+      {phase === "past" && !readOnly ? (
         <TextAction
           label="Mark no-shows absent"
           hint="Marks members this event requires who didn't check in and aren't excused."
