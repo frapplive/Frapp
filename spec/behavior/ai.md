@@ -918,6 +918,7 @@ Built 2026-11-12 on web (#718) and on the phone (#718, the mobile half, 2026-11-
   A role's name finds everyone who holds it, and the card says how many.
   Two members with the same name are never guessed between: the card says so and the officer adds the one they meant.
   A name the lookup cannot place ("Jake" for Jacob) goes to a second small model call that sees the roster's names and may only answer with one of its lines; the card says which member it was read as, so the officer checks it.
+  A card the tool loop proposes never makes that call, since a card under an answer shows none of these notes: a name the lookup can't place, or that could be two members, is left off the card for the officer to add, and the loop never retries with a member it picked from the roster itself (#6625).
 - **"Everyone who came" means marked present or late** at the event, read only for an officer who could open that event's attendance (`events:update`).
   When the request names the event, or names only a day that had one event, that event is used, and the card names it and its day.
   An event the officer named is never swapped for another on the same day.

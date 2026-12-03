@@ -313,6 +313,7 @@ const FRONTS: Readonly<Record<string, Front<unknown>>> = {
 const MISSING: Readonly<Record<string, string>> = {
   amount: 'the number of points',
   reason: 'what the points are for',
+  people: 'who it is for',
   title: 'a name for it',
   date: 'the day',
   time: 'the start time',
@@ -324,10 +325,23 @@ const MISSING: Readonly<Record<string, string>> = {
  */
 export function proposalNote(outcome: ActOutcome): string {
   switch (outcome.status) {
-    case 'proposed':
-      // A tool-loop card never carries an unplaced name: one sends the card
-      // back as `unclear` instead (`lookupOnly`, #6625).
-      return 'A card is ready for the member to confirm. Nothing has changed yet. Do not describe the card or repeat what is on it.';
+    case 'proposed': {
+      const open = outcome.notes.filter(
+        (note) =>
+          note.type === 'unmatched_name' || note.type === 'ambiguous_name',
+      ).length;
+      return [
+        'A card is ready for the member to confirm. Nothing has changed yet. Do not describe the card or repeat what is on it.',
+        ...(open > 0
+          ? [
+              // On a client that draws the card in place, its notes ask; under
+              // an answer the card shows the gap. Never retry with a member
+              // picked from a read: that is the guess #6625 removed.
+              'A name the member gave could not be placed, so the card leaves that person off for the member to add. Do not call again with a member you picked from a roster or find_member read.',
+            ]
+          : []),
+      ].join(' ');
+    }
     case 'needs_event':
       return 'No card was made: it is not clear which event is meant. If the member or a source names the event and its day, call again with them. Otherwise tell the member in one sentence that you need to know which event.';
     case 'unclear': {
@@ -342,9 +356,6 @@ export function proposalNote(outcome: ActOutcome): string {
       }
       if (outcome.missing === 'invitees') {
         return "No card was made: a name in invite's role lists is not one of the chapter's roles or tiers, or could be two of them; or a name in its people lists did not find exactly one member by that name; or the list invites nobody (a tier with no roles counts as nobody). For a role or tier, call chapter_roles with for_card event and use its names exactly. For a person, use the full name the member or a source gives, or ask the member in one sentence who they meant.";
-      }
-      if (outcome.missing === 'people') {
-        return 'No card was made: it does not say who it is for, or a name in people did not find exactly one member by that name. Use the full name the member or a source gives, or ask the member in one sentence who they meant.';
       }
       if (outcome.missing === 'audience') {
         return "No card was made: for_set is not one of the chapter's roles, tiers or groups, or could be two of them. Call chapter_roles with for_card task and use its names exactly, or name the members in people instead.";

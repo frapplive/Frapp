@@ -315,7 +315,6 @@ describe('the cards the tool loop may propose', () => {
         events: [{ id: 'e', name: secret, start_time: 'x' }],
       },
       { status: 'unclear', action: 'create_task', missing: 'title' },
-      { status: 'unclear', action: 'give_points', missing: 'people' },
       {
         status: 'unclear',
         action: 'give_points',
@@ -334,9 +333,9 @@ describe('the cards the tool loop may propose', () => {
       expect(note).not.toContain('Jordan');
       expect(note).not.toContain('dues');
     }
-    expect(proposalNote(outcomes[0])).toContain('A card is ready');
+    expect(proposalNote(outcomes[0])).toContain('could not be placed');
+    // The loop is told never to retry with a member it picked itself (#6625).
+    expect(proposalNote(outcomes[0])).toContain('Do not call again');
     expect(proposalNote(outcomes[2])).toContain('a name for it is missing');
-    // An unplaced name sends the loop back to ask the member (#6625).
-    expect(proposalNote(outcomes[3])).toContain('who they meant');
   });
 });

@@ -176,7 +176,7 @@ describe('GivePointsActTool', () => {
   });
 
   describe('on a tool-loop card (lookupOnly, #6625)', () => {
-    it('places names by the lookup alone and gives points to whom it found', async () => {
+    it('places names by the lookup alone, never by the model match', async () => {
       const { tool, people } = buildPoints();
       people.resolve.mockResolvedValue({ userIds: [JORDAN], notes: [] });
       const draft = await tool.draft(
@@ -194,18 +194,21 @@ describe('GivePointsActTool', () => {
       });
     });
 
-    it.each([
-      [{ type: 'unmatched_name', name: 'Jake' }],
-      [{ type: 'ambiguous_name', name: 'Jo', user_ids: [JORDAN, JACOB] }],
-    ])('sends the card back when a name is not placed: %o', async (note) => {
+    it('leaves a name the lookup cannot place off the card, with its note', async () => {
       const { tool, people } = buildPoints();
-      people.resolve.mockResolvedValue({ userIds: [JORDAN], notes: [note] });
-      expect(
-        await tool.draft(
-          plan({ amount: 5, title: 'Cleanup', people: ['Jordan', 'Jake'] }),
-          toolContext(OFFICER_HOLDS, { lookupOnly: true }),
-        ),
-      ).toEqual({ status: 'unclear', missing: 'people' });
+      people.resolve.mockResolvedValue({
+        userIds: [JORDAN],
+        notes: [{ type: 'unmatched_name', name: 'Jake' }],
+      });
+      const draft = await tool.draft(
+        plan({ amount: 5, title: 'Cleanup', people: ['Jordan', 'Jake'] }),
+        toolContext(OFFICER_HOLDS, { lookupOnly: true }),
+      );
+      expect(draft).toMatchObject({
+        status: 'draft',
+        payload: { target_user_ids: [JORDAN] },
+        notes: [{ type: 'unmatched_name', name: 'Jake' }],
+      });
     });
 
     it('still asks the model on a typed request', async () => {
@@ -454,7 +457,7 @@ describe('CreateTaskActTool', () => {
   });
 
   describe('on a tool-loop card (lookupOnly, #6625)', () => {
-    it('assigns only a member the lookup placed', async () => {
+    it('assigns only a member the lookup placed, never by the model match', async () => {
       const { tool, people } = build({ userIds: [JORDAN], notes: [] });
       const draft = await tool.draft(
         plan({ title: 'Book the bus', people: ['Jordan'] }),
@@ -469,19 +472,6 @@ describe('CreateTaskActTool', () => {
         status: 'draft',
         payload: { assignee_id: JORDAN },
       });
-    });
-
-    it.each([
-      [{ type: 'unmatched_name', name: 'Jake' }],
-      [{ type: 'ambiguous_name', name: 'Jo', user_ids: [JORDAN, JACOB] }],
-    ])('sends the card back when a name is not placed: %o', async (note) => {
-      const { tool } = build({ userIds: [JORDAN], notes: [note] });
-      expect(
-        await tool.draft(
-          plan({ title: 'Book the bus', people: ['Jordan', 'Jake'] }),
-          toolContext(['tasks:manage'], { lookupOnly: true }),
-        ),
-      ).toEqual({ status: 'unclear', missing: 'people' });
     });
   });
 
