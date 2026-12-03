@@ -17,7 +17,8 @@ const EmojiGrid = lazy(() =>
  * The emoji to react with or to write (#6450, #6735): a solid popover with
  * the member's frequently used emoji first, every group, search and their
  * skin tone (`emoji-grid.tsx`). A pick counts toward the member's frequent
- * emoji, which fill the message toolbar's quick reactions.
+ * emoji, which fill the message toolbar's quick reactions, unless the caller
+ * counts it itself (`countsPick`): a reaction counts only when it adds one.
  */
 export function EmojiPicker({
   trigger,
@@ -26,6 +27,7 @@ export function EmojiPicker({
   onPick,
   side = "top",
   align = "end",
+  countsPick = true,
 }: {
   trigger: ReactNode;
   open: boolean;
@@ -33,6 +35,8 @@ export function EmojiPicker({
   onPick: (emoji: string) => void;
   side?: "top" | "bottom";
   align?: "start" | "end";
+  /** Off where the caller decides what counts as a use. */
+  countsPick?: boolean;
 }) {
   return (
     <Popover
@@ -49,7 +53,7 @@ export function EmojiPicker({
         <Suspense fallback={<div className="fr:h-picker-list" />}>
           <EmojiGrid
             onPick={(emoji) => {
-              recordEmojiUse(emoji);
+              if (countsPick) recordEmojiUse(emoji);
               onPick(emoji);
               onOpenChange(false);
             }}

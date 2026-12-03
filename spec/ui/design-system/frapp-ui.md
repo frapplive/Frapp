@@ -145,7 +145,7 @@ Web only so far: the phone gets it with its new chat (#6450), from the same rule
 How a member reacts and writes an emoji (#6735; Paul picked direction A, "Quick row first", 2026-12-03, from Slack, WhatsApp, X and Substack).
 A message's hover toolbar starts with four quick reactions: the member's most used emoji, or `QUICK_REACTIONS` until they have their own. Then comes Add reaction, which opens the picker.
 A press on a quick reaction adds it, or takes the member's own back. Only an add counts as a use.
-The picker is a solid popover (`chat/emoji-picker.tsx`; its panel `emoji-grid.tsx` loads on first open, so the catalogue stays out of the thread's chunk).
+The picker is a solid popover at the popover's own width, 340px (`w-popover`; #6735 sketched about 310), with eight emoji to a line (`chat/emoji-picker.tsx`; its panel `emoji-grid.tsx` loads on first open, so the catalogue stays out of the thread's chunk, which `emoji-picker.spec.tsx` holds).
 From the top, it holds:
 
 - the search field, with the skin tone at its end: a hand that opens the six tones (default and five), kept per browser;

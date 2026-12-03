@@ -1,5 +1,6 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { VirtuosoMockContext } from "react-virtuoso";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FREQUENT_EMOJI_STORAGE_KEY } from "@repo/chat-core/emoji-frequent";
 import { QUICK_REACTIONS } from "@repo/chat-core/emoji-recent";
@@ -70,9 +71,11 @@ function draw(entry: ChatMessage) {
     receiptOf: () => null,
   };
   render(
-    <div role="list">
-      <MessageRow message={entry} startsRun tombstone={false} kit={kit} />
-    </div>,
+    <VirtuosoMockContext.Provider value={{ viewportHeight: 288, itemHeight: 32 }}>
+      <div role="list">
+        <MessageRow message={entry} startsRun tombstone={false} kit={kit} />
+      </div>
+    </VirtuosoMockContext.Provider>,
   );
   return { toggleReaction };
 }
@@ -141,5 +144,42 @@ describe("the toolbar's quick reactions", () => {
     expect(button.querySelector("img")?.getAttribute("src")).toBe(
       "/emoji/16.0.0/1f44d.png",
     );
+  });
+
+  it("send a picker's pick in the spelling the chip already uses", async () => {
+    // The catalogue spells thumbs up with U+FE0F; the chip has it without.
+    const { toggleReaction } = draw(
+      message({ reactions: { [`reaction:${THUMBS}`]: ["member-3"] } }),
+    );
+    await userEvent.click(
+      screen.getAllByRole("button", { name: "Add a reaction" })[0]!,
+    );
+    await userEvent.type(
+      await screen.findByPlaceholderText(CHAT_PICKER_WORDS.searchEmoji),
+      "thumbs up{Enter}",
+    );
+    expect(toggleReaction).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "m1" }),
+      THUMBS,
+    );
+    expect(localStorage.getItem(FREQUENT_EMOJI_STORAGE_KEY)).toContain(THUMBS);
+  });
+
+  it("don't count a picker's pick that takes the member's own back", async () => {
+    const { toggleReaction } = draw(
+      message({ reactions: { [`reaction:${THUMBS}`]: [VIEWER] } }),
+    );
+    await userEvent.click(
+      screen.getAllByRole("button", { name: "Add a reaction" })[0]!,
+    );
+    await userEvent.type(
+      await screen.findByPlaceholderText(CHAT_PICKER_WORDS.searchEmoji),
+      "thumbs up{Enter}",
+    );
+    expect(toggleReaction).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "m1" }),
+      THUMBS,
+    );
+    expect(localStorage.getItem(FREQUENT_EMOJI_STORAGE_KEY)).toBeNull();
   });
 });

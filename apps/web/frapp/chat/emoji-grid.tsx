@@ -136,6 +136,7 @@ export function EmojiGrid({
   const frequent = useFrequentEmoji();
   const tone = useSkinTone();
   const list = useRef<GroupedVirtuosoHandle>(null);
+  const header = useRef<HTMLDivElement>(null);
   const id = useId();
   const sections = useMemo(
     () => emojiPickerSections(search, { frequent, tone }),
@@ -225,7 +226,10 @@ export function EmojiGrid({
 
   return (
     <div className="fr:flex fr:flex-col">
-      <div className="fr:flex fr:items-center fr:gap-2 fr:px-3 fr:pt-3 fr:pb-2">
+      <div
+        ref={header}
+        className="fr:flex fr:items-center fr:gap-2 fr:px-3 fr:pt-3 fr:pb-2"
+      >
         <SearchField
           size="small"
           autoFocus
@@ -269,6 +273,8 @@ export function EmojiGrid({
               onClick={() => {
                 chooseSkinTone(option);
                 setChoosingTone(false);
+                // Back to the search, where the keys work.
+                header.current?.querySelector("input")?.focus();
               }}
               className={cn(
                 CELL_CLASS,
@@ -368,13 +374,9 @@ export function EmojiGrid({
             key={section.key}
             size="small"
             label={section.name}
+            tone={!search && index === topSection ? "on" : "plain"}
             aria-current={!search && index === topSection ? "true" : undefined}
             onClick={() => jump(index)}
-            className={cn(
-              !search && index === topSection
-                ? "fr:text-accent-text"
-                : "fr:text-text-faint",
-            )}
           >
             {SECTION_GLYPHS[section.name] ?? <Shapes aria-hidden="true" />}
           </IconButton>

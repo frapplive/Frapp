@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { VirtuosoMockContext } from "react-virtuoso";
@@ -185,5 +187,31 @@ describe("EmojiPicker", () => {
     await userEvent.type(search, "pizza");
     await userEvent.click(within(row).getByRole("button", { name: "Flags" }));
     expect((search as HTMLInputElement).value).toBe("");
+  });
+
+  it("jumps to a section from its symbol, with the highlight on its first emoji", async () => {
+    await openPicker();
+    const row = screen.getByRole("toolbar", { name: CHAT_PICKER_WORDS.sections });
+    await userEvent.click(within(row).getByRole("button", { name: "Flags" }));
+    // The footer names the emoji in hand: the first flag.
+    expect(await screen.findByText("chequered flag")).toBeTruthy();
+    const active = screen
+      .getAllByRole("option")
+      .find((cell) => cell.getAttribute("aria-selected") === "true");
+    expect(active?.getAttribute("aria-label")).toBe("chequered flag");
+  });
+});
+
+/**
+ * The catalogue (~110 KB) loads with the panel, never with the chunk that
+ * draws a thread (#6735): only the lazily loaded panel may import it.
+ */
+describe("the picker's chunk", () => {
+  it("keeps the catalogue out of everything a message row imports", () => {
+    for (const file of ["emoji-picker.tsx", "emoji-choices.ts", "message-row.tsx"]) {
+      const source = readFileSync(join(__dirname, file), "utf8");
+      expect(source, file).not.toMatch(/from "@repo\/chat-core\/emoji(-data)?"/);
+      expect(source, file).not.toMatch(/from "\.\/emoji-grid"/);
+    }
   });
 });

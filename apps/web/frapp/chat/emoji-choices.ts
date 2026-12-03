@@ -62,6 +62,10 @@ function localValue<T>(key: string, read: (raw: string | null) => T) {
         listeners.delete(listener);
         if (listeners.size === 0) {
           window.removeEventListener("storage", onStorage);
+          // Nothing hears other tabs' writes now, so the next reader reads
+          // storage afresh rather than this page's last copy, as the
+          // recents' store does (`lib/chat/recent-emoji.ts`).
+          snapshot = null;
         }
       };
     },

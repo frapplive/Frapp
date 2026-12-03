@@ -314,6 +314,7 @@ function SentMessage({
               open={picking}
               onOpenChange={setPicking}
               side="bottom"
+              countsPick={false}
               onPick={(emoji) => reactWith(kit, message, emoji)}
               trigger={
                 <IconButton label={MESSAGE_MENU_WORDS.react} size="small">
@@ -440,16 +441,24 @@ function spellingFor(message: ChatMessage, emoji: string): string {
   return canonicalEmoji(emoji, [...inUse, ...QUICK_REACTIONS]);
 }
 
-/** Reacts with `emoji`, or takes the member's own back. */
+/**
+ * Reacts with `emoji`, or takes the member's own back. Only an add counts
+ * toward the member's frequent emoji: toggling one off and on again
+ * mustn't climb it up their quick row.
+ */
 function reactWith(kit: RowKit, message: ChatMessage, emoji: string) {
-  kit.toggleReaction(message, spellingFor(message, emoji));
+  const spelled = spellingFor(message, emoji);
+  const reactors = message.reactions[reactionActionType(spelled)] ?? [];
+  if (!kit.viewerId || !reactors.includes(kit.viewerId)) {
+    recordEmojiUse(spelled);
+  }
+  kit.toggleReaction(message, spelled);
 }
 
 /**
  * The toolbar's quick reactions (#6735, direction A): the member's four most
  * used emoji, or the four defaults until they have their own, one press
- * each, as Slack's hover bar offers. A press that adds a reaction counts as
- * a use; one that takes the member's own back doesn't. Named by the emoji
+ * each, as Slack's hover bar offers. Named by the emoji
  * itself, which a screen reader reads by its name: the catalogue of names
  * stays in the picker's chunk.
  */
@@ -468,15 +477,7 @@ function QuickReactions({
           key={emoji}
           size="small"
           label={CHAT_PICKER_WORDS.reactWith(emoji)}
-          onClick={() => {
-            const spelled = spellingFor(message, emoji);
-            const reactors =
-              message.reactions[reactionActionType(spelled)] ?? [];
-            if (!kit.viewerId || !reactors.includes(kit.viewerId)) {
-              recordEmojiUse(emoji);
-            }
-            kit.toggleReaction(message, spelled);
-          }}
+          onClick={() => reactWith(kit, message, emoji)}
           className="fr:text-body"
         >
           <Emoji emoji={emoji} />
@@ -541,7 +542,8 @@ function Reactions({
           onOpenChange={onPickingChange}
           side="bottom"
           align="start"
-          onPick={(emoji) => reactWith(kit, message, emoji)}
+          countsPick={false}
+              onPick={(emoji) => reactWith(kit, message, emoji)}
           trigger={
             <IconButton label={MESSAGE_MENU_WORDS.react} size="small">
               <SmilePlus aria-hidden="true" />
