@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type {
   ActResponse,
   AskCardEnd,
@@ -78,6 +78,15 @@ vi.mock("@/components/events/event-editor-dialog", async () => {
       return props.open ? <OpenForm onClosed={props.onCloseAutoFocus} /> : null;
     },
   };
+});
+
+// The component under test loads this module with a dynamic import (a
+// deferred panel and its preload). An async mock factory isn't finished
+// before an import that arrives while it runs, and vitest hands that import
+// the real module (#6585, #6617), which on a busy runner is what rendered the
+// real form. Settle the mock once, before any test can race it.
+beforeAll(async () => {
+  await import("@/components/events/event-editor-dialog");
 });
 
 vi.mock("@repo/hooks", async (importOriginal) => ({

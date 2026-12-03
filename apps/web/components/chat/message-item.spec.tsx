@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, it, expect, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import {
   useHanukkahCandlesOn,
   useHolidayFlairOn,
@@ -34,6 +34,15 @@ vi.mock("./inline-message-editor", async () => ({
   InlineMessageEditor: (await import("@/tests/inline-editor-stub"))
     .StubInlineEditor,
 }));
+
+// The component under test loads this module with a dynamic import (a
+// deferred panel and its preload). An async mock factory isn't finished
+// before an import that arrives while it runs, and vitest hands that import
+// the real module (#6585, #6617), which on a busy runner is what rendered the
+// real form. Settle the mock once, before any test can race it.
+beforeAll(async () => {
+  await import("./inline-message-editor");
+});
 vi.mock("./message-attachments", () => ({
   MessageAttachments: (props: Record<string, unknown>) => {
     attachmentProps.push(props);
@@ -1780,10 +1789,7 @@ describe("MessageItem bookmark toggle (#462)", () => {
       screen.queryByRole("menuitem", { name: "Save message" }),
     ).not.toBeInTheDocument();
     // The ribbon reads as on: solid, not the outline (#4292).
-    expect(item.querySelector("svg path")).toHaveAttribute(
-      "fill-opacity",
-      "1",
-    );
+    expect(item.querySelector("svg path")).toHaveAttribute("fill-opacity", "1");
   });
 
   it("asks for the opposite of the current state, not a blind toggle", async () => {
