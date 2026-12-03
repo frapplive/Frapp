@@ -269,6 +269,35 @@ describe("an imported author's row", () => {
     );
     expect(JSON.stringify(initials.props.style)).toContain("Figtree_700Bold");
   });
+
+  it("sets the author name bold at the body size, a step above the old label (#6642)", () => {
+    const tree = renderItem(
+      message({ sender_id: null, author_name: "Discord Dan" }),
+    );
+    const name = tree.root.find(
+      (node) =>
+        (node.type as unknown) === "Text" &&
+        node.props.children === "Discord Dan",
+    );
+    const style = StyleSheet.flatten(name.props.style);
+    expect(style.fontFamily).toBe("Figtree_700Bold");
+    expect(style.fontSize).toBe(16);
+    // Web's 20px author line, so a pending name's placeholder holds it (#6127).
+    expect(style.lineHeight).toBe(20);
+  });
+
+  it("truncates a long name and never wraps the time beside it", () => {
+    const tree = renderItem(
+      message({ sender_id: null, author_name: "Discord Dan" }),
+    );
+    const line = tree.root.findByProps({ testID: "author-line" });
+    const time = line.findAll(
+      (node) =>
+        (node.type as unknown) === "Text" &&
+        /\d:\d{2}/.test(String(node.props.children)),
+    )[0]!;
+    expect(StyleSheet.flatten(time.props.style).flexShrink).toBe(0);
+  });
 });
 
 // #6127: rows painted from the device cache before the roster answers draw
@@ -1358,17 +1387,29 @@ describe("compact density", () => {
     expect(drawnText(body)).toMatch(/^\d{1,2}:\d{2}\s?[AP]M Casey hello$/);
   });
 
-  it("starts a run 4 below the row above, against cozy's 16", () => {
+  it("sets compact's name one step above the body at 700 (#6642)", () => {
+    act(() => setChatDensity("compact"));
+    const tree = renderItem(message({ content: "hello" }));
+    const name = tree.root.find(
+      (node) =>
+        (node.type as unknown) === "Text" && node.props.children === "Casey",
+    );
+    const style = StyleSheet.flatten(name.props.style);
+    expect(style.fontFamily).toBe("Figtree_700Bold");
+    expect(style.fontSize).toBe(18);
+  });
+
+  it("starts a run 8 below the row above, against cozy's 20 (#6642)", () => {
     const paddingTops = (tree: ReactTestRenderer) =>
       tree.root
         .findAll((node) => typeof node.props.style !== "function")
         .map((node) => StyleSheet.flatten(node.props.style)?.paddingTop);
     const cozy = renderItem(message({ content: "hello" }));
-    expect(paddingTops(cozy)).toContain(16);
+    expect(paddingTops(cozy)).toContain(20);
     act(() => setChatDensity("compact"));
     const compact = renderItem(message({ content: "hello" }));
-    expect(paddingTops(compact)).toContain(4);
-    expect(paddingTops(compact)).not.toContain(16);
+    expect(paddingTops(compact)).toContain(8);
+    expect(paddingTops(compact)).not.toContain(20);
   });
 
   it("gives a leading code block its own line under the time and name", () => {
@@ -1469,6 +1510,22 @@ describe("bubbles", () => {
     const bubble = flat(byTestId(tree, "message-bubble")[0]!.props.style);
     expect(bubble.backgroundColor).toBe(signetDarkTokens.color.surface.card);
     expect(byTestId(tree, "message-avatar").length).toBeGreaterThan(0);
+  });
+
+  it("starts a stack 16 below, the name bold at the body size (#6642)", () => {
+    act(() => setChatDensity("bubbles"));
+    const tree = renderItem(message({ content: "hello" }));
+    const paddingTops = tree.root
+      .findAll((node) => typeof node.props.style !== "function")
+      .map((node) => flat(node.props.style).paddingTop);
+    expect(paddingTops).toContain(16);
+    expect(paddingTops).not.toContain(20);
+    const name = tree.root.find(
+      (node) =>
+        (node.type as unknown) === "Text" && node.props.children === "Casey",
+    );
+    expect(flat(name.props.style).fontFamily).toBe("Figtree_700Bold");
+    expect(flat(name.props.style).fontSize).toBe(16);
   });
 
   it("puts the viewer's own on the right in the accent pair", () => {

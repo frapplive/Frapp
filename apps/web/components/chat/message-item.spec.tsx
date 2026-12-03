@@ -503,11 +503,21 @@ describe("MessageItem compact layout (#2873)", () => {
     expect(tokens).not.toContain("max-w-full");
   });
 
+  it("sets the author name bold at the body size (#6642)", () => {
+    const { container } = renderItem(message());
+    const name = container.querySelector('[data-slot="author-line"]')
+      ?.firstElementChild as HTMLElement;
+    const tokens = name.className.split(/\s+/);
+    expect(tokens).toContain("text-body");
+    expect(tokens).toContain("font-bold");
+    expect(tokens).not.toContain("text-label");
+  });
+
   it("draws no gutter time on the row that starts a run", () => {
     const { container } = renderItem(message());
     expect(container.querySelector('[data-slot="gutter-time"]')).toBeNull();
     expect(container.querySelector('[role="listitem"]')?.className).toContain(
-      "[--row-pt:1rem]",
+      "[--row-pt:1.25rem]",
     );
   });
 
@@ -789,7 +799,7 @@ describe("MessageItem action bar", () => {
     const lead = renderItem(message());
     expect(
       lead.container.querySelector('[role="listitem"]')?.className,
-    ).toContain("[--row-pt:1rem]");
+    ).toContain("[--row-pt:1.25rem]");
     // One source: the padding reads the variable, so the two cannot drift.
     expect(
       lead.container.querySelector('[role="listitem"]')?.className,
@@ -2811,6 +2821,17 @@ describe("MessageItem compact density", () => {
     );
   });
 
+  it("sets the name one step above the body at 700 (#6642)", () => {
+    act(() => setChatDensity("compact"));
+    const { container } = renderItem(message());
+    const name = container.querySelector<HTMLElement>(
+      '[data-slot="author-line"]',
+    );
+    expect(name?.className.split(/\s+/)).toEqual(
+      expect.arrayContaining(["text-title", "font-bold"]),
+    );
+  });
+
   it("gives a follow-on no name, and reveals its time as cozy does", () => {
     act(() => setChatDensity("compact"));
     const { container } = renderItemWithProps({ showHeader: false });
@@ -2820,19 +2841,19 @@ describe("MessageItem compact density", () => {
     ).toContain("opacity-0");
   });
 
-  it("starts a run 4 below the row above and widens the gutter for the time", () => {
+  it("starts a run 8 below the row above and widens the gutter for the time", () => {
     const cozy = renderItem(message());
     const cozyRow =
       cozy.container.querySelector<HTMLElement>('[data-run="start"]');
-    expect(cozyRow?.className).toContain("[--row-pt:1rem]");
+    expect(cozyRow?.className).toContain("[--row-pt:1.25rem]");
     expect(cozyRow?.querySelector(".w-8")).not.toBeNull();
     cozy.unmount();
 
     act(() => setChatDensity("compact"));
     const { container } = renderItem(message());
     const row = container.querySelector<HTMLElement>('[data-run="start"]');
-    expect(row?.className).toContain("[--row-pt:0.25rem]");
-    expect(row?.className).not.toContain("[--row-pt:1rem]");
+    expect(row?.className).toContain("[--row-pt:0.5rem]");
+    expect(row?.className).not.toContain("[--row-pt:1.25rem]");
     expect(row?.querySelector(".w-14")).not.toBeNull();
   });
 
@@ -2993,6 +3014,19 @@ describe("MessageItem bubbles", () => {
     ).toContain("Alice Chen");
     // The avatar sits under the stack's last bubble.
     expect(screen.getByText("AC")).toBeInTheDocument();
+  });
+
+  it("sets the name bold at the body size and starts a stack 16 below (#6642)", () => {
+    act(() => setChatDensity("bubbles"));
+    const { container } = renderItemWithProps({ endsRun: true });
+    const name = container.querySelector('[data-slot="author-line"]')
+      ?.firstElementChild as HTMLElement;
+    expect(name.className.split(/\s+/)).toEqual(
+      expect.arrayContaining(["text-body", "font-bold"]),
+    );
+    expect(
+      container.querySelector('[data-density="bubbles"]')?.className,
+    ).toContain("[--row-pt:1rem]");
   });
 
   it("puts the viewer's own on the right in the accent, with no name", () => {
