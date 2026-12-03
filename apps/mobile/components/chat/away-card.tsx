@@ -1,4 +1,5 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useGuardedBySwipe } from "@/lib/swipe-claim";
 import type { SignetTokens } from "@repo/theme/signet";
 import { NAV_GLYPHS } from "@repo/theme/nav-glyphs";
 import { eyebrowStyle } from "@/components/eyebrow";
@@ -34,6 +35,10 @@ export function AwayCard({
 }) {
   const { tokens } = useFrappTheme();
   const styles = createStyles(tokens);
+  // Inside Chat home's swipe, a press from the swipe's touch is dropped: a
+  // row spans the card, so a slide never leaves it (`lib/swipe-claim.ts`).
+  const open = useGuardedBySwipe(onOpen);
+  const close = useGuardedBySwipe(onClose);
   return (
     <View style={styles.card} testID="chat-away-card">
       <View style={styles.head}>
@@ -47,7 +52,7 @@ export function AwayCard({
           accessibilityRole="button"
           accessibilityLabel="Close"
           hitSlop={12}
-          onPress={onClose}
+          onPress={close}
           testID="chat-away-close"
           style={({ pressed }) => [styles.close, pressed && styles.pressed]}
         >
@@ -70,7 +75,7 @@ export function AwayCard({
                 ? `#${row.name}, ${row.mentions} ${row.mentions === 1 ? "mention" : "mentions"}`
                 : `#${row.name}, new messages`
             }
-            onPress={() => onOpen(row.channelId)}
+            onPress={() => open?.(row.channelId)}
             testID={`chat-away-row-${row.channelId}`}
             style={({ pressed }) => [
               styles.row,

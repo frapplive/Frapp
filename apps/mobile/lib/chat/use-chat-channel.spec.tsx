@@ -2183,3 +2183,58 @@ describe("setPinned() (#3723)", () => {
     );
   });
 });
+
+describe("the draft held by the debounce (#6641)", () => {
+  it("is written when the screen goes, not dropped", async () => {
+    // Typing and swiping back to the list inside the 400ms debounce used to
+    // cancel the write, so those keystrokes were gone when the swipe forward
+    // brought the channel back.
+    const { result, unmount } = renderChannel();
+    await waitFor(() => expect(result.current.canSend).toBe(true));
+    vi.useFakeTimers();
+
+    act(() => {
+      result.current.setDraft("half a thou");
+    });
+    expect(mocks.draftSave).not.toHaveBeenCalled();
+    unmount();
+
+    expect(mocks.draftSave).toHaveBeenCalledTimes(1);
+    expect(mocks.draftSave).toHaveBeenCalledWith(CHANNEL, "half a thou");
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(DRAFT_DEBOUNCE_OVERSHOOT_MS);
+    });
+    expect(mocks.draftSave).toHaveBeenCalledTimes(1);
+  });
+
+  it("writes nothing more on leaving once the debounce has written it", async () => {
+    const { result, unmount } = renderChannel();
+    await waitFor(() => expect(result.current.canSend).toBe(true));
+    vi.useFakeTimers();
+
+    act(() => {
+      result.current.setDraft("saved already");
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(DRAFT_DEBOUNCE_OVERSHOOT_MS);
+    });
+    expect(mocks.draftSave).toHaveBeenCalledTimes(1);
+    unmount();
+    expect(mocks.draftSave).toHaveBeenCalledTimes(1);
+  });
+
+  it("writes nothing on leaving after a send cleared it", async () => {
+    const { result, unmount } = renderChannel();
+    await waitFor(() => expect(result.current.canSend).toBe(true));
+    vi.useFakeTimers();
+
+    act(() => {
+      result.current.setDraft("sent");
+    });
+    await act(async () => {
+      await result.current.send("sent");
+    });
+    unmount();
+    expect(mocks.draftSave).not.toHaveBeenCalled();
+  });
+});

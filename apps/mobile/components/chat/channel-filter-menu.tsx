@@ -1,5 +1,6 @@
 import { useRef } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useGuardedBySwipe } from "@/lib/swipe-claim";
 import Svg, { Path } from "react-native-svg";
 import {
   FILTER_CHANNELS_LABEL,
@@ -123,6 +124,11 @@ export function ChannelFilterButton({
     });
   };
 
+  // Inside a screen-wide swipe, a press from the swipe's touch is dropped.
+  const toggle = useGuardedBySwipe(() =>
+    menu.visible ? menu.close() : openUnderTrigger(),
+  );
+
   return (
     <Pressable
       ref={ref}
@@ -132,7 +138,7 @@ export function ChannelFilterButton({
       }
       accessibilityState={{ expanded: menu.visible }}
       hitSlop={8}
-      onPress={() => (menu.visible ? menu.close() : openUnderTrigger())}
+      onPress={toggle}
       // A switch in the open menu can move the trigger: the list's first
       // heading changes when a filter empties a section, and a heading with
       // no + holds the trigger at its edge. Keep the menu under it.

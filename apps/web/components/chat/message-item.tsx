@@ -144,6 +144,11 @@ import { cn, initials } from "@/lib/utils";
 import { ChatHintLine } from "./chat-hint-line";
 import { useChatDensity } from "@/lib/chat/chat-density";
 import { NamePlaceholder } from "./name-placeholder";
+import {
+  AUTHOR_NAME_TYPE,
+  COMPACT_AUTHOR_NAME_TYPE,
+  RUN_START_ROW_PT,
+} from "./message-row-measures";
 
 /**
  * The crest at 180², synced from `@repo/brand-assets` by `SYNCED` in
@@ -1689,8 +1694,8 @@ export function MessageItem({
         role="listitem"
         className={cn(
           "group/message relative px-5 pt-(--row-pt) pb-0.5",
-          // A new speaker sits 12 below; a stacked bubble 2.
-          showHeader ? "[--row-pt:0.75rem]" : "[--row-pt:0.125rem]",
+          // A new speaker sits 16 below; a stacked bubble 2.
+          showHeader ? RUN_START_ROW_PT.bubbles : "[--row-pt:0.125rem]",
           importantRow
             ? IMPORTANT_ROW
             : mentionsViewer
@@ -1766,7 +1771,10 @@ export function MessageItem({
                     {mine ? null : (
                       <AuthorName
                         openProfile={openAuthor}
-                        className="min-w-0 truncate text-label leading-5 text-foreground"
+                        className={cn(
+                          "min-w-0 truncate leading-5 text-foreground",
+                          AUTHOR_NAME_TYPE,
+                        )}
                         style={authorColor ? { color: authorColor } : undefined}
                       >
                         {authorLabel}
@@ -1864,8 +1872,9 @@ export function MessageItem({
       className={cn(
         "group/message relative px-5 pt-(--row-pt) pb-0.5",
         // An audit stack's first line sits 8 below the row above: a log line
-        // is not a new speaker, so it takes less than a run's 16.
-        // Compact starts a run 4 below, cozy 16 (§11 § Density).
+        // is not a new speaker, so it takes less than a cozy run's 20.
+        // Compact starts a run 8 below, cozy 20 (§11 § Density,
+        // `message-row-measures.ts`).
         // One value for the padding and for the action bar, which is centred
         // on the row's top edge from a track that starts below it.
         auditLine
@@ -1873,9 +1882,7 @@ export function MessageItem({
             ? "[--row-pt:0.5rem]"
             : "[--row-pt:0.125rem]"
           : showHeader
-            ? compact
-              ? "[--row-pt:0.25rem]"
-              : "[--row-pt:1rem]"
+            ? RUN_START_ROW_PT[compact ? "compact" : "cozy"]
             : "[--row-pt:0.125rem]",
         // Delineation without a bubble (§11): the whole row lifts one surface
         // step under a pointer, with keyboard focus inside it, or once tapped.
@@ -2033,7 +2040,10 @@ export function MessageItem({
                 >
                   <AuthorName
                     openProfile={openAuthor}
-                    className="min-w-0 truncate text-label leading-5 text-foreground"
+                    className={cn(
+                      "min-w-0 truncate leading-5 text-foreground",
+                      AUTHOR_NAME_TYPE,
+                    )}
                     // A role color `roleColorOrNull` passed, contrast-checked
                     // against these surfaces (`@repo/validation` role-colors).
                     style={authorColor ? { color: authorColor } : undefined}
@@ -2058,7 +2068,10 @@ export function MessageItem({
                   <AuthorName
                     openProfile={openAuthor}
                     slot="author-line"
-                    className="min-w-0 truncate text-base font-semibold leading-[25px] text-foreground"
+                    className={cn(
+                      "min-w-0 truncate leading-[25px] text-foreground",
+                      COMPACT_AUTHOR_NAME_TYPE,
+                    )}
                     style={authorColor ? { color: authorColor } : undefined}
                   >
                     {authorLabel}
@@ -2072,7 +2085,7 @@ export function MessageItem({
                   Compact's name leads the body's first line, floated so the
                   text flows beside it and wraps back under it, the way a
                   sentence would (`flow-root` keeps the float inside the row).
-                  Body size at 600, so the name and the text share a baseline.
+                  One step above the body at 700 (#6642), on the body's 25px line.
                 */}
                   <div className="flow-root min-w-0">
                     <AuthorName
@@ -2080,7 +2093,10 @@ export function MessageItem({
                       slot="author-line"
                       // `max-w-full break-words`: an unbroken imported handle
                       // wraps inside the column rather than spilling past it.
-                      className="float-left mr-2 max-w-full break-words text-base font-semibold leading-[25px] text-foreground"
+                      className={cn(
+                        "float-left mr-2 max-w-full break-words leading-[25px] text-foreground",
+                        COMPACT_AUTHOR_NAME_TYPE,
+                      )}
                       style={authorColor ? { color: authorColor } : undefined}
                     >
                       {authorLabel}

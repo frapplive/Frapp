@@ -704,7 +704,7 @@ function ChatSearchResults({
                 className={messageRowButtonClass()}
               >
                 <span className="flex items-baseline justify-between gap-2">
-                  <span className="truncate font-semibold text-foreground">
+                  <span className="truncate font-bold text-foreground">
                     {/* viewerId null, matching the pins panel: results name
                         every author including the viewer rather than "You". */}
                     {resolveAuthorLabel(hit.message, nameFor, null)}

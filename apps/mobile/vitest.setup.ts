@@ -404,6 +404,7 @@ vi.mock("react-native-gesture-handler", () => {
       "runOnJS",
       "minDistance",
       "activeOffsetX",
+      "failOffsetX",
       "failOffsetY",
       "enabled",
       "manualActivation",

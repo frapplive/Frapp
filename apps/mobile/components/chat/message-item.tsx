@@ -70,6 +70,11 @@ import { ThreadChip, threadCardMiddle } from "./thread-chip";
 import { initialsFor } from "@/lib/chat/display-name";
 import { useChatDensity } from "@/lib/chat/chat-density";
 import {
+  authorNameType,
+  compactAuthorNameType,
+  runStartGap,
+} from "@/lib/chat/message-row-measures";
+import {
   SEE_WHO_REACTED_A11Y_LABEL,
   useSeeReactions,
 } from "@/lib/chat/see-reactions";
@@ -2021,10 +2026,10 @@ function createStyles(tokens: SignetTokens) {
       paddingHorizontal: tokens.spacing.lg,
       paddingBottom: 2,
     },
-    // A run starts 16 below the row above; a follow-on sits 2 below.
-    rowStartsRun: { paddingTop: tokens.spacing.lg },
-    // Compact starts a run 4 below (§11 § Density).
-    rowStartsRunCompact: { paddingTop: tokens.spacing.xs },
+    // A run starts 20 below the row above (compact 8, §11 § Density); a
+    // follow-on sits 2 below.
+    rowStartsRun: { paddingTop: runStartGap(tokens, "cozy") },
+    rowStartsRunCompact: { paddingTop: runStartGap(tokens, "compact") },
     rowFollows: { paddingTop: 2 },
     // Behind the whole row, edge to edge, so the gutter and text stay where
     // every other row has them; the 2pt bar sits inside the 16pt inset.
@@ -2135,14 +2140,13 @@ function createStyles(tokens: SignetTokens) {
       width: tokens.spacing.lg,
     },
     // Compact's time and name, ahead of the body or on a line of their own.
-    // The name is body size at 600 so it shares the text's baseline.
+    // The name is one step above the body at 700 (#6642), on its line.
     compactTime: {
       ...typeRole(tokens.typography.role.caption),
       color: tokens.color.text.mutedForeground,
     },
     compactName: {
-      ...typeRole(tokens.typography.role.body),
-      fontFamily: fontFamilyFor(600),
+      ...compactAuthorNameType(tokens),
       color: tokens.color.text.foreground,
       flexShrink: 1,
     },
@@ -2153,14 +2157,18 @@ function createStyles(tokens: SignetTokens) {
       gap: tokens.spacing.sm,
       minWidth: 0,
     },
+    // The name reads first, as Discord and Slack set a sender over their text.
     name: {
-      ...typeRole(tokens.typography.role.label),
+      ...authorNameType(tokens),
       color: tokens.color.text.foreground,
       flexShrink: 1,
     },
+    // The name truncates, never the time: beside a long name the time held
+    // its share and wrapped to "10:50 / PM" (web's `shrink-0`).
     time: {
       ...typeRole(tokens.typography.role.caption),
       color: tokens.color.text.mutedForeground,
+      flexShrink: 0,
     },
     body: {
       ...typeRole(tokens.typography.role.body),
@@ -2203,8 +2211,8 @@ function createStyles(tokens: SignetTokens) {
       ...typeRole(tokens.typography.role.caption),
       color: tokens.color.text.mutedForeground,
     },
-    // Bubbles (§11 § Bubbles). A new speaker sits 12 below the row above.
-    bubbleRowStartsRun: { paddingTop: tokens.spacing.md },
+    // Bubbles (§11 § Bubbles). A new speaker sits 16 below the row above.
+    bubbleRowStartsRun: { paddingTop: runStartGap(tokens, "bubbles") },
     bubbleMain: {
       flexDirection: "row",
       alignItems: "flex-end",
