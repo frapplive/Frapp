@@ -1992,7 +1992,7 @@ The look is [`components.md` § New messages divider](../../ui/design-system/com
   Only their own scrolling counts: a range the list reports by itself, such as a fresh list drawn from its top before it scrolls, does not stop the landing.
   For 1.5 seconds after landing the thread holds it: if the rows settling carry the list off the divider, up into older messages or down past it short of the newest message, it scrolls back to the divider, up to three times, unless the member moves the list (2026-12-03, after Paul's channel opened on old imported messages with the pill pointing down).
   A list left at the newest message with the divider above it (Jump to latest, the member's own send) is never pulled back.
-  A jump to one message (a search hit, a bookmark, a link, a push naming a message) owns where its open lands; the divider is still drawn.
+  A jump to one message (a search hit, a bookmark, a link, a push naming a message) owns where its open lands; the divider is still drawn. So does the phone's swipe bringing a conversation back at the member's place ([`../../ui/mobile/screens.md`](../../ui/mobile/screens.md#s04-chat--channels-landing) § s04, #6641).
 - **The pill** shows while the divider is off screen: `12 new messages` with an arrow toward it (up when it is above the screen or in history not loaded yet, down when the member scrolled back above it), and `Mark as read` beside it.
   The count is the server's `unread_count` as the channel opened, never re-counted on the client, `99+` past 99.
   Tapping it scrolls the divider to the top of the screen, reading older pages for it first when it is not loaded yet (up to ten pages of 100, then as far as it got).

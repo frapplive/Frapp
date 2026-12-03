@@ -214,6 +214,7 @@ import {
   rememberRecentChannel,
   writeLastChannel,
 } from "@/lib/chat/last-channel";
+import { useThreadPlace } from "@/lib/chat/swipe-to-last";
 import { useThreadBlockList } from "@/lib/chat/use-thread-block-list";
 import {
   postRefusalHint,
@@ -348,6 +349,7 @@ function ChannelThreadScreen() {
   const params = useLocalSearchParams<{
     channelId?: string | string[];
     landing?: string | string[];
+    resume?: string | string[];
     focusMessageId?: string | string[];
   }>();
   const channelId = useMemo(() => {
@@ -361,6 +363,13 @@ function ChannelThreadScreen() {
   useEffect(() => {
     if (landing) router.setParams({ landing: undefined });
   }, [landing, router]);
+  // `resume` brings the channel back where the member left it: the swipe
+  // left on the Chats list (#6641, `lib/chat/swipe-to-last.ts`). Read once,
+  // by `useThreadPlace` below, then dropped.
+  const resume = params.resume !== undefined;
+  useEffect(() => {
+    if (resume) router.setParams({ resume: undefined });
+  }, [resume, router]);
 
   // Channel-level metadata (#704) — mobile had no read-only/post gating of any
   // kind before this, unlike web's `chat-shell.tsx`. `can_post` already folds
@@ -933,6 +942,27 @@ function ChannelThreadScreen() {
     },
     [jumpToMessage],
   );
+  // Where the member left this channel, brought back by the swipe on the
+  // Chats list (`resume`, #6641): the message at the top of the screen.
+  const placeRowIds = useMemo(
+    () => inverted.map((row) => row.message.id),
+    [inverted],
+  );
+  const placeAtTop = useCallback(
+    (messageId: string) =>
+      jumpToMessage(messageId, { viewPosition: 1, animated: false }),
+    [jumpToMessage],
+  );
+  const place = useThreadPlace({
+    channelId,
+    resume,
+    rowIds: placeRowIds,
+    jumpTo: placeAtTop,
+  });
+  const placeViewableRef = useRef(place.onViewable);
+  useEffect(() => {
+    placeViewableRef.current = place.onViewable;
+  }, [place.onViewable]);
   // The long-press menu takes the keyboard's place (#5479): the thread leaves
   // it room under the composer and keeps the pressed message in view above
   // it, at the bottom of what's left.
@@ -1221,6 +1251,15 @@ function ChannelThreadScreen() {
         newest: Math.min(...indices),
         oldest: Math.max(...indices),
       };
+      // The swipe's place: the row at the top of the screen (the highest
+      // index on the inverted list), unless the newest row is in view.
+      const top = viewableItems.find(
+        ({ index }) => index === viewableRef.current?.oldest,
+      )?.item;
+      placeViewableRef.current(
+        viewableRef.current.newest === 0,
+        top ? top.message.id : null,
+      );
       reportViewable();
     },
   }));
@@ -1319,12 +1358,19 @@ function ChannelThreadScreen() {
     loadOlder: handleLoadOlder,
     onMarkRead: markChannelRead,
     // A push or a row about one message opens the channel on that message.
-    holdLanding: !!firstParam(params.focusMessageId),
+    // So does the swipe bringing the channel back at the member's place.
+    holdLanding: !!firstParam(params.focusMessageId) || place.holdLanding,
   });
   const reportUnreadRange = unread.reportRange;
   useEffect(() => {
     unreadMemberMoved.current = unread.userScrolled;
   }, [unread.userScrolled]);
+  const { userScrolled: unreadUserScrolled } = unread;
+  const { onScrollBeginDrag: placeScrollBeginDrag } = place;
+  const handleScrollBeginDrag = useCallback(() => {
+    unreadUserScrolled();
+    placeScrollBeginDrag();
+  }, [unreadUserScrolled, placeScrollBeginDrag]);
   // A fresh list per channel (its `key`) reports afresh. Before the effect
   // below, which would otherwise turn the last channel's rows round.
   useEffect(() => {
@@ -2566,8 +2612,9 @@ function ChannelThreadScreen() {
                         onScroll={latest.onScroll}
                         // The member's own drag: from then on the open
                         // leaves the list where they put it, rather than
-                        // holding the "New messages" line (`useNewMessages`).
-                        onScrollBeginDrag={unread.userScrolled}
+                        // holding the "New messages" line (`useNewMessages`)
+                        // or bringing back the swipe's place (#6641).
+                        onScrollBeginDrag={handleScrollBeginDrag}
                         onLayout={latest.onLayout}
                         // A tap on a reaction, link, photo, quote or Retry acts at
                         // once with the keyboard up; React Native's default spent

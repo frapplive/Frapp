@@ -14,6 +14,11 @@ import {
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  rememberThreadPlace,
+  resetThreadPlacesForTests,
+  threadPlaceFor,
+} from "@/lib/chat/swipe-to-last";
+import {
   getLockedChannels,
   resetLockedChannelsForTests,
   setChannelLocked,
@@ -889,6 +894,7 @@ const lastChild = (node: ReactTestInstance) =>
   node.children[node.children.length - 1] as ReactTestInstance;
 
 beforeEach(() => {
+  resetThreadPlacesForTests();
   vi.clearAllMocks();
   channel = channelState();
   viewerQuery = { isError: false, isFetching: false, refetch: vi.fn() };
@@ -4604,6 +4610,35 @@ describe("chat thread New messages divider and pill (#6052)", () => {
       viewPosition: 1,
     });
     act(() => tree.unmount());
+  });
+
+  it("brought back by the swipe, opens at the member's place, not the divider (#6641)", () => {
+    withRows();
+    arriveWith(2, at(1, 30));
+    rememberThreadPlace(CHANNEL, "m2");
+    params = { channelId: CHANNEL, resume: "1" } as typeof params;
+    const scrollToIndex = vi.fn();
+    const tree = renderList(scrollToIndex);
+
+    // The divider still draws, but the open lands on m2 (index 2 on the
+    // inverted list) at the top of the screen, with no scroll to watch.
+    expect(dividedRows(tree)).toEqual(["m3"]);
+    expect(scrollToIndex).toHaveBeenCalledTimes(1);
+    expect(scrollToIndex).toHaveBeenCalledWith({
+      index: 2,
+      animated: false,
+      viewPosition: 1,
+    });
+    act(() => tree.unmount());
+  });
+
+  it("leaves the message at the top of the screen as the place the swipe brings back (#6641)", () => {
+    withRows();
+    const tree = renderList();
+    // m2 and m1 on screen (indices 2 and 3), the newest out of view.
+    showInverted(tree, [2, 3]);
+    act(() => tree.unmount());
+    expect(threadPlaceFor(CHANNEL)).toBe("m1");
   });
 
   it("starts a run at the divider, so the first new message names its author", () => {

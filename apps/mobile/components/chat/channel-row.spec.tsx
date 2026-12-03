@@ -27,6 +27,7 @@ import {
   ChannelRow,
   HIDE_ACTION,
   PIN_ACTION,
+  RETURN_ACTION,
 } from "./channel-row";
 import { channelMarkFor } from "@repo/hooks/channel-start";
 import { PURPLE_BRANDING as PURPLE } from "@/test/chapter-branding";
@@ -230,6 +231,27 @@ describe("ChannelRow pin and DM badge (#2877)", () => {
     });
     expect(onTogglePin).toHaveBeenCalledTimes(1);
     expect(onHide).not.toHaveBeenCalled();
+  });
+
+  it("offers Return to the last conversation, after the row's own actions (#6641)", () => {
+    const onReturn = vi.fn();
+    const onTogglePin = vi.fn();
+    const row = pressable(
+      renderRow({
+        onTogglePin,
+        returnTo: { label: "Return to #Brothers", onReturn },
+      }),
+    );
+
+    expect(row.props.accessibilityActions).toEqual([
+      { name: PIN_ACTION, label: "Pin to top" },
+      { name: RETURN_ACTION, label: "Return to #Brothers" },
+    ]);
+    row.props.onAccessibilityAction({
+      nativeEvent: { actionName: RETURN_ACTION },
+    });
+    expect(onReturn).toHaveBeenCalledTimes(1);
+    expect(onTogglePin).not.toHaveBeenCalled();
   });
 
   it("names the action Unpin from top on a pinned row", () => {
