@@ -49,5 +49,11 @@ export function suggestionEdits(
   if (proof !== (task.proof_kind ?? "none")) edits.proof_kind = proof;
   const from = form.followed_by ?? null;
   if (from !== (task.followed_by ?? null)) edits.followed_by = from;
+  // How it repeats (#6666): only an Ask card that repeats offers Repeat, so
+  // only its rule can change; turned off, null stops it repeating.
+  if (task.recurrence_rule) {
+    const rule = form.recurrence_rule ?? null;
+    if (rule !== task.recurrence_rule) edits.recurrence_rule = rule;
+  }
   return Object.keys(edits).length > 0 ? edits : undefined;
 }

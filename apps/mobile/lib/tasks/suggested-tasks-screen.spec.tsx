@@ -832,6 +832,31 @@ describe("suggestionEdits", () => {
     ).toBeUndefined();
   });
 
+  it("sends a repeating card's rule only when it changed, and null to stop it (#6666)", () => {
+    const weekly = "FREQ=WEEKLY;INTERVAL=1;BYDAY=FR;TZID=America/New_York";
+    const asked = { ...task, recurrence_rule: weekly };
+    expect(
+      suggestionEdits(asked as never, form({ recurrence_rule: weekly }), {
+        full: true,
+      }),
+    ).toBeUndefined();
+    expect(
+      suggestionEdits(asked as never, form(), { full: true }),
+    ).toEqual({ recurrence_rule: null });
+    const biweekly = weekly.replace("INTERVAL=1", "INTERVAL=2");
+    expect(
+      suggestionEdits(asked as never, form({ recurrence_rule: biweekly }), {
+        full: true,
+      }),
+    ).toEqual({ recurrence_rule: biweekly });
+    // A card that doesn't repeat offers no Repeat, so it sends none.
+    expect(
+      suggestionEdits(task as never, form({ recurrence_rule: weekly }), {
+        full: true,
+      }),
+    ).toBeUndefined();
+  });
+
   it("sends nothing when the officer changed nothing", () => {
     expect(suggestionEdits(task as never, form())).toBeUndefined();
   });

@@ -13306,6 +13306,8 @@ export interface components {
             proof_kind?: "none" | "photo" | "link";
             /** @description The tier, role or group the task is from (#5473): `tier:<id>`, `role:<id>` or `group:<id>`. */
             followed_by?: string;
+            /** @description How the task repeats (#6666), in the `recurrence_rule` format of `POST /v1/tasks`. Only a Frapp Intelligence card proposes one, or an officer edit sets it. Absent: it doesn’t repeat. */
+            recurrence_rule?: string;
             /** Format: date */
             due_date: string | null;
             /** Format: date-time */
@@ -13488,6 +13490,8 @@ export interface components {
             proof_kind?: "none" | "photo" | "link" | null;
             /** @description The tier, role or group the task is from (#5473): `tier:<id>`, `role:<id>` or `group:<id>`, or null for none. The officer accepting must be in it. */
             followed_by?: string | null;
+            /** @description How the task repeats (#6666), in the `recurrence_rule` format of `POST /v1/tasks`, or null for a task that doesn’t repeat. Only for a task for one member with a due date, and from nobody. */
+            recurrence_rule?: string | null;
             /** @description Due date (YYYY-MM-DD). Required to accept when none was suggested. */
             due_date?: string | null;
             /**

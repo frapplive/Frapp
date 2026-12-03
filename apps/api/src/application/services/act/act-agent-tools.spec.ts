@@ -80,7 +80,7 @@ describe('the cards the tool loop may propose', () => {
     // The fix for #6310 is these words: without them the model asks "what
     // day is it due?" for a task the member wanted with no deadline.
     expect(build().named('create_task').description).toContain(
-      'It needs no due date.',
+      'It needs no due date, except to repeat',
     );
     const schema = z.toJSONSchema(build().named('create_task').input) as {
       properties: Record<string, { description?: string }>;
@@ -149,6 +149,7 @@ describe('the cards the tool loop may propose', () => {
           proof: 'photo',
           steps: ['Call the company'],
           from: null,
+          repeat_until: null,
         },
       }),
       NOW,
@@ -186,6 +187,72 @@ describe('the cards the tool loop may propose', () => {
       }),
       NOW,
     );
+  });
+
+  it('hands a repeat over for one member, and its end (#6666)', async () => {
+    const { named, proposePlanned } = build();
+    const tool = named('create_task');
+    await tool.propose(
+      tool.input.parse({
+        title: 'Clean the laundry room',
+        people: ['Jordan'],
+        due_date: '2026-12-09',
+        from: 'Exec',
+        repeats: 'weekly',
+        repeat_until: '2026-12-16',
+      }),
+      context,
+    );
+    expect(proposePlanned).toHaveBeenCalledWith(
+      expect.anything(),
+      'create_task',
+      expect.objectContaining({
+        repeats: 'weekly',
+        // A repeating task is from nobody: the task route refuses both.
+        task: expect.objectContaining({
+          from: null,
+          repeat_until: '2026-12-16',
+        }) as unknown,
+      }),
+      NOW,
+    );
+  });
+
+  it('makes no card for a repeat the task route would refuse, and says why', async () => {
+    const { named, proposePlanned } = build();
+    const tool = named('create_task');
+    const forSet = await tool.propose(
+      tool.input.parse({
+        title: 'Clean the kitchen',
+        for_set: 'New Members',
+        due_date: '2026-12-09',
+        repeats: 'weekly',
+      }),
+      context,
+    );
+    expect(forSet.card).toBeNull();
+    expect(forSet.note).toMatch(/a repeating task is for one member/);
+    const several = await tool.propose(
+      tool.input.parse({
+        title: 'Clean the kitchen',
+        people: ['Jordan', 'Sam'],
+        due_date: '2026-12-09',
+        repeats: 'weekly',
+      }),
+      context,
+    );
+    expect(several.note).toMatch(/one card for each member/);
+    const undated = await tool.propose(
+      tool.input.parse({
+        title: 'Clean the kitchen',
+        people: ['Jordan'],
+        repeats: 'monthly',
+      }),
+      context,
+    );
+    expect(undated.card).toBeNull();
+    expect(undated.note).toMatch(/needs its first due_date/);
+    expect(proposePlanned).not.toHaveBeenCalled();
   });
 
   it('hands points and an event over the same way', async () => {

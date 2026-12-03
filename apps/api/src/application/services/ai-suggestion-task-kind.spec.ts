@@ -665,6 +665,83 @@ describe('TaskSuggestionKind (#4309)', () => {
     });
   });
 
+  describe('a repeat, from an Ask card (#6666)', () => {
+    const ask = { sourceType: 'request' };
+    const RULE = 'FREQ=WEEKLY;INTERVAL=1;BYDAY=WE;TZID=America/New_York';
+    const OTHER = '55555555-5555-4555-8555-555555555555';
+    const FOLLOWER = 'role:66666666-6666-4666-8666-666666666666';
+    const weekly = {
+      title: 'Clean the laundry room',
+      assignee_id: MEMBER,
+      due_date: '2026-12-09',
+      recurrence_rule: RULE,
+    };
+
+    it('keeps the rule only on an Ask card for one member on a day', () => {
+      expect(kind.normalizeProposal(weekly, ask)).toMatchObject({
+        recurrence_rule: RULE,
+      });
+      expect(kind.normalizeProposal(weekly)).not.toHaveProperty(
+        'recurrence_rule',
+      );
+      expect(
+        kind.normalizeProposal({ ...weekly, due_date: null }, ask),
+      ).not.toHaveProperty('recurrence_rule');
+      expect(
+        kind.normalizeProposal({ ...weekly, recurrence_rule: 'weekly' }, ask),
+      ).not.toHaveProperty('recurrence_rule');
+    });
+
+    it('lets the officer change or clear it, and refuses one it cannot read', () => {
+      const base = kind.normalizeProposal(weekly, ask)!;
+      const monthly =
+        'FREQ=MONTHLY;INTERVAL=1;BYMONTHDAY=9;TZID=America/New_York';
+      expect(kind.applyEdits(base, { recurrence_rule: monthly })).toMatchObject(
+        { recurrence_rule: monthly },
+      );
+      expect(
+        kind.applyEdits(base, { recurrence_rule: null }),
+      ).not.toHaveProperty('recurrence_rule');
+      expect(() =>
+        kind.applyEdits(base, { recurrence_rule: 'every week' }),
+      ).toThrow(BadRequestException);
+    });
+
+    it('refuses to accept a repeat for several people, with no day, or from a tier', () => {
+      const base = kind.normalizeProposal(weekly, ask)!;
+      expect(() =>
+        kind.assertAcceptable(
+          kind.applyEdits(base, { assignee_ids: [MEMBER, OTHER] }),
+        ),
+      ).toThrow(/for one member/);
+      expect(() =>
+        kind.assertAcceptable(kind.applyEdits(base, { due_date: null })),
+      ).toThrow(/due date/);
+      expect(() =>
+        kind.assertAcceptable(kind.applyEdits(base, { followed_by: FOLLOWER })),
+      ).toThrow(/repeating task can't be from/);
+    });
+
+    it('makes the task with its rule', async () => {
+      const create = jest.fn().mockResolvedValue({ id: 'task-1' });
+      const making = new TaskSuggestionKind(
+        { create } as never,
+        {} as never,
+        {} as never,
+      );
+      const payload = making.normalizeProposal(weekly, ask)!;
+      making.assertAcceptable(payload);
+      await making.commit({ chapterId: 'ch-1', userId: 'admin-1', payload });
+      expect(create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          assignee_id: MEMBER,
+          due_date: '2026-12-09',
+          recurrence_rule: RULE,
+        }),
+      );
+    });
+  });
+
   describe('a task the chapter already has (#5562, "Already a task")', () => {
     const EXISTING = '55555555-5555-4555-8555-555555555555';
 

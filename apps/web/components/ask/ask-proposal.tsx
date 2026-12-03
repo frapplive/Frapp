@@ -69,6 +69,8 @@ import {
   actPointsTotalLine,
   actWhenLine,
   actTaskFactLines,
+  proposedTaskRepeatLine,
+  REPEAT_PRESET_LABELS,
   meetingDueLabel,
   sameTaskWho,
   TASK_PROOF_KIND_LABELS,
@@ -193,6 +195,8 @@ interface CardEdits {
   proof: TaskProofKind;
   /** The tier, role or group a task is from (`followed_by`), or null. */
   from: string | null;
+  /** A repeating task card still repeats: Edit can turn it off (#6666). */
+  repeats: boolean;
   /** Points typed into an event card's empty field (#5148). */
   eventPoints: string;
   /**
@@ -393,6 +397,7 @@ const TASK_FACT_ICONS: Record<
   ReturnType<typeof actTaskFactLines>[number]["kind"],
   LucideIcon
 > = {
+  repeat: Repeat,
   points: Award,
   proof: Camera,
   steps: ListChecks,
@@ -928,6 +933,13 @@ function ActCard({
   const [from, setFrom] = useState<string | null>(
     kept ? kept.from : (task?.followed_by ?? null),
   );
+  // How a repeating card repeats (#6666), and whether it still does.
+  const repeatLine = proposedTaskRepeatLine(
+    task?.recurrence_rule,
+    task?.due_date,
+  );
+  const [repeats, setRepeats] = useState(kept?.repeats ?? repeatLine !== null);
+  const repeatsShown = repeats && repeatLine !== null;
   // Read only once Edit shows From: the card's facts need just the names.
   const fromChoices = useFollowerChoices({ enabled: !!task && editing });
   // Up for grabs is from nobody (`spec/behavior/tasks.md`).
@@ -962,6 +974,7 @@ function ActCard({
       taskPoints,
       proof,
       from,
+      repeats,
       eventPoints,
       eventFormOpen: eventForm === true,
     });
@@ -979,6 +992,7 @@ function ActCard({
     taskPoints,
     proof,
     from,
+    repeats,
     eventPoints,
     eventForm,
   ]);
@@ -1095,6 +1109,7 @@ function ActCard({
       if (fromShown !== (task.followed_by ?? null)) {
         changes.followed_by = fromShown;
       }
+      if (!repeatsShown && task.recurrence_rule) changes.recurrence_rule = null;
       // A task can be confirmed with no due date (#5761).
       if (!who) return setFlagged(true);
       if (dueEntryPassed(due, new Date(), suggestedDue)) {
@@ -1561,7 +1576,25 @@ function ActCard({
                   dense
                 />
               </div>
-              {who?.kind === "someone" ? null : (
+              {repeatLine ? (
+                <div className="grid content-start gap-1">
+                  <SegmentedChoice
+                    label={ACT_COPY.field_task_repeat}
+                    options={[
+                      { value: "repeats", label: repeatLine },
+                      { value: "once", label: REPEAT_PRESET_LABELS.NONE },
+                    ]}
+                    value={repeats ? "repeats" : "once"}
+                    onChange={(next: "repeats" | "once") =>
+                      setRepeats(next === "repeats")
+                    }
+                    disabled={busy}
+                    dense
+                  />
+                </div>
+              ) : null}
+              {/* A repeating task is from nobody (the task route refuses both). */}
+              {who?.kind === "someone" || repeatsShown ? null : (
                 <CardField
                   id={`${suggestion.id}-task-from`}
                   label={TASK_FOLLOWER_COPY.field}
@@ -1580,7 +1613,9 @@ function ActCard({
             </div>
           ) : (
             <TaskFacts
-              task={task}
+              task={
+                repeatsShown ? task : { ...task, recurrence_rule: undefined }
+              }
               fromName={followerName(fromShown, whoDirectory)}
             />
           )}
@@ -1688,12 +1723,17 @@ function editedTask(
     point_reward: points,
     followed_by: from,
     proof_kind: proof,
+    recurrence_rule: repeat,
     ...rest
   } = edits;
   const next: NonNullable<AiSuggestion["task"]> = { ...task, ...rest };
   const lay = <
     K extends
-      "audience_tier_id" | "point_reward" | "followed_by" | "proof_kind",
+      | "audience_tier_id"
+      | "point_reward"
+      | "followed_by"
+      | "proof_kind"
+      | "recurrence_rule",
   >(
     key: K,
     value: NonNullable<AiSuggestion["task"]>[K] | null | undefined,
@@ -1705,6 +1745,7 @@ function editedTask(
   lay("point_reward", points);
   lay("followed_by", from);
   lay("proof_kind", proof);
+  lay("recurrence_rule", repeat);
   return next;
 }
 

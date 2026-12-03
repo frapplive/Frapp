@@ -20,7 +20,9 @@ import {
   eventAttendanceFor,
   eventSetsRolesApart,
   formatRepeatRule,
+  formatTaskRepeatRule,
   isModuleEnabled,
+  nextTaskRepeatDate,
   taskFollowerEntry,
   taskWhoSuggestionFields,
   type EventAttendanceDraft,
@@ -636,9 +638,23 @@ export class CreateTaskActTool implements ActTool {
       .map((step) => clean(step, TASK_SUBTASK_TITLE_MAX_LENGTH))
       .filter((step): step is string => !!step)
       .slice(0, TASK_SUBTASKS_MAX);
-    // Up for grabs is from nobody (`spec/behavior/tasks.md`).
+    // A repeat (#6666) is for one member, or for whoever the officer picks
+    // on the card, and counts from the task's day, as the task route
+    // requires (`TaskService.checkedRepeat`). The tool loop refuses the
+    // rest before drafting (`act-agent-tools.ts`).
+    const recurrenceRule =
+      plan.repeats && dueDate && (who === null || who.kind === 'person')
+        ? proposedTaskRepeatRule(
+            plan.repeats,
+            dueDate,
+            task?.repeat_until ?? null,
+            context.timeZone,
+          )
+        : null;
+    // Up for grabs is from nobody (`spec/behavior/tasks.md`), and so is a
+    // repeating task (the task route refuses both).
     const followedBy =
-      task?.from && who?.kind !== 'someone'
+      task?.from && who?.kind !== 'someone' && recurrenceRule === null
         ? await this.fromOf(task.from, context)
         : null;
     return {
@@ -658,6 +674,7 @@ export class CreateTaskActTool implements ActTool {
           ? { proof_kind: task.proof }
           : {}),
         ...(followedBy ? { followed_by: followedBy } : {}),
+        ...(recurrenceRule ? { recurrence_rule: recurrenceRule } : {}),
       },
       notes,
     };
@@ -770,6 +787,51 @@ export function proposedRepeatRule(
     monthDay: null,
     end: { kind: 'count', count: REPEAT_DEFAULT_COUNT.WEEKLY },
   });
+}
+
+/**
+ * The repeat rule for a proposed task (#6666), in the task form's format:
+ * weekly or every other week on the first copy's weekday, or monthly on its
+ * day of the month, in `timeZone`, the member's. It runs until `until`, the
+ * last day a copy may be due, or with no end, as the task form's Repeat
+ * does by default. Null when `until` leaves no copy after the first: the
+ * card is then a task that doesn't repeat, which the officer can change.
+ */
+export function proposedTaskRepeatRule(
+  repeats: ActRepeat,
+  dueDate: string,
+  until: string | null,
+  timeZone: string,
+): string | null {
+  const [year, month, day] = dueDate.split('-').map(Number);
+  const weekday =
+    WEEKDAY_CODES[new Date(Date.UTC(year, month - 1, day)).getUTCDay()];
+  const end =
+    until && parseLocalDate(until)
+      ? { kind: 'until' as const, until }
+      : { kind: 'never' as const };
+  const rule = formatTaskRepeatRule(
+    repeats === 'monthly'
+      ? {
+          freq: 'MONTHLY',
+          interval: 1,
+          byDay: [],
+          nthWeekday: null,
+          monthDay: day,
+          end,
+          timeZone,
+        }
+      : {
+          freq: 'WEEKLY',
+          interval: repeats === 'every_other_week' ? 2 : 1,
+          byDay: [weekday],
+          nthWeekday: null,
+          monthDay: null,
+          end,
+          timeZone,
+        },
+  );
+  return nextTaskRepeatDate(rule, dueDate, dueDate) ? rule : null;
 }
 
 /** Put one event, or a series, on the calendar. Mirrors `POST /v1/events`. */

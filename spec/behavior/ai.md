@@ -871,6 +871,9 @@ Built 2026-11-12 on web (#718) and on the phone (#718, the mobile half, 2026-11-
     A task asked for with no day, or with "no deadline", is meant to be proposed with **No due date**, as a member can make one by hand ([tasks.md](tasks.md)): Ask's tool and prompt tell the model a task needs no due date and not to ask for a day it wasn't given (#6310, 2026-11-30; how often the model follows that is not measured by any eval yet).
     A time with no day ("by 9pm") is due today at that time, as the task form reads it.
     One up for grabs still needs a day: with none given, no card is made and Ask asks for the day.
+    A task for one member can repeat (#6666, 2026-12-03), as one made by hand can ([tasks.md § Repeating tasks](tasks.md#repeating-tasks)): weekly or every other week on its first due day's weekday, or monthly on that day of the month, with no end unless the member gave one ("every Wednesday until the end of the semester").
+    It needs its first due day, and a task for several members, a role, tier or group, or up for grabs, or one with a From, cannot repeat: Ask is told so, makes no card, and says so.
+    The card lists how it repeats first among its details ("Every Wednesday until December 16"); on web its Edit offers Repeat as the repeat or Doesn't repeat, and on the phone the task form opens with its Repeat field set to it.
   - **Put one event, or a repeating series, on the calendar** (`events:create`), inviting whom the event is for.
     A series is weekly, every other week or monthly, on the first meeting's weekday or day of the month, as long as the event form's own default (13 meetings weekly or every other week, 7 monthly), and the card says so ("Every Sunday until February 7, 2027", with "13 times" under it).
     Who is invited is decided per event, in the chapter's own role and tier names, and the card's people row says it ("Cabinet required, nobody else invited") (#5853).

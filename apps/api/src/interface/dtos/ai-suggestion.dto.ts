@@ -16,9 +16,11 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { Type } from 'class-transformer';
+import { IsRepeatRule } from '../decorators/is-repeat-rule.decorator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   CHANNEL_ACCESS_ENTRY_PATTERN,
+  MAX_REPEAT_RULE_LENGTH,
   POINTS_ADJUSTMENT_MAX,
   POINTS_REASON_MAX_LENGTH,
   TASK_SUBTASK_TITLE_MAX_LENGTH,
@@ -210,6 +212,19 @@ export class TaskSuggestionEditsDto {
   @IsString()
   @Matches(CHANNEL_ACCESS_ENTRY_PATTERN)
   followed_by?: string | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    maxLength: MAX_REPEAT_RULE_LENGTH,
+    description:
+      'How the task repeats (#6666), in the `recurrence_rule` format of `POST /v1/tasks`, or null for a task that doesn’t repeat. Only for a task for one member with a due date, and from nobody.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(MAX_REPEAT_RULE_LENGTH)
+  @IsRepeatRule({ task: true })
+  recurrence_rule?: string | null;
 
   @ApiPropertyOptional({
     type: String,
@@ -520,6 +535,13 @@ export class TaskSuggestionDto {
       'The tier, role or group the task is from (#5473): `tier:<id>`, `role:<id>` or `group:<id>`.',
   })
   followed_by?: string;
+
+  @ApiPropertyOptional({
+    type: String,
+    description:
+      'How the task repeats (#6666), in the `recurrence_rule` format of `POST /v1/tasks`. Only a Frapp Intelligence card proposes one, or an officer edit sets it. Absent: it doesn’t repeat.',
+  })
+  recurrence_rule?: string;
 
   @ApiProperty({ type: String, nullable: true, format: 'date' })
   due_date: string | null;

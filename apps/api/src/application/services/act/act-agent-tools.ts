@@ -133,7 +133,18 @@ const TaskArgs = z.object({
   from: words(120)
     .optional()
     .describe(
-      'The tier, role or group it comes from ("from exec"), by the name chapter_roles gives it, when said. Only one the member asking is in.',
+      'The tier, role or group it comes from ("from exec"), by the name chapter_roles gives it, when said. Only one the member asking is in. Never with repeats.',
+    ),
+  repeats: z
+    .enum(ACT_REPEATS)
+    .optional()
+    .describe(
+      'How often it comes back, when the member or a source says it repeats ("every Wednesday" is weekly, from the first Wednesday it is due). Only for a task for one member, with a due_date: its first copy is due on due_date and the next is made when that one is due. Left out: once.',
+    ),
+  repeat_until: day
+    .optional()
+    .describe(
+      'With repeats: the last day a copy may be due, when the member or a source gives an end ("through the fall semester", "until December 12"). Left out: it repeats until an officer ends it.',
     ),
 });
 
@@ -231,6 +242,12 @@ interface Front<Args> {
   reading: string;
   input: z.ZodType<Args>;
   plan: (args: Args) => Omit<ActPlan, 'action'>;
+  /**
+   * The note for arguments the action would refuse whatever the chapter
+   * holds, said before anything is looked up, or null to go on. In words
+   * written here, never what the model sent.
+   */
+  refuse?: (args: Args) => string | null;
 }
 
 function front<Args>(shape: Front<Args>): Front<unknown> {
@@ -256,7 +273,7 @@ const FRONTS: Readonly<Record<string, Front<unknown>>> = {
   }),
   create_task: front<z.infer<typeof TaskArgs>>({
     description:
-      'Prepare a card that creates one task, for the member asking to confirm. It can be for one member, several, or a role, tier or group (each of them doing it, or one claiming it). Use it only when they asked for a task, or for tasks to be made from something you read; call it once for each task. It needs no due date. Before naming a role, tier or group in for_set or from, read chapter_roles with for_card task. It changes nothing by itself.',
+      'Prepare a card that creates one task, for the member asking to confirm. It can be for one member, several, or a role, tier or group (each of them doing it, or one claiming it). Use it only when they asked for a task, or for tasks to be made from something you read; call it once for each task. It needs no due date, except to repeat: a task for one member can come back weekly, every other week or monthly. Before naming a role, tier or group in for_set or from, read chapter_roles with for_card task. It changes nothing by itself.',
     reading: 'Working out the task',
     input: TaskArgs,
     plan: (args) => ({
@@ -272,9 +289,19 @@ const FRONTS: Readonly<Record<string, Front<unknown>>> = {
         points: args.points ?? null,
         proof: args.proof ?? null,
         steps: args.steps ?? [],
-        from: args.from ?? null,
+        // A repeating task is from nobody: the task route refuses both.
+        from: args.repeats ? null : (args.from ?? null),
+        repeat_until: args.repeats ? (args.repeat_until ?? null) : null,
       },
+      repeats: args.repeats ?? null,
     }),
+    refuse: (args) =>
+      args.repeats &&
+      (args.for_set !== undefined || (args.people?.length ?? 0) > 1)
+        ? 'No card was made: a repeating task is for one member. Make one card for each member, each with repeats, or leave repeats out for a task given to a role, tier, group or several members at once.'
+        : args.repeats && !args.due_date
+          ? 'No card was made: a repeating task needs its first due_date. If the member or a source gives a day, call again with it; for "every Wednesday", the next Wednesday. Otherwise tell the member in one sentence that you need the first day it is due.'
+          : null,
   }),
   create_event: front<z.infer<typeof EventArgs>>({
     description:
@@ -385,6 +412,7 @@ class ActProposeTool implements AgentProposeTool {
   readonly reading: string;
   readonly input: z.ZodType<unknown>;
   private readonly plan: Front<unknown>['plan'];
+  private readonly refuse: Front<unknown>['refuse'];
 
   constructor(
     action: ActTool,
@@ -392,6 +420,7 @@ class ActProposeTool implements AgentProposeTool {
     private readonly act: ActService,
   ) {
     this.plan = shape.plan;
+    this.refuse = shape.refuse;
     this.name = action.name;
     this.permission = action.permission;
     this.module = action.module;
@@ -404,6 +433,10 @@ class ActProposeTool implements AgentProposeTool {
     args: unknown,
     context: AgentToolContext,
   ): Promise<AgentProposeResult> {
+    const refused = this.refuse?.(args) ?? null;
+    if (refused !== null) {
+      return { chapterId: context.chapterId, card: null, note: refused };
+    }
     const outcome = await this.act.proposePlanned(
       {
         chapterId: context.chapterId,
