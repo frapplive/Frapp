@@ -41,6 +41,10 @@ import {
   type AskCardEditsStore,
 } from "@/components/ask/ask-proposal";
 import { Button } from "@/components/ui/button";
+import {
+  AUTHOR_NAME_TYPE,
+  RUN_START_PT,
+} from "@/components/chat/message-row-measures";
 import { FOCUS_RING } from "@/components/ui/focus";
 import { cn } from "@/lib/utils";
 
@@ -314,7 +318,7 @@ export function AskChannelTurn({ id }: { id: string }) {
     <article
       data-ask-channel-turn={exchange.id}
       aria-label={`${ASK_MENTION_NAME}. ${ASK_COPY.only_you}.`}
-      className="flex gap-3 px-5 pb-1 pt-5"
+      className={cn("flex gap-3 px-5 pb-1", RUN_START_PT.cozy)}
     >
       <span
         aria-hidden="true"
@@ -324,7 +328,7 @@ export function AskChannelTurn({ id }: { id: string }) {
       </span>
       <div className="min-w-0 max-w-2xl flex-1 space-y-2">
         <p className="flex flex-wrap items-baseline gap-x-2 leading-5">
-          <span className="text-body font-bold leading-5 text-foreground">
+          <span className={cn("leading-5 text-foreground", AUTHOR_NAME_TYPE)}>
             {ASK_MENTION_NAME}
           </span>
           <span className="inline-flex items-center gap-1 text-caption text-muted-foreground">

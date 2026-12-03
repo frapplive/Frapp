@@ -2624,6 +2624,17 @@ describe("MessageItem compact density", () => {
     );
   });
 
+  it("sets the name one step above the body at 700 (#6642)", () => {
+    act(() => setChatDensity("compact"));
+    const { container } = renderItem(message());
+    const name = container.querySelector<HTMLElement>(
+      '[data-slot="author-line"]',
+    );
+    expect(name?.className.split(/\s+/)).toEqual(
+      expect.arrayContaining(["text-title", "font-bold"]),
+    );
+  });
+
   it("gives a follow-on no name, and reveals its time as cozy does", () => {
     act(() => setChatDensity("compact"));
     const { container } = renderItemWithProps({ showHeader: false });
@@ -2806,6 +2817,19 @@ describe("MessageItem bubbles", () => {
     ).toContain("Alice Chen");
     // The avatar sits under the stack's last bubble.
     expect(screen.getByText("AC")).toBeInTheDocument();
+  });
+
+  it("sets the name bold at the body size and starts a stack 16 below (#6642)", () => {
+    act(() => setChatDensity("bubbles"));
+    const { container } = renderItemWithProps({ endsRun: true });
+    const name = container.querySelector('[data-slot="author-line"]')
+      ?.firstElementChild as HTMLElement;
+    expect(name.className.split(/\s+/)).toEqual(
+      expect.arrayContaining(["text-body", "font-bold"]),
+    );
+    expect(
+      container.querySelector('[data-density="bubbles"]')?.className,
+    ).toContain("[--row-pt:1rem]");
   });
 
   it("puts the viewer's own on the right in the accent, with no name", () => {

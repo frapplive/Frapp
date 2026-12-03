@@ -131,7 +131,7 @@ function createStyles(tokens: SignetTokens) {
       paddingHorizontal: tokens.spacing.lg,
       paddingVertical: 2,
     },
-    // The first of a stack sits 8 below the row above: closer than a run's 16,
+    // The first of a stack sits 8 below the row above: closer than a cozy run's 20,
     // because a log line is not a new speaker.
     rowFirst: { paddingTop: tokens.spacing.sm },
     // The avatar's gutter, the glyph centred in it and on the text's first line.

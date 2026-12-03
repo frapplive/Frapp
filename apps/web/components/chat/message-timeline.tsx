@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { useTapRevealedMessage } from "@/lib/hooks/use-tap-revealed-message";
 import { cn } from "@/lib/utils";
 import { useChatDensity } from "@/lib/chat/chat-density";
+import { RUN_START_PT } from "./message-row-measures";
 import { COLD_LOAD_MARKS, markColdLoad } from "@/lib/chat/cold-load-marks";
 import { BlockedMessageTombstone } from "./blocked-message-tombstone";
 import { JumpToLatestButton } from "./jump-to-latest-button";
@@ -138,7 +139,7 @@ export function MessageTimelineSkeleton({
           className={cn(
             "flex px-5 pb-0.5",
             compact ? "gap-2" : "gap-3",
-            startsRun ? (compact ? "pt-2" : "pt-5") : "pt-0.5",
+            startsRun ? RUN_START_PT[compact ? "compact" : "cozy"] : "pt-0.5",
           )}
         >
           <div className={cn("shrink-0", compact ? "w-14" : "w-8")}>

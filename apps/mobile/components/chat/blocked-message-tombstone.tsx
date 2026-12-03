@@ -13,6 +13,7 @@ import {
 import type { MaskedRefreshState } from "@repo/chat-core/blocks";
 import { italicFontFamilyFor, typeRole, useFrappTheme } from "@/lib/theme";
 import { useChatDensity } from "@/lib/chat/chat-density";
+import { runStartGap } from "@/lib/chat/message-row-measures";
 import {
   type ChapterBranding,
   useChapterBranding,
@@ -84,9 +85,10 @@ export function BlockedMessageTombstone({
   const { tokens } = useFrappTheme();
   const brand = useChapterBranding();
   const styles = createStyles(tokens, brand);
-  // Compact (§11 § Density) has no gutter and starts a run 4 below, so the
-  // line stays in the body column beside the rows around it.
-  const compact = useChatDensity(channelId) === "compact";
+  // The row's gutter and run gap follow the member's density (§11 § Density),
+  // so the line stays in the body column beside the rows around it.
+  const density = useChatDensity(channelId);
+  const compact = density === "compact";
   const text = canUnblock ? TOMBSTONE_TEXT : TOMBSTONE_STALE_TEXT;
   const hiddenFrom = senderName
     ? `hidden messages from ${senderName}`
@@ -101,9 +103,7 @@ export function BlockedMessageTombstone({
       style={[
         styles.row,
         startsRun
-          ? compact
-            ? styles.rowStartsRunCompact
-            : styles.rowStartsRun
+          ? { paddingTop: runStartGap(tokens, density) }
           : styles.rowFollows,
       ]}
     >
@@ -153,8 +153,6 @@ function createStyles(tokens: SignetTokens, brand: ChapterBranding) {
       paddingBottom: 2,
       minHeight: 25,
     },
-    rowStartsRun: { paddingTop: tokens.spacing.lg + tokens.spacing.xs },
-    rowStartsRunCompact: { paddingTop: tokens.spacing.sm },
     rowFollows: { paddingTop: 2 },
     gutter: { width: 32 },
     text: {

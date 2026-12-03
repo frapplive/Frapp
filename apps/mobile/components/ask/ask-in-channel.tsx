@@ -34,6 +34,7 @@ import { EyeOffGlyph } from "@/components/control-glyphs";
 import { FrappCrest } from "@/components/frapp-crest";
 import { useAiSurfaces, useMayAct } from "@/lib/ai/availability";
 import { useChapterBranding } from "@/lib/chapter-branding";
+import { authorNameType, runStartGap } from "@/lib/chat/message-row-measures";
 import {
   avatarRadius,
   fontFamilyFor,
@@ -201,7 +202,7 @@ export function AskTurnsUnder({
 /**
  * One turn, drawn among a channel's messages for the member who asked it.
  * A message row's measures (`message-item.tsx`: 16pt sides, a 32pt gutter,
- * 12pt to the words, 16pt above a new speaker), so it lines up with the
+ * 12pt to the words, 20pt above a new speaker), so it lines up with the
  * messages either side of it.
  *
  * It reads as Frapp speaking in the channel, marked as private. What tells
@@ -465,8 +466,7 @@ function createStyles(tokens: SignetTokens) {
       alignItems: "flex-start",
       gap: tokens.spacing.md,
       paddingHorizontal: tokens.spacing.lg,
-      // A message row's run start, 20 above (#6642).
-      paddingTop: tokens.spacing.lg + tokens.spacing.xs,
+      paddingTop: runStartGap(tokens, "cozy"),
       paddingBottom: tokens.spacing.xs,
     },
     mark: {
@@ -490,10 +490,9 @@ function createStyles(tokens: SignetTokens) {
       alignItems: "center",
       columnGap: tokens.spacing.sm,
     },
-    // A message row's author name: body size at 700 (#6642).
+    // A message row's author name.
     name: {
-      ...typeRole(tokens.typography.role.body),
-      fontFamily: fontFamilyFor(700),
+      ...authorNameType(tokens),
       color: tokens.color.text.foreground,
     },
     private: {

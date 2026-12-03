@@ -282,6 +282,8 @@ describe("an imported author's row", () => {
     const style = StyleSheet.flatten(name.props.style);
     expect(style.fontFamily).toBe("Figtree_700Bold");
     expect(style.fontSize).toBe(16);
+    // Web's 20px author line, so a pending name's placeholder holds it (#6127).
+    expect(style.lineHeight).toBe(20);
   });
 });
 
@@ -1372,6 +1374,18 @@ describe("compact density", () => {
     expect(drawnText(body)).toMatch(/^\d{1,2}:\d{2}\s?[AP]M Casey hello$/);
   });
 
+  it("sets compact's name one step above the body at 700 (#6642)", () => {
+    act(() => setChatDensity("compact"));
+    const tree = renderItem(message({ content: "hello" }));
+    const name = tree.root.find(
+      (node) =>
+        (node.type as unknown) === "Text" && node.props.children === "Casey",
+    );
+    const style = StyleSheet.flatten(name.props.style);
+    expect(style.fontFamily).toBe("Figtree_700Bold");
+    expect(style.fontSize).toBe(18);
+  });
+
   it("starts a run 8 below the row above, against cozy's 20 (#6642)", () => {
     const paddingTops = (tree: ReactTestRenderer) =>
       tree.root
@@ -1483,6 +1497,22 @@ describe("bubbles", () => {
     const bubble = flat(byTestId(tree, "message-bubble")[0]!.props.style);
     expect(bubble.backgroundColor).toBe(signetDarkTokens.color.surface.card);
     expect(byTestId(tree, "message-avatar").length).toBeGreaterThan(0);
+  });
+
+  it("starts a stack 16 below, the name bold at the body size (#6642)", () => {
+    act(() => setChatDensity("bubbles"));
+    const tree = renderItem(message({ content: "hello" }));
+    const paddingTops = tree.root
+      .findAll((node) => typeof node.props.style !== "function")
+      .map((node) => flat(node.props.style).paddingTop);
+    expect(paddingTops).toContain(16);
+    expect(paddingTops).not.toContain(20);
+    const name = tree.root.find(
+      (node) =>
+        (node.type as unknown) === "Text" && node.props.children === "Casey",
+    );
+    expect(flat(name.props.style).fontFamily).toBe("Figtree_700Bold");
+    expect(flat(name.props.style).fontSize).toBe(16);
   });
 
   it("puts the viewer's own on the right in the accent pair", () => {
