@@ -35,11 +35,11 @@ vi.mock("./inline-message-editor", async () => ({
     .StubInlineEditor,
 }));
 
-// The row loads the editor with a dynamic import (`deferred-inline-editor`
-// and its preload). An import that arrives while an async mock factory is
-// still running gets the real module from vitest, as the Ask spec's event
-// form did on a busy runner (#6585, #6617). Settle the mock once, before any
-// test can race it.
+// The row imports the editor twice (`deferred-inline-editor`'s load and its
+// preload). vitest hands the real module to a second import from the same
+// importer that starts while the first is inside the mock, and a slow async
+// factory widens that window (#6585, #6617, where the Ask card's event form
+// was hit). Settling the mock first shrinks it to a few microtasks.
 beforeAll(async () => {
   await import("./inline-message-editor");
 });

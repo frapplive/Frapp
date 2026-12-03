@@ -80,11 +80,15 @@ vi.mock("@/components/events/event-editor-dialog", async () => {
   };
 });
 
-// The component under test loads this module with a dynamic import (a
-// deferred panel and its preload). An async mock factory isn't finished
-// before an import that arrives while it runs, and vitest hands that import
-// the real module (#6585, #6617), which on a busy runner is what rendered the
-// real form. Settle the mock once, before any test can race it.
+// vitest hands a mocked module's REAL code to a second import of it from the
+// same importer that starts while the first is still inside the mock
+// (vitest's self-import check shares one call stack per importer; its own
+// source notes `Promise.all(import(), import())` isn't handled). The card
+// imports the form twice, `deferredPanel`'s load and the preload that
+// `adopt`s it, and the slow async factory below stretched that window until,
+// on a busy runner, the real form was adopted for the rest of the file
+// (#6585, #6617). Settling the mock first shrinks the window to a few
+// microtasks; two event cards drawn in one render could still hit it.
 beforeAll(async () => {
   await import("@/components/events/event-editor-dialog");
 });
