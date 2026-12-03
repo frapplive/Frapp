@@ -214,7 +214,7 @@ export function SearchField({
   return (
     <div
       className={cn(
-        "fr:flex fr:min-w-0 fr:items-center fr:gap-2.5 fr:rounded-full fr:border fr:bg-fill-field fr:pr-1.5 fr:transition-colors fr:focus-within:border-accent-text fr:focus-within:ring-3 fr:focus-within:ring-accent-subtle-bg fr:has-[:disabled]:opacity-disabled",
+        "fr:flex fr:min-w-0 fr:items-center fr:gap-2.5 fr:rounded-field fr:border fr:bg-fill-field fr:pr-1.5 fr:transition-colors fr:focus-within:border-accent-text fr:focus-within:ring-3 fr:focus-within:ring-accent-subtle-bg fr:has-[:disabled]:opacity-disabled",
         value ? "fr:border-control-edge" : "fr:border-line-strong",
         SEARCH_SIZE_CLASSES[size],
         className,

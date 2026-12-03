@@ -262,7 +262,7 @@ const styles = StyleSheet.create({
     height: size.controlLarge,
     paddingLeft: space[4],
     paddingRight: space[2],
-    borderRadius: radius.full,
+    borderRadius: radius.field,
     borderWidth: 1,
     borderColor: color.lineStrong,
     backgroundColor: color.fillField,

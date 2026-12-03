@@ -186,6 +186,8 @@
   --radius-mark: 6px;
   --radius-bar: 3px;
   --radius-sheet: 30px;
+  --radius-button: 9999px;
+  --radius-field: 9999px;
   --radius-full: 9999px;
 
   /* Type */

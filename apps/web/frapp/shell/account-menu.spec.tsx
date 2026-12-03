@@ -93,6 +93,9 @@ describe("your menu", () => {
       "Settings",
       "What's new",
       "Sign out",
+      // Preview only, until Paul picks a set (#6720): its name, then the
+      // set in force.
+      "Corners and spacingToday",
       "Back to the current Frapp",
     ]);
   });

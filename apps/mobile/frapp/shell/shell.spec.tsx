@@ -477,10 +477,12 @@ describe("the phone's shell", () => {
         "What's new",
         "Gallery",
         "Glass test",
+        // Preview only, until Paul picks a set (#6720).
+        "Corners and spacing. Frapp starts again to show a pick",
         PREVIEW_WORDS.leave,
         "Sign out",
       ]);
-      await act(async () => menu[3]!.props.onPress());
+      await act(async () => menu[4]!.props.onPress());
       expect(state.leave).toHaveBeenCalledTimes(1);
     });
 

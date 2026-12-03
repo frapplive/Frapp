@@ -393,7 +393,7 @@ function NewPill({
   return (
     <div
       className={cn(
-        "fr:absolute fr:left-1/2 fr:z-sticky fr:flex fr:-translate-x-1/2 fr:items-center fr:overflow-hidden fr:rounded-full fr:border fr:border-line fr:bg-float fr:shadow-bar",
+        "fr:absolute fr:left-1/2 fr:z-sticky fr:flex fr:-translate-x-1/2 fr:items-center fr:overflow-hidden fr:rounded-button fr:border fr:border-line fr:bg-float fr:shadow-bar",
         direction === "up" ? "fr:top-2" : "fr:bottom-2",
       )}
     >
