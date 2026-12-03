@@ -16,7 +16,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync, execFileSync } from "node:child_process";
-import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync, mkdirSync } from "node:fs";
+import { chmodSync, copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -457,9 +457,19 @@ function addStub(dir, name, script) {
   chmodSync(join(dir, "bin", name), 0o755);
 }
 
-/** A git repo with `apps/mobile/app.json` at `version`, committed; returns its HEAD. */
+/** The scripts a build step runs from the checked-out commit, by repo path. */
+const BUILD_SCRIPTS = ["scripts/ci/eas-build-number.mjs", "scripts/ci/lib/invoked-directly.mjs"];
+
+/**
+ * A git repo with `apps/mobile/app.json` at `version` and the real
+ * BUILD_SCRIPTS, committed; returns its HEAD.
+ */
 function mobileRepo(dir, version = "0.13.0") {
   const git = (...args) => execFileSync("git", args, { cwd: dir, stdio: "pipe" }).toString().trim();
+  for (const file of BUILD_SCRIPTS) {
+    mkdirSync(dirname(join(dir, file)), { recursive: true });
+    copyFileSync(join(REPO_ROOT, file), join(dir, file));
+  }
   mkdirSync(join(dir, "apps", "mobile"), { recursive: true });
   writeFileSync(join(dir, "apps", "mobile", "app.json"), `${JSON.stringify({ expo: { version } })}\n`);
   writeFileSync(join(dir, ".gitignore"), "bin/\noutput\n*.log\nfrapp.*\nenv\nsummary\n");
@@ -1036,6 +1046,60 @@ describe("the build step, against a stand-in eas", () => {
     assert.equal(moved.status, 1);
     assert.match(moved.stdout, /off the shipped/);
     assert.equal(moved.outputs.build, undefined);
+  });
+});
+
+// One reader of the build number for all four builds (#6628), so a fix for a
+// change in eas-cli's wording reaches staging's too. The reader's own cases
+// are in eas-build-number.test.mjs; these pin who calls it and what each
+// caller does with a miss.
+describe("staging-app.yml's build steps, against a stand-in npm", () => {
+  const STAGING_BUILD = { ios: BUILD, android: "Build (Release bundle, signed with EAS's keystore)" };
+
+  /** Runs `platform`'s staging build step with an `npm run eas` that prints `printed`. */
+  function run(platform, printed) {
+    const { dir, output, path } = withStub("npm", `printf '%b\\n' '${printed.replace(/'/g, "'\\''")}'`);
+    mobileRepo(dir);
+    const result = runStep(stepNamed(STAGING, platform, STAGING_BUILD[platform]), {
+      cwd: dir,
+      env: { PATH: path, RUNNER_TEMP: dir, GITHUB_OUTPUT: output },
+    });
+    const outputs = readOutputs(output);
+    rmSync(dir, { recursive: true, force: true });
+    return { status: result.status, stdout: result.stdout, outputs };
+  }
+
+  it("hands on the version and the build number eas-cli printed", () => {
+    for (const [platform, printed] of [
+      ["ios", "✔ Incremented buildNumber from \\033[1m24\\033[22m to \\033[1m25\\033[22m."],
+      ["android", "✔ Incremented versionCode from 24 to 25."],
+    ]) {
+      const { status, stdout, outputs } = run(platform, printed);
+      assert.equal(status, 0, stdout);
+      assert.deepEqual(outputs, { version: "0.13.0", build: "25" }, platform);
+    }
+  });
+
+  it("warns and hands nothing on when it can't read one build number, but doesn't fail the build", () => {
+    for (const printed of ["Build successful", "✔ Incremented versionCode from 24 to 25.\\n✔ Incremented versionCode from 25 to 26."]) {
+      const { status, stdout, outputs } = run("android", printed);
+      assert.equal(status, 0, printed);
+      assert.match(stdout, /::warning::Couldn't read the one build number/, printed);
+      assert.deepEqual(outputs, {}, printed);
+    }
+  });
+
+  it("reads it through the store build's script, with no pattern of its own", () => {
+    for (const [path, steps] of [
+      [CALLED, { ios: BUILD, android: BUILD }],
+      [STAGING, STAGING_BUILD],
+    ]) {
+      for (const [id, name] of Object.entries(steps)) {
+        const script = scriptOf(stepNamed(path, id, name));
+        assert.match(script, /node scripts\/ci\/eas-build-number\.mjs /, `${id}: ${name}`);
+        assert.doesNotMatch(script, /Incremented|Initialized/, `${id}: ${name}`);
+      }
+    }
   });
 });
 

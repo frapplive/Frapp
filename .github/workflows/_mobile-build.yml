@@ -416,7 +416,8 @@ jobs:
       # EAS (`appVersionSource: remote`, `autoIncrement`) and prints it as
       # "Incremented buildNumber/versionCode from N to M"; that line is the
       # only place a local build reports it, so the step reads it from the
-      # log, colour codes removed, and refuses unless exactly one is there.
+      # log with `scripts/ci/eas-build-number.mjs`, which staging-app.yml's
+      # builds share, and refuses unless exactly one is there.
       # The version is `expo.version` in `app.json`, which no profile
       # overrides. The step hands on what the record job writes, in the shape
       # `record-shipped-builds.mjs` reads.
@@ -445,11 +446,8 @@ jobs:
             exit 1
           fi
           set -e
-          NUMBERS="$(perl -pe 's/\e\[[0-9;]*[A-Za-z]//g' "$LOG" \
-            | grep -oE '(Incremented (buildNumber|versionCode) from [0-9]+ to|Initialized (buildNumber|versionCode) with) [0-9]+' \
-            | grep -oE '[0-9]+$' || true)"
-          if [ "$(printf '%s' "$NUMBERS" | grep -c .)" -ne 1 ]; then
-            echo "::error::Couldn't read the one build number eas-cli set from its log (found: ${NUMBERS:-none}). The binary is at $ARCHIVE but is not uploaded unrecorded."
+          if ! NUMBER="$(node scripts/ci/eas-build-number.mjs "$LOG")"; then
+            echo "::error::Couldn't read the one build number eas-cli set from its log (the line above says what it found). The binary is at $ARCHIVE but is not uploaded unrecorded."
             exit 1
           fi
           VERSION="$(node -p 'require("./apps/mobile/app.json").expo.version')"
@@ -458,10 +456,10 @@ jobs:
             echo "::error::HEAD moved to $HEAD_SHA during the build, off the shipped $DEPLOY_SHA. Not uploading."
             exit 1
           fi
-          BUILD="$(jq -cn --arg p "$EAS_PLATFORM" --arg v "$VERSION" --arg b "$NUMBERS" --arg sha "$HEAD_SHA" \
+          BUILD="$(jq -cn --arg p "$EAS_PLATFORM" --arg v "$VERSION" --arg b "$NUMBER" --arg sha "$HEAD_SHA" \
             '{platform: $p, status: "FINISHED", appVersion: $v, appBuildVersion: $b, gitCommitHash: $sha}')"
           echo "build=$BUILD" >> "$GITHUB_OUTPUT"
-          echo "Built $PLATFORM $VERSION ($NUMBERS) from $HEAD_SHA."
+          echo "Built $PLATFORM $VERSION ($NUMBER) from $HEAD_SHA."
 
       # The binary's own Info.plist against what the build step read from
       # eas-cli's log, so the record can't name a build number the binary
@@ -862,7 +860,8 @@ jobs:
       # EAS (`appVersionSource: remote`, `autoIncrement`) and prints it as
       # "Incremented buildNumber/versionCode from N to M"; that line is the
       # only place a local build reports it, so the step reads it from the
-      # log, colour codes removed, and refuses unless exactly one is there.
+      # log with `scripts/ci/eas-build-number.mjs`, which staging-app.yml's
+      # builds share, and refuses unless exactly one is there.
       # The version is `expo.version` in `app.json`, which no profile
       # overrides. The step hands on what the record job writes, in the shape
       # `record-shipped-builds.mjs` reads.
@@ -891,11 +890,8 @@ jobs:
             exit 1
           fi
           set -e
-          NUMBERS="$(perl -pe 's/\e\[[0-9;]*[A-Za-z]//g' "$LOG" \
-            | grep -oE '(Incremented (buildNumber|versionCode) from [0-9]+ to|Initialized (buildNumber|versionCode) with) [0-9]+' \
-            | grep -oE '[0-9]+$' || true)"
-          if [ "$(printf '%s' "$NUMBERS" | grep -c .)" -ne 1 ]; then
-            echo "::error::Couldn't read the one build number eas-cli set from its log (found: ${NUMBERS:-none}). The binary is at $ARCHIVE but is not uploaded unrecorded."
+          if ! NUMBER="$(node scripts/ci/eas-build-number.mjs "$LOG")"; then
+            echo "::error::Couldn't read the one build number eas-cli set from its log (the line above says what it found). The binary is at $ARCHIVE but is not uploaded unrecorded."
             exit 1
           fi
           VERSION="$(node -p 'require("./apps/mobile/app.json").expo.version')"
@@ -904,10 +900,10 @@ jobs:
             echo "::error::HEAD moved to $HEAD_SHA during the build, off the shipped $DEPLOY_SHA. Not uploading."
             exit 1
           fi
-          BUILD="$(jq -cn --arg p "$EAS_PLATFORM" --arg v "$VERSION" --arg b "$NUMBERS" --arg sha "$HEAD_SHA" \
+          BUILD="$(jq -cn --arg p "$EAS_PLATFORM" --arg v "$VERSION" --arg b "$NUMBER" --arg sha "$HEAD_SHA" \
             '{platform: $p, status: "FINISHED", appVersion: $v, appBuildVersion: $b, gitCommitHash: $sha}')"
           echo "build=$BUILD" >> "$GITHUB_OUTPUT"
-          echo "Built $PLATFORM $VERSION ($NUMBERS) from $HEAD_SHA."
+          echo "Built $PLATFORM $VERSION ($NUMBER) from $HEAD_SHA."
 
       # The same check as before the build, a build's length later: a ship
       # made meanwhile (a rollback, say) has moved production, and nothing

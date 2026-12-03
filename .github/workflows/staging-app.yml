@@ -314,7 +314,9 @@ jobs:
       # eas-cli prints the build number it took from EAS ("Incremented
       # buildNumber from N to M"), the only place a local build reports it;
       # `record` writes it with the version for the staging update check
-      # (#6487). Read as the store build reads it (`_mobile-build.yml`).
+      # (#6487). Read by the script the store build uses
+      # (`scripts/ci/eas-build-number.mjs`); a miss warns here, where the
+      # store build refuses, because an unrecorded staging binary still ships.
       - name: Build (Release, signed with EAS's credentials)
         id: build
         timeout-minutes: 70
@@ -324,14 +326,11 @@ jobs:
           set -euo pipefail
           npm run eas -- build --local --platform ios --profile staging --non-interactive \
             --output "$RUNNER_TEMP/frapp-staging.ipa" 2>&1 | tee "$RUNNER_TEMP/eas-build.log"
-          NUMBERS="$(perl -pe 's/\e\[[0-9;]*[A-Za-z]//g' "$RUNNER_TEMP/eas-build.log" \
-            | grep -oE '(Incremented (buildNumber|versionCode) from [0-9]+ to|Initialized (buildNumber|versionCode) with) [0-9]+' \
-            | grep -oE '[0-9]+$' || true)"
-          if [ "$(printf '%s' "$NUMBERS" | grep -c .)" -eq 1 ]; then
+          if NUMBER="$(node scripts/ci/eas-build-number.mjs "$RUNNER_TEMP/eas-build.log")"; then
             echo "version=$(node -p 'require("./apps/mobile/app.json").expo.version')" >> "$GITHUB_OUTPUT"
-            echo "build=$NUMBERS" >> "$GITHUB_OUTPUT"
+            echo "build=$NUMBER" >> "$GITHUB_OUTPUT"
           else
-            echo "::warning::Couldn't read the one build number eas-cli set from its log (found: ${NUMBERS:-none}), so the staging update check won't learn about this binary."
+            echo "::warning::Couldn't read the one build number eas-cli set from its log (the line above says what it found), so the staging update check won't learn about this binary."
           fi
 
       # `--no-wait`: the step ends once EAS accepts the submission, and
@@ -466,14 +465,11 @@ jobs:
           set -euo pipefail
           npm run eas -- build --local --platform android --profile staging --non-interactive \
             --output "$RUNNER_TEMP/frapp-staging.aab" 2>&1 | tee "$RUNNER_TEMP/eas-build.log"
-          NUMBERS="$(perl -pe 's/\e\[[0-9;]*[A-Za-z]//g' "$RUNNER_TEMP/eas-build.log" \
-            | grep -oE '(Incremented (buildNumber|versionCode) from [0-9]+ to|Initialized (buildNumber|versionCode) with) [0-9]+' \
-            | grep -oE '[0-9]+$' || true)"
-          if [ "$(printf '%s' "$NUMBERS" | grep -c .)" -eq 1 ]; then
+          if NUMBER="$(node scripts/ci/eas-build-number.mjs "$RUNNER_TEMP/eas-build.log")"; then
             echo "version=$(node -p 'require("./apps/mobile/app.json").expo.version')" >> "$GITHUB_OUTPUT"
-            echo "build=$NUMBERS" >> "$GITHUB_OUTPUT"
+            echo "build=$NUMBER" >> "$GITHUB_OUTPUT"
           else
-            echo "::warning::Couldn't read the one build number eas-cli set from its log (found: ${NUMBERS:-none}), so the staging update check won't learn about this binary."
+            echo "::warning::Couldn't read the one build number eas-cli set from its log (the line above says what it found), so the staging update check won't learn about this binary."
           fi
 
       - name: Send it to the Play internal track
