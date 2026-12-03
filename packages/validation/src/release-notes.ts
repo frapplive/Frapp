@@ -131,6 +131,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Ask Frapp for a member's email or phone, and it shows them under the answer with a copy button.",
       "Copy a member's email or phone number from their profile with one tap.",
       "In chat, names are bolder and a little bigger, with more room between senders so each one stands out.",
+      "Frapp Intelligence can now read the spreadsheets and slide decks in your documents.",
     ],
     web: [
       "Typing @ in a thread reply or a scheduled message's edit lists people to mention, as the message box does.",
