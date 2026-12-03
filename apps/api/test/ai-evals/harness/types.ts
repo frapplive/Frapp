@@ -74,6 +74,17 @@ export interface CorpusDocument {
   createdAt: string;
   /** Required on a `chat_message`, absent on every other source type. */
   chat?: ChatProvenance;
+  /**
+   * `false`: a file in Documents that Frapp could not read (#6691). It is in
+   * the library `find_documents` lists, and in no index: retrieval never
+   * returns it, so only its name can be found. Absent means indexed.
+   */
+  indexed?: false;
+  /**
+   * A file's format in Documents, for `find_documents`' kind filter: its
+   * content type and extension. Absent: a PDF.
+   */
+  file?: { contentType: string; extension: string };
 }
 
 /** Where a chat message was written and by whom, as retrieval must see it. */

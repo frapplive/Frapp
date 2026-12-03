@@ -112,7 +112,8 @@ export function createEvalCorpus(
 
   const official: Array<{ candidate: CorpusCandidate; chapterId: string }> =
     corpus
-      .filter((document) => !isChat(document))
+      // A file Frapp could not read has no passages (#6691).
+      .filter((document) => !isChat(document) && document.indexed !== false)
       .map((document) => ({
         chapterId: document.chapterId,
         candidate: {
@@ -226,7 +227,8 @@ export function createEvalCorpus(
     'match' | 'chatWindowChannels' | 'readSourceChunks' | 'indexedSourceIds'
   > = {
     indexedSourceIds(chapterId, sourceType, sourceIds) {
-      // Every document and minutes here is indexed (`find_documents`, #6666).
+      // Every document and minutes here is indexed but a file marked
+      // `indexed: false` (`find_documents`, #6666, #6691).
       return Promise.resolve(
         sourceIds.filter((id) =>
           official.some(
