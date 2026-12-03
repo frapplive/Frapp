@@ -78,7 +78,10 @@ const CREATE_TASK = {
   reference_photo_paths: { gap: TASK_CREATE_REST },
   proof_kind: { arg: 'proof' },
   fixed_deadline: { gap: TASK_CREATE_REST },
-  recurrence_rule: { gap: TASK_CREATE_REST },
+  recurrence_rule: {
+    arg: 'repeats',
+    note: `one member's task, weekly, every other week or monthly, with repeat_until; any other rule is #${TASK_CREATE_REST}`,
+  },
   channel_id: { gap: TASK_CREATE_REST },
   client_message_id: { excluded: CHAT_KEY },
 } satisfies Record<keyof CreateTaskDto, Coverage>;

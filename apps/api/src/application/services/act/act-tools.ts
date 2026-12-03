@@ -640,10 +640,12 @@ export class CreateTaskActTool implements ActTool {
       .slice(0, TASK_SUBTASKS_MAX);
     // A repeat (#6666) is for one member, or for whoever the officer picks
     // on the card, and counts from the task's day, as the task route
-    // requires (`TaskService.checkedRepeat`). The tool loop refuses the
-    // rest before drafting (`act-agent-tools.ts`).
+    // requires (`TaskService.checkedRepeat`). Only Ask's tool loop asks for
+    // one (`plan.task`), and it refuses the rest before drafting
+    // (`act-agent-tools.ts`); the one-shot planner's `repeats` is an
+    // event's.
     const recurrenceRule =
-      plan.repeats && dueDate && (who === null || who.kind === 'person')
+      task && plan.repeats && dueDate && (who === null || who.kind === 'person')
         ? proposedTaskRepeatRule(
             plan.repeats,
             dueDate,
@@ -763,30 +765,40 @@ export function proposedRepeatRule(
   date: string,
   timeZone: string,
 ): string {
-  // The local day's weekday and day of the month, read from the date itself.
+  const pattern = repeatPatternOn(repeats, date, timeZone);
+  return formatRepeatRule({
+    ...pattern,
+    end: { kind: 'count', count: REPEAT_DEFAULT_COUNT[pattern.freq] },
+  });
+}
+
+/**
+ * What "weekly", "every other week" and "monthly" mean from a first day
+ * (`YYYY-MM-DD`), for an event series and a task alike: that day's
+ * weekday, or its day of the month, read from the date itself, kept in
+ * `timeZone`, the member's.
+ */
+function repeatPatternOn(repeats: ActRepeat, date: string, timeZone: string) {
   const [year, month, day] = date.split('-').map(Number);
   const weekday =
     WEEKDAY_CODES[new Date(Date.UTC(year, month - 1, day)).getUTCDay()];
-  const base = { nthWeekday: null, timeZone };
-  if (repeats === 'monthly') {
-    return formatRepeatRule({
-      ...base,
-      freq: 'MONTHLY',
-      interval: 1,
-      byDay: [],
-      monthDay: day,
-      end: { kind: 'count', count: REPEAT_DEFAULT_COUNT.MONTHLY },
-    });
-  }
-  const everyOther = repeats === 'every_other_week';
-  return formatRepeatRule({
-    ...base,
-    freq: 'WEEKLY',
-    interval: everyOther ? 2 : 1,
-    byDay: [weekday],
-    monthDay: null,
-    end: { kind: 'count', count: REPEAT_DEFAULT_COUNT.WEEKLY },
-  });
+  return repeats === 'monthly'
+    ? {
+        freq: 'MONTHLY' as const,
+        interval: 1,
+        byDay: [],
+        nthWeekday: null,
+        monthDay: day,
+        timeZone,
+      }
+    : {
+        freq: 'WEEKLY' as const,
+        interval: repeats === 'every_other_week' ? 2 : 1,
+        byDay: [weekday],
+        nthWeekday: null,
+        monthDay: null,
+        timeZone,
+      };
 }
 
 /**
@@ -794,8 +806,8 @@ export function proposedRepeatRule(
  * weekly or every other week on the first copy's weekday, or monthly on its
  * day of the month, in `timeZone`, the member's. It runs until `until`, the
  * last day a copy may be due, or with no end, as the task form's Repeat
- * does by default. Null when `until` leaves no copy after the first: the
- * card is then a task that doesn't repeat, which the officer can change.
+ * does by default. Null when `until` leaves no copy after the first, which
+ * the tool loop refuses before drafting (`act-agent-tools.ts`).
  */
 export function proposedTaskRepeatRule(
   repeats: ActRepeat,
@@ -803,34 +815,14 @@ export function proposedTaskRepeatRule(
   until: string | null,
   timeZone: string,
 ): string | null {
-  const [year, month, day] = dueDate.split('-').map(Number);
-  const weekday =
-    WEEKDAY_CODES[new Date(Date.UTC(year, month - 1, day)).getUTCDay()];
   const end =
     until && parseLocalDate(until)
       ? { kind: 'until' as const, until }
       : { kind: 'never' as const };
-  const rule = formatTaskRepeatRule(
-    repeats === 'monthly'
-      ? {
-          freq: 'MONTHLY',
-          interval: 1,
-          byDay: [],
-          nthWeekday: null,
-          monthDay: day,
-          end,
-          timeZone,
-        }
-      : {
-          freq: 'WEEKLY',
-          interval: repeats === 'every_other_week' ? 2 : 1,
-          byDay: [weekday],
-          nthWeekday: null,
-          monthDay: null,
-          end,
-          timeZone,
-        },
-  );
+  const rule = formatTaskRepeatRule({
+    ...repeatPatternOn(repeats, dueDate, timeZone),
+    end,
+  });
   return nextTaskRepeatDate(rule, dueDate, dueDate) ? rule : null;
 }
 

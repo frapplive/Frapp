@@ -407,12 +407,20 @@ export const NewTaskSheet = forwardRef<BottomSheetModal, NewTaskSheetProps>(
     );
     // How it repeats (#5119): the event sheet's control with a Never end,
     // where a new task starts, shown once the member opens the Repeat row.
-    // A repeating Ask card's (#6666) opens on how it repeats.
+    // A repeating Ask card's (#6666) opens on how it repeats, on its due
+    // day's weekday or day of the month as that day moves, as a new task's
+    // Repeat does, so a new due day doesn't leave the old one in the rule.
     const [repeat, setRepeat] = useState<RepeatDraft>(
       () =>
         opening?.repeat ??
         (suggestion?.recurrenceRule
-          ? taskRepeatDraftFromRule(suggestion.recurrenceRule)
+          ? {
+              ...taskRepeatDraftFromRule(suggestion.recurrenceRule),
+              byDay: null,
+              monthDay: null,
+              source: null,
+              pristine: false,
+            }
           : noTaskRepeatDraft()),
     );
     const [repeatOpen, setRepeatOpen] = useState(

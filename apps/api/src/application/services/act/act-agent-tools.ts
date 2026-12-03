@@ -12,6 +12,7 @@ import type {
 import { ACT_REPEATS, ACT_TASK_WHO_DOES, type ActPlan } from './act-prompt';
 import type { ActOutcome, ActTool } from './act-tool';
 import type { ActService } from './act.service';
+import { proposedTaskRepeatRule } from './act-tools';
 
 /**
  * The cards Ask's tool loop may propose (#4899): the acting agent's own
@@ -219,6 +220,39 @@ const EventArgs = z.object({
 });
 
 /** Every field of a plan, empty. An action reads the ones it needs. */
+/**
+ * Why a repeating task can't be proposed as asked (#6666), for the model
+ * to say, or null. A repeating task is one member's, counted from its
+ * first due day, from nobody (the task route refuses a From with a repeat),
+ * and with a second copy before its end; anything else would make a card
+ * that quietly is not what was asked for.
+ */
+function taskRepeatRefusal(args: z.infer<typeof TaskArgs>): string | null {
+  if (!args.repeats) return null;
+  if (args.for_set !== undefined || (args.people?.length ?? 0) > 1) {
+    return 'No card was made: a repeating task is for one member. Make one card for each member, each with repeats, or leave repeats out for a task given to a role, tier, group or several members at once.';
+  }
+  if (!args.due_date) {
+    return 'No card was made: a repeating task needs its first due_date. If the member or a source gives a day, call again with it; for "every Wednesday", the next Wednesday. Otherwise tell the member in one sentence that you need the first day it is due.';
+  }
+  if (args.from) {
+    return 'No card was made: a repeating task cannot be from a tier, role or group. Ask the member in one sentence whether to make it repeat without from, or once with from, then call again.';
+  }
+  // The day only decides whether a copy follows; the zone doesn't.
+  if (
+    args.repeat_until &&
+    !proposedTaskRepeatRule(
+      args.repeats,
+      args.due_date,
+      args.repeat_until,
+      'UTC',
+    )
+  ) {
+    return 'No card was made: repeat_until leaves no copy after the first due_date. Use a later repeat_until, leave it out to repeat with no end, or leave repeats out for one task.';
+  }
+  return null;
+}
+
 const EMPTY_PLAN: Omit<ActPlan, 'action'> = {
   people: [],
   everyone_who_attended: false,
@@ -289,19 +323,12 @@ const FRONTS: Readonly<Record<string, Front<unknown>>> = {
         points: args.points ?? null,
         proof: args.proof ?? null,
         steps: args.steps ?? [],
-        // A repeating task is from nobody: the task route refuses both.
-        from: args.repeats ? null : (args.from ?? null),
+        from: args.from ?? null,
         repeat_until: args.repeats ? (args.repeat_until ?? null) : null,
       },
       repeats: args.repeats ?? null,
     }),
-    refuse: (args) =>
-      args.repeats &&
-      (args.for_set !== undefined || (args.people?.length ?? 0) > 1)
-        ? 'No card was made: a repeating task is for one member. Make one card for each member, each with repeats, or leave repeats out for a task given to a role, tier, group or several members at once.'
-        : args.repeats && !args.due_date
-          ? 'No card was made: a repeating task needs its first due_date. If the member or a source gives a day, call again with it; for "every Wednesday", the next Wednesday. Otherwise tell the member in one sentence that you need the first day it is due.'
-          : null,
+    refuse: (args) => taskRepeatRefusal(args),
   }),
   create_event: front<z.infer<typeof EventArgs>>({
     description:

@@ -197,7 +197,6 @@ describe('the cards the tool loop may propose', () => {
         title: 'Clean the laundry room',
         people: ['Jordan'],
         due_date: '2026-12-09',
-        from: 'Exec',
         repeats: 'weekly',
         repeat_until: '2026-12-16',
       }),
@@ -208,7 +207,6 @@ describe('the cards the tool loop may propose', () => {
       'create_task',
       expect.objectContaining({
         repeats: 'weekly',
-        // A repeating task is from nobody: the task route refuses both.
         task: expect.objectContaining({
           from: null,
           repeat_until: '2026-12-16',
@@ -252,6 +250,32 @@ describe('the cards the tool loop may propose', () => {
     );
     expect(undated.card).toBeNull();
     expect(undated.note).toMatch(/needs its first due_date/);
+    // A From with a repeat is asked about, not dropped.
+    const from = await tool.propose(
+      tool.input.parse({
+        title: 'Clean the kitchen',
+        people: ['Jordan'],
+        due_date: '2026-12-09',
+        from: 'Exec',
+        repeats: 'weekly',
+      }),
+      context,
+    );
+    expect(from.card).toBeNull();
+    expect(from.note).toMatch(/cannot be from a tier, role or group/);
+    // An end before the second copy would make a task that doesn't repeat.
+    const short = await tool.propose(
+      tool.input.parse({
+        title: 'Clean the kitchen',
+        people: ['Jordan'],
+        due_date: '2026-12-09',
+        repeats: 'weekly',
+        repeat_until: '2026-12-15',
+      }),
+      context,
+    );
+    expect(short.card).toBeNull();
+    expect(short.note).toMatch(/leaves no copy after the first/);
     expect(proposePlanned).not.toHaveBeenCalled();
   });
 

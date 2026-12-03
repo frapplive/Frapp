@@ -510,6 +510,7 @@ describe('CreateTaskActTool', () => {
           people: ['Jordan'],
           date: '2026-12-09',
           repeats: 'weekly',
+          task: extras({}),
         }),
         toolContext(['tasks:manage']),
       );
@@ -554,7 +555,12 @@ describe('CreateTaskActTool', () => {
     it('drops a repeat with no day, for several people, or whose end leaves no second copy', async () => {
       const dated = { userIds: [JORDAN], notes: [] };
       const undated = await build(dated).tool.draft(
-        plan({ title: 'Sweep', people: ['Jordan'], repeats: 'weekly' }),
+        plan({
+          title: 'Sweep',
+          people: ['Jordan'],
+          repeats: 'weekly',
+          task: extras({}),
+        }),
         toolContext(['tasks:manage']),
       );
       const several = await build({
@@ -566,6 +572,7 @@ describe('CreateTaskActTool', () => {
           people: ['Jordan', 'Jacob'],
           date: '2026-12-09',
           repeats: 'weekly',
+          task: extras({}),
         }),
         toolContext(['tasks:manage']),
       );
@@ -585,6 +592,21 @@ describe('CreateTaskActTool', () => {
           (draft as { payload: Record<string, unknown> }).payload,
         ).not.toHaveProperty('recurrence_rule');
       }
+    });
+
+    it('ignores the one-shot planner’s repeats, an event’s, on a task', async () => {
+      const draft = await build({ userIds: [JORDAN], notes: [] }).tool.draft(
+        plan({
+          title: 'Send the newsletter',
+          people: ['Jordan'],
+          date: '2026-12-11',
+          repeats: 'weekly',
+        }),
+        toolContext(['tasks:manage']),
+      );
+      expect(
+        (draft as { payload: Record<string, unknown> }).payload,
+      ).not.toHaveProperty('recurrence_rule');
     });
 
     it('repeats monthly on the day of the month', () => {

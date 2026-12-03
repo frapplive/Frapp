@@ -690,6 +690,53 @@ describe('TaskSuggestionKind (#4309)', () => {
       expect(
         kind.normalizeProposal({ ...weekly, recurrence_rule: 'weekly' }, ask),
       ).not.toHaveProperty('recurrence_rule');
+      // Several people or a group: a card Confirm would refuse.
+      expect(
+        kind.normalizeProposal(
+          { ...weekly, assignee_id: null, assignee_ids: [MEMBER, OTHER] },
+          ask,
+        ),
+      ).not.toHaveProperty('recurrence_rule');
+      expect(
+        kind.normalizeProposal(
+          { ...weekly, assignee_id: null, audience: 'everyone' },
+          ask,
+        ),
+      ).not.toHaveProperty('recurrence_rule');
+    });
+
+    it('is from nobody: a From with a repeat is dropped as proposed', () => {
+      const made = kind.normalizeProposal(
+        { ...weekly, followed_by: FOLLOWER },
+        ask,
+      );
+      expect(made).toMatchObject({ recurrence_rule: RULE });
+      expect(made).not.toHaveProperty('followed_by');
+    });
+
+    it('moves a rule left as proposed to a new due day', () => {
+      const base = kind.normalizeProposal(weekly, ask)!;
+      expect(
+        kind.applyEdits(base, { due_date: '2026-12-11', due_at: null }),
+      ).toMatchObject({
+        recurrence_rule:
+          'FREQ=WEEKLY;INTERVAL=1;BYDAY=FR;TZID=America/New_York',
+      });
+      // A rule the officer sent with the day is theirs.
+      expect(
+        kind.applyEdits(base, {
+          due_date: '2026-12-11',
+          recurrence_rule: RULE,
+        }),
+      ).toMatchObject({ recurrence_rule: RULE });
+    });
+
+    it('logs a change to the repeat', () => {
+      const base = kind.normalizeProposal(weekly, ask)!;
+      expect(taskChangeView(base)).toMatchObject({ recurrence_rule: RULE });
+      expect(
+        taskChangeView(kind.applyEdits(base, { recurrence_rule: null })),
+      ).toMatchObject({ recurrence_rule: null });
     });
 
     it('lets the officer change or clear it, and refuses one it cannot read', () => {

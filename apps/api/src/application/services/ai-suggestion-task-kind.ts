@@ -13,6 +13,7 @@ import {
   TASK_SUGGESTION_AUDIENCES,
   TASK_TITLE_MAX_LENGTH,
   isTaskRepeatRule,
+  taskRepeatRuleOnDay,
   type TaskProofKind,
   type TaskSuggestionAudience,
 } from '@repo/validation';
@@ -389,6 +390,7 @@ export function taskChangeView(payload: AiSuggestionPayload): ChangeView {
     // No proof asked reads as "none", as a saved task stores it.
     proof_kind: task.proof_kind ?? 'none',
     followed_by: task.followed_by ?? null,
+    recurrence_rule: task.recurrence_rule ?? null,
   };
 }
 
@@ -618,6 +620,21 @@ export class TaskSuggestionKind implements AiSuggestionKindHandler {
         }
         next.recurrence_rule = edits.recurrence_rule;
       }
+    }
+    // A repeat follows its first due day (#6666), as the task form's Repeat
+    // does: a new day with the rule left as proposed moves it to that day's
+    // weekday or day of the month, so the series doesn't start on one day
+    // and go on another. A rule the end leaves no copy for is kept, and
+    // refused on Confirm.
+    if (
+      has('due_date') &&
+      !has('recurrence_rule') &&
+      next.recurrence_rule &&
+      next.due_date
+    ) {
+      next.recurrence_rule =
+        taskRepeatRuleOnDay(next.recurrence_rule, next.due_date) ??
+        next.recurrence_rule;
     }
     // Up for grabs is from nobody, whichever edit made it so.
     if (next.audience === TASK_AUDIENCE_SOMEONE) delete next.followed_by;

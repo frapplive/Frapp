@@ -7,7 +7,11 @@ import type {
   AskCardEnd,
   AskProposalResolution,
 } from "@repo/hooks";
-import { ACT_COPY, ASK_CARDS_COPY } from "@repo/validation";
+import {
+  ACT_COPY,
+  ASK_CARDS_COPY,
+  REPEAT_PRESET_LABELS,
+} from "@repo/validation";
 
 /**
  * A proposal in the Ask conversation (#718): something the member asked to
@@ -571,6 +575,37 @@ describe("AskProposal", () => {
     expect(state.accept).toHaveBeenCalledWith({
       id: "suggestion-1",
       task: { point_reward: 20, proof_kind: "photo" },
+    });
+  });
+
+  it("lists how a task repeats, and Doesn't repeat under Edit stops it (#6666)", async () => {
+    state.accept.mockResolvedValue({ result: null });
+    show({
+      ...base,
+      action: "create_task",
+      suggestion: suggestion("task", {
+        title: "Clean the kitchen",
+        description: null,
+        assignee_id: JORDAN,
+        // A Wednesday.
+        due_date: "2099-11-11",
+        due_at: null,
+        subtasks: [],
+        recurrence_rule:
+          "FREQ=WEEKLY;INTERVAL=1;BYDAY=WE;TZID=America/New_York",
+      }),
+    });
+    expect(screen.getByText("Every Wednesday")).toBeDefined();
+    await userEvent.click(
+      await screen.findByRole("button", { name: ACT_COPY.edit }),
+    );
+    await userEvent.click(
+      screen.getByRole("radio", { name: REPEAT_PRESET_LABELS.NONE }),
+    );
+    await userEvent.click(screen.getByRole("button", { name: CONFIRM }));
+    expect(state.accept).toHaveBeenCalledWith({
+      id: "suggestion-1",
+      task: { recurrence_rule: null },
     });
   });
 
