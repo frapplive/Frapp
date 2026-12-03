@@ -1,6 +1,7 @@
 import { app, Notification, type MenuItemConstructorOptions } from "electron";
 import { autoUpdater } from "electron-updater";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import {
   FIRST_UPDATE_CHECK_MS,
@@ -17,6 +18,12 @@ import {
   type UpdateState,
 } from "../shared/update-policy";
 import { appImageRuntime } from "../shared/linux-entry";
+import {
+  cleanUpdateMessage,
+  createUpdateProblemQueue,
+  updateProblemFor,
+  type UpdateProblem,
+} from "../shared/update-report";
 
 const channelFile = (): string =>
   path.join(app.getPath("userData"), "update-channel");
@@ -61,6 +68,26 @@ export function takeQuietRestart(): { hidden: boolean; failedVersion: string | n
   return read;
 }
 
+const reportedProblemFile = (): string =>
+  path.join(app.getPath("userData"), "update-problem-reported");
+
+function readReportedProblem(): string | null {
+  try {
+    return fs.readFileSync(reportedProblemFile(), "utf8") || null;
+  } catch {
+    return null;
+  }
+}
+
+function writeReportedProblem(key: string): void {
+  try {
+    fs.mkdirSync(path.dirname(reportedProblemFile()), { recursive: true });
+    fs.writeFileSync(reportedProblemFile(), key);
+  } catch {
+    // The same failure may be reported once more after the next launch.
+  }
+}
+
 /** Only a build the `Desktop release` workflow made carries this file. */
 const hasUpdateConfig = (): boolean =>
   fs.existsSync(path.join(process.resourcesPath, "app-update.yml"));
@@ -80,6 +107,11 @@ const hasUpdateConfig = (): boolean =>
  * an AppImage, against the checksum in the feed its own API serves. Builds
  * with no update address don't run any of this (`updatesSupported`).
  *
+ * A failed check, download or install, and a quiet install that did not
+ * take, is held for the web app to report (#6595, `shared/update-report.ts`):
+ * `takeProblem` hands it over once, and `null` where the build doesn't update
+ * itself.
+ *
  * Returns the menu rows, empty where the build doesn't update itself.
  * `onChange` redraws the menus; `beforeRestart` lets the window really close,
  * since closing it normally only hides it. `windowHidden` says whether the
@@ -91,7 +123,7 @@ export function startUpdater(options: {
   beforeRestart: () => void;
   windowHidden: () => boolean;
   quietFailedVersion: string | null;
-}): { menuItems: () => MenuItemConstructorOptions[] } {
+}): { menuItems: () => MenuItemConstructorOptions[]; takeProblem: () => UpdateProblem | null } {
   if (
     !updatesSupported({
       isPackaged: app.isPackaged,
@@ -100,7 +132,21 @@ export function startUpdater(options: {
       isAppImage: appImageRuntime(process.env) !== null,
     })
   ) {
-    return { menuItems: () => [] };
+    return { menuItems: () => [], takeProblem: () => null };
+  }
+
+  const problems = createUpdateProblemQueue({
+    reportedKey: readReportedProblem(),
+    save: writeReportedProblem,
+  });
+  if (options.quietFailedVersion !== null) {
+    problems.record({
+      kind: "quiet-restart",
+      runningVersion: app.getVersion(),
+      offeredVersion: options.quietFailedVersion,
+      message: `Restarted to install ${options.quietFailedVersion} and came back on ${app.getVersion()}`,
+      at: Date.now(),
+    });
   }
 
   let state: UpdateState = { kind: "idle" };
@@ -191,6 +237,14 @@ export function startUpdater(options: {
     // not offered again.
     if (state.kind === "ready") refusedVersion = state.version;
     console.warn(`Update check failed: ${error.message}`);
+    // The member can't act on it, but whoever wonders why a copy is behind
+    // can: the web app reports it (#6595).
+    problems.record({
+      ...updateProblemFor(state),
+      runningVersion: app.getVersion(),
+      message: cleanUpdateMessage(String(error?.message ?? error), os.homedir()),
+      at: Date.now(),
+    });
     setState({ kind: "idle" });
   });
   autoUpdater.on("update-downloaded", (info) => {
@@ -219,6 +273,7 @@ export function startUpdater(options: {
   setInterval(restartQuietlyIfClosed, QUIET_RESTART_CHECK_MS);
 
   return {
+    takeProblem: () => problems.take(),
     menuItems: () => {
       const row = updateMenuItem(state, app.getName());
       return [
