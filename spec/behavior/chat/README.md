@@ -1404,6 +1404,7 @@ _(Added 2026-11-14, [#4956](https://github.com/pdcarlson/Frapp/issues/4956). Sha
   Editing the text keeps the `@` picks the new text still writes.
   On web the text is the chat's own editor, the one Edit uses (#6532): `@` opens the composer's member and role list inside the dialog, a pick is the same chip and is saved with the stored picks, Enter saves, and Escape with the list open closes the list only.
   A message being sent right now can't be edited or deleted (409), since it may already be posting, and one that has already posted can't be edited.
+  On the phone `@` in the edit opens the composer's member and role list (#6644), and a pick is saved ahead of the stored picks the text still writes.
   A member holds at most 50 pending in each chapter (a soft cap: two requests at once may land one over).
 - **Web.**
   A chevron beside Send opens "Schedule message": Tomorrow at 9:00 AM, Monday at 9:00 AM (left out when tomorrow is Monday), and Custom time… (a date and a time).
