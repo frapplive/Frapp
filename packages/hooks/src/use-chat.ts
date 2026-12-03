@@ -80,6 +80,12 @@ export interface ChannelUnreadCount {
    * a row the phone lays over the counts before they answer.
    */
   last_read_at?: string | null;
+  /**
+   * When the first message the count counts was sent, null when nothing is
+   * unread (#6660). Settles where the "New messages" divider goes without
+   * paging back to the cursor. Absent from an API before it.
+   */
+  first_unread_at?: string | null;
 }
 
 /**

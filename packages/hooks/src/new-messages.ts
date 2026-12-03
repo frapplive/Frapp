@@ -13,17 +13,19 @@
  * (`spec/behavior/chat/README.md` § Read Receipts), and so does every message
  * that lands while the member looks at it. A divider read from the live
  * cursor would therefore vanish the moment the channel opened, and move down
- * under the member as they read. So the thread takes the cursor and the count
- * once, from what the unread counts said as the channel opened
- * (`GET /v1/channels/unread`, which the app already holds for the channel
- * list), and keeps them for the visit: a later stamp moves neither the
+ * under the member as they read. So the thread takes the cursor, the count
+ * and when the first unread was sent once, from what the unread counts said
+ * as the channel opened (`GET /v1/channels/unread`, which the app already
+ * holds for the channel list), and keeps them for the visit: a later stamp moves neither the
  * divider nor the pill's count.
  *
  * The count is the server's (`unread_count`), never re-counted here: it
- * excludes the cases a client can't see (§ Read Receipts). The cursor only
- * places the divider. A thread opened before the counts first answer, or on a
- * stale copy of them (a phone resumed from a push), has no mark or an old one
- * until #6081.
+ * excludes the cases a client can't see (§ Read Receipts). It never places
+ * the divider: the cursor does, with the time of the first unread message
+ * (`first_unread_at`, taken with them) settling it without paging back to the
+ * cursor through history the count leaves out (#6660). A thread opened
+ * before the counts first answer, or on a stale copy of them (a phone resumed
+ * from a push), has no mark or an old one until #6081.
  */
 
 /** What the counts said for one channel as it opened. */
@@ -152,6 +154,8 @@ export function uncountedMessage(message: {
  * - `{ at: "older" }`: above everything loaded. The loaded rows don't reach
  *   back to the cursor and none of them is new to the member yet, or all of
  *   them are, so the first new one is in history still to load.
+ * - `null`: no divider. No mark, or nothing new among rows that reach back to
+ *   the cursor (the count was ahead of what is left: a message deleted since).
  *
  * Rows that don't reach the cursor can still settle it (#6660): the mark's
  * `firstUnreadAt` is when the first counted message after the cursor was
@@ -161,8 +165,6 @@ export function uncountedMessage(message: {
  * A first unread deleted since leaves every loaded row later than the time,
  * and the thread pages back as before. The count is never used for this: a
  * stale count is met by newer rows and would put the line too late.
- * - `null`: no divider. No mark, or nothing new among rows that reach back to
- *   the cursor (the count was ahead of what is left: a message deleted since).
  */
 export type DividerPlace = { at: "row"; id: string } | { at: "older" } | null;
 
