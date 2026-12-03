@@ -42,6 +42,7 @@ Neither app has a token file of its own: Stage 0 gave each app one (`apps/web/fr
 - **Type** is eleven roles in Figtree. A role sets size, line height, tracking and a default weight; a component changes only the weight, and only where one line has two states (an unread row is bold). Display titles are light (300).
 - **Shadows**: a pane casts none. It floats by the gap around it, its line and its luminance. Only a layer above the page casts one (`bar`, `float`, `dialog`), as the boards draw it.
 - **Motion** is four classes and nothing outside them: `micro` (120ms), `standard` (220ms), `context` (360ms), `signature` (900ms, once per flow). A bare `fr:transition-*` is the micro class.
+- **What the browser or the system draws** (`scrollbar`, #6721): the scroll bar's width, inset and two thumb colours on web, and the iPhone's scroll indicator. They are not theme variables, so no class can name them: `frapp-css.ts` writes them into the base layer of `frapp.css`, and the phone's `Screen`, `Menu` and `Picker` set the indicator ([`frapp-ui.md` § What the browser draws](frapp-ui.md#what-the-browser-draws)).
 
 ## Where the boards were rounded
 

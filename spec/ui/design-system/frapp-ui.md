@@ -42,6 +42,23 @@ The legacy UI's components are in [`components.md`](components.md) and bind lega
    Every control can be reached by keyboard and shows its focus.
    A floating layer holds focus while it is open and gives it back when it closes, and Escape closes the top one (P7).
 
+## What the browser draws
+
+What the browser or the operating system would draw on its own is styled once, for the whole new tree, and no screen styles its own (Paul, 2026-12-03, #6721).
+On web it is the base layer of `@repo/theme/frapp.css`, written from the tokens by `frapp-css.ts`; on the phone it is set in the shared components.
+A component that draws its own (a field's placeholder, a control's focus ring) wins over it.
+
+- **Scroll bars.** Thin and neutral, clear at rest, shown while the pointer is over the region or the focus is in it, never in the chapter's colour (`scrollbar` tokens). Chromium, Electron and Safari draw them from the `::-webkit-scrollbar` parts and Firefox from `scrollbar-width` and `scrollbar-color`. On the phone the iPhone's indicator is light (`Screen`, `Menu`, `Picker`); Android's follows the dark system theme.
+- **The page is dark** (`color-scheme: dark`), so whatever the browser still draws (a check, a popup, autofill) is dark.
+- **Selected text and the caret** take the chapter's colour, as the phone's fields do: the highlight is `accent-subtle-bg` with the words turned white, and the caret `accent-text`. On the phone every field shares one paint (`Field`): a dark keyboard, and the caret and the selection handles in the chapter's colour.
+- **Focus.** Every control draws its own ring (`FOCUS_CLASS`; the gallery's keyboard spec holds it). The base layer draws the same white ring on anything that slips through, so the browser's outline never shows.
+- **Autofill** keeps the field's own fill and words.
+- **Native controls never show.** No number spinner, search-field cross or resize handle; a check or a radio the browser still draws takes the chapter's colour. Lint rejects a native date, time or `<select>`: `DateField` and `Picker` do those jobs.
+- **No browser tooltip.** Lint rejects a `title` attribute; a word on hover is `HoverWord`.
+- **The window doesn't bounce or glow** past its ends, and a tap on the phone's browser lights nothing.
+- **A control's words aren't selected** by a double click or a drag across the window; what is read still is. A face or the chapter's mark can't be dragged out as a picture.
+- **The right-click menu** is the app's own wherever a thing has actions (`ContextMenu`, § Menu); elsewhere the browser's stays, so a member can still copy and paste.
+
 ## The window
 
 ### Window

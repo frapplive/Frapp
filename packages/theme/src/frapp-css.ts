@@ -12,6 +12,7 @@ import {
   motion,
   opacity,
   radius,
+  scrollbar,
   shadow,
   size,
   space,
@@ -210,6 +211,124 @@ function isRuntime(lines: readonly Line[]): boolean {
   return lines.some(([, value]) => value.startsWith("var(--accent-"));
 }
 
+/**
+ * What the browser and the operating system would otherwise draw themselves,
+ * styled once from the tokens for the whole new tree (#6721; `frapp-ui.md`
+ * § What the browser draws). No screen styles its own scroll bar, highlight
+ * or autofill: a screen that needs a different one says so in its component.
+ *
+ * Every rule sits in Tailwind's `base` layer, under the utilities, so a
+ * component's own classes (its focus ring, its placeholder) win. A selector
+ * in `:where()` adds no weight, so even a `base` rule after it can replace it.
+ */
+export function renderFrappBase(): string {
+  const chapter = (role: keyof typeof accent): string =>
+    `var(${accentRuntimeVar(role)}, ${accent[role]})`;
+  const rule = (selector: string, lines: readonly string[]): string =>
+    `  ${selector} {\n${lines.map((line) => `    ${line};`).join("\n")}\n  }`;
+  // The browser highlights `::selection` and draws the caret over whatever
+  // the scope's chapter colour is, so both read the runtime palette, as the
+  // `inline` theme's classes do.
+  const rules = [
+    "  /* The page is dark: what the browser draws itself (a check, a picker's\n" +
+      "   * popup, autofill, a spinner, a scroll bar it still owns) draws dark.\n" +
+      "   * A tap on the phone's browser lights nothing; the control answers. */",
+    rule(":root", ["color-scheme: dark", "-webkit-tap-highlight-color: transparent"]),
+    "  /* The window doesn't bounce or glow past its ends (macOS, Android,\n" +
+      "   * the desktop app); a pane inside still scrolls to its own. */",
+    rule("html,\n  body", ["overscroll-behavior: none"]),
+    "  /* Selected text, and the caret: the chapter's colour, as on the phone's\n" +
+      "   * fields. The words turn white, so they stay legible over a chapter\n" +
+      "   * fill whose own words are dark. */",
+    rule("::selection", [
+      `background-color: ${chapter("subtleBg")}`,
+      `color: ${color.text}`,
+    ]),
+    rule(":where(input, textarea, [contenteditable])", [
+      `caret-color: ${chapter("text")}`,
+    ]),
+    rule("::placeholder", [`color: ${color.textFaint}`, "opacity: 1"]),
+    "  /* The keyboard's focus ring, for anything that doesn't draw its own:\n" +
+      "   * the same white ring as the controls (`FOCUS_CLASS`). */",
+    rule(":where(:focus-visible)", [
+      `outline: 3px solid ${color.focus}`,
+      "outline-offset: 2px",
+    ]),
+    rule(":where(textarea)", ["resize: none"]),
+    rule(
+      ':where(input[type="checkbox"], input[type="radio"], input[type="range"], progress)',
+      [`accent-color: ${chapter("primary")}`],
+    ),
+    "  /* A number field has no spinner and a search field no cancel cross:\n" +
+      "   * the new tree's SearchField draws its own X. */",
+    rule('input[type="number"]', ["-moz-appearance: textfield", "appearance: textfield"]),
+    rule(
+      'input[type="number"]::-webkit-inner-spin-button,\n  input[type="number"]::-webkit-outer-spin-button,\n  input[type="search"]::-webkit-search-cancel-button,\n  input[type="search"]::-webkit-search-decoration',
+      ["-webkit-appearance: none", "appearance: none", "margin: 0"],
+    ),
+    "  /* Autofill keeps the field's own fill and words. Chromium paints its\n" +
+      "   * yellow or blue with `!important`, so the fill is held off by a\n" +
+      "   * transition that never finishes; Firefox tints it with a filter. */",
+    rule("input:-webkit-autofill,\n  textarea:-webkit-autofill", [
+      `-webkit-text-fill-color: ${color.text}`,
+      `caret-color: ${chapter("text")}`,
+      "transition:\n      background-color 0s 86400s,\n      color 0s 86400s",
+    ]),
+    rule("input:autofill,\n  textarea:autofill", ["filter: none"]),
+    "  /* A control's words aren't picked up by a double click or a drag\n" +
+      "   * across the window, as in a desktop app; what is read still is. */",
+    rule(
+      ':where(button, [role="tab"], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"])',
+      ["-webkit-user-select: none", "user-select: none"],
+    ),
+    "  /* Scroll bars (tokens.ts `scrollbar`): thin and neutral, shown while\n" +
+      "   * the region is under the pointer or holds the focus, clear at rest.\n" +
+      "   * Chromium and Safari draw them from the `::-webkit-scrollbar` parts,\n" +
+      "   * which Chromium ignores on an element that also sets the standard\n" +
+      "   * properties, so those are kept to Firefox, the one engine without\n" +
+      "   * the parts. */",
+    [
+      "  @supports not selector(::-webkit-scrollbar) {",
+      "    * {",
+      "      scrollbar-width: thin;",
+      "      scrollbar-color: transparent transparent;",
+      "    }",
+      "    *:hover,",
+      "    *:focus-within {",
+      `      scrollbar-color: ${scrollbar.thumb} transparent;`,
+      "    }",
+      "  }",
+    ].join("\n"),
+    rule("*::-webkit-scrollbar", [
+      `width: ${px(scrollbar.width)}`,
+      `height: ${px(scrollbar.width)}`,
+      "background-color: transparent",
+    ]),
+    rule(
+      "*::-webkit-scrollbar-track,\n  *::-webkit-scrollbar-corner",
+      ["background-color: transparent"],
+    ),
+    rule("*::-webkit-scrollbar-button", ["display: none", "width: 0", "height: 0"]),
+    rule("*::-webkit-scrollbar-thumb", [
+      "background-color: transparent",
+      "background-clip: padding-box",
+      `border: ${px(scrollbar.inset)} solid transparent`,
+      `border-radius: ${px(radius.full)}`,
+    ]),
+    rule(
+      "*:hover::-webkit-scrollbar-thumb,\n  *:focus-within::-webkit-scrollbar-thumb",
+      [`background-color: ${scrollbar.thumb}`],
+    ),
+    rule(
+      "*::-webkit-scrollbar-thumb:hover,\n  *::-webkit-scrollbar-thumb:active",
+      [`background-color: ${scrollbar.thumbHover}`],
+    ),
+  ];
+  // A comment sits on the rule it explains, with no blank line between.
+  const body = rules.join("\n\n").replace(/\*\/\n\n/g, "*/\n");
+  return `@layer base {\n${body}\n}\n`;
+}
+
 export function renderFrappCss(): string {
   const header = [
     "/*",
@@ -240,6 +359,7 @@ export function renderFrappCss(): string {
   // root, and a palette set on the shell could never reach a class.
   return (
     `${header}\n@theme {\n  --*: initial;\n\n${fixed}\n}\n\n` +
-    `@theme inline {\n${runtime}\n}\n`
+    `@theme inline {\n${runtime}\n}\n\n` +
+    renderFrappBase()
   );
 }

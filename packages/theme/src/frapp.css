@@ -282,3 +282,143 @@
   --color-accent-text: var(--accent-text, #e7c86b);
   --color-accent-on-primary: var(--accent-on-primary, #292109);
 }
+
+@layer base {
+  /* The page is dark: what the browser draws itself (a check, a picker's
+   * popup, autofill, a spinner, a scroll bar it still owns) draws dark.
+   * A tap on the phone's browser lights nothing; the control answers. */
+  :root {
+    color-scheme: dark;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* The window doesn't bounce or glow past its ends (macOS, Android,
+   * the desktop app); a pane inside still scrolls to its own. */
+  html,
+  body {
+    overscroll-behavior: none;
+  }
+
+  /* Selected text, and the caret: the chapter's colour, as on the phone's
+   * fields. The words turn white, so they stay legible over a chapter
+   * fill whose own words are dark. */
+  ::selection {
+    background-color: var(--accent-subtle-bg, #342b11);
+    color: #f5f5f5;
+  }
+
+  :where(input, textarea, [contenteditable]) {
+    caret-color: var(--accent-text, #e7c86b);
+  }
+
+  ::placeholder {
+    color: rgba(255, 255, 255, 0.52);
+    opacity: 1;
+  }
+
+  /* The keyboard's focus ring, for anything that doesn't draw its own:
+   * the same white ring as the controls (`FOCUS_CLASS`). */
+  :where(:focus-visible) {
+    outline: 3px solid rgba(255, 255, 255, 0.7);
+    outline-offset: 2px;
+  }
+
+  :where(textarea) {
+    resize: none;
+  }
+
+  :where(input[type="checkbox"], input[type="radio"], input[type="range"], progress) {
+    accent-color: var(--accent-primary, #ddb844);
+  }
+
+  /* A number field has no spinner and a search field no cancel cross:
+   * the new tree's SearchField draws its own X. */
+  input[type="number"] {
+    -moz-appearance: textfield;
+    appearance: textfield;
+  }
+
+  input[type="number"]::-webkit-inner-spin-button,
+  input[type="number"]::-webkit-outer-spin-button,
+  input[type="search"]::-webkit-search-cancel-button,
+  input[type="search"]::-webkit-search-decoration {
+    -webkit-appearance: none;
+    appearance: none;
+    margin: 0;
+  }
+
+  /* Autofill keeps the field's own fill and words. Chromium paints its
+   * yellow or blue with `!important`, so the fill is held off by a
+   * transition that never finishes; Firefox tints it with a filter. */
+  input:-webkit-autofill,
+  textarea:-webkit-autofill {
+    -webkit-text-fill-color: #f5f5f5;
+    caret-color: var(--accent-text, #e7c86b);
+    transition:
+      background-color 0s 86400s,
+      color 0s 86400s;
+  }
+
+  input:autofill,
+  textarea:autofill {
+    filter: none;
+  }
+
+  /* A control's words aren't picked up by a double click or a drag
+   * across the window, as in a desktop app; what is read still is. */
+  :where(button, [role="tab"], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"]) {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  /* Scroll bars (tokens.ts `scrollbar`): thin and neutral, shown while
+   * the region is under the pointer or holds the focus, clear at rest.
+   * Chromium and Safari draw them from the `::-webkit-scrollbar` parts,
+   * which Chromium ignores on an element that also sets the standard
+   * properties, so those are kept to Firefox, the one engine without
+   * the parts. */
+  @supports not selector(::-webkit-scrollbar) {
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: transparent transparent;
+    }
+    *:hover,
+    *:focus-within {
+      scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
+    }
+  }
+
+  *::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+    background-color: transparent;
+  }
+
+  *::-webkit-scrollbar-track,
+  *::-webkit-scrollbar-corner {
+    background-color: transparent;
+  }
+
+  *::-webkit-scrollbar-button {
+    display: none;
+    width: 0;
+    height: 0;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background-color: transparent;
+    background-clip: padding-box;
+    border: 2px solid transparent;
+    border-radius: 9999px;
+  }
+
+  *:hover::-webkit-scrollbar-thumb,
+  *:focus-within::-webkit-scrollbar-thumb {
+    background-color: rgba(255, 255, 255, 0.18);
+  }
+
+  *::-webkit-scrollbar-thumb:hover,
+  *::-webkit-scrollbar-thumb:active {
+    background-color: rgba(255, 255, 255, 0.32);
+  }
+}

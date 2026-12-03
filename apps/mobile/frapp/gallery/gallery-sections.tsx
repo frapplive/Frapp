@@ -806,6 +806,20 @@ export function Forms({ say }: { say: Say }) {
           </FilterButton>
         </Line>
       </Section>
+
+      <Section title="What the system draws">
+        <Stack>
+          <TextArea defaultValue="Hold on these words to select them, or tap to place the caret." />
+        </Stack>
+        <Note>
+          {
+            "The keyboard is dark, and the caret and handles take the chapter's colour"
+          }
+        </Note>
+        <Note>
+          Scroll this screen: the indicator is light on the dark ground
+        </Note>
+      </Section>
       {guard.dialog}
     </>
   );

@@ -36,6 +36,7 @@ export {
   motion,
   opacity,
   radius,
+  scrollbar,
   size,
   space,
   wash,

@@ -16,6 +16,7 @@ import { describe, expect, it } from "vitest";
 import {
   accentRuntimeVar,
   frappThemeVars,
+  renderFrappBase,
   renderFrappCss,
   tokenName,
 } from "./frapp-css";
@@ -29,6 +30,7 @@ import {
   motion,
   curve,
   radius,
+  scrollbar,
   size,
   space,
   tokens,
@@ -457,5 +459,73 @@ describe("the theme compiles, and is closed", () => {
     ];
     const css = await build(strangers);
     expect(strangers.filter((cls) => has(css, cls))).toEqual([]);
+  });
+});
+
+/* -------------------------------------------------------------------------- */
+/* What the browser draws (#6721)                                              */
+/* -------------------------------------------------------------------------- */
+
+/** The declarations of the base layer's rule for exactly this selector. */
+function baseRule(css: string, selector: string): string {
+  const at = css.indexOf(`${selector} {`);
+  expect(at, `no rule for ${selector}`).toBeGreaterThanOrEqual(0);
+  return css.slice(at, css.indexOf("}", at));
+}
+
+describe("what the browser and the system draw is styled from the tokens", () => {
+  it("survives Tailwind's build, in the base layer under the utilities", async () => {
+    const css = await build([]);
+    const base = css.slice(css.indexOf("@layer base"));
+    for (const selector of [
+      ":root",
+      "::selection",
+      "*::-webkit-scrollbar",
+      "*::-webkit-scrollbar-thumb",
+      "*:hover::-webkit-scrollbar-thumb",
+      "input:-webkit-autofill",
+      ":where(:focus-visible)",
+    ]) {
+      expect(base, selector).toContain(`${selector}`);
+    }
+    expect(css).toContain("@supports not selector(::-webkit-scrollbar)");
+  });
+
+  it("tells the browser the page is dark, so the controls it draws are dark", () => {
+    expect(baseRule(renderFrappBase(), ":root")).toContain(
+      "color-scheme: dark",
+    );
+  });
+
+  it("draws a scroll bar thin and neutral, clear at rest, never in the chapter's colour", () => {
+    const css = renderFrappBase();
+    expect(baseRule(css, "*::-webkit-scrollbar")).toContain(
+      `width: ${scrollbar.width}px`,
+    );
+    const thumb = baseRule(css, "*::-webkit-scrollbar-thumb");
+    expect(thumb).toContain("background-color: transparent");
+    expect(thumb).toContain(`border: ${scrollbar.inset}px solid transparent`);
+    expect(css).toContain(`background-color: ${scrollbar.thumb}`);
+    expect(css).toContain(`background-color: ${scrollbar.thumbHover}`);
+    // Its own rules never read the chapter's palette (principle 25).
+    const bars = css.slice(css.indexOf("/* Scroll bars"));
+    expect(bars).not.toContain("--accent-");
+    expect(scrollbar.width - 2 * scrollbar.inset).toBeGreaterThan(0);
+  });
+
+  it("highlights selected text in the scope's chapter colour, with words that stay legible", () => {
+    const rule = baseRule(renderFrappBase(), "::selection");
+    expect(rule).toContain(
+      `background-color: var(${accentRuntimeVar("subtleBg")}, ${accent.subtleBg})`,
+    );
+    expect(rule).toContain(`color: ${color.text}`);
+    expect(ratio(color.text, accent.subtleBg)).toBeGreaterThanOrEqual(
+      AA_NORMAL,
+    );
+  });
+
+  it("draws the keyboard's ring the controls draw, under any ring a component sets", () => {
+    const rule = baseRule(renderFrappBase(), ":where(:focus-visible)");
+    expect(rule).toContain(`outline: 3px solid ${color.focus}`);
   });
 });

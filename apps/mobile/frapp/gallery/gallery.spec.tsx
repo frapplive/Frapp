@@ -51,7 +51,15 @@ describe("the gallery", () => {
     ],
     [
       "Forms",
-      ["Fields", "Search", "Pickers", "Date and time", "Choice", "Filter"],
+      [
+        "Fields",
+        "Search",
+        "Pickers",
+        "Date and time",
+        "Choice",
+        "Filter",
+        "What the system draws",
+      ],
     ],
     ["Layers", ["Headers", "Menu", "Sheet, dialog and toast", "Tab bar"]],
   ])("draws its %s view, every section of it", async (view, sections) => {

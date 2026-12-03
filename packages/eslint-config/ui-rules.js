@@ -523,6 +523,17 @@ const newTreeWebRules = {
     ...classSource,
   ],
   glassOnly: classPattern(GLASS_TOKEN, GLASS_ONLY_MESSAGE),
+  // The browser's own tooltip: a grey system box after a second's wait, in
+  // the system's font, that a keyboard and a touch screen never see (#6721).
+  // The new tree's word on hover is HoverWord, and a control's name for a
+  // screen reader is its aria-label.
+  titleTooltip: [
+    {
+      selector: "JSXOpeningElement[name.name=/^[a-z]/] > JSXAttribute[name.name='title']",
+      message:
+        "No browser tooltip in the new tree (#6721): a title attribute draws the system's own grey box. Wrap the control in HoverWord from @/frapp/ui/hover-word for a word on hover, and name it with aria-label.",
+    },
+  ],
   // The new tree's one action menu (rulebook § 9). The current app's rule of
   // the same name points at its own RowMenu, which the fence forbids here,
   // so the new tree's config drops that one and takes this in its place.
@@ -537,7 +548,7 @@ const newTreeWebRules = {
 
 /**
  * The new tree's web rules minus the named ones (`"tokens"`, `"glassOnly"`,
- * `"moreMenu"`).
+ * `"moreMenu"`, `"titleTooltip"`).
  * A config object for one file replaces the rule's whole option list, so it
  * spreads this after the app's own UI rules, as the new tree's object does.
  *
