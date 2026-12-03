@@ -1296,7 +1296,8 @@ export function createTermWorld(
 
   // ---------------------------------------------------------- the library
   // Documents' list as `find_documents` reads it (#6666): this chapter's
-  // documents in the corpus, by title, every one indexed. Files only.
+  // documents in the corpus, by title, unreadable ones too (`indexed: false`,
+  // #6691). Files only.
   const library = here
     .filter((document) => document.sourceType === 'chapter_document')
     .map((document) => ({

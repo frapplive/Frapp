@@ -655,6 +655,18 @@ export const TERM_OFFICIAL_SOURCES: readonly CorpusDocument[] = [
     ],
     '2026-11-03T15:00:00Z',
   ),
+  // A file in Documents Frapp could not read (#6691): Ask finds it by its
+  // name and says it can't read what is in it. Its words are never indexed.
+  {
+    ...doc(
+      'syn-doc-housing-tasks',
+      'chapter_document',
+      'Housing tasks spring 2027',
+      ['Room inspection checklist and move-in chores. Never indexed.'],
+      '2026-11-11T20:00:00Z',
+    ),
+    indexed: false,
+  },
 ];
 
 // ---------------------------------------------------------------------- chat
