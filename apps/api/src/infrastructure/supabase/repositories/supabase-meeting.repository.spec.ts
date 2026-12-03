@@ -95,6 +95,19 @@ describe('SupabaseMeetingRepository — tenant scope', () => {
           inB({ id: 'posted-b', event_id: EVENT, ...row, status: 'posted' }),
           inA({ id: 'loose-a', event_id: null, ...row }),
           inB({ id: 'loose-b', event_id: null, ...row }),
+          // A newer draft in each, so the limit keeps the newest.
+          inA({
+            id: 'newer-a',
+            event_id: EVENT,
+            ...row,
+            event_start_time: '2026-11-20T00:00:00.000Z',
+          }),
+          inB({
+            id: 'newer-b',
+            event_id: EVENT,
+            ...row,
+            event_start_time: '2026-11-20T00:00:00.000Z',
+          }),
         ],
       },
     });
@@ -102,7 +115,10 @@ describe('SupabaseMeetingRepository — tenant scope', () => {
     const rows = await harness.expectTenantScoped(CHAPTER_B, () =>
       repo.findDrafts(CHAPTER_B, 10),
     );
-    expect(rows.map((r) => r.id)).toEqual([MEETING_B]);
+    expect(rows.map((r) => r.id)).toEqual(['newer-b', MEETING_B]);
+    expect((await repo.findDrafts(CHAPTER_B, 1)).map((r) => r.id)).toEqual([
+      'newer-b',
+    ]);
   });
 
   it('findPostedSince returns only the caller chapter’s posted minutes in the window', async () => {

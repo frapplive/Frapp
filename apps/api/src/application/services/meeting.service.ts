@@ -1247,12 +1247,13 @@ export class MeetingService {
           ? this.meetingRepo.findDrafts(chapterId, MEETING_LIST_LIMIT)
           : Promise.resolve([]),
       ]);
-      // Newest meeting first, as the chapter's list reads.
+      // Newest meeting first, then newest minutes, as the chapter's list reads.
       rows = [
         ...new Map([...every, ...named].map((row) => [row.id, row])).values(),
       ].sort(
         (a, b) =>
-          Date.parse(b.event_start_time) - Date.parse(a.event_start_time),
+          Date.parse(b.event_start_time) - Date.parse(a.event_start_time) ||
+          Date.parse(b.created_at) - Date.parse(a.created_at),
       );
     }
     rows = rows.filter((row) => row.status === 'draft' && row.event_id);

@@ -2108,20 +2108,51 @@ describe('MeetingService', () => {
       expect(repo.findDrafts).not.toHaveBeenCalled();
     });
 
-    it("adds the chapter's drafts for an officer who may join any, once each, newest first", async () => {
+    it("adds the chapter's drafts for an officer who may join any, keeping a named one past them, once each, newest first", async () => {
+      // More newer drafts than the officer's chapter read takes (500).
+      for (let i = 0; i < 501; i += 1) {
+        const start = new Date(Date.UTC(2026, 10, 20) + i * 60_000);
+        const row = meeting({
+          id: `mtg-newer-draft-${i}`,
+          event_start_time: start.toISOString(),
+        });
+        rows.set(row.id, row);
+      }
       seedOlderDraft();
+      // Two at one time: the newer minutes first.
       rows.set(
-        'mtg-new-draft',
+        'mtg-tie-early',
         meeting({
-          id: 'mtg-new-draft',
-          event_start_time: '2026-12-01T00:00:00.000Z',
+          id: 'mtg-tie-early',
+          event_start_time: '2024-01-10T00:00:00.000Z',
+          created_at: '2024-01-01T00:00:00.000Z',
+        }),
+      );
+      rows.set(
+        'mtg-tie-late',
+        meeting({
+          id: 'mtg-tie-late',
+          event_start_time: '2024-01-10T00:00:00.000Z',
+          created_at: '2024-01-02T00:00:00.000Z',
         }),
       );
       const drafts = await service.draftsVisibleTo(CHAPTER, VP, {
-        meetingIds: ['mtg-old', 'mtg-new-draft'],
+        meetingIds: [
+          'mtg-tie-early',
+          'mtg-old',
+          'mtg-tie-late',
+          'mtg-newer-draft-500',
+        ],
         everyDraft: true,
       });
-      expect(drafts.map((row) => row.id)).toEqual(['mtg-new-draft', 'mtg-old']);
+      const ids = drafts.map((row) => row.id);
+      expect(ids).toHaveLength(503);
+      expect(ids[0]).toBe('mtg-newer-draft-500');
+      expect(ids.slice(-3)).toEqual([
+        'mtg-old',
+        'mtg-tie-late',
+        'mtg-tie-early',
+      ]);
       expect(repo.findByChapter).not.toHaveBeenCalled();
     });
 
