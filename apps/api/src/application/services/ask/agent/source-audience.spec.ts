@@ -19,6 +19,8 @@ const AUDIENCES: Record<string, string[]> = {
   // Only members who may browse backwork can open a file: nobody else.
   'tools-chapter/find-backwork.tool.ts': [],
   'tools-chapter/find-member.tool.ts': ['chapter'],
+  // No source at all: a contact card is not something the model reads.
+  'tools-chapter/member-contact.tool.ts': [],
   'tools-chapter/points-standings.tool.ts': ['chapter'],
   'tools-chapter/events.tool.ts': ['events'],
   // The asker's own records.
@@ -33,6 +35,8 @@ const AUDIENCES: Record<string, string[]> = {
   // A record, asked about by its id.
   'tools-conversations/list-meetings.tool.ts': ['meeting'],
   'tools-conversations/read-minutes.tool.ts': ['meeting', 'meeting'],
+  // A file in Documents, found by its name.
+  'tools-conversations/find-documents.tool.ts': ['document'],
   'tools-conversations/search-records.tool.ts': [
     "minutes ? 'meeting' : 'document'",
   ],

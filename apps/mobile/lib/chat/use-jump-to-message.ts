@@ -15,6 +15,8 @@ export interface JumpableList {
 export interface JumpPlacement {
   viewPosition: number;
   viewOffset?: number;
+  /** `false` puts the row there at once, with no scroll to watch. */
+  animated?: boolean;
 }
 
 const MIDDLE: JumpPlacement = { viewPosition: 0.5 };

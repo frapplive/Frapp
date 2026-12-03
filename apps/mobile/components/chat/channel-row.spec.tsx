@@ -27,6 +27,7 @@ import {
   ChannelRow,
   HIDE_ACTION,
   PIN_ACTION,
+  RETURN_ACTION,
 } from "./channel-row";
 import { channelMarkFor } from "@repo/hooks/channel-start";
 import { PURPLE_BRANDING as PURPLE } from "@/test/chapter-branding";
@@ -232,6 +233,27 @@ describe("ChannelRow pin and DM badge (#2877)", () => {
     expect(onHide).not.toHaveBeenCalled();
   });
 
+  it("offers Return to the last conversation, after the row's own actions (#6641)", () => {
+    const onReturn = vi.fn();
+    const onTogglePin = vi.fn();
+    const row = pressable(
+      renderRow({
+        onTogglePin,
+        returnTo: { label: "Return to #Brothers", onReturn },
+      }),
+    );
+
+    expect(row.props.accessibilityActions).toEqual([
+      { name: PIN_ACTION, label: "Pin to top" },
+      { name: RETURN_ACTION, label: "Return to #Brothers" },
+    ]);
+    row.props.onAccessibilityAction({
+      nativeEvent: { actionName: RETURN_ACTION },
+    });
+    expect(onReturn).toHaveBeenCalledTimes(1);
+    expect(onTogglePin).not.toHaveBeenCalled();
+  });
+
   it("names the action Unpin from top on a pinned row", () => {
     const row = pressable(renderRow({ isPinned: true, onTogglePin: vi.fn() }));
 
@@ -326,6 +348,27 @@ describe("ChannelRow unread emphasis and press feedback", () => {
     expect(
       pips(renderRow({ unreadCount: 3, mentionCount: 1, isMuted: true })),
     ).toHaveLength(1);
+  });
+
+  // #6471: Chat home quiets plain unread while the levels aren't known, with
+  // no muted mark until they are.
+  it("draws plain unread quiet from quietsUnread alone, without the muted mark", () => {
+    const tree = renderRow({ unreadCount: 3, quietsUnread: true });
+    expect(
+      tree.root.findAll(
+        (node) => node.props.testID === "channel-row-unread-pip",
+      ),
+    ).toHaveLength(0);
+    expect(titleStyle(tree).fontFamily).toBe("Figtree_400Regular");
+    expect(
+      tree.root.findAllByProps({ testID: "channel-row-muted" }),
+    ).toHaveLength(0);
+    // A known mute with quietsUnread off lights: the row follows quietsUnread.
+    expect(
+      titleStyle(
+        renderRow({ unreadCount: 3, isMuted: true, quietsUnread: false }),
+      ).fontFamily,
+    ).toBe("Figtree_700Bold");
   });
 
   it("draws a muted unread row's title quiet, with the crossed-out speaker", () => {

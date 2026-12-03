@@ -898,6 +898,27 @@ export function taskRepeatCaption(
   };
 }
 
+/**
+ * How a proposed repeating task repeats (#6666), on Ask's card: the pattern
+ * from its first due day ("Every Wednesday"), and its end when it has one
+ * ("Every Wednesday until December 16"). `null` when it doesn't repeat or
+ * the rule can't be read.
+ */
+export function proposedTaskRepeatLine(
+  rule: string | null | undefined,
+  dueDate: string | null | undefined,
+): string | null {
+  if (!rule || !dueDate) return null;
+  const parsed = parseTaskRepeatRule(rule);
+  const first = taskFirstDue(dueDate, parsed?.timeZone);
+  if (!parsed || !first) return null;
+  const pattern = describeRepeatPattern(rule, first);
+  if (!pattern) return null;
+  return parsed.end.kind === "until"
+    ? `${pattern} until ${shortDay(parsed.end.until, first, parsed.timeZone)}`
+    : pattern;
+}
+
 /** `YYYY-MM-DD` as "December 7", with the year when it isn't `ref`'s. */
 function shortDay(day: string, ref: Date, timeZone: string): string {
   const at = new Date(`${day}T12:00:00Z`);

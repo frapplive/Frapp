@@ -86,10 +86,7 @@ describe("MessageListRow, as the pins and bookmarks panels render it", () => {
     const button = screen.getByRole("button");
     expect(button).toHaveAttribute("class", PIN_BUTTON);
     const [author, time, body] = Array.from(button.children);
-    expect(author).toHaveAttribute(
-      "class",
-      "block font-semibold text-foreground",
-    );
+    expect(author).toHaveAttribute("class", "block font-bold text-foreground");
     expect(author).toHaveTextContent("Alice Chen");
     expect(time).toHaveAttribute("class", "block text-muted-foreground");
     expect(body).toHaveAttribute("class", BODY);

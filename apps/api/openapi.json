@@ -9584,7 +9584,7 @@
             "bearer": []
           }
         ],
-        "summary": "Post minutes to the members their event invites, who are each told once. With `create_tasks`, each action item that names someone becomes a task as they post, when the poster holds `tasks:manage` and Tasks is on (#6449); otherwise, and for an item nobody is named for, posting makes no task",
+        "summary": "Post minutes to the members their event invites, who are each told once. With `create_tasks`, each action item that names someone becomes a task as they post, when the poster holds `tasks:manage` and Tasks is on (#6449); otherwise, and for an item nobody is named for, posting makes no task. With `send_messages`, each action item with a `tell` is first sent as a message from the poster (a direct message or a channel post) instead of becoming a task",
         "tags": [
           "Meetings"
         ]
@@ -37297,6 +37297,32 @@
           "vote"
         ]
       },
+      "MeetingActionItemTellDto": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string",
+            "maxLength": 1000
+          },
+          "to_user_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The member it is sent to as a direct message."
+          },
+          "to_channel_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The channel it is posted in, in place of a member. With neither, the officer picks before posting."
+          }
+        },
+        "required": [
+          "message",
+          "to_user_id",
+          "to_channel_id"
+        ]
+      },
       "MeetingActionItemDto": {
         "type": "object",
         "properties": {
@@ -37339,6 +37365,16 @@
             ],
             "nullable": true,
             "description": "`invited`: for everyone the meeting invites, counted when the minutes post (#6449)."
+          },
+          "tell": {
+            "nullable": true,
+            "description": "Set when the item only tells someone something: sent as a message when the minutes post with `send_messages`, instead of becoming a task. A save that leaves it out keeps the stored item’s with the same words; null clears it.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MeetingActionItemTellDto"
+              }
+            ]
           }
         },
         "required": [
@@ -37809,6 +37845,10 @@
           "create_tasks": {
             "type": "boolean",
             "description": "Make each action item that names someone a task as the minutes post (#6449). The poster needs `tasks:manage` with Tasks on; without them the minutes post and no task is made. Left out, posting makes no task."
+          },
+          "send_messages": {
+            "type": "boolean",
+            "description": "Send each action item with a `tell` as a message from the poster as the minutes post: a direct message to `tell.to_user_id`, or a post in `tell.to_channel_id` under the poster's own right to post there. An item sent is never made a task or suggested as one; one that can't be sent stays an ordinary item. Left out, posting sends nothing."
           }
         },
         "required": [
@@ -41322,6 +41362,13 @@
             "format": "uuid",
             "description": "With `audience`: only the members holding a role in this tier (2026-11-22)."
           },
+          "meeting_invited": {
+            "type": "boolean",
+            "enum": [
+              true
+            ],
+            "description": "Present, and `true`, only on a suggestion from minutes whose action item is for everyone the meeting invites (#6631). No other who-field is set with it. Accepting it as shown gives each invited member who can be given a task their own copy, read at that moment; an edit that names anyone replaces it."
+          },
           "point_reward": {
             "type": "number",
             "description": "Points on completion (2026-11-22). Only a Frapp Intelligence card proposes them, or an officer edit sets them."
@@ -41338,6 +41385,10 @@
           "followed_by": {
             "type": "string",
             "description": "The tier, role or group the task is from (#5473): `tier:<id>`, `role:<id>` or `group:<id>`."
+          },
+          "recurrence_rule": {
+            "type": "string",
+            "description": "How the task repeats (#6666), in the `recurrence_rule` format of `POST /v1/tasks`. Only a Frapp Intelligence card proposes one, or an officer edit sets it. Absent: it doesn’t repeat."
           },
           "due_date": {
             "type": "string",
@@ -41816,6 +41867,12 @@
             "type": "string",
             "nullable": true,
             "description": "The tier, role or group the task is from (#5473): `tier:<id>`, `role:<id>` or `group:<id>`, or null for none. The officer accepting must be in it."
+          },
+          "recurrence_rule": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 200,
+            "description": "How the task repeats (#6666), in the `recurrence_rule` format of `POST /v1/tasks`, or null for a task that doesn’t repeat. Only for a task for one member with a due date, and from nobody."
           },
           "due_date": {
             "type": "string",

@@ -50,7 +50,7 @@ Prose, embedded once and re-embedded when its source is edited:
 | Source                          | Notes                                                                                                                                                                                    |
 | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Meeting minutes and transcripts | Stored with `meeting_type` metadata so the summarizer can vary tone (see [`meetings.md`](meetings.md)).                                                                                  |
-| Uploaded chapter documents      | Bylaws, policies, calendars from Chapter Docs ([`chapter-docs.md`](chapter-docs.md)).                                                                                                    |
+| Uploaded chapter documents      | Bylaws, policies, calendars, spreadsheets and slide decks from Chapter Docs ([`chapter-docs.md`](chapter-docs.md)); which formats are read: [architecture § What is built](../architecture/README.md#what-is-built-2026-11-12-720). |
 | Channel messages                | Messages in chapter channels, from members who agreed, announcements included. Ranked by how well they match, like the rows above (#5179). Rules: [Chat as a source](#chat-as-a-source). |
 
 ### Live structured data (tool-called, never embedded)
@@ -62,6 +62,11 @@ A member's contact details (phone, email, address) are never returned to a model
 (Changed 2026-11-11 with [Consent](#consent): this paragraph used to list contacts among the fields a model reads.
 The privacy policy's Frapp Intelligence paragraph promises no contact details are sent, so the tools don't return them.
 An answer can still say who holds a role and link to their profile.)
+Asked for someone's email or phone, or how to reach them, Ask still answers (Paul, 2026-12-03, picked over changing the privacy policy): the `member_contact` read puts a contact card under the answer, with the member's email and phone as their profile shows them to anyone with `members:view`, each with the profile's copy glyph.
+The server fills the card from the read and the model never sees it: the read hands the model no source, only a note that the card is shown, and the model writes one sentence naming whose it is.
+When nothing the model wrote stands, the card comes with "Here's how to reach @Name." in Frapp's own words.
+A card is never kept by diagnostics or a report, and is never posted to a channel.
+Only the tool loop (`ASK_AGENT=on`) has the read; the one-shot pipeline still declines contact details.
 
 This is a deliberate correction to an earlier design that materialized structured data into the embedding corpus via a "facts" view.
 Embedding mutable rows has two failure modes an index cannot fix: an answer is only ever correct as of the last reindex, and an embedded row cannot be aggregated ("how many members are behind on dues?" is a query, not a similarity match).
@@ -76,6 +81,12 @@ It never reads, indexes or quotes a file's contents, and no backwork file is in 
 It is offered only to a member who may browse the library (`backwork:upload` or `backwork:admin`) in a chapter with backwork on, like every `/v1/backwork` route.
 An answer built on it warns before it is posted to a channel, because not everyone there may open the library.
 The AI that reads redacted pages to fill in upload fields ([#5233](https://github.com/frapplive/Frapp/issues/5233), 2026-11-16) is a separate system with its own rule, not this one: [`backwork.md`](backwork.md) § AI Fill.
+
+**A chapter document by its name** ([#6666](https://github.com/frapplive/Frapp/issues/6666), 2026-12-03).
+The index holds only the files Frapp could read ([what it reads](../architecture/README.md#13-ai-corpus-architecture-v1)), so a search of the index alone told a member that a file they had just uploaded did not exist.
+Ask's `find_documents` tool looks a file up by the words of its title (a word anywhere in the title, as Documents' list lookup matches; not the typo-tolerant search box, nor a folder or description), or lists the newest when no name is given, and can keep to one format (PDF, Word, spreadsheet, slides, image; a Google Doc or Slides deck copied from Drive is stored as a PDF and counts as either).
+For each file it gives the model the file's name, format, type, folder and upload date, and whether Frapp holds its text: a file Frapp can read is then read with `read_document`, and one it cannot is named as there, with Ask saying it can't read what is in it.
+It lists only the files the asker can open in Documents, is offered with Documents' own permission and module, and an answer built on it is open to the same members as the files it names.
 
 > **The mobile s17 mock that flattened this split is gone** (2026-11-12, #4415).
 > Until then `apps/mobile/lib/ask/corpus.ts` answered from one keyword table that mixed events and dues amounts in with indexed prose, behind a build flag (`EXPO_PUBLIC_ASK_ENABLED`), so the screen could be reviewed before any API existed.
@@ -866,6 +877,11 @@ Built 2026-11-12 on web (#718) and on the phone (#718, the mobile half, 2026-11-
     A task asked for with no day, or with "no deadline", is meant to be proposed with **No due date**, as a member can make one by hand ([tasks.md](tasks.md)): Ask's tool and prompt tell the model a task needs no due date and not to ask for a day it wasn't given (#6310, 2026-11-30; how often the model follows that is not measured by any eval yet).
     A time with no day ("by 9pm") is due today at that time, as the task form reads it.
     One up for grabs still needs a day: with none given, no card is made and Ask asks for the day.
+    A task for one member can repeat (#6666, 2026-12-03), as one made by hand can ([tasks.md § Repeating tasks](tasks.md#repeating-tasks)): weekly or every other week on its first due day's weekday, or monthly on that day of the month, with no end unless the member gave one ("every Wednesday until the end of the semester").
+    It needs its first due day, and a task for several members, a role, tier or group, or up for grabs, or one with a From, or an end that leaves no copy after the first, cannot repeat: Ask is told so, makes no card, and asks or says why.
+    The card lists how it repeats first among its details ("Every Wednesday until December 16"); on web its Edit offers Repeat as the repeat or Doesn't repeat, and on the phone the task form opens with its Repeat field set to it.
+    The repeat follows the due day, as the task form's does: a card moved from a Wednesday to a Friday repeats every Friday, and the server moves a rule left as proposed when only the day is changed.
+    Only Ask's own loop proposes a repeating task; the older one-shot reading (`POST /v1/act`) makes one that doesn't repeat.
   - **Put one event, or a repeating series, on the calendar** (`events:create`), inviting whom the event is for.
     A series is weekly, every other week or monthly, on the first meeting's weekday or day of the month, as long as the event form's own default (13 meetings weekly or every other week, 7 monthly), and the card says so ("Every Sunday until February 7, 2027", with "13 times" under it).
     Who is invited is decided per event, in the chapter's own role and tier names, and the card's people row says it ("Cabinet required, nobody else invited") (#5853).
@@ -1032,11 +1048,11 @@ Where this stands, action by action; the field-by-field record, and the guard th
 
 | What a member can do | Route | Frapp AI |
 | --- | --- | --- |
-| Make a task: title, details, one member, several, or a role, tier or group each doing it, due day and time or none, points, proof, steps, From | `POST /v1/tasks` | Yes (`create_task`) |
+| Make a task: title, details, one member, several, or a role, tier or group each doing it, due day and time or none, points, proof, steps, From, and for one member a weekly, every-other-week or monthly repeat (#6666) | `POST /v1/tasks` | Yes (`create_task`) |
 | Post a task up for grabs, for one of several to claim | `POST /v1/open-tasks` | Yes (`create_task`, `who_does: one`) |
 | Make a minutes action item a task | `POST /v1/meetings/:id/action-items/:index/task` | Yes, from the minutes Ask read (`create_task`), though not tied back to the item |
 | Make the named action items tasks as minutes post (#6449) | `POST /v1/meetings/:id/post` with `create_tasks` | No, by design: Ask doesn't post minutes. Item by item is the row above |
-| Make a task that repeats, has a fixed deadline, carries links or reference photos, or posts to a chat | `POST /v1/tasks` | Not yet: #6321 |
+| Make a task that repeats any other way, has a fixed deadline, carries links or reference photos, or posts to a chat | `POST /v1/tasks` | Not yet: #6321 |
 | Edit a task (reassign, move its due, points, proof, From, links, repeat), add or delete a step, add to or take off a group task | `PATCH /v1/tasks/:id`, `.../subtasks`, `.../group/*` | Not yet: #6319 |
 | Delete a task, or the rest of its series | `DELETE /v1/tasks/:id` | Not yet: #6320 |
 | Mark done, tick a step, sign off, send back, ask for or answer more time, give a claimed task back, share to chat | `PATCH :id/status`, `POST :id/confirm`, `:id/reject`, `:id/extension-requests/*`, `:id/release`, `:id/share` | Not yet: #6324 |

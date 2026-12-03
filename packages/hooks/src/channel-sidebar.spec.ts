@@ -5,9 +5,11 @@ import {
   countsLookUnread,
   foldAllWrites,
   foldSectionLabel,
+  quietsPlainUnread,
   sidebarMutedChannelIds,
   sidebarSections,
   sidebarUnreadCounts,
+  unreadStylingMutedIds,
   type ArrangeSidebarInput,
   type SidebarUnreadCounts,
   channelsWithUnreadThreads,
@@ -418,6 +420,18 @@ describe("arrangeChannelSidebar", () => {
       expect(layout(result)[0]).toBe("channels (folded): general");
     });
 
+    // #6471: a client passes the rows' own rule, so a fold keeps no row its
+    // row draws read, whatever the filter's set says.
+    it("quiets by quietsPlainUnread when given, over the filter's set", () => {
+      const result = arrange({
+        collapsed: new Set(["channels"]),
+        mutedChannelIds: undefined,
+        quietsPlainUnread: (id) => id !== "social",
+        unreadByChannelId: counts({ general: [7, 0], social: [2, 0] }),
+      });
+      expect(layout(result)[0]).toBe("channels (folded): social");
+    });
+
     it("keeps nothing in view while the unread counts are unknown", () => {
       // Unknown is not "unread": the folded section stays folded.
       const result = arrange({
@@ -543,6 +557,47 @@ describe("sidebarUnreadCounts and sidebarMutedChannelIds", () => {
     expect(
       sidebarMutedChannelIds({ data: levelRows, isError: true }),
     ).toBeUndefined();
+  });
+});
+
+describe("unreadStylingMutedIds and quietsPlainUnread (#6471)", () => {
+  const levelRows = [
+    { channel_id: "a", level: "off" },
+    { channel_id: "b", level: "mentions" },
+  ];
+
+  it("quiets the muted channels once levels are known", () => {
+    const muted = unreadStylingMutedIds(levelRows);
+    expect(muted).toEqual(new Set(["a"]));
+    expect(quietsPlainUnread(muted, "a")).toBe(true);
+    expect(quietsPlainUnread(muted, "b")).toBe(false);
+  });
+
+  it("quiets every channel's plain unread while no levels were ever known", () => {
+    const muted = unreadStylingMutedIds(undefined);
+    expect(muted).toBeUndefined();
+    expect(quietsPlainUnread(muted, "a")).toBe(true);
+    expect(quietsPlainUnread(muted, "b")).toBe(true);
+    // A mention still lights through it.
+    expect(
+      countsLookUnread(
+        false,
+        { unreadCount: 2, mentionCount: 1 },
+        quietsPlainUnread(muted, "b"),
+      ),
+    ).toBe(true);
+  });
+
+  it("knows no channel as muted from an empty answer", () => {
+    expect(quietsPlainUnread(unreadStylingMutedIds([]), "a")).toBe(false);
+  });
+
+  it("lights a channel named lit while no levels are known, and only then", () => {
+    const lit = new Set(["b"]);
+    expect(quietsPlainUnread(undefined, "b", lit)).toBe(false);
+    expect(quietsPlainUnread(undefined, "a", lit)).toBe(true);
+    // Known levels decide; a lit muted channel stays quiet.
+    expect(quietsPlainUnread(new Set(["b"]), "b", lit)).toBe(true);
   });
 });
 

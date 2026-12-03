@@ -5,6 +5,7 @@ import {
   View,
 } from "react-native";
 import { SignetTokens } from "@repo/theme/signet";
+import { conversationLabel } from "@/lib/chat/channel-list";
 import { avatarRadius, typeRole, useFrappTheme } from "@/lib/theme";
 import { MemberAvatar } from "@/components/member-avatar";
 import type { MemberAvatarTint } from "@repo/hooks";
@@ -135,6 +136,14 @@ export interface ChannelRowProps {
    * name, so a busy muted channel doesn't shout from the top of the list.
    */
   isMuted?: boolean;
+  /**
+   * Whether the row's plain unread is drawn quiet. Defaults to `isMuted`;
+   * Chat home passes `quietsPlainUnread` from `@repo/hooks`, which also
+   * quiets it while the member's levels have never been known, so a muted
+   * channel doesn't draw unread on a cold start before they load (#6471),
+   * though no muted mark is drawn until they do.
+   */
+  quietsUnread?: boolean;
   unreadCount: number;
   mentionCount: number;
   onPress: () => void;
@@ -150,6 +159,13 @@ export interface ChannelRowProps {
    * press reaches it through `onLongPress`'s menu.
    */
   onTogglePin?: () => void;
+  /**
+   * Bring back the conversation last open (#6641), as a named accessibility
+   * action on every row: the swipe left on the Chats list that does it is not
+   * discoverable by a screen reader. `label` is the spoken name, from
+   * `returnToLabel` ("Return to #Brothers").
+   */
+  returnTo?: { label: string; onReturn: () => void };
   /**
    * What a long press does: the screen opens the row's actions menu
    * (`ChannelActionsMenu`) beside the press. Without it a long press falls
@@ -173,6 +189,9 @@ export const HIDE_ACTION = "hide";
 /** The pin action's `name`; its spoken label says pin or unpin. */
 export const PIN_ACTION = "pin";
 
+/** The return action's `name`; its spoken label names the conversation. */
+export const RETURN_ACTION = "return";
+
 export function ChannelRow({
   name,
   isDirect = false,
@@ -185,11 +204,13 @@ export function ChannelRow({
   timeLabel = null,
   readStatus = null,
   isMuted = false,
+  quietsUnread = isMuted,
   unreadCount,
   mentionCount,
   onPress,
   onHide,
   onTogglePin,
+  returnTo,
   onLongPress,
 }: ChannelRowProps) {
   const { tokens } = useFrappTheme();
@@ -210,7 +231,7 @@ export function ChannelRow({
   const looksUnread = countsLookUnread(
     isDirect,
     { unreadCount, mentionCount },
-    isMuted,
+    quietsUnread,
   );
 
   return (
@@ -234,7 +255,7 @@ export function ChannelRow({
       onPress={onPress}
       onLongPress={onLongPress ?? onHide}
       accessibilityActions={
-        onLongPress || onTogglePin || onHide
+        onLongPress || onTogglePin || onHide || returnTo
           ? [
               ...(onLongPress
                 ? [{ name: ACTIONS_ACTION, label: "Channel actions" }]
@@ -250,11 +271,14 @@ export function ChannelRow({
               ...(onHide
                 ? [{ name: HIDE_ACTION, label: HIDE_CONVERSATION_LABEL }]
                 : []),
+              ...(returnTo
+                ? [{ name: RETURN_ACTION, label: returnTo.label }]
+                : []),
             ]
           : undefined
       }
       onAccessibilityAction={
-        onLongPress || onTogglePin || onHide
+        onLongPress || onTogglePin || onHide || returnTo
           ? (event) => {
               const action = event.nativeEvent.actionName;
               if (action === ACTIONS_ACTION) {
@@ -262,6 +286,7 @@ export function ChannelRow({
               }
               if (action === PIN_ACTION) onTogglePin?.();
               if (action === HIDE_ACTION) onHide?.();
+              if (action === RETURN_ACTION) returnTo?.onReturn();
             }
           : undefined
       }
@@ -550,7 +575,7 @@ export function accessibilityLabelFor({
   /** When the last message was sent, said after everything else. */
   timeLabel?: string | null;
 }): string {
-  const subject = isDirect ? name : `#${name}`;
+  const subject = conversationLabel(name, isDirect);
   const parts: string[] = [subject];
   if (restriction === "private") parts.push("private channel");
   if (restriction === "role-gated") parts.push("limited to some roles");

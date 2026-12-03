@@ -15,6 +15,7 @@ import {
   ASK_EFFORT_COPY,
   ASK_FEEDBACK_COPY,
   askStepsOn,
+  MEMBER_CONTACT_COPY,
   type AskAnswer,
   type AskStreamEvent,
   type AskWorkStep,
@@ -374,6 +375,51 @@ describe("AskTurn", () => {
       }),
     );
     expect(screen.queryByRole("button", { name: REPORT })).toBeNull();
+  });
+
+  it("draws a contact card the server filled in under the answer, with the profile's rows and copy (2026-12-03)", () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText },
+      configurable: true,
+    });
+    show(
+      exchange({
+        answer: {
+          ...ANSWER,
+          text: "Here's how to reach @Jordan Lee.",
+          citations: [],
+          sources: [],
+          own_words: true,
+          contacts: [
+            {
+              user_id: "u-jordan",
+              name: "Jordan Lee",
+              email: "jordan@example.com",
+              phone: "+15185550142",
+            },
+          ],
+        },
+      }),
+    );
+    const card = screen.getByRole("region", { name: "Jordan Lee" });
+    expect(
+      within(card).getByRole("link", { name: "jordan@example.com" }),
+    ).toHaveAttribute("href", "mailto:jordan@example.com");
+    expect(within(card).getByText("(518) 555-0142")).toBeInTheDocument();
+    fireEvent.click(
+      within(card).getByRole("button", {
+        name: MEMBER_CONTACT_COPY.copyEmail,
+      }),
+    );
+    expect(writeText).toHaveBeenCalledWith("jordan@example.com");
+  });
+
+  it("draws no contact card on an answer that has none", () => {
+    show(exchange());
+    expect(
+      screen.queryByRole("button", { name: MEMBER_CONTACT_COPY.copyEmail }),
+    ).toBeNull();
   });
 
   it("copies the answer's words, and says so for a moment", async () => {

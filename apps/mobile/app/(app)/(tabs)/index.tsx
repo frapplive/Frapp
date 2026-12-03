@@ -146,13 +146,26 @@ import {
   claimWelcomeLanding,
   isWelcomeDue,
 } from "@/lib/onboarding/welcome-due";
-import { useShownUnreadCounts } from "@/lib/chat/unread-first-paint";
+import {
+  useShownMuteLevels,
+  useShownUnreadCounts,
+} from "@/lib/chat/unread-first-paint";
 import {
   ChannelActionsMenu,
   useChannelMenuWrites,
   type ChannelActionsMenuTarget,
 } from "@/components/chat/channel-actions-menu";
 import { pressHaptic } from "@/lib/haptics";
+import { Gesture, GestureDetector } from "react-native-gesture-handler";
+import {
+  isSwipeForward,
+  returnToLabel,
+  SWIPE_ACTIVATE_PX,
+  SWIPE_VERTICAL_SLOP_PX,
+  useLastConversation,
+} from "@/lib/chat/swipe-to-last";
+import { useReduceMotion } from "@/lib/use-reduce-motion";
+import { createSwipeClaim, SwipeClaimProvider } from "@/lib/swipe-claim";
 import { focusReturnOf } from "@/lib/overlay";
 import { openItemMenu } from "@/components/item-actions-menu";
 import { typeRole, useFrappTheme } from "@/lib/theme";
@@ -444,6 +457,14 @@ export default function ChatHomeScreen() {
       }),
     [notificationPrefsQuery.data, notificationPrefsQuery.isError],
   );
+  // What unread styling reads (#6471), the other way round from the filter's
+  // set above: the last good levels, or the ones saved last launch until they
+  // load, and while none were ever known a plain unread is quiet unless a push
+  // for it is in the tray, so a muted channel never lights its row on a cold
+  // start. Mentions and DMs light whatever the levels say. The rows, Unread
+  // only, folds and the New unreads pill all read `quietsUnread`, so they agree.
+  const { mutedIds: knownMutedIds, quiets: quietsUnread } =
+    useShownMuteLevels();
   // Channels whose threads have replies new to the member (#5277).
   const unreadThreadChannelIds = useMemo(
     () => channelsWithUnreadThreads(threadsByChannel),
@@ -495,6 +516,7 @@ export default function ChatHomeScreen() {
       titleOf,
       unreadByChannelId: arrangementUnread,
       mutedChannelIds,
+      quietsPlainUnread: quietsUnread,
     });
   }, [
     inputSections,
@@ -502,6 +524,7 @@ export default function ChatHomeScreen() {
     unread.provisional,
     arrangementUnread,
     mutedChannelIds,
+    quietsUnread,
     titleOf,
   ]);
   const filtersOn =
@@ -556,6 +579,8 @@ export default function ChatHomeScreen() {
         // Not on counts the phone saved: only the server's answer is news.
         unreadByChannelId: unread.provisional ? undefined : unreadByChannelId,
         mutedChannelIds,
+        // The rows' own rule, so a pill points only at rows drawn unread.
+        quietsPlainUnread: quietsUnread,
         unreadThreadChannelIds,
         activeChannelId: null,
       }),
@@ -564,6 +589,7 @@ export default function ChatHomeScreen() {
       unread.provisional,
       unreadByChannelId,
       mutedChannelIds,
+      quietsUnread,
       unreadThreadChannelIds,
     ],
   );
@@ -687,11 +713,14 @@ export default function ChatHomeScreen() {
               unreadCount: 0,
               mentionCount: 0,
             },
-            mutedChannelIds?.has(channel.id) ?? false,
+            // Only a mute known from the levels skips it: reading ahead a
+            // channel whose levels haven't loaded costs one request, and
+            // skipping it would open the member's next channel on a skeleton.
+            knownMutedIds?.has(channel.id) ?? false,
           ),
         )
         .map((channel) => channel.id),
-    [allChannels, unreadByChannelId, mutedChannelIds],
+    [allChannels, unreadByChannelId, knownMutedIds],
   );
   usePrefetchUnreadChannels(
     unreadChannelIds,
@@ -774,16 +803,89 @@ export default function ChatHomeScreen() {
       />
     ) : null;
 
-  function openChannel(channelId: string, options?: { landing?: boolean }) {
+  function openChannel(
+    channelId: string,
+    options?: { landing?: boolean; resume?: boolean },
+  ) {
     // Object form, because the route takes a param. Note this is invisible to
     // `lib/routes.spec.ts`'s literal scan — the `pathname:` matcher added
     // alongside this slice is what keeps it covered. `landing` opens it with
-    // no slide (`app/(app)/_layout.tsx`): the launch jump.
+    // no slide (`app/(app)/_layout.tsx`): the launch jump. `resume` brings it
+    // back at the member's place: the swipe below (#6641).
     router.push({
       pathname: "/chat-thread",
-      params: options?.landing ? { channelId, landing: "1" } : { channelId },
+      params: {
+        channelId,
+        ...(options?.landing ? { landing: "1" } : {}),
+        ...(options?.resume ? { resume: "1" } : {}),
+      },
     });
   }
+
+  /*
+    Swipe left to bring back the conversation last open (#6641), the way
+    Discord's phone app swipes between the list and the open channel; swiping
+    back to the list is the thread's own back gesture. It claims only a
+    leftward drag and leaves the touch to the list's scroll, pull to refresh
+    and the rows' long press once the finger moves vertically. `resume`
+    brings the thread back at the member's place (`useThreadPlace`). With
+    reduced motion on, the thread appears without the slide, as the launch
+    jump does. A screen reader gets the same through each row's "Return to"
+    action, since a swipe is not discoverable there.
+  */
+  const lastConversationId = useLastConversation({
+    viewerId,
+    chapterId,
+    channels: allChannels,
+  });
+  const lastConversation = useMemo(() => {
+    const channel = lastConversationId
+      ? allChannels.find((candidate) => candidate.id === lastConversationId)
+      : undefined;
+    return channel
+      ? {
+          id: channel.id,
+          label: returnToLabel(
+            displayChannelName(channel, viewerId, memberNames),
+            isDirectChannel(channel),
+          ),
+        }
+      : null;
+  }, [lastConversationId, allChannels, viewerId, memberNames]);
+  const swipeBlocked =
+    filterMenu.visible || chapterMenu.visible || menuTarget !== null;
+  const reduceMotion = useReduceMotion();
+  const returnToLast = () => {
+    if (!lastConversation) return;
+    openChannel(lastConversation.id, { resume: true, landing: reduceMotion });
+  };
+  // The pan is built once per state it depends on, and reads the latest
+  // conversation when it fires.
+  const returnToLastRef = useRef(returnToLast);
+  useEffect(() => {
+    returnToLastRef.current = returnToLast;
+  });
+  const hasLastConversation = lastConversation !== null;
+  // Once the pan takes the touch, the row it started on must not also open
+  // (`lib/swipe-claim.ts`, #4615).
+  const [swipeClaim] = useState(createSwipeClaim);
+  const swipeForward = useMemo(
+    () =>
+      Gesture.Pan()
+        // Not under an open menu, whose own touches it would take.
+        .enabled(hasLastConversation && !swipeBlocked)
+        .activeOffsetX(-SWIPE_ACTIVATE_PX)
+        .failOffsetX(SWIPE_ACTIVATE_PX)
+        .failOffsetY([-SWIPE_VERTICAL_SLOP_PX, SWIPE_VERTICAL_SLOP_PX])
+        .runOnJS(true)
+        .onBegin(() => swipeClaim.begin())
+        .onStart(() => swipeClaim.claim())
+        .onEnd((event, success) => {
+          if (success && isSwipeForward(event)) returnToLastRef.current();
+        })
+        .onFinalize(() => swipeClaim.release()),
+    [hasLastConversation, swipeBlocked, swipeClaim],
+  );
 
   function renderChannel(channel: ChannelSummary) {
     const counts = unreadByChannelId?.get(channel.id);
@@ -808,10 +910,16 @@ export default function ChatHomeScreen() {
           name={name}
           mark={channelMarkFor(channel)}
           isPinned={pinned}
-          isMuted={mutedChannelIds?.has(channel.id) ?? false}
+          isMuted={knownMutedIds?.has(channel.id) ?? false}
+          quietsUnread={quietsUnread(channel.id)}
           unreadCount={counts?.unreadCount ?? 0}
           mentionCount={counts?.mentionCount ?? 0}
           onPress={() => openChannel(channel.id)}
+          returnTo={
+            lastConversation
+              ? { label: lastConversation.label, onReturn: returnToLast }
+              : undefined
+          }
           onTogglePin={togglePin}
           onLongPress={(event, trigger) => {
             pressHaptic();
@@ -933,7 +1041,7 @@ export default function ChatHomeScreen() {
       </>
     ) : null;
 
-  return (
+  const screen = (
     <ScreenScrollWatchProvider value={unreadJump.onScroll}>
       <ScreenShell
         title={chapterName ?? "Frapp"}
@@ -1298,6 +1406,15 @@ export default function ChatHomeScreen() {
       </ScreenShell>
     </ScreenScrollWatchProvider>
   );
+  return (
+    <SwipeClaimProvider value={swipeClaim}>
+      <GestureDetector gesture={swipeForward}>
+        <View style={styles.swipeArea} collapsable={false}>
+          {screen}
+        </View>
+      </GestureDetector>
+    </SwipeClaimProvider>
+  );
 }
 
 /** A heading's + (New channel), a step under the row glyphs' 20. */
@@ -1305,6 +1422,8 @@ const HEADING_PLUS_SIZE = 18;
 
 function createStyles(tokens: SignetTokens) {
   return StyleSheet.create({
+    // The swipe's touch area: the whole screen, under its overlays.
+    swipeArea: { flex: 1 },
     // The last thing on a heading: its glyph's right edge sits on the
     // gutter, like the rows' trailing badges under it, so every heading's +
     // is in one column (#4679).

@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { useTapRevealedMessage } from "@/lib/hooks/use-tap-revealed-message";
 import { cn } from "@/lib/utils";
 import { useChatDensity } from "@/lib/chat/chat-density";
+import { RUN_START_PT } from "./message-row-measures";
 import { COLD_LOAD_MARKS, markColdLoad } from "@/lib/chat/cold-load-marks";
 import { BlockedMessageTombstone } from "./blocked-message-tombstone";
 import { JumpToLatestButton } from "./jump-to-latest-button";
@@ -55,6 +56,7 @@ import {
   placeAskTurns,
   resolveAuthorAvatar,
   useAuthorAvatars,
+  uncountedMessage,
   useNewMessages,
 } from "@repo/hooks";
 import {
@@ -101,9 +103,9 @@ const SKELETON_ROWS: readonly (readonly [boolean, string])[] = [
  * skeleton-shaped:
  *
  * - **Same box metrics as `MessageItem`, in the member's density.** Cozy:
- *   `px-5`, `pb-0.5`, `pt-4` on a row that starts a run and `pt-0.5` on a
+ *   `px-5`, `pb-0.5`, `pt-5` on a row that starts a run and `pt-0.5` on a
  *   follow-on, a `w-8` avatar gutter and a `gap-3` beside it, a 20px author
- *   line and a 25px body line. Compact: `pt-1`, a `w-14` time gutter and
+ *   line and a 25px body line. Compact: `pt-2`, a `w-14` time gutter and
  *   `gap-2`, and the body line only. Copied deliberately: a placeholder whose
  *   padding is "close enough" moves the first real row by the difference.
  * - **Bottom-aligned.** The timeline opens at its end (`initialTopMostItemIndex`
@@ -122,7 +124,7 @@ export function MessageTimelineSkeleton({
   channelId,
 }: { channelId?: string | null } = {}) {
   // Compact rows (§11 § Density) have no avatar or author line: a 56px time
-  // gutter, the name leading a 25px body line, and runs 4 apart.
+  // gutter, the name leading a 25px body line, and runs 8 apart.
   // The channel's display on this browser, when it has one pinned (#3787).
   const compact = useChatDensity(channelId) === "compact";
   return (
@@ -138,7 +140,7 @@ export function MessageTimelineSkeleton({
           className={cn(
             "flex px-5 pb-0.5",
             compact ? "gap-2" : "gap-3",
-            startsRun ? (compact ? "pt-1" : "pt-4") : "pt-0.5",
+            startsRun ? RUN_START_PT[compact ? "compact" : "cozy"] : "pt-0.5",
           )}
         >
           <div className={cn("shrink-0", compact ? "w-14" : "w-8")}>
@@ -222,6 +224,35 @@ const TimelineScroller = forwardRef<
  * positive, and no member scrolls back a hundred million rows.
  */
 const FIRST_ITEM_INDEX_BASE = 100_000_000;
+
+/** Keys that scroll a focused list, so pressing one is the member scrolling. */
+const SCROLL_KEYS = new Set([
+  "ArrowUp",
+  "ArrowDown",
+  "PageUp",
+  "PageDown",
+  "Home",
+  "End",
+  " ",
+]);
+
+/**
+ * Whether a wheel, touch or key event scrolls the timeline itself. React
+ * bubbles events from a portal (an emoji or reaction picker opened from a
+ * message) through the tree, so a target outside the wrapper's DOM is not
+ * the list; and a key or wheel in a field (the inline message editor) moves
+ * the field's caret or its own text, not the list.
+ */
+function scrollsTimeline(event: React.SyntheticEvent): boolean {
+  const target = event.target;
+  if (!(target instanceof Element)) return false;
+  if (!(event.currentTarget as Element).contains(target)) return false;
+  return (
+    target.closest(
+      'input, textarea, select, [contenteditable]:not([contenteditable="false"])',
+    ) === null
+  );
+}
 
 /**
  * The index of the first row, lowered by what a load prepended, and whether
@@ -940,6 +971,7 @@ export const MessageTimeline = forwardRef<
         createdAt: message.created_at,
         own: viewerId !== null && message.sender_id === viewerId,
         silent: visibility === "tombstone" || message.is_deleted === true,
+        uncounted: uncountedMessage(message),
       })),
     [decorated, viewerId],
   );
@@ -1268,6 +1300,38 @@ export const MessageTimeline = forwardRef<
     [stickScrollerRef, jumpScrollerRef, floatingDayScrollerRef],
   );
   const reportUnreadRange = unread.reportRange;
+  /*
+    What says the member scrolled this channel themselves, so the open stops
+    holding the "New messages" line (`useNewMessages`): a wheel, a touch drag,
+    a scrolling key, or a press on the list's own scroller (its scrollbar).
+    A scroll event alone can't say it, because the list scrolls itself too.
+  */
+  const userScrolledUnread = unread.userScrolled;
+  const onTimelineScrollInput = useCallback(
+    (event: React.SyntheticEvent) => {
+      if (scrollsTimeline(event)) userScrolledUnread();
+    },
+    [userScrolledUnread],
+  );
+  const onTimelineKeyDown = useCallback(
+    (event: React.KeyboardEvent) => {
+      if (SCROLL_KEYS.has(event.key) && scrollsTimeline(event)) {
+        userScrolledUnread();
+      }
+    },
+    [userScrolledUnread],
+  );
+  const onTimelinePointerDown = useCallback(
+    (event: React.PointerEvent) => {
+      if (
+        event.target instanceof HTMLElement &&
+        event.target.hasAttribute("data-virtuoso-scroller")
+      ) {
+        userScrolledUnread();
+      }
+    },
+    [userScrolledUnread],
+  );
   const reportVisible = useCallback(() => {
     const range = visibleRange.current;
     if (!range) return;
@@ -1373,10 +1437,13 @@ export const MessageTimeline = forwardRef<
           align: "center",
           behavior: "auto",
         });
+        // A jump the member asked for (a reply quote, a pin, a search hit):
+        // the open's hold on the "New messages" line must not undo it.
+        userScrolledUnread();
         return true;
       },
     }),
-    [decorated],
+    [decorated, userScrolledUnread],
   );
 
   /*
@@ -1524,7 +1591,13 @@ export const MessageTimeline = forwardRef<
 
   return (
     <ImageViewerProvider value={imageViewer.open}>
-      <div className="relative h-full">
+      <div
+        className="relative h-full"
+        onWheel={onTimelineScrollInput}
+        onTouchMove={onTimelineScrollInput}
+        onKeyDown={onTimelineKeyDown}
+        onPointerDown={onTimelinePointerDown}
+      >
         <Virtuoso
           ref={virtuoso}
           data={decorated}

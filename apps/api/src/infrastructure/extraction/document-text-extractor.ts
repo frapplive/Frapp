@@ -6,6 +6,11 @@ import {
   type IDocumentTextExtractor,
 } from '#domain/adapters/document-text-extractor.interface';
 import type { CorpusSection } from '#domain/utils/corpus-chunker';
+import {
+  OfficeFileTooLarge,
+  readSlides,
+  readSpreadsheet,
+} from './office-xml-text';
 
 /** The upload limit for a document; nothing larger is opened. */
 export const EXTRACT_MAX_BYTES = DOCUMENT_TEXT_EXTRACT_MAX_BYTES;
@@ -16,9 +21,13 @@ const EXTRACT_MAX_CHARS = 1_500_000;
 
 const DOCX_TYPE =
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+const XLSX_TYPE =
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+const PPTX_TYPE =
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation';
 const PLAIN_EXTENSIONS = new Set(['txt', 'md', 'markdown', 'csv']);
 
-type Format = 'pdf' | 'docx' | 'plain' | 'other';
+type Format = 'pdf' | 'docx' | 'xlsx' | 'pptx' | 'plain' | 'other';
 
 function extensionOf(fileName: string): string {
   const dot = fileName.lastIndexOf('.');
@@ -45,7 +54,10 @@ function formatOf(
   const head = Buffer.from(bytes.subarray(0, 1024)).toString('latin1');
   if (head.includes('%PDF-')) return 'pdf';
   if (startsWith(bytes, [0x50, 0x4b, 0x03, 0x04])) {
-    return declared === DOCX_TYPE || extension === 'docx' ? 'docx' : 'other';
+    if (declared === DOCX_TYPE || extension === 'docx') return 'docx';
+    if (declared === XLSX_TYPE || extension === 'xlsx') return 'xlsx';
+    if (declared === PPTX_TYPE || extension === 'pptx') return 'pptx';
+    return 'other';
   }
   const saysText =
     declared.startsWith('text/') || PLAIN_EXTENSIONS.has(extension);
@@ -57,9 +69,10 @@ function formatOf(
 /**
  * Reads the text out of a chapter document for the AI index (#720): the text
  * layer of a PDF (`unpdf`, one section per page so a passage keeps its page
- * numbers), a Word document's text (`mammoth`), or a plain text file. Other
- * formats the library accepts (slides, spreadsheets, legacy Office, images)
- * are skipped as `unsupported_type`, and a PDF that is only scanned pages as
+ * numbers), a Word document's text (`mammoth`), an Excel workbook's rows or a
+ * PowerPoint deck's slides (`office-xml-text.ts`), or a plain text file.
+ * Other formats the library accepts (legacy .doc, .xls and .ppt, images) are
+ * skipped as `unsupported_type`, and a PDF that is only scanned pages as
  * `no_text`. Nothing here calls a model or the network.
  *
  * It runs in the API process, so it refuses a file past the page and size
@@ -92,11 +105,18 @@ export class DocumentTextExtractor implements IDocumentTextExtractor {
         sections = [
           { heading: null, page: null, text: await this.docxText(file.bytes) },
         ];
+      } else if (format === 'xlsx') {
+        sections = await readSpreadsheet(file.bytes);
+      } else if (format === 'pptx') {
+        sections = await readSlides(file.bytes);
       } else {
         const text = new TextDecoder('utf-8').decode(file.bytes);
         sections = [{ heading: null, page: null, text }];
       }
-    } catch {
+    } catch (error) {
+      if (error instanceof OfficeFileTooLarge) {
+        return { status: 'skipped', reason: 'too_large' };
+      }
       // An encrypted or damaged file, or one that is not what it claims.
       // The parser's message can quote the file, so it is not logged.
       return { status: 'skipped', reason: 'unreadable' };

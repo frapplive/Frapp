@@ -1,20 +1,34 @@
-import { forwardRef, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { forwardRef, type Ref, useRef, useState } from "react";
+import {
+  Pressable,
+  StyleSheet,
+  Text,
+  type TextInput,
+  View,
+} from "react-native";
 import { BottomSheetModal, BottomSheetTextInput } from "@gorhom/bottom-sheet";
+import type { TextInput as GestureTextInput } from "react-native-gesture-handler";
 import {
   formatScheduledFor,
   schedulePresets,
   scheduledFailureCopy,
   scheduledMessageExtras,
   scheduleTimeProblem,
+  useChapterRoster,
   useDeleteScheduledMessage,
+  useMemberDisplayNames,
+  useMentionRoles,
   useScheduledMessages,
   useSendScheduledMessageNow,
   useUpdateScheduledMessage,
   type ScheduledMessage,
 } from "@repo/hooks";
 import { describeLoadFailure, errorCopy } from "@repo/hooks/error-copy";
-import { mentionPicksIn } from "@repo/validation";
+import {
+  mentionPicksIn,
+  withMentionPick,
+  type MentionPick,
+} from "@repo/validation";
 import { SignetTokens } from "@repo/theme/signet";
 import { typeRole, useFrappTheme } from "@/lib/theme";
 import { useChapterBranding } from "@/lib/chapter-branding";
@@ -31,6 +45,11 @@ import {
   useSheetClose,
   useTallSheetProps,
 } from "@/components/sheet-scaffold";
+import {
+  MentionPicker,
+  mentionPickFor,
+  useMentionPicker,
+} from "./mention-picker";
 import { ScheduleWhenField } from "./schedule-send-sheet";
 import { BottomSheetScrollView } from "@/lib/sheet-scrollables";
 
@@ -222,6 +241,14 @@ function ScheduledRow({
   );
 }
 
+/**
+ * Editing a scheduled message in place. `@` in its text opens the composer's
+ * member-and-role list (#6644), as the Forward sheet's comment does, and a
+ * pick rides the save as a `mention_picks` entry, so the member is notified
+ * when it posts. It used to be a plain field, where a mention added here only
+ * landed if the typed text matched a name exactly. Web's edit gets the same
+ * list in #6532.
+ */
 function ScheduledEditRow({
   row,
   onDone,
@@ -242,6 +269,19 @@ function ScheduledEditRow({
   );
   const [content, setContent] = useState(row.content);
   const [focused, setFocused] = useState(false);
+  const inputRef = useRef<TextInput>(null);
+  // Who the `@` offers: the roster and roles the composer reads.
+  const { avatarFor, avatarTintFor } = useMemberDisplayNames();
+  const mention = useMentionPicker(
+    inputRef,
+    content,
+    setContent,
+    useChapterRoster().data,
+    useMentionRoles().data,
+    false,
+  );
+  /** Members picked from this edit's `@` list. */
+  const [picks, setPicks] = useState<MentionPick[]>([]);
   const [error, setError] = useState<string | null>(null);
   // Compared as instants: the API returns PostgREST's `+00:00` form.
   const timeChanged =
@@ -257,12 +297,23 @@ function ScheduledEditRow({
   return (
     <View style={styles.row}>
       <BottomSheetTextInput
+        // gorhom types this ref as gesture-handler's TextInput component,
+        // not the instance it hands over, which is React Native's
+        // TextInput (what the `@` list moves the caret through).
+        ref={inputRef as unknown as Ref<GestureTextInput | undefined>}
         accessibilityLabel="Message"
         multiline
         value={content}
-        onChangeText={setContent}
-        onFocus={() => setFocused(true)}
-        onBlur={() => setFocused(false)}
+        onChangeText={mention.onChangeText}
+        onSelectionChange={mention.onSelectionChange}
+        onFocus={() => {
+          setFocused(true);
+          mention.onFocus();
+        }}
+        onBlur={() => {
+          setFocused(false);
+          mention.onBlur();
+        }}
         editable={!blocked}
         style={[
           styles.field,
@@ -270,6 +321,23 @@ function ScheduledEditRow({
           focused ? styles.fieldFocused : null,
         ]}
       />
+      {/* Below the field, so opening it never moves the field being typed
+          in (the list has no height cap here), and in the sheet's own scroll
+          view: a nested plain ScrollView would lose its drag to the sheet's
+          pan (#4907). */}
+      {mention.open ? (
+        <MentionPicker
+          inScrollView
+          suggestions={mention.suggestions}
+          avatarFor={avatarFor}
+          avatarTintFor={avatarTintFor}
+          onPick={(entry) => {
+            mention.pick(entry.label);
+            const pick = mentionPickFor(entry);
+            if (pick) setPicks((current) => withMentionPick(current, pick));
+          }}
+        />
+      ) : null}
       {at ? (
         <ScheduleWhenField
           value={at}
@@ -303,15 +371,16 @@ function ScheduledEditRow({
             update.mutate(
               {
                 id: row.id,
-                // The `@` picks the new text still writes (#3835), so a
-                // typo fix keeps its mentions reaching the members picked.
+                // The `@` picks the new text still writes (#3835): this
+                // edit's own first, then the stored ones, so a typo fix
+                // keeps its mentions reaching the members picked.
                 ...(content !== row.content
                   ? {
                       content,
-                      mentionPicks: mentionPicksIn(
-                        content,
-                        row.mention_picks ?? [],
-                      ),
+                      mentionPicks: mentionPicksIn(content, [
+                        ...picks,
+                        ...(row.mention_picks ?? []),
+                      ]),
                     }
                   : {}),
                 ...(at && timeChanged ? { sendAt: at } : {}),

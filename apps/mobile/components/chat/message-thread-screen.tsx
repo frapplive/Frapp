@@ -132,6 +132,8 @@ import {
 } from "@/lib/chat/use-message-thread";
 import { useThreadRowWrites } from "@/lib/chat/use-thread-row-writes";
 import { selectionHaptic } from "@/lib/haptics";
+import { SeeReactionsContext } from "@/lib/chat/see-reactions";
+import { useReactorsSheet } from "@/components/chat/reactors-sheet";
 import { useSaveMessage } from "@/lib/chat/save-message";
 import { useRemindMessage } from "@/lib/chat/message-reminder";
 import { useConnection } from "@/lib/connection/use-connection";
@@ -218,6 +220,7 @@ export function MessageThreadScreen({
     typistLabelFor,
     roleColorFor,
     avatarFor: memberAvatarFor,
+    avatarTintFor,
     refetch: refetchRoster,
     rosterLoading,
   } = roster;
@@ -756,6 +759,28 @@ export function MessageThreadScreen({
     [roster.byId, roster.isPending, roster.isError, departedIds],
   );
 
+  // Who reacted (#6635), as the channel's: a chip's long-press opens it, a
+  // row opens the member's profile over the thread, and back from it the
+  // sheet reopens. It closes when the thread blurs.
+  const openProfile = useCallback(
+    (userId: string) => {
+      Keyboard.dismiss();
+      router.push({ pathname: "/member", params: { userId, channelId } });
+    },
+    [router, channelId],
+  );
+  const reactors = useReactorsSheet({
+    scope: rootId,
+    messageFor: (messageId) => byId.get(messageId),
+    blockState,
+    viewerId,
+    nameFor,
+    avatarFor: memberAvatarFor,
+    avatarTintFor,
+    onOpenProfile: openProfile,
+  });
+  const openReactors = reactors.open;
+
   // One sheet, retargeted per long-press, as the channel's.
   const actionsSheetRef = useRef<MessageActionsSheetHandle>(null);
   const [actionTarget, setActionTarget] = useState<Omit<
@@ -876,33 +901,36 @@ export function MessageThreadScreen({
         : undefined;
       return (
         <MessageMenuCell messageId={row.message.id}>
-          <ThreadMessageRow
-            row={row}
-            startsRun={placement.startsRun}
-            endsRun={placement.endsRun}
-            startsDay={placement.startsDay}
-            viewerId={viewerId}
-            nameFor={nameFor}
-            rosterLoading={rosterLoading}
-            roleColorFor={roleColorFor}
-            avatarFor={avatarFor}
-            replyParent={replyParent}
-            blockState={blockState}
-            onVote={onVote}
-            onClosePoll={onClosePoll}
-            onCloseCard={onCloseCard}
-            onScheduleFindTime={scheduleFindTime}
-            onRetry={onRetry}
-            onDiscard={thread.discard}
-            onReact={onReact}
-            onUnreact={onUnreact}
-            onOpenActions={openActions}
-            onJumpToMessage={onJumpToMessage}
-            onUnblock={onUnblock}
-            maskedRefresh={maskedRefresh}
-            onReload={onReload}
-            memberAvatarFor={memberAvatarFor}
-          />
+          {/* Its reaction chips open who reacted (#6635). */}
+          <SeeReactionsContext.Provider value={openReactors}>
+            <ThreadMessageRow
+              row={row}
+              startsRun={placement.startsRun}
+              endsRun={placement.endsRun}
+              startsDay={placement.startsDay}
+              viewerId={viewerId}
+              nameFor={nameFor}
+              rosterLoading={rosterLoading}
+              roleColorFor={roleColorFor}
+              avatarFor={avatarFor}
+              replyParent={replyParent}
+              blockState={blockState}
+              onVote={onVote}
+              onClosePoll={onClosePoll}
+              onCloseCard={onCloseCard}
+              onScheduleFindTime={scheduleFindTime}
+              onRetry={onRetry}
+              onDiscard={thread.discard}
+              onReact={onReact}
+              onUnreact={onUnreact}
+              onOpenActions={openActions}
+              onJumpToMessage={onJumpToMessage}
+              onUnblock={onUnblock}
+              maskedRefresh={maskedRefresh}
+              onReload={onReload}
+              memberAvatarFor={memberAvatarFor}
+            />
+          </SeeReactionsContext.Provider>
         </MessageMenuCell>
       );
     },
@@ -929,6 +957,7 @@ export function MessageThreadScreen({
       maskedRefresh,
       onReload,
       memberAvatarFor,
+      openReactors,
     ],
   );
 
@@ -1262,6 +1291,7 @@ export function MessageThreadScreen({
         onMute={timeoutHere.openMute}
       />
       {timeoutHere.sheet}
+      {reactors.sheet}
       <FormFillPage state={formFill} message={filledRow} nameFor={nameFor} />
     </SafeAreaView>
   );

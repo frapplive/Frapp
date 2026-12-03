@@ -1511,6 +1511,7 @@ describe('AskService', () => {
       },
       sources: [source()],
       entities: [],
+      contacts: [],
       leftOutMessages: 0,
       cards: [],
       stop: 'answered',
@@ -1944,6 +1945,119 @@ describe('AskService', () => {
         { type: 'member', id: 'u-dana', name: 'Dana Reyes' },
         { type: 'channel', id: 'c-gen', name: 'general' },
       ]);
+    });
+
+    it('puts the contact cards a read made under an answer that stands (2026-12-03)', async () => {
+      const base = outcome();
+      const card = {
+        userId: 'u-dana',
+        name: 'Dana Reyes',
+        email: 'dana@example.com',
+        phone: '518-555-0100',
+      };
+      const { service } = build({
+        loop: [
+          {
+            type: 'end',
+            outcome: outcome({
+              entities: [{ type: 'member', id: 'u-dana', name: 'Dana Reyes' }],
+              contacts: [card],
+              result: {
+                ...(base.result as Extract<
+                  AgentLoopOutcome['result'],
+                  { status: 'ok' }
+                >),
+                text: '@Dana Reyes is the treasurer.',
+              },
+            }),
+          },
+        ],
+      });
+      const { answer } = await run(service);
+      expect(answer.text).toBe('@Dana Reyes is the treasurer.');
+      expect(answer.contacts).toEqual([
+        {
+          user_id: 'u-dana',
+          name: 'Dana Reyes',
+          email: 'dana@example.com',
+          phone: '518-555-0100',
+        },
+      ]);
+    });
+
+    it("comes with Frapp's own sentence naming whose card it is when nothing the model wrote stands", async () => {
+      const base = outcome();
+      const { service } = build({
+        loop: [
+          {
+            type: 'end',
+            outcome: outcome({
+              sources: [],
+              entities: [{ type: 'member', id: 'u-dana', name: 'Dana Reyes' }],
+              contacts: [
+                {
+                  userId: 'u-dana',
+                  name: 'Dana Reyes',
+                  email: 'dana@example.com',
+                  phone: null,
+                },
+              ],
+              result: {
+                ...(base.result as Extract<
+                  AgentLoopOutcome['result'],
+                  { status: 'ok' }
+                >),
+                text: '',
+                citations: [],
+                droppedCitations: 0,
+              },
+            }),
+          },
+        ],
+      });
+      const { answer } = await run(service);
+      expect(answer).toMatchObject({
+        status: 'answered',
+        own_words: true,
+        text: "Here's how to reach @Dana Reyes.",
+        entities: [{ type: 'member', id: 'u-dana', name: 'Dana Reyes' }],
+      });
+      expect(answer.contacts).toHaveLength(1);
+    });
+
+    it('keeps an answer whose quotes were dropped as it was, with the cards under it', async () => {
+      const base = outcome();
+      const { service } = build({
+        loop: [
+          {
+            type: 'end',
+            outcome: outcome({
+              sources: [],
+              contacts: [
+                {
+                  userId: 'u-dana',
+                  name: 'Dana Reyes',
+                  email: 'dana@example.com',
+                  phone: null,
+                },
+              ],
+              result: {
+                ...(base.result as Extract<
+                  AgentLoopOutcome['result'],
+                  { status: 'ok' }
+                >),
+                text: 'Dues are due on the first.',
+                citations: [{ sourceId: 'nowhere', quote: 'due on the first' }],
+                droppedCitations: 1,
+              },
+            }),
+          },
+        ],
+      });
+      const { answer } = await run(service);
+      expect(answer.status).toBe('not_found');
+      expect(answer.own_words).toBeFalsy();
+      expect(answer.contacts).toHaveLength(1);
     });
 
     it('links a name only where it stands on its own, and never one two members share', async () => {

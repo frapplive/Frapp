@@ -708,8 +708,10 @@ vi.mock("@repo/hooks", async () => ({
         resolveAuthorName,
         SETUP_CHECKLIST_TITLE,
         SETUP_CHECKLIST_WEB_PATH,
+        quietsPlainUnread,
         sidebarMutedChannelIds,
         sidebarUnreadCounts,
+        unreadStylingMutedIds,
         deleteChannelConfirmTitle,
         deleteChannelTypeLabel,
         DELETE_CHANNEL_CONFIRM_BODY,
@@ -741,8 +743,10 @@ vi.mock("@repo/hooks", async () => ({
         resolveAuthorName,
         SETUP_CHECKLIST_TITLE,
         SETUP_CHECKLIST_WEB_PATH,
+        quietsPlainUnread,
         sidebarMutedChannelIds,
         sidebarUnreadCounts,
+        unreadStylingMutedIds,
       }),
     )),
   useBlockedUserIds: () => blockListState.value,
@@ -1902,6 +1906,7 @@ vi.mock("./thread-panel", () => ({
             void onSchedule(
               "Leaving at 6",
               new Date("2026-11-15T14:00:00.000Z"),
+              [{ user_id: "u-devin", label: "Devin Okafor" }],
             )
           }
         >
@@ -7262,6 +7267,7 @@ describe("ChatShell thread panel", () => {
         channelId: "chan-general",
         content: "Leaving at 6",
         sendAt: new Date("2026-11-15T14:00:00.000Z"),
+        mentionPicks: [{ user_id: "u-devin", label: "Devin Okafor" }],
         threadRootId: "msg-1",
       }),
     );

@@ -48,6 +48,37 @@ describe("the acting agent's words", () => {
     ).toEqual(["1 point", "1 step"]);
   });
 
+  it("lists how a proposed task repeats first, with its end (#6666)", () => {
+    const weekly = "FREQ=WEEKLY;INTERVAL=1;BYDAY=WE;TZID=America/New_York";
+    expect(
+      actTaskFactLines(
+        { due_date: "2026-12-09", recurrence_rule: weekly, point_reward: 5 },
+        null,
+      ),
+    ).toEqual([
+      { kind: "repeat", text: "Every Wednesday" },
+      { kind: "points", text: "5 points" },
+    ]);
+    expect(
+      actTaskFactLines(
+        {
+          due_date: "2026-12-09",
+          recurrence_rule:
+            "FREQ=WEEKLY;INTERVAL=1;BYDAY=WE;UNTIL=20261216;TZID=America/New_York",
+        },
+        null,
+      ).map((line) => line.text),
+    ).toEqual(["Every Wednesday until December 16"]);
+    // No first day, or a rule it can't read: no repeat line.
+    expect(actTaskFactLines({ recurrence_rule: weekly }, null)).toEqual([]);
+    expect(
+      actTaskFactLines(
+        { due_date: "2026-12-09", recurrence_rule: "nonsense" },
+        null,
+      ),
+    ).toEqual([]);
+  });
+
   it("says the size of a points change plainly", () => {
     expect(actPointsHeadline(5, 42)).toBe("Give 5 points to 42 members");
     expect(actPointsHeadline(-10, 1)).toBe("Take 10 points away from 1 member");

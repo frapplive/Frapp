@@ -182,6 +182,21 @@ describe("unreadJumpTargets", () => {
     ).toEqual([{ key: "row:b", addressed: false }]);
   });
 
+  it("reads the rows' quiet rule when given (#6471)", () => {
+    const { arranged, unread } = arrange(
+      [{ key: "channels", rows: [ch("a"), ch("b")] }],
+      { unread: { a: { unreadCount: 2 }, b: { unreadCount: 1 } } },
+    );
+    expect(
+      unreadJumpTargets(arranged, {
+        unreadByChannelId: unread,
+        mutedChannelIds: undefined,
+        quietsPlainUnread: (id) => id === "a",
+        activeChannelId: null,
+      }),
+    ).toEqual([{ key: "row:b", addressed: false }]);
+  });
+
   it("has none while the counts are unknown", () => {
     const { arranged } = arrange([{ key: "channels", rows: [ch("a")] }]);
     expect(

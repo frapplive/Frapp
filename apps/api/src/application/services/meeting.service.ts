@@ -125,6 +125,8 @@ export interface PostedMinutesChange {
   reason: 'posted' | 'edited';
   actorId: string;
   tasks?: { enabledModules: EnabledModules };
+  /** Send the action items that only tell someone, as they post. */
+  messages?: true;
 }
 
 /**
@@ -153,6 +155,13 @@ export type MinutesDeletedListener = (deleted: {
 
 /** The most minutes the list reads; a chapter meets about weekly. */
 const MEETING_LIST_LIMIT = 500;
+
+/**
+ * Which drafts `MeetingService.draftsVisibleTo` reads: one event's, or the
+ * ones named by id, with the chapter's newest drafts too when `everyDraft`.
+ */
+export type DraftScope =
+  { eventId: string } | { meetingIds: readonly string[]; everyDraft?: boolean };
 
 /** Who checked in, by the event's own attendance record. */
 export interface MeetingAttendees {
@@ -911,8 +920,11 @@ export class MeetingService {
       const patch = pickContent(input.content);
       if (patch.action_items !== undefined) {
         patch.action_items = checkedActionItemWho(
-          keepActionItemWho(
-            keepActionItemDetails(patch.action_items, stored.action_items),
+          keepActionItemTell(
+            keepActionItemWho(
+              keepActionItemDetails(patch.action_items, stored.action_items),
+              stored.action_items,
+            ),
             stored.action_items,
           ),
         );
@@ -957,14 +969,18 @@ export class MeetingService {
    * nothing and tells nobody again. With `tasks`, the action items that name
    * someone become tasks as they post (#6449): the listeners are told, and
    * `MeetingTaskSuggestionsService` makes them under the poster's own
-   * permission.
+   * permission. With `messages`, the items that only tell someone are sent
+   * first, from the poster (`MinutesMessagesService`).
    */
   async post(
     chapterId: string,
     id: string,
     userId: string,
     expectedUpdatedAt: string,
-    options: { tasks?: { enabledModules: EnabledModules } } = {},
+    options: {
+      tasks?: { enabledModules: EnabledModules };
+      messages?: true;
+    } = {},
   ): Promise<MeetingView> {
     const { meeting, access } = await this.editable(chapterId, id, userId);
     const event = await this.liveEvent(chapterId, meeting);
@@ -1004,6 +1020,7 @@ export class MeetingService {
       reason: 'posted',
       actorId: userId,
       ...(options.tasks ? { tasks: options.tasks } : {}),
+      ...(options.messages ? { messages: true as const } : {}),
     });
     if (event) await this.notifyAudience(chapterId, saved, event, userId);
     return this.view(chapterId, saved, event, userId, access);
@@ -1217,27 +1234,44 @@ export class MeetingService {
   }
 
   /**
-   * The unposted minutes of the chapter, or of one event, whose events show
-   * themselves to `userId`, for the note-taking list (#4935). Who may take
+   * The unposted minutes with an event whose events show themselves to
+   * `userId`, for note-taking (#4935): one event's, or the ones named by id
+   * (the caller's note rows), plus, with `everyDraft`, the chapter's newest
+   * `MEETING_LIST_LIMIT` drafts. Named drafts are read by id, so one stays
+   * listed however many newer meetings the chapter has (#6434). Who may take
    * notes on which is `MeetingNotesService`'s rule.
    */
   async draftsVisibleTo(
     chapterId: string,
     userId: string,
-    eventId?: string,
+    scope: DraftScope,
   ): Promise<Meeting[]> {
-    const rows = (
-      eventId
-        ? await this.meetingRepo
-            .findByEvent(chapterId, eventId)
-            .then((row) => (row ? [row] : []))
-        : await this.meetingRepo.findByChapter(chapterId, MEETING_LIST_LIMIT)
-    ).filter((row) => row.status === 'draft' && row.event_id);
+    let rows: Meeting[];
+    if ('eventId' in scope) {
+      const row = await this.meetingRepo.findByEvent(chapterId, scope.eventId);
+      rows = row ? [row] : [];
+    } else {
+      const [named, every] = await Promise.all([
+        this.meetingRepo.findByIds(chapterId, scope.meetingIds),
+        scope.everyDraft
+          ? this.meetingRepo.findDrafts(chapterId, MEETING_LIST_LIMIT)
+          : Promise.resolve([]),
+      ]);
+      // Newest meeting first, then newest minutes, as the chapter's list reads.
+      rows = [
+        ...new Map([...every, ...named].map((row) => [row.id, row])).values(),
+      ].sort(
+        (a, b) =>
+          Date.parse(b.event_start_time) - Date.parse(a.event_start_time) ||
+          Date.parse(b.created_at) - Date.parse(a.created_at),
+      );
+    }
+    rows = rows.filter((row) => row.status === 'draft' && row.event_id);
     if (rows.length === 0) return [];
     const visible = new Set(
       (
         await this.events.findVisibleByIds(
-          rows.map((row) => row.event_id!),
+          [...new Set(rows.map((row) => row.event_id!))],
           chapterId,
           userId,
         )
@@ -1577,6 +1611,20 @@ export class MeetingService {
   }
 
   /**
+   * `invitedMemberIds` for minutes named by id: what "everyone" on a
+   * suggested task from them means when an officer accepts it (#6631). The
+   * caller has already been let at the suggestion, which is under the
+   * minutes' own read rule. Empty for minutes that are gone.
+   */
+  async invitedMemberIdsOf(
+    chapterId: string,
+    meetingId: string,
+  ): Promise<string[]> {
+    const meeting = await this.meetingRepo.findById(chapterId, meetingId);
+    return meeting ? this.invitedMemberIds(chapterId, meeting) : [];
+  }
+
+  /**
    * Tells the members who were at a meeting that a recording of it was
    * uploaded (`meetings.md` § Recording notice), leaving out the uploader.
    * "Who was there" is the event's check-ins; a meeting nobody checked in to
@@ -1627,12 +1675,23 @@ export class MeetingService {
         actionItemNamedMembers(item),
       ),
     );
-    if (owners.size === 0) return;
+    // Whom an item's message is for is a member too (2026-12-03).
+    const told = new Set(
+      (content.action_items ?? []).flatMap((item) =>
+        item.tell?.to_user_id ? [item.tell.to_user_id] : [],
+      ),
+    );
+    if (owners.size === 0 && told.size === 0) return;
     const members = await this.memberRepo.findByChapter(chapterId);
     const inChapter = new Set(members.map((member) => member.user_id));
     if ([...owners].some((owner) => !inChapter.has(owner))) {
       throw new BadRequestException(
         'An action item’s owner isn’t a member of this chapter.',
+      );
+    }
+    if ([...told].some((member) => !inChapter.has(member))) {
+      throw new BadRequestException(
+        'An action item’s message is for someone who isn’t a member of this chapter.',
       );
     }
   }
@@ -1762,6 +1821,31 @@ export function keepActionItemDetails(
         ? there.details
         : undefined;
     return byPlace ? { ...item, details: byPlace } : item;
+  });
+}
+
+/**
+ * A save from a build that doesn't know an item's message (every build from
+ * before 2026-12-03) keeps it: an item sent without `tell` takes the stored
+ * item's with the same words. Sending `tell`, null included, is that
+ * client's own answer. By the words only, as `keepActionItemWho`.
+ */
+export function keepActionItemTell(
+  next: readonly MeetingActionItem[],
+  stored: readonly MeetingActionItem[],
+): MeetingActionItem[] {
+  const tellOf = new Map(
+    stored.flatMap((item) =>
+      item.tell
+        ? [[minutesActionItemMatchKey(item.text), item.tell] as const]
+        : [],
+    ),
+  );
+  if (tellOf.size === 0) return [...next];
+  return next.map((item) => {
+    if (item.tell !== undefined) return item;
+    const kept = tellOf.get(minutesActionItemMatchKey(item.text));
+    return kept ? { ...item, tell: kept } : item;
   });
 }
 

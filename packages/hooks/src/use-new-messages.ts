@@ -20,9 +20,8 @@ interface VisitState {
   /**
    * The rows on screen, by index into `rows`, or `null` before a report;
    * `atNewest` says whether the last of them was the newest row when it was
-   * reported. Rows that land after a report (a backfill, an arrival the list
-   * follows) don't move a member who was at the newest message until the list
-   * says so.
+   * reported, so rows that land after a report (a backfill, an arrival the
+   * list follows) leave it as it was until the list reports again.
    */
   visible: {
     first: number;
@@ -39,7 +38,36 @@ interface VisitState {
   seek: { pages: number; fromOpen: boolean } | null;
   /** Whether this visit has still to open on the divider. */
   landing: "pending" | "done";
+  /**
+   * The member moved the list this visit: a wheel, touch, drag or key, or a
+   * jump they asked for (`userScrolled`). Only that stops the open from
+   * landing on the divider: a range the list reports by itself (a fresh list
+   * drawn from its top before it scrolls, a page settling) is not the member
+   * moving.
+   */
+  touched: boolean;
+  /**
+   * After the open lands on the divider, the short time it is held there:
+   * rows still settling (heights measured late, a page or backfill landing)
+   * can carry the list away before the member has read anything, and it
+   * opened on old messages with the pill pointing down (2026-12-03). Until
+   * `until` (epoch ms), a divider off screen is scrolled to again, at most
+   * `SETTLE_TRIES` times, unless the member moved the list. A list carried
+   * all the way to the newest message is left there: that is where the jump
+   * to the newest message and the member's own send put it.
+   */
+  settle: {
+    until: number;
+    tries: number;
+    /** The screen report last put right, so each one is answered once. */
+    answered: VisitState["visible"];
+  } | null;
 }
+
+/** How long, after landing, the open holds the divider on screen. */
+export const NEW_MESSAGES_SETTLE_MS = 1500;
+/** How many times in that time it scrolls back to it. */
+const SETTLE_TRIES = 3;
 
 function freshVisit(
   channelKey: string | null,
@@ -57,6 +85,29 @@ function freshVisit(
       previous && previous.channelKey === channelKey ? previous.visible : null,
     seek: null,
     landing: "pending",
+    // The member's own scroll holds when the first mark lands after it (the
+    // counts answering late): that is still the same visit, and they must not
+    // be pulled back. A new mark on a visit that had one is a new visit (the
+    // thread back on screen) and starts untouched.
+    touched:
+      previous !== null &&
+      previous.channelKey === channelKey &&
+      previous.mark === null
+        ? previous.touched
+        : false,
+    settle: null,
+  };
+}
+
+/**
+ * A hold starting now. `answered` is the screen report the landing scrolled
+ * away from, which says nothing about where the scroll took the list.
+ */
+function settling(answered: VisitState["visible"]): VisitState["settle"] {
+  return {
+    until: Date.now() + NEW_MESSAGES_SETTLE_MS,
+    tries: 0,
+    answered,
   };
 }
 
@@ -79,10 +130,12 @@ function freshVisit(
  *
  * **Opening.** A visit opens on the divider, `scrollToRow` putting it at the
  * top of the screen, as soon as its row is loaded and while the member is
- * still where the thread opened them (the newest message): on the first rows,
- * or when the mark or the unread rows arrive after them. A divider in history
- * not loaded yet is paged back for, up to `NEW_MESSAGES_SEEK_MAX_PAGES`, and
- * called off if the member scrolls meanwhile. `holdLanding` says a jump to one
+ * still where the thread opened them (they haven't moved it: `userScrolled`):
+ * on the first rows, or when the mark or the unread rows arrive after them,
+ * and it is held there for `NEW_MESSAGES_SETTLE_MS` while the rows settle. A
+ * divider in history not loaded yet is paged back for, up to
+ * `NEW_MESSAGES_SEEK_MAX_PAGES`, and called off if the member scrolls
+ * meanwhile. `holdLanding` says a jump to one
  * message owns this open (a search hit, a push about one message), and the
  * divider stays where it is without being scrolled to.
  *
@@ -124,7 +177,7 @@ export function useNewMessages({
       : freshVisit(channelKey, mark, visit);
   if (current !== visit) setVisit(current);
 
-  const { progress, visible, seek, landing } = current;
+  const { progress, visible, seek, landing, touched, settle } = current;
   const place = useMemo(
     () =>
       placeNewMessagesDivider(rows, progress.dismissed ? null : mark, hasOlder),
@@ -152,10 +205,8 @@ export function useNewMessages({
   if (trusted && heldSide !== freshSide) setHeldSide(freshSide);
   const side = trusted ? freshSide : heldSide;
   const direction = pillDirection(place, side, progress);
-  // At the newest message by the rows on screen. A thread opens there, so
-  // anywhere else before the landing means the member has moved.
+  // At the newest message by the rows on screen.
   const atNewest = visible !== null && visible.atNewest;
-  const moved = visible !== null && !visible.atNewest;
 
   // What the member has done this visit: seen the divider, and read through
   // to the newest message after it.
@@ -199,12 +250,12 @@ export function useNewMessages({
     if (landing !== "pending" || !mark || rows.length === 0) return;
     const done = (next: Partial<VisitState> = {}) =>
       setVisit((previous) => ({ ...previous, landing: "done", ...next }));
-    if (holdLanding || progress.dismissed || moved) {
+    if (holdLanding || progress.dismissed || touched) {
       done();
       return;
     }
     if (place?.at === "row" && dividerIndex >= 0) {
-      done();
+      done({ settle: settling(visible) });
       scrollToRow(dividerIndex);
       return;
     }
@@ -217,9 +268,73 @@ export function useNewMessages({
     rows.length,
     holdLanding,
     progress.dismissed,
-    moved,
+    touched,
     place,
     dividerIndex,
+    visible,
+    scrollToRow,
+  ]);
+
+  // Holding the landing while the rows settle: the divider scrolled off
+  // screen without the member scrolling is put back. Once on screen it is
+  // left to the time running out, which a timer ends.
+  const settleUntil = settle?.until ?? null;
+  useEffect(() => {
+    if (settleUntil === null) return;
+    const timer = setTimeout(
+      () => setVisit((previous) => ({ ...previous, settle: null })),
+      Math.max(0, settleUntil - Date.now()),
+    );
+    return () => clearTimeout(timer);
+  }, [settleUntil]);
+  useEffect(() => {
+    if (!settle || !trusted) return;
+    const end = () => setVisit((previous) => ({ ...previous, settle: null }));
+    if (
+      touched ||
+      progress.dismissed ||
+      holdLanding ||
+      place?.at !== "row" ||
+      dividerIndex < 0 ||
+      Date.now() >= settle.until
+    ) {
+      end();
+      return;
+    }
+    // Above the screen while the list sits on the newest message is where
+    // the jump to the newest message and the member's own send leave it, so
+    // that is never put back; a list carried up into older messages is.
+    const off = side === "below" || (side === "above" && !atNewest);
+    if (!off || settle.answered === visible) return;
+    if (settle.tries >= SETTLE_TRIES) {
+      end();
+      return;
+    }
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- records which screen report this scroll answered, alongside the imperative scroll below; a report it already answered returns early above, so this settles
+    setVisit((previous) =>
+      previous.settle
+        ? {
+            ...previous,
+            settle: {
+              ...previous.settle,
+              tries: previous.settle.tries + 1,
+              answered: previous.visible,
+            },
+          }
+        : previous,
+    );
+    scrollToRow(dividerIndex);
+  }, [
+    settle,
+    trusted,
+    touched,
+    progress.dismissed,
+    holdLanding,
+    place,
+    dividerIndex,
+    side,
+    atNewest,
+    visible,
     scrollToRow,
   ]);
 
@@ -245,7 +360,16 @@ export function useNewMessages({
     }
     const stop = () => setVisit((previous) => ({ ...previous, seek: null }));
     if (place?.at === "row" && dividerIndex >= 0) {
-      stop();
+      const fromOpen = seek.fromOpen;
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- ends the seek it found the divider for, alongside the imperative scroll below; `seek` is null after, so this runs once
+      setVisit((previous) => ({
+        ...previous,
+        seek: null,
+        settle:
+          fromOpen && !previous.touched
+            ? settling(previous.visible)
+            : previous.settle,
+      }));
       scrollToRow(dividerIndex);
       return;
     }
@@ -253,7 +377,7 @@ export function useNewMessages({
       place?.at === "older" &&
       hasOlder &&
       !olderError &&
-      !(seek.fromOpen && moved) &&
+      !(seek.fromOpen && touched) &&
       seek.pages < NEW_MESSAGES_SEEK_MAX_PAGES &&
       loadOlder !== undefined;
     if (!canRead) {
@@ -276,7 +400,7 @@ export function useNewMessages({
   }, [
     oldestKey,
     seek,
-    moved,
+    touched,
     place,
     dividerIndex,
     hasOlder,
@@ -303,9 +427,24 @@ export function useNewMessages({
       progress: { ...previous.progress, dismissed: true },
       seek: null,
       landing: "done",
+      settle: null,
     }));
     onMarkRead?.();
   }, [onMarkRead]);
+
+  /**
+   * The member moved the thread themselves: a wheel, a touch drag, a
+   * scrollbar drag, a scrolling key, or a jump they asked for (a reply quote,
+   * a pin, a search hit). From then on this visit's open leaves the list
+   * where they put it.
+   */
+  const userScrolled = useCallback(() => {
+    setVisit((previous) =>
+      previous.touched && previous.settle === null
+        ? previous
+        : { ...previous, touched: true, settle: null },
+    );
+  }, []);
 
   return {
     /** The row the divider is drawn above, by key. */
@@ -319,5 +458,6 @@ export function useNewMessages({
     markRead,
     /** The thread's rows at least half on screen, by index into `rows`. */
     reportRange,
+    userScrolled,
   };
 }

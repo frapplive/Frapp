@@ -4,12 +4,16 @@ import {
   POINTS_ADJUSTMENT_MAX,
   TASK_AUDIENCE_EVERYONE,
   TASK_AUDIENCE_SOMEONE,
+  TASK_FOLLOWER_COPY,
   TASK_PEOPLE_MAX,
+  TASK_REPEAT_NEEDS_DUE_DATE,
   TASK_PROOF_KINDS,
   TASK_SUBTASK_TITLE_MAX_LENGTH,
   TASK_SUBTASKS_MAX,
   TASK_SUGGESTION_AUDIENCES,
   TASK_TITLE_MAX_LENGTH,
+  isTaskRepeatRule,
+  taskRepeatRuleOnDay,
   type TaskProofKind,
   type TaskSuggestionAudience,
 } from '@repo/validation';
@@ -30,6 +34,7 @@ import type {
 } from './ai-suggestion-kinds';
 import { TaskService } from './task.service';
 import { OpenTaskService } from './open-task.service';
+import { MeetingService } from './meeting.service';
 import type { TaskAudienceTarget } from './task-audience.service';
 
 /** A drafted description longer than this is cut, not refused. */
@@ -74,6 +79,13 @@ export interface TaskSuggestionPayload {
    * 2026-11-22). Present only when set, so older payloads read the same.
    */
   audience_tier_id?: string;
+  /**
+   * For everyone the meeting invites (#6631): only on a suggestion from
+   * minutes, for an action item marked for everyone. Who that is is read
+   * when the suggestion is accepted, and each gets their own copy. Present
+   * only when set, and never with any other who.
+   */
+  meeting_invited?: true;
   /** YYYY-MM-DD, when a day was named. */
   due_date: string | null;
   /** The moment it is due, when a time of day was named. */
@@ -93,6 +105,13 @@ export interface TaskSuggestionPayload {
   point_reward?: number;
   proof_kind?: TaskProofKind;
   followed_by?: string;
+  /**
+   * How the task repeats (#6666), in the task form's rule format: only on a
+   * Frapp Intelligence card or an officer's edit, and only for a task for
+   * one member with a due date, as `POST /v1/tasks` takes one. Present only
+   * when set.
+   */
+  recurrence_rule?: string;
 }
 
 /** Where a proposal came from, as the kind is told. */
@@ -100,6 +119,9 @@ export interface TaskProposalContext {
   /** The suggestion source's type: `request` is Frapp Intelligence. */
   sourceType?: string;
 }
+
+/** The source type of posted minutes. */
+const MEETING_SOURCE_TYPE = 'meeting';
 
 /** The source type of an officer's own request to Frapp Intelligence. */
 const ASK_SOURCE_TYPE = 'request';
@@ -182,6 +204,11 @@ function extras(input: {
   };
 }
 
+/** A task repeat rule the task route takes, as its one key, or nothing. */
+function repeatOf(value: unknown): { recurrence_rule?: string } {
+  return isTaskRepeatRule(value) ? { recurrence_rule: value } : {};
+}
+
 /** Reads a stored payload back; the shape `normalizeProposal` wrote. */
 export function readTaskPayload(
   payload: AiSuggestionPayload,
@@ -200,6 +227,7 @@ export function readTaskPayload(
       proof_kind: proofOrNull(payload.proof_kind),
       followed_by: followerOrNull(payload.followed_by),
     }),
+    ...repeatOf(payload.recurrence_rule),
   };
 }
 
@@ -212,6 +240,7 @@ type TaskSuggestionWho = Pick<
   | 'audience_role_id'
   | 'audience_group_id'
   | 'audience_tier_id'
+  | 'meeting_invited'
 >;
 
 const WHO_KEYS = [
@@ -221,6 +250,7 @@ const WHO_KEYS = [
   'audience_role_id',
   'audience_group_id',
   'audience_tier_id',
+  'meeting_invited',
 ] as const;
 
 const NOBODY: TaskSuggestionWho = {
@@ -235,7 +265,8 @@ const NOBODY: TaskSuggestionWho = {
  * One answer to "who", read from whatever fields are set. A group wins over
  * people, and people over one person, as the wider ask: `audience` with a
  * role, else a group, else a tier, else (for `someone`) the listed people,
- * else the chapter; then several people, a copy each; then one person.
+ * else the chapter; then several people, a copy each; then one person; and
+ * only with none of those, everyone the meeting invites.
  */
 function who(input: Record<string, unknown>): TaskSuggestionWho {
   const audience = audienceOrNull(input.audience);
@@ -261,15 +292,28 @@ function who(input: Record<string, unknown>): TaskSuggestionWho {
     };
   }
   if (people.length > 1) return { ...NOBODY, assignee_ids: people };
-  return {
-    ...NOBODY,
-    assignee_id: people[0] ?? uuidOrNull(input.assignee_id),
-  };
+  const person = people[0] ?? uuidOrNull(input.assignee_id);
+  if (person) return { ...NOBODY, assignee_id: person };
+  return input.meeting_invited === true
+    ? { ...NOBODY, meeting_invited: true }
+    : NOBODY;
+}
+
+/** A who without the meeting's invitees, for a source that has no meeting. */
+function withoutInvited(task: TaskSuggestionWho): TaskSuggestionWho {
+  const rest = { ...task };
+  delete rest.meeting_invited;
+  return rest;
 }
 
 /** Whether a suggestion names anyone yet. */
 function namesSomeone(task: TaskSuggestionWho): boolean {
-  return !!(task.assignee_id || task.assignee_ids?.length || task.audience);
+  return !!(
+    task.assignee_id ||
+    task.assignee_ids?.length ||
+    task.audience ||
+    task.meeting_invited
+  );
 }
 
 /** The target a group suggestion's fields name. */
@@ -313,7 +357,11 @@ export const TASK_CHANGE_FIELDS: ChangeFieldSpec = {
   point_reward: 'number',
   proof_kind: 'text',
   followed_by: 'text',
+  recurrence_rule: 'text',
 };
+
+/** How the change log names a suggestion for everyone its meeting invites. */
+const INVITED_CHANGE_AUDIENCE = 'invited';
 
 /** A stored proposal as the change log's fields. */
 export function taskChangeView(payload: AiSuggestionPayload): ChangeView {
@@ -327,7 +375,10 @@ export function taskChangeView(payload: AiSuggestionPayload): ChangeView {
     title: task.title,
     description: task.description,
     assignee_ids: people,
-    audience: task.audience,
+    // "Everyone invited" reads as an audience of its own, so a task that
+    // went to someone else instead is seen to have changed who.
+    audience:
+      task.audience ?? (task.meeting_invited ? INVITED_CHANGE_AUDIENCE : null),
     audience_role_id: task.audience_role_id,
     audience_group_id: task.audience_group_id,
     audience_tier_id: task.audience_tier_id ?? null,
@@ -339,6 +390,7 @@ export function taskChangeView(payload: AiSuggestionPayload): ChangeView {
     // No proof asked reads as "none", as a saved task stores it.
     proof_kind: task.proof_kind ?? 'none',
     followed_by: task.followed_by ?? null,
+    recurrence_rule: task.recurrence_rule ?? null,
   };
 }
 
@@ -354,9 +406,11 @@ export function taskWithGuess(
   const next: Record<string, unknown> = { ...view };
   const guessed: string[] = [];
   const person = uuidOrNull(guess.assignee_id);
+  // A card from before `meeting_invited` (#6631) reads such a suggestion as
+  // naming nobody and may send its own guess, which is then still a guess.
   const saysWho =
     view.assignee_ids !== null ||
-    view.audience !== null ||
+    (view.audience !== null && view.audience !== INVITED_CHANGE_AUDIENCE) ||
     view.audience_role_id !== null ||
     view.audience_group_id !== null ||
     view.audience_tier_id !== null;
@@ -430,6 +484,7 @@ export class TaskSuggestionKind implements AiSuggestionKindHandler {
   constructor(
     private readonly tasks: TaskService,
     private readonly openTasks: OpenTaskService,
+    private readonly meetings: MeetingService,
   ) {}
 
   describeBatch(count: number): string {
@@ -449,7 +504,16 @@ export class TaskSuggestionKind implements AiSuggestionKindHandler {
     const dueDate = dateOrNull(input.due_date);
     // Only the officer's own request to Ask may carry points.
     const fromAsk = context.sourceType === ASK_SOURCE_TYPE;
-    const asked = who(input);
+    // Only minutes have invitees to read when the suggestion is accepted.
+    const asked =
+      context.sourceType === MEETING_SOURCE_TYPE
+        ? who(input)
+        : withoutInvited(who(input));
+    // Only Ask's card repeats (#6666), and only for one member on a day.
+    const repeat =
+      fromAsk && dueDate && asked.audience === null && !asked.assignee_ids
+        ? repeatOf(input.recurrence_rule)
+        : {};
     return toPayload({
       title,
       description: text(
@@ -467,11 +531,13 @@ export class TaskSuggestionKind implements AiSuggestionKindHandler {
         proof_kind: proofOrNull(input.proof_kind),
         // A task up for grabs is the claimer's own once claimed: it is from
         // nobody (`spec/behavior/tasks.md`), so its card never says so.
+        // A repeating task is from nobody too: the task route refuses both.
         followed_by:
-          asked.audience === TASK_AUDIENCE_SOMEONE
+          asked.audience === TASK_AUDIENCE_SOMEONE || repeat.recurrence_rule
             ? null
             : followerOrNull(input.followed_by),
       }),
+      ...repeat,
     });
   }
 
@@ -505,9 +571,14 @@ export class TaskSuggestionKind implements AiSuggestionKindHandler {
     // picking a group clears the person. A build that sends only
     // `assignee_id` or only `audience` gets what it always did.
     if (WHO_KEYS.some(has)) {
+      delete next.meeting_invited;
       Object.assign(
         next,
-        who(Object.fromEntries(WHO_KEYS.map((key) => [key, edits[key]]))),
+        // An edit never sets the meeting's invitees: that is the minutes'
+        // own answer, and any pick the officer makes replaces it.
+        withoutInvited(
+          who(Object.fromEntries(WHO_KEYS.map((key) => [key, edits[key]]))),
+        ),
       );
     }
     if (has('due_date')) {
@@ -540,6 +611,30 @@ export class TaskSuggestionKind implements AiSuggestionKindHandler {
       delete next.followed_by;
       const follower = followerOrNull(edits.followed_by);
       if (follower) next.followed_by = follower;
+    }
+    if (has('recurrence_rule')) {
+      delete next.recurrence_rule;
+      if (edits.recurrence_rule !== null) {
+        if (!isTaskRepeatRule(edits.recurrence_rule)) {
+          throw new BadRequestException("That repeat rule can't be read.");
+        }
+        next.recurrence_rule = edits.recurrence_rule;
+      }
+    }
+    // A repeat follows its first due day (#6666), as the task form's Repeat
+    // does: a new day with the rule left as proposed moves it to that day's
+    // weekday or day of the month, so the series doesn't start on one day
+    // and go on another. A rule the end leaves no copy for is kept, and
+    // refused on Confirm.
+    if (
+      has('due_date') &&
+      !has('recurrence_rule') &&
+      next.recurrence_rule &&
+      next.due_date
+    ) {
+      next.recurrence_rule =
+        taskRepeatRuleOnDay(next.recurrence_rule, next.due_date) ??
+        next.recurrence_rule;
     }
     // Up for grabs is from nobody, whichever edit made it so.
     if (next.audience === TASK_AUDIENCE_SOMEONE) delete next.followed_by;
@@ -582,6 +677,29 @@ export class TaskSuggestionKind implements AiSuggestionKindHandler {
         code: 'ai.suggestion.incomplete',
         message: 'A task up for grabs needs a due date.',
       });
+    }
+    // A repeat (#6666) holds to what `POST /v1/tasks` takes, in the task
+    // form's words: one member, a day to count from, from nobody.
+    if (task.recurrence_rule) {
+      if (task.audience !== null || task.assignee_ids?.length) {
+        throw new BadRequestException({
+          code: 'ai.suggestion.incomplete',
+          message:
+            "A repeating task is for one member. Pick one, or set it to Doesn't repeat.",
+        });
+      }
+      if (!task.due_date) {
+        throw new BadRequestException({
+          code: 'ai.suggestion.incomplete',
+          message: TASK_REPEAT_NEEDS_DUE_DATE,
+        });
+      }
+      if (task.followed_by) {
+        throw new BadRequestException({
+          code: 'ai.suggestion.incomplete',
+          message: TASK_FOLLOWER_COPY.noRepeat,
+        });
+      }
     }
   }
 
@@ -632,6 +750,16 @@ export class TaskSuggestionKind implements AiSuggestionKindHandler {
       });
       return { resultId: posting.id };
     }
+    // Everyone the meeting invites, read now (#6631), as posting reads it
+    // when the minutes post: those of them who can be given a task.
+    // Several members from minutes are held to who can be given a task now,
+    // as the invitees are: one who left the chapter after the minutes were
+    // written is left out, not a reason to refuse the rest.
+    const people = task.meeting_invited
+      ? await this.invitedPeople(input.chapterId, meetingId)
+      : meetingId && task.assignee_ids?.length
+        ? await this.stillMembers(input.chapterId, task.assignee_ids)
+        : task.assignee_ids;
     const created = await this.tasks.create({
       chapter_id: input.chapterId,
       title: task.title,
@@ -650,8 +778,8 @@ export class TaskSuggestionKind implements AiSuggestionKindHandler {
               : {}),
           }
         : {
-            assignee_id: task.assignee_ids?.length ? null : task.assignee_id,
-            assignee_ids: task.assignee_ids?.length ? task.assignee_ids : null,
+            assignee_id: people?.length ? null : task.assignee_id,
+            assignee_ids: people?.length ? people : null,
             audience: null,
             audience_role_id: null,
             audience_group_id: null,
@@ -666,8 +794,59 @@ export class TaskSuggestionKind implements AiSuggestionKindHandler {
       point_reward: task.point_reward ?? null,
       ...(task.proof_kind ? { proof_kind: task.proof_kind } : {}),
       ...(task.followed_by ? { followed_by: task.followed_by } : {}),
+      ...(task.recurrence_rule
+        ? { recurrence_rule: task.recurrence_rule }
+        : {}),
       ...(meetingId ? { meeting_id: meetingId } : {}),
     });
     return { resultId: created.id };
+  }
+
+  /**
+   * The members the suggestion's meeting invites who can be given a task.
+   * With none (the event is gone, or it invites nobody who can), or with
+   * more than one task takes, the accept is refused as incomplete, so the
+   * card sends the officer to pick who.
+   */
+  private async invitedPeople(
+    chapterId: string,
+    meetingId: string | null,
+  ): Promise<string[]> {
+    const invited = meetingId
+      ? await this.tasks.activeAmong(
+          chapterId,
+          await this.meetings.invitedMemberIdsOf(chapterId, meetingId),
+        )
+      : [];
+    if (invited.length === 0) {
+      throw new BadRequestException({
+        code: 'ai.suggestion.incomplete',
+        message:
+          'This meeting invites nobody who can be given a task. Pick who this task is for.',
+      });
+    }
+    if (invited.length > TASK_PEOPLE_MAX) {
+      throw new BadRequestException({
+        code: 'ai.suggestion.incomplete',
+        message: `This meeting invites more than the ${TASK_PEOPLE_MAX} people one task takes. Pick who this task is for.`,
+      });
+    }
+    return invited;
+  }
+
+  /** Of the several members minutes named, those who can be given a task now. */
+  private async stillMembers(
+    chapterId: string,
+    named: string[],
+  ): Promise<string[]> {
+    const people = await this.tasks.activeAmong(chapterId, named);
+    if (people.length === 0) {
+      throw new BadRequestException({
+        code: 'ai.suggestion.incomplete',
+        message:
+          'Nobody this task names can be given one now. Pick who this task is for.',
+      });
+    }
+    return people;
   }
 }

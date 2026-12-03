@@ -69,6 +69,15 @@ import { PinGlyph } from "@/components/documents/document-glyphs";
 import { ThreadChip, threadCardMiddle } from "./thread-chip";
 import { initialsFor } from "@/lib/chat/display-name";
 import { useChatDensity } from "@/lib/chat/chat-density";
+import {
+  authorNameType,
+  compactAuthorNameType,
+  runStartGap,
+} from "@/lib/chat/message-row-measures";
+import {
+  SEE_WHO_REACTED_A11Y_LABEL,
+  useSeeReactions,
+} from "@/lib/chat/see-reactions";
 import { MessageAttachments } from "./message-attachments";
 import { LinkPreviewCard } from "./link-preview-card";
 import { MessageGifImage } from "./message-gif";
@@ -1818,6 +1827,13 @@ function AccentText({
   return <Text style={[style, { color: accent }]}>{children}</Text>;
 }
 
+/** A chip's screen-reader twin of its long-press (#6635), beside its toggle. */
+const SEE_WHO_REACTED_ACTION = "seeWhoReacted";
+const SEE_WHO_REACTED_ACTIONS: AccessibilityActionInfo[] = [
+  { name: "activate" },
+  { name: SEE_WHO_REACTED_ACTION, label: SEE_WHO_REACTED_A11Y_LABEL },
+];
+
 /** A reaction chip's reach: up to the 44pt floor above and below its 26pt. */
 const CHIP_HIT_SLOP = { top: 9, bottom: 9 } as const;
 
@@ -1842,12 +1858,15 @@ function ReactionChip({
   styles,
   onPress,
   onLongPress,
+  onSeeReactions,
 }: {
   group: ReactionGroup;
   disabled: boolean;
   styles: ReactionChipStyles;
   onPress: () => void;
   onLongPress?: () => void;
+  /** Opens who reacted on this chip's tab (#6635); its long-press, and a screen-reader action. */
+  onSeeReactions?: () => void;
 }) {
   const { accent, accentSubtle, accentBorder } = useChapterBranding();
   return (
@@ -1855,6 +1874,20 @@ function ReactionChip({
       accessibilityRole="button"
       accessibilityState={{ selected: group.mine, disabled }}
       accessibilityLabel={`${group.emoji}, ${group.count}`}
+      accessibilityActions={
+        onSeeReactions ? SEE_WHO_REACTED_ACTIONS : undefined
+      }
+      onAccessibilityAction={
+        onSeeReactions
+          ? (event) => {
+              if (event.nativeEvent.actionName === SEE_WHO_REACTED_ACTION) {
+                onSeeReactions();
+              } else if (event.nativeEvent.actionName === "activate") {
+                onPress();
+              }
+            }
+          : undefined
+      }
       disabled={disabled}
       // A 26pt chip against the 44pt floor: hitSlop closes the gap without
       // inflating the drawn chip, vertically only (components.md §11). Chips
@@ -1862,7 +1895,7 @@ function ReactionChip({
       // neighbour, the `+` included, take the taps on its right edge.
       hitSlop={CHIP_HIT_SLOP}
       onPress={onPress}
-      onLongPress={onLongPress}
+      onLongPress={onSeeReactions ?? onLongPress}
       style={[
         styles.reactionChip,
         group.mine
@@ -1927,6 +1960,8 @@ export function ReactionRow({
    * chip is its own `Pressable` and claims the touch, so without this a long
    * press on one ends as a tap — a reaction toggled — instead of opening the
    * actions the rest of the message opens. It is also the `+` chip's tap.
+   * Where the screen hosts the who-reacted sheet (`SeeReactionsContext`,
+   * #6635), a chip's long-press opens that instead, on its own emoji.
    */
   onLongPress?: () => void;
   styles: Pick<
@@ -1938,6 +1973,8 @@ export function ReactionRow({
     | "reactionTextMine"
   >;
 }) {
+  // The thread's who-reacted sheet (#6635), when the screen hosts one.
+  const seeReactions = useSeeReactions();
   if (reactions.length === 0) return null;
   return (
     <View style={styles.reactionRow}>
@@ -1947,6 +1984,9 @@ export function ReactionRow({
           disabled,
           styles,
           onLongPress,
+          onSeeReactions: seeReactions
+            ? () => seeReactions(messageId, group.actionType)
+            : undefined,
           onPress: () =>
             group.mine
               ? onUnreact(messageId, group.emoji)
@@ -1986,10 +2026,10 @@ function createStyles(tokens: SignetTokens) {
       paddingHorizontal: tokens.spacing.lg,
       paddingBottom: 2,
     },
-    // A run starts 16 below the row above; a follow-on sits 2 below.
-    rowStartsRun: { paddingTop: tokens.spacing.lg },
-    // Compact starts a run 4 below (§11 § Density).
-    rowStartsRunCompact: { paddingTop: tokens.spacing.xs },
+    // A run starts 20 below the row above (compact 8, §11 § Density); a
+    // follow-on sits 2 below.
+    rowStartsRun: { paddingTop: runStartGap(tokens, "cozy") },
+    rowStartsRunCompact: { paddingTop: runStartGap(tokens, "compact") },
     rowFollows: { paddingTop: 2 },
     // Behind the whole row, edge to edge, so the gutter and text stay where
     // every other row has them; the 2pt bar sits inside the 16pt inset.
@@ -2100,14 +2140,13 @@ function createStyles(tokens: SignetTokens) {
       width: tokens.spacing.lg,
     },
     // Compact's time and name, ahead of the body or on a line of their own.
-    // The name is body size at 600 so it shares the text's baseline.
+    // The name is one step above the body at 700 (#6642), on its line.
     compactTime: {
       ...typeRole(tokens.typography.role.caption),
       color: tokens.color.text.mutedForeground,
     },
     compactName: {
-      ...typeRole(tokens.typography.role.body),
-      fontFamily: fontFamilyFor(600),
+      ...compactAuthorNameType(tokens),
       color: tokens.color.text.foreground,
       flexShrink: 1,
     },
@@ -2118,14 +2157,18 @@ function createStyles(tokens: SignetTokens) {
       gap: tokens.spacing.sm,
       minWidth: 0,
     },
+    // The name reads first, as Discord and Slack set a sender over their text.
     name: {
-      ...typeRole(tokens.typography.role.label),
+      ...authorNameType(tokens),
       color: tokens.color.text.foreground,
       flexShrink: 1,
     },
+    // The name truncates, never the time: beside a long name the time held
+    // its share and wrapped to "10:50 / PM" (web's `shrink-0`).
     time: {
       ...typeRole(tokens.typography.role.caption),
       color: tokens.color.text.mutedForeground,
+      flexShrink: 0,
     },
     body: {
       ...typeRole(tokens.typography.role.body),
@@ -2168,8 +2211,8 @@ function createStyles(tokens: SignetTokens) {
       ...typeRole(tokens.typography.role.caption),
       color: tokens.color.text.mutedForeground,
     },
-    // Bubbles (§11 § Bubbles). A new speaker sits 12 below the row above.
-    bubbleRowStartsRun: { paddingTop: tokens.spacing.md },
+    // Bubbles (§11 § Bubbles). A new speaker sits 16 below the row above.
+    bubbleRowStartsRun: { paddingTop: runStartGap(tokens, "bubbles") },
     bubbleMain: {
       flexDirection: "row",
       alignItems: "flex-end",

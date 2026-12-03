@@ -105,6 +105,7 @@ import type {
   InterestFormVerification,
   Invite,
   Meeting,
+  MeetingActionItemMessageLink,
   MeetingActionItemTaskLink,
   MeetingDateReminder,
   MeetingDraft,
@@ -327,6 +328,7 @@ export interface Database {
       interest_form_submissions: TableDefinition<InterestFormSubmission>;
       interest_form_verifications: TableDefinition<InterestFormVerification>;
       invites: TableDefinition<Invite>;
+      meeting_action_item_messages: TableDefinition<MeetingActionItemMessageLink>;
       meeting_action_item_tasks: TableDefinition<MeetingActionItemTaskLink>;
       meeting_date_reminders: TableDefinition<MeetingDateReminder>;
       meeting_drafts: TableDefinition<MeetingDraft>;

@@ -53,6 +53,22 @@ describe('MeetingController post', () => {
     });
   });
 
+  it('asks the service to send the minutes’ messages only when the body says send_messages (#6689)', async () => {
+    const { controller, meetings } = build();
+    await controller.post('ch', 'user', MODULES, 'mtg', {
+      expected_updated_at: AT,
+      send_messages: true,
+    });
+    expect(meetings.post).toHaveBeenLastCalledWith('ch', 'mtg', 'user', AT, {
+      messages: true,
+    });
+    await controller.post('ch', 'user', MODULES, 'mtg', {
+      expected_updated_at: AT,
+      send_messages: false,
+    });
+    expect(meetings.post).toHaveBeenLastCalledWith('ch', 'mtg', 'user', AT, {});
+  });
+
   it.each([[undefined], [false]])(
     'posts as it always did when create_tasks is %s',
     async (createTasks) => {

@@ -33,6 +33,10 @@ import { ChannelAccessModule } from '../channel-access/channel-access.module';
 import { AiConsentModule } from '../ai-consent/ai-consent.module';
 import { MeetingModule } from '../meeting/meeting.module';
 import { MeetingTaskSuggestionsService } from '../../application/services/meeting-task-suggestions.service';
+import { MinutesMessagesService } from '../../application/services/minutes-messages.service';
+import { MEETING_ACTION_ITEM_MESSAGE_REPOSITORY } from '#domain/repositories/meeting-action-item-message.repository.interface';
+import { SupabaseMeetingActionItemMessageRepository } from '../../infrastructure/supabase/repositories/supabase-meeting-action-item-message.repository';
+import { ChatModule } from '../chat/chat.module';
 import { MinutesNextAgendaService } from '../../application/services/minutes-next-agenda.service';
 import { LastYearSuggestionsService } from '../../application/services/last-year-suggestions.service';
 import { LastYearSweepService } from '../../application/workers/last-year-sweep.service';
@@ -69,6 +73,8 @@ import { SupabaseMeetingActionItemTaskRepository } from '../../infrastructure/su
     AiConsentModule,
     // The weekly "this time last year" check is a run of the queue (#3930).
     AiRunsModule,
+    // Minutes' messages are sent as the officer who posts (2026-12-03).
+    ChatModule,
   ],
   controllers: [AiSuggestionController, MeetingActionItemTasksController],
   providers: [
@@ -87,6 +93,7 @@ import { SupabaseMeetingActionItemTaskRepository } from '../../infrastructure/su
     RequestSuggestionSource,
     TaskSuggestionSource,
     MeetingTaskSuggestionsService,
+    MinutesMessagesService,
     MinutesNextAgendaService,
     LastYearSuggestionsService,
     LastYearSweepService,
@@ -140,6 +147,11 @@ import { SupabaseMeetingActionItemTaskRepository } from '../../infrastructure/su
     {
       provide: MEETING_ACTION_ITEM_TASK_REPOSITORY,
       useClass: SupabaseMeetingActionItemTaskRepository,
+    },
+    // Action items sent as messages when their minutes posted (2026-12-03).
+    {
+      provide: MEETING_ACTION_ITEM_MESSAGE_REPOSITORY,
+      useClass: SupabaseMeetingActionItemMessageRepository,
     },
     // The batch push reads the chapter's modules (a kind's module off means
     // nobody is told).

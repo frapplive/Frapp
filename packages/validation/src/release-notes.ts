@@ -123,6 +123,27 @@ export function releaseNoteLineCount(note: ReleaseNote): number {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
   {
+    date: "2026-12-03",
+    title: "New in this update",
+    changes: [
+      "Chat channels open on your first new message instead of jumping back to older history.",
+      "A muted channel no longer lights up in chat or on the Chat tab while the phone app is starting.",
+      "Ask Frapp for a member's email or phone, and it shows them under the answer with a copy button.",
+      "Copy a member's email or phone number from their profile with one tap.",
+      "In chat, names are bolder and a little bigger, with more room between senders so each one stands out.",
+      "Frapp Intelligence can now read the spreadsheets and slide decks in your documents.",
+    ],
+    web: [
+      "Typing @ in a thread reply or a scheduled message's edit lists people to mention, as the message box does.",
+      "A message's hover bar stays on one line above it; Save, Edit and Delete are in its … menu.",
+    ],
+    phone: [
+      "Typing @ in a scheduled message's edit lists people to mention, as the message box does.",
+      "Long-press a reaction in chat to see who reacted.",
+      "Swipe left on the channel list to go back to the chat you last had open, right where you left it.",
+    ],
+  },
+  {
     date: "2026-12-02",
     title: "New in this update",
     changes: [

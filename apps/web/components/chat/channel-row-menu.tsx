@@ -35,10 +35,8 @@ import {
   ContextMenuSubTrigger,
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
+import { MENU_DESTRUCTIVE_ITEM_CLASS } from "@/components/ui/dropdown-menu";
 import { NOTIFICATION_LEVEL_OPTIONS } from "./notification-level-popover";
-
-const DESTRUCTIVE_ITEM_CLASS =
-  "text-destructive-text focus:bg-destructive-tint focus:text-destructive-text";
 
 /**
  * What a right-click on a rail row can do, wired by the shell. Which of these
@@ -226,7 +224,7 @@ export function ChannelRowMenu({
           <ContextMenuItem
             key={key}
             onSelect={() => actions?.onDelete(channel.id)}
-            className={DESTRUCTIVE_ITEM_CLASS}
+            className={MENU_DESTRUCTIVE_ITEM_CLASS}
           >
             <Trash2 aria-hidden="true" />
             {DELETE_CHANNEL_LABEL}

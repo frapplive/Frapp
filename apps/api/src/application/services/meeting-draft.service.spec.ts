@@ -562,6 +562,7 @@ describe('MeetingDraftService', () => {
             details: null,
             owner_user_id: PRIYA,
             due_date: '2026-11-11',
+            tell: null,
           },
           // Named by the model, by nobody in the notes: left for the officer.
           {
@@ -569,6 +570,7 @@ describe('MeetingDraftService', () => {
             details: null,
             owner_user_id: null,
             due_date: null,
+            tell: null,
           },
         ],
         discussion_log: 'Formal\n- Approved up to $1,200 for a DJ.',

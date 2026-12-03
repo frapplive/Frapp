@@ -23,6 +23,7 @@ describe('ChapterAgentToolsModule (e2e)', () => {
     );
     expect(tools.map((tool) => tool.name)).toEqual([
       'find_member',
+      'member_contact',
       'roster',
       'chapter_roles',
       'my_tasks',

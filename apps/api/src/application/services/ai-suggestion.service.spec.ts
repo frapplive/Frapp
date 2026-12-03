@@ -444,7 +444,7 @@ function build(
   }
   const service = new AiSuggestionService(
     repo,
-    [new TaskSuggestionKind(tasks as never, {} as never)],
+    [new TaskSuggestionKind(tasks as never, {} as never, {} as never)],
     [meetingAccess],
     rbac as never,
     notifications as never,
@@ -1462,7 +1462,7 @@ describe("a member's own request as a source (#718)", () => {
     };
     const service = new AiSuggestionService(
       repo,
-      [new TaskSuggestionKind(tasks as never, {} as never)],
+      [new TaskSuggestionKind(tasks as never, {} as never, {} as never)],
       [new RequestSuggestionSource()],
       rbac as never,
       { notifyMembers: jest.fn(async () => undefined) } as never,

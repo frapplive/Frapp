@@ -176,6 +176,12 @@ const {
 
 // The member's own status (#3845) has its own spec
 // (`components/chat/home-header.spec.tsx`); here it is simply unknown.
+// Reduced motion, as the system says it is now (`lib/use-reduce-motion.ts`).
+const reduceMotion = vi.hoisted(() => ({ value: false }));
+vi.mock("@/lib/use-reduce-motion", () => ({
+  useReduceMotion: () => reduceMotion.value,
+}));
+
 vi.mock("@/lib/account/own-status", () => ({
   useOwnStatus: () => null,
   useOwnStatusSync: () => undefined,
@@ -266,6 +272,8 @@ vi.mock("@repo/hooks", async () => {
     FOLD_ALL_LABEL: actual.FOLD_ALL_LABEL,
     UNFOLD_ALL_LABEL: actual.UNFOLD_ALL_LABEL,
     sidebarMutedChannelIds: actual.sidebarMutedChannelIds,
+    unreadStylingMutedIds: actual.unreadStylingMutedIds,
+    quietsPlainUnread: actual.quietsPlainUnread,
     sidebarUnreadCounts: actual.sidebarUnreadCounts,
     // #5277, #5300: threads with new replies count for arranging, for real.
     channelsWithUnreadThreads: actual.channelsWithUnreadThreads,
@@ -2630,6 +2638,59 @@ describe("Chat home rows (2026-11-07 redesign)", () => {
       ["social", true],
     ]);
   });
+
+  // #6471: the counts paint before the levels answer, so a muted channel's
+  // plain unread must not draw bold until they do.
+  it("draws plain unread quiet while the levels have never loaded, and from the saved ones once held", async () => {
+    const { holdUnreadFirstPaint, resetUnreadFirstPaintForTests } =
+      await import("@/lib/chat/unread-first-paint");
+    channelsData.value = [general, social];
+    levelsData.value = undefined as never;
+    const quiet = () =>
+      rows(render()).map((row) => [
+        row.props.name,
+        row.props.isMuted,
+        row.props.quietsUnread,
+      ]);
+    try {
+      // Nothing known: every plain unread is quiet, and nothing says muted.
+      expect(quiet()).toEqual([
+        ["general", false, true],
+        ["social", false, true],
+      ]);
+      // A channel with a push in the tray lights all the same.
+      holdUnreadFirstPaint({
+        tray: { channelIds: new Set([general.id]), since: Date.now() },
+      });
+      expect(quiet()).toEqual([
+        ["general", false, false],
+        ["social", false, true],
+      ]);
+      // The levels the phone saved last launch stand in.
+      holdUnreadFirstPaint({
+        tray: null,
+        savedLevels: [{ channel_id: social.id, level: "off" }],
+      });
+      expect(quiet()).toEqual([
+        ["general", false, false],
+        ["social", true, true],
+      ]);
+    } finally {
+      resetUnreadFirstPaintForTests();
+    }
+  });
+
+  it("keeps a muted row quiet through a failed refetch of the levels", () => {
+    channelsData.value = [general, social];
+    levelsData.value = [{ channel_id: social.id, level: "off" }];
+    queryErrors.levels = true;
+    expect(
+      rows(render()).map((row) => [row.props.name, row.props.quietsUnread]),
+    ).toEqual([
+      ["general", false],
+      ["social", true],
+    ]);
+  });
 });
 
 describe("Chat home section headings draw a disclosure glyph", () => {
@@ -2960,5 +3021,182 @@ describe("Chat home's New unreads pills (#6045)", () => {
     expect(
       tree.root.findAllByProps({ testID: "unread-jump-below" }),
     ).toHaveLength(0);
+  });
+});
+
+/**
+ * Swipe left to bring back the conversation last open (#6641, Discord's
+ * model, Winston's pick): the thread opens with `resume`, at the member's
+ * place, and the row the swipe started on never also opens.
+ */
+describe("Chat home's swipe to the last conversation", () => {
+  type Pan = {
+    config: Record<string, unknown>;
+    handlers: Record<string, (...args: unknown[]) => void>;
+  };
+  function pan(tree: ReactTestRenderer): Pan {
+    return tree.root.findByType(
+      "GestureDetector" as unknown as React.ElementType,
+    ).props.gesture as Pan;
+  }
+  async function settle() {
+    await act(async () => {
+      await Promise.resolve();
+    });
+  }
+  function swipe(tree: ReactTestRenderer, translationX: number) {
+    const { handlers } = pan(tree);
+    act(() => {
+      handlers.onBegin?.({});
+      handlers.onStart?.({});
+      handlers.onEnd?.({ translationX, velocityX: 0 }, true);
+      handlers.onFinalize?.({}, true);
+    });
+  }
+
+  beforeEach(() => {
+    reduceMotion.value = false;
+  });
+
+  it("claims only a leftward drag, and gives way to vertical movement", async () => {
+    vi.mocked(AsyncStorage.getItem).mockResolvedValue("c-general");
+    const tree = render();
+    await settle();
+    const { config } = pan(tree);
+    expect(config.activeOffsetX).toBeLessThan(0);
+    // A drag that starts rightward is never the swipe's.
+    expect(config.failOffsetX).toBeGreaterThan(0);
+    expect(config.failOffsetY).toEqual([
+      expect.any(Number),
+      expect.any(Number),
+    ]);
+    expect(config.enabled).toBe(true);
+  });
+
+  it("brings back the last conversation where the member left it", async () => {
+    vi.mocked(AsyncStorage.getItem).mockResolvedValue("c-general");
+    const tree = render();
+    await settle();
+    swipe(tree, -120);
+    expect(vi.mocked(useRouter)().push).toHaveBeenCalledWith({
+      pathname: "/chat-thread",
+      params: { channelId: "c-general", resume: "1" },
+    });
+  });
+
+  it("does nothing for a short drag", async () => {
+    vi.mocked(AsyncStorage.getItem).mockResolvedValue("c-general");
+    const tree = render();
+    await settle();
+    swipe(tree, -30);
+    expect(vi.mocked(useRouter)().push).not.toHaveBeenCalled();
+  });
+
+  it("is off with no last conversation, or one hidden since", async () => {
+    vi.mocked(AsyncStorage.getItem).mockResolvedValue(null);
+    const none = render();
+    await settle();
+    expect(pan(none).config.enabled).toBe(false);
+    expect(rowNamed(none, "general").props.returnTo).toBeUndefined();
+
+    vi.mocked(AsyncStorage.getItem).mockResolvedValue(dmBobHidden.id);
+    const hidden = render();
+    await settle();
+    expect(pan(hidden).config.enabled).toBe(false);
+  });
+
+  it("never also opens the row the swipe started on", async () => {
+    vi.mocked(AsyncStorage.getItem).mockResolvedValue("c-general");
+    const tree = render();
+    await settle();
+    const row = rowNamed(tree, "general").findAll(
+      (node) => (node.type as unknown) === "Pressable",
+    )[0]!;
+    const { handlers } = pan(tree);
+    act(() => {
+      handlers.onBegin?.({});
+      handlers.onStart?.({});
+      handlers.onEnd?.({ translationX: -120, velocityX: 0 }, true);
+      // The row's release reaches JS after the pan's callbacks, on device.
+      row.props.onPress();
+      handlers.onFinalize?.({}, true);
+    });
+    expect(vi.mocked(useRouter)().push).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(useRouter)().push).toHaveBeenCalledWith(
+      expect.objectContaining({
+        params: { channelId: "c-general", resume: "1" },
+      }),
+    );
+
+    // The next touch is a plain tap, and it opens its row.
+    vi.mocked(vi.mocked(useRouter)().push).mockClear();
+    act(() => {
+      handlers.onBegin?.({});
+      handlers.onFinalize?.({}, false);
+      row.props.onPress();
+    });
+    expect(vi.mocked(useRouter)().push).toHaveBeenCalledWith({
+      pathname: "/chat-thread",
+      params: { channelId: "c-general" },
+    });
+  });
+
+  it("gives a screen reader the same as a Return to action on each row", async () => {
+    vi.mocked(AsyncStorage.getItem).mockResolvedValue("c-general");
+    const tree = render();
+    await settle();
+    const returnTo = rowNamed(tree, "general").props.returnTo as {
+      label: string;
+      onReturn: () => void;
+    };
+    expect(returnTo.label).toBe("Return to #general");
+    act(() => returnTo.onReturn());
+    expect(vi.mocked(useRouter)().push).toHaveBeenCalledWith({
+      pathname: "/chat-thread",
+      params: { channelId: "c-general", resume: "1" },
+    });
+  });
+
+  it("appears without the slide when reduced motion is on", async () => {
+    reduceMotion.value = true;
+    vi.mocked(AsyncStorage.getItem).mockResolvedValue("c-general");
+    const tree = render();
+    await settle();
+    swipe(tree, -120);
+    expect(vi.mocked(useRouter)().push).toHaveBeenCalledWith({
+      pathname: "/chat-thread",
+      params: { channelId: "c-general", landing: "1", resume: "1" },
+    });
+  });
+
+  it("is off while a menu is open over the list", async () => {
+    vi.mocked(AsyncStorage.getItem).mockResolvedValue("c-general");
+    const tree = render();
+    await settle();
+    expect(pan(tree).config.enabled).toBe(true);
+    act(() => pressableLabelled(tree, "Filter channels").props.onPress());
+    expect(pan(tree).config.enabled).toBe(false);
+  });
+
+  it("reads the last conversation again each time Chats comes back into view", async () => {
+    const { __blur, __refocus } = expoRouter as unknown as {
+      __blur: () => void;
+      __refocus: () => void;
+    };
+    vi.mocked(AsyncStorage.getItem).mockResolvedValue(null);
+    const tree = render();
+    await settle();
+    expect(pan(tree).config.enabled).toBe(false);
+    // The member opens #general, and goes back to the list.
+    act(() => __blur());
+    vi.mocked(AsyncStorage.getItem).mockResolvedValue("c-general");
+    act(() => __refocus());
+    await settle();
+    expect(pan(tree).config.enabled).toBe(true);
+    swipe(tree, -120);
+    expect(vi.mocked(useRouter)().push).toHaveBeenCalledWith({
+      pathname: "/chat-thread",
+      params: { channelId: "c-general", resume: "1" },
+    });
   });
 });

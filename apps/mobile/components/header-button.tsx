@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { useGuardedBySwipe } from "@/lib/swipe-claim";
 import { SignetTokens } from "@repo/theme/signet";
 import { tint, typeRole, useFrappTheme } from "@/lib/theme";
 import { pageSurfaces } from "@/lib/surfaces";
@@ -46,6 +47,8 @@ export function HeaderButton({
 }) {
   const { tokens } = useFrappTheme();
   const styles = createStyles(tokens);
+  // Inside a screen-wide swipe, a press from the swipe's touch is dropped.
+  const guardedPress = useGuardedBySwipe(onPress);
   return (
     <Pressable
       accessibilityRole="button"
@@ -60,7 +63,7 @@ export function HeaderButton({
         borderless: true,
         radius: 22,
       }}
-      onPress={onPress}
+      onPress={guardedPress}
       style={({ pressed }) => [
         styles.round,
         pressed && Platform.OS !== "android" ? styles.pressed : null,

@@ -75,6 +75,35 @@ function renderRow(overrides: Partial<MessageItemProps> = {}) {
   );
 }
 
+/**
+ * Flag is a submenu of the row's More menu, not a bar button (#6637). Opens
+ * More, then Flag, and returns the Flag submenu.
+ */
+async function openFlagMenu(): Promise<HTMLElement> {
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "More actions" }));
+  await user.click(await screen.findByRole("menuitem", { name: "Flag" }));
+  const menus = await screen.findAllByRole("menu");
+  // More's own menu first, the submenu it opened last.
+  expect(menus.length).toBeGreaterThan(1);
+  return menus[menus.length - 1]!;
+}
+
+/**
+ * Whether the row's More menu offers Flag; false where there is no More at
+ * all. Closes the menu again.
+ */
+async function offersFlag(): Promise<boolean> {
+  const more = screen.queryByRole("button", { name: "More actions" });
+  if (!more) return false;
+  const user = userEvent.setup();
+  await user.click(more);
+  await screen.findAllByRole("menuitem");
+  const found = !!screen.queryByRole("menuitem", { name: "Flag" });
+  await user.keyboard("{Escape}");
+  return found;
+}
+
 const flagged = {
   flag: "important" as const,
   flagged_by: FLAGGER,
@@ -134,12 +163,13 @@ describe("MessageItem flags (#3921)", () => {
     expect(screen.queryByText(/flagged by/)).toBeNull();
   });
 
-  it("flags an unflagged message from the action bar, Important first", async () => {
+  it("flags an unflagged message from the More menu, Important first", async () => {
     const onFlag = vi.fn();
     renderRow({ onFlag });
 
-    await userEvent.click(screen.getByRole("button", { name: "Flag" }));
-    const items = screen.getAllByRole("menuitem");
+    expect(screen.queryByRole("button", { name: "Flag" })).toBeNull();
+    const menu = await openFlagMenu();
+    const items = within(menu).getAllByRole("menuitem");
     expect(items.map((item) => item.textContent)).toEqual([
       "Important",
       "Funny",
@@ -157,8 +187,7 @@ describe("MessageItem flags (#3921)", () => {
     const onFlag = vi.fn();
     renderRow({ onFlag, viewerId: FLAGGER, message: message(flagged) });
 
-    await userEvent.click(screen.getByRole("button", { name: "Flag" }));
-    const menu = screen.getByRole("menu");
+    const menu = await openFlagMenu();
     expect(
       within(menu).getByRole("menuitem", { name: /Important.*current flag/ }),
     ).toBeInTheDocument();
@@ -169,12 +198,12 @@ describe("MessageItem flags (#3921)", () => {
     expect(onFlag).toHaveBeenCalledWith("msg-1", null);
   });
 
-  it("offers no Flag control on someone else's flag, unless the viewer is an officer", () => {
+  it("offers no Flag control on someone else's flag, unless the viewer is an officer", async () => {
     const { unmount } = renderRow({
       onFlag: vi.fn(),
       message: message(flagged),
     });
-    expect(screen.queryByRole("button", { name: "Flag" })).toBeNull();
+    expect(await offersFlag()).toBe(false);
     unmount();
 
     renderRow({
@@ -182,11 +211,12 @@ describe("MessageItem flags (#3921)", () => {
       message: message(flagged),
       canManageChannel: true,
     });
-    expect(screen.getByRole("button", { name: "Flag" })).toBeInTheDocument();
+    expect(await offersFlag()).toBe(true);
   });
 
-  it("offers no Flag control where the surface doesn't wire one", () => {
+  it("offers no Flag control where the surface doesn't wire one", async () => {
     renderRow();
+    expect(await offersFlag()).toBe(false);
     expect(screen.queryByRole("button", { name: "Flag" })).toBeNull();
   });
 });
@@ -283,25 +313,35 @@ describe("MessageItem flags across densities and states (#3921)", () => {
     );
   });
 
-  it("marks the Flag button on while the message is flagged", () => {
-    renderRow({
+  it("marks the current flag in the Flag menu while the message is flagged", async () => {
+    // Flag was a bar button drawn "on" while the message carried a flag. It is
+    // a submenu of More now (#6637), a row with no on state of its own, so
+    // the current flag is marked on its item instead ("(current flag)", read
+    // by a screen reader), and nothing is marked on an unflagged message.
+    const { unmount } = renderRow({
       onFlag: vi.fn(),
       viewerId: FLAGGER,
-      message: message(flagged),
+      message: message({ ...flagged, flag: "funny" }),
     });
-    const flagged_on = screen.getByRole("button", { name: "Flag" }).className;
+    const menu = await openFlagMenu();
+    expect(
+      within(menu).getByRole("menuitem", { name: /Funny.*current flag/ }),
+    ).toBeInTheDocument();
+    expect(within(menu).getAllByText(/current flag/)).toHaveLength(1);
+    unmount();
+
     renderRow({ onFlag: vi.fn() });
-    const buttons = screen.getAllByRole("button", { name: "Flag" });
-    expect(flagged_on).not.toEqual(buttons[1]!.className);
+    const unflagged = await openFlagMenu();
+    expect(within(unflagged).queryByText(/current flag/)).toBeNull();
   });
 
-  it("offers no Flag control on an imported or audit row", () => {
+  it("offers no Flag control on an imported or audit row", async () => {
     for (const kind of ["imported", "system_audit"] as const) {
       const { unmount } = renderRow({
         onFlag: vi.fn(),
         message: message({ kind }),
       });
-      expect(screen.queryByRole("button", { name: "Flag" }), kind).toBeNull();
+      expect(await offersFlag(), kind).toBe(false);
       unmount();
     }
   });

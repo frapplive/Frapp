@@ -19,7 +19,7 @@ export type CorpusSourceType = (typeof CORPUS_SOURCE_TYPES)[number];
 
 /** Why a source is not in the index. A person can read each one. */
 export const CORPUS_SKIP_REASONS = [
-  /** A file format the indexer does not read (a slide deck, a spreadsheet). */
+  /** A file format the indexer does not read (an image, an old .doc, .xls or .ppt). */
   'unsupported_type',
   /** More text than one source may add to the index. */
   'too_large',

@@ -41,6 +41,10 @@ import {
   type AskCardEditsStore,
 } from "@/components/ask/ask-proposal";
 import { Button } from "@/components/ui/button";
+import {
+  AUTHOR_NAME_TYPE,
+  RUN_START_PT,
+} from "@/components/chat/message-row-measures";
 import { FOCUS_RING } from "@/components/ui/focus";
 import { cn } from "@/lib/utils";
 
@@ -303,7 +307,7 @@ function useAskTurn(id: string): AskExchange | null {
 /**
  * One turn, drawn among a channel's messages for the member who asked it.
  * A message row's measures (`message-item.tsx`: 20px sides, a 32px gutter,
- * 12px to the words, 16px above a new speaker), so it lines up with the
+ * 12px to the words, 20px above a new speaker), so it lines up with the
  * messages either side of it.
  */
 export function AskChannelTurn({ id }: { id: string }) {
@@ -314,7 +318,7 @@ export function AskChannelTurn({ id }: { id: string }) {
     <article
       data-ask-channel-turn={exchange.id}
       aria-label={`${ASK_MENTION_NAME}. ${ASK_COPY.only_you}.`}
-      className="flex gap-3 px-5 pb-1 pt-4"
+      className={cn("flex gap-3 px-5 pb-1", RUN_START_PT.cozy)}
     >
       <span
         aria-hidden="true"
@@ -324,7 +328,7 @@ export function AskChannelTurn({ id }: { id: string }) {
       </span>
       <div className="min-w-0 max-w-2xl flex-1 space-y-2">
         <p className="flex flex-wrap items-baseline gap-x-2 leading-5">
-          <span className="text-sm font-semibold text-foreground">
+          <span className={cn("leading-5 text-foreground", AUTHOR_NAME_TYPE)}>
             {ASK_MENTION_NAME}
           </span>
           <span className="inline-flex items-center gap-1 text-caption text-muted-foreground">

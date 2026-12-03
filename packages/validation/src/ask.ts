@@ -317,6 +317,24 @@ const AskCardNoteSchema = z.object({
   count: z.number().int().optional(),
 });
 
+/**
+ * A contact card under an answer (Paul, 2026-12-03): one member's email and
+ * phone, as their profile shows them, filled in by the server. The model
+ * that wrote the answer never sees either, so no contact detail is sent to
+ * an AI provider. A client draws it under the answer's text, each value with
+ * a copy glyph, as the profile does (`MEMBER_CONTACT_COPY`).
+ */
+export const AskContactSchema = z.object({
+  user_id: z.string(),
+  name: z.string(),
+  email: z.string().nullable(),
+  phone: z.string().nullable(),
+});
+export type AskContact = z.infer<typeof AskContactSchema>;
+
+/** The most contact cards one answer carries. */
+export const ASK_CONTACTS_MAX = 3;
+
 export const AskAnswerSchema = z.object({
   status: z.enum(ASK_ANSWER_STATUSES),
   reason: z.string().nullable(),
@@ -377,6 +395,12 @@ export const AskAnswerSchema = z.object({
    * servers before #6645.
    */
   proposal_notes: z.record(z.string(), z.array(AskCardNoteSchema)).nullish(),
+  /**
+   * Contact cards under the answer ({@link AskContactSchema}). Absent from
+   * servers before them, and on every answer that asked for none. Never kept
+   * by diagnostics or a report, and never posted to a channel.
+   */
+  contacts: z.array(AskContactSchema).max(ASK_CONTACTS_MAX).nullish(),
   /**
    * This ask's id, on an answer whose turn the server kept a record of, so
    * feedback can name it (`ask-feedback.ts`). Absent when there is no

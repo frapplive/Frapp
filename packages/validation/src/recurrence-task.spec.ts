@@ -4,6 +4,7 @@ import {
   isRepeatRule,
   isTaskRepeatRule,
   nextTaskRepeatDate,
+  taskRepeatRuleOnDay,
   parseRepeatRule,
   parseTaskRepeatRule,
   taskCopyDueInstant,
@@ -207,5 +208,41 @@ describe("taskCopyDueInstant (#5119)", () => {
       date: "2026-11-16",
       time: "21:00:00",
     });
+  });
+});
+
+describe("taskRepeatRuleOnDay (#6666)", () => {
+  const TZ = "TZID=America/New_York";
+  it("moves a weekly rule to the new day's weekday, keeping its interval and end", () => {
+    expect(
+      taskRepeatRuleOnDay(
+        `FREQ=WEEKLY;INTERVAL=2;BYDAY=WE;UNTIL=20270120;${TZ}`,
+        "2026-12-11",
+      ),
+    ).toBe(`FREQ=WEEKLY;INTERVAL=2;BYDAY=FR;UNTIL=20270120;${TZ}`);
+  });
+
+  it("moves a monthly rule to the new day of the month", () => {
+    expect(
+      taskRepeatRuleOnDay(
+        `FREQ=MONTHLY;INTERVAL=1;BYMONTHDAY=9;${TZ}`,
+        "2026-12-20",
+      ),
+    ).toBe(`FREQ=MONTHLY;INTERVAL=1;BYMONTHDAY=20;${TZ}`);
+  });
+
+  it("keeps a rule on several days, and refuses one the end leaves no copy for", () => {
+    const twice = `FREQ=WEEKLY;INTERVAL=1;BYDAY=MO,TH;${TZ}`;
+    expect(taskRepeatRuleOnDay(twice, "2026-12-11")).toBe(twice);
+    expect(
+      taskRepeatRuleOnDay(
+        `FREQ=WEEKLY;INTERVAL=1;BYDAY=WE;UNTIL=20261216;${TZ}`,
+        "2026-12-11",
+      ),
+    ).toBeNull();
+    expect(taskRepeatRuleOnDay("weekly", "2026-12-11")).toBeNull();
+    expect(
+      taskRepeatRuleOnDay(`FREQ=WEEKLY;INTERVAL=1;BYDAY=WE;${TZ}`, "not a day"),
+    ).toBeNull();
   });
 });

@@ -2,7 +2,7 @@ import {
   minutesActionItemMatchKey,
   type MeetingActionItem,
 } from '@repo/validation';
-import { actionItemKey } from './minutes-task-proposals';
+import { actionItemKey } from './minutes-action-item-key';
 
 /**
  * Who an action item is for (#6449, `spec/behavior/meetings.md` § Tasks made
@@ -23,6 +23,23 @@ export function actionItemWho(
   return item.owner_user_id
     ? { kind: 'members', userIds: [item.owner_user_id] }
     : null;
+}
+
+/**
+ * An item's who as the readers that hold one member apart from several say
+ * it (a suggested task, the next draft's carried item, #6631): the one
+ * member, the several, or everyone the meeting invites. A list of one is
+ * the one member, as it is stored.
+ */
+export function actionItemWhoSplit(
+  item: Pick<MeetingActionItem, 'owner_user_id' | 'assignee_ids' | 'audience'>,
+): { one: string | null; several: string[]; invited: boolean } {
+  const who = actionItemWho(item);
+  if (who?.kind === 'invited') return { one: null, several: [], invited: true };
+  const ids = who?.userIds ?? [];
+  return ids.length > 1
+    ? { one: null, several: ids, invited: false }
+    : { one: ids[0] ?? null, several: [], invited: false };
 }
 
 /** Every member an item names one by one, for the save's membership check. */
@@ -117,14 +134,32 @@ export function namedActionItems(items: readonly MeetingActionItem[]): {
   item: MeetingActionItem;
   who: NonNullable<ActionItemWho>;
 }[] {
+  return keyedActionItems(items, actionItemWho).map(({ key, item, value }) => ({
+    key,
+    item,
+    who: value,
+  }));
+}
+
+/**
+ * The items `pick` finds something in, in the minutes' order, each keyed by
+ * its fingerprint (`actionItemKey`): what posting makes tasks of
+ * (`namedActionItems`) or sends as messages. Two items that read the same
+ * are one, the first of them `pick` takes, and an item of only punctuation
+ * is none, so tasks and messages always agree on which item is which.
+ */
+export function keyedActionItems<T>(
+  items: readonly MeetingActionItem[],
+  pick: (item: MeetingActionItem) => T | null | undefined,
+): { key: string; item: MeetingActionItem; value: NonNullable<T> }[] {
   const empty = actionItemKey('');
   const seen = new Set<string>();
   return items.flatMap((item) => {
     const text = item.text.trim();
     const key = actionItemKey(text);
-    const who = actionItemWho(item);
-    if (!text || !who || key === empty || seen.has(key)) return [];
+    const value = pick(item);
+    if (!text || value == null || key === empty || seen.has(key)) return [];
     seen.add(key);
-    return [{ key, item, who }];
+    return [{ key, item, value }];
   });
 }

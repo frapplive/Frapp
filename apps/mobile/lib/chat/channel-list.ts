@@ -332,7 +332,16 @@ export function threadTitleFor(
   isFetching: boolean,
 ): string {
   if (!found) return isFetching ? "" : THREAD_HEADER_FALLBACK;
-  return isDirectChannel(found.channel) ? found.name : `#${found.name}`;
+  return conversationLabel(found.name, isDirectChannel(found.channel));
+}
+
+/**
+ * How a conversation is named in words: a channel with its `#`, a direct
+ * message by the person (or people). The thread header, a row's spoken label
+ * and the Chats list's "Return to" action all say it this way.
+ */
+export function conversationLabel(name: string, isDirect: boolean): string {
+  return isDirect ? name : `#${name}`;
 }
 
 /**

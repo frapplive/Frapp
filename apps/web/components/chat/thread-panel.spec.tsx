@@ -12,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ChatMessage } from "@repo/chat-core/types";
 import { normalizeRow, reactionActionType } from "@repo/chat-core/types";
 import type { BlockState } from "@repo/chat-core/blocks";
+import { lastStubEditorProps, STUB_PICKS } from "@/tests/inline-editor-stub";
 
 const thread = {
   root: null as ChatMessage | null,
@@ -54,6 +55,13 @@ vi.mock("./gif-picker", () => ({
       Send a GIF
     </button>
   ),
+}));
+
+// The reply box is the chat's own editor (#6532), which draws no document in
+// jsdom: the shared stub keeps its contract.
+vi.mock("./inline-message-editor", async () => ({
+  InlineMessageEditor: (await import("@/tests/inline-editor-stub"))
+    .StubInlineEditor,
 }));
 
 // Chat backgrounds (#3973) read their own query; decoration, not under test here.
@@ -253,7 +261,31 @@ describe("ThreadPanel (#3785)", () => {
       screen.getByRole("textbox", { name: "Reply in thread" }),
       "Me too{Enter}",
     );
-    expect(thread.send).toHaveBeenCalledWith("Me too");
+    expect(thread.send).toHaveBeenCalledWith("Me too", undefined, []);
+  });
+
+  it("sends the reply's @ picks as mention_picks (#6532)", async () => {
+    renderPanel();
+    const user = userEvent.setup();
+    const box = screen.getByRole("textbox", { name: "Reply in thread" });
+    expect(lastStubEditorProps()).toMatchObject({ autoFocus: false });
+    await user.type(box, "@Alice Chen can you drive{Enter}");
+    expect(thread.send).toHaveBeenCalledWith(
+      "@Alice Chen can you drive",
+      undefined,
+      [STUB_PICKS[0]],
+    );
+    expect(box).toHaveValue("");
+  });
+
+  it("drops a pick whose name was deleted before sending (#6532)", async () => {
+    renderPanel();
+    const user = userEvent.setup();
+    const box = screen.getByRole("textbox", { name: "Reply in thread" });
+    await user.type(box, "@Alice Chen");
+    await user.clear(box);
+    await user.type(box, "never mind{Enter}");
+    expect(thread.send).toHaveBeenCalledWith("never mind", undefined, []);
   });
 
   it("sends a reply from the Send button", async () => {
@@ -266,7 +298,7 @@ describe("ThreadPanel (#3785)", () => {
       "Me too",
     );
     await user.click(send);
-    expect(thread.send).toHaveBeenCalledWith("Me too");
+    expect(thread.send).toHaveBeenCalledWith("Me too", undefined, []);
   });
 
   describe("scheduling a reply (#5005)", () => {
@@ -287,12 +319,37 @@ describe("ThreadPanel (#3785)", () => {
       await user.click(
         await screen.findByRole("menuitem", { name: /Tomorrow at 9/ }),
       );
-      expect(onSchedule).toHaveBeenCalledWith("Leaving at 6", expect.any(Date));
+      expect(onSchedule).toHaveBeenCalledWith(
+        "Leaving at 6",
+        expect.any(Date),
+        [],
+      );
       expect(box).toHaveValue("");
       expect(thread.send).not.toHaveBeenCalled();
       expect(toastSpy).toHaveBeenCalledWith({
         title: expect.stringMatching(/^Scheduled for /),
       });
+    });
+
+    it("schedules the reply's @ picks with it (#6532)", async () => {
+      const onSchedule = vi.fn().mockResolvedValue(undefined);
+      renderPanel({ onSchedule });
+      const user = userEvent.setup();
+      await user.type(
+        screen.getByRole("textbox", { name: "Reply in thread" }),
+        "@Alice Chen leaving at 6",
+      );
+      await user.click(
+        screen.getByRole("button", { name: "Schedule message" }),
+      );
+      await user.click(
+        await screen.findByRole("menuitem", { name: /Tomorrow at 9/ }),
+      );
+      expect(onSchedule).toHaveBeenCalledWith(
+        "@Alice Chen leaving at 6",
+        expect.any(Date),
+        [STUB_PICKS[0]],
+      );
     });
 
     it("puts the reply back when it can't be scheduled", async () => {
@@ -309,12 +366,38 @@ describe("ThreadPanel (#3785)", () => {
       await user.click(
         await screen.findByRole("menuitem", { name: /Tomorrow at 9/ }),
       );
-      expect(box).toHaveValue("Leaving at 6");
+      // Put back once the refusal settles, a render after the box cleared.
+      await waitFor(() => expect(box).toHaveValue("Leaving at 6"));
       expect(toastSpy).toHaveBeenCalledWith(
         expect.objectContaining({
           title: "Couldn't schedule it",
           variant: "destructive",
         }),
+      );
+    });
+
+    it("puts the reply's @ picks back with it, for the next send (#6532)", async () => {
+      const onSchedule = vi.fn(async () => {
+        throw new Error("Too many scheduled");
+      });
+      renderPanel({ onSchedule });
+      const user = userEvent.setup();
+      const box = screen.getByRole("textbox", { name: "Reply in thread" });
+      await user.type(box, "@Alice Chen leaving at 6");
+      await user.click(
+        screen.getByRole("button", { name: "Schedule message" }),
+      );
+      await user.click(
+        await screen.findByRole("menuitem", { name: /Tomorrow at 9/ }),
+      );
+      await waitFor(() => expect(box).toHaveValue("@Alice Chen leaving at 6"));
+      // The words came back as loaded text, whose chip names no member: the
+      // draft still holds the pick.
+      await user.type(box, "{Enter}");
+      expect(thread.send).toHaveBeenCalledWith(
+        "@Alice Chen leaving at 6",
+        undefined,
+        [STUB_PICKS[0]],
       );
     });
 
@@ -457,7 +540,7 @@ describe("ThreadPanel (#3785)", () => {
     // A reply that is not a question is sent as ever.
     await user.clear(box);
     await user.type(box, "see you there{Enter}");
-    expect(thread.send).toHaveBeenCalledWith("see you there");
+    expect(thread.send).toHaveBeenCalledWith("see you there", undefined, []);
   });
 
   it("keeps an unsent reply when the panel remounts, and clears it once sent (#4297)", async () => {
@@ -473,12 +556,33 @@ describe("ThreadPanel (#3785)", () => {
     const box = screen.getByRole("textbox", { name: "Reply in thread" });
     expect(box).toHaveValue("on my way");
     await user.type(box, "{Enter}");
-    expect(thread.send).toHaveBeenCalledWith("on my way");
+    expect(thread.send).toHaveBeenCalledWith("on my way", undefined, []);
     cleanup();
     renderPanel();
     expect(
       screen.getByRole("textbox", { name: "Reply in thread" }),
     ).toHaveValue("");
+  });
+
+  it("keeps an unsent reply's @ picks when the panel remounts (#6532)", async () => {
+    renderPanel();
+    const user = userEvent.setup();
+    await user.type(
+      screen.getByRole("textbox", { name: "Reply in thread" }),
+      "@Alice Chen",
+    );
+    cleanup();
+    renderPanel({ beside: true });
+    // The chip loads back without its member; the draft still knows it.
+    await user.type(
+      screen.getByRole("textbox", { name: "Reply in thread" }),
+      " are you in{Enter}",
+    );
+    expect(thread.send).toHaveBeenCalledWith(
+      "@Alice Chen are you in",
+      undefined,
+      [STUB_PICKS[0]],
+    );
   });
 
   it("refuses a file dropped on it beside the chat, so the browser can't open it (#4297)", () => {
@@ -640,6 +744,32 @@ describe("ThreadPanel full rows (#4034)", () => {
     return item;
   }
 
+  /**
+   * The names in a row's More menu, where Edit and Delete live (#6637), or
+   * `[]` where the row draws no More. The menu portals out of the row, so
+   * it is read through `screen`, and closed again.
+   */
+  async function moreItemsOf(rowEl: HTMLElement): Promise<string[]> {
+    const more = within(rowEl).queryByRole("button", { name: "More actions" });
+    if (!more) return [];
+    const user = userEvent.setup();
+    await user.click(more);
+    await screen.findAllByRole("menuitem");
+    const names = screen
+      .getAllByRole("menuitem")
+      .map((item) => item.textContent ?? "");
+    await user.keyboard("{Escape}");
+    return names;
+  }
+
+  async function chooseFromMore(rowEl: HTMLElement, name: string) {
+    const user = userEvent.setup();
+    await user.click(
+      within(rowEl).getByRole("button", { name: "More actions" }),
+    );
+    await user.click(await screen.findByRole("menuitem", { name }));
+  }
+
   beforeEach(() => {
     offline = false;
     thread.root = row("root", "paul", "Who's driving Saturday?");
@@ -712,11 +842,7 @@ describe("ThreadPanel full rows (#4034)", () => {
   it("deletes an unheld parent and reads it again", async () => {
     thread.root = row("root", "me", "My question");
     const { writes } = renderPanel();
-    await userEvent
-      .setup()
-      .click(
-        within(rowOf("My question")).getByRole("button", { name: "Delete" }),
-      );
+    await chooseFromMore(rowOf("My question"), "Delete");
     expect(writes.delete).toHaveBeenCalledWith("root", null);
     await waitFor(() => expect(thread.refreshRoot).toHaveBeenCalled());
   });
@@ -766,22 +892,16 @@ describe("ThreadPanel full rows (#4034)", () => {
   it("deletes the viewer's own reply in the thread", async () => {
     thread.messages = [row("r1", "me", "My reply")];
     const { writes } = renderPanel();
-    await userEvent
-      .setup()
-      .click(within(rowOf("My reply")).getByRole("button", { name: "Delete" }));
+    await chooseFromMore(rowOf("My reply"), "Delete");
     expect(writes.delete).toHaveBeenCalledWith("r1", "root");
   });
 
-  it("edits a reply under the thread rule, the parent only where the viewer can post", () => {
+  it("edits a reply under the thread rule, the parent only where the viewer can post", async () => {
     thread.root = row("root", "me", "My question");
     thread.messages = [row("r1", "me", "My reply")];
     renderPanel({ canPost: false, canReply: true });
-    expect(
-      within(rowOf("My reply")).getByRole("button", { name: "Edit" }),
-    ).toBeInTheDocument();
-    expect(
-      within(rowOf("My question")).queryByRole("button", { name: "Edit" }),
-    ).not.toBeInTheDocument();
+    expect(await moreItemsOf(rowOf("My reply"))).toContain("Edit");
+    expect(await moreItemsOf(rowOf("My question"))).not.toContain("Edit");
   });
 
   it("prefers the channel's live copy of the parent", () => {

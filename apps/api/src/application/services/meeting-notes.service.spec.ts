@@ -493,6 +493,29 @@ describe('MeetingNotesService', () => {
       ]);
       expect(await service.listForUser(CHAPTER, AUTHOR)).toEqual([]);
     });
+
+    it('reads a member’s drafts by their note rows, and adds the chapter’s for an officer (#6434)', async () => {
+      const { service, meetings } = setup();
+      await service.add(CHAPTER, MEETING, AUTHOR, PLEDGE_ED);
+      await service.listForUser(CHAPTER, PLEDGE_ED);
+      expect(meetings.draftsVisibleTo).toHaveBeenLastCalledWith(
+        CHAPTER,
+        PLEDGE_ED,
+        { meetingIds: [MEETING], everyDraft: false },
+      );
+      await service.listForUser(CHAPTER, OFFICER);
+      expect(meetings.draftsVisibleTo).toHaveBeenLastCalledWith(
+        CHAPTER,
+        OFFICER,
+        { meetingIds: [], everyDraft: true },
+      );
+      await service.listForUser(CHAPTER, OFFICER, 'event-1');
+      expect(meetings.draftsVisibleTo).toHaveBeenLastCalledWith(
+        CHAPTER,
+        OFFICER,
+        { eventId: 'event-1' },
+      );
+    });
   });
 
   it('the sweep deletes notes started more than thirty days ago', async () => {

@@ -7,6 +7,7 @@ import {
 } from "@repo/chat-core/block-copy";
 import type { MaskedRefreshState } from "@repo/chat-core/blocks";
 import { cn } from "@/lib/utils";
+import { RUN_START_PT } from "./message-row-measures";
 import { useChatDensity } from "@/lib/chat/chat-density";
 import { CHIP, CHIP_HIT_AREA } from "./chip";
 
@@ -65,7 +66,8 @@ export function BlockedMessageTombstone({
 }: BlockedMessageTombstoneProps) {
   // The row's gutter and run gap follow the member's density (§11 § Density),
   // so the line stays in the body column beside the rows around it.
-  const compact = useChatDensity(channelId) === "compact";
+  const density = useChatDensity(channelId);
+  const compact = density === "compact";
   const hiddenFrom = senderName
     ? `hidden messages from ${senderName}`
     : "hidden messages";
@@ -76,7 +78,7 @@ export function BlockedMessageTombstone({
       className={cn(
         "flex px-5 pb-0.5",
         compact ? "gap-2" : "gap-3",
-        showHeader ? (compact ? "pt-1" : "pt-4") : "pt-0.5",
+        showHeader ? RUN_START_PT[density] : "pt-0.5",
       )}
       data-blocked="true"
     >
