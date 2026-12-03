@@ -3,6 +3,7 @@ import { SignetTokens } from "@repo/theme/signet";
 import { SkeletonBlock, SkeletonRegion } from "@/components/state-block";
 import { avatarRadius, useFrappTheme } from "@/lib/theme";
 import { useChatDensity } from "@/lib/chat/chat-density";
+import { runStartGap } from "@/lib/chat/message-row-measures";
 import { MESSAGE_AVATAR_SIZE } from "./message-item";
 
 /** How many message shapes to draw: enough to fill the lower half of a phone. */
@@ -21,7 +22,7 @@ const BODY_WIDTHS = ["70%", "52%", "60%", "45%"] as const;
  * where the shapes were rather than dropping in from the top.
  *
  * In compact density (§11 § Density) each row is compact's first row instead:
- * no avatar, a time bar and a name bar leading one body bar, runs 4 apart.
+ * no avatar, a time bar and a name bar leading one body bar, runs 8 apart.
  *
  * Its shapes are `SkeletonBlock`s in one `SkeletonRegion`
  * (`components/state-block.tsx`), so they pulse with every other skeleton's
@@ -90,7 +91,7 @@ function createStyles(tokens: SignetTokens) {
       alignItems: "flex-start",
       gap: tokens.spacing.md,
       paddingHorizontal: tokens.spacing.lg,
-      paddingTop: tokens.spacing.lg,
+      paddingTop: runStartGap(tokens, "cozy"),
     },
     // Compact's row: the time and name leading the body on one 25pt line.
     compactRow: {
@@ -99,7 +100,7 @@ function createStyles(tokens: SignetTokens) {
       gap: tokens.spacing.sm,
       height: 25,
       paddingHorizontal: tokens.spacing.lg,
-      marginTop: tokens.spacing.xs,
+      marginTop: runStartGap(tokens, "compact"),
     },
     compactBody: { flexShrink: 1 },
     column: {

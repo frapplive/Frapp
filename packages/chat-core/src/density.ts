@@ -5,10 +5,10 @@
  *
  * - `cozy` is the layout every row was drawn in before the choice existed:
  *   the first row of a run draws a 32px avatar and an author line above the
- *   body, and a run starts 16 below the row above.
+ *   body, and a run starts 20 below the row above.
  * - `compact` drops the avatar and the author line. The time and name lead the
  *   body's first line (web holds the time in a fixed gutter, mobile writes it
- *   inline), and a run starts 4 below the row above.
+ *   inline), and a run starts 8 below the row above.
  * - `bubbles` is the opt-in messenger layout (§11 § Bubbles, owner OK
  *   2026-11-10 on #3787): others' messages on the left, the viewer's on the
  *   right in the chapter accent, a run stacked with tucked corners, the name
