@@ -54,7 +54,7 @@ type Args = z.infer<typeof input>;
 export class ReadDocumentTool implements AgentReadTool<Args> {
   readonly name = 'read_document';
   readonly description =
-    'Reads one uploaded document in full, a part at a time, by the id of a document source that search_records returned. Use it when a passage is not enough: to read a whole section of the bylaws, or everything a policy says.';
+    'Reads one uploaded document in full, a part at a time, by the id of a document source an earlier result gave (search_records or find_documents). Use it when a passage is not enough: to read a whole section of the bylaws, or everything a policy says.';
   readonly reading = 'Reading the document';
   readonly permission = SystemPermissions.MEMBERS_VIEW;
   readonly module = 'documents';

@@ -27,6 +27,7 @@ export const KNOWN_TOOLS = [
   'read_channel',
   'list_channels',
   'search_records',
+  'find_documents',
   'read_minutes',
   'read_document',
   'list_meetings',

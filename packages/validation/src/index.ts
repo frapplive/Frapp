@@ -99,6 +99,7 @@ export * from "./discord-export";
 // offers a Clear the API refuses. See ./discord-import.
 export * from "./discord-import";
 // The " / " a Drive-synced folder's path is joined with (#5337).
+export * from "./document-file-kind";
 export * from "./document-folders";
 export * from "./document-links";
 export * from "./error-copy";

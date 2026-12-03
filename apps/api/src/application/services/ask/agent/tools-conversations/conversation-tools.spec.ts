@@ -16,6 +16,12 @@ import {
   readDateRange,
   recordId,
 } from './conversation-lines';
+import {
+  FindDocumentsTool,
+  isOfKind,
+  nameWords,
+  titleScore,
+} from './find-documents.tool';
 import { CONVERSATION_AGENT_TOOLS } from './index';
 import { ListChannelsTool } from './list-channels.tool';
 import { ListMeetingsTool } from './list-meetings.tool';
@@ -154,6 +160,7 @@ describe('conversation and record tools', () => {
         'read_channel',
         'list_channels',
         'search_records',
+        'find_documents',
         'read_minutes',
         'read_document',
         'list_meetings',
@@ -186,6 +193,9 @@ describe('conversation and record tools', () => {
       );
       expect(names(['members:view'], { documents: false })).not.toContain(
         'read_document',
+      );
+      expect(names(['members:view'], { documents: false })).not.toContain(
+        'find_documents',
       );
     });
 
@@ -224,6 +234,7 @@ describe('conversation and record tools', () => {
         read_channel: [],
         list_channels: [],
         search_records: ['query'],
+        find_documents: [],
         read_minutes: ['meeting'],
         read_document: ['document'],
         list_meetings: [],
@@ -244,12 +255,14 @@ describe('conversation and record tools', () => {
       'catchUp.readableAmong',
       'channelReads.list',
       'channelReads.unreadCounts',
+      'documents.findByChapter',
       'meetings.get',
       'meetings.list',
       'members.findByUserAndChapter',
       'members.findRosterByChapter',
       'rbac.findByChapter',
       'retrieval.describe',
+      'retrieval.indexedAmong',
       'retrieval.readSource',
       'retrieval.retrieve',
       'scope.authorRoles',
@@ -1455,6 +1468,248 @@ describe('conversation and record tools', () => {
       );
       expect(found.sources).toHaveLength(1);
       expect(found.note).toBeNull();
+    });
+  });
+
+  describe('find_documents', () => {
+    const file = (
+      id: string,
+      title: string,
+      over: Record<string, unknown> = {},
+    ) => ({
+      id,
+      chapter_id: CHAPTER,
+      title,
+      content_type:
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      storage_path: `${CHAPTER}/${id}.xlsx`,
+      document_type: null,
+      folder: null,
+      drive_file_id: null,
+      uploaded_by: SAM,
+      created_at: '2026-11-10T15:00:00.000Z',
+      minutes: null,
+      ...over,
+    });
+    const HOUSING = 'd1111111-1111-4111-8111-111111111111';
+    const ROSTER = 'd2222222-2222-4222-8222-222222222222';
+    const BYLAWS = 'd3333333-3333-4333-8333-333333333333';
+    const build = (
+      files: ReturnType<typeof file>[],
+      indexed: string[] = [],
+    ) => {
+      const documents = {
+        findByChapter: jest.fn(
+          async (
+            _chapterId: string,
+            _userId: string,
+            filter?: { search?: string },
+          ) =>
+            files.filter(
+              (doc) =>
+                !filter?.search ||
+                doc.title.toLowerCase().includes(filter.search),
+            ),
+        ),
+      };
+      const retrieval = {
+        indexedAmong: jest.fn(async () => new Set(indexed)),
+      };
+      return {
+        documents,
+        retrieval,
+        tool: new FindDocumentsTool(documents as never, retrieval as never),
+      };
+    };
+
+    it('finds a file by its name as the asker, and says Frapp cannot read one it has no text for (#6666)', async () => {
+      const { tool, documents, retrieval } = build([
+        file(HOUSING, 'Housing Tasks', { uploaded_by: ASKER }),
+        file(ROSTER, 'Fall roster'),
+      ]);
+      const result = await tool.run(
+        { name: 'housing tasks', kind: 'any' },
+        context,
+      );
+      expect(documents.findByChapter).toHaveBeenCalledWith(CHAPTER, ASKER, {
+        search: 'housing',
+      });
+      expect(documents.findByChapter).toHaveBeenCalledWith(CHAPTER, ASKER, {
+        search: 'task',
+      });
+      expect(retrieval.indexedAmong).toHaveBeenCalledWith(
+        CHAPTER,
+        'chapter_document',
+        [HOUSING],
+      );
+      expect(result.sources).toHaveLength(1);
+      expect(result.sources[0]).toMatchObject({
+        id: `document:${HOUSING}`,
+        kind: 'document',
+        title: 'Housing Tasks',
+        target: { type: 'document', document_id: HOUSING, page: null },
+        audience: { type: 'document', id: HOUSING },
+        chat: false,
+      });
+      expect(result.sources[0].text).toContain('File named: Housing Tasks');
+      expect(result.sources[0].text).toContain(
+        'a spreadsheet, uploaded Tuesday, November 10, 2026 by the member asking.',
+      );
+      expect(result.sources[0].text).toMatch(/does not have its text/);
+      expect(result.sources[0].text).toMatch(/never|cannot read/);
+      expect(result.note).toBeNull();
+    });
+
+    it('points a readable file at read_document', async () => {
+      const { tool } = build(
+        [file(BYLAWS, 'Chapter Bylaws', { content_type: 'application/pdf' })],
+        [BYLAWS],
+      );
+      const [source] = (
+        await tool.run({ name: 'bylaws', kind: 'any' }, context)
+      ).sources;
+      expect(source.text).toContain('a PDF, uploaded');
+      expect(source.text).toContain('read_document with this id reads it.');
+    });
+
+    it('ranks the names that match more words first, then the newest', async () => {
+      const { tool } = build([
+        file(ROSTER, 'Housing roster', {
+          created_at: '2026-11-11T15:00:00.000Z',
+        }),
+        file(HOUSING, 'Housing Tasks Fall 2026'),
+        file(BYLAWS, 'Old housing tasks', {
+          created_at: '2026-09-01T15:00:00.000Z',
+        }),
+      ]);
+      const result = await tool.run(
+        { name: 'housing tasks', kind: 'any' },
+        context,
+      );
+      expect(result.sources.map((source) => source.title)).toEqual([
+        'Housing Tasks Fall 2026',
+        'Old housing tasks',
+        'Housing roster',
+      ]);
+    });
+
+    it('keeps only the format asked for, and lists the newest when no name is given', async () => {
+      const { tool, documents } = build([
+        file(HOUSING, 'Housing Tasks'),
+        file(BYLAWS, 'Chapter Bylaws', {
+          content_type: 'application/pdf',
+          storage_path: `${CHAPTER}/bylaws.pdf`,
+          created_at: '2026-11-11T15:00:00.000Z',
+        }),
+      ]);
+      const sheets = await tool.run({ name: '', kind: 'spreadsheet' }, context);
+      expect(documents.findByChapter).toHaveBeenCalledWith(
+        CHAPTER,
+        ASKER,
+        undefined,
+      );
+      expect(sheets.sources.map((source) => source.title)).toEqual([
+        'Housing Tasks',
+      ]);
+      const all = await tool.run({ name: '', kind: 'any' }, context);
+      expect(all.sources.map((source) => source.title)).toEqual([
+        'Chapter Bylaws',
+        'Housing Tasks',
+      ]);
+    });
+
+    it('says when nothing matches, and never lists another chapter’s file', async () => {
+      const { tool, retrieval } = build([
+        file(HOUSING, 'Housing Tasks', { chapter_id: OTHER_CHAPTER_ID }),
+      ]);
+      const result = await tool.run({ name: 'housing', kind: 'any' }, context);
+      expect(result.sources).toEqual([]);
+      expect(result.note).toBe(
+        'No file you can open in Documents has a name with those words. Try fewer or other words from its name.',
+      );
+      expect(retrieval.indexedAmong).not.toHaveBeenCalled();
+    });
+
+    it('lists at most 15 files and says more matched', async () => {
+      const many = Array.from({ length: 20 }, (_, index) =>
+        file(
+          `e${String(index).padStart(7, '0')}-1111-4111-8111-111111111111`,
+          `Rush week ${index + 1}`,
+        ),
+      );
+      const result = await build(many).tool.run(
+        { name: 'rush', kind: 'any' },
+        context,
+      );
+      expect(result.sources).toHaveLength(15);
+      expect(result.note).toMatch(/^More files matched than are listed here/);
+    });
+
+    it('finds a word anywhere in a name, a plural’s singular, and a name with no word', async () => {
+      const { tool, documents } = build([
+        file(HOUSING, 'SpringHousingTasks'),
+        file(ROSTER, 'Fall Roster'),
+        file(BYLAWS, 'W-9 form', { content_type: 'application/pdf' }),
+      ]);
+      const joined = await tool.run(
+        { name: 'housing tasks', kind: 'any' },
+        context,
+      );
+      expect(joined.sources.map((source) => source.title)).toEqual([
+        'SpringHousingTasks',
+      ]);
+      const plural = await tool.run({ name: 'rosters', kind: 'any' }, context);
+      expect(documents.findByChapter).toHaveBeenCalledWith(CHAPTER, ASKER, {
+        search: 'roster',
+      });
+      expect(plural.sources.map((source) => source.title)).toEqual([
+        'Fall Roster',
+      ]);
+      const short = await tool.run({ name: 'W-9', kind: 'any' }, context);
+      expect(short.sources.map((source) => source.title)).toEqual(['W-9 form']);
+    });
+
+    it('counts a Google Doc or Slides deck copied from Drive as either', async () => {
+      const { tool } = build([
+        file(HOUSING, 'Rush deck', {
+          content_type: 'application/pdf',
+          storage_path: `${CHAPTER}/rush.pdf`,
+          drive_file_id: 'drive-1',
+        }),
+        file(BYLAWS, 'Rush handout', {
+          content_type: 'application/pdf',
+          storage_path: `${CHAPTER}/handout.pdf`,
+        }),
+      ]);
+      const slides = await tool.run({ name: 'rush', kind: 'slides' }, context);
+      expect(slides.sources.map((source) => source.title)).toEqual([
+        'Rush deck',
+      ]);
+    });
+
+    it('reads formats with Documents’ own classifier, and ranks a word’s start above its middle', () => {
+      const of = (
+        content_type: string | null,
+        storage_path: string | null,
+      ) => ({ content_type, storage_path, drive_file_id: null });
+      expect(isOfKind(of(null, 'a/deck.PPTX'), 'slides')).toBe(true);
+      expect(isOfKind(of('image/heic', 'a/b'), 'image')).toBe(true);
+      expect(isOfKind(of(null, 'a/old.heif'), 'image')).toBe(true);
+      expect(isOfKind(of('application/msword', null), 'word')).toBe(true);
+      expect(isOfKind(of('text/plain', 'a/notes.txt'), 'pdf')).toBe(false);
+      expect(isOfKind(of('application/pdf', 'a/x.pdf'), 'slides')).toBe(false);
+      expect(nameWords('Housing tasks, HOUSING 2026 a')).toEqual([
+        'housing',
+        'task',
+        '2026',
+      ]);
+      expect(nameWords('class')).toEqual(['class']);
+      expect(nameWords(' W-9 ')).toEqual(['w-9']);
+      expect(titleScore('Housing Tasks', ['housing'])).toBeGreaterThan(
+        titleScore('Warehousing tasks', ['housing']),
+      );
+      expect(titleScore('Bylaws', ['laws'])).toBeGreaterThan(0);
+      expect(titleScore('Fall roster', ['budget'])).toBe(0);
     });
   });
 

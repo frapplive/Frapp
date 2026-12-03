@@ -49,6 +49,7 @@ const STEP_KINDS: Readonly<Record<string, AskStepKind>> = {
   read_channel: "chat",
   list_channels: "channels",
   search_records: "records",
+  find_documents: "records",
   read_document: "document",
   read_minutes: "minutes",
   list_meetings: "minutes",

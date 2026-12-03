@@ -4,6 +4,7 @@ import {
   CONVERSATION_AGENT_TOOLS,
   CONVERSATION_AGENT_TOOL_HELPERS,
 } from '../../application/services/ask/agent/tools-conversations';
+import { ChapterDocumentModule } from '../chapter-document/chapter-document.module';
 import { ChatCatchUpModule } from '../chat-catch-up/chat-catch-up.module';
 import { ChatModule } from '../chat/chat.module';
 import { CorpusModule } from '../corpus/corpus.module';
@@ -15,6 +16,7 @@ import { SearchModule } from '../search/search.module';
 /**
  * Ask's agent tools for conversations and records (#4900, epic #4898):
  * `search_messages`, `read_channel`, `list_channels`, `search_records`,
+ * `find_documents`,
  * `read_minutes`, `read_document` and `list_meetings`.
  *
  * It provides and exports the tool classes of `CONVERSATION_AGENT_TOOLS`
@@ -40,6 +42,9 @@ import { SearchModule } from '../search/search.module';
     CorpusModule,
     // `MeetingService`: who may read which minutes.
     MeetingModule,
+    // `ChapterDocumentService.findByChapter`: the library a member sees,
+    // looked up by a file's name (`find_documents`).
+    ChapterDocumentModule,
     // `MemberService`: the roster, for a name the model wrote.
     MemberModule,
     // `RbacService`: the roles a message's author holds, as roster names them.
