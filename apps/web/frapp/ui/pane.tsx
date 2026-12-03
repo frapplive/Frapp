@@ -5,6 +5,7 @@ const PANE_WIDTH_CLASSES = {
   fill: "fr:flex-1",
   narrow: "fr:w-pane-narrow fr:shrink-0",
   list: "fr:w-list-pane fr:shrink-0",
+  side: "fr:w-side-pane fr:shrink-0",
 } as const;
 
 /**
@@ -14,10 +15,12 @@ const PANE_WIDTH_CLASSES = {
  * A pane takes the room the window leaves it. `narrow` holds it at the
  * narrowest a pane beside chat gets (576), which is the width every screen
  * must also work at. `list` is the list beside a conversation: Messages'
- * direct conversations (R6DMs).
+ * direct conversations (R6DMs). `side` is the one pane a conversation opens
+ * beside it: its members or a thread (R6Chat, R6Thread).
  */
 export function Pane({
   width = "fill",
+  hidden = false,
   className,
   ...props
 }: ComponentPropsWithRef<"section"> & {
@@ -25,9 +28,14 @@ export function Pane({
 }) {
   return (
     <section
+      hidden={hidden}
       className={cn(
-        "fr:flex fr:min-w-0 fr:flex-col fr:overflow-hidden fr:rounded-pane fr:border fr:border-line fr:bg-pane",
-        PANE_WIDTH_CLASSES[width],
+        // A hidden pane stays mounted (a conversation under its thread in a
+        // narrow window), so its class must not draw it back as a flex box.
+        hidden
+          ? "fr:hidden"
+          : "fr:flex fr:min-w-0 fr:flex-col fr:overflow-hidden fr:rounded-pane fr:border fr:border-line fr:bg-pane",
+        !hidden && PANE_WIDTH_CLASSES[width],
         className,
       )}
       {...props}

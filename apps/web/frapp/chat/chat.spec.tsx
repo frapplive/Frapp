@@ -39,6 +39,7 @@ const ALL: MessageActions = {
 function menu(overrides: Partial<MessageMenuInput> = {}): MenuEntry[] {
   const on = {
     reply: vi.fn(),
+    thread: vi.fn(),
     edit: vi.fn(),
     copyText: vi.fn(),
     toggleSaved: vi.fn(),
@@ -57,6 +58,7 @@ function menu(overrides: Partial<MessageMenuInput> = {}): MenuEntry[] {
     pinned: false,
     canMarkUnread: true,
     canCopyLink: true,
+    canThread: false,
     on,
     ...overrides,
   });
@@ -74,6 +76,15 @@ function rows(entries: readonly MenuEntry[]): string[] {
 }
 
 describe("the message menu", () => {
+  it("puts Reply in a thread second, where the message opens one (R6Menu)", () => {
+    expect(rows(menu({ canThread: true })).slice(0, 3)).toEqual([
+      MESSAGE_MENU_WORDS.reply,
+      MESSAGE_MENU_WORDS.replyInThread,
+      MESSAGE_MENU_WORDS.copyText,
+    ]);
+    expect(rows(menu())).not.toContain(MESSAGE_MENU_WORDS.replyInThread);
+  });
+
   it("on someone else's message: Reply first, then the rare rows under More, Report last", () => {
     expect(rows(menu())).toEqual([
       MESSAGE_MENU_WORDS.reply,

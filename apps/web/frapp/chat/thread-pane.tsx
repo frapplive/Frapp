@@ -1,0 +1,513 @@
+"use client";
+
+import {
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import { BellOff, BellRing } from "lucide-react";
+import {
+  canChangeMessagePin,
+  copyableText,
+  messageActionsFor,
+  type MemberLookup,
+} from "@repo/chat-core/message-actions";
+import { visibleTypingUsers } from "@repo/chat-core/blocks";
+import { decorateThread } from "@repo/chat-core/grouping";
+import { typingLabel } from "@repo/chat-core/typing-label";
+import { reactionActionType, type ChatMessage } from "@repo/chat-core/types";
+import {
+  COMPOSER_WORDS,
+  MESSAGE_MENU_WORDS,
+  MESSAGE_WORDS,
+  SIDE_PANE_WORDS,
+} from "@repo/validation";
+import { useMessageThread } from "@/lib/chat/use-message-thread";
+import { useNetwork } from "@/lib/providers/network-provider";
+import { useThreadBlockList } from "@/lib/chat/use-thread-block-list";
+import { Button } from "../ui/button";
+import type { MenuEntry } from "../ui/menu";
+import { Pane } from "../ui/pane";
+import { PaneHeader } from "../ui/pane-header";
+import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { toast } from "../ui/toast";
+import { Composer, ComposerClosed, type ComposerTarget } from "./composer";
+import { DeleteMessageDialog } from "./delete-dialog";
+import { messageMenu } from "./message-menu";
+import { MessageRow, type RowKit } from "./message-row";
+
+/** What a thread needs from the conversation it opened beside. */
+export type ThreadTools = {
+  viewerId: string | null;
+  /** The conversation's own: a sender's name and face, a person's name. */
+  authorOf: RowKit["authorOf"];
+  nameOf: RowKit["nameOf"];
+  /** Who is still in the chapter, for a menu's Report (`rosterMembership`). */
+  isMember: MemberLookup;
+  /** `channels:manage`: pin and unpin the first message. */
+  canManage: boolean;
+  /** The member may reply here (`channelAllowsThreadReplies`). */
+  canReply: boolean;
+  /** And post in the channel, which an edit of the first message needs. */
+  canPost: boolean;
+  isAuditLog: boolean;
+  saved: ReadonlySet<string>;
+  toggleSaved: (messageId: string) => void;
+  /**
+   * The channel's row writes (`useChatChannel`): `null` for the first
+   * message, which is a channel message, and the thread for a reply, whose
+   * row lives in the thread's own cache.
+   */
+  react: (id: string, emoji: string, root: string | null) => Promise<void>;
+  unreact: (id: string, emoji: string, root: string | null) => Promise<void>;
+  edit: (id: string, text: string, root: string | null) => Promise<void>;
+  remove: (id: string, root: string | null) => Promise<void>;
+  setPinned: (id: string, pinned: boolean) => Promise<void>;
+  copy: (text: string, done: string) => void;
+  copyLink: (messageId: string) => void;
+  report: (messageId: string) => void;
+};
+
+/**
+ * Unsent replies, by thread, for this tab: closing and reopening a thread,
+ * or the window narrowing so it takes the middle, keeps what was being
+ * typed, as today's thread does. Cleared when sent.
+ */
+const threadDrafts = new Map<string, string>();
+
+/** Within this of the bottom, a new reply keeps the list at its end. */
+const AT_END_WITHIN = 80;
+
+/**
+ * A thread (R6Thread): its first message, a line with how many replied, the
+ * replies, and a composer that replies in it. It takes the one pane beside
+ * the conversation; its X closes it, and in a narrow window it takes the
+ * conversation's place with a back arrow.
+ *
+ * Today's thread underneath (`useMessageThread`): its own cache of replies
+ * fed by the open channel's realtime, the read cursor it moves as replies
+ * show, whether the member follows it, and who is typing in it. Replying
+ * follows the thread, as the server does.
+ */
+export function ThreadPane({
+  channelId,
+  name,
+  direct,
+  rootId,
+  heldRoot,
+  tools,
+  onClose,
+  back,
+}: {
+  channelId: string;
+  /** The channel's name, or a group's people. */
+  name: string;
+  /** A group conversation, named for its people rather than with a "#". */
+  direct: boolean;
+  rootId: string;
+  /**
+   * The first message as the open channel holds it, kept current by its
+   * realtime; `null` outside the loaded window, when the thread's own read
+   * stands in.
+   */
+  heldRoot: ChatMessage | null;
+  tools: ThreadTools;
+  onClose: () => void;
+  /** In a narrow window, back to the conversation. */
+  back?: { to: string; onBack: () => void };
+}) {
+  const { viewerId } = tools;
+  // Under the title: "# Brothers", or a group's people (R6Thread).
+  const conversation = direct ? name : `# ${name}`;
+  const thread = useMessageThread(channelId, rootId, viewerId);
+  const root = heldRoot ?? thread.root;
+  const { thread: blocked, blockState } = useThreadBlockList(
+    thread.messages,
+    viewerId,
+  );
+  const rows = useMemo(() => decorateThread(blocked.rows), [blocked.rows]);
+
+  const draftKey = `${channelId}:${rootId}`;
+  const [draft, setDraftState] = useState(
+    () => threadDrafts.get(draftKey) ?? "",
+  );
+  const setDraft = useCallback(
+    (text: string) => {
+      setDraftState(text);
+      if (text) threadDrafts.set(draftKey, text);
+      else threadDrafts.delete(draftKey);
+    },
+    [draftKey],
+  );
+  const [target, setTarget] = useState<ComposerTarget | null>(null);
+  const [deleting, setDeleting] = useState<ChatMessage | null>(null);
+  const [olderFailed, setOlderFailed] = useState(false);
+
+  // The first message's writes patch the channel's cache; a reply's, the
+  // thread's. While the channel doesn't hold the first message, its write
+  // patches nothing drawn here, so it is read again once the write settles.
+  const { refreshRoot } = thread;
+  const rootOf = useCallback(
+    (messageId: string) => (messageId === rootId ? null : rootId),
+    [rootId],
+  );
+  const settle = useCallback(
+    (messageId: string, write: Promise<void>) => {
+      const reread = messageId === rootId && !heldRoot;
+      return write.then(
+        () => (reread ? refreshRoot() : undefined),
+        () => undefined,
+      );
+    },
+    [rootId, heldRoot, refreshRoot],
+  );
+
+  const { send: sendReply, retry, discard } = thread;
+  const { isOffline } = useNetwork();
+  // A reply that didn't send stays as a row with Retry; the toast says why.
+  const notSent = useCallback((error: string | null) => {
+    if (error) toast({ line: `${SIDE_PANE_WORDS.replyNotSent} ${error}` });
+  }, []);
+  const {
+    authorOf,
+    nameOf,
+    react,
+    unreact,
+    edit,
+    remove,
+    setPinned,
+    copy,
+    copyLink,
+    report,
+    toggleSaved,
+    saved,
+    isMember,
+    canManage,
+    canReply,
+    canPost,
+    isAuditLog,
+  } = tools;
+
+  const menuOf = useCallback(
+    (message: ChatMessage): MenuEntry[] => {
+      const first = message.id === rootId;
+      // The first message edits as a channel post; a reply as a reply.
+      const actions = messageActionsFor(message, viewerId, {
+        isMember,
+        canReply: false,
+        canPost: first ? canPost : canReply,
+        canManageChannel: canManage,
+        inAuditLog: isAuditLog,
+      });
+      if (!actions.canOpen) return [];
+      const copyText = copyableText(message);
+      return messageMenu({
+        own: !!viewerId && message.sender_id === viewerId,
+        actions,
+        copyText,
+        saved: saved.has(message.id),
+        canPin: first && canChangeMessagePin(message, canManage, isAuditLog),
+        pinned: message.is_pinned,
+        canMarkUnread: false,
+        canCopyLink: first,
+        canThread: false,
+        on: {
+          reply: () => undefined,
+          thread: () => undefined,
+          edit: () =>
+            setTarget({
+              kind: "edit",
+              messageId: message.id,
+              text: message.content,
+            }),
+          copyText: () => copy(copyText ?? "", MESSAGE_MENU_WORDS.copied),
+          toggleSaved: () => toggleSaved(message.id),
+          togglePinned: () =>
+            void setPinned(message.id, !message.is_pinned).catch(
+              () => undefined,
+            ),
+          markUnread: () => undefined,
+          copyLink: () => copyLink(message.id),
+          report: () => report(message.id),
+          delete: () => setDeleting(message),
+        },
+      });
+    },
+    [
+      rootId,
+      viewerId,
+      isMember,
+      canPost,
+      canReply,
+      canManage,
+      isAuditLog,
+      saved,
+      copy,
+      copyLink,
+      toggleSaved,
+      setPinned,
+      report,
+    ],
+  );
+
+  const list = useRef<HTMLDivElement | null>(null);
+  const kit = useMemo<RowKit>(
+    () => ({
+      viewerId,
+      authorOf,
+      nameOf,
+      // A thread holds no quotes: a reply answers the thread.
+      quoteOf: () => null,
+      menuOf,
+      canReply: false,
+      startReply: () => undefined,
+      canReact: canReply,
+      toggleReaction: (message, emoji) => {
+        const reactors = message.reactions[reactionActionType(emoji)] ?? [];
+        const mine = !!viewerId && reactors.includes(viewerId);
+        const write = mine ? unreact : react;
+        void settle(message.id, write(message.id, emoji, rootOf(message.id)));
+      },
+      retry: (message) =>
+        void retry(message.client_message_id).then(({ error }) =>
+          notSent(error),
+        ),
+      discard: (message) => discard(message.client_message_id),
+      openThread: null,
+      jumpTo: (messageId) =>
+        list.current
+          ?.querySelector(`[data-message-id="${CSS.escape(messageId)}"]`)
+          ?.scrollIntoView({ block: "center" }),
+      receiptOf: () => null,
+    }),
+    [
+      viewerId,
+      authorOf,
+      nameOf,
+      menuOf,
+      canReply,
+      react,
+      unreact,
+      settle,
+      rootOf,
+      retry,
+      discard,
+      notSent,
+    ],
+  );
+
+  // A new reply keeps the list at its end while the member is there; the
+  // first replies to load put it there.
+  const atEnd = useRef(true);
+  const replyCount = thread.messages.length;
+  // The list mounts once the first message is here, which may be after the
+  // replies, so its arrival scrolls too.
+  const hasRoot = root !== null;
+  useLayoutEffect(() => {
+    const node = list.current;
+    if (node && atEnd.current) node.scrollTop = node.scrollHeight;
+  }, [replyCount, hasRoot]);
+
+  // The line under the first message: the thread's own count while older
+  // replies aren't loaded yet, else the replies held. Unsent ones never
+  // count, as today's thread reads it.
+  const shown = Math.max(
+    thread.messages.filter((m) => m._status === "confirmed").length,
+    root?.thread?.reply_count ?? 0,
+  );
+  const following = thread.followState === "following";
+  const typing = typingLabel(
+    visibleTypingUsers(thread.typingUsers, blockState, viewerId),
+    (id) => nameOf(id),
+  );
+
+  const more: MenuEntry[] = [
+    {
+      label: following ? SIDE_PANE_WORDS.unfollow : SIDE_PANE_WORDS.follow,
+      icon: following ? <BellOff /> : <BellRing />,
+      onSelect: () =>
+        void thread
+          .setFollow(following ? "none" : "following")
+          .catch(() => toast({ line: SIDE_PANE_WORDS.followFailed })),
+    },
+  ];
+
+  let body: ReactNode;
+  if (!root && thread.metaError) {
+    body = (
+      <div className="fr:flex fr:flex-1 fr:items-center fr:justify-center fr:px-4">
+        <ErrorCard
+          title={SIDE_PANE_WORDS.threadFailed}
+          error={thread.metaError}
+          onRetry={thread.retryLoad}
+        />
+      </div>
+    );
+  } else if (!root) {
+    body = (
+      <Skeleton
+        label={SIDE_PANE_WORDS.threadLoading}
+        className="fr:flex-1 fr:px-4 fr:pt-2"
+      >
+        <SkeletonRow lead="person" />
+        <SkeletonRow lead="person" width="short" />
+      </Skeleton>
+    );
+  } else {
+    body = (
+      <div
+        ref={list}
+        role="list"
+        aria-label={SIDE_PANE_WORDS.thread}
+        onScroll={(event) => {
+          const node = event.currentTarget;
+          atEnd.current =
+            node.scrollHeight - node.scrollTop - node.clientHeight <
+            AT_END_WITHIN;
+        }}
+        className="fr:flex fr:min-h-0 fr:flex-1 fr:flex-col fr:overflow-y-auto fr:px-4 fr:pt-1.5 fr:pb-2"
+      >
+        <MessageRow message={root} startsRun tombstone={false} kit={kit} />
+        <ReplyLine count={shown} />
+        {thread.hasOlder ? (
+          <div className="fr:flex fr:flex-col fr:items-center fr:gap-1 fr:py-1">
+            <Button
+              size="small"
+              variant="quiet"
+              disabled={thread.isLoadingOlder}
+              onClick={() =>
+                void thread
+                  .loadOlder()
+                  .then(({ error }) => setOlderFailed(Boolean(error)))
+              }
+            >
+              {SIDE_PANE_WORDS.earlierReplies}
+            </Button>
+            {olderFailed ? (
+              <p className="fr:m-0 fr:text-meta fr:text-bad">
+                {SIDE_PANE_WORDS.earlierFailed}
+              </p>
+            ) : null}
+          </div>
+        ) : null}
+        {thread.repliesError && rows.length === 0 ? (
+          <ErrorCard
+            title={SIDE_PANE_WORDS.threadFailed}
+            error={thread.repliesError}
+            onRetry={thread.retryLoad}
+          />
+        ) : thread.isLoading && rows.length === 0 ? (
+          <Skeleton label={SIDE_PANE_WORDS.threadLoading}>
+            <SkeletonRow lead="person" />
+          </Skeleton>
+        ) : rows.length === 0 && blocked.heldCount === 0 ? (
+          <EmptyLine>{SIDE_PANE_WORDS.noReplies}</EmptyLine>
+        ) : null}
+        {blocked.heldCount > 0 ? (
+          <p className="fr:m-0 fr:py-2 fr:text-center fr:text-meta fr:text-text-faint">
+            {MESSAGE_WORDS.hiddenCount(blocked.heldCount)}
+          </p>
+        ) : null}
+        {rows.map(({ row, startsRun }) => (
+          <MessageRow
+            key={row.message.client_message_id}
+            message={row.message}
+            startsRun={startsRun}
+            tombstone={row.visibility === "tombstone"}
+            kit={kit}
+          />
+        ))}
+        <p
+          aria-live="polite"
+          className="fr:m-0 fr:h-5 fr:truncate fr:pl-14 fr:text-small fr:text-text-faint"
+        >
+          {typing ?? ""}
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <Pane
+      width={back ? "fill" : "side"}
+      aria-label={SIDE_PANE_WORDS.thread}
+      // Escape closes the thread, or goes back from it in a narrow window,
+      // as today's does, once nothing inside (a menu, an edit) has used it.
+      onKeyDown={(event) => {
+        if (event.key !== "Escape" || event.defaultPrevented) return;
+        if (event.nativeEvent.isComposing) return;
+        // A menu or a dialog drawn elsewhere still bubbles its keys here
+        // through React; its own Escape closes only it.
+        if (!event.currentTarget.contains(event.target as Node)) return;
+        event.preventDefault();
+        (back?.onBack ?? onClose)();
+      }}
+    >
+      <PaneHeader
+        compact
+        stacked
+        title={SIDE_PANE_WORDS.thread}
+        meta={back ? undefined : conversation}
+        back={back}
+        more={more}
+        onClose={back ? undefined : onClose}
+      />
+      {body}
+      {canReply ? (
+        <Composer
+          className="fr:px-3.5 fr:pt-2 fr:pb-3.5"
+          placeholder={SIDE_PANE_WORDS.threadPlaceholder}
+          draft={draft}
+          onDraftChange={setDraft}
+          target={target}
+          onCancelTarget={() => setTarget(null)}
+          onTyping={thread.emitTyping}
+          hold={isOffline ? SIDE_PANE_WORDS.offline : null}
+          onSend={(text) => {
+            setDraft("");
+            atEnd.current = true;
+            void sendReply(text).then(({ error }) => {
+              if (!error) return;
+              notSent(error);
+              // Refused before it became a row (signed out): the words
+              // come back to the box rather than vanish.
+              if (!viewerId) setDraft(text);
+            });
+          }}
+          // Rejects on failure, so the composer keeps the edit open.
+          onSaveEdit={(messageId, text) =>
+            edit(messageId, text, rootOf(messageId)).then(() => {
+              if (messageId === rootId && !heldRoot) refreshRoot();
+            })
+          }
+        />
+      ) : (
+        <ComposerClosed line={COMPOSER_WORDS.readOnly(name)} />
+      )}
+      <DeleteMessageDialog
+        message={deleting}
+        onClose={() => setDeleting(null)}
+        onDelete={(message) =>
+          void settle(message.id, remove(message.id, rootOf(message.id)))
+        }
+      />
+    </Pane>
+  );
+}
+
+const RULE_CLASS = "fr:h-px fr:flex-1 fr:bg-line";
+
+/** Under the first message: how many replied (R6Thread). */
+function ReplyLine({ count }: { count: number }) {
+  if (count === 0) return null;
+  return (
+    <div className="fr:my-3 fr:flex fr:items-center fr:gap-3.5 fr:text-small fr:font-semibold fr:text-text-faint">
+      <span className={RULE_CLASS} />
+      {MESSAGE_WORDS.replies(count)}
+      <span className={RULE_CLASS} />
+    </div>
+  );
+}

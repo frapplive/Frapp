@@ -100,6 +100,15 @@ const WEB_PLUMBING_MODULES = [
   "chat/use-thread-block-list",
   "chat/recent-emoji",
   "chat/drawable-emoji",
+  // An open thread (#6450 step 2): its replies' own cache, fed by the open
+  // channel's realtime and backfilled after a gap, its read cursor, the
+  // member's follow, and who is typing in it. One thread cache per browser,
+  // whichever app is showing, so the new thread pane draws today's.
+  "chat/use-message-thread",
+  // The address helpers today's chat opens and closes a thread with (#6450
+  // step 2): a close goes Back over the entry its open pushed, so Back never
+  // lands on an identical address. History only; it imports nothing.
+  "address/address",
   // The toast store those report through. The new tree draws its toasts in
   // its own look (`frapp/root/toast-bridge.tsx`).
   "hooks/use-toast",

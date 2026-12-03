@@ -88,12 +88,12 @@ const NEW_TREE_OWES: Readonly<Record<string, string>> = {
   // time: each step moves what it learns to LEARNED_ADDRESS_PARAMS, and the
   // last one empties the LEGACY_ADDRESS_PARAMS entry and removes the line.
   "/x/messages":
-    "Built, served at /messages, and opens a conversation by channel. An " +
-    "address that names a thread, a message or a new message stays on " +
-    "today's Messages until a later step of #6450 learns it.",
+    "Built, served at /messages, and opens a conversation by channel and " +
+    "its thread. An address that names a message or a new message stays " +
+    "on today's Messages until a later step of #6450 learns it.",
   "/x/chat":
-    "Built, served at /chat, and opens a channel. A link to a thread or a " +
-    "message stays on today's chat until a later step of #6450 learns it.",
+    "Built, served at /chat, and opens a channel and its thread. A link to " +
+    "a message stays on today's chat until a later step of #6450 learns it.",
   // The shell's placeholders (Stage 1.4, #6447). Each is the bare page of
   // its address and opens none of the row's parameters, so a link or a
   // notification that names a thing still opens today's page. The stage
