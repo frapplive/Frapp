@@ -784,14 +784,22 @@ export default function ChatHomeScreen() {
       />
     ) : null;
 
-  function openChannel(channelId: string, options?: { landing?: boolean }) {
+  function openChannel(
+    channelId: string,
+    options?: { landing?: boolean; resume?: boolean },
+  ) {
     // Object form, because the route takes a param. Note this is invisible to
     // `lib/routes.spec.ts`'s literal scan — the `pathname:` matcher added
     // alongside this slice is what keeps it covered. `landing` opens it with
-    // no slide (`app/(app)/_layout.tsx`): the launch jump.
+    // no slide (`app/(app)/_layout.tsx`): the launch jump. `resume` brings it
+    // back at the member's place: the swipe below (#6641).
     router.push({
       pathname: "/chat-thread",
-      params: options?.landing ? { channelId, landing: "1" } : { channelId },
+      params: {
+        channelId,
+        ...(options?.landing ? { landing: "1" } : {}),
+        ...(options?.resume ? { resume: "1" } : {}),
+      },
     });
   }
 
@@ -828,17 +836,17 @@ export default function ChatHomeScreen() {
   const swipeBlocked =
     filterMenu.visible || chapterMenu.visible || menuTarget !== null;
   const reduceMotion = useReduceMotion();
-  const returnToLast = useCallback(() => {
+  const returnToLast = () => {
     if (!lastConversation) return;
-    router.push({
-      pathname: "/chat-thread",
-      params: {
-        channelId: lastConversation.id,
-        resume: "1",
-        ...(reduceMotion ? { landing: "1" } : {}),
-      },
-    });
-  }, [lastConversation, reduceMotion, router]);
+    openChannel(lastConversation.id, { resume: true, landing: reduceMotion });
+  };
+  // The pan is built once per state it depends on, and reads the latest
+  // conversation when it fires.
+  const returnToLastRef = useRef(returnToLast);
+  useEffect(() => {
+    returnToLastRef.current = returnToLast;
+  });
+  const hasLastConversation = lastConversation !== null;
   // Once the pan takes the touch, the row it started on must not also open
   // (`lib/swipe-claim.ts`, #4615).
   const [swipeClaim] = useState(createSwipeClaim);
@@ -846,7 +854,7 @@ export default function ChatHomeScreen() {
     () =>
       Gesture.Pan()
         // Not under an open menu, whose own touches it would take.
-        .enabled(lastConversation !== null && !swipeBlocked)
+        .enabled(hasLastConversation && !swipeBlocked)
         .activeOffsetX(-SWIPE_ACTIVATE_PX)
         .failOffsetX(SWIPE_ACTIVATE_PX)
         .failOffsetY([-SWIPE_VERTICAL_SLOP_PX, SWIPE_VERTICAL_SLOP_PX])
@@ -854,10 +862,10 @@ export default function ChatHomeScreen() {
         .onBegin(() => swipeClaim.begin())
         .onStart(() => swipeClaim.claim())
         .onEnd((event, success) => {
-          if (success && isSwipeForward(event)) returnToLast();
+          if (success && isSwipeForward(event)) returnToLastRef.current();
         })
         .onFinalize(() => swipeClaim.release()),
-    [lastConversation, returnToLast, swipeBlocked, swipeClaim],
+    [hasLastConversation, swipeBlocked, swipeClaim],
   );
 
   function renderChannel(channel: ChannelSummary) {

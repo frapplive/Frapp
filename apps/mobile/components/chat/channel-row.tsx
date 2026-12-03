@@ -5,6 +5,7 @@ import {
   View,
 } from "react-native";
 import { SignetTokens } from "@repo/theme/signet";
+import { conversationLabel } from "@/lib/chat/channel-list";
 import { avatarRadius, typeRole, useFrappTheme } from "@/lib/theme";
 import { MemberAvatar } from "@/components/member-avatar";
 import type { MemberAvatarTint } from "@repo/hooks";
@@ -565,7 +566,7 @@ export function accessibilityLabelFor({
   /** When the last message was sent, said after everything else. */
   timeLabel?: string | null;
 }): string {
-  const subject = isDirect ? name : `#${name}`;
+  const subject = conversationLabel(name, isDirect);
   const parts: string[] = [subject];
   if (restriction === "private") parts.push("private channel");
   if (restriction === "role-gated") parts.push("limited to some roles");

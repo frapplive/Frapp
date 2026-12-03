@@ -176,6 +176,12 @@ const {
 
 // The member's own status (#3845) has its own spec
 // (`components/chat/home-header.spec.tsx`); here it is simply unknown.
+// Reduced motion, as the system says it is now (`lib/use-reduce-motion.ts`).
+const reduceMotion = vi.hoisted(() => ({ value: false }));
+vi.mock("@/lib/use-reduce-motion", () => ({
+  useReduceMotion: () => reduceMotion.value,
+}));
+
 vi.mock("@/lib/account/own-status", () => ({
   useOwnStatus: () => null,
   useOwnStatusSync: () => undefined,
@@ -2993,12 +2999,18 @@ describe("Chat home's swipe to the last conversation", () => {
     });
   }
 
+  beforeEach(() => {
+    reduceMotion.value = false;
+  });
+
   it("claims only a leftward drag, and gives way to vertical movement", async () => {
     vi.mocked(AsyncStorage.getItem).mockResolvedValue("c-general");
     const tree = render();
     await settle();
     const { config } = pan(tree);
     expect(config.activeOffsetX).toBeLessThan(0);
+    // A drag that starts rightward is never the swipe's.
+    expect(config.failOffsetX).toBeGreaterThan(0);
     expect(config.failOffsetY).toEqual([
       expect.any(Number),
       expect.any(Number),
@@ -3084,6 +3096,49 @@ describe("Chat home's swipe to the last conversation", () => {
     };
     expect(returnTo.label).toBe("Return to #general");
     act(() => returnTo.onReturn());
+    expect(vi.mocked(useRouter)().push).toHaveBeenCalledWith({
+      pathname: "/chat-thread",
+      params: { channelId: "c-general", resume: "1" },
+    });
+  });
+
+  it("appears without the slide when reduced motion is on", async () => {
+    reduceMotion.value = true;
+    vi.mocked(AsyncStorage.getItem).mockResolvedValue("c-general");
+    const tree = render();
+    await settle();
+    swipe(tree, -120);
+    expect(vi.mocked(useRouter)().push).toHaveBeenCalledWith({
+      pathname: "/chat-thread",
+      params: { channelId: "c-general", landing: "1", resume: "1" },
+    });
+  });
+
+  it("is off while a menu is open over the list", async () => {
+    vi.mocked(AsyncStorage.getItem).mockResolvedValue("c-general");
+    const tree = render();
+    await settle();
+    expect(pan(tree).config.enabled).toBe(true);
+    act(() => pressableLabelled(tree, "Filter channels").props.onPress());
+    expect(pan(tree).config.enabled).toBe(false);
+  });
+
+  it("reads the last conversation again each time Chats comes back into view", async () => {
+    const { __blur, __refocus } = expoRouter as unknown as {
+      __blur: () => void;
+      __refocus: () => void;
+    };
+    vi.mocked(AsyncStorage.getItem).mockResolvedValue(null);
+    const tree = render();
+    await settle();
+    expect(pan(tree).config.enabled).toBe(false);
+    // The member opens #general, and goes back to the list.
+    act(() => __blur());
+    vi.mocked(AsyncStorage.getItem).mockResolvedValue("c-general");
+    act(() => __refocus());
+    await settle();
+    expect(pan(tree).config.enabled).toBe(true);
+    swipe(tree, -120);
     expect(vi.mocked(useRouter)().push).toHaveBeenCalledWith({
       pathname: "/chat-thread",
       params: { channelId: "c-general", resume: "1" },

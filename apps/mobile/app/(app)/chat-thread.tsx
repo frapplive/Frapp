@@ -28,9 +28,6 @@ import {
   StyleSheet,
   Text,
   View,
-  type LayoutChangeEvent,
-  type NativeScrollEvent,
-  type NativeSyntheticEvent,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import type { BottomSheetModal } from "@gorhom/bottom-sheet";
@@ -930,6 +927,27 @@ function ChannelThreadScreen() {
     jumpToMessage,
     onScrollToIndexFailed: handleScrollToIndexFailed,
   } = useJumpToMessage<FlatList<ThreadRow>>(inverted, channelId);
+  // Where the member left this channel, brought back by the swipe on the
+  // Chats list (`resume`, #6641): the message at the top of the screen.
+  const placeRowIds = useMemo(
+    () => inverted.map((row) => row.message.id),
+    [inverted],
+  );
+  const placeAtTop = useCallback(
+    (messageId: string) =>
+      jumpToMessage(messageId, { viewPosition: 1, animated: false }),
+    [jumpToMessage],
+  );
+  const place = useThreadPlace({
+    channelId,
+    resume,
+    rowIds: placeRowIds,
+    jumpTo: placeAtTop,
+  });
+  const placeViewableRef = useRef(place.onViewable);
+  useEffect(() => {
+    placeViewableRef.current = place.onViewable;
+  }, [place.onViewable]);
   // The long-press menu takes the keyboard's place (#5479): the thread leaves
   // it room under the composer and keeps the pressed message in view above
   // it, at the bottom of what's left.
@@ -1218,6 +1236,15 @@ function ChannelThreadScreen() {
         newest: Math.min(...indices),
         oldest: Math.max(...indices),
       };
+      // The swipe's place: the row at the top of the screen (the highest
+      // index on the inverted list), unless the newest row is in view.
+      const top = viewableItems.find(
+        ({ index }) => index === viewableRef.current?.oldest,
+      )?.item;
+      placeViewableRef.current(
+        viewableRef.current.newest === 0,
+        top ? top.message.id : null,
+      );
       reportViewable();
     },
   }));
@@ -1251,23 +1278,6 @@ function ChannelThreadScreen() {
     channelKey: channelId,
   });
   const jumpToLatest = latest.jumpToLatest;
-  const place = useThreadPlace({ channelId, resume, listRef });
-  const { onScroll: latestOnScroll, onLayout: latestOnLayout } = latest;
-  const { onScroll: placeOnScroll, onLayout: placeOnLayout } = place;
-  const handleListScroll = useCallback(
-    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-      latestOnScroll(event);
-      placeOnScroll(event);
-    },
-    [latestOnScroll, placeOnScroll],
-  );
-  const handleListLayout = useCallback(
-    (event: LayoutChangeEvent) => {
-      latestOnLayout(event);
-      placeOnLayout(event);
-    },
-    [latestOnLayout, placeOnLayout],
-  );
 
   // Older history (#2772). The list is inverted, so its end is the top: reaching
   // it loads the next page, which is appended past the rows on screen and so
@@ -1332,7 +1342,8 @@ function ChannelThreadScreen() {
     loadOlder: handleLoadOlder,
     onMarkRead: markChannelRead,
     // A push or a row about one message opens the channel on that message.
-    holdLanding: !!firstParam(params.focusMessageId),
+    // So does the swipe bringing the channel back at the member's place.
+    holdLanding: !!firstParam(params.focusMessageId) || place.holdLanding,
   });
   const reportUnreadRange = unread.reportRange;
   // A fresh list per channel (its `key`) reports afresh. Before the effect
@@ -2554,9 +2565,8 @@ function ChannelThreadScreen() {
                         // to show the arrival instead. Older pages append at the far
                         // end, which this never touches.
                         maintainVisibleContentPosition={MAINTAIN_POSITION}
-                        onScroll={handleListScroll}
-                        onLayout={handleListLayout}
-                        onContentSizeChange={place.onContentSizeChange}
+                        onScroll={latest.onScroll}
+                        onLayout={latest.onLayout}
                         onScrollBeginDrag={place.onScrollBeginDrag}
                         // A tap on a reaction, link, photo, quote or Retry acts at
                         // once with the keyboard up; React Native's default spent

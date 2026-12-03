@@ -1,21 +1,16 @@
 /** @vitest-environment jsdom */
 import * as expoRouter from "expo-router";
 import { act, renderHook, waitFor } from "@testing-library/react";
-import type {
-  LayoutChangeEvent,
-  NativeScrollEvent,
-  NativeSyntheticEvent,
-} from "react-native";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   isSwipeForward,
-  rememberThreadOffset,
-  resetThreadOffsetsForTests,
+  rememberThreadPlace,
+  resetThreadPlacesForTests,
   RESUME_SETTLE_MS,
   returnToLabel,
   SWIPE_DISTANCE_PX,
   SWIPE_VELOCITY,
-  threadOffsetFor,
+  threadPlaceFor,
   useLastConversation,
   useThreadPlace,
 } from "./swipe-to-last";
@@ -25,17 +20,8 @@ const blur = (expoRouter as unknown as { __blur: () => void }).__blur;
 const readLastChannel = vi.hoisted(() => vi.fn<() => Promise<string | null>>());
 vi.mock("@/lib/chat/last-channel", () => ({ readLastChannel }));
 
-function scrollTo(y: number) {
-  return {
-    nativeEvent: { contentOffset: { x: 0, y } },
-  } as NativeSyntheticEvent<NativeScrollEvent>;
-}
-function layoutOf(height: number) {
-  return { nativeEvent: { layout: { height } } } as LayoutChangeEvent;
-}
-
 beforeEach(() => {
-  resetThreadOffsetsForTests();
+  resetThreadPlacesForTests();
   readLastChannel.mockReset();
 });
 afterEach(() => {
@@ -99,109 +85,124 @@ describe("useLastConversation", () => {
   });
 });
 
-describe("thread offsets", () => {
+describe("thread places", () => {
   it("forgets a place at the newest message", () => {
-    rememberThreadOffset("c1", 900);
-    expect(threadOffsetFor("c1")).toBe(900);
-    rememberThreadOffset("c1", 10);
-    expect(threadOffsetFor("c1")).toBeNull();
+    rememberThreadPlace("c1", "m40");
+    expect(threadPlaceFor("c1")).toBe("m40");
+    rememberThreadPlace("c1", null);
+    expect(threadPlaceFor("c1")).toBeNull();
   });
 });
 
 describe("useThreadPlace", () => {
-  function listDouble() {
-    return { current: { scrollToOffset: vi.fn() } };
+  const ROWS = ["m50", "m49", "m48", "m40", "m30"];
+
+  function place(props: Partial<Parameters<typeof useThreadPlace>[0]> = {}) {
+    const jumpTo = vi.fn();
+    const view = renderHook(
+      (p: Parameters<typeof useThreadPlace>[0]) => useThreadPlace(p),
+      {
+        initialProps: {
+          channelId: "c1",
+          resume: false,
+          rowIds: ROWS,
+          jumpTo,
+          ...props,
+        },
+      },
+    );
+    return { ...view, jumpTo };
   }
 
-  it("leaves the member's place when the thread goes out of view", () => {
-    const listRef = listDouble();
-    const { result } = renderHook(() =>
-      useThreadPlace({ channelId: "c1", resume: false, listRef }),
-    );
-    act(() => result.current.onScroll(scrollTo(1200)));
+  it("leaves the message at the top of the screen when the thread goes out of view", () => {
+    const { result } = place();
+    act(() => result.current.onViewable(false, "m40"));
     act(() => blur());
-    expect(threadOffsetFor("c1")).toBe(1200);
+    expect(threadPlaceFor("c1")).toBe("m40");
   });
 
-  it("brought back, scrolls to the place once the rows can hold it", () => {
-    rememberThreadOffset("c1", 1200);
-    const listRef = listDouble();
-    const { result } = renderHook(() =>
-      useThreadPlace({ channelId: "c1", resume: true, listRef }),
-    );
-    act(() => result.current.onLayout(layoutOf(600)));
-    act(() => result.current.onContentSizeChange(390, 1000));
-    expect(listRef.current.scrollToOffset).not.toHaveBeenCalled();
-    act(() => result.current.onContentSizeChange(390, 1900));
-    expect(listRef.current.scrollToOffset).toHaveBeenCalledWith({
-      offset: 1200,
-      animated: false,
+  it("leaves no place when the newest message was on screen", () => {
+    rememberThreadPlace("c1", "m30");
+    const { result } = place();
+    act(() => result.current.onViewable(true, "m48"));
+    act(() => blur());
+    expect(threadPlaceFor("c1")).toBeNull();
+  });
+
+  it("brought back, puts the message back once its row is loaded, and holds the divider landing", () => {
+    rememberThreadPlace("c1", "m40");
+    const { result, rerender, jumpTo } = place({ resume: true, rowIds: [] });
+    expect(result.current.holdLanding).toBe(true);
+    // The list still shows its newest rows: not the member's place.
+    act(() => result.current.onViewable(true, "m50"));
+    expect(jumpTo).not.toHaveBeenCalled();
+    // New messages arrived while the member was away: the place is still m40.
+    rerender({
+      channelId: "c1",
+      resume: true,
+      rowIds: ["m52", "m51", ...ROWS],
+      jumpTo,
     });
-    act(() => result.current.onContentSizeChange(390, 2400));
-    expect(listRef.current.scrollToOffset).toHaveBeenCalledTimes(1);
+    expect(jumpTo).toHaveBeenCalledTimes(1);
+    expect(jumpTo).toHaveBeenCalledWith("m40");
+    rerender({
+      channelId: "c1",
+      resume: true,
+      rowIds: ["m53", "m52", "m51", ...ROWS],
+      jumpTo,
+    });
+    expect(jumpTo).toHaveBeenCalledTimes(1);
   });
 
-  it("opened from the list (no resume), stays at the newest message", () => {
-    rememberThreadOffset("c1", 1200);
-    const listRef = listDouble();
-    const { result } = renderHook(() =>
-      useThreadPlace({ channelId: "c1", resume: false, listRef }),
-    );
-    act(() => result.current.onLayout(layoutOf(600)));
-    act(() => result.current.onContentSizeChange(390, 5000));
-    expect(listRef.current.scrollToOffset).not.toHaveBeenCalled();
+  it("opened from the list (no resume), lands as any open does", () => {
+    rememberThreadPlace("c1", "m40");
+    const { result, jumpTo } = place();
+    expect(result.current.holdLanding).toBe(false);
+    expect(jumpTo).not.toHaveBeenCalled();
   });
 
-  it("gives way to the member's own drag", () => {
+  it("keeps the place when the member leaves before it is restored", () => {
+    rememberThreadPlace("c1", "m40");
+    place({ resume: true, rowIds: [] });
+    act(() => blur());
+    expect(threadPlaceFor("c1")).toBe("m40");
+  });
+
+  it("never scrolls after the member's own drag, or once the wait runs out", () => {
     vi.useFakeTimers();
-    rememberThreadOffset("c1", 1200);
-    const listRef = listDouble();
-    const { result } = renderHook(() =>
-      useThreadPlace({ channelId: "c1", resume: true, listRef }),
-    );
-    act(() => result.current.onScrollBeginDrag());
-    act(() => result.current.onLayout(layoutOf(600)));
-    act(() => result.current.onContentSizeChange(390, 5000));
+    rememberThreadPlace("c1", "m40");
+    const dragged = place({ resume: true, rowIds: [] });
+    act(() => dragged.result.current.onScrollBeginDrag());
+    dragged.rerender({
+      channelId: "c1",
+      resume: true,
+      rowIds: ROWS,
+      jumpTo: dragged.jumpTo,
+    });
+    expect(dragged.jumpTo).not.toHaveBeenCalled();
+
+    const late = place({ resume: true, rowIds: [] });
     act(() => {
       vi.advanceTimersByTime(RESUME_SETTLE_MS);
     });
-    expect(listRef.current.scrollToOffset).not.toHaveBeenCalled();
-  });
-
-  it("goes to the place anyway once the wait runs out", () => {
-    vi.useFakeTimers();
-    rememberThreadOffset("c1", 1200);
-    const listRef = listDouble();
-    renderHook(() =>
-      useThreadPlace({ channelId: "c1", resume: true, listRef }),
-    );
-    act(() => {
-      vi.advanceTimersByTime(RESUME_SETTLE_MS);
+    late.rerender({
+      channelId: "c1",
+      resume: true,
+      rowIds: ROWS,
+      jumpTo: late.jumpTo,
     });
-    expect(listRef.current.scrollToOffset).toHaveBeenCalledWith({
-      offset: 1200,
-      animated: false,
-    });
+    expect(late.jumpTo).not.toHaveBeenCalled();
   });
 
   it("does not carry the wait or the place into another channel", () => {
-    vi.useFakeTimers();
-    rememberThreadOffset("c1", 1200);
-    const listRef = listDouble();
-    const { result, rerender } = renderHook(
-      ({ id }: { id: string }) =>
-        useThreadPlace({ channelId: id, resume: true, listRef }),
-      { initialProps: { id: "c1" } },
-    );
-    act(() => result.current.onScroll(scrollTo(1500)));
-    rerender({ id: "c2" });
-    // The switch left c1's place, and c2 starts at its newest message.
-    expect(threadOffsetFor("c1")).toBe(1500);
-    act(() => {
-      vi.advanceTimersByTime(RESUME_SETTLE_MS);
-    });
-    expect(listRef.current.scrollToOffset).not.toHaveBeenCalled();
+    rememberThreadPlace("c1", "m40");
+    const { result, rerender, jumpTo } = place({ resume: true, rowIds: [] });
+    rerender({ channelId: "c2", resume: true, rowIds: ROWS, jumpTo });
+    expect(jumpTo).not.toHaveBeenCalled();
+    expect(result.current.holdLanding).toBe(false);
+    // The switch left c1's place as it was.
+    expect(threadPlaceFor("c1")).toBe("m40");
     act(() => blur());
-    expect(threadOffsetFor("c2")).toBeNull();
+    expect(threadPlaceFor("c2")).toBeNull();
   });
 });

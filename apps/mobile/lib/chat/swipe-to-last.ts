@@ -1,18 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type {
-  LayoutChangeEvent,
-  NativeScrollEvent,
-  NativeSyntheticEvent,
-} from "react-native";
 import { useFocusEffect } from "expo-router";
 import { lastChannelLandingId, type LandingChannel } from "@repo/hooks";
+import { conversationLabel } from "@/lib/chat/channel-list";
 import { readLastChannel } from "@/lib/chat/last-channel";
 
 /**
  * Swiping left on the Chats list brings back the conversation the member last
  * had open, at the place they left it and with its draft, the way Discord's
  * phone app swipes between the channel list and the open channel (#6641,
- * Winston's pick). `spec/ui/mobile/screens.md` § Chats owns the behavior.
+ * Winston's pick). `spec/ui/mobile/screens.md` § s04 Chat — channels
+ * (landing) owns the behavior.
  *
  * The conversation is the one `writeLastChannel` keeps per device for the
  * launch jump, so a channel hidden, deleted or no longer visible since is not
@@ -42,7 +39,7 @@ export function isSwipeForward(end: {
 
 /** The spoken name of the action that does what the swipe does. */
 export function returnToLabel(name: string, isDirect: boolean): string {
-  return isDirect ? `Return to ${name}` : `Return to #${name}`;
+  return `Return to ${conversationLabel(name, isDirect)}`;
 }
 
 /**
@@ -75,118 +72,131 @@ export function useLastConversation({
 }
 
 /*
-  Where the member left each conversation, for this app session: the inverted
-  list's offset from the newest message. Kept in memory only; a new launch
-  opens a thread at its newest message as before.
+  Where the member left each conversation, for this app session: the message
+  at the top of the screen, or nothing when the newest message was on screen.
+  A message rather than a scroll offset, so what arrives while the member is
+  on the list doesn't move it. Kept in memory only; a new launch opens a
+  thread at its newest message as before.
 */
-const offsets = new Map<string, number>();
+const places = new Map<string, string>();
 
-/** Under this, the member was at the newest message: open there. */
-const AT_LATEST_PX = 48;
-
-export function rememberThreadOffset(channelId: string, offset: number): void {
-  if (offset < AT_LATEST_PX) offsets.delete(channelId);
-  else offsets.set(channelId, offset);
+export function rememberThreadPlace(
+  channelId: string,
+  messageId: string | null,
+): void {
+  if (messageId) places.set(channelId, messageId);
+  else places.delete(channelId);
 }
 
-/** The offset to bring a conversation back at, or `null` for the newest. */
-export function threadOffsetFor(channelId: string): number | null {
-  return offsets.get(channelId) ?? null;
+/** The message to bring a conversation back at, or `null` for the newest. */
+export function threadPlaceFor(channelId: string): string | null {
+  return places.get(channelId) ?? null;
 }
 
-/** How long a brought-back thread waits for its rows before it settles. */
+/** How long a brought-back thread waits for its place's row to load. */
 export const RESUME_SETTLE_MS = 1500;
 
-type OffsetList = {
-  scrollToOffset: (params: { offset: number; animated?: boolean }) => void;
-};
-
 /**
- * The thread's half: it keeps where the member is as they scroll, leaves it
- * here when the thread goes out of view, and, opened by the swipe
- * (`resume`), scrolls back to it once enough rows are drawn to hold it. A
- * drag of the member's own, or `RESUME_SETTLE_MS` without the rows, ends the
- * wait (the second still goes to the place, as near as the list can).
+ * The thread's half. It keeps the message at the top of the screen as the
+ * rows on screen change, leaves it here when the thread goes out of view, and,
+ * opened by the swipe (`resume`), puts that message back at the top once its
+ * row is loaded, at once and without a scroll to watch.
+ *
+ * A resumed open with a place owns where the thread lands, so `holdLanding`
+ * keeps the New messages divider from also scrolling there
+ * (`useNewMessages`), as a jump to one message does; the divider and its pill
+ * still show, and the jump control says what arrived below. With no place
+ * (the member was at the newest message) the open lands as any other does.
+ *
+ * The wait ends when the row is found, at the member's own drag, or after
+ * {@link RESUME_SETTLE_MS} (a place paged out of the loaded history), and an
+ * ended wait never scrolls, so nothing the member does after it is undone.
  */
-export function useThreadPlace<L extends OffsetList>({
+export function useThreadPlace({
   channelId,
   resume,
-  listRef,
+  rowIds,
+  jumpTo,
 }: {
   channelId: string | null;
   resume: boolean;
-  listRef: { current: L | null };
+  /** The thread's message ids in the list's order, newest first. */
+  rowIds: readonly string[];
+  /** Puts a message's row at the top of the screen, unanimated. */
+  jumpTo: (messageId: string) => void;
 }) {
   // Read once, on the channel the thread opened on: the thread reuses its
   // screen across a switch, and only the first channel was brought back.
-  const [pending] = useState(() => {
-    const offset = resume && channelId ? threadOffsetFor(channelId) : null;
-    return offset === null ? null : { channelId, offset };
+  const [opened] = useState(() => {
+    const anchor = resume && channelId ? threadPlaceFor(channelId) : null;
+    return anchor ? { channelId, anchor } : null;
   });
-  const pendingRef = useRef(pending);
-  const viewportRef = useRef(0);
-  const offsetRef = useRef(0);
+  const pendingRef = useRef(opened);
+  // Until the restore has run, the place is the one brought back: leaving
+  // before it settles must not lose it.
+  const placeRef = useRef<string | null>(opened?.anchor ?? null);
   const channelRef = useRef(channelId);
 
-  // A switch to another channel starts at its newest message, so neither the
-  // old channel's place nor its wait carries over. Effects run after the
-  // focus cleanup below has left the old channel's place.
+  // A switch to another channel starts at its newest message. Effects run
+  // after the focus cleanup below has left the old channel's place.
   useEffect(() => {
     if (channelRef.current === channelId) return;
     channelRef.current = channelId;
-    offsetRef.current = 0;
+    placeRef.current = null;
     pendingRef.current = null;
   }, [channelId]);
 
-  const settle = useCallback(() => {
-    const place = pendingRef.current;
-    if (!place || place.channelId !== channelRef.current) return;
+  useEffect(() => {
+    const pending = pendingRef.current;
+    if (!pending || pending.channelId !== channelId) return;
+    if (!rowIds.includes(pending.anchor)) return;
     pendingRef.current = null;
-    listRef.current?.scrollToOffset({ offset: place.offset, animated: false });
-  }, [listRef]);
+    jumpTo(pending.anchor);
+  }, [rowIds, channelId, jumpTo]);
 
   useEffect(() => {
-    if (!pending) return;
-    const timer = setTimeout(settle, RESUME_SETTLE_MS);
+    if (!opened) return;
+    const timer = setTimeout(() => {
+      pendingRef.current = null;
+    }, RESUME_SETTLE_MS);
     return () => clearTimeout(timer);
-  }, [pending, settle]);
+  }, [opened]);
 
   // Left on blur (back to the list, or a screen over the thread) and on a
   // switch to another channel.
   useFocusEffect(
     useCallback(
       () => () => {
-        if (channelId) rememberThreadOffset(channelId, offsetRef.current);
+        if (channelId) rememberThreadPlace(channelId, placeRef.current);
       },
       [channelId],
     ),
   );
 
-  const onScroll = useCallback(
-    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-      offsetRef.current = event.nativeEvent.contentOffset.y;
+  /**
+   * The rows on screen, from the list's viewability report: whether the
+   * newest is among them, and the message at the top. Ignored while the
+   * restore is waiting, when the list still shows its newest rows.
+   */
+  const onViewable = useCallback(
+    (newestOnScreen: boolean, topMessageId: string | null) => {
+      if (pendingRef.current) return;
+      placeRef.current = newestOnScreen ? null : topMessageId;
     },
     [],
-  );
-  const onLayout = useCallback((event: LayoutChangeEvent) => {
-    viewportRef.current = event.nativeEvent.layout.height;
-  }, []);
-  const onContentSizeChange = useCallback(
-    (_width: number, height: number) => {
-      const place = pendingRef.current;
-      if (!place || viewportRef.current <= 0) return;
-      if (height - viewportRef.current >= place.offset) settle();
-    },
-    [settle],
   );
   const onScrollBeginDrag = useCallback(() => {
     pendingRef.current = null;
   }, []);
 
-  return { onScroll, onLayout, onContentSizeChange, onScrollBeginDrag };
+  return {
+    holdLanding: opened !== null && opened.channelId === channelId,
+    onViewable,
+    onScrollBeginDrag,
+  };
 }
 
 /** Test seam: a fresh app session. */
-export function resetThreadOffsetsForTests(): void {
-  offsets.clear();
+export function resetThreadPlacesForTests(): void {
+  places.clear();
 }

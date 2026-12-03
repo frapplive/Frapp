@@ -1,4 +1,5 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useGuardedBySwipe } from "@/lib/swipe-claim";
 import type { SignetTokens } from "@repo/theme/signet";
 import {
   NEW_UNREADS_LABEL,
@@ -36,6 +37,8 @@ export function UnreadJumpPill({
 }) {
   const { tokens } = useFrappTheme();
   const styles = createStyles(tokens);
+  // Inside a screen-wide swipe, a press from the swipe's touch is dropped.
+  const guardedPress = useGuardedBySwipe(onPress);
   return (
     <View pointerEvents="box-none" style={[styles.band, style]}>
       <Pressable
@@ -43,7 +46,7 @@ export function UnreadJumpPill({
         accessibilityRole="button"
         accessibilityLabel={unreadJumpLabel(direction)}
         hitSlop={(tokens.touch.minimum - HEIGHT) / 2}
-        onPress={onPress}
+        onPress={guardedPress}
         style={({ pressed }) => [
           styles.pill,
           side.addressed ? styles.pillAddressed : null,
