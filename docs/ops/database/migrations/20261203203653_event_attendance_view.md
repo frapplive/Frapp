@@ -5,7 +5,7 @@
      lives in ../promotion.md and ../../db-rollback-playbook.md; link to it,
      don't copy it. -->
 
-Gives the new read-only `events:view_attendance` permission (#6068) to every tier and role that holds `events:update` or `tasks:manage`, so today's officers and chairs can see who came to an event and members can't.
+Gives the new read-only `events:view_attendance` permission (#6068) to every tier and role that holds `events:update` or `tasks:manage`, the keys that mark a chapter's officers and chairs. It follows those keys, not tier names: a chair whose role and tier hold neither gets nothing, and a chapter that gave `tasks:manage` to its members gives them the read too. On staging (checked read only, 2026-12-03) it reaches the Cabinet and Committee Chairs tiers of the chapter with members (17 members) and no other tier.
 
 ## Promotion
 

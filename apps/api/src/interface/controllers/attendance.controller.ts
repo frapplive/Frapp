@@ -56,6 +56,7 @@ import {
   UpdateAttendanceDto,
 } from '../dtos/attendance.dto';
 import { SystemPermissions } from '#domain/constants/permissions';
+import { ATTENDANCE_READ_PERMISSIONS } from '@repo/validation';
 
 /**
  * How a check-in was made, from the credential the request carried. The
@@ -293,10 +294,8 @@ export class AttendanceController {
   // this controller stays on `events:update`.
   @Get()
   @UseGuards(PermissionsGuard)
-  @RequireAnyOfPermissions(
-    SystemPermissions.EVENTS_UPDATE,
-    SystemPermissions.EVENTS_VIEW_ATTENDANCE,
-  )
+  // The pair web and phone read too, so the screens ask only when it answers.
+  @RequireAnyOfPermissions(...ATTENDANCE_READ_PERMISSIONS)
   @ApiOperation({
     summary: 'List attendance for an event',
     description:

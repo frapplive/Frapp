@@ -95,6 +95,9 @@ describe("EventPeopleSection", () => {
   it("shows who came, read only, to a member who may only see it", () => {
     const tree = render({ canTakeAttendance: false, canSeeAttendance: true });
     const text = screenText(tree);
+    // The attendance list, not Who's coming built from the same people.
+    expect(text).toContain("Attendance ·");
+    expect(text).not.toContain("Who's coming");
     expect(text).toContain("Alex Kim");
     expect(text).toContain("Sam Lee");
     expect(text).not.toContain("Mark no-shows absent");
