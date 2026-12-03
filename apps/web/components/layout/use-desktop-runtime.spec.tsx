@@ -304,7 +304,8 @@ describe("reporting the shell's failed updates (#6595)", () => {
     renderHook(() => useDesktopRuntime());
     (window as { frappDesktop?: unknown }).frappDesktop = {
       ...bridge,
-      takeUpdateProblem: vi.fn().mockResolvedValue({ kind: "crash" }),
+      // Complete but for its kind, so only the shape check stops it.
+      takeUpdateProblem: vi.fn().mockResolvedValue({ ...failure, kind: "crash" }),
     };
     renderHook(() => useDesktopRuntime());
     await Promise.resolve();

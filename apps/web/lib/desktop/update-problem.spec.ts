@@ -52,8 +52,8 @@ describe("reportDesktopUpdateProblem", () => {
           "desktop.update.kind": "download",
           "desktop.update.running": "0.1.3000",
           "desktop.update.offered": "0.1.3038",
+          "desktop.update.failed_at": "2026-12-03T09:00:00.000Z",
         },
-        extra: { failedAt: "2026-12-03T09:00:00.000Z" },
       },
     );
   });

@@ -57,7 +57,9 @@ export function reportDesktopUpdateProblem(
       "desktop.update.kind": problem.kind,
       "desktop.update.running": problem.runningVersion,
       "desktop.update.offered": problem.offeredVersion ?? "none",
+      // A tag, not `extra`: the scrubber drops `extra` (`sentry-scrubbing.ts`).
+      // The event's own time is when the page sent it, which can be later.
+      "desktop.update.failed_at": new Date(problem.at).toISOString(),
     },
-    extra: { failedAt: new Date(problem.at).toISOString() },
   });
 }

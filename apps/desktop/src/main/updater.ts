@@ -21,6 +21,8 @@ import { appImageRuntime } from "../shared/linux-entry";
 import {
   cleanUpdateMessage,
   createUpdateProblemQueue,
+  isNewerVersion,
+  parseReportedKeys,
   updateProblemFor,
   type UpdateProblem,
 } from "../shared/update-report";
@@ -69,20 +71,20 @@ export function takeQuietRestart(): { hidden: boolean; failedVersion: string | n
 }
 
 const reportedProblemFile = (): string =>
-  path.join(app.getPath("userData"), "update-problem-reported");
+  path.join(app.getPath("userData"), "update-problems-reported.json");
 
-function readReportedProblem(): string | null {
+function readReportedProblems(): string[] {
   try {
-    return fs.readFileSync(reportedProblemFile(), "utf8") || null;
+    return parseReportedKeys(fs.readFileSync(reportedProblemFile(), "utf8"));
   } catch {
-    return null;
+    return [];
   }
 }
 
-function writeReportedProblem(key: string): void {
+function writeReportedProblems(keys: string[]): void {
   try {
     fs.mkdirSync(path.dirname(reportedProblemFile()), { recursive: true });
-    fs.writeFileSync(reportedProblemFile(), key);
+    fs.writeFileSync(reportedProblemFile(), JSON.stringify(keys));
   } catch {
     // The same failure may be reported once more after the next launch.
   }
@@ -136,10 +138,13 @@ export function startUpdater(options: {
   }
 
   const problems = createUpdateProblemQueue({
-    reportedKey: readReportedProblem(),
-    save: writeReportedProblem,
+    reportedKeys: readReportedProblems(),
+    save: writeReportedProblems,
   });
-  if (options.quietFailedVersion !== null) {
+  // The mark stays until the app runs that version, so a copy that got past
+  // it another way (Restart to Update, an install on quit) still carries it:
+  // only a copy still behind it failed.
+  if (options.quietFailedVersion !== null && isNewerVersion(options.quietFailedVersion, app.getVersion())) {
     problems.record({
       kind: "quiet-restart",
       runningVersion: app.getVersion(),
