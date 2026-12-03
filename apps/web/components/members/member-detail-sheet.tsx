@@ -88,6 +88,7 @@ import {
   type MemberRecord,
 } from "@/components/members/member-detail-rows";
 import { MemberAssignments } from "@/components/members/member-assignments";
+import { CopyContactButton } from "@/components/members/copy-contact-button";
 import { MemberExtensionBlock } from "@/components/members/member-extension-block";
 import { MemberPledgeClassSection } from "@/components/members/member-pledge-class-section";
 import { useIsCouncil } from "@/lib/hooks/use-tenant-kind";
@@ -203,7 +204,8 @@ type MemberDetailSheetProps = {
  * **A contact card first** (#3711). A profile is opened to reach someone, so
  * their phone and email come right under Message, before roles (Evan,
  * 2026-11-10: "Contact info in the profile"). The phone is the member's own
- * (`PATCH /v1/users/me`) and is a `tel:` link. A chapter's custom fields
+ * (`PATCH /v1/users/me`) and is a `tel:` link. Each of the two ends in a copy
+ * glyph (`CopyContactButton`, Paul 2026-12-03). A chapter's custom fields
  * (T-shirt size, dietary, emergency contact) are logistics, not why a profile
  * is opened, so they sit behind a More details row, closed on every opening
  * (Shawn, 2026-11-09).
@@ -746,6 +748,10 @@ export function MemberDetailSheet({
                         </a>
                       </>
                     ) : null}
+                    <CopyContactButton
+                      kind="phone"
+                      value={formatPhone(phone)}
+                    />
                   </DetailRow>
                 ) : null}
                 {email ? (
@@ -759,6 +765,7 @@ export function MemberDetailSheet({
                     >
                       {email}
                     </a>
+                    <CopyContactButton kind="email" value={email} />
                   </DetailRow>
                 ) : null}
                 {birthday ? (

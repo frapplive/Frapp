@@ -104,6 +104,11 @@ import { usePledgeClassRows } from "@/lib/directory/pledge-class";
 import { selectMemberDetail } from "@/lib/directory/member-detail";
 import { showPhoneActions } from "@/lib/directory/phone-actions";
 import {
+  CopyContactButton,
+  copyContactLabel,
+  useContactCopy,
+} from "@/components/directory/copy-contact-button";
+import {
   confirmLiftTimeout,
   confirmUnmute,
   unmuteChannelOf,
@@ -152,7 +157,8 @@ import { avatarRadius, typeRole, useFrappTheme } from "@/lib/theme";
  *
  * **A contact card first** (#3711). Phone, email and member since sit right
  * under Message, before roles (Evan, 2026-11-10). A phone tap offers Call or
- * Text, as a number in Contacts does. The chapter's custom fields sit behind
+ * Text, as a number in Contacts does, and Phone and Email each end in a copy
+ * glyph (Paul, 2026-12-03), as web's do. The chapter's custom fields sit behind
  * a More details row, folded on every visit (Shawn, 2026-11-09).
  *
  * **Message** (#2773) opens a 1:1 DM with the member, or the one you already
@@ -236,6 +242,9 @@ export function MemberProfile({
   // entry draws no row.
   const { reach: phoneReachMap } = useMemberPhoneReach();
   const phoneReach = phoneReachMap?.byUserId.get(userId);
+  // The copy glyphs after Phone and Email (Paul, 2026-12-03).
+  const phoneCopy = useContactCopy();
+  const emailCopy = useContactCopy();
   // The same role-color resolution chat's name uses (#3860).
   const { avatarTintFor } = useMemberDisplayNames();
   const rolesQuery = useRoles();
@@ -740,6 +749,27 @@ export function MemberProfile({
                 label="Phone"
                 value={formatPhone(detail.phone)}
                 accessibilityHint="Offers to call or text them"
+                // The copy glyph replaces the chevron: the row opens a menu
+                // in place, not another screen.
+                action
+                trailing={
+                  <CopyContactButton
+                    kind="phone"
+                    copied={phoneCopy.copied}
+                    onPress={() =>
+                      phoneCopy.copy(formatPhone(detail.phone ?? ""))
+                    }
+                  />
+                }
+                // Double tap still calls or emails; the copy is a named action,
+                // since the glyph inside the row isn't its own element.
+                accessibilityActions={[
+                  { name: "copy", label: copyContactLabel("phone") },
+                ]}
+                onAccessibilityAction={(event) => {
+                  if (event.nativeEvent.actionName === "copy")
+                    phoneCopy.copy(formatPhone(detail.phone ?? ""));
+                }}
                 onPress={(event) =>
                   showPhoneActions(
                     detail.displayName,
@@ -755,6 +785,23 @@ export function MemberProfile({
                 label="Email"
                 value={detail.email}
                 accessibilityHint="Opens a new email to them"
+                action
+                trailing={
+                  <CopyContactButton
+                    kind="email"
+                    copied={emailCopy.copied}
+                    onPress={() => emailCopy.copy(detail.email ?? "")}
+                  />
+                }
+                // Double tap still calls or emails; the copy is a named action,
+                // since the glyph inside the row isn't its own element.
+                accessibilityActions={[
+                  { name: "copy", label: copyContactLabel("email") },
+                ]}
+                onAccessibilityAction={(event) => {
+                  if (event.nativeEvent.actionName === "copy")
+                    emailCopy.copy(detail.email ?? "");
+                }}
                 onPress={() =>
                   void Linking.openURL(`mailto:${detail.email}`).catch(
                     () => undefined,

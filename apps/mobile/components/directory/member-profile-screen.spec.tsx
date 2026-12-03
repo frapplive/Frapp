@@ -171,6 +171,9 @@ vi.mock("@/lib/chat/block-actions", async (importOriginal) => ({
 }));
 
 import { ListRow } from "@/components/list-section";
+import { IconButton } from "@/components/icon-button";
+import * as Clipboard from "expo-clipboard";
+import { MEMBER_CONTACT_COPY } from "@repo/validation";
 import {
   currentItemMenu,
   dismissItemMenu,
@@ -897,6 +900,31 @@ describe("MemberProfile fact rows", () => {
     expect(row?.props.description).toBe(null);
     act(() => tree.unmount());
     state.phoneReach = null;
+  });
+
+  it("copies the email from the glyph after it, and offers the copy to a screen reader", async () => {
+    vi.mocked(Clipboard.setStringAsync).mockClear();
+    const tree = render(CARA);
+    const email = () =>
+      tree.root.findAllByType(ListRow).find((r) => r.props.label === "Email");
+    const glyph = () =>
+      tree.root
+        .findAllByType(IconButton)
+        .find((b) =>
+          [MEMBER_CONTACT_COPY.copyEmail, MEMBER_CONTACT_COPY.copied].includes(
+            b.props.label,
+          ),
+        );
+    expect(glyph()?.props.label).toBe(MEMBER_CONTACT_COPY.copyEmail);
+    await act(async () => glyph()?.props.onPress());
+    expect(Clipboard.setStringAsync).toHaveBeenCalledWith(email()?.props.value);
+    // Copied, said by the glyph until it goes back.
+    expect(glyph()?.props.label).toBe(MEMBER_CONTACT_COPY.copied);
+    expect(email()?.props.accessibilityActions).toContainEqual({
+      name: "copy",
+      label: MEMBER_CONTACT_COPY.copyEmail,
+    });
+    act(() => tree.unmount());
   });
 
   it("draws Email, Member since and each custom field as detail rows", () => {

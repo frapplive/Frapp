@@ -46,6 +46,8 @@ export * from "./backwork-courses";
 export * from "./beta-off-modules";
 // A member's birthday (#4959): its rules, its words, and where it falls.
 export * from "./birthday";
+// Copying a member's email or phone from their profile, web and phone.
+export * from "./member-contact-copy";
 export * from "./channel-access-lists";
 // A channel's settings on both apps (#6031).
 export * from "./channel-settings-copy";
