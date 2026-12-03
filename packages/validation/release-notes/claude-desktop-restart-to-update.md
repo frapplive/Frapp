@@ -1,1 +1,1 @@
-The desktop app now updates itself and shows one Restart to update button when a new version is ready.
+The desktop app shows one Restart to update button once a new version is ready, in place of the download reminder.

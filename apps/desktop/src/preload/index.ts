@@ -20,7 +20,7 @@ const bridge: FrappDesktopBridge = {
   openExternal: (url) => ipcRenderer.invoke("frapp-desktop:open-external", url),
   showWindow: () => ipcRenderer.send("frapp-desktop:show-window"),
   takeUpdateProblem: () => ipcRenderer.invoke("frapp-desktop:take-update-problem"),
-  updateReady: () => ipcRenderer.invoke("frapp-desktop:update-ready"),
+  updateStatus: () => ipcRenderer.invoke("frapp-desktop:update-status"),
   restartToUpdate: () => ipcRenderer.send("frapp-desktop:restart-to-update"),
 };
 

@@ -114,9 +114,11 @@ const WEB_PLUMBING_MODULES = [
   "hooks/use-toast",
   // The desktop shell's bridge and its waiting update (2026-12-03): the new
   // sidebar's Restart to update asks the same shell the same way today's
-  // line does, so there is one reading of the bridge, not one per tree.
+  // line does, so there is one reading of the bridge, not one per tree; and
+  // the version compare and installer link its download fallback uses.
   "desktop/bridge",
   "desktop/update-ready",
+  "desktop/desktop-versions",
 ];
 
 module.exports = { WEB_PLUMBING_MODULES };

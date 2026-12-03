@@ -8,6 +8,7 @@
  * could be compromised.
  */
 
+import type { UpdateStatus } from "./update-policy";
 import type { UpdateProblem } from "./update-report";
 
 /**
@@ -20,7 +21,7 @@ export const IPC = {
   openExternal: "frapp-desktop:open-external",
   showWindow: "frapp-desktop:show-window",
   takeUpdateProblem: "frapp-desktop:take-update-problem",
-  updateReady: "frapp-desktop:update-ready",
+  updateStatus: "frapp-desktop:update-status",
   restartToUpdate: "frapp-desktop:restart-to-update",
 } as const;
 
@@ -55,12 +56,13 @@ export type FrappDesktopBridge = {
    */
   takeUpdateProblem(): Promise<UpdateProblem | null>;
   /**
-   * The version downloaded and waiting to install, or `null` (Paul,
-   * 2026-12-03). The page shows one Restart to update control while it is
-   * set; the shell raises no notification of its own. Always `null` in a
-   * build that doesn't update itself.
+   * This copy's updating (Paul, 2026-12-03; `UpdateStatus`): the version
+   * downloaded and waiting to install, for which the page shows one Restart
+   * to update control (the shell raises no notification of its own); and
+   * whether the page should offer the download instead, because the copy
+   * doesn't update itself or its updating keeps failing.
    */
-  updateReady(): Promise<string | null>;
+  updateStatus(): Promise<UpdateStatus>;
   /** Install the waiting update now: the app quits, installs and reopens. */
   restartToUpdate(): void;
 };

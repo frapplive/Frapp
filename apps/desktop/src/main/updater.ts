@@ -12,10 +12,12 @@ import {
   restartsQuietly,
   setUpdateChannel,
   UPDATE_CHECK_INTERVAL_MS,
+  UPDATE_FAILURES_BEFORE_FALLBACK,
   updateMenuItem,
   updatesSupported,
   type UpdateChannel,
   type UpdateState,
+  type UpdateStatus,
 } from "../shared/update-policy";
 import { appImageRuntime } from "../shared/linux-entry";
 import {
@@ -101,8 +103,8 @@ const hasUpdateConfig = (): boolean =>
  * app lives in the tray and may not quit for weeks, a downloaded update
  * installs by itself while the window is closed (`restartsQuietly`): the app
  * restarts and comes back hidden. With the window open it says so in the
- * page instead (`readyVersion`, which the web app draws as one Restart to
- * update control) and in the menus, and the update waits for the next
+ * page instead (`status`, which the web app draws as one Restart to update
+ * control) and in the menus, and the update waits for the next
  * restart or quit. No system notification: it is not news, and one per
  * release read as nagging (Paul, 2026-12-03).
  *
@@ -118,8 +120,8 @@ const hasUpdateConfig = (): boolean =>
  * itself.
  *
  * Returns the menu rows, empty where the build doesn't update itself;
- * `readyVersion`, the downloaded version waiting to install, or `null`; and
- * `restart`, which installs it now (nothing while none is waiting).
+ * `status`, what the page is told (`UpdateStatus`); and `restart`, which
+ * installs the waiting update now (nothing while none is waiting).
  * `onChange` redraws the menus; `beforeRestart` lets the window really close,
  * since closing it normally only hides it. `windowHidden` says whether the
  * member has the window closed, and `quietFailedVersion` names a version
@@ -133,7 +135,7 @@ export function startUpdater(options: {
 }): {
   menuItems: () => MenuItemConstructorOptions[];
   takeProblem: () => UpdateProblem | null;
-  readyVersion: () => string | null;
+  status: () => UpdateStatus;
   restart: () => void;
 } {
   if (
@@ -144,7 +146,12 @@ export function startUpdater(options: {
       isAppImage: appImageRuntime(process.env) !== null,
     })
   ) {
-    return { menuItems: () => [], takeProblem: () => null, readyVersion: () => null, restart: () => {} };
+    return {
+      menuItems: () => [],
+      takeProblem: () => null,
+      status: () => ({ updates: false, ready: null, failing: false }),
+      restart: () => {},
+    };
   }
 
   const problems = createUpdateProblemQueue({
@@ -170,6 +177,8 @@ export function startUpdater(options: {
   let askedChannel = channel;
   // A version this install downloaded and then could not accept.
   let refusedVersion: string | null = null;
+  // Failed tries since the last one that worked (`UPDATE_FAILURES_BEFORE_FALLBACK`).
+  let failuresInARow = 0;
 
   const setState = (next: UpdateState): void => {
     state = next;
@@ -239,6 +248,7 @@ export function startUpdater(options: {
     });
   });
   autoUpdater.on("update-not-available", () => {
+    failuresInARow = 0;
     if (channelMoved()) return;
     setState({ kind: "idle" });
   });
@@ -249,6 +259,7 @@ export function startUpdater(options: {
     // arrives here with the row already saying "Restart": that version is
     // not offered again.
     if (state.kind === "ready") refusedVersion = state.version;
+    failuresInARow += 1;
     console.warn(`Update check failed: ${error.message}`);
     // The member can't act on it, but whoever wonders why a copy is behind
     // can: the web app reports it (#6595).
@@ -269,6 +280,7 @@ export function startUpdater(options: {
       check();
       return;
     }
+    failuresInARow = 0;
     setState({ kind: "ready", version: info.version });
     restartQuietlyIfClosed();
   });
@@ -280,7 +292,11 @@ export function startUpdater(options: {
 
   return {
     takeProblem: () => problems.take(),
-    readyVersion: () => (state.kind === "ready" ? state.version : null),
+    status: () => ({
+      updates: true,
+      ready: state.kind === "ready" ? state.version : null,
+      failing: failuresInARow >= UPDATE_FAILURES_BEFORE_FALLBACK,
+    }),
     restart,
     menuItems: () => {
       const row = updateMenuItem(state, app.getName());
