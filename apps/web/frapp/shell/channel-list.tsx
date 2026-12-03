@@ -390,7 +390,7 @@ function ChannelScroller({
             below[0]?.scrollIntoView({ block: "center", behavior: "smooth" })
           }
           className={cn(
-            "fr:absolute fr:bottom-2 fr:left-1/2 fr:z-sticky fr:flex fr:h-control-small fr:-translate-x-1/2 fr:cursor-pointer fr:items-center fr:gap-1.5 fr:rounded-full fr:border-0 fr:bg-main-button fr:px-3 fr:text-small fr:font-bold fr:whitespace-nowrap fr:text-on-main-button fr:shadow-bar fr:hover:bg-main-button-hover",
+            "fr:absolute fr:bottom-2 fr:left-1/2 fr:z-sticky fr:flex fr:h-control-small fr:-translate-x-1/2 fr:cursor-pointer fr:items-center fr:gap-1.5 fr:rounded-button fr:border-0 fr:bg-main-button fr:px-3 fr:text-small fr:font-bold fr:whitespace-nowrap fr:text-on-main-button fr:shadow-bar fr:hover:bg-main-button-hover",
             FOCUS_CLASS,
           )}
         >
