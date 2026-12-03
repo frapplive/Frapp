@@ -62,6 +62,11 @@ A member's contact details (phone, email, address) are never returned to a model
 (Changed 2026-11-11 with [Consent](#consent): this paragraph used to list contacts among the fields a model reads.
 The privacy policy's Frapp Intelligence paragraph promises no contact details are sent, so the tools don't return them.
 An answer can still say who holds a role and link to their profile.)
+Asked for someone's email or phone, or how to reach them, Ask still answers (Paul, 2026-12-03, picked over changing the privacy policy): the `member_contact` read puts a contact card under the answer, with the member's email and phone as their profile shows them to anyone with `members:view`, each with the profile's copy glyph.
+The server fills the card from the read and the model never sees it: the read hands the model no source, only a note that the card is shown, and the model writes one sentence naming whose it is.
+When nothing the model wrote stands, the card comes with "Here's how to reach @Name." in Frapp's own words.
+A card is never kept by diagnostics or a report, and is never posted to a channel.
+Only the tool loop (`ASK_AGENT=on`) has the read; the one-shot pipeline still declines contact details.
 
 This is a deliberate correction to an earlier design that materialized structured data into the embedding corpus via a "facts" view.
 Embedding mutable rows has two failure modes an index cannot fix: an answer is only ever correct as of the last reindex, and an embedded row cannot be aggregated ("how many members are behind on dues?" is a query, not a similarity match).

@@ -5,6 +5,7 @@ import { EventAttendanceAgentTool } from './event-attendance.tool';
 import { EventsAgentTool } from './events.tool';
 import { FindBackworkAgentTool } from './find-backwork.tool';
 import { FindMemberAgentTool } from './find-member.tool';
+import { MemberContactAgentTool } from './member-contact.tool';
 import { MyAttendanceAgentTool } from './my-attendance.tool';
 import { MyDuesAgentTool } from './my-dues.tool';
 import { MyHoursAgentTool } from './my-hours.tool';
@@ -32,6 +33,7 @@ import { ServiceHoursAgentTool } from './service-hours.tool';
  */
 export const CHAPTER_AGENT_TOOLS = [
   FindMemberAgentTool,
+  MemberContactAgentTool,
   RosterAgentTool,
   ChapterRolesAgentTool,
   MyTasksAgentTool,

@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import {
+  ASK_CONTACTS_MAX,
+  joinNames,
   ASK_PROPOSALS_MAX,
   ASK_STREAM_VERSION,
   type AskAnswer,
@@ -63,6 +65,7 @@ import {
   AGENT_PROPOSE_TOOLS,
   AGENT_READ_TOOLS,
   type AgentCard,
+  type AgentContact,
   type AgentEntity,
   type AgentProposeTool,
   type AgentReadTool,
@@ -431,6 +434,24 @@ function agentSourceEntry(source: AgentSource, title: string): AskSourceEntry {
       ...(source.chat && source.detail ? { author: source.detail } : {}),
     },
   };
+}
+
+/**
+ * "Here's how to reach @Jordan Lee.": the sentence a contact card comes
+ * with when nothing the model wrote stands. A name is the one the tool used,
+ * so `namedIn` links it.
+ */
+function contactSentence(
+  contacts: readonly AgentContact[],
+  entities: readonly AgentEntity[],
+): string {
+  const names = contacts.map((contact) => {
+    const entity = entities.find(
+      (e) => e.type === 'member' && e.id === contact.userId,
+    );
+    return entity ? `@${entity.name}` : contact.name;
+  });
+  return `Here's how to reach ${joinNames(names)}.`;
 }
 
 /**
@@ -1026,6 +1047,34 @@ export class AskService {
           read_chat: entries.some((entry) => entry.chat),
         });
       }
+    }
+    // Contact cards (`member_contact`, Paul 2026-12-03): the email and phone
+    // the asker could read on the profile, put under the answer by the
+    // server. The model never saw them. When the model wrote nothing that
+    // stands and nothing was tried and dropped, the cards come with one
+    // sentence in Frapp's own words naming whose they are, so a client from
+    // before cards still links the profile. A refusal, an unavailable turn
+    // or dropped quotes keep their own status, with the cards under them.
+    const contacts = outcome.contacts.slice(0, ASK_CONTACTS_MAX);
+    if (contacts.length > 0) {
+      if (
+        answer.status === 'not_found' &&
+        outcome.result.status === 'ok' &&
+        outcome.result.droppedCitations === 0
+      ) {
+        answer = emptyAnswer('answered', {
+          text: contactSentence(contacts, outcome.entities),
+          own_words: true,
+          left_out_messages: outcome.leftOutMessages,
+          read_chat: entries.some((entry) => entry.chat),
+        });
+      }
+      answer.contacts = contacts.map((contact) => ({
+        user_id: contact.userId,
+        name: contact.name,
+        email: contact.email,
+        phone: contact.phone,
+      }));
     }
     if (answer.status === 'answered') {
       answer.entities = namedIn(answer.text, outcome.entities);

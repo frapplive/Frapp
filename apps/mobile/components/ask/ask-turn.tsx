@@ -1,12 +1,5 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import {
-  AccessibilityInfo,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
-import * as Clipboard from "expo-clipboard";
+import { useMemo, useState, type ReactNode } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { askPlainWords } from "@repo/chat-core/ask-markdown";
 import {
   useAskThumbs,
@@ -49,9 +42,11 @@ import {
 import { AskMarkdown, AskPreviewMarkdown } from "@/components/ask/ask-markdown";
 import { IconButton } from "@/components/icon-button";
 import { AskSteps } from "@/components/ask/ask-steps";
+import { AskContacts } from "@/components/ask/ask-contacts";
 import { useChapterBranding } from "@/lib/chapter-branding";
 import { selectChannels } from "@/lib/chat/channel-list";
 import { selectionHaptic } from "@/lib/haptics";
+import { useCopyToClipboard } from "@/lib/use-copy-to-clipboard";
 import { useReduceMotion } from "@/lib/use-reduce-motion";
 import { fontFamilyFor, typeRole, useFrappTheme } from "@/lib/theme";
 
@@ -290,6 +285,10 @@ export function AskReply({
         />
       ) : null}
 
+      {exchange.phase === "done" && exchange.answer ? (
+        <AskContacts contacts={exchange.answer.contacts} />
+      ) : null}
+
       {exchange.phase === "done" && exchange.answer ? cards : null}
 
       {/* Anything Ask wrote, or chose not to, can be reported; what it
@@ -333,9 +332,6 @@ export function AskReply({
   );
 }
 
-/** How long Copy reads "Copied" before it goes back: web's `COPIED_RESET_MS`. */
-const COPIED_RESET_MS = 2000;
-
 /** The glyph in the row under an answer: smaller than a header's 20pt. */
 const ACTION_GLYPH_SIZE = 16;
 
@@ -371,16 +367,8 @@ function AnswerActions({
   const { tokens } = useFrappTheme();
   const styles = createStyles(tokens);
   const color = tokens.color.text.mutedForeground;
-  const [copied, setCopied] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const mounted = useRef(true);
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-      if (timer.current) clearTimeout(timer.current);
-    };
-  }, []);
+  const clipboard = useCopyToClipboard(ASK_COPY.copied_answer);
+  const copied = clipboard.copied;
 
   const strong = tokens.color.text.foreground;
 
@@ -388,22 +376,9 @@ function AnswerActions({
   const copy = () => {
     if (!text) return;
     // The words as read, without the markdown's delimiters (#5429).
-    void Clipboard.setStringAsync(askPlainWords(text)).then(
-      () => {
-        if (!mounted.current) return;
-        selectionHaptic();
-        AccessibilityInfo.announceForAccessibility(ASK_COPY.copied_answer);
-        setCopied(true);
-        if (timer.current) clearTimeout(timer.current);
-        timer.current = setTimeout(() => {
-          timer.current = null;
-          setCopied(false);
-        }, COPIED_RESET_MS);
-      },
-      // Nothing was copied, so the control goes on reading Copy.
-      () => undefined,
-    );
+    clipboard.copy(askPlainWords(text));
   };
+
   return (
     <View style={styles.actionsBlock}>
       <View style={styles.actions}>

@@ -31,6 +31,7 @@ export const KNOWN_TOOLS = [
   'read_document',
   'list_meetings',
   'find_member',
+  'member_contact',
   'roster',
   'my_tasks',
   'chapter_tasks',

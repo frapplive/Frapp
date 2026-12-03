@@ -60,6 +60,7 @@ const STEP_KINDS: Readonly<Record<string, AskStepKind>> = {
   roster: "people",
   chapter_roles: "people",
   find_member: "people",
+  member_contact: "people",
   my_tasks: "tasks",
   chapter_tasks: "tasks",
   my_points: "points",
