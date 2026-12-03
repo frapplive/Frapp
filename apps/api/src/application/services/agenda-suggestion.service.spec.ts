@@ -1,3 +1,4 @@
+import { actionItemKey } from '#domain/utils/minutes-action-item-key';
 import { NotFoundException } from '@nestjs/common';
 import type { EventAgendaItem } from '@repo/validation';
 import type { Event } from '#domain/entities/event.entity';
@@ -183,6 +184,8 @@ function setup(options: {
   eventsOff?: boolean;
   /** Action items earlier minutes sent to the next meeting's agenda (#5790). */
   sent?: { id: string; meeting_id: string; text: string }[];
+  /** Action items told as messages at posting, by the minutes (#6693). */
+  told?: Record<string, string[]>;
 }) {
   process.env.AI_ENABLED = 'true';
   const repo = new FakeRepo();
@@ -244,6 +247,13 @@ function setup(options: {
     { findByChapter: jest.fn(async () => []) } as unknown as RbacService,
     gateway as unknown as AiGatewayService,
     consent as unknown as AiConsentService,
+    {
+      listForMeeting: jest.fn(async (_c: string, meetingId: string) =>
+        (options.told?.[meetingId] ?? []).map((text) => ({
+          item_key: actionItemKey(text),
+        })),
+      ),
+    } as never,
   );
   return { service, repo, events, gateway, byId };
 }
@@ -593,6 +603,30 @@ describe('AgendaSuggestionService', () => {
     expect(prompt.messages[0].content).toContain(
       'Open action items: Book the venue',
     );
+  });
+
+  it('leaves out of open action items what was told as a message at posting (#6693)', async () => {
+    const told = 'Tell Sam Rivera the retreat moved to Saturday';
+    const last = minutes('m-last', 'evt-last', '2026-11-18', []);
+    (last.content as { action_items: unknown[] }).action_items.push({
+      text: told,
+      owner_user_id: null,
+      due_date: null,
+    });
+    const { service, gateway } = setup({
+      events: [event('evt-next'), event('evt-last')],
+      earlier: [last],
+      told: { 'm-last': [told] },
+    });
+    await service.refresh(CHAPTER, 'evt-next', OFFICER, { now: NOW });
+    const [, prompt] = gateway.generateObject.mock.calls[0] as unknown as [
+      string,
+      { messages: { content: string }[] },
+    ];
+    expect(prompt.messages[0].content).toContain(
+      'Open action items: Book the venue',
+    );
+    expect(prompt.messages[0].content).not.toContain('retreat moved');
   });
 
   it('asks the model nothing without AI, and lists the tabled ones anyway', async () => {

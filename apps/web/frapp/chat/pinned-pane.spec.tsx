@@ -1,0 +1,164 @@
+import { cleanup, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  MESSAGE_MENU_WORDS,
+  SIDE_PANE_WORDS,
+  moreLabel,
+} from "@repo/validation";
+import { PinnedPane } from "./pinned-pane";
+
+/**
+ * The pinned list beside a channel (#6450's third slice, R15Messages): every
+ * pin the channel has, whole, with a way to its message, and Unpin for
+ * whoever may pin.
+ */
+const pins = vi.hoisted(() => ({
+  data: undefined as unknown[] | undefined,
+  isError: false,
+  refetch: vi.fn(),
+}));
+vi.mock("@repo/hooks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks")>()),
+  usePinnedMessages: () => ({
+    data: pins.data,
+    isError: pins.isError,
+    error: pins.isError ? { status: 503 } : null,
+    refetch: pins.refetch,
+  }),
+  useMemberDisplayNames: () => ({
+    nameFor: (id: string) => `Person ${id}`,
+    avatarFor: () => null,
+    avatarTintFor: () => null,
+  }),
+}));
+vi.mock("@repo/hooks/mention-chips", () => ({
+  useMentionChips: () => () => false,
+}));
+
+function pin(id: string, overrides: Record<string, unknown> = {}) {
+  return {
+    id,
+    channel_id: "c1",
+    sender_id: "u2",
+    content: `pinned ${id}`,
+    created_at: "2026-11-22T19:02:00Z",
+    is_pinned: true,
+    pinned_at: "2026-11-23T08:00:00Z",
+    attachment_count: 0,
+    ...overrides,
+  };
+}
+
+function pane(props: Partial<Parameters<typeof PinnedPane>[0]> = {}) {
+  const handlers = { onGo: vi.fn(), onUnpin: vi.fn(), onClose: vi.fn() };
+  const view = render(
+    <PinnedPane
+      channelId="c1"
+      loadedPins=""
+      canUnpin={false}
+      {...handlers}
+      {...props}
+    />,
+  );
+  return { ...handlers, ...view };
+}
+
+beforeEach(() => {
+  pins.data = [];
+  pins.isError = false;
+  pins.refetch = vi.fn();
+});
+afterEach(cleanup);
+
+describe("the pinned pane", () => {
+  it("draws each pin whole, with who wrote it and when it was pinned, and counts them", () => {
+    pins.data = [pin("a"), pin("b")];
+    pane();
+    const first = screen.getAllByRole("article")[0]!;
+    expect(within(first).getByText("Person u2")).toBeInTheDocument();
+    expect(within(first).getByText("pinned a")).toBeInTheDocument();
+    expect(
+      within(first).getByText(SIDE_PANE_WORDS.pinnedOn("November 23")),
+    ).toBeInTheDocument();
+    expect(screen.getByText("2")).toBeInTheDocument();
+  });
+
+  it("goes to a pin's message from its menu", async () => {
+    pins.data = [pin("a")];
+    const { onGo } = pane();
+    await userEvent.click(
+      screen.getByRole("button", {
+        name: moreLabel(SIDE_PANE_WORDS.pinOf("Person u2")),
+      }),
+    );
+    // Unpin shows only to people who can pin.
+    expect(
+      screen.queryByRole("menuitem", { name: MESSAGE_MENU_WORDS.unpin }),
+    ).toBeNull();
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: SIDE_PANE_WORDS.goToMessage }),
+    );
+    expect(onGo).toHaveBeenCalledWith("a");
+  });
+
+  it("unpins for someone who can pin", async () => {
+    pins.data = [pin("a")];
+    const { onUnpin } = pane({ canUnpin: true });
+    await userEvent.click(
+      screen.getByRole("button", {
+        name: moreLabel(SIDE_PANE_WORDS.pinOf("Person u2")),
+      }),
+    );
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: MESSAGE_MENU_WORDS.unpin }),
+    );
+    expect(onUnpin).toHaveBeenCalledWith("a");
+  });
+
+  it("leaves out a blocked member's pin and a deleted one, and counts only the first", () => {
+    pins.data = [
+      pin("a"),
+      pin("b", { sender_blocked: true }),
+      pin("c", { is_deleted: true }),
+    ];
+    pane();
+    expect(screen.getAllByRole("article")).toHaveLength(1);
+    expect(screen.getByText(SIDE_PANE_WORDS.pinsHidden(1))).toBeInTheDocument();
+    expect(screen.queryByText(SIDE_PANE_WORDS.noPins)).toBeNull();
+  });
+
+  it("says nothing is pinned yet in one line", () => {
+    pane();
+    expect(screen.getByText(SIDE_PANE_WORDS.noPins)).toBeInTheDocument();
+  });
+
+  it("reads the list again when a pin changes in the open conversation, not as it opens", () => {
+    pins.data = [pin("a")];
+    const { rerender, onGo, onUnpin, onClose } = pane({ loadedPins: "a" });
+    expect(pins.refetch).not.toHaveBeenCalled();
+    rerender(
+      <PinnedPane
+        channelId="c1"
+        loadedPins="a,b"
+        canUnpin={false}
+        onGo={onGo}
+        onUnpin={onUnpin}
+        onClose={onClose}
+      />,
+    );
+    expect(pins.refetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("draws the list's shape while it loads, and says when it didn't", () => {
+    pins.data = undefined;
+    pane();
+    expect(
+      screen.getByLabelText(SIDE_PANE_WORDS.pinnedLoading),
+    ).toBeInTheDocument();
+    cleanup();
+    pins.isError = true;
+    pane();
+    expect(screen.getByText(SIDE_PANE_WORDS.pinnedFailed)).toBeInTheDocument();
+  });
+});

@@ -1302,15 +1302,16 @@ export function createTermWorld(
 
   // ---------------------------------------------------------- the library
   // Documents' list as `find_documents` reads it (#6666): this chapter's
-  // documents in the corpus, by title, every one indexed. Files only.
+  // documents in the corpus, by title, unreadable ones too (`indexed: false`,
+  // #6691). Files only.
   const library = here
     .filter((document) => document.sourceType === 'chapter_document')
     .map((document) => ({
       id: u(document.id),
       chapter_id: chapterId,
       title: document.title,
-      content_type: 'application/pdf',
-      storage_path: `${chapterId}/${u(document.id)}.pdf`,
+      content_type: document.file?.contentType ?? 'application/pdf',
+      storage_path: `${chapterId}/${u(document.id)}.${document.file?.extension ?? 'pdf'}`,
       document_type: null,
       folder: null,
       drive_file_id: null,

@@ -25,8 +25,8 @@ describe("drawnInConversation", () => {
   });
 
   it("leaves it out once every reply is deleted too", () => {
-    // `reply_count` still counts the deleted replies; `last_reply` is null,
-    // and an absent one reads the same.
+    // A count with no `last_reply` (a masked read withheld it) is no reply
+    // left to read; an absent one reads the same.
     expect(
       drawnInConversation({ is_deleted: true, thread: { reply_count: 1 } }),
     ).toBe(false);

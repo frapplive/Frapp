@@ -123,6 +123,15 @@ describe("web addresses", () => {
     expect(
       phoneAddressFor("/settings", "?tab=roles&tier=t1&role=r1")?.pathname,
     ).toBe("/role");
+    expect(
+      phoneAddressFor(
+        "/settings",
+        "?tab=chat&page=chat-admin&channel=c1&focus=description",
+      ),
+    ).toEqual({
+      pathname: "/channel-settings",
+      params: { channelId: "c1", focus: "description" },
+    });
     expect(phoneAddressFor("/settings", "")).toEqual({
       pathname: "/chapter-settings",
       params: {},
