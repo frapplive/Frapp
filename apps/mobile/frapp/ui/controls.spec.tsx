@@ -360,7 +360,7 @@ describe("the tab bar", () => {
     { key: "profile", label: "Profile", symbol: "profile" },
   ] as const;
 
-  it("marks the tab you are on in the chapter's colour, and only that one", async () => {
+  it("puts the tab you are on on the grey lens, its word in the chapter's colour, and only that one", async () => {
     palette.value = {
       "--accent-primary": "#111111",
       "--accent-hover": "#222222",
@@ -385,8 +385,12 @@ describe("the tab bar", () => {
     expect(pressable("Calendar").props.accessibilityState).toEqual({
       selected: true,
     });
-    expect(drawnStyle(pressable("Calendar")).backgroundColor).toBe("#444444");
+    expect(drawnStyle(pressable("Calendar")).backgroundColor).toBe(color.fillActive);
     expect(drawnStyle(pressable("Chat")).backgroundColor).toBeUndefined();
+    const word = (label: string) =>
+      pressable(label).findAllByType(Text).find((t) => t.props.children === label)!;
+    expect(flat(word("Calendar").props.style).color).toBe("#666666");
+    expect(flat(word("Chat").props.style).color).toBe(color.textMuted);
     expect(pressable("Chat").props.accessibilityState).toEqual({
       selected: false,
     });
@@ -394,7 +398,10 @@ describe("the tab bar", () => {
 
   it("draws the house gold until a chapter's palette is there", async () => {
     await draw(<GlassTabBar tabs={tabs} current="chat" onTab={vi.fn()} />);
-    expect(drawnStyle(pressable("Chat")).backgroundColor).toBe(accent.subtleBg);
+    const word = pressable("Chat")
+      .findAllByType(Text)
+      .find((t) => t.props.children === "Chat")!;
+    expect(flat(word.props.style).color).toBe(accent.text);
   });
 
   it("draws the plus only when it opens something", async () => {
