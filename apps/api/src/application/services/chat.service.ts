@@ -2422,8 +2422,11 @@ export class ChatService {
       ? await this.readReceiptRepo
           .getUnreadCount(chapterId, userId, channelId)
           .catch((error: unknown) => {
-            this.logger.warn(
-              `Read before stamp failed for channel ${channelId}: ${error instanceof Error ? error.message : String(error)}`,
+            logThrowable(
+              this.logger,
+              'warn',
+              `Read before stamp failed for channel ${channelId}`,
+              error,
             );
             return null;
           })
