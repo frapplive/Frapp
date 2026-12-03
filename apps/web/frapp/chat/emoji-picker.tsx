@@ -80,32 +80,37 @@ function EmojiGrid({ onPick }: { onPick: (emoji: string) => void }) {
           {CHAT_PICKER_WORDS.noEmoji}
         </p>
       ) : (
-        <Virtuoso
-          className="fr:h-picker-list"
-          data={rows}
-          computeItemKey={(_, row) => row.key}
-          itemContent={(_, row) =>
-            row.kind === "heading" ? (
-              <p className="fr:m-0 fr:px-1 fr:pt-2 fr:pb-1 fr:text-caption fr:text-text-faint">
-                {row.name}
-              </p>
-            ) : (
-              <div className="fr:flex">
-                {row.emojis.map((emoji) => (
-                  <button
-                    key={emoji}
-                    type="button"
-                    aria-label={emojiLabel(emoji) ?? emoji}
-                    onClick={() => onPick(emoji)}
-                    className={CELL_CLASS}
-                  >
-                    {emoji}
-                  </button>
-                ))}
-              </div>
-            )
-          }
-        />
+        // The height sits on a box around the list, not on `<Virtuoso>`:
+        // Virtuoso writes `height: 100%` inline on its own scroller, which
+        // beats a class there, and 100% of an unsized parent collapsed the
+        // list to one row (#6725).
+        <div className="fr:h-picker-list">
+          <Virtuoso
+            data={rows}
+            computeItemKey={(_, row) => row.key}
+            itemContent={(_, row) =>
+              row.kind === "heading" ? (
+                <p className="fr:m-0 fr:px-1 fr:pt-2 fr:pb-1 fr:text-caption fr:text-text-faint">
+                  {row.name}
+                </p>
+              ) : (
+                <div className="fr:flex">
+                  {row.emojis.map((emoji) => (
+                    <button
+                      key={emoji}
+                      type="button"
+                      aria-label={emojiLabel(emoji) ?? emoji}
+                      onClick={() => onPick(emoji)}
+                      className={CELL_CLASS}
+                    >
+                      {emoji}
+                    </button>
+                  ))}
+                </div>
+              )
+            }
+          />
+        </div>
       )}
     </div>
   );
