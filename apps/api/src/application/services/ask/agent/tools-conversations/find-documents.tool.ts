@@ -98,7 +98,7 @@ export function nameWords(text: string): string[] {
  */
 export function titleScore(title: string, words: readonly string[]): number {
   const lower = title.toLowerCase();
-  const starts = lower.match(/[\p{L}\p{N}]+/gu) ?? [];
+  const starts: string[] = lower.match(/[\p{L}\p{N}]+/gu) ?? [];
   return words.reduce(
     (score, word) =>
       lower.includes(word)
