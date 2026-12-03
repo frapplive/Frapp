@@ -975,7 +975,7 @@ describe("AskAnswerCards", () => {
     expect(text).toContain(actNoteLine(unmatched as never));
     expect(text).toContain(actNoteLine(ambiguous as never));
     // Once each: the card with nothing to say says nothing.
-    expect(text.split(actNoteLine(unmatched as never))).toHaveLength(2);
+    expect(text.split(actNoteLine(unmatched as never)!)).toHaveLength(2);
     // Above the control that adds the one they meant, on that card.
     const order = tree.root.findAll(
       (node) =>
