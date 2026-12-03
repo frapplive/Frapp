@@ -15,7 +15,6 @@ import { syncLockedChannels } from "@repo/chat-core/density";
 import {
   arrangeChannelSidebar,
   countsLookUnread,
-  quietsPlainUnread,
   FOLD_ALL_LABEL,
   foldAllWrites,
   foldSectionLabel,
@@ -448,12 +447,14 @@ export default function ChatHomeScreen() {
       }),
     [notificationPrefsQuery.data, notificationPrefsQuery.isError],
   );
-  // What the rows' unread styling quiets (#6471), read the other way round
-  // from the filter's set above: the last good levels, or the ones saved last
-  // launch until they load, and while none were ever known every plain unread
-  // is quiet (`quietsPlainUnread`), so a muted channel never lights its row on
-  // a cold start. Mentions and DMs light whatever the levels say.
-  const stylingMutedIds = useShownMuteLevels();
+  // What unread styling reads (#6471), the other way round from the filter's
+  // set above: the last good levels, or the ones saved last launch until they
+  // load, and while none were ever known a plain unread is quiet unless a push
+  // for it is in the tray, so a muted channel never lights its row on a cold
+  // start. Mentions and DMs light whatever the levels say. The rows, Unread
+  // only, folds and the New unreads pill all read `quietsUnread`, so they agree.
+  const { mutedIds: knownMutedIds, quiets: quietsUnread } =
+    useShownMuteLevels();
   // Channels whose threads have replies new to the member (#5277).
   const unreadThreadChannelIds = useMemo(
     () => channelsWithUnreadThreads(threadsByChannel),
@@ -505,6 +506,7 @@ export default function ChatHomeScreen() {
       titleOf,
       unreadByChannelId: arrangementUnread,
       mutedChannelIds,
+      quietsPlainUnread: quietsUnread,
     });
   }, [
     inputSections,
@@ -512,6 +514,7 @@ export default function ChatHomeScreen() {
     unread.provisional,
     arrangementUnread,
     mutedChannelIds,
+    quietsUnread,
     titleOf,
   ]);
   const filtersOn =
@@ -565,8 +568,9 @@ export default function ChatHomeScreen() {
       unreadJumpTargets(arranged, {
         // Not on counts the phone saved: only the server's answer is news.
         unreadByChannelId: unread.provisional ? undefined : unreadByChannelId,
-        // The rows' styling set, so a pill points only at rows drawn unread.
-        mutedChannelIds: stylingMutedIds,
+        mutedChannelIds,
+        // The rows' own rule, so a pill points only at rows drawn unread.
+        quietsPlainUnread: quietsUnread,
         unreadThreadChannelIds,
         activeChannelId: null,
       }),
@@ -574,7 +578,8 @@ export default function ChatHomeScreen() {
       arranged,
       unread.provisional,
       unreadByChannelId,
-      stylingMutedIds,
+      mutedChannelIds,
+      quietsUnread,
       unreadThreadChannelIds,
     ],
   );
@@ -698,11 +703,14 @@ export default function ChatHomeScreen() {
               unreadCount: 0,
               mentionCount: 0,
             },
-            quietsPlainUnread(stylingMutedIds, channel.id),
+            // Only a mute known from the levels skips it: reading ahead a
+            // channel whose levels haven't loaded costs one request, and
+            // skipping it would open the member's next channel on a skeleton.
+            knownMutedIds?.has(channel.id) ?? false,
           ),
         )
         .map((channel) => channel.id),
-    [allChannels, unreadByChannelId, stylingMutedIds],
+    [allChannels, unreadByChannelId, knownMutedIds],
   );
   usePrefetchUnreadChannels(
     unreadChannelIds,
@@ -819,8 +827,8 @@ export default function ChatHomeScreen() {
           name={name}
           mark={channelMarkFor(channel)}
           isPinned={pinned}
-          isMuted={stylingMutedIds?.has(channel.id) ?? false}
-          quietsUnread={quietsPlainUnread(stylingMutedIds, channel.id)}
+          isMuted={knownMutedIds?.has(channel.id) ?? false}
+          quietsUnread={quietsUnread(channel.id)}
           unreadCount={counts?.unreadCount ?? 0}
           mentionCount={counts?.mentionCount ?? 0}
           onPress={() => openChannel(channel.id)}

@@ -32,7 +32,13 @@ vi.mock("@/lib/chat/unread-first-paint", async () => {
   return {
     useShownUnreadCounts: () => ({ data: state.unread, isError: false }),
     // The levels as the overlay gives them: `undefined` while none are known.
-    useShownMuteLevels: () => hooks.unreadStylingMutedIds(state.prefs),
+    useShownMuteLevels: () => {
+      const mutedIds = hooks.unreadStylingMutedIds(state.prefs);
+      return {
+        mutedIds,
+        quiets: (id: string) => hooks.quietsPlainUnread(mutedIds, id),
+      };
+    },
   };
 });
 vi.mock("@/components/chat/channel-thread-rows", () => ({

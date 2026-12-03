@@ -2652,8 +2652,17 @@ describe("Chat home rows (2026-11-07 redesign)", () => {
         ["general", false, true],
         ["social", false, true],
       ]);
+      // A channel with a push in the tray lights all the same.
+      holdUnreadFirstPaint({
+        tray: { channelIds: new Set([general.id]), since: Date.now() },
+      });
+      expect(quiet()).toEqual([
+        ["general", false, false],
+        ["social", false, true],
+      ]);
       // The levels the phone saved last launch stand in.
       holdUnreadFirstPaint({
+        tray: null,
         savedLevels: [{ channel_id: social.id, level: "off" }],
       });
       expect(quiet()).toEqual([

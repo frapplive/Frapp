@@ -70,6 +70,13 @@ export interface ArrangeSidebarInput<C extends SidebarChannelLike> {
    * the levels are not known, and Hide muted then hides nothing.
    */
   mutedChannelIds: ReadonlySet<string> | undefined;
+  /**
+   * Whether a channel's plain unread is quiet, for Unread only and what a
+   * folded section keeps in view: pass the rows' own rule
+   * (`quietsPlainUnread` over `unreadStylingMutedIds`, #6471), so neither
+   * keeps a row that draws read. Without it, `mutedChannelIds` decides.
+   */
+  quietsPlainUnread?: (channelId: string) => boolean;
 }
 
 export interface ArrangedSidebarSection<C extends SidebarChannelLike> {
@@ -135,12 +142,7 @@ export function sidebarUnreadCounts(
 export function sidebarMutedChannelIds(
   query: QueryState<{ channel_id: string; level: string }[]>,
 ): Set<string> | undefined {
-  if (!query.data || query.isError) return undefined;
-  return new Set(
-    query.data
-      .filter((row) => row.level === "off")
-      .map((row) => row.channel_id),
-  );
+  return unreadStylingMutedIds(query.isError ? undefined : query.data);
 }
 
 /**
@@ -162,7 +164,7 @@ export function sidebarMutedChannelIds(
  */
 export function unreadStylingMutedIds(
   levels: readonly { channel_id: string; level: string }[] | undefined,
-): ReadonlySet<string> | undefined {
+): Set<string> | undefined {
   if (!levels) return undefined;
   return new Set(
     levels.filter((row) => row.level === "off").map((row) => row.channel_id),
@@ -174,12 +176,19 @@ export function unreadStylingMutedIds(
  * `countsLookUnread`'s `muted`: the channel is muted, or no levels have ever
  * been known (`unreadStylingMutedIds`). What addresses the member (a mention,
  * a direct message) lights either way, as `countsLookUnread` says.
+ *
+ * `lit` names channels known to light while the levels are unknown: the
+ * phone's chat pushes still in the tray (`unread-first-paint.ts`). A muted
+ * channel pushes only what addresses the member, so a push for a channel is
+ * reason enough to light it.
  */
 export function quietsPlainUnread(
   mutedIds: ReadonlySet<string> | undefined,
   channelId: string,
+  lit?: ReadonlySet<string>,
 ): boolean {
-  return mutedIds ? mutedIds.has(channelId) : true;
+  if (mutedIds) return mutedIds.has(channelId);
+  return !lit?.has(channelId);
 }
 
 /**
@@ -395,6 +404,9 @@ export function arrangeChannelSidebar<C extends SidebarChannelLike>(
     unreadByChannelId,
     mutedChannelIds,
   } = input;
+  const quiets =
+    input.quietsPlainUnread ??
+    ((channelId: string) => mutedChannelIds?.has(channelId) ?? false);
 
   // The counts the filters and folding read (rows read the server's counts
   // directly). A muted channel's plain unread is quiet here (#3999, Shawn
@@ -404,7 +416,7 @@ export function arrangeChannelSidebar<C extends SidebarChannelLike>(
   const countsOf = (channel: C): SidebarUnreadCounts => {
     const counts = unreadByChannelId?.get(channel.id) ?? NO_UNREAD;
     if (
-      mutedChannelIds?.has(channel.id) &&
+      quiets(channel.id) &&
       !countsLookUnread(isDirectChannel(channel), counts, true)
     ) {
       return NO_UNREAD;

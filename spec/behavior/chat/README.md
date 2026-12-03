@@ -475,8 +475,11 @@ The categories themselves stay the chapter's (§ Channels).
   Its plain unread draws its row as read, doesn't keep it in view under a folded heading, and doesn't keep it under Unread only.
   An @-mention, or anything unread in a DM, gets past the mute, as it does for push.
   The messages are still there when the channel is opened.
-  While the mute levels are unknown, nothing is quieted.
-  One rule for the row, what a folded heading keeps in view, and the filter: `countsLookUnread` in `@repo/hooks`.
+  The levels quiet by their last good answer, kept through a failed refetch, and while no levels were ever known no channel's plain unread lights (#6471, asked by Shawn, 2026-12-03, as web's Channels button already did): a wrongly quiet row costs a moment's wait for the levels, while a wrongly lit one lights the busiest channel the member asked to stay quiet.
+  The phone keeps the last levels for a cold start, and lights a channel with a chat push in the tray (§ Before the counts arrive).
+  One rule for the row, what a folded heading keeps in view, the filter, the New unreads pill, the phone's Chat tab, web's Channels button and the desktop icon's dot: `countsLookUnread`, quieted by `quietsPlainUnread` over `unreadStylingMutedIds`, in `@repo/hooks`.
+  Hide muted reads the levels the other way round and hides nothing while they are unknown (§ Filters).
+  Until 2026-12-03 (#6471), nothing was quieted while the levels were unknown, on the phone and in web's rail.
 - **Folds.**
   Any section header, Pinned included, folds its section, and the choice is remembered.
   **Folding hides what the member has read, never what is new** (Paul's pick, 2026-11-25, [#6053](https://github.com/frapplive/Frapp/issues/6053), as Discord's collapsed categories keep their unread channels in view).
@@ -513,7 +516,8 @@ The categories themselves stay the chapter's (§ Channels).
   Folding is one database statement over the stored array (`set_chat_sidebar_section_collapsed`), so two devices folding different sections at the same moment both land.
 - **One rule for both clients.**
   Web's rail and mobile's s04 render the output of `arrangeChannelSidebar` in `@repo/hooks`, which sits on `groupChannelsByCategory` (§ Channels), and read the arrangement through `useSidebarPreferences`.
-  The unread counts and mute levels it reads are the server's, never recomputed, and reach it through `sidebarUnreadCounts` and `sidebarMutedChannelIds`, which report either as unknown while its read is pending or its last attempt failed.
+  The unread counts and mute levels it reads are the server's, never recomputed, and reach it through `sidebarUnreadCounts` and `sidebarMutedChannelIds`, which report either as unknown while its read is pending or its last attempt failed; Hide muted reads that.
+  What a muted channel's plain unread does reaches it as `quietsPlainUnread`, the rows' own rule (§ A muted channel stays quiet).
   Writes show at once.
   A write that overlapped no other takes its own answer as the list; overlapping writes end with one re-read of the server, since their answers can arrive out of order.
   A failed write puts the list back on the server's state and tells the member, every time, not only for the latest write.
@@ -1998,10 +2002,9 @@ Until it answers, the phone shows what it already has (#4006, asked by Shawn, 20
   Signing out forgets it, so a first launch and the first after signing in have none.
   The channel list itself is not saved, so on a cold start the marks appear with the list's first paint, not ahead of it.
 - **The last notification levels** (#6471, asked by Shawn, 2026-12-03).
-  A muted channel's plain unread draws quiet, so the levels are saved beside the counts and stand in while `GET /v1/channels/notification-preferences` has not answered; without them the busiest muted channel would draw bold and light the Chat tab until it did.
-  Unread styling (a row's bold and pip, the Chat tab's dot, web's Channels button and the desktop icon's dot) reads the levels by one rule, `unreadStylingMutedIds` and `quietsPlainUnread` in `@repo/hooks`: the last good levels, kept through a failed refetch, and while none were ever known no channel's plain unread lights.
-  A mention and a DM light whatever the levels say.
-  Hide muted reads them the other way round and hides nothing on missing levels (§ Sidebar arrangement).
+  A muted channel's plain unread draws quiet (§ Sidebar arrangement, A muted channel stays quiet), so the levels are saved beside the counts and stand in while `GET /v1/channels/notification-preferences` has not answered, read by `useShownMuteLevels`.
+  Without them every plain unread would wait on that request.
+  A first launch, or the first after signing in, has none: plain unread stays quiet until the levels answer, except a channel the tray lights (below), since a muted channel pushes only what addresses the member.
 - **Chat pushes still in the tray.**
   At launch and each time the app returns from the background, a channel with a chat push in the tray that reads as fully read, or has no count yet, is shown as one unread.
   A push names only its channel, so no mention is claimed and a channel that already has a count keeps it.

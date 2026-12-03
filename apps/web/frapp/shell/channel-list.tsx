@@ -116,14 +116,14 @@ export function ChannelList({
   const categoriesQuery = useCategories();
   const unread = sidebarUnreadCounts(useChannelUnreadCounts());
   const levels = useChannelNotificationPreferences();
-  // Hide muted reads `muted` (nothing hidden on missing levels); a row's
-  // unread styling reads `stylingMuted` (plain unread quiet on missing
-  // levels), the one rule with the phone (#6471).
+  // Hide muted reads `muted` (nothing hidden on missing levels); unread
+  // styling, Unread only and folds read `quiets` (plain unread quiet on
+  // missing levels), the one rule with the phone (#6471).
   const muted = sidebarMutedChannelIds(levels);
-  const stylingMuted = useMemo(
-    () => unreadStylingMutedIds(levels.data),
-    [levels.data],
-  );
+  const quiets = useMemo(() => {
+    const stylingMuted = unreadStylingMutedIds(levels.data);
+    return (channelId: string) => quietsPlainUnread(stylingMuted, channelId);
+  }, [levels.data]);
   const preferences = useSidebarPreferences();
   const setFilter = useSetSidebarFilter();
   const setCollapsed = useSetSidebarSectionCollapsed();
@@ -153,8 +153,17 @@ export function ChannelList({
       titleOf: (channel) => channel.name,
       unreadByChannelId: unread,
       mutedChannelIds: muted,
+      quietsPlainUnread: quiets,
     });
-  }, [listed, categoriesQuery.data, preferences, openChannelId, unread, muted]);
+  }, [
+    listed,
+    categoriesQuery.data,
+    preferences,
+    openChannelId,
+    unread,
+    muted,
+    quiets,
+  ]);
 
   const foldable = arranged.sections.filter(
     (section) => section.key !== "pinned",
@@ -266,11 +275,7 @@ export function ChannelList({
     for (const channel of section.rows) {
       const counts = unread?.get(channel.id);
       const looksUnread = counts
-        ? countsLookUnread(
-            false,
-            counts,
-            quietsPlainUnread(stylingMuted, channel.id),
-          )
+        ? countsLookUnread(false, counts, quiets(channel.id))
         : false;
       const addressed = counts ? addressedCount(false, counts) : 0;
       const current = channel.id === openChannelId;

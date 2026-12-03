@@ -50,7 +50,8 @@
  * under the query the same way: the query's levels once it has any (kept
  * through a failed refetch, the last good answer), the saved ones until then.
  * What the levels quiet, and what they quiet while unknown, is
- * `unreadStylingMutedIds` in `@repo/hooks`, one rule with web.
+ * `unreadStylingMutedIds` and `quietsPlainUnread` in `@repo/hooks`, one rule
+ * with web; a channel the tray lights still lights while they are unknown.
  *
  * This file is the overlay and its readers. What fills it is
  * `useUnreadFirstPaintRuntime` (`use-unread-first-paint-runtime.ts`), mounted
@@ -59,6 +60,7 @@
  */
 import { useMemo, useSyncExternalStore } from "react";
 import {
+  quietsPlainUnread,
   unreadStylingMutedIds,
   useChannelNotificationPreferences,
   useChannelUnreadCounts,
@@ -182,16 +184,38 @@ export function useShownUnreadCounts(options?: { enabled?: boolean }) {
   return { ...shown, query };
 }
 
+/** What unread styling reads the levels as (`useShownMuteLevels`). */
+export interface ShownMuteLevels {
+  /**
+   * The channels known muted: from the query's last good levels, or the saved
+   * ones until it has any. `undefined` while neither is known. Draws the mute
+   * mark, and decides nothing about unread while unknown.
+   */
+  mutedIds: ReadonlySet<string> | undefined;
+  /**
+   * Whether a channel's plain unread draws quiet (`quietsPlainUnread`): the
+   * channel is muted, or no levels are known and the tray has no push for it.
+   * The rows, the Chat tab, Unread only, folds and the New unreads pill all
+   * read this, so they agree.
+   */
+  quiets: (channelId: string) => boolean;
+}
+
 /**
- * The muted channels unread styling quiets (`unreadStylingMutedIds`): from the
- * query's last good levels, or the saved ones until it has any. `undefined`
- * only while neither is known, which quiets every plain unread.
+ * The levels as unread styling reads them (#6471): the query's last good
+ * levels, or the saved ones until it has any, and while neither is known a
+ * channel's plain unread is quiet unless a push for it is in the tray.
  */
-export function useShownMuteLevels(): ReadonlySet<string> | undefined {
+export function useShownMuteLevels(): ShownMuteLevels {
   const { data } = useChannelNotificationPreferences();
-  const { savedLevels } = useHeld();
-  return useMemo(
-    () => unreadStylingMutedIds(data ?? savedLevels ?? undefined),
-    [data, savedLevels],
-  );
+  const { savedLevels, tray } = useHeld();
+  const lit = tray?.channelIds;
+  return useMemo(() => {
+    const mutedIds = unreadStylingMutedIds(data ?? savedLevels ?? undefined);
+    return {
+      mutedIds,
+      quiets: (channelId: string) =>
+        quietsPlainUnread(mutedIds, channelId, lit),
+    };
+  }, [data, savedLevels, lit]);
 }

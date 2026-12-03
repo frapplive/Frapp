@@ -63,6 +63,7 @@ vi.mock("react-native", () => ({
 
 import {
   resetUnreadFirstPaintForTests,
+  type ShownMuteLevels,
   useShownMuteLevels,
   useShownUnreadCounts,
 } from "./unread-first-paint";
@@ -136,7 +137,7 @@ function heldApi() {
 /** The app from launch: the runtime, and a screen reading the counts. */
 async function launch(
   api: ReturnType<typeof heldApi>,
-  readLevels?: () => ReadonlySet<string> | undefined,
+  readLevels?: () => ShownMuteLevels,
 ) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -496,8 +497,32 @@ describe("what is saved for the next launch", () => {
         ? JSON.stringify([{ channel_id: "general", level: "off" }])
         : null,
     );
+    tray.channelIds = ["events"];
+    const { result, queryClient } = await launch(heldApi(), useShownMuteLevels);
+    expect(result.current.muted?.mutedIds).toEqual(new Set(["general"]));
+    expect(result.current.muted?.quiets("general")).toBe(true);
+    expect(result.current.muted?.quiets("events")).toBe(false);
+
+    // The query's own levels win over the saved ones once it has any: a
+    // channel unmuted since the last launch lights.
+    await act(async () => {
+      queryClient.setQueryData(CHANNEL_NOTIFICATION_PREFERENCES_KEY, [
+        { channel_id: "general", level: "all" },
+      ]);
+      await settled();
+    });
+    expect(result.current.muted?.mutedIds).toEqual(new Set());
+    expect(result.current.muted?.quiets("general")).toBe(false);
+  });
+
+  // #6471: with no levels known, a channel the tray lights still lights; a
+  // muted channel pushes only what addresses the member.
+  it("quiets plain unread while no levels are known, except a channel in the tray", async () => {
+    tray.channelIds = ["events"];
     const { result } = await launch(heldApi(), useShownMuteLevels);
-    expect(result.current.muted).toEqual(new Set(["general"]));
+    expect(result.current.muted?.mutedIds).toBeUndefined();
+    expect(result.current.muted?.quiets("general")).toBe(true);
+    expect(result.current.muted?.quiets("events")).toBe(false);
   });
 
   it("saves nothing signed out", async () => {

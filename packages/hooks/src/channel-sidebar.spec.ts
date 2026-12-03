@@ -420,6 +420,18 @@ describe("arrangeChannelSidebar", () => {
       expect(layout(result)[0]).toBe("channels (folded): general");
     });
 
+    // #6471: a client passes the rows' own rule, so a fold keeps no row its
+    // row draws read, whatever the filter's set says.
+    it("quiets by quietsPlainUnread when given, over the filter's set", () => {
+      const result = arrange({
+        collapsed: new Set(["channels"]),
+        mutedChannelIds: undefined,
+        quietsPlainUnread: (id) => id !== "social",
+        unreadByChannelId: counts({ general: [7, 0], social: [2, 0] }),
+      });
+      expect(layout(result)[0]).toBe("channels (folded): social");
+    });
+
     it("keeps nothing in view while the unread counts are unknown", () => {
       // Unknown is not "unread": the folded section stays folded.
       const result = arrange({
@@ -578,6 +590,14 @@ describe("unreadStylingMutedIds and quietsPlainUnread (#6471)", () => {
 
   it("knows no channel as muted from an empty answer", () => {
     expect(quietsPlainUnread(unreadStylingMutedIds([]), "a")).toBe(false);
+  });
+
+  it("lights a channel named lit while no levels are known, and only then", () => {
+    const lit = new Set(["b"]);
+    expect(quietsPlainUnread(undefined, "b", lit)).toBe(false);
+    expect(quietsPlainUnread(undefined, "a", lit)).toBe(true);
+    // Known levels decide; a lit muted channel stays quiet.
+    expect(quietsPlainUnread(new Set(["b"]), "b", lit)).toBe(true);
   });
 });
 
