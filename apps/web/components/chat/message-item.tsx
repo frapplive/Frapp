@@ -7,7 +7,13 @@ import {
 import { canMuteSender } from "@repo/chat-core/chat-mute";
 import { drawnInConversation } from "@repo/chat-core/deleted";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import {
   Ban,
   Check,
@@ -45,6 +51,7 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
+  MENU_DESTRUCTIVE_ITEM_CLASS,
 } from "@/components/ui/dropdown-menu";
 import {
   ACTION_BAR_BUTTON,
@@ -700,20 +707,21 @@ export function MessageItem({
    * rather than state because nothing renders from them, and setting state from
    * the effect that reads it is the cascading render `react-hooks` forbids.
    *
-   * **Closing the editor returns focus to Edit — but only from the keyboard.**
+   * **Closing the editor returns focus to More, the menu Edit was chosen
+   * from (#6637) — but only from the keyboard.**
    * `disabled` and unmounting both drop focus to `<body>`, so without this the
    * next Tab restarts at the top of the document rather than at the row the
    * member was just editing, on a list that may be 200 rows long. It cannot be
    * done inline: the action cluster is unmounted for as long as the editor is
    * open (`showActions && !isEditing` below), so at the moment Cancel, Escape
-   * or a save fires there is no Edit button to focus; the effect runs once it
+   * or a save fires there is no More button to focus; the effect runs once it
    * has remounted.
    *
    * The keyboard gate is not fussiness. The cluster is revealed by a
    * `:focus-visible` in the row, and a programmatic focus right after a
-   * keyboard event can match it, so focusing Edit can *pin it open* — and a
+   * keyboard event can match it, so focusing More can *pin it open* — and a
    * member who dismissed the editor with the mouse has their pointer somewhere
-   * else entirely and would be left with four controls painted over that
+   * else entirely and would be left with the bar painted over that
    * message until focus happened to move again. `event.detail === 0` is how a
    * click gets told apart from a pointer one: keyboard activation of a button
    * reports no clicks.
@@ -735,10 +743,16 @@ export function MessageItem({
    * reactions drop from the right until it fits, keeping at least one. The
    * emoji picker still holds every reaction.
    *
-   * Measured, not laid out: no CSS hides a run of children by how many fit.
-   * It runs on reveal (hover, focus, a tap), toggles `hidden` on a few
-   * buttons and re-renders nothing, so a list being scrolled under the
-   * pointer pays a measure per row entered and no React work.
+   * Then keeps it on screen: the bar sits above the row, and a sticky track
+   * cannot carry it past the bottom of a short row, so a short row near the
+   * top of the timeline would have the bar cut off by the scroller. There it
+   * moves inside the row instead (`data-inside`), over the row's own top.
+   *
+   * Measured, not laid out: no CSS hides a run of children by how many fit,
+   * or knows where the scroller's edge is. It runs on reveal (hover, focus, a
+   * tap) and when the bar comes back after an edit, toggles a few attributes
+   * and re-renders nothing, so a list being scrolled under the pointer pays a
+   * measure per row entered and no React work.
    */
   function fitActionBar() {
     const bar = barRef.current;
@@ -749,10 +763,26 @@ export function MessageItem({
     );
     for (const button of quick) button.hidden = false;
     for (let shown = quick.length; shown > 1; shown--) {
-      if (bar.offsetWidth <= track.clientWidth) return;
+      if (bar.offsetWidth <= track.clientWidth) break;
       quick[shown - 1]!.hidden = true;
     }
+    delete bar.dataset.inside;
+    const scroller = scrollParentOf(track);
+    if (
+      scroller &&
+      bar.getBoundingClientRect().top < scroller.getBoundingClientRect().top
+    ) {
+      bar.dataset.inside = "";
+    }
   }
+  // The bar unmounts while the editor is open and comes back unfitted, often
+  // already revealed (a tap reveal outlives the edit), so it is fitted again
+  // as it returns rather than waiting for the next hover or tap.
+  const wasEditing = useRef(false);
+  useLayoutEffect(() => {
+    if (wasEditing.current && !isEditing) fitActionBar();
+    wasEditing.current = isEditing;
+  });
   const editTriggerRef = useRef<HTMLButtonElement | null>(null);
   const editFieldRef = useRef<InlineMessageEditorHandle | null>(null);
   // The members the `@` list put in the open edit (#3835); the ones the
@@ -1204,7 +1234,7 @@ export function MessageItem({
    *   Its fill is opaque so the text under it does not show through.
    * - **Keyboard focus, not any focus.** It is revealed by a `:focus-visible`
    *   inside the row, not `:focus-within`. A mouse click on a control in the
-   *   row (a quick reaction, Save, an image preview, which the viewer hands
+   *   row (a quick reaction, Reply, an image preview, which the viewer hands
    *   focus back to on close) leaves focus there without a ring, and under
    *   `:focus-within` that pinned the bar and the row's lift on screen after
    *   the pointer had left, until something else took focus.
@@ -1240,6 +1270,10 @@ export function MessageItem({
           // the padding above a new speaker's author line, so a pointer moving
           // up from the row reaches it without crossing the row above.
           "flex -translate-y-[calc(100%_+_max(var(--row-pt)_-_4px,_0px))] items-center gap-0.5",
+          // Inside the row, 4px under its content's top, where above it the
+          // scroller would cut the bar off (`fitActionBar`). It may cover the
+          // author line there, the one place it is allowed to.
+          "data-inside:translate-y-1",
           // At the row's right edge, as Discord's and Slack's sit.
           "ml-auto",
           // One line, never wrapped (#6637): `fitActionBar` drops quick
@@ -1343,7 +1377,7 @@ export function MessageItem({
               ) : null}
               {canDelete ? (
                 <DropdownMenuItem
-                  className="text-destructive-text focus:bg-destructive-tint focus:text-destructive-text"
+                  className={MENU_DESTRUCTIVE_ITEM_CLASS}
                   onSelect={() => onDelete?.(message.id)}
                 >
                   <Trash2 aria-hidden="true" />
@@ -1388,7 +1422,7 @@ export function MessageItem({
               ) : null}
               {canBlock ? (
                 <DropdownMenuItem
-                  className="text-destructive-text focus:bg-destructive-tint focus:text-destructive-text"
+                  className={MENU_DESTRUCTIVE_ITEM_CLASS}
                   onSelect={() => onBlock?.(message)}
                 >
                   <Ban aria-hidden="true" />
@@ -2256,7 +2290,7 @@ function MessageFlagSubmenu({
             key={flag}
             className={cn(
               flag === "important" &&
-                "text-destructive-text focus:bg-destructive-tint focus:text-destructive-text",
+                MENU_DESTRUCTIVE_ITEM_CLASS,
             )}
             onSelect={() => onPick(flag)}
           >
@@ -2283,4 +2317,13 @@ function MessageFlagSubmenu({
       </DropdownMenuSubContent>
     </DropdownMenuSub>
   );
+}
+
+/** The nearest ancestor that scrolls vertically: the timeline or a thread. */
+function scrollParentOf(el: HTMLElement): HTMLElement | null {
+  for (let node = el.parentElement; node; node = node.parentElement) {
+    const { overflowY } = getComputedStyle(node);
+    if (overflowY === "auto" || overflowY === "scroll") return node;
+  }
+  return null;
 }

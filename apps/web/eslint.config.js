@@ -138,8 +138,10 @@ export default [
         // (2026-11-06), so it has no ⋯ for RowMenu to draw.
         "components/chat/channel-row-menu.tsx",
         // The chat message exception, as on the phone: this ⋯ is one button
-        // of the message's hover action bar, beside its reaction row and its
-        // Flag and Remind menus, styled and non-modal like them.
+        // of the message's hover action bar, beside its quick reactions,
+        // Reply and Start thread, styled and non-modal like the emoji picker
+        // beside it; its menu holds Save, Remind me and Flag as submenus and
+        // rows (#6637), which RowMenu's flat entries cannot draw.
         "components/chat/message-item.tsx",
       ],
       // #5682: native date and time inputs onto DateField / TimeField.

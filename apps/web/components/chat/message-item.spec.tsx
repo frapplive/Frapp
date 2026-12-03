@@ -742,7 +742,7 @@ describe("MessageItem action bar", () => {
     );
     expect(quick).toHaveLength(4);
     expect(quick.map((b) => b.getAttribute("aria-label"))).toEqual(
-      quick.map((b) => expect.stringMatching(/^React with /)),
+      quick.map(() => expect.stringMatching(/^React with /)),
     );
     const shownNames = () =>
       quick.filter((b) => !b.hidden).map((b) => b.getAttribute("aria-label"));
@@ -784,6 +784,66 @@ describe("MessageItem action bar", () => {
     expect(shownNames()).toEqual(allNames);
     // Nothing is placed by an inline margin any more.
     expect(barEl.style.marginLeft).toBe("");
+  });
+
+  it("moves the bar inside the row where the scroller would cut it off (#6637)", () => {
+    const { container } = renderItem(message());
+    const row = container.querySelector<HTMLElement>('[role="listitem"]')!;
+    const barEl = bar(container);
+    // The class that draws it inside the row, 4px under the content's top.
+    expect(barEl.className).toContain("data-inside:translate-y-1");
+    // jsdom lays nothing out: the scroller is the container, its top at 0.
+    container.style.overflowY = "auto";
+    container.getBoundingClientRect = () => ({ top: 0 }) as DOMRect;
+    let barTop = -12;
+    barEl.getBoundingClientRect = () => ({ top: barTop }) as DOMRect;
+
+    // Above the scroller's top edge: it moves inside.
+    fireEvent.pointerEnter(row);
+    expect(barEl).toHaveAttribute("data-inside");
+
+    // Room above the row again (scrolled down): back above it.
+    barTop = 40;
+    fireEvent.pointerEnter(row);
+    expect(barEl).not.toHaveAttribute("data-inside");
+  });
+
+  it("fits the bar again when it comes back after an edit, with no new hover (#6637)", async () => {
+    // jsdom lays nothing out. The bar is wider than its track by two quick
+    // reactions until two are hidden; the remounted bar is a new element, so
+    // the widths are stubbed on the prototype.
+    const offset = vi
+      .spyOn(HTMLElement.prototype, "offsetWidth", "get")
+      .mockImplementation(function (this: HTMLElement) {
+        if (this.getAttribute("aria-label") !== "Message actions") return 0;
+        const hidden = this.querySelectorAll("[data-quick-reaction][hidden]");
+        return 300 - 32 * hidden.length;
+      });
+    const client = vi
+      .spyOn(HTMLElement.prototype, "clientWidth", "get")
+      .mockImplementation(function (this: HTMLElement) {
+        return this.dataset.slot === "action-track" ? 260 : 0;
+      });
+    try {
+      const user = userEvent.setup();
+      const { container } = renderItemWithProps({
+        message: message({ sender_id: VIEWER }),
+        onEdit: vi.fn(),
+      });
+      await chooseFromMore("Edit", user);
+      expect(
+        container.querySelector('[role="group"][aria-label="Message actions"]'),
+      ).toBeNull();
+      await user.click(screen.getByRole("button", { name: "Cancel" }));
+
+      const quick = Array.from(
+        bar(container).querySelectorAll<HTMLElement>("[data-quick-reaction]"),
+      );
+      expect(quick.map((b) => b.hidden)).toEqual([false, false, true, true]);
+    } finally {
+      offset.mockRestore();
+      client.mockRestore();
+    }
   });
 
   it("pads the row from the same value the bar centres on", () => {
@@ -1855,6 +1915,27 @@ describe("MessageItem reminder (#4957)", () => {
     expect(screen.queryByRole("menuitem")).not.toBeInTheDocument();
     expect(onRemind).not.toHaveBeenCalled();
   });
+
+  it("hands a Custom… time on with the message id", async () => {
+    const onRemind = vi.fn();
+    renderItemWithProps({ onRemind });
+
+    await chooseFromMore("Remind me about this");
+    await userEvent.click(
+      await screen.findByRole("menuitem", { name: "Custom…" }),
+    );
+    const time = await screen.findByLabelText("Time");
+    await userEvent.clear(time);
+    await userEvent.type(time, "5:30pm");
+    await userEvent.click(screen.getByRole("button", { name: "Set reminder" }));
+
+    expect(onRemind).toHaveBeenCalledTimes(1);
+    const [id, at] = onRemind.mock.calls[0]! as [string, Date];
+    expect(id).toBe("msg-1");
+    expect(at.getHours()).toBe(17);
+    expect(at.getMinutes()).toBe(30);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
 });
 
 /**
@@ -2596,6 +2677,50 @@ describe("MessageItem Time out (#6006)", () => {
 
 describe("MessageItem Report and Block (#2687)", () => {
   const everyoneIsMember = () => true;
+
+  /** The open More menu's rows, a separator drawn as "|" (#6637). */
+  async function moreRows(): Promise<string[]> {
+    await userEvent.click(screen.getByRole("button", { name: "More actions" }));
+    const menu = await screen.findByRole("menu");
+    return Array.from(
+      menu.querySelectorAll('[role="menuitem"], [role="separator"]'),
+    ).map((row) =>
+      row.getAttribute("role") === "separator" ? "|" : (row.textContent ?? ""),
+    );
+  }
+
+  it("divides More into the message's own actions, sharing, and moderation (#6637)", async () => {
+    renderItemWithProps({
+      onToggleBookmark: vi.fn(),
+      onForward: vi.fn(),
+      onReport: vi.fn(),
+      onBlock: vi.fn(),
+      isMember: everyoneIsMember,
+    });
+    expect(await moreRows()).toEqual([
+      "Save message",
+      "|",
+      "Forward",
+      "|",
+      "Report message",
+      "Block Alice Chen",
+    ]);
+  });
+
+  it("keeps one divider between the message's own actions and moderation when nothing is shared (#6637)", async () => {
+    renderItemWithProps({
+      onToggleBookmark: vi.fn(),
+      onReport: vi.fn(),
+      onBlock: vi.fn(),
+      isMember: everyoneIsMember,
+    });
+    expect(await moreRows()).toEqual([
+      "Save message",
+      "|",
+      "Report message",
+      "Block Alice Chen",
+    ]);
+  });
 
   it("offers Report and Block on someone else's message, behind More", async () => {
     const onReport = vi.fn();
