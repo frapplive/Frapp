@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { buildNumber, buildNumbers } from "../eas-build-number.mjs";
+import { buildNumbers } from "../eas-build-number.mjs";
 
 const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), "..", "eas-build-number.mjs");
 
@@ -18,31 +18,30 @@ const ANDROID = "✔ Incremented versionCode from 24 to 25.";
 const FIRST = "✔ Initialized buildNumber with 1.";
 const COLOURED = "✔ Incremented buildNumber from \u001b[1m24\u001b[22m to \u001b[1m25\u001b[22m.";
 
-describe("buildNumber", () => {
+describe("buildNumbers", () => {
   it("reads an incremented build number on either platform", () => {
-    assert.equal(buildNumber(`Resolved "production" environment\n${IOS}\nBuild successful`), "25");
-    assert.equal(buildNumber(ANDROID), "25");
+    assert.deepEqual(buildNumbers(`Resolved "production" environment\n${IOS}\nBuild successful`), ["25"]);
+    assert.deepEqual(buildNumbers(ANDROID), ["25"]);
   });
 
   it("reads a first build number, which eas-cli reports as initialized", () => {
-    assert.equal(buildNumber(FIRST), "1");
-    assert.equal(buildNumber("✔ Initialized versionCode with 7."), "7");
+    assert.deepEqual(buildNumbers(FIRST), ["1"]);
+    assert.deepEqual(buildNumbers("✔ Initialized versionCode with 7."), ["7"]);
   });
 
   it("reads through eas-cli's colour codes", () => {
-    assert.equal(buildNumber(COLOURED), "25");
+    assert.deepEqual(buildNumbers(COLOURED), ["25"]);
   });
 
-  it("returns null for no build number, or for two it can't choose between", () => {
-    assert.equal(buildNumber("Build successful"), null);
-    assert.equal(buildNumber(""), null);
-    assert.equal(buildNumber(`${ANDROID}\n✔ Incremented versionCode from 25 to 26.`), null);
+  it("returns none, or every one when there are several", () => {
+    assert.deepEqual(buildNumbers("Build successful"), []);
+    assert.deepEqual(buildNumbers(""), []);
     assert.deepEqual(buildNumbers(`${ANDROID}\n✔ Incremented versionCode from 25 to 26.`), ["25", "26"]);
   });
 
   it("ignores a line that only looks like one", () => {
-    assert.equal(buildNumber("Incremented buildNumber from 24 to"), null);
-    assert.equal(buildNumber("Incremented version from 24 to 25"), null);
+    assert.deepEqual(buildNumbers("Incremented buildNumber from 24 to"), []);
+    assert.deepEqual(buildNumbers("Incremented version from 24 to 25"), []);
   });
 });
 

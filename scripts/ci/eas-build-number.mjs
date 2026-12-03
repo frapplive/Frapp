@@ -35,12 +35,6 @@ export function buildNumbers(log) {
   return [...log.replace(ANSI, "").matchAll(LINE)].map((m) => m[1]);
 }
 
-/** The one build number in `log`, or null when there are none or several. */
-export function buildNumber(log) {
-  const found = buildNumbers(log);
-  return found.length === 1 ? found[0] : null;
-}
-
 export function main(argv = process.argv.slice(2)) {
   if (argv.length !== 1) {
     process.stderr.write("usage: node scripts/ci/eas-build-number.mjs <log>\n");
