@@ -219,9 +219,11 @@ describe("a jump's landing (#6450)", () => {
   it("scrolls to the message a jump reached, in the middle, and lights its row", () => {
     draw(MESSAGES, { mark: null, landing: { id: "b", key: 1 } });
     expect(scrolledTo()).toEqual(["b"]);
-    expect(vi.mocked(scrollWithin).mock.calls[0]?.[1]).toMatchObject({
-      block: "center",
-    });
+    const [row, options] = vi.mocked(scrollWithin).mock.calls[0] ?? [];
+    expect(options).toMatchObject({ block: "center" });
+    // Its own list scrolls, the one holding the row, and nothing around it.
+    expect(options?.container?.className).toContain("fr:overflow-y-auto");
+    expect(options?.container?.contains(row as Node)).toBe(true);
     const lit = [...document.querySelectorAll("[data-message-id]")].filter(
       (row) => row.className.includes("fr:bg-fill-active"),
     );

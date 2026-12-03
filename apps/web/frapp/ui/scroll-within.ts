@@ -5,8 +5,10 @@
  * `overflow: hidden` is still one: when the list can't scroll any further
  * (the row is near its end, or it is short), the browser goes on to scroll
  * the window frame and the panes, and the whole app shifts up or sideways
- * with nothing to scroll it back. Every scroll to a row in the new tree goes
- * through here instead.
+ * with nothing to scroll it back. The new tree's own scrolls to a row go
+ * through here instead (a lint rule holds it). cmdk's lists still call
+ * scrollIntoView for the highlighted option with block "nearest", which
+ * only moves an ancestor when the option is outside it.
  */
 export function scrollWithin(
   node: Element | null | undefined,

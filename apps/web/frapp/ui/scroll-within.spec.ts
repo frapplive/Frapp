@@ -63,6 +63,15 @@ describe("scrollWithin", () => {
     expect(box.scrollTo).not.toHaveBeenCalled();
   });
 
+  it("finds the nearest list that scrolls when none is named", () => {
+    const { frame, box, row } = list(0);
+    box.style.overflowY = "auto";
+    frame.style.overflowY = "hidden";
+    scrollWithin(row(10), { block: "center" });
+    expect(box.scrollTo).toHaveBeenCalledWith({ top: 160, behavior: "auto" });
+    expect(frame.scrollTo).not.toHaveBeenCalled();
+  });
+
   it("does nothing without a row", () => {
     const { box } = list(0);
     scrollWithin(null, { container: box });
