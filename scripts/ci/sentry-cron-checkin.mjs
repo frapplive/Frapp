@@ -77,15 +77,16 @@ export const MONITORS = {
     schedule: "30 6 * * *",
     // A Google Cloud Scheduler job dispatches the run at 06:30 on the
     // minute (scripts/gcp/backup-trigger.sh); its dispatches started it at
-    // 06:30:07Z on 2026-12-02 and 12-03 (#6387). The 3-hour margin means a
-    // night reported missed at 09:30Z is a night that job did not start the
-    // run. GitHub's own `cron:` stays as the fallback, but it starts runs
-    // late, sometimes by hours and some days not at all: between 10:46Z and
-    // 14:46Z to 2026-10-01 (#3098, when the margin went from 180 to 720),
-    // between 13:40Z and 18:30Z from 11-14 to 11-29, not by 19:00Z on 11-30
-    // (FRAPP-API-6), and 12-01's at 03:10Z on 12-02. Widening the
-    // margin to cover the fallback would hide a failed dispatch for most of
-    // a day. Sentry caps the margin at 40,320 (28 days).
+    // 06:30:07Z on 2026-12-02 and 12-03 (#6387), so the margin is 3 hours
+    // and a missed night is reported at 09:30Z. GitHub's own `cron:` stays
+    // as the fallback and starts runs late, sometimes by hours and some days
+    // not at all: between 10:46Z and 14:46Z to 2026-10-01 (#3098, when the
+    // margin went from 180 to 720), between 13:40Z and 18:30Z from 11-14 to
+    // 11-29, not by 19:00Z on 11-30 (FRAPP-API-6), 12-01's at 03:10Z on
+    // 12-02, but 12-03's at 07:54Z. Its runs check in too, so a quiet
+    // monitor does not prove the dispatch fired, and a miss has other causes
+    // than a failed dispatch (docs/ops/alert-routing.md lists them). Sentry
+    // caps the margin at 40,320 (28 days).
     checkinMarginMinutes: 180,
     maxRuntimeMinutes: 30,
   },

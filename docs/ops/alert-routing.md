@@ -122,10 +122,22 @@
 > as the fallback. Its state is in [`cloud-run.md` § Nightly backup trigger](deployment/cloud-run.md#nightly-backup-trigger).
 > Its dispatches started the run at 06:30:07Z on 2026-12-02 and 12-03, so the margin below dropped
 > from 12 hours to 3 ([#6387](https://github.com/frapplive/Frapp/issues/6387)). A **missed**
-> check-in now means that job did not start the run: its token expired or was revoked, or the job
-> was deleted or paused. GitHub's late fallback may still back up that night, after the issue opens.
-> Check the workflow's Actions page; if no run has started, dispatch `db-backup.yml` on `main` by
-> hand, then fix the job ([`cloud-run.md` § Nightly backup trigger](deployment/cloud-run.md#nightly-backup-trigger)).
+> check-in at 09:30Z means no `backup-production` job had checked in by then. Read the workflow's
+> Actions page to tell which cause it is:
+>
+> - **No run started:** that job did not dispatch it (its token expired or was revoked, or the job
+>   was deleted or paused). Dispatch `db-backup.yml` on `main` by hand, then fix the job
+>   ([`cloud-run.md` § Nightly backup trigger](deployment/cloud-run.md#nightly-backup-trigger)).
+> - **A run failed at its Infisical steps:** `SENTRY_DSN` comes from that injection, so the job
+>   could not check in at all. Fix Infisical, then re-run it.
+> - **A run is waiting:** on the `production-backup` reviewer gate (the 06:15 alert opens too), or
+>   queued behind a stuck run in the `db-backup` concurrency group, which the scheduled-run sweep
+>   cancels only after 6 hours. Cancel the stuck run.
+>
+> GitHub's late fallback may still back up that night after the issue opens, and its `ok` check-in
+> closes the issue (one is enough), so read a closed one too. The fallback also checks in, and it
+> started 12-03's run at 07:54Z, inside the margin: a quiet monitor doesn't prove the dispatch
+> fired.
 >
 > Once it exists, it raises an issue when a run reports `error` (the job's 30-minute
 > `timeout-minutes` included: the finish step then reports `error`), when no check-in arrives within
@@ -241,8 +253,9 @@ is more than 3h old at its probe (hung), and otherwise passes that day on the pr
 success, as a warning, and opens the next day, once that success is older than 36h. Three P1s,
 one fix. The Sentry cron monitor `production-db-backup` ([Primary channels](#primary-channels))
 watches the same `backup-production` job, so a failed or missing dump also raises a Sentry issue
-the same day: a failed dump when it ends, normally before 07:00Z, and a missing one at 09:30Z,
-the day before the freshness alert opens. Two signals, one cause. The two staging freshness watches (13:30 and 14:15) pair up the same way: both staging jobs
+the same day: a failed dump when it ends, normally before 07:00Z, and a missing one at 09:30Z.
+A missing one only reaches the freshness alert, the next day, when GitHub's late fallback doesn't
+back it up either; usually it does, and the Sentry issue is then the only signal. Two signals, one cause. The two staging freshness watches (13:30 and 14:15) pair up the same way: both staging jobs
 run under `environment: staging` behind one Infisical injection, so one cause there opens both
 staging alerts. And every backup job writes to the one R2 bucket whose `BACKUP_S3_*` lives in
 Infisical `staging`, so a revoked bucket token fails all four jobs and opens all four freshness

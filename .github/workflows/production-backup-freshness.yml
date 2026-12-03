@@ -14,11 +14,12 @@ name: Production backup freshness
 # late as 14:46Z, and after 12:00Z every night from 09-27 to 10-01 (#3098), so
 # on a late night this watch runs before that night's dump and judges the
 # previous one. A missed night is still caught here the next day, once the
-# last success passes 36 hours; the Sentry cron monitor reports the same miss
-# at 18:30Z that day (`scripts/ci/sentry-cron-checkin.mjs`). Once Google Cloud
-# Scheduler starts the dump at 06:30 (scripts/gcp/backup-trigger.sh), this
-# watch normally judges that same night's run, and the late GitHub start
-# above only matters on a night that job fails. Do not change
+# last success passes 36 hours; the Sentry cron monitor reports a night with
+# no run started by 09:30Z (`scripts/ci/sentry-cron-checkin.mjs`). Since
+# 2026-12-02 Google Cloud Scheduler starts the dump at 06:30
+# (scripts/gcp/backup-trigger.sh), so this watch normally judges that same
+# night's run, and the late GitHub start above only matters on a night that
+# job fails. Do not change
 # `db-backup.yml` to make this job green.
 #
 # ── Why this job does NOT say `environment: production` ─────────────────────
