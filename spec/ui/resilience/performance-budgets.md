@@ -301,7 +301,7 @@ document loads of `/chat`, reading
 it up to 20 s. Rows are `document.querySelectorAll('[data-slot="bubble"]').length` sampled 1.5 s
 after the mark, because the mark fires just before `react-virtuoso` commits. **Six is a viewport
 count, not a cache count** — the cache holds up to 30 rows
-([`FIRST_CHUNK_MESSAGE_LIMIT`](../../../apps/web/lib/chat/first-chunk-cache.ts)) and the virtualiser
+([`FIRST_CHUNK_MESSAGE_LIMIT`](../../../packages/chat-core/src/first-chunk.ts)) and the virtualiser
 renders what fits the default headless window; the network-served warm arm reports the same six. *(Corrected
 2026-09-29: the slot is `[data-slot="message-body"]` since the compact chat layout
 ([#2873](https://github.com/pdcarlson/Frapp/issues/2873)), and a compact row is shorter than a bubble
