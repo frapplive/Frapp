@@ -5,7 +5,6 @@ import { replyPreviewText } from "@repo/chat-core/reply-preview";
 import type { ChatMessage } from "@repo/chat-core/types";
 import { formatDay, formatTimestampFull } from "@repo/formatting";
 import {
-  directChannelDisplayName,
   isSearchRunnable,
   memberLabel,
   resolveAuthorAvatar,
@@ -27,6 +26,7 @@ import { isDirectChannel, SIDE_PANE_WORDS } from "@repo/validation";
 import type { ChatChannel } from "@/lib/chat/chat-channel";
 import { useChatViewerId } from "@/lib/chat/viewer-id";
 import { Chip } from "../ui/chip";
+import { conversationTitle } from "./conversation-title";
 import { cn } from "../ui/cn";
 import { DateField } from "../ui/date-field";
 import { Face } from "../ui/face";
@@ -140,15 +140,7 @@ export function SearchPane({
     if (!channel) return null;
     const isDirect = isDirectChannel(channel);
     const title = isDirect
-      ? directChannelDisplayName(
-          {
-            name: channel.name,
-            type: channel.type,
-            member_ids: channel.member_ids ?? [],
-          },
-          viewerId,
-          byId,
-        )
+      ? conversationTitle(channel, viewerId, byId)
       : channel.name;
     return SIDE_PANE_WORDS.resultIn(title, isDirect);
   };

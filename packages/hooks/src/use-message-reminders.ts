@@ -87,6 +87,18 @@ export function reminderSetDescription(
 }
 
 /**
+ * A picked day and time, `YYYY-MM-DDTHH:MM`, as an instant in the member's
+ * own time zone, or null while either half is missing or unreadable.
+ */
+export function reminderEntryToDate(entry: string): Date | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(entry);
+  if (!match) return null;
+  const [, y, mo, d, h, mi] = match.map(Number) as number[];
+  const at = new Date(y!, mo! - 1, d!, h!, mi!);
+  return Number.isNaN(at.getTime()) ? null : at;
+}
+
+/**
  * Why a time the member picked themselves can't be set, or null when it
  * can: the API takes from now to a year ahead
  * (`MESSAGE_REMINDER_MAX_AHEAD_DAYS`).

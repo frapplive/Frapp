@@ -24,7 +24,6 @@ import {
 import { loadedReachesCursor } from "@repo/chat-core/deleted";
 import { useQueryClient } from "@tanstack/react-query";
 import {
-  directChannelDisplayName,
   otherMemberId,
   resolveAuthorAvatar,
   resolveAuthorLabel,
@@ -36,6 +35,7 @@ import {
   useMyPermissions,
   useSetMessageReminder,
   useUnbookmarkMessage,
+  useViewerUserId,
 } from "@repo/hooks";
 import { errorCopy } from "@repo/hooks/error-copy";
 import { useReportOpenChatTransport } from "@repo/hooks/open-chat-transport";
@@ -69,6 +69,7 @@ import { PaneHeader } from "../ui/pane-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { toast } from "../ui/toast";
 import { Composer, ComposerClosed, type ComposerTarget } from "./composer";
+import { conversationTitle } from "./conversation-title";
 import { DeleteMessageDialog } from "./delete-dialog";
 import { DetailsPane } from "./details-pane";
 import { MembersPane } from "./members-pane";
@@ -248,9 +249,13 @@ export function Conversation({
     [thread.rows],
   );
   const { loadOlder, loadNewer } = chat;
+  const named = params.get(CHAT_MESSAGE_PARAM);
+  // The live read of who is signed in, not the id kept from the last
+  // visit: until it answers, the rows may be the kept screenful.
+  const liveViewerId = useViewerUserId();
   const jumping = useMessageJump({
-    named: params.get(CHAT_MESSAGE_PARAM),
-    ready: viewerId !== null,
+    named,
+    ready: liveViewerId !== null,
     messages: chat.messages,
     drawnIds,
     isLoading: chat.isLoading,
@@ -262,6 +267,15 @@ export function Conversation({
     loadNewer,
   });
   const { jumpTo } = jumping;
+  // A message the address names is gone to in the conversation, so in a
+  // narrow window a pane asked for from the header gives the middle back
+  // as the link arrives. Taken as it is first seen, here and not in an
+  // effect, like the jump itself.
+  const [namedSeen, setNamedSeen] = useState<string | null>(null);
+  if (named !== namedSeen) {
+    setNamedSeen(named);
+    if (named && narrow) setAsked(null);
+  }
   // From a pane: in a narrow window the pane covers the conversation, so it
   // gives the middle back first.
   const goTo = (messageId: string) => {
@@ -322,7 +336,9 @@ export function Conversation({
         actions,
         copyText,
         saved: saved.has(message.id),
-        canPin: canChangeMessagePin(message, canManage, isAuditLog),
+        // Pins are a channel's (R6DMs draws no pinned list): a direct
+        // conversation's menu offers neither Pin nor Unpin.
+        canPin: !direct && canChangeMessagePin(message, canManage, isAuditLog),
         pinned: message.is_pinned,
         canMarkUnread: actions.canReport && message.kind !== "imported",
         canCopyLink: !message.thread_root_id,
@@ -353,6 +369,7 @@ export function Conversation({
       });
     },
     [
+      direct,
       remind,
       viewerId,
       isMember,
@@ -700,6 +717,7 @@ export function Conversation({
             olderError={Boolean(chat.olderError)}
             loadOlder={() => void chat.loadOlder()}
             landing={jumping.landing}
+            jumping={jumping.active}
             footer={
               <p
                 aria-live="polite"
@@ -786,26 +804,6 @@ function JumpLine({
         ) : null}
       </div>
     </div>
-  );
-}
-
-/**
- * A direct conversation's name: the other person, or the people in a
- * group (`directChannelDisplayName`, as both apps name it).
- */
-export function conversationTitle(
-  channel: ChatChannel,
-  viewerId: string | null,
-  byId: Parameters<typeof directChannelDisplayName>[2],
-): string {
-  return directChannelDisplayName(
-    {
-      name: channel.name,
-      type: channel.type,
-      member_ids: channel.member_ids ?? [],
-    },
-    viewerId,
-    byId,
   );
 }
 

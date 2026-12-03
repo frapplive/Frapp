@@ -2,7 +2,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CONTROL_WORDS, REMINDER_WORDS } from "@repo/validation";
-import { RemindDialog, reminderInstant } from "./remind-dialog";
+import { RemindDialog } from "./remind-dialog";
 
 /**
  * Remind me at a day and time of your own (#6450's third slice, R6Menu's
@@ -11,15 +11,6 @@ import { RemindDialog, reminderInstant } from "./remind-dialog";
 afterEach(() => {
   vi.useRealTimers();
   cleanup();
-});
-
-describe("reminderInstant", () => {
-  it("reads a picked day and time in the member's own time zone", () => {
-    expect(reminderInstant("2026-11-20", "17:30")).toEqual(
-      new Date(2026, 10, 20, 17, 30),
-    );
-    expect(reminderInstant("2026-11-20", "")).toBeNull();
-  });
 });
 
 describe("the reminder dialog", () => {

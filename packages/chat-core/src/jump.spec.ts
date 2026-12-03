@@ -39,9 +39,15 @@ describe("nextJumpMove", () => {
   });
 
   it("says a loaded target was deleted rather than paging for it", () => {
-    expect(nextJumpMove({ ...base, deleted: true, drawn: true })).toEqual({
+    expect(nextJumpMove({ ...base, deleted: true })).toEqual({
       kind: "stop",
       reason: "deleted",
+    });
+  });
+
+  it("goes to a deleted message the timeline still draws for its thread", () => {
+    expect(nextJumpMove({ ...base, deleted: true, drawn: true })).toEqual({
+      kind: "scroll",
     });
   });
 

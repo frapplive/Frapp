@@ -67,7 +67,12 @@ export function jumpNotice(move: JumpMove | null): JumpNotice | null {
 export function useMessageJump(input: {
   /** The message the address names, if any. */
   named: string | null;
-  /** The member is known, so the rows drawn are the live ones. */
+  /**
+   * The member's own read has answered, so the rows are the live window and
+   * not the screenful kept from the last visit: a jump that read history
+   * against those would call a message out of reach seconds before the live
+   * rows bring it (today's rule, #2249).
+   */
   ready: boolean;
   messages: readonly ChatMessage[];
   /** The messages the timeline draws a row for. */
@@ -83,6 +88,11 @@ export function useMessageJump(input: {
   jumpTo: (messageId: string) => void;
   notice: JumpNotice | null;
   dismiss: () => void;
+  /**
+   * A jump is under way or has just landed: it owns where the timeline
+   * opens, so the "New" line isn't scrolled to over it.
+   */
+  active: boolean;
   /**
    * The message a jump has reached, for as long as it stays lit: the
    * timeline scrolls to it once per `key`, and lights its row.
@@ -177,17 +187,19 @@ export function useMessageJump(input: {
     return () => clearTimeout(timer);
   }, [landed, key]);
 
-  // The address's mark comes off once its jump has an outcome.
+  // The address's mark comes off once its jump has an outcome, and also
+  // once the jump is no longer the address's own: another one asked for
+  // from here took its place, or it was given up. Left on, a reload or a
+  // copied address would start it again.
   const settled =
     move !== null &&
     (move.kind === "scroll" ||
       move.kind === "stop" ||
       (move.kind === "wait" && move.held));
+  const over = named !== null && named === seen && (id !== named || settled);
   useEffect(() => {
-    if (named && id === named && settled) {
-      consumeAddressParam(CHAT_MESSAGE_PARAM, named);
-    }
-  }, [named, id, settled]);
+    if (named && over) consumeAddressParam(CHAT_MESSAGE_PARAM, named);
+  }, [named, over]);
 
   const landing = useMemo<JumpLanding | null>(
     () => (landed && id !== null && key !== null ? { id, key } : null),
@@ -203,17 +215,13 @@ export function useMessageJump(input: {
       })),
     [],
   );
-  // Giving a jump up takes its mark off the address too, or a reload
-  // would start it again.
-  const dismiss = useCallback(() => {
-    setJump(null);
-    if (named) consumeAddressParam(CHAT_MESSAGE_PARAM, named);
-  }, [named]);
+  const dismiss = useCallback(() => setJump(null), []);
 
   return {
     jumpTo,
     notice: jumpNotice(move),
     dismiss,
+    active: jump !== null,
     landing,
   };
 }

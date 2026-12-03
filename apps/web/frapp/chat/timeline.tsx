@@ -59,6 +59,7 @@ export function Timeline({
   olderError,
   loadOlder,
   landing = null,
+  jumping = false,
   footer,
 }: {
   channelId: string;
@@ -80,6 +81,12 @@ export function Timeline({
    * each `key`, and lit while it is here.
    */
   landing?: JumpLanding | null;
+  /**
+   * A jump to one message owns this open, landed or still looking: the
+   * "New" line is drawn where it is and never scrolled to over the jump
+   * (`useNewMessages`' `holdLanding`, as today's timeline passes it).
+   */
+  jumping?: boolean;
   /** Under the last message: who is typing. */
   footer?: ReactNode;
 }) {
@@ -119,6 +126,7 @@ export function Timeline({
     scrollToRow,
     loadOlder,
     onMarkRead,
+    holdLanding: jumping,
   });
   const { reportRange, userScrolled } = unread;
 

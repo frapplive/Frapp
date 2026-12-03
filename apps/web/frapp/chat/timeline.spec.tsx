@@ -239,6 +239,21 @@ describe("a jump's landing (#6450)", () => {
     expect(scrolledTo()).toEqual(["b", "b"]);
   });
 
+  it("isn't pulled to the New line over the message a jump reached", () => {
+    // Unread from 10:30: without the jump, the open lands on the New line.
+    const unread = [
+      message("a", "10:00"),
+      message("b", "10:40"),
+      message("c", "10:50"),
+    ];
+    draw(unread, { landing: { id: "a", key: 1 }, jumping: true });
+    expect(scrolledTo()).toEqual(["a"]);
+    cleanup();
+    vi.mocked(Element.prototype.scrollIntoView).mockClear();
+    draw(unread);
+    expect(scrolledTo()).toEqual(["b"]);
+  });
+
   it("lights nothing once the jump is over", () => {
     const { redraw } = draw(MESSAGES, {
       mark: null,

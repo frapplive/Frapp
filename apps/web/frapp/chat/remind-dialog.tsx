@@ -5,6 +5,7 @@ import { localIsoDate } from "@repo/formatting";
 import {
   customReminderProblem,
   MESSAGE_REMINDER_MAX_AHEAD_DAYS,
+  reminderEntryToDate,
 } from "@repo/hooks/use-message-reminders";
 import { CONTROL_WORDS, REMINDER_WORDS } from "@repo/validation";
 import { Button } from "../ui/button";
@@ -18,17 +19,6 @@ function dayFrom(now: Date, days: number): string {
   return localIsoDate(
     new Date(now.getFullYear(), now.getMonth(), now.getDate() + days),
   );
-}
-
-/** A picked day and time as an instant in the member's own time zone. */
-export function reminderInstant(day: string, time: string): Date | null {
-  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(
-    `${day}T${time}`,
-  );
-  if (!match) return null;
-  const [, year, month, date, hours, minutes] = match.map(Number) as number[];
-  const at = new Date(year!, month! - 1, date!, hours!, minutes!);
-  return Number.isNaN(at.getTime()) ? null : at;
 }
 
 /**
@@ -71,7 +61,7 @@ function RemindForm({
   const [time, setTime] = useState<string | null>("09:00");
   const [problem, setProblem] = useState<string | null>(null);
   const set = () => {
-    const at = day && time ? reminderInstant(day, time) : null;
+    const at = day && time ? reminderEntryToDate(`${day}T${time}`) : null;
     if (!at) return;
     const found = customReminderProblem(at, new Date());
     if (found) setProblem(found);

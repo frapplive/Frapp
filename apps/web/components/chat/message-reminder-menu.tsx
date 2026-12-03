@@ -9,6 +9,7 @@ import {
   MESSAGE_REMINDER_LABEL,
   MESSAGE_REMINDER_PRESETS,
   messageReminderPresetTime,
+  reminderEntryToDate,
 } from "@repo/hooks/use-message-reminders";
 import { NAV_GLYPHS } from "@repo/theme/nav-glyphs";
 import { NavGlyph } from "@/components/layout/nav-glyphs";
@@ -40,15 +41,6 @@ function defaultCustomEntry(now: Date): string {
     now.getDate() + 1,
   );
   return `${localIsoDate(tomorrow)}T09:00`;
-}
-
-/** `YYYY-MM-DDTHH:MM` in the member's own time zone, or null. */
-function entryToDate(entry: string): Date | null {
-  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(entry);
-  if (!match) return null;
-  const [, y, mo, d, h, mi] = match.map(Number) as number[];
-  const at = new Date(y!, mo! - 1, d!, h!, mi!);
-  return Number.isNaN(at.getTime()) ? null : at;
 }
 
 /**
@@ -104,7 +96,7 @@ export function CustomReminderDialog({
   const time = typedTime ?? lastTime;
 
   const submit = () => {
-    const at = entryToDate(day && time ? `${day}T${time}` : "");
+    const at = reminderEntryToDate(day && time ? `${day}T${time}` : "");
     if (!at) {
       setError("Pick a day and a time.");
       return;

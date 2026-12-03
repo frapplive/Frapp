@@ -53,15 +53,20 @@ export function sidePaneFor(input: {
   return input.hasMembers && input.membersShown ? { kind: "members" } : null;
 }
 
+/** An address with one of its parameters set, or taken off. */
+function withParam(address: string, name: string, value: string | null) {
+  const url = new URL(address, "https://frapp.invalid");
+  if (value) url.searchParams.set(name, value);
+  else url.searchParams.delete(name);
+  return `${url.pathname}${url.search}`;
+}
+
 /**
  * An address with its thread set, or taken off: a conversation moved to
  * the page that shows its kind keeps the thread its link named.
  */
 export function withThread(address: string, rootId: string | null): string {
-  const url = new URL(address, "https://frapp.invalid");
-  if (rootId) url.searchParams.set(CHAT_THREAD_PARAM, rootId);
-  else url.searchParams.delete(CHAT_THREAD_PARAM);
-  return `${url.pathname}${url.search}`;
+  return withParam(address, CHAT_THREAD_PARAM, rootId);
 }
 
 /**
@@ -69,10 +74,7 @@ export function withThread(address: string, rootId: string | null): string {
  * conversation a page lands on or moves to still goes to that message.
  */
 export function withMessage(address: string, messageId: string | null): string {
-  const url = new URL(address, "https://frapp.invalid");
-  if (messageId) url.searchParams.set(CHAT_MESSAGE_PARAM, messageId);
-  else url.searchParams.delete(CHAT_MESSAGE_PARAM);
-  return `${url.pathname}${url.search}`;
+  return withParam(address, CHAT_MESSAGE_PARAM, messageId);
 }
 
 /**

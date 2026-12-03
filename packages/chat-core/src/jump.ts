@@ -1,6 +1,8 @@
 /**
- * A jump to one message (a link, a search hit, a pin, a reply's quote), for
- * web's chat, today's and the new Frapp's. The rules are
+ * A jump to one message (a link, a search hit, a pin, a reply's quote) on
+ * web. The new Frapp's chat runs `nextJumpMove`; today's chat keeps its own
+ * effect in `chat-shell.tsx` until the cutover's sweep deletes it, and reads
+ * only the bound and the words from here, so the two say the same things. The rules are
  * `spec/behavior/chat/README.md` § Messages, Search ("A jump pages back for
  * an old hit, within a bound"): a target that isn't loaded is first looked
  * for after the newest loaded message, since it may be newer than the cache,
@@ -88,11 +90,15 @@ export type JumpMove =
 export function nextJumpMove(input: {
   /** The conversation's first page is still loading. */
   loading: boolean;
-  /** The timeline draws the target's row. */
+  /**
+   * The timeline draws the target's row. A deleted message that started a
+   * thread with replies left is still drawn, for its thread, and is gone to
+   * like any other row.
+   */
   drawn: boolean;
   /** Loaded, but held back by a block list that hasn't answered. */
   held: boolean;
-  /** Loaded, and deleted. */
+  /** Loaded and deleted. It only stops a jump whose row isn't drawn. */
   deleted: boolean;
   /** The conversation's messages failed to load. */
   loadError: boolean;
@@ -101,9 +107,9 @@ export function nextJumpMove(input: {
   seek: JumpSeek;
 }): JumpMove {
   if (input.loading) return { kind: "wait", held: false };
+  if (input.drawn) return { kind: "scroll" };
   if (input.held) return { kind: "wait", held: true };
   if (input.deleted) return { kind: "stop", reason: "deleted" };
-  if (input.drawn) return { kind: "scroll" };
   if (input.loadError) return { kind: "stop", reason: "unloaded" };
   if (!input.seek.caughtUp) return { kind: "forward" };
   const failed = input.olderError && input.seek.pages > 0;
