@@ -65,6 +65,7 @@ export class SupabaseReadReceiptRepository implements IChannelReadReceiptReposit
       unread_count: Number(row.unread_count),
       mention_count: Number(row.mention_count),
       last_read_at: row.last_read_at ?? null,
+      first_unread_at: row.first_unread_at ?? null,
     }));
   }
 

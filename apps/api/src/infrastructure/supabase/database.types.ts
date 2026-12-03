@@ -1163,6 +1163,8 @@ export interface Database {
           mention_count: number;
           /** `20261126001026` (#6052): the cursor counted from; null if never opened. */
           last_read_at: string | null;
+          /** `20261203203656` (#6660): the first counted message's time; null if none. */
+          first_unread_at: string | null;
         }[];
       };
       /**

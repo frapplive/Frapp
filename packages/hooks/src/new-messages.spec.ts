@@ -14,7 +14,7 @@ import {
 } from "./new-messages";
 
 const READ_AT = "2026-11-25T10:00:00.000Z";
-const mark = { lastReadAt: READ_AT, count: 3 };
+const mark = { lastReadAt: READ_AT, count: 3, firstUnreadAt: null };
 
 function row(
   id: string,
@@ -38,6 +38,7 @@ describe("readArrival", () => {
       unread_count: 4,
       mention_count: 0,
       last_read_at: READ_AT,
+      first_unread_at: "2026-11-25T10:05:00.000Z",
     },
     { channel_id: "c2", unread_count: 0, mention_count: 0, last_read_at: null },
   ];
@@ -46,14 +47,20 @@ describe("readArrival", () => {
     expect(readArrival(counts, "c1")).toEqual({
       unread: 4,
       lastReadAt: READ_AT,
+      firstUnreadAt: "2026-11-25T10:05:00.000Z",
     });
-    expect(readArrival(counts, "c2")).toEqual({ unread: 0, lastReadAt: null });
+    expect(readArrival(counts, "c2")).toEqual({
+      unread: 0,
+      lastReadAt: null,
+      firstUnreadAt: null,
+    });
   });
 
-  it("has no cursor from an API that sends none", () => {
+  it("has no cursor or first unread from an API that sends none", () => {
     expect(readArrival([{ channel_id: "c1", unread_count: 2 }], "c1")).toEqual({
       unread: 2,
       lastReadAt: null,
+      firstUnreadAt: null,
     });
   });
 
@@ -71,6 +78,16 @@ describe("readArrival", () => {
 describe("newMessagesMark", () => {
   it("marks an open with something new and a cursor", () => {
     expect(newMessagesMark({ unread: 3, lastReadAt: READ_AT })).toEqual(mark);
+  });
+
+  it("keeps when the first unread was sent, and drops an unreadable one", () => {
+    const first = "2026-11-25T10:05:00.000Z";
+    expect(
+      newMessagesMark({ unread: 3, lastReadAt: READ_AT, firstUnreadAt: first }),
+    ).toEqual({ ...mark, firstUnreadAt: first });
+    expect(
+      newMessagesMark({ unread: 3, lastReadAt: READ_AT, firstUnreadAt: "x" }),
+    ).toEqual(mark);
   });
 
   it("marks nothing when nothing is new", () => {
@@ -129,6 +146,56 @@ describe("placeNewMessagesDivider", () => {
     });
   });
 
+  describe("rows that don't reach the cursor (#6660)", () => {
+    // A cursor older than a page of imported messages: every loaded row is
+    // after it, and only the last is counted.
+    const imported = Array.from({ length: 100 }, (_, i) =>
+      row(`imp${i}`, 1 + (i % 50), { uncounted: true }),
+    );
+    const page = [...imported, row("new", 55)];
+
+    it("lands on the first counted row at the first unread's time, with no paging", () => {
+      const withFirst = {
+        ...mark,
+        count: 1,
+        firstUnreadAt: page[100]!.createdAt,
+      };
+      expect(placeNewMessagesDivider(page, withFirst, true)).toEqual({
+        at: "row",
+        id: "new",
+      });
+    });
+
+    it("pages back when the first unread is older than anything loaded", () => {
+      // A stale mark: its count (1) is met by a message that arrived since,
+      // but its first unread is older than the loaded page.
+      const stale = {
+        ...mark,
+        count: 1,
+        firstUnreadAt: "2026-11-25T10:00:30.000Z",
+      };
+      expect(placeNewMessagesDivider(page, stale, true)).toEqual({
+        at: "older",
+      });
+    });
+
+    it("pages back without a first unread, as before", () => {
+      expect(
+        placeNewMessagesDivider(page, { ...mark, count: 1 }, true),
+      ).toEqual({ at: "older" });
+    });
+
+    it("stops paging once the first unread is loaded", () => {
+      const first = row("first", 40);
+      const stale = { ...mark, count: 1, firstUnreadAt: first.createdAt };
+      const rows = [row("x", 30, { uncounted: true }), first, row("new", 55)];
+      expect(placeNewMessagesDivider(rows, stale, true)).toEqual({
+        at: "row",
+        id: "first",
+      });
+    });
+  });
+
   it("points into older history when the loaded rows are all new", () => {
     const rows = [row("b", 5), row("c", 6)];
     expect(placeNewMessagesDivider(rows, mark, true)).toEqual({ at: "older" });
@@ -177,9 +244,9 @@ describe("uncountedMessage", () => {
     expect(
       uncountedMessage({ kind: "system_audit", client_message_id: "other" }),
     ).toBe(false);
-    expect(uncountedMessage({ kind: "text", client_message_id: "audit:1" })).toBe(
-      false,
-    );
+    expect(
+      uncountedMessage({ kind: "text", client_message_id: "audit:1" }),
+    ).toBe(false);
     expect(uncountedMessage({})).toBe(false);
   });
 });

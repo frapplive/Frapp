@@ -6630,12 +6630,14 @@ describe('ChatService', () => {
           unread_count: 3,
           mention_count: 1,
           last_read_at: null,
+          first_unread_at: null,
         },
         {
           channel_id: PRIVATE_OTHERS.id,
           unread_count: 9,
           mention_count: 4,
           last_read_at: null,
+          first_unread_at: null,
         },
       ]);
 
@@ -6647,6 +6649,7 @@ describe('ChatService', () => {
           unread_count: 3,
           mention_count: 1,
           last_read_at: null,
+          first_unread_at: null,
         },
       ]);
     });
@@ -6668,12 +6671,14 @@ describe('ChatService', () => {
           unread_count: 1,
           mention_count: 0,
           last_read_at: null,
+          first_unread_at: null,
         },
         {
           channel_id: dm.id,
           unread_count: 3,
           mention_count: 0,
           last_read_at: null,
+          first_unread_at: null,
         },
       ]);
       mockReadReceiptRepo.findHiddenChannelIds.mockResolvedValue(
@@ -6686,6 +6691,7 @@ describe('ChatService', () => {
           unread_count: 1,
           mention_count: 0,
           last_read_at: null,
+          first_unread_at: null,
         },
       ]);
     });
@@ -6698,6 +6704,7 @@ describe('ChatService', () => {
           unread_count: 2,
           mention_count: 0,
           last_read_at: null,
+          first_unread_at: null,
         },
       ]);
       mockReadReceiptRepo.findHiddenChannelIds.mockRejectedValue(
@@ -6710,6 +6717,7 @@ describe('ChatService', () => {
           unread_count: 2,
           mention_count: 0,
           last_read_at: null,
+          first_unread_at: null,
         },
       ]);
     });
@@ -6723,6 +6731,7 @@ describe('ChatService', () => {
           unread_count: 0,
           mention_count: 0,
           last_read_at: null,
+          first_unread_at: null,
         },
       ]);
 
@@ -6732,6 +6741,7 @@ describe('ChatService', () => {
           unread_count: 0,
           mention_count: 0,
           last_read_at: null,
+          first_unread_at: null,
         },
       ]);
     });
@@ -6755,6 +6765,7 @@ describe('ChatService', () => {
           unread_count: 5,
           mention_count: 0,
           last_read_at: null,
+          first_unread_at: null,
         },
       ]);
 

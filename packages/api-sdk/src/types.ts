@@ -10677,6 +10677,11 @@ export interface components {
              * @description The caller’s read cursor the counts were taken from; null for a channel they never opened. Places the thread’s “New messages” divider; never re-count from it.
              */
             last_read_at: string | null;
+            /**
+             * Format: date-time
+             * @description When the first message unread_count counts was sent; null when nothing is unread. Tells a thread that the first counted message it holds is the first unread one without loading back to the read cursor.
+             */
+            first_unread_at: string | null;
         };
         ForwardedGifDto: {
             provider: string;

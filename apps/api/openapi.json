@@ -33939,13 +33939,20 @@
             "format": "date-time",
             "nullable": true,
             "description": "The caller’s read cursor the counts were taken from; null for a channel they never opened. Places the thread’s “New messages” divider; never re-count from it."
+          },
+          "first_unread_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When the first message unread_count counts was sent; null when nothing is unread. Tells a thread that the first counted message it holds is the first unread one without loading back to the read cursor."
           }
         },
         "required": [
           "channel_id",
           "unread_count",
           "mention_count",
-          "last_read_at"
+          "last_read_at",
+          "first_unread_at"
         ]
       },
       "ForwardedGifDto": {

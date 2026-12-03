@@ -32,6 +32,11 @@ export interface UnreadArrival {
   unread: number;
   /** `last_read_at`: the member's read cursor, `null` if never opened. */
   lastReadAt: string | null;
+  /**
+   * `first_unread_at`: when the first message the count counts was sent,
+   * `null` when nothing is unread. Absent from an API older than #6660.
+   */
+  firstUnreadAt?: string | null;
 }
 
 /**
@@ -51,13 +56,16 @@ export function readArrival(
       channel_id?: unknown;
       unread_count?: unknown;
       last_read_at?: unknown;
+      first_unread_at?: unknown;
     };
     if (entry.channel_id !== channelId) continue;
     const unread = entry.unread_count;
     if (typeof unread !== "number" || unread < 0) return null;
     const lastReadAt =
       typeof entry.last_read_at === "string" ? entry.last_read_at : null;
-    return { unread, lastReadAt };
+    const firstUnreadAt =
+      typeof entry.first_unread_at === "string" ? entry.first_unread_at : null;
+    return { unread, lastReadAt, firstUnreadAt };
   }
   return null;
 }
@@ -66,6 +74,12 @@ export function readArrival(
 export interface NewMessagesMark {
   lastReadAt: string;
   count: number;
+  /**
+   * When the first unread message was sent, from the same counts (#6660).
+   * Lets the divider land on a loaded row without paging back to the cursor
+   * through imported history. Absent or `null` when the counts didn't say.
+   */
+  firstUnreadAt?: string | null;
 }
 
 /**
@@ -82,7 +96,13 @@ export function newMessagesMark(
     return null;
   }
   if (Number.isNaN(Date.parse(arrival.lastReadAt))) return null;
-  return { lastReadAt: arrival.lastReadAt, count: arrival.unread };
+  const first = arrival.firstUnreadAt ?? null;
+  return {
+    lastReadAt: arrival.lastReadAt,
+    count: arrival.unread,
+    firstUnreadAt:
+      first !== null && !Number.isNaN(Date.parse(first)) ? first : null,
+  };
 }
 
 /** One row of the thread, oldest first. */
@@ -132,6 +152,15 @@ export function uncountedMessage(message: {
  * - `{ at: "older" }`: above everything loaded. The loaded rows don't reach
  *   back to the cursor and none of them is new to the member yet, or all of
  *   them are, so the first new one is in history still to load.
+ *
+ * Rows that don't reach the cursor can still settle it (#6660): the mark's
+ * `firstUnreadAt` is when the first counted message after the cursor was
+ * sent, so a loaded counted row at or before that time is the first one, and
+ * nothing older needs loading. This holds for a stale mark too (a phone
+ * resumed from a push): messages that arrived since are later, never earlier.
+ * A first unread deleted since leaves every loaded row later than the time,
+ * and the thread pages back as before. The count is never used for this: a
+ * stale count is met by newer rows and would put the line too late.
  * - `null`: no divider. No mark, or nothing new among rows that reach back to
  *   the cursor (the count was ahead of what is left: a message deleted since).
  */
@@ -144,6 +173,7 @@ export function placeNewMessagesDivider(
 ): DividerPlace {
   if (!mark || rows.length === 0) return null;
   const cursor = Date.parse(mark.lastReadAt);
+  const first = mark.firstUnreadAt ? Date.parse(mark.firstUnreadAt) : null;
   // Without older history the loaded rows are the channel's whole history,
   // so they reach the cursor whether or not one of them is older than it.
   let reachesCursor = !hasOlder;
@@ -154,7 +184,10 @@ export function placeNewMessagesDivider(
       continue;
     }
     if (row.own || row.silent || row.uncounted) continue;
-    return reachesCursor ? { at: "row", id: row.id } : { at: "older" };
+    if (reachesCursor || (first !== null && at <= first)) {
+      return { at: "row", id: row.id };
+    }
+    return { at: "older" };
   }
   return reachesCursor ? null : { at: "older" };
 }
