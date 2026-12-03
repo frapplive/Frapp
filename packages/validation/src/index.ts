@@ -70,6 +70,7 @@ export * from "./chat-mute";
 export * from "./chat-notification-defaults";
 export * from "./chat-sidebar";
 export * from "./chat-timeout";
+export * from "./chat-view-words";
 // The check-in QR as a link the phone camera opens. See ./check-in-link.
 export * from "./check-in-link";
 export * from "./check-in-window";

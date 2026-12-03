@@ -460,6 +460,64 @@ describe("menus and dialogs trap focus and give it back", () => {
     ]);
   });
 
+  it("right click opens a row's second list, as the ... does", async () => {
+    const user = userEvent.setup();
+    const pin = vi.fn();
+    const entries: MenuEntry[] = [
+      { label: "Rename", icon: <Pencil />, onSelect: vi.fn() },
+      {
+        label: "More",
+        icon: <Pencil />,
+        onSelect: vi.fn(),
+        submenu: [{ label: "Pin to the channel", icon: <Pencil />, onSelect: pin }],
+      },
+    ];
+    render(
+      <ContextMenu entries={entries} label="Message actions">
+        <div>tailgate starts at 11</div>
+      </ContextMenu>,
+    );
+    await user.pointer({ keys: "[MouseRight]", target: screen.getByText("tailgate starts at 11") });
+    const more = await screen.findByRole("menuitem", { name: "More" });
+    expect(more).toHaveAttribute("aria-haspopup", "menu");
+    act(() => more.focus());
+    await user.keyboard("{ArrowRight}");
+    const row = await screen.findByRole("menuitem", { name: "Pin to the channel" });
+    await waitFor(() => expect(row).toHaveFocus());
+    await user.keyboard("{Enter}");
+    expect(pin).toHaveBeenCalledOnce();
+  });
+
+  it("a choice row says whether it is ticked, in both menus", async () => {
+    const user = userEvent.setup();
+    const entries: MenuEntry[] = [
+      { label: "Unread only", icon: <Pencil />, checked: true, onSelect: vi.fn() },
+      { label: "Hide muted", icon: <Pencil />, checked: false, onSelect: vi.fn() },
+      { label: "Rename", icon: <Pencil />, onSelect: vi.fn() },
+    ];
+    const ticks = () => [
+      screen.getByRole("menuitemcheckbox", { name: "Unread only" }),
+      screen.getByRole("menuitemcheckbox", { name: "Hide muted" }),
+    ];
+    const { unmount } = render(<MoreMenu label="Channels" entries={entries} />);
+    await user.click(screen.getByRole("button", { name: "Channels" }));
+    await screen.findByRole("menu");
+    expect(ticks().map((row) => row.getAttribute("aria-checked"))).toEqual(["true", "false"]);
+    // A plain action is no choice.
+    expect(screen.getByRole("menuitem", { name: "Rename" })).not.toHaveAttribute("aria-checked");
+    await user.keyboard("{Escape}");
+    unmount();
+
+    render(
+      <ContextMenu entries={entries} label="Channels">
+        <div>Chapter</div>
+      </ContextMenu>,
+    );
+    await user.pointer({ keys: "[MouseRight]", target: screen.getByText("Chapter") });
+    await screen.findByRole("menu");
+    expect(ticks().map((row) => row.getAttribute("aria-checked"))).toEqual(["true", "false"]);
+  });
+
   it("Escape in a search field inside a popover clears the text first, and only then closes the popover", async () => {
     const user = userEvent.setup();
     function Filters() {

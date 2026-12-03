@@ -400,6 +400,12 @@ export const size = {
   toast: 360,
   /** A text area before it grows. */
   fieldArea: 96,
+  /** The list beside a conversation: Messages' direct conversations (R6DMs). */
+  listPane: 340,
+  /** A photo in a message, one of a row (R6Chat). */
+  photo: 132,
+  /** A message's only photo, at its longest edge. */
+  photoAlone: 320,
   /** The tallest a picker's list grows before it scrolls: eight rows. */
   pickerList: 288,
   /** The button around a status symbol. */
@@ -448,6 +454,13 @@ export type FontWeightToken = keyof typeof fontWeight;
 
 /** The family, for CSS. The phone names one face per weight instead. */
 export const fontFamily = "Figtree";
+
+/**
+ * Code in a message: the system's own monospace, which every platform has,
+ * so nothing extra loads for it.
+ */
+export const monoFontFamily =
+  'ui-monospace, "SF Mono", Menlo, Consolas, monospace';
 
 /**
  * A type role: a size, its line height, the weight it is set in by default,
@@ -602,6 +615,7 @@ export const tokens = {
   size,
   radius,
   fontFamily,
+  monoFontFamily,
   fontWeight,
   type,
   shadow,

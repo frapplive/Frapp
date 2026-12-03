@@ -1,0 +1,66 @@
+/**
+ * A channel as web's chat reads it from `GET /v1/channels`: the row both
+ * apps' chat draws, today's and the new Frapp's.
+ *
+ * Moved here from `components/chat/channel-list.tsx` (#6450), so the chat
+ * plumbing the new tree opens by name (`scripts/web-plumbing-modules.cjs`)
+ * leads to no legacy component; that file re-exports it, so nothing that
+ * imports it from there changes.
+ */
+export interface ChatChannel {
+  id: string;
+  name: string;
+  description?: string | null;
+  type: "PUBLIC" | "PRIVATE" | "ROLE_GATED" | "DM" | "GROUP_DM";
+  category_id?: string | null;
+  is_read_only?: boolean;
+  muted?: boolean | null;
+  /**
+   * Server-decided capability (#704): whether the caller may post in this
+   * channel right now, via `ChannelAccessService.withPostCapability` — the
+   * same `canAccessChannel` predicate the write path enforces. Optional and
+   * treated as `true` when absent (a channel from before this field existed,
+   * or the brief window after `getOrCreateDm`/`createGroupDm` returns a row
+   * that hasn't gone through the list projection) rather than a claim the
+   * caller can't post, since every prior caller of this type assumed exactly
+   * that.
+   */
+  can_post?: boolean;
+  /**
+   * `users.id` of each participant, on DM and group-DM rows. Optional because
+   * the shell builds these with an unchecked `asArray<ChatChannel>` cast and has
+   * no normalizing selector — declaring it required would be a claim the
+   * compiler cannot check.
+   */
+  member_ids?: string[] | null;
+  /**
+   * The caller hid this 1:1 DM from their own list (#2303). The server keeps
+   * the row in `GET /v1/channels` so a `?channel=` link, a search hit or a
+   * bookmark into it still resolves; the rail leaves it out unless it is the
+   * channel open right now.
+   */
+  hidden?: boolean;
+  /**
+   * The chapter's default channel, where Chat opens when this browser has no
+   * last channel (`landingChannelId` in `@repo/hooks`).
+   */
+  is_default?: boolean;
+  /**
+   * The chapter's audit log, `#chapter-audit` (#3909). Only Frapp posts there,
+   * so the composer gives way to a line saying so.
+   */
+  is_audit_log?: boolean;
+  /**
+   * Always formal (#3787): everyone sees the channel in the formal display.
+   * The shell copies it into `@repo/chat-core/density` for every row.
+   */
+  display_locked?: boolean;
+  /** Who created the channel, who may set Always formal; null when unrecorded. */
+  created_by?: string | null;
+  /**
+   * The chapter's order for this channel inside its section (#4178), set by
+   * an officer dragging it; null until its section is first arranged.
+   * `compareChannelOrder` in `@repo/hooks` sorts by it.
+   */
+  display_order?: number | null;
+}

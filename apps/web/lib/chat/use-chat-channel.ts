@@ -71,6 +71,7 @@ import {
   closeCard as closeCardAction,
   type ClosableCardKind,
   setMessageFlag as setMessageFlagAction,
+  setMessagePinned as setMessagePinnedAction,
   deleteMessage as deleteMessageAction,
   removeLinkPreview as removeLinkPreviewAction,
   discardOutboxRow,
@@ -183,6 +184,16 @@ export interface UseChatChannelResult {
   ) => Promise<void>;
   /** Own message, or any message with `channels:manage` (server-enforced). */
   delete: (messageId: string, threadRootId?: string | null) => Promise<void>;
+  /**
+   * Pins or unpins a message for the channel (#3723), as the phone's
+   * long-press does: `channels:manage` only, enforced on the server. Toasts
+   * and rejects on failure, then re-reads the channel's pins.
+   */
+  setPinned: (
+    messageId: string,
+    pinned: boolean,
+    threadRootId?: string | null,
+  ) => Promise<void>;
   /** The sender's Remove preview (#4806). Toasts and rejects on failure. */
   removePreview: (
     messageId: string,
@@ -730,6 +741,26 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
     [channelId, ctx],
   );
 
+  const setPinnedCb = useCallback(
+    async (
+      messageId: string,
+      pinned: boolean,
+      threadRootId?: string | null,
+    ) => {
+      if (!channelId) return;
+      await setMessagePinnedAction(ctx, {
+        channelId,
+        messageId,
+        pinned,
+        threadRootId,
+      });
+      void queryClient.invalidateQueries({
+        queryKey: ["channels", channelId, "pins"],
+      });
+    },
+    [channelId, ctx, queryClient],
+  );
+
   const removePreviewCb = useCallback(
     async (messageId: string, threadRootId?: string | null) => {
       if (!channelId) return;
@@ -978,6 +1009,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
     unreact: unreactCb,
     edit: editCb,
     delete: deleteCb,
+    setPinned: setPinnedCb,
     removePreview: removePreviewCb,
     closePoll: closePollCb,
     closeCard: closeCardCb,

@@ -1,0 +1,494 @@
+"use client";
+
+import { memo, useState, type ReactNode } from "react";
+import { Reply, SmilePlus } from "lucide-react";
+import { readSystemAuditPayload, auditLineText } from "@repo/chat-core/cards";
+import type { ConversationReadStatus } from "@repo/chat-core/channel-preview";
+import {
+  isCardMessage,
+  showsEditedMarker,
+} from "@repo/chat-core/message-actions";
+import { replyPreviewText } from "@repo/chat-core/reply-preview";
+import {
+  TOMBSTONE_STALE_TEXT,
+  TOMBSTONE_TEXT,
+} from "@repo/chat-core/block-copy";
+import { emojiFromActionType, type ChatMessage } from "@repo/chat-core/types";
+import { formatClockShort, formatTimestampFull } from "@repo/formatting";
+import { size } from "@repo/theme/tokens";
+import { useMentionChips } from "@repo/hooks/mention-chips";
+import { MESSAGE_MENU_WORDS, MESSAGE_WORDS } from "@repo/validation";
+import { Button } from "../ui/button";
+import { cn } from "../ui/cn";
+import { Face } from "../ui/face";
+import { FOCUS_CLASS } from "../ui/focus";
+import { HoverWord } from "../ui/hover-word";
+import { IconButton } from "../ui/icon-button";
+import { ContextMenu, MoreMenu, type MenuEntry } from "../ui/menu";
+import { EmojiPicker } from "./emoji-picker";
+import { MessageBody } from "./message-body";
+import { MessageFiles } from "./message-files";
+import { ReadLine } from "./read-check";
+
+/**
+ * One message in a conversation (R6Chat, R6Menu, R15Messages): the sender's
+ * face and name where a run of their messages starts, the words, the files,
+ * the reactions and the reply count, and on hover a short toolbar whose
+ * "..." opens the same menu a right click does.
+ */
+
+/** What every row of one conversation shares, made once by the pane. */
+export type RowKit = {
+  viewerId: string | null;
+  /** The sender's name, picture and initials' colour. */
+  authorOf: (message: ChatMessage) => {
+    name: string;
+    src: string | null;
+    tint: { fill: string; text: string } | null;
+  };
+  /** A person's name, for a reaction's list and a quote. */
+  nameOf: (userId: string) => string;
+  /** The message a reply answers, where it is loaded. */
+  quoteOf: (message: ChatMessage) => { name: string; text: string } | null;
+  /** The message's menu: the five rows and More (`messageMenu`). */
+  menuOf: (message: ChatMessage) => readonly MenuEntry[];
+  /** Reply, where the member can. */
+  canReply: boolean;
+  startReply: (message: ChatMessage) => void;
+  /** Adds the viewer's reaction, or takes it back. */
+  toggleReaction: (message: ChatMessage, emoji: string) => void;
+  /** Can react: a member of a channel they can read, on a sent message. */
+  canReact: boolean;
+  retry: (message: ChatMessage) => void;
+  discard: (message: ChatMessage) => void;
+  /** Scrolls to a loaded message: a reply's quote. */
+  jumpTo: (messageId: string) => void;
+  /**
+   * Under your last message in a one-to-one conversation, whether it was
+   * read (R6DMs); `null` on every other message.
+   */
+  receiptOf: (message: ChatMessage) => ConversationReadStatus | null;
+};
+
+const ROW_CLASS =
+  "fr:group fr:relative fr:-mx-2.5 fr:flex fr:gap-3.5 fr:rounded-control fr:px-2.5";
+/** A row that pings the viewer (R6Chat): the chapter's colour, and a bar. */
+const MENTION_ROW_CLASS =
+  "fr:border-l-2 fr:border-accent-primary fr:bg-accent-subtle-bg";
+const PLAIN_ROW_CLASS = "fr:hover:bg-fill-hover";
+const HELD_ROW_CLASS = "fr:bg-fill-hover";
+const TOOLBAR_CLASS =
+  "fr:absolute fr:-top-4 fr:right-2 fr:z-sticky fr:flex fr:items-center fr:gap-0.5 fr:rounded-full fr:border fr:border-line fr:bg-float fr:p-0.5 fr:shadow-bar";
+/** A message still sending is grey until the server has it. */
+const WORDS_STATE_CLASSES = {
+  settled: "fr:text-text",
+  sending: "fr:text-text-faint",
+} as const;
+const TOOLBAR_SHOWN_CLASS = "fr:flex";
+const TOOLBAR_HIDDEN_CLASS =
+  "fr:hidden fr:group-hover:flex fr:group-focus-within:flex";
+
+export const MessageRow = memo(function MessageRow({
+  message,
+  startsRun,
+  tombstone,
+  stale,
+  kit,
+}: {
+  message: ChatMessage;
+  /** The first of a run of one sender's messages: face and name. */
+  startsRun: boolean;
+  /** A message from a member the viewer blocked: one quiet line. */
+  tombstone: boolean;
+  /** Blocked when it was read, and since unblocked. */
+  stale?: boolean;
+  kit: RowKit;
+}) {
+  if (tombstone) {
+    return (
+      <div role="listitem" className={cn(ROW_CLASS, "fr:py-1")}>
+        <span className="fr:w-face-large fr:shrink-0" />
+        <p className="fr:m-0 fr:text-meta fr:text-text-faint fr:italic">
+          {stale ? TOMBSTONE_STALE_TEXT : TOMBSTONE_TEXT}
+        </p>
+      </div>
+    );
+  }
+  const audit = readSystemAuditPayload(message);
+  if (audit) return <AuditLine message={message} kit={kit} />;
+  return <SentMessage message={message} startsRun={startsRun} kit={kit} />;
+});
+
+function SentMessage({
+  message,
+  startsRun,
+  kit,
+}: {
+  message: ChatMessage;
+  startsRun: boolean;
+  kit: RowKit;
+}) {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [picking, setPicking] = useState(false);
+  const chips = useMentionChips(message);
+  const author = kit.authorOf(message);
+  const entries = kit.menuOf(message);
+  const quote = message.reply_to_id ? kit.quoteOf(message) : null;
+  const confirmed = message._status === "confirmed";
+  const failed = message._status === "failed";
+  const receipt = kit.receiptOf(message);
+  const mentionsViewer =
+    !!kit.viewerId &&
+    !message.is_deleted &&
+    message.mentions.includes(kit.viewerId);
+  const held = menuOpen || picking;
+  const time = formatClockShort(message.created_at);
+  const fullTime = formatTimestampFull(message.created_at) ?? undefined;
+  const showToolbar = confirmed && !message.is_deleted;
+  const wordsState: keyof typeof WORDS_STATE_CLASSES =
+    confirmed || failed ? "settled" : "sending";
+
+  const row = (
+    <div
+      role="listitem"
+      data-message-id={message.id}
+      className={cn(
+        ROW_CLASS,
+        startsRun ? "fr:mt-2 fr:py-1.5" : "fr:py-0.5",
+        mentionsViewer
+          ? MENTION_ROW_CLASS
+          : held
+            ? HELD_ROW_CLASS
+            : PLAIN_ROW_CLASS,
+      )}
+    >
+      {startsRun ? (
+        <Face
+          name={author.name}
+          src={author.src}
+          tint={author.tint}
+          size="large"
+          className="fr:mt-0.5"
+        />
+      ) : (
+        <span className="fr:w-face-large fr:shrink-0" />
+      )}
+      <div className="fr:min-w-0 fr:flex-1">
+        {quote ? (
+          <button
+            type="button"
+            onClick={() =>
+              message.reply_to_id && kit.jumpTo(message.reply_to_id)
+            }
+            className={cn(
+              "fr:flex fr:max-w-full fr:cursor-pointer fr:items-center fr:gap-2 fr:border-0 fr:border-l-2 fr:border-line-strong fr:bg-transparent fr:py-0 fr:pr-0 fr:pl-2 fr:text-left fr:text-meta fr:text-text-muted",
+              FOCUS_CLASS,
+            )}
+          >
+            <span className="fr:shrink-0 fr:font-semibold fr:text-text">
+              {quote.name}
+            </span>
+            <span className="fr:truncate">{quote.text}</span>
+          </button>
+        ) : message.reply_to_id ? (
+          <p className="fr:m-0 fr:border-l-2 fr:border-line-strong fr:pl-2 fr:text-meta fr:text-text-faint">
+            {MESSAGE_WORDS.originalNotLoaded}
+          </p>
+        ) : null}
+        {startsRun ? (
+          <div className="fr:flex fr:items-baseline fr:gap-2">
+            <span className="fr:truncate fr:text-body fr:font-semibold">
+              {author.name}
+            </span>
+            <HoverWord word={fullTime}>
+              <time
+                dateTime={message.created_at}
+                className="fr:shrink-0 fr:text-small fr:text-text-faint"
+              >
+                {time}
+              </time>
+            </HoverWord>
+          </div>
+        ) : null}
+        <div
+          className={cn(
+            "fr:text-body fr:break-words fr:whitespace-pre-wrap",
+            WORDS_STATE_CLASSES[wordsState],
+          )}
+        >
+          <Words message={message} chips={chips} />
+          {showsEditedMarker(message) ? (
+            <span className="fr:ml-1.5 fr:text-small fr:text-text-faint">
+              {MESSAGE_WORDS.edited}
+            </span>
+          ) : null}
+          {message._status === "pending" ? (
+            <span className="fr:sr-only">{MESSAGE_WORDS.sending}</span>
+          ) : null}
+        </div>
+        {message.attachment_count > 0 ? (
+          <MessageFiles message={message} confirmed={confirmed} />
+        ) : null}
+        {message.gif ? <Gif gif={message.gif} /> : null}
+        <Reactions
+          message={message}
+          kit={kit}
+          picking={picking}
+          onPickingChange={setPicking}
+        />
+        {message.thread && message.thread.reply_count > 0 ? (
+          <ThreadSummary message={message} kit={kit} />
+        ) : null}
+        {failed ? (
+          <div className="fr:mt-1 fr:flex fr:items-center fr:gap-2">
+            <span className="fr:text-meta fr:text-bad">
+              {MESSAGE_WORDS.notSent}
+            </span>
+            <Button
+              size="small"
+              variant="quiet"
+              onClick={() => kit.retry(message)}
+            >
+              {MESSAGE_WORDS.retry}
+            </Button>
+            <Button
+              size="small"
+              variant="quietDanger"
+              onClick={() => kit.discard(message)}
+            >
+              {MESSAGE_WORDS.discard}
+            </Button>
+          </div>
+        ) : null}
+        {receipt ? <ReadLine status={receipt} /> : null}
+      </div>
+      {showToolbar ? (
+        <div
+          className={cn(
+            TOOLBAR_CLASS,
+            held ? TOOLBAR_SHOWN_CLASS : TOOLBAR_HIDDEN_CLASS,
+          )}
+        >
+          {kit.canReact ? (
+            <EmojiPicker
+              open={picking}
+              onOpenChange={setPicking}
+              side="bottom"
+              onPick={(emoji) => kit.toggleReaction(message, emoji)}
+              trigger={
+                <IconButton label={MESSAGE_MENU_WORDS.react} size="small">
+                  <SmilePlus aria-hidden="true" />
+                </IconButton>
+              }
+            />
+          ) : null}
+          {kit.canReply ? (
+            <IconButton
+              label={MESSAGE_MENU_WORDS.reply}
+              size="small"
+              onClick={() => kit.startReply(message)}
+            >
+              <Reply aria-hidden="true" />
+            </IconButton>
+          ) : null}
+          <MoreMenu
+            label={MESSAGE_MENU_WORDS.menuLabel}
+            entries={entries}
+            size="small"
+            onOpenChange={setMenuOpen}
+          />
+        </div>
+      ) : null}
+    </div>
+  );
+  return showToolbar && entries.length > 0 ? (
+    <ContextMenu entries={entries} label={MESSAGE_MENU_WORDS.menuLabel}>
+      {row}
+    </ContextMenu>
+  ) : (
+    row
+  );
+}
+
+/** The words of a message: its text, a card's one line, or "Deleted". */
+function Words({
+  message,
+  chips,
+}: {
+  message: ChatMessage;
+  chips: (token: string) => boolean;
+}) {
+  if (message.is_deleted) {
+    return <span className="fr:text-text-faint">{MESSAGE_WORDS.deleted}</span>;
+  }
+  if (isCardMessage(message)) {
+    return (
+      <span className="fr:text-text-muted">{replyPreviewText(message)}</span>
+    );
+  }
+  const copy = message.forwarded_from;
+  return (
+    <>
+      {message.content.trim() ? (
+        <MessageBody content={message.content} chips={chips} />
+      ) : null}
+      {copy && !copy.deleted && !copy.sender_blocked ? (
+        <span className="fr:mt-1 fr:block fr:border-l-2 fr:border-line-strong fr:pl-3">
+          <span className="fr:block fr:text-small fr:text-text-faint">
+            {MESSAGE_WORDS.forwarded}
+          </span>
+          <MessageBody content={copy.content} chips={chips} />
+        </span>
+      ) : null}
+    </>
+  );
+}
+
+/** Chapter changes in the audit log: one quiet line, as today's chat has. */
+function AuditLine({ message, kit }: { message: ChatMessage; kit: RowKit }) {
+  const payload = readSystemAuditPayload(message);
+  if (!payload) return null;
+  const { phrase, detail } = auditLineText(payload);
+  const actor = payload.actor_user_id
+    ? kit.nameOf(payload.actor_user_id)
+    : null;
+  return (
+    <div role="listitem" className={cn(ROW_CLASS, "fr:py-1")}>
+      <span className="fr:w-face-large fr:shrink-0" />
+      <p className="fr:m-0 fr:min-w-0 fr:text-meta fr:text-text-muted">
+        {actor ? `${actor} ${phrase}` : phrase}
+        {detail ? `: ${detail}` : null}
+        <span className="fr:ml-2 fr:text-small fr:text-text-faint">
+          {formatClockShort(message.created_at)}
+        </span>
+      </p>
+    </div>
+  );
+}
+
+const CHIP_CLASS =
+  "fr:inline-flex fr:h-chip fr:cursor-pointer fr:items-center fr:gap-1.5 fr:rounded-full fr:border fr:px-2 fr:text-small fr:font-semibold fr:tabular-nums";
+const CHIP_ON_CLASS =
+  "fr:border-accent-border fr:bg-accent-subtle-bg fr:text-accent-text";
+const CHIP_OFF_CLASS =
+  "fr:border-line fr:bg-fill-hover fr:text-text fr:hover:bg-fill-active";
+
+/** The reactions under a message (R6Chat): tap one to add yours or take it back. */
+function Reactions({
+  message,
+  kit,
+  picking,
+  onPickingChange,
+}: {
+  message: ChatMessage;
+  kit: RowKit;
+  picking: boolean;
+  onPickingChange: (open: boolean) => void;
+}) {
+  // Keyed by the stored action (`reaction:` and the emoji), as today's chips read them.
+  const entries = Object.entries(message.reactions).flatMap(
+    ([action, users]) => {
+      const emoji = emojiFromActionType(action);
+      return emoji && users.length > 0 ? [[emoji, users] as const] : [];
+    },
+  );
+  if (entries.length === 0) return null;
+  return (
+    <div className="fr:mt-1.5 fr:flex fr:flex-wrap fr:items-center fr:gap-1.5">
+      {entries.map(([emoji, users]) => {
+        const mine = !!kit.viewerId && users.includes(kit.viewerId);
+        return (
+          <HoverWord
+            key={emoji}
+            word={users.map((id) => kit.nameOf(id)).join(", ")}
+          >
+            <button
+              type="button"
+              aria-pressed={mine}
+              aria-label={MESSAGE_WORDS.reactedWith(users.length, emoji)}
+              disabled={!kit.canReact}
+              onClick={() => kit.toggleReaction(message, emoji)}
+              className={cn(
+                CHIP_CLASS,
+                mine ? CHIP_ON_CLASS : CHIP_OFF_CLASS,
+                FOCUS_CLASS,
+              )}
+            >
+              <span aria-hidden="true">{emoji}</span>
+              {users.length}
+            </button>
+          </HoverWord>
+        );
+      })}
+      {kit.canReact ? (
+        <EmojiPicker
+          open={picking}
+          onOpenChange={onPickingChange}
+          side="bottom"
+          align="start"
+          onPick={(emoji) => kit.toggleReaction(message, emoji)}
+          trigger={
+            <IconButton label={MESSAGE_MENU_WORDS.react} size="small">
+              <SmilePlus aria-hidden="true" />
+            </IconButton>
+          }
+        />
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * The replies a message started (R6Chat): who answered, how many, and when
+ * last. Opening the thread comes with the threads slice (#6450).
+ */
+function ThreadSummary({
+  message,
+  kit,
+}: {
+  message: ChatMessage;
+  kit: RowKit;
+}) {
+  const thread = message.thread;
+  if (!thread) return null;
+  const last = thread.last_reply_at
+    ? formatClockShort(thread.last_reply_at)
+    : "";
+  return (
+    <div className="fr:mt-1.5 fr:inline-flex fr:h-control-small fr:items-center fr:gap-2 fr:rounded-full fr:border fr:border-line fr:bg-fill-hover fr:pr-3 fr:pl-1 fr:text-meta fr:text-text-muted">
+      <span className="fr:flex">
+        {thread.recent_sender_ids.slice(0, 3).map((id) => (
+          <Face
+            key={id}
+            name={kit.nameOf(id)}
+            size="small"
+            className="fr:-ml-1 fr:first:ml-0"
+          />
+        ))}
+      </span>
+      <span className="fr:font-semibold fr:text-accent-text">
+        {MESSAGE_WORDS.replies(thread.reply_count)}
+      </span>
+      {last ? <span>{MESSAGE_WORDS.lastReplyAt(last)}</span> : null}
+    </div>
+  );
+}
+
+function Gif({ gif }: { gif: NonNullable<ChatMessage["gif"]> }): ReactNode {
+  // Held to the lone photo's box at its own shape, so the list doesn't jump
+  // as it loads.
+  const scale = Math.min(
+    1,
+    size.photoAlone / Math.max(gif.width, gif.height, 1),
+  );
+  return (
+    // eslint-disable-next-line @next/next/no-img-element -- a GIF provider's URL; Next's image optimiser doesn't take animated GIFs.
+    <img
+      src={gif.url}
+      alt={gif.title}
+      width={Math.round(gif.width * scale)}
+      height={Math.round(gif.height * scale)}
+      className="fr:mt-1.5 fr:block fr:rounded-tile"
+    />
+  );
+}

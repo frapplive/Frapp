@@ -13,6 +13,7 @@ import {
 } from "@repo/validation/web-addresses";
 import {
   CURRENT_APP_PARAM,
+  LEARNED_ADDRESS_PARAMS,
   LEGACY_ADDRESS_PARAMS,
   NEW_FRAPP_COOKIE,
   NEW_FRAPP_ROUTES,
@@ -37,9 +38,12 @@ describe("new Frapp preview routing", () => {
       {
         source: "/messages",
         has: on,
-        missing: [CURRENT_APP_PARAM, "channel", "thread", "message", "new"].map(
-          (key) => ({ type: "query", key }),
-        ),
+        // `channel` is the new Messages' own address (#6450), so it isn't
+        // left to today's page.
+        missing: [CURRENT_APP_PARAM, "thread", "message", "new"].map((key) => ({
+          type: "query",
+          key,
+        })),
         destination: "/x/messages",
       },
       {
@@ -87,6 +91,9 @@ describe("new Frapp preview routing", () => {
       ["/messages/a", "/x/messages/a"],
       ["/messages/a/b", "/x/messages/a/b"],
       ["/gallery", "/x/gallery"],
+      // A conversation the new chat opens itself (#6450).
+      ["/messages?channel=x", "/x/messages"],
+      ["/chat?channel=x", "/x/chat"],
       // The shell's placeholders (#6447), at today's addresses.
       ["/chat", "/x/chat"],
       ["/events", "/x/events"],
@@ -102,14 +109,12 @@ describe("new Frapp preview routing", () => {
     });
 
     it.each([
-      "/messages?channel=x",
       "/messages?thread=x",
       "/messages?message=x",
       "/messages?new=1",
       "/messages?channel=x&message=y",
       "/messagesx",
       // A link or a notification that names a thing opens today's page.
-      "/chat?channel=x",
       "/chat?channel=x&message=y",
       "/events?event=x",
       "/documents?folder=x",
@@ -177,13 +182,26 @@ describe("new Frapp preview routing", () => {
 
   // A DM link, a notification or "New message" names something only today's
   // page can open, so it stays there until the new page can (#6443 review).
-  it("keeps every address today's Messages owns off the empty new page", () => {
+  it("keeps every address today's Messages owns off the new page, but what it has learned", () => {
     expect([...LEGACY_ADDRESS_PARAMS["/messages"]].sort()).toEqual(
       [
         ...Object.values(WEB_ADDRESS_PARAMS.messages),
         ONE_SHOT_ADDRESS_PARAMS.new,
-      ].sort(),
+      ]
+        .filter((key) => !LEARNED_ADDRESS_PARAMS["/messages"].includes(key))
+        .sort(),
     );
+  });
+
+  // The Messages pilot (#6450) opens a conversation by its `channel`, on
+  // both chat addresses, and nothing more yet.
+  it("serves a link that names only a conversation from the new chat", () => {
+    expect(LEARNED_ADDRESS_PARAMS).toEqual({
+      "/messages": ["channel"],
+      "/chat": ["channel"],
+    });
+    expect(WEB_ADDRESS_PARAMS.chat.channel).toBe("channel");
+    expect(WEB_ADDRESS_PARAMS.messages.channel).toBe("channel");
   });
 
   // The same for every placeholder the shell added (#6447): an address
@@ -206,12 +224,16 @@ describe("new Frapp preview routing", () => {
         LEGACY_ADDRESS_PARAMS;
       const returns: Readonly<Record<string, readonly string[]>> =
         RETURN_ADDRESS_PARAMS;
+      const learned: Readonly<Record<string, readonly string[]>> =
+        LEARNED_ADDRESS_PARAMS;
       expect([...(kept[route] ?? [])].sort()).toEqual(
         [
           ...Object.values(params),
           ONE_SHOT_ADDRESS_PARAMS.new,
           ...(returns[route] ?? []),
-        ].sort(),
+        ]
+          .filter((key) => !(learned[route] ?? []).includes(key))
+          .sort(),
       );
     },
   );

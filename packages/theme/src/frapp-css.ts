@@ -7,6 +7,7 @@ import {
   fontFamily,
   fontWeight,
   glass,
+  monoFontFamily,
   layer,
   motion,
   opacity,
@@ -146,6 +147,7 @@ export function frappThemeVars(): readonly (readonly [string, readonly Line[]])[
           "--font-sans",
           `var(--font-figtree, "${fontFamily}"), system-ui, -apple-system, sans-serif`,
         ] as const,
+        ["--font-mono", monoFontFamily] as const,
         ...Object.entries(fontWeight).map(
           ([key, value]) => [`--font-weight-${tokenName(key)}`, String(value)] as const,
         ),

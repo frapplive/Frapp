@@ -74,19 +74,32 @@ export const RETURN_ADDRESS_PARAMS = Object.freeze({
 });
 
 /**
+ * The parameters a new page has learned to open, so they no longer keep its
+ * address on today's page. The Messages pilot (#6450) opens a conversation
+ * named by `channel` on `/chat` and `/messages`; a link that also names a
+ * message or a thread still opens today's page until a later step of the
+ * pilot learns those. `preview.spec.ts` holds each list to the route's own
+ * parameters less these.
+ */
+export const LEARNED_ADDRESS_PARAMS = Object.freeze({
+  "/messages": Object.freeze(["channel"]),
+  "/chat": Object.freeze(["channel"]),
+});
+
+/**
  * Addresses that name something only today's page can open (a conversation,
  * an event, a folder, a "new message" intent), by the query parameters that
  * name it. While the new page can't open them, they stay on today's page
  * even with the switch on, so a link or a notification never lands on an
- * empty new page. Each route's list empties as its new page learns them.
+ * empty new page. Each route's list empties as its new page learns them
+ * (`LEARNED_ADDRESS_PARAMS`).
  * The keys are each route's `WEB_ADDRESS_PARAMS` and the `new` mark from
  * `@repo/validation` (`web-addresses.ts`), written out because Node loads
  * this file; `preview.spec.ts` keeps them equal.
  */
 export const LEGACY_ADDRESS_PARAMS = Object.freeze({
-  "/messages": Object.freeze(["channel", "thread", "message", "new"]),
+  "/messages": Object.freeze(["thread", "message", "new"]),
   "/chat": Object.freeze([
-    "channel",
     "thread",
     "message",
     "new",

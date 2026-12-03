@@ -1,0 +1,311 @@
+import { act, cleanup, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { useState } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { MessageActions } from "@repo/chat-core/message-actions";
+import { COMPOSER_WORDS, MESSAGE_MENU_WORDS } from "@repo/validation";
+import { toastLine } from "../root/toast-bridge";
+import { dismissToast } from "../ui/toast";
+import { MoreMenu, type MenuEntry } from "../ui/menu";
+import { PaneHeader } from "../ui/pane-header";
+import { Composer, heldReason, type ComposerTarget } from "./composer";
+import { messageMenu, type MessageMenuInput } from "./message-menu";
+
+/**
+ * The channel view's own rules (#6450's first slice): the message menu's
+ * rows and order, the composer's send, and what it holds back. The data
+ * under them is today's chat, specified where it lives.
+ */
+afterEach(() => {
+  act(() => dismissToast());
+  cleanup();
+});
+
+const ALL: MessageActions = {
+  canOpen: true,
+  canReply: true,
+  canEdit: true,
+  canDelete: true,
+  canReport: true,
+  canBlock: true,
+  canForward: true,
+  canRemovePreview: false,
+};
+
+function menu(overrides: Partial<MessageMenuInput> = {}): MenuEntry[] {
+  const on = {
+    reply: vi.fn(),
+    edit: vi.fn(),
+    copyText: vi.fn(),
+    toggleSaved: vi.fn(),
+    togglePinned: vi.fn(),
+    markUnread: vi.fn(),
+    copyLink: vi.fn(),
+    report: vi.fn(),
+    delete: vi.fn(),
+  };
+  return messageMenu({
+    own: false,
+    actions: ALL,
+    copyText: "tailgate starts at 11",
+    saved: false,
+    canPin: false,
+    pinned: false,
+    canMarkUnread: true,
+    canCopyLink: true,
+    on,
+    ...overrides,
+  });
+}
+
+/** The rows as words: a line is "-", and More lists its own after ">". */
+function rows(entries: readonly MenuEntry[]): string[] {
+  return entries.flatMap((entry) => {
+    if (entry === "separator") return ["-"];
+    const row = entry.danger ? `${entry.label} (red)` : entry.label;
+    return entry.submenu
+      ? [row, ...rows(entry.submenu).map((sub) => `> ${sub}`)]
+      : [row];
+  });
+}
+
+describe("the message menu", () => {
+  it("on someone else's message: Reply first, then the rare rows under More, Report last", () => {
+    expect(rows(menu())).toEqual([
+      MESSAGE_MENU_WORDS.reply,
+      MESSAGE_MENU_WORDS.copyText,
+      MESSAGE_MENU_WORDS.save,
+      "-",
+      MESSAGE_MENU_WORDS.more,
+      `> ${MESSAGE_MENU_WORDS.markUnread}`,
+      `> ${MESSAGE_MENU_WORDS.copyLink}`,
+      "> -",
+      `> ${MESSAGE_MENU_WORDS.report}`,
+      `> ${MESSAGE_MENU_WORDS.delete} (red)`,
+    ]);
+  });
+
+  it("on your own: Edit takes Reply's place, and Delete is last and red", () => {
+    const own = rows(
+      menu({
+        own: true,
+        actions: { ...ALL, canReport: false },
+        canMarkUnread: false,
+      }),
+    );
+    expect(own[0]).toBe(MESSAGE_MENU_WORDS.edit);
+    expect(own).not.toContain(MESSAGE_MENU_WORDS.reply);
+    expect(own.at(-1)).toBe(`> ${MESSAGE_MENU_WORDS.delete} (red)`);
+  });
+
+  it("lists only what the member may do: nothing greyed, and no More with nothing in it", () => {
+    const bare = rows(
+      menu({
+        actions: {
+          ...ALL,
+          canReply: false,
+          canReport: false,
+          canDelete: false,
+        },
+        copyText: null,
+        canMarkUnread: false,
+        canCopyLink: false,
+      }),
+    );
+    expect(bare).toEqual([MESSAGE_MENU_WORDS.save]);
+  });
+
+  it("a saved or pinned message offers the way back", () => {
+    const entries = rows(menu({ saved: true, canPin: true, pinned: true }));
+    expect(entries).toContain(MESSAGE_MENU_WORDS.saved);
+    expect(entries).toContain(`> ${MESSAGE_MENU_WORDS.unpin}`);
+    expect(rows(menu({ canPin: true }))).toContain(
+      `> ${MESSAGE_MENU_WORDS.pin}`,
+    );
+  });
+});
+
+function Harness({
+  target = null,
+  onSend = vi.fn(),
+  onSaveEdit = vi.fn(async () => undefined),
+  onCancelTarget = vi.fn(),
+}: {
+  target?: ComposerTarget | null;
+  onSend?: (text: string) => void;
+  onSaveEdit?: (messageId: string, text: string) => Promise<void>;
+  onCancelTarget?: () => void;
+}) {
+  const [draft, setDraft] = useState("");
+  return (
+    <Composer
+      placeholder="Message # general"
+      draft={draft}
+      onDraftChange={setDraft}
+      target={target}
+      onCancelTarget={onCancelTarget}
+      onSend={onSend}
+      onSaveEdit={onSaveEdit}
+      onTyping={() => undefined}
+    />
+  );
+}
+
+describe("the composer", () => {
+  it("holds Send while nothing is written, and says why on a press and to a screen reader", async () => {
+    const user = userEvent.setup();
+    const onSend = vi.fn();
+    render(<Harness onSend={onSend} />);
+    const send = screen.getByRole("button", { name: COMPOSER_WORDS.send });
+    expect(send).toHaveAttribute("aria-disabled", "true");
+    expect(send).toHaveAccessibleDescription(COMPOSER_WORDS.nothingToSend);
+    await user.click(send);
+    expect(onSend).not.toHaveBeenCalled();
+    expect(screen.getByRole("status")).toHaveTextContent(
+      COMPOSER_WORDS.nothingToSend,
+    );
+  });
+
+  it("Enter sends the words trimmed and empties the box; Shift+Enter starts a new line", async () => {
+    const user = userEvent.setup();
+    const onSend = vi.fn();
+    render(<Harness onSend={onSend} />);
+    const box = screen.getByRole("textbox", { name: "Message # general" });
+    await user.type(box, "  bring chairs{Shift>}{Enter}{/Shift}and a tent ");
+    expect(onSend).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole("button", { name: COMPOSER_WORDS.send }),
+    ).toHaveAttribute("aria-disabled", "false");
+    await user.keyboard("{Enter}");
+    expect(onSend).toHaveBeenCalledWith("bring chairs\nand a tent");
+    expect(box).toHaveValue("");
+  });
+
+  it("a reply names who it answers, and Escape stops it", async () => {
+    const user = userEvent.setup();
+    const onCancelTarget = vi.fn();
+    render(
+      <Harness
+        target={{
+          kind: "reply",
+          messageId: "m1",
+          name: "Elias Brandt",
+          text: "bring chairs",
+        }}
+        onCancelTarget={onCancelTarget}
+      />,
+    );
+    expect(
+      screen.getByText(COMPOSER_WORDS.replyingTo, { exact: false }),
+    ).toHaveTextContent("Elias Brandt");
+    expect(screen.getByText("bring chairs")).toBeInTheDocument();
+    // The box takes the cursor as the strip opens.
+    expect(screen.getByRole("textbox")).toHaveFocus();
+    await user.keyboard("{Escape}");
+    expect(onCancelTarget).toHaveBeenCalledOnce();
+  });
+
+  it("editing fills the box with the message, saves with the check, and leaves the draft alone", async () => {
+    const user = userEvent.setup();
+    const onSaveEdit = vi.fn(async () => undefined);
+    const onCancelTarget = vi.fn();
+    render(
+      <Harness
+        target={{ kind: "edit", messageId: "m2", text: "works for me" }}
+        onSaveEdit={onSaveEdit}
+        onCancelTarget={onCancelTarget}
+      />,
+    );
+    const box = screen.getByRole("textbox");
+    expect(box).toHaveValue("works for me");
+    await user.type(box, " too");
+    await user.click(
+      screen.getByRole("button", { name: COMPOSER_WORDS.saveEdit }),
+    );
+    expect(onSaveEdit).toHaveBeenCalledWith("m2", "works for me too");
+    await vi.waitFor(() => expect(onCancelTarget).toHaveBeenCalledOnce());
+  });
+
+  it("holds a command or a question for Frapp with a line, never posting it as words", async () => {
+    const user = userEvent.setup();
+    const onSend = vi.fn();
+    render(<Harness onSend={onSend} />);
+    await user.type(screen.getByRole("textbox"), "/poll Lunch?{Enter}");
+    expect(onSend).not.toHaveBeenCalled();
+    expect(screen.getByRole("status")).toHaveTextContent(
+      COMPOSER_WORDS.notHereYet,
+    );
+    // Writing again clears the line.
+    await user.type(screen.getByRole("textbox"), "!");
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+});
+
+describe("what a send holds back", () => {
+  it("holds today's slash commands and questions for Frapp, and lets everything else through", () => {
+    expect(heldReason("/poll Lunch?")).toBe(COMPOSER_WORDS.notHereYet);
+    expect(heldReason("@Frapp when is dues day?")).toBe(
+      COMPOSER_WORDS.notHereYet,
+    );
+    expect(heldReason("tailgate starts at 11")).toBeNull();
+    expect(heldReason("/notacommand hello")).toBeNull();
+    expect(heldReason("and/or")).toBeNull();
+  });
+});
+
+describe("a toast's one line", () => {
+  it("joins a title and its body as one sentence, and keeps a lone part as it is", () => {
+    expect(toastLine("Report sent", "Your officers will see it.")).toBe(
+      "Report sent. Your officers will see it.",
+    );
+    expect(toastLine("Already reported.", "Your officers have it.")).toBe(
+      "Already reported. Your officers have it.",
+    );
+    expect(toastLine("Copied", undefined)).toBe("Copied");
+    expect(toastLine(undefined, "  ")).toBe("");
+  });
+});
+
+describe("the menu rows as a screen reader meets them", () => {
+  it("draws More's rows beside it", async () => {
+    const user = userEvent.setup();
+    render(<MoreMenu label={MESSAGE_MENU_WORDS.menuLabel} entries={menu()} />);
+    await user.click(
+      screen.getByRole("button", { name: MESSAGE_MENU_WORDS.menuLabel }),
+    );
+    const list = await screen.findByRole("menu");
+    expect(
+      within(list)
+        .getAllByRole("menuitem")
+        .map((row) => row.textContent),
+    ).toEqual([
+      MESSAGE_MENU_WORDS.reply,
+      MESSAGE_MENU_WORDS.copyText,
+      MESSAGE_MENU_WORDS.save,
+      MESSAGE_MENU_WORDS.more,
+    ]);
+  });
+});
+
+describe("a conversation's header", () => {
+  it("keeps one h1 for the name, with the count or the face beside it", () => {
+    const { unmount } = render(
+      <PaneHeader title="# general" meta="26 members" />,
+    );
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
+      "# general",
+    );
+    expect(screen.getByText("26 members")).toBeInTheDocument();
+    unmount();
+    render(
+      <PaneHeader
+        title="Cole Bennett"
+        meta="Online"
+        lead={<span data-testid="face" />}
+      />,
+    );
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    expect(screen.getByTestId("face")).toBeInTheDocument();
+    expect(screen.getByText("Online")).toBeInTheDocument();
+  });
+});

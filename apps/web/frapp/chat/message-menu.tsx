@@ -1,0 +1,142 @@
+import {
+  Bookmark,
+  BookmarkMinus,
+  Copy,
+  Flag,
+  Link,
+  Mail,
+  Pencil,
+  Pin,
+  PinOff,
+  Reply,
+  Trash2,
+} from "lucide-react";
+import type { MessageActions } from "@repo/chat-core/message-actions";
+import { MESSAGE_MENU_WORDS } from "@repo/validation";
+import { moreEntry, type MenuEntry } from "../ui/menu";
+
+/** What the menu on one message may offer, and what each row does. */
+export type MessageMenuInput = {
+  /** The viewer sent it. */
+  own: boolean;
+  actions: MessageActions;
+  /** The words Copy text copies, or `null` where there are none. */
+  copyText: string | null;
+  saved: boolean;
+  /** Pin or unpin: `channels:manage` (`canChangeMessagePin`). */
+  canPin: boolean;
+  pinned: boolean;
+  /** Someone else's message the unread count would count. */
+  canMarkUnread: boolean;
+  /** A message in a channel's own list, which a link can open. */
+  canCopyLink: boolean;
+  on: {
+    reply: () => void;
+    edit: () => void;
+    copyText: () => void;
+    toggleSaved: () => void;
+    togglePinned: () => void;
+    markUnread: () => void;
+    copyLink: () => void;
+    report: () => void;
+    delete: () => void;
+  };
+};
+
+/**
+ * The menu on a message (R6Menu, R15Messages): the rows used most, then More
+ * with the rare ones, Report last. On the viewer's own message Edit takes
+ * Reply's place and Delete takes Report's, in red. Only what the member may
+ * do is listed.
+ *
+ * Not here yet, each with its slice of #6450: Reply in a thread and Remind
+ * me (threads), and Forward (the cards slice, #6524).
+ */
+export function messageMenu(input: MessageMenuInput): MenuEntry[] {
+  const { own, actions, on } = input;
+  const main: MenuEntry[] = [];
+  if (own && actions.canEdit) {
+    main.push({
+      label: MESSAGE_MENU_WORDS.edit,
+      icon: <Pencil />,
+      onSelect: on.edit,
+    });
+  } else if (!own && actions.canReply) {
+    main.push({
+      label: MESSAGE_MENU_WORDS.reply,
+      icon: <Reply />,
+      onSelect: on.reply,
+    });
+  }
+  if (input.copyText) {
+    main.push({
+      label: MESSAGE_MENU_WORDS.copyText,
+      icon: <Copy />,
+      onSelect: on.copyText,
+    });
+  }
+  main.push(
+    input.saved
+      ? {
+          label: MESSAGE_MENU_WORDS.saved,
+          icon: <BookmarkMinus />,
+          onSelect: on.toggleSaved,
+        }
+      : {
+          label: MESSAGE_MENU_WORDS.save,
+          icon: <Bookmark />,
+          onSelect: on.toggleSaved,
+        },
+  );
+
+  const rare: MenuEntry[] = [];
+  if (input.canPin) {
+    rare.push(
+      input.pinned
+        ? {
+            label: MESSAGE_MENU_WORDS.unpin,
+            icon: <PinOff />,
+            onSelect: on.togglePinned,
+          }
+        : {
+            label: MESSAGE_MENU_WORDS.pin,
+            icon: <Pin />,
+            onSelect: on.togglePinned,
+          },
+    );
+  }
+  if (input.canMarkUnread) {
+    rare.push({
+      label: MESSAGE_MENU_WORDS.markUnread,
+      icon: <Mail />,
+      onSelect: on.markUnread,
+    });
+  }
+  if (input.canCopyLink) {
+    rare.push({
+      label: MESSAGE_MENU_WORDS.copyLink,
+      icon: <Link />,
+      onSelect: on.copyLink,
+    });
+  }
+  const last: MenuEntry[] = [];
+  if (actions.canReport) {
+    last.push({
+      label: MESSAGE_MENU_WORDS.report,
+      icon: <Flag />,
+      onSelect: on.report,
+    });
+  }
+  if (actions.canDelete) {
+    last.push({
+      label: MESSAGE_MENU_WORDS.delete,
+      icon: <Trash2 />,
+      onSelect: on.delete,
+      danger: true,
+    });
+  }
+  if (rare.length > 0 && last.length > 0) rare.push("separator");
+  rare.push(...last);
+  if (rare.length > 0) main.push("separator", moreEntry(rare));
+  return main;
+}

@@ -1,0 +1,371 @@
+"use client";
+
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import { ArrowDown, ArrowUp } from "lucide-react";
+import { dayDividerLabel, type DecoratedRow } from "@repo/chat-core/grouping";
+import type { ThreadRow } from "@repo/chat-core/blocks";
+import {
+  MARK_AS_READ_LABEL,
+  NEW_MESSAGES_DIVIDER_LABEL,
+  newMessagesCountLabel,
+  newMessagesPillLabel,
+  uncountedMessage,
+  useNewMessages,
+  type NewMessagesMark,
+  type NewMessagesRow,
+} from "@repo/hooks";
+import { CHANNEL_VIEW_WORDS, MESSAGE_WORDS } from "@repo/validation";
+import { Button } from "../ui/button";
+import { cn } from "../ui/cn";
+import { FOCUS_CLASS } from "../ui/focus";
+import { MessageRow, type RowKit } from "./message-row";
+
+/** How near the top an older page starts loading, in pixels. */
+const LOAD_OLDER_WITHIN = 400;
+/** How near the bottom still counts as reading the newest. */
+const AT_BOTTOM_WITHIN = 80;
+
+/**
+ * A conversation's messages, oldest at the top and the newest at the
+ * bottom, where it opens (R6Chat): a line for each day, one face and name
+ * for each run of a sender's messages, and the "New" line over the first
+ * message the member hasn't read, with a pill pointing to it while it is
+ * off screen (`useNewMessages`, as today's chat has it).
+ *
+ * Scrolling up loads older messages and keeps the reader's place. While the
+ * reader is at the newest, a new message keeps them there.
+ */
+export function Timeline({
+  channelId,
+  name,
+  rows,
+  heldCount,
+  kit,
+  mark,
+  onMarkRead,
+  hasOlder,
+  isLoadingOlder,
+  olderError,
+  loadOlder,
+  jumpRef,
+  footer,
+}: {
+  channelId: string;
+  /** The conversation's name, for a screen reader: "Brothers". */
+  name: string;
+  rows: readonly DecoratedRow<ThreadRow>[];
+  /** Messages from blocked members held back from these rows. */
+  heldCount: number;
+  kit: RowKit;
+  /** What the unread count said as the conversation opened. */
+  mark: NewMessagesMark | null;
+  onMarkRead: () => void;
+  hasOlder: boolean;
+  isLoadingOlder: boolean;
+  olderError: boolean;
+  loadOlder: () => void;
+  /** Filled with a way to scroll to a loaded message, by id. */
+  jumpRef: { current: ((messageId: string) => void) | null };
+  /** Under the last message: who is typing. */
+  footer?: ReactNode;
+}) {
+  const scroller = useRef<HTMLDivElement | null>(null);
+  const atBottom = useRef(true);
+  const [awayFromBottom, setAwayFromBottom] = useState(false);
+
+  const newRows = useMemo<NewMessagesRow[]>(
+    () =>
+      rows.map(({ row }) => ({
+        id: row.message.client_message_id,
+        createdAt: row.message.created_at,
+        own: !!kit.viewerId && row.message.sender_id === kit.viewerId,
+        silent: row.visibility === "tombstone" || row.message.is_deleted,
+        uncounted: uncountedMessage(row.message),
+      })),
+    [rows, kit.viewerId],
+  );
+
+  const scrollToRow = useCallback((index: number) => {
+    const node = scroller.current?.querySelector<HTMLElement>(
+      `[data-row-index="${index}"]`,
+    );
+    node?.scrollIntoView({ block: "start" });
+  }, []);
+
+  const unread = useNewMessages({
+    channelKey: channelId,
+    mark,
+    rows: newRows,
+    hasOlder,
+    isLoadingOlder,
+    olderError,
+    scrollToRow,
+    loadOlder,
+    onMarkRead,
+  });
+  const { reportRange, userScrolled } = unread;
+
+  useEffect(() => {
+    jumpRef.current = (messageId: string) => {
+      const index = rows.findIndex(({ row }) => row.message.id === messageId);
+      if (index < 0) return;
+      userScrolled();
+      scrollToRow(index);
+    };
+  }, [jumpRef, rows, scrollToRow, userScrolled]);
+
+  // Reports which rows are at least half on screen, the rule both apps
+  // count a row as seen by.
+  const report = useCallback(() => {
+    const node = scroller.current;
+    if (!node) return;
+    const box = node.getBoundingClientRect();
+    let first = -1;
+    let last = -1;
+    for (const item of node.querySelectorAll<HTMLElement>("[data-row-index]")) {
+      const rect = item.getBoundingClientRect();
+      const shown =
+        Math.min(rect.bottom, box.bottom) - Math.max(rect.top, box.top);
+      if (rect.height > 0 && shown >= rect.height / 2) {
+        const index = Number(item.dataset.rowIndex);
+        if (first < 0) first = index;
+        last = index;
+      }
+    }
+    if (first >= 0) reportRange(first, last);
+  }, [reportRange]);
+
+  const onScroll = () => {
+    const node = scroller.current;
+    if (!node) return;
+    const fromBottom = node.scrollHeight - node.scrollTop - node.clientHeight;
+    atBottom.current = fromBottom < AT_BOTTOM_WITHIN;
+    setAwayFromBottom(!atBottom.current);
+    if (
+      node.scrollTop < LOAD_OLDER_WITHIN &&
+      hasOlder &&
+      !isLoadingOlder &&
+      !olderError
+    ) {
+      loadOlder();
+    }
+    report();
+  };
+
+  // Keeps the reader's place as older messages land above, and the newest
+  // in sight as new ones land below while they were reading the newest.
+  const firstKey = rows[0]?.row.message.client_message_id ?? null;
+  const lastKey = rows.at(-1)?.row.message.client_message_id ?? null;
+  const before = useRef<{ first: string | null; height: number; top: number }>({
+    first: null,
+    height: 0,
+    top: 0,
+  });
+  useLayoutEffect(() => {
+    const node = scroller.current;
+    if (!node) return;
+    const was = before.current;
+    if (was.first !== null && firstKey !== was.first && rows.length > 0) {
+      // Older rows were put above: hold what was on screen where it was.
+      node.scrollTop = was.top + (node.scrollHeight - was.height);
+    } else if (atBottom.current) {
+      node.scrollTop = node.scrollHeight;
+    }
+    before.current = {
+      first: firstKey,
+      height: node.scrollHeight,
+      top: node.scrollTop,
+    };
+    report();
+  }, [firstKey, lastKey, rows.length, report]);
+
+  // Each conversation opens at its newest message, unless the "New" line
+  // takes it there first.
+  useLayoutEffect(() => {
+    atBottom.current = true;
+    before.current = { first: null, height: 0, top: 0 };
+    const node = scroller.current;
+    if (node) node.scrollTop = node.scrollHeight;
+  }, [channelId]);
+
+  // The rows' own height changes (a photo loading, a reaction), and the
+  // pane's (the reply strip opening, the composer growing), keep the newest
+  // in sight while the reader is there.
+  useEffect(() => {
+    const node = scroller.current;
+    const list = node?.firstElementChild;
+    if (!node || !list || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => {
+      if (atBottom.current) node.scrollTop = node.scrollHeight;
+      before.current.height = node.scrollHeight;
+      before.current.top = node.scrollTop;
+    });
+    observer.observe(list);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+
+  const toLatest = () => {
+    const node = scroller.current;
+    if (!node) return;
+    userScrolled();
+    node.scrollTop = node.scrollHeight;
+  };
+
+  return (
+    <div className="fr:relative fr:flex fr:min-h-0 fr:flex-1 fr:flex-col">
+      <div
+        ref={scroller}
+        onScroll={onScroll}
+        onWheel={userScrolled}
+        onTouchMove={userScrolled}
+        onKeyDown={userScrolled}
+        className="fr:min-h-0 fr:flex-1 fr:overflow-y-auto fr:px-pane-pad"
+      >
+        <div
+          role="list"
+          aria-label={CHANNEL_VIEW_WORDS.conversation(name)}
+          className="fr:flex fr:min-h-full fr:flex-col fr:justify-end fr:pt-4 fr:pb-1"
+        >
+          {olderError ? (
+            <div className="fr:flex fr:items-center fr:justify-center fr:gap-3 fr:py-3 fr:text-meta fr:text-text-muted">
+              {CHANNEL_VIEW_WORDS.olderFailed}
+              <Button size="small" variant="quiet" onClick={loadOlder}>
+                {CHANNEL_VIEW_WORDS.tryAgain}
+              </Button>
+            </div>
+          ) : null}
+          {heldCount > 0 ? (
+            <p className="fr:m-0 fr:py-2 fr:text-center fr:text-meta fr:text-text-faint">
+              {MESSAGE_WORDS.hiddenCount(heldCount)}
+            </p>
+          ) : null}
+          {rows.map((decorated, index) => {
+            const { row } = decorated;
+            const key = row.message.client_message_id;
+            return (
+              <Fragment key={key}>
+                {decorated.startsDay ? (
+                  <DayLine label={dayDividerLabel(row.message.created_at)} />
+                ) : null}
+                {unread.dividerKey === key ? <NewLine /> : null}
+                <div data-row-index={index}>
+                  <MessageRow
+                    message={row.message}
+                    startsRun={decorated.startsRun || unread.dividerKey === key}
+                    tombstone={row.visibility === "tombstone"}
+                    kit={kit}
+                  />
+                </div>
+              </Fragment>
+            );
+          })}
+          {footer}
+        </div>
+      </div>
+      {unread.direction ? (
+        <NewPill
+          count={unread.count}
+          direction={unread.direction}
+          onJump={unread.jump}
+          onMarkRead={unread.markRead}
+        />
+      ) : awayFromBottom ? (
+        <div className="fr:pointer-events-none fr:absolute fr:inset-x-0 fr:bottom-2 fr:flex fr:justify-center">
+          <Button
+            size="small"
+            variant="quiet"
+            onClick={toLatest}
+            className="fr:pointer-events-auto fr:bg-float fr:shadow-bar"
+          >
+            <ArrowDown aria-hidden="true" className="fr:size-icon-small" />
+            {CHANNEL_VIEW_WORDS.jumpToLatest}
+          </Button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+const RULE_CLASS = "fr:h-px fr:flex-1";
+
+function DayLine({ label }: { label: string }) {
+  if (!label) return null;
+  return (
+    <div className="fr:mt-2.5 fr:mb-1.5 fr:flex fr:items-center fr:gap-3.5 fr:text-small fr:font-semibold fr:text-text-faint">
+      <span className={cn(RULE_CLASS, "fr:bg-line")} />
+      {label}
+      <span className={cn(RULE_CLASS, "fr:bg-line")} />
+    </div>
+  );
+}
+
+/** The line over the first message the member hasn't read (R6Chat). */
+function NewLine() {
+  return (
+    <div
+      role="separator"
+      aria-label={NEW_MESSAGES_DIVIDER_LABEL}
+      className="fr:mt-2.5 fr:mb-1.5 fr:flex fr:items-center fr:gap-3.5 fr:text-small fr:font-semibold fr:text-text"
+    >
+      <span className={cn(RULE_CLASS, "fr:bg-line-strong")} />
+      {MESSAGE_WORDS.newDivider}
+      <span className={cn(RULE_CLASS, "fr:bg-line-strong")} />
+    </div>
+  );
+}
+
+const PILL_PART_CLASS = cn(
+  "fr:flex fr:h-control-small fr:cursor-pointer fr:items-center fr:gap-1.5 fr:border-0 fr:bg-transparent fr:px-3 fr:text-small fr:font-semibold fr:whitespace-nowrap fr:hover:bg-fill-active",
+  FOCUS_CLASS,
+);
+
+/** Where the "New" line is while it is off screen, and Mark as read. */
+function NewPill({
+  count,
+  direction,
+  onJump,
+  onMarkRead,
+}: {
+  count: number;
+  direction: "up" | "down";
+  onJump: () => void;
+  onMarkRead: () => void;
+}) {
+  const Arrow = direction === "up" ? ArrowUp : ArrowDown;
+  return (
+    <div
+      className={cn(
+        "fr:absolute fr:left-1/2 fr:z-sticky fr:flex fr:-translate-x-1/2 fr:items-center fr:overflow-hidden fr:rounded-full fr:border fr:border-line fr:bg-float fr:shadow-bar",
+        direction === "up" ? "fr:top-2" : "fr:bottom-2",
+      )}
+    >
+      <button
+        type="button"
+        aria-label={newMessagesPillLabel(count, direction)}
+        onClick={onJump}
+        className={cn(PILL_PART_CLASS, "fr:text-text")}
+      >
+        {newMessagesCountLabel(count)}
+        <Arrow aria-hidden="true" className="fr:size-icon-small" />
+      </button>
+      <span aria-hidden="true" className="fr:h-4 fr:w-px fr:bg-line" />
+      <button
+        type="button"
+        onClick={onMarkRead}
+        className={cn(PILL_PART_CLASS, "fr:text-text-muted")}
+      >
+        {MARK_AS_READ_LABEL}
+      </button>
+    </div>
+  );
+}
