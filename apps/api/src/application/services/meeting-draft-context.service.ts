@@ -27,7 +27,7 @@ import {
   type MinutesTaskOutcome,
 } from '#domain/utils/minutes-context';
 import { taskProposalsFromMinutes } from '#domain/utils/minutes-task-proposals';
-import { actionItemWho } from '#domain/utils/minutes-action-item-who';
+import { actionItemWhoSplit } from '#domain/utils/minutes-action-item-who';
 import {
   AI_SUGGESTION_REPOSITORY,
   type IAiSuggestionRepository,
@@ -279,8 +279,12 @@ export class MeetingDraftContextService {
             outcome,
             reworded:
               outcome === 'task' && verdictOf(changed.title) === 'changed',
+            // An item for everyone invited holds its who as an audience
+            // (#6631), so narrowing it to a member shows there.
             reassigned:
-              outcome === 'task' && reassignedIn(changed.assignee_ids),
+              outcome === 'task' &&
+              (reassignedIn(changed.assignee_ids) ||
+                reassignedIn(changed.audience)),
           });
         }
       });
@@ -431,14 +435,12 @@ function carriedFrom(
     ...content.action_items.map((item) => {
       // One member is the item's owner, as always; several, or everyone the
       // meeting invited, are carried in words (#6631).
-      const who = actionItemWho(item);
-      const several = who?.kind === 'members' && who.userIds.length > 1;
+      const who = actionItemWhoSplit(item);
       return {
         text: item.text.trim(),
-        ownerUserId:
-          who?.kind === 'members' && !several ? who.userIds[0] : null,
-        ownerUserIds: several ? who.userIds : [],
-        forInvited: who?.kind === 'invited',
+        ownerUserId: who.one,
+        ownerUserIds: who.several,
+        forInvited: who.invited,
         dueDate: item.due_date,
       };
     }),

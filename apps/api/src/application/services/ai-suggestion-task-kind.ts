@@ -342,6 +342,9 @@ export const TASK_CHANGE_FIELDS: ChangeFieldSpec = {
   followed_by: 'text',
 };
 
+/** How the change log names a suggestion for everyone its meeting invites. */
+const INVITED_CHANGE_AUDIENCE = 'invited';
+
 /** A stored proposal as the change log's fields. */
 export function taskChangeView(payload: AiSuggestionPayload): ChangeView {
   const task = readTaskPayload(payload);
@@ -354,10 +357,10 @@ export function taskChangeView(payload: AiSuggestionPayload): ChangeView {
     title: task.title,
     description: task.description,
     assignee_ids: people,
-    // "Everyone invited" reads as an audience of its own, so the card's
-    // guess never fills a member in beside it, and an officer who picks
-    // someone else is seen to have changed who.
-    audience: task.audience ?? (task.meeting_invited ? 'invited' : null),
+    // "Everyone invited" reads as an audience of its own, so a task that
+    // went to someone else instead is seen to have changed who.
+    audience:
+      task.audience ?? (task.meeting_invited ? INVITED_CHANGE_AUDIENCE : null),
     audience_role_id: task.audience_role_id,
     audience_group_id: task.audience_group_id,
     audience_tier_id: task.audience_tier_id ?? null,
@@ -384,9 +387,11 @@ export function taskWithGuess(
   const next: Record<string, unknown> = { ...view };
   const guessed: string[] = [];
   const person = uuidOrNull(guess.assignee_id);
+  // A card from before `meeting_invited` (#6631) reads such a suggestion as
+  // naming nobody and may send its own guess, which is then still a guess.
   const saysWho =
     view.assignee_ids !== null ||
-    view.audience !== null ||
+    (view.audience !== null && view.audience !== INVITED_CHANGE_AUDIENCE) ||
     view.audience_role_id !== null ||
     view.audience_group_id !== null ||
     view.audience_tier_id !== null;
@@ -674,10 +679,14 @@ export class TaskSuggestionKind implements AiSuggestionKindHandler {
     }
     // Everyone the meeting invites, read now (#6631), as posting reads it
     // when the minutes post: those of them who can be given a task.
-    const invited = task.meeting_invited
+    // Several members from minutes are held to who can be given a task now,
+    // as the invitees are: one who left the chapter after the minutes were
+    // written is left out, not a reason to refuse the rest.
+    const people = task.meeting_invited
       ? await this.invitedPeople(input.chapterId, meetingId)
-      : null;
-    const people = invited ?? task.assignee_ids;
+      : meetingId && task.assignee_ids?.length
+        ? await this.stillMembers(input.chapterId, task.assignee_ids)
+        : task.assignee_ids;
     const created = await this.tasks.create({
       chapter_id: input.chapterId,
       title: task.title,
@@ -719,8 +728,9 @@ export class TaskSuggestionKind implements AiSuggestionKindHandler {
 
   /**
    * The members the suggestion's meeting invites who can be given a task.
-   * With none (the event is gone, or it invites nobody who can), the accept
-   * is refused in the card's own words, so the officer picks someone.
+   * With none (the event is gone, or it invites nobody who can), or with
+   * more than one task takes, the accept is refused as incomplete, so the
+   * card sends the officer to pick who.
    */
   private async invitedPeople(
     chapterId: string,
@@ -739,6 +749,28 @@ export class TaskSuggestionKind implements AiSuggestionKindHandler {
           'This meeting invites nobody who can be given a task. Pick who this task is for.',
       });
     }
+    if (invited.length > TASK_PEOPLE_MAX) {
+      throw new BadRequestException({
+        code: 'ai.suggestion.incomplete',
+        message: `This meeting invites more than the ${TASK_PEOPLE_MAX} people one task takes. Pick who this task is for.`,
+      });
+    }
     return invited;
+  }
+
+  /** Of the several members minutes named, those who can be given a task now. */
+  private async stillMembers(
+    chapterId: string,
+    named: string[],
+  ): Promise<string[]> {
+    const people = await this.tasks.activeAmong(chapterId, named);
+    if (people.length === 0) {
+      throw new BadRequestException({
+        code: 'ai.suggestion.incomplete',
+        message:
+          'Nobody this task names can be given one now. Pick who this task is for.',
+      });
+    }
+    return people;
   }
 }

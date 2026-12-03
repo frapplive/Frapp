@@ -4,7 +4,7 @@ import {
   type MeetingActionItem,
 } from '@repo/validation';
 import { actionItemKey } from './minutes-action-item-key';
-import { actionItemWho } from './minutes-action-item-who';
+import { actionItemWhoSplit } from './minutes-action-item-who';
 
 export { actionItemKey };
 
@@ -81,7 +81,7 @@ export function actionItemTaskWords(
 
 /**
  * Who the item is for, as a suggested task says it: the one member, the
- * several, or everyone the meeting invites (`actionItemWho`). With nobody
+ * several, or everyone the meeting invites (`actionItemWhoSplit`). With nobody
  * the officer picks.
  */
 function proposalWho(
@@ -90,14 +90,12 @@ function proposalWho(
   MinutesTaskProposal['payload'],
   'assignee_id' | 'assignee_ids' | 'meeting_invited'
 > {
-  const who = actionItemWho(item);
-  if (who?.kind === 'invited') {
-    return { assignee_id: null, meeting_invited: true };
+  const who = actionItemWhoSplit(item);
+  if (who.invited) return { assignee_id: null, meeting_invited: true };
+  if (who.several.length > 0) {
+    return { assignee_id: null, assignee_ids: who.several };
   }
-  if (who && who.userIds.length > 1) {
-    return { assignee_id: null, assignee_ids: who.userIds };
-  }
-  return { assignee_id: who?.userIds[0] ?? null };
+  return { assignee_id: who.one };
 }
 
 /**

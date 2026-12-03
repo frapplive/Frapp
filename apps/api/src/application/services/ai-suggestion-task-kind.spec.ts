@@ -1,4 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
+import { TASK_PEOPLE_MAX } from '@repo/validation';
 import {
   TASK_SUGGESTION_DESCRIPTION_MAX_LENGTH,
   TaskSuggestionKind,
@@ -444,10 +445,65 @@ describe('TaskSuggestionKind (#4309)', () => {
       expect(create).not.toHaveBeenCalled();
     });
 
-    it('reads as an audience of its own in the change log, so no member is guessed beside it', () => {
+    it('asks for a pick when the meeting invites more than one task takes', async () => {
+      const many = Array.from(
+        { length: TASK_PEOPLE_MAX + 1 },
+        (_, index) => `member-${index}`,
+      );
+      const { handler, create } = accepting(many, many);
+      await expect(
+        handler.commit({
+          chapterId: 'ch-1',
+          userId: 'admin-1',
+          payload: fromMinutes({ meeting_invited: true }),
+          source: MEETING,
+        }),
+      ).rejects.toMatchObject({
+        response: { code: 'ai.suggestion.incomplete' },
+      });
+      expect(create).not.toHaveBeenCalled();
+    });
+
+    it('leaves out a named member who has left since the minutes, and asks for a pick when all have', async () => {
+      const several = fromMinutes({ assignee_ids: [MEMBER, OTHER] });
+      const { handler, create } = accepting([], [MEMBER]);
+      await handler.commit({
+        chapterId: 'ch-1',
+        userId: 'admin-1',
+        payload: several,
+        source: MEETING,
+      });
+      expect(create).toHaveBeenCalledWith(
+        expect.objectContaining({ assignee_id: null, assignee_ids: [MEMBER] }),
+      );
+      const nobody = accepting([], []);
+      await expect(
+        nobody.handler.commit({
+          chapterId: 'ch-1',
+          userId: 'admin-1',
+          payload: several,
+          source: MEETING,
+        }),
+      ).rejects.toMatchObject({
+        response: { code: 'ai.suggestion.incomplete' },
+      });
+      expect(nobody.create).not.toHaveBeenCalled();
+    });
+
+    it('reads as an audience of its own in the change log, and a guess a card from before the field sends is still a guess', () => {
       const view = taskChangeView(fromMinutes({ meeting_invited: true }));
       expect(view.audience).toBe('invited');
-      expect(taskWithGuess(view, { assignee_id: MEMBER }).guessed).toEqual([]);
+      expect(taskWithGuess(view, { assignee_id: MEMBER })).toMatchObject({
+        guessed: ['assignee_ids'],
+        view: { audience: 'invited', assignee_ids: [MEMBER] },
+      });
+      // A suggestion for a real audience is never guessed beside.
+      const everyone = taskChangeView(
+        kind.normalizeProposal({ title: 'Dues', audience: 'everyone' })!,
+      );
+      expect(taskWithGuess(everyone, { assignee_id: MEMBER }).guessed).toEqual(
+        [],
+      );
     });
   });
 
