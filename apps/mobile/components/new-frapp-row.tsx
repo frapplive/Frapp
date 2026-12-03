@@ -23,7 +23,17 @@ import { asRoute } from "@/lib/href";
  * Where the new Frapp opens (`spec/ui/cutover.md`). Through `asRoute`, so
  * `lib/routes.spec.ts` checks it against the route files.
  */
-export const NEW_FRAPP_HOME = asRoute("/x/messages");
+export const NEW_FRAPP_HOME = asRoute("/x/chat");
+
+/**
+ * Whether a path is one of the new Frapp's (`/x/...`). The new tree draws
+ * its own connection and recording pills over its screens
+ * (`frapp/shell/status-pills.tsx`), so the current app's two step aside
+ * there. Deleted with them at the cutover's sweep.
+ */
+export function isNewFrappPath(pathname: string): boolean {
+  return pathname === "/x" || pathname.startsWith("/x/");
+}
 
 /** Whether this account is on the preview allowlist, so You draws the row. */
 export function useNewFrappAllowed(): boolean {
@@ -119,7 +129,7 @@ export function useNewFrappLaunch({ ready }: { ready: boolean }) {
     // whether it has yet to claim the launch or is already reading for it.
     takeChatLaunch();
     // Either way it ends up over Chat home with nothing between, so back
-    // from the new Messages never depends on which answered first: pushed
+    // from the new Frapp never depends on which answered first: pushed
     // over Chat home, or in place of the channel the jump opened over it.
     if (pathname === "/") router.push(NEW_FRAPP_HOME);
     else router.dismissTo(NEW_FRAPP_HOME);

@@ -1,0 +1,205 @@
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { Text } from "react-native";
+import { usePathname, useRouter } from "expo-router";
+
+type Read<T> = {
+  data: T | undefined;
+  isError: boolean;
+  isFetching: boolean;
+  error: unknown;
+  refetch: () => Promise<unknown>;
+};
+const read = <T,>(data: T | undefined, isError = false): Read<T> => ({
+  data,
+  isError,
+  isFetching: false,
+  // A request that got no answer: the failure a retry can fix.
+  error: isError ? { statusCode: 503, message: "down" } : null,
+  refetch: vi.fn(async () => undefined),
+});
+
+const state = vi.hoisted(() => ({
+  chapterId: "c1" as string | null,
+  isChapterResolving: false,
+  signOut: vi.fn(async () => undefined),
+  chapters: undefined as unknown,
+  legal: undefined as unknown,
+  permissions: undefined as unknown,
+  current: undefined as unknown,
+}));
+
+vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
+vi.mock("@repo/hooks", async () => {
+  const gate = await vi.importActual<typeof import("@repo/hooks/app-gate")>(
+    "@repo/hooks/app-gate",
+  );
+  return {
+    ...gate,
+    useChapterAccent: () => null,
+    useListChapters: () => state.chapters,
+    useLegalAcceptance: () => state.legal,
+    useMyPermissions: () => state.permissions,
+    useCurrentChapter: () => state.current,
+  };
+});
+vi.mock("@/lib/auth-session", () => ({
+  useAuthSession: () => ({
+    chapterId: state.chapterId,
+    isChapterResolving: state.isChapterResolving,
+    signOut: state.signOut,
+  }),
+}));
+
+import { APP_GATE_WORDS, NO_ACCESS_WORDS } from "@repo/validation";
+import { AppGate } from "@/frapp/gate/app-gate";
+import { screenText } from "@/test/screen-text";
+
+const member = (id: string, done = true) => ({
+  chapter_id: id,
+  has_completed_onboarding: done,
+});
+
+/**
+ * The phone's gate in front of every new screen (#6447): the verdicts are
+ * `resolveAppGate`'s, held to by its own spec; this one holds what the
+ * phone does with each.
+ */
+describe("the new Frapp's gate on the phone", () => {
+  const router = vi.mocked(useRouter)();
+  let tree: ReactTestRenderer | undefined;
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(usePathname).mockReturnValue("/x/chat");
+    state.chapterId = "c1";
+    state.isChapterResolving = false;
+    state.chapters = read([member("c1")]);
+    state.legal = read({ required: false });
+    state.permissions = read({ permissions: ["members:view"] });
+    state.current = read({ kind: "chapter" });
+  });
+  afterEach(() => {
+    act(() => tree?.unmount());
+    tree = undefined;
+  });
+
+  const draw = () => {
+    act(() => {
+      tree = create(
+        <AppGate>
+          <Text>the app</Text>
+        </AppGate>,
+      );
+    });
+    return tree!;
+  };
+  const showsApp = () => screenText(tree!).includes("the app");
+  const button = (label: string) =>
+    tree!.root.find(
+      (node) =>
+        (node.type as unknown) === "Pressable" &&
+        node.props.accessibilityLabel === label,
+    );
+  const expectNoLeaving = () => {
+    expect(router.replace).not.toHaveBeenCalled();
+    expect(router.dismissTo).not.toHaveBeenCalled();
+  };
+
+  it("draws the app for a member who is through", () => {
+    draw();
+    expect(showsApp()).toBe(true);
+    expectNoLeaving();
+  });
+
+  it.each([
+    ["the memberships", () => (state.chapters = read(undefined))],
+    ["the Terms", () => (state.legal = read(undefined))],
+    ["the permissions", () => (state.permissions = read(undefined))],
+    [
+      "the chapter in the token",
+      () => {
+        state.chapterId = null;
+        state.isChapterResolving = true;
+      },
+    ],
+  ])("draws nothing of the app while %s are unanswered", (_, hold) => {
+    hold();
+    draw();
+    expect(showsApp()).toBe(false);
+    expect(screenText(tree!)).toBe("");
+    expectNoLeaving();
+  });
+
+  it.each([
+    ["an account in no chapter", () => (state.chapters = read([])), "/join"],
+    [
+      "someone who hasn't agreed to the current Terms",
+      () => (state.legal = read({ required: true })),
+      "/terms",
+    ],
+    [
+      "a member of several chapters with none open",
+      () => {
+        state.chapters = read([member("c1"), member("c2")]);
+        state.chapterId = null;
+      },
+      "/chapter-picker",
+    ],
+    [
+      "a member who hasn't finished joining",
+      () => (state.chapters = read([member("c1", false)])),
+      "/welcome",
+    ],
+  ])("hands %s to today's screen, once", (_, arrange, path) => {
+    arrange();
+    draw();
+    expect(showsApp()).toBe(false);
+    act(() => tree!.update(<AppGate>{null}</AppGate>));
+    expect(vi.mocked(router.replace).mock.calls).toEqual([[path]]);
+  });
+
+  it("says Frapp didn't load when a read failed, and tries only the failed read again", () => {
+    state.legal = read(undefined, true);
+    draw();
+    expect(showsApp()).toBe(false);
+    expect(screenText(tree!)).toContain(APP_GATE_WORDS.failedTitle);
+    act(() => button("Try again").props.onPress());
+    expect((state.legal as Read<unknown>).refetch).toHaveBeenCalledTimes(1);
+    expect((state.chapters as Read<unknown>).refetch).not.toHaveBeenCalled();
+    expectNoLeaving();
+  });
+
+  it("draws its own page for a member whose roles grant nothing", () => {
+    state.permissions = read({ permissions: [] });
+    draw();
+    expect(showsApp()).toBe(false);
+    const said = screenText(tree!);
+    expect(said).toContain(NO_ACCESS_WORDS.title);
+    expect(said).toContain(NO_ACCESS_WORDS.line);
+    expectNoLeaving();
+
+    act(() => button(NO_ACCESS_WORDS.again).props.onPress());
+    expect((state.permissions as Read<unknown>).refetch).toHaveBeenCalledTimes(
+      1,
+    );
+    act(() => button("Sign out").props.onPress());
+    expect(state.signOut).toHaveBeenCalledTimes(1);
+  });
+
+  it("sends a council that lands on a chapter-only page to the first tab", () => {
+    state.current = read({ kind: "council" });
+    vi.mocked(usePathname).mockReturnValue("/x/calendar");
+    draw();
+    expect(showsApp()).toBe(false);
+    expect(vi.mocked(router.dismissTo).mock.calls).toEqual([["/x/chat"]]);
+    expect(router.replace).not.toHaveBeenCalled();
+  });
+
+  it("leaves a council on a page its space has", () => {
+    state.current = read({ kind: "council" });
+    vi.mocked(usePathname).mockReturnValue("/x/directory");
+    draw();
+    expect(showsApp()).toBe(true);
+    expectNoLeaving();
+  });
+});

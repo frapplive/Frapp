@@ -1,4 +1,5 @@
 import { useEffect, type ReactElement } from "react";
+import { Pressable } from "react-native";
 import { act, create } from "react-test-renderer";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { StackRouter } from "expo-router/build/react-navigation/routers/StackRouter";
@@ -31,7 +32,7 @@ const TOP_ROUTE: Record<string, Route> = {
   "/you": { name: "(tabs)", params: { screen: "you" } },
   "/events": { name: "events" },
   "/chat-thread": { name: "chat-thread" },
-  "/x/messages": { name: "(frapp)/x", params: { screen: "messages" } },
+  "/x/chat": { name: "(frapp)/x", params: { screen: "(tabs)" } },
 };
 
 const world = vi.hoisted(() => ({
@@ -75,14 +76,17 @@ vi.mock("@repo/hooks", async () => ({
 }));
 vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
 vi.mock("@/components/list-section", () => ({ ListRow: "ListRow" }));
+// The gate and the shell are drawn only for an account that stays, and each
+// has its own spec; here only which routes the calls leave.
+vi.mock("@/frapp/gate/app-gate", () => ({ AppGate: "AppGate" }));
+vi.mock("@/frapp/shell/frapp-shell", () => ({ FrappShell: "FrappShell" }));
 vi.mock("@/lib/notifications/push", () => ({
   hasLaunchNotificationTap: () => false,
 }));
 
 import NewFrappLayout from "@/app/(app)/(frapp)/x/_layout";
-import NewFrappMessages from "@/app/(app)/(frapp)/x/messages";
 import { NewFrappRow, useNewFrappLaunch } from "@/components/new-frapp-row";
-import { FrappShell } from "@/frapp/shell/frapp-shell";
+import { useLeavePreview } from "@/frapp/shell/use-leave-preview";
 import { resetChatLaunchForTests } from "@/lib/chat/last-channel";
 
 const stack = ((): Model => {
@@ -133,7 +137,7 @@ world.go = (type, href) => {
 world.pathname = () => {
   const route = top();
   if (route.name === "(tabs)") return tabShown() === "you" ? "/you" : "/";
-  if (route.name === "(frapp)/x") return "/x/messages";
+  if (route.name === "(frapp)/x") return "/x/chat";
   return `/${route.name}`;
 };
 
@@ -159,12 +163,15 @@ type Press = (match: { type: string; label?: string }) => void;
 
 const pressNewFrappRow = () =>
   during(<NewFrappRow />, (press) => press({ type: "ListRow" }));
-const pressTab = (label: string) =>
-  during(<FrappShell>{null}</FrappShell>, (press) =>
-    press({ type: "Pressable", label }),
-  );
+/** The Profile tab's "Back to the current Frapp", as its menu row calls it. */
+function LeaveControl() {
+  const { leave } = useLeavePreview();
+  return <Pressable accessibilityLabel="leave" onPress={leave} />;
+}
 const pressCurrentFrapp = () =>
-  during(<NewFrappMessages />, (press) => press({ type: "Pressable", label: "Current Frapp" }));
+  during(<LeaveControl />, (press) =>
+    press({ type: "Pressable", label: "leave" }),
+  );
 function Launch() {
   useNewFrappLaunch({ ready: true });
   return null;
@@ -178,27 +185,21 @@ beforeEach(() => {
 });
 
 describe("the (app) stack through a new Frapp round trip", () => {
-  it("keeps one set of tabs and one shell through Profile, New Frapp and Current Frapp", () => {
+  it("keeps one set of tabs and one shell through New Frapp and back", () => {
     // Launch opened the new Frapp over Chat home.
     world.preview = { isPending: false, data: { allowed: true, on: true } };
     stack.rehydrate([
       { name: "(tabs)", params: { screen: "index" } },
-      { name: "(frapp)/x", params: { screen: "messages" } },
+      { name: "(frapp)/x", params: { screen: "(tabs)" } },
     ]);
-
-    // Profile lands on the You tab of the tabs already there: not on a
-    // second set, and not on the tab they were left showing.
-    pressTab("Profile");
-    expect(names()).toEqual(["(tabs)"]);
-    expect(tabShown()).toBe("you");
-
-    pressNewFrappRow();
-    expect(names()).toEqual(["(tabs)", "(frapp)/x"]);
 
     pressCurrentFrapp();
     expect(names()).toEqual(["(tabs)"]);
     expect(tabShown()).toBe("index");
     expect(world.preview.data?.on).toBe(false);
+
+    pressNewFrappRow();
+    expect(names()).toEqual(["(tabs)", "(frapp)/x"]);
   });
 
   it("turns it on from You, and back, over the same tabs", () => {
@@ -207,7 +208,7 @@ describe("the (app) stack through a new Frapp round trip", () => {
     pressNewFrappRow();
     expect(world.preview.data?.on).toBe(true);
     expect(names()).toEqual(["(tabs)", "(frapp)/x"]);
-    // You is still what back from the new Messages lands on.
+    // You is still the tab under the new Frapp.
     expect(tabShown()).toBe("you");
 
     pressCurrentFrapp();
@@ -219,24 +220,9 @@ describe("the (app) stack through a new Frapp round trip", () => {
     for (let trip = 0; trip < 3; trip += 1) {
       pressNewFrappRow();
       expect(names()).toEqual(["(tabs)", "(frapp)/x"]);
-      pressTab(trip % 2 === 0 ? "Profile" : "Chat");
+      pressCurrentFrapp();
       expect(names()).toEqual(["(tabs)"]);
     }
-  });
-
-  it("opens Calendar in the shell's place, or pops to the one already open", () => {
-    pressNewFrappRow();
-    pressTab("Calendar");
-    expect(names()).toEqual(["(tabs)", "events"]);
-
-    // A link that opened the new Frapp over Calendar.
-    stack.rehydrate([
-      { name: "(tabs)" },
-      { name: "events" },
-      { name: "(frapp)/x", params: { screen: "messages" } },
-    ]);
-    pressTab("Calendar");
-    expect(names()).toEqual(["(tabs)", "events"]);
   });
 
   it("lands launch directly over Chat home, whichever read answered first", () => {
@@ -255,10 +241,10 @@ describe("the (app) stack through a new Frapp round trip", () => {
   });
 
   it("sends a link an account may not follow back to the tabs under it", () => {
-    // A cold `frapp://x/messages`: the stack's anchor puts the tabs under it.
+    // A cold `frapp://x/chat`: the stack's anchor puts the tabs under it.
     stack.rehydrate([
       { name: "(tabs)" },
-      { name: "(frapp)/x", params: { screen: "messages" } },
+      { name: "(frapp)/x", params: { screen: "(tabs)" } },
     ]);
     world.preview = { isPending: false, data: { allowed: false, on: false } };
     during(<NewFrappLayout />);
@@ -266,15 +252,15 @@ describe("the (app) stack through a new Frapp round trip", () => {
   });
 
   it("would stack a second copy with the calls these replaced", () => {
-    // What `navigate` from a shell tab and `replace` from the You row did,
+    // What `navigate` to today's tabs and `replace` from the You row did,
     // so this model is known to show the fault the calls above avoid.
     stack.rehydrate([
       { name: "(tabs)" },
-      { name: "(frapp)/x", params: { screen: "messages" } },
+      { name: "(frapp)/x", params: { screen: "(tabs)" } },
     ]);
     world.go("NAVIGATE", "/you");
     expect(names()).toEqual(["(tabs)", "(frapp)/x", "(tabs)"]);
-    world.go("REPLACE", "/x/messages");
+    world.go("REPLACE", "/x/chat");
     expect(names()).toEqual(["(tabs)", "(frapp)/x", "(frapp)/x"]);
   });
 });

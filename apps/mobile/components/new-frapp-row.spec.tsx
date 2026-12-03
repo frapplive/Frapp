@@ -133,7 +133,7 @@ describe("useNewFrappLaunch (#6443)", () => {
     rerender();
     // Pushed, so Chat home stays under it: `dismissTo` from the tabs would
     // put the new Frapp in their place.
-    expect(nav.push).toHaveBeenCalledWith("/x/messages");
+    expect(nav.push).toHaveBeenCalledWith("/x/chat");
     expect(nav.dismissTo).not.toHaveBeenCalled();
     expectNoStackedCopy();
   });
@@ -145,7 +145,7 @@ describe("useNewFrappLaunch (#6443)", () => {
     mount();
     // Not pushed over the channel: back from the new Messages lands on Chat
     // home, as it does when the read answers first.
-    expect(nav.dismissTo).toHaveBeenCalledWith("/x/messages");
+    expect(nav.dismissTo).toHaveBeenCalledWith("/x/chat");
     expect(nav.push).not.toHaveBeenCalled();
     expectNoStackedCopy();
   });
@@ -175,7 +175,7 @@ describe("useNewFrappLaunch (#6443)", () => {
   it("takes the launch from Chat home's jump when it opens the new Frapp", () => {
     preview.read = { isPending: false, data: { allowed: true, on: true } };
     mount();
-    expect(nav.push).toHaveBeenCalledWith("/x/messages");
+    expect(nav.push).toHaveBeenCalledWith("/x/chat");
     // A jump Chat home has not claimed yet, and one it is still reading for.
     expect(claimChatLaunch()).toBe(false);
     expect(chatLaunchTaken()).toBe(true);
@@ -216,7 +216,7 @@ describe("NewFrappRow (#6443)", () => {
     expect(tree!.toJSON()).toBeNull();
   });
 
-  it("turns the switch on, then opens the new Messages over You", () => {
+  it("turns the switch on, then opens the new Frapp over You", () => {
     preview.read = { isPending: false, data: { allowed: true, on: false } };
     expect(press().props.value).toBe("Off");
     expect(preview.mutate).toHaveBeenCalledTimes(1);
@@ -226,17 +226,17 @@ describe("NewFrappRow (#6443)", () => {
 
     act(() => handlers().onSuccess());
     expect(nav.push).toHaveBeenCalledTimes(1);
-    expect(nav.push).toHaveBeenCalledWith("/x/messages");
+    expect(nav.push).toHaveBeenCalledWith("/x/chat");
     expect(nav.dismissTo).not.toHaveBeenCalled();
     expectNoStackedCopy();
     expect(Alert.alert).not.toHaveBeenCalled();
   });
 
-  it("opens the new Messages without a write when the switch is already on", () => {
+  it("opens the new Frapp without a write when the switch is already on", () => {
     preview.read = { isPending: false, data: { allowed: true, on: true } };
     expect(press().props.value).toBe("On");
     expect(preview.mutate).not.toHaveBeenCalled();
-    expect(nav.push).toHaveBeenCalledWith("/x/messages");
+    expect(nav.push).toHaveBeenCalledWith("/x/chat");
     expect(nav.dismissTo).not.toHaveBeenCalled();
     expectNoStackedCopy();
   });
@@ -246,12 +246,12 @@ describe("NewFrappRow (#6443)", () => {
     const row = press();
     // The second press of a double tap, before the new screen covers You.
     act(() => row.props.onPress());
-    expect(nav.push.mock.calls).toEqual([["/x/messages"]]);
+    expect(nav.push.mock.calls).toEqual([["/x/chat"]]);
 
     // Back on You, the row opens it again.
     refocus();
     act(() => row.props.onPress());
-    expect(nav.push.mock.calls).toEqual([["/x/messages"], ["/x/messages"]]);
+    expect(nav.push.mock.calls).toEqual([["/x/chat"], ["/x/chat"]]);
   });
 
   it("opens it once when a write is answered twice", () => {
@@ -260,7 +260,7 @@ describe("NewFrappRow (#6443)", () => {
     const first = handlers();
     act(() => first.onSuccess());
     act(() => first.onSuccess());
-    expect(nav.push.mock.calls).toEqual([["/x/messages"]]);
+    expect(nav.push.mock.calls).toEqual([["/x/chat"]]);
   });
 
   it("does nothing while a write is out", () => {
@@ -290,7 +290,7 @@ describe("NewFrappRow (#6443)", () => {
     expect(preview.mutate).toHaveBeenCalledTimes(2);
     expect(preview.mutate.mock.calls[1]![0]).toBe(true);
     act(() => handlers().onSuccess());
-    expect(nav.push).toHaveBeenCalledWith("/x/messages");
+    expect(nav.push).toHaveBeenCalledWith("/x/chat");
   });
 
   it("tells an account the API refused that it can't preview, with no second try", () => {

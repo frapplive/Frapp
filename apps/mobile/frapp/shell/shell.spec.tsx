@@ -1,0 +1,462 @@
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { useRouter } from "expo-router";
+
+const state = vi.hoisted(() => ({
+  chapterId: "c1" as string | null,
+  signOut: vi.fn(async () => undefined),
+  chapter: {
+    id: "c1",
+    name: "Northfield",
+    enabled_modules: {} as Record<string, boolean>,
+    kind: "chapter",
+  } as Record<string, unknown>,
+  permissions: [] as string[],
+  memberships: [] as unknown[],
+  notifications: [] as { read_at?: string | null }[],
+  selectChapter: vi.fn<(id: string) => Promise<boolean>>(async () => true),
+  savedActions: null as string[] | null,
+  leave: vi.fn(),
+  toast: vi.fn(),
+}));
+
+vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
+vi.mock("@/frapp/face-paint", () => ({
+  FacePaint: ({ children }: { children: React.ReactNode }) => children,
+}));
+vi.mock("@repo/hooks", () => ({
+  useChapterAccent: () => null,
+  useCurrentChapter: () => ({ data: state.chapter }),
+  useMyPermissions: () => ({ data: { permissions: state.permissions } }),
+  useListChapters: () => ({ data: state.memberships }),
+  useNotifications: () => ({ data: state.notifications }),
+  useCurrentUser: () => ({
+    data: { id: "u1", display_name: "Jordan Ellis", avatar_url: null },
+  }),
+  useOwnAvatarTint: () => null,
+}));
+vi.mock("@/lib/auth-session", () => ({
+  useAuthSession: () => ({
+    chapterId: state.chapterId,
+    signOut: state.signOut,
+  }),
+}));
+vi.mock("@/lib/select-chapter", () => ({
+  useSelectChapter: () => state.selectChapter,
+}));
+vi.mock("@/lib/quick-actions", async () => ({
+  ...(await vi.importActual<typeof import("@/lib/quick-actions")>(
+    "@/lib/quick-actions",
+  )),
+  readSavedQuickActions: async () => state.savedActions,
+}));
+vi.mock("@/frapp/shell/use-leave-preview", () => ({
+  useLeavePreview: () => ({ leave: state.leave, leaving: false }),
+}));
+vi.mock("@/frapp/ui/toast", () => ({ toast: state.toast }));
+
+import {
+  NEW_ACTION_ORDER,
+  PLACEHOLDER_LINE,
+  PLUS_SHEET_WORDS,
+  PREVIEW_WORDS,
+  SHELL_PLACES,
+  SWITCH_CHAPTER_FAILED,
+} from "@repo/validation";
+import { ChapterPage, chapterPageHasRows } from "@/frapp/shell/chapter-page";
+import { ChatTab } from "@/frapp/shell/chat-tab";
+import {
+  CHAPTER_ONLY_PATHS,
+  HOME_PATH,
+  NEW_ACTION_SYMBOLS,
+  NOTIFICATION_PATHS,
+  PLACE_PATHS,
+  SHELL_PATHS,
+  TAB_KEYS,
+  TABS,
+  isTabPath,
+} from "@/frapp/shell/places";
+import { PlaceholderScreen } from "@/frapp/shell/placeholder-screen";
+import { PlaceholderTab } from "@/frapp/shell/placeholder-tab";
+import { ProfileTab } from "@/frapp/shell/profile-tab";
+import { ShellTabBar } from "@/frapp/shell/tab-bar";
+import { FrappUi } from "@/frapp/ui/provider";
+import { screenText } from "@/test/screen-text";
+
+const ALL_ON = {
+  events: true,
+  documents: true,
+  rush: true,
+  tasks: true,
+  hours: true,
+  meetings: true,
+};
+const ALL_OFF = {
+  events: false,
+  documents: false,
+  rush: false,
+  tasks: false,
+  hours: false,
+  meetings: false,
+  backwork: false,
+};
+const OFFICER = [
+  "members:view",
+  "rush:view",
+  "chapter-config:view",
+  "ai:use",
+  "events:create",
+  "events:update",
+  "tasks:manage",
+  "service:log",
+  "chapter_docs:upload",
+  "meetings:record",
+  "members:invite",
+];
+const membership = (id: string, name: string) => ({
+  chapter_id: id,
+  has_completed_onboarding: true,
+  chapter: { id, name, university: "State University", kind: "chapter" },
+});
+
+describe("the phone shell's table of where things open", () => {
+  it("puts every route under the new tree's prefix, each once", () => {
+    const paths = [
+      ...TAB_KEYS.map((key) => TABS[key].path),
+      ...Object.values(PLACE_PATHS),
+      ...Object.values(SHELL_PATHS),
+    ];
+    for (const path of paths) expect(path.startsWith("/x/")).toBe(true);
+    // Calendar and Messages are a tab and a place: one route each.
+    expect(new Set(paths).size).toBe(paths.length - 2);
+  });
+
+  it("opens on Chat, and knows a tab from a pushed screen", () => {
+    expect(HOME_PATH).toBe("/x/chat");
+    expect(TAB_KEYS.every((key) => isTabPath(TABS[key].path))).toBe(true);
+    expect(isTabPath(SHELL_PATHS.notifications)).toBe(false);
+    expect(isTabPath(PLACE_PATHS.directory)).toBe(false);
+  });
+
+  it("has a path for every place the shared rule names", () => {
+    expect(Object.keys(PLACE_PATHS).sort()).toEqual([...SHELL_PLACES].sort());
+  });
+
+  it("keeps a council out of the places its space doesn't serve", () => {
+    expect([...CHAPTER_ONLY_PATHS].sort()).toEqual(
+      [
+        PLACE_PATHS.calendar,
+        PLACE_PATHS.resources,
+        PLACE_PATHS.recruitment,
+      ].sort(),
+    );
+  });
+
+  it("leads every notification to a tab or a place", () => {
+    const known = [
+      ...TAB_KEYS.map((key) => TABS[key].path),
+      ...Object.values(PLACE_PATHS),
+    ];
+    for (const path of Object.values(NOTIFICATION_PATHS)) {
+      expect(known).toContain(path);
+    }
+  });
+
+  it("draws a symbol for every action the plus can hold", () => {
+    expect(Object.keys(NEW_ACTION_SYMBOLS).sort()).toEqual(
+      [...NEW_ACTION_ORDER].sort(),
+    );
+  });
+});
+
+describe("the phone's shell", () => {
+  const router = vi.mocked(useRouter)();
+  let tree: ReactTestRenderer | undefined;
+  beforeEach(() => {
+    vi.clearAllMocks();
+    state.chapterId = "c1";
+    state.chapter = {
+      id: "c1",
+      name: "Northfield",
+      enabled_modules: ALL_ON,
+      kind: "chapter",
+    };
+    state.permissions = [...OFFICER];
+    state.memberships = [membership("c1", "Northfield")];
+    state.notifications = [];
+    state.savedActions = null;
+    state.selectChapter = vi.fn(async () => true);
+  });
+  afterEach(() => {
+    act(() => tree?.unmount());
+    tree = undefined;
+  });
+
+  const draw = async (element: React.ReactElement) => {
+    await act(async () => {
+      tree = create(<FrappUi>{element}</FrappUi>);
+    });
+    return tree!;
+  };
+  const pressables = () =>
+    tree!.root.findAll((node) => (node.type as unknown) === "Pressable");
+  const labels = (role: string) =>
+    pressables()
+      .filter((node) => node.props.accessibilityRole === role)
+      .map((node) => node.props.accessibilityLabel as string);
+  const press = async (label: string) => {
+    // A row with a second line is named for both: "Eastbrook, State University".
+    const node = pressables().find((each) => {
+      const name = each.props.accessibilityLabel as string | undefined;
+      return name === label || name?.startsWith(`${label}, `);
+    });
+    if (!node) throw new Error(`Nothing to press named "${label}"`);
+    // A menu opens where the press landed.
+    await act(async () =>
+      node.props.onPress({ nativeEvent: { pageX: 0, pageY: 0 } }),
+    );
+  };
+
+  describe("the tab bar", () => {
+    const bar = (current = "chat", onTab = vi.fn()) =>
+      draw(<ShellTabBar current={current} onTab={onTab} />);
+
+    it("draws the four tabs in the boards' order, and the plus", async () => {
+      await bar();
+      expect(labels("tab")).toEqual([
+        "Chat",
+        "Calendar",
+        "Messages",
+        "Profile",
+      ]);
+      expect(labels("button")).toContain("New");
+    });
+
+    it("draws no Calendar for a chapter with events off, or for a council", async () => {
+      state.chapter = { ...state.chapter, enabled_modules: ALL_OFF };
+      await bar();
+      expect(labels("tab")).toEqual(["Chat", "Messages", "Profile"]);
+      act(() => tree?.unmount());
+      state.chapter = {
+        ...state.chapter,
+        enabled_modules: ALL_ON,
+        kind: "council",
+      };
+      await bar();
+      expect(labels("tab")).toEqual(["Chat", "Messages", "Profile"]);
+    });
+
+    it("marks the tab in front, and hands a press to the navigator", async () => {
+      const onTab = vi.fn();
+      await bar("messages", onTab);
+      const selected = pressables()
+        .filter((node) => node.props.accessibilityRole === "tab")
+        .map((node) => [
+          node.props.accessibilityLabel,
+          node.props.accessibilityState.selected,
+        ]);
+      expect(selected).toEqual([
+        ["Chat", false],
+        ["Calendar", false],
+        ["Messages", true],
+        ["Profile", false],
+      ]);
+      await press("Profile");
+      expect(onTab.mock.calls).toEqual([["profile"]]);
+      // A tab is the navigator's to show: nothing is pushed over the tabs.
+      expect(router.push).not.toHaveBeenCalled();
+    });
+
+    it("opens the plus sheet on what this member starts most", async () => {
+      await bar();
+      expect(labels("button")).not.toContain("New event");
+      await press("New");
+      const tiles = labels("button");
+      // The first six of the shared order this member may use.
+      expect(tiles).toEqual(
+        expect.arrayContaining([
+          PLUS_SHEET_WORDS.ask,
+          "New minutes",
+          "Search",
+          "New event",
+          "New task",
+          "Invite",
+          "New message",
+        ]),
+      );
+      expect(tiles).not.toContain("Log hours");
+    });
+
+    it("keeps the arrangement the member made in the current app", async () => {
+      state.savedActions = ["logHours", "upload", "not-an-action"];
+      await bar();
+      await press("New");
+      const tiles = labels("button");
+      expect(tiles).toEqual(expect.arrayContaining(["Log hours", "Upload"]));
+      expect(tiles).not.toContain("New event");
+    });
+
+    it("draws no ask line for someone who may not ask", async () => {
+      state.permissions = OFFICER.filter((grant) => grant !== "ai:use");
+      await bar();
+      await press("New");
+      expect(labels("button")).not.toContain(PLUS_SHEET_WORDS.ask);
+    });
+
+    it("opens Search from its tile, and a placeholder named for any other", async () => {
+      await bar();
+      await press("New");
+      await press("Search");
+      expect(vi.mocked(router.push).mock.calls).toEqual([["/x/search"]]);
+      // The sheet closed with the press.
+      expect(labels("button")).not.toContain("New event");
+
+      vi.mocked(router.push).mockClear();
+      act(() => tree?.unmount());
+      await bar();
+      await press("New");
+      await press("New event");
+      expect(vi.mocked(router.push).mock.calls).toEqual([
+        ["/x/new?action=newEvent"],
+      ]);
+    });
+  });
+
+  describe("the Chat tab", () => {
+    it("opens the chapter's page from the chapter's name", async () => {
+      await draw(<ChatTab />);
+      await press("Northfield, the chapter's page");
+      expect(vi.mocked(router.push).mock.calls).toEqual([["/x/chapter"]]);
+    });
+
+    it("draws the name as a plain title when the page would be empty", async () => {
+      state.permissions = [];
+      state.chapter = { ...state.chapter, enabled_modules: ALL_OFF };
+      await draw(<ChatTab />);
+      expect(labels("button")).not.toContain("Northfield, the chapter's page");
+      expect(screenText(tree!)).toContain("Northfield");
+    });
+
+    it("opens search and notifications from its header, and says how many are unread", async () => {
+      state.notifications = [{ read_at: null }, { read_at: "2026-12-01" }];
+      await draw(<ChatTab />);
+      await press("Search");
+      await press("Notifications, 1 unread");
+      // One push a visit: a second press before the first screen covers
+      // this one would stack a second copy.
+      expect(vi.mocked(router.push).mock.calls).toEqual([["/x/search"]]);
+    });
+  });
+
+  describe("the chapter's page", () => {
+    it("says whether it would hold a row", () => {
+      expect(chapterPageHasRows([], 1)).toBe(false);
+      expect(chapterPageHasRows(["messages", "calendar"], 1)).toBe(false);
+      expect(chapterPageHasRows(["directory"], 1)).toBe(true);
+      expect(chapterPageHasRows(["chapterSettings"], 1)).toBe(true);
+      expect(chapterPageHasRows([], 2)).toBe(true);
+    });
+
+    it("lists the chapter's places this member has, in the boards' order", async () => {
+      await draw(<ChapterPage />);
+      expect(labels("button")).toEqual([
+        "Back to Chat",
+        "Directory",
+        "Resources",
+        "Recruitment",
+        "Chapter settings",
+      ]);
+      await press("Recruitment");
+      expect(vi.mocked(router.push).mock.calls).toEqual([["/x/recruitment"]]);
+    });
+
+    it("draws only what a plain member has", async () => {
+      state.permissions = ["members:view"];
+      state.chapter = { ...state.chapter, enabled_modules: ALL_OFF };
+      await draw(<ChapterPage />);
+      expect(labels("button")).toEqual(["Back to Chat", "Directory"]);
+    });
+
+    it("switches chapter from a sheet, and lands on the first tab", async () => {
+      state.memberships = [
+        membership("c1", "Northfield"),
+        membership("c2", "Eastbrook"),
+      ];
+      await draw(<ChapterPage />);
+      await press("Switch chapter");
+      await press("Eastbrook");
+      expect(state.selectChapter.mock.calls).toEqual([["c2"]]);
+      expect(vi.mocked(router.dismissTo).mock.calls).toEqual([["/x/chat"]]);
+      expect(state.toast).not.toHaveBeenCalled();
+    });
+
+    it("says so when the chapter picked didn't open, and stays", async () => {
+      state.memberships = [
+        membership("c1", "Northfield"),
+        membership("c2", "Eastbrook"),
+      ];
+      state.selectChapter = vi.fn(async () => false);
+      await draw(<ChapterPage />);
+      await press("Switch chapter");
+      await press("Eastbrook");
+      expect(state.toast.mock.calls).toEqual([
+        [{ line: SWITCH_CHAPTER_FAILED }],
+      ]);
+      expect(router.dismissTo).not.toHaveBeenCalled();
+    });
+
+    it("picking the open chapter only closes the sheet", async () => {
+      state.memberships = [
+        membership("c1", "Northfield"),
+        membership("c2", "Eastbrook"),
+      ];
+      await draw(<ChapterPage />);
+      await press("Switch chapter");
+      await press("Northfield");
+      expect(state.selectChapter).not.toHaveBeenCalled();
+      expect(labels("button")).not.toContain("Eastbrook");
+    });
+  });
+
+  describe("the Profile tab", () => {
+    it("opens your Settings, and holds the ways out in its menu", async () => {
+      await draw(<ProfileTab />);
+      expect(screenText(tree!)).toContain(PLACEHOLDER_LINE);
+      await press("Settings");
+      expect(vi.mocked(router.push).mock.calls).toEqual([["/x/settings"]]);
+
+      await press("More for Profile");
+      const menu = tree!.root
+        .findAll((node) => node.props.accessibilityRole === "menuitem")
+        .filter((node) => (node.type as unknown) === "Pressable");
+      expect(menu.map((node) => node.props.accessibilityLabel)).toEqual([
+        "What's new",
+        "Gallery",
+        "Glass test",
+        PREVIEW_WORDS.leave,
+        "Sign out",
+      ]);
+      await act(async () => menu[3]!.props.onPress());
+      expect(state.leave).toHaveBeenCalledTimes(1);
+    });
+
+    it("signs out from its menu", async () => {
+      await draw(<ProfileTab />);
+      await press("More for Profile");
+      await press("Sign out");
+      expect(state.signOut).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe("a page its stage hasn't built", () => {
+    it("draws a way back on a pushed page, and none on a tab", async () => {
+      await draw(<PlaceholderScreen title="Directory" />);
+      expect(labels("button")).toEqual(["Back"]);
+      expect(screenText(tree!)).toContain(PLACEHOLDER_LINE);
+      act(() => tree?.unmount());
+      await draw(<PlaceholderTab title="Messages" />);
+      expect(labels("button")).toEqual([]);
+      expect(screenText(tree!)).toContain("Messages");
+    });
+  });
+});

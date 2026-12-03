@@ -72,6 +72,11 @@ type LinkButtonProps = {
   onPress: () => void;
   /** The type role of the line it sits in. */
   size?: "label" | "meta";
+  /**
+   * There is nothing for it to do right now ("Mark all read" with nothing
+   * unread): it stays where it is, greyed, and a press does nothing.
+   */
+  disabled?: boolean;
 };
 
 /**
@@ -83,12 +88,15 @@ export function LinkButton({
   label,
   onPress,
   size: role = "label",
+  disabled = false,
 }: LinkButtonProps) {
   const accent = useAccent();
   return (
     <Pressable
       accessibilityRole="link"
       accessibilityLabel={label}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
       hitSlop={space[3]}
       onPress={onPress}
       style={({ pressed }) => pressed && styles.linkPressed}
@@ -96,7 +104,7 @@ export function LinkButton({
       <Text
         style={[
           role === "label" ? styles.link : styles.linkMeta,
-          { color: accent.text },
+          { color: disabled ? color.textOff : accent.text },
         ]}
         numberOfLines={1}
       >

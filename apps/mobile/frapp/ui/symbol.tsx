@@ -32,6 +32,13 @@ const GLYPH = {
   people: "users",
   folder: "folder",
   settings: "settings",
+  /**
+   * Frapp Intelligence. Web draws a sparkle, which Feather doesn't have;
+   * the family's own stage gives both apps one drawing.
+   */
+  ask: "zap",
+  news: "gift",
+  leave: "log-out",
 
   event: "calendar",
   task: "check-circle",
@@ -41,6 +48,13 @@ const GLYPH = {
   minutes: "file-text",
   photo: "image",
   poll: "bar-chart-2",
+  invite: "user-plus",
+  study: "book-open",
+  checkIn: "check-square",
+  billing: "credit-card",
+  points: "award",
+  activity: "activity",
+  reports: "bar-chart-2",
 
   edit: "edit-2",
   compose: "edit",

@@ -538,3 +538,51 @@ export function notificationEntryCount(entry: {
   if (entry.rows.length < 2 || entry.messageCount < 2) return null;
   return `${entry.messageCount}${entry.bundled ? "+" : ""} messages`;
 }
+
+/**
+ * Where a notification leads, by its kind: one of the shell's places, or
+ * `null` when it has nowhere to go (a billing notice has no page a member
+ * opens). Both apps read it, so a kind opens the same place on each; each
+ * app's shell maps the place to its own route (#6447).
+ */
+export type NotificationPlace =
+  "chat" | "messages" | "directory" | "calendar" | "profile";
+
+export const NOTIFICATION_PLACE: Record<
+  NotificationKind,
+  NotificationPlace | null
+> = {
+  mention: "chat",
+  channel: "chat",
+  chat: "chat",
+  announcement: "chat",
+  recap: "chat",
+  dm: "messages",
+  group: "messages",
+  join: "directory",
+  tasks: "calendar",
+  events: "calendar",
+  service: "profile",
+  points: "profile",
+  billing: null,
+  reports: null,
+  import: null,
+  other: null,
+};
+
+/**
+ * The inbox's two groups: what came today, then everything earlier, each
+ * keeping the order it was given (newest first).
+ */
+export function splitNotificationsByDay<Row extends { created_at: string }>(
+  entries: readonly NotificationEntry<Row>[],
+  now: Date,
+): { today: NotificationEntry<Row>[]; earlier: NotificationEntry<Row>[] } {
+  const today: NotificationEntry<Row>[] = [];
+  const earlier: NotificationEntry<Row>[] = [];
+  for (const entry of entries) {
+    const when = notificationWhen(entry.lead.created_at, now);
+    (when?.isToday ? today : earlier).push(entry);
+  }
+  return { today, earlier };
+}

@@ -2,9 +2,16 @@ import { useEffect } from "react";
 import { Stack, useRouter } from "expo-router";
 import { useNewFrappPreview } from "@repo/hooks";
 import { FrappFonts } from "@/frapp/fonts";
+import { AppGate } from "@/frapp/gate/app-gate";
 import { FrappShell } from "@/frapp/shell/frapp-shell";
 import { NEW_FRAPP_SCREEN } from "@/frapp/shell/stack";
 import { FrappUi } from "@/frapp/ui/provider";
+
+/**
+ * The stack opens on the tabs, so a link straight to a pushed screen
+ * (`/x/notifications`) still has the tabs under it to go back to.
+ */
+export const unstable_settings = { anchor: "(tabs)" };
 
 /**
  * The new Frapp's routes on the phone (UI cutover, #6440; `spec/ui/cutover.md`).
@@ -14,7 +21,8 @@ import { FrappUi } from "@/frapp/ui/provider";
  *
  * `FrappUi` is the new tree's provider: the chapter's colour, the member's
  * accessibility settings, the new tree's own face paint, and the layer its
- * sheets, menus and dialogs draw in.
+ * sheets, menus and dialogs draw in. `AppGate` holds every new screen until
+ * the account may see it (`resolveAppGate`, the rule web's gate reads too).
  *
  * Going there pops down to the tabs under this route (`dismissTo`), never
  * `<Redirect>`, which replaces this route with the tabs and so stacks a
@@ -34,7 +42,9 @@ export default function NewFrappLayout() {
     <FrappFonts>
       <FrappUi>
         <FrappShell>
-          <Stack screenOptions={NEW_FRAPP_SCREEN} />
+          <AppGate>
+            <Stack screenOptions={NEW_FRAPP_SCREEN} />
+          </AppGate>
         </FrappShell>
       </FrappUi>
     </FrappFonts>

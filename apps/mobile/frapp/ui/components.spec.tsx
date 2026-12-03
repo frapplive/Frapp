@@ -414,6 +414,15 @@ describe("a section header", () => {
     // A link is the chapter's colour's job.
     expect(inkOf("Add people")).toBe(accent.text);
   });
+
+  it("greys a link that has nothing to do right now, where it is", async () => {
+    await draw(<LinkButton label="Mark all read" disabled onPress={vi.fn()} />);
+    expect(pressable("Mark all read").props.disabled).toBe(true);
+    expect(pressable("Mark all read").props.accessibilityState).toEqual({
+      disabled: true,
+    });
+    expect(inkOf("Mark all read")).toBe(color.textOff);
+  });
 });
 
 describe("the segment", () => {
@@ -1035,6 +1044,48 @@ describe("the header", () => {
     );
     expect(order()).toEqual(["Back", "More for this event"]);
     // No title is drawn for a record's page: its content carries it.
+    expect(texts()).toEqual([]);
+  });
+
+  it("makes its title a door when it opens something, named for where it leads", async () => {
+    const onTitle = vi.fn();
+    await draw(
+      <Header
+        title="Northfield"
+        onTitle={onTitle}
+        titleLabel="Northfield, the chapter's page"
+      />,
+    );
+    expect(order()).toEqual(["Northfield, the chapter's page"]);
+    act(() => pressable("Northfield, the chapter's page").props.onPress());
+    expect(onTitle).toHaveBeenCalledTimes(1);
+    expect(texts()).toEqual(["Northfield"]);
+    // A title with nothing behind it stays a title, not a button.
+    await draw(<Header title="Northfield" />);
+    expect(order()).toEqual([]);
+  });
+
+  it("draws a search's field in the title's place, beside the way back", async () => {
+    const onChange = vi.fn();
+    await draw(
+      <Header
+        thing="Search"
+        lead="back"
+        onLead={vi.fn()}
+        field={
+          <SearchField
+            value=""
+            onChange={onChange}
+            placeholder="Search Northfield"
+          />
+        }
+      />,
+    );
+    expect(order()).toEqual(["Back"]);
+    const input = tree!.root.find(
+      (node) => (node.type as unknown) === "TextInput",
+    );
+    expect(input.props.placeholder).toBe("Search Northfield");
     expect(texts()).toEqual([]);
   });
 

@@ -1,0 +1,286 @@
+import { useMemo, useState } from "react";
+import { StyleSheet, Text, View } from "react-native";
+import {
+  useMarkNotificationRead,
+  useMarkNotificationsRead,
+  useMemberDisplayNames,
+  useNotifications,
+} from "@repo/hooks";
+import {
+  groupNotificationsBySource,
+  isTileKind,
+  NOTIFICATION_KIND_LABEL,
+  NOTIFICATION_PLACE,
+  NOTIFICATION_TILE_GLYPH,
+  notificationLook,
+  notificationTitle,
+  notificationWhen,
+  splitNotificationsByDay,
+  type NotificationEntry,
+  type NotificationFilter,
+} from "@repo/hooks/notification-rows";
+import { NOTIFICATIONS_WORDS, SHELL_WORDS } from "@repo/validation";
+import { color, radius, size, space, text } from "../theme";
+import { Face } from "../ui/face";
+import { Header } from "../ui/header";
+import { Group, Row } from "../ui/row";
+import { Screen } from "../ui/screen";
+import { LinkButton, SectionHeader } from "../ui/section-header";
+import { ViewSwitch } from "../ui/segments";
+import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import type { SymbolName } from "../ui/symbol";
+import { NOTIFICATION_PATHS } from "./places";
+import { useShellNav } from "./use-shell-nav";
+
+type NotificationRow = {
+  id: string;
+  title: string;
+  body?: string | null;
+  data?: unknown;
+  read_at?: string | null;
+  created_at: string;
+};
+
+/**
+ * The phone's symbol for each glyph the shared table names
+ * (`NOTIFICATION_TILE_GLYPH`): the table says which glyph a kind wears, and
+ * this says how the new tree draws it, so a new kind is added once (#6672).
+ */
+const TILE_SYMBOLS: Record<
+  (typeof NOTIFICATION_TILE_GLYPH)[keyof typeof NOTIFICATION_TILE_GLYPH],
+  SymbolName
+> = {
+  tasks: "task",
+  events: "event",
+  billing: "billing",
+  points: "points",
+  service: "hours",
+  reports: "reports",
+  folder: "folder",
+  activity: "activity",
+};
+
+/**
+ * Notifications (R10Phones, "Notifications"; R15Shell for nothing unread and
+ * for someone new): one inbox, opened by the bell atop Chat. Today, then
+ * Earlier, newest first; what is unread is white and bold with a dot before
+ * it. All and Unread are the page's two views, and Mark all read is greyed
+ * when nothing is unread. A press marks the notification read and opens the
+ * place it belongs to (`NOTIFICATION_PLACE`, the rule both apps read).
+ *
+ * A notification about something with no page of its own (billing, a
+ * report, an import) is pressable only while it is unread: the press reads
+ * it, and a read one does nothing, so it is not drawn as a door.
+ *
+ * Not built, and named in the PR: a row that carries its own action
+ * (the board's Approve and Decline), which needs the backend brief (B0);
+ * the kind's badge on a person's face and the tile's own colour (#6672);
+ * and the bold name inside a title, which web draws and the phone's `Row`
+ * has no slot for.
+ */
+export function NotificationsScreen() {
+  const open = useShellNav();
+  const [filter, setFilter] = useState<NotificationFilter>("all");
+  const notifications = useNotifications();
+  const markRead = useMarkNotificationRead();
+  const markAllRead = useMarkNotificationsRead();
+  const names = useMemberDisplayNames();
+
+  const rows = useMemo(
+    () => (notifications.data ?? []) as NotificationRow[],
+    [notifications.data],
+  );
+  const unreadCount = rows.filter((row) => !row.read_at).length;
+  const entries = useMemo(
+    () =>
+      groupNotificationsBySource(rows, {
+        isUnread: (row) => !row.read_at,
+        filter,
+      }),
+    [rows, filter],
+  );
+  const now = new Date();
+  const { today, earlier } = splitNotificationsByDay(entries, now);
+
+  const read = (entry: NotificationEntry<NotificationRow>) => {
+    if (entry.unreadIds.length === 1 && entry.unreadIds[0]) {
+      markRead.mutate(entry.unreadIds[0]);
+    } else if (entry.unreadIds.length > 1) {
+      markAllRead.mutate({ ids: entry.unreadIds });
+    }
+  };
+
+  const group = (label: string, list: NotificationEntry<NotificationRow>[]) =>
+    list.length === 0 ? null : (
+      <View>
+        <SectionHeader title={label} />
+        <Group>
+          {list.map((entry) => {
+            const row = entry.lead;
+            const look = notificationLook(row);
+            const person = look.personId ? names.nameFor(look.personId) : null;
+            const title = notificationTitle(row.title);
+            const when = notificationWhen(row.created_at, now);
+            const unread = entry.unreadIds.length > 0;
+            const place = NOTIFICATION_PLACE[look.kind];
+            const path = place ? NOTIFICATION_PATHS[place] : null;
+            const kind = NOTIFICATION_KIND_LABEL[look.kind];
+            return (
+              <Row
+                key={entry.key}
+                size="large"
+                emphasis={unread ? "unread" : "read"}
+                lead={
+                  <View style={styles.lead}>
+                    <View style={styles.dotSlot}>
+                      {unread ? <View style={styles.dot} /> : null}
+                    </View>
+                    {look.personId ? (
+                      <Face
+                        name={person}
+                        src={names.avatarFor(look.personId)}
+                        tint={names.avatarTintFor(look.personId)}
+                        size="medium"
+                      />
+                    ) : (
+                      <Face
+                        name={null}
+                        shape="thing"
+                        size="medium"
+                        symbol={
+                          isTileKind(look.kind)
+                            ? TILE_SYMBOLS[NOTIFICATION_TILE_GLYPH[look.kind]]
+                            : "notifications"
+                        }
+                      />
+                    )}
+                  </View>
+                }
+                title={title}
+                meta={row.body ?? undefined}
+                trailing={
+                  when ? (
+                    <Text style={styles.when}>{when.time}</Text>
+                  ) : undefined
+                }
+                label={[
+                  unread ? NOTIFICATIONS_WORDS.unread : null,
+                  kind,
+                  title,
+                  row.body,
+                  when?.time,
+                ]
+                  .filter(Boolean)
+                  .join(", ")}
+                onOpen={
+                  path || unread
+                    ? () => {
+                        read(entry);
+                        if (path) open(path);
+                      }
+                    : undefined
+                }
+              />
+            );
+          })}
+        </Group>
+      </View>
+    );
+
+  return (
+    <Screen
+      header={
+        <Header
+          lead="back"
+          backTo={SHELL_WORDS.chat}
+          title={NOTIFICATIONS_WORDS.title}
+          action={
+            <LinkButton
+              label={NOTIFICATIONS_WORDS.markAllRead}
+              disabled={unreadCount === 0 || markAllRead.isPending}
+              onPress={() => markAllRead.mutate(undefined)}
+            />
+          }
+          views={
+            <ViewSwitch
+              label={NOTIFICATIONS_WORDS.title}
+              value={filter}
+              onChange={setFilter}
+              views={[
+                { value: "all", label: NOTIFICATIONS_WORDS.all },
+                {
+                  value: "unread",
+                  label: NOTIFICATIONS_WORDS.unread,
+                  count: unreadCount > 0 ? unreadCount : undefined,
+                },
+              ]}
+            />
+          }
+        />
+      }
+    >
+      {notifications.data === undefined ? (
+        notifications.isError ? (
+          <ErrorCard
+            title={NOTIFICATIONS_WORDS.failed}
+            error={notifications.error}
+            retrying={notifications.isFetching}
+            onRetry={() => void notifications.refetch()}
+          />
+        ) : (
+          <Skeleton label={NOTIFICATIONS_WORDS.loading}>
+            <SkeletonRow lead="person" size="large" />
+            <SkeletonRow lead="person" size="large" />
+            <SkeletonRow lead="person" size="large" />
+          </Skeleton>
+        )
+      ) : rows.length === 0 ? (
+        <View style={styles.nothing}>
+          <Text style={styles.nothingTitle}>
+            {NOTIFICATIONS_WORDS.nothingYet}
+          </Text>
+          <Text style={styles.nothingLine}>
+            {NOTIFICATIONS_WORDS.nothingYetLine}
+          </Text>
+        </View>
+      ) : entries.length === 0 ? (
+        <EmptyLine
+          line={NOTIFICATIONS_WORDS.nothingUnread}
+          action={
+            <LinkButton
+              size="meta"
+              label={NOTIFICATIONS_WORDS.showAll}
+              onPress={() => setFilter("all")}
+            />
+          }
+        />
+      ) : (
+        <View style={styles.groups}>
+          {group(NOTIFICATIONS_WORDS.today, today)}
+          {group(NOTIFICATIONS_WORDS.earlier, earlier)}
+        </View>
+      )}
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  groups: { gap: space[4] },
+  lead: { flexDirection: "row", alignItems: "center", gap: space[2] },
+  dotSlot: { width: size.unreadDot, alignItems: "center" },
+  dot: {
+    width: size.unreadDot,
+    height: size.unreadDot,
+    borderRadius: radius.full,
+    backgroundColor: color.mainButton,
+  },
+  when: { ...text("small"), color: color.textFaint },
+  nothing: {
+    alignItems: "center",
+    gap: space[1],
+    paddingHorizontal: size.screenPad,
+    paddingVertical: space[8],
+  },
+  nothingTitle: { ...text("body", "semibold"), color: color.text },
+  nothingLine: { ...text("meta"), color: color.textMuted, textAlign: "center" },
+});
