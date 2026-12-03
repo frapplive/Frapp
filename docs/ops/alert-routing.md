@@ -120,14 +120,16 @@
 > the minute (2026-11-30): job `nightly-backup-dispatch` in the prod project, made by
 > [`scripts/gcp/backup-trigger.sh`](../../scripts/gcp/backup-trigger.sh), with GitHub's `cron:` kept
 > as the fallback. Its state is in [`cloud-run.md` § Nightly backup trigger](deployment/cloud-run.md#nightly-backup-trigger).
-> Once its first nights are proven, the margin below drops to about 3 hours, and a **missed**
-> check-in then means that job did not start the run: its token expired or was revoked, or the job
-> was deleted or paused. Until then, a missed night means GitHub hasn't started it yet. Either way,
-> dispatch `db-backup.yml` on `main` by hand to back up that night.
+> Its dispatches started the run at 06:30:07Z on 2026-12-02 and 12-03, so the margin below dropped
+> from 12 hours to 3 ([#6387](https://github.com/frapplive/Frapp/issues/6387)). A **missed**
+> check-in now means that job did not start the run: its token expired or was revoked, or the job
+> was deleted or paused. GitHub's late fallback may still back up that night, after the issue opens.
+> Check the workflow's Actions page; if no run has started, dispatch `db-backup.yml` on `main` by
+> hand, then fix the job ([`cloud-run.md` § Nightly backup trigger](deployment/cloud-run.md#nightly-backup-trigger)).
 >
 > Once it exists, it raises an issue when a run reports `error` (the job's 30-minute
 > `timeout-minutes` included: the finish step then reports `error`), when no check-in arrives within
-> 12 hours of 06:30 UTC, so by 18:30Z, and when a
+> 3 hours of 06:30 UTC, so by 09:30Z, and when a
 > run's closing check-in never arrives (Sentry marks it timed out after `max_runtime`). A check-in that
 > can't be sent never fails or skips the backup; it warns. The script's `MONITORS` entry holds the
 > schedule and limits, and a test pins them to the workflow.
@@ -239,8 +241,8 @@ is more than 3h old at its probe (hung), and otherwise passes that day on the pr
 success, as a warning, and opens the next day, once that success is older than 36h. Three P1s,
 one fix. The Sentry cron monitor `production-db-backup` ([Primary channels](#primary-channels))
 watches the same `backup-production` job, so a failed or missing dump also raises a Sentry issue
-the same day: a failed dump when it ends, which on a late night is after the 13:15 probe, and a
-missing one at 18:30Z, the day before the freshness alert opens. Two signals, one cause. The two staging freshness watches (13:30 and 14:15) pair up the same way: both staging jobs
+the same day: a failed dump when it ends, normally before 07:00Z, and a missing one at 09:30Z,
+the day before the freshness alert opens. Two signals, one cause. The two staging freshness watches (13:30 and 14:15) pair up the same way: both staging jobs
 run under `environment: staging` behind one Infisical injection, so one cause there opens both
 staging alerts. And every backup job writes to the one R2 bucket whose `BACKUP_S3_*` lives in
 Infisical `staging`, so a revoked bucket token fails all four jobs and opens all four freshness

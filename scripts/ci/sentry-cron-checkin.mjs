@@ -75,18 +75,18 @@ export const MONITORS = {
     workflow: ".github/workflows/db-backup.yml",
     job: "backup-production",
     schedule: "30 6 * * *",
-    // GitHub starts scheduled runs late, sometimes by hours, and some days
-    // not at all. This job's scheduled runs started between 10:46Z and 14:46Z
-    // to 2026-10-01 (#3098, when the margin went from 180 to 720), between
-    // 13:40Z and 18:30Z from 11-14 to 11-29, and not by 19:00Z on 11-30,
-    // which this margin reported missed at 18:30Z (FRAPP-API-6). The fix is
-    // a Google Cloud Scheduler job that dispatches the run at 06:30 on the
-    // minute (scripts/gcp/backup-trigger.sh). Once its first nights are
-    // proven, this margin drops to about 180, so that a night reported
-    // missed means that job did not start the run. Until then it stays at
-    // 720, or GitHub's late fallback would page every night. Sentry caps the
-    // margin at 40,320 (28 days).
-    checkinMarginMinutes: 720,
+    // A Google Cloud Scheduler job dispatches the run at 06:30 on the
+    // minute (scripts/gcp/backup-trigger.sh); its dispatches started it at
+    // 06:30:07Z on 2026-12-02 and 12-03 (#6387). The 3-hour margin means a
+    // night reported missed at 09:30Z is a night that job did not start the
+    // run. GitHub's own `cron:` stays as the fallback, but it starts runs
+    // late, sometimes by hours and some days not at all: between 10:46Z and
+    // 14:46Z to 2026-10-01 (#3098, when the margin went from 180 to 720),
+    // between 13:40Z and 18:30Z from 11-14 to 11-29, not by 19:00Z on 11-30
+    // (FRAPP-API-6), and 12-01's at 03:10Z on 12-02. Widening the
+    // margin to cover the fallback would hide a failed dispatch for most of
+    // a day. Sentry caps the margin at 40,320 (28 days).
+    checkinMarginMinutes: 180,
     maxRuntimeMinutes: 30,
   },
 };
