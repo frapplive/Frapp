@@ -174,6 +174,7 @@ const READS = new Set([
   'events.findByChapter',
   'eventTypes.list',
   'excuses.getMine',
+  'excuses.pendingEventIdsOf',
   'groups.list',
   'invoices.findByUser',
   'members.findByUserAndChapter',

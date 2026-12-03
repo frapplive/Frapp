@@ -9,6 +9,10 @@ import { AttendanceSummaryAgentTool } from './attendance-summary.tool';
 import { EventAttendanceAgentTool } from './event-attendance.tool';
 import { EventsAgentTool } from './events.tool';
 import { MyAttendanceAgentTool } from './my-attendance.tool';
+import {
+  readRequiredEvents,
+  tallyRequiredEvents,
+} from '../../../required-events';
 import { OpenEventAgentTool } from './open-event.tool';
 
 const context = askerContext();
@@ -400,22 +404,108 @@ describe('my_attendance', () => {
     start_time: '2026-10-20T23:00:00.000Z',
     end_time: '2026-10-21T00:00:00.000Z',
   });
-  const tool = (rows: unknown[], calendar: unknown[]) => {
+  const tool = (
+    rows: unknown[],
+    calendar: unknown[],
+    { pending = [] as string[], joined = undefined as string | undefined } = {},
+  ) => {
     const events = { findByChapter: jest.fn(async () => calendar) };
     const attendance = {
       getMyAttendanceForEvents: jest.fn(async () => rows),
     };
+    const excuses = {
+      pendingEventIdsOf: jest.fn(
+        async (_c: string, _u: string, ids: string[]) =>
+          ids.filter((id) => pending.includes(id)),
+      ),
+    };
+    const memberOf = {
+      findByUserAndChapter: jest.fn(async () => ({
+        role_ids: ['r-member'],
+        ...(joined ? { created_at: joined } : {}),
+      })),
+    };
     return {
       events,
       attendance,
+      excuses,
       tool: new MyAttendanceAgentTool(
         events as never,
         attendance as never,
-        members as never,
+        memberOf as never,
         rbac as never,
+        excuses as never,
       ),
     };
   };
+
+  it("counts required events by the standing's rule (#6578)", async () => {
+    // Takes no attendance: nobody can attend it, so it counts neither way.
+    const calendarOnly = event({
+      id: 'event-c',
+      name: 'Founders day',
+      calendar_only: true,
+      start_time: '2026-10-28T23:00:00.000Z',
+      end_time: '2026-10-29T00:00:00.000Z',
+    });
+    // From before they joined.
+    const before = event({
+      id: 'event-b',
+      name: 'Retreat',
+      start_time: '2026-08-01T14:00:00.000Z',
+      end_time: '2026-08-01T18:00:00.000Z',
+    });
+    // Their excuse is still waiting, and the sweep already marked them absent.
+    const waiting = event({
+      id: 'event-w',
+      name: 'Philanthropy',
+      start_time: '2026-11-01T14:00:00.000Z',
+      end_time: '2026-11-01T18:00:00.000Z',
+    });
+    // Under way: checked in, so it already counts.
+    const now = event({
+      id: 'event-n',
+      name: 'Dinner',
+      start_time: '2026-11-12T17:30:00.000Z',
+      end_time: '2026-11-12T19:00:00.000Z',
+    });
+    const { tool: built, excuses } = tool(
+      [
+        row('user-1', 'ABSENT', 'event-w'),
+        row('user-1', 'PRESENT', 'event-n'),
+        row('user-1', 'PRESENT', 'event-b'),
+      ],
+      [calendarOnly, before, waiting, missed, now],
+      { pending: ['event-w'], joined: '2026-09-01T00:00:00.000Z' },
+    );
+    const lines = linesOf(await built.run({ from: '', to: '' }, context));
+
+    expect(excuses.pendingEventIdsOf).toHaveBeenCalledWith(
+      'chapter-a',
+      'user-1',
+      ['event-w', 'event-8'],
+    );
+    expect(lines).toContain(
+      'Required events, leaving out the ones you were excused from: 2.',
+    );
+    expect(lines).toContain(
+      'Required events you attended (present or late): 1.',
+    );
+    expect(lines).toContain(
+      '"Dinner" on Thursday, November 12, 2026: required (not over yet), you were present.',
+    );
+    expect(lines).toContain(
+      '"Philanthropy" on Sunday, November 1, 2026: required, your excuse is waiting on a decision, so it isn\'t counted yet.',
+    );
+    expect(lines).toContain(
+      '"Founders day" on Wednesday, October 28, 2026: required, but it takes no attendance, so not counted, nothing was recorded for you.',
+    );
+    expect(lines).toContain(
+      '"Retreat" on Saturday, August 1, 2026: required, from before you joined, so not counted, you were present.',
+    );
+    // Not counted as required, and never an optional one either.
+    expect(lines).toContain('Optional events you attended: 0.');
+  });
 
   it('counts required events attended and gives the rate, leaving out the excused', async () => {
     const calendar = [event(), lastWeek, optional, missed, excusedOne, hidden];
@@ -436,7 +526,8 @@ describe('my_attendance', () => {
 
     expect(events.findByChapter).toHaveBeenCalledWith('chapter-a', 'user-1', {
       endsAfter: '2026-07-15T18:00:00.000Z',
-      startsBefore: '2026-11-12T18:00:00.000Z',
+      // As far ahead as a check-in can open (two hours), as the standing reads.
+      startsBefore: '2026-11-12T20:00:00.000Z',
     });
     // Only events that have ended and that invited the asker are read.
     expect(attendance.getMyAttendanceForEvents).toHaveBeenCalledWith(
@@ -457,6 +548,77 @@ describe('my_attendance', () => {
       '"Work day" on Saturday, October 31, 2026: required, you were absent.',
       '"Ritual" on Sunday, October 25, 2026: required, you were excused.',
     ]);
+  });
+
+  it("gives the standing's required and attended numbers over the same events (#6578)", async () => {
+    const calendar = [
+      lastWeek,
+      optional,
+      missed,
+      excusedOne,
+      event({
+        id: 'event-w',
+        name: 'Philanthropy',
+        start_time: '2026-11-01T14:00:00.000Z',
+        end_time: '2026-11-01T18:00:00.000Z',
+      }),
+      event({
+        id: 'event-c',
+        calendar_only: true,
+        start_time: '2026-10-28T23:00:00.000Z',
+        end_time: '2026-10-29T00:00:00.000Z',
+      }),
+      event({
+        id: 'event-b',
+        start_time: '2026-08-01T14:00:00.000Z',
+        end_time: '2026-08-01T18:00:00.000Z',
+      }),
+    ];
+    const rows = [
+      row('user-1', 'PRESENT', 'event-0'),
+      row('user-1', 'ABSENT', 'event-8'),
+      row('user-1', 'EXCUSED', 'event-7'),
+      row('user-1', 'ABSENT', 'event-w'),
+    ];
+    const pending = ['event-w'];
+    const joined = '2026-09-01T00:00:00.000Z';
+    const standing = tallyRequiredEvents(
+      await readRequiredEvents(
+        {
+          eventService: { findByChapter: jest.fn(async () => calendar) },
+          attendanceRepo: {
+            findByUserForEvents: jest.fn(async () =>
+              rows.map((r) => ({ ...r, marked_by: null })),
+            ),
+          },
+          excuseRepo: {
+            findPendingEventIdsByUser: jest.fn(
+              async (_c: string, _u: string, ids: readonly string[]) =>
+                ids.filter((id) => pending.includes(id)),
+            ),
+          },
+        } as never,
+        {
+          chapterId: 'chapter-a',
+          userId: 'user-1',
+          member: { role_ids: ['r-member'], created_at: joined },
+          alumniRoleId: 'r-alumni',
+          since: new Date('2026-07-15T18:00:00.000Z'),
+          now: context.now,
+          reach: 'open_check_ins',
+        },
+      ),
+    );
+    const { tool: built } = tool(rows, calendar, { pending, joined });
+    const lines = linesOf(await built.run({ from: '', to: '' }, context));
+
+    expect(standing).toEqual({ required: 2, attended: 1, excused: 1 });
+    expect(lines).toContain(
+      `Required events, leaving out the ones you were excused from: ${standing.required}.`,
+    );
+    expect(lines).toContain(
+      `Required events you attended (present or late): ${standing.attended}.`,
+    );
   });
 
   it('says so when no event has ended in the range', async () => {

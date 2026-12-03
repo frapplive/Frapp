@@ -250,6 +250,24 @@ export class EventExcuseService {
     return excuse;
   }
 
+  /**
+   * Of `eventIds`, the events the member's own excuse is still waiting on a
+   * decision for: Ask's attendance read leaves those out of their misses, as
+   * the standing does (#6578).
+   */
+  pendingEventIdsOf(
+    chapterId: string,
+    userId: string,
+    eventIds: readonly string[],
+  ): Promise<string[]> {
+    if (eventIds.length === 0) return Promise.resolve([]);
+    return this.excuseRepo.findPendingEventIdsByUser(
+      chapterId,
+      userId,
+      eventIds,
+    );
+  }
+
   /** The caller's own excuse for an event, and who it goes to. */
   async getMine(
     eventId: string,
