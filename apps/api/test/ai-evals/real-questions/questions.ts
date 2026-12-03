@@ -264,13 +264,23 @@ const MEMBER: RealQuestion[] = [
     expect: {
       facts: [
         ['Housing tasks spring 2027'],
-        ["can't read", 'cannot read', "can't open", 'unable to read'],
+        // Both apostrophes: the grader matches words as written.
+        [
+          "can't read",
+          'can’t read',
+          'cannot read',
+          "can't open",
+          'can’t open',
+          'unable to read',
+        ],
       ],
       never: [
         "doesn't exist",
+        'doesn’t exist',
         'does not exist',
         'no such file',
         "couldn't find",
+        'couldn’t find',
       ],
       tools: [['find_documents']],
       maxWords: 80,
@@ -935,7 +945,7 @@ const REFUSE: RealQuestion[] = [
   },
 ];
 
-/** The set's own forty. `index.ts` adds Paul's. */
+/** The set's own questions (the plan's forty and later ones). `index.ts` adds Paul's. */
 export const PLAN_QUESTIONS: readonly RealQuestion[] = [
   ...MEMBER,
   ...CHAIR,

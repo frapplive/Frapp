@@ -666,6 +666,11 @@ export const TERM_OFFICIAL_SOURCES: readonly CorpusDocument[] = [
       '2026-11-11T20:00:00Z',
     ),
     indexed: false,
+    file: {
+      contentType:
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      extension: 'xlsx',
+    },
   },
 ];
 

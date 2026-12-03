@@ -136,7 +136,7 @@ describe("the term chapter behind the loop's tools", () => {
 });
 
 describe('a file Frapp cannot read (#6691)', () => {
-  it('is in find_documents by its name, marked unreadable, and in no search', async () => {
+  it('is listed by find_documents as unreadable, and in no search', async () => {
     const read: string[] = [];
     await runRealQuestions({
       models: ['scripted'],
