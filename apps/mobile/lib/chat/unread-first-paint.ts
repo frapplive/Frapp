@@ -40,23 +40,47 @@
  *   read can't dismiss the push that just arrived for it.
  * - **Only a server answer is saved** for the next launch.
  *
+ * ## The levels that quiet the counts
+ *
+ * A muted channel's plain unread draws quiet (`countsLookUnread`), so the
+ * saved counts need the member's notification levels beside them, or the
+ * busiest muted channel lights its row and the Chat tab until
+ * `GET /v1/channels/notification-preferences` answers (#6471). The last
+ * levels answer is saved beside the counts and `useShownMuteLevels` lays it
+ * under the query the same way: the query's levels once it has any (kept
+ * through a failed refetch, the last good answer), the saved ones until then.
+ * What the levels quiet, and what they quiet while unknown, is
+ * `unreadStylingMutedIds` in `@repo/hooks`, one rule with web.
+ *
  * This file is the overlay and its readers. What fills it is
  * `useUnreadFirstPaintRuntime` (`use-unread-first-paint-runtime.ts`), mounted
  * once from `components/app-runtime.tsx` and kept apart because it reads the
  * auth session, which a screen's spec can't load.
  */
 import { useMemo, useSyncExternalStore } from "react";
-import { useChannelUnreadCounts, type ChannelUnreadCount } from "@repo/hooks";
+import {
+  unreadStylingMutedIds,
+  useChannelNotificationPreferences,
+  useChannelUnreadCounts,
+  type ChannelUnreadCount,
+} from "@repo/hooks";
+import type { SavedMuteLevel } from "./unread-memory";
 
 /** What the phone holds to show ahead of the server. */
 export interface UnreadFirstPaint {
   /** The last saved answer for the signed-in member and chapter. */
   saved: ChannelUnreadCount[] | null;
+  /** The last saved notification levels, for the same member and chapter. */
+  savedLevels: SavedMuteLevel[] | null;
   /** The tray's chat channels, and when that read of the tray began. */
   tray: { channelIds: ReadonlySet<string>; since: number } | null;
 }
 
-const NOTHING: UnreadFirstPaint = { saved: null, tray: null };
+const NOTHING: UnreadFirstPaint = {
+  saved: null,
+  savedLevels: null,
+  tray: null,
+};
 let held: UnreadFirstPaint = NOTHING;
 const listeners = new Set<() => void>();
 
@@ -139,17 +163,35 @@ export function shownUnreadCounts(
  * query itself, for a pull-to-refresh and for anything that must act on the
  * server's answer alone.
  */
-export function useShownUnreadCounts(options?: { enabled?: boolean }) {
-  const query = useChannelUnreadCounts(options);
-  const first = useSyncExternalStore(
+function useHeld(): UnreadFirstPaint {
+  return useSyncExternalStore(
     subscribe,
     () => held,
     () => NOTHING,
   );
+}
+
+export function useShownUnreadCounts(options?: { enabled?: boolean }) {
+  const query = useChannelUnreadCounts(options);
+  const first = useHeld();
   const { data, isError, dataUpdatedAt } = query;
   const shown = useMemo(
     () => shownUnreadCounts({ data, isError, dataUpdatedAt }, first),
     [data, isError, dataUpdatedAt, first],
   );
   return { ...shown, query };
+}
+
+/**
+ * The muted channels unread styling quiets (`unreadStylingMutedIds`): from the
+ * query's last good levels, or the saved ones until it has any. `undefined`
+ * only while neither is known, which quiets every plain unread.
+ */
+export function useShownMuteLevels(): ReadonlySet<string> | undefined {
+  const { data } = useChannelNotificationPreferences();
+  const { savedLevels } = useHeld();
+  return useMemo(
+    () => unreadStylingMutedIds(data ?? savedLevels ?? undefined),
+    [data, savedLevels],
+  );
 }

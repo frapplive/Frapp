@@ -21,10 +21,12 @@ import {
   foldSectionLabel,
   groupChannelsByCategory,
   landingChannelId,
+  quietsPlainUnread,
   sidebarMutedChannelIds,
   sidebarSections,
   sidebarUnreadCounts,
   unreadAnnouncement,
+  unreadStylingMutedIds,
   useCategories,
   useChannelNotificationPreferences,
   useChannelUnreadCounts,
@@ -113,7 +115,15 @@ export function ChannelList({
   const channelsQuery = useChannels();
   const categoriesQuery = useCategories();
   const unread = sidebarUnreadCounts(useChannelUnreadCounts());
-  const muted = sidebarMutedChannelIds(useChannelNotificationPreferences());
+  const levels = useChannelNotificationPreferences();
+  // Hide muted reads `muted` (nothing hidden on missing levels); a row's
+  // unread styling reads `stylingMuted` (plain unread quiet on missing
+  // levels), the one rule with the phone (#6471).
+  const muted = sidebarMutedChannelIds(levels);
+  const stylingMuted = useMemo(
+    () => unreadStylingMutedIds(levels.data),
+    [levels.data],
+  );
   const preferences = useSidebarPreferences();
   const setFilter = useSetSidebarFilter();
   const setCollapsed = useSetSidebarSectionCollapsed();
@@ -255,9 +265,12 @@ export function ChannelList({
     }
     for (const channel of section.rows) {
       const counts = unread?.get(channel.id);
-      const isMuted = muted?.has(channel.id) ?? false;
       const looksUnread = counts
-        ? countsLookUnread(false, counts, isMuted)
+        ? countsLookUnread(
+            false,
+            counts,
+            quietsPlainUnread(stylingMuted, channel.id),
+          )
         : false;
       const addressed = counts ? addressedCount(false, counts) : 0;
       const current = channel.id === openChannelId;

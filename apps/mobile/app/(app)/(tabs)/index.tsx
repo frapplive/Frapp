@@ -15,6 +15,7 @@ import { syncLockedChannels } from "@repo/chat-core/density";
 import {
   arrangeChannelSidebar,
   countsLookUnread,
+  quietsPlainUnread,
   FOLD_ALL_LABEL,
   foldAllWrites,
   foldSectionLabel,
@@ -146,7 +147,10 @@ import {
   claimWelcomeLanding,
   isWelcomeDue,
 } from "@/lib/onboarding/welcome-due";
-import { useShownUnreadCounts } from "@/lib/chat/unread-first-paint";
+import {
+  useShownMuteLevels,
+  useShownUnreadCounts,
+} from "@/lib/chat/unread-first-paint";
 import {
   ChannelActionsMenu,
   useChannelMenuWrites,
@@ -444,6 +448,12 @@ export default function ChatHomeScreen() {
       }),
     [notificationPrefsQuery.data, notificationPrefsQuery.isError],
   );
+  // What the rows' unread styling quiets (#6471), read the other way round
+  // from the filter's set above: the last good levels, or the ones saved last
+  // launch until they load, and while none were ever known every plain unread
+  // is quiet (`quietsPlainUnread`), so a muted channel never lights its row on
+  // a cold start. Mentions and DMs light whatever the levels say.
+  const stylingMutedIds = useShownMuteLevels();
   // Channels whose threads have replies new to the member (#5277).
   const unreadThreadChannelIds = useMemo(
     () => channelsWithUnreadThreads(threadsByChannel),
@@ -555,7 +565,8 @@ export default function ChatHomeScreen() {
       unreadJumpTargets(arranged, {
         // Not on counts the phone saved: only the server's answer is news.
         unreadByChannelId: unread.provisional ? undefined : unreadByChannelId,
-        mutedChannelIds,
+        // The rows' styling set, so a pill points only at rows drawn unread.
+        mutedChannelIds: stylingMutedIds,
         unreadThreadChannelIds,
         activeChannelId: null,
       }),
@@ -563,7 +574,7 @@ export default function ChatHomeScreen() {
       arranged,
       unread.provisional,
       unreadByChannelId,
-      mutedChannelIds,
+      stylingMutedIds,
       unreadThreadChannelIds,
     ],
   );
@@ -687,11 +698,11 @@ export default function ChatHomeScreen() {
               unreadCount: 0,
               mentionCount: 0,
             },
-            mutedChannelIds?.has(channel.id) ?? false,
+            quietsPlainUnread(stylingMutedIds, channel.id),
           ),
         )
         .map((channel) => channel.id),
-    [allChannels, unreadByChannelId, mutedChannelIds],
+    [allChannels, unreadByChannelId, stylingMutedIds],
   );
   usePrefetchUnreadChannels(
     unreadChannelIds,
@@ -808,7 +819,8 @@ export default function ChatHomeScreen() {
           name={name}
           mark={channelMarkFor(channel)}
           isPinned={pinned}
-          isMuted={mutedChannelIds?.has(channel.id) ?? false}
+          isMuted={stylingMutedIds?.has(channel.id) ?? false}
+          quietsUnread={quietsPlainUnread(stylingMutedIds, channel.id)}
           unreadCount={counts?.unreadCount ?? 0}
           mentionCount={counts?.mentionCount ?? 0}
           onPress={() => openChannel(channel.id)}

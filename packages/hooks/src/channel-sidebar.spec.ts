@@ -5,9 +5,11 @@ import {
   countsLookUnread,
   foldAllWrites,
   foldSectionLabel,
+  quietsPlainUnread,
   sidebarMutedChannelIds,
   sidebarSections,
   sidebarUnreadCounts,
+  unreadStylingMutedIds,
   type ArrangeSidebarInput,
   type SidebarUnreadCounts,
   channelsWithUnreadThreads,
@@ -543,6 +545,39 @@ describe("sidebarUnreadCounts and sidebarMutedChannelIds", () => {
     expect(
       sidebarMutedChannelIds({ data: levelRows, isError: true }),
     ).toBeUndefined();
+  });
+});
+
+describe("unreadStylingMutedIds and quietsPlainUnread (#6471)", () => {
+  const levelRows = [
+    { channel_id: "a", level: "off" },
+    { channel_id: "b", level: "mentions" },
+  ];
+
+  it("quiets the muted channels once levels are known", () => {
+    const muted = unreadStylingMutedIds(levelRows);
+    expect(muted).toEqual(new Set(["a"]));
+    expect(quietsPlainUnread(muted, "a")).toBe(true);
+    expect(quietsPlainUnread(muted, "b")).toBe(false);
+  });
+
+  it("quiets every channel's plain unread while no levels were ever known", () => {
+    const muted = unreadStylingMutedIds(undefined);
+    expect(muted).toBeUndefined();
+    expect(quietsPlainUnread(muted, "a")).toBe(true);
+    expect(quietsPlainUnread(muted, "b")).toBe(true);
+    // A mention still lights through it.
+    expect(
+      countsLookUnread(
+        false,
+        { unreadCount: 2, mentionCount: 1 },
+        quietsPlainUnread(muted, "b"),
+      ),
+    ).toBe(true);
+  });
+
+  it("knows no channel as muted from an empty answer", () => {
+    expect(quietsPlainUnread(unreadStylingMutedIds([]), "a")).toBe(false);
   });
 });
 

@@ -144,6 +144,45 @@ export function sidebarMutedChannelIds(
 }
 
 /**
+ * The muted channels for unread styling (#6471): what a row's bold and pip,
+ * and a mark standing for many rows (the phone's Chat tab, web's Channels
+ * button, the desktop icon's dot), quiet a channel's plain unread by. Pass the
+ * last good levels: TanStack Query keeps a query's `data` through a failed
+ * refetch, so pass `data` whatever `isError` says, and the phone, which has no
+ * levels on a cold start, falls back to the ones it saved last time
+ * (`apps/mobile/lib/chat/unread-first-paint.ts`). `undefined` only while no
+ * levels have ever been known, which `quietsPlainUnread` reads as "quiet".
+ *
+ * Unread styling reads the levels the other way round from Hide muted
+ * (`sidebarMutedChannelIds`). A filter that hid on missing data would hide
+ * rows; a mark that lit on missing data lights a muted channel the member
+ * asked to stay quiet, and on a cold start that is the busiest channel they
+ * have. A wrongly quiet mark costs a moment's wait for the levels; a wrongly
+ * lit one sends the member looking for nothing.
+ */
+export function unreadStylingMutedIds(
+  levels: readonly { channel_id: string; level: string }[] | undefined,
+): ReadonlySet<string> | undefined {
+  if (!levels) return undefined;
+  return new Set(
+    levels.filter((row) => row.level === "off").map((row) => row.channel_id),
+  );
+}
+
+/**
+ * Whether a channel's plain unread is quieted by a mute, for
+ * `countsLookUnread`'s `muted`: the channel is muted, or no levels have ever
+ * been known (`unreadStylingMutedIds`). What addresses the member (a mention,
+ * a direct message) lights either way, as `countsLookUnread` says.
+ */
+export function quietsPlainUnread(
+  mutedIds: ReadonlySet<string> | undefined,
+  channelId: string,
+): boolean {
+  return mutedIds ? mutedIds.has(channelId) : true;
+}
+
+/**
  * The sections below Pinned, from `groupChannelsByCategory`'s result, keyed the
  * way `@repo/validation` spells them: the default group, each category in the
  * chapter's order, the direct messages, then any group a client splits off
