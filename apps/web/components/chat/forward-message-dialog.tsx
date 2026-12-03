@@ -45,7 +45,7 @@ import { ForwardedCard } from "./forwarded-card";
 // Deferred, as the Edit box is (#5050): the chat shell mounts this dialog's
 // module on every dashboard route, and the editor brings Tiptap with it.
 import { InlineMessageEditor } from "./deferred-inline-editor";
-import type { InlineMessageEditorHandle } from "./inline-message-editor";
+import { useEditorDialog } from "./editor-dialog";
 
 /**
  * Said when the message is over the limit a post has, in the API's own words
@@ -109,11 +109,9 @@ export function ForwardMessageDialog({
   const [picks, setPicks] = useState<MentionPick[]>([]);
   const [failure, setFailure] = useState<string | null>(null);
   const draftKey = useRef<string | null>(null);
-  const editorRef = useRef<InlineMessageEditorHandle>(null);
   const listLabelId = useId();
-  // Where the editor's `@` list mounts: inside the dialog (`chatMentionExtension`).
-  const dialogKey = useId();
-  const dialogSelector = `[data-forward-dialog="${dialogKey}"]`;
+  // The `@` list inside the dialog, and Escape closing it first.
+  const { editorRef, mentionContainer, contentProps } = useEditorDialog();
 
   const destinations = useMemo(
     () =>
@@ -171,17 +169,7 @@ export function ForwardMessageDialog({
         if (!open && !sending) onClose();
       }}
     >
-      <DialogContent
-        className="max-w-md"
-        data-forward-dialog={dialogKey}
-        onEscapeKeyDown={(event) => {
-          // The dialog hears Escape before the editor, so it closes an open
-          // `@` list itself and waits for the next Escape to close.
-          if (editorRef.current?.closeMentionList()) {
-            event.preventDefault();
-          }
-        }}
-      >
+      <DialogContent className="max-w-md" {...contentProps}>
         <form
           className="flex min-w-0 flex-col gap-4"
           onSubmit={(event) => {
@@ -279,7 +267,7 @@ export function ForwardMessageDialog({
             placeholder={FORWARD_COMMENT_PLACEHOLDER}
             // The dialog opens on its search; the message is the last step.
             autoFocus={false}
-            mentionContainer={dialogSelector}
+            mentionContainer={mentionContainer}
             disabled={sending}
             className="min-h-[72px]"
             onChange={(text, picked) => {

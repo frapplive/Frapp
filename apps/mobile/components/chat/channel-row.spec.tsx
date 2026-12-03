@@ -328,6 +328,27 @@ describe("ChannelRow unread emphasis and press feedback", () => {
     ).toHaveLength(1);
   });
 
+  // #6471: Chat home quiets plain unread while the levels aren't known, with
+  // no muted mark until they are.
+  it("draws plain unread quiet from quietsUnread alone, without the muted mark", () => {
+    const tree = renderRow({ unreadCount: 3, quietsUnread: true });
+    expect(
+      tree.root.findAll(
+        (node) => node.props.testID === "channel-row-unread-pip",
+      ),
+    ).toHaveLength(0);
+    expect(titleStyle(tree).fontFamily).toBe("Figtree_400Regular");
+    expect(
+      tree.root.findAllByProps({ testID: "channel-row-muted" }),
+    ).toHaveLength(0);
+    // A known mute with quietsUnread off lights: the row follows quietsUnread.
+    expect(
+      titleStyle(
+        renderRow({ unreadCount: 3, isMuted: true, quietsUnread: false }),
+      ).fontFamily,
+    ).toBe("Figtree_700Bold");
+  });
+
   it("draws a muted unread row's title quiet, with the crossed-out speaker", () => {
     const tree = renderRow({ unreadCount: 7, isMuted: true });
     const title = titleStyle(tree);

@@ -98,7 +98,8 @@ name: Mobile build
 # ── The trust split (ci-cd.md § The deploy job's trust split, #2801, #2824) ─
 # `ios` and `android` check out the deployed commit and run nothing local
 # from it as a check: no `./.github/actions/…` action (it would load from the
-# deployed tree), and the steps that judge the result are inline shell. `npm
+# deployed tree), and the steps that judge the result are inline shell, or the
+# build-number reader from a sparse checkout of the trusted ref (#6628). `npm
 # ci` and the eas-cli install run before any step that names a token, and only
 # the steps that call `eas` name one, so no install script of the job's own
 # runs with it; the eas-cli install runs no install scripts at all. Honest
@@ -412,11 +413,25 @@ jobs:
           echo "::warning::The automation environment has no SENTRY_AUTH_TOKEN, so this build uploads nothing to Sentry, and its native crash reports there stay unsymbolicated."
           echo "> The \`automation\` environment has no \`SENTRY_AUTH_TOKEN\`, so this build uploaded no debug symbols or source maps to Sentry, and its crash reports there stay unsymbolicated." >> "$GITHUB_STEP_SUMMARY"
 
+      # The build-number reader comes from the trusted ref (`github.sha`, the
+      # commit this workflow file was loaded from), not the tree being built:
+      # run from that tree it would set a floor on what can be built, since a
+      # commit from before the script has none (ci-cd.md § The deploy job's
+      # trust split, #6628). The build step moves it out of the workspace
+      # before `eas build --local` copies the project.
+      - name: Check out the trusted build-number reader
+        uses: actions/checkout@v7
+        with:
+          path: .trusted-ci
+          sparse-checkout: scripts/ci
+          persist-credentials: false
+
       # One script in both jobs. eas-cli takes the next build number from
       # EAS (`appVersionSource: remote`, `autoIncrement`) and prints it as
       # "Incremented buildNumber/versionCode from N to M"; that line is the
       # only place a local build reports it, so the step reads it from the
-      # log, colour codes removed, and refuses unless exactly one is there.
+      # log with the trusted ref's `scripts/ci/eas-build-number.mjs`, which
+      # staging-app.yml's builds share, and refuses unless exactly one is there.
       # The version is `expo.version` in `app.json`, which no profile
       # overrides. The step hands on what the record job writes, in the shape
       # `record-shipped-builds.mjs` reads.
@@ -432,6 +447,7 @@ jobs:
           DEPLOY_SHA: ${{ inputs.sha }}
         run: |
           set -uo pipefail
+          mv .trusted-ci "$RUNNER_TEMP/trusted-ci" || exit 1
           LOG="$RUNNER_TEMP/eas-build.log"
           STATUS=0
           (cd apps/mobile && eas build --local --platform "$PLATFORM" --profile production --non-interactive \
@@ -445,11 +461,8 @@ jobs:
             exit 1
           fi
           set -e
-          NUMBERS="$(perl -pe 's/\e\[[0-9;]*[A-Za-z]//g' "$LOG" \
-            | grep -oE '(Incremented (buildNumber|versionCode) from [0-9]+ to|Initialized (buildNumber|versionCode) with) [0-9]+' \
-            | grep -oE '[0-9]+$' || true)"
-          if [ "$(printf '%s' "$NUMBERS" | grep -c .)" -ne 1 ]; then
-            echo "::error::Couldn't read the one build number eas-cli set from its log (found: ${NUMBERS:-none}). The binary is at $ARCHIVE but is not uploaded unrecorded."
+          if ! NUMBER="$(node "$RUNNER_TEMP/trusted-ci/scripts/ci/eas-build-number.mjs" "$LOG")"; then
+            echo "::error::Couldn't read the one build number eas-cli set from its log (the line above says what it found). The binary is at $ARCHIVE but is not uploaded unrecorded."
             exit 1
           fi
           VERSION="$(node -p 'require("./apps/mobile/app.json").expo.version')"
@@ -458,10 +471,10 @@ jobs:
             echo "::error::HEAD moved to $HEAD_SHA during the build, off the shipped $DEPLOY_SHA. Not uploading."
             exit 1
           fi
-          BUILD="$(jq -cn --arg p "$EAS_PLATFORM" --arg v "$VERSION" --arg b "$NUMBERS" --arg sha "$HEAD_SHA" \
+          BUILD="$(jq -cn --arg p "$EAS_PLATFORM" --arg v "$VERSION" --arg b "$NUMBER" --arg sha "$HEAD_SHA" \
             '{platform: $p, status: "FINISHED", appVersion: $v, appBuildVersion: $b, gitCommitHash: $sha}')"
           echo "build=$BUILD" >> "$GITHUB_OUTPUT"
-          echo "Built $PLATFORM $VERSION ($NUMBERS) from $HEAD_SHA."
+          echo "Built $PLATFORM $VERSION ($NUMBER) from $HEAD_SHA."
 
       # The binary's own Info.plist against what the build step read from
       # eas-cli's log, so the record can't name a build number the binary
@@ -858,11 +871,25 @@ jobs:
           echo "::warning::The automation environment has no SENTRY_AUTH_TOKEN, so this build uploads nothing to Sentry, and its native crash reports there stay unsymbolicated."
           echo "> The \`automation\` environment has no \`SENTRY_AUTH_TOKEN\`, so this build uploaded no debug symbols or source maps to Sentry, and its crash reports there stay unsymbolicated." >> "$GITHUB_STEP_SUMMARY"
 
+      # The build-number reader comes from the trusted ref (`github.sha`, the
+      # commit this workflow file was loaded from), not the tree being built:
+      # run from that tree it would set a floor on what can be built, since a
+      # commit from before the script has none (ci-cd.md § The deploy job's
+      # trust split, #6628). The build step moves it out of the workspace
+      # before `eas build --local` copies the project.
+      - name: Check out the trusted build-number reader
+        uses: actions/checkout@v7
+        with:
+          path: .trusted-ci
+          sparse-checkout: scripts/ci
+          persist-credentials: false
+
       # One script in both jobs. eas-cli takes the next build number from
       # EAS (`appVersionSource: remote`, `autoIncrement`) and prints it as
       # "Incremented buildNumber/versionCode from N to M"; that line is the
       # only place a local build reports it, so the step reads it from the
-      # log, colour codes removed, and refuses unless exactly one is there.
+      # log with the trusted ref's `scripts/ci/eas-build-number.mjs`, which
+      # staging-app.yml's builds share, and refuses unless exactly one is there.
       # The version is `expo.version` in `app.json`, which no profile
       # overrides. The step hands on what the record job writes, in the shape
       # `record-shipped-builds.mjs` reads.
@@ -878,6 +905,7 @@ jobs:
           DEPLOY_SHA: ${{ inputs.sha }}
         run: |
           set -uo pipefail
+          mv .trusted-ci "$RUNNER_TEMP/trusted-ci" || exit 1
           LOG="$RUNNER_TEMP/eas-build.log"
           STATUS=0
           (cd apps/mobile && eas build --local --platform "$PLATFORM" --profile production --non-interactive \
@@ -891,11 +919,8 @@ jobs:
             exit 1
           fi
           set -e
-          NUMBERS="$(perl -pe 's/\e\[[0-9;]*[A-Za-z]//g' "$LOG" \
-            | grep -oE '(Incremented (buildNumber|versionCode) from [0-9]+ to|Initialized (buildNumber|versionCode) with) [0-9]+' \
-            | grep -oE '[0-9]+$' || true)"
-          if [ "$(printf '%s' "$NUMBERS" | grep -c .)" -ne 1 ]; then
-            echo "::error::Couldn't read the one build number eas-cli set from its log (found: ${NUMBERS:-none}). The binary is at $ARCHIVE but is not uploaded unrecorded."
+          if ! NUMBER="$(node "$RUNNER_TEMP/trusted-ci/scripts/ci/eas-build-number.mjs" "$LOG")"; then
+            echo "::error::Couldn't read the one build number eas-cli set from its log (the line above says what it found). The binary is at $ARCHIVE but is not uploaded unrecorded."
             exit 1
           fi
           VERSION="$(node -p 'require("./apps/mobile/app.json").expo.version')"
@@ -904,10 +929,10 @@ jobs:
             echo "::error::HEAD moved to $HEAD_SHA during the build, off the shipped $DEPLOY_SHA. Not uploading."
             exit 1
           fi
-          BUILD="$(jq -cn --arg p "$EAS_PLATFORM" --arg v "$VERSION" --arg b "$NUMBERS" --arg sha "$HEAD_SHA" \
+          BUILD="$(jq -cn --arg p "$EAS_PLATFORM" --arg v "$VERSION" --arg b "$NUMBER" --arg sha "$HEAD_SHA" \
             '{platform: $p, status: "FINISHED", appVersion: $v, appBuildVersion: $b, gitCommitHash: $sha}')"
           echo "build=$BUILD" >> "$GITHUB_OUTPUT"
-          echo "Built $PLATFORM $VERSION ($NUMBERS) from $HEAD_SHA."
+          echo "Built $PLATFORM $VERSION ($NUMBER) from $HEAD_SHA."
 
       # The same check as before the build, a build's length later: a ship
       # made meanwhile (a rollback, say) has moved production, and nothing

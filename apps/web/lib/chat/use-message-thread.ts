@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { randomClientId } from "@repo/api-sdk";
+import type { MentionPick } from "@repo/validation";
 import { memberThreadKeys, useFrappClient } from "@repo/hooks";
 import {
   chatRealtime,
@@ -33,6 +35,15 @@ import {
 } from "@repo/chat-core/types";
 import { cacheFromPage, emptyCache } from "@repo/chat-core/cache";
 import { getRealtimeClient } from "@/lib/realtime/supabase-realtime";
+
+/**
+ * A failed thread reply's `@` picks, by its client id, until it sends or is
+ * discarded (#3835, #6532): the row keeps only its text, and Retry sends them
+ * again. Held for the app's life, not the panel's, as the failed row is held
+ * in the query cache: closing and reopening the thread, or the panel moving,
+ * remounts the hook, and Retry must still carry them.
+ */
+const failedReplyPicks = new Map<string, readonly MentionPick[]>();
 
 /**
  * One open message thread (#3785): its parent, its replies, the viewer's
@@ -260,17 +271,25 @@ export function useMessageThread(
     async (
       content: string,
       clientMessageId?: string,
+      mentionPicks?: readonly MentionPick[],
       gif?: OutgoingGif | null,
     ) => {
       if (!viewerId) return { error: "You're signed out." };
+      // The id is minted here, not in `sendThreadReply`, so a failed reply's
+      // picks can be held for its Retry (#3835): the row keeps only its text.
+      const clientId = clientMessageId ?? randomClientId();
+      const picks = mentionPicks ?? failedReplyPicks.get(clientId);
+      if (picks?.length) failedReplyPicks.set(clientId, picks);
       const result = await sendThreadReply(queryClient, api, {
         channelId,
         rootId,
         senderId: viewerId,
         content,
-        clientMessageId,
+        clientMessageId: clientId,
+        mentionPicks: picks,
         gif,
       });
+      if (!result.error) failedReplyPicks.delete(clientId);
       // Replying follows the thread (the server's rule); show it now.
       if (!result.error && !meta.data?.follow_state) patchFollow("following");
       return result;
@@ -280,7 +299,7 @@ export function useMessageThread(
 
   /** A GIF from the picker as its own reply (#4657); the draft stays. */
   const sendGif = useCallback(
-    (gif: OutgoingGif) => send("", undefined, gif),
+    (gif: OutgoingGif) => send("", undefined, undefined, gif),
     [send],
   );
 
@@ -293,14 +312,21 @@ export function useMessageThread(
         (message) => message.client_message_id === clientMessageId,
       );
       if (!row) return Promise.resolve({ error: null as string | null });
-      return send(row.content, clientMessageId, outgoingGifOf(row.gif));
+      return send(
+        row.content,
+        clientMessageId,
+        undefined,
+        outgoingGifOf(row.gif),
+      );
     },
     [messages, send],
   );
 
   const discard = useCallback(
-    (clientMessageId: string) =>
-      discardThreadReply(queryClient, channelId, rootId, clientMessageId),
+    (clientMessageId: string) => {
+      failedReplyPicks.delete(clientMessageId);
+      discardThreadReply(queryClient, channelId, rootId, clientMessageId);
+    },
     [queryClient, channelId, rootId],
   );
 

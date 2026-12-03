@@ -9,6 +9,7 @@ import {
   pillDirection,
   placeNewMessagesDivider,
   readArrival,
+  uncountedMessage,
   type NewMessagesRow,
 } from "./new-messages";
 
@@ -25,6 +26,7 @@ function row(
     createdAt: `2026-11-25T10:${String(minute).padStart(2, "0")}:00.000Z`,
     own: false,
     silent: false,
+    uncounted: false,
     ...extra,
   };
 }
@@ -112,6 +114,21 @@ describe("placeNewMessagesDivider", () => {
     });
   });
 
+  it("skips what the count leaves out: imported history and audit entries", () => {
+    // A read cursor older than an import: the server counts only the newest
+    // message, so the line goes above it, not into the imported history.
+    const rows = [
+      row("a", 0),
+      row("imported", 2, { uncounted: true }),
+      row("audit", 3, { uncounted: true }),
+      row("theirs", 4),
+    ];
+    expect(placeNewMessagesDivider(rows, mark, true)).toEqual({
+      at: "row",
+      id: "theirs",
+    });
+  });
+
   it("points into older history when the loaded rows are all new", () => {
     const rows = [row("b", 5), row("c", 6)];
     expect(placeNewMessagesDivider(rows, mark, true)).toEqual({ at: "older" });
@@ -148,6 +165,22 @@ describe("placeNewMessagesDivider", () => {
       at: "row",
       id: "b",
     });
+  });
+});
+
+describe("uncountedMessage", () => {
+  it("follows the unread count's rule", () => {
+    expect(uncountedMessage({ kind: "imported" })).toBe(true);
+    expect(
+      uncountedMessage({ kind: "system_audit", client_message_id: "audit:1" }),
+    ).toBe(true);
+    expect(
+      uncountedMessage({ kind: "system_audit", client_message_id: "other" }),
+    ).toBe(false);
+    expect(uncountedMessage({ kind: "text", client_message_id: "audit:1" })).toBe(
+      false,
+    );
+    expect(uncountedMessage({})).toBe(false);
   });
 });
 

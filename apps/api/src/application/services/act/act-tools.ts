@@ -387,6 +387,8 @@ export class GivePointsActTool implements ActTool {
     if (!reason) return { status: 'unclear', missing: 'reason' };
     const resolved = await this.people.resolve(plan.people, context, {
       roles: true,
+      // No model guesses who a name means on a tool-loop card (#6625).
+      match: !context.lookupOnly,
     });
     return this.finish(
       amount,
@@ -692,6 +694,8 @@ export class CreateTaskActTool implements ActTool {
     }
     const resolved = await this.people.resolve(plan.people, context, {
       roles: false,
+      // No model guesses who a name means on a tool-loop card (#6625).
+      match: !context.lookupOnly,
     });
     const ids = resolved.userIds.slice(0, TASK_PEOPLE_MAX);
     const who: TaskWho | null =

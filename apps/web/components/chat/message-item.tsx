@@ -7,7 +7,13 @@ import {
 import { canMuteSender } from "@repo/chat-core/chat-mute";
 import { drawnInConversation } from "@repo/chat-core/deleted";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import {
   Ban,
   Check,
@@ -41,11 +47,14 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
+  MENU_DESTRUCTIVE_ITEM_CLASS,
 } from "@/components/ui/dropdown-menu";
 import {
   ACTION_BAR_BUTTON,
-  ACTION_BAR_BUTTON_ON,
   CHIP,
   CHIP_HIT_AREA,
 } from "./chip";
@@ -70,7 +79,11 @@ import {
   type MessageFlagView,
 } from "@repo/chat-core/flags";
 import { MessageAttachments } from "./message-attachments";
-import { MessageReminderMenu } from "./message-reminder-menu";
+import {
+  CustomReminderDialog,
+  MessageReminderSubmenu,
+} from "./message-reminder-menu";
+import { SAVE_LABEL, UNSAVE_LABEL } from "@repo/chat-core/save-copy";
 import { LinkPreviewCard } from "./link-preview-card";
 import { MessageGifImage } from "./message-gif";
 import { ForwardedCard } from "./forwarded-card";
@@ -689,6 +702,9 @@ export function MessageItem({
   const [editResetKey, setEditResetKey] = useState(0);
   const [isSavingEdit, setIsSavingEdit] = useState(false);
   const [isRetrying, setIsRetrying] = useState(false);
+  // Remind me's Custom… picker, held here because choosing it closes the More
+  // menu it was chosen from (#6637).
+  const [customReminderOpen, setCustomReminderOpen] = useState(false);
 
   /*
    * Two focus hand-backs, each a ref plus an effect rather than a `.focus()` in
@@ -696,20 +712,21 @@ export function MessageItem({
    * rather than state because nothing renders from them, and setting state from
    * the effect that reads it is the cascading render `react-hooks` forbids.
    *
-   * **Closing the editor returns focus to Edit — but only from the keyboard.**
+   * **Closing the editor returns focus to More, the menu Edit was chosen
+   * from (#6637) — but only from the keyboard.**
    * `disabled` and unmounting both drop focus to `<body>`, so without this the
    * next Tab restarts at the top of the document rather than at the row the
    * member was just editing, on a list that may be 200 rows long. It cannot be
    * done inline: the action cluster is unmounted for as long as the editor is
    * open (`showActions && !isEditing` below), so at the moment Cancel, Escape
-   * or a save fires there is no Edit button to focus; the effect runs once it
+   * or a save fires there is no More button to focus; the effect runs once it
    * has remounted.
    *
    * The keyboard gate is not fussiness. The cluster is revealed by a
    * `:focus-visible` in the row, and a programmatic focus right after a
-   * keyboard event can match it, so focusing Edit can *pin it open* — and a
+   * keyboard event can match it, so focusing More can *pin it open* — and a
    * member who dismissed the editor with the mouse has their pointer somewhere
-   * else entirely and would be left with four controls painted over that
+   * else entirely and would be left with the bar painted over that
    * message until focus happened to move again. `event.detail === 0` is how a
    * click gets told apart from a pointer one: keyboard activation of a button
    * reports no clicks.
@@ -723,38 +740,54 @@ export function MessageItem({
    */
   // The pointer that started the latest press on the row, for `handleRowTap`.
   const lastPointerType = useRef<string | null>(null);
-  const extentRef = useRef<HTMLDivElement | null>(null);
   const barRef = useRef<HTMLDivElement | null>(null);
 
   /*
-   * Puts the action bar beside the message: its left edge 8px past the right
-   * edge of what the message draws, or, where that would run past the row,
-   * flush with the row's right edge (a long message, a narrow pane), which
-   * is the corner it always used to sit in. Beside rather than over, so a
-   * short message's own text is never under the bar it is hovered for.
+   * Keeps the action bar on one line (#6637): where the bar is wider than its
+   * track (a narrow pane, a 375px phone with 44px touch targets), quick
+   * reactions drop from the right until it fits, keeping at least one. The
+   * emoji picker still holds every reaction.
    *
-   * Measured, not laid out: no CSS places a box at the lesser of two other
-   * boxes' edges. It runs on reveal (hover, focus, a tap), writes one inline
-   * margin and re-renders nothing, so a list being scrolled under the
-   * pointer pays a measure per row entered and no React work.
+   * Then keeps it on screen: the bar sits above the row, and a sticky track
+   * cannot carry it past the bottom of a short row, so a short row near the
+   * top of the timeline would have the bar cut off by the scroller. There it
+   * moves inside the row instead (`data-inside`), over the row's own top.
+   *
+   * Measured, not laid out: no CSS hides a run of children by how many fit,
+   * or knows where the scroller's edge is. It runs on reveal (hover, focus, a
+   * tap) and when the bar comes back after an edit, toggles a few attributes
+   * and re-renders nothing, so a list being scrolled under the pointer pays a
+   * measure per row entered and no React work.
    */
-  function placeActionBar() {
-    const extent = extentRef.current;
+  function fitActionBar() {
     const bar = barRef.current;
     const track = bar?.parentElement;
-    if (!extent || !bar || !track) return;
-    const flush = track.clientWidth - bar.offsetWidth;
-    // The viewer's own bubble hugs the right edge, so its bar goes to its
-    // left: 8px short of the bubble's left edge, or flush left.
-    if (bubbled && mine) {
-      const besideLeft =
-        track.clientWidth - extent.offsetWidth - 8 - bar.offsetWidth;
-      bar.style.marginLeft = `${Math.max(0, besideLeft)}px`;
-      return;
+    if (!bar || !track) return;
+    const quick = Array.from(
+      bar.querySelectorAll<HTMLElement>("[data-quick-reaction]"),
+    );
+    for (const button of quick) button.hidden = false;
+    for (let shown = quick.length; shown > 1; shown--) {
+      if (bar.offsetWidth <= track.clientWidth) break;
+      quick[shown - 1]!.hidden = true;
     }
-    const beside = extent.offsetWidth + 8;
-    bar.style.marginLeft = `${Math.max(0, Math.min(beside, flush))}px`;
+    delete bar.dataset.inside;
+    const scroller = scrollParentOf(track);
+    if (
+      scroller &&
+      bar.getBoundingClientRect().top < scroller.getBoundingClientRect().top
+    ) {
+      bar.dataset.inside = "";
+    }
   }
+  // The bar unmounts while the editor is open and comes back unfitted, often
+  // already revealed (a tap reveal outlives the edit), so it is fitted again
+  // as it returns rather than waiting for the next hover or tap.
+  const wasEditing = useRef(false);
+  useLayoutEffect(() => {
+    if (wasEditing.current && !isEditing) fitActionBar();
+    wasEditing.current = isEditing;
+  });
   const editTriggerRef = useRef<HTMLButtonElement | null>(null);
   const editFieldRef = useRef<InlineMessageEditorHandle | null>(null);
   // The members the `@` list put in the open edit (#3835); the ones the
@@ -892,7 +925,7 @@ export function MessageItem({
     ) {
       return;
     }
-    placeActionBar();
+    fitActionBar();
     onToggleTapReveal();
   }
 
@@ -1183,9 +1216,13 @@ export function MessageItem({
   );
 
   /*
-   * The action bar: icons centred on the row's top edge, beside what the
-   * message actually draws (`placeActionBar`; `components.md` §11 §
-   * Per-message actions).
+   * The action bar: one line of icons at the row's top-right, sitting on the
+   * row's top edge, Discord's placement (#6637; `components.md` §11 §
+   * Per-message actions). It holds the quick reactions, Add reaction, Reply,
+   * Start thread and More; Save, Remind me, Flag, Edit and Delete are in More,
+   * as Discord and Slack keep their hover bars to a handful of icons. Above
+   * the row rather than over it, so it never covers who sent this message or
+   * the next one.
    *
    * It stays mounted and fades, rather than mounting on a JS `hovered` flag: a
    * keyboard user reaches it through focus (a mounted-on-hover version was
@@ -1198,11 +1235,11 @@ export function MessageItem({
    *   fires, that is *all* they can hit. The pointer gate is lifted by the same
    *   variants that lift the opacity.
    * - **It reserves no height.** It rides a zero-height sticky track (below),
-   *   so it floats over the gap above the row and the top of the text. Its fill
-   *   is opaque so the text under it does not show through.
+   *   so it floats over the gap above the row and the foot of the row above.
+   *   Its fill is opaque so the text under it does not show through.
    * - **Keyboard focus, not any focus.** It is revealed by a `:focus-visible`
    *   inside the row, not `:focus-within`. A mouse click on a control in the
-   *   row (a quick reaction, Save, an image preview, which the viewer hands
+   *   row (a quick reaction, Reply, an image preview, which the viewer hands
    *   focus back to on close) leaves focus there without a ring, and under
    *   `:focus-within` that pinned the bar and the row's lift on screen after
    *   the pointer had left, until something else took focus.
@@ -1213,30 +1250,40 @@ export function MessageItem({
    * `:hover`/`:focus-visible` reach nothing on a coarse pointer (#1193), so
    * `isTapRevealed` is the third way in, driven by `handleRowTap`.
    */
+  // The More menu's three groups (#6637): what the bar used to draw as icons,
+  // sharing the message, and moderation.
+  const hasOwnGroup =
+    !!onToggleBookmark || !!onRemind || canFlag || canEdit || canDelete;
+  const hasShareGroup = canForward || canRemovePreview;
+  const hasModerationGroup = canReport || canTimeOut || canMute || canBlock;
+  const hasMoreMenu = hasOwnGroup || hasShareGroup || hasModerationGroup;
   const actions =
     showActions && !isEditing ? (
       <div
         // A labelled group rather than a bare `div`: these controls all act on
         // one message, and without the grouping a screen reader announces
-        // "Reply, Save, Edit, Delete" with nothing saying what they belong to —
+        // "Reply, Start thread, More actions" with nothing saying what they belong to —
         // on a virtualized list of them. Not `role="toolbar"`, which would
         // promise arrow-key roving this does not implement.
         ref={barRef}
         role="group"
         aria-label="Message actions"
         className={cn(
-          // Centred on the row's top edge: up half its own height, and up
-          // again by the row's top padding, since the track it rides starts
-          // where the content does.
-          "flex -translate-y-[calc(50%+var(--row-pt))] items-center gap-0.5",
-          // At the row's right edge until `placeActionBar` has measured: the
-          // old place, and where a long message's bar ends up anyway.
+          // Above the row's top edge: up its own height, and up again by the
+          // row's top padding, less 4px, since the track it rides starts where
+          // the content does. Its foot overlaps the row by up to 4px, inside
+          // the padding above a new speaker's author line, so a pointer moving
+          // up from the row reaches it without crossing the row above.
+          "flex -translate-y-[calc(100%_+_max(var(--row-pt)_-_4px,_0px))] items-center gap-0.5",
+          // Inside the row, 4px under its content's top, where above it the
+          // scroller would cut the bar off (`fitActionBar`). It may cover the
+          // author line there, the one place it is allowed to.
+          "data-inside:translate-y-1",
+          // At the row's right edge, as Discord's and Slack's sit.
           "ml-auto",
-          // Wraps rather than spilling past the row's left edge: on a coarse
-          // pointer every icon is 44px, and ten of them (your own message, with
-          // More for Forward) are wider than a 375px thread, where the scroller
-          // would clip the first.
-          "max-w-full flex-wrap justify-end",
+          // One line, never wrapped (#6637): `fitActionBar` drops quick
+          // reactions where the full bar is wider than the row.
+          "shrink-0 flex-nowrap",
           "rounded-[10px] border border-border bg-card p-0.5",
           "transition-opacity",
           "group-hover/message:pointer-events-auto group-hover/message:opacity-100",
@@ -1286,69 +1333,14 @@ export function MessageItem({
             <StartThreadGlyph className="h-4 w-4" />
           </button>
         ) : null}
-        {onToggleBookmark ? (
-          <button
-            type="button"
-            className={cn(
-              ACTION_BAR_BUTTON,
-              isBookmarked && ACTION_BAR_BUTTON_ON,
-            )}
-            // A toggle announces its state, and its name stays put: a screen
-            // reader otherwise hears one button swapped for another in the slot.
-            aria-pressed={!!isBookmarked}
-            aria-label="Save"
-            title={isBookmarked ? "Saved" : "Save"}
-            onClick={() => onToggleBookmark(message.id, !isBookmarked)}
-          >
-            <BookmarkGlyph className="h-4 w-4" active={isBookmarked} />
-          </button>
-        ) : null}
-        {onRemind ? (
-          <MessageReminderMenu
-            onRemind={(remindAt) => onRemind(message.id, remindAt)}
-          />
-        ) : null}
-        {canFlag ? (
-          <MessageFlagMenu
-            current={message.flag ?? null}
-            options={messageFlagOptions(inAuditLog)}
-            onPick={(flag) => onFlag?.(message.id, flag)}
-          />
-        ) : null}
-        {canEdit ? (
-          <button
-            type="button"
-            className={ACTION_BAR_BUTTON}
-            ref={editTriggerRef}
-            aria-label="Edit"
-            title="Edit"
-            onClick={startEdit}
-          >
-            <Pencil className="h-4 w-4" aria-hidden="true" />
-          </button>
-        ) : null}
-        {canDelete ? (
-          <button
-            type="button"
-            className={ACTION_BAR_BUTTON}
-            aria-label="Delete"
-            title="Delete"
-            onClick={() => onDelete?.(message.id)}
-          >
-            <Trash2 className="h-4 w-4" aria-hidden="true" />
-          </button>
-        ) : null}
-        {canForward ||
-        canRemovePreview ||
-        canReport ||
-        canTimeOut ||
-        canMute ||
-        canBlock ? (
+        {hasMoreMenu ? (
           <DropdownMenu modal={false}>
             <DropdownMenuTrigger asChild>
               <button
                 type="button"
                 className={ACTION_BAR_BUTTON}
+                // Edit's focus hand-back lands here: Edit is in this menu.
+                ref={editTriggerRef}
                 aria-label="More actions"
                 title="More"
               >
@@ -1356,6 +1348,48 @@ export function MessageItem({
               </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
+              {/*
+                What the bar used to draw as icons (#6637), in its order:
+                Save, Remind me, Flag, Edit, Delete. Then Forward and Remove
+                preview, then the moderation group.
+              */}
+              {onToggleBookmark ? (
+                <DropdownMenuItem
+                  onSelect={() => onToggleBookmark(message.id, !isBookmarked)}
+                >
+                  <BookmarkGlyph className="size-4" active={isBookmarked} />
+                  {isBookmarked ? UNSAVE_LABEL : SAVE_LABEL}
+                </DropdownMenuItem>
+              ) : null}
+              {onRemind ? (
+                <MessageReminderSubmenu
+                  onRemind={(remindAt) => onRemind(message.id, remindAt)}
+                  onCustom={() => setCustomReminderOpen(true)}
+                />
+              ) : null}
+              {canFlag ? (
+                <MessageFlagSubmenu
+                  current={message.flag ?? null}
+                  options={messageFlagOptions(inAuditLog)}
+                  onPick={(flag) => onFlag?.(message.id, flag)}
+                />
+              ) : null}
+              {canEdit ? (
+                <DropdownMenuItem onSelect={startEdit}>
+                  <Pencil aria-hidden="true" />
+                  Edit
+                </DropdownMenuItem>
+              ) : null}
+              {canDelete ? (
+                <DropdownMenuItem
+                  className={MENU_DESTRUCTIVE_ITEM_CLASS}
+                  onSelect={() => onDelete?.(message.id)}
+                >
+                  <Trash2 aria-hidden="true" />
+                  Delete
+                </DropdownMenuItem>
+              ) : null}
+              {hasOwnGroup && hasShareGroup ? <DropdownMenuSeparator /> : null}
               {canForward ? (
                 <DropdownMenuItem onSelect={() => onForward?.(message)}>
                   <Forward aria-hidden="true" />
@@ -1370,8 +1404,7 @@ export function MessageItem({
                   Remove preview
                 </DropdownMenuItem>
               ) : null}
-              {(canForward || canRemovePreview) &&
-              (canReport || canTimeOut || canMute || canBlock) ? (
+              {(hasOwnGroup || hasShareGroup) && hasModerationGroup ? (
                 <DropdownMenuSeparator />
               ) : null}
               {canReport ? (
@@ -1394,7 +1427,7 @@ export function MessageItem({
               ) : null}
               {canBlock ? (
                 <DropdownMenuItem
-                  className="text-destructive-text focus:bg-destructive-tint focus:text-destructive-text"
+                  className={MENU_DESTRUCTIVE_ITEM_CLASS}
                   onSelect={() => onBlock?.(message)}
                 >
                   <Ban aria-hidden="true" />
@@ -1403,6 +1436,15 @@ export function MessageItem({
               ) : null}
             </DropdownMenuContent>
           </DropdownMenu>
+        ) : null}
+        {customReminderOpen && onRemind ? (
+          <CustomReminderDialog
+            onClose={() => setCustomReminderOpen(false)}
+            onPick={(at) => {
+              setCustomReminderOpen(false);
+              onRemind(message.id, at);
+            }}
+          />
         ) : null}
       </div>
     ) : null;
@@ -1670,13 +1712,12 @@ export function MessageItem({
         onPointerDown={(event) => {
           lastPointerType.current = event.pointerType;
         }}
-        onPointerEnter={placeActionBar}
-        onFocus={placeActionBar}
+        onPointerEnter={fitActionBar}
+        onFocus={fitActionBar}
         onClick={handleRowTap}
       >
         <div className="grid">
           <div
-            ref={extentRef}
             data-slot="message-extent"
             className={cn(
               "col-start-1 row-start-1 min-w-0",
@@ -1815,7 +1856,7 @@ export function MessageItem({
           {actions ? (
             <div
               data-slot="action-track"
-              className="sticky top-[calc(var(--row-pt)+1.5rem)] z-10 col-start-1 row-start-1 flex h-0 min-w-0 items-start self-start pointer-coarse:top-[calc(var(--row-pt)+2rem)]"
+              className="sticky top-[calc(var(--row-pt)+2.25rem)] z-10 col-start-1 row-start-1 flex h-0 min-w-0 items-start self-start pointer-coarse:top-[calc(var(--row-pt)+3.25rem)]"
             >
               {actions}
             </div>
@@ -1868,22 +1909,19 @@ export function MessageItem({
         lastPointerType.current = event.pointerType;
       }}
       // Every way the bar is revealed: hover, keyboard focus, a tap.
-      onPointerEnter={placeActionBar}
-      onFocus={placeActionBar}
+      onPointerEnter={fitActionBar}
+      onFocus={fitActionBar}
       onClick={handleRowTap}
     >
       {/*
         One cell holds the message and the action bar's track, so the bar
         rides over the message without adding height.
 
-        The message itself is as wide as what it draws (`w-fit`), which is
-        what `placeActionBar` measures to put the bar beside it rather than
-        at the far side of a wide pane (owner report 2026-11-06). Full width
+        The message itself is as wide as what it draws (`w-fit`). Full width
         while editing, where the field takes the column's width.
       */}
       <div className="grid">
         <div
-          ref={extentRef}
           data-slot="message-extent"
           className={cn(
             "col-start-1 row-start-1 min-w-0 max-w-full justify-self-start",
@@ -2103,17 +2141,17 @@ export function MessageItem({
           /*
           The bar's zero-height track, sticky inside the message's cell and as
           wide as the row. At rest it sits on the content's top edge, and the
-          bar centres itself on the row's. Once the row's top scrolls under
-          the top of the timeline, the track holds the bar on screen while the
-          message scrolls under it, so a tall message (an image, a long import) keeps its actions in
-          reach rather than clipping them at the pane's edge. It lets go once
-          the message's own bottom passes the top of the pane. The offset is
-          the bar's half height plus a margin, past `--row-pt`: 34px tall on a
-          fine pointer, 50px (44px icons) on a coarse one.
+          bar sits above the row's. Once the row's top scrolls near the top of
+          the timeline, the track holds the bar on screen, inside the row
+          rather than clipped (#6637), while the message scrolls under it, so a
+          tall message (an image, a long import) keeps its actions in reach.
+          It lets go once the message's own bottom passes the top of the pane.
+          The offset is the bar's full height plus a margin, past `--row-pt`:
+          34px tall on a fine pointer, 50px (44px icons) on a coarse one.
         */
           <div
             data-slot="action-track"
-            className="sticky top-[calc(var(--row-pt)+1.5rem)] z-10 col-start-1 row-start-1 flex h-0 min-w-0 items-start self-start pointer-coarse:top-[calc(var(--row-pt)+2rem)]"
+            className="sticky top-[calc(var(--row-pt)+2.25rem)] z-10 col-start-1 row-start-1 flex h-0 min-w-0 items-start self-start pointer-coarse:top-[calc(var(--row-pt)+3.25rem)]"
           >
             {actions}
           </div>
@@ -2241,12 +2279,13 @@ function MessageFlagLabel({
 }
 
 /**
- * The action bar's Flag control (#3921): Important first, then the lighter
- * flags, and Remove flag when the message has one. Tag, not Flag, for its
- * glyph: the More menu's Report message already draws Lucide's flag. In the
- * audit log `options` is empty and the menu holds only Remove flag.
+ * Flag (#3921), a submenu of the message's More menu (#6637): Important first,
+ * then the lighter flags, and Remove flag when the message has one. Tag, not
+ * Flag, for its glyph: the same menu's Report message already draws Lucide's
+ * flag. In the audit log `options` is empty and the submenu holds only Remove
+ * flag.
  */
-function MessageFlagMenu({
+function MessageFlagSubmenu({
   current,
   options,
   onPick,
@@ -2256,24 +2295,18 @@ function MessageFlagMenu({
   onPick: (flag: ChatMessageFlag | null) => void;
 }) {
   return (
-    <DropdownMenu modal={false}>
-      <DropdownMenuTrigger asChild>
-        <button
-          type="button"
-          className={cn(ACTION_BAR_BUTTON, current && ACTION_BAR_BUTTON_ON)}
-          aria-label="Flag"
-          title="Flag"
-        >
-          <Tag className="h-4 w-4" aria-hidden="true" />
-        </button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
+    <DropdownMenuSub label="Flag">
+      <DropdownMenuSubTrigger>
+        <Tag aria-hidden="true" />
+        Flag
+      </DropdownMenuSubTrigger>
+      <DropdownMenuSubContent>
         {options.map(({ flag, label }) => (
           <DropdownMenuItem
             key={flag}
             className={cn(
               flag === "important" &&
-                "text-destructive-text focus:bg-destructive-tint focus:text-destructive-text",
+                MENU_DESTRUCTIVE_ITEM_CLASS,
             )}
             onSelect={() => onPick(flag)}
           >
@@ -2297,7 +2330,16 @@ function MessageFlagMenu({
             Remove flag
           </DropdownMenuItem>
         ) : null}
-      </DropdownMenuContent>
-    </DropdownMenu>
+      </DropdownMenuSubContent>
+    </DropdownMenuSub>
   );
+}
+
+/** The nearest ancestor that scrolls vertically: the timeline or a thread. */
+function scrollParentOf(el: HTMLElement): HTMLElement | null {
+  for (let node = el.parentElement; node; node = node.parentElement) {
+    const { overflowY } = getComputedStyle(node);
+    if (overflowY === "auto" || overflowY === "scroll") return node;
+  }
+  return null;
 }

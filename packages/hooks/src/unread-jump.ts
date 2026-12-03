@@ -43,6 +43,12 @@ export interface UnreadJumpTargetsInput {
   unreadByChannelId: ReadonlyMap<string, SidebarUnreadCounts> | undefined;
   /** The arrangement's muted set; `undefined` while the levels are unknown quiets nothing. */
   mutedChannelIds: ReadonlySet<string> | undefined;
+  /**
+   * The rows' own quiet rule, when it isn't `mutedChannelIds`
+   * (`quietsPlainUnread`, #6471): pass it so a pill points only at rows drawn
+   * unread.
+   */
+  quietsPlainUnread?: (channelId: string) => boolean;
   /** Channels with a listed thread that has new replies (`channelsWithUnreadThreads`). */
   unreadThreadChannelIds?: ReadonlySet<string>;
   /** The channel open now, which is never a target. */
@@ -66,7 +72,9 @@ export function unreadJumpTargets<C extends SidebarChannelLike>(
     for (const channel of section.rows) {
       if (channel.id === activeChannelId) continue;
       const counts = unreadByChannelId.get(channel.id) ?? NO_UNREAD;
-      const muted = mutedChannelIds?.has(channel.id) ?? false;
+      const muted = input.quietsPlainUnread
+        ? input.quietsPlainUnread(channel.id)
+        : (mutedChannelIds?.has(channel.id) ?? false);
       const looksUnread = countsLookUnread(
         isDirectChannel(channel),
         counts,

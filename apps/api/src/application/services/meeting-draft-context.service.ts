@@ -27,6 +27,7 @@ import {
   type MinutesTaskOutcome,
 } from '#domain/utils/minutes-context';
 import { taskProposalsFromMinutes } from '#domain/utils/minutes-task-proposals';
+import { actionItemWhoSplit } from '#domain/utils/minutes-action-item-who';
 import {
   AI_SUGGESTION_REPOSITORY,
   type IAiSuggestionRepository,
@@ -278,8 +279,12 @@ export class MeetingDraftContextService {
             outcome,
             reworded:
               outcome === 'task' && verdictOf(changed.title) === 'changed',
+            // An item for everyone invited holds its who as an audience
+            // (#6631), so narrowing it to a member shows there.
             reassigned:
-              outcome === 'task' && reassignedIn(changed.assignee_ids),
+              outcome === 'task' &&
+              (reassignedIn(changed.assignee_ids) ||
+                reassignedIn(changed.audience)),
           });
         }
       });
@@ -427,17 +432,26 @@ function carriedFrom(
     return matches.length === 1 ? matches[0].userId : null;
   };
   const items = [
-    ...content.action_items.map((item) => ({
-      text: item.text.trim(),
-      ownerUserId: item.owner_user_id,
-      dueDate: item.due_date,
-    })),
+    ...content.action_items.map((item) => {
+      // One member is the item's owner, as always; several, or everyone the
+      // meeting invited, are carried in words (#6631).
+      const who = actionItemWhoSplit(item);
+      return {
+        text: item.text.trim(),
+        ownerUserId: who.one,
+        ownerUserIds: who.several,
+        forInvited: who.invited,
+        dueDate: item.due_date,
+      };
+    }),
     ...[
       ...stillOpenItems(content.old_business),
       ...stillOpenItems(content.discussion_log),
     ].map((item) => ({
       text: item.text,
       ownerUserId: byName(item.ownerName),
+      ownerUserIds: [] as string[],
+      forInvited: false,
       dueDate: null,
     })),
   ].filter((item) => item.text.length > 0);
@@ -450,16 +464,24 @@ function carriedFrom(
       return true;
     })
     .slice(0, CARRIED_ITEMS_MAX)
-    .map((item, index) => ({
-      id: `F${index + 1}`,
-      text: item.text,
-      ownerUserId: item.ownerUserId,
-      ownerName: item.ownerUserId
-        ? (names.get(item.ownerUserId) ?? null)
-        : null,
-      dueDate: item.dueDate,
-      fromStartTime: last.event_start_time,
-    }));
+    .map((item, index) => {
+      const ownerNames = item.ownerUserIds.flatMap((userId) => {
+        const name = names.get(userId);
+        return name ? [name] : [];
+      });
+      return {
+        id: `F${index + 1}`,
+        text: item.text,
+        ownerUserId: item.ownerUserId,
+        ownerName: item.ownerUserId
+          ? (names.get(item.ownerUserId) ?? null)
+          : null,
+        ...(ownerNames.length > 0 ? { ownerNames } : {}),
+        ...(item.forInvited ? { forInvited: true as const } : {}),
+        dueDate: item.dueDate,
+        fromStartTime: last.event_start_time,
+      };
+    });
 }
 
 /** A series is its first occurrence; a one-off event is its own. */

@@ -209,8 +209,9 @@ interface Reader {
  *
  * A pull by hand takes a photo only from a channel the whole chapter can read
  * (`isOpenToWholeChapter`). The database's reads apply the same rule on every
- * read, so a channel closed later stops showing its photos in other albums;
- * only its own album keeps showing them, to its readers
+ * read, through its SQL twin `chat_channel_open_to_chapter`
+ * (`20261203105420`), so a channel closed later stops showing its photos in
+ * other albums; only its own album keeps showing them, to its readers
  * (`20261201193846`). A message deleted in chat leaves every album
  * (`20261129223009_photo_albums.sql`). Neither the reads nor the pull ever
  * hand out a photo by someone the reader blocked, as chat masks them.

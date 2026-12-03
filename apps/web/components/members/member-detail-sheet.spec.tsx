@@ -202,7 +202,7 @@ vi.mock("@/components/members/member-assignments", () => ({
   ),
 }));
 
-import { TASK_EXTENSION_COPY } from "@repo/validation";
+import { MEMBER_CONTACT_COPY, TASK_EXTENSION_COPY } from "@repo/validation";
 import { MemberDetailSheet } from "./member-detail-sheet";
 
 const baseMember = {
@@ -373,6 +373,28 @@ describe("MemberDetailSheet layout follows mobile's order", () => {
     expect(
       screen.getByRole("link", { name: "jane@example.com" }),
     ).toHaveAttribute("href", "mailto:jane@example.com");
+  });
+
+  it("copies the email and the phone from the glyph after each, and says Copied", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText },
+      configurable: true,
+    });
+    renderProfile({ ...baseMember, phone: "(518) 555-0142" });
+    fireEvent.click(
+      screen.getByRole("button", { name: MEMBER_CONTACT_COPY.copyEmail }),
+    );
+    expect(writeText).toHaveBeenLastCalledWith("jane@example.com");
+    const copied = await screen.findByRole("button", {
+      name: MEMBER_CONTACT_COPY.copied,
+    });
+    // The live region a screen reader hears, not only the button's name.
+    expect(copied).toHaveTextContent(MEMBER_CONTACT_COPY.copied);
+    fireEvent.click(
+      screen.getByRole("button", { name: MEMBER_CONTACT_COPY.copyPhone }),
+    );
+    expect(writeText).toHaveBeenLastCalledWith("(518) 555-0142");
   });
 
   it("draws points only where the opener has them", () => {

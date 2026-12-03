@@ -19,6 +19,8 @@ const AUDIENCES: Record<string, string[]> = {
   // Only members who may browse backwork can open a file: nobody else.
   'tools-chapter/find-backwork.tool.ts': [],
   'tools-chapter/find-member.tool.ts': ['chapter'],
+  // No source at all: a contact card is not something the model reads.
+  'tools-chapter/member-contact.tool.ts': [],
   'tools-chapter/points-standings.tool.ts': ['chapter'],
   'tools-chapter/events.tool.ts': ['events'],
   // The asker's own records.

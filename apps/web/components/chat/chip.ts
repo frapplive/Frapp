@@ -142,7 +142,7 @@ export const MESSAGE_CARD = "mt-1 w-[28rem] max-w-full rounded-lg p-4";
 
 /**
  * One icon in the per-message action bar (`components.md` §11 § Per-message
- * actions): quick reactions, the emoji picker, Reply, Save, Edit, Delete.
+ * actions): quick reactions, the emoji picker, Reply, Start thread, More.
  *
  * Icon-only since the compact layout (#2873, closing #2247's action-bar item):
  * the labelled chips it replaced were wider than a compact row is tall. So
@@ -162,6 +162,6 @@ export const ACTION_BAR_BUTTON = [
   FOCUS_RING,
 ].join(" ");
 
-/** An action-bar toggle that is on: your reaction, a saved message. */
+/** An action-bar toggle that is on: a quick reaction the viewer already made. */
 export const ACTION_BAR_BUTTON_ON =
   "bg-accent-subtle text-accent-text enabled:hover:bg-accent-subtle enabled:hover:text-accent-text";

@@ -2,7 +2,7 @@ import {
   minutesActionItemMatchKey,
   type MeetingActionItem,
 } from '@repo/validation';
-import { actionItemKey } from './minutes-task-proposals';
+import { actionItemKey } from './minutes-action-item-key';
 
 /**
  * Who an action item is for (#6449, `spec/behavior/meetings.md` § Tasks made
@@ -23,6 +23,23 @@ export function actionItemWho(
   return item.owner_user_id
     ? { kind: 'members', userIds: [item.owner_user_id] }
     : null;
+}
+
+/**
+ * An item's who as the readers that hold one member apart from several say
+ * it (a suggested task, the next draft's carried item, #6631): the one
+ * member, the several, or everyone the meeting invites. A list of one is
+ * the one member, as it is stored.
+ */
+export function actionItemWhoSplit(
+  item: Pick<MeetingActionItem, 'owner_user_id' | 'assignee_ids' | 'audience'>,
+): { one: string | null; several: string[]; invited: boolean } {
+  const who = actionItemWho(item);
+  if (who?.kind === 'invited') return { one: null, several: [], invited: true };
+  const ids = who?.userIds ?? [];
+  return ids.length > 1
+    ? { one: null, several: ids, invited: false }
+    : { one: ids[0] ?? null, several: [], invited: false };
 }
 
 /** Every member an item names one by one, for the save's membership check. */

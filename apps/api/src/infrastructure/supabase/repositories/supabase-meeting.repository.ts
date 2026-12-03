@@ -117,6 +117,20 @@ export class SupabaseMeetingRepository implements IMeetingRepository {
     return data ?? [];
   }
 
+  async findDrafts(chapterId: string, limit: number): Promise<Meeting[]> {
+    const { data, error } = await this.supabase
+      .from('meetings')
+      .select('*')
+      .eq('chapter_id', chapterId)
+      .eq('status', 'draft')
+      .not('event_id', 'is', null)
+      .order('event_start_time', { ascending: false })
+      .order('created_at', { ascending: false })
+      .limit(limit);
+    if (error) throw new SupabaseQueryError(error);
+    return data ?? [];
+  }
+
   async readActivityMinutes(
     chapterId: string,
     userId: string,

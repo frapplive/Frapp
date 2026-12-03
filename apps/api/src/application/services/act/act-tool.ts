@@ -43,6 +43,14 @@ export interface ActToolContext {
   heldPermissions: ReadonlySet<string>;
   enabledModules: Record<string, boolean> | null;
   signal?: AbortSignal;
+  /**
+   * Set for a card the tool loop proposes (#6625). A name is placed by the
+   * roster lookup alone, never by the model call that guesses, because a
+   * card under an answer shows no "check this match" note. A name the
+   * lookup can't place, or that could be two members, is left off the card
+   * with its note, as on a typed request, for the member to add.
+   */
+  lookupOnly?: boolean;
 }
 
 /** Something the card says beside the proposal. Never stored. */

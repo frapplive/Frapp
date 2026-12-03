@@ -475,8 +475,11 @@ The categories themselves stay the chapter's (§ Channels).
   Its plain unread draws its row as read, doesn't keep it in view under a folded heading, and doesn't keep it under Unread only.
   An @-mention, or anything unread in a DM, gets past the mute, as it does for push.
   The messages are still there when the channel is opened.
-  While the mute levels are unknown, nothing is quieted.
-  One rule for the row, what a folded heading keeps in view, and the filter: `countsLookUnread` in `@repo/hooks`.
+  The levels quiet by their last good answer, kept through a failed refetch, and while no levels were ever known no channel's plain unread lights (#6471, asked by Shawn, 2026-12-03, as web's Channels button already did): a wrongly quiet row costs a moment's wait for the levels, while a wrongly lit one lights the busiest channel the member asked to stay quiet.
+  The phone keeps the last levels for a cold start, and lights a channel with a chat push in the tray (§ Before the counts arrive).
+  One rule for the row, what a folded heading keeps in view, the filter, the New unreads pill, the phone's Chat tab, web's Channels button and the desktop icon's dot: `countsLookUnread`, quieted by `quietsPlainUnread` over `unreadStylingMutedIds`, in `@repo/hooks`.
+  Hide muted reads the levels the other way round and hides nothing while they are unknown (§ Filters).
+  Until 2026-12-03 (#6471), nothing was quieted while the levels were unknown, on the phone and in web's rail.
 - **Folds.**
   Any section header, Pinned included, folds its section, and the choice is remembered.
   **Folding hides what the member has read, never what is new** (Paul's pick, 2026-11-25, [#6053](https://github.com/frapplive/Frapp/issues/6053), as Discord's collapsed categories keep their unread channels in view).
@@ -513,7 +516,8 @@ The categories themselves stay the chapter's (§ Channels).
   Folding is one database statement over the stored array (`set_chat_sidebar_section_collapsed`), so two devices folding different sections at the same moment both land.
 - **One rule for both clients.**
   Web's rail and mobile's s04 render the output of `arrangeChannelSidebar` in `@repo/hooks`, which sits on `groupChannelsByCategory` (§ Channels), and read the arrangement through `useSidebarPreferences`.
-  The unread counts and mute levels it reads are the server's, never recomputed, and reach it through `sidebarUnreadCounts` and `sidebarMutedChannelIds`, which report either as unknown while its read is pending or its last attempt failed.
+  The unread counts and mute levels it reads are the server's, never recomputed, and reach it through `sidebarUnreadCounts` and `sidebarMutedChannelIds`, which report either as unknown while its read is pending or its last attempt failed; Hide muted reads that.
+  What a muted channel's plain unread does reaches it as `quietsPlainUnread`, the rows' own rule (§ A muted channel stays quiet).
   Writes show at once.
   A write that overlapped no other takes its own answer as the list; overlapping writes end with one re-read of the server, since their answers can arrive out of order.
   A failed write puts the list back on the server's state and tells the member, every time, not only for the latest write.
@@ -589,6 +593,12 @@ Both renderers apply it, from `packages/chat-core/src/markdown-parse-budget.ts`.
   Each reaction tracks the count and the list of users who reacted.
 - A user can add the same emoji only once per message.
   Adding it again removes the reaction (toggle).
+- **Who reacted** (phone, [#6635](https://github.com/frapplive/Frapp/issues/6635), asked by Winston, 2026-12-02): long-pressing a reaction chip opens a sheet of who reacted on that emoji's tab, as Slack's, Discord's and iMessage's do. Only the chip opens it: Winston dropped a "See reactions" row in the message menu the same day, so a chip's long-press no longer opens the message actions.
+  It has an All tab, then one tab per emoji with its count; each row is the member's photo and name, the viewer first as "You", and All shows what each member reacted with.
+  It lists the chips' own set, after the viewer's block list (`visibleReactions`, then `reactorTabs` in `@repo/chat-core/reactors`), so a blocked member is never named and every count matches its chip.
+  A tap on a member opens their profile, and the sheet comes back on the way back.
+  A tap on a chip still toggles it; a screen reader gets "See who reacted" as an action on the chip.
+  Web has no who-reacted list yet.
 - Reactions are rows in `chat_message_actions` whose `action_type` is `reaction:<emoji>` (`REACTION_ACTION_PREFIX` in `@repo/chat-core`), so the table's unique `(message_id, user_id, action_type)` index is what allows one of each emoji per member.
   Clients read them directly under RLS and receive new ones over Realtime.
   The older `message_reactions` table and its `POST|GET /v1/channels/messages/{messageId}/reactions` routes are still served, but no client reads them; retiring them is #879.
@@ -992,7 +1002,7 @@ WhatsApp marks the copy "Forwarded".
   On the phone, Forward sits on a message's long-press sheet after Reply and Start thread, in the channel and in a message thread.
   It opens a picker titled Forward to, which searches the viewer's channels and direct messages, offers only those whose `can_post` isn't false (the current channel included), leaves out hidden DMs and the audit log, and has an optional comment field.
   Typing `@` in the comment shows the composer's member and role list in the conversations' place (Frapp is not offered, since a forward can't ask), and a member picked there is sent as a `mention_picks` entry, so the comment reaches them as a post's mention does (#4907).
-  On web, Forward is the first item in a message's More menu (the `…` on its action bar), on the viewer's own messages too, as on Discord's and Slack's desktop menus;
+  On web, Forward leads the sharing group of a message's More menu (the `…` on its action bar), after the actions on the message itself (Save message to Delete, #6637), on the viewer's own messages too, as on Discord's and Slack's desktop menus;
   it opens a Forward to dialog with the same search, the same destinations and an optional message.
   The message is the chat's own editor, the one Edit uses: `@` opens the composer's member and role list (Frapp is not offered), a pick is the same chip, and the picks are sent as `mention_picks`, as on the phone; the list mounts inside the dialog, and Escape with it open closes the list only (#6525; before it, the message was plain text whose `@` mentions resolved only by the server's text match, #4907).
   Both pickers read their destinations from `@repo/hooks/forward-destinations`.
@@ -1041,7 +1051,7 @@ WhatsApp marks the copy "Forwarded".
 
 **Reminders (personal)** (#4957, Shawn, 2026-11-13):
 
-- "Remind me about this" on a message, as Slack's message menu has it: on web's hover bar beside Save, and on the phone's long-press sheet beside Save message.
+- "Remind me about this" on a message, as Slack's message menu has it: on web, in the hover bar's More menu after Save message (#6637), and on the phone's long-press sheet beside Save message.
   It offers Slack's presets (in 20 minutes, in 1 hour, in 3 hours, tomorrow, next week; tomorrow and next week land at 9:00 AM in the member's own time zone, next week on Monday) and a custom date and time (`MESSAGE_REMINDER_PRESETS` in `@repo/hooks`).
 - **Private to the member,** held up exactly as bookmarks are (above): its own `chat_message_reminders` table with RLS on and no policies, no route that takes a user id, and no by-message query.
   Any member can set one on any message they can read (authorized at `read`, as a bookmark is), including in a read-only channel.
@@ -1392,7 +1402,9 @@ _(Added 2026-11-14, [#4956](https://github.com/pdcarlson/Frapp/issues/4956). Sha
   A member sees only their own scheduled messages, per channel from the line above its composer (thread replies included, each row saying "In a thread"), and per thread from the line above the thread's reply box (that thread's alone, #5005) (shown wherever they can read the channel, so a message that failed because they lost posting there can still be seen and deleted), soonest first, each with edit (text and time), send now and delete.
   Editing one that didn't send puts it back in line, checked again; with no new time it goes at the next sweep (web leaves its time empty for that).
   Editing the text keeps the `@` picks the new text still writes.
+  On web the text is the chat's own editor, the one Edit uses (#6532): `@` opens the composer's member and role list inside the dialog, a pick is the same chip and is saved with the stored picks, Enter saves, and Escape with the list open closes the list only.
   A message being sent right now can't be edited or deleted (409), since it may already be posting, and one that has already posted can't be edited.
+  On the phone `@` in the edit opens the composer's member and role list (#6644), and a pick is saved ahead of the stored picks the text still writes.
   A member holds at most 50 pending in each chapter (a soft cap: two requests at once may land one over).
 - **Web.**
   A chevron beside Send opens "Schedule message": Tomorrow at 9:00 AM, Monday at 9:00 AM (left out when tomorrow is Monday), and Custom time… (a date and a time).
@@ -1515,7 +1527,7 @@ The `chat_message_actions` read policy withholds a blocked member's reactions fr
 It fails on anything it enumerates and has not classified: every route on the chat controllers, every RLS policy a client could read through, every notify-named call in the API, and every Realtime `postgres_changes` subscription the API opens.
 What it cannot see is listed at the top of that file; read that before treating a green run as coverage.
 Its `open` entries are the known gaps, server and client, each with its tracking issue.
-**The mobile app consumes the member half**: a long-press anywhere on someone else's message or card (a poll, an event, a task, a rush candidate, or any other card kind mobile draws) — its text, a photo, a reaction chip — or the "Message actions" accessibility action opens Report, and the report form offers Block (Block for every sender who can be blocked at all — not the system actor or an imported row nobody has linked (§ Linking a member's Discord history) — unless a block attempt this session already came back as the API's 404 `Member not found`.
+**The mobile app consumes the member half**: a long-press anywhere on someone else's message or card (a poll, an event, a task, a rush candidate, or any other card kind mobile draws) — its text, a photo, a card's controls — or the "Message actions" accessibility action opens Report, and the report form offers Block (Block for every sender who can be blocked at all — not the system actor or an imported row nobody has linked (§ Linking a member's Discord history) — unless a block attempt this session already came back as the API's 404 `Member not found`.
 A sender the cached roster does not list still gets Block: that is what a brand-new member looks like, and the long-press re-reads the roster);
 the thread tombstones a blocked member's messages, quotes and reactions, and holds unmaskable rows while the list is **loading or unavailable**, per § The masking contract (`packages/chat-core/src/blocks.ts`, which both clients classify through);
 and Settings → Blocked members and the directory's member profile can undo a block.
@@ -1971,12 +1983,15 @@ The look is [`components.md` § New messages divider](../../ui/design-system/com
   A visit is an open of the channel: switching to it, and on web also the thread coming back on screen (below `lg`, back from the channel list; the panel shown again), since leaving stamped it read.
   The phone's thread coming back from a screen pushed over it is the same visit.
   A channel opened before the counts first answer takes the first answer, which may already include the open's own stamp, and then shows nothing; so does a phone launched cold from a push, and one resumed from a push takes the counts it held before going to the background ([#6081](https://github.com/pdcarlson/Frapp/issues/6081) closes this).
-- **The divider** goes above the first message after that cursor that is someone else's and has something to read: the viewer's own messages, deleted messages and a blocked member's tombstones are skipped, as they never count.
+- **The divider** goes above the first message after that cursor that is someone else's and has something to read: the viewer's own messages, deleted messages, a blocked member's tombstones, imported archive messages and `#chapter-audit` entries are skipped, as they never count (imported and audit rows since 2026-12-03: before, a cursor older than an import put the line in the imported history the count had left out).
   It starts a run, as the day divider does, so the first unread message names its author ([`components.md`](../../ui/design-system/components.md) § Grouping).
   Nothing is drawn when the count was zero, or for a channel the member never opened (no cursor): the server counts a never-opened channel's whole history, and a line above its first message would send a new member to the start of the channel, so it opens at its newest message as Slack does for a channel just joined.
 - **Opening** lands with the divider at the top of the screen, so a long stretch of unread starts where it starts, and a stretch shorter than a screen sits at the newest message as before (the list cannot scroll past its end).
   When the unread start further back than the loaded history, the thread reads older pages for the first one (up to ten pages of 100) and lands there, as Discord and Slack open on the first unread however far back.
-  It lands as soon as the divider's row is loaded, also when the counts or the unread rows arrive after the first rows drew (a reconnect backfill under a cached page), as long as the member is still at the newest message where the thread opened them: once they have scrolled, nothing moves them, and a pill points the way instead.
+  It lands as soon as the divider's row is loaded, also when the counts or the unread rows arrive after the first rows drew (a reconnect backfill under a cached page), as long as the member has not moved the thread themselves this visit (a wheel, a touch drag, a scrollbar drag, a scrolling key outside a text field, or a jump they asked for such as a reply quote or a pin): once they have, nothing moves them, and a pill points the way instead.
+  Only their own scrolling counts: a range the list reports by itself, such as a fresh list drawn from its top before it scrolls, does not stop the landing.
+  For 1.5 seconds after landing the thread holds it: if the rows settling carry the list off the divider, up into older messages or down past it short of the newest message, it scrolls back to the divider, up to three times, unless the member moves the list (2026-12-03, after Paul's channel opened on old imported messages with the pill pointing down).
+  A list left at the newest message with the divider above it (Jump to latest, the member's own send) is never pulled back.
   A jump to one message (a search hit, a bookmark, a link, a push naming a message) owns where its open lands; the divider is still drawn.
 - **The pill** shows while the divider is off screen: `12 new messages` with an arrow toward it (up when it is above the screen or in history not loaded yet, down when the member scrolled back above it), and `Mark as read` beside it.
   The count is the server's `unread_count` as the channel opened, never re-counted on the client, `99+` past 99.
@@ -1997,6 +2012,10 @@ Until it answers, the phone shows what it already has (#4006, asked by Shawn, 20
   Each answer from `GET /v1/channels/unread` is saved on the phone per member and chapter ([`caching.md`](../../ui/resilience/caching.md) lists it), and stands in while the request has not answered.
   Signing out forgets it, so a first launch and the first after signing in have none.
   The channel list itself is not saved, so on a cold start the marks appear with the list's first paint, not ahead of it.
+- **The last notification levels** (#6471, asked by Shawn, 2026-12-03).
+  A muted channel's plain unread draws quiet (§ Sidebar arrangement, A muted channel stays quiet), so the levels are saved beside the counts and stand in while `GET /v1/channels/notification-preferences` has not answered, read by `useShownMuteLevels`.
+  Without them every plain unread would wait on that request.
+  A first launch, or the first after signing in, has none: plain unread stays quiet until the levels answer, except a channel the tray lights (below), since a muted channel pushes only what addresses the member.
 - **Chat pushes still in the tray.**
   At launch and each time the app returns from the background, a channel with a chat push in the tray that reads as fully read, or has no count yet, is shown as one unread.
   A push names only its channel, so no mention is claimed and a channel that already has a count keeps it.
@@ -2074,8 +2093,9 @@ So a send carries `mention_picks: [{ user_id, label }]` beside the body, one per
 - **The clients hold their picks until the text stops writing them.**
   Mobile keeps one list for the draft and an open edit, never emptied by a send or a save, so saving an edit leaves the draft's picks and a send that fails and is tried again still carries them; a failed thread reply keeps its picks for Retry; the channel outbox stores them with the queued row.
   Web keeps them on the chips, and per channel for this tab, so a composer rebuilt from the text draft after a channel switch still has them.
-- **What it doesn't cover:** a draft restored from storage is text only (web after a reload; mobile whenever its composer starts again from a saved draft), so a pick in it sends as a name; the web thread panel's reply box has no picker.
-  Both resolve by name, as before this change.
+  Web's thread reply box is the chat's own editor (#6532), its picks kept with the thread's draft for this tab and, for a failed reply, by its id for Retry, as the phone's are.
+- **What it doesn't cover:** a draft restored from storage is text only (web after a reload; mobile whenever its composer starts again from a saved draft), so a pick in it sends as a name.
+  It resolves by name, as before this change.
 
 **`@Frapp` is reserved for the assistant** (#4713, 2026-11-13; [`ai.md` § Asking from a channel](../ai.md#asking-from-a-channel)).
 For a member with Ask, a message that names `@Frapp` is a question for Frapp and is never posted.

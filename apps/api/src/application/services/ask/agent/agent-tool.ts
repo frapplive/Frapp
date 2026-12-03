@@ -39,8 +39,10 @@ import type { AgentToolSpec } from '../ask-tool';
  * it mirrors and is offered only to a member who passes both
  * (`toolsMemberMayUse`); it reads through the same application service the
  * route calls; it says which chapter it read; no contact detail (email,
- * phone, address) is ever in a result; and chat is read only from members
- * who said yes, never from a direct message.
+ * phone, address) is ever in what the model reads; and chat is read only
+ * from members who said yes, never from a direct message. An email and a
+ * phone number reach the asker only on a contact card ({@link AgentContact}),
+ * which the server adds under the answer and the model never sees.
  */
 export interface AgentToolContext {
   /** From `ChapterGuard`, never from a model or the request body. */
@@ -136,11 +138,31 @@ export interface AgentEntity {
   name: string;
 }
 
+/**
+ * A contact card under the answer (Paul, 2026-12-03): a member's email and
+ * phone, as their profile shows them to anyone who holds `members:view`.
+ * The loop never hands it to the model: it goes from the tool to the answer
+ * the asker reads, so the privacy policy's promise that no contact detail
+ * is sent to an AI provider holds.
+ */
+export interface AgentContact {
+  userId: string;
+  name: string;
+  email: string | null;
+  phone: string | null;
+}
+
 export interface AgentToolResult {
   /** The chapter the rows were read from. The loop drops any other. */
   chapterId: string;
   sources: AgentSource[];
   entities: AgentEntity[];
+  /**
+   * Contact cards for the asker ({@link AgentContact}). Never in `sources`
+   * or `note`, so never in what the model reads. Left out by every tool but
+   * the one that looks a member's contact up.
+   */
+  contacts?: AgentContact[];
   /**
    * A line for the model that is not a source and cannot be cited: "No open
    * tasks.", "Showing the newest 50 of 212 messages.". Written by the tool,
