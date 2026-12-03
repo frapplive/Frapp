@@ -1,6 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
-import { eventTakesAttendance } from '@repo/validation';
+import {
+  MAX_CHECK_IN_OPENS_MINUTES,
+  eventTakesAttendance,
+} from '@repo/validation';
 import { SystemPermissions } from '#domain/constants/permissions';
 import type { Event } from '#domain/entities/event.entity';
 import { AttendanceService } from '../../../attendance.service';
@@ -64,7 +67,7 @@ type Args = z.infer<typeof input>;
 export class MyAttendanceAgentTool implements AgentReadTool<Args> {
   readonly name = 'my_attendance';
   readonly description =
-    "The asking member's own attendance: for each event that has ended in a range of days, whether they were present, late, absent or excused, with how many required events they attended and their attendance rate. Defaults to about the last four months.";
+    "The asking member's own attendance: for each event that has ended in a range of days, whether they were present, late, absent or excused, with how many required events they attended and their attendance rate, counted as their standing counts them. A required event under way or about to start is listed too once it already counts (they checked in or were excused). Defaults to about the last four months.";
   readonly permission = SystemPermissions.MEMBERS_VIEW;
   readonly module = 'events';
   readonly effect = 'read' as const;
@@ -86,10 +89,17 @@ export class MyAttendanceAgentTool implements AgentReadTool<Args> {
       aheadDays: 0,
       maxDays: MAX_DAYS,
     });
+    // As the standing does, read as far ahead as a check-in can already be
+    // open, so one made before a required event starts counts at once.
+    const horizon = new Date(
+      now.getTime() + MAX_CHECK_IN_OPENS_MINUTES * 60 * 1000,
+    );
+    const readUntil =
+      window.end.getTime() >= now.getTime() ? horizon : window.end;
     const [calendar, member, alumniRoleId] = await Promise.all([
       this.events.findByChapter(chapterId, userId, {
         endsAfter: window.start.toISOString(),
-        startsBefore: window.end.toISOString(),
+        startsBefore: readUntil.toISOString(),
       }),
       this.members.findByUserAndChapter(userId, chapterId),
       this.rbac.getAlumniRoleId(chapterId),
@@ -112,13 +122,16 @@ export class MyAttendanceAgentTool implements AgentReadTool<Args> {
         ),
       }))
       .filter(({ asked }) => asked !== 'not_invited');
-    // Every event in the window that has ended, plus a required one under
-    // way: a check-in (or an excuse decided) before it ends counts at once.
+    // Every event in the window that has ended, plus a required one not
+    // over yet, listed below only once it already counts: a check-in (or an
+    // excuse decided) before it ends counts at once, as on the standing.
     const read = invited
       .filter(
         ({ event, asked }) =>
           event.end_time < nowIso ||
-          (asked === 'required' && counts(event) && event.start_time < nowIso),
+          (asked === 'required' &&
+            counts(event) &&
+            event.start_time < horizon.toISOString()),
       )
       .sort((a, b) => b.event.start_time.localeCompare(a.event.start_time));
     const notes = window.shortened
@@ -169,13 +182,18 @@ export class MyAttendanceAgentTool implements AgentReadTool<Args> {
           now,
           pending.has(event.id),
         );
+        // One not over yet is listed only once it already counts.
+        if (!ended && status === null) return [];
         marks.push({ status });
-        return [requiredLine(event, status, row, pending.has(event.id))];
+        return [requiredLine(event, status, row, pending.has(event.id), ended)];
       }
       if (!ended) return [];
       const came = row?.status === 'PRESENT' || row?.status === 'LATE';
-      if (row?.status === 'EXCUSED') excusedOptional += 1;
-      else if (came) attendedOptional += 1;
+      // A required event that isn't counted is still not an optional one.
+      if (asked !== 'required') {
+        if (row?.status === 'EXCUSED') excusedOptional += 1;
+        else if (came) attendedOptional += 1;
+      }
       const why =
         asked !== 'required'
           ? 'optional'
@@ -186,6 +204,15 @@ export class MyAttendanceAgentTool implements AgentReadTool<Args> {
         `${quoted(event.name)} on ${longDay(event.start_time, timeZone)}: ${why}, ${statusWords(row)}.`,
       ];
     });
+    if (lines.length === 0) {
+      return nothing(
+        context,
+        [
+          'No event this member was invited to has ended in that range.',
+          ...notes,
+        ].join(' '),
+      );
+    }
     const tally = tallyRequiredEvents(marks);
     const required = tally.required;
     const attendedRequired = tally.attended;
@@ -203,8 +230,9 @@ export class MyAttendanceAgentTool implements AgentReadTool<Args> {
       status: RequiredEventMark,
       row: (typeof rows)[number] | undefined,
       excusePending: boolean,
+      ended: boolean,
     ): string {
-      const head = `${quoted(event.name)} on ${longDay(event.start_time, timeZone)}: required`;
+      const head = `${quoted(event.name)} on ${longDay(event.start_time, timeZone)}: required${ended ? '' : ' (not over yet)'}`;
       if (status !== null) {
         return row?.status === status
           ? `${head}, ${statusWords(row)}.`

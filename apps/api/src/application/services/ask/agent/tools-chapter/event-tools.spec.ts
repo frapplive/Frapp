@@ -488,7 +488,7 @@ describe('my_attendance', () => {
       'Required events you attended (present or late): 1.',
     );
     expect(lines).toContain(
-      '"Dinner" on Thursday, November 12, 2026: required, you were present.',
+      '"Dinner" on Thursday, November 12, 2026: required (not over yet), you were present.',
     );
     expect(lines).toContain(
       '"Philanthropy" on Sunday, November 1, 2026: required, your excuse is waiting on a decision, so it isn\'t counted yet.',
@@ -520,7 +520,8 @@ describe('my_attendance', () => {
 
     expect(events.findByChapter).toHaveBeenCalledWith('chapter-a', 'user-1', {
       endsAfter: '2026-07-15T18:00:00.000Z',
-      startsBefore: '2026-11-12T18:00:00.000Z',
+      // As far ahead as a check-in can open (two hours), as the standing reads.
+      startsBefore: '2026-11-12T20:00:00.000Z',
     });
     // Only events that have ended and that invited the asker are read.
     expect(attendance.getMyAttendanceForEvents).toHaveBeenCalledWith(
