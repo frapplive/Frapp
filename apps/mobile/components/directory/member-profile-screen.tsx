@@ -3,7 +3,6 @@ import {
   ActivityIndicator,
   Alert,
   type GestureResponderEvent,
-  Linking,
   Pressable,
   StyleSheet,
   Text,
@@ -11,7 +10,6 @@ import {
 } from "react-native";
 import { useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
 import type { BottomSheetModal } from "@gorhom/bottom-sheet";
-import { formatPhone } from "@repo/formatting";
 import { SignetTokens } from "@repo/theme/signet";
 import {
   chipToggleName,
@@ -102,12 +100,7 @@ import {
 } from "@/lib/chat/block-actions";
 import { usePledgeClassRows } from "@/lib/directory/pledge-class";
 import { selectMemberDetail } from "@/lib/directory/member-detail";
-import { showPhoneActions } from "@/lib/directory/phone-actions";
-import {
-  CopyContactButton,
-  copyContactLabel,
-  useContactCopy,
-} from "@/components/directory/copy-contact-button";
+import { ContactRow } from "@/components/directory/contact-row";
 import {
   confirmLiftTimeout,
   confirmUnmute,
@@ -242,9 +235,6 @@ export function MemberProfile({
   // entry draws no row.
   const { reach: phoneReachMap } = useMemberPhoneReach();
   const phoneReach = phoneReachMap?.byUserId.get(userId);
-  // The copy glyphs after Phone and Email (Paul, 2026-12-03).
-  const phoneCopy = useContactCopy("phone");
-  const emailCopy = useContactCopy("email");
   // The same role-color resolution chat's name uses (#3860).
   const { avatarTintFor } = useMemberDisplayNames();
   const rolesQuery = useRoles();
@@ -744,69 +734,17 @@ export function MemberProfile({
 
           <ListSection>
             {detail.phone ? (
-              <ListRow
-                variant="detail"
-                label="Phone"
-                value={formatPhone(detail.phone)}
-                accessibilityHint="Offers to call or text them"
-                // The copy glyph replaces the chevron: the row opens a menu
-                // in place, not another screen.
-                action
-                trailing={
-                  <CopyContactButton
-                    kind="phone"
-                    copied={phoneCopy.copied}
-                    onPress={() =>
-                      phoneCopy.copy(formatPhone(detail.phone ?? ""))
-                    }
-                  />
-                }
-                // Double tap still calls or emails; the copy is a named action,
-                // since the glyph inside the row isn't its own element.
-                accessibilityActions={[
-                  { name: "copy", label: copyContactLabel("phone") },
-                ]}
-                onAccessibilityAction={(event) => {
-                  if (event.nativeEvent.actionName === "copy")
-                    phoneCopy.copy(formatPhone(detail.phone ?? ""));
-                }}
-                onPress={(event) =>
-                  showPhoneActions(
-                    detail.displayName,
-                    detail.phone ?? "",
-                    event,
-                  )
-                }
+              <ContactRow
+                kind="phone"
+                name={detail.displayName}
+                value={detail.phone}
               />
             ) : null}
             {detail.email ? (
-              <ListRow
-                variant="detail"
-                label="Email"
+              <ContactRow
+                kind="email"
+                name={detail.displayName}
                 value={detail.email}
-                accessibilityHint="Opens a new email to them"
-                action
-                trailing={
-                  <CopyContactButton
-                    kind="email"
-                    copied={emailCopy.copied}
-                    onPress={() => emailCopy.copy(detail.email ?? "")}
-                  />
-                }
-                // Double tap still calls or emails; the copy is a named action,
-                // since the glyph inside the row isn't its own element.
-                accessibilityActions={[
-                  { name: "copy", label: copyContactLabel("email") },
-                ]}
-                onAccessibilityAction={(event) => {
-                  if (event.nativeEvent.actionName === "copy")
-                    emailCopy.copy(detail.email ?? "");
-                }}
-                onPress={() =>
-                  void Linking.openURL(`mailto:${detail.email}`).catch(
-                    () => undefined,
-                  )
-                }
               />
             ) : null}
             {detail.birthday ? (

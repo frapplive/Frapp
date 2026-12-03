@@ -21,6 +21,7 @@ const byName = new Map(tools.map((tool) => [tool.name, tool]));
  */
 const GATES: Record<string, { permission: string; module: string | null }> = {
   find_member: { permission: 'members:view', module: null },
+  member_contact: { permission: 'members:view', module: null },
   roster: { permission: 'members:view', module: null },
   chapter_roles: { permission: 'members:view', module: null },
   my_tasks: { permission: 'members:view', module: 'tasks' },

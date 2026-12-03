@@ -17,6 +17,7 @@ import {
   ASK_FEEDBACK_COPY,
   askLeftOutLine,
   askStepsOn,
+  MEMBER_CONTACT_COPY,
   type AskStreamEvent,
   type AskWorkStep,
   askSourceMetaLine,
@@ -577,6 +578,42 @@ describe("an answer's markdown (#5429)", () => {
         (node) => node.type === Text && node.props.accessibilityRole === "link",
       ),
     ).toHaveLength(0);
+  });
+
+  it("draws a contact card the server filled in under the answer, with the profile's rows and copy (2026-12-03)", async () => {
+    vi.mocked(Clipboard.setStringAsync).mockClear();
+    const tree = render(
+      exchange({
+        answer: answer({
+          text: "Here's how to reach @Jordan Lee.",
+          citations: [],
+          sources: [],
+          own_words: true,
+          contacts: [
+            {
+              user_id: "u-jordan",
+              name: "Jordan Lee",
+              email: "jordan@example.com",
+              phone: "+15185550142",
+            },
+          ],
+        }),
+      }),
+    );
+    const text = screenText(tree);
+    expect(text).toContain("Jordan Lee");
+    expect(text).toContain("jordan@example.com");
+    expect(text).toContain("(518) 555-0142");
+    await act(async () => {
+      byLabel(tree, MEMBER_CONTACT_COPY.copyEmail)[0]!.props.onPress();
+    });
+    expect(Clipboard.setStringAsync).toHaveBeenCalledWith("jordan@example.com");
+    expect(byLabel(tree, MEMBER_CONTACT_COPY.copyPhone)).toHaveLength(1);
+  });
+
+  it("draws no contact card on an answer that has none", () => {
+    const tree = render(exchange({ answer: answer() }));
+    expect(byLabel(tree, MEMBER_CONTACT_COPY.copyEmail)).toHaveLength(0);
   });
 
   it("copies the words without the asterisks", async () => {

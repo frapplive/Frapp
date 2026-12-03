@@ -39,6 +39,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { FOCUS_RING } from "@/components/ui/focus";
 import { IconButton } from "@/components/ui/icon-button";
+import { AskContacts } from "@/components/ask/ask-contacts";
 import { useCopyToClipboard } from "@/lib/hooks/use-copy-to-clipboard";
 import { cn } from "@/lib/utils";
 import {
@@ -275,6 +276,7 @@ export function AskReply({
             onRetry={onRetry}
             onFollowMessage={onFollowMessage}
           />
+          <AskContacts contacts={exchange.answer.contacts} />
           {exchange.answer.proposals?.length ? (
             <CountedAnswerCards
               askId={exchange.answer.ask_id ?? null}

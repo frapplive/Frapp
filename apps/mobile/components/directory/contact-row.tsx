@@ -1,4 +1,8 @@
+import { Linking } from "react-native";
+import { formatPhone } from "@repo/formatting";
 import { MEMBER_CONTACT_COPY } from "@repo/validation";
+import { ListRow } from "@/components/list-section";
+import { showPhoneActions } from "@/lib/directory/phone-actions";
 import { CheckGlyph, CopyGlyph } from "@/components/control-glyphs";
 import { IconButton } from "@/components/icon-button";
 import { useFrappTheme } from "@/lib/theme";
@@ -59,5 +63,56 @@ export function CopyContactButton({
         <CopyGlyph color={color} size={GLYPH_SIZE} />
       )}
     </IconButton>
+  );
+}
+
+/**
+ * A member's Phone or Email row, the same wherever it is drawn: the
+ * profile's contact group and the card under an Ask answer (Paul,
+ * 2026-12-03). A tap offers Call or Text, or starts an email; the copy glyph
+ * at its end copies the value as shown, and a screen reader reaches the copy
+ * as the row's named action, since the glyph inside the row isn't its own
+ * element. The glyph takes the chevron's place: the row acts in place.
+ */
+export function ContactRow({
+  kind,
+  name,
+  value,
+}: {
+  kind: ContactKind;
+  /** Whose it is, for the Call or Text menu's caption. */
+  name: string;
+  /** The email, or the phone number as stored. */
+  value: string;
+}) {
+  const clipboard = useContactCopy(kind);
+  const shown = kind === "phone" ? formatPhone(value) : value;
+  return (
+    <ListRow
+      variant="detail"
+      label={kind === "phone" ? "Phone" : "Email"}
+      value={shown}
+      accessibilityHint={
+        kind === "phone"
+          ? "Offers to call or text them"
+          : "Opens a new email to them"
+      }
+      action
+      trailing={
+        <CopyContactButton
+          kind={kind}
+          copied={clipboard.copied}
+          onPress={() => clipboard.copy(shown)}
+        />
+      }
+      accessibilityActions={[{ name: "copy", label: copyContactLabel(kind) }]}
+      onAccessibilityAction={(event) => {
+        if (event.nativeEvent.actionName === "copy") clipboard.copy(shown);
+      }}
+      onPress={(event) => {
+        if (kind === "phone") showPhoneActions(name, value, event);
+        else void Linking.openURL(`mailto:${value}`).catch(() => undefined);
+      }}
+    />
   );
 }

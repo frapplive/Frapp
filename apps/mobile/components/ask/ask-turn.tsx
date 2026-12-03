@@ -42,6 +42,7 @@ import {
 import { AskMarkdown, AskPreviewMarkdown } from "@/components/ask/ask-markdown";
 import { IconButton } from "@/components/icon-button";
 import { AskSteps } from "@/components/ask/ask-steps";
+import { AskContacts } from "@/components/ask/ask-contacts";
 import { useChapterBranding } from "@/lib/chapter-branding";
 import { selectChannels } from "@/lib/chat/channel-list";
 import { selectionHaptic } from "@/lib/haptics";
@@ -282,6 +283,10 @@ export function AskReply({
           onRetry={onRetry}
           onOpenChannel={onOpenChannel}
         />
+      ) : null}
+
+      {exchange.phase === "done" && exchange.answer ? (
+        <AskContacts contacts={exchange.answer.contacts} />
       ) : null}
 
       {exchange.phase === "done" && exchange.answer ? cards : null}
