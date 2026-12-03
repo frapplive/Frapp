@@ -168,7 +168,9 @@ for (const backdrop of glassBackdrops()) {
   add("A sidebar row under the pointer", "text", color.text, "hover on glass", [...stack, color.fillHover]);
   add("A sidebar row's menu that is open", "text", color.text, "pressed on glass", [...stack, color.fillActive]);
   add("A sidebar row that is not open", "text-muted", color.textMuted, "hover on glass", [...stack, color.fillHover]);
-  add("The sidebar row of the open page", "accent-text", accent.text, "the chapter's tint on glass", [...stack, accent.subtleBg]);
+  // The open page's row and the phone's selected tab sit on the solid held
+  // grey (#6707), so the wash under the glass can't lighten them.
+  add("The sidebar row of the open page", "accent-text", accent.text, "the held lens on glass", [...stack, color.held]);
   add("The connection mark, offline", "bad", color.bad, "glass, over the wash", stack);
   add("The connection mark, slow", "warn", color.warn, "glass, over the wash", stack);
 }
