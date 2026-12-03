@@ -502,7 +502,24 @@ describe("saveConflictFor (#6145)", () => {
     }
   });
 
-  it("lets each through on its own, both on a one-time event, and a timed save", () => {
+  it("holds back a time change with it too, which would move the series unasked", () => {
+    expect(
+      saveConflictFor(occurrence, {
+        calendar_only: true,
+        timing: "timed",
+        start_time: "2026-11-10T23:45:00.000Z",
+        end_time: "2026-11-11T01:15:00.000Z",
+      }),
+    ).toBe(SERIES_SCOPE_COPY.calendarOnlyWithDatedTiming);
+    expect(
+      saveConflictFor(occurrence, {
+        calendar_only: true,
+        start_time: "2026-11-10T23:45:00.000Z",
+      }),
+    ).toBe(SERIES_SCOPE_COPY.calendarOnlyWithDatedTiming);
+  });
+
+  it("lets each through on its own, and both on a one-time event", () => {
     expect(saveConflictFor(occurrence, { calendar_only: true })).toBeNull();
     expect(
       saveConflictFor(occurrence, {
@@ -510,9 +527,7 @@ describe("saveConflictFor (#6145)", () => {
         start_date: "2026-11-09",
       }),
     ).toBeNull();
-    expect(
-      saveConflictFor(occurrence, { calendar_only: true, timing: "timed" }),
-    ).toBeNull();
+
     expect(
       saveConflictFor(single, {
         calendar_only: true,
