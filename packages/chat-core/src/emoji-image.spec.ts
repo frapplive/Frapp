@@ -1,11 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { EMOJI_GROUPS } from "./emoji-data";
-import {
-  emojiImageName,
-  emojiImagePath,
-  hasEmoji,
-  splitEmoji,
-} from "./emoji-image";
+import { emojiImageName, emojiImagePath, splitEmoji } from "./emoji-image";
 
 describe("emojiImageName", () => {
   it("names an image by its code points, without variation selectors", () => {
@@ -20,9 +15,6 @@ describe("emojiImageName", () => {
 
   it("serves it from the versioned folder", () => {
     expect(emojiImagePath("😀")).toBe("/emoji/16.0.0/1f600.png");
-    expect(emojiImagePath("😀", "https://app.example")).toBe(
-      "https://app.example/emoji/16.0.0/1f600.png",
-    );
   });
 });
 
@@ -54,9 +46,11 @@ describe("splitEmoji", () => {
   });
 
   it("leaves the symbols every system draws as text as text", () => {
-    expect(hasEmoji("© 2026 Frapp™, A ↔ B, 100%, #1")).toBe(false);
-    expect(hasEmoji("©️")).toBe(true);
-    expect(hasEmoji("☺︎")).toBe(false);
+    const drawn = (text: string) =>
+      splitEmoji(text).some((part) => part.kind === "emoji");
+    expect(drawn("© 2026 Frapp™, A ↔ B, 100%, #1")).toBe(false);
+    expect(drawn("©️")).toBe(true);
+    expect(drawn("☺︎")).toBe(false);
   });
 
   it("finds every emoji the picker offers as one emoji", () => {

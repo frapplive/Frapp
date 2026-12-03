@@ -22,7 +22,7 @@ import { useMentionChips } from "@repo/hooks/mention-chips";
 import { MESSAGE_MENU_WORDS, MESSAGE_WORDS } from "@repo/validation";
 import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
-import { Emoji } from "../ui/emoji";
+import { Emoji, EmojiText } from "../ui/emoji";
 import { Face } from "../ui/face";
 import { FOCUS_CLASS } from "../ui/focus";
 import { HoverWord } from "../ui/hover-word";
@@ -209,7 +209,9 @@ function SentMessage({
             <span className="fr:shrink-0 fr:font-semibold fr:text-text">
               {quote.name}
             </span>
-            <span className="fr:truncate">{quote.text}</span>
+            <span className="fr:truncate">
+              <EmojiText text={quote.text} />
+            </span>
           </button>
         ) : message.reply_to_id ? (
           <p className="fr:m-0 fr:border-l-2 fr:border-line-strong fr:pl-2 fr:text-meta fr:text-text-faint">
@@ -360,7 +362,9 @@ export function Words({
   }
   if (isCardMessage(message)) {
     return (
-      <span className="fr:text-text-muted">{replyPreviewText(message)}</span>
+      <span className="fr:text-text-muted">
+        <EmojiText text={replyPreviewText(message)} />
+      </span>
     );
   }
   const copy = message.forwarded_from;

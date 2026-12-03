@@ -22,6 +22,7 @@ import { moreLabel, STATUS_SYMBOLS } from "@repo/validation";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import { Chip, EventDot } from "../ui/chip";
+import { Emoji, EmojiText } from "../ui/emoji";
 import { Dialog } from "../ui/dialog";
 import { Face } from "../ui/face";
 import { Glass } from "../ui/glass";
@@ -159,6 +160,36 @@ function Chips() {
         {people.length === 0 ? (
           <LinkButton onClick={() => setPeople(["Jordan Ellis", "Tess Vaughn"])}>Add people</LinkButton>
         ) : null}
+      </Sample>
+    </Samples>
+  );
+}
+
+/**
+ * Members' own emoji, drawn as Noto (#6735). Built from code points: Frapp's
+ * own words carry no emoji (rulebook § 7), and these stand for a member's.
+ */
+const PARTY = String.fromCodePoint(0x1f389);
+const FLAG = String.fromCodePoint(0x1f1fa, 0x1f1f8);
+const FAMILY = String.fromCodePoint(0x1f468, 0x200d, 0x1f469, 0x200d, 0x1f467);
+/** Newer than the image set, so its image can't load: the system's glyph stays. */
+const TOO_NEW = String.fromCodePoint(0x1faea);
+
+function Emojis() {
+  return (
+    <Samples>
+      <Sample label="in a member's words, at the words' size">
+        <span className="fr:text-body">
+          <EmojiText text={`Formal is on ${PARTY} see you there ${FAMILY}`} />
+        </span>
+        <span className="fr:text-heading">
+          <EmojiText text={`Game day ${FLAG}`} />
+        </span>
+      </Sample>
+      <Sample label="no image for it: the system's glyph">
+        <span className="fr:text-body">
+          <Emoji emoji={TOO_NEW} />
+        </span>
       </Sample>
     </Samples>
   );
@@ -889,6 +920,7 @@ export const GALLERY_SECTIONS: readonly GallerySection[] = [
   { name: "Checkbox", body: <Checkboxes /> },
   { name: "Switch", body: <OnOffSwitches /> },
   { name: "Chip", body: <Chips /> },
+  { name: "Emoji", body: <Emojis /> },
   { name: "Status symbol", body: <StatusSymbols /> },
   { name: "Face", body: <Faces /> },
   { name: "Empty line, Error card and Skeleton", body: <States /> },

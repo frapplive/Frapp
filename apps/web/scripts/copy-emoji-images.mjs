@@ -7,7 +7,7 @@
  * Each file is named by `emojiImageName` in `@repo/chat-core/emoji-image`:
  * its code points in lowercase hex, joined by `-`, without the variation
  * selectors (`emoji-datasource-google` keeps U+FE0F in its own names, so
- * `2764-fe0f.png` is served as `2764.png`). `emoji-images.spec.ts` holds
+ * `2764-fe0f.png` is served as `2764.png`). `copy-emoji-images.spec.ts` holds
  * the two to the same names and the same version.
  *
  * Like `public/pdfjs/`, the folder is versioned, so a bump can't leave a

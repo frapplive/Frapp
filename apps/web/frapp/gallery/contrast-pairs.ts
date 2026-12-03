@@ -182,4 +182,6 @@ export const CONTRAST_PAIRS: readonly ContrastPair[] = pairs;
 export const CONTRAST_EXEMPT: Readonly<Record<string, string>> = {
   "text-off":
     "Only on something that can't be used: a disabled control, a quiet button that is held back, a day outside the month.",
+  transparent:
+    "Never read as text: an emoji's own characters under its Noto image (`ui/emoji.tsx`), kept for copying and screen readers, with the image drawn over them.",
 };

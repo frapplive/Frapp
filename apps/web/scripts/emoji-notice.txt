@@ -3,7 +3,16 @@ Noto Emoji images
 
 The emoji images in this folder are Google's Noto Emoji
 (https://github.com/googlefonts/noto-emoji), Copyright Google Inc., used
-under the Apache License, Version 2.0, whose text follows. They are
+under the Apache License, Version 2.0, whose text follows. Noto's flag
+images come from the region-flags collection, which noto-emoji carries as
+public domain.
+
+They are modified: the emoji-datasource project (Cal Henderson) rendered
+them at 64 by 64 pixels for its emoji-datasource-google package (MIT, its
+notice at the end of this file), and Frapp renamed each file by its code
+points. Nothing else about them was changed.
+
+Apache License, Version 2.0, whose text follows. They are
 unmodified, copied from the emoji-datasource-google package (MIT, its notice
 at the end of this file) and renamed by their code points.
 

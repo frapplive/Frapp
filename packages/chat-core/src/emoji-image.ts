@@ -7,9 +7,12 @@
  * drawing changes: the text a member writes, copies and stores is still the
  * emoji's characters.
  *
- * These are the rules both apps draw with, so web and the phone agree on
- * which characters are an emoji and which image draws each.
+ * These are the rules web draws with today, and the phone's new chat will
+ * draw with when it is built (#6450), so the two agree on which characters
+ * are an emoji and which image draws each.
  */
+
+import { emojiKey } from "./emoji-recent";
 
 /**
  * The image set's version, the folder its files are served from. Web's copy
@@ -18,27 +21,20 @@
  */
 export const NOTO_EMOJI_VERSION = "16.0.0";
 
-/** The images' edge in pixels: sharp up to a 32px cell on a 2x screen. */
-export const NOTO_EMOJI_PIXELS = 64;
-
 /**
  * An emoji's image name: its code points in lowercase hex, joined by `-`,
  * without the variation selectors. `❤️` (U+2764 U+FE0F) and `❤` share
  * `2764`, as one emoji spelt two ways must share one image.
  */
 export function emojiImageName(emoji: string): string {
-  const points: string[] = [];
-  for (const char of emoji) {
-    const point = char.codePointAt(0)!;
-    if (point === 0xfe0f || point === 0xfe0e) continue;
-    points.push(point.toString(16));
-  }
-  return points.join("-");
+  return [...emojiKey(emoji)]
+    .map((char) => char.codePointAt(0)!.toString(16))
+    .join("-");
 }
 
-/** Where an emoji's image is served, under `origin` (empty for the page's own). */
-export function emojiImagePath(emoji: string, origin = ""): string {
-  return `${origin}/emoji/${NOTO_EMOJI_VERSION}/${emojiImageName(emoji)}.png`;
+/** Where an emoji's image is served, on the page's own origin. */
+export function emojiImagePath(emoji: string): string {
+  return `/emoji/${NOTO_EMOJI_VERSION}/${emojiImageName(emoji)}.png`;
 }
 
 /**
@@ -83,9 +79,4 @@ export function splitEmoji(text: string): EmojiTextPart[] {
   }
   if (at < text.length) parts.push({ kind: "text", text: text.slice(at) });
   return parts;
-}
-
-/** Whether any of `text` would be drawn as an emoji image. */
-export function hasEmoji(text: string): boolean {
-  return splitEmoji(text).some((part) => part.kind === "emoji");
 }

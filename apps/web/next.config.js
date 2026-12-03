@@ -40,7 +40,7 @@ const nextConfig = {
       ...contentSecurityPolicyHeaders(),
       // The Noto emoji images (#6735, `scripts/copy-emoji-images.mjs`) sit in
       // a folder named by their version, so a file never changes under its
-      // path and a browser or the phone can keep it for good.
+      // path and a browser can keep it for good.
       {
         source: "/emoji/:version/:file*",
         headers: [

@@ -55,7 +55,25 @@ describe("EmojiPicker", () => {
       screen.getByRole("button", { name: "grinning face" }),
     );
     expect(onPick).toHaveBeenCalledWith("😀");
+    // Each cell draws Noto's image of its emoji (#6735).
+    expect(
+      screen
+        .getByRole("button", { name: "smiling face with halo" })
+        .querySelector("img")
+        ?.getAttribute("src"),
+    ).toBe("/emoji/16.0.0/1f607.png");
     expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it("offers flags, which Noto draws on every system (#6735)", async () => {
+    openPicker();
+    await userEvent.type(
+      screen.getByPlaceholderText(CHAT_PICKER_WORDS.searchEmoji),
+      "united states",
+    );
+    expect(
+      screen.getByRole("button", { name: "flag: united states" }),
+    ).toBeTruthy();
   });
 
   it("narrows to what the search matches, and says when nothing does", async () => {

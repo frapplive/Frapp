@@ -138,6 +138,7 @@ Never a text pill for a status, and the same status is the same symbol on both a
 An emoji anyone wrote, drawn as Google's Noto image from Frapp's own server, so it looks the same on every device (#6735).
 It is sized to its text (`size-emoji`, 1.25em), keeps the emoji's characters under the image for copying and screen readers, and falls back to the system's glyph when the image can't load.
 `EmojiText` draws a string with each emoji in it as one. Frapp's own words and controls still carry no emoji (§ 7 of the rulebook); this is for members' emoji only.
+Web only so far: the phone gets it with its new chat (#6450), from the same rules in `@repo/chat-core/emoji-image`.
 
 ### Chip
 

@@ -20,8 +20,10 @@ const IMAGE_CLASS =
   "fr:pointer-events-none fr:absolute fr:inset-0 fr:size-full fr:select-none";
 
 export function Emoji({ emoji }: { emoji: string }) {
-  const [failed, setFailed] = useState(false);
-  if (failed) return <>{emoji}</>;
+  // Which emoji failed, not whether: a row that is reused for another emoji
+  // (an edited message) tries that one's image afresh.
+  const [failedFor, setFailedFor] = useState<string | null>(null);
+  if (failedFor === emoji) return <>{emoji}</>;
   return (
     <span className={BOX_CLASS} data-emoji="">
       <span className={UNDER_CLASS}>{emoji}</span>
@@ -35,7 +37,7 @@ export function Emoji({ emoji }: { emoji: string }) {
         loading="lazy"
         decoding="async"
         className={IMAGE_CLASS}
-        onError={() => setFailed(true)}
+        onError={() => setFailedFor(emoji)}
       />
     </span>
   );
