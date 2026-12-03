@@ -87,10 +87,9 @@ const NEW_TREE_OWES: Readonly<Record<string, string>> = {
   // Built in Stage 2 (#6450), learning the row's parameters a step at a
   // time: each step moves what it learns to LEARNED_ADDRESS_PARAMS, and the
   // last one empties the LEGACY_ADDRESS_PARAMS entry and removes the line.
-  "/x/messages":
-    "Built, served at /messages, and opens a conversation by channel, its " +
-    "thread and a message in it. A new message (`new`) stays on today's " +
-    "Messages until a later step of #6450 learns it.",
+  // `/x/messages` opens every parameter of its row since step 2c (a
+  // conversation, its thread, a message in it, a new message), so it has no
+  // line.
   "/x/chat":
     "Built, served at /chat, and opens a channel, its thread and a message " +
     "in it. A new conversation (`new`) and the chapter wizard's return " +

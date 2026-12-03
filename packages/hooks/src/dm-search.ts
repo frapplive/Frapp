@@ -292,6 +292,133 @@ export function messageableMembers({
   });
 }
 
+/** What a name typed into New message's "To" finds ({@link searchNewMessage}). */
+export interface NewMessageSearchInput<C extends DmSearchConversation> {
+  query: string;
+  /** Who is in "To" so far, in the order they were picked. */
+  pickedIds: readonly string[];
+  /** The member's conversations, hidden ones left out, in the order to keep. */
+  conversations: readonly C[];
+  titleOf: (conversation: C) => string;
+  /** Who may be messaged: {@link messageableMembers}. */
+  people: readonly DmSearchMember[];
+  names: DisplayNameMap;
+  viewerId: string | null;
+}
+
+export interface NewMessageSearchResult<C> {
+  /**
+   * The conversation with exactly the people picked, when there is one: a
+   * message sent from New message goes into it rather than starting a
+   * second conversation with the same people.
+   */
+  exact: C | null;
+  /** "A conversation you already have": listed before the people. */
+  conversations: C[];
+  /** The people still to pick from. */
+  people: DmSearchMember[];
+  /** "To" holds as many people as a group can ({@link NEW_MESSAGE_MAX_PEOPLE}). */
+  full: boolean;
+}
+
+/**
+ * New message's "To" field in the new look (R15Messages, "A new message";
+ * #6450), where people are picked one after another and the message is
+ * written in the same pane. Web runs it; the phone's follows.
+ *
+ * - **A conversation you already have** comes first. With nothing typed it
+ *   is the one with exactly the people picked. With a name typed it is every
+ *   conversation that holds everyone picked and someone else the name
+ *   matches (with nobody picked, its title too), best match first and, at an
+ *   equal rank, a one-to-one before a group, as {@link searchDirectMessages}
+ *   orders them.
+ * - **People** are everyone who may be messaged and isn't picked yet, a
+ *   member the viewer already has a conversation with included, since they
+ *   can join a group: by name with nothing typed, best match first with a
+ *   name typed. Nobody once "To" is full.
+ */
+export function searchNewMessage<C extends DmSearchConversation>({
+  query,
+  pickedIds,
+  conversations,
+  titleOf,
+  people,
+  names,
+  viewerId,
+}: NewMessageSearchInput<C>): NewMessageSearchResult<C> {
+  const needle = normalizeDmSearchText(query);
+  const picked = new Set(pickedIds);
+  const othersOf = (conversation: C) =>
+    viewerId === null
+      ? []
+      : (conversation.member_ids ?? []).filter((id) => id !== viewerId);
+
+  const exact =
+    picked.size === 0 || viewerId === null
+      ? null
+      : (conversations.find((conversation) => {
+          if ((conversation.type === "DM") !== (picked.size === 1)) {
+            return false;
+          }
+          const others = othersOf(conversation);
+          return (
+            others.length === picked.size &&
+            others.every((id) => picked.has(id))
+          );
+        }) ?? null);
+
+  let found: C[];
+  if (!needle) {
+    found = exact ? [exact] : [];
+  } else {
+    const ranked: Array<{ conversation: C; rank: number; index: number }> = [];
+    conversations.forEach((conversation, index) => {
+      const others = othersOf(conversation);
+      if (picked.size > 0 && !pickedIds.every((id) => others.includes(id))) {
+        return;
+      }
+      const haystacks = [
+        ...(picked.size === 0 ? [titleOf(conversation)] : []),
+        ...others
+          .filter((id) => !picked.has(id))
+          .map((id) => resolveDisplayName(names, id))
+          .filter((name): name is string => name !== null),
+      ];
+      const r = bestRank(haystacks, needle);
+      if (r !== null) ranked.push({ conversation, rank: r, index });
+    });
+    const groupRank = (row: { conversation: C }) =>
+      row.conversation.type === "DM" ? 0 : 1;
+    ranked.sort(
+      (a, b) =>
+        a.rank - b.rank || groupRank(a) - groupRank(b) || a.index - b.index,
+    );
+    found = ranked.map((row) => row.conversation);
+  }
+
+  const full = picked.size >= NEW_MESSAGE_MAX_PEOPLE;
+  const offered: Array<{ member: DmSearchMember; rank: number }> = [];
+  if (!full) {
+    for (const member of people) {
+      if (picked.has(member.user_id)) continue;
+      const r = needle ? rank(member.display_name ?? "", needle) : 0;
+      if (r !== null) offered.push({ member, rank: r });
+    }
+    offered.sort(
+      (a, b) =>
+        a.rank - b.rank ||
+        a.member.display_name.localeCompare(b.member.display_name),
+    );
+  }
+
+  return {
+    exact,
+    conversations: found,
+    people: offered.map((row) => row.member),
+    full,
+  };
+}
+
 /**
  * The channel id out of a `POST /v1/channels/dm` response, or `null` when the
  * body has none, so a caller reports a failure instead of opening a thread

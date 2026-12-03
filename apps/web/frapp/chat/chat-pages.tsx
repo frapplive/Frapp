@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { SquarePen } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   channelPreviewLine,
@@ -10,8 +11,12 @@ import {
 } from "@repo/chat-core/channel-preview";
 import {
   compareLatestFirst,
+  dmChannelIdOf,
+  HIDDEN_CONVERSATIONS_LABEL,
   landingChannelId,
   lastChannelLandingId,
+  MESSAGES_EMPTY_COPY,
+  NEW_MESSAGE_TITLE,
   otherMemberId,
   resolveAuthorLabel,
   resolveAuthorName,
@@ -20,15 +25,20 @@ import {
   useChannelLatestMessages,
   useChannels,
   useChannelUnreadCounts,
+  useGetOrCreateDm,
   useMemberDisplayNames,
   useSidebarPreferences,
 } from "@repo/hooks";
 import { optionMatchesSearch } from "@repo/hooks/fuzzy-match";
 import {
   CHANNEL_VIEW_WORDS,
+  CONVERSATION_MENU_WORDS,
   isDirectChannel,
   MESSAGES_PAGE_WORDS,
+  NEW_MESSAGE_WORDS,
+  ONE_SHOT_ADDRESS_PARAMS,
 } from "@repo/validation";
+import { closeAddress, pushAddress } from "@/lib/address/address";
 import type { ChatChannel } from "@/lib/chat/chat-channel";
 import {
   CHAT_MESSAGE_PARAM,
@@ -50,11 +60,16 @@ import { cn } from "../ui/cn";
 import { SearchField } from "../ui/field";
 import { Face } from "../ui/face";
 import { FOCUS_CLASS } from "../ui/focus";
+import { IconButton } from "../ui/icon-button";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
+import { LinkButton, SectionHeader } from "../ui/section-header";
+import { toast } from "../ui/toast";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Conversation } from "./conversation";
 import { conversationTitle } from "./conversation-title";
+import { hasNewMessageDraft, subscribeNewMessageDrafts } from "./first-message";
+import { NewMessagePane } from "./new-message-pane";
 import { withMessage, withThread } from "./side-pane";
 import { ReadCheck } from "./read-check";
 
@@ -97,6 +112,12 @@ export function ChatPage() {
  * Messages (R6DMs): direct conversations newest first, beside the one open.
  * A conversation's row shows its last line and, on your own, whether it was
  * read: one check sent, two in the chapter's colour read (#5519).
+ *
+ * The pencil in its header starts a new message (R15Messages), which takes
+ * the conversation's place while it is written and is in the address
+ * (`?new=1`), so Back closes it and a link opens it. Conversations the
+ * member hid wait folded at the end of the list, and opening one brings it
+ * back (`spec/behavior/chat/README.md` § Direct Messages).
  */
 export function MessagesPage() {
   const { channels, query } = useChapterChannels();
@@ -111,6 +132,24 @@ export function MessagesPage() {
   const unread = useChannelUnreadCounts();
   const { pinnedIds } = useSidebarPreferences();
   const [search, setSearch] = useState("");
+  const hidden = useMemo(
+    () =>
+      channels.filter((channel) => isDirectChannel(channel) && channel.hidden),
+    [channels],
+  );
+  const [hiddenFolded, setHiddenFolded] = useState(true);
+  const chapterId = useActiveChapterId();
+
+  // A new message, in the conversation's place while it is written.
+  const params = useSearchParams();
+  const writing = params.get(NEW_PARAM) !== null;
+  const startNew = () => pushAddress({ [NEW_PARAM]: "1" });
+  const stopNew = () => closeAddress([NEW_PARAM]);
+  const draftKept = useSyncExternalStore(
+    subscribeNewMessageDrafts,
+    () => hasNewMessageDraft(viewerId, chapterId),
+    () => false,
+  );
 
   const latestById = useMemo(
     () =>
@@ -153,10 +192,105 @@ export function MessagesPage() {
     channels,
     query.isSuccess,
     query.refetch,
-    !single,
+    // A new message opens on itself: landing would write the address over it.
+    !single && !writing,
   );
   const open = state.kind === "open" ? state.channel : null;
   const router = useRouter();
+
+  const previewOf = (channel: ChatChannel) => {
+    const row = latestById.get(channel.id);
+    return row
+      ? channelPreviewLine(row, {
+          isOneToOne: channel.type === "DM",
+          viewerId,
+          nameOf: (author) => resolveAuthorName(author, names.nameFor),
+          fallbackLabel: (author) =>
+            resolveAuthorLabel(author, names.nameFor, null),
+        })
+      : NO_MESSAGES_PREVIEW;
+  };
+  // The conversation a new message found or made takes its place: the
+  // address it is written over, so Back doesn't come back to the pencil.
+  const newMessage = (back?: { to: string; onBack: () => void }) => (
+    <NewMessagePane
+      conversations={ordered}
+      previewOf={previewOf}
+      onOpen={(channelId) => router.replace(chatAddress(channelId, "direct"))}
+      onClose={stopNew}
+      back={back}
+    />
+  );
+  // Opening a hidden conversation is what brings it back to the list.
+  const { mutateAsync: reopenDm, isPending: reopening } = useGetOrCreateDm({
+    awaitRefetch: false,
+  });
+  const reopen = (channel: ChatChannel) => {
+    const other = otherMemberId(channel, viewerId);
+    if (!other || reopening) return;
+    void reopenDm({ member_id: other }).then(
+      (dm) =>
+        router.push(chatAddress(dmChannelIdOf(dm) ?? channel.id, "direct")),
+      () => toast({ line: CONVERSATION_MENU_WORDS.reopenFailed }),
+    );
+  };
+  const row = (channel: ChatChannel, onOpen: () => void, kept = false) => {
+    const other =
+      channel.type === "DM" ? otherMemberId(channel, viewerId) : null;
+    const title = titleOf(channel);
+    const isUnread = !kept && (counts?.get(channel.id)?.unreadCount ?? 0) > 0;
+    const status = kept
+      ? null
+      : conversationReadStatus(latestById.get(channel.id), viewerId);
+    const current = !writing && open?.id === channel.id;
+    // Named here: the token lint reads a word inside `cn` as a class.
+    const look = current ? "current" : "rest";
+    const weight = isUnread ? "unread" : "read";
+    return (
+      <li key={channel.id}>
+        <button
+          type="button"
+          aria-current={current ? "page" : undefined}
+          onClick={onOpen}
+          className={cn(
+            "fr:flex fr:h-row-large fr:w-full fr:cursor-pointer fr:items-center fr:gap-3 fr:rounded-control fr:border-0 fr:px-2.5 fr:text-left fr:text-text",
+            ROW_CLASSES[look],
+            FOCUS_CLASS,
+          )}
+        >
+          <Face
+            name={title}
+            src={other ? names.avatarFor(other) : null}
+            tint={other ? names.avatarTintFor(other) : null}
+            size="medium"
+          />
+          <span className="fr:min-w-0 fr:flex-1">
+            <span
+              className={cn(
+                "fr:block fr:truncate fr:text-label",
+                TITLE_CLASSES[weight],
+              )}
+            >
+              {title}
+            </span>
+            <span
+              className={cn(
+                "fr:flex fr:items-center fr:gap-1.5 fr:text-meta",
+                LINE_CLASSES[weight],
+              )}
+            >
+              {status ? <ReadCheck status={status} /> : null}
+              <span className="fr:truncate">{previewOf(channel)}</span>
+            </span>
+          </span>
+          {isUnread ? <UnreadDot /> : null}
+        </button>
+      </li>
+    );
+  };
+  const backToList = { to: MESSAGES_PAGE_WORDS.title, onBack: stopNew };
+
+  if (single && writing) return newMessage(backToList);
 
   if (single && open) {
     return (
@@ -174,7 +308,21 @@ export function MessagesPage() {
   return (
     <>
       <Pane width={single ? "fill" : "list"}>
-        <PaneHeader title={MESSAGES_PAGE_WORDS.title} />
+        <PaneHeader
+          title={MESSAGES_PAGE_WORDS.title}
+          panes={
+            <IconButton
+              label={
+                draftKept ? NEW_MESSAGE_WORDS.draftKept : NEW_MESSAGE_TITLE
+              }
+              tone={draftKept ? "on" : "plain"}
+              aria-pressed={writing}
+              onClick={writing ? stopNew : startNew}
+            >
+              <SquarePen aria-hidden="true" />
+            </IconButton>
+          }
+        />
         <div className="fr:px-3.5 fr:pb-2">
           <SearchField
             size="small"
@@ -196,86 +344,54 @@ export function MessagesPage() {
               <SkeletonRow lead="person" />
               <SkeletonRow lead="person" />
             </Skeleton>
-          ) : shown.length === 0 ? (
-            <EmptyLine>
+          ) : shown.length === 0 && (search.trim() || hidden.length === 0) ? (
+            <EmptyLine
+              action={
+                search.trim() ? undefined : (
+                  <LinkButton onClick={startNew}>
+                    {MESSAGES_EMPTY_COPY.action}
+                  </LinkButton>
+                )
+              }
+            >
               {search.trim()
                 ? MESSAGES_PAGE_WORDS.noMatch
                 : MESSAGES_PAGE_WORDS.none}
             </EmptyLine>
           ) : (
-            <ul className="fr:m-0 fr:flex fr:list-none fr:flex-col fr:p-0">
-              {shown.map((channel) => {
-                const row = latestById.get(channel.id);
-                const other =
-                  channel.type === "DM"
-                    ? otherMemberId(channel, viewerId)
-                    : null;
-                const title = titleOf(channel);
-                const isUnread =
-                  (counts?.get(channel.id)?.unreadCount ?? 0) > 0;
-                const status = conversationReadStatus(row, viewerId);
-                const line = row
-                  ? channelPreviewLine(row, {
-                      isOneToOne: channel.type === "DM",
-                      viewerId,
-                      nameOf: (author) =>
-                        resolveAuthorName(author, names.nameFor),
-                      fallbackLabel: (author) =>
-                        resolveAuthorLabel(author, names.nameFor, null),
-                    })
-                  : NO_MESSAGES_PREVIEW;
-                const current = open?.id === channel.id;
-                return (
-                  <li key={channel.id}>
-                    <button
-                      type="button"
-                      aria-current={current ? "page" : undefined}
-                      onClick={() =>
-                        router.push(chatAddress(channel.id, "direct"))
-                      }
-                      className={cn(
-                        "fr:flex fr:h-row-large fr:w-full fr:cursor-pointer fr:items-center fr:gap-3 fr:rounded-control fr:border-0 fr:px-2.5 fr:text-left fr:text-text",
-                        current
-                          ? "fr:bg-fill-active"
-                          : "fr:bg-transparent fr:hover:bg-fill-hover",
-                        FOCUS_CLASS,
+            <>
+              <ul className={LIST_CLASS}>
+                {shown.map((channel) =>
+                  row(channel, () =>
+                    router.push(chatAddress(channel.id, "direct")),
+                  ),
+                )}
+              </ul>
+              {hidden.length > 0 && !search.trim() ? (
+                <section>
+                  <SectionHeader
+                    title={HIDDEN_CONVERSATIONS_LABEL}
+                    count={hidden.length}
+                    folded={hiddenFolded}
+                    onFoldedChange={setHiddenFolded}
+                    className="fr:mt-2 fr:px-2.5"
+                  />
+                  {hiddenFolded ? null : (
+                    <ul className={LIST_CLASS}>
+                      {hidden.map((channel) =>
+                        row(channel, () => reopen(channel), true),
                       )}
-                    >
-                      <Face
-                        name={title}
-                        src={other ? names.avatarFor(other) : null}
-                        tint={other ? names.avatarTintFor(other) : null}
-                        size="medium"
-                      />
-                      <span className="fr:min-w-0 fr:flex-1">
-                        <span
-                          className={cn(
-                            "fr:block fr:truncate fr:text-label",
-                            isUnread ? "fr:font-semibold" : "fr:font-regular",
-                          )}
-                        >
-                          {title}
-                        </span>
-                        <span
-                          className={cn(
-                            "fr:flex fr:items-center fr:gap-1.5 fr:text-meta",
-                            isUnread ? "fr:text-text" : "fr:text-text-muted",
-                          )}
-                        >
-                          {status ? <ReadCheck status={status} /> : null}
-                          <span className="fr:truncate">{line}</span>
-                        </span>
-                      </span>
-                      {isUnread ? <UnreadDot /> : null}
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
+                    </ul>
+                  )}
+                </section>
+              ) : null}
+            </>
           )}
         </PaneBody>
       </Pane>
-      {single ? null : open ? (
+      {single ? null : writing ? (
+        newMessage()
+      ) : open ? (
         <Conversation key={open.id} channel={open} />
       ) : (
         <Pane>
@@ -294,6 +410,23 @@ export function MessagesPage() {
     </>
   );
 }
+
+/** `?new=1`: a new message is being written (`ONE_SHOT_ADDRESS_PARAMS`). */
+const NEW_PARAM = ONE_SHOT_ADDRESS_PARAMS.new;
+
+const LIST_CLASS = "fr:m-0 fr:flex fr:list-none fr:flex-col fr:p-0";
+const ROW_CLASSES = {
+  current: "fr:bg-fill-active",
+  rest: "fr:bg-transparent fr:hover:bg-fill-hover",
+} as const;
+const TITLE_CLASSES = {
+  unread: "fr:font-semibold",
+  read: "fr:font-regular",
+} as const;
+const LINE_CLASSES = {
+  unread: "fr:text-text",
+  read: "fr:text-text-muted",
+} as const;
 
 /** The chapter's conversations, as the sidebar reads them. */
 function useChapterChannels() {

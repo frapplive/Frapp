@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { ChevronLeft, Pin, Search, Users, X } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AUDIT_LOG_COMPOSER_NOTE } from "@repo/chat-core/audit-log-copy";
@@ -31,13 +31,18 @@ import {
   useBookmarkMessage,
   useChannelMembers,
   reminderSetDescription,
+  useLeaveChannel,
   useMemberDisplayNames,
   useMyPermissions,
+  useSetChannelPinned,
   useSetMessageReminder,
+  useSidebarPinsKnown,
+  useSidebarPreferences,
   useUnbookmarkMessage,
   useViewerUserId,
 } from "@repo/hooks";
 import { errorCopy } from "@repo/hooks/error-copy";
+import { HIDE_CONVERSATION_FAILED_TITLE } from "@repo/hooks/hide-conversation";
 import { useReportOpenChatTransport } from "@repo/hooks/open-chat-transport";
 import {
   backLabel,
@@ -46,6 +51,7 @@ import {
   CHANNEL_VIEW_WORDS,
   COMPOSER_WORDS,
   CONTROL_WORDS,
+  CONVERSATION_MENU_WORDS,
   MESSAGE_MENU_WORDS,
   SIDE_PANE_WORDS,
 } from "@repo/validation";
@@ -60,21 +66,25 @@ import {
 import { useChatChannel } from "@/lib/chat/use-chat-channel";
 import { useThreadBlockList } from "@/lib/chat/use-thread-block-list";
 import { useChatViewerId } from "@/lib/chat/viewer-id";
+import { CONVERSATION_PATHS } from "../shell/open-channel";
 import { useWindowForm } from "../shell/use-window-form";
 import { Face } from "../ui/face";
 import { IconButton } from "../ui/icon-button";
-import { MoreButton } from "../ui/menu";
+import { MoreButton, MoreMenu } from "../ui/menu";
 import { Pane } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { toast } from "../ui/toast";
 import { Composer, ComposerClosed, type ComposerTarget } from "./composer";
+import { conversationMenu, LeaveConversationDialog } from "./conversation-menu";
 import { conversationTitle } from "./conversation-title";
 import { DeleteMessageDialog } from "./delete-dialog";
 import { DetailsPane } from "./details-pane";
+import { takeFirstMessage } from "./first-message";
 import { MembersPane } from "./members-pane";
 import { useMessageJump, type JumpNotice } from "./message-jump";
 import { messageMenu } from "./message-menu";
+import { useNotificationLevel } from "./notification-level";
 import { opensThread, type RowKit } from "./message-row";
 import { PinnedPane } from "./pinned-pane";
 import { RemindDialog } from "./remind-dialog";
@@ -94,6 +104,12 @@ import { Timeline } from "./timeline";
  * it, a thread the address names, a search inside it, its pinned messages,
  * or a channel's details behind the three dots. In a narrow window that
  * pane takes the conversation's place, with a back arrow to it (R15Shell).
+ *
+ * A direct conversation's three dots are a menu instead (R15Messages, "A
+ * group conversation"): its people, its pinned messages, how it notifies
+ * you, and leaving it (`conversationMenu`). A conversation New message has
+ * just started sends the words written there as it opens
+ * (`takeFirstMessage`).
  *
  * A message the address names (`&message=`: a link, a notification, a
  * search hit from another conversation) is gone to as the conversation
@@ -125,9 +141,8 @@ export function Conversation({
   const title = direct
     ? conversationTitle(channel, viewerId, names.byId)
     : channel.name;
-  const members = useChannelMembers(channelId, {
-    enabled: !direct || channel.type === "GROUP_DM",
-  });
+  // A channel's header counts who reads it; a group counts its own people.
+  const members = useChannelMembers(channelId, { enabled: !direct });
   const other = channel.type === "DM" ? otherMemberId(channel, viewerId) : null;
   // The hook's own callbacks are stable; the object around them is not, so
   // the rows' kit depends on these and not on it.
@@ -302,6 +317,40 @@ export function Conversation({
     [setReminder],
   );
 
+  // The words New message was sent with: this conversation's first send,
+  // or its next, through the same outbox as any other.
+  const { send } = chat;
+  useEffect(() => {
+    const first = takeFirstMessage(channelId);
+    if (first) {
+      void send(first).catch((error: unknown) =>
+        toast({ line: errorCopy(error) }),
+      );
+    }
+  }, [channelId, send]);
+
+  // A direct conversation's own three dots.
+  const notify = useNotificationLevel(channelId);
+  const { pinnedIds } = useSidebarPreferences();
+  const pinsKnown = useSidebarPinsKnown();
+  const pinToTop = useSetChannelPinned({
+    onError: () => toast({ line: SIDE_PANE_WORDS.pinToTopFailed }),
+  }).mutate;
+  const leave = useLeaveChannel().mutate;
+  const [leaving, setLeaving] = useState(false);
+  const group = channel.type === "GROUP_DM";
+  const leaveNow = () =>
+    leave(channelId, {
+      // It has left the member's list: Messages shows the list again.
+      onSuccess: () => router.replace(CONVERSATION_PATHS.direct),
+      onError: (error) =>
+        toast({
+          line: group
+            ? errorCopy(error, CONVERSATION_MENU_WORDS.leaveFailed)
+            : HIDE_CONVERSATION_FAILED_TITLE,
+        }),
+    });
+
   const authorName = useCallback(
     (message: Pick<ChatMessage, "sender_id" | "author_name">) =>
       resolveAuthorLabel(message, names.nameFor, null),
@@ -336,9 +385,9 @@ export function Conversation({
         actions,
         copyText,
         saved: saved.has(message.id),
-        // Pins are a channel's (R6DMs draws no pinned list): a direct
-        // conversation's menu offers neither Pin nor Unpin.
-        canPin: !direct && canChangeMessagePin(message, canManage, isAuditLog),
+        // In a direct conversation too, as today (Paul, 2026-12-03, #6450):
+        // its pinned list opens from its three dots.
+        canPin: canChangeMessagePin(message, canManage, isAuditLog),
         pinned: message.is_pinned,
         canMarkUnread: actions.canReport && message.kind !== "imported",
         canCopyLink: !message.thread_root_id,
@@ -369,7 +418,6 @@ export function Conversation({
       });
     },
     [
-      direct,
       remind,
       viewerId,
       isMember,
@@ -537,6 +585,7 @@ export function Conversation({
     ) : side?.kind === "members" ? (
       <MembersPane
         channelId={channelId}
+        title={group ? CONVERSATION_MENU_WORDS.people : undefined}
         onClose={() => setMembers(false)}
         back={backToConversation}
       />
@@ -581,6 +630,13 @@ export function Conversation({
         }
       />
       <ReportDialog messageId={reporting} onClose={() => setReporting(null)} />
+      <LeaveConversationDialog
+        open={leaving}
+        group={group}
+        name={title}
+        onClose={() => setLeaving(false)}
+        onConfirm={leaveNow}
+      />
       <RemindDialog
         open={reminding !== null}
         onClose={() => setReminding(null)}
@@ -602,7 +658,7 @@ export function Conversation({
         <PaneHeader
           title={direct ? title : `# ${title}`}
           lead={
-            back || other ? (
+            back || other || group ? (
               <>
                 {back ? (
                   <IconButton
@@ -622,18 +678,42 @@ export function Conversation({
                     away={presence.statusOf(other) !== "online"}
                   />
                 ) : null}
+                {group ? (
+                  // A group's first faces, overlapping (R15Messages): the
+                  // title beside them already names the people.
+                  <span className="fr:flex fr:-space-x-2" aria-hidden="true">
+                    {(channel.member_ids ?? [])
+                      .filter((id) => id !== viewerId)
+                      .slice(0, GROUP_FACES_SHOWN)
+                      .map((id) => (
+                        <Face
+                          key={id}
+                          name={nameFor(id)}
+                          src={avatarFor(id)}
+                          tint={avatarTintFor(id)}
+                          size="medium"
+                          className="fr:ring-2 fr:ring-pane"
+                        />
+                      ))}
+                  </span>
+                ) : null}
               </>
             ) : undefined
           }
           meta={
             other
               ? (otherLine ?? undefined)
-              : memberCount !== null
-                ? CHANNEL_VIEW_WORDS.memberCount(memberCount)
-                : undefined
+              : group
+                ? CONVERSATION_MENU_WORDS.peopleCount(
+                    (channel.member_ids ?? []).length,
+                  )
+                : memberCount !== null
+                  ? CHANNEL_VIEW_WORDS.memberCount(memberCount)
+                  : undefined
           }
           // R6Chat's order: Search, Pinned, Members, then the three dots.
-          // Pinned and the details are a channel's (R6DMs draws neither).
+          // A direct conversation has Search and the three dots (R6DMs),
+          // which hold its people and its pinned list.
           panes={
             <>
               <IconButton
@@ -652,7 +732,7 @@ export function Conversation({
                   <Pin aria-hidden="true" />
                 </IconButton>
               )}
-              {hasMembers ? (
+              {hasMembers && !direct ? (
                 <IconButton
                   label={SIDE_PANE_WORDS.members}
                   aria-pressed={membersOpen}
@@ -663,7 +743,26 @@ export function Conversation({
                   <Users aria-hidden="true" />
                 </IconButton>
               ) : null}
-              {direct ? null : (
+              {direct ? (
+                <MoreMenu
+                  label={CONVERSATION_MENU_WORDS.more}
+                  entries={conversationMenu({
+                    group,
+                    hidden: channel.hidden === true,
+                    notify,
+                    pinnedToTop: pinsKnown ? pinnedIds.has(channelId) : null,
+                    on: {
+                      people: showMembers,
+                      // A row opens its pane; it never closes one.
+                      pinned: () =>
+                        side?.kind === "pinned" ? undefined : ask("pinned"),
+                      notify: notify.pick,
+                      pinToTop: (pinned) => pinToTop({ channelId, pinned }),
+                      leave: () => setLeaving(true),
+                    },
+                  })}
+                />
+              ) : (
                 <MoreButton
                   label={SIDE_PANE_WORDS.detailsOf(heading)}
                   pressed={side?.kind === "details"}
@@ -765,6 +864,9 @@ export function Conversation({
     </>
   );
 }
+
+/** How many faces stand before a group conversation's name (R15Messages). */
+const GROUP_FACES_SHOWN = 3;
 
 /**
  * What a jump that hasn't landed says, floating over the top of the

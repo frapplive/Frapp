@@ -1,0 +1,71 @@
+/**
+ * The message written in New message (R15Messages), on its way to the
+ * conversation it starts. New message makes the conversation and opens it;
+ * the conversation sends these words as it opens, through the one outbox
+ * every send goes through, so the first message waits, fails and retries
+ * exactly as any other does. Held in memory for the moment between the two
+ * panes, and taken once.
+ */
+const staged = new Map<string, string>();
+
+export function stageFirstMessage(channelId: string, text: string): void {
+  staged.set(channelId, text);
+}
+
+/** The words staged for a conversation, handed over once. */
+export function takeFirstMessage(channelId: string): string | null {
+  const text = staged.get(channelId) ?? null;
+  staged.delete(channelId);
+  return text;
+}
+
+/**
+ * A new message being written: who it is to and what it says. Closing New
+ * message keeps it, so the pencil brings it back as it was left (principle
+ * 21); sending it, or emptying it, lets it go. Kept for the visit, per
+ * member and chapter, and never written to the device.
+ */
+export type NewMessageDraft = {
+  /** The people picked, in the order they were picked. */
+  to: readonly string[];
+  text: string;
+};
+
+const NO_DRAFT: NewMessageDraft = { to: [], text: "" };
+const drafts = new Map<string, NewMessageDraft>();
+const listeners = new Set<() => void>();
+
+const draftKey = (viewerId: string | null, chapterId: string | null) =>
+  `${viewerId ?? ""}:${chapterId ?? ""}`;
+
+export function readNewMessageDraft(
+  viewerId: string | null,
+  chapterId: string | null,
+): NewMessageDraft {
+  return drafts.get(draftKey(viewerId, chapterId)) ?? NO_DRAFT;
+}
+
+export function keepNewMessageDraft(
+  viewerId: string | null,
+  chapterId: string | null,
+  draft: NewMessageDraft,
+): void {
+  const key = draftKey(viewerId, chapterId);
+  if (draft.to.length === 0 && draft.text.trim() === "") drafts.delete(key);
+  else drafts.set(key, draft);
+  for (const listener of listeners) listener();
+}
+
+/** For `useSyncExternalStore`: told when any draft is kept or let go. */
+export function subscribeNewMessageDrafts(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+/** Whether a new message is being kept: the pencil says so. */
+export function hasNewMessageDraft(
+  viewerId: string | null,
+  chapterId: string | null,
+): boolean {
+  return drafts.has(draftKey(viewerId, chapterId));
+}

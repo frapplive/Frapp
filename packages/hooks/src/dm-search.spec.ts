@@ -9,6 +9,7 @@ import {
   messageableMembers,
   normalizeDmSearchText,
   searchDirectMessages,
+  searchNewMessage,
   type DmSearchConversation,
   type DmSearchInput,
 } from "./dm-search";
@@ -217,5 +218,101 @@ describe("New message (#6190)", () => {
 
   it("stops at a group DM's size, the creator included", () => {
     expect(NEW_MESSAGE_MAX_PEOPLE).toBe(9);
+  });
+});
+
+describe("searchNewMessage (#6450)", () => {
+  const group: Row = {
+    id: "group",
+    type: "GROUP_DM",
+    member_ids: [VIEWER, "evan", "pauline"],
+    title: "Evan, Pauline",
+  };
+  const conversations = [
+    dm("dm-winston", "winston"),
+    group,
+    dm("dm-paul", "paul"),
+  ];
+  const people = roster.filter(
+    (member) => member.user_id !== VIEWER && member.user_id !== "blocked",
+  );
+  const find = (
+    query: string,
+    pickedIds: string[] = [],
+    viewerId: string | null = VIEWER,
+  ) =>
+    searchNewMessage<Row>({
+      query,
+      pickedIds,
+      conversations,
+      titleOf: (row) => row.title,
+      people,
+      names,
+      viewerId,
+    });
+  const ids = (rows: { id: string }[]) => rows.map((row) => row.id);
+  const userIds = (rows: { user_id: string }[]) =>
+    rows.map((row) => row.user_id);
+
+  it("offers everyone by name before anything is typed, and no conversation", () => {
+    const result = find("");
+    expect(result.conversations).toEqual([]);
+    expect(result.exact).toBeNull();
+    expect(userIds(result.people)).toEqual([
+      "evan",
+      "jose",
+      "paul",
+      "pauline",
+      "hidden",
+      "winston",
+    ]);
+  });
+
+  it("finds conversations by a name first, a one-to-one before a group", () => {
+    const result = find("pau");
+    expect(ids(result.conversations)).toEqual(["dm-paul", "group"]);
+    // Someone with a conversation is still offered: they can join a group.
+    expect(userIds(result.people)).toEqual(["paul", "pauline", "hidden"]);
+  });
+
+  it("names the conversation with exactly the people picked", () => {
+    expect(find("", ["paul"]).exact?.id).toBe("dm-paul");
+    expect(ids(find("", ["paul"]).conversations)).toEqual(["dm-paul"]);
+    // In either order, and never a one-to-one for two people.
+    expect(find("", ["pauline", "evan"]).exact?.id).toBe("group");
+    expect(find("", ["evan"]).exact).toBeNull();
+    expect(find("", ["evan"]).conversations).toEqual([]);
+  });
+
+  it("with people picked, finds the groups that hold them and the name typed", () => {
+    const result = find("paul", ["evan"]);
+    expect(ids(result.conversations)).toEqual(["group"]);
+    expect(result.exact).toBeNull();
+    // A one-to-one can't hold someone picked and someone else.
+    expect(ids(find("pau", ["paul"]).conversations)).toEqual([]);
+    // Someone already in To isn't matched again, by name or by the title.
+    expect(ids(find("pauline", ["pauline"]).conversations)).toEqual([]);
+  });
+
+  it("leaves the people picked out of the list", () => {
+    expect(userIds(find("pau", ["paul"]).people)).toEqual([
+      "pauline",
+      "hidden",
+    ]);
+  });
+
+  it("offers nobody once To is full", () => {
+    const many = Array.from(
+      { length: NEW_MESSAGE_MAX_PEOPLE },
+      (_, i) => `m${i}`,
+    );
+    const result = find("", many);
+    expect(result.full).toBe(true);
+    expect(result.people).toEqual([]);
+  });
+
+  it("matches no conversation by its members until the viewer is known", () => {
+    const result = find("", ["paul"], null);
+    expect(result.exact).toBeNull();
   });
 });

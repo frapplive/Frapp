@@ -46,6 +46,8 @@ export function Composer({
   onTyping,
   className = "fr:px-pane-pad fr:pt-3.5 fr:pb-5",
   hold = null,
+  needs = null,
+  takesFocus = true,
 }: {
   placeholder: string;
   draft: string;
@@ -64,11 +66,25 @@ export function Composer({
    * a thread reply offline, which has no outbox to wait in.
    */
   hold?: string | null;
+  /**
+   * What a send still needs that the member can give (someone to send it
+   * to, in a new message). Send is grey and says it under the pointer, and
+   * a press says it under the box, as it does for an empty box.
+   */
+  needs?: string | null;
+  /**
+   * Whether the box takes the cursor as it appears. Not where something
+   * comes before the words: who a new message is to.
+   */
+  takesFocus?: boolean;
 }) {
   const field = useRef<HTMLTextAreaElement | null>(null);
   const reasonId = useId();
   const [picking, setPicking] = useState(false);
   const [held, setHeld] = useState<string | null>(null);
+  // Said under the box once Send was pressed without it, until it is met.
+  const [needsSaid, setNeedsSaid] = useState(false);
+  if (!needs && needsSaid) setNeedsSaid(false);
   const editing = target?.kind === "edit" ? target : null;
   // While editing, the field holds the message being changed; the draft
   // waits underneath.
@@ -85,15 +101,15 @@ export function Composer({
   const text = editing ? editText : draft;
   const empty = text.trim().length === 0;
   // Send can't be pressed: held, nothing written, or an edit still saving.
-  const blocked = Boolean(hold) || empty || saving;
+  const blocked = Boolean(hold) || Boolean(needs) || empty || saving;
   // What Send says on hover and to a screen reader while it can't be pressed.
-  const reason = hold ?? (empty ? COMPOSER_WORDS.nothingToSend : null);
+  const reason = hold ?? needs ?? (empty ? COMPOSER_WORDS.nothingToSend : null);
 
   // A strip opening, or a conversation changing, puts the cursor in the box.
   const targetKey = target ? `${target.kind}:${target.messageId}` : "";
   useEffect(() => {
-    field.current?.focus();
-  }, [targetKey]);
+    if (takesFocus) field.current?.focus();
+  }, [targetKey, takesFocus]);
 
   // Grows with its lines, up to its cap, then scrolls.
   useEffect(() => {
@@ -116,6 +132,11 @@ export function Composer({
     // A press with nothing written says why nothing happened (#6678): the
     // word under the pointer alone never shows for a quick click.
     if (hold) return;
+    if (needs) {
+      setHeld(null);
+      setNeedsSaid(true);
+      return;
+    }
     if (empty) {
       setHeld(COMPOSER_WORDS.nothingToSend);
       return;
@@ -210,7 +231,7 @@ export function Composer({
             write(event.target.value)
           }
           onKeyDown={onKeyDown}
-          className="fr:max-h-field-area fr:min-w-0 fr:flex-1 fr:resize-none fr:self-center fr:border-0 fr:bg-transparent fr:py-1.5 fr:text-body fr:text-text fr:outline-none fr:placeholder:text-text-faint"
+          className="fr:max-h-field-area fr:min-w-0 fr:flex-1 fr:resize-none fr:self-center fr:border-0 fr:bg-transparent fr:py-1.5 fr:text-body fr:text-text fr:outline-none fr:placeholder:truncate fr:placeholder:text-text-faint"
         />
         <EmojiPicker
           open={picking}
@@ -249,12 +270,12 @@ export function Composer({
           {reason}
         </span>
       </div>
-      {hold || held ? (
+      {hold || (needs && needsSaid) || held ? (
         <p
           role="status"
           className="fr:m-0 fr:mt-2 fr:pl-5 fr:text-meta fr:text-text-muted"
         >
-          {hold ?? held}
+          {hold ?? (needs && needsSaid ? needs : held)}
         </p>
       ) : null}
     </div>

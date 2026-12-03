@@ -70,7 +70,7 @@ describe("sidePaneFor", () => {
     });
   });
 
-  it("searches a direct conversation, which has no pinned list and no details", () => {
+  it("searches a direct conversation and lists its pins, but it has no details", () => {
     const direct = {
       threads: false,
       hasMembers: false,
@@ -81,7 +81,10 @@ describe("sidePaneFor", () => {
     expect(sidePaneFor({ ...direct, asked: "search" })).toEqual({
       kind: "search",
     });
-    expect(sidePaneFor({ ...direct, asked: "pinned" })).toBeNull();
+    // Opened from its three dots (Paul, 2026-12-03, #6450).
+    expect(sidePaneFor({ ...direct, asked: "pinned" })).toEqual({
+      kind: "pinned",
+    });
     expect(sidePaneFor({ ...direct, asked: "details" })).toBeNull();
   });
 
