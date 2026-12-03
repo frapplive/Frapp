@@ -1083,7 +1083,7 @@ export function taskRepeatRuleOnDay(
   if (!parsed || !match) return null;
   const [y, m, d] = [Number(match[1]), Number(match[2]), Number(match[3])];
   if (!validDate(y, m, d)) return null;
-  const weekday = WEEKDAY_CODES[new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
+  const weekday = WEEKDAY_CODES[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]!;
   const moved: TaskRepeatRule =
     parsed.freq === "WEEKLY" && parsed.byDay.length === 1
       ? { ...parsed, byDay: [weekday] }
