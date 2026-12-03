@@ -2128,9 +2128,12 @@ function createStyles(tokens: SignetTokens) {
       color: tokens.color.text.foreground,
       flexShrink: 1,
     },
+    // The name truncates, never the time: beside a long name the time held
+    // its share and wrapped to "10:50 / PM" (web's `shrink-0`).
     time: {
       ...typeRole(tokens.typography.role.caption),
       color: tokens.color.text.mutedForeground,
+      flexShrink: 0,
     },
     body: {
       ...typeRole(tokens.typography.role.body),

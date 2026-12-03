@@ -285,6 +285,19 @@ describe("an imported author's row", () => {
     // Web's 20px author line, so a pending name's placeholder holds it (#6127).
     expect(style.lineHeight).toBe(20);
   });
+
+  it("truncates a long name and never wraps the time beside it", () => {
+    const tree = renderItem(
+      message({ sender_id: null, author_name: "Discord Dan" }),
+    );
+    const line = tree.root.findByProps({ testID: "author-line" });
+    const time = line.findAll(
+      (node) =>
+        (node.type as unknown) === "Text" &&
+        /\d:\d{2}/.test(String(node.props.children)),
+    )[0]!;
+    expect(StyleSheet.flatten(time.props.style).flexShrink).toBe(0);
+  });
 });
 
 // #6127: rows painted from the device cache before the roster answers draw
