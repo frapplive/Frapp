@@ -10,7 +10,9 @@
 # (FRAPP-API-6). Cloud Scheduler fires on the minute. GitHub's `cron:` stays in
 # the workflow as the fallback: if this job ever stops working (an expired
 # token, a deleted job), the backup still runs late, and the Sentry monitor
-# says the night was missed (scripts/ci/sentry-cron-checkin.mjs).
+# says the night was missed at 09:30Z (scripts/ci/sentry-cron-checkin.mjs),
+# unless GitHub happens to start its run before then, as it did at 07:54Z on
+# 2026-12-03. A quiet monitor does not prove this job fired.
 #
 # The job calls GitHub's workflow-dispatch API, which needs a GitHub token:
 # a fine-grained personal access token, resource owner `frapplive`, only the
