@@ -261,6 +261,8 @@ import {
 import { useConnection } from "@/lib/connection/use-connection";
 import { useReportOpenChatTransport } from "@repo/hooks/open-chat-transport";
 import { selectionHaptic } from "@/lib/haptics";
+import { SeeReactionsContext } from "@/lib/chat/see-reactions";
+import { useReactorsSheet } from "@/components/chat/reactors-sheet";
 import { errorCopy } from "@repo/hooks/error-copy";
 import { typeRole, useFrappTheme } from "@/lib/theme";
 import { useChapterBranding } from "@/lib/chapter-branding";
@@ -1755,6 +1757,21 @@ function ChannelThreadScreen() {
     },
     [channelId, openProfile],
   );
+  // Who reacted (#6635): a reaction chip's long-press opens it on that emoji.
+  // It reads the message live from the thread's cache through the block
+  // list, so it lists what the chips count, and closes on a blur or a channel
+  // switch, for the mute menu's reason; back from a profile it reopens.
+  const reactors = useReactorsSheet({
+    scope: channelId ?? null,
+    messageFor: (messageId) => byId.get(messageId),
+    blockState,
+    viewerId,
+    nameFor,
+    avatarFor: memberAvatarFor,
+    avatarTintFor,
+    onOpenProfile: openProfile,
+  });
+  const openReactors = reactors.open;
   const [actionTarget, setActionTarget] = useState<Omit<
     MessageActionsTarget,
     "reactedWith"
@@ -1984,7 +2001,10 @@ function ChannelThreadScreen() {
             />
           }
         >
-          {row}
+          {/* Its reaction chips open who reacted (#6635). */}
+          <SeeReactionsContext.Provider value={openReactors}>
+            {row}
+          </SeeReactionsContext.Provider>
         </MessageMenuCell>
       );
     },
@@ -2021,6 +2041,7 @@ function ChannelThreadScreen() {
       memberAvatarFor,
       askPlacement,
       dividerKey,
+      openReactors,
     ],
   );
 
@@ -2780,6 +2801,7 @@ function ChannelThreadScreen() {
         onRemind={handleRemind}
       />
       {timeoutHere.sheet}
+      {reactors.sheet}
       <MessageListSheet
         ref={listSheetRef}
         kind={listKind}
