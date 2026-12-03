@@ -101,6 +101,16 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const ALLOWLIST_PATH = join(ROOT, "scripts", "npm-audit-allowlist.json");
 
 /**
+ * Every lockfile the gate audits, relative to the repo root. The root one
+ * covers all workspaces. `tools/desktop-release` is not a workspace: it pins
+ * electron-builder for the Desktop release workflow's signing job, which runs
+ * its tree on a signing machine, so a critical there (GHSA-ghv9-86vm-4v8m,
+ * cross-spawn, 2026-12-01) is as real as one in the app (#6512). One
+ * allowlist covers both, keyed by GHSA id.
+ */
+export const AUDIT_DIRS = [".", "tools/desktop-release"];
+
+/**
  * No verdict was reached — exit 2, never exit 1.
  *
  * `retriable` distinguishes the two ways that happens. A transport failure
@@ -230,6 +240,30 @@ export function collectAdvisories(auditJson) {
           url: via.url,
         });
       }
+    }
+  }
+  return [...byGhsa.values()];
+}
+
+/**
+ * One list of advisories from several audits (pure — unit-tested): each
+ * GHSA id once, at the highest severity any audit reported for it, naming
+ * every package and lockfile it was found in.
+ * @param {Array<{dir:string, advisories:ReturnType<typeof collectAdvisories>}>} audits
+ */
+export function mergeAdvisories(audits) {
+  const rank = (severity) => ["info", "low", "moderate", "high", "critical"].indexOf(severity);
+  const byGhsa = new Map();
+  for (const { dir, advisories } of audits) {
+    for (const advisory of advisories) {
+      const where = dir === "." ? advisory.package : `${advisory.package} (${dir})`;
+      const seen = byGhsa.get(advisory.ghsa);
+      if (!seen) {
+        byGhsa.set(advisory.ghsa, { ...advisory, package: where });
+        continue;
+      }
+      if (!seen.package.split(", ").includes(where)) seen.package = `${seen.package}, ${where}`;
+      if (rank(advisory.severity) > rank(seen.severity)) seen.severity = advisory.severity;
     }
   }
   return [...byGhsa.values()];
@@ -501,9 +535,9 @@ export async function runAuditWithRetry({
   throw lastError ?? new AuditUnavailableError("no audit attempt was made", { retriable: false });
 }
 
-function runNpmAuditOnce(args = AUDIT_ARGS, timeoutMs = AUDIT_TIMEOUT_MS) {
+function runNpmAuditOnce(args = AUDIT_ARGS, timeoutMs = AUDIT_TIMEOUT_MS, cwd = ROOT) {
   const options = {
-    cwd: ROOT,
+    cwd,
     encoding: "utf8",
     maxBuffer: 128 * 1024 * 1024,
     timeout: timeoutMs,
@@ -587,36 +621,40 @@ async function main() {
     return;
   }
 
-  let auditJson;
-  try {
-    const fetchTimeoutMs = softNetwork ? SOFT_FETCH_TIMEOUT_MS : NPM_FETCH_TIMEOUT_MS;
-    const args = buildAuditArgs(fetchTimeoutMs);
-    auditJson = await runAuditWithRetry({
-      runOnce: () => runNpmAuditOnce(args, fetchTimeoutMs + TIMEOUT_MARGIN_MS),
-      attempts: softNetwork ? 1 : AUDIT_ATTEMPTS,
-      onRetry: ({ attempt, attempts, error }) =>
-        console.warn(`⚠️  npm audit attempt ${attempt}/${attempts} — ${error.message.split("\n")[0]}; retrying.`),
-    });
-  } catch (error) {
-    if (softNetwork && error instanceof AuditUnavailableError) {
-      console.warn(`⚠️  npm audit gate: could not obtain an audit report (${error.message.split("\n")[0]}).`);
-      console.warn("   Continuing because --soft-network is set (offline dev path); the CI dependency-audit job is the hard gate.");
-      return;
+  const audits = [];
+  for (const dir of AUDIT_DIRS) {
+    let auditJson;
+    try {
+      const fetchTimeoutMs = softNetwork ? SOFT_FETCH_TIMEOUT_MS : NPM_FETCH_TIMEOUT_MS;
+      const args = buildAuditArgs(fetchTimeoutMs);
+      auditJson = await runAuditWithRetry({
+        runOnce: () => runNpmAuditOnce(args, fetchTimeoutMs + TIMEOUT_MARGIN_MS, join(ROOT, dir)),
+        attempts: softNetwork ? 1 : AUDIT_ATTEMPTS,
+        onRetry: ({ attempt, attempts, error }) =>
+          console.warn(`⚠️  npm audit (${dir}) attempt ${attempt}/${attempts} — ${error.message.split("\n")[0]}; retrying.`),
+      });
+    } catch (error) {
+      if (softNetwork && error instanceof AuditUnavailableError) {
+        console.warn(`⚠️  npm audit gate: could not obtain an audit report for ${dir} (${error.message.split("\n")[0]}).`);
+        console.warn("   Continuing because --soft-network is set (offline dev path); the CI dependency-audit job is the hard gate.");
+        return;
+      }
+      throw error;
     }
-    throw error;
+    const advisories = collectAdvisories(auditJson);
+    audits.push({ dir, advisories });
+    const totals = auditJson.metadata?.vulnerabilities ?? {};
+    console.log(
+      `npm audit (${dir}): ${totals.total ?? "?"} package findings ` +
+        `(critical ${totals.critical ?? "?"}, high ${totals.high ?? "?"}, ` +
+        `moderate ${totals.moderate ?? "?"}, low ${totals.low ?? "?"}) — ` +
+        `${advisories.length} unique advisories.`,
+    );
   }
 
-  const advisories = collectAdvisories(auditJson);
+  const advisories = mergeAdvisories(audits);
   const today = new Date().toISOString().slice(0, 10);
   const outcome = evaluateAudit({ advisories, entries, today });
-
-  const totals = auditJson.metadata?.vulnerabilities ?? {};
-  console.log(
-    `npm audit: ${totals.total ?? "?"} package findings ` +
-      `(critical ${totals.critical ?? "?"}, high ${totals.high ?? "?"}, ` +
-      `moderate ${totals.moderate ?? "?"}, low ${totals.low ?? "?"}) — ` +
-      `${advisories.length} unique advisories.`,
-  );
 
   if (outcome.allowlisted.length > 0) {
     console.log(`\nAllowlisted high/critical advisories (${outcome.allowlisted.length}):`);

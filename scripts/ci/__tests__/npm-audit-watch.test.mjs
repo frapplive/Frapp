@@ -329,7 +329,7 @@ describe("npm-audit-watch.yml", () => {
     assert.deepEqual(jobs.map((j) => j.jobId), ["audit"]);
     const { keys } = jobs[0];
     assert.deepEqual(Object.fromEntries(keys.get("permissions")), { contents: "read", issues: "write" });
-    assert.equal(keys.get("timeout-minutes"), "20");
+    assert.equal(keys.get("timeout-minutes"), "40");
     assert.doesNotMatch(code, /environment:/);
   });
 

@@ -1,9 +1,11 @@
 # Dependabot configuration — automated npm dependency updates.
 #
-# Scope: ONE `npm` entry at the repo root. The npm workspaces (`apps/*`,
+# Scope: one `npm` entry at the repo root. The npm workspaces (`apps/*`,
 # `packages/*`) all resolve through the single root `package-lock.json`, so one
 # ecosystem entry covers the whole monorepo. Adding per-workspace entries would
-# produce duplicate PRs against the same lockfile.
+# produce duplicate PRs against the same lockfile. The second entry is
+# `tools/desktop-release`, which has its own lockfile outside the workspaces
+# (electron-builder for the Desktop release signing job, #6512).
 #
 # Noise floor: every Dependabot PR costs agent babysitting (the normal PR
 # lifecycle in AGENTS.md), so minor+patch updates are collapsed into a single
@@ -504,3 +506,27 @@ updates:
       # alias should still flow — but do not "fix" the alias back to
       # typescript@7. Canonical write-up:
       # docs/ci-cd/agent-infra.md § TypeScript 7.
+
+  # ── tools/desktop-release: electron-builder for the signing job (#6512) ──
+  # Its own lockfile, outside the workspaces, so the root entry never sees
+  # it. One weekly PR for everything but majors; electron-builder's majors
+  # change what the signing job does, so each gets its own PR to read.
+  - package-ecosystem: npm
+    directory: "/tools/desktop-release"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: Etc/UTC
+    open-pull-requests-limit: 2
+    labels:
+      - "area:deps"
+    commit-message:
+      prefix: "chore"
+      prefix-development: "chore"
+      include: scope
+    groups:
+      desktop-release-minor-patch:
+        update-types:
+          - minor
+          - patch
