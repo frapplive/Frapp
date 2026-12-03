@@ -16,6 +16,8 @@
 export const MESSAGE_MENU_WORDS = {
   react: "Add a reaction",
   reply: "Reply",
+  /** Opens the message's thread beside the conversation (R6Menu, R6Thread). */
+  replyInThread: "Reply in a thread",
   copyText: "Copy text",
   save: "Save",
   saved: "Remove from saved",
@@ -130,4 +132,32 @@ export const MESSAGES_PAGE_WORDS = {
   failed: "Your conversations didn't load",
   /** With no conversation chosen, beside the list. */
   pick: "Pick a conversation.",
+} as const;
+
+/**
+ * The one pane beside a conversation (R6Chat, R6Thread): who is in the
+ * channel, or a thread. It closes with its X, and in a narrow window it
+ * takes the conversation's place with a back arrow (R15Shell).
+ */
+export const SIDE_PANE_WORDS = {
+  /** The header's button, and the pane's title (R6Chat). */
+  members: "Members",
+  searchMembers: (count: number) =>
+    count === 1 ? "Search 1 member" : `Search ${count} members`,
+  noMemberMatch: "No one matches.",
+  membersLoading: "Loading the members",
+  membersFailed: "The members didn't load",
+  /** The thread's title, with its conversation under it (R6Thread). */
+  thread: "Thread",
+  threadPlaceholder: "Reply in the thread",
+  threadLoading: "Loading the thread",
+  threadFailed: "The thread didn't load",
+  /** A thread with nothing in it yet, under its first message. */
+  noReplies: "No replies yet.",
+  earlierReplies: "Load earlier replies",
+  earlierFailed: "Earlier replies didn't load.",
+  /** The thread's "...": whether its replies notify you. */
+  follow: "Follow the thread",
+  unfollow: "Stop following the thread",
+  followFailed: "Couldn't change the thread. Try again.",
 } as const;

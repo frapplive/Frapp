@@ -1,0 +1,329 @@
+import { act, cleanup, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { normalizeRow, type ChatMessage } from "@repo/chat-core/types";
+import {
+  COMPOSER_WORDS,
+  CONTROL_WORDS,
+  MESSAGE_MENU_WORDS,
+  MESSAGE_WORDS,
+  SIDE_PANE_WORDS,
+  backLabel,
+  closeLabel,
+  moreLabel,
+} from "@repo/validation";
+import { dismissToast } from "../ui/toast";
+import { ThreadPane, type ThreadTools } from "./thread-pane";
+
+/**
+ * The thread beside a conversation (#6450's second slice, R6Thread). The
+ * thread's data is today's hook (`useMessageThread`, specified where it
+ * lives); these pin what the pane draws and which write each act sends.
+ */
+const thread = vi.hoisted(() => ({ current: {} as Record<string, unknown> }));
+vi.mock("@/lib/chat/use-message-thread", () => ({
+  useMessageThread: () => thread.current,
+}));
+vi.mock("@/lib/chat/use-thread-block-list", () => ({
+  useThreadBlockList: (messages: ChatMessage[]) => ({
+    blockState: { ids: new Set(), heldIds: new Set() },
+    thread: {
+      rows: messages.map((message) => ({ message, visibility: "visible" })),
+      heldCount: 0,
+    },
+  }),
+}));
+vi.mock("@repo/chat-core/blocks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/chat-core/blocks")>()),
+  visibleTypingUsers: (ids: readonly string[]) => ids,
+}));
+
+function message(
+  id: string,
+  sender: string,
+  content: string,
+  overrides: Partial<ChatMessage> = {},
+): ChatMessage {
+  return {
+    ...normalizeRow({
+      id,
+      channel_id: "c1",
+      sender_id: sender,
+      content,
+      created_at: "2026-11-28T19:02:00Z",
+    } as Parameters<typeof normalizeRow>[0]),
+    ...overrides,
+  };
+}
+
+const ROOT = message("root", "u2", "chapter is 6:48 sunday. mandatory");
+const REPLIES = [
+  message("r1", "u3", "in the chapter room?"),
+  message("r2", "u1", "yes"),
+];
+
+function tools(overrides: Partial<ThreadTools> = {}): ThreadTools {
+  return {
+    viewerId: "u1",
+    authorOf: (m) => ({ name: `Person ${m.sender_id}`, src: null, tint: null }),
+    nameOf: (id) => `Person ${id}`,
+    isMember: () => true,
+    canManage: false,
+    canReply: true,
+    canPost: true,
+    isAuditLog: false,
+    saved: new Set(),
+    toggleSaved: vi.fn(),
+    react: vi.fn(async () => undefined),
+    unreact: vi.fn(async () => undefined),
+    edit: vi.fn(async () => undefined),
+    remove: vi.fn(async () => undefined),
+    setPinned: vi.fn(async () => undefined),
+    copy: vi.fn(),
+    copyLink: vi.fn(),
+    report: vi.fn(),
+    ...overrides,
+  };
+}
+
+beforeEach(() => {
+  thread.current = {
+    root: ROOT,
+    followState: null,
+    metaError: null,
+    isLoading: false,
+    repliesError: null,
+    retryLoad: vi.fn(),
+    refreshRoot: vi.fn(),
+    messages: REPLIES,
+    hasOlder: false,
+    isLoadingOlder: false,
+    loadOlder: vi.fn(async () => ({ error: null })),
+    typingUsers: [],
+    setFollow: vi.fn(async () => undefined),
+    send: vi.fn(async () => ({ error: null })),
+    retry: vi.fn(async () => ({ error: null })),
+    discard: vi.fn(),
+    emitTyping: vi.fn(),
+  };
+  // jsdom has no layout.
+  Element.prototype.scrollIntoView = vi.fn();
+});
+
+afterEach(() => {
+  act(() => dismissToast());
+  cleanup();
+});
+
+function pane(
+  props: Partial<Parameters<typeof ThreadPane>[0]> = {},
+): ReturnType<typeof render> {
+  return render(
+    <ThreadPane
+      channelId="c1"
+      name="Brothers"
+      direct={false}
+      rootId="root"
+      heldRoot={null}
+      tools={tools()}
+      onClose={vi.fn()}
+      {...props}
+    />,
+  );
+}
+
+describe("the thread pane", () => {
+  it("draws its title, the conversation, the first message, how many replied, and the replies", () => {
+    pane();
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
+      SIDE_PANE_WORDS.thread,
+    );
+    expect(screen.getByText("# Brothers")).toBeInTheDocument();
+    const list = screen.getByRole("list", { name: SIDE_PANE_WORDS.thread });
+    const items = within(list).getAllByRole("listitem");
+    expect(items.map((item) => item.dataset.messageId)).toEqual([
+      "root",
+      "r1",
+      "r2",
+    ]);
+    expect(screen.getByText(MESSAGE_WORDS.replies(2))).toBeInTheDocument();
+    expect(
+      screen.getByPlaceholderText(SIDE_PANE_WORDS.threadPlaceholder),
+    ).toBeInTheDocument();
+  });
+
+  it("prefers the channel's copy of the first message, which its realtime keeps current", () => {
+    pane({ heldRoot: { ...ROOT, content: "chapter moved to 7" } });
+    expect(screen.getByText("chapter moved to 7")).toBeInTheDocument();
+  });
+
+  it("sends a reply into the thread and empties the box", async () => {
+    pane();
+    const box = screen.getByPlaceholderText(SIDE_PANE_WORDS.threadPlaceholder);
+    await userEvent.type(box, "after roll call, yes{Enter}");
+    expect(thread.current.send).toHaveBeenCalledWith("after roll call, yes");
+    expect(box).toHaveValue("");
+  });
+
+  it("keeps an unsent reply when the thread closes and opens again", async () => {
+    const first = pane({ rootId: "keep" });
+    await userEvent.type(
+      screen.getByPlaceholderText(SIDE_PANE_WORDS.threadPlaceholder),
+      "half a thought",
+    );
+    first.unmount();
+    pane({ rootId: "keep" });
+    expect(
+      screen.getByPlaceholderText(SIDE_PANE_WORDS.threadPlaceholder),
+    ).toHaveValue("half a thought");
+  });
+
+  it("edits a reply in the thread, and the first message in the channel", async () => {
+    const edit = vi.fn(async () => undefined);
+    pane({ tools: tools({ edit }) });
+    // Your own reply: its menu opens with Edit.
+    const own = screen
+      .getAllByRole("listitem")
+      .find((item) => item.dataset.messageId === "r2")!;
+    await userEvent.click(
+      within(own).getByRole("button", { name: MESSAGE_MENU_WORDS.menuLabel }),
+    );
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: MESSAGE_MENU_WORDS.edit }),
+    );
+    const box = screen.getByPlaceholderText(SIDE_PANE_WORDS.threadPlaceholder);
+    await userEvent.clear(box);
+    await userEvent.type(box, "yes, in the chapter room{Enter}");
+    expect(edit).toHaveBeenCalledWith("r2", "yes, in the chapter room", "root");
+  });
+
+  it("offers no Reply or thread rows on a reply, which answers the thread", async () => {
+    pane();
+    const other = screen
+      .getAllByRole("listitem")
+      .find((item) => item.dataset.messageId === "r1")!;
+    await userEvent.click(
+      within(other).getByRole("button", { name: MESSAGE_MENU_WORDS.menuLabel }),
+    );
+    expect(
+      screen.queryByRole("menuitem", { name: MESSAGE_MENU_WORDS.reply }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole("menuitem", {
+        name: MESSAGE_MENU_WORDS.replyInThread,
+      }),
+    ).toBeNull();
+    expect(
+      screen.getByRole("menuitem", { name: MESSAGE_MENU_WORDS.copyText }),
+    ).toBeInTheDocument();
+  });
+
+  it("follows the thread from its More", async () => {
+    pane();
+    await userEvent.click(
+      screen.getByRole("button", { name: moreLabel(SIDE_PANE_WORDS.thread) }),
+    );
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: SIDE_PANE_WORDS.follow }),
+    );
+    expect(thread.current.setFollow).toHaveBeenCalledWith("following");
+  });
+
+  it("offers Stop following once the member follows it", async () => {
+    thread.current.followState = "following";
+    pane();
+    await userEvent.click(
+      screen.getByRole("button", { name: moreLabel(SIDE_PANE_WORDS.thread) }),
+    );
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: SIDE_PANE_WORDS.unfollow }),
+    );
+    expect(thread.current.setFollow).toHaveBeenCalledWith("none");
+  });
+
+  it("closes with its X beside the conversation", async () => {
+    const onClose = vi.fn();
+    pane({ onClose });
+    await userEvent.click(
+      screen.getByRole("button", { name: closeLabel(SIDE_PANE_WORDS.thread) }),
+    );
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it("goes back to the conversation in a narrow window, with no X", async () => {
+    const onBack = vi.fn();
+    pane({ back: { to: "# Brothers", onBack } });
+    expect(
+      screen.queryByRole("button", {
+        name: closeLabel(SIDE_PANE_WORDS.thread),
+      }),
+    ).toBeNull();
+    await userEvent.click(
+      screen.getByRole("button", { name: backLabel("# Brothers") }),
+    );
+    expect(onBack).toHaveBeenCalled();
+  });
+
+  it("says where the member can't reply, in place of the box", () => {
+    pane({ tools: tools({ canReply: false }) });
+    expect(
+      screen.queryByPlaceholderText(SIDE_PANE_WORDS.threadPlaceholder),
+    ).toBeNull();
+    expect(
+      screen.getByText(COMPOSER_WORDS.readOnly("Brothers")),
+    ).toBeInTheDocument();
+  });
+
+  it("offers earlier replies, and says when they didn't load", async () => {
+    thread.current.hasOlder = true;
+    thread.current.loadOlder = vi.fn(async () => ({ error: "offline" }));
+    pane();
+    await userEvent.click(
+      screen.getByRole("button", { name: SIDE_PANE_WORDS.earlierReplies }),
+    );
+    expect(
+      await screen.findByText(SIDE_PANE_WORDS.earlierFailed),
+    ).toBeInTheDocument();
+  });
+
+  it("shows a load error with Try again when the thread can't be read", async () => {
+    thread.current.root = null;
+    // A busy server: one Try again may cure.
+    thread.current.metaError = { status: 503 };
+    pane();
+    expect(screen.getByText(SIDE_PANE_WORDS.threadFailed)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /try again/i }));
+    expect(thread.current.retryLoad).toHaveBeenCalled();
+  });
+
+  it("says when nobody has replied yet", () => {
+    thread.current.messages = [];
+    pane();
+    expect(screen.getByText(SIDE_PANE_WORDS.noReplies)).toBeInTheDocument();
+  });
+
+  it("asks before a reply is deleted, and deletes it from the thread", async () => {
+    const remove = vi.fn(async () => undefined);
+    pane({ tools: tools({ remove }) });
+    const own = screen
+      .getAllByRole("listitem")
+      .find((item) => item.dataset.messageId === "r2")!;
+    await userEvent.click(
+      within(own).getByRole("button", { name: MESSAGE_MENU_WORDS.menuLabel }),
+    );
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: CONTROL_WORDS.more }),
+    );
+    await userEvent.keyboard("{ArrowRight}");
+    const del = await screen.findByRole("menuitem", {
+      name: MESSAGE_MENU_WORDS.delete,
+    });
+    await userEvent.click(del);
+    await userEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", {
+        name: MESSAGE_MENU_WORDS.delete,
+      }),
+    );
+    expect(remove).toHaveBeenCalledWith("r2", "root");
+  });
+});

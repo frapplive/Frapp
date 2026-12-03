@@ -213,7 +213,8 @@ the gate's baseline can't record one.
   live wiring and hot path (the one realtime manager and its app-wide binding, the chapter's presence,
   the open channel's messages, the outbox, the draft, the first screenful kept for a fast open, the
   channel last open, and the toast store they report through; added 2026-12-03 with the Messages
-  pilot, #6450). One sign-in, one stored chapter and one realtime connection serve both apps
+  pilot, #6450; and an open thread's replies, read cursor and follow, added later that day with its
+  thread pane). One sign-in, one stored chapter and one realtime connection serve both apps
   while a tester moves between them, so these are one implementation, not a copy per tree. A module
   crosses only by being added to that file on purpose; no folder and no pattern is open. The chain
   rule still fails any of them that leads to a legacy component, the legacy theme or a `lib/` module
@@ -389,7 +390,8 @@ opened the chat placeholder, and the shell, not the address, kept which channel.
 Since 2026-12-03 (the Messages pilot's first slice, [#6450](https://github.com/frapplive/Frapp/issues/6450))
 `/chat` and `/messages` are built: a channel opens at `/chat?channel=<id>`, a direct conversation at
 `/messages?channel=<id>` (one named on `/chat`, as search names it, moves there, as today's chat
-does), and the address keeps it.
+does), and the address keeps it. An open thread is in the address too (`&thread=<id>`, since the
+pilot's second slice the same day), so a reload, Back and a notification's link reopen it.
 
 The shell carries the app-wide pieces too. The one connection indicator is a symbol beside the bell,
 only while something is wrong, saying what today's pill says (`connectionIndicator`). What's new

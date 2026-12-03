@@ -82,8 +82,8 @@ export const RETURN_ADDRESS_PARAMS = Object.freeze({
  * parameters less these.
  */
 export const LEARNED_ADDRESS_PARAMS = Object.freeze({
-  "/messages": Object.freeze(["channel"]),
-  "/chat": Object.freeze(["channel"]),
+  "/messages": Object.freeze(["channel", "thread"]),
+  "/chat": Object.freeze(["channel", "thread"]),
 });
 
 /**
@@ -98,9 +98,8 @@ export const LEARNED_ADDRESS_PARAMS = Object.freeze({
  * this file; `preview.spec.ts` keeps them equal.
  */
 export const LEGACY_ADDRESS_PARAMS = Object.freeze({
-  "/messages": Object.freeze(["thread", "message", "new"]),
+  "/messages": Object.freeze(["message", "new"]),
   "/chat": Object.freeze([
-    "thread",
     "message",
     "new",
     ...RETURN_ADDRESS_PARAMS["/chat"],

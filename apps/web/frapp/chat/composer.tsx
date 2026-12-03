@@ -44,6 +44,7 @@ export function Composer({
   onSend,
   onSaveEdit,
   onTyping,
+  className = "fr:px-pane-pad fr:pt-3.5 fr:pb-5",
 }: {
   placeholder: string;
   draft: string;
@@ -55,6 +56,8 @@ export function Composer({
   /** Saves the change to `target`'s message. Rejects to keep editing. */
   onSaveEdit: (messageId: string, text: string) => Promise<void>;
   onTyping: () => void;
+  /** Its inset: the conversation's, or a thread's narrower one (R6Thread). */
+  className?: string;
 }) {
   const field = useRef<HTMLTextAreaElement | null>(null);
   const reasonId = useId();
@@ -152,7 +155,7 @@ export function Composer({
   };
 
   return (
-    <div className="fr:shrink-0 fr:px-pane-pad fr:pt-3.5 fr:pb-5">
+    <div className={cn("fr:shrink-0", className)}>
       {target ? (
         <div className="fr:mb-2 fr:flex fr:items-start fr:gap-2 fr:pl-4">
           <div className="fr:min-w-0 fr:flex-1 fr:border-l-2 fr:border-line-strong fr:pl-2">

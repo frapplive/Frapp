@@ -24,8 +24,8 @@ import { Popover } from "./popover";
  * A pane's header, and the one place a page's actions live (rulebook § 2,
  * P8.1): never a row of controls under it. In reading order:
  *
- * back or title · the view switch · search · Filter · the one main action ·
- * More · close.
+ * back or title · the view switch · search · Filter · the panes it opens
+ * beside it · the one main action · More · close.
  *
  * (The issue lists More before the main action; every board draws the main
  * action first, then "..." and the X together at the edge: R2Month, R3Task,
@@ -48,7 +48,8 @@ import { Popover } from "./popover";
  * A conversation's header says a little more about it (R6Chat, R6DMs):
  * `meta` is a quiet line beside the title ("47 members"), and `lead` a face
  * before it, which stacks the two as a person's name and what they are
- * ("Stewardship committee · Online").
+ * ("Stewardship committee · Online"). `stacked` puts `meta` under the
+ * title instead: a thread, and the conversation it is in (R6Thread).
  */
 /** Folds below this: the pane beside chat, and a little above it. */
 const FOLD_WIDTH = size.paneNarrow + size.row * 2;
@@ -76,10 +77,12 @@ export function PaneHeader({
   views,
   search,
   filter,
+  panes,
   more,
   action,
   onClose,
   compact = false,
+  stacked = false,
   className,
 }: {
   /** The page's name: the header's `h1`, and what Close and More are named for. */
@@ -101,6 +104,11 @@ export function PaneHeader({
   };
   /** The page's `FilterButton`. */
   filter?: ReactNode;
+  /**
+   * Symbols that open a pane beside this one, each pressed while its pane
+   * is open: a conversation's Members (R6Chat).
+   */
+  panes?: ReactNode;
   /** The page's rare actions, behind "...". */
   more?: readonly MenuEntry[];
   /** The one main action: a `NewButton`, or a main `Button` that names the thing. */
@@ -109,6 +117,8 @@ export function PaneHeader({
   onClose?: () => void;
   /** The 56 header over a file or a thread, with a row-sized title. */
   compact?: boolean;
+  /** `meta` under the title rather than beside it. */
+  stacked?: boolean;
   className?: string;
 }) {
   const { ref, narrow } = useNarrow<HTMLElement>();
@@ -186,7 +196,7 @@ export function PaneHeader({
                   {back.to}
                 </button>
               </>
-            ) : lead ? (
+            ) : lead || (stacked && meta) ? (
               <div className="fr:flex fr:min-w-16 fr:flex-1 fr:items-center fr:gap-3">
                 {lead}
                 <div className="fr:min-w-0">
@@ -243,6 +253,7 @@ export function PaneHeader({
               )
             ) : null}
             {filter}
+            {panes}
             {action}
             {more ? <MoreMenu label={moreLabel(title)} entries={more} /> : null}
             {onClose ? (

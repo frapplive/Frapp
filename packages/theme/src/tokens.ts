@@ -402,6 +402,11 @@ export const size = {
   fieldArea: 96,
   /** The list beside a conversation: Messages' direct conversations (R6DMs). */
   listPane: 340,
+  /**
+   * The one pane beside a conversation: its members or a thread (R6Chat,
+   * R6Thread), what the 1440 window leaves a 760 conversation.
+   */
+  sidePane: 364,
   /** A photo in a message, one of a row (R6Chat). */
   photo: 132,
   /** A message's only photo, at its longest edge. */

@@ -5,6 +5,7 @@ import {
   Flag,
   Link,
   Mail,
+  MessageSquare,
   Pencil,
   Pin,
   PinOff,
@@ -30,8 +31,11 @@ export type MessageMenuInput = {
   canMarkUnread: boolean;
   /** A message in a channel's own list, which a link can open. */
   canCopyLink: boolean;
+  /** Opens or starts its thread (`opensThread`, where threads are offered). */
+  canThread: boolean;
   on: {
     reply: () => void;
+    thread: () => void;
     edit: () => void;
     copyText: () => void;
     toggleSaved: () => void;
@@ -49,8 +53,8 @@ export type MessageMenuInput = {
  * Reply's place and Delete takes Report's, in red. Only what the member may
  * do is listed.
  *
- * Not here yet, each with its slice of #6450: Reply in a thread and Remind
- * me (threads), and Forward (the cards slice, #6524).
+ * Not here yet, each with its slice of #6450: Remind me (with Search and
+ * Pinned), and Forward (the cards slice, #6524).
  */
 export function messageMenu(input: MessageMenuInput): MenuEntry[] {
   const { own, actions, on } = input;
@@ -66,6 +70,13 @@ export function messageMenu(input: MessageMenuInput): MenuEntry[] {
       label: MESSAGE_MENU_WORDS.reply,
       icon: <Reply />,
       onSelect: on.reply,
+    });
+  }
+  if (input.canThread) {
+    main.push({
+      label: MESSAGE_MENU_WORDS.replyInThread,
+      icon: <MessageSquare />,
+      onSelect: on.thread,
     });
   }
   if (input.copyText) {

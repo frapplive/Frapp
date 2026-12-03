@@ -77,6 +77,7 @@ const KIT: RowKit = {
   startReply: vi.fn(),
   toggleReaction: vi.fn(),
   canReact: false,
+  openThread: null,
   retry: vi.fn(),
   discard: vi.fn(),
   jumpTo: vi.fn(),

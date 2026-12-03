@@ -1,11 +1,12 @@
 "use client";
 
 import { memo, useState, type ReactNode } from "react";
-import { Reply, SmilePlus } from "lucide-react";
+import { MessageSquare, Reply, SmilePlus } from "lucide-react";
 import { readSystemAuditPayload, auditLineText } from "@repo/chat-core/cards";
 import type { ConversationReadStatus } from "@repo/chat-core/channel-preview";
 import {
   isCardMessage,
+  messageCanStartThread,
   showsEditedMarker,
 } from "@repo/chat-core/message-actions";
 import { replyPreviewText } from "@repo/chat-core/reply-preview";
@@ -62,6 +63,11 @@ export type RowKit = {
   canReact: boolean;
   retry: (message: ChatMessage) => void;
   discard: (message: ChatMessage) => void;
+  /**
+   * Opens a message's thread beside the conversation (R6Thread), where the
+   * conversation has threads; `null` inside a thread, which holds none.
+   */
+  openThread: ((message: ChatMessage) => void) | null;
   /** Scrolls to a loaded message: a reply's quote. */
   jumpTo: (messageId: string) => void;
   /**
@@ -239,8 +245,12 @@ function SentMessage({
           picking={pickingMore}
           onPickingChange={setPickingMore}
         />
-        {message.thread && message.thread.reply_count > 0 ? (
-          <ThreadSummary message={message} kit={kit} />
+        {kit.openThread && message.thread && message.thread.reply_count > 0 ? (
+          <ThreadSummary
+            message={message}
+            kit={kit}
+            onOpen={() => kit.openThread?.(message)}
+          />
         ) : null}
         {failed ? (
           <div className="fr:mt-1 fr:flex fr:items-center fr:gap-2">
@@ -292,6 +302,15 @@ function SentMessage({
               onClick={() => kit.startReply(message)}
             >
               <Reply aria-hidden="true" />
+            </IconButton>
+          ) : null}
+          {kit.openThread && opensThread(message) ? (
+            <IconButton
+              label={MESSAGE_MENU_WORDS.replyInThread}
+              size="small"
+              onClick={() => kit.openThread?.(message)}
+            >
+              <MessageSquare aria-hidden="true" />
             </IconButton>
           ) : null}
           <MoreMenu
@@ -442,15 +461,29 @@ function Reactions({
 }
 
 /**
+ * Whether a message opens a thread: one that already has replies, or one
+ * that can start one (`messageCanStartThread`: not a reply inside a thread,
+ * not deleted, not imported). The menu and the toolbar offer the same.
+ */
+export function opensThread(message: ChatMessage): boolean {
+  if (message._status !== "confirmed" || message.thread_root_id) return false;
+  return (
+    (message.thread?.reply_count ?? 0) > 0 || messageCanStartThread(message)
+  );
+}
+
+/**
  * The replies a message started (R6Chat): who answered, how many, and when
- * last. Opening the thread comes with the threads slice (#6450).
+ * last. Pressing it opens the thread beside the conversation (R6Thread).
  */
 function ThreadSummary({
   message,
   kit,
+  onOpen,
 }: {
   message: ChatMessage;
   kit: RowKit;
+  onOpen: () => void;
 }) {
   const thread = message.thread;
   if (!thread) return null;
@@ -458,8 +491,16 @@ function ThreadSummary({
     ? formatClockShort(thread.last_reply_at)
     : "";
   return (
-    <div className="fr:mt-1.5 fr:inline-flex fr:h-control-small fr:items-center fr:gap-2 fr:rounded-full fr:border fr:border-line fr:bg-fill-hover fr:pr-3 fr:pl-1 fr:text-meta fr:text-text-muted">
-      <span className="fr:flex">
+    <button
+      type="button"
+      onClick={onOpen}
+      className={cn(
+        "fr:mt-1.5 fr:inline-flex fr:h-control-small fr:cursor-pointer fr:items-center fr:gap-2 fr:rounded-full fr:border fr:border-line fr:bg-fill-hover fr:pr-3 fr:pl-1 fr:text-meta fr:text-text-muted fr:hover:border-line-strong fr:hover:text-text",
+        FOCUS_CLASS,
+      )}
+    >
+      {/* Who answered is shown, not read: the count names the button. */}
+      <span className="fr:flex" aria-hidden="true">
         {thread.recent_sender_ids.slice(0, 3).map((id) => (
           <Face
             key={id}
@@ -473,7 +514,7 @@ function ThreadSummary({
         {MESSAGE_WORDS.replies(thread.reply_count)}
       </span>
       {last ? <span>{MESSAGE_WORDS.lastReplyAt(last)}</span> : null}
-    </div>
+    </button>
   );
 }
 

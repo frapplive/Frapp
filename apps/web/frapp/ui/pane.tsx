@@ -5,6 +5,7 @@ const PANE_WIDTH_CLASSES = {
   fill: "fr:flex-1",
   narrow: "fr:w-pane-narrow fr:shrink-0",
   list: "fr:w-list-pane fr:shrink-0",
+  side: "fr:w-side-pane fr:shrink-0",
 } as const;
 
 /**
@@ -14,7 +15,8 @@ const PANE_WIDTH_CLASSES = {
  * A pane takes the room the window leaves it. `narrow` holds it at the
  * narrowest a pane beside chat gets (576), which is the width every screen
  * must also work at. `list` is the list beside a conversation: Messages'
- * direct conversations (R6DMs).
+ * direct conversations (R6DMs). `side` is the one pane a conversation opens
+ * beside it: its members or a thread (R6Chat, R6Thread).
  */
 export function Pane({
   width = "fill",
