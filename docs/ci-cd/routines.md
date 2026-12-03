@@ -88,9 +88,11 @@ point here instead of restating these rules. Policy detail:
 5. **Setting labels replaces the whole set.** Send the union of the existing labels and your
    change.
 6. **Comment once, not once per run.** Read the existing comments (`issue_read get_comments`)
-   before commenting. The MCP can't edit comments, and a standing comment is already in force for
-   `/next`, which reads it, so if a prior run said the same thing and it's still accurate, stay
-   silent and put it in the run report. Post again only with genuinely new information, leading
+   before commenting. A standing comment is already in force for `/next`, which reads it, so if a
+   prior run said the same thing and it's still accurate, stay silent and put it in the run report.
+   Comments can be edited (the MCP's `update_issue_comment`, or `PATCH issues/comments/{id}`), but
+   a routine doesn't rewrite a standing one to restate it: an edit notifies nobody and changes
+   what earlier readers acted on. Post again only with genuinely new information, leading
    with the new part and referencing the standing comment. This binds every comment a routine
    writes. Triage's procedure:
    [`issue-triage` → Comment once](../../.claude/skills/issue-triage/SKILL.md#comment-once-not-once-per-run).
