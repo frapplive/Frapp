@@ -470,7 +470,11 @@ describe('my_attendance', () => {
       end_time: '2026-11-12T19:00:00.000Z',
     });
     const { tool: built, excuses } = tool(
-      [row('user-1', 'ABSENT', 'event-w'), row('user-1', 'PRESENT', 'event-n')],
+      [
+        row('user-1', 'ABSENT', 'event-w'),
+        row('user-1', 'PRESENT', 'event-n'),
+        row('user-1', 'PRESENT', 'event-b'),
+      ],
       [calendarOnly, before, waiting, missed, now],
       { pending: ['event-w'], joined: '2026-09-01T00:00:00.000Z' },
     );
@@ -497,8 +501,10 @@ describe('my_attendance', () => {
       '"Founders day" on Wednesday, October 28, 2026: required, but it takes no attendance, so not counted, nothing was recorded for you.',
     );
     expect(lines).toContain(
-      '"Retreat" on Saturday, August 1, 2026: required, from before you joined, so not counted, nothing was recorded for you.',
+      '"Retreat" on Saturday, August 1, 2026: required, from before you joined, so not counted, you were present.',
     );
+    // Not counted as required, and never an optional one either.
+    expect(lines).toContain('Optional events you attended: 0.');
   });
 
   it('counts required events attended and gives the rate, leaving out the excused', async () => {
