@@ -1,4 +1,5 @@
 import { ConversationScope } from './conversation-scope';
+import { FindDocumentsTool } from './find-documents.tool';
 import { ListChannelsTool } from './list-channels.tool';
 import { ListMeetingsTool } from './list-meetings.tool';
 import { ReadChannelTool } from './read-channel.tool';
@@ -25,6 +26,7 @@ export const CONVERSATION_AGENT_TOOLS = [
   ReadChannelTool,
   ListChannelsTool,
   SearchRecordsTool,
+  FindDocumentsTool,
   ReadMinutesTool,
   ReadDocumentTool,
   ListMeetingsTool,
@@ -35,6 +37,7 @@ export const CONVERSATION_AGENT_TOOL_HELPERS = [ConversationScope] as const;
 
 export {
   ConversationScope,
+  FindDocumentsTool,
   ListChannelsTool,
   ListMeetingsTool,
   ReadChannelTool,

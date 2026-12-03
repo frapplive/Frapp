@@ -55,6 +55,8 @@ const TOOL_ROWS: Record<string, readonly Row[]> = {
   SearchRecordsTool: ['chapter_records', 'meetings'],
   ReadMinutesTool: ['meetings'],
   ReadDocumentTool: ['chapter_records'],
+  // A file's name, format, folder and upload date, never its contents.
+  FindDocumentsTool: ['chapter_records'],
   ListMeetingsTool: ['meetings'],
 };
 

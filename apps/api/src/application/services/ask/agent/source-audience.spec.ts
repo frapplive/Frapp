@@ -35,6 +35,8 @@ const AUDIENCES: Record<string, string[]> = {
   // A record, asked about by its id.
   'tools-conversations/list-meetings.tool.ts': ['meeting'],
   'tools-conversations/read-minutes.tool.ts': ['meeting', 'meeting'],
+  // A file in Documents, found by its name.
+  'tools-conversations/find-documents.tool.ts': ['document'],
   'tools-conversations/search-records.tool.ts': [
     "minutes ? 'meeting' : 'document'",
   ],

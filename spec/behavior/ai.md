@@ -82,6 +82,12 @@ It is offered only to a member who may browse the library (`backwork:upload` or 
 An answer built on it warns before it is posted to a channel, because not everyone there may open the library.
 The AI that reads redacted pages to fill in upload fields ([#5233](https://github.com/frapplive/Frapp/issues/5233), 2026-11-16) is a separate system with its own rule, not this one: [`backwork.md`](backwork.md) § AI Fill.
 
+**A chapter document by its name** ([#6666](https://github.com/frapplive/Frapp/issues/6666), 2026-12-03).
+The index matches the words inside a file, never its name, and a file it could not read (a scan, an image, an old .doc, .xls or .ppt) has no words in it at all, so a search of the index alone told a member that a file they had just uploaded did not exist.
+Ask's `find_documents` tool looks a file up by the words of its name, as Documents' own search does, or lists the newest when no name is given, and can keep to one format (PDF, Word, spreadsheet, slides, image).
+For each file it gives the model the file's name, format, type, folder and upload date, and whether Frapp holds its text: a file Frapp can read is then read with `read_document`, and one it cannot is named as there, with Ask saying it can't read what is in it.
+It lists only the files the asker can open in Documents, is offered with Documents' own permission and module, and an answer built on it is open to the same members as the files it names.
+
 > **The mobile s17 mock that flattened this split is gone** (2026-11-12, #4415).
 > Until then `apps/mobile/lib/ask/corpus.ts` answered from one keyword table that mixed events and dues amounts in with indexed prose, behind a build flag (`EXPO_PUBLIC_ASK_ENABLED`), so the screen could be reviewed before any API existed.
 > This note said a real implementation MUST NOT copy that shape and that the table was to be deleted, not extended.
