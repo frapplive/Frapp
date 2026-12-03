@@ -151,6 +151,13 @@ export interface ChannelRowProps {
    */
   onTogglePin?: () => void;
   /**
+   * Bring back the conversation last open (#6641), as a named accessibility
+   * action on every row: the swipe left on the Chats list that does it is not
+   * discoverable by a screen reader. `label` is the spoken name, from
+   * `returnToLabel` ("Return to #Brothers").
+   */
+  returnTo?: { label: string; onReturn: () => void };
+  /**
    * What a long press does: the screen opens the row's actions menu
    * (`ChannelActionsMenu`) beside the press. Without it a long press falls
    * back to `onHide`, as before #2877. Also a named accessibility action,
@@ -173,6 +180,9 @@ export const HIDE_ACTION = "hide";
 /** The pin action's `name`; its spoken label says pin or unpin. */
 export const PIN_ACTION = "pin";
 
+/** The return action's `name`; its spoken label names the conversation. */
+export const RETURN_ACTION = "return";
+
 export function ChannelRow({
   name,
   isDirect = false,
@@ -190,6 +200,7 @@ export function ChannelRow({
   onPress,
   onHide,
   onTogglePin,
+  returnTo,
   onLongPress,
 }: ChannelRowProps) {
   const { tokens } = useFrappTheme();
@@ -234,7 +245,7 @@ export function ChannelRow({
       onPress={onPress}
       onLongPress={onLongPress ?? onHide}
       accessibilityActions={
-        onLongPress || onTogglePin || onHide
+        onLongPress || onTogglePin || onHide || returnTo
           ? [
               ...(onLongPress
                 ? [{ name: ACTIONS_ACTION, label: "Channel actions" }]
@@ -250,11 +261,14 @@ export function ChannelRow({
               ...(onHide
                 ? [{ name: HIDE_ACTION, label: HIDE_CONVERSATION_LABEL }]
                 : []),
+              ...(returnTo
+                ? [{ name: RETURN_ACTION, label: returnTo.label }]
+                : []),
             ]
           : undefined
       }
       onAccessibilityAction={
-        onLongPress || onTogglePin || onHide
+        onLongPress || onTogglePin || onHide || returnTo
           ? (event) => {
               const action = event.nativeEvent.actionName;
               if (action === ACTIONS_ACTION) {
@@ -262,6 +276,7 @@ export function ChannelRow({
               }
               if (action === PIN_ACTION) onTogglePin?.();
               if (action === HIDE_ACTION) onHide?.();
+              if (action === RETURN_ACTION) returnTo?.onReturn();
             }
           : undefined
       }

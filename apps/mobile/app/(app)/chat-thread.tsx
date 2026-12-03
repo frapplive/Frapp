@@ -28,6 +28,9 @@ import {
   StyleSheet,
   Text,
   View,
+  type LayoutChangeEvent,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import type { BottomSheetModal } from "@gorhom/bottom-sheet";
@@ -213,6 +216,7 @@ import {
   rememberRecentChannel,
   writeLastChannel,
 } from "@/lib/chat/last-channel";
+import { useThreadPlace } from "@/lib/chat/swipe-to-last";
 import { useThreadBlockList } from "@/lib/chat/use-thread-block-list";
 import {
   postRefusalHint,
@@ -345,6 +349,7 @@ function ChannelThreadScreen() {
   const params = useLocalSearchParams<{
     channelId?: string | string[];
     landing?: string | string[];
+    resume?: string | string[];
     focusMessageId?: string | string[];
   }>();
   const channelId = useMemo(() => {
@@ -358,6 +363,13 @@ function ChannelThreadScreen() {
   useEffect(() => {
     if (landing) router.setParams({ landing: undefined });
   }, [landing, router]);
+  // `resume` brings the channel back where the member left it: the swipe
+  // left on the Chats list (#6641, `lib/chat/swipe-to-last.ts`). Read once,
+  // by `useThreadPlace` below, then dropped.
+  const resume = params.resume !== undefined;
+  useEffect(() => {
+    if (resume) router.setParams({ resume: undefined });
+  }, [resume, router]);
 
   // Channel-level metadata (#704) — mobile had no read-only/post gating of any
   // kind before this, unlike web's `chat-shell.tsx`. `can_post` already folds
@@ -1239,6 +1251,23 @@ function ChannelThreadScreen() {
     channelKey: channelId,
   });
   const jumpToLatest = latest.jumpToLatest;
+  const place = useThreadPlace({ channelId, resume, listRef });
+  const { onScroll: latestOnScroll, onLayout: latestOnLayout } = latest;
+  const { onScroll: placeOnScroll, onLayout: placeOnLayout } = place;
+  const handleListScroll = useCallback(
+    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+      latestOnScroll(event);
+      placeOnScroll(event);
+    },
+    [latestOnScroll, placeOnScroll],
+  );
+  const handleListLayout = useCallback(
+    (event: LayoutChangeEvent) => {
+      latestOnLayout(event);
+      placeOnLayout(event);
+    },
+    [latestOnLayout, placeOnLayout],
+  );
 
   // Older history (#2772). The list is inverted, so its end is the top: reaching
   // it loads the next page, which is appended past the rows on screen and so
@@ -2525,8 +2554,10 @@ function ChannelThreadScreen() {
                         // to show the arrival instead. Older pages append at the far
                         // end, which this never touches.
                         maintainVisibleContentPosition={MAINTAIN_POSITION}
-                        onScroll={latest.onScroll}
-                        onLayout={latest.onLayout}
+                        onScroll={handleListScroll}
+                        onLayout={handleListLayout}
+                        onContentSizeChange={place.onContentSizeChange}
+                        onScrollBeginDrag={place.onScrollBeginDrag}
                         // A tap on a reaction, link, photo, quote or Retry acts at
                         // once with the keyboard up; React Native's default spent
                         // that tap on dismissing the keyboard. Dragging the thread

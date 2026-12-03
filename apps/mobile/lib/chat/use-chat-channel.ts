@@ -824,14 +824,28 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
   );
 
   const draftTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** The write the debounce is holding, for the flush below. */
+  const heldDraftRef = useRef<{ channelId: string; body: string } | null>(null);
   const cancelDraftTimer = useCallback(() => {
     if (draftTimer.current) {
       clearTimeout(draftTimer.current);
       draftTimer.current = null;
     }
+    heldDraftRef.current = null;
   }, []);
-  // A pending write must not outlive the screen, or it lands after the clear.
-  useEffect(() => cancelDraftTimer, [cancelDraftTimer]);
+  // A write still held when the screen goes, or the channel changes under
+  // it, is written now rather than dropped: the keystrokes typed just before
+  // swiping back are part of the draft the member comes back to (#6641). A
+  // send cancels the held write before it clears the draft, so nothing held
+  // here can land after that clear.
+  useEffect(
+    () => () => {
+      const held = heldDraftRef.current;
+      cancelDraftTimer();
+      if (held) void drafts.save(held.channelId, held.body);
+    },
+    [channelId, cancelDraftTimer, drafts],
+  );
 
   const setDraft = useCallback(
     (body: string) => {
@@ -839,7 +853,10 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
       setDraftState(body);
       if (!channelId) return;
       cancelDraftTimer();
+      heldDraftRef.current = { channelId, body };
       draftTimer.current = setTimeout(() => {
+        draftTimer.current = null;
+        heldDraftRef.current = null;
         void drafts.save(channelId, body);
       }, DRAFT_SAVE_DEBOUNCE_MS);
     },
