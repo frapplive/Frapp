@@ -128,6 +128,8 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
     changes: [
       "Chat channels open on your first new message instead of jumping back to older history.",
       "A muted channel no longer lights up in chat or on the Chat tab while the phone app is starting.",
+      "Ask Frapp for a member's email or phone, and it shows them under the answer with a copy button.",
+      "Copy a member's email or phone number from their profile with one tap.",
     ],
     web: [
       "Typing @ in a thread reply or a scheduled message's edit lists people to mention, as the message box does.",
