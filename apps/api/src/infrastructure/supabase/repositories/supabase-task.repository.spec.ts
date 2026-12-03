@@ -61,10 +61,9 @@ describe('SupabaseTaskRepository — tenant scope', () => {
     repo = new SupabaseTaskRepository(harness.client);
   });
 
-  it('reads a list that fits one page in one request (#5756)', async () => {
+  it('reads a whole list that fits one page in one request (#5756)', async () => {
     await repo.findByChapter(CHAPTER_B);
-    await repo.findByChapter(CHAPTER_B, { limit: 50 });
-    expect(harness.ops).toHaveLength(2);
+    expect(harness.ops).toHaveLength(1);
   });
 
   it('findByChapter returns only the caller chapter tasks', async () => {

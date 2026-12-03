@@ -27,7 +27,11 @@ import {
 } from '#domain/entities/task.entity';
 import { reportCaughtFailure } from '../../observability/report-caught-failure';
 import { SupabaseQueryError } from '../supabase-query-error';
-import { escapeFilterValue, fetchCountedPages } from '../supabase.utils';
+import {
+  escapeFilterValue,
+  fetchAllPages,
+  fetchCountedPages,
+} from '../supabase.utils';
 
 /** Task ids per subtask read: 100 uuids keep the URL near 4 KB. */
 const SUBTASK_READ_BATCH = 100;
@@ -36,10 +40,12 @@ const SUBTASK_READ_BATCH = 100;
  * Rows per request. PostgREST's default cap; a hosted project set lower still
  * reads every row, in more trips (`fetchCountedPages`).
  *
- * Every paged read here is counted (#5756): the first page asks for the exact
- * count, so a result that fits one page costs one request rather than a second,
- * empty one. Each is a filtered read on `chapter_id` (indexed), where the
- * count is cheap.
+ * An uncapped read whose callers tolerate the counted read's trade-off is
+ * counted (#5756), so a result that fits one page costs one request rather
+ * than a second, empty one. Not counted: a capped read (the count would cover
+ * every matching row to return a page), and a read a write acts on or that
+ * may outgrow a page while rows are added (`findGroupCopies`, `findSince`),
+ * where a dropped row costs more than a repeated one.
  */
 const TASK_PAGE_SIZE = 1000;
 
@@ -80,13 +86,16 @@ export class SupabaseTaskRepository implements ITaskRepository {
   ): Promise<Task[]> {
     // Paged even under a `limit`: a hosted row cap below `limit` still
     // returns a full page, so a caller can read a short page as the last one.
-    // Counted, so a list that fits one page is one request (#5756).
+    // Counted only when uncapped, so a whole list that fits one page is one
+    // request (#5756); under a `limit` the count would cover every matching
+    // row to return one page.
     const { rows } = await fetchCountedPages(
       (from, to, withCount) =>
         this.listQuery(chapterId, query, withCount).range(from, to),
       {
         pageSize: Math.min(query.limit ?? TASK_PAGE_SIZE, TASK_PAGE_SIZE),
         limit: query.limit,
+        count: query.limit === undefined,
       },
     );
     return rows;
@@ -117,11 +126,11 @@ export class SupabaseTaskRepository implements ITaskRepository {
     chapterId: string,
     since: { dueFrom: string; createdFrom: string },
   ): Promise<Task[]> {
-    const { rows } = await fetchCountedPages<Task>(
-      (from, to, withCount) =>
+    return fetchAllPages<Task>(
+      (from, to) =>
         this.supabase
           .from('tasks')
-          .select('*', withCount ? { count: 'exact' } : undefined)
+          .select('*')
           .eq('chapter_id', chapterId)
           .or(
             `due_date.gte.${since.dueFrom},created_at.gte."${since.createdFrom}"`,
@@ -132,7 +141,6 @@ export class SupabaseTaskRepository implements ITaskRepository {
           .range(from, to),
       { pageSize: TASK_PAGE_SIZE },
     );
-    return rows;
   }
 
   async countByChapter(
@@ -491,20 +499,19 @@ export class SupabaseTaskRepository implements ITaskRepository {
     chapterId: string,
     groupIds: string[],
   ): Promise<Task[]> {
-    return this.inGroupBatches(groupIds, async (batch) => {
-      const { rows } = await fetchCountedPages(
-        (from, to, withCount) =>
+    return this.inGroupBatches(groupIds, (batch) =>
+      fetchAllPages(
+        (from, to) =>
           this.supabase
             .from('tasks')
-            .select('*', withCount ? { count: 'exact' } : undefined)
+            .select('*')
             .eq('chapter_id', chapterId)
             .in('group_id', batch)
             .order('id', { ascending: true })
             .range(from, to),
         { pageSize: TASK_PAGE_SIZE },
-      );
-      return rows;
-    });
+      ),
+    );
   }
 
   async findGroupCopyStates(
