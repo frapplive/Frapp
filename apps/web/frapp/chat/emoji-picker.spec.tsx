@@ -1,28 +1,46 @@
 import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import userEvent from "@testing-library/user-event";
+import { VirtuosoMockContext } from "react-virtuoso";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CHAT_PICKER_WORDS } from "@repo/validation";
 import { EmojiPicker } from "./emoji-picker";
 
 /**
- * The new look's emoji picker (#6450). jsdom lays nothing out, so these
- * checks can't see a height; they pin where the height is set instead.
+ * The new look's emoji picker (#6450). jsdom lays nothing out: the height
+ * check pins where the height is set, and the rest draws the list through
+ * Virtuoso's mock context, which stands in for a measured viewport.
  */
+beforeEach(() => localStorage.clear());
 afterEach(cleanup);
 
-function openPicker() {
-  render(
+function openPicker({ mockViewport = true } = {}) {
+  const onPick = vi.fn();
+  const onOpenChange = vi.fn();
+  const picker = (
     <EmojiPicker
       trigger={<button type="button">React</button>}
       open
-      onOpenChange={vi.fn()}
-      onPick={vi.fn()}
-    />,
+      onOpenChange={onOpenChange}
+      onPick={onPick}
+    />
   );
+  render(
+    mockViewport ? (
+      <VirtuosoMockContext.Provider
+        value={{ viewportHeight: 288, itemHeight: 32 }}
+      >
+        {picker}
+      </VirtuosoMockContext.Provider>
+    ) : (
+      picker
+    ),
+  );
+  return { onPick, onOpenChange };
 }
 
 describe("EmojiPicker", () => {
   it("sizes the box around the list, since the list's own scroller fills its parent (#6725)", () => {
-    openPicker();
+    openPicker({ mockViewport: false });
     const scroller = screen.getByTestId("virtuoso-scroller");
     // Virtuoso writes this inline, which beats any class on the scroller
     // itself: a height class there collapsed the list to one row.
@@ -31,10 +49,23 @@ describe("EmojiPicker", () => {
     expect(scroller.parentElement?.className).toContain("fr:h-picker-list");
   });
 
-  it("opens with its search field", () => {
+  it("draws the emoji, and a pick hands it back and closes", async () => {
+    const { onPick, onOpenChange } = openPicker();
+    await userEvent.click(
+      screen.getByRole("button", { name: "grinning face" }),
+    );
+    expect(onPick).toHaveBeenCalledWith("😀");
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it("narrows to what the search matches, and says when nothing does", async () => {
     openPicker();
-    expect(
-      screen.getByPlaceholderText(CHAT_PICKER_WORDS.searchEmoji),
-    ).toBeTruthy();
+    const search = screen.getByPlaceholderText(CHAT_PICKER_WORDS.searchEmoji);
+    await userEvent.type(search, "pizza");
+    expect(screen.getByRole("button", { name: "pizza" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "grinning face" })).toBeNull();
+    await userEvent.clear(search);
+    await userEvent.type(search, "zzqx");
+    expect(screen.getByText(CHAT_PICKER_WORDS.noEmoji)).toBeTruthy();
   });
 });
