@@ -170,6 +170,9 @@ export function SearchField({
   autoFocus,
   disabled,
   onLeave,
+  onKeyDown: onKeyDownOuter,
+  activeDescendant,
+  controls,
   className,
 }: {
   value: string;
@@ -182,6 +185,15 @@ export function SearchField({
   disabled?: boolean;
   /** Escape on the empty field: after it lets go of the focus. */
   onLeave?: () => void;
+  /**
+   * Keys for a list the field drives while it keeps the focus (the emoji
+   * picker's arrows and Enter). Runs before the field's own Escape.
+   */
+  onKeyDown?: (event: KeyboardEvent<HTMLInputElement>) => void;
+  /** The id of that list's highlighted option, for a screen reader. */
+  activeDescendant?: string;
+  /** The id of that list. */
+  controls?: string;
   className?: string;
 }) {
   const field = useFieldControl();
@@ -207,6 +219,8 @@ export function SearchField({
       window.removeEventListener("keydown", onEscape, { capture: true });
   }, [value, onChange]);
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    onKeyDownOuter?.(event);
+    if (event.defaultPrevented) return;
     if (event.key !== "Escape" || value) return;
     event.currentTarget.blur();
     onLeave?.();
@@ -234,6 +248,8 @@ export function SearchField({
         id={field?.id}
         aria-label={field ? undefined : label}
         aria-describedby={field?.describedBy}
+        aria-activedescendant={activeDescendant}
+        aria-controls={controls}
         autoComplete="off"
         spellCheck={false}
         autoFocus={autoFocus}

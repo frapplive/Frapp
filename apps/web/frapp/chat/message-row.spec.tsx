@@ -1,0 +1,145 @@
+import { cleanup, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { FREQUENT_EMOJI_STORAGE_KEY } from "@repo/chat-core/emoji-frequent";
+import { QUICK_REACTIONS } from "@repo/chat-core/emoji-recent";
+import type { ChatMessage } from "@repo/chat-core/types";
+import { CHAT_PICKER_WORDS } from "@repo/validation";
+import { resetEmojiChoicesForTests } from "./emoji-choices";
+import { MessageRow, type RowKit } from "./message-row";
+
+/**
+ * The toolbar's quick reactions (#6735, direction A): the member's own most
+ * used emoji, else the four defaults, one press each.
+ */
+vi.mock("./message-files", () => ({ MessageFiles: () => null }));
+
+const VIEWER = "viewer-1";
+const PARTY = String.fromCodePoint(0x1f389);
+const THUMBS = String.fromCodePoint(0x1f44d);
+
+beforeEach(() => {
+  localStorage.clear();
+  resetEmojiChoicesForTests();
+});
+afterEach(cleanup);
+
+function message(overrides: Partial<ChatMessage> = {}): ChatMessage {
+  return {
+    id: "m1",
+    channel_id: "general",
+    sender_id: "member-2",
+    author_name: null,
+    author_avatar_path: null,
+    author_external_id: null,
+    content: "practice moved to 7",
+    kind: "text",
+    payload: null,
+    reply_to_id: null,
+    is_pinned: false,
+    pinned_at: null,
+    edited_at: null,
+    is_deleted: false,
+    created_at: "2026-12-03T10:00:00Z",
+    client_message_id: "client-m1",
+    attachment_count: 0,
+    mentions: [],
+    reactions: {},
+    actions: [],
+    _status: "confirmed",
+    ...overrides,
+  } as ChatMessage;
+}
+
+function draw(entry: ChatMessage) {
+  const toggleReaction = vi.fn();
+  const kit: RowKit = {
+    viewerId: VIEWER,
+    authorOf: () => ({ name: "Jordan Hale", src: null, tint: null }),
+    nameOf: () => "Jordan Hale",
+    quoteOf: () => null,
+    menuOf: () => [],
+    canReply: true,
+    startReply: vi.fn(),
+    toggleReaction,
+    canReact: true,
+    openThread: null,
+    retry: vi.fn(),
+    discard: vi.fn(),
+    jumpTo: vi.fn(),
+    receiptOf: () => null,
+  };
+  render(
+    <div role="list">
+      <MessageRow message={entry} startsRun tombstone={false} kit={kit} />
+    </div>,
+  );
+  return { toggleReaction };
+}
+
+function quickButtons(): string[] {
+  return screen
+    .getAllByRole("button")
+    .map((button) => button.getAttribute("aria-label") ?? "")
+    .filter((label) => label.startsWith("React with "));
+}
+
+describe("the toolbar's quick reactions", () => {
+  it("are the four defaults for a new member", () => {
+    draw(message());
+    expect(quickButtons()).toEqual(
+      QUICK_REACTIONS.map((emoji) => CHAT_PICKER_WORDS.reactWith(emoji)),
+    );
+  });
+
+  it("are the member's own most used, topped up from the defaults", () => {
+    localStorage.setItem(
+      FREQUENT_EMOJI_STORAGE_KEY,
+      JSON.stringify([[PARTY, 4, Date.now()]]),
+    );
+    draw(message());
+    expect(quickButtons()).toEqual(
+      [PARTY, ...QUICK_REACTIONS.slice(0, 3)].map((emoji) =>
+        CHAT_PICKER_WORDS.reactWith(emoji),
+      ),
+    );
+  });
+
+  it("react in one press, and count toward the member's own", async () => {
+    const { toggleReaction } = draw(message());
+    await userEvent.click(
+      screen.getByRole("button", { name: CHAT_PICKER_WORDS.reactWith(THUMBS) }),
+    );
+    expect(toggleReaction).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "m1" }),
+      THUMBS,
+    );
+    expect(localStorage.getItem(FREQUENT_EMOJI_STORAGE_KEY)).toContain(THUMBS);
+  });
+
+  it("take the member's own back without counting it as a use", async () => {
+    const { toggleReaction } = draw(
+      message({ reactions: { [`reaction:${THUMBS}`]: [VIEWER] } }),
+    );
+    const toolbar = screen
+      .getAllByRole("button", { name: CHAT_PICKER_WORDS.reactWith(THUMBS) })
+      .at(-1)!;
+    await userEvent.click(toolbar);
+    expect(toggleReaction).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "m1" }),
+      THUMBS,
+    );
+    expect(localStorage.getItem(FREQUENT_EMOJI_STORAGE_KEY)).toBeNull();
+  });
+
+  it("draw Noto's image of each emoji", () => {
+    draw(message());
+    const button = screen.getByRole("button", {
+      name: CHAT_PICKER_WORDS.reactWith(THUMBS),
+    });
+    expect(within(button).getByRole("presentation", { hidden: true })).toBeTruthy();
+    expect(button.querySelector("img")?.getAttribute("src")).toBe(
+      "/emoji/16.0.0/1f44d.png",
+    );
+  });
+});

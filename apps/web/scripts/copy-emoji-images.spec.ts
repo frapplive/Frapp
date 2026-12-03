@@ -1,9 +1,16 @@
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { describe, expect, it } from "vitest";
 import { EMOJI_GROUPS } from "@repo/chat-core/emoji-data";
 import {
   NOTO_EMOJI_VERSION,
   emojiImageName,
 } from "@repo/chat-core/emoji-image";
+import {
+  SKIN_TONES,
+  takesSkinTone,
+  withSkinTone,
+} from "@repo/chat-core/emoji-skin";
 import {
   emojiImages,
   imageName,
@@ -42,5 +49,31 @@ describe("copy-emoji-images", () => {
         .filter((emoji) => !images.has(emojiImageName(emoji))),
     );
     expect(missing).toEqual([]);
+  });
+
+  it("tones exactly the emoji Noto draws in tones, as Noto draws them", () => {
+    const require = createRequire(import.meta.url);
+    const entries = JSON.parse(
+      readFileSync(require.resolve("emoji-datasource-google/emoji.json"), "utf8"),
+    ) as { unified: string; skin_variations?: Record<string, unknown> }[];
+    const toned = new Set(
+      entries
+        .filter((entry) => entry.skin_variations)
+        .map((entry) => imageName(entry.unified)),
+    );
+    const wrong: string[] = [];
+    for (const group of EMOJI_GROUPS) {
+      for (const entry of group.entries) {
+        const emoji = entry.slice(0, entry.indexOf("|"));
+        const name = emojiImageName(emoji);
+        if (takesSkinTone(emoji) !== toned.has(name)) wrong.push(emoji);
+        for (const tone of SKIN_TONES) {
+          if (!images.has(emojiImageName(withSkinTone(emoji, tone)))) {
+            wrong.push(`${emoji} in tone ${tone}`);
+          }
+        }
+      }
+    }
+    expect(wrong).toEqual([]);
   });
 });

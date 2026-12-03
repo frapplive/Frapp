@@ -90,6 +90,24 @@ export const CHAT_PICKER_WORDS = {
   emoji: "Emoji",
   searchEmoji: "Search emoji",
   noEmoji: "No emoji match.",
+  /** The heading over a search's matches. */
+  searchResults: "Search results",
+  /** The row of section symbols along the picker's foot. */
+  sections: "Emoji sections",
+  /** The hand beside the search, and the tones it opens. */
+  skinTone: "Skin tone",
+  skinToneNamed: (tone: string) => `Skin tone: ${tone}`,
+  /** The default yellow, then lightest to darkest (`SkinTone` 0 to 5). */
+  skinTones: [
+    "Default",
+    "Light",
+    "Medium-light",
+    "Medium",
+    "Medium-dark",
+    "Dark",
+  ],
+  /** One of the toolbar's quick reactions: "React with thumbs up". */
+  reactWith: (name: string) => `React with ${name}`,
 } as const;
 
 /** The channel's header and its states (R6Chat). */

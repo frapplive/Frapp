@@ -1,19 +1,30 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { VirtuosoMockContext } from "react-virtuoso";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { FREQUENT_EMOJI_STORAGE_KEY } from "@repo/chat-core/emoji-frequent";
+import { SKIN_TONE_STORAGE_KEY } from "@repo/chat-core/emoji-skin";
 import { CHAT_PICKER_WORDS } from "@repo/validation";
+import { resetEmojiChoicesForTests } from "./emoji-choices";
 import { EmojiPicker } from "./emoji-picker";
 
 /**
- * The new look's emoji picker (#6450). jsdom lays nothing out: the height
- * check pins where the height is set, and the rest draws the list through
- * Virtuoso's mock context, which stands in for a measured viewport.
+ * The new look's emoji picker (#6450, #6735). jsdom lays nothing out: the
+ * height check pins where the height is set, and the rest draws the list
+ * through Virtuoso's mock context, which stands in for a measured viewport.
+ * The panel loads in its own chunk, so each test waits for it.
  */
-beforeEach(() => localStorage.clear());
+beforeEach(() => {
+  localStorage.clear();
+  resetEmojiChoicesForTests();
+});
 afterEach(cleanup);
 
-function openPicker({ mockViewport = true } = {}) {
+const GRINNING = String.fromCodePoint(0x1f600);
+const THUMBS = String.fromCodePoint(0x1f44d);
+const DARK = String.fromCodePoint(0x1f3ff);
+
+async function openPicker({ mockViewport = true } = {}) {
   const onPick = vi.fn();
   const onOpenChange = vi.fn();
   const picker = (
@@ -35,12 +46,15 @@ function openPicker({ mockViewport = true } = {}) {
       picker
     ),
   );
-  return { onPick, onOpenChange };
+  const search = await screen.findByPlaceholderText(
+    CHAT_PICKER_WORDS.searchEmoji,
+  );
+  return { onPick, onOpenChange, search };
 }
 
 describe("EmojiPicker", () => {
-  it("sizes the box around the list, since the list's own scroller fills its parent (#6725)", () => {
-    openPicker({ mockViewport: false });
+  it("sizes the box around the list, since the list's own scroller fills its parent (#6725)", async () => {
+    await openPicker({ mockViewport: false });
     const scroller = screen.getByTestId("virtuoso-scroller");
     // Virtuoso writes this inline, which beats any class on the scroller
     // itself: a height class there collapsed the list to one row.
@@ -49,41 +63,127 @@ describe("EmojiPicker", () => {
     expect(scroller.parentElement?.className).toContain("fr:h-picker-list");
   });
 
-  it("draws the emoji, and a pick hands it back and closes", async () => {
-    const { onPick, onOpenChange } = openPicker();
-    await userEvent.click(
-      screen.getByRole("button", { name: "grinning face" }),
-    );
-    expect(onPick).toHaveBeenCalledWith("😀");
+  it("draws the emoji, and a pick hands it back, counts it and closes", async () => {
+    const { onPick, onOpenChange } = await openPicker();
     // Each cell draws Noto's image of its emoji (#6735).
     expect(
       screen
-        .getByRole("button", { name: "smiling face with halo" })
+        .getByRole("option", { name: "smiling face with halo" })
         .querySelector("img")
         ?.getAttribute("src"),
     ).toBe("/emoji/16.0.0/1f607.png");
+    await userEvent.click(screen.getByRole("option", { name: "grinning face" }));
+    expect(onPick).toHaveBeenCalledWith(GRINNING);
     expect(onOpenChange).toHaveBeenCalledWith(false);
+    expect(localStorage.getItem(FREQUENT_EMOJI_STORAGE_KEY)).toContain(
+      GRINNING,
+    );
+  });
+
+  it("opens on the member's frequently used emoji", async () => {
+    localStorage.setItem(
+      FREQUENT_EMOJI_STORAGE_KEY,
+      JSON.stringify([[THUMBS, 3, Date.now()]]),
+    );
+    await openPicker();
+    expect(screen.getByText("Frequently used")).toBeTruthy();
+    const first = screen.getAllByRole("option")[0]!;
+    expect(first.getAttribute("aria-label")).toBe("thumbs up");
+    expect(first.getAttribute("aria-selected")).toBe("true");
   });
 
   it("offers flags, which Noto draws on every system (#6735)", async () => {
-    openPicker();
-    await userEvent.type(
-      screen.getByPlaceholderText(CHAT_PICKER_WORDS.searchEmoji),
-      "united states",
-    );
+    const { search } = await openPicker();
+    await userEvent.type(search, "united states");
     expect(
-      screen.getByRole("button", { name: "flag: united states" }),
+      screen.getByRole("option", { name: "flag: united states" }),
     ).toBeTruthy();
   });
 
   it("narrows to what the search matches, and says when nothing does", async () => {
-    openPicker();
-    const search = screen.getByPlaceholderText(CHAT_PICKER_WORDS.searchEmoji);
+    const { search } = await openPicker();
     await userEvent.type(search, "pizza");
-    expect(screen.getByRole("button", { name: "pizza" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "grinning face" })).toBeNull();
+    expect(screen.getByRole("option", { name: "pizza" })).toBeTruthy();
+    expect(screen.queryByRole("option", { name: "grinning face" })).toBeNull();
     await userEvent.clear(search);
     await userEvent.type(search, "zzqx");
     expect(screen.getByText(CHAT_PICKER_WORDS.noEmoji)).toBeTruthy();
+  });
+
+  it("moves with the arrows, and Enter picks the emoji in hand", async () => {
+    const { onPick, search } = await openPicker();
+    // Down a line and right one: the tenth emoji in Smileys, upside-down face.
+    await userEvent.keyboard("{ArrowDown}{ArrowRight}");
+    const active = screen
+      .getAllByRole("option")
+      .find((cell) => cell.getAttribute("aria-selected") === "true")!;
+    expect(active.getAttribute("aria-label")).toBe("upside-down face");
+    expect(search.getAttribute("aria-activedescendant")).toBe(active.id);
+    await userEvent.keyboard("{ArrowUp}{ArrowLeft}{Enter}");
+    expect(onPick).toHaveBeenCalledWith(GRINNING);
+  });
+
+  it("picks the first match on Enter", async () => {
+    const { onPick, search } = await openPicker();
+    await userEvent.type(search, "tears of joy{Enter}");
+    expect(onPick).toHaveBeenCalledWith(String.fromCodePoint(0x1f602));
+  });
+
+  it("lets left and right edit a search until the arrows move into the list", async () => {
+    const { onPick, search } = await openPicker();
+    await userEvent.type(search, "pizz{ArrowLeft}");
+    expect((search as HTMLInputElement).selectionStart).toBe(3);
+    await userEvent.keyboard("{Enter}");
+    expect(onPick).toHaveBeenCalledWith(String.fromCodePoint(0x1f355));
+  });
+
+  it("names the emoji in hand in its footer", async () => {
+    const { search } = await openPicker();
+    // The first, highlighted from the start.
+    expect(screen.getByText("grinning face")).toBeTruthy();
+    await userEvent.type(search, "food");
+    await userEvent.hover(screen.getByRole("option", { name: "pizza" }));
+    expect(screen.getByText("pizza")).toBeTruthy();
+  });
+
+  it("draws people and hands in the member's skin tone, kept for next time", async () => {
+    const { search } = await openPicker();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Skin tone: Default" }),
+    );
+    const tones = screen.getByRole("group", { name: "Skin tone" });
+    await userEvent.click(within(tones).getByRole("button", { name: "Dark" }));
+    expect(localStorage.getItem(SKIN_TONE_STORAGE_KEY)).toBe("5");
+    await userEvent.type(search, "thumbs up");
+    const cell = screen.getAllByRole("option")[0]!;
+    expect(cell.textContent).toBe(`${THUMBS}${DARK}`);
+    expect(cell.getAttribute("aria-label")).toBe("thumbs up");
+    expect(
+      screen.getByRole("button", { name: "Skin tone: Dark" }),
+    ).toBeTruthy();
+  });
+
+  it("lists every section along its foot, and a symbol ends a search", async () => {
+    const { search } = await openPicker();
+    const row = screen.getByRole("toolbar", { name: CHAT_PICKER_WORDS.sections });
+    const names = within(row)
+      .getAllByRole("button")
+      .map((b) => b.getAttribute("aria-label"));
+    expect(names).toEqual([
+      "Smileys & emotion",
+      "People & body",
+      "Animals & nature",
+      "Food & drink",
+      "Travel & places",
+      "Activities",
+      "Objects",
+      "Symbols",
+      "Flags",
+    ]);
+    // Line glyphs, never emoji.
+    expect(row.querySelector("img")).toBeNull();
+    await userEvent.type(search, "pizza");
+    await userEvent.click(within(row).getByRole("button", { name: "Flags" }));
+    expect((search as HTMLInputElement).value).toBe("");
   });
 });
