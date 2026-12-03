@@ -119,6 +119,16 @@ describe("a web address opens its phone screen (#6050)", () => {
     });
   });
 
+  it("keeps a channel's own sub-pages in the browser: the phone has none (#6553)", () => {
+    for (const page of ["see", "post", "pins", "reports"]) {
+      expect(
+        webLinkTarget(`${ORIGIN}/settings?tab=chat&page=${page}&channel=c1`, [
+          ORIGIN,
+        ]),
+      ).toBeNull();
+    }
+  });
+
   it("opens an album, and the album web lands on after New album (#6263)", () => {
     expect(systemPathForWebLink(`${ORIGIN}/photos?album=a1`, [ORIGIN])).toBe(
       "/photo-album?id=a1",

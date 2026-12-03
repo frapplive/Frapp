@@ -27,7 +27,8 @@ import {
  * message with no channel, a Chapter settings page the phone lacks): a
  * parameter the chosen screen drops, unless it only picks a less specific
  * screen of the same page (an event link's day) or the screen names it as
- * `implied` (`tab=roles` beside a role, #6049).
+ * `implied` (`tab=roles` beside a role, #6049), or as `impliedAt` at that
+ * value (`page=chat-admin` beside a channel, #6553).
  * Ids are trimmed, and an empty one counts as absent.
  *
  * A message thread opens over its channel, as a thread notification does
@@ -63,6 +64,9 @@ export function webLinkTarget(
   const kept = new Set([
     ...Object.keys(chosen?.params ?? {}),
     ...(chosen?.implied ?? []),
+    ...Object.entries(chosen?.impliedAt ?? {})
+      .filter(([name, value]) => query.get(name) === value)
+      .map(([name]) => name),
   ]);
   const context = new Set(
     row.phone
