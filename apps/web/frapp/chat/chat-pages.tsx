@@ -11,6 +11,8 @@ import {
 import {
   compareLatestFirst,
   landingChannelId,
+  lastChannelLandingId,
+  otherMemberId,
   resolveAuthorLabel,
   resolveAuthorName,
   sidebarUnreadCounts,
@@ -31,9 +33,11 @@ import type { ChatChannel } from "@/lib/chat/chat-channel";
 import type { ChatView } from "@/lib/chat/chat-links";
 import { readLastChannel, writeLastChannel } from "@/lib/chat/last-channel";
 import { useChatViewerId } from "@/lib/chat/viewer-id";
+import { CHANNEL_LIST_WORDS } from "../shell/channel-list";
 import {
   CHANNEL_PARAM,
   chatAddress,
+  CONVERSATION_PATHS,
   useOpenChannel,
 } from "../shell/open-channel";
 import { UnreadDot } from "../shell/count";
@@ -48,14 +52,12 @@ import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Conversation, conversationTitle } from "./conversation";
 import { ReadCheck } from "./read-check";
 
-const CHAT_PATH = "/chat";
-const MESSAGES_PATH = "/messages";
-
 /**
  * Chat (R6Chat): the channel the address names, `/chat?channel=<id>`, so
  * Back, a reload and a shared link come back to it. With none named it
  * opens where today's chat lands (the channel last open, then the
- * chapter's default) and writes that into the address.
+ * chapter's default) and writes that into the address. A direct
+ * conversation named here moves on to Messages, as today's does.
  */
 export function ChatPage() {
   const { channels, query } = useChapterChannels();
@@ -63,7 +65,12 @@ export function ChatPage() {
     () => channels.filter((channel) => !isDirectChannel(channel)),
     [channels],
   );
-  const channel = useNamedConversation(CHAT_PATH, listed, "channels", channels);
+  const state = useNamedConversation(
+    "channels",
+    listed,
+    channels,
+    query.isSuccess,
+  );
   if (query.isError && channels.length === 0) {
     return (
       <Pane>
@@ -73,8 +80,10 @@ export function ChatPage() {
       </Pane>
     );
   }
-  if (!channel) return <ConversationWaiting gone={channel === null} />;
-  return <Conversation key={channel.id} channel={channel} />;
+  if (state.kind === "open") {
+    return <Conversation key={state.channel.id} channel={state.channel} />;
+  }
+  return <ConversationWaiting state={state.kind} />;
 }
 
 /**
@@ -108,18 +117,15 @@ export function MessagesPage() {
   );
   const titleOf = (channel: ChatChannel) =>
     conversationTitle(channel, viewerId, names.byId);
-  const ordered = useMemo(() => {
-    const newestFirst = [...direct].sort(
-      compareLatestFirst<ChatChannel>(
-        (channel) => latestById.get(channel.id)?.created_at,
-        (channel) => conversationTitle(channel, viewerId, names.byId),
-      ),
-    );
-    // A conversation the member pinned leads; the sort is stable.
-    return newestFirst.sort(
-      (a, b) => Number(!pinnedIds.has(a.id)) - Number(!pinnedIds.has(b.id)),
-    );
-  }, [direct, latestById, viewerId, names.byId, pinnedIds]);
+  const ordered = useMemo(
+    () =>
+      orderConversations(direct, {
+        latestAt: (channel) => latestById.get(channel.id)?.created_at,
+        title: (channel) => conversationTitle(channel, viewerId, names.byId),
+        pinned: (channel) => pinnedIds.has(channel.id),
+      }),
+    [direct, latestById, viewerId, names.byId, pinnedIds],
+  );
   const shown = search.trim()
     ? ordered.filter((channel) =>
         optionMatchesSearch({ label: titleOf(channel) }, search),
@@ -134,13 +140,14 @@ export function MessagesPage() {
   // the list, or the conversation open from it with a back arrow. With none
   // named it shows the list rather than landing on one.
   const single = useWindowForm() !== "wide";
-  const open = useNamedConversation(
-    MESSAGES_PATH,
-    ordered,
+  const state = useNamedConversation(
     "direct",
+    ordered,
     channels,
+    query.isSuccess,
     !single,
   );
+  const open = state.kind === "open" ? state.channel : null;
   const router = useRouter();
 
   if (single && open) {
@@ -150,7 +157,7 @@ export function MessagesPage() {
         channel={open}
         back={{
           to: MESSAGES_PAGE_WORDS.title,
-          onBack: () => router.push(MESSAGES_PATH),
+          onBack: () => router.push(CONVERSATION_PATHS.direct),
         }}
       />
     );
@@ -193,9 +200,7 @@ export function MessagesPage() {
                 const row = latestById.get(channel.id);
                 const other =
                   channel.type === "DM"
-                    ? ((channel.member_ids ?? []).find(
-                        (id) => id !== viewerId,
-                      ) ?? null)
+                    ? otherMemberId(channel, viewerId)
                     : null;
                 const title = titleOf(channel);
                 const isUnread =
@@ -218,7 +223,7 @@ export function MessagesPage() {
                       type="button"
                       aria-current={current ? "page" : undefined}
                       onClick={() =>
-                        router.push(chatAddress(channel.id, MESSAGES_PATH))
+                        router.push(chatAddress(channel.id, "direct"))
                       }
                       className={cn(
                         "fr:flex fr:h-row-large fr:w-full fr:cursor-pointer fr:items-center fr:gap-3 fr:rounded-control fr:border-0 fr:px-2.5 fr:text-left fr:text-text",
@@ -267,7 +272,11 @@ export function MessagesPage() {
       ) : (
         <Pane>
           <PaneBody className="fr:items-center fr:justify-center">
-            <EmptyLine>{MESSAGES_PAGE_WORDS.pick}</EmptyLine>
+            <EmptyLine>
+              {state.kind === "gone"
+                ? CHANNEL_VIEW_WORDS.gone
+                : MESSAGES_PAGE_WORDS.pick}
+            </EmptyLine>
           </PaneBody>
         </Pane>
       )}
@@ -286,69 +295,142 @@ function useChapterChannels() {
 }
 
 /**
- * The conversation the address names on `path`, or where the page lands
- * with none named: `undefined` while that is still being worked out, and
- * `null` for one the member's list doesn't have. Tells the sidebar what is
- * open, and remembers it as the one last open.
+ * Direct conversations as Messages lists them: newest first, and those the
+ * member pinned ahead of the rest (the sort is stable).
+ */
+export function orderConversations<T extends { id: string }>(
+  conversations: readonly T[],
+  by: {
+    latestAt: (conversation: T) => string | undefined;
+    title: (conversation: T) => string;
+    pinned: (conversation: T) => boolean;
+  },
+): T[] {
+  return [...conversations]
+    .sort(compareLatestFirst<T>(by.latestAt, by.title))
+    .sort((a, b) => Number(!by.pinned(a)) - Number(!by.pinned(b)));
+}
+
+/** What a chat page shows for its address. */
+export type ConversationState =
+  /** The list, or who is signed in, is still loading. */
+  | { kind: "waiting" }
+  /** Nothing is named and there is nothing to land on. */
+  | { kind: "none" }
+  /** The named conversation isn't in the member's list. */
+  | { kind: "gone" }
+  /** Nothing is named: open this one and say so in the address. */
+  | { kind: "land"; channelId: string }
+  /** Named on the other page: a direct one on chat, or a channel on Messages. */
+  | { kind: "move"; channelId: string; view: ChatView }
+  | { kind: "open"; channel: ChatChannel };
+
+/**
+ * Which conversation a chat page shows, as today's chat decides it. A
+ * conversation is named by its id, or by its name as today's links may.
+ * With none named, chat lands on the channel last open, then the chapter's
+ * default; Messages lands only on the member's own last conversation,
+ * since opening one they didn't pick would mark it read. Landing waits for
+ * the member, whose last conversation it reads.
+ */
+export function conversationState(input: {
+  view: ChatView;
+  named: string | null;
+  /** The member's conversations have answered. */
+  loaded: boolean;
+  /** Whether a bare address lands on one (not in a narrow window). */
+  land: boolean;
+  /** The conversations this page can land on. */
+  candidates: readonly ChatChannel[];
+  all: readonly ChatChannel[];
+  /** The member's last conversation of this kind, `undefined` while unknown. */
+  last: string | null | undefined;
+}): ConversationState {
+  if (!input.loaded) return { kind: "waiting" };
+  if (input.named) {
+    const channel =
+      input.all.find((entry) => entry.id === input.named) ??
+      input.all.find((entry) => entry.name === input.named);
+    if (!channel) return { kind: "gone" };
+    const kind: ChatView = isDirectChannel(channel) ? "direct" : "channels";
+    return kind === input.view
+      ? { kind: "open", channel }
+      : { kind: "move", channelId: channel.id, view: kind };
+  }
+  if (!input.land) return { kind: "none" };
+  if (input.last === undefined) return { kind: "waiting" };
+  const landing =
+    input.view === "direct"
+      ? lastChannelLandingId(input.candidates, input.last)
+      : landingChannelId(input.candidates, input.last);
+  return landing ? { kind: "land", channelId: landing } : { kind: "none" };
+}
+
+/**
+ * The conversation the address names on a page, or where the page lands
+ * with none named. Tells the sidebar what is open, and remembers it as the
+ * last one of its kind.
  */
 function useNamedConversation(
-  path: string,
-  candidates: readonly ChatChannel[],
   view: ChatView,
+  candidates: readonly ChatChannel[],
   all: readonly ChatChannel[],
-  /** Whether a bare address lands on a conversation, as today's chat does. */
+  loaded: boolean,
   land = true,
-): ChatChannel | null | undefined {
+): ConversationState {
   const params = useSearchParams();
   const router = useRouter();
   const named = params.get(CHANNEL_PARAM);
   const viewerId = useChatViewerId();
   const chapterId = useActiveChapterId();
   const { show } = useOpenChannel();
-  const loaded = all.length > 0;
-
-  // With none named, land where today's chat lands, and say so in the
-  // address without adding a step to Back.
-  useEffect(() => {
-    if (named || !loaded || !land) return;
-    const landing = landingChannelId(
-      candidates,
-      readLastChannel(viewerId, chapterId, view),
-    );
-    if (landing) router.replace(chatAddress(landing, path));
-  }, [
+  const state = conversationState({
+    view,
     named,
     loaded,
     land,
     candidates,
-    viewerId,
-    chapterId,
-    view,
-    router,
-    path,
-  ]);
+    all,
+    last: viewerId ? readLastChannel(viewerId, chapterId, view) : undefined,
+  });
 
-  const channel = named ? all.find((entry) => entry.id === named) : undefined;
-  const id = channel?.id ?? null;
+  // Landing and moving replace the address, adding no step to Back.
+  const target =
+    state.kind === "land"
+      ? chatAddress(state.channelId, view)
+      : state.kind === "move"
+        ? chatAddress(state.channelId, state.view)
+        : null;
+  useEffect(() => {
+    if (target) router.replace(target);
+  }, [target, router]);
+
+  const id = state.kind === "open" ? state.channel.id : null;
   useEffect(() => {
     if (!id) return;
     show(id);
-    writeLastChannel(viewerId, chapterId, id, view);
     return () => show(null);
-  }, [id, show, viewerId, chapterId, view]);
+  }, [id, show]);
+  useEffect(() => {
+    if (id && viewerId) writeLastChannel(viewerId, chapterId, id, view);
+  }, [id, viewerId, chapterId, view]);
 
-  if (!named) return loaded && candidates.length === 0 ? null : undefined;
-  if (!loaded) return undefined;
-  return channel ?? null;
+  return state;
 }
 
-/** The pane while a conversation is found, or once it isn't there. */
-function ConversationWaiting({ gone }: { gone: boolean }) {
+/** The pane while a conversation is found, or when there is none to show. */
+function ConversationWaiting({ state }: { state: ConversationState["kind"] }) {
+  const line =
+    state === "gone"
+      ? CHANNEL_VIEW_WORDS.gone
+      : state === "none"
+        ? CHANNEL_LIST_WORDS.none
+        : null;
   return (
     <Pane>
       <PaneBody className="fr:items-center fr:justify-center">
-        {gone ? (
-          <EmptyLine>{CHANNEL_VIEW_WORDS.gone}</EmptyLine>
+        {line ? (
+          <EmptyLine>{line}</EmptyLine>
         ) : (
           <Skeleton label={CHANNEL_VIEW_WORDS.loading} className="fr:w-full">
             <SkeletonRow lead="person" />

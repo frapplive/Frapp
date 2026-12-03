@@ -1,0 +1,191 @@
+import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { DecoratedRow } from "@repo/chat-core/grouping";
+import type { ThreadRow } from "@repo/chat-core/blocks";
+import type { ChatMessage } from "@repo/chat-core/types";
+import { NEW_MESSAGES_DIVIDER_LABEL, type NewMessagesMark } from "@repo/hooks";
+import { CHANNEL_VIEW_WORDS, MESSAGE_WORDS } from "@repo/validation";
+import type { RowKit } from "./message-row";
+import { Timeline } from "./timeline";
+
+/**
+ * The conversation's list and today's "New" line (`useNewMessages`, #6052):
+ * what the list hands the rule, so the line sits where today's chat puts it,
+ * and pages back for it where it is in history not loaded yet. The rule
+ * itself is specified in `@repo/hooks`.
+ */
+
+// Photos and files fetch their own links; not what this list is about.
+vi.mock("./message-files", () => ({ MessageFiles: () => null }));
+
+const VIEWER = "viewer-1";
+
+beforeEach(() => {
+  // jsdom has no layout: the open's landing scrolls with this.
+  Element.prototype.scrollIntoView = vi.fn();
+});
+
+afterEach(cleanup);
+
+function message(
+  id: string,
+  at: string,
+  overrides: Partial<ChatMessage> = {},
+): ChatMessage {
+  return {
+    id,
+    channel_id: "general",
+    sender_id: "member-2",
+    author_name: null,
+    author_avatar_path: null,
+    author_external_id: null,
+    content: `words of ${id}`,
+    kind: "text",
+    payload: null,
+    reply_to_id: null,
+    is_pinned: false,
+    pinned_at: null,
+    edited_at: null,
+    is_deleted: false,
+    created_at: `2026-12-03T${at}:00Z`,
+    client_message_id: `client-${id}`,
+    attachment_count: 0,
+    mentions: [],
+    reactions: {},
+    actions: [],
+    _status: "confirmed",
+    ...overrides,
+  } as ChatMessage;
+}
+
+function rows(messages: ChatMessage[]): DecoratedRow<ThreadRow>[] {
+  return messages.map((entry, index) => ({
+    row: { message: entry, visibility: "visible" },
+    startsDay: index === 0,
+    startsRun: true,
+    endsRun: true,
+  }));
+}
+
+const KIT: RowKit = {
+  viewerId: VIEWER,
+  authorOf: () => ({ name: "Jordan Hale", src: null, tint: null }),
+  nameOf: () => "Jordan Hale",
+  quoteOf: () => null,
+  menuOf: () => [],
+  canReply: false,
+  startReply: vi.fn(),
+  toggleReaction: vi.fn(),
+  canReact: false,
+  retry: vi.fn(),
+  discard: vi.fn(),
+  jumpTo: vi.fn(),
+  receiptOf: () => null,
+};
+
+/** Read up to 10:30; two messages from others since. */
+const MARK: NewMessagesMark = {
+  lastReadAt: "2026-12-03T10:30:00Z",
+  count: 2,
+};
+
+function draw(
+  messages: ChatMessage[],
+  overrides: Partial<Parameters<typeof Timeline>[0]> = {},
+) {
+  const loadOlder = vi.fn();
+  render(
+    <Timeline
+      channelId="general"
+      name="general"
+      rows={rows(messages)}
+      heldCount={0}
+      kit={KIT}
+      mark={MARK}
+      onMarkRead={vi.fn()}
+      hasOlder={false}
+      isLoadingOlder={false}
+      olderError={false}
+      loadOlder={loadOlder}
+      jumpRef={{ current: null }}
+      {...overrides}
+    />,
+  );
+  return { loadOlder };
+}
+
+/** The row the "New" line sits over, by its words. */
+function rowUnderNewLine(): string | null {
+  const line = screen.queryByRole("separator", {
+    name: NEW_MESSAGES_DIVIDER_LABEL,
+  });
+  return line?.nextElementSibling?.textContent ?? null;
+}
+
+describe("Timeline's New line", () => {
+  it("sits over the first message someone else sent after the read cursor, not your own", () => {
+    draw([
+      message("a", "10:00"),
+      message("mine", "11:00", { sender_id: VIEWER }),
+      message("b", "11:30"),
+      message("c", "12:00"),
+    ]);
+    expect(rowUnderNewLine()).toContain("words of b");
+    expect(screen.getByText(MESSAGE_WORDS.newDivider)).toBeTruthy();
+  });
+
+  it("passes over a deleted message and an imported one, which the count leaves out", () => {
+    draw([
+      message("a", "10:00"),
+      message("gone", "11:00", { is_deleted: true }),
+      message("old", "11:15", { kind: "imported" }),
+      message("b", "11:30"),
+    ]);
+    expect(rowUnderNewLine()).toContain("words of b");
+  });
+
+  it("draws no line when the conversation opened with nothing unread", () => {
+    draw([message("a", "10:00"), message("b", "11:30")], { mark: null });
+    expect(rowUnderNewLine()).toBeNull();
+  });
+
+  it("opens on the line", () => {
+    draw([message("a", "10:00"), message("b", "11:30"), message("c", "12:00")]);
+    const scrolled = vi.mocked(Element.prototype.scrollIntoView).mock
+      .contexts as Element[];
+    expect(
+      scrolled.map((node) => node.getAttribute("data-row-index")),
+    ).toContain("1");
+  });
+
+  it("pages back for the line when every loaded message is newer and there are older ones", () => {
+    const { loadOlder } = draw([message("b", "11:30"), message("c", "12:00")], {
+      hasOlder: true,
+    });
+    expect(rowUnderNewLine()).toBeNull();
+    expect(loadOlder).toHaveBeenCalled();
+  });
+
+  it("puts the line over the first message when nothing older is left to load", () => {
+    const { loadOlder } = draw([message("b", "11:30"), message("c", "12:00")]);
+    expect(rowUnderNewLine()).toContain("words of b");
+    expect(loadOlder).not.toHaveBeenCalled();
+  });
+});
+
+describe("Timeline's other lines", () => {
+  it("counts the messages held back from blocked members", () => {
+    draw([message("a", "10:00")], { heldCount: 2 });
+    expect(screen.getByText(MESSAGE_WORDS.hiddenCount(2))).toBeTruthy();
+  });
+
+  it("offers Try again when older messages failed to load", () => {
+    const { loadOlder } = draw([message("a", "10:00")], {
+      olderError: true,
+      mark: null,
+    });
+    expect(screen.getByText(CHANNEL_VIEW_WORDS.olderFailed)).toBeTruthy();
+    screen.getByRole("button", { name: CHANNEL_VIEW_WORDS.tryAgain }).click();
+    expect(loadOlder).toHaveBeenCalledTimes(1);
+  });
+});

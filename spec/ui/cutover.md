@@ -383,12 +383,13 @@ plus the way back to today's app at the foot of your menu, which goes with the s
 pixels it folds to a rail of symbols. Every one of those opens a page of
 the new tree, served at today's address (Calendar at `/events`, Resources at `/documents`, the
 Directory at `/members`, Recruitment at `/rush`, New at `/ask`, and `/chat`, `/profile`,
-`/settings`, `/whats-new`), and every page but the gallery is a placeholder that says "Not built
-yet." until its stage builds it. A channel pressed in the list opens the chat placeholder; which
-channel is kept by the shell, not the address, until Stage 2 builds chat.
+`/settings`, `/whats-new`), and every page but the gallery, chat and Messages is a placeholder that
+says "Not built yet." until its stage builds it. Until 2026-12-03 a channel pressed in the list
+opened the chat placeholder, and the shell, not the address, kept which channel.
 Since 2026-12-03 (the Messages pilot's first slice, [#6450](https://github.com/frapplive/Frapp/issues/6450))
 `/chat` and `/messages` are built: a channel opens at `/chat?channel=<id>`, a direct conversation at
-`/messages?channel=<id>`, and the address keeps it.
+`/messages?channel=<id>` (one named on `/chat`, as search names it, moves there, as today's chat
+does), and the address keeps it.
 
 The shell carries the app-wide pieces too. The one connection indicator is a symbol beside the bell,
 only while something is wrong, saying what today's pill says (`connectionIndicator`). What's new
@@ -418,13 +419,15 @@ Known limits until Stage 1:
   of the shell brief (#6447) gives the new tree its own. Web's are done:
   [§ The new tree's gate](#the-new-trees-gate) and [§ The new tree's own root](#the-new-trees-own-root).
 - The phone opens on Chat home for a moment before the new Frapp, while it reads the switch.
-- Links and notifications open today's screens, because no new screen they could name exists yet. On
+- Links and notifications open today's screens wherever the new screen can't yet open what they name. On
   web an address that names a thing (a conversation, an event, a folder, a member, a settings page,
   or a "new" intent: `/messages?thread=...`, `/events?event=...`, `?new=1`) stays on today's page
   even with the switch on (`LEGACY_ADDRESS_PARAMS` in `apps/web/frapp/preview.js`); only the bare
   address opens the new page. A parameter a new page has learned leaves that list
-  (`LEARNED_ADDRESS_PARAMS`): `channel` on `/chat` and `/messages` since 2026-12-03 (#6450). The new shell's own bell and search open the bare page a thing lives
-  on for the same reason. Each screen's stage maps its links when it lands and empties its list.
+  (`LEARNED_ADDRESS_PARAMS`): `channel` on `/chat` and `/messages` since 2026-12-03 (#6450). The
+  new shell's bell opens the bare page a thing lives on for the same reason. Its search did too
+  until 2026-12-03; since then it opens a conversation at its own address. Each screen's stage maps
+  its links when it lands and empties its list.
 - Every signed-in member's app reads the switch once a session (`GET /v1/users/me/new-frapp`, cached
   for the session), production included, where it always answers off. The same code runs everywhere,
   as staging and production share one system; the read goes at the flip.

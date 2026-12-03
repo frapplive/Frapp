@@ -16,15 +16,11 @@
 export const MESSAGE_MENU_WORDS = {
   react: "Add a reaction",
   reply: "Reply",
-  replyInThread: "Reply in a thread",
-  forward: "Forward",
   copyText: "Copy text",
   save: "Save",
   saved: "Remove from saved",
-  more: "More",
   pin: "Pin to the channel",
   unpin: "Unpin",
-  remindMe: "Remind me",
   markUnread: "Mark unread from here",
   copyLink: "Copy link",
   report: "Report",
@@ -59,7 +55,6 @@ export const MESSAGE_WORDS = {
   reactedWith: (count: number, emoji: string) =>
     `${count} reacted with ${emoji}`,
   /** Over a copy of a message from somewhere else. */
-  forwarded: "Forwarded",
   /** A message the outbox hasn't confirmed yet, for a screen reader. */
   sending: "Sending",
   /** A photo, opened full size. */
@@ -92,8 +87,6 @@ export const CHANNEL_VIEW_WORDS = {
   tryAgain: "Try again",
   /** A conversation with nothing in it yet. */
   empty: "No messages yet.",
-  /** Where the newest are, once you have scrolled up. */
-  jumpToLatest: "Jump to the latest",
   /** A channel the member's chapter list no longer has. */
   gone: "This conversation isn't here anymore.",
   /** The conversation's region, for a screen reader. */
@@ -125,16 +118,12 @@ export const COMPOSER_WORDS = {
    */
   notHereYet:
     "Commands and questions for Frapp aren't in the new chat yet. Turn the preview off to send this.",
-  /** Offline, a message waits and sends once the app is back. */
-  offlineQueued: "You're offline. Messages send when you're back.",
 } as const;
 
 /** The Messages page (R6DMs): direct conversations, newest first. */
 export const MESSAGES_PAGE_WORDS = {
   title: "Messages",
   search: "Search people and conversations",
-  /** The compose symbol in the header: a new conversation. */
-  newMessage: "New message",
   none: "No conversations yet.",
   noMatch: "No conversations match.",
   loading: "Loading your conversations",

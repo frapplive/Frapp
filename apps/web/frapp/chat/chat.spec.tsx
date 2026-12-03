@@ -3,7 +3,11 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { MessageActions } from "@repo/chat-core/message-actions";
-import { COMPOSER_WORDS, MESSAGE_MENU_WORDS } from "@repo/validation";
+import {
+  COMPOSER_WORDS,
+  CONTROL_WORDS,
+  MESSAGE_MENU_WORDS,
+} from "@repo/validation";
 import { toastLine } from "../root/toast-bridge";
 import { dismissToast } from "../ui/toast";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
@@ -76,7 +80,7 @@ describe("the message menu", () => {
       MESSAGE_MENU_WORDS.copyText,
       MESSAGE_MENU_WORDS.save,
       "-",
-      MESSAGE_MENU_WORDS.more,
+      CONTROL_WORDS.more,
       `> ${MESSAGE_MENU_WORDS.markUnread}`,
       `> ${MESSAGE_MENU_WORDS.copyLink}`,
       "> -",
@@ -282,7 +286,7 @@ describe("the menu rows as a screen reader meets them", () => {
       MESSAGE_MENU_WORDS.reply,
       MESSAGE_MENU_WORDS.copyText,
       MESSAGE_MENU_WORDS.save,
-      MESSAGE_MENU_WORDS.more,
+      CONTROL_WORDS.more,
     ]);
   });
 });

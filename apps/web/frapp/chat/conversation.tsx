@@ -1,13 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { ChevronLeft } from "lucide-react";
 import { AUDIT_LOG_COMPOSER_NOTE } from "@repo/chat-core/audit-log-copy";
-import {
-  conversationReadStatus,
-  type ChannelLatestMessage,
-  type ConversationReadStatus,
-} from "@repo/chat-core/channel-preview";
 import { decorateThread } from "@repo/chat-core/grouping";
 import {
   canChangeMessagePin,
@@ -20,34 +15,31 @@ import {
 } from "@repo/chat-core/message-actions";
 import { replyPreviewText } from "@repo/chat-core/reply-preview";
 import { typingLabel } from "@repo/chat-core/typing-label";
-import { reactionActionType, type ChatMessage } from "@repo/chat-core/types";
 import {
-  claimViewedChannel,
+  chatMessagesKey,
+  reactionActionType,
+  type ChatMessage,
+} from "@repo/chat-core/types";
+import { loadedReachesCursor } from "@repo/chat-core/deleted";
+import { useQueryClient } from "@tanstack/react-query";
+import {
   directChannelDisplayName,
-  holdChannelUnread,
-  isChannelHeldUnread,
-  newMessagesMark,
-  readArrival,
-  releaseChannelUnread,
+  otherMemberId,
   resolveAuthorAvatar,
   resolveAuthorLabel,
   useBookmarkedMessageIds,
   useBookmarkMessage,
-  useChannelLatestMessages,
   useChannelMembers,
-  useChannelUnreadCounts,
-  useMarkChannelRead,
-  useMarkMessageUnread,
   useMemberDisplayNames,
   useMyPermissions,
   useUnbookmarkMessage,
-  type NewMessagesMark,
 } from "@repo/hooks";
 import { errorCopy } from "@repo/hooks/error-copy";
 import { useReportOpenChatTransport } from "@repo/hooks/open-chat-transport";
 import {
   backLabel,
   can,
+  isDirectChannel,
   CHANNEL_VIEW_WORDS,
   COMPOSER_WORDS,
   CONTROL_WORDS,
@@ -71,6 +63,7 @@ import { Composer, ComposerClosed, type ComposerTarget } from "./composer";
 import { messageMenu } from "./message-menu";
 import type { RowKit } from "./message-row";
 import { ReportDialog } from "./report-dialog";
+import { useOpenMark, useReadCursor, useReceipt } from "./read-cursor";
 import { Timeline } from "./timeline";
 
 /**
@@ -100,17 +93,19 @@ export function Conversation({
   const names = useMemberDisplayNames();
   const presence = useChapterPresenceContext();
   const chat = useChatChannel(channelId);
-  const direct = channel.type === "DM" || channel.type === "GROUP_DM";
+  const direct = isDirectChannel(channel);
   const title = direct
     ? conversationTitle(channel, viewerId, names.byId)
     : channel.name;
   const members = useChannelMembers(channelId, {
     enabled: !direct || channel.type === "GROUP_DM",
   });
-  const other =
-    channel.type === "DM"
-      ? ((channel.member_ids ?? []).find((id) => id !== viewerId) ?? null)
-      : null;
+  const other = channel.type === "DM" ? otherMemberId(channel, viewerId) : null;
+  // The hook's own callbacks are stable; the object around them is not, so
+  // the rows' kit depends on these and not on it.
+  const { nameFor, avatarFor, avatarTintFor } = names;
+  const { react, unreact, retry, discard, setPinned } = chat;
+  const queryClient = useQueryClient();
 
   // Under your last message in a one-to-one conversation, whether it was
   // read: the same server word the Messages list shows.
@@ -152,8 +147,8 @@ export function Conversation({
   );
 
   const saved = useBookmarkedMessageIds();
-  const save = useBookmarkMessage();
-  const unsave = useUnbookmarkMessage();
+  const save = useBookmarkMessage().mutate;
+  const unsave = useUnbookmarkMessage().mutate;
 
   const [target, setTarget] = useState<ComposerTarget | null>(null);
   const [deleting, setDeleting] = useState<ChatMessage | null>(null);
@@ -208,13 +203,13 @@ export function Conversation({
             }),
           copyText: () => copy(copyText ?? "", MESSAGE_MENU_WORDS.copied),
           toggleSaved: () =>
-            (saved.has(message.id) ? unsave : save).mutate(message.id, {
+            (saved.has(message.id) ? unsave : save)(message.id, {
               onError: (error) => toast({ line: errorCopy(error) }),
             }),
           togglePinned: () =>
-            void chat
-              .setPinned(message.id, !message.is_pinned)
-              .catch(() => undefined),
+            void setPinned(message.id, !message.is_pinned).catch(
+              () => undefined,
+            ),
           markUnread: () => markUnread(message.id),
           copyLink: () =>
             copy(
@@ -236,7 +231,7 @@ export function Conversation({
       saved,
       save,
       unsave,
-      chat,
+      setPinned,
       markUnread,
       channelId,
       startReply,
@@ -251,11 +246,11 @@ export function Conversation({
       viewerId,
       authorOf: (message) => ({
         name: authorName(message),
-        src: resolveAuthorAvatar(message, names.avatarFor, undefined),
-        tint: message.sender_id ? names.avatarTintFor(message.sender_id) : null,
+        src: resolveAuthorAvatar(message, avatarFor, undefined),
+        tint: message.sender_id ? avatarTintFor(message.sender_id) : null,
       }),
       nameOf: (userId) =>
-        resolveAuthorLabel({ sender_id: userId }, names.nameFor, null),
+        resolveAuthorLabel({ sender_id: userId }, nameFor, null),
       quoteOf: (message) => {
         const original = message.reply_to_id
           ? byId.get(message.reply_to_id)
@@ -271,12 +266,10 @@ export function Conversation({
       toggleReaction: (message, emoji) => {
         const reactors = message.reactions[reactionActionType(emoji)] ?? [];
         const mine = !!viewerId && reactors.includes(viewerId);
-        void (mine
-          ? chat.unreact(message.id, emoji)
-          : chat.react(message.id, emoji));
+        void (mine ? unreact(message.id, emoji) : react(message.id, emoji));
       },
-      retry: (message) => void chat.retry(message.client_message_id),
-      discard: (message) => void chat.discard(message.client_message_id),
+      retry: (message) => void retry(message.client_message_id),
+      discard: (message) => void discard(message.client_message_id),
       jumpTo: (messageId) => jump.current?.(messageId),
       receiptOf: (message) =>
         message.id === receipt?.messageId ? receipt.status : null,
@@ -284,12 +277,17 @@ export function Conversation({
     [
       viewerId,
       authorName,
-      names,
+      avatarFor,
+      avatarTintFor,
+      nameFor,
       byId,
       menuOf,
       canReply,
       startReply,
-      chat,
+      react,
+      unreact,
+      retry,
+      discard,
       receipt,
     ],
   );
@@ -339,7 +337,11 @@ export function Conversation({
           <ErrorCard
             title={CHANNEL_VIEW_WORDS.failed}
             error={chat.loadError}
-            onRetry={() => void chat.loadNewer()}
+            onRetry={() =>
+              void queryClient.refetchQueries({
+                queryKey: chatMessagesKey(channelId),
+              })
+            }
           />
         </div>
       ) : chat.isLoading && chat.messages.length === 0 ? (
@@ -364,7 +366,9 @@ export function Conversation({
           kit={kit}
           mark={mark}
           onMarkRead={markRead}
-          hasOlder={chat.hasOlder}
+          // A window whose read messages were all deleted since still holds
+          // the cursor: never page history for it (today's guard).
+          hasOlder={chat.hasOlder && !loadedReachesCursor(chat.messages, mark)}
           isLoadingOlder={chat.isLoadingOlder}
           olderError={Boolean(chat.olderError)}
           loadOlder={() => void chat.loadOlder()}
@@ -471,89 +475,4 @@ function copy(text: string, done: string) {
       toast({ line: MESSAGE_MENU_WORDS.copyFailed });
     }
   })();
-}
-
-/**
- * The read cursor, as today's chat moves it (`spec/behavior/chat/README.md`
- * § Read Receipts): opening a conversation stamps it read, a message landing
- * in it while it is on screen is stamped by the app-wide realtime binding
- * (`claimViewedChannel`), and leaving stamps it again. Mark unread from here
- * holds the channel so nothing stamps it until it is opened again, as the
- * phone does.
- */
-function useReadCursor(channelId: string) {
-  const markReadMutation = useMarkChannelRead();
-  const stamp = markReadMutation.mutate;
-  const unread = useMarkMessageUnread();
-  const release = useRef<(() => void) | null>(null);
-  useEffect(() => {
-    releaseChannelUnread(channelId);
-    stamp(channelId);
-    const releaseViewed = claimViewedChannel(channelId);
-    release.current = releaseViewed;
-    return () => {
-      releaseViewed();
-      release.current = null;
-      if (!isChannelHeldUnread(channelId)) stamp(channelId);
-    };
-  }, [channelId, stamp]);
-  const markRead = useCallback(() => {
-    releaseChannelUnread(channelId);
-    stamp(channelId);
-  }, [channelId, stamp]);
-  const unreadAsync = unread.mutateAsync;
-  const markUnread = useCallback(
-    (messageId: string) => {
-      holdChannelUnread(channelId);
-      release.current?.();
-      release.current = null;
-      unreadAsync(messageId).catch((error: unknown) =>
-        toast({ line: errorCopy(error) }),
-      );
-    },
-    [channelId, unreadAsync],
-  );
-  return { markRead, markUnread };
-}
-
-/** Your last message in a one-to-one conversation, and whether it was read. */
-function useReceipt(
-  channel: ChatChannel,
-  viewerId: string | null,
-): { messageId: string; status: ConversationReadStatus } | null {
-  const latest = useChannelLatestMessages();
-  const row =
-    channel.type === "DM" && Array.isArray(latest.data)
-      ? (latest.data as ChannelLatestMessage[]).find(
-          (entry) => entry.channel_id === channel.id,
-        )
-      : undefined;
-  const status = conversationReadStatus(row, viewerId);
-  const messageId = status ? (row?.message_id ?? null) : null;
-  // Kept while it says the same, so the rows' kit doesn't change with it.
-  return useMemo(
-    () => (messageId && status ? { messageId, status } : null),
-    [messageId, status],
-  );
-}
-
-/**
- * What the unread count said as the conversation opened: where the "New"
- * line goes. Taken once per visit, so the open's own stamp moves nothing.
- */
-function useOpenMark(channelId: string): NewMessagesMark | null {
-  const counts = useChannelUnreadCounts();
-  const [taken, setTaken] = useState<{
-    channelId: string;
-    mark: NewMessagesMark | null;
-  } | null>(null);
-  if (counts.data !== undefined && taken?.channelId !== channelId) {
-    setTaken({
-      channelId,
-      mark: newMessagesMark(
-        readArrival(counts.data, channelId) ?? { unread: 0, lastReadAt: null },
-      ),
-    });
-  }
-  return taken?.channelId === channelId ? taken.mark : null;
 }

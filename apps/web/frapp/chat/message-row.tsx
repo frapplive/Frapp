@@ -13,6 +13,7 @@ import {
   TOMBSTONE_STALE_TEXT,
   TOMBSTONE_TEXT,
 } from "@repo/chat-core/block-copy";
+import { FORWARDED_LABEL } from "@repo/chat-core/forwarded";
 import { emojiFromActionType, type ChatMessage } from "@repo/chat-core/types";
 import { formatClockShort, formatTimestampFull } from "@repo/formatting";
 import { size } from "@repo/theme/tokens";
@@ -129,7 +130,9 @@ function SentMessage({
   kit: RowKit;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
+  // The toolbar's picker and the one after the reactions each open alone.
   const [picking, setPicking] = useState(false);
+  const [pickingMore, setPickingMore] = useState(false);
   const chips = useMentionChips(message);
   const author = kit.authorOf(message);
   const entries = kit.menuOf(message);
@@ -141,7 +144,7 @@ function SentMessage({
     !!kit.viewerId &&
     !message.is_deleted &&
     message.mentions.includes(kit.viewerId);
-  const held = menuOpen || picking;
+  const held = menuOpen || picking || pickingMore;
   const time = formatClockShort(message.created_at);
   const fullTime = formatTimestampFull(message.created_at) ?? undefined;
   const showToolbar = confirmed && !message.is_deleted;
@@ -233,8 +236,8 @@ function SentMessage({
         <Reactions
           message={message}
           kit={kit}
-          picking={picking}
-          onPickingChange={setPicking}
+          picking={pickingMore}
+          onPickingChange={setPickingMore}
         />
         {message.thread && message.thread.reply_count > 0 ? (
           <ThreadSummary message={message} kit={kit} />
@@ -335,7 +338,7 @@ function Words({
       {copy && !copy.deleted && !copy.sender_blocked ? (
         <span className="fr:mt-1 fr:block fr:border-l-2 fr:border-line-strong fr:pl-3">
           <span className="fr:block fr:text-small fr:text-text-faint">
-            {MESSAGE_WORDS.forwarded}
+            {FORWARDED_LABEL}
           </span>
           <MessageBody content={copy.content} chips={chips} />
         </span>

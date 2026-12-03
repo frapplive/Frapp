@@ -7,7 +7,11 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { WEB_ADDRESS_PARAMS } from "@repo/validation";
+import {
+  CHAT_CHANNEL_PARAM,
+  chatDeepLink,
+  type ChatView,
+} from "@/lib/chat/chat-links";
 
 /**
  * Which conversation is on screen, for the shell's sidebar.
@@ -43,9 +47,24 @@ export function useOpenChannel(): OpenChannel {
 }
 
 /** The query parameter that names the conversation on both chat pages. */
-export const CHANNEL_PARAM = WEB_ADDRESS_PARAMS.chat.channel;
+export const CHANNEL_PARAM = CHAT_CHANNEL_PARAM;
 
-/** `/chat?channel=<id>`: a channel, or any conversation, in chat. */
-export function chatAddress(channelId: string, path = "/chat"): string {
-  return `${path}?${CHANNEL_PARAM}=${encodeURIComponent(channelId)}`;
+/** Where each kind of conversation is read: channels in chat, the rest in Messages. */
+export const CONVERSATION_PATHS: Record<ChatView, string> = {
+  channels: "/chat",
+  direct: "/messages",
+};
+
+/**
+ * A conversation's address: today's `/chat?channel=<id>` link
+ * (`chatDeepLink`), or the same on Messages. A `/chat` link names no kind,
+ * and the chat page sends a direct conversation on to Messages, as today's
+ * address sync does.
+ */
+export function chatAddress(
+  channelId: string,
+  view: ChatView = "channels",
+): string {
+  const link = chatDeepLink({ channelId });
+  return `${CONVERSATION_PATHS[view]}${link.slice(CONVERSATION_PATHS.channels.length)}`;
 }

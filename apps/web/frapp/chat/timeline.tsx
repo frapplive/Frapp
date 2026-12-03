@@ -1,5 +1,6 @@
 "use client";
 
+import { jumpToLatestLabel } from "@repo/chat-core/jump-to-latest";
 import {
   Fragment,
   useCallback,
@@ -144,11 +145,20 @@ export function Timeline({
     if (first >= 0) reportRange(first, last);
   }, [reportRange]);
 
+  const before = useRef<{ first: string | null; height: number; top: number }>({
+    first: null,
+    height: 0,
+    top: 0,
+  });
+
   const onScroll = () => {
     const node = scroller.current;
     if (!node) return;
     const fromBottom = node.scrollHeight - node.scrollTop - node.clientHeight;
     atBottom.current = fromBottom < AT_BOTTOM_WITHIN;
+    // Where the reader is, for holding it when older rows land above.
+    before.current.height = node.scrollHeight;
+    before.current.top = node.scrollTop;
     setAwayFromBottom(!atBottom.current);
     if (
       node.scrollTop < LOAD_OLDER_WITHIN &&
@@ -165,11 +175,17 @@ export function Timeline({
   // in sight as new ones land below while they were reading the newest.
   const firstKey = rows[0]?.row.message.client_message_id ?? null;
   const lastKey = rows.at(-1)?.row.message.client_message_id ?? null;
-  const before = useRef<{ first: string | null; height: number; top: number }>({
-    first: null,
-    height: 0,
-    top: 0,
-  });
+  // Each conversation opens at its newest message, unless the "New" line
+  // takes it there first. Declared before the
+  // effect below, so on opening that one records the first rows after this
+  // reset and holds the reader's place from the first older page on.
+  useLayoutEffect(() => {
+    atBottom.current = true;
+    before.current = { first: null, height: 0, top: 0 };
+    const node = scroller.current;
+    if (node) node.scrollTop = node.scrollHeight;
+  }, [channelId]);
+
   useLayoutEffect(() => {
     const node = scroller.current;
     if (!node) return;
@@ -187,15 +203,6 @@ export function Timeline({
     };
     report();
   }, [firstKey, lastKey, rows.length, report]);
-
-  // Each conversation opens at its newest message, unless the "New" line
-  // takes it there first.
-  useLayoutEffect(() => {
-    atBottom.current = true;
-    before.current = { first: null, height: 0, top: 0 };
-    const node = scroller.current;
-    if (node) node.scrollTop = node.scrollHeight;
-  }, [channelId]);
 
   // The rows' own height changes (a photo loading, a reaction), and the
   // pane's (the reply strip opening, the composer growing), keep the newest
@@ -288,7 +295,7 @@ export function Timeline({
             className="fr:pointer-events-auto fr:bg-float fr:shadow-bar"
           >
             <ArrowDown aria-hidden="true" className="fr:size-icon-small" />
-            {CHANNEL_VIEW_WORDS.jumpToLatest}
+            {jumpToLatestLabel(false)}
           </Button>
         </div>
       ) : null}
