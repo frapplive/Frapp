@@ -341,9 +341,10 @@ export function canAccessChannel(input: ChannelAccessInput): boolean {
  * audit log. Photos (#6263) pulls only from these, so a channel's photos never
  * reach a member it doesn't show to. Its database twin is
  * `chat_channel_open_to_chapter` (migration `20261203105420`, #6465), which
- * every album function calls: the reads, which also stop showing a pulled
- * photo once its channel closes, `channel_photo_attachments`, and the trigger
- * that hides a deleted closed channel's album. Change both together.
+ * the album reads (which also stop showing a pulled photo once its channel
+ * closes), `channel_photo_attachments` and the trigger that hides a deleted
+ * closed channel's album call. Change both together. Which channels can keep
+ * an album is a different, wider rule (`canKeepPhotoAlbum`).
  */
 export function isOpenToWholeChapter(
   channel: Pick<ChannelAccessRecord, 'type' | 'who_can_see' | 'is_audit_log'>,

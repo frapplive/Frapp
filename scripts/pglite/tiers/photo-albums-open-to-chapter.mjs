@@ -12,8 +12,9 @@ import { db, miss } from "../harness.mjs";
 //   - the helper: true only for an open PUBLIC channel; false for the audit
 //     log, ROLE_GATED, PRIVATE, DM, GROUP_DM and a missing channel (a null
 //     row, never null);
-//   - `visible_photo_album_photos`: a photo pulled from the audit log shows in
-//     no album, not even the audit log's own album with it passed as readable;
+//   - `visible_photo_album_photos`: an album linked to the audit log shows
+//     nothing unless passed as readable, and a photo pulled from the audit log
+//     shows in no album, not even the audit log's own with it passed;
 //   - `photo_album_summaries`: an album linked to the audit log isn't listed
 //     unless the API passes it as readable;
 //   - `channel_photo_attachments`: an open channel lists its photos; the audit
@@ -134,6 +135,12 @@ console.log(
         JSON.stringify(auditOwn) ===
           JSON.stringify([`chapters/${CH}/photos/u/audit-upload.jpg`]),
       { plain, auditOwn },
+    );
+    const auditUnpassed = await visible(AUDIT_ALBUM, []);
+    check(
+      "an album linked to the audit log shows none of its photos, uploads included, unless passed as readable",
+      auditUnpassed.length === 0,
+      auditUnpassed,
     );
 
     // photo_album_summaries.

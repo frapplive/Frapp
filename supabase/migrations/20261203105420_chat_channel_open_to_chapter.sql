@@ -26,6 +26,12 @@
 --   open or (not audit_log and own channel and readable),
 -- which is the same set. scripts/pglite/tiers/photo-albums*.mjs pin it.
 --
+-- The helper pins its search_path, as every public function here must
+-- (scripts/pglite/tiers/security-definer-search-path.mjs), so Postgres can't
+-- inline it and each call costs a function call. The pulled-photo test
+-- therefore asks it once per channel of the chapter (`open_channels`), not
+-- once per photo; the other sites ask it once per album or per request.
+--
 -- `add_posted_photo_to_channel_album` and `set_channel_photo_album`, which
 -- #6465 also named, stopped testing this rule in 20261201193846: they take
 -- any PUBLIC, ROLE_GATED or PRIVATE channel that isn't the audit log, so they
@@ -105,7 +111,13 @@ stable
 security invoker
 set search_path = public, pg_temp
 as $$
-  with shown as (
+  with open_channels as materialized (
+    select c.id
+      from public.chat_channels c
+     where c.chapter_id = p_chapter_id
+       and public.chat_channel_open_to_chapter(c)
+  ),
+  shown as (
     select al.id, al.channel_id
       from public.photo_albums al
       left join public.chat_channels lc on lc.id = al.channel_id
@@ -142,7 +154,7 @@ as $$
    where p.chapter_id = p_chapter_id
      and c.chapter_id = p_chapter_id
      and (
-       public.chat_channel_open_to_chapter(c)
+       a.channel_id in (select o.id from open_channels o)
        or (not coalesce(c.is_audit_log, false)
            and a.channel_id = s.channel_id
            and a.channel_id = any (coalesce(p_readable_channel_ids, '{}')))
