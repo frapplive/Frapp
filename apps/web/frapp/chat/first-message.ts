@@ -5,18 +5,28 @@
  * every send goes through, so the first message waits, fails and retries
  * exactly as any other does. Held in memory for the moment between the two
  * panes, and taken once.
+ *
+ * Until the conversation takes them the words are still New message's kept
+ * draft: `onTaken` is what lets that draft go, so a conversation that never
+ * opens (its list couldn't be read again) leaves them under the pencil.
  */
-const staged = new Map<string, string>();
+const staged = new Map<string, { text: string; onTaken?: () => void }>();
 
-export function stageFirstMessage(channelId: string, text: string): void {
-  staged.set(channelId, text);
+export function stageFirstMessage(
+  channelId: string,
+  text: string,
+  onTaken?: () => void,
+): void {
+  staged.set(channelId, { text, onTaken });
 }
 
 /** The words staged for a conversation, handed over once. */
 export function takeFirstMessage(channelId: string): string | null {
-  const text = staged.get(channelId) ?? null;
+  const entry = staged.get(channelId);
+  if (!entry) return null;
   staged.delete(channelId);
-  return text;
+  entry.onTaken?.();
+  return entry.text;
 }
 
 /**

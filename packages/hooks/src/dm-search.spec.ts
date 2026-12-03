@@ -284,6 +284,38 @@ describe("searchNewMessage (#6450)", () => {
     expect(find("", ["evan"]).conversations).toEqual([]);
   });
 
+  it("never takes a group one other person is left in for the one-to-one", () => {
+    // A group is only archived once one member is left, so it can hold the
+    // viewer and one other: a message to that person alone isn't the group's.
+    const leftover: Row = {
+      id: "leftover",
+      type: "GROUP_DM",
+      member_ids: [VIEWER, "paul"],
+      title: "Paul Carlson",
+    };
+    const result = searchNewMessage<Row>({
+      query: "",
+      pickedIds: ["paul"],
+      conversations: [leftover, dm("dm-paul", "paul")],
+      titleOf: (row) => row.title,
+      people,
+      names,
+      viewerId: VIEWER,
+    });
+    expect(result.exact?.id).toBe("dm-paul");
+    expect(
+      searchNewMessage<Row>({
+        query: "",
+        pickedIds: ["paul"],
+        conversations: [leftover],
+        titleOf: (row) => row.title,
+        people,
+        names,
+        viewerId: VIEWER,
+      }).exact,
+    ).toBeNull();
+  });
+
   it("with people picked, finds the groups that hold them and the name typed", () => {
     const result = find("paul", ["evan"]);
     expect(ids(result.conversations)).toEqual(["group"]);

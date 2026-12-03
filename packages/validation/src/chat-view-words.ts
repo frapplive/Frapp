@@ -153,9 +153,10 @@ export const MESSAGES_PAGE_WORDS = {
 /**
  * A new message (R15Messages, "A new message"), from the pencil in Messages'
  * header: who it is to, then the message, in the conversation's place. One
- * name starts a direct conversation and several start a group. Its title is
- * `NEW_MESSAGE_TITLE` and its loading and failure lines are the search's
- * own, in `@repo/hooks/dm-search`.
+ * name starts a direct conversation and several start a group. Its title
+ * (`NEW_MESSAGE_TITLE`) and the lines for a roster or a block list that
+ * didn't load are the search's own, in `@repo/hooks/dm-search`; the rest are
+ * here.
  */
 export const NEW_MESSAGE_WORDS = {
   /** Before the people picked, in the field. */

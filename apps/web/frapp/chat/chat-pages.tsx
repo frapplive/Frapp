@@ -121,10 +121,18 @@ export function ChatPage() {
  */
 export function MessagesPage() {
   const { channels, query } = useChapterChannels();
+  const params = useSearchParams();
+  // A hidden conversation opened by a link or a notification keeps its
+  // usual place while it is the one open, so the list marks it, as today's
+  // does (`spec/behavior/chat/README.md` § Direct Messages).
+  const named = params.get(CHANNEL_PARAM);
   const direct = useMemo(
     () =>
-      channels.filter((channel) => isDirectChannel(channel) && !channel.hidden),
-    [channels],
+      channels.filter(
+        (channel) =>
+          isDirectChannel(channel) && (!channel.hidden || channel.id === named),
+      ),
+    [channels, named],
   );
   const viewerId = useChatViewerId();
   const names = useMemberDisplayNames();
@@ -134,14 +142,16 @@ export function MessagesPage() {
   const [search, setSearch] = useState("");
   const hidden = useMemo(
     () =>
-      channels.filter((channel) => isDirectChannel(channel) && channel.hidden),
-    [channels],
+      channels.filter(
+        (channel) =>
+          isDirectChannel(channel) && channel.hidden && channel.id !== named,
+      ),
+    [channels, named],
   );
   const [hiddenFolded, setHiddenFolded] = useState(true);
   const chapterId = useActiveChapterId();
 
   // A new message, in the conversation's place while it is written.
-  const params = useSearchParams();
   const writing = params.get(NEW_PARAM) !== null;
   const startNew = () => pushAddress({ [NEW_PARAM]: "1" });
   const stopNew = () => closeAddress([NEW_PARAM]);
@@ -234,7 +244,9 @@ export function MessagesPage() {
       () => toast({ line: CONVERSATION_MENU_WORDS.reopenFailed }),
     );
   };
-  const row = (channel: ChatChannel, onOpen: () => void, kept = false) => {
+  const row = (channel: ChatChannel, onOpen: () => void, folded = false) => {
+    // A hidden conversation's last line isn't read: only its name.
+    const kept = folded || channel.hidden === true;
     const other =
       channel.type === "DM" ? otherMemberId(channel, viewerId) : null;
     const title = titleOf(channel);
@@ -273,7 +285,6 @@ export function MessagesPage() {
             >
               {title}
             </span>
-            {/* A hidden conversation's last line isn't read: only its name. */}
             {kept ? null : (
               <span
                 className={cn(

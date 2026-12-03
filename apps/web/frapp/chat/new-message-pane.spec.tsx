@@ -63,6 +63,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useGetOrCreateDm: () => ({ mutateAsync: page.startDm }),
   useCreateGroupDm: () => ({ mutateAsync: page.startGroup }),
 }));
+vi.mock("@/lib/chat/viewer-id", () => ({ useChatViewerId: () => "me" }));
 vi.mock("@/lib/providers/network-provider", () => ({
   useNetwork: () => ({ isOffline: page.offline }),
 }));
@@ -246,8 +247,13 @@ describe("sending a new message", () => {
     await userEvent.type(box(), "are you around{Enter}");
     await vi.waitFor(() => expect(onOpen).toHaveBeenCalledWith("dm-new"));
     expect(page.startDm).toHaveBeenCalledWith({ member_id: "ravi" });
+    // Still the kept draft until the conversation has taken the words, so a
+    // conversation that never opens loses nothing.
+    expect(readNewMessageDraft("me", "chapter")).toEqual({
+      to: ["ravi"],
+      text: "are you around",
+    });
     expect(takeFirstMessage("dm-new")).toBe("are you around");
-    // Nothing is kept once it is on its way.
     expect(readNewMessageDraft("me", "chapter")).toEqual({ to: [], text: "" });
   });
 
@@ -281,7 +287,47 @@ describe("sending a new message", () => {
     expect(takeFirstMessage("group")).toBe("leaving at six");
   });
 
-  it("puts the words back when the conversation couldn't be started", async () => {
+  it("holds the box, words and all, while the conversation starts", async () => {
+    let answer: (dm: { id: string }) => void = () => undefined;
+    page.startDm = vi.fn(
+      () => new Promise<{ id: string }>((resolve) => (answer = resolve)),
+    );
+    open([]);
+    await userEvent.type(to(), "ra{Enter}");
+    await userEvent.type(box(), "first{Enter}");
+    expect(box()).toHaveValue("first");
+    expect(box()).toHaveAttribute("readonly");
+    // A second Enter sends nothing more and clears nothing.
+    await userEvent.type(box(), " second{Enter}");
+    expect(box()).toHaveValue("first");
+    expect(page.startDm).toHaveBeenCalledOnce();
+    answer({ id: "dm-new" });
+    await vi.waitFor(() => expect(onOpen).toHaveBeenCalledWith("dm-new"));
+    expect(takeFirstMessage("dm-new")).toBe("first");
+  });
+
+  it("sends nothing and moves nobody when it was closed while starting", async () => {
+    let answer: (dm: { id: string }) => void = () => undefined;
+    page.startDm = vi.fn(
+      () => new Promise<{ id: string }>((resolve) => (answer = resolve)),
+    );
+    const pane = open([]);
+    await userEvent.type(to(), "ra{Enter}");
+    await userEvent.type(box(), "never mind{Enter}");
+    pane.unmount();
+    answer({ id: "dm-new" });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(onOpen).not.toHaveBeenCalled();
+    expect(takeFirstMessage("dm-new")).toBeNull();
+    // What was written is still under the pencil.
+    expect(readNewMessageDraft("me", "chapter")).toEqual({
+      to: ["ravi"],
+      text: "never mind",
+    });
+  });
+
+  it("keeps the words in the box when the conversation couldn't be started", async () => {
     page.startDm = vi.fn(async () => {
       throw new Error("no");
     });
@@ -290,6 +336,7 @@ describe("sending a new message", () => {
     await userEvent.type(box(), "are you around{Enter}");
     await vi.waitFor(() => expect(toasts.toast).toHaveBeenCalledOnce());
     expect(box()).toHaveValue("are you around");
+    expect(box()).not.toHaveAttribute("readonly");
     expect(onOpen).not.toHaveBeenCalled();
   });
 

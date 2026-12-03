@@ -375,10 +375,7 @@ export function lit(
     if (next === -1) break;
     if (next > at) parts.push(text.slice(at, next));
     parts.push(
-      <mark
-        key={next}
-        className={tight ? MARK_TIGHT_CLASS : MARK_CLASS}
-      >
+      <mark key={next} className={tight ? MARK_TIGHT_CLASS : MARK_CLASS}>
         {text.slice(next, next + found.length)}
       </mark>,
     );

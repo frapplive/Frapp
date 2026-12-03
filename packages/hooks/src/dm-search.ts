@@ -1,7 +1,13 @@
 /**
  * People search in Direct messages (#4668, asked by Shawn 2026-11-12): what a
  * name typed into web's Direct messages search or the phone's Messages search
- * finds. Both run these rules.
+ * finds. Both run these rules (`searchDirectMessages`).
+ *
+ * New message in the new look (#6450) picks several people into "To", so it
+ * has rules of its own, `searchNewMessage` below: it offers a member the
+ * viewer already has a conversation with, since they can join a group. The
+ * two share who may be messaged, how a name matches and the order of a
+ * result.
  *
  * Two kinds of result, in this order, the way iMessage's and Instagram's
  * new-message search, Slack's DM switcher and Discord's "Find or start a
@@ -105,6 +111,39 @@ function bestRank(haystacks: readonly string[], needle: string): number | null {
   return best;
 }
 
+type RankedConversation<C> = { conversation: C; rank: number; index: number };
+type RankedMember = { member: DmSearchMember; rank: number };
+
+/**
+ * Best match first. At an equal rank a 1:1 DM leads a group (typing a name
+ * is looking for that person, and their own thread is the likelier answer),
+ * then the order the conversations came in holds. One order for the search
+ * and for New message.
+ */
+function conversationsInOrder<C extends DmSearchConversation>(
+  ranked: RankedConversation<C>[],
+): C[] {
+  const groupRank = (row: RankedConversation<C>) =>
+    row.conversation.type === "DM" ? 0 : 1;
+  return ranked
+    .sort(
+      (a, b) =>
+        a.rank - b.rank || groupRank(a) - groupRank(b) || a.index - b.index,
+    )
+    .map((row) => row.conversation);
+}
+
+/** Best match first, then by name. */
+function membersInOrder(ranked: RankedMember[]): DmSearchMember[] {
+  return ranked
+    .sort(
+      (a, b) =>
+        a.rank - b.rank ||
+        a.member.display_name.localeCompare(b.member.display_name),
+    )
+    .map((row) => row.member);
+}
+
 export function searchDirectMessages<C extends DmSearchConversation>({
   query,
   conversations,
@@ -124,7 +163,7 @@ export function searchDirectMessages<C extends DmSearchConversation>({
     };
   }
 
-  const ranked: Array<{ conversation: C; rank: number; index: number }> = [];
+  const ranked: RankedConversation<C>[] = [];
   conversations.forEach((conversation, index) => {
     // Members' names only once the viewer is known: until then the viewer's
     // own name can't be told apart, and would match every conversation.
@@ -141,18 +180,11 @@ export function searchDirectMessages<C extends DmSearchConversation>({
     const r = bestRank(haystacks, needle);
     if (r !== null) ranked.push({ conversation, rank: r, index });
   });
-  // At an equal rank a 1:1 DM leads a group: typing a name is looking for
-  // that person, and their own thread is the likelier answer.
-  const groupRank = (row: { conversation: C }) =>
-    row.conversation.type === "DM" ? 0 : 1;
-  ranked.sort(
-    (a, b) =>
-      a.rank - b.rank || groupRank(a) - groupRank(b) || a.index - b.index,
-  );
+  const found = conversationsInOrder(ranked);
 
   if (viewerId === null || !blockListReady) {
     return {
-      conversations: ranked.map((row) => row.conversation),
+      conversations: found,
       members: [],
       membersHeld: true,
     };
@@ -168,7 +200,7 @@ export function searchDirectMessages<C extends DmSearchConversation>({
     if (others.length === 1) inList.add(others[0]!);
   }
 
-  const members: Array<{ member: DmSearchMember; rank: number }> = [];
+  const members: RankedMember[] = [];
   for (const member of messageableMembers({
     roster,
     viewerId,
@@ -179,15 +211,9 @@ export function searchDirectMessages<C extends DmSearchConversation>({
     const r = rank(member.display_name ?? "", needle);
     if (r !== null) members.push({ member, rank: r });
   }
-  members.sort(
-    (a, b) =>
-      a.rank - b.rank ||
-      a.member.display_name.localeCompare(b.member.display_name),
-  );
-
   return {
-    conversations: ranked.map((row) => row.conversation),
-    members: members.map((row) => row.member),
+    conversations: found,
+    members: membersInOrder(members),
     membersHeld: false,
   };
 }
@@ -371,7 +397,7 @@ export function searchNewMessage<C extends DmSearchConversation>({
   if (!needle) {
     found = exact ? [exact] : [];
   } else {
-    const ranked: Array<{ conversation: C; rank: number; index: number }> = [];
+    const ranked: RankedConversation<C>[] = [];
     conversations.forEach((conversation, index) => {
       const others = othersOf(conversation);
       if (picked.size > 0 && !pickedIds.every((id) => others.includes(id))) {
@@ -387,34 +413,23 @@ export function searchNewMessage<C extends DmSearchConversation>({
       const r = bestRank(haystacks, needle);
       if (r !== null) ranked.push({ conversation, rank: r, index });
     });
-    const groupRank = (row: { conversation: C }) =>
-      row.conversation.type === "DM" ? 0 : 1;
-    ranked.sort(
-      (a, b) =>
-        a.rank - b.rank || groupRank(a) - groupRank(b) || a.index - b.index,
-    );
-    found = ranked.map((row) => row.conversation);
+    found = conversationsInOrder(ranked);
   }
 
   const full = picked.size >= NEW_MESSAGE_MAX_PEOPLE;
-  const offered: Array<{ member: DmSearchMember; rank: number }> = [];
+  const offered: RankedMember[] = [];
   if (!full) {
     for (const member of people) {
       if (picked.has(member.user_id)) continue;
       const r = needle ? rank(member.display_name ?? "", needle) : 0;
       if (r !== null) offered.push({ member, rank: r });
     }
-    offered.sort(
-      (a, b) =>
-        a.rank - b.rank ||
-        a.member.display_name.localeCompare(b.member.display_name),
-    );
   }
 
   return {
     exact,
     conversations: found,
-    people: offered.map((row) => row.member),
+    people: membersInOrder(offered),
     full,
   };
 }

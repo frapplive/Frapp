@@ -2,7 +2,10 @@ import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { normalizeRow, type ChatMessage } from "@repo/chat-core/types";
-import { HIDE_CONVERSATION_LABEL } from "@repo/hooks/hide-conversation";
+import {
+  HIDE_CONVERSATION_FAILED_TITLE,
+  HIDE_CONVERSATION_LABEL,
+} from "@repo/hooks/hide-conversation";
 import {
   CONTROL_WORDS,
   CONVERSATION_MENU_WORDS,
@@ -26,7 +29,10 @@ const page = vi.hoisted(() => ({
   params: new URLSearchParams(),
   push: vi.fn(),
   replace: vi.fn(),
-  send: vi.fn<(text: string) => Promise<void>>(async () => undefined),
+  send: vi.fn<(text: string, opts?: unknown) => Promise<void>>(
+    async () => undefined,
+  ),
+  toast: vi.fn(),
   leave: vi.fn(),
   setLevel: vi.fn(),
   pinToTop: vi.fn(),
@@ -132,6 +138,9 @@ vi.mock("./read-cursor", () => ({
   useOpenMark: () => null,
   useReceipt: () => null,
 }));
+vi.mock("../ui/toast", () => ({
+  toast: (said: unknown) => page.toast(said),
+}));
 vi.mock("./report-dialog", () => ({ ReportDialog: () => null }));
 vi.mock("./composer", () => ({
   Composer: () => null,
@@ -225,7 +234,10 @@ beforeEach(() => {
   page.params = new URLSearchParams();
   page.push = vi.fn();
   page.replace = vi.fn();
-  page.send = vi.fn<(text: string) => Promise<void>>(async () => undefined);
+  page.send = vi.fn<(text: string, opts?: unknown) => Promise<void>>(
+    async () => undefined,
+  );
+  page.toast = vi.fn();
   page.leave = vi.fn();
   page.setLevel = vi.fn();
   page.pinToTop = vi.fn();
@@ -362,6 +374,45 @@ describe("a direct conversation's three dots (R15Messages)", () => {
     expect(page.replace).toHaveBeenCalledWith("/messages");
   });
 
+  it("says in its own words when a group couldn't be left or a one-to-one hidden", async () => {
+    render(<Conversation channel={GROUP} />);
+    await userEvent.click(
+      within(await open()).getByRole("menuitem", {
+        name: CONVERSATION_MENU_WORDS.leave,
+      }),
+    );
+    await userEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", {
+        name: CONVERSATION_MENU_WORDS.leave,
+      }),
+    );
+    const failGroup = page.leave.mock.calls[0]![1] as {
+      onError: (error: unknown) => void;
+    };
+    failGroup.onError(new Error("no"));
+    expect(page.toast).toHaveBeenLastCalledWith({
+      line: CONVERSATION_MENU_WORDS.leaveFailed,
+    });
+    cleanup();
+    page.leave = vi.fn();
+    render(<Conversation channel={DIRECT} />);
+    await userEvent.click(
+      within(await open()).getByRole("menuitem", {
+        name: HIDE_CONVERSATION_LABEL,
+      }),
+    );
+    await userEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", { name: "Hide" }),
+    );
+    const failHide = page.leave.mock.calls[0]![1] as {
+      onError: (error: unknown) => void;
+    };
+    failHide.onError(new Error("no"));
+    expect(page.toast).toHaveBeenLastCalledWith({
+      line: HIDE_CONVERSATION_FAILED_TITLE,
+    });
+  });
+
   it("hides a one-to-one, which has no people row and can't be left", async () => {
     render(<Conversation channel={DIRECT} />);
     const menu = await open();
@@ -391,7 +442,10 @@ describe("a conversation New message started", () => {
     stageFirstMessage("d1", "see you at six");
     render(<Conversation channel={DIRECT} />);
     expect(page.send).toHaveBeenCalledTimes(1);
-    expect(page.send).toHaveBeenCalledWith("see you at six");
+    // Not written in this composer: a draft waiting in it is left alone.
+    expect(page.send).toHaveBeenCalledWith("see you at six", {
+      keepDraft: true,
+    });
     cleanup();
     render(<Conversation channel={DIRECT} />);
     expect(page.send).toHaveBeenCalledTimes(1);

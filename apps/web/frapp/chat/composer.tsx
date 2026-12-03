@@ -48,14 +48,18 @@ export function Composer({
   hold = null,
   needs = null,
   takesFocus = true,
+  busy = false,
 }: {
   placeholder: string;
   draft: string;
   onDraftChange: (text: string) => void;
   target: ComposerTarget | null;
   onCancelTarget: () => void;
-  /** Sends a new message, or a reply to `target`. */
-  onSend: (text: string) => void;
+  /**
+   * Sends a new message, or a reply to `target`. Answering `false` says the
+   * words weren't taken, and the box keeps them.
+   */
+  onSend: (text: string) => void | false;
   /** Saves the change to `target`'s message. Rejects to keep editing. */
   onSaveEdit: (messageId: string, text: string) => Promise<void>;
   onTyping: () => void;
@@ -77,6 +81,11 @@ export function Composer({
    * comes before the words: who a new message is to.
    */
   takesFocus?: boolean;
+  /**
+   * The send is on its way and the box waits for it, dimmed in place with
+   * its words still in it (P4.2): nothing can be written or sent meanwhile.
+   */
+  busy?: boolean;
 }) {
   const field = useRef<HTMLTextAreaElement | null>(null);
   const reasonId = useId();
@@ -101,7 +110,7 @@ export function Composer({
   const text = editing ? editText : draft;
   const empty = text.trim().length === 0;
   // Send can't be pressed: held, nothing written, or an edit still saving.
-  const blocked = Boolean(hold) || Boolean(needs) || empty || saving;
+  const blocked = Boolean(hold) || Boolean(needs) || empty || saving || busy;
   // What Send says on hover and to a screen reader while it can't be pressed.
   const reason = hold ?? needs ?? (empty ? COMPOSER_WORDS.nothingToSend : null);
 
@@ -131,7 +140,7 @@ export function Composer({
   const submit = () => {
     // A press with nothing written says why nothing happened (#6678): the
     // word under the pointer alone never shows for a quick click.
-    if (hold) return;
+    if (hold || busy) return;
     if (needs) {
       setHeld(null);
       setNeedsSaid(true);
@@ -155,8 +164,7 @@ export function Composer({
       setHeld(why);
       return;
     }
-    onSend(text.trim());
-    onDraftChange("");
+    if (onSend(text.trim()) !== false) onDraftChange("");
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -225,13 +233,15 @@ export function Composer({
           ref={field}
           rows={1}
           value={text}
+          readOnly={busy}
+          aria-busy={busy || undefined}
           aria-label={placeholder}
           placeholder={placeholder}
           onChange={(event: ChangeEvent<HTMLTextAreaElement>) =>
             write(event.target.value)
           }
           onKeyDown={onKeyDown}
-          className="fr:max-h-field-area fr:min-w-0 fr:flex-1 fr:resize-none fr:self-center fr:border-0 fr:bg-transparent fr:py-1.5 fr:text-body fr:text-text fr:outline-none fr:placeholder:truncate fr:placeholder:text-text-faint"
+          className="fr:max-h-field-area fr:min-w-0 fr:flex-1 fr:resize-none fr:self-center fr:border-0 fr:bg-transparent fr:py-1.5 fr:text-body fr:text-text fr:outline-none fr:read-only:text-text-muted fr:placeholder:truncate fr:placeholder:text-text-faint"
         />
         <EmojiPicker
           open={picking}

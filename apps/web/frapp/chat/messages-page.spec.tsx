@@ -203,6 +203,20 @@ describe("conversations the member hid", () => {
     );
   });
 
+  it("keep their usual place, marked, while one is the conversation open", () => {
+    // A link or a notification opens a hidden conversation by its id.
+    page.channels = [DM_SAM, DM_RAVI];
+    page.params = new URLSearchParams("channel=dm-ravi");
+    render(<MessagesPage />);
+    expect(middle()).toContain("conversation dm-ravi");
+    expect(
+      screen.getByRole("button", { name: /Ravi Shah/, current: "page" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: HIDDEN_CONVERSATIONS_LABEL }),
+    ).toBeNull();
+  });
+
   it("are listed even when every conversation is hidden", () => {
     page.channels = [DM_RAVI];
     render(<MessagesPage />);

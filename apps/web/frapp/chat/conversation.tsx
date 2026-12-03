@@ -318,12 +318,13 @@ export function Conversation({
   );
 
   // The words New message was sent with: this conversation's first send,
-  // or its next, through the same outbox as any other.
+  // or its next, through the same outbox as any other. They weren't written
+  // in this composer, so a draft waiting in it is left alone.
   const { send } = chat;
   useEffect(() => {
     const first = takeFirstMessage(channelId);
     if (first) {
-      void send(first).catch((error: unknown) =>
+      void send(first, { keepDraft: true }).catch((error: unknown) =>
         toast({ line: errorCopy(error) }),
       );
     }

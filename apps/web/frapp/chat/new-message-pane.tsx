@@ -12,6 +12,7 @@ import {
   dmChannelIdOf,
   memberLabel,
   messageableMembers,
+  otherMemberId,
   searchNewMessage,
   useActiveChapterId,
   useBlockedUserIds,
@@ -36,6 +37,7 @@ import {
   NEW_MESSAGE_WORDS,
 } from "@repo/validation";
 import type { ChatChannel } from "@/lib/chat/chat-channel";
+import { useChatViewerId } from "@/lib/chat/viewer-id";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { Chip } from "../ui/chip";
 import { cn } from "../ui/cn";
@@ -84,8 +86,10 @@ type Option =
  *
  * Send makes the conversation and opens it; the words go with it and are
  * sent there, through the outbox every send goes through
- * (`stageFirstMessage`). Until then the box keeps them. Closing keeps the
- * people and the words for the pencil to bring back (principle 21).
+ * (`stageFirstMessage`). Until the conversation has them the box keeps
+ * them, dimmed while it starts, and they stay the kept draft. Closing keeps
+ * the people and the words for the pencil to bring back (principle 21), and
+ * a start that answers after the pane closed sends nothing.
  */
 export function NewMessagePane({
   conversations,
@@ -113,22 +117,41 @@ export function NewMessagePane({
   const startDm = useGetOrCreateDm({ awaitRefetch: false }).mutateAsync;
   const startGroup = useCreateGroupDm().mutateAsync;
 
-  // Opens on what was left the last time (`first-message.ts`).
-  const [kept] = useState(() => readNewMessageDraft(viewerId, chapterId));
+  // Opens on what was left the last time (`first-message.ts`), kept under
+  // the id the pencil reads it by: the one known from the last visit until
+  // the live read answers.
+  const draftOwner = useChatViewerId();
+  const [kept] = useState(() => readNewMessageDraft(draftOwner, chapterId));
   const [picked, setPicked] = useState<readonly string[]>(kept.to);
   const [text, setText] = useState(kept.text);
+  // Who is signed in became known after the pane opened: what they kept
+  // comes back, unless something has been written here since.
+  const [keptFor, setKeptFor] = useState(draftOwner);
+  if (keptFor !== draftOwner) {
+    setKeptFor(draftOwner);
+    const theirs = readNewMessageDraft(draftOwner, chapterId);
+    if (picked.length === 0 && text === "") {
+      setPicked(theirs.to);
+      setText(theirs.text);
+    }
+  }
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
   const [starting, setStarting] = useState(false);
   const input = useRef<HTMLInputElement | null>(null);
   const listId = useId();
-  // What Send took, to put back if the conversation couldn't be started.
-  const sent = useRef<string | null>(null);
+  // Whether the pane is still open when a start it sent answers.
+  const open = useRef(true);
+  useEffect(() => {
+    open.current = true;
+    return () => {
+      open.current = false;
+    };
+  }, []);
 
   useEffect(() => {
-    if (!sent.current)
-      keepNewMessageDraft(viewerId, chapterId, { to: picked, text });
-  }, [viewerId, chapterId, picked, text]);
+    keepNewMessageDraft(draftOwner, chapterId, { to: picked, text });
+  }, [draftOwner, chapterId, picked, text]);
 
   const blockListReady = blockList.status === "ready";
   const people = useMemo(
@@ -263,9 +286,10 @@ export function NewMessagePane({
     document.getElementById(activeId)?.scrollIntoView?.({ block: "nearest" });
   }, [activeId]);
 
-  const send = (words: string) => {
-    if (starting || picked.length === 0) return;
-    sent.current = words;
+  // The words stay in the box, dimmed, until the conversation has them:
+  // nothing typed is ever cleared on a promise (`false` tells the composer).
+  const send = (words: string): false => {
+    if (starting || picked.length === 0) return false;
     setStarting(true);
     void (async () => {
       try {
@@ -278,13 +302,16 @@ export function NewMessagePane({
               : await startGroup({ member_ids: [...picked] }),
           );
         if (!made) throw new Error("No conversation came back");
-        stageFirstMessage(made, words);
-        keepNewMessageDraft(viewerId, chapterId, { to: [], text: "" });
+        // Closed, or left for another conversation, while it was starting:
+        // nothing is sent and nobody is moved. The draft is still kept.
+        if (!open.current) return;
+        stageFirstMessage(made, words, () =>
+          keepNewMessageDraft(draftOwner, chapterId, { to: [], text: "" }),
+        );
         onOpen(made);
       } catch (error) {
-        // The words go back in the box: nothing was sent.
-        sent.current = null;
-        setText(words);
+        if (!open.current) return;
+        // The words are still in the box: nothing was sent.
         setStarting(false);
         toast({
           line:
@@ -294,6 +321,7 @@ export function NewMessagePane({
         });
       }
     })();
+    return false;
   };
 
   const toNames =
@@ -399,9 +427,7 @@ export function NewMessagePane({
               option.kind === "person"
                 ? option.member.user_id
                 : option.channel.type === "DM"
-                  ? ((option.channel.member_ids ?? []).find(
-                      (id) => id !== viewerId,
-                    ) ?? null)
+                  ? otherMemberId(option.channel, viewerId)
                   : null;
             const title =
               option.kind === "person"
@@ -441,7 +467,9 @@ export function NewMessagePane({
                   />
                   <span className="fr:min-w-0 fr:flex-1">
                     <span className="fr:block fr:truncate fr:text-label">
-                      {option.kind === "person" ? lit(title, words, true) : title}
+                      {option.kind === "person"
+                        ? lit(title, words, true)
+                        : title}
                     </span>
                     {option.kind === "conversation" ? (
                       <span className="fr:block fr:truncate fr:text-meta fr:text-text-muted">
@@ -497,6 +525,7 @@ export function NewMessagePane({
         hold={isOffline ? NEW_MESSAGE_WORDS.offline : null}
         needs={picked.length === 0 ? NEW_MESSAGE_WORDS.needsSomeone : null}
         takesFocus={false}
+        busy={starting}
         // One left edge with the title and the field above (R15Messages).
         className="fr:px-4 fr:pt-3.5 fr:pb-4"
       />
