@@ -919,18 +919,30 @@ function ChannelThreadScreen() {
     jumpToMessage,
     onScrollToIndexFailed: handleScrollToIndexFailed,
   } = useJumpToMessage<FlatList<ThreadRow>>(inverted, channelId);
+  // A jump the member asked for (a reply quote, the important strip, the
+  // long-press menu keeping its message in view) is them moving the list, so
+  // the open's hold on the "New messages" line must not undo it. `unread` is
+  // set up further down, so it is reached through a ref.
+  const unreadMemberMoved = useRef<() => void>(() => {});
+  const memberJumpToMessage = useCallback(
+    (...args: Parameters<typeof jumpToMessage>) => {
+      unreadMemberMoved.current();
+      return jumpToMessage(...args);
+    },
+    [jumpToMessage],
+  );
   // The long-press menu takes the keyboard's place (#5479): the thread leaves
   // it room under the composer and keeps the pressed message in view above
   // it, at the bottom of what's left.
   const revealForMenu = useCallback(
     (messageId: string, how: MessageMenuReveal) =>
-      jumpToMessage(
+      memberJumpToMessage(
         messageId,
         how.edge === "top"
           ? { viewPosition: 1 }
           : { viewPosition: 0, viewOffset: -how.below },
       ),
-    [jumpToMessage],
+    [memberJumpToMessage],
   );
   const {
     sheetHeight: menuHeight,
@@ -980,7 +992,7 @@ function ChannelThreadScreen() {
     isLoadingOlder,
     olderError,
     loadOlder,
-    jumpToMessage,
+    jumpToMessage: memberJumpToMessage,
   });
   const showImportant = useCallback(() => {
     if (!nextImportant) return;
@@ -1308,6 +1320,9 @@ function ChannelThreadScreen() {
     holdLanding: !!firstParam(params.focusMessageId),
   });
   const reportUnreadRange = unread.reportRange;
+  useEffect(() => {
+    unreadMemberMoved.current = unread.userScrolled;
+  }, [unread.userScrolled]);
   // A fresh list per channel (its `key`) reports afresh. Before the effect
   // below, which would otherwise turn the last channel's rows round.
   useEffect(() => {
@@ -1958,7 +1973,7 @@ function ChannelThreadScreen() {
           onReact={handleReact}
           onUnreact={handleUnreact}
           onOpenActions={openActions}
-          onJumpToMessage={jumpToMessage}
+          onJumpToMessage={memberJumpToMessage}
           onOpenProfile={openProfile}
           onUnblock={handleUnblock}
           maskedRefresh={maskedRefresh}
@@ -2013,7 +2028,7 @@ function ChannelThreadScreen() {
       blockState,
       openActions,
       openProfile,
-      jumpToMessage,
+      memberJumpToMessage,
       handleUnblock,
       maskedRefresh,
       handleReload,

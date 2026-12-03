@@ -236,6 +236,24 @@ const SCROLL_KEYS = new Set([
 ]);
 
 /**
+ * Whether a wheel, touch or key event scrolls the timeline itself. React
+ * bubbles events from a portal (an emoji or reaction picker opened from a
+ * message) through the tree, so a target outside the wrapper's DOM is not
+ * the list; and a key or wheel in a field (the inline message editor) moves
+ * the field's caret or its own text, not the list.
+ */
+function scrollsTimeline(event: React.SyntheticEvent): boolean {
+  const target = event.target;
+  if (!(target instanceof Element)) return false;
+  if (!(event.currentTarget as Element).contains(target)) return false;
+  return (
+    target.closest(
+      'input, textarea, select, [contenteditable]:not([contenteditable="false"])',
+    ) === null
+  );
+}
+
+/**
  * The index of the first row, lowered by what a load prepended, and whether
  * the rows as they stand arrived by a prepend.
  *
@@ -1288,9 +1306,17 @@ export const MessageTimeline = forwardRef<
     A scroll event alone can't say it, because the list scrolls itself too.
   */
   const userScrolledUnread = unread.userScrolled;
+  const onTimelineScrollInput = useCallback(
+    (event: React.SyntheticEvent) => {
+      if (scrollsTimeline(event)) userScrolledUnread();
+    },
+    [userScrolledUnread],
+  );
   const onTimelineKeyDown = useCallback(
     (event: React.KeyboardEvent) => {
-      if (SCROLL_KEYS.has(event.key)) userScrolledUnread();
+      if (SCROLL_KEYS.has(event.key) && scrollsTimeline(event)) {
+        userScrolledUnread();
+      }
     },
     [userScrolledUnread],
   );
@@ -1410,10 +1436,13 @@ export const MessageTimeline = forwardRef<
           align: "center",
           behavior: "auto",
         });
+        // A jump the member asked for (a reply quote, a pin, a search hit):
+        // the open's hold on the "New messages" line must not undo it.
+        userScrolledUnread();
         return true;
       },
     }),
-    [decorated],
+    [decorated, userScrolledUnread],
   );
 
   /*
@@ -1563,8 +1592,8 @@ export const MessageTimeline = forwardRef<
     <ImageViewerProvider value={imageViewer.open}>
       <div
         className="relative h-full"
-        onWheel={userScrolledUnread}
-        onTouchMove={userScrolledUnread}
+        onWheel={onTimelineScrollInput}
+        onTouchMove={onTimelineScrollInput}
         onKeyDown={onTimelineKeyDown}
         onPointerDown={onTimelinePointerDown}
       >

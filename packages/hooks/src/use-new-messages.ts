@@ -20,9 +20,8 @@ interface VisitState {
   /**
    * The rows on screen, by index into `rows`, or `null` before a report;
    * `atNewest` says whether the last of them was the newest row when it was
-   * reported. Rows that land after a report (a backfill, an arrival the list
-   * follows) don't move a member who was at the newest message until the list
-   * says so.
+   * reported, so rows that land after a report (a backfill, an arrival the
+   * list follows) leave it as it was until the list reports again.
    */
   visible: {
     first: number;
@@ -40,20 +39,22 @@ interface VisitState {
   /** Whether this visit has still to open on the divider. */
   landing: "pending" | "done";
   /**
-   * The member scrolled this visit, by wheel, touch, drag or key
-   * (`userScrolled`). Only that stops the open from landing on the divider:
-   * a range the list reports by itself (a fresh list drawn from its top before
-   * it scrolls, a page settling) is not the member moving.
+   * The member moved the list this visit: a wheel, touch, drag or key, or a
+   * jump they asked for (`userScrolled`). Only that stops the open from
+   * landing on the divider: a range the list reports by itself (a fresh list
+   * drawn from its top before it scrolls, a page settling) is not the member
+   * moving.
    */
   touched: boolean;
   /**
    * After the open lands on the divider, the short time it is held there:
-   * rows still settling (heights measured late, a page or backfill landing, a
-   * follow-the-newest scroll of the list's own) can carry the list away
-   * before the member has read anything, and it opened on old messages with
-   * the pill pointing down (2026-12-03). Until `until` (epoch ms), a divider
-   * off screen is scrolled to again, at most `SETTLE_TRIES` times, unless the
-   * member scrolled.
+   * rows still settling (heights measured late, a page or backfill landing)
+   * can carry the list away before the member has read anything, and it
+   * opened on old messages with the pill pointing down (2026-12-03). Until
+   * `until` (epoch ms), a divider off screen is scrolled to again, at most
+   * `SETTLE_TRIES` times, unless the member moved the list. A list carried
+   * all the way to the newest message is left there: that is where the jump
+   * to the newest message and the member's own send put it.
    */
   settle: {
     until: number;
@@ -84,10 +85,14 @@ function freshVisit(
       previous && previous.channelKey === channelKey ? previous.visible : null,
     seek: null,
     landing: "pending",
-    // The member's own scroll holds for the channel: a mark landing after it
-    // (the counts answering late) must not pull them back.
+    // The member's own scroll holds when the first mark lands after it (the
+    // counts answering late): that is still the same visit, and they must not
+    // be pulled back. A new mark on a visit that had one is a new visit (the
+    // thread back on screen) and starts untouched.
     touched:
-      previous !== null && previous.channelKey === channelKey
+      previous !== null &&
+      previous.channelKey === channelKey &&
+      previous.mark === null
         ? previous.touched
         : false,
     settle: null,
@@ -125,7 +130,7 @@ function settling(answered: VisitState["visible"]): VisitState["settle"] {
  *
  * **Opening.** A visit opens on the divider, `scrollToRow` putting it at the
  * top of the screen, as soon as its row is loaded and while the member is
- * still where the thread opened them (they haven't scrolled: `userScrolled`):
+ * still where the thread opened them (they haven't moved it: `userScrolled`):
  * on the first rows, or when the mark or the unread rows arrive after them,
  * and it is held there for `NEW_MESSAGES_SETTLE_MS` while the rows settle. A
  * divider in history not loaded yet is paged back for, up to
@@ -428,9 +433,10 @@ export function useNewMessages({
   }, [onMarkRead]);
 
   /**
-   * The member scrolled the thread themselves: a wheel, a touch drag, a
-   * scrollbar drag or a scrolling key. From then on this visit's open leaves
-   * the list where they put it.
+   * The member moved the thread themselves: a wheel, a touch drag, a
+   * scrollbar drag, a scrolling key, or a jump they asked for (a reply quote,
+   * a pin, a search hit). From then on this visit's open leaves the list
+   * where they put it.
    */
   const userScrolled = useCallback(() => {
     setVisit((previous) =>

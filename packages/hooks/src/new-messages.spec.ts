@@ -26,6 +26,7 @@ function row(
     createdAt: `2026-11-25T10:${String(minute).padStart(2, "0")}:00.000Z`,
     own: false,
     silent: false,
+    uncounted: false,
     ...extra,
   };
 }

@@ -101,16 +101,17 @@ export interface NewMessagesRow {
    * A kind the server's count never includes (`get_channel_unread_counts`):
    * an imported archive message, or a `#chapter-audit` entry. Never new
    * either, so the divider can't land in imported history the count left out.
-   * {@link uncountedMessage} reads it off a message.
+   * {@link uncountedMessage} reads it off a message; required, so no thread
+   * can leave it out.
    */
-  uncounted?: boolean;
+  uncounted: boolean;
 }
 
 /**
  * Whether a message is of a kind the unread count skips, by the same rule as
- * `get_channel_unread_counts` (`supabase/migrations/`, latest
- * `*_chat_unread_counts_*`): `kind = 'imported'`, or a `system_audit` row
- * whose `client_message_id` starts `audit:`.
+ * `get_channel_unread_counts` (the latest migration under
+ * `supabase/migrations/` that re-creates it): `kind = 'imported'`, or a
+ * `system_audit` row whose `client_message_id` starts `audit:`.
  */
 export function uncountedMessage(message: {
   kind?: string | null;

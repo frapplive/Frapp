@@ -18,6 +18,7 @@ const row = (id: string, minute: number, own = false): NewMessagesRow => ({
   createdAt: `2026-11-25T10:${String(minute).padStart(2, "0")}:00.000Z`,
   own,
   silent: false,
+  uncounted: false,
 });
 /** Read up to 10:00, then three new: the divider goes above `b` (index 2). */
 const READ = [row("r1", 0), row("r2", 0)];
@@ -171,6 +172,37 @@ describe("useNewMessages holding the landing (2026-12-03)", () => {
     const view = setup({ rows: ROWS, mark: MARK });
     view.show(4, 4);
     expect(view.scrollToRow).toHaveBeenCalledTimes(1);
+  });
+
+  it("scrolls back when the list is carried down past the line, short of the newest", () => {
+    const view = setup({ rows: ROWS, mark: MARK });
+    view.show(2, 3);
+    // Carried down: the line above the screen, the newest row still below.
+    view.show(3, 3);
+    expect(view.scrollToRow).toHaveBeenCalledTimes(2);
+    expect(view.scrollToRow).toHaveBeenLastCalledWith(2);
+  });
+
+  it("holds an open that paged back for the line too", () => {
+    const newest = ROWS.slice(2);
+    const view = setup({ rows: newest, mark: MARK });
+    view.rerender({ rows: newest, mark: MARK, isLoadingOlder: true });
+    view.rerender({ rows: ROWS, mark: MARK, isLoadingOlder: false });
+    expect(view.scrollToRow).toHaveBeenCalledTimes(1);
+    view.show(2, 4);
+    view.show(0, 1);
+    expect(view.scrollToRow).toHaveBeenCalledTimes(2);
+  });
+
+  it("lands again when the thread comes back with a new mark, though they scrolled last time", () => {
+    // Web keeps the timeline mounted while it is off screen, and each return
+    // brings a new mark for the same channel.
+    const view = setup({ rows: ROWS, mark: MARK });
+    view.scrolled();
+    view.show(4, 4);
+    view.rerender({ rows: ROWS, mark: { ...MARK } });
+    expect(view.scrollToRow).toHaveBeenCalledTimes(2);
+    expect(view.scrollToRow).toHaveBeenLastCalledWith(2);
   });
 
   it("stops holding once the time is up", () => {
