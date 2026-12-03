@@ -97,6 +97,30 @@ export interface NewMessagesRow {
    * message. Never new either; neither is counted (§ Read Receipts).
    */
   silent: boolean;
+  /**
+   * A kind the server's count never includes (`get_channel_unread_counts`):
+   * an imported archive message, or a `#chapter-audit` entry. Never new
+   * either, so the divider can't land in imported history the count left out.
+   * {@link uncountedMessage} reads it off a message.
+   */
+  uncounted?: boolean;
+}
+
+/**
+ * Whether a message is of a kind the unread count skips, by the same rule as
+ * `get_channel_unread_counts` (`supabase/migrations/`, latest
+ * `*_chat_unread_counts_*`): `kind = 'imported'`, or a `system_audit` row
+ * whose `client_message_id` starts `audit:`.
+ */
+export function uncountedMessage(message: {
+  kind?: string | null;
+  client_message_id?: string | null;
+}): boolean {
+  if (message.kind === "imported") return true;
+  return (
+    message.kind === "system_audit" &&
+    (message.client_message_id ?? "").startsWith("audit:")
+  );
 }
 
 /**
@@ -128,7 +152,7 @@ export function placeNewMessagesDivider(
       reachesCursor = true;
       continue;
     }
-    if (row.own || row.silent) continue;
+    if (row.own || row.silent || row.uncounted) continue;
     return reachesCursor ? { at: "row", id: row.id } : { at: "older" };
   }
   return reachesCursor ? null : { at: "older" };

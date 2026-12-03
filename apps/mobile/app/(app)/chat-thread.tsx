@@ -84,6 +84,7 @@ import {
   useNewMessages,
   newMessagesMark,
   readArrival,
+  uncountedMessage,
   type NewMessagesRow,
   useMarkMessageUnread,
   holdChannelUnread,
@@ -1274,6 +1275,7 @@ function ChannelThreadScreen() {
           message._status !== "confirmed" ||
           (viewerId !== null && message.sender_id === viewerId),
         silent: visibility === "tombstone" || message.is_deleted,
+        uncounted: uncountedMessage(message),
       })),
     [thread.rows, viewerId],
   );

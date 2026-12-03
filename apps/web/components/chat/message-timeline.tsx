@@ -55,6 +55,7 @@ import {
   placeAskTurns,
   resolveAuthorAvatar,
   useAuthorAvatars,
+  uncountedMessage,
   useNewMessages,
 } from "@repo/hooks";
 import {
@@ -940,6 +941,7 @@ export const MessageTimeline = forwardRef<
         createdAt: message.created_at,
         own: viewerId !== null && message.sender_id === viewerId,
         silent: visibility === "tombstone" || message.is_deleted === true,
+        uncounted: uncountedMessage(message),
       })),
     [decorated, viewerId],
   );
