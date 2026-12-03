@@ -23,16 +23,14 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuSeparator,
-  DropdownMenuTrigger,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Label } from "@/components/ui/label";
 import { TimeField } from "@/components/ui/time-field";
-import { ACTION_BAR_BUTTON } from "./chip";
 
 /** The custom picker opens on tomorrow at 9:00 AM, the "Tomorrow" preset. */
 function defaultCustomEntry(now: Date): string {
@@ -54,55 +52,37 @@ function entryToDate(entry: string): Date | null {
 }
 
 /**
- * The action bar's "Remind me about this" (#4957): Slack's own menu of that
- * name, its five presets and then Custom…, which opens a date and time
- * picker. The pick goes to `onRemind`; the caller writes it and confirms.
+ * "Remind me about this" (#4957), a submenu of the message's More menu
+ * (#6637): Slack's own menu of that name, its five presets and then Custom…,
+ * which asks the caller to open `CustomReminderDialog`. The dialog is the
+ * caller's to hold, because choosing Custom… closes the menu this lives in.
  */
-export function MessageReminderMenu({
+export function MessageReminderSubmenu({
   onRemind,
+  onCustom,
 }: {
   onRemind: (remindAt: Date) => void;
+  onCustom: () => void;
 }) {
-  const [customOpen, setCustomOpen] = useState(false);
   return (
-    <>
-      <DropdownMenu modal={false}>
-        <DropdownMenuTrigger asChild>
-          <button
-            type="button"
-            className={ACTION_BAR_BUTTON}
-            aria-label={MESSAGE_REMINDER_LABEL}
-            title={MESSAGE_REMINDER_LABEL}
+    <DropdownMenuSub label={MESSAGE_REMINDER_LABEL}>
+      <DropdownMenuSubTrigger>
+        <NavGlyph paths={NAV_GLYPHS.schedule} className="size-4" />
+        {MESSAGE_REMINDER_LABEL}
+      </DropdownMenuSubTrigger>
+      <DropdownMenuSubContent>
+        {MESSAGE_REMINDER_PRESETS.map((preset) => (
+          <DropdownMenuItem
+            key={preset.id}
+            onSelect={() => onRemind(messageReminderPresetTime(preset.id))}
           >
-            <NavGlyph paths={NAV_GLYPHS.schedule} className="h-4 w-4" />
-          </button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          <DropdownMenuLabel>{MESSAGE_REMINDER_LABEL}</DropdownMenuLabel>
-          {MESSAGE_REMINDER_PRESETS.map((preset) => (
-            <DropdownMenuItem
-              key={preset.id}
-              onSelect={() => onRemind(messageReminderPresetTime(preset.id))}
-            >
-              {preset.label}
-            </DropdownMenuItem>
-          ))}
-          <DropdownMenuSeparator />
-          <DropdownMenuItem onSelect={() => setCustomOpen(true)}>
-            Custom…
+            {preset.label}
           </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-      {customOpen ? (
-        <CustomReminderDialog
-          onClose={() => setCustomOpen(false)}
-          onPick={(at) => {
-            setCustomOpen(false);
-            onRemind(at);
-          }}
-        />
-      ) : null}
-    </>
+        ))}
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onSelect={onCustom}>Custom…</DropdownMenuItem>
+      </DropdownMenuSubContent>
+    </DropdownMenuSub>
   );
 }
 
@@ -127,7 +107,7 @@ export function customReminderProblem(at: Date, now: Date): string | null {
  * Custom…: the shared date field (type `Friday` or `Nov 20`, or pick from the
  * month; a typed `Fri 5pm` carries its time) and a time beside it.
  */
-function CustomReminderDialog({
+export function CustomReminderDialog({
   onClose,
   onPick,
 }: {

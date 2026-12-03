@@ -3,7 +3,6 @@ import {
   ActivityIndicator,
   Alert,
   type GestureResponderEvent,
-  Linking,
   Pressable,
   StyleSheet,
   Text,
@@ -11,7 +10,6 @@ import {
 } from "react-native";
 import { useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
 import type { BottomSheetModal } from "@gorhom/bottom-sheet";
-import { formatPhone } from "@repo/formatting";
 import { SignetTokens } from "@repo/theme/signet";
 import {
   chipToggleName,
@@ -102,7 +100,7 @@ import {
 } from "@/lib/chat/block-actions";
 import { usePledgeClassRows } from "@/lib/directory/pledge-class";
 import { selectMemberDetail } from "@/lib/directory/member-detail";
-import { showPhoneActions } from "@/lib/directory/phone-actions";
+import { ContactRow } from "@/components/directory/contact-row";
 import {
   confirmLiftTimeout,
   confirmUnmute,
@@ -152,7 +150,8 @@ import { avatarRadius, typeRole, useFrappTheme } from "@/lib/theme";
  *
  * **A contact card first** (#3711). Phone, email and member since sit right
  * under Message, before roles (Evan, 2026-11-10). A phone tap offers Call or
- * Text, as a number in Contacts does. The chapter's custom fields sit behind
+ * Text, as a number in Contacts does, and Phone and Email each end in a copy
+ * glyph (Paul, 2026-12-03), as web's do. The chapter's custom fields sit behind
  * a More details row, folded on every visit (Shawn, 2026-11-09).
  *
  * **Message** (#2773) opens a 1:1 DM with the member, or the one you already
@@ -735,31 +734,17 @@ export function MemberProfile({
 
           <ListSection>
             {detail.phone ? (
-              <ListRow
-                variant="detail"
-                label="Phone"
-                value={formatPhone(detail.phone)}
-                accessibilityHint="Offers to call or text them"
-                onPress={(event) =>
-                  showPhoneActions(
-                    detail.displayName,
-                    detail.phone ?? "",
-                    event,
-                  )
-                }
+              <ContactRow
+                kind="phone"
+                name={detail.displayName}
+                value={detail.phone}
               />
             ) : null}
             {detail.email ? (
-              <ListRow
-                variant="detail"
-                label="Email"
+              <ContactRow
+                kind="email"
+                name={detail.displayName}
                 value={detail.email}
-                accessibilityHint="Opens a new email to them"
-                onPress={() =>
-                  void Linking.openURL(`mailto:${detail.email}`).catch(
-                    () => undefined,
-                  )
-                }
               />
             ) : null}
             {detail.birthday ? (

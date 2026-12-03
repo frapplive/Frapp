@@ -31,8 +31,8 @@ import {
   useRosterCatchUp,
   type GifResult,
 } from "@repo/hooks";
+import { useMentionChips } from "@repo/hooks/mention-chips";
 import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/lib/hooks/use-toast";
 import { useTapRevealedMessage } from "@/lib/hooks/use-tap-revealed-message";
 import { useNetwork } from "@/lib/providers/network-provider";
@@ -48,6 +48,7 @@ import {
 import { BlockedMessageTombstone } from "./blocked-message-tombstone";
 import { ChatBackground } from "./chat-background";
 import { GifPickerButton } from "./gif-picker";
+import { InlineMessageEditor } from "./inline-message-editor";
 import {
   ImageViewer,
   ImageViewerProvider,
@@ -62,6 +63,7 @@ import {
 import {
   CHAT_CATCH_UP_COPY,
   CHAT_CATCH_UP_MIN_MESSAGES,
+  mentionPicksIn,
   type MentionPick,
 } from "@repo/validation";
 import { errorCopy } from "@repo/hooks/error-copy";
@@ -193,7 +195,11 @@ export interface ThreadPanelProps extends Pick<
    * composer's chevron does (`ScheduleSendButton`). Rejects when it couldn't
    * be scheduled. Absent where the member can't reply.
    */
-  onSchedule?: (content: string, at: Date) => Promise<void>;
+  onSchedule?: (
+    content: string,
+    at: Date,
+    mentionPicks: MentionPick[],
+  ) => Promise<void>;
   /**
    * Drawn beside the chat on a wide window (#4297) rather than over it: the
    * channel stays in view, so the header closes the thread (X) rather than
@@ -208,9 +214,14 @@ export interface ThreadPanelProps extends Pick<
  * moves between beside the chat and over it (the window crossing 1280px, a
  * tool page opening), and a reply being typed survives that, and closing and
  * reopening the thread, as Slack's and Discord's thread drafts do. Cleared
- * when sent.
+ * when sent. The `@` picks ride with the words (#6532), since a chip loaded
+ * back into the box no longer knows which member it named.
  */
-const threadDrafts = new Map<string, string>();
+interface ThreadDraft {
+  text: string;
+  picks: MentionPick[];
+}
+const threadDrafts = new Map<string, ThreadDraft>();
 
 export function resetThreadDraftsForTests(): void {
   threadDrafts.clear();
@@ -298,17 +309,34 @@ export function ThreadPanel({
   const { toast } = useToast();
   const { isOffline } = useNetwork();
   const draftKey = `${channelId}:${rootId}`;
-  const [draft, setDraftState] = useState(
-    () => threadDrafts.get(draftKey) ?? "",
-  );
+  const [{ text: draft, picks: draftPicks }, setDraftState] =
+    useState<ThreadDraft>(
+      () => threadDrafts.get(draftKey) ?? { text: "", picks: [] },
+    );
   const setDraft = useCallback(
-    (value: string) => {
-      setDraftState(value);
-      if (value) threadDrafts.set(draftKey, value);
+    (text: string, picks: MentionPick[]) => {
+      const next = { text, picks: mentionPicksIn(text, picks) };
+      setDraftState(next);
+      if (text) threadDrafts.set(draftKey, next);
       else threadDrafts.delete(draftKey);
     },
     [draftKey],
   );
+  // The reply box is the composer's editor (#6532), so `@` opens the same
+  // member-and-role list and a pick rides the reply as `mention_picks`. The
+  // panel puts words into it only by loading them again: cleared on a send,
+  // put back after a failed schedule.
+  const [loaded, setLoaded] = useState(() => ({ key: 0, text: draft }));
+  const loadDraft = useCallback(
+    (text: string, picks: MentionPick[]) => {
+      setDraft(text, picks);
+      setLoaded((prev) => ({ key: prev.key + 1, text }));
+    },
+    [setDraft],
+  );
+  // Every `@`-token in the loaded words opens as a chip, as an unsent row's
+  // do (`useMentionChips`).
+  const replyChips = useMentionChips({ _status: "draft" });
   const [followBusy, setFollowBusy] = useState(false);
   const [olderError, setOlderError] = useState(false);
 
@@ -330,8 +358,6 @@ export function ThreadPanel({
   function onPanelKey(event: KeyboardEvent<HTMLElement>) {
     if (event.key !== "Escape" || event.defaultPrevented) return;
     if (event.nativeEvent.isComposing) return;
-    const inReplyBox = event.target instanceof HTMLTextAreaElement;
-    if (inReplyBox && draft.trim()) return;
     event.preventDefault();
     event.stopPropagation();
     onClose();
@@ -365,8 +391,9 @@ export function ThreadPanel({
       toast({ title: refusal });
       return;
     }
-    setDraft("");
-    const { error } = await thread.send(content);
+    const picks = mentionPicksIn(content, draftPicks);
+    loadDraft("", []);
+    const { error } = await thread.send(content, undefined, picks);
     notSent(error);
   }
 
@@ -393,12 +420,13 @@ export function ThreadPanel({
       throw new Error(refusal);
     }
     scheduling.current = true;
-    setDraft("");
+    const picks = mentionPicksIn(content, draftPicks);
+    loadDraft("", []);
     try {
-      await onSchedule(content, at);
+      await onSchedule(content, at, picks);
     } catch (error) {
       const untouched = !threadDrafts.get(draftKey);
-      if (untouched) setDraft(content);
+      if (untouched) loadDraft(content, picks);
       toast({
         title: SCHEDULE_COPY.failed,
         description: untouched
@@ -420,17 +448,6 @@ export function ThreadPanel({
     void thread.sendGif(gifToSend(gif, gifs.provider)).then(({ error }) => {
       notSent(error);
     });
-  }
-
-  function onComposerKey(event: KeyboardEvent<HTMLTextAreaElement>) {
-    if (
-      event.key === "Enter" &&
-      !event.shiftKey &&
-      !event.nativeEvent.isComposing
-    ) {
-      event.preventDefault();
-      void submit();
-    }
   }
 
   async function toggleFollow() {
@@ -788,18 +805,29 @@ export function ThreadPanel({
           <ChatTimeoutNotice notice={timeoutNotice} className="" />
         ) : canReply ? (
           <>
-            <Textarea
-              aria-label="Reply in thread"
+            <InlineMessageEditor
+              value={loaded.text}
+              resetKey={loaded.key}
+              chips={replyChips}
+              ariaLabel="Reply in thread"
               placeholder="Reply in thread…"
-              rows={2}
-              value={draft}
+              autoFocus={false}
               disabled={isOffline}
-              onChange={(event) => {
-                setDraft(event.target.value);
+              onChange={(text, picked) => {
+                // The picks this edit made first, then those the draft
+                // already held (`mentionPicksIn`: the first for a label wins).
+                setDraft(text, [...picked, ...draftPicks]);
                 // An emptied box is nobody typing, as in the channel's.
-                if (event.target.value.trim()) thread.emitTyping();
+                if (text.trim()) thread.emitTyping();
               }}
-              onKeyDown={onComposerKey}
+              // Enter sends; Shift+Enter is a line break.
+              onSave={() => void submit()}
+              // Escape in an empty box closes the thread, like Back; a reply
+              // being typed keeps it, as the composer does. An open `@` list
+              // takes Escape first and closes alone.
+              onCancel={() => {
+                if (!draft.trim()) onClose();
+              }}
             />
             <div className="mt-1 flex items-center gap-1">
               {gifs.available && !isOffline ? (

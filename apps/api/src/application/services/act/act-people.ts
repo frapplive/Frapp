@@ -108,6 +108,8 @@ export interface ResolvedPeople {
  * with it is bounded: the action was already chosen from the officer's words
  * alone, so the most a planted name can change is which member a typed name
  * lands on, and the card flags every such match for the officer to check.
+ * A card that shows no notes never makes that call: an event invite (#6359)
+ * and every card the tool loop proposes (#6625) pass `match: false`.
  */
 @Injectable()
 export class ActPeopleResolver {

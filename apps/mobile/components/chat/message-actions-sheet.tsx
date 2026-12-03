@@ -55,6 +55,7 @@ import { ForwardSheet } from "@/components/chat/forward-sheet";
 import type { ForwardTarget } from "@repo/chat-core/forward";
 import { RemindSheet } from "@/components/chat/remind-sheet";
 import { MESSAGE_REMINDER_LABEL } from "@repo/hooks/use-message-reminders";
+import { SAVE_LABEL, UNSAVE_LABEL } from "@repo/chat-core/save-copy";
 import { QUICK_REACTIONS, canonicalEmoji } from "@repo/chat-core/emoji-recent";
 import { recordRecentEmoji } from "@/lib/chat/recent-emoji";
 import {
@@ -184,12 +185,8 @@ export const COPY_LINK_LABEL = "Copy message link";
 /** The Pin row's labels (#3723), Discord's words. */
 export const PIN_LABEL = "Pin message";
 export const UNPIN_LABEL = "Unpin message";
-/**
- * The Save row's labels (#3723): web's Save control and Saved list, in
- * Slack's words for taking one back.
- */
-export const SAVE_LABEL = "Save message";
-export const UNSAVE_LABEL = "Remove from Saved";
+/** The Save row's labels (#3723), shared with web's More menu. */
+export { SAVE_LABEL, UNSAVE_LABEL };
 
 /** The Forward row's label (#4864), Discord's word. */
 export const FORWARD_LABEL = "Forward";

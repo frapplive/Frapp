@@ -26,6 +26,9 @@ const TOOL_ROWS: Record<string, readonly Row[]> = {
   MyTasksAskTool: ['chapter_records'],
   // People, tasks, events and standing (`agent/tools-chapter`).
   FindMemberAgentTool: ['roster'],
+  // Names only: the email and phone go to the asker's card, never to the
+  // model (Paul, 2026-12-03), so no row names them.
+  MemberContactAgentTool: ['roster'],
   RosterAgentTool: ['roster'],
   ChapterRolesAgentTool: ['roster', 'chapter_records'],
   MyTasksAgentTool: ['chapter_records'],

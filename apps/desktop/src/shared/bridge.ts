@@ -8,6 +8,8 @@
  * could be compromised.
  */
 
+import type { UpdateProblem } from "./update-report";
+
 /**
  * IPC channel names. The sandboxed preload can't import this file, so it
  * spells them out; `bridge.spec.ts` checks each method sends on its own one.
@@ -17,6 +19,7 @@ export const IPC = {
   setUnreadMessages: "frapp-desktop:set-unread-messages",
   openExternal: "frapp-desktop:open-external",
   showWindow: "frapp-desktop:show-window",
+  takeUpdateProblem: "frapp-desktop:take-update-problem",
 } as const;
 
 export type FrappDesktopBridge = {
@@ -41,6 +44,14 @@ export type FrappDesktopBridge = {
    * calls it when the member clicks one of its notifications (#4842).
    */
   showWindow(): void;
+  /**
+   * The last failed update check, download or install, or quiet install that
+   * did not take, not yet handed over; `null` when there is none (#6595). Each
+   * failure is handed over once, for the page to send to Sentry, since the
+   * shell reports nothing itself. Always `null` in a build that doesn't
+   * update itself.
+   */
+  takeUpdateProblem(): Promise<UpdateProblem | null>;
 };
 
 /** The badge stops counting where the dock does: macOS shows up to 99999. */

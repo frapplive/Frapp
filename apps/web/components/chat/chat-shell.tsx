@@ -74,8 +74,10 @@ import {
   resolveAuthorName,
   SIDEBAR_SAVE_FAILED_BODY,
   SIDEBAR_SAVE_FAILED_TITLE,
+  quietsPlainUnread,
   sidebarMutedChannelIds,
   sidebarUnreadCounts,
+  unreadStylingMutedIds,
   useSetChannelPinned,
   useSetSidebarFilter,
   useSetSidebarSectionCollapsed,
@@ -843,6 +845,14 @@ export function ChatShell({
       }),
     [notificationPrefsQuery.data, notificationPrefsQuery.isError],
   );
+  // Unread styling reads the levels the other way round (#6471, one rule
+  // with the phone): the last good levels, and while none were ever known a
+  // channel's plain unread is quiet. The rows, Unread only, folds and the
+  // New unreads pill read it, so they agree.
+  const quietsUnread = useMemo(() => {
+    const stylingMuted = unreadStylingMutedIds(notificationPrefsQuery.data);
+    return (channelId: string) => quietsPlainUnread(stylingMuted, channelId);
+  }, [notificationPrefsQuery.data]);
 
   const channels = useMemo(
     () =>
@@ -1631,6 +1641,7 @@ export function ChatShell({
     return {
       preferences: sidebarPreferences,
       mutedChannelIds,
+      quietsPlainUnread: quietsUnread,
       onSetPinned: (channel, pinned) =>
         setChannelPinned({ channelId: channel.id, pinned }),
       onSetCollapsed: (sectionKey, collapsed) =>
@@ -1642,6 +1653,7 @@ export function ChatShell({
   }, [
     sidebarPreferences,
     mutedChannelIds,
+    quietsUnread,
     setChannelPinned,
     setSectionCollapsed,
     setSidebarFilter,
@@ -4250,11 +4262,12 @@ export function ChatShell({
           // a thread reply, so it follows `canReply`, not `can_post`.
           onSchedule={
             channelAllowsThreadReplies(activeChannel)
-              ? async (content, at) => {
+              ? async (content, at, mentionPicks) => {
                   await scheduleMessage.mutateAsync({
                     channelId: activeChannel.id,
                     content,
                     sendAt: at,
+                    mentionPicks,
                     threadRootId,
                   });
                 }
@@ -5102,7 +5115,11 @@ export function ChatShell({
         {/* Wherever the member can read: a message that failed because they
             lost posting here is exactly the one they need to see and delete. */}
         {activeChannel ? (
-          <ScheduledMessagesBar channelId={activeChannel.id} />
+          // The chapter's names, so an edit opens a two-word mention as one
+          // chip (#6532), as the thread's bar inside the panel does.
+          <MentionChipTargetsContext.Provider value={mentionChipTargets}>
+            <ScheduledMessagesBar channelId={activeChannel.id} />
+          </MentionChipTargetsContext.Provider>
         ) : null}
         {activeChannel ? (
           <Composer

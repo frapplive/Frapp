@@ -1,7 +1,9 @@
 /**
  * The last `GET /v1/channels/unread` answer, kept on the phone so a cold start
- * has counts to show before the request answers (#4006). What reads it and
- * when: `unread-first-paint.ts`. Its row in the cache table:
+ * has counts to show before the request answers (#4006), and beside it the
+ * last `GET /v1/channels/notification-preferences` answer, so those counts are
+ * drawn quiet where the member muted the channel (#6471). What reads them and
+ * when: `unread-first-paint.ts`. Their row in the cache table:
  * `spec/ui/resilience/caching.md`.
  *
  * Apart from that file so `lib/query-client.ts` can forget it on sign-out
@@ -25,6 +27,23 @@ export function unreadMemoryKey(
   return `${PREFIX}${userId}.${chapterId ?? "sole"}`;
 }
 
+/**
+ * Where the member's notification levels for the same scope are kept. Under
+ * the same prefix, so `forgetUnreadMemory` drops them too.
+ */
+export function muteLevelsMemoryKey(
+  userId: string,
+  chapterId: string | null,
+): string {
+  return `${PREFIX}levels.${userId}.${chapterId ?? "sole"}`;
+}
+
+/** A saved notification level: only what unread styling reads. */
+export interface SavedMuteLevel {
+  channel_id: string;
+  level: string;
+}
+
 function isUnreadRow(value: unknown): value is ChannelUnreadCount {
   if (!value || typeof value !== "object") return false;
   const row = value as Record<string, unknown>;
@@ -40,20 +59,49 @@ export function asUnreadRows(value: unknown): ChannelUnreadCount[] | null {
   return Array.isArray(value) && value.every(isUnreadRow) ? value : null;
 }
 
-export async function readUnreadMemory(
+function isLevelRow(value: unknown): value is SavedMuteLevel {
+  if (!value || typeof value !== "object") return false;
+  const row = value as Record<string, unknown>;
+  return typeof row.channel_id === "string" && typeof row.level === "string";
+}
+
+/**
+ * `value` as notification levels, trimmed to what is saved, or `null` for
+ * anything that isn't levels.
+ */
+export function asMuteLevels(value: unknown): SavedMuteLevel[] | null {
+  return Array.isArray(value) && value.every(isLevelRow)
+    ? value.map(({ channel_id, level }) => ({ channel_id, level }))
+    : null;
+}
+
+async function readMemory<T>(
   key: string,
-): Promise<ChannelUnreadCount[] | null> {
+  parse: (value: unknown) => T | null,
+): Promise<T | null> {
   try {
     const raw = await AsyncStorage.getItem(key);
-    return raw ? asUnreadRows(JSON.parse(raw) as unknown) : null;
+    return raw ? parse(JSON.parse(raw) as unknown) : null;
   } catch {
     return null;
   }
 }
 
+export function readUnreadMemory(
+  key: string,
+): Promise<ChannelUnreadCount[] | null> {
+  return readMemory(key, asUnreadRows);
+}
+
+export function readMuteLevelsMemory(
+  key: string,
+): Promise<SavedMuteLevel[] | null> {
+  return readMemory(key, asMuteLevels);
+}
+
 export function writeUnreadMemory(key: string, serialized: string): void {
   AsyncStorage.setItem(key, serialized).catch(() => {
-    /* Best-effort: the next launch starts with no saved counts. */
+    /* Best-effort: the next launch starts with nothing saved. */
   });
 }
 

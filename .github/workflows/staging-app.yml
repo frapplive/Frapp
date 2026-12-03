@@ -311,10 +311,26 @@ jobs:
           fi
           echo "FRAPP_STAGING_RUNTIME=$RUNTIME" >> "$GITHUB_ENV"
 
+      # The build-number reader comes from the trusted ref (`github.sha`, the
+      # commit this workflow file was loaded from), not the tree being built:
+      # run from that tree it would set a floor on what can be built, since a
+      # commit from before the script has none (ci-cd.md § The deploy job's
+      # trust split, #6628). The build step moves it out of the workspace
+      # before `eas build --local` copies the project.
+      - name: Check out the trusted build-number reader
+        uses: actions/checkout@v7
+        with:
+          path: .trusted-ci
+          sparse-checkout: scripts/ci
+          persist-credentials: false
+
       # eas-cli prints the build number it took from EAS ("Incremented
       # buildNumber from N to M"), the only place a local build reports it;
       # `record` writes it with the version for the staging update check
-      # (#6487). Read as the store build reads it (`_mobile-build.yml`).
+      # (#6487). Read by the script the store build uses, from the trusted
+      # ref: an automatic run builds the deployed commit, which can predate
+      # the script. A miss warns here, where the store build refuses, because
+      # an unrecorded staging binary still ships.
       - name: Build (Release, signed with EAS's credentials)
         id: build
         timeout-minutes: 70
@@ -322,16 +338,14 @@ jobs:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: |
           set -euo pipefail
+          mv .trusted-ci "$RUNNER_TEMP/trusted-ci"
           npm run eas -- build --local --platform ios --profile staging --non-interactive \
             --output "$RUNNER_TEMP/frapp-staging.ipa" 2>&1 | tee "$RUNNER_TEMP/eas-build.log"
-          NUMBERS="$(perl -pe 's/\e\[[0-9;]*[A-Za-z]//g' "$RUNNER_TEMP/eas-build.log" \
-            | grep -oE '(Incremented (buildNumber|versionCode) from [0-9]+ to|Initialized (buildNumber|versionCode) with) [0-9]+' \
-            | grep -oE '[0-9]+$' || true)"
-          if [ "$(printf '%s' "$NUMBERS" | grep -c .)" -eq 1 ]; then
+          if NUMBER="$(node "$RUNNER_TEMP/trusted-ci/scripts/ci/eas-build-number.mjs" "$RUNNER_TEMP/eas-build.log")"; then
             echo "version=$(node -p 'require("./apps/mobile/app.json").expo.version')" >> "$GITHUB_OUTPUT"
-            echo "build=$NUMBERS" >> "$GITHUB_OUTPUT"
+            echo "build=$NUMBER" >> "$GITHUB_OUTPUT"
           else
-            echo "::warning::Couldn't read the one build number eas-cli set from its log (found: ${NUMBERS:-none}), so the staging update check won't learn about this binary."
+            echo "::warning::Couldn't read the one build number eas-cli set from its log (the line above says what it found), so the staging update check won't learn about this binary."
           fi
 
       # `--no-wait`: the step ends once EAS accepts the submission, and
@@ -456,6 +470,19 @@ jobs:
           fi
           echo "FRAPP_STAGING_RUNTIME=$RUNTIME" >> "$GITHUB_ENV"
 
+      # The build-number reader comes from the trusted ref (`github.sha`, the
+      # commit this workflow file was loaded from), not the tree being built:
+      # run from that tree it would set a floor on what can be built, since a
+      # commit from before the script has none (ci-cd.md § The deploy job's
+      # trust split, #6628). The build step moves it out of the workspace
+      # before `eas build --local` copies the project.
+      - name: Check out the trusted build-number reader
+        uses: actions/checkout@v7
+        with:
+          path: .trusted-ci
+          sparse-checkout: scripts/ci
+          persist-credentials: false
+
       # The build number, as the iOS job reads it.
       - name: Build (Release bundle, signed with EAS's keystore)
         id: build
@@ -464,16 +491,14 @@ jobs:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: |
           set -euo pipefail
+          mv .trusted-ci "$RUNNER_TEMP/trusted-ci"
           npm run eas -- build --local --platform android --profile staging --non-interactive \
             --output "$RUNNER_TEMP/frapp-staging.aab" 2>&1 | tee "$RUNNER_TEMP/eas-build.log"
-          NUMBERS="$(perl -pe 's/\e\[[0-9;]*[A-Za-z]//g' "$RUNNER_TEMP/eas-build.log" \
-            | grep -oE '(Incremented (buildNumber|versionCode) from [0-9]+ to|Initialized (buildNumber|versionCode) with) [0-9]+' \
-            | grep -oE '[0-9]+$' || true)"
-          if [ "$(printf '%s' "$NUMBERS" | grep -c .)" -eq 1 ]; then
+          if NUMBER="$(node "$RUNNER_TEMP/trusted-ci/scripts/ci/eas-build-number.mjs" "$RUNNER_TEMP/eas-build.log")"; then
             echo "version=$(node -p 'require("./apps/mobile/app.json").expo.version')" >> "$GITHUB_OUTPUT"
-            echo "build=$NUMBERS" >> "$GITHUB_OUTPUT"
+            echo "build=$NUMBER" >> "$GITHUB_OUTPUT"
           else
-            echo "::warning::Couldn't read the one build number eas-cli set from its log (found: ${NUMBERS:-none}), so the staging update check won't learn about this binary."
+            echo "::warning::Couldn't read the one build number eas-cli set from its log (the line above says what it found), so the staging update check won't learn about this binary."
           fi
 
       - name: Send it to the Play internal track

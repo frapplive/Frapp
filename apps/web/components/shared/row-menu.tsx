@@ -24,6 +24,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  MENU_DESTRUCTIVE_ITEM_CLASS,
 } from "@/components/ui/dropdown-menu";
 import {
   compactControlClassName,
@@ -97,9 +98,6 @@ export type RowMenuEntry =
 export const ROW_REVEAL =
   "opacity-0 focus-visible:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100 data-[state=open]:opacity-100 pointer-coarse:opacity-100";
 
-const DESTRUCTIVE_ITEM_CLASS =
-  "text-destructive-text focus:bg-destructive-tint focus:text-destructive-text";
-
 /**
  * Where a right-click should fall through to the browser's own menu. A link
  * that is the row itself (`data-row-link`, a settings row that opens a page)
@@ -162,7 +160,7 @@ function Entries({
           disabled: entry.disabled,
           "aria-describedby": entry.describedBy,
           title: entry.title,
-          className: entry.destructive ? DESTRUCTIVE_ITEM_CLASS : undefined,
+          className: entry.destructive ? MENU_DESTRUCTIVE_ITEM_CLASS : undefined,
         };
         if (entry.onSelect) {
           return (

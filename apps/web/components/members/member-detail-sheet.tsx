@@ -35,13 +35,8 @@ import {
   can,
   CORRECTION_MENU_LABEL,
   formatBirthday,
-  phoneHref,
 } from "@repo/validation";
-import {
-  formatCustomFieldValue,
-  formatDay,
-  formatPhone,
-} from "@repo/formatting";
+import { formatCustomFieldValue, formatDay } from "@repo/formatting";
 import { useToast } from "@/lib/hooks/use-toast";
 import { useMessageMember } from "@/lib/chat/use-message-member";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -88,6 +83,7 @@ import {
   type MemberRecord,
 } from "@/components/members/member-detail-rows";
 import { MemberAssignments } from "@/components/members/member-assignments";
+import { ContactDetailRow } from "@/components/members/contact-row";
 import { MemberExtensionBlock } from "@/components/members/member-extension-block";
 import { MemberPledgeClassSection } from "@/components/members/member-pledge-class-section";
 import { useIsCouncil } from "@/lib/hooks/use-tenant-kind";
@@ -203,7 +199,8 @@ type MemberDetailSheetProps = {
  * **A contact card first** (#3711). A profile is opened to reach someone, so
  * their phone and email come right under Message, before roles (Evan,
  * 2026-11-10: "Contact info in the profile"). The phone is the member's own
- * (`PATCH /v1/users/me`) and is a `tel:` link. A chapter's custom fields
+ * (`PATCH /v1/users/me`) and is a `tel:` link. Both rows are `ContactDetailRow`, which
+ * ends each in a copy glyph (Paul 2026-12-03). A chapter's custom fields
  * (T-shirt size, dietary, emergency contact) are logistics, not why a profile
  * is opened, so they sit behind a More details row, closed on every opening
  * (Shawn, 2026-11-09).
@@ -322,8 +319,6 @@ export function MemberDetailSheet({
     typeof birthdayMonth === "number" && typeof birthdayDay === "number"
       ? formatBirthday(birthdayMonth, birthdayDay)
       : "";
-  const phoneLink = phoneHref(phone, "call");
-  const textLink = phoneHref(phone, "text");
   const joined = formatDay(member?.created_at);
   const bio = stringField(member, "bio");
   const onboardingPending = member?.has_completed_onboarding === false;
@@ -717,49 +712,18 @@ export function MemberDetailSheet({
 
               <dl className={cn("mt-6", DETAIL_LIST)}>
                 {phone ? (
-                  <DetailRow label="Phone">
-                    {phoneLink ? (
-                      <a
-                        href={phoneLink}
-                        className={cn(
-                          "rounded-sm underline-offset-2 hover:underline",
-                          FOCUS_RING_OFFSET,
-                        )}
-                      >
-                        {formatPhone(phone)}
-                      </a>
-                    ) : (
-                      formatPhone(phone)
-                    )}
-                    {textLink ? (
-                      <>
-                        {" · "}
-                        <a
-                          href={textLink}
-                          aria-label={`Text ${displayName}`}
-                          className={cn(
-                            "rounded-sm underline-offset-2 hover:underline",
-                            FOCUS_RING_OFFSET,
-                          )}
-                        >
-                          Text
-                        </a>
-                      </>
-                    ) : null}
-                  </DetailRow>
+                  <ContactDetailRow
+                    kind="phone"
+                    name={displayName}
+                    value={phone}
+                  />
                 ) : null}
                 {email ? (
-                  <DetailRow label="Email">
-                    <a
-                      href={`mailto:${email}`}
-                      className={cn(
-                        "rounded-sm underline-offset-2 hover:underline",
-                        FOCUS_RING_OFFSET,
-                      )}
-                    >
-                      {email}
-                    </a>
-                  </DetailRow>
+                  <ContactDetailRow
+                    kind="email"
+                    name={displayName}
+                    value={email}
+                  />
                 ) : null}
                 {birthday ? (
                   <DetailRow label={BIRTHDAY_COPY.label}>{birthday}</DetailRow>

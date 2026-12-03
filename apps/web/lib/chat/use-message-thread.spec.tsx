@@ -287,6 +287,55 @@ describe("useMessageThread", () => {
       }),
     );
   });
+
+  it("sends a reply's @ picks, and again on its Retry after a remount (#6532)", async () => {
+    const pick = { user_id: "u-alice", label: "Alice Chen" };
+    mocks.sendThreadReply.mockResolvedValueOnce({ error: "Network" });
+    const { result, unmount } = open();
+    await waitFor(() => expect(result.current.root).not.toBeNull());
+    await act(async () => {
+      await result.current.send("@Alice Chen drive?", undefined, [pick]);
+    });
+    const first = mocks.sendThreadReply.mock.calls.at(-1)![2] as {
+      clientMessageId: string;
+      mentionPicks: unknown;
+    };
+    expect(first.mentionPicks).toEqual([pick]);
+    // The failed row keeps only its text; the picks are held by its id.
+    act(() => {
+      queryClient.setQueryData(["chat", "c1", "thread", "root", "replies"], {
+        byId: {
+          [first.clientMessageId]: {
+            ...ROOT,
+            id: first.clientMessageId,
+            client_message_id: first.clientMessageId,
+            content: "@Alice Chen drive?",
+            _status: "failed",
+          },
+        },
+        order: [first.clientMessageId],
+        actionIndex: {},
+      });
+    });
+    // The panel remounting (closed and reopened, or moved) is a new hook,
+    // and the failed row is still in the cache: its Retry keeps the picks.
+    unmount();
+    const reopened = open();
+    await waitFor(() =>
+      expect(reopened.result.current.messages).toHaveLength(1),
+    );
+    await act(async () => {
+      await reopened.result.current.retry(first.clientMessageId);
+    });
+    expect(mocks.sendThreadReply).toHaveBeenLastCalledWith(
+      queryClient,
+      expect.anything(),
+      expect.objectContaining({
+        clientMessageId: first.clientMessageId,
+        mentionPicks: [pick],
+      }),
+    );
+  });
 });
 
 describe("useMessageThread's parent", () => {

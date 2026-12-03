@@ -136,6 +136,14 @@ export interface ChannelRowProps {
    * name, so a busy muted channel doesn't shout from the top of the list.
    */
   isMuted?: boolean;
+  /**
+   * Whether the row's plain unread is drawn quiet. Defaults to `isMuted`;
+   * Chat home passes `quietsPlainUnread` from `@repo/hooks`, which also
+   * quiets it while the member's levels have never been known, so a muted
+   * channel doesn't draw unread on a cold start before they load (#6471),
+   * though no muted mark is drawn until they do.
+   */
+  quietsUnread?: boolean;
   unreadCount: number;
   mentionCount: number;
   onPress: () => void;
@@ -196,6 +204,7 @@ export function ChannelRow({
   timeLabel = null,
   readStatus = null,
   isMuted = false,
+  quietsUnread = isMuted,
   unreadCount,
   mentionCount,
   onPress,
@@ -222,7 +231,7 @@ export function ChannelRow({
   const looksUnread = countsLookUnread(
     isDirect,
     { unreadCount, mentionCount },
-    isMuted,
+    quietsUnread,
   );
 
   return (

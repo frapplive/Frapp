@@ -120,6 +120,11 @@ const meeting = (overrides: Partial<Meeting> = {}): Meeting => ({
   ...overrides,
 });
 
+const newestFirst = (list: Meeting[]) =>
+  [...list].sort(
+    (a, b) => Date.parse(b.event_start_time) - Date.parse(a.event_start_time),
+  );
+
 /** A member as a whole-audience check is handed them, already resolved. */
 const AUDIENCE = new Map(
   MEMBERS.map((row) => [
@@ -193,9 +198,17 @@ describe('MeetingService', () => {
         async (_chapterId, eventId) =>
           [...rows.values()].find((row) => row.event_id === eventId) ?? null,
       ),
-      findByChapter: jest.fn(async (_chapterId: string, _limit: number) => [
-        ...rows.values(),
-      ]),
+      // Newest meeting first, at most `limit`, as the Supabase query reads.
+      findByChapter: jest.fn(async (_chapterId: string, limit: number) =>
+        newestFirst([...rows.values()]).slice(0, limit),
+      ),
+      findDrafts: jest.fn(async (_chapterId: string, limit: number) =>
+        newestFirst(
+          [...rows.values()].filter(
+            (row) => row.status === 'draft' && row.event_id,
+          ),
+        ).slice(0, limit),
+      ),
       readActivityMinutes: jest.fn(
         async (
           _chapterId: string,
@@ -1715,6 +1728,16 @@ describe('MeetingService', () => {
       ).resolves.toEqual([SECRETARY, VP, PRESIDENT]);
     });
 
+    it('reads the same for minutes named by id, and nobody for minutes that are gone (#6631)', async () => {
+      rows.set('mtg-1', meeting());
+      await expect(
+        service.invitedMemberIdsOf(CHAPTER, 'mtg-1'),
+      ).resolves.toEqual([SECRETARY, VP, PRESIDENT, JAKE]);
+      await expect(
+        service.invitedMemberIdsOf(CHAPTER, 'mtg-gone'),
+      ).resolves.toEqual([]);
+    });
+
     it('reads nobody for minutes with no meeting', async () => {
       await expect(
         service.invitedMemberIds(CHAPTER, meeting({ event_id: null })),
@@ -2059,6 +2082,108 @@ describe('MeetingService', () => {
         service.markLiveRecording(CHAPTER, 'mtg-1', VP),
       ).rejects.toBeDefined();
       expect(repo.markLiveRecording).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('the drafts note-taking reads (#6434)', () => {
+    // More newer meetings than the chapter's list reads (500), each posted,
+    // and one older draft a member takes notes on.
+    const seedOlderDraft = () => {
+      for (let i = 0; i < 501; i += 1) {
+        const start = new Date(Date.UTC(2026, 10, 20) + i * 60_000);
+        const row = meeting({
+          id: `mtg-newer-${i}`,
+          event_start_time: start.toISOString(),
+          status: 'posted',
+        });
+        rows.set(row.id, row);
+      }
+      rows.set(
+        'mtg-old',
+        meeting({
+          id: 'mtg-old',
+          event_start_time: '2025-01-10T00:00:00.000Z',
+        }),
+      );
+    };
+
+    it('keeps a noted draft listed however many newer meetings the chapter has, without reading its list', async () => {
+      seedOlderDraft();
+      const drafts = await service.draftsVisibleTo(CHAPTER, JAKE, {
+        meetingIds: ['mtg-old', 'mtg-newer-0'],
+      });
+      // The posted one it also names is no draft.
+      expect(drafts.map((row) => row.id)).toEqual(['mtg-old']);
+      expect(repo.findByChapter).not.toHaveBeenCalled();
+      expect(repo.findDrafts).not.toHaveBeenCalled();
+    });
+
+    it("adds the chapter's drafts for an officer who may join any, keeping a named one past them, once each, newest first", async () => {
+      // More newer drafts than the officer's chapter read takes (500).
+      for (let i = 0; i < 501; i += 1) {
+        const start = new Date(Date.UTC(2026, 10, 20) + i * 60_000);
+        const row = meeting({
+          id: `mtg-newer-draft-${i}`,
+          event_start_time: start.toISOString(),
+        });
+        rows.set(row.id, row);
+      }
+      seedOlderDraft();
+      // Two at one time: the newer minutes first.
+      rows.set(
+        'mtg-tie-early',
+        meeting({
+          id: 'mtg-tie-early',
+          event_start_time: '2024-01-10T00:00:00.000Z',
+          created_at: '2024-01-01T00:00:00.000Z',
+        }),
+      );
+      rows.set(
+        'mtg-tie-late',
+        meeting({
+          id: 'mtg-tie-late',
+          event_start_time: '2024-01-10T00:00:00.000Z',
+          created_at: '2024-01-02T00:00:00.000Z',
+        }),
+      );
+      const drafts = await service.draftsVisibleTo(CHAPTER, VP, {
+        meetingIds: [
+          'mtg-tie-early',
+          'mtg-old',
+          'mtg-tie-late',
+          'mtg-newer-draft-500',
+        ],
+        everyDraft: true,
+      });
+      const ids = drafts.map((row) => row.id);
+      expect(ids).toHaveLength(503);
+      expect(ids[0]).toBe('mtg-newer-draft-500');
+      expect(ids.slice(-3)).toEqual([
+        'mtg-old',
+        'mtg-tie-late',
+        'mtg-tie-early',
+      ]);
+      expect(repo.findByChapter).not.toHaveBeenCalled();
+    });
+
+    it('leaves out a named draft whose event the member can’t see, and one with no event', async () => {
+      rows.set(
+        'mtg-exec',
+        meeting({ id: 'mtg-exec', event_id: EXEC_EVENT.id }),
+      );
+      rows.set('mtg-loose', meeting({ id: 'mtg-loose', event_id: null }));
+      expect(
+        await service.draftsVisibleTo(CHAPTER, JAKE, {
+          meetingIds: ['mtg-exec', 'mtg-loose'],
+        }),
+      ).toEqual([]);
+    });
+
+    it('reads nothing for no named drafts', async () => {
+      expect(
+        await service.draftsVisibleTo(CHAPTER, JAKE, { meetingIds: [] }),
+      ).toEqual([]);
+      expect(eventService.findVisibleByIds).not.toHaveBeenCalled();
     });
   });
 

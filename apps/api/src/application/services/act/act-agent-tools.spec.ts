@@ -334,6 +334,8 @@ describe('the cards the tool loop may propose', () => {
       expect(note).not.toContain('dues');
     }
     expect(proposalNote(outcomes[0])).toContain('could not be placed');
+    // The loop is told never to retry with a member it picked itself (#6625).
+    expect(proposalNote(outcomes[0])).toContain('Do not call again');
     expect(proposalNote(outcomes[2])).toContain('a name for it is missing');
   });
 });

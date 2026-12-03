@@ -123,6 +123,22 @@ export function releaseNoteLineCount(note: ReleaseNote): number {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
   {
+    date: "2026-12-03",
+    title: "New in this update",
+    changes: [
+      "Chat channels open on your first new message instead of jumping back to older history.",
+      "A muted channel no longer lights up in chat or on the Chat tab while the phone app is starting.",
+    ],
+    web: [
+      "Typing @ in a thread reply or a scheduled message's edit lists people to mention, as the message box does.",
+      "A message's hover bar stays on one line above it; Save, Edit and Delete are in its … menu.",
+    ],
+    phone: [
+      "Typing @ in a scheduled message's edit lists people to mention, as the message box does.",
+      "Long-press a reaction in chat to see who reacted.",
+    ],
+  },
+  {
     date: "2026-12-02",
     title: "New in this update",
     changes: [

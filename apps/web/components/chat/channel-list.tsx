@@ -222,6 +222,14 @@ export interface ChannelSidebarControls {
    * levels are not known, in which case Hide muted hides nothing.
    */
   mutedChannelIds: ReadonlySet<string> | undefined;
+  /**
+   * Whether a channel's plain unread draws quiet: `quietsPlainUnread` over
+   * the last good levels (`unreadStylingMutedIds`, #6471), the phone's rule,
+   * which quiets it while no levels were ever known. The rows, Unread only,
+   * folds and the New unreads pill read it. Without it, `mutedChannelIds`
+   * decides.
+   */
+  quietsPlainUnread?: (channelId: string) => boolean;
   onSetPinned: (channel: ChatChannel, pinned: boolean) => void;
   onSetCollapsed: (key: SidebarSectionKey, collapsed: boolean) => void;
   onSetFilters: (change: SidebarFilterChange) => void;
@@ -584,6 +592,7 @@ export function ChannelList({
 }: ChannelListProps) {
   const preferences = sidebar?.preferences ?? DEFAULT_PREFERENCES;
   const mutedChannelIds = sidebar?.mutedChannelIds;
+  const quietsUnread = sidebar?.quietsPlainUnread;
   const [showHidden, setShowHidden] = useState(false);
   // Resolved once, then used for the row title and the sort key alike, which
   // must agree: sorting on the stored name put a DM under its uuid rather than
@@ -715,6 +724,7 @@ export function ChannelList({
       titleOf: titleFor,
       unreadByChannelId: arrangementUnread,
       mutedChannelIds,
+      quietsPlainUnread: quietsUnread,
     });
     hiddenDms.sort((a, b) => titleFor(a).localeCompare(titleFor(b)));
     // Direct messages run newest first, pinned ones still on top (#3774):
@@ -750,6 +760,7 @@ export function ChannelList({
     preferences,
     arrangementUnread,
     mutedChannelIds,
+    quietsUnread,
   ]);
 
   // ── New unreads (#6045) ─────────────────────────────────────────────────
@@ -764,6 +775,7 @@ export function ChannelList({
         ? unreadJumpTargets(arranged, {
             unreadByChannelId,
             mutedChannelIds,
+            quietsPlainUnread: quietsUnread,
             unreadThreadChannelIds,
             activeChannelId,
           })
@@ -774,6 +786,7 @@ export function ChannelList({
       arranged,
       unreadByChannelId,
       mutedChannelIds,
+      quietsUnread,
       unreadThreadChannelIds,
       activeChannelId,
     ],
@@ -943,13 +956,15 @@ export function ChannelList({
     // `countsLookUnread` is the rule the phone's row and the arrangement's
     // folding and Unread only read too (#3999): a muted channel reads as
     // unread only when it addresses the member, and otherwise sits quietly in
-    // `--muted`. It quiets from the arrangement's own muted set, as the phone's
-    // row does, so a failed refetch of the levels (which `channel.muted` rides
-    // out on the last good answer) can't keep a read-looking row in view under
-    // a folded heading. Without the sidebar nothing folds to disagree with.
+    // `--muted`. It quiets by the sidebar's `quietsPlainUnread`, the rule the
+    // arrangement and the phone's row read too (#6471), so a row and what a
+    // folded heading keeps in view never disagree. Without the sidebar
+    // nothing folds to disagree with.
     const isMuted = !!channel.muted;
     const quietedByMute = sidebar
-      ? (mutedChannelIds?.has(channel.id) ?? false)
+      ? quietsUnread
+        ? quietsUnread(channel.id)
+        : (mutedChannelIds?.has(channel.id) ?? false)
       : isMuted;
     const looksUnread =
       countsKnown &&

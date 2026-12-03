@@ -19,6 +19,7 @@ const bridge: FrappDesktopBridge = {
   setUnreadMessages: (unread) => ipcRenderer.send("frapp-desktop:set-unread-messages", unread),
   openExternal: (url) => ipcRenderer.invoke("frapp-desktop:open-external", url),
   showWindow: () => ipcRenderer.send("frapp-desktop:show-window"),
+  takeUpdateProblem: () => ipcRenderer.invoke("frapp-desktop:take-update-problem"),
 };
 
 contextBridge.exposeInMainWorld("frappDesktop", bridge);

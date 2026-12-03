@@ -22,6 +22,7 @@ import {
   AGENT_RESULT_MAX_SOURCES,
   AgentToolUnavailableError,
   type AgentCard,
+  type AgentContact,
   type AgentEntity,
   type AgentProposeTool,
   type AgentSource,
@@ -154,6 +155,8 @@ export interface AgentLoopOutcome {
   /** Everything the tools returned this turn, each id once. */
   sources: AgentSource[];
   entities: AgentEntity[];
+  /** Contact cards the turn's reads made, one per member. Never sent to the model. */
+  contacts: AgentContact[];
   leftOutMessages: number;
   /**
    * What the turn's propose calls came to, in the order they were made: a
@@ -201,6 +204,7 @@ interface RanCall {
   result: LanguageModelToolResult;
   sources: AgentSource[];
   entities: AgentEntity[];
+  contacts?: AgentContact[];
   leftOutMessages: number;
   trace: AgentCallTrace;
   /** A propose call's card, when it came to one. */
@@ -262,6 +266,7 @@ export class AgentLoopService {
     const traces: AgentRoundTrace[] = [];
     const sources = new Map<string, AgentSource>();
     const entities = new Map<string, AgentEntity>();
+    const contacts = new Map<string, AgentContact>();
     // Per tool, the most it reported in one call: two calls of one tool can
     // reach the same conversation, and a count cannot be de-duplicated.
     const leftOut = new Map<string, number>();
@@ -282,6 +287,7 @@ export class AgentLoopService {
       result,
       sources: [...sources.values()],
       entities: [...entities.values()],
+      contacts: [...contacts.values()],
       leftOutMessages: [...leftOut.values()].reduce((sum, n) => sum + n, 0),
       cards,
       stop,
@@ -497,6 +503,9 @@ export class AgentLoopService {
         for (const entity of call.entities) {
           entities.set(`${entity.type}:${entity.id}`, entity);
         }
+        for (const contact of call.contacts ?? []) {
+          contacts.set(contact.userId, contact);
+        }
         for (const source of call.sources) {
           if (!sources.has(source.id)) sources.set(source.id, source);
         }
@@ -599,6 +608,8 @@ export class AgentLoopService {
         },
         sources: kept,
         entities: result.entities,
+        // Kept beside the result, never in it: the model does not see them.
+        contacts: result.contacts ?? [],
         leftOutMessages: result.leftOutMessages,
         trace: {
           tool: tool.name,

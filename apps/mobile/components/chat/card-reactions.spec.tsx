@@ -23,6 +23,11 @@ vi.mock("@/lib/chapter-branding", async () => {
 
 import { AnnouncementCard } from "./announcement-card";
 import { ADD_REACTION_A11Y_LABEL } from "./message-item";
+import {
+  SEE_WHO_REACTED_A11Y_LABEL,
+  SeeReactionsContext,
+  type SeeReactions,
+} from "@/lib/chat/see-reactions";
 
 const VIEWER = "viewer-1";
 const OTHER = "other-1";
@@ -54,24 +59,26 @@ function message(): ChatMessage {
   } as unknown as ChatMessage;
 }
 
-function mount() {
+function mount(seeReactions: SeeReactions | null = null) {
   const onOpenActions = vi.fn();
   const onReact = vi.fn();
   let tree!: ReactTestRenderer;
   act(() => {
     tree = create(
       <FrappThemeProvider>
-        <AnnouncementCard
-          message={message()}
-          viewerId={VIEWER}
-          isConfirmed
-          onRetry={vi.fn()}
-          onDiscard={vi.fn()}
-          onReact={onReact}
-          onUnreact={vi.fn()}
-          onOpenActions={onOpenActions}
-          body="Chapter at 8"
-        />
+        <SeeReactionsContext.Provider value={seeReactions}>
+          <AnnouncementCard
+            message={message()}
+            viewerId={VIEWER}
+            isConfirmed
+            onRetry={vi.fn()}
+            onDiscard={vi.fn()}
+            onReact={onReact}
+            onUnreact={vi.fn()}
+            onOpenActions={onOpenActions}
+            body="Chapter at 8"
+          />
+        </SeeReactionsContext.Provider>
       </FrappThemeProvider>,
     );
   });
@@ -102,6 +109,41 @@ describe("a card's reactions", () => {
     act(() => chip.props.onLongPress());
     expect(onOpenActions).toHaveBeenCalledTimes(1);
     expect(onReact).not.toHaveBeenCalled();
+    act(() => tree.unmount());
+  });
+
+  it("opens who reacted on that chip's emoji where the screen hosts the sheet (#6635)", () => {
+    const seeReactions = vi.fn();
+    const { tree, onOpenActions, onReact } = mount(seeReactions);
+    const chip = pressable(tree, "🔥, 1");
+
+    act(() => chip.props.onLongPress());
+    expect(seeReactions).toHaveBeenCalledWith(
+      "msg-1",
+      reactionActionType("🔥"),
+    );
+    expect(onOpenActions).not.toHaveBeenCalled();
+    expect(onReact).not.toHaveBeenCalled();
+
+    // A tap still toggles, and a screen reader gets both.
+    act(() => chip.props.onPress());
+    expect(onReact).toHaveBeenCalledWith("msg-1", "🔥");
+    expect(chip.props.accessibilityActions).toContainEqual({
+      name: "seeWhoReacted",
+      label: SEE_WHO_REACTED_A11Y_LABEL,
+    });
+    act(() =>
+      chip.props.onAccessibilityAction({
+        nativeEvent: { actionName: "seeWhoReacted" },
+      }),
+    );
+    expect(seeReactions).toHaveBeenCalledTimes(2);
+    act(() =>
+      chip.props.onAccessibilityAction({
+        nativeEvent: { actionName: "activate" },
+      }),
+    );
+    expect(onReact).toHaveBeenCalledTimes(2);
     act(() => tree.unmount());
   });
 });

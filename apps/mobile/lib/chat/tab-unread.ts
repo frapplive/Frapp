@@ -2,9 +2,7 @@ import { useMemo } from "react";
 import {
   channelsWithUnreadThreads,
   countsLookUnread,
-  sidebarMutedChannelIds,
   sidebarUnreadCounts,
-  useChannelNotificationPreferences,
   useChannels,
 } from "@repo/hooks";
 import { useChannelThreads } from "@/components/chat/channel-thread-rows";
@@ -13,7 +11,10 @@ import {
   listedChannels,
   selectChannels,
 } from "@/lib/chat/channel-list";
-import { useShownUnreadCounts } from "@/lib/chat/unread-first-paint";
+import {
+  useShownMuteLevels,
+  useShownUnreadCounts,
+} from "@/lib/chat/unread-first-paint";
 
 /** What the Chat tab draws (#6469): a count of mentions, a dot, or nothing. */
 export type ChannelUnreadMark =
@@ -47,7 +48,9 @@ export type TabUnread = {
  *   muted channel's mention counts: it addresses the member.
  * - **Anything else unread** makes a dot: a channel whose row draws unread
  *   (`countsLookUnread`, the rows' own rule, so a muted channel's plain
- *   unread stays quiet), or a channel with a followed thread that has new
+ *   unread stays quiet, and so does every channel's while the levels have
+ *   never been known, unless the tray has a push for it: `useShownMuteLevels`,
+ *   #6471), or a channel with a followed thread that has new
  *   replies, which draws an unread thread row under it whether or not the
  *   channel is muted. A thread the member muted has no unread (the server
  *   counts only followed ones).
@@ -59,7 +62,7 @@ export type TabUnread = {
 export function useTabUnread(): TabUnread {
   const channelsQuery = useChannels();
   const unread = useShownUnreadCounts();
-  const notificationPrefs = useChannelNotificationPreferences();
+  const { quiets } = useShownMuteLevels();
   const { byChannel: threadsByChannel } = useChannelThreads();
 
   const listed = useMemo(
@@ -69,16 +72,6 @@ export function useTabUnread(): TabUnread {
   const unreadByChannelId = useMemo(
     () => sidebarUnreadCounts({ data: unread.data, isError: unread.isError }),
     [unread.data, unread.isError],
-  );
-  // `undefined` while the levels are unknown, so nothing reads as muted then,
-  // as on Chat home's rows.
-  const mutedChannelIds = useMemo(
-    () =>
-      sidebarMutedChannelIds({
-        data: notificationPrefs.data,
-        isError: notificationPrefs.isError,
-      }),
-    [notificationPrefs.data, notificationPrefs.isError],
   );
   const unreadThreadChannelIds = useMemo(
     () => channelsWithUnreadThreads(threadsByChannel),
@@ -98,8 +91,9 @@ export function useTabUnread(): TabUnread {
       }
       if (counts) {
         mentions += counts.mentionCount;
-        const muted = mutedChannelIds?.has(channel.id) ?? false;
-        if (countsLookUnread(false, counts, muted)) anyUnread = true;
+        if (countsLookUnread(false, counts, quiets(channel.id))) {
+          anyUnread = true;
+        }
       }
       if (threadReplies) anyUnread = true;
     }
@@ -110,7 +104,7 @@ export function useTabUnread(): TabUnread {
           ? { kind: "unread" }
           : null;
     return { conversations, channels };
-  }, [listed, unreadByChannelId, mutedChannelIds, unreadThreadChannelIds]);
+  }, [listed, unreadByChannelId, quiets, unreadThreadChannelIds]);
 }
 
 /** Messages' spoken count: "2 unread conversations", or nothing at zero. */

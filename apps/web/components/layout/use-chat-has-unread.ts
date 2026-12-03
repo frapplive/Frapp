@@ -3,7 +3,10 @@
 import { useMemo } from "react";
 import {
   countsAddressMember,
+  countsLookUnread,
+  quietsPlainUnread,
   sidebarUnreadCounts,
+  unreadStylingMutedIds,
   useChannelNotificationPreferences,
   useChannelUnreadCounts,
   useChannels,
@@ -25,7 +28,9 @@ import { asArray } from "@/lib/utils";
  *   for the list's Hide muted filter (`countsAddressMember`, foundations §5);
  *   or anything unread in a channel known not to be muted. Levels are read
  *   from the last good preferences, so a failed refetch keeps a muted channel
- *   muted; while they have never loaded, plain unread lights nothing.
+ *   muted; while they have never loaded, plain unread lights nothing. That
+ *   rule is `unreadStylingMutedIds` and `quietsPlainUnread` in `@repo/hooks`,
+ *   which the phone's Chat tab and rows read too (#6471).
  * - **Direct messages** are counted, not lit: the number of conversations
  *   with anything unread. A direct message addresses the member, so it counts
  *   past a mute. The phone's Messages tab badge also counts a group DM whose thread
@@ -59,9 +64,7 @@ function useChatUnread(): ChatUnread {
         .filter(isDirectChannel)
         .map((c) => c.id),
     );
-    const levels = prefsQuery.data
-      ? new Map(prefsQuery.data.map((row) => [row.channel_id, row.level]))
-      : undefined;
+    const muted = unreadStylingMutedIds(prefsQuery.data);
     let channels = false;
     let directConversations = 0;
     for (const [channelId, c] of counts) {
@@ -69,8 +72,7 @@ function useChatUnread(): ChatUnread {
         if (countsAddressMember(true, c)) directConversations += 1;
         continue;
       }
-      if (countsAddressMember(false, c)) channels = true;
-      else if (c.unreadCount > 0 && levels && levels.get(channelId) !== "off") {
+      if (countsLookUnread(false, c, quietsPlainUnread(muted, channelId))) {
         channels = true;
       }
     }

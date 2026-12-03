@@ -529,6 +529,73 @@ describe('MeetingDraftContextService (#5477)', () => {
     expect(context.background).toBeUndefined();
   });
 
+  it('carries an item for several members by their names, and one for everyone invited as that (#6631)', async () => {
+    const SAM = '0a000000-0000-4000-8000-00000000000c';
+    const GONE = '0a000000-0000-4000-8000-00000000000d';
+    const { service } = setup({
+      earlier: [
+        minutes('m1', 'evt-1', '2026-11-03', {
+          content: {
+            action_items: [
+              {
+                text: 'Book the hall',
+                owner_user_id: null,
+                assignee_ids: [PRIYA, GONE, SAM],
+                due_date: null,
+              },
+              {
+                text: 'Bring a canned good',
+                owner_user_id: null,
+                audience: 'invited',
+                due_date: null,
+              },
+              { text: 'Order shirts', owner_user_id: PRIYA, due_date: null },
+            ],
+          },
+        }),
+      ],
+      events: [event('evt-1')],
+    });
+    const context = await service.contextFor(CHAPTER, TONIGHT, SECRETARY, [
+      ...ROSTER,
+      { userId: SAM, name: 'Sam Lee', roles: [], checkedIn: true },
+    ]);
+    expect(
+      context.background?.carried.map(
+        ({ text, ownerUserId, ownerName, ownerNames, forInvited }) => ({
+          text,
+          ownerUserId,
+          ownerName,
+          ownerNames,
+          forInvited,
+        }),
+      ),
+    ).toEqual([
+      {
+        text: 'Book the hall',
+        ownerUserId: null,
+        ownerName: null,
+        // A member who has left the chapter is not on the roster to name.
+        ownerNames: ['Priya Natarajan', 'Sam Lee'],
+        forInvited: undefined,
+      },
+      {
+        text: 'Bring a canned good',
+        ownerUserId: null,
+        ownerName: null,
+        ownerNames: undefined,
+        forInvited: true,
+      },
+      {
+        text: 'Order shirts',
+        ownerUserId: PRIYA,
+        ownerName: 'Priya Natarajan',
+        ownerNames: undefined,
+        forInvited: undefined,
+      },
+    ]);
+  });
+
   it('carries again what last meeting carried over and left open', async () => {
     const { service } = setup({
       earlier: [

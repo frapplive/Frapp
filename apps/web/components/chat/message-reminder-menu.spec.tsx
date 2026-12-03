@@ -1,26 +1,70 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  CustomReminderDialog,
   customReminderProblem,
-  MessageReminderMenu,
+  MessageReminderSubmenu,
 } from "./message-reminder-menu";
+
+/** The submenu as the message's More menu holds it (`message-item.tsx`). */
+function MessageReminderMenu({
+  onRemind,
+}: {
+  onRemind: (remindAt: Date) => void;
+}) {
+  const [customOpen, setCustomOpen] = useState(false);
+  return (
+    <>
+      <DropdownMenu modal={false}>
+        <DropdownMenuTrigger>More actions</DropdownMenuTrigger>
+        <DropdownMenuContent>
+          <MessageReminderSubmenu
+            onRemind={onRemind}
+            onCustom={() => setCustomOpen(true)}
+          />
+        </DropdownMenuContent>
+      </DropdownMenu>
+      {customOpen ? (
+        <CustomReminderDialog
+          onClose={() => setCustomOpen(false)}
+          onPick={(at) => {
+            setCustomOpen(false);
+            onRemind(at);
+          }}
+        />
+      ) : null}
+    </>
+  );
+}
 
 afterEach(() => {
   vi.useRealTimers();
 });
 
-const open = async () =>
-  userEvent.click(screen.getByRole("button", { name: "Remind me about this" }));
+const open = async () => {
+  await userEvent.click(screen.getByRole("button", { name: "More actions" }));
+  await userEvent.click(
+    await screen.findByRole("menuitem", { name: "Remind me about this" }),
+  );
+};
 
-describe("MessageReminderMenu (#4957)", () => {
+describe("MessageReminderSubmenu (#4957, #6637)", () => {
   it("lists Slack's five presets, then Custom…", async () => {
     render(<MessageReminderMenu onRemind={vi.fn()} />);
     await open();
 
-    const items = (await screen.findAllByRole("menuitem")).map(
-      (item) => item.textContent,
-    );
+    await screen.findByRole("menuitem", { name: "Custom…" });
+    const items = screen
+      .getAllByRole("menuitem")
+      .map((item) => item.textContent)
+      .filter((text) => text !== "Remind me about this");
     expect(items).toEqual([
       "In 20 minutes",
       "In 1 hour",

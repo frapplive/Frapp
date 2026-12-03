@@ -8,8 +8,9 @@ import {
   addressedUnreadTotal,
   CHANNEL_UNREAD_COUNTS_KEY,
   countsLookUnread,
+  quietsPlainUnread,
   invalidateNotificationLists,
-  sidebarMutedChannelIds,
+  unreadStylingMutedIds,
   sidebarUnreadCounts,
   useActiveChapterId,
   useChannelNotificationPreferences,
@@ -35,6 +36,10 @@ import {
   newestRowTime,
   planDesktopNotices,
 } from "@/lib/desktop/notices";
+import {
+  parseDesktopUpdateProblem,
+  reportDesktopUpdateProblem,
+} from "@/lib/desktop/update-problem";
 import { asArray } from "@/lib/utils";
 
 type UnreadRow = {
@@ -84,6 +89,29 @@ export function useDesktopRuntime(): void {
     Sentry.setTag("desktop.platform", bridge.platform ?? "unknown");
   }, []);
 
+  // A failed update in the shell, sent to Sentry (#6595): the shell reports
+  // nothing itself, so it holds each failure until this asks, now and every
+  // minute. Each one is handed over once, so a retry that fails the same way
+  // sends nothing more. A build that doesn't update itself never has one.
+  useEffect(() => {
+    const bridge = desktopBridge();
+    if (!bridge?.takeUpdateProblem) return;
+    const ask = (): void => {
+      void bridge
+        .takeUpdateProblem!()
+        .then((value) => {
+          const problem = parseDesktopUpdateProblem(value);
+          if (problem) reportDesktopUpdateProblem(problem, Sentry);
+        })
+        .catch(() => {
+          // The shell is quitting; nothing to report from here.
+        });
+    };
+    ask();
+    const timer = setInterval(ask, DESKTOP_REFRESH_MS);
+    return () => clearInterval(timer);
+  }, []);
+
   // The icon's count: the phone app icon's sum.
   useEffect(() => {
     const bridge = desktopBridge();
@@ -113,28 +141,21 @@ export function useDesktopRuntime(): void {
       data: unread.data,
       isError: unread.isError,
     });
-    const muted = sidebarMutedChannelIds({
-      data: notificationPrefs.data,
-      isError: notificationPrefs.isError,
-    });
+    // The rows' styling set (#6471): the last good levels, and while none
+    // were ever known no channel's plain unread lights the dot.
+    const muted = unreadStylingMutedIds(notificationPrefs.data);
     const anyUnread = asArray<{ id: string; type: string }>(channels.data).some(
       (channel) => {
         if (isDirectChannel(channel)) return false;
         const row = counts?.get(channel.id);
         return (
           row !== undefined &&
-          countsLookUnread(false, row, muted?.has(channel.id) ?? false)
+          countsLookUnread(false, row, quietsPlainUnread(muted, channel.id))
         );
       },
     );
     bridge.setUnreadMessages(anyUnread);
-  }, [
-    unread.data,
-    unread.isError,
-    channels.data,
-    notificationPrefs.data,
-    notificationPrefs.isError,
-  ]);
+  }, [unread.data, unread.isError, channels.data, notificationPrefs.data]);
 
   // Tell the account this member uses the desktop app on this kind of
   // computer (#6491), once: a browser can't tell an app is installed, so the
@@ -164,7 +185,8 @@ export function useDesktopRuntime(): void {
     const version = desktopBridge()?.version;
     // A shell from before #6413 names no platform; its browser engine does.
     const platform = desktopPlatform(navigator.userAgent, 0);
-    if (!version || !/^\d+\.\d+\.\d+$/.test(version) || platform === null) return;
+    if (!version || !/^\d+\.\d+\.\d+$/.test(version) || platform === null)
+      return;
     reported.current = true;
     updateSettings({
       desktop_app_version: version,

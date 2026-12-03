@@ -21,10 +21,12 @@ import {
   foldSectionLabel,
   groupChannelsByCategory,
   landingChannelId,
+  quietsPlainUnread,
   sidebarMutedChannelIds,
   sidebarSections,
   sidebarUnreadCounts,
   unreadAnnouncement,
+  unreadStylingMutedIds,
   useCategories,
   useChannelNotificationPreferences,
   useChannelUnreadCounts,
@@ -113,7 +115,15 @@ export function ChannelList({
   const channelsQuery = useChannels();
   const categoriesQuery = useCategories();
   const unread = sidebarUnreadCounts(useChannelUnreadCounts());
-  const muted = sidebarMutedChannelIds(useChannelNotificationPreferences());
+  const levels = useChannelNotificationPreferences();
+  // Hide muted reads `muted` (nothing hidden on missing levels); unread
+  // styling, Unread only and folds read `quiets` (plain unread quiet on
+  // missing levels), the one rule with the phone (#6471).
+  const muted = sidebarMutedChannelIds(levels);
+  const quiets = useMemo(() => {
+    const stylingMuted = unreadStylingMutedIds(levels.data);
+    return (channelId: string) => quietsPlainUnread(stylingMuted, channelId);
+  }, [levels.data]);
   const preferences = useSidebarPreferences();
   const setFilter = useSetSidebarFilter();
   const setCollapsed = useSetSidebarSectionCollapsed();
@@ -143,8 +153,17 @@ export function ChannelList({
       titleOf: (channel) => channel.name,
       unreadByChannelId: unread,
       mutedChannelIds: muted,
+      quietsPlainUnread: quiets,
     });
-  }, [listed, categoriesQuery.data, preferences, openChannelId, unread, muted]);
+  }, [
+    listed,
+    categoriesQuery.data,
+    preferences,
+    openChannelId,
+    unread,
+    muted,
+    quiets,
+  ]);
 
   const foldable = arranged.sections.filter(
     (section) => section.key !== "pinned",
@@ -255,9 +274,8 @@ export function ChannelList({
     }
     for (const channel of section.rows) {
       const counts = unread?.get(channel.id);
-      const isMuted = muted?.has(channel.id) ?? false;
       const looksUnread = counts
-        ? countsLookUnread(false, counts, isMuted)
+        ? countsLookUnread(false, counts, quiets(channel.id))
         : false;
       const addressed = counts ? addressedCount(false, counts) : 0;
       const current = channel.id === openChannelId;

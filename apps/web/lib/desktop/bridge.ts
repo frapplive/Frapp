@@ -27,6 +27,12 @@ export type DesktopBridge = {
   setUnreadMessages?(unread: boolean): void;
   /** Bring the window forward, from the tray if it is hidden there. */
   showWindow?(): void;
+  /**
+   * The shell's last failed update not yet handed over, or `null` (#6595);
+   * `lib/desktop/update-problem.ts` checks its shape. Absent in a shell built
+   * before #6595.
+   */
+  takeUpdateProblem?(): Promise<unknown>;
 };
 
 /** The shell's bridge, or `null` in a browser and on the server. */

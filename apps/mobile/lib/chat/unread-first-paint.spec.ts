@@ -5,6 +5,9 @@ import { lightChannels, shownUnreadCounts } from "./unread-first-paint";
 import {
   asUnreadRows,
   forgetUnreadMemory,
+  asMuteLevels,
+  muteLevelsMemoryKey,
+  readMuteLevelsMemory,
   readUnreadMemory,
   unreadMemoryKey,
 } from "./unread-memory";
@@ -119,6 +122,20 @@ describe("the saved answer", () => {
     expect(await readUnreadMemory("k")).toBeNull();
     storage.getItem.mockRejectedValue(new Error("disk"));
     expect(await readUnreadMemory("k")).toBeNull();
+  });
+
+  it("keeps the levels under the same prefix, trimmed to what styling reads (#6471)", async () => {
+    expect(muteLevelsMemoryKey("u", null)).toBe(
+      "frapp.chat.unread.levels.u.sole",
+    );
+    expect(asMuteLevels([{ channel_id: "a" }])).toBeNull();
+    expect(
+      asMuteLevels([
+        { channel_id: "a", level: "off", from_chapter_level: true },
+      ]),
+    ).toEqual([{ channel_id: "a", level: "off" }]);
+    storage.getItem.mockResolvedValue("{");
+    expect(await readMuteLevelsMemory("k")).toBeNull();
   });
 
   it("is forgotten for every member on sign-out, and nothing else is", async () => {

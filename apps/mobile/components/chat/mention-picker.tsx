@@ -30,9 +30,10 @@ import { avatarRadius, tint, typeRole, useFrappTheme } from "@/lib/theme";
 
 /**
  * The `@` list (#3825, #3835): who a field's `@` offers and the list it
- * opens. The composer's, and the Forward sheet's comment (#4907), so a
- * comment's mention is picked the same way a post's is and reaches its member
- * as a `mention_picks` entry rather than through the server's text match.
+ * opens. The composer's, the Forward sheet's comment (#4907) and a scheduled
+ * message's edit (#6644), so a mention there is picked the same way a post's
+ * is and reaches its member as a `mention_picks` entry rather than through the
+ * server's text match.
  */
 
 /** A role as the picker offers it: a subset of `MentionRoleDto`. */

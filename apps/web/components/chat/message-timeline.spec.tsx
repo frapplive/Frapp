@@ -1,5 +1,5 @@
 import { StrictMode, createRef } from "react";
-import { act, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
 import {
@@ -2621,6 +2621,56 @@ describe("MessageTimeline New messages divider and pill (#6052)", () => {
       expect.objectContaining({ index: 2, align: "start" }),
     );
     expect(divider()).not.toBeNull();
+  });
+
+  it("skips imported history after the cursor, as the count does", () => {
+    const withImport = [
+      thread[0]!,
+      message({
+        id: "m-imp",
+        client_message_id: "cm-imp",
+        kind: "imported",
+        content: "from the archive",
+        created_at: at(11),
+      }),
+      ...thread.slice(2),
+    ];
+    render(view(withImport));
+    const rowOf = (element: Element | null) =>
+      element?.closest("[data-index]")?.getAttribute("data-index");
+    expect(rowOf(divider())).toBe(rowOf(screen.getByText("first new")));
+  });
+
+  /** Lands, then the list is carried up into older messages by itself. */
+  const landThenCarryUp = async () => {
+    render(view(thread));
+    await frames();
+    showRows(2, 3);
+    virtuosoProps.scrollToIndex.mockClear();
+  };
+  const toDivider = expect.objectContaining({ index: 2, align: "start" });
+
+  it("holds the open on the divider while the rows settle", async () => {
+    await landThenCarryUp();
+    showRows(0, 1);
+    await frames();
+    expect(virtuosoProps.scrollToIndex).toHaveBeenCalledWith(toDivider);
+  });
+
+  it("stops holding once the member wheels or presses a scrolling key", async () => {
+    await landThenCarryUp();
+    fireEvent.wheel(screen.getByText("first new"));
+    showRows(0, 1);
+    await frames();
+    expect(virtuosoProps.scrollToIndex).not.toHaveBeenCalledWith(toDivider);
+
+    virtuosoProps.scrollToIndex.mockClear();
+    cleanup();
+    await landThenCarryUp();
+    fireEvent.keyDown(screen.getByText("first new"), { key: "PageUp" });
+    showRows(0, 1);
+    await frames();
+    expect(virtuosoProps.scrollToIndex).not.toHaveBeenCalledWith(toDivider);
   });
 
   it("draws nothing without a mark, and opens at the newest row", () => {

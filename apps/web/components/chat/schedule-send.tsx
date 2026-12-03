@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState, type RefObject } from "react";
 import {
   CalendarClock,
   ChevronDown,
@@ -20,8 +20,9 @@ import {
   type ScheduledMessage,
 } from "@repo/hooks";
 import { errorCopy } from "@repo/hooks/error-copy";
+import { useMentionChips } from "@repo/hooks/mention-chips";
 import { localClock, localIsoDate } from "@repo/formatting";
-import { mentionPicksIn } from "@repo/validation";
+import { mentionPicksIn, type MentionPick } from "@repo/validation";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -41,9 +42,13 @@ import {
 } from "@/components/ui/dialog";
 import { DateField } from "@/components/ui/date-field";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import { TimeField } from "@/components/ui/time-field";
 import { useToast } from "@/lib/hooks/use-toast";
+// Deferred, as the Edit box is (#5050): the chat shell mounts this module on
+// every dashboard route, and the editor brings Tiptap with it.
+import { InlineMessageEditor } from "./deferred-inline-editor";
+import type { InlineMessageEditorHandle } from "./inline-message-editor";
+import { useEditorDialog } from "./editor-dialog";
 
 /**
  * Scheduling a chat message to post later (#4956), the way Slack's "Schedule
@@ -340,6 +345,8 @@ function ScheduledMessagesDialog({
   rows: ScheduledMessage[];
 }) {
   const [editing, setEditing] = useState<string | null>(null);
+  // An edit's `@` list inside the dialog, and Escape closing it first.
+  const { editorRef, mentionContainer, contentProps } = useEditorDialog();
   const now = new Date();
   return (
     <Dialog
@@ -349,7 +356,7 @@ function ScheduledMessagesDialog({
         onOpenChange(next);
       }}
     >
-      <DialogContent className="max-w-lg">
+      <DialogContent className="max-w-lg" {...contentProps}>
         <DialogHeader>
           <DialogTitle>Scheduled messages</DialogTitle>
           <DialogDescription>
@@ -367,6 +374,8 @@ function ScheduledMessagesDialog({
                 <ScheduledEditRow
                   key={row.id}
                   row={row}
+                  editorRef={editorRef}
+                  mentionContainer={mentionContainer}
                   onDone={() => setEditing(null)}
                 />
               ) : (
@@ -499,11 +508,24 @@ function ScheduledExtras({ row }: { row: ScheduledMessage }) {
   );
 }
 
+/**
+ * Editing a scheduled message in place. The text is the chat's own editor,
+ * the one Edit uses (#6532): `@` opens the composer's member-and-role list, a
+ * pick is the same chip, and the picks ride the save as `mention_picks`, so
+ * the member is notified when it posts. It used to be a plain textarea, where
+ * a mention only landed if the typed text matched a name exactly. Slack's
+ * scheduled-message edit is its full composer.
+ */
 function ScheduledEditRow({
   row,
+  editorRef,
+  mentionContainer,
   onDone,
 }: {
   row: ScheduledMessage;
+  editorRef: RefObject<InlineMessageEditorHandle | null>;
+  /** The dialog the edit sits in, where its `@` list mounts. */
+  mentionContainer: string;
   onDone: () => void;
 }) {
   const { toast } = useToast();
@@ -515,6 +537,10 @@ function ScheduledEditRow({
     ? { date: "", time: "" }
     : localParts(new Date(row.send_at));
   const [content, setContent] = useState(row.content);
+  const [picks, setPicks] = useState<MentionPick[]>([]);
+  const form = useRef<HTMLFormElement>(null);
+  // Every `@`-token in the text opens as a chip, as an unsent row's do.
+  const chips = useMentionChips({ _status: "scheduled" });
   const schedule = useScheduleParts(parts);
   const { date, time } = schedule;
   // Only both fields truly empty: text the fields can't read is a time the
@@ -532,6 +558,7 @@ function ScheduledEditRow({
   return (
     <li className="rounded-md border border-border p-3">
       <form
+        ref={form}
         className="flex flex-col gap-3"
         onSubmit={(event) => {
           event.preventDefault();
@@ -540,15 +567,16 @@ function ScheduledEditRow({
           update.mutate(
             {
               id: row.id,
-              // The `@` picks the new text still writes (#3835), so a typo
-              // fix keeps its mentions reaching the members picked.
+              // The `@` picks the new text still writes (#3835): this edit's
+              // own first, then the stored ones, so a typo fix keeps its
+              // mentions reaching the members picked.
               ...(changedText
                 ? {
                     content,
-                    mentionPicks: mentionPicksIn(
-                      content,
-                      row.mention_picks ?? [],
-                    ),
+                    mentionPicks: mentionPicksIn(content, [
+                      ...picks,
+                      ...(row.mention_picks ?? []),
+                    ]),
                   }
                 : {}),
               ...(timeChanged && !sendAtOnce ? { sendAt: at } : {}),
@@ -565,14 +593,23 @@ function ScheduledEditRow({
           );
         }}
       >
-        <Label htmlFor={`scheduled-${row.id}`} className="sr-only">
-          Message
-        </Label>
-        <Textarea
-          id={`scheduled-${row.id}`}
-          value={content}
-          onChange={(event) => setContent(event.target.value)}
-          rows={3}
+        <InlineMessageEditor
+          ref={editorRef}
+          value={row.content}
+          chips={chips}
+          ariaLabel="Message"
+          mentionContainer={mentionContainer}
+          disabled={update.isPending}
+          className="min-h-[76px]"
+          onChange={(text, picked) => {
+            setContent(text);
+            setPicks(picked);
+          }}
+          // Enter saves, as it does in a message's Edit; Shift+Enter is a
+          // line break.
+          onSave={() => form.current?.requestSubmit()}
+          // Escape is the dialog's (above).
+          onCancel={() => {}}
         />
         <ScheduledExtras row={row} />
         <ScheduleTimeFields {...schedule.fields} problem={problem} />

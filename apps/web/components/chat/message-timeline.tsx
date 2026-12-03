@@ -55,6 +55,7 @@ import {
   placeAskTurns,
   resolveAuthorAvatar,
   useAuthorAvatars,
+  uncountedMessage,
   useNewMessages,
 } from "@repo/hooks";
 import {
@@ -222,6 +223,35 @@ const TimelineScroller = forwardRef<
  * positive, and no member scrolls back a hundred million rows.
  */
 const FIRST_ITEM_INDEX_BASE = 100_000_000;
+
+/** Keys that scroll a focused list, so pressing one is the member scrolling. */
+const SCROLL_KEYS = new Set([
+  "ArrowUp",
+  "ArrowDown",
+  "PageUp",
+  "PageDown",
+  "Home",
+  "End",
+  " ",
+]);
+
+/**
+ * Whether a wheel, touch or key event scrolls the timeline itself. React
+ * bubbles events from a portal (an emoji or reaction picker opened from a
+ * message) through the tree, so a target outside the wrapper's DOM is not
+ * the list; and a key or wheel in a field (the inline message editor) moves
+ * the field's caret or its own text, not the list.
+ */
+function scrollsTimeline(event: React.SyntheticEvent): boolean {
+  const target = event.target;
+  if (!(target instanceof Element)) return false;
+  if (!(event.currentTarget as Element).contains(target)) return false;
+  return (
+    target.closest(
+      'input, textarea, select, [contenteditable]:not([contenteditable="false"])',
+    ) === null
+  );
+}
 
 /**
  * The index of the first row, lowered by what a load prepended, and whether
@@ -940,6 +970,7 @@ export const MessageTimeline = forwardRef<
         createdAt: message.created_at,
         own: viewerId !== null && message.sender_id === viewerId,
         silent: visibility === "tombstone" || message.is_deleted === true,
+        uncounted: uncountedMessage(message),
       })),
     [decorated, viewerId],
   );
@@ -1268,6 +1299,38 @@ export const MessageTimeline = forwardRef<
     [stickScrollerRef, jumpScrollerRef, floatingDayScrollerRef],
   );
   const reportUnreadRange = unread.reportRange;
+  /*
+    What says the member scrolled this channel themselves, so the open stops
+    holding the "New messages" line (`useNewMessages`): a wheel, a touch drag,
+    a scrolling key, or a press on the list's own scroller (its scrollbar).
+    A scroll event alone can't say it, because the list scrolls itself too.
+  */
+  const userScrolledUnread = unread.userScrolled;
+  const onTimelineScrollInput = useCallback(
+    (event: React.SyntheticEvent) => {
+      if (scrollsTimeline(event)) userScrolledUnread();
+    },
+    [userScrolledUnread],
+  );
+  const onTimelineKeyDown = useCallback(
+    (event: React.KeyboardEvent) => {
+      if (SCROLL_KEYS.has(event.key) && scrollsTimeline(event)) {
+        userScrolledUnread();
+      }
+    },
+    [userScrolledUnread],
+  );
+  const onTimelinePointerDown = useCallback(
+    (event: React.PointerEvent) => {
+      if (
+        event.target instanceof HTMLElement &&
+        event.target.hasAttribute("data-virtuoso-scroller")
+      ) {
+        userScrolledUnread();
+      }
+    },
+    [userScrolledUnread],
+  );
   const reportVisible = useCallback(() => {
     const range = visibleRange.current;
     if (!range) return;
@@ -1373,10 +1436,13 @@ export const MessageTimeline = forwardRef<
           align: "center",
           behavior: "auto",
         });
+        // A jump the member asked for (a reply quote, a pin, a search hit):
+        // the open's hold on the "New messages" line must not undo it.
+        userScrolledUnread();
         return true;
       },
     }),
-    [decorated],
+    [decorated, userScrolledUnread],
   );
 
   /*
@@ -1524,7 +1590,13 @@ export const MessageTimeline = forwardRef<
 
   return (
     <ImageViewerProvider value={imageViewer.open}>
-      <div className="relative h-full">
+      <div
+        className="relative h-full"
+        onWheel={onTimelineScrollInput}
+        onTouchMove={onTimelineScrollInput}
+        onKeyDown={onTimelineKeyDown}
+        onPointerDown={onTimelinePointerDown}
+      >
         <Virtuoso
           ref={virtuoso}
           data={decorated}
