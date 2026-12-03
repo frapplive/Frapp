@@ -6324,6 +6324,94 @@ describe('ChatService', () => {
       expect(result.channel_id).toBe('ch-chan-1');
     });
 
+    describe('previous (#6081)', () => {
+      const receipt = {
+        id: 'rr-1',
+        channel_id: 'ch-chan-1',
+        user_id: 'user-1',
+        last_read_at: '2026-01-01T12:00:00.000Z',
+        hidden_at: null,
+        updated_at: '2026-01-01T12:00:00.000Z',
+      };
+      const before = {
+        channel_id: 'ch-chan-1',
+        unread_count: 4,
+        mention_count: 0,
+        last_read_at: '2026-01-01T09:00:00.000Z',
+        first_unread_at: '2026-01-01T10:00:00.000Z',
+      };
+
+      it('answers with the counts the stamp replaced, read before it lands', async () => {
+        const order: string[] = [];
+        mockReadReceiptRepo.getUnreadCount.mockImplementation(async () => {
+          order.push('read');
+          return before;
+        });
+        mockReadReceiptRepo.upsert.mockImplementation(async () => {
+          order.push('stamp');
+          return receipt;
+        });
+
+        const result = await service.markChannelRead(
+          'ch-chan-1',
+          'ch-1',
+          'user-1',
+          { previous: true },
+        );
+
+        expect(order).toEqual(['read', 'stamp']);
+        expect(mockReadReceiptRepo.getUnreadCount).toHaveBeenCalledWith(
+          'ch-1',
+          'user-1',
+          'ch-chan-1',
+        );
+        expect(result).toEqual({ ...receipt, previous: before });
+      });
+
+      it('costs the stamps that do not ask nothing', async () => {
+        mockReadReceiptRepo.upsert.mockResolvedValue(receipt);
+
+        const result = await service.markChannelRead(
+          'ch-chan-1',
+          'ch-1',
+          'user-1',
+        );
+
+        expect(mockReadReceiptRepo.getUnreadCount).not.toHaveBeenCalled();
+        expect(result).not.toHaveProperty('previous');
+      });
+
+      it('still stamps when the read fails, answering null', async () => {
+        mockReadReceiptRepo.getUnreadCount.mockRejectedValueOnce(
+          new Error('db down'),
+        );
+        mockReadReceiptRepo.upsert.mockResolvedValue(receipt);
+
+        const result = await service.markChannelRead(
+          'ch-chan-1',
+          'ch-1',
+          'user-1',
+          { previous: true },
+        );
+
+        expect(mockReadReceiptRepo.upsert).toHaveBeenCalled();
+        expect(result).toEqual({ ...receipt, previous: null });
+      });
+
+      it('reads nothing for a channel the caller cannot open', async () => {
+        jest
+          .spyOn(service as never, 'assertChannelAccess' as never)
+          .mockRejectedValueOnce(new Error('forbidden') as never);
+
+        await expect(
+          service.markChannelRead('ch-chan-1', 'ch-1', 'user-1', {
+            previous: true,
+          }),
+        ).rejects.toThrow('forbidden');
+        expect(mockReadReceiptRepo.getUnreadCount).not.toHaveBeenCalled();
+      });
+    });
+
     it('leaves the notifications alone when the receipt fails', async () => {
       mockReadReceiptRepo.upsert.mockRejectedValueOnce(new Error('db down'));
 

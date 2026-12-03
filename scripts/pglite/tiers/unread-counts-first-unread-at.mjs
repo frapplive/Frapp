@@ -10,7 +10,8 @@ import { db, miss } from "../harness.mjs";
 //   own message after the cursor come before it, so a `min` over every row
 //   after the cursor fails here;
 // - a message at or before the cursor is not unread;
-// - a channel with nothing unread answers null.
+// - a channel with nothing unread answers null;
+// - asked for one channel (#6081), it answers that channel's row alone.
 try {
   const CH = "e0e0e0e0-0000-4000-8000-0000000a6660";
   const U = "e1e1e1e1-0000-4000-8000-0000000a6660";
@@ -44,11 +45,21 @@ try {
       order by c.name`,
     [CH, U],
   );
-  const got = rows.map((r) => `${r.name}:${r.u}@${r.f ?? "null"}`).join(" ");
+  // One channel (#6081): the stamp that opens a channel reads only its own.
+  const { rows: one } = await db.query(
+    `select c.name, u.unread_count::int as u,
+            to_char(u.first_unread_at at time zone 'UTC', 'HH24:MI') as f
+       from public.get_channel_unread_counts($1, $2, $3) u
+       join chat_channels c on c.id = u.channel_id`,
+    [CH, U, BUSY],
+  );
+  const got = [...rows, ...one]
+    .map((r) => `${r.name}:${r.u}@${r.f ?? "null"}`)
+    .join(" ");
   const scenario = {
     name: "unread counts say when the first counted unread was sent (#6660)",
     got,
-    want: "general:2@10:03 quiet:0@null",
+    want: "general:2@10:03 quiet:0@null general:2@10:03",
   };
   if (scenario.got === scenario.want) {
     console.log(`OK    ${scenario.name}`);

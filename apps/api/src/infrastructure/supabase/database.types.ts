@@ -1156,7 +1156,12 @@ export interface Database {
        * `p_user_id` is `users.id`, not `supabase_auth_id`.
        */
       get_channel_unread_counts: {
-        Args: { p_chapter_id: string; p_user_id: string };
+        /** `p_channel_id` (`20261203203656`, #6081): one channel; omitted, all. */
+        Args: {
+          p_chapter_id: string;
+          p_user_id: string;
+          p_channel_id?: string;
+        };
         Returns: {
           channel_id: string;
           unread_count: number;

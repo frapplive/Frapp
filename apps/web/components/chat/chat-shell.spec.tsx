@@ -217,6 +217,27 @@ const mockToast = vi.fn();
 // The rail's right-click menu (owner, 2026-11-06): what the shell hands it.
 const mockDeleteChannel = vi.fn();
 // The rail's New channel panel (#3838).
+/**
+ * The open's stamp (#6081): every `useMarkChannelRead` call, and what the
+ * stamp that asks for `previous` answers. The timeline's "New messages" mark
+ * as the shell last handed it, in `newMessages`.
+ */
+const stampState = vi.hoisted(() => ({
+  calls: [] as unknown[],
+  answer: undefined as unknown,
+  newMessages: undefined as unknown,
+  lastReadAt: undefined as string | undefined,
+  mutation: {
+    mutate: (variables: unknown) => {
+      stampState.calls.push(variables);
+    },
+    mutateAsync: async (variables: unknown) => {
+      stampState.calls.push(variables);
+      return stampState.answer;
+    },
+  },
+}));
+
 const createChannelState = vi.hoisted(() => ({
   mutateAsync: vi.fn(),
   isPending: false,
@@ -719,10 +740,14 @@ vi.mock("@repo/hooks", async () => ({
         memberFallbackLabel,
         newMessagesMark,
         readArrival,
+        readStampArrival,
+        adoptStampArrival,
         taskLinkChoices,
       }) => ({
         newMessagesMark,
         readArrival,
+        readStampArrival,
+        adoptStampArrival,
         memberFallbackLabel,
         taskLinkChoices,
         deleteChannelTypeLabel,
@@ -807,7 +832,9 @@ vi.mock("@repo/hooks", async () => ({
     mutate: vi.fn(),
     mutateAsync: mockSetRailLevel,
   }),
-  useMarkChannelRead: () => ({ mutate: vi.fn() }),
+  // Stable, as TanStack's `mutate` and `mutateAsync` are: the shell's
+  // stamping effects depend on them.
+  useMarkChannelRead: () => stampState.mutation,
   useDeleteChannel: () => ({ mutateAsync: mockDeleteChannel }),
   useChatCatchUpAvailable: () => catchUpState.available,
   useChatCatchUp: () => ({
@@ -821,6 +848,7 @@ vi.mock("@repo/hooks", async () => ({
         channel_id: "chan-general",
         unread_count: catchUpState.unread,
         mention_count: 1,
+        last_read_at: stampState.lastReadAt,
       },
     ],
     isError: sidebarState.unreadError,
@@ -1710,6 +1738,7 @@ vi.mock("./message-timeline", async () => {
       onEdit?: (messageId: string, content: string) => Promise<void>;
       canManageChannel?: boolean;
       holdFollow?: boolean;
+      newMessages?: unknown;
       channelStart?: React.ReactNode;
       onOpenProfile?: (userId: string, anchor?: HTMLElement) => void;
       onOpenThread?: (message: { id: string }) => void;
@@ -1732,10 +1761,12 @@ vi.mock("./message-timeline", async () => {
       onEdit,
       canManageChannel,
       holdFollow,
+      newMessages,
       channelStart,
     },
     ref,
   ) {
+    stampState.newMessages = newMessages;
     // A Find a time card's Schedule (#6335), from wherever the shell draws it.
     const scheduleFindTime = useScheduleFindTime();
     // Models the REAL contract: the timeline can only scroll to a message it
@@ -2445,6 +2476,89 @@ describe("ChatShell catch me up (#3946)", () => {
         since: expect.any(String),
       }),
     );
+  });
+});
+
+describe("ChatShell New messages after a cold open (#6081)", () => {
+  const CURSOR = "2026-12-01T10:00:00.000Z";
+  const FIRST = "2026-12-01T10:03:00.000Z";
+  beforeEach(() => {
+    stampState.calls = [];
+    stampState.answer = undefined;
+    stampState.newMessages = undefined;
+    stampState.lastReadAt = undefined;
+  });
+  afterEach(() => {
+    catchUpState.unread = 2;
+    stampState.lastReadAt = undefined;
+  });
+
+  it("asks the open's stamp what it replaced, and only that stamp", async () => {
+    render(<ChatShell initialChannelId="chan-general" />);
+    await waitFor(() =>
+      expect(stampState.calls).toContainEqual({
+        id: "chan-general",
+        previous: true,
+      }),
+    );
+    expect(
+      stampState.calls.filter((call) => typeof call !== "string"),
+    ).toHaveLength(1);
+  });
+
+  it("draws the line from the stamp's answer when the counts already say read", async () => {
+    // A reload: the first counts answered after the open's stamp.
+    catchUpState.unread = 0;
+    stampState.lastReadAt = "2026-12-01T12:00:00.000Z";
+    stampState.answer = {
+      id: "rr-1",
+      previous: {
+        channel_id: "chan-general",
+        unread_count: 3,
+        mention_count: 0,
+        last_read_at: CURSOR,
+        first_unread_at: FIRST,
+      },
+    };
+    render(<ChatShell initialChannelId="chan-general" />);
+    await waitFor(() =>
+      expect(stampState.newMessages).toEqual({
+        lastReadAt: CURSOR,
+        count: 3,
+        firstUnreadAt: FIRST,
+      }),
+    );
+  });
+
+  it("keeps the counts it opened on when they mark something", async () => {
+    catchUpState.unread = 2;
+    stampState.lastReadAt = CURSOR;
+    stampState.answer = {
+      id: "rr-1",
+      previous: {
+        channel_id: "chan-general",
+        unread_count: 5,
+        mention_count: 0,
+        last_read_at: "2026-12-01T08:00:00.000Z",
+        first_unread_at: FIRST,
+      },
+    };
+    render(<ChatShell initialChannelId="chan-general" />);
+    await waitFor(() =>
+      expect(stampState.calls).toContainEqual({
+        id: "chan-general",
+        previous: true,
+      }),
+    );
+    // Let the answer land, then check it changed nothing.
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(stampState.newMessages).toEqual({
+      lastReadAt: CURSOR,
+      count: 2,
+      firstUnreadAt: null,
+    });
   });
 });
 

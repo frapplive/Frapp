@@ -54,4 +54,44 @@ describe('SupabaseReadReceiptRepository.getUnreadCounts', () => {
       },
     ]);
   });
+
+  it('asks for one channel, and answers null when there is none', async () => {
+    const rpc = jest.fn(() =>
+      Promise.resolve({
+        data: [
+          {
+            channel_id: 'c1',
+            unread_count: 3,
+            mention_count: 1,
+            last_read_at: '2026-12-01T10:00:00+00:00',
+            first_unread_at: '2026-12-01T10:03:00+00:00',
+          },
+        ],
+        error: null,
+      }),
+    );
+    const repo = new SupabaseReadReceiptRepository({
+      rpc,
+    } as unknown as FrappSupabaseClient);
+
+    await expect(repo.getUnreadCount('chapter', 'user', 'c1')).resolves.toEqual(
+      {
+        channel_id: 'c1',
+        unread_count: 3,
+        mention_count: 1,
+        last_read_at: '2026-12-01T10:00:00+00:00',
+        first_unread_at: '2026-12-01T10:03:00+00:00',
+      },
+    );
+    expect(rpc).toHaveBeenCalledWith('get_channel_unread_counts', {
+      p_chapter_id: 'chapter',
+      p_user_id: 'user',
+      p_channel_id: 'c1',
+    });
+
+    rpc.mockResolvedValueOnce({ data: [], error: null });
+    await expect(repo.getUnreadCount('chapter', 'user', 'c9')).resolves.toBe(
+      null,
+    );
+  });
 });

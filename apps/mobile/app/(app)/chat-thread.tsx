@@ -82,8 +82,11 @@ import {
   claimViewedChannel,
   useMarkChannelRead,
   useNewMessages,
+  adoptStampArrival,
+  type UnreadArrival,
   newMessagesMark,
   readArrival,
+  readStampArrival,
   uncountedMessage,
   type NewMessagesRow,
   useMarkMessageUnread,
@@ -692,7 +695,17 @@ function ChannelThreadScreen() {
   // channel may have gone while it was open (`isChannelGone`).
   const markRead = useMarkChannelRead();
   const markReadMutate = markRead.mutate;
+  const markReadAsync = markRead.mutateAsync;
   const unreadHeldFor = useRef<string | null>(null);
+  // The first stamp of a channel's visit asks what it replaced (#6081), so a
+  // thread opened without fresh counts (launched or resumed from a push) can
+  // still draw its "New messages" line. Coming back from a screen pushed over
+  // it is the same visit, and its stamp doesn't ask.
+  const stampAskedFor = useRef<string | null>(null);
+  const [stampAnswer, setStampAnswer] = useState<{
+    channelId: string;
+    counted: UnreadArrival | null;
+  } | null>(null);
   const releaseViewedRef = useRef<(() => void) | null>(null);
   const channelSettled =
     (channelQuery.data !== undefined || channelQuery.isError) && !unavailable;
@@ -701,7 +714,21 @@ function ChannelThreadScreen() {
       if (!channelId || !channelSettled) return;
       unreadHeldFor.current = null;
       releaseChannelUnread(channelId);
-      markReadMutate(channelId);
+      if (stampAskedFor.current === channelId) {
+        markReadMutate(channelId);
+      } else {
+        stampAskedFor.current = channelId;
+        // An earlier visit's answer says nothing about this one.
+        setStampAnswer(null);
+        markReadAsync({ id: channelId, previous: true })
+          .then((answer) => {
+            // No answer (an older API, a channel gone) changes nothing.
+            const counted = readStampArrival(answer, channelId);
+            if (counted) setStampAnswer({ channelId, counted });
+          })
+          // A failed stamp is the mutation's to report (and retry, once).
+          .catch(() => undefined);
+      }
       const releaseViewed = claimViewedChannel(channelId);
       releaseViewedRef.current = releaseViewed;
       return () => {
@@ -711,7 +738,7 @@ function ChannelThreadScreen() {
           markReadMutate(channelId);
         }
       };
-    }, [channelId, channelSettled, markReadMutate]),
+    }, [channelId, channelSettled, markReadMutate, markReadAsync]),
   );
   // Gone: its reads stop and the channel list is read again around them, so
   // chat home drops the row (#5936). Once per channel.
@@ -1100,8 +1127,15 @@ function ChannelThreadScreen() {
   }
   const arrivalUnread =
     arrival.channelId === channelId ? (arrival.counted?.unread ?? null) : null;
+  // The open's stamp answers what it replaced (#6081): taken when the counts
+  // the thread opened on mark nothing, as they don't after a push.
   const arrivalCounted =
-    arrival.channelId === channelId ? arrival.counted : null;
+    arrival.channelId === channelId
+      ? adoptStampArrival(
+          arrival.counted,
+          stampAnswer?.channelId === channelId ? stampAnswer.counted : null,
+        )
+      : null;
   const newMessages = useMemo(
     () => newMessagesMark(arrivalCounted),
     [arrivalCounted],

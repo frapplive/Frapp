@@ -11255,6 +11255,22 @@ export interface components {
             /** @description Only with preview_upload_url: send back as the attachment preview_storage_path. */
             preview_storage_path?: string;
         };
+        ChannelReadStampDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            channel_id: string;
+            /** Format: uuid */
+            user_id: string;
+            /** Format: date-time */
+            last_read_at: string;
+            /** Format: date-time */
+            hidden_at: string | null;
+            /** Format: date-time */
+            updated_at: string;
+            /** @description Only with `previous=true`: the unread counts as they stood before this stamp, by `GET /v1/channels/unread`’s rules. Null when they could not be read; the stamp still landed. */
+            previous?: components["schemas"]["ChannelUnreadCountDto"] | null;
+        };
         SetChannelNotificationLevelDto: {
             /**
              * @description all = every message; mentions = only when you are mentioned; off = muted, though @mentions still notify. With no level stored for the channel, a kind-level override applies (outside DMs), else the channel default (officer-set, else `all` for #general, the announcements channel and DMs, `off` for #chapter-audit, `mentions` for the rest); GET /v1/channels/notification-preferences reports it.
@@ -22649,7 +22665,10 @@ export interface operations {
     };
     ChatController_markRead_v1: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Also answer with the cursor and counts this stamp replaced (`previous`), read before it lands (#6081). For the stamp that opens a channel, so a thread opened without fresh unread counts can still draw its “New messages” line. Boolean string: `true`, `false`, `1`, or `0`. */
+                previous?: "true" | "false" | "1" | "0";
+            };
             header?: never;
             path: {
                 id: string;
@@ -22662,7 +22681,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ChannelReadStampDto"];
+                };
             };
             /** @description Error */
             default: {

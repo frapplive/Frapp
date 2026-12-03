@@ -1,4 +1,5 @@
--- Unread counts also return when the first unread message was sent (#6660).
+-- Unread counts also return when the first unread message was sent (#6660),
+-- and can be asked for one channel (#6081).
 --
 -- A thread places its "New messages" divider above the first message after
 -- the read cursor that the count counts. When more imported archive messages
@@ -11,18 +12,27 @@
 -- phone resumed from a push) still holds the true first unread for its own
 -- cursor, since messages that arrived later are later.
 --
--- The body is 20261126001026's, unchanged but for the one output column:
--- `min(m.created_at)` is taken over the rows the count already reads, so this
--- adds no read. A function's result type can't change under `create or
--- replace`, so it is dropped and created again, inside this migration's
--- transaction. The API that runs before this one reads four of the five
--- columns by name and ignores the fifth.
+-- One channel (#6081): the stamp that opens a channel answers with the cursor
+-- and counts it replaced, so a thread opened without fresh counts in hand (a
+-- phone launched from a push, a web reload) still draws its line. That read
+-- runs on every open, so it counts the one channel, not the whole chapter:
+-- `p_channel_id`, null for every channel as before.
+--
+-- The body is 20261126001026's, unchanged but for the output column and the
+-- channel filter: `min(m.created_at)` is taken over the rows the count
+-- already reads, so this adds no read. A function's result type can't change
+-- under `create or replace`, and a new argument makes a new function, so the
+-- two-argument one is dropped and this one created, inside this migration's
+-- transaction. The API that runs before this one calls it with two named
+-- arguments, which the default fills, reads four of the five columns by name
+-- and ignores the fifth.
 
 drop function if exists public.get_channel_unread_counts(uuid, uuid);
 
 create function public.get_channel_unread_counts(
   p_chapter_id uuid,
-  p_user_id    uuid
+  p_user_id    uuid,
+  p_channel_id uuid default null
 )
 returns table (
   channel_id      uuid,
@@ -113,24 +123,26 @@ as $$
          '-infinity'::timestamptz
        )
   ) thread_mentions
-  where c.chapter_id = p_chapter_id;
+  where c.chapter_id = p_chapter_id
+    -- One channel when asked (#6081); its lateral reads run for it alone.
+    and (p_channel_id is null or c.id = p_channel_id);
 $$;
 
 -- Dropping the function dropped its grants with it, so they are issued again:
 -- the service role only, as before. `public` always exists; the Supabase roles
 -- are absent in bare Postgres (PGlite in CI), so each is guarded.
-revoke execute on function public.get_channel_unread_counts(uuid, uuid) from public;
+revoke execute on function public.get_channel_unread_counts(uuid, uuid, uuid) from public;
 
 do $$
 begin
   if exists (select 1 from pg_roles where rolname = 'anon') then
-    revoke execute on function public.get_channel_unread_counts(uuid, uuid) from anon;
+    revoke execute on function public.get_channel_unread_counts(uuid, uuid, uuid) from anon;
   end if;
   if exists (select 1 from pg_roles where rolname = 'authenticated') then
-    revoke execute on function public.get_channel_unread_counts(uuid, uuid) from authenticated;
+    revoke execute on function public.get_channel_unread_counts(uuid, uuid, uuid) from authenticated;
   end if;
   if exists (select 1 from pg_roles where rolname = 'service_role') then
-    grant execute on function public.get_channel_unread_counts(uuid, uuid) to service_role;
+    grant execute on function public.get_channel_unread_counts(uuid, uuid, uuid) to service_role;
   end if;
 end
 $$;

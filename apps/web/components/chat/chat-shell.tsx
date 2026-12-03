@@ -54,8 +54,10 @@ import {
   useSetChannelBackground,
   chatBackgroundErrorCopy,
   useMarkChannelRead,
+  adoptStampArrival,
   newMessagesMark,
   readArrival,
+  readStampArrival,
   type UnreadArrival,
   useCategories,
   useChapterRoster,
@@ -2613,6 +2615,7 @@ export function ChatShell({
   // `now()`; there is no mark-read-to-a-message.
   const markRead = useMarkChannelRead();
   const markReadMutate = markRead.mutate;
+  const markReadAsync = markRead.mutateAsync;
   // The timeline's "New messages" pill's Mark as read (#6052). Opening already
   // stamped the cursor; this stamps it again for anything since, and the pill
   // takes its divider away.
@@ -2633,9 +2636,10 @@ export function ChatShell({
     nothing is on screen to read.
   */
   const threadOnScreen = shown && (twoColumns || narrowPane === "thread");
+  // The stamp that opens the visit is sent further down, beside the visit's
+  // "New messages" mark, which takes its answer (#6081).
   useEffect(() => {
     if (!activeChannelId || !threadOnScreen) return;
-    markReadMutate(activeChannelId);
     const releaseViewed = claimViewedChannel(activeChannelId);
     // Stamp again on the way out, so messages that arrived while the channel
     // was open do not resurface as unread. Mobile does the same on blur.
@@ -3525,6 +3529,36 @@ export function ChatShell({
   } else if (unreadAtOpen.counted === null && liveCounted !== null) {
     setUnreadAtOpen({ ...unreadAtOpen, counted: liveCounted });
   }
+  /*
+    The stamp that opens the visit (#6081) answers with the cursor and counts
+    it replaced. A visit opened with no counts, or on counts that already
+    count the channel read (a reload whose first counts answered after the
+    stamp), takes that answer, and the divider lands when it arrives unless
+    the member has moved (`useNewMessages`). Counts that mark something win:
+    they are what the member saw.
+  */
+  const openVisit = threadVisit.count;
+  useEffect(() => {
+    if (!activeChannelId || !threadOnScreen) return;
+    let current = true;
+    markReadAsync({ id: activeChannelId, previous: true })
+      .then((answer) => {
+        if (!current) return;
+        const stamped = readStampArrival(answer, activeChannelId);
+        setUnreadAtOpen((held) => {
+          if (held.channelId !== activeChannelId || held.visit !== openVisit) {
+            return held;
+          }
+          const counted = adoptStampArrival(held.counted, stamped);
+          return counted === held.counted ? held : { ...held, counted };
+        });
+      })
+      // A failed stamp is the mutation's to report; the visit keeps its counts.
+      .catch(() => undefined);
+    return () => {
+      current = false;
+    };
+  }, [activeChannelId, threadOnScreen, openVisit, markReadAsync]);
   const countedAtOpen =
     unreadAtOpen.channelId === activeChannelId ? unreadAtOpen.counted : null;
   const newMessages = useMemo(

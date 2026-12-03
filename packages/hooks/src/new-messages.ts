@@ -23,9 +23,13 @@
  * excludes the cases a client can't see (§ Read Receipts). It never places
  * the divider: the cursor does, with the time of the first unread message
  * (`first_unread_at`, taken with them) settling it without paging back to the
- * cursor through history the count leaves out (#6660). A thread opened
- * before the counts first answer, or on a stale copy of them (a phone resumed
- * from a push), has no mark or an old one until #6081.
+ * cursor through history the count leaves out (#6660).
+ *
+ * A thread opened before the counts first answer, or on a stale copy of them
+ * (a phone launched or resumed from a push, a web reload), would have no mark.
+ * So the stamp that opens the channel answers with the cursor and counts it
+ * replaced (`previous`, #6081), and a visit whose counts mark nothing takes
+ * that answer instead ({@link adoptStampArrival}).
  */
 
 /** What the counts said for one channel as it opened. */
@@ -70,6 +74,38 @@ export function readArrival(
     return { unread, lastReadAt, firstUnreadAt };
   }
   return null;
+}
+
+/**
+ * What the stamp that opened a channel replaced (#6081): its answer's
+ * `previous`, read by the same rules as {@link readArrival}. `null` when the
+ * answer has none (an older API, a channel gone, a read that failed).
+ */
+export function readStampArrival(
+  answer: unknown,
+  channelId: string | null,
+): UnreadArrival | null {
+  if (!answer || typeof answer !== "object") return null;
+  const previous = (answer as { previous?: unknown }).previous;
+  return previous ? readArrival([previous], channelId) : null;
+}
+
+/**
+ * Which arrival a visit keeps once its opening stamp answers (#6081). The
+ * counts the thread took as it opened win when they mark something: they are
+ * what the member saw on the channel list, and a visit already on its way
+ * must not restart. The stamp's answer wins when they mark nothing, which is
+ * when they were missing or stale: a phone launched or resumed from a push,
+ * or a web reload whose first counts answered after the stamp and already
+ * count the channel read. Returns `held` itself when it stands, so it can be
+ * stored without a render loop.
+ */
+export function adoptStampArrival(
+  held: UnreadArrival | null,
+  stamped: UnreadArrival | null,
+): UnreadArrival | null {
+  if (stamped === null || newMessagesMark(held) !== null) return held;
+  return stamped;
 }
 
 /** What an open keeps for its visit: where reading stopped, and how much is new. */

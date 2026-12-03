@@ -9,6 +9,8 @@ import {
   pillDirection,
   placeNewMessagesDivider,
   readArrival,
+  readStampArrival,
+  adoptStampArrival,
   uncountedMessage,
   type NewMessagesRow,
 } from "./new-messages";
@@ -72,6 +74,41 @@ describe("readArrival", () => {
     expect(
       readArrival([{ channel_id: "c1", unread_count: "4" }], "c1"),
     ).toBeNull();
+  });
+});
+
+describe("the open's stamp (#6081)", () => {
+  const previous = {
+    channel_id: "c1",
+    unread_count: 2,
+    mention_count: 0,
+    last_read_at: READ_AT,
+    first_unread_at: "2026-11-25T10:05:00.000Z",
+  };
+  const stamped = {
+    unread: 2,
+    lastReadAt: READ_AT,
+    firstUnreadAt: "2026-11-25T10:05:00.000Z",
+  };
+
+  it("reads what the stamp replaced off its answer", () => {
+    expect(readStampArrival({ id: "rr", previous }, "c1")).toEqual(stamped);
+  });
+
+  it("reads nothing off an answer without it, or for another channel", () => {
+    expect(readStampArrival({ id: "rr" }, "c1")).toBeNull();
+    expect(readStampArrival({ id: "rr", previous: null }, "c1")).toBeNull();
+    expect(readStampArrival(undefined, "c1")).toBeNull();
+    expect(readStampArrival({ id: "rr", previous }, "c2")).toBeNull();
+  });
+
+  it("takes the stamp's answer only when the counts held mark nothing", () => {
+    const marking = { unread: 1, lastReadAt: READ_AT };
+    const read = { unread: 0, lastReadAt: READ_AT };
+    expect(adoptStampArrival(null, stamped)).toBe(stamped);
+    expect(adoptStampArrival(read, stamped)).toBe(stamped);
+    expect(adoptStampArrival(marking, stamped)).toBe(marking);
+    expect(adoptStampArrival(read, null)).toBe(read);
   });
 });
 
