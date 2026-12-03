@@ -640,6 +640,32 @@ describe("ThreadPanel full rows (#4034)", () => {
     return item;
   }
 
+  /**
+   * The names in a row's More menu, where Edit and Delete live (#6637), or
+   * `[]` where the row draws no More. The menu portals out of the row, so
+   * it is read through `screen`, and closed again.
+   */
+  async function moreItemsOf(rowEl: HTMLElement): Promise<string[]> {
+    const more = within(rowEl).queryByRole("button", { name: "More actions" });
+    if (!more) return [];
+    const user = userEvent.setup();
+    await user.click(more);
+    await screen.findAllByRole("menuitem");
+    const names = screen
+      .getAllByRole("menuitem")
+      .map((item) => item.textContent ?? "");
+    await user.keyboard("{Escape}");
+    return names;
+  }
+
+  async function chooseFromMore(rowEl: HTMLElement, name: string) {
+    const user = userEvent.setup();
+    await user.click(
+      within(rowEl).getByRole("button", { name: "More actions" }),
+    );
+    await user.click(await screen.findByRole("menuitem", { name }));
+  }
+
   beforeEach(() => {
     offline = false;
     thread.root = row("root", "paul", "Who's driving Saturday?");
@@ -712,11 +738,7 @@ describe("ThreadPanel full rows (#4034)", () => {
   it("deletes an unheld parent and reads it again", async () => {
     thread.root = row("root", "me", "My question");
     const { writes } = renderPanel();
-    await userEvent
-      .setup()
-      .click(
-        within(rowOf("My question")).getByRole("button", { name: "Delete" }),
-      );
+    await chooseFromMore(rowOf("My question"), "Delete");
     expect(writes.delete).toHaveBeenCalledWith("root", null);
     await waitFor(() => expect(thread.refreshRoot).toHaveBeenCalled());
   });
@@ -766,22 +788,16 @@ describe("ThreadPanel full rows (#4034)", () => {
   it("deletes the viewer's own reply in the thread", async () => {
     thread.messages = [row("r1", "me", "My reply")];
     const { writes } = renderPanel();
-    await userEvent
-      .setup()
-      .click(within(rowOf("My reply")).getByRole("button", { name: "Delete" }));
+    await chooseFromMore(rowOf("My reply"), "Delete");
     expect(writes.delete).toHaveBeenCalledWith("r1", "root");
   });
 
-  it("edits a reply under the thread rule, the parent only where the viewer can post", () => {
+  it("edits a reply under the thread rule, the parent only where the viewer can post", async () => {
     thread.root = row("root", "me", "My question");
     thread.messages = [row("r1", "me", "My reply")];
     renderPanel({ canPost: false, canReply: true });
-    expect(
-      within(rowOf("My reply")).getByRole("button", { name: "Edit" }),
-    ).toBeInTheDocument();
-    expect(
-      within(rowOf("My question")).queryByRole("button", { name: "Edit" }),
-    ).not.toBeInTheDocument();
+    expect(await moreItemsOf(rowOf("My reply"))).toContain("Edit");
+    expect(await moreItemsOf(rowOf("My question"))).not.toContain("Edit");
   });
 
   it("prefers the channel's live copy of the parent", () => {
