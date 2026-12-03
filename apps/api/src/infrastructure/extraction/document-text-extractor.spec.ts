@@ -1,12 +1,93 @@
+import JSZip from 'jszip';
 import { PDFDocument, StandardFonts } from 'pdf-lib';
 import {
   DocumentTextExtractor,
   EXTRACT_MAX_BYTES,
   EXTRACT_MAX_PAGES,
 } from './document-text-extractor';
+import {
+  columnOf,
+  serialDateText,
+  sheetText,
+  type SheetRow,
+} from './office-xml-text';
 
 const DOCX_TYPE =
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+const XLSX_TYPE =
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
+const MAIN = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+const REL =
+  'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+const PKG_REL = 'http://schemas.openxmlformats.org/package/2006/relationships';
+const DRAW = 'http://schemas.openxmlformats.org/drawingml/2006/main';
+const PRES = 'http://schemas.openxmlformats.org/presentationml/2006/main';
+
+async function zip(files: Record<string, string>): Promise<Uint8Array> {
+  const archive = new JSZip();
+  for (const [path, text] of Object.entries(files)) archive.file(path, text);
+  return archive.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+}
+
+/**
+ * A two-sheet workbook the way Excel and Google Sheets write one: shared
+ * strings (one with a rich run and a blank line inside the cell), an inline
+ * string, a date style and a date-time, and a header row.
+ */
+function workbook(): Promise<Uint8Array> {
+  const shared = [
+    'Task',
+    'Steps',
+    'Assignee',
+    'Day',
+    'Start',
+    'Clean laundry room',
+    null,
+    'Alex Kim',
+    'Wednesday',
+    'Kitchen',
+    'Sam Lee',
+    'Rows without a header',
+  ];
+  const si = shared
+    .map((text) =>
+      text === null
+        ? '<si><r><t xml:space="preserve">Take out trash.\n\n</t></r><r><t>Sweep.</t></r><rPh><t>x</t></rPh></si>'
+        : `<si><t>${text}</t></si>`,
+    )
+    .join('');
+  const s = (ref: string, index: number) =>
+    `<c r="${ref}" t="s"><v>${index}</v></c>`;
+  return zip({
+    'xl/workbook.xml': `<workbook xmlns="${MAIN}" xmlns:r="${REL}"><sheets><sheet name="Fall" sheetId="1" r:id="rId1"/><sheet name="Spring" sheetId="2" r:id="rId2"/><sheet name="Calc" sheetId="3" state="veryHidden" r:id="rId3"/></sheets></workbook>`,
+    'xl/_rels/workbook.xml.rels': `<Relationships xmlns="${PKG_REL}"><Relationship Id="rId1" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Target="/xl/worksheets/sheet2.xml"/><Relationship Id="rId3" Target="worksheets/sheet3.xml"/><Relationship Id="rId4" Target="sharedStrings.xml"/><Relationship Id="rId5" Target="styles.xml"/></Relationships>`,
+    'xl/sharedStrings.xml': `<sst xmlns="${MAIN}">${si}</sst>`,
+    'xl/styles.xml': `<styleSheet xmlns="${MAIN}"><numFmts><numFmt numFmtId="164" formatCode="yyyy\\-mm\\-dd h:mm"/></numFmts><cellXfs><xf numFmtId="0"/><xf numFmtId="14"/><xf numFmtId="164"/></cellXfs></styleSheet>`,
+    'xl/worksheets/sheet1.xml': `<worksheet xmlns="${MAIN}"><sheetData><row r="1">${s('A1', 0)}${s('B1', 1)}${s('C1', 2)}${s('D1', 3)}${s('E1', 4)}</row><row r="2">${s('A2', 5)}${s('B2', 6)}${s('C2', 7)}${s('D2', 8)}<c r="E2" s="1"><v>46267</v></c></row><row r="4">${s('A4', 9)}<c r="C4" t="inlineStr"><is><t>Sam Lee</t></is></c><c r="E4" s="2"><v>46268.8125</v></c></row><row r="5"><c r="A5"/></row></sheetData></worksheet>`,
+    'xl/worksheets/sheet2.xml': `<worksheet xmlns="${MAIN}"><sheetData><row>${s('A1', 11)}</row><row><c><v>42</v></c><c><v>7</v></c></row></sheetData></worksheet>`,
+    'xl/worksheets/sheet3.xml': `<worksheet xmlns="${MAIN}"><sheetData><row><c t="inlineStr"><is><t>secret workings</t></is></c></row></sheetData></worksheet>`,
+  });
+}
+
+/** A two-slide deck, the first with speaker notes. */
+function deck(): Promise<Uint8Array> {
+  const slide = (...lines: string[]) =>
+    `<p:sld xmlns:p="${PRES}" xmlns:a="${DRAW}"><p:cSld><p:spTree>${lines
+      .map(
+        (line) =>
+          `<p:sp><p:txBody><a:p><a:r><a:t>${line}</a:t></a:r></a:p></p:txBody></p:sp>`,
+      )
+      .join('')}</p:spTree></p:cSld></p:sld>`;
+  return zip({
+    'ppt/presentation.xml': `<p:presentation xmlns:p="${PRES}" xmlns:r="${REL}"><p:sldIdLst><p:sldId id="256" r:id="rId7"/><p:sldId id="257" r:id="rId2"/></p:sldIdLst></p:presentation>`,
+    'ppt/_rels/presentation.xml.rels': `<Relationships xmlns="${PKG_REL}"><Relationship Id="rId2" Target="slides/slide2.xml"/><Relationship Id="rId7" Target="slides/slide1.xml"/></Relationships>`,
+    'ppt/slides/slide1.xml': slide('Rush plan', 'Week one: open house'),
+    'ppt/slides/_rels/slide1.xml.rels': `<Relationships xmlns="${PKG_REL}"><Relationship Id="rId1" Target="../notesSlides/notesSlide1.xml"/></Relationships>`,
+    'ppt/notesSlides/notesSlide1.xml': slide('Book the lawn by Friday.', '1'),
+    'ppt/slides/slide2.xml': slide('Budget'),
+  });
+}
 
 /**
  * A two-paragraph Word document ("Risk policy" / "Every event needs a sober
@@ -122,13 +203,183 @@ describe('DocumentTextExtractor', () => {
     );
   });
 
-  it('skips the other zip-based Office files, which it does not read', async () => {
+  it('reads a spreadsheet row by row, each row under its column names', async () => {
+    const result = await extractor.extract({
+      bytes: await workbook(),
+      contentType: XLSX_TYPE,
+      fileName: 'chores.xlsx',
+    });
+    expect(result.status).toBe('ok');
+    if (result.status !== 'ok') return;
+    expect(result.sections.map((s) => s.heading)).toEqual(['Fall', 'Spring']);
+    const fall = result.sections[0].text;
+    expect(fall).toContain('Columns: Task, Steps, Assignee, Day, Start');
+    expect(fall).toContain(
+      'Task: Clean laundry room · Steps: Take out trash.\nSweep. · Assignee: Alex Kim · Day: Wednesday · Start: 2026-09-02',
+    );
+    // A row is one paragraph: the blank line in its cell does not split it.
+    expect(fall.split('\n\n')).toHaveLength(3);
+    expect(fall).toContain(
+      'Task: Kitchen · Assignee: Sam Lee · Start: 2026-09-03 19:30',
+    );
+    expect(result.sections[1].text).toBe('Rows without a header\n\n42 | 7');
+  });
+
+  it('finds a header under a title row, and says so for a sheet with none', () => {
+    const row = (...cells: (string | null)[]): SheetRow =>
+      cells.flatMap((value, col) =>
+        value === null ? [] : [[col, value] as [number, string]],
+      );
+    expect(
+      sheetText([
+        row('Fall 2026 housing tasks'),
+        row('Task', 'Day'),
+        row('Sweep', 'Monday'),
+        row(null, 'Friday'),
+      ]),
+    ).toBe(
+      'Fall 2026 housing tasks\n\nColumns: Task, Day\n\nTask: Sweep · Day: Monday\n\nDay: Friday',
+    );
+    // A year names a column; other numbers are data.
+    expect(
+      sheetText([row('Item', '2025', '2026'), row('Formal', '1200', '1300')]),
+    ).toBe(
+      'Columns: Item, 2025, 2026\n\nItem: Formal · 2025: 1200 · 2026: 1300',
+    );
+    expect(sheetText([row('10', '12'), row('11', '13')])).toBe(
+      '10 | 12\n\n11 | 13',
+    );
+  });
+
+  it('reads Excel dates, 1904 dates and times of day, and keeps a number no date can be', () => {
+    expect(serialDateText(46267, false)).toBe('2026-09-02');
+    expect(serialDateText(46267.999999, false)).toBe('2026-09-03');
+    expect(serialDateText(59, false)).toBe('1900-02-28');
+    expect(serialDateText(0.3125, false)).toBe('07:30');
+    expect(serialDateText(0.3125, true)).toBe('07:30');
+    expect(serialDateText(44805, true)).toBe('2026-09-02');
+    expect(serialDateText(5551234567, false)).toBeNull();
+  });
+
+  it('takes a column past XFD for no column at all', () => {
+    expect(columnOf('A1')).toBe(0);
+    expect(columnOf('XFD9')).toBe(16383);
+    expect(columnOf('XFE9')).toBeNull();
+    expect(columnOf('LZZZZZZ1')).toBeNull();
+  });
+
+  it('reads past a bad part, a huge column, a stray date and a missing styles part', async () => {
+    const bytes = await zip({
+      'xl/workbook.xml': `\uFEFF<?xml version="1.0"?><workbook xmlns="${MAIN}" xmlns:r="${REL}"><sheets><sheet name="A" r:id="rId1"/></sheets></workbook>`,
+      'xl/_rels/workbook.xml.rels': `<Relationships xmlns="${PKG_REL}"><Relationship Id="rId1" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Target="styles.xml"/><Relationship Id="rId3" Target="sharedStrings.xml"/></Relationships>`,
+      'xl/sharedStrings.xml': '',
+      'xl/worksheets/sheet1.xml': `<worksheet xmlns="${MAIN}"><sheetData><row><c r="A1" t="inlineStr"><is><t>Phone &amp; ID</t></is></c><c r="LZZZZZZ1" t="inlineStr"><is><t>nowhere</t></is></c><c r="B1" s="1"><v>5551234567</v></c></row></sheetData></worksheet>`,
+    });
+    await expect(
+      extractor.extract({ bytes, contentType: XLSX_TYPE, fileName: 'a.xlsx' }),
+    ).resolves.toEqual({
+      status: 'ok',
+      sections: [
+        { heading: null, page: null, text: 'Phone & ID | 5551234567' },
+      ],
+    });
+  });
+
+  it('stops reading a zip that unpacks past the limit, counting every part', async () => {
+    const big = (bytes: number) =>
+      `<worksheet xmlns="${MAIN}"><sheetData>${' '.repeat(bytes)}</sheetData></worksheet>`;
+    // Each sheet is under the limit alone; together they are over it.
+    const sheets = Array.from({ length: 3 }, (_, i) => i + 1);
+    const bomb = await zip({
+      'xl/workbook.xml': `<workbook xmlns="${MAIN}" xmlns:r="${REL}"><sheets>${sheets.map((i) => `<sheet name="S${i}" r:id="rId${i}"/>`).join('')}</sheets></workbook>`,
+      'xl/_rels/workbook.xml.rels': `<Relationships xmlns="${PKG_REL}">${sheets.map((i) => `<Relationship Id="rId${i}" Target="worksheets/sheet${i}.xml"/>`).join('')}</Relationships>`,
+      ...Object.fromEntries(
+        sheets.map((i) => [
+          `xl/worksheets/sheet${i}.xml`,
+          big(12 * 1024 * 1024),
+        ]),
+      ),
+    });
+    expect(bomb.byteLength).toBeLessThan(1024 * 1024);
+    await expect(
+      extractor.extract({ bytes: bomb, contentType: null, fileName: 'x.xlsx' }),
+    ).resolves.toEqual({ status: 'skipped', reason: 'too_large' });
+  });
+
+  it('refuses a sheet whose words pass the limit, rather than reading part of it', async () => {
+    const rows =
+      '<row><c t="inlineStr"><is><t>Alex Kim, dues paid in full</t></is></c></row>'.repeat(
+        60_000,
+      );
+    const bytes = await zip({
+      'xl/workbook.xml': `<workbook xmlns="${MAIN}" xmlns:r="${REL}"><sheets><sheet name="A" r:id="rId1"/></sheets></workbook>`,
+      'xl/_rels/workbook.xml.rels': `<Relationships xmlns="${PKG_REL}"><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>`,
+      'xl/worksheets/sheet1.xml': `<worksheet xmlns="${MAIN}"><sheetData>${rows}</sheetData></worksheet>`,
+    });
+    const started = Date.now();
+    await expect(
+      extractor.extract({
+        bytes,
+        contentType: XLSX_TYPE,
+        fileName: 'roster',
+      }),
+    ).resolves.toEqual({ status: 'skipped', reason: 'too_large' });
+    expect(Date.now() - started).toBeLessThan(5_000);
+  });
+
+  it('knows a workbook or a deck by its declared type alone, or its name alone', async () => {
+    const cases: Array<[string | null, string]> = [
+      [XLSX_TYPE, 'upload'],
+      [null, 'chores.xlsx'],
+    ];
+    for (const [contentType, fileName] of cases) {
+      const read = await extractor.extract({
+        bytes: await workbook(),
+        contentType,
+        fileName,
+      });
+      expect(read.status).toBe('ok');
+    }
+    const deckByType = await extractor.extract({
+      bytes: await deck(),
+      contentType:
+        'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+      fileName: 'upload',
+    });
+    expect(deckByType.status).toBe('ok');
+  });
+
+  it('reads a slide deck slide by slide, with its speaker notes', async () => {
+    const result = await extractor.extract({
+      bytes: await deck(),
+      contentType: null,
+      fileName: 'rush-plan.pptx',
+    });
+    expect(result).toEqual({
+      status: 'ok',
+      sections: [
+        {
+          heading: null,
+          page: null,
+          text: 'Slide 1: Rush plan\nWeek one: open house\nNotes: Book the lawn by Friday.\n\nSlide 2: Budget',
+        },
+      ],
+    });
+  });
+
+  it('skips a zip that is no Office file it reads', async () => {
     await expect(
       extractor.extract({
         bytes: DOCX,
-        contentType:
-          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        contentType: XLSX_TYPE,
         fileName: 'budget.xlsx',
+      }),
+    ).resolves.toEqual({ status: 'skipped', reason: 'no_text' });
+    await expect(
+      extractor.extract({
+        bytes: DOCX,
+        contentType: 'application/zip',
+        fileName: 'photos.zip',
       }),
     ).resolves.toEqual({ status: 'skipped', reason: 'unsupported_type' });
   });

@@ -81,7 +81,7 @@ export class ReadDocumentTool implements AgentReadTool<Args> {
         chapterId,
         args.part > 1
           ? 'That document has no such part.'
-          : 'That document cannot be read here: it is not one you can open, or it has no text Frapp can read (a scan, an image or a slide deck).',
+          : 'That document cannot be read here: it is not one you can open, or it has no text Frapp can read (a scan, an image, or an old .doc, .xls or .ppt file).',
       );
     }
     const parts = Math.max(Math.ceil(read.total / DOCUMENT_PART_PASSAGES), 1);

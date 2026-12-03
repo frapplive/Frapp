@@ -26,6 +26,22 @@
       "expires": "2026-12-31"
     },
     {
+      "ghsa": "GHSA-xm6h-2993-3ch9",
+      "package": "tar",
+      "severity": "high",
+      "reason": "node-tar PathReservations.getDirs() spends quadratic memory on a symlink linkpath of unbounded depth, enough to kill the process. Published 2026-12-03; fixed only in tar 8 (every tar <8.0.0 is in range). The one consumer is the root optionalDependency @infisical/cli@0.45.15, the newest release, which declares tar ^7.5.22 and runs it once, in its preinstall, to extract Infisical's own release archive downloaded over HTTPS from GitHub. CI and the API image never install it, and the archive is never attacker-crafted. Overriding to tar 8 breaks that preinstall (see GHSA-25mm-r35j-6hgm's entry). Delete with the rest of #6569's entries when @infisical/cli moves to tar 8. Checked 2026-12-03.",
+      "trackedBy": "#6569",
+      "expires": "2026-12-31"
+    },
+    {
+      "ghsa": "GHSA-9hmx-4f52-v64x",
+      "package": "tar",
+      "severity": "high",
+      "reason": "node-tar buffers decompressed data within the ratio limit in memory without backpressure, and queues zero-size entries without bound. Published 2026-12-03; fixed only in tar 8 (every tar <8.0.0 is in range). The one consumer is the root optionalDependency @infisical/cli@0.45.15, the newest release, which declares tar ^7.5.22 and runs it once, in its preinstall, to extract Infisical's own release archive downloaded over HTTPS from GitHub. CI and the API image never install it, and the archive is never attacker-crafted. Overriding to tar 8 breaks that preinstall (see GHSA-25mm-r35j-6hgm's entry). Delete with the rest of #6569's entries when @infisical/cli moves to tar 8. Checked 2026-12-03.",
+      "trackedBy": "#6569",
+      "expires": "2026-12-31"
+    },
+    {
       "ghsa": "GHSA-mhqm-9wj8-w7r4",
       "package": "tar",
       "severity": "high",

@@ -50,7 +50,7 @@ Prose, embedded once and re-embedded when its source is edited:
 | Source                          | Notes                                                                                                                                                                                    |
 | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Meeting minutes and transcripts | Stored with `meeting_type` metadata so the summarizer can vary tone (see [`meetings.md`](meetings.md)).                                                                                  |
-| Uploaded chapter documents      | Bylaws, policies, calendars from Chapter Docs ([`chapter-docs.md`](chapter-docs.md)).                                                                                                    |
+| Uploaded chapter documents      | Bylaws, policies, calendars, spreadsheets and slide decks from Chapter Docs ([`chapter-docs.md`](chapter-docs.md)); which formats are read: [architecture § What is built](../architecture/README.md#what-is-built-2026-11-12-720). |
 | Channel messages                | Messages in chapter channels, from members who agreed, announcements included. Ranked by how well they match, like the rows above (#5179). Rules: [Chat as a source](#chat-as-a-source). |
 
 ### Live structured data (tool-called, never embedded)
