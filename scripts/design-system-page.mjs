@@ -285,6 +285,7 @@ const KNOWN_GROUPS = [
   "size",
   "radius",
   "fontFamily",
+  "monoFontFamily",
   "fontWeight",
   "type",
   "shadow",
@@ -444,7 +445,11 @@ function buildTokens({ tokens, comments, cssVars, uncommented }) {
     version: 1,
     color: { themes: [{ id: "dark", name: "Dark" }], tokens: color },
     type: {
-      families: { sans: `"${tokens.fontFamily}", system-ui, -apple-system, sans-serif` },
+      families: {
+        sans: `"${tokens.fontFamily}", system-ui, -apple-system, sans-serif`,
+        // Code in a message: the system's own monospace, so nothing loads.
+        mono: tokens.monoFontFamily,
+      },
       groups: [{ name: "Text", family: "sans", styles }],
     },
     spacing: { tokens: family("space", "space", "--spacing", px) },
