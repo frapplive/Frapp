@@ -1,4 +1,4 @@
-import { errorCodeOf, errorMessageOf } from './error-code';
+import { errorCodeOf, errorMessageOf, errorMessagesOf } from './error-code';
 
 describe('errorCodeOf', () => {
   it('reads a non-empty string code and nothing else', () => {
@@ -46,5 +46,32 @@ describe('errorMessageOf', () => {
     ['a number', 404],
   ])('falls back for %s', (_label, response) => {
     expect(errorMessageOf(response, FALLBACK)).toBe(FALLBACK);
+  });
+});
+
+describe('errorMessagesOf', () => {
+  it('keeps a list as a list, for the filter (#6583)', () => {
+    expect(errorMessagesOf({ message: ['a is wrong', 'b is wrong'] })).toEqual([
+      'a is wrong',
+      'b is wrong',
+    ]);
+    expect(errorMessagesOf({ message: [] })).toEqual([]);
+  });
+
+  it('reads a string response and a string message', () => {
+    expect(errorMessagesOf('Member not found')).toBe('Member not found');
+    expect(errorMessagesOf({ code: 'x', message: 'Ranks too high.' })).toBe(
+      'Ranks too high.',
+    );
+  });
+
+  it.each([
+    ['no message', {}],
+    ['a list that is not all strings', { message: ['a', 1] }],
+    ['a message that is not text', { message: { nested: true } }],
+    ['nothing', null],
+    ['a number', 404],
+  ])('reads nothing for %s', (_label, response) => {
+    expect(errorMessagesOf(response)).toBeUndefined();
   });
 });
