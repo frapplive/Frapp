@@ -1,0 +1,282 @@
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { useRouter } from "expo-router";
+
+type Channel = { id: string; name: string; category?: string };
+
+const state = vi.hoisted(() => ({
+  chapter: {
+    id: "c1",
+    name: "Northfield",
+    enabled_modules: { events: true } as Record<string, boolean>,
+    kind: "chapter",
+  } as Record<string, unknown>,
+  permissions: [] as string[],
+  channels: [] as { id: string; name: string; category?: string }[],
+  recentIds: [] as string[],
+  unreadIds: [] as string[],
+  search: {
+    data: undefined as unknown,
+    isError: false,
+    isFetching: false,
+    error: null as unknown,
+    refetch: vi.fn(async () => undefined),
+  },
+  /** What the search was last asked for. */
+  asked: [] as string[],
+}));
+
+vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
+vi.mock("@/frapp/face-paint", () => ({
+  FacePaint: ({ children }: { children: React.ReactNode }) => children,
+}));
+vi.mock("@repo/hooks", async () => {
+  const jump = await vi.importActual<typeof import("@repo/hooks/channel-jump")>(
+    "@repo/hooks/channel-jump",
+  );
+  const find = await vi.importActual<typeof import("@repo/hooks/find-results")>(
+    "@repo/hooks/find-results",
+  );
+  return {
+    ...jump,
+    ...find,
+    SEARCH_MIN_QUERY_LENGTH: 3,
+    useChapterAccent: () => null,
+    useCurrentChapter: () => ({ data: state.chapter }),
+    useMyPermissions: () => ({ data: { permissions: state.permissions } }),
+    useCurrentUser: () => ({ data: { id: "u1" } }),
+    // The debounce has let the words go.
+    useDebouncedValue: (value: string) => value,
+    useSearch: (query: string) => {
+      state.asked.push(query);
+      return state.search;
+    },
+    useChannelJump: () => ({
+      channels: state.channels,
+      findChannels: state.channels,
+      recent: state.channels.filter((c) => state.recentIds.includes(c.id)),
+      unread: state.channels.filter((c) => state.unreadIds.includes(c.id)),
+      countsFor: (id: string) =>
+        state.unreadIds.includes(id)
+          ? { unreadCount: 3, mentionCount: 0 }
+          : undefined,
+      categoryOf: (channel: { category?: string }) => channel.category,
+    }),
+  };
+});
+vi.mock("@/lib/auth-session", () => ({
+  useAuthSession: () => ({ chapterId: "c1" }),
+}));
+vi.mock("@/lib/chat/last-channel", () => ({
+  readRecentChannels: async () => state.recentIds,
+}));
+
+import { SEARCH_WORDS } from "@repo/validation";
+import { SearchScreen } from "@/frapp/shell/search-screen";
+import { FrappUi } from "@/frapp/ui/provider";
+import { screenText } from "@/test/screen-text";
+
+const CHANNELS: Channel[] = [
+  { id: "ch1", name: "general", category: "Chapter" },
+  { id: "ch2", name: "banquet-planning", category: "Events" },
+  { id: "ch3", name: "rides", category: "Chapter" },
+];
+
+/**
+ * Search on the phone (#6447; R10Phones, R15Shell): the same rules as web's
+ * search (`useChannelJump`, `buildFindResults`), on its own screen.
+ */
+describe("the phone's search", () => {
+  const router = vi.mocked(useRouter)();
+  let tree: ReactTestRenderer | undefined;
+  beforeEach(() => {
+    vi.clearAllMocks();
+    state.chapter = {
+      id: "c1",
+      name: "Northfield",
+      enabled_modules: { events: true },
+      kind: "chapter",
+    };
+    state.permissions = ["members:view", "ai:use"];
+    state.channels = CHANNELS;
+    state.recentIds = ["ch3"];
+    state.unreadIds = ["ch1"];
+    state.search = {
+      data: undefined,
+      isError: false,
+      isFetching: false,
+      error: null,
+      refetch: vi.fn(async () => undefined),
+    };
+    state.asked = [];
+  });
+  afterEach(() => {
+    act(() => tree?.unmount());
+    tree = undefined;
+  });
+
+  const draw = async () => {
+    await act(async () => {
+      tree = create(
+        <FrappUi>
+          <SearchScreen />
+        </FrappUi>,
+      );
+    });
+    return tree!;
+  };
+  const type = async (words: string) => {
+    const field = tree!.root.find(
+      (node) => (node.type as unknown) === "TextInput",
+    );
+    await act(async () => field.props.onChangeText(words));
+  };
+  const pressables = () =>
+    tree!.root.findAll((node) => (node.type as unknown) === "Pressable");
+  const names = () =>
+    pressables().map((node) => node.props.accessibilityLabel as string);
+  const press = async (label: string) => {
+    const node = pressables().find((each) => {
+      const name = each.props.accessibilityLabel as string | undefined;
+      return name === label || name?.startsWith(`${label}, `);
+    });
+    if (!node) throw new Error(`Nothing to press named "${label}"`);
+    await act(async () => node.props.onPress());
+  };
+
+  it("names what it searches, with a way back beside the field", async () => {
+    await draw();
+    const field = tree!.root.find(
+      (node) => (node.type as unknown) === "TextInput",
+    );
+    expect(field.props.placeholder).toBe("Search Northfield");
+    expect(field.props.autoFocus).toBe(true);
+    expect(names()).toContain("Back to Chat");
+  });
+
+  it("is never empty: the channels opened last and the ones with something new", async () => {
+    await draw();
+    const said = screenText(tree!);
+    expect(said).toContain(SEARCH_WORDS.recent);
+    expect(said).toContain("rides");
+    expect(said).toContain(SEARCH_WORDS.unread);
+    expect(said).toContain("3 new");
+    // Nothing is searched, and nothing is offered to ask about, until typed.
+    expect(state.asked.every((query) => query === "")).toBe(true);
+    expect(said).not.toContain("Ask Frapp Intelligence");
+  });
+
+  it("narrows the channels on a letter or two, without searching", async () => {
+    await draw();
+    await type("ba");
+    const said = screenText(tree!);
+    expect(said).toContain("banquet-planning");
+    expect(said).not.toContain("general");
+    expect(state.asked.every((query) => query === "")).toBe(true);
+  });
+
+  it("searches the chapter from three letters, grouped by kind", async () => {
+    state.search.data = {
+      payload: {
+        members: [{ user_id: "u2", display_name: "Jordan Banquet" }],
+        events: [{ id: "e1", name: "Spring banquet" }],
+      },
+    };
+    await draw();
+    await type("banquet");
+    expect(state.asked.at(-1)).toBe("banquet");
+    const said = screenText(tree!);
+    expect(said).toContain(SEARCH_WORDS.channels);
+    expect(said).toContain("banquet-planning");
+    expect(said).toContain("Jordan Banquet");
+    expect(said).toContain("Spring banquet");
+  });
+
+  it("opens the place a result lives in", async () => {
+    state.search.data = {
+      payload: {
+        members: [{ user_id: "u2", display_name: "Jordan Banquet" }],
+        events: [{ id: "e1", name: "Spring banquet" }],
+      },
+    };
+    await draw();
+    await type("banquet");
+    await press("Spring banquet");
+    // A tab: down to the tabs, with search out of the stack.
+    expect(vi.mocked(router.dismissTo).mock.calls).toEqual([["/x/calendar"]]);
+    await press("Jordan Banquet");
+    // A pushed place takes search's place, so back lands on Chat.
+    expect(vi.mocked(router.replace).mock.calls).toEqual([["/x/directory"]]);
+    await press("banquet-planning");
+    expect(vi.mocked(router.dismissTo).mock.calls.at(-1)).toEqual(["/x/chat"]);
+  });
+
+  it("narrows to one kind by its chip", async () => {
+    state.search.data = {
+      payload: { events: [{ id: "e1", name: "Spring banquet" }] },
+    };
+    await draw();
+    await type("banquet");
+    await press(SEARCH_WORDS.events);
+    const said = screenText(tree!);
+    expect(said).toContain("Spring banquet");
+    expect(said).not.toContain("banquet-planning");
+  });
+
+  it("says it is searching while the answer is out, never a miss", async () => {
+    state.search.isFetching = true;
+    await draw();
+    await type("zzzz");
+    const said = screenText(tree!);
+    expect(said).toContain(SEARCH_WORDS.searching);
+    expect(said).not.toContain("Nothing for");
+  });
+
+  it("repeats the word on a miss, says what was looked through, and offers the question", async () => {
+    state.search.data = { payload: {} };
+    await draw();
+    await type("zzzz");
+    const said = screenText(tree!);
+    expect(said).toContain('Nothing for "zzzz"');
+    expect(said).toContain("Looked in channels, messages, people and events");
+    await press('Ask Frapp Intelligence about "zzzz"');
+    expect(vi.mocked(router.replace).mock.calls).toEqual([["/x/ask"]]);
+  });
+
+  it("says the search didn't finish, and tries again", async () => {
+    state.search.isError = true;
+    state.search.error = { statusCode: 503 };
+    await draw();
+    await type("zzzz");
+    const said = screenText(tree!);
+    expect(said).toContain(SEARCH_WORDS.failed);
+    expect(said).not.toContain("Nothing for");
+    await press("Try again");
+    expect(state.search.refetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("finds only channels for someone who can't read the roster, and offers no question to someone who can't ask", async () => {
+    state.permissions = [];
+    await draw();
+    await type("zzzz");
+    expect(state.asked.every((query) => query === "")).toBe(true);
+    const said = screenText(tree!);
+    expect(said).toContain("Looked in channels");
+    expect(said).not.toContain("People");
+    expect(said).not.toContain("Ask Frapp Intelligence");
+    // One kind: no chips to choose between.
+    expect(names()).not.toContain(SEARCH_WORDS.all);
+  });
+
+  it("never sends a council's words to the chapter's search, and offers it no question", async () => {
+    // The search endpoint and Frapp Intelligence are a chapter's: a council
+    // is refused by both, whatever its grants say.
+    state.chapter = { ...state.chapter, kind: "council" };
+    await draw();
+    await type("banquet");
+    expect(state.asked.every((query) => query === "")).toBe(true);
+    expect(screenText(tree!)).not.toContain("Ask Frapp Intelligence");
+    await type("zzzz");
+    expect(screenText(tree!)).not.toContain("Ask Frapp Intelligence");
+  });
+});

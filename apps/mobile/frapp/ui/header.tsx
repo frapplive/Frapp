@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import {
   backLabel,
@@ -7,9 +7,10 @@ import {
   CONTROL_WORDS,
   moreLabel,
 } from "@repo/validation";
-import { color, size, space, text } from "../theme";
+import { color, opacity, size, space, text } from "../theme";
 import { IconButton } from "./button";
 import { type MenuEntry, MoreMenu } from "./menu";
+import { Symbol } from "./symbol";
 
 type HeaderProps = {
   /**
@@ -31,6 +32,20 @@ type HeaderProps = {
   backTo?: string;
   /** What the lead does. Back by default, so the arrow and the swipe agree. */
   onLead?: () => void;
+  /**
+   * The title is a door: a press opens what it names, and a chevron after
+   * it says so (the chapter's name atop Chat opens the chapter's page,
+   * R10Phones). `titleLabel` is what a screen reader hears in the title's
+   * place.
+   */
+  onTitle?: () => void;
+  titleLabel?: string;
+  /**
+   * In the title's place, on a screen that is a search: its `SearchField`,
+   * beside the way back (R10Phones, "Search"). `thing` still names the
+   * screen for its buttons.
+   */
+  field?: ReactNode;
   /** The page's views: one `ViewSwitch`, on its own line under the title. */
   views?: ReactNode;
   /**
@@ -61,6 +76,9 @@ export function Header({
   lead = "none",
   backTo,
   onLead,
+  onTitle,
+  titleLabel,
+  field,
   views,
   search,
   filter,
@@ -77,6 +95,10 @@ export function Header({
       : backTo
         ? backLabel(backTo)
         : CONTROL_WORDS.back;
+  const titleStyle = [
+    lead === "back" && styles.titleLed,
+    lead === "close" && styles.titleForm,
+  ];
   const trails = search || filter || (more && more.length > 0) || action;
   return (
     <View>
@@ -89,15 +111,44 @@ export function Header({
             onPress={onLead ?? (() => router.back())}
           />
         )}
-        {title ? (
+        {field ? (
+          <View style={styles.fill}>{field}</View>
+        ) : title && onTitle ? (
+          <View style={styles.fill}>
+            {/* The whole title is the door to a finger. To a screen reader
+                it is two things, so the screen keeps its heading: the title,
+                still a heading, then the door as a button named for where
+                it leads. */}
+            <Pressable
+              accessible={false}
+              onPress={onTitle}
+              style={({ pressed }) => [
+                styles.door,
+                pressed && styles.doorPressed,
+              ]}
+            >
+              <Text
+                accessibilityRole="header"
+                numberOfLines={1}
+                style={[styles.doorTitle, titleStyle]}
+              >
+                {title}
+              </Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={titleLabel ?? title}
+                onPress={onTitle}
+                hitSlop={space[2]}
+              >
+                <Symbol name="expand" size="small" tint={color.textMuted} />
+              </Pressable>
+            </Pressable>
+          </View>
+        ) : title ? (
           <Text
             accessibilityRole="header"
             numberOfLines={1}
-            style={[
-              styles.title,
-              lead === "back" && styles.titleLed,
-              lead === "close" && styles.titleForm,
-            ]}
+            style={[styles.title, titleStyle]}
           >
             {title}
           </Text>
@@ -136,6 +187,18 @@ const styles = StyleSheet.create({
   rowLed: { paddingLeft: space[4] },
   fill: { flex: 1 },
   title: { flex: 1, ...text("displayLarge"), color: color.text },
+  // A title that opens something is as wide as its words, so the press
+  // lands on the name and its chevron, not on the empty row beside them.
+  door: {
+    flexDirection: "row",
+    alignItems: "center",
+    alignSelf: "flex-start",
+    maxWidth: "100%",
+    gap: space[1.5],
+    minHeight: size.touch,
+  },
+  doorPressed: { opacity: opacity.pressed },
+  doorTitle: { flexShrink: 1, ...text("displayLarge"), color: color.text },
   titleLed: { ...text("display") },
   titleForm: { ...text("displaySmall") },
   actions: { flexDirection: "row", alignItems: "center", gap: space[2] },

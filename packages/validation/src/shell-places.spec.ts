@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
-  SHELL_PLACES,
-  SHELL_PLACE_NAMES,
+  askAboutLabel,
+  chapterPageLabel,
   hasShellPlace,
   mayOpenChapterSettings,
+  PLUS_SHEET_WORDS,
+  SHELL_PLACE_NAMES,
+  SHELL_PLACES,
+  SHELL_WORDS,
   shellPlaces,
 } from "./shell-places";
 
@@ -110,5 +114,25 @@ describe("mayOpenChapterSettings", () => {
     expect(mayOpenChapterSettings([])).toBe(false);
     expect(mayOpenChapterSettings(undefined)).toBe(false);
     expect(mayOpenChapterSettings(null)).toBe(false);
+  });
+});
+
+describe("the shell's lines that carry a name (#6447)", () => {
+  it("asks about the words typed, without the space around them", () => {
+    expect(askAboutLabel(" banquet ")).toBe(
+      'Ask Frapp Intelligence about "banquet"',
+    );
+  });
+
+  it("names the chapter's page for a screen reader, with or without a name", () => {
+    expect(chapterPageLabel("Northfield")).toBe(
+      "Northfield, the chapter's page",
+    );
+    expect(chapterPageLabel("  ")).toBe("The chapter's page");
+    expect(chapterPageLabel(undefined)).toBe("The chapter's page");
+  });
+
+  it("titles the plus sheet with the word the plus is named by", () => {
+    expect(PLUS_SHEET_WORDS.title).toBe(SHELL_WORDS.new);
   });
 });

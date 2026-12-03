@@ -76,6 +76,7 @@ In a narrow pane the title keeps its room and the actions fold first, search and
 ### SectionHeader
 
 The small, muted, sentence-case title over a group, with its count and at most one action, drawn as a link in the chapter's colour.
+A link with nothing to do right now ("Mark all read" with nothing unread) stays where it is, greyed.
 A section that folds shows a chevron after its name.
 
 ## Actions
@@ -250,6 +251,8 @@ Content never sits under the notch, the home indicator or the tab bar (P7.2).
 A phone screen's header, the phone's form of `PaneHeader`: a way back or a close, the title, the views, the actions.
 A tab's own screen opens on its large title.
 Every pushed screen draws its way back as well as swiping back (P7.1).
+A title that opens something is a button with a chevron after it, named for where it leads (the chapter's name atop Chat opens the chapter's page); with nothing behind it, it is a plain title.
+A screen that is a search draws its `SearchField` in the title's place, beside the way back.
 
 ### GlassTabBar
 

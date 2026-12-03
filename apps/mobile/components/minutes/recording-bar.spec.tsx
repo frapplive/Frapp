@@ -106,6 +106,16 @@ describe("RecordingBar", () => {
     expect(render(RECORDING).toJSON()).not.toBeNull();
   });
 
+  it("steps aside under the new Frapp's routes, which draw their own", () => {
+    vi.mocked(expoRouter.usePathname).mockReturnValue("/x/chat");
+    expect(render(RECORDING).toJSON()).toBeNull();
+    vi.mocked(expoRouter.usePathname).mockReturnValue("/x");
+    expect(render(RECORDING).toJSON()).toBeNull();
+    // A route that only starts with the same letter is today's.
+    vi.mocked(expoRouter.usePathname).mockReturnValue("/xylophone");
+    expect(render(RECORDING).toJSON()).not.toBeNull();
+  });
+
   it("stays up while a finished recording hasn't reached the server", () => {
     const tree = render({
       phase: "kept",

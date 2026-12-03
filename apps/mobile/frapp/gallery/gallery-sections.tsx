@@ -332,6 +332,16 @@ export function Lists({ say }: { say: Say }) {
           }
         />
         <SectionHeader
+          title="Notifications"
+          action={
+            <LinkButton
+              label="Mark all read"
+              disabled
+              onPress={() => say("Mark all read")}
+            />
+          }
+        />
+        <SectionHeader
           title="Not here"
           count={11}
           folded={folded}
@@ -818,6 +828,7 @@ export function Layers({ say }: { say: Say }) {
   const [tab, setTab] = useState("chat");
   const [plus, setPlus] = useState(false);
   const [asking, setAsking] = useState(false);
+  const [headerSearch, setHeaderSearch] = useState("");
   const stage = useFloatingBarRoom();
   const messageMenu: MenuEntry[] = [
     { label: "Reply", icon: "reply", onSelect: () => say("Reply") },
@@ -940,6 +951,25 @@ export function Layers({ say }: { say: Say }) {
             backTo="Calendar"
             onLead={() => say("Back to Calendar")}
             more={messageMenu.slice(0, 3)}
+          />
+          <View style={styles.rule} />
+          <Header
+            title="Northfield"
+            onTitle={() => say("The chapter's page")}
+            titleLabel="Northfield, the chapter's page"
+          />
+          <View style={styles.rule} />
+          <Header
+            thing="Search"
+            lead="back"
+            onLead={() => say("Back")}
+            field={
+              <SearchField
+                value={headerSearch}
+                onChange={setHeaderSearch}
+                placeholder="Search Northfield"
+              />
+            }
           />
         </View>
       </Section>

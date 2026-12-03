@@ -42,7 +42,7 @@ import {
  * and once with the blur, and counts frames on the UI thread while it does.
  * The numbers stay on screen and can be copied.
  *
- * Preview only: it is reached from the new Messages screen, which only an
+ * Preview only: it is reached from the Profile tab's menu, which only an
  * account on the preview allowlist sees. Deleted once #3545 has its answer
  * and the Glass primitive (#6446) draws whichever mode won.
  */
@@ -275,11 +275,7 @@ function GlassBar({
 }) {
   return (
     <View
-      style={[
-        styles.glass,
-        mode === "solid" ? styles.glassSolid : null,
-        style,
-      ]}
+      style={[styles.glass, mode === "solid" ? styles.glassSolid : null, style]}
     >
       {mode === "blur" ? (
         <>

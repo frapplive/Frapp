@@ -53,6 +53,8 @@ export const SHELL_WORDS = {
   signOut: "Sign out",
   /** The phone's tab for channels; web has the channel list in its place. */
   chat: "Chat",
+  /** The assistant's name, on its page and its doors. */
+  ask: "Frapp Intelligence",
 } as const;
 
 export type ShellAccess = {
@@ -190,4 +192,65 @@ export function lookedInLine(kinds: readonly string[]): string {
 /** "3 new", on an unread channel in search. */
 export function newCountLabel(count: number): string {
   return `${count > 99 ? "99+" : count} new`;
+}
+
+/*
+ * From here down the phone's shell reads these words (#6447). Web's shell
+ * still types its own copy of the ones it also says (`PLACEHOLDER_LINE`,
+ * `APP_GATE_WORDS`, `SWITCH_CHAPTER_FAILED`, `askAboutLabel`,
+ * `PREVIEW_WORDS.leave`) until #6671 moves it onto these.
+ */
+
+/** The line a page shows until its stage of the cutover builds it. */
+export const PLACEHOLDER_LINE = "Not built yet.";
+
+/** The gate in front of every page, when a read it depends on fails. */
+export const APP_GATE_WORDS = {
+  failedLabel: "Frapp",
+  failedTitle: "Frapp didn't load",
+} as const;
+
+/**
+ * The gate's own page for a member whose roles grant nothing, where the app
+ * has no such page to hand them to (the phone; #6447). A fact and one way to
+ * look again, no instructions.
+ */
+export const NO_ACCESS_WORDS = {
+  title: "No access yet",
+  line: "Your chapter hasn't given you a role.",
+  again: "Check again",
+} as const;
+
+/** Said when Switch chapter couldn't open the chapter picked. */
+export const SWITCH_CHAPTER_FAILED =
+  "That chapter didn't open. Check your connection, then try again.";
+
+/** "Ask Frapp Intelligence about "banquet"", the row a search always ends on. */
+export function askAboutLabel(query: string): string {
+  return `Ask Frapp Intelligence about "${query.trim()}"`;
+}
+
+/**
+ * The words of the preview itself, which go with the preview switch at the
+ * flip: the way back to today's app, and the two preview-only screens.
+ */
+export const PREVIEW_WORDS = {
+  leave: "Back to the current Frapp",
+  gallery: "Gallery",
+  glassTest: "Glass test",
+} as const;
+
+/**
+ * The phone's plus sheet (R10Phones, "The plus"): the line that opens Frapp
+ * Intelligence, above the things a member starts most.
+ */
+export const PLUS_SHEET_WORDS = {
+  title: SHELL_WORDS.new,
+  ask: "What do you need?",
+} as const;
+
+/** The chapter's page on the phone, for a screen reader: "Northfield, the chapter's page". */
+export function chapterPageLabel(name: string | null | undefined): string {
+  const shown = name?.trim();
+  return shown ? `${shown}, the chapter's page` : "The chapter's page";
 }

@@ -30,8 +30,11 @@ the switch is sent to the plain path. The phone's routes are internal, so `/x/..
 A route joins the new tree by adding its page under `x/` on both apps, its path to
 `NEW_FRAPP_ROUTES` in `apps/web/frapp/preview.js`, and on web its line in the shell's table,
 `SHELL_PAGES` (`apps/web/frapp/shell/pages.ts`): its name, the sidebar row it lights and whether it
-closes. The way-back walk fails a page the table doesn't name. On the phone it joins the shell's tabs
-(`apps/mobile/frapp/shell/frapp-shell.tsx`) or is pushed from a new screen.
+closes. The way-back walk fails a page the table doesn't name. On the phone its path joins the
+shell's one table (`apps/mobile/frapp/shell/places.ts`: `TABS` for a tab, `PLACE_PATHS` or
+`SHELL_PATHS` for a pushed screen). A tab's page also goes in the tab folder, `x/(tabs)/`, where the
+phone's way-back walk expects exactly the tabs `TAB_KEYS` names; every other page is pushed from a
+new screen and draws its own way back.
 
 ### The new tree's own root
 
@@ -69,19 +72,25 @@ current Terms, to hold a role that grants something, and to have finished joinin
 every read it depends on has answered: today's shell draws the page and redirects once a read
 answers, which is a page of member data on screen first. What the gate does with each answer:
 
-| Answer | Web's new tree |
-| --- | --- |
-| A read has not answered | Draws nothing |
-| A read failed with nothing to go on | An error card with Try again, in place of the app |
-| In no chapter | Hands the account to today's `/join` |
-| The current Terms are not agreed to | The Terms page in the new look (`frapp/gate/terms-page.tsx`), in place of the app |
-| In several chapters with none chosen | A list of them to open one; a member of one has it opened for them |
-| Roles grant nothing in an only chapter | Hands the account to today's `/no-access` |
-| Joined, but the welcome was never finished | Hands the account to today's `/welcome`, except on Settings |
-| A council's space, on a page it does not serve | The app's first page, inside the new tree |
+| Answer | Web's new tree | The phone's new tree |
+| --- | --- | --- |
+| A read has not answered | Draws nothing | Draws nothing |
+| A read failed with nothing to go on | An error card with Try again, in place of the app | The same |
+| In no chapter | Hands the account to today's `/join` | Hands the account to today's `/join` |
+| The current Terms are not agreed to | The Terms page in the new look (`frapp/gate/terms-page.tsx`), in place of the app | Hands the account to today's `/terms` |
+| In several chapters with none chosen | A list of them to open one; a member of one has it opened for them | Hands the account to today's `/chapter-picker` |
+| Roles grant nothing in an only chapter | Hands the account to today's `/no-access` | Its own page, in place of the app: "No access yet", Check again, Sign out |
+| Joined, but the welcome was never finished | Hands the account to today's `/welcome`, except on Settings | Hands the account to today's `/welcome` |
+| A council's space, on a page it does not serve | The app's first page, inside the new tree | The first tab, Chat |
 
 Joining, the welcome and the no-access page are onboarding's screens (Stage 4), so the gate hands
-the account to the ones that exist and draws none of its own. Founding a chapter (today's chapter
+the account to the ones that exist and draws none of its own. The one it has to draw is the
+phone's no-access page: today's phone has no such screen (a member whose roles grant nothing gets
+tabs full of refusals), so the phone's gate says what is true, offers one way to look again, since a
+role may have been given since, and Sign out (`apps/mobile/frapp/gate/app-gate.tsx`; Stage 4 redraws
+it). The phone has no Terms page in the new look yet either, so it hands over to today's.
+Today's root-level redirects (`useOnboardingRedirect`) still run over every phone route and send the
+same accounts to the same screens; the gate is what keeps a new screen from drawing first. Founding a chapter (today's chapter
 wizard) is onboarding's too: an account in no chapter is sent to join, where today's app takes over.
 
 ## The preview switch
@@ -99,11 +108,11 @@ the same as a read.
   to an allowlisted account. Pressing it turns the switch on and opens `/messages` in the new app. The
   new sidebar's **Back to the current Frapp** turns it off.
 - **Turning it on, phone:** You shows **New Frapp** under Settings to an allowlisted account. Pressing
-  it turns the switch on and opens the new Messages. **Current Frapp** at the top of the new Messages
-  turns it off. While it is on, the app opens in the new Frapp when it would have opened on Chat home,
+  it turns the switch on and opens the new Frapp on its Chat tab. **Back to the current Frapp**, in
+  the Profile tab's "..." menu, turns it off. While it is on, the app opens in the new Frapp when it would have opened on Chat home,
   if the switch is read within the launch window (10 seconds from app start, the same window as the
   jump to the last channel); a notification or a link still opens the screen it names. The new Frapp
-  opens over today's tabs, so back from the new Messages lands on them.
+  opens over today's tabs, so back from the new Frapp's tabs lands on them.
 - **The API is the truth.** Web keeps a `frapp_new` cookie only so the server can pick the tree before
   the page loads; the new tree's gate draws nothing until the API says the switch is on, and if it is
   off, the account isn't allowed or the first read fails, clears the cookie and reloads the same
@@ -370,10 +379,10 @@ Not checked here: `@repo/theme/frapp.css`, which is generated from the tokens an
 
 ## What the switch shows in Stage 0
 
-The empty shell: on web the glass sidebar (Messages, Calendar, Resources, More) beside an empty
-Messages pane; on the phone the glass tab bar (Chat, Calendar, Messages, Profile) under an empty
-Messages pane. Messages is the only new page of the app. The other sidebar rows and tabs open
-today's screens until their stage builds them.
+Stage 0 showed the empty shell: on web the glass sidebar (Messages, Calendar, Resources, More)
+beside an empty Messages pane; on the phone the glass tab bar (Chat, Calendar, Messages, Profile)
+under an empty Messages pane, with the other rows and tabs opening today's screens. The shell
+(#6447) replaced both halves, as the next paragraphs say.
 
 **On web, since the shell (Stage 1.4, [#6447](https://github.com/frapplive/Frapp/issues/6447)),**
 the switch shows the whole shell and nothing of today's app from inside it. The sidebar is built
@@ -411,13 +420,35 @@ address table. The address walk exempts it as preview only (`NEW_TREE_PREVIEW_ON
 with what the flip owes. Leaving the preview from it lands on today's front door, since the same
 address would be a 404 there. The flip PR decides whether it stays as an internal page.
 
+**On the phone, since the shell's phone half ([#6447](https://github.com/frapplive/Frapp/issues/6447)),**
+the switch shows the whole shell there too, and no tab opens today's app. The new routes are one
+stack that opens on a tab navigator (`app/(app)/(frapp)/x/(tabs)/`): Chat at `/x/chat`, where the
+new Frapp opens, then Calendar, Messages and Profile, on the glass tab bar with the plus. What each
+holds, and who sees it, is the same section of `surfaces.md`. The shell's own pushed screens are
+the chapter's page, Search and Notifications; every other page (the four places behind the
+chapter's page, your Settings, What's new, Frapp Intelligence, and whatever a tile of the plus
+starts) is a placeholder with a way back that says "Not built yet." The Chat tab is the shell's
+header over that line until Stage 2 builds the channel list, and the Messages tab is a placeholder
+the pilot replaces. Where each thing opens is one table, `apps/mobile/frapp/shell/places.ts`.
+
+The phone's shell carries the app-wide pieces as pills at the top of the window, in the new tokens
+(`frapp/shell/status-pills.tsx`): the connection, on today's rule (`connectionIndicator`), whose
+whole sentence a press opens; and the recording, on today's rule (`recordingBarView`), for as long
+as the phone records a meeting. Today's two pills step aside under `/x`. A press on the recording
+opens that meeting's minutes, which is today's screen until meetings are rebuilt in Stage 3: the one
+screen of today's app the new tree opens. Counts and the bell's dot read on load and on refetch, as
+web's do, until Stage 2. Not on the phone yet: What's new opening by itself (the row in the Profile
+tab's menu opens its placeholder), and arranging the plus's tiles, which the sheet reads from the
+arrangement made in today's app.
+
 Known limits until Stage 1:
 
-- The phone's new routes sit under `(app)`, behind the sign-in gate, and its join, Terms and
+- The phone's new routes sit under `(app)`, behind the sign-in gate, and today's join, Terms and
   welcome redirects still run from today's root layout for every path (`useOnboardingRedirect`,
-  mounted by `apps/mobile/components/app-runtime.tsx`). Those are legacy modules; the phone's half
-  of the shell brief (#6447) gives the new tree its own. Web's are done:
-  [§ The new tree's gate](#the-new-trees-gate) and [§ The new tree's own root](#the-new-trees-own-root).
+  mounted by `apps/mobile/components/app-runtime.tsx`). Since the shell's phone half (#6447) the new
+  tree has its own gate in front of its screens, which hands over to the same screens
+  ([§ The new tree's gate](#the-new-trees-gate)); the legacy hook goes at the sweep. Web's root is
+  its own too: [§ The new tree's own root](#the-new-trees-own-root).
 - The phone opens on Chat home for a moment before the new Frapp, while it reads the switch.
 - Links and notifications open today's screens wherever the new screen can't yet open what they name. On
   web an address that names a thing (a conversation, an event, a folder, a member, a settings page,
@@ -435,9 +466,9 @@ Known limits until Stage 1:
 ## Seeing the phone layout in a browser
 
 Expo's web build renders the new tree, and the shell draws at iPhone size in Chromium (checked on
-2026-12-01, Stage 0). The real `/x/messages` sits behind the sign-in gate and the preview switch, so
-it needs a signed-in, switched-on account against a running API. On the local stack (a cloud
-sandbox's, `docs/internal/environment/CLOUD_SANDBOX.md`, or a laptop's):
+2026-12-01, Stage 0, and the whole shell on 2026-12-03). The real `/x/chat` sits behind the sign-in
+gate and the preview switch, so it needs a signed-in, switched-on account against a running API. On
+the local stack (a cloud sandbox's, `docs/internal/environment/CLOUD_SANDBOX.md`, or a laptop's):
 
 1. `apps/mobile/.env.local` exists with the local Supabase URL and anon key, the API's address and
    `EXPO_PUBLIC_WEB_SECURE_STORE=1`. A cloud sandbox's bring-up writes it; on a laptop write it by
@@ -461,6 +492,16 @@ browser render answers layout, order and words, not feel. The review checklist's
 where a device can't run. Running Expo web leaves two generated files that break
 `npm run check-types -w apps/mobile` until they are deleted
 ([`demo-data.md`](../../docs/guides/demo-data.md), "Running Expo web breaks `check-types` afterwards").
+
+Three things a browser render does that a phone doesn't (seen 2026-12-03):
+
+- A pushed screen shows no wash, and a tab does. Every `Wash` names its SVG gradients the same, and
+  a browser resolves a name to the first one in the page, which belongs to the tab hidden under the
+  pushed screen; that is the likely cause, and it has not been compared on a device.
+- Expo's warning toast (`#error-toast`) sits over the tab bar and takes its presses. Hide it before
+  pressing a tab from a script.
+- Today's tabs stay mounted under the new routes at no size, with controls of the same name
+  (Search, New, Messages), so a script picks the visible one.
 
 ## How the flip moves routes
 

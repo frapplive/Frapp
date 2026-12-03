@@ -1,0 +1,197 @@
+import { useState } from "react";
+import { StyleSheet, Text, View } from "react-native";
+import { useListChapters } from "@repo/hooks";
+import {
+  SHELL_PLACE_NAMES,
+  SHELL_WORDS,
+  SWITCH_CHAPTER_FAILED,
+  type ShellPlace,
+} from "@repo/validation";
+import { useAuthSession } from "@/lib/auth-session";
+import { useSelectChapter } from "@/lib/select-chapter";
+import { tenantRowBody } from "@/lib/tenant-kind";
+import { color, size, space, text } from "../theme";
+import { Header } from "../ui/header";
+import { Group, Row } from "../ui/row";
+import { Screen } from "../ui/screen";
+import { Sheet } from "../ui/sheet";
+import { Symbol } from "../ui/symbol";
+import { toast } from "../ui/toast";
+import { ChapterMark } from "./chapter-mark";
+import { HOME_PATH, PLACE_PATHS, PLACE_SYMBOLS } from "./places";
+import { useShellAccess } from "./use-shell-access";
+import { useShellNav } from "./use-shell-nav";
+
+/**
+ * The places the chapter's page lists, in the boards' order (R10Phones,
+ * "The chapter's page"). Messages and Calendar are tabs, so they are not
+ * rows here.
+ */
+const PAGE_PLACES: readonly ShellPlace[] = [
+  "directory",
+  "resources",
+  "recruitment",
+];
+
+/**
+ * Whether the chapter's page would hold a row for this member: a place of
+ * the chapter's, its settings, or another chapter to switch to. With none,
+ * the chapter's name atop Chat is a plain title, not a door to an empty page.
+ */
+export function chapterPageHasRows(
+  places: readonly ShellPlace[],
+  chapterCount: number,
+): boolean {
+  return (
+    chapterCount > 1 ||
+    places.includes("chapterSettings") ||
+    PAGE_PLACES.some((place) => places.includes(place))
+  );
+}
+
+/**
+ * The chapter's page (R10Phones; Paul, 2026-11-30, 11:50 AM): everything
+ * that is the chapter's, in one place. Its mark and name, then the
+ * Directory, Resources and Recruitment, then Chapter settings and Switch
+ * chapter, each drawn only for someone who has it (`shellPlaces`).
+ *
+ * Switch chapter opens a sheet of the member's chapters: one short pick
+ * over the page, with a check on the one that is open. The board draws the
+ * row and not what it opens.
+ *
+ * Not drawn: the board's line of member counts under the name ("47 actives ·
+ * 212 alumni") and Recruitment's "14 prospects". Neither number is in
+ * anything the shell already reads, and a made-up one is never shown
+ * (P2.4); the Directory's and Recruitment's stages bring theirs.
+ */
+export function ChapterPage() {
+  const open = useShellNav();
+  const { chapter, places } = useShellAccess();
+  const { chapterId } = useAuthSession();
+  const chapters = useListChapters();
+  const selectChapter = useSelectChapter();
+  const [switching, setSwitching] = useState(false);
+  const [opening, setOpening] = useState<string | null>(null);
+
+  const memberships = Array.isArray(chapters.data) ? chapters.data : [];
+  const pagePlaces = PAGE_PLACES.filter((place) => places.includes(place));
+  const settings = places.includes("chapterSettings");
+  const several = memberships.length > 1;
+
+  const pick = (id: string) => {
+    if (id === chapterId) {
+      setSwitching(false);
+      return;
+    }
+    if (opening) return;
+    setOpening(id);
+    void selectChapter(id).then((opened) => {
+      setOpening(null);
+      setSwitching(false);
+      if (opened) open(HOME_PATH);
+      else toast({ line: SWITCH_CHAPTER_FAILED });
+    });
+  };
+
+  const placeRow = (place: ShellPlace) => (
+    <Row
+      key={place}
+      size="base"
+      lead={<Symbol name={PLACE_SYMBOLS[place]} tint={color.textMuted} />}
+      title={SHELL_PLACE_NAMES[place]}
+      trailing={<Symbol name="open" size="small" tint={color.textFaint} />}
+      onOpen={() => open(PLACE_PATHS[place])}
+    />
+  );
+
+  return (
+    <Screen
+      header={
+        <Header
+          lead="back"
+          backTo={SHELL_WORDS.chat}
+          thing={chapter?.name ?? undefined}
+        />
+      }
+    >
+      <View style={styles.head}>
+        <ChapterMark
+          size="large"
+          name={chapter?.name}
+          logoUrl={chapter?.logo_url}
+          branding={chapter?.branding}
+        />
+        {chapter?.name ? (
+          <Text accessibilityRole="header" style={styles.name}>
+            {chapter.name}
+          </Text>
+        ) : null}
+      </View>
+      <View style={styles.groups}>
+        {pagePlaces.length > 0 ? (
+          <Group>{pagePlaces.map(placeRow)}</Group>
+        ) : null}
+        {settings || several ? (
+          <Group>
+            {settings ? placeRow("chapterSettings") : null}
+            {several ? (
+              <Row
+                key="switch"
+                size="base"
+                lead={<Symbol name="retry" tint={color.textMuted} />}
+                title={SHELL_WORDS.switchChapter}
+                trailing={
+                  <Symbol name="open" size="small" tint={color.textFaint} />
+                }
+                onOpen={() => setSwitching(true)}
+              />
+            ) : null}
+          </Group>
+        ) : null}
+      </View>
+      <Sheet
+        open={switching}
+        onClose={() => setSwitching(false)}
+        title={SHELL_WORDS.switchChapter}
+      >
+        <Group>
+          {memberships.map((membership) => {
+            const current = membership.chapter_id === chapterId;
+            return (
+              <Row
+                key={membership.chapter_id}
+                lead={
+                  <ChapterMark
+                    name={membership.chapter.name}
+                    branding={membership.chapter.branding}
+                  />
+                }
+                title={membership.chapter.name}
+                meta={tenantRowBody(membership) || undefined}
+                current={current}
+                trailing={
+                  current ? (
+                    <Symbol name="check" tint={color.text} />
+                  ) : undefined
+                }
+                onOpen={() => pick(membership.chapter_id)}
+              />
+            );
+          })}
+        </Group>
+      </Sheet>
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  head: {
+    alignItems: "center",
+    gap: space[3],
+    paddingHorizontal: size.screenPad,
+    paddingTop: space[2],
+    paddingBottom: space[6],
+  },
+  name: { ...text("display"), color: color.text, textAlign: "center" },
+  groups: { gap: space[4] },
+});

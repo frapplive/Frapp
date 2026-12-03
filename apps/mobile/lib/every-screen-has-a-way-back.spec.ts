@@ -74,14 +74,17 @@ describe("every pushed phone screen has a way back", () => {
  * route passes when the screen it draws (a component under `frapp/` that its
  * route file imports) hands its `Screen` a `Header` with one. A route that can't pass that
  * way is named here with what its stage owes this rule, or fails.
+ *
+ * The new tree's tabs (`x/(tabs)/`, #6447) are the bottom of its stack, as
+ * `TAB_ROOTS` are of the current app's: nothing is under a tab to go back
+ * to, so a tab owes no way back and is passed by its folder. A tab's screen
+ * that draws one anyway fails, since its arrow would lead out of the tabs.
  */
 const NEW_TREE = path.join(APP, "(frapp)");
 
+const NEW_TREE_TABS = "x/(tabs)/";
+
 const NEW_TREE_OWES: Readonly<Record<string, string>> = {
-  "x/messages":
-    "Stage 0's empty pane, and a tab of the new shell: nothing is under it " +
-    "to go back to. Its header's Current Frapp leaves the preview. Stage 2, " +
-    "which builds Messages, removes this line.",
   "x/glass-test":
     "The glass test (#3545): a temporary screen with its own Back in its " +
     "glass header. Deleted once #3545 has its answer, and this line with it.",
@@ -165,7 +168,24 @@ describe("every new-tree phone screen is walked, or named with what it owes", ()
     expect(NEW_TREE_ROUTES.length).toBeGreaterThan(0);
   });
 
-  it.each(NEW_TREE_ROUTES)(
+  it("finds the four tabs", () => {
+    expect(
+      NEW_TREE_ROUTES.filter((route) => route.startsWith(NEW_TREE_TABS)).sort(),
+    ).toEqual(
+      ["calendar", "chat", "messages", "profile"].map(
+        (tab) => `${NEW_TREE_TABS}${tab}`,
+      ),
+    );
+  });
+
+  it.each(NEW_TREE_ROUTES.filter((route) => route.startsWith(NEW_TREE_TABS)))(
+    "%s is a tab, with nothing under it to go back to",
+    (route) => {
+      expect(drawsNewBackControl(route)).toBe(false);
+    },
+  );
+
+  it.each(NEW_TREE_ROUTES.filter((route) => !route.startsWith(NEW_TREE_TABS)))(
     "%s draws a header with a way back, or is named with what its stage owes",
     (route) => {
       expect(
@@ -183,7 +203,7 @@ describe("every new-tree phone screen is walked, or named with what it owes", ()
   });
 
   it("does not pass a screen whose header has no way back", () => {
-    expect(drawsNewBackControl("x/messages")).toBe(false);
+    expect(drawsNewBackControl("x/(tabs)/messages")).toBe(false);
   });
 
   it("reads the screen's own header, whatever order its props come in", () => {

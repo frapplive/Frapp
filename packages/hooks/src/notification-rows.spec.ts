@@ -1,14 +1,18 @@
 import { describe, expect, it } from "vitest";
 import {
-  NOTIFICATION_BADGE,
   groupNotificationsBySource,
   isTileKind,
+  NOTIFICATION_BADGE,
+  NOTIFICATION_KIND_LABEL,
+  NOTIFICATION_PLACE,
   notificationConversation,
   notificationEntryCount,
   notificationLook,
   notificationPreview,
   notificationTitle,
   notificationWhen,
+  splitNotificationsByDay,
+  type NotificationEntry,
   titleAroundName,
   unreadNonChatNotificationCount,
 } from "./notification-rows";
@@ -378,5 +382,58 @@ describe("NOTIFICATION_BADGE (#4476)", () => {
     for (const kind of Object.keys(NOTIFICATION_BADGE)) {
       expect(isTileKind(kind as never)).toBe(false);
     }
+  });
+});
+
+describe("NOTIFICATION_PLACE (#6447)", () => {
+  it("leads every kind to one of the shell's places, or says it has none", () => {
+    expect(Object.keys(NOTIFICATION_PLACE).sort()).toEqual(
+      Object.keys(NOTIFICATION_KIND_LABEL).sort(),
+    );
+    const places = ["chat", "messages", "directory", "calendar", "profile"];
+    for (const place of Object.values(NOTIFICATION_PLACE)) {
+      if (place !== null) expect(places).toContain(place);
+    }
+  });
+
+  it("opens a message where it is read, and a notice about money nowhere", () => {
+    expect(NOTIFICATION_PLACE.mention).toBe("chat");
+    expect(NOTIFICATION_PLACE.dm).toBe("messages");
+    expect(NOTIFICATION_PLACE.join).toBe("directory");
+    expect(NOTIFICATION_PLACE.tasks).toBe("calendar");
+    expect(NOTIFICATION_PLACE.points).toBe("profile");
+    expect(NOTIFICATION_PLACE.billing).toBeNull();
+  });
+});
+
+describe("splitNotificationsByDay (#6447)", () => {
+  const entry = (
+    key: string,
+    created_at: string,
+  ): NotificationEntry<{ created_at: string }> => ({
+    key,
+    lead: { created_at },
+    rows: [{ created_at }],
+    unreadIds: [],
+    messageCount: 1,
+    bundled: false,
+  });
+
+  it("puts today's first, then everything earlier, each in the order given", () => {
+    const now = new Date(2026, 11, 3, 15, 0, 0);
+    const at = (day: number, hour: number) =>
+      new Date(2026, 11, day, hour, 0, 0).toISOString();
+    const { today, earlier } = splitNotificationsByDay(
+      [
+        entry("a", at(3, 14)),
+        entry("b", at(3, 0)),
+        entry("c", at(2, 23)),
+        entry("d", "not a date"),
+      ],
+      now,
+    );
+    expect(today.map((each) => each.key)).toEqual(["a", "b"]);
+    // A time that can't be read is never claimed for today.
+    expect(earlier.map((each) => each.key)).toEqual(["c", "d"]);
   });
 });

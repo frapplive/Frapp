@@ -22,8 +22,11 @@ vi.mock("expo-router", () => ({
 vi.mock("@repo/hooks", () => ({ useNewFrappPreview: () => read.value }));
 vi.mock("@/frapp/shell/frapp-shell", () => ({ FrappShell: "FrappShell" }));
 vi.mock("@/frapp/ui/provider", () => ({ FrappUi: "FrappUi" }));
+vi.mock("@/frapp/gate/app-gate", () => ({ AppGate: "AppGate" }));
 
-import NewFrappLayout from "@/app/(app)/(frapp)/x/_layout";
+import NewFrappLayout, {
+  unstable_settings,
+} from "@/app/(app)/(frapp)/x/_layout";
 
 /**
  * The phone's new-app routes (#6443): only an account whose switch is on
@@ -56,6 +59,21 @@ describe("the new Frapp's route guard on the phone", () => {
     // colour and the layers draw over it.
     const provider = drawn.root.findByType("FrappUi" as never);
     expect(provider.findAllByType("FrappShell" as never)).toHaveLength(1);
+  });
+
+  it("holds every new screen behind the gate, inside the shell", () => {
+    read.value = { isPending: false, data: { allowed: true, on: true } };
+    const drawn = draw();
+    // The gate is inside the provider and the shell, so its own pages draw
+    // in the chapter's colour under the toast and the pills, and the stack
+    // is inside the gate, so no screen mounts until it opens.
+    const shell = drawn.root.findByType("FrappShell" as never);
+    const gate = shell.findByType("AppGate" as never);
+    expect(gate.findAllByType("Stack" as never)).toHaveLength(1);
+  });
+
+  it("opens the stack on the tabs, so a link to a pushed screen has them under it", () => {
+    expect(unstable_settings).toEqual({ anchor: "(tabs)" });
   });
 
   it("puts every new route in one stack that goes back by the platform's gesture", () => {

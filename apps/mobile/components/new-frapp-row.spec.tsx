@@ -63,7 +63,13 @@ vi.mock("@/lib/notifications/push", () => ({
   hasLaunchNotificationTap: () => false,
 }));
 
-import { NewFrappRow, useNewFrappLaunch } from "@/components/new-frapp-row";
+import {
+  NEW_FRAPP_HOME,
+  NewFrappRow,
+  isNewFrappPath,
+  useNewFrappLaunch,
+} from "@/components/new-frapp-row";
+import { HOME_PATH } from "@/frapp/shell/places";
 import {
   chatLaunchTaken,
   claimChatLaunch,
@@ -133,7 +139,7 @@ describe("useNewFrappLaunch (#6443)", () => {
     rerender();
     // Pushed, so Chat home stays under it: `dismissTo` from the tabs would
     // put the new Frapp in their place.
-    expect(nav.push).toHaveBeenCalledWith("/x/messages");
+    expect(nav.push).toHaveBeenCalledWith("/x/chat");
     expect(nav.dismissTo).not.toHaveBeenCalled();
     expectNoStackedCopy();
   });
@@ -143,9 +149,9 @@ describe("useNewFrappLaunch (#6443)", () => {
     nav.params = { landing: "1" };
     preview.read = { isPending: false, data: { allowed: true, on: true } };
     mount();
-    // Not pushed over the channel: back from the new Messages lands on Chat
+    // Not pushed over the channel: leaving the new Frapp lands on Chat
     // home, as it does when the read answers first.
-    expect(nav.dismissTo).toHaveBeenCalledWith("/x/messages");
+    expect(nav.dismissTo).toHaveBeenCalledWith("/x/chat");
     expect(nav.push).not.toHaveBeenCalled();
     expectNoStackedCopy();
   });
@@ -175,7 +181,7 @@ describe("useNewFrappLaunch (#6443)", () => {
   it("takes the launch from Chat home's jump when it opens the new Frapp", () => {
     preview.read = { isPending: false, data: { allowed: true, on: true } };
     mount();
-    expect(nav.push).toHaveBeenCalledWith("/x/messages");
+    expect(nav.push).toHaveBeenCalledWith("/x/chat");
     // A jump Chat home has not claimed yet, and one it is still reading for.
     expect(claimChatLaunch()).toBe(false);
     expect(chatLaunchTaken()).toBe(true);
@@ -216,7 +222,7 @@ describe("NewFrappRow (#6443)", () => {
     expect(tree!.toJSON()).toBeNull();
   });
 
-  it("turns the switch on, then opens the new Messages over You", () => {
+  it("turns the switch on, then opens the new Frapp over You", () => {
     preview.read = { isPending: false, data: { allowed: true, on: false } };
     expect(press().props.value).toBe("Off");
     expect(preview.mutate).toHaveBeenCalledTimes(1);
@@ -226,17 +232,17 @@ describe("NewFrappRow (#6443)", () => {
 
     act(() => handlers().onSuccess());
     expect(nav.push).toHaveBeenCalledTimes(1);
-    expect(nav.push).toHaveBeenCalledWith("/x/messages");
+    expect(nav.push).toHaveBeenCalledWith("/x/chat");
     expect(nav.dismissTo).not.toHaveBeenCalled();
     expectNoStackedCopy();
     expect(Alert.alert).not.toHaveBeenCalled();
   });
 
-  it("opens the new Messages without a write when the switch is already on", () => {
+  it("opens the new Frapp without a write when the switch is already on", () => {
     preview.read = { isPending: false, data: { allowed: true, on: true } };
     expect(press().props.value).toBe("On");
     expect(preview.mutate).not.toHaveBeenCalled();
-    expect(nav.push).toHaveBeenCalledWith("/x/messages");
+    expect(nav.push).toHaveBeenCalledWith("/x/chat");
     expect(nav.dismissTo).not.toHaveBeenCalled();
     expectNoStackedCopy();
   });
@@ -246,12 +252,12 @@ describe("NewFrappRow (#6443)", () => {
     const row = press();
     // The second press of a double tap, before the new screen covers You.
     act(() => row.props.onPress());
-    expect(nav.push.mock.calls).toEqual([["/x/messages"]]);
+    expect(nav.push.mock.calls).toEqual([["/x/chat"]]);
 
     // Back on You, the row opens it again.
     refocus();
     act(() => row.props.onPress());
-    expect(nav.push.mock.calls).toEqual([["/x/messages"], ["/x/messages"]]);
+    expect(nav.push.mock.calls).toEqual([["/x/chat"], ["/x/chat"]]);
   });
 
   it("opens it once when a write is answered twice", () => {
@@ -260,7 +266,7 @@ describe("NewFrappRow (#6443)", () => {
     const first = handlers();
     act(() => first.onSuccess());
     act(() => first.onSuccess());
-    expect(nav.push.mock.calls).toEqual([["/x/messages"]]);
+    expect(nav.push.mock.calls).toEqual([["/x/chat"]]);
   });
 
   it("does nothing while a write is out", () => {
@@ -290,7 +296,7 @@ describe("NewFrappRow (#6443)", () => {
     expect(preview.mutate).toHaveBeenCalledTimes(2);
     expect(preview.mutate.mock.calls[1]![0]).toBe(true);
     act(() => handlers().onSuccess());
-    expect(nav.push).toHaveBeenCalledWith("/x/messages");
+    expect(nav.push).toHaveBeenCalledWith("/x/chat");
   });
 
   it("tells an account the API refused that it can't preview, with no second try", () => {
@@ -313,5 +319,20 @@ describe("NewFrappRow (#6443)", () => {
     press();
     act(() => handlers().onError({ statusCode: 400 }));
     expect(Alert.alert).toHaveBeenCalledWith("Shared title", "Shared body.");
+  });
+});
+
+describe("where the new Frapp opens", () => {
+  it("is the page the new shell calls home", () => {
+    // Typed here so `lib/routes.spec.ts` checks it against the route files;
+    // the gate sends a stray account to `HOME_PATH`, and the two must agree.
+    expect(NEW_FRAPP_HOME).toBe(HOME_PATH);
+  });
+
+  it("knows the new Frapp's routes from the current app's", () => {
+    expect(isNewFrappPath("/x")).toBe(true);
+    expect(isNewFrappPath("/x/chat")).toBe(true);
+    expect(isNewFrappPath("/")).toBe(false);
+    expect(isNewFrappPath("/xylophone")).toBe(false);
   });
 });
