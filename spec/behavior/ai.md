@@ -66,6 +66,7 @@ Asked for someone's email or phone, or how to reach them, Ask still answers (Pau
 The server fills the card from the read and the model never sees it: the read hands the model no source, only a note that the card is shown, and the model writes one sentence naming whose it is.
 When nothing the model wrote stands, the card comes with "Here's how to reach @Name." in Frapp's own words.
 A card is never kept by diagnostics or a report, and is never posted to a channel.
+Only the tool loop (`ASK_AGENT=on`) has the read; the one-shot pipeline still declines contact details.
 
 This is a deliberate correction to an earlier design that materialized structured data into the embedding corpus via a "facts" view.
 Embedding mutable rows has two failure modes an index cannot fix: an answer is only ever correct as of the last reindex, and an embedded row cannot be aggregated ("how many members are behind on dues?" is a query, not a similarity match).

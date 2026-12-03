@@ -2006,9 +2006,9 @@ describe('AskService', () => {
                   AgentLoopOutcome['result'],
                   { status: 'ok' }
                 >),
-                text: 'Their email is dana@example.com.',
-                citations: [{ sourceId: 'nowhere', quote: 'dana@example.com' }],
-                droppedCitations: 1,
+                text: '',
+                citations: [],
+                droppedCitations: 0,
               },
             }),
           },
@@ -2021,6 +2021,41 @@ describe('AskService', () => {
         text: "Here's how to reach @Dana Reyes.",
         entities: [{ type: 'member', id: 'u-dana', name: 'Dana Reyes' }],
       });
+      expect(answer.contacts).toHaveLength(1);
+    });
+
+    it('keeps an answer whose quotes were dropped as it was, with the cards under it', async () => {
+      const base = outcome();
+      const { service } = build({
+        loop: [
+          {
+            type: 'end',
+            outcome: outcome({
+              sources: [],
+              contacts: [
+                {
+                  userId: 'u-dana',
+                  name: 'Dana Reyes',
+                  email: 'dana@example.com',
+                  phone: null,
+                },
+              ],
+              result: {
+                ...(base.result as Extract<
+                  AgentLoopOutcome['result'],
+                  { status: 'ok' }
+                >),
+                text: 'Dues are due on the first.',
+                citations: [{ sourceId: 'nowhere', quote: 'due on the first' }],
+                droppedCitations: 1,
+              },
+            }),
+          },
+        ],
+      });
+      const { answer } = await run(service);
+      expect(answer.status).toBe('not_found');
+      expect(answer.own_words).toBeFalsy();
       expect(answer.contacts).toHaveLength(1);
     });
 

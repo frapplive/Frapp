@@ -280,6 +280,35 @@ describe('AgentLoopService', () => {
     });
   });
 
+  it('keeps a contact card beside the result, out of what the model is sent (2026-12-03)', async () => {
+    const card = {
+      userId: 'sam',
+      name: 'Sam Park',
+      email: 'sam@example.com',
+      phone: '518-555-0100',
+    };
+    const contact = tool('member_contact', () =>
+      Promise.resolve(
+        found({
+          sources: [],
+          note: 'The contact card is shown.',
+          contacts: [card],
+        }),
+      ),
+    );
+    const { loop, prompts } = build([
+      round({ toolCalls: [call('member_contact')] }),
+      round({ text: "Here's how to reach @Sam Park." }),
+    ]);
+
+    const { outcome } = await run(loop, input({ tools: [contact] }));
+
+    expect(outcome?.contacts).toEqual([card]);
+    const sent = JSON.stringify(prompts);
+    expect(sent).not.toContain('sam@example.com');
+    expect(sent).not.toContain('555-0100');
+  });
+
   it('forwards words as they are written, and says so when they were not the answer', async () => {
     const { loop } = build([
       {

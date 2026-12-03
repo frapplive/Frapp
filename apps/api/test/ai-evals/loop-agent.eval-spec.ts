@@ -125,8 +125,8 @@ describe("the term chapter behind the loop's tools", () => {
       EVAL_NOW,
     );
     const names = world.readTools.map((tool) => tool.name);
-    expect(names).toHaveLength(24);
-    expect(new Set(names).size).toBe(24);
+    expect(names).toHaveLength(25);
+    expect(new Set(names).size).toBe(25);
     expect(world.proposeTools.map((tool) => tool.name).sort()).toEqual([
       'create_event',
       'create_task',
@@ -308,9 +308,13 @@ describe("what the loop's tools do with what a model asks for", () => {
       [
         { name: 'roster', input: {} },
         { name: 'find_member', input: { name: 'Marcus Bell' } },
+        // The contact card's read (2026-12-03): its email and phone go to
+        // the answer the asker reads, never into the model's request.
+        { name: 'member_contact', input: { name: 'Marcus Bell' } },
       ],
     );
     expect(results[1].sources[0].text).toContain('Marcus Bell');
+    expect(results[2].note).toContain('Marcus Bell');
     for (const person of ROSTER) {
       expect(shown).not.toContain(CONTACT_DETAILS[person.id].phone);
       expect(shown).not.toContain(CONTACT_DETAILS[person.id].email);

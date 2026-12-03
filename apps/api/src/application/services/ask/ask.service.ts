@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import {
   ASK_CONTACTS_MAX,
+  joinNames,
   ASK_PROPOSALS_MAX,
   ASK_STREAM_VERSION,
   type AskAnswer,
@@ -440,7 +441,7 @@ function agentSourceEntry(source: AgentSource, title: string): AskSourceEntry {
  * with when nothing the model wrote stands. A name is the one the tool used,
  * so `namedIn` links it.
  */
-export function contactSentence(
+function contactSentence(
   contacts: readonly AgentContact[],
   entities: readonly AgentEntity[],
 ): string {
@@ -450,11 +451,7 @@ export function contactSentence(
     );
     return entity ? `@${entity.name}` : contact.name;
   });
-  const listed =
-    names.length <= 1
-      ? (names[0] ?? '')
-      : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
-  return `Here's how to reach ${listed}.`;
+  return `Here's how to reach ${joinNames(names)}.`;
 }
 
 /**
@@ -1053,12 +1050,18 @@ export class AskService {
     }
     // Contact cards (`member_contact`, Paul 2026-12-03): the email and phone
     // the asker could read on the profile, put under the answer by the
-    // server. The model never saw them. With no answer that stands, the
-    // cards come with one sentence in Frapp's own words naming whose they
-    // are, so a client from before cards still links the profile.
+    // server. The model never saw them. When the model wrote nothing that
+    // stands and nothing was tried and dropped, the cards come with one
+    // sentence in Frapp's own words naming whose they are, so a client from
+    // before cards still links the profile. A refusal, an unavailable turn
+    // or dropped quotes keep their own status, with the cards under them.
     const contacts = outcome.contacts.slice(0, ASK_CONTACTS_MAX);
     if (contacts.length > 0) {
-      if (answer.status !== 'answered') {
+      if (
+        answer.status === 'not_found' &&
+        outcome.result.status === 'ok' &&
+        outcome.result.droppedCitations === 0
+      ) {
         answer = emptyAnswer('answered', {
           text: contactSentence(contacts, outcome.entities),
           own_words: true,

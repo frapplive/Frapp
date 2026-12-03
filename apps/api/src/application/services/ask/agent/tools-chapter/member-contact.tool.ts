@@ -34,8 +34,9 @@ type Args = z.infer<typeof input>;
  * email and phone go out as {@link AgentContact} cards, which the loop keeps
  * beside the result and the server puts under the answer. So the privacy
  * policy's line that no phone number or email is sent to an AI provider
- * stays true. The model knows only that a card is shown, and who for, from
- * the result's entities.
+ * stays true. The note tells the model whose card is shown, by the display
+ * name the roster already gives it, so it can name them with @ (linked by
+ * the result's entities).
  *
  * One card, for one member: a name that fits several gives none, and the
  * model asks which one is meant, as `find_member` has it do.
@@ -81,7 +82,7 @@ export class MemberContactAgentTool implements AgentReadTool<Args> {
         chapterId: context.chapterId,
         sources: [],
         entities: people.entities(names.join('\n')),
-        note: `${matches.length} members match that name, so no contact card is shown. Ask the member which one they mean, naming them.`,
+        note: `${matches.length} members match that name, so no contact card is shown: ${names.join('; ')}. Ask the member which one they mean, naming them, and call again with the full name.`,
         leftOutMessages: 0,
       };
     }
@@ -99,8 +100,8 @@ export class MemberContactAgentTool implements AgentReadTool<Args> {
       entities: people.entities(name),
       contacts: [contact],
       note: contact.phone
-        ? 'Their contact card, with their email and phone number, is shown under your answer.'
-        : 'Their contact card, with their email, is shown under your answer. They have not added a phone number.',
+        ? `The contact card of ${name}, with their email and phone number, is shown under your answer.`
+        : `The contact card of ${name}, with their email, is shown under your answer. They have not added a phone number.`,
       leftOutMessages: 0,
     };
   }
