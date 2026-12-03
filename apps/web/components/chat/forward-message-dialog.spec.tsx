@@ -1,7 +1,11 @@
-import { forwardRef, useImperativeHandle } from "react";
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  lastStubEditorProps,
+  STUB_PICKS,
+  stubMentionList,
+} from "@/tests/inline-editor-stub";
 import { forwardedFromOf } from "@repo/chat-core/types";
 import { CHAT_MESSAGE_CONTENT_MAX_LENGTH } from "@repo/validation";
 import type { ForwardTarget } from "@repo/chat-core/forward";
@@ -20,7 +24,8 @@ import {
 // whose `@Alice Chen` reads as a pick from the `@` list.
 
 const VIEWER = "11111111-1111-4111-8111-111111111111";
-const ALICE = "22222222-2222-4222-8222-222222222222";
+// The member the shared editor stub reads `@Alice Chen` as picking.
+const ALICE = STUB_PICKS[0]!.user_id;
 
 const CHANNELS = [
   { id: "c-general", name: "general", type: "PUBLIC", can_post: true },
@@ -46,52 +51,11 @@ const mocks = vi.hoisted(() => ({
   forward: vi.fn(),
   isPending: false,
   toast: vi.fn(),
-  editorProps: null as null | Record<string, unknown>,
-  /** Whether the stub's `@` list reads as open. */
-  listOpen: false,
 }));
 
-vi.mock("./deferred-inline-editor", () => ({
-  InlineMessageEditor: forwardRef(function StubEditor(
-    props: {
-      ariaLabel: string;
-      disabled?: boolean;
-      onChange: (text: string, picks: unknown[]) => void;
-      onSave: () => void;
-    },
-    ref,
-  ) {
-    mocks.editorProps = props;
-    useImperativeHandle(ref, () => ({
-      focus: () => {},
-      closeMentionList: () => {
-        const was = mocks.listOpen;
-        mocks.listOpen = false;
-        return was;
-      },
-    }));
-    return (
-      <textarea
-        aria-label={props.ariaLabel}
-        disabled={props.disabled}
-        onChange={(event) => {
-          const text = event.target.value;
-          props.onChange(
-            text,
-            text.includes("@Alice Chen")
-              ? [{ user_id: ALICE, label: "Alice Chen" }]
-              : [],
-          );
-        }}
-        onKeyDown={(event) => {
-          if (event.key === "Enter" && !event.shiftKey) {
-            event.preventDefault();
-            props.onSave();
-          }
-        }}
-      />
-    );
-  }),
+vi.mock("./deferred-inline-editor", async () => ({
+  InlineMessageEditor: (await import("@/tests/inline-editor-stub"))
+    .StubInlineEditor,
 }));
 
 vi.mock("@repo/hooks", async (importOriginal) => {
@@ -151,8 +115,7 @@ beforeEach(() => {
   mocks.forward.mockReset();
   mocks.toast.mockReset();
   mocks.isPending = false;
-  mocks.listOpen = false;
-  mocks.editorProps = null;
+  stubMentionList.open = false;
 });
 
 describe("ForwardMessageDialog (#4907)", () => {
@@ -250,7 +213,7 @@ describe("ForwardMessageDialog (#4907)", () => {
   describe("the message takes the composer's @ list (#6525)", () => {
     it("is the chat editor, its list mounted in the dialog, not grabbing focus from the search", () => {
       open();
-      const props = mocks.editorProps!;
+      const props = lastStubEditorProps()!;
       expect(props.ariaLabel).toBe(FORWARD_COMMENT_PLACEHOLDER);
       expect(props.placeholder).toBe(FORWARD_COMMENT_PLACEHOLDER);
       expect(props.autoFocus).toBe(false);
@@ -292,7 +255,7 @@ describe("ForwardMessageDialog (#4907)", () => {
 
     it("closes an open list on Escape and only then the dialog", async () => {
       const onClose = open();
-      mocks.listOpen = true;
+      stubMentionList.open = true;
       await userEvent.keyboard("{Escape}");
       expect(onClose).not.toHaveBeenCalled();
       expect(screen.getByRole("dialog")).toBeInTheDocument();
@@ -303,7 +266,7 @@ describe("ForwardMessageDialog (#4907)", () => {
     it("says a message over the limit is too long and sends nothing", async () => {
       open();
       await userEvent.click(screen.getByRole("radio", { name: "#random" }));
-      const props = mocks.editorProps as {
+      const props = lastStubEditorProps() as unknown as {
         onChange: (text: string, picks: unknown[]) => void;
       };
       act(() =>
@@ -319,7 +282,7 @@ describe("ForwardMessageDialog (#4907)", () => {
       mocks.forward.mockResolvedValue({ id: "m2" });
       open();
       await userEvent.click(screen.getByRole("radio", { name: "#random" }));
-      const props = mocks.editorProps as {
+      const props = lastStubEditorProps() as unknown as {
         onChange: (text: string, picks: unknown[]) => void;
       };
       act(() =>

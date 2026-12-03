@@ -27,74 +27,13 @@ import { SYSTEM_SENDER_ID } from "@repo/validation";
 // The real list resolves signed URLs through `useFrappClient`, a provider this
 // suite does not stand up; a stand-in is enough to say where the list sits.
 const attachmentProps = vi.hoisted(() => [] as Record<string, unknown>[]);
-// The inline editor is Tiptap (`inline-message-editor.tsx`), whose
-// ProseMirror view renders no document into jsdom here (see composer.spec's
-// note). The row's contract with it is props: the text, Enter to save, Escape
-// to cancel, disabled while saving, focus handed back, and a reload when a
-// newer copy arrives untouched. This double keeps that contract on a textarea
-// so the row's own behavior stays testable; the editor's document and keys
-// are tested in `inline-message-editor.spec.tsx`.
-vi.mock("./inline-message-editor", async () => {
-  const React = await import("react");
-  type Props = {
-    value: string;
-    chips?: unknown;
-    resetKey?: number;
-    disabled?: boolean;
-    onChange: (
-      text: string,
-      picks: Array<{ user_id: string; label: string }>,
-    ) => void;
-    onSave: () => void;
-    onCancel: () => void;
-  };
-  const InlineMessageEditor = React.forwardRef<{ focus: () => void }, Props>(
-    function InlineMessageEditorDouble(props, ref) {
-      const field = React.useRef<HTMLTextAreaElement | null>(null);
-      const [text, setText] = React.useState(props.value);
-      const [loaded, setLoaded] = React.useState(props.resetKey ?? 0);
-      if ((props.resetKey ?? 0) !== loaded) {
-        setLoaded(props.resetKey ?? 0);
-        setText(props.value);
-      }
-      React.useImperativeHandle(ref, () => ({
-        focus: () => field.current?.focus(),
-      }));
-      return (
-        <textarea
-          ref={field}
-          aria-label="Edit message"
-          autoFocus
-          data-chips={props.chips ? "passed" : "missing"}
-          value={text}
-          disabled={props.disabled}
-          onChange={(event) => {
-            setText(event.target.value);
-            // The real editor reports the members picked from its `@` list;
-            // the double treats a written "@Jane Doe" as one (#3835).
-            props.onChange(
-              event.target.value,
-              event.target.value.includes("@Jane Doe")
-                ? [{ user_id: "u-jane", label: "Jane Doe" }]
-                : [],
-            );
-          }}
-          onKeyDown={(event) => {
-            if (event.key === "Escape") {
-              event.preventDefault();
-              props.onCancel();
-            }
-            if (event.key === "Enter" && !event.shiftKey) {
-              event.preventDefault();
-              props.onSave();
-            }
-          }}
-        />
-      );
-    },
-  );
-  return { InlineMessageEditor };
-});
+// The inline editor is Tiptap, whose view draws no document in jsdom: the
+// shared stub keeps the row's contract with it on a textarea (its `@Jane
+// Doe` reads as a pick, #3835).
+vi.mock("./inline-message-editor", async () => ({
+  InlineMessageEditor: (await import("@/tests/inline-editor-stub"))
+    .StubInlineEditor,
+}));
 vi.mock("./message-attachments", () => ({
   MessageAttachments: (props: Record<string, unknown>) => {
     attachmentProps.push(props);

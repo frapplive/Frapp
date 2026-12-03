@@ -4250,11 +4250,12 @@ export function ChatShell({
           // a thread reply, so it follows `canReply`, not `can_post`.
           onSchedule={
             channelAllowsThreadReplies(activeChannel)
-              ? async (content, at) => {
+              ? async (content, at, mentionPicks) => {
                   await scheduleMessage.mutateAsync({
                     channelId: activeChannel.id,
                     content,
                     sendAt: at,
+                    mentionPicks,
                     threadRootId,
                   });
                 }
@@ -5102,7 +5103,11 @@ export function ChatShell({
         {/* Wherever the member can read: a message that failed because they
             lost posting here is exactly the one they need to see and delete. */}
         {activeChannel ? (
-          <ScheduledMessagesBar channelId={activeChannel.id} />
+          // The chapter's names, so an edit opens a two-word mention as one
+          // chip (#6532), as the thread's bar inside the panel does.
+          <MentionChipTargetsContext.Provider value={mentionChipTargets}>
+            <ScheduledMessagesBar channelId={activeChannel.id} />
+          </MentionChipTargetsContext.Provider>
         ) : null}
         {activeChannel ? (
           <Composer

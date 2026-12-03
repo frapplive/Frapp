@@ -44,6 +44,10 @@ const STATIC_IMPORTERS = [
   "deferred-inline-editor.tsx",
   // Mounted by the chat shell up front; its message is the Edit box (#6525).
   "forward-message-dialog.tsx",
+  // Mounted by the chat shell up front; its edit is the Edit box (#6532).
+  "schedule-send.tsx",
+  // What both of those dialogs host the editor with (#6532).
+  "editor-dialog.ts",
 ];
 
 function resolve(specifier: string): string {
