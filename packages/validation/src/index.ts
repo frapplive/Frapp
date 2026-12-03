@@ -201,6 +201,7 @@ export * from "./minutes-flow";
 // How both apps lay minutes out to read, and the words of its ⋯ menu (#5562).
 export * from "./minutes-read";
 export * from "./minutes-request-copy";
+export * from "./minutes-tell";
 // Which meetings on the calendar need minutes, and the next one coming.
 export * from "./minutes-to-write";
 export * from "./module-enablement";

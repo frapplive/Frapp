@@ -125,6 +125,8 @@ export interface PostedMinutesChange {
   reason: 'posted' | 'edited';
   actorId: string;
   tasks?: { enabledModules: EnabledModules };
+  /** Send the action items that only tell someone, as they post. */
+  messages?: true;
 }
 
 /**
@@ -918,8 +920,11 @@ export class MeetingService {
       const patch = pickContent(input.content);
       if (patch.action_items !== undefined) {
         patch.action_items = checkedActionItemWho(
-          keepActionItemWho(
-            keepActionItemDetails(patch.action_items, stored.action_items),
+          keepActionItemTell(
+            keepActionItemWho(
+              keepActionItemDetails(patch.action_items, stored.action_items),
+              stored.action_items,
+            ),
             stored.action_items,
           ),
         );
@@ -964,14 +969,18 @@ export class MeetingService {
    * nothing and tells nobody again. With `tasks`, the action items that name
    * someone become tasks as they post (#6449): the listeners are told, and
    * `MeetingTaskSuggestionsService` makes them under the poster's own
-   * permission.
+   * permission. With `messages`, the items that only tell someone are sent
+   * first, from the poster (`MinutesMessagesService`).
    */
   async post(
     chapterId: string,
     id: string,
     userId: string,
     expectedUpdatedAt: string,
-    options: { tasks?: { enabledModules: EnabledModules } } = {},
+    options: {
+      tasks?: { enabledModules: EnabledModules };
+      messages?: true;
+    } = {},
   ): Promise<MeetingView> {
     const { meeting, access } = await this.editable(chapterId, id, userId);
     const event = await this.liveEvent(chapterId, meeting);
@@ -1011,6 +1020,7 @@ export class MeetingService {
       reason: 'posted',
       actorId: userId,
       ...(options.tasks ? { tasks: options.tasks } : {}),
+      ...(options.messages ? { messages: true as const } : {}),
     });
     if (event) await this.notifyAudience(chapterId, saved, event, userId);
     return this.view(chapterId, saved, event, userId, access);
@@ -1665,12 +1675,23 @@ export class MeetingService {
         actionItemNamedMembers(item),
       ),
     );
-    if (owners.size === 0) return;
+    // Whom an item's message is for is a member too (2026-12-03).
+    const told = new Set(
+      (content.action_items ?? []).flatMap((item) =>
+        item.tell?.to_user_id ? [item.tell.to_user_id] : [],
+      ),
+    );
+    if (owners.size === 0 && told.size === 0) return;
     const members = await this.memberRepo.findByChapter(chapterId);
     const inChapter = new Set(members.map((member) => member.user_id));
     if ([...owners].some((owner) => !inChapter.has(owner))) {
       throw new BadRequestException(
         'An action item’s owner isn’t a member of this chapter.',
+      );
+    }
+    if ([...told].some((member) => !inChapter.has(member))) {
+      throw new BadRequestException(
+        'An action item’s message is for someone who isn’t a member of this chapter.',
       );
     }
   }
@@ -1800,6 +1821,31 @@ export function keepActionItemDetails(
         ? there.details
         : undefined;
     return byPlace ? { ...item, details: byPlace } : item;
+  });
+}
+
+/**
+ * A save from a build that doesn't know an item's message (every build from
+ * before 2026-12-03) keeps it: an item sent without `tell` takes the stored
+ * item's with the same words. Sending `tell`, null included, is that
+ * client's own answer. By the words only, as `keepActionItemWho`.
+ */
+export function keepActionItemTell(
+  next: readonly MeetingActionItem[],
+  stored: readonly MeetingActionItem[],
+): MeetingActionItem[] {
+  const tellOf = new Map(
+    stored.flatMap((item) =>
+      item.tell
+        ? [[minutesActionItemMatchKey(item.text), item.tell] as const]
+        : [],
+    ),
+  );
+  if (tellOf.size === 0) return [...next];
+  return next.map((item) => {
+    if (item.tell !== undefined) return item;
+    const kept = tellOf.get(minutesActionItemMatchKey(item.text));
+    return kept ? { ...item, tell: kept } : item;
   });
 }
 

@@ -18,7 +18,11 @@ import {
 } from '#domain/entities/meeting.entity';
 import type { Event } from '#domain/entities/event.entity';
 import type { Member } from '#domain/entities/member.entity';
-import { keepActionItemDetails, MeetingService } from './meeting.service';
+import {
+  keepActionItemDetails,
+  keepActionItemTell,
+  MeetingService,
+} from './meeting.service';
 import type { EventService } from './event.service';
 import type { RbacService } from './rbac.service';
 import type { NotificationService } from './notification.service';
@@ -1705,14 +1709,16 @@ describe('MeetingService', () => {
       await service.post(CHAPTER, 'mtg-1', SECRETARY, meeting().updated_at, {
         tasks: { enabledModules: { tasks: true } },
       });
-      await service.post(CHAPTER, 'mtg-exec', SECRETARY, meeting().updated_at);
+      await service.post(CHAPTER, 'mtg-exec', SECRETARY, meeting().updated_at, {
+        messages: true,
+      });
       expect(seen).toEqual([
         {
           reason: 'posted',
           actorId: SECRETARY,
           tasks: { enabledModules: { tasks: true } },
         },
-        { reason: 'posted', actorId: SECRETARY },
+        { reason: 'posted', actorId: SECRETARY, messages: true },
       ]);
     });
 
@@ -2349,5 +2355,59 @@ describe('keepActionItemDetails', () => {
       );
       expect(cleared).not.toHaveProperty('details');
     }
+  });
+});
+
+describe('keepActionItemTell (#6689)', () => {
+  const tell = {
+    message: 'The retreat moved to Saturday.',
+    to_user_id: '00000000-0000-4000-8000-000000000001',
+    to_channel_id: null,
+  };
+  const stored = [
+    {
+      text: 'Tell Sam Rivera the retreat moved to Saturday.',
+      owner_user_id: null,
+      due_date: null,
+      tell,
+    },
+  ];
+
+  it('keeps the stored message for a save that leaves it out, by the item’s words', () => {
+    const [kept, other] = keepActionItemTell(
+      [
+        {
+          text: 'tell Sam Rivera the retreat moved to Saturday',
+          owner_user_id: null,
+          due_date: null,
+        },
+        { text: 'Order shirts.', owner_user_id: null, due_date: null },
+      ],
+      stored,
+    );
+    expect(kept.tell).toEqual(tell);
+    expect(other).not.toHaveProperty('tell');
+  });
+
+  it('never carries it to reworded news, and takes a save’s own message or null', () => {
+    const [reworded] = keepActionItemTell(
+      [
+        {
+          text: 'Tell Sam Rivera the retreat moved to Sunday.',
+          owner_user_id: null,
+          due_date: null,
+        },
+      ],
+      stored,
+    );
+    expect(reworded).not.toHaveProperty('tell');
+    const [cleared] = keepActionItemTell(
+      [{ ...stored[0], tell: null }],
+      stored,
+    );
+    expect(cleared.tell).toBeNull();
+    const own = { ...tell, message: 'Retreat is Saturday now.' };
+    const [changed] = keepActionItemTell([{ ...stored[0], tell: own }], stored);
+    expect(changed.tell).toEqual(own);
   });
 });

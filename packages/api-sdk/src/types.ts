@@ -2905,7 +2905,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Post minutes to the members their event invites, who are each told once. With `create_tasks`, each action item that names someone becomes a task as they post, when the poster holds `tasks:manage` and Tasks is on (#6449); otherwise, and for an item nobody is named for, posting makes no task */
+        /** Post minutes to the members their event invites, who are each told once. With `create_tasks`, each action item that names someone becomes a task as they post, when the poster holds `tasks:manage` and Tasks is on (#6449); otherwise, and for an item nobody is named for, posting makes no task. With `send_messages`, each action item with a `tell` is first sent as a message from the poster (a direct message or a channel post) instead of becoming a task */
         post: operations["MeetingController_post_v1"];
         delete?: never;
         options?: never;
@@ -11824,6 +11824,19 @@ export interface components {
             /** @description The outcome in a few words, shown bold over the text. Absent on decisions from before it. */
             headline?: string | null;
         };
+        MeetingActionItemTellDto: {
+            message: string;
+            /**
+             * Format: uuid
+             * @description The member it is sent to as a direct message.
+             */
+            to_user_id: string | null;
+            /**
+             * Format: uuid
+             * @description The channel it is posted in, in place of a member. With neither, the officer picks before posting.
+             */
+            to_channel_id: string | null;
+        };
         MeetingActionItemDto: {
             text: string;
             /** @description The context the person doing it needs; the suggested task's description. A save that leaves it out keeps the stored item's. */
@@ -11845,6 +11858,8 @@ export interface components {
              * @enum {string|null}
              */
             audience?: "invited" | null;
+            /** @description Set when the item only tells someone something: sent as a message when the minutes post with `send_messages`, instead of becoming a task. A save that leaves it out keeps the stored item’s with the same words; null clears it. */
+            tell?: components["schemas"]["MeetingActionItemTellDto"] | null;
         };
         MeetingTabledItemDto: {
             text: string;
@@ -11983,6 +11998,8 @@ export interface components {
             expected_updated_at: string;
             /** @description Make each action item that names someone a task as the minutes post (#6449). The poster needs `tasks:manage` with Tasks on; without them the minutes post and no task is made. Left out, posting makes no task. */
             create_tasks?: boolean;
+            /** @description Send each action item with a `tell` as a message from the poster as the minutes post: a direct message to `tell.to_user_id`, or a post in `tell.to_channel_id` under the poster's own right to post there. An item sent is never made a task or suggested as one; one that can't be sent stays an ordinary item. Left out, posting sends nothing. */
+            send_messages?: boolean;
         };
         LinkMeetingEventDto: {
             /**
