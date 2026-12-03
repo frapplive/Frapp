@@ -54,6 +54,7 @@ import {
   LinkMeetingEventDto,
 } from '../dtos/meeting.dto';
 import { VerifySessionLocally } from '../decorators/session-check.decorator';
+import { ThrottleFanOutWrite } from '../decorators/throttle-profiles.decorator';
 
 function summaryOf(meeting: Meeting): MeetingSummaryDto {
   return {
@@ -225,6 +226,9 @@ export class MeetingController {
   }
 
   @Post(':id/post')
+  // Posting tells every invited member and can send messages in the
+  // poster's name: a fan-out, throttled like one.
+  @ThrottleFanOutWrite()
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary:

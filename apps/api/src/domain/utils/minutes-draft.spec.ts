@@ -528,6 +528,7 @@ describe('verifyMinutesDraft', () => {
         details: null,
         owner_user_id: 'u-priya',
         due_date: '2026-10-21',
+        tell: null,
       },
     ]);
   });
@@ -589,6 +590,40 @@ describe('verifyMinutesDraft', () => {
         to_channel_id: null,
       },
       { message: 'Dues were paid.', to_user_id: null, to_channel_id: null },
+      null,
+    ]);
+  });
+
+  it('sends to nobody yet when the sources never name the member, takes a model\u2019s null at its word, and never makes an ask a message', () => {
+    const line = 'someone tell the house the bus is booked';
+    const { content } = verifyMinutesDraft(
+      output({
+        action_items: [
+          // The model named Wes; the notes never did.
+          {
+            ...item('Tell Wes Tanaka the bus is booked.', null, line, null),
+            tell: { to: 'Wes Tanaka', message: 'The bus is booked.' },
+          },
+          {
+            ...item(
+              'Tell Wes Tanaka the bus is booked soon.',
+              null,
+              line,
+              null,
+            ),
+            tell: null,
+          },
+          {
+            ...item('Tell Wes Tanaka to book the bus.', null, line, null),
+            tell: { to: 'Wes Tanaka', message: 'Please book the bus.' },
+          },
+        ],
+      }),
+      request({ notes: `${NOTES}\n${line}` }),
+    );
+    expect(content.action_items?.map((a) => a.tell)).toEqual([
+      { message: 'The bus is booked.', to_user_id: null, to_channel_id: null },
+      null,
       null,
     ]);
   });
@@ -1145,6 +1180,7 @@ describe('several sources (#4935)', () => {
         details: null,
         owner_user_id: 'u-priya',
         due_date: '2026-10-21',
+        tell: null,
       },
     ]);
     expect(review.conflicts[0].versions.map((v) => v.owner_user_id)).toEqual([

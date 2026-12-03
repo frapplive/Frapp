@@ -134,14 +134,32 @@ export function namedActionItems(items: readonly MeetingActionItem[]): {
   item: MeetingActionItem;
   who: NonNullable<ActionItemWho>;
 }[] {
+  return keyedActionItems(items, actionItemWho).map(({ key, item, value }) => ({
+    key,
+    item,
+    who: value,
+  }));
+}
+
+/**
+ * The items `pick` finds something in, in the minutes' order, each keyed by
+ * its fingerprint (`actionItemKey`): what posting makes tasks of
+ * (`namedActionItems`) or sends as messages. Two items that read the same
+ * are one, the first of them `pick` takes, and an item of only punctuation
+ * is none, so tasks and messages always agree on which item is which.
+ */
+export function keyedActionItems<T>(
+  items: readonly MeetingActionItem[],
+  pick: (item: MeetingActionItem) => T | null | undefined,
+): { key: string; item: MeetingActionItem; value: NonNullable<T> }[] {
   const empty = actionItemKey('');
   const seen = new Set<string>();
   return items.flatMap((item) => {
     const text = item.text.trim();
     const key = actionItemKey(text);
-    const who = actionItemWho(item);
-    if (!text || !who || key === empty || seen.has(key)) return [];
+    const value = pick(item);
+    if (!text || value == null || key === empty || seen.has(key)) return [];
     seen.add(key);
-    return [{ key, item, who }];
+    return [{ key, item, value }];
   });
 }

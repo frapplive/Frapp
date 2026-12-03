@@ -18,6 +18,7 @@ import {
   MEETING_DRAFT_CONFLICTS_MAX,
   MEETING_NOTES_COPY,
   meetingTypeLabel,
+  tellLineAsksToAct,
   tellLineGuess,
   type MeetingActionItem,
   type MeetingActionItemTell,
@@ -592,7 +593,9 @@ export function verifyMinutesDraft(
       details: kept.details,
       owner_user_id: kept.owner,
       due_date: kept.due_date,
-      ...(kept.tell ? { tell: kept.tell } : {}),
+      // Null, not absent, as for details: a draft that says the item no
+      // longer only tells someone clears what an earlier draft said.
+      tell: kept.tell,
     });
     sourceNotes.push({
       kind: 'action_item',
@@ -1197,24 +1200,36 @@ interface Handle {
 
 /**
  * What an action item that only passes news on sends instead of becoming a
- * task (2026-12-03): the drafted message, or for an item the model wrote as
- * "Tell <who> <news>" without one, that line read as a message
- * (`tellLineGuess`). It is for the one member the item names, when exactly
- * one roster member has that full name and the item or its quote names
- * them; otherwise for nobody yet, and the officer picks.
+ * task (2026-12-03): the drafted message, or for an item written as "Tell
+ * <who> <news>" in a reply from before the field, that line read as a
+ * message (`tellLineGuess`). A model that answered null is taken at its
+ * word, and a line that asks someone to do something is never one, whoever
+ * proposed it (`tellLineAsksToAct`).
+ *
+ * It is for the one member the line names, held to the owner's rules
+ * (`ownerNamedIn`): exactly one roster member has that full name, and the
+ * quote from the sources names them by a handle no other member shares, so
+ * a name the model wrote itself never picks a recipient. Otherwise it is
+ * for nobody yet, and the officer picks.
  */
 function tellOf(
   drafted: {
-    text: string;
     quote: string;
     tell?: { to: string | null; message: string } | null;
   },
   text: string,
   roster: readonly MinutesRosterMember[],
 ): MeetingActionItemTell | null {
-  const guess = tellLineGuess(text);
+  if (drafted.tell === null || tellLineAsksToAct(text)) return null;
+  const guess =
+    drafted.tell === undefined
+      ? tellLineGuess(
+          text,
+          roster.map((member) => member.name),
+        )
+      : null;
   const message = clamp(
-    oneLine(drafted.tell?.message ?? '') || guess?.message || '',
+    oneLine(drafted.tell?.message ?? guess?.message ?? ''),
     MEETING_TELL_MESSAGE_MAX_LENGTH,
   );
   if (!message) return null;
@@ -1227,8 +1242,10 @@ function tellOf(
     !!member &&
     handlesOf(member).some(
       (handle) =>
-        mentionsMember(drafted.quote, handle, member) ||
-        mentionsMember(text, handle, member),
+        mentionsMember(drafted.quote, handle, member) &&
+        roster.filter((other) =>
+          handlesOf(other).some((theirs) => sameHandle(theirs, handle)),
+        ).length === 1,
     );
   return {
     message,

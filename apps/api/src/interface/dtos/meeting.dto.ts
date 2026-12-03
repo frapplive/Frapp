@@ -127,7 +127,8 @@ export class MeetingDateItemDto {
 export class MeetingActionItemTellDto {
   @ApiProperty({ maxLength: MEETING_TELL_MESSAGE_MAX_LENGTH })
   @IsString()
-  @MinLength(1)
+  // Some words, not only spaces: a blank message is never sent.
+  @Matches(/\S/)
   @MaxLength(MEETING_TELL_MESSAGE_MAX_LENGTH)
   message: string;
 

@@ -599,6 +599,10 @@ export class MeetingDraftService implements AiRunHandler, OnModuleInit {
         details: picked.details ?? null,
         owner_user_id: picked.owner_user_id,
         due_date: picked.due_date,
+        // A version keeps no message: the officer adds it again if the
+        // item only tells someone (the stored one may be the other
+        // version's).
+        tell: null,
       };
       patch.action_items = swapItem(content.action_items, before?.text, item);
     }

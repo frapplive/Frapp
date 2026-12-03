@@ -1,6 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { actionItemKey } from '#domain/utils/minutes-action-item-key';
 import {
+  MINUTES_MESSAGES_PER_POST_MAX,
   MinutesMessagesService,
   minutesMessageId,
   tellItems,
@@ -12,6 +13,11 @@ const OFFICER = '00000000-0000-4000-8000-000000000003';
 const RYAN = '00000000-0000-4000-8000-000000000004';
 const CHANNEL = '00000000-0000-4000-8000-000000000005';
 
+const RYAN_TELL = {
+  message: 'The retreat moved.',
+  to_user_id: RYAN,
+  to_channel_id: null,
+};
 const item = (text: string, tell: unknown = null) => ({
   text,
   owner_user_id: null,
@@ -40,8 +46,15 @@ function build() {
     release: jest.fn(async () => undefined),
     listForMeeting: jest.fn(async () => [] as { item_key: string }[]),
   };
-  const service = new MinutesMessagesService(chat as never, sent as never);
-  return { service, chat, sent };
+  const members = {
+    findByUserAndChapter: jest.fn(async () => ({ id: 'member-row' })),
+  };
+  const service = new MinutesMessagesService(
+    chat as never,
+    sent as never,
+    members as never,
+  );
+  return { service, chat, sent, members };
 }
 
 describe('MinutesMessagesService (2026-12-03)', () => {
@@ -115,8 +128,8 @@ describe('MinutesMessagesService (2026-12-03)', () => {
 
   it('gives the item back when the chat refuses it, so it stays a task', async () => {
     const { service, sent, chat } = build();
-    chat.getOrCreateDm.mockRejectedValue(
-      new BadRequestException('not a member'),
+    chat.sendMessage.mockRejectedValue(
+      new BadRequestException('You cannot post here'),
     );
     const done = await service.sendPosted(
       posted([
@@ -130,6 +143,86 @@ describe('MinutesMessagesService (2026-12-03)', () => {
     );
     expect(sent.release).toHaveBeenCalled();
     expect(done.size).toBe(0);
+  });
+
+  it('sends nothing to a member who has left, even over a DM they still have', async () => {
+    const { service, chat, sent, members } = build();
+    members.findByUserAndChapter.mockResolvedValue(null as never);
+    const done = await service.sendPosted(
+      posted([item('Tell Ryan Ellis the retreat moved', RYAN_TELL)]),
+      OFFICER,
+    );
+    expect(chat.getOrCreateDm).not.toHaveBeenCalled();
+    expect(chat.sendMessage).not.toHaveBeenCalled();
+    expect(sent.release).toHaveBeenCalled();
+    expect(done.size).toBe(0);
+  });
+
+  it('counts a delivered message as sent when recording it fails, and keeps its claim', async () => {
+    const { service, sent } = build();
+    sent.setMessage.mockRejectedValue(new Error('network'));
+    const done = await service.sendPosted(
+      posted([item('Tell Ryan Ellis the retreat moved', RYAN_TELL)]),
+      OFFICER,
+    );
+    expect(sent.release).not.toHaveBeenCalled();
+    expect([...done]).toEqual([
+      actionItemKey('Tell Ryan Ellis the retreat moved'),
+    ]);
+  });
+
+  it('goes on to the next item when one item\u2019s claim fails', async () => {
+    const { service, sent, chat } = build();
+    sent.claim
+      .mockRejectedValueOnce(new Error('network'))
+      .mockResolvedValue(true);
+    const done = await service.sendPosted(
+      posted([
+        item('Tell Ryan Ellis the retreat moved', RYAN_TELL),
+        item('Tell Ryan Ellis the bus is booked', {
+          ...RYAN_TELL,
+          message: 'The bus is booked.',
+        }),
+      ]),
+      OFFICER,
+    );
+    expect(chat.sendMessage).toHaveBeenCalledTimes(1);
+    expect([...done]).toEqual([
+      actionItemKey('Tell Ryan Ellis the bus is booked'),
+    ]);
+  });
+
+  it(`sends at most ${MINUTES_MESSAGES_PER_POST_MAX} messages for one post`, async () => {
+    const { service, chat } = build();
+    await service.sendPosted(
+      posted(
+        Array.from({ length: MINUTES_MESSAGES_PER_POST_MAX + 3 }, (_, n) =>
+          item(`Tell Ryan Ellis news number ${n}`, RYAN_TELL),
+        ),
+      ),
+      OFFICER,
+    );
+    expect(chat.sendMessage).toHaveBeenCalledTimes(
+      MINUTES_MESSAGES_PER_POST_MAX,
+    );
+  });
+
+  it('stops counting a claim that never got its message once it is stale', async () => {
+    const { service, sent } = build();
+    const old = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+    sent.listForMeeting.mockResolvedValue([
+      { item_key: 'sent', message_id: 'm', created_at: old },
+      {
+        item_key: 'sending',
+        message_id: null,
+        created_at: new Date().toISOString(),
+      },
+      { item_key: 'died', message_id: null, created_at: old },
+    ] as never);
+    expect([...(await service.sentKeys(CHAPTER, MEETING))]).toEqual([
+      'sent',
+      'sending',
+    ]);
   });
 
   it('sends nothing for draft minutes, or to the poster themselves', async () => {
