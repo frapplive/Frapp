@@ -34,8 +34,9 @@ export function CopyContactButton({
     <IconButton
       label={label}
       // Pulled into the line's height, so the row is as tall as its
-      // neighbours that carry no button.
-      className="-my-1.5 ml-1 h-7 w-7 align-middle text-muted-foreground hover:text-foreground"
+      // neighbours that carry no button: 28px to a mouse, and the 44px a
+      // finger gets pulled in further.
+      className="-my-1.5 ml-1 h-7 w-7 align-middle text-muted-foreground hover:text-foreground pointer-coarse:-my-3"
       onClick={() => void copy(value)}
     >
       {copied ? (

@@ -2,7 +2,7 @@
 import React from "react";
 import { act } from "react";
 import { create, type ReactTestRenderer } from "react-test-renderer";
-import { Alert } from "react-native";
+import { AccessibilityInfo, Alert } from "react-native";
 import * as expoRouter from "expo-router";
 import { useRouter } from "expo-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -902,29 +902,66 @@ describe("MemberProfile fact rows", () => {
     state.phoneReach = null;
   });
 
-  it("copies the email from the glyph after it, and offers the copy to a screen reader", async () => {
+  it("copies the email and the phone from the glyph after each, says Copied, and goes back", async () => {
+    vi.useFakeTimers();
     vi.mocked(Clipboard.setStringAsync).mockClear();
+    state.phones[CARA] = "+15185550142";
+    const announce = vi.spyOn(AccessibilityInfo, "announceForAccessibility");
     const tree = render(CARA);
-    const email = () =>
-      tree.root.findAllByType(ListRow).find((r) => r.props.label === "Email");
-    const glyph = () =>
-      tree.root
-        .findAllByType(IconButton)
-        .find((b) =>
-          [MEMBER_CONTACT_COPY.copyEmail, MEMBER_CONTACT_COPY.copied].includes(
-            b.props.label,
-          ),
-        );
-    expect(glyph()?.props.label).toBe(MEMBER_CONTACT_COPY.copyEmail);
-    await act(async () => glyph()?.props.onPress());
-    expect(Clipboard.setStringAsync).toHaveBeenCalledWith(email()?.props.value);
-    // Copied, said by the glyph until it goes back.
-    expect(glyph()?.props.label).toBe(MEMBER_CONTACT_COPY.copied);
-    expect(email()?.props.accessibilityActions).toContainEqual({
-      name: "copy",
-      label: MEMBER_CONTACT_COPY.copyEmail,
-    });
+    const rowOf = (label: string) =>
+      tree.root.findAllByType(ListRow).find((r) => r.props.label === label);
+    const glyphIn = (label: string) =>
+      rowOf(label)?.findAllByType(IconButton)[0];
+
+    expect(glyphIn("Email")?.props.label).toBe(MEMBER_CONTACT_COPY.copyEmail);
+    expect(glyphIn("Phone")?.props.label).toBe(MEMBER_CONTACT_COPY.copyPhone);
+
+    await act(async () => glyphIn("Email")?.props.onPress());
+    expect(Clipboard.setStringAsync).toHaveBeenLastCalledWith(
+      rowOf("Email")?.props.value,
+    );
+    expect(glyphIn("Email")?.props.label).toBe(MEMBER_CONTACT_COPY.copied);
+    expect(announce).toHaveBeenLastCalledWith(MEMBER_CONTACT_COPY.copied);
+
+    await act(async () => glyphIn("Phone")?.props.onPress());
+    expect(Clipboard.setStringAsync).toHaveBeenLastCalledWith(
+      rowOf("Phone")?.props.value,
+    );
+
+    // Two seconds on, both read Copy again.
+    act(() => vi.advanceTimersByTime(2000));
+    expect(glyphIn("Email")?.props.label).toBe(MEMBER_CONTACT_COPY.copyEmail);
+    expect(glyphIn("Phone")?.props.label).toBe(MEMBER_CONTACT_COPY.copyPhone);
     act(() => tree.unmount());
+    vi.useRealTimers();
+    announce.mockRestore();
+    delete state.phones[CARA];
+  });
+
+  it("offers each copy to a screen reader as a named action on its row", async () => {
+    vi.mocked(Clipboard.setStringAsync).mockClear();
+    state.phones[CARA] = "+15185550142";
+    const tree = render(CARA);
+    const rowOf = (label: string) =>
+      tree.root.findAllByType(ListRow).find((r) => r.props.label === label);
+    for (const [label, name] of [
+      ["Email", MEMBER_CONTACT_COPY.copyEmail],
+      ["Phone", MEMBER_CONTACT_COPY.copyPhone],
+    ] as const) {
+      expect(rowOf(label)?.props.accessibilityActions).toEqual([
+        { name: "copy", label: name },
+      ]);
+      await act(async () =>
+        rowOf(label)?.props.onAccessibilityAction({
+          nativeEvent: { actionName: "copy" },
+        }),
+      );
+      expect(Clipboard.setStringAsync).toHaveBeenLastCalledWith(
+        rowOf(label)?.props.value,
+      );
+    }
+    act(() => tree.unmount());
+    delete state.phones[CARA];
   });
 
   it("draws Email, Member since and each custom field as detail rows", () => {

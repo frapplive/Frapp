@@ -8,7 +8,7 @@ export const MEMBER_CONTACT_COPY = {
   copyEmail: "Copy email",
   copyPhone: "Copy phone number",
   copied: "Copied",
-  /** Web only: the browser refused the clipboard. */
+  /** The clipboard was refused: web's toast and the phone's alert, under "Copy failed". */
   copyEmailFailed: "Select the email and copy it manually.",
   copyPhoneFailed: "Select the number and copy it manually.",
 } as const;

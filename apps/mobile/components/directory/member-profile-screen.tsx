@@ -243,8 +243,8 @@ export function MemberProfile({
   const { reach: phoneReachMap } = useMemberPhoneReach();
   const phoneReach = phoneReachMap?.byUserId.get(userId);
   // The copy glyphs after Phone and Email (Paul, 2026-12-03).
-  const phoneCopy = useContactCopy();
-  const emailCopy = useContactCopy();
+  const phoneCopy = useContactCopy("phone");
+  const emailCopy = useContactCopy("email");
   // The same role-color resolution chat's name uses (#3860).
   const { avatarTintFor } = useMemberDisplayNames();
   const rolesQuery = useRoles();
