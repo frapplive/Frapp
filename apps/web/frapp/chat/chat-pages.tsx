@@ -273,15 +273,18 @@ export function MessagesPage() {
             >
               {title}
             </span>
-            <span
-              className={cn(
-                "fr:flex fr:items-center fr:gap-1.5 fr:text-meta",
-                LINE_CLASSES[weight],
-              )}
-            >
-              {status ? <ReadCheck status={status} /> : null}
-              <span className="fr:truncate">{previewOf(channel)}</span>
-            </span>
+            {/* A hidden conversation's last line isn't read: only its name. */}
+            {kept ? null : (
+              <span
+                className={cn(
+                  "fr:flex fr:items-center fr:gap-1.5 fr:text-meta",
+                  LINE_CLASSES[weight],
+                )}
+              >
+                {status ? <ReadCheck status={status} /> : null}
+                <span className="fr:truncate">{previewOf(channel)}</span>
+              </span>
+            )}
           </span>
           {isUnread ? <UnreadDot /> : null}
         </button>
