@@ -305,6 +305,18 @@ export const AskEntitySchema = z.object({
 });
 export type AskEntity = z.infer<typeof AskEntitySchema>;
 
+/**
+ * One thing a card under an answer says beside it (`AskAnswer.proposal_notes`):
+ * the shape of `ActNoteDto`. `type` is open: a client ignores one it does
+ * not know.
+ */
+const AskCardNoteSchema = z.object({
+  type: z.string(),
+  name: z.string().optional(),
+  user_ids: z.array(z.string()).optional(),
+  count: z.number().int().optional(),
+});
+
 export const AskAnswerSchema = z.object({
   status: z.enum(ASK_ANSWER_STATUSES),
   reason: z.string().nullable(),
@@ -356,6 +368,14 @@ export const AskAnswerSchema = z.object({
    * cards and nothing else is `answered` with empty `text`: draw the cards.
    */
   proposals: z.array(z.string()).max(ASK_PROPOSALS_MAX).nullish(),
+  /**
+   * What each card in `proposals` says beside it, by suggestion id: a name
+   * the member gave that was left off, or that could be two members
+   * (`ActNoteDto`, the `notes` a typed request's card has). Only cards with
+   * a note are in it. Live only: a card read back later has none. Absent
+   * from servers before #6645.
+   */
+  proposal_notes: z.record(z.string(), z.array(AskCardNoteSchema)).nullish(),
   /**
    * This ask's id, on an answer whose turn the server kept a record of, so
    * feedback can name it (`ask-feedback.ts`). Absent when there is no

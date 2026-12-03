@@ -904,7 +904,8 @@ Built 2026-11-12 on web (#718) and on the phone (#718, the mobile half, 2026-11-
   It may still be waiting." and the card is drawn once the list is read; a card is called gone only after a read that worked.
   A card the member confirmed or cancelled is counted against the answer ([§ Feedback on an answer](#feedback-on-an-answer)); one found already decided, or no longer in the list, is not.
   Think harder is not offered on an answer that came with cards: asking again would make them a second time while the first still wait.
-  A card under an answer shows no notes (a name that matched no one, a name read as someone): those come only with a typed request's single card.
+  A card under an answer says what its names came to, as a typed request's single card does: a name that matched no one, or that could be two members, is named on that card above the control that adds members (`answer.proposal_notes`, #6645; until then a card under an answer showed no notes, so a dropped name went unsaid).
+  Only the answer as it arrives carries them: a card read back from the list of waiting requests shows none.
 - **One request, one action** (through the tool loop, one card for each thing asked, up to five; see the bullet above).
   A request that asks for two things gets a card for one.
   A later request is read with the member's own earlier messages in the conversation, so "make it 10" can finish what "give Ana 5 points" started; an earlier message the new one does not continue is never acted on again.
@@ -918,7 +919,7 @@ Built 2026-11-12 on web (#718) and on the phone (#718, the mobile half, 2026-11-
   A role's name finds everyone who holds it, and the card says how many.
   Two members with the same name are never guessed between: the card says so and the officer adds the one they meant.
   A name the lookup cannot place ("Jake" for Jacob) goes to a second small model call that sees the roster's names and may only answer with one of its lines; the card says which member it was read as, so the officer checks it.
-  A card the tool loop proposes never makes that call, since a card under an answer shows none of these notes: a name the lookup can't place, or that could be two members, is left off the card for the officer to add, and the loop never retries with a member it picked from the roster itself (#6625).
+  A card the tool loop proposes never makes that call (#6625): a name the lookup can't place, or that could be two members, is left off the card for the officer to add, and the loop never retries with a member it picked from the roster itself (#6625).
 - **"Everyone who came" means marked present or late** at the event, read only for an officer who could open that event's attendance (`events:update`).
   When the request names the event, or names only a day that had one event, that event is used, and the card names it and its day.
   An event the officer named is never swapped for another on the same day.

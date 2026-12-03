@@ -819,11 +819,18 @@ describe("AskAnswerCards", () => {
     id,
   });
 
-  function Cards({ ids }: { ids: string[] }) {
+  function Cards({
+    ids,
+    notes,
+  }: {
+    ids: string[];
+    notes?: Parameters<typeof AskAnswerCards>[0]["notes"];
+  }) {
     const [ended, setEnded] = useState<Record<string, AskCardEnd>>({});
     return (
       <AskAnswerCards
         ids={ids}
+        notes={notes}
         ended={ended}
         onEnded={(id, end) => setEnded((now) => ({ ...now, [id]: end }))}
       />
@@ -860,6 +867,37 @@ describe("AskAnswerCards", () => {
     expect(screen.getAllByRole("button", { name: CONFIRM })).toHaveLength(1);
     // Only the card still waiting is asked for again.
     expect(state.cards.asked.at(-1)).toEqual(["s2"]);
+  });
+
+  it("says on its own card when a name was left off or could be two members (#6645)", async () => {
+    state.cards.byId = new Map<string, unknown>([
+      ["s1", { ...pointsCard([JORDAN]).suggestion, id: "s1" }],
+      ["s2", task("s2", "Book the hall")],
+    ]);
+    render(
+      <Cards
+        ids={["s1", "s2"]}
+        notes={{
+          s1: [
+            { type: "unmatched_name", name: "Jake" },
+            { type: "ambiguous_name", name: "Sam", user_ids: [JACOB, JORDAN] },
+          ],
+        }}
+      />,
+    );
+    const [points, other] = screen.getAllByRole("region");
+    expect(
+      within(points!).getByText(
+        'Nobody in the chapter matched "Jake". Add them below if they should be included.',
+      ),
+    ).toBeDefined();
+    expect(
+      within(points!).getByText(
+        'More than one member matched "Sam". Add the one you meant below.',
+      ),
+    ).toBeDefined();
+    // The card with nothing to say says nothing.
+    expect(within(other!).queryByText(/matched/)).toBeNull();
   });
 
   it("holds a frame while the cards are read, and says so when one is no longer waiting", () => {

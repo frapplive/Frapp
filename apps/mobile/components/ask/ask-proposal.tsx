@@ -56,6 +56,7 @@ import {
   actTaskFactLines,
   meetingDueLabel,
   taskWhoOf,
+  type AskAnswer,
 } from "@repo/validation";
 import { followerName, whoLabel } from "@repo/hooks/task-who-picker";
 import { useWhoDirectory } from "@/lib/tasks/use-who-directory";
@@ -554,7 +555,7 @@ function openCardMenu(
   );
 }
 
-/** A card under an answer carries no notes: they come only with a typed request. */
+/** A card under an answer with nothing to say beside it. */
 const NO_NOTES: ActResponse["notes"] = [];
 
 /**
@@ -567,6 +568,7 @@ const NO_NOTES: ActResponse["notes"] = [];
  */
 export function AskAnswerCards({
   ids,
+  notes,
   ended,
   onEnded,
   kept,
@@ -575,6 +577,11 @@ export function AskAnswerCards({
   onOpen,
 }: {
   ids: readonly string[];
+  /**
+   * What each card says beside it, by its id (`answer.proposal_notes`): a
+   * name left off, or one that could be two members (#6645).
+   */
+  notes?: AskAnswer["proposal_notes"];
   /** How each card that is no longer waiting ended, by its id. */
   ended: Readonly<Record<string, AskCardEnd>>;
   onEnded: (suggestionId: string, end: AskCardEnd) => void;
@@ -609,7 +616,7 @@ export function AskAnswerCards({
             <ActCard
               key={id}
               suggestion={suggestion}
-              notes={NO_NOTES}
+              notes={notes?.[id] ?? NO_NOTES}
               kept={kept[id] ?? null}
               onKeep={onKeep}
               report={report}

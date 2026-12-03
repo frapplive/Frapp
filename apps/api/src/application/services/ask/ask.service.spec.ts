@@ -1,5 +1,6 @@
 import {
   ASK_STREAM_VERSION,
+  AskAnswerSchema,
   type AskAnswer,
   type AskStreamEvent,
 } from '@repo/validation';
@@ -2318,12 +2319,12 @@ describe('AskService', () => {
           propose: jest.fn(),
           ...over,
         }) as unknown as AgentProposeTool;
-      const proposed = (id: string): AgentCard =>
+      const proposed = (id: string, notes: unknown[] = []): AgentCard =>
         ({
           status: 'proposed',
           action: 'create_task',
           suggestion: { id },
-          notes: [],
+          notes,
         }) as unknown as AgentCard;
       const UNCLEAR: AgentCard = {
         status: 'unclear',
@@ -2567,6 +2568,49 @@ describe('AskService', () => {
           outcome: 'answered',
           proposals: 2,
         });
+      });
+
+      it('says beside each card under the answer what its names came to (#6645)', async () => {
+        // A name the roster lookup could not place is left off the card;
+        // without its note the member would never learn it was dropped.
+        const unmatched = { type: 'unmatched_name', name: 'Jake' };
+        const ambiguous = {
+          type: 'ambiguous_name',
+          name: 'Sam',
+          user_ids: ['u1', 'u2'],
+        };
+        const { service } = build({
+          permissions: OFFICER,
+          proposeTools: [proposeTool()],
+          loop: [
+            {
+              type: 'end',
+              outcome: outcome({
+                cards: [proposed('s1', [unmatched, ambiguous]), proposed('s2')],
+              }),
+            },
+          ],
+        });
+        const { answer } = await run(service, { cards: 'many' });
+        expect(answer.proposals).toEqual(['s1', 's2']);
+        // Only a card with something to say is in it.
+        expect(answer.proposal_notes).toEqual({ s1: [unmatched, ambiguous] });
+        expect(AskAnswerSchema.parse(answer).proposal_notes).toEqual({
+          s1: [unmatched, ambiguous],
+        });
+      });
+
+      it('sends no notes when no card under the answer has any', async () => {
+        const { service } = build({
+          permissions: OFFICER,
+          proposeTools: [proposeTool()],
+          loop: [
+            { type: 'end', outcome: outcome({ cards: [proposed('s1')] }) },
+          ],
+        });
+        const { answer } = await run(service, { cards: 'many' });
+        expect(answer.proposals).toEqual(['s1']);
+        expect(answer.proposal_notes).toBeUndefined();
       });
 
       it('shows the cards alone, with none of the model’s uncited words, when no answer stands', async () => {

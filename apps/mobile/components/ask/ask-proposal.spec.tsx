@@ -898,11 +898,13 @@ describe("AskAnswerCards", () => {
     task: { ...TASK.suggestion.task, title },
   });
 
-  function Cards({ ids }: { ids: string[] }) {
+  type Notes = Parameters<typeof AskAnswerCards>[0]["notes"];
+  function Cards({ ids, notes }: { ids: string[]; notes?: Notes }) {
     const [ended, setEnded] = useState<Record<string, AskCardEnd>>({});
     return (
       <AskAnswerCards
         ids={ids}
+        notes={notes}
         ended={ended}
         onEnded={(id, end) => setEnded((now) => ({ ...now, [id]: end }))}
         kept={{}}
@@ -912,12 +914,12 @@ describe("AskAnswerCards", () => {
       />
     );
   }
-  const showCards = (ids: string[]): ReactTestRenderer => {
+  const showCards = (ids: string[], notes?: Notes): ReactTestRenderer => {
     let tree!: ReactTestRenderer;
     act(() => {
       tree = create(
         <FrappThemeProvider>
-          <Cards ids={ids} />
+          <Cards ids={ids} notes={notes} />
         </FrappThemeProvider>,
       );
     });
@@ -955,6 +957,26 @@ describe("AskAnswerCards", () => {
     // The line still says what the card was about.
     expect(text).toContain("Buy cups");
     expect(labelled(tree, CONFIRM)).toHaveLength(1);
+  });
+
+  it("says on its own card when a name was left off or could be two members (#6645)", () => {
+    hooks.cards = {
+      byId: new Map<string, unknown>([
+        ["s1", { ...POINTS.suggestion, id: "s1" }],
+        ["s2", task("s2", "Book the hall")],
+      ]),
+      settled: true,
+      failed: false,
+    };
+    const unmatched = { type: "unmatched_name", name: "Jake" };
+    const ambiguous = { type: "ambiguous_name", name: "Sam" };
+    const tree = showCards(["s1", "s2"], { s1: [unmatched, ambiguous] });
+    const text = screenText(tree);
+    expect(text).toContain(actNoteLine(unmatched as never));
+    expect(text).toContain(actNoteLine(ambiguous as never));
+    // Once each: the card with nothing to say says nothing.
+    expect(text.split(actNoteLine(unmatched as never))).toHaveLength(2);
+    expect(labelled(tree, ACT_COPY.add_member).length).toBeGreaterThan(0);
   });
 
   it("holds a frame while the cards are read, and says so when one is no longer waiting", () => {

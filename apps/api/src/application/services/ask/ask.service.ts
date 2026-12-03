@@ -1008,6 +1008,17 @@ export class AskService {
         });
       }
       answer.proposals = waiting.map((card) => card.suggestion.id);
+      // What each card says beside it, as a typed request's card does: a
+      // name left off, or one that could be two members (#6645).
+      const noted = waiting.filter((card) => card.notes.length > 0);
+      if (noted.length > 0) {
+        answer.proposal_notes = Object.fromEntries(
+          noted.map((card) => [
+            card.suggestion.id,
+            card.notes.map((note) => ({ ...note })),
+          ]),
+        );
+      }
     } else if (
       answer.status === 'not_found' &&
       outcome.result.status === 'ok' &&
