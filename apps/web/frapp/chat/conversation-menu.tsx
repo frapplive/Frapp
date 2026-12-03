@@ -3,9 +3,10 @@ import {
   Bell,
   BellOff,
   EyeOff,
+  ListStart,
+  ListX,
   LogOut,
   Pin,
-  PinOff,
   SlidersHorizontal,
   Users,
 } from "lucide-react";
@@ -107,7 +108,8 @@ export function conversationMenu(input: ConversationMenuInput): MenuEntry[] {
       label: pinned
         ? CONVERSATION_MENU_WORDS.unpinFromTop
         : CONVERSATION_MENU_WORDS.pinToTop,
-      icon: pinned ? <PinOff /> : <Pin />,
+      // Not the pin: that symbol is the row above's, the pinned messages.
+      icon: pinned ? <ListX /> : <ListStart />,
       onSelect: () => on.pinToTop(!pinned),
     });
   }
