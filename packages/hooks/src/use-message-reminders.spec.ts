@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { messageReminderPresetTime } from "./use-message-reminders";
+import {
+  messageReminderPresetTime,
+  reminderEntryToDate,
+  reminderSetDescription,
+} from "./use-message-reminders";
 
 describe("messageReminderPresetTime (#4957)", () => {
   // A Wednesday, mid-afternoon local time.
@@ -33,5 +37,37 @@ describe("messageReminderPresetTime (#4957)", () => {
     expect(
       messageReminderPresetTime("next-week", new Date(2026, 10, 15, 22)),
     ).toEqual(new Date(2026, 10, 16, 9));
+  });
+});
+
+describe("reminderSetDescription (#4957)", () => {
+  const now = new Date(2026, 10, 14, 15, 0); // Saturday
+
+  it("says today and tomorrow in lower case, mid-sentence", () => {
+    expect(reminderSetDescription(new Date(2026, 10, 15, 9, 0), now)).toMatch(
+      /^I'll remind you tomorrow at 9:00\sAM\.$/,
+    );
+    expect(reminderSetDescription(new Date(2026, 10, 14, 16, 20), now)).toMatch(
+      /^I'll remind you today at 4:20\sPM\.$/,
+    );
+  });
+
+  it("keeps a weekday's capital", () => {
+    expect(reminderSetDescription(new Date(2026, 10, 16, 9, 0), now)).toMatch(
+      /^I'll remind you Monday at 9:00\sAM\.$/,
+    );
+  });
+});
+
+describe("reminderEntryToDate", () => {
+  it("reads a picked day and time in the member's own time zone", () => {
+    expect(reminderEntryToDate("2026-11-20T17:30")).toEqual(
+      new Date(2026, 10, 20, 17, 30),
+    );
+  });
+
+  it("reads nothing while the day or the time is missing", () => {
+    expect(reminderEntryToDate("2026-11-20T")).toBeNull();
+    expect(reminderEntryToDate("T17:30")).toBeNull();
   });
 });

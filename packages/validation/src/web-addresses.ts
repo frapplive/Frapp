@@ -132,6 +132,12 @@ export interface PhoneAddress {
    * phone drops them rather than leaving the link in the browser.
    */
   implied?: readonly string[];
+  /**
+   * Like `implied`, but only at the named value: `page=chat-admin` beside a
+   * channel is Chat admin's channel, while `page=reports` is a page of that
+   * channel the phone lacks, so that link stays in the browser (#6553).
+   */
+  impliedAt?: Readonly<Record<string, string>>;
 }
 
 /** One web address shape: a path, and the parameters that pick a phone screen. */
@@ -307,10 +313,22 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
   },
   {
     path: "/settings",
-    params: Object.values(P.settings),
+    // `focus=description` too: one channel's settings opened on its
+    // Description, as web's "Add a description" does (#6553).
+    params: [...Object.values(P.settings), ONE_SHOT_ADDRESS_PARAMS.focus],
     // Only the pages the phone has too (#6049): a role and a tier of Roles
-    // and groups, and Chapter settings itself.
+    // and groups, one channel's settings (#6553), and Chapter settings itself.
     phone: [
+      {
+        when: [P.settings.channel],
+        pathname: "/channel-settings",
+        params: {
+          [P.settings.channel]: "channelId",
+          [ONE_SHOT_ADDRESS_PARAMS.focus]: "focus",
+        },
+        implied: [P.settings.tab],
+        impliedAt: { [P.settings.page]: "chat-admin" },
+      },
       {
         when: [P.settings.role],
         pathname: "/role",

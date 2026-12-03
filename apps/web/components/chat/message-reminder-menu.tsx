@@ -5,10 +5,11 @@ import { localIsoDate } from "@repo/formatting";
 // The pure presets, not the hooks barrel: the write is the caller's
 // (`onRemind`), so a surface that renders messages needs no new hook.
 import {
+  customReminderProblem,
   MESSAGE_REMINDER_LABEL,
-  MESSAGE_REMINDER_MAX_AHEAD_DAYS,
   MESSAGE_REMINDER_PRESETS,
   messageReminderPresetTime,
+  reminderEntryToDate,
 } from "@repo/hooks/use-message-reminders";
 import { NAV_GLYPHS } from "@repo/theme/nav-glyphs";
 import { NavGlyph } from "@/components/layout/nav-glyphs";
@@ -40,15 +41,6 @@ function defaultCustomEntry(now: Date): string {
     now.getDate() + 1,
   );
   return `${localIsoDate(tomorrow)}T09:00`;
-}
-
-/** `YYYY-MM-DDTHH:MM` in the member's own time zone, or null. */
-function entryToDate(entry: string): Date | null {
-  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(entry);
-  if (!match) return null;
-  const [, y, mo, d, h, mi] = match.map(Number) as number[];
-  const at = new Date(y!, mo! - 1, d!, h!, mi!);
-  return Number.isNaN(at.getTime()) ? null : at;
 }
 
 /**
@@ -87,23 +79,6 @@ export function MessageReminderSubmenu({
 }
 
 /**
- * Why a custom time can't be set, or null when it can: the API takes from now
- * to a year ahead (`MESSAGE_REMINDER_MAX_AHEAD_DAYS`).
- */
-export function customReminderProblem(at: Date, now: Date): string | null {
-  if (at.getTime() <= now.getTime()) {
-    return "That time has already passed. Pick a later time.";
-  }
-  if (
-    at.getTime() >
-    now.getTime() + MESSAGE_REMINDER_MAX_AHEAD_DAYS * 24 * 60 * 60 * 1000
-  ) {
-    return "Pick a time within the next year.";
-  }
-  return null;
-}
-
-/**
  * Custom…: the shared date field (type `Friday` or `Nov 20`, or pick from the
  * month; a typed `Fri 5pm` carries its time) and a time beside it.
  */
@@ -121,7 +96,7 @@ export function CustomReminderDialog({
   const time = typedTime ?? lastTime;
 
   const submit = () => {
-    const at = entryToDate(day && time ? `${day}T${time}` : "");
+    const at = reminderEntryToDate(day && time ? `${day}T${time}` : "");
     if (!at) {
       setError("Pick a day and a time.");
       return;

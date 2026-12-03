@@ -1,6 +1,8 @@
 import {
   Bookmark,
   BookmarkMinus,
+  CalendarClock,
+  Clock,
   Copy,
   Flag,
   Link,
@@ -13,6 +15,10 @@ import {
   Trash2,
 } from "lucide-react";
 import type { MessageActions } from "@repo/chat-core/message-actions";
+import {
+  MESSAGE_REMINDER_PRESETS,
+  messageReminderPresetTime,
+} from "@repo/hooks/use-message-reminders";
 import { MESSAGE_MENU_WORDS } from "@repo/validation";
 import { moreEntry, type MenuEntry } from "../ui/menu";
 
@@ -33,6 +39,8 @@ export type MessageMenuInput = {
   canCopyLink: boolean;
   /** Opens or starts its thread (`opensThread`, where threads are offered). */
   canThread: boolean;
+  /** A sent message that is still there: anyone who reads it may be reminded. */
+  canRemind: boolean;
   on: {
     reply: () => void;
     thread: () => void;
@@ -42,6 +50,10 @@ export type MessageMenuInput = {
     togglePinned: () => void;
     markUnread: () => void;
     copyLink: () => void;
+    /** Reminds the viewer of the message at a preset's time. */
+    remind: (at: Date) => void;
+    /** Opens the day and time pickers. */
+    remindPick: () => void;
     report: () => void;
     delete: () => void;
   };
@@ -53,8 +65,11 @@ export type MessageMenuInput = {
  * Reply's place and Delete takes Report's, in red. Only what the member may
  * do is listed.
  *
- * Not here yet, each with its slice of #6450: Remind me (with Search and
- * Pinned), and Forward (the cards slice, #6524).
+ * Remind me opens today's times beside it (`MESSAGE_REMINDER_PRESETS`, the
+ * ones the phone offers), each worked out as it is pressed, and then "Pick a
+ * day and time". Only the viewer ever sees their reminders.
+ *
+ * Not here yet: Forward, with the cards slice of #6450 (#6524).
  */
 export function messageMenu(input: MessageMenuInput): MenuEntry[] {
   const { own, actions, on } = input;
@@ -115,6 +130,26 @@ export function messageMenu(input: MessageMenuInput): MenuEntry[] {
             onSelect: on.togglePinned,
           },
     );
+  }
+  if (input.canRemind) {
+    rare.push({
+      label: MESSAGE_MENU_WORDS.remindMe,
+      icon: <Clock />,
+      onSelect: () => undefined,
+      submenu: [
+        ...MESSAGE_REMINDER_PRESETS.map((preset): MenuEntry => ({
+          label: preset.label,
+          icon: <Clock />,
+          onSelect: () => on.remind(messageReminderPresetTime(preset.id)),
+        })),
+        "separator",
+        {
+          label: MESSAGE_MENU_WORDS.remindPick,
+          icon: <CalendarClock />,
+          onSelect: on.remindPick,
+        },
+      ],
+    });
   }
   if (input.canMarkUnread) {
     rare.push({

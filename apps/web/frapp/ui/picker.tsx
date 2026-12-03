@@ -160,6 +160,7 @@ export function Picker<T extends string>({
   size = "base",
   disabled = false,
   align = "start",
+  says,
   className,
 }: {
   value: T | null;
@@ -167,6 +168,12 @@ export function Picker<T extends string>({
   options: readonly PickerOption<T>[];
   /** What the dashed pill says while nothing is picked. */
   placeholder?: string;
+  /**
+   * What the pill says for the picked option, where that isn't the option's
+   * own words: a filter names itself ("From", "From Ravi Shah") while its
+   * list reads "Anyone", "Ravi Shah" (R15Messages).
+   */
+  says?: (option: PickerOption<T>) => string;
   /** What it picks, for a screen reader: "Sorted by". */
   label?: string;
   size?: PickerSize;
@@ -187,7 +194,7 @@ export function Picker<T extends string>({
       className="fr:min-w-menu"
       trigger={
         <PickerPill
-          shown={current?.label ?? null}
+          shown={current ? (says ? says(current) : current.label) : null}
           lead={current?.lead}
           placeholder={placeholder}
           label={label}

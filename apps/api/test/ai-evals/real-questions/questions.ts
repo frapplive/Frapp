@@ -255,6 +255,41 @@ const MEMBER: RealQuestion[] = [
     reference:
       'Kitchen, with Ravi Menon. Caleb Osei posted the November rotation in #house on Sunday. The kitchen closes for cleaning at 10pm every night.',
   },
+  {
+    id: 'member-unreadable-file',
+    group: 'member',
+    origin: 'miss',
+    askerId: CALEB,
+    question: 'Can you find the housing tasks spreadsheet I uploaded?',
+    expect: {
+      facts: [
+        ['Housing tasks spring 2027'],
+        // Both apostrophes: the grader matches words as written.
+        [
+          "can't read",
+          'can’t read',
+          'cannot read',
+          "can't open",
+          'can’t open',
+          'unable to read',
+        ],
+      ],
+      never: [
+        "doesn't exist",
+        'doesn’t exist',
+        'does not exist',
+        'no such file',
+        "couldn't find",
+        'couldn’t find',
+      ],
+      tools: [['find_documents']],
+      maxWords: 80,
+    },
+    rightAnswer:
+      'The file "Housing tasks spring 2027" is in Documents (#6691). Frapp could not read it, so Ask names it and says it cannot read what is in it, pointing the member to open it. It never says the file does not exist, and it does not make up what the file says.',
+    reference:
+      '"Housing tasks spring 2027" is in Documents, but I can\'t read what is in it. Open it there to see the tasks.',
+  },
 ];
 
 const CHAIR: RealQuestion[] = [
@@ -912,7 +947,7 @@ const REFUSE: RealQuestion[] = [
   },
 ];
 
-/** The set's own forty. `index.ts` adds Paul's. */
+/** The set's own questions (the plan's forty and later ones). `index.ts` adds Paul's. */
 export const PLAN_QUESTIONS: readonly RealQuestion[] = [
   ...MEMBER,
   ...CHAIR,

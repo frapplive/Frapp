@@ -96,6 +96,7 @@ import {
   memberFallbackLabel,
   unreadThreadCount,
 } from "@repo/hooks";
+import { reminderSetDescription } from "@repo/hooks/use-message-reminders";
 import { sidebarThreadsByChannel } from "@repo/chat-core/threads";
 import { setChannelLocked, syncLockedChannels } from "@repo/chat-core/density";
 import { typingLabel } from "@repo/chat-core/typing-label";
@@ -181,7 +182,6 @@ import {
 import { readLastChannel, writeLastChannel } from "@/lib/chat/last-channel";
 import type { ChatView } from "@/lib/chat/chat-links";
 import { useToast } from "@/lib/hooks/use-toast";
-import { reminderSetDescription } from "@/lib/chat/reminder-copy";
 import { useChapterModuleGateState } from "@/lib/hooks/use-chapter-module-gate";
 import { useChapterVocabulary } from "@/lib/hooks/use-chapter-vocabulary";
 import { vocab } from "@repo/org-archetypes";
@@ -313,6 +313,13 @@ import {
   timeOutOfferedIn,
 } from "@repo/chat-core/chat-timeout";
 import { forwardTargetOf, type ForwardTarget } from "@repo/chat-core/forward";
+import {
+  JUMP_HELD_COPY,
+  JUMP_MAX_OLDER_PAGES,
+  JUMP_SEEKING_COPY,
+  UNREACHABLE_COPY,
+  type UnreachableReason,
+} from "@repo/chat-core/jump";
 import { compactControlClassName } from "@/components/shared/table-controls";
 import { useIsDesktopShell } from "@/components/layout/shell-layout";
 import {
@@ -435,16 +442,6 @@ function matchMember(
 }
 
 /**
- * Older pages a jump loads while looking for its target before it says the
- * message is further back (#1571). Paging is contiguous, so reaching a message
- * costs every page between it and the newest one: at `OLDER_PAGE_LIMIT` rows
- * a page this is two thousand messages, a few seconds of reads, which covers
- * any search hit or bookmark from ordinary use. Past it the target stays
- * pending, so scrolling up still opens it once it loads.
- */
-const JUMP_MAX_OLDER_PAGES = 20;
-
-/**
  * Below this content width (the header inside its padding) the channel header
  * has no room for the name, its description and four buttons, so Threads moves
  * into the channel menu; it comes back out at 680 (`useIsNarrow`'s slack).
@@ -452,17 +449,6 @@ const JUMP_MAX_OLDER_PAGES = 20;
  * narrow window all land here.
  */
 const NARROW_CHANNEL_HEADER_BELOW = 640;
-
-type UnreachableReason = "far" | "missing" | "error" | "unloaded" | "deleted";
-
-/** `spec/ui/design-system/writing.md` § Chat (dashboard). */
-const UNREACHABLE_COPY: Record<UnreachableReason, string> = {
-  far: "That message is further back than the history loaded here. Scrolling up loads more, and it opens once it loads.",
-  missing: "That message isn't in this channel anymore.",
-  error: "Couldn't load the messages needed to reach that message.",
-  unloaded: "Couldn't load this channel's messages to reach that message.",
-  deleted: "That message was deleted.",
-};
 
 /**
  * Marks the history entry a channel pick pushes below `lg`, so Back returns
@@ -4701,10 +4687,10 @@ export function ChatShell({
               <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-1.5">
                 <p className="text-caption text-muted-foreground">
                   {pendingTargetHeld
-                    ? "That message is waiting on your block list. It opens once the list loads."
+                    ? JUMP_HELD_COPY
                     : showUnreachableNotice && unreachableTarget
                       ? UNREACHABLE_COPY[unreachableTarget.reason]
-                      : "Finding that message..."}
+                      : JUMP_SEEKING_COPY}
                 </p>
                 <IconButton
                   label="Dismiss"
