@@ -35,6 +35,10 @@ import {
   newestRowTime,
   planDesktopNotices,
 } from "@/lib/desktop/notices";
+import {
+  parseDesktopUpdateProblem,
+  reportDesktopUpdateProblem,
+} from "@/lib/desktop/update-problem";
 import { asArray } from "@/lib/utils";
 
 type UnreadRow = {
@@ -82,6 +86,29 @@ export function useDesktopRuntime(): void {
     if (!bridge) return;
     Sentry.setTag("desktop.version", bridge.version ?? "unknown");
     Sentry.setTag("desktop.platform", bridge.platform ?? "unknown");
+  }, []);
+
+  // A failed update in the shell, sent to Sentry (#6595): the shell reports
+  // nothing itself, so it holds each failure until this asks, now and every
+  // minute. Each one is handed over once, so a retry that fails the same way
+  // sends nothing more. A build that doesn't update itself never has one.
+  useEffect(() => {
+    const bridge = desktopBridge();
+    if (!bridge?.takeUpdateProblem) return;
+    const ask = (): void => {
+      void bridge
+        .takeUpdateProblem!()
+        .then((value) => {
+          const problem = parseDesktopUpdateProblem(value);
+          if (problem) reportDesktopUpdateProblem(problem, Sentry);
+        })
+        .catch(() => {
+          // The shell is quitting; nothing to report from here.
+        });
+    };
+    ask();
+    const timer = setInterval(ask, DESKTOP_REFRESH_MS);
+    return () => clearInterval(timer);
   }, []);
 
   // The icon's count: the phone app icon's sum.

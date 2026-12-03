@@ -30,7 +30,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useUserSettings: () => ({ data: state.settings }),
   useUpdateUserSettings: () => ({ mutate: state.updateSettings }),
 }));
-const sentry = vi.hoisted(() => ({ setTag: vi.fn() }));
+const sentry = vi.hoisted(() => ({ setTag: vi.fn(), captureMessage: vi.fn() }));
 vi.mock("@sentry/nextjs", () => sentry);
 vi.mock("@tanstack/react-query", () => ({
   useQueryClient: () => ({ invalidateQueries: state.invalidateQueries }),
@@ -269,6 +269,48 @@ describe("useDesktopRuntime", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe("reporting the shell's failed updates (#6595)", () => {
+  const failure = {
+    kind: "install",
+    runningVersion: "0.1.3000",
+    offeredVersion: "0.1.3038",
+    message: "code signature invalid",
+    at: 0,
+  };
+
+  it("asks when it opens and every minute, and sends each failure handed over once", async () => {
+    vi.useFakeTimers();
+    const takeUpdateProblem = vi
+      .fn()
+      .mockResolvedValueOnce(failure)
+      .mockResolvedValue(null);
+    (window as { frappDesktop?: unknown }).frappDesktop = { ...bridge, takeUpdateProblem };
+    renderHook(() => useDesktopRuntime());
+    await vi.advanceTimersByTimeAsync(0);
+    expect(sentry.captureMessage).toHaveBeenCalledTimes(1);
+    expect(sentry.captureMessage.mock.calls[0]![0]).toBe(
+      "Desktop app update install failed: code signature invalid",
+    );
+    await vi.advanceTimersByTimeAsync(DESKTOP_REFRESH_MS * 3);
+    expect(takeUpdateProblem).toHaveBeenCalledTimes(4);
+    expect(sentry.captureMessage).toHaveBeenCalledTimes(1);
+    vi.useRealTimers();
+  });
+
+  it("sends nothing from a shell that predates it, or for an answer it can't read", async () => {
+    renderHook(() => useDesktopRuntime());
+    (window as { frappDesktop?: unknown }).frappDesktop = {
+      ...bridge,
+      // Complete but for its kind, so only the shape check stops it.
+      takeUpdateProblem: vi.fn().mockResolvedValue({ ...failure, kind: "crash" }),
+    };
+    renderHook(() => useDesktopRuntime());
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(sentry.captureMessage).not.toHaveBeenCalled();
   });
 });
 
