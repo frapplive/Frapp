@@ -1067,6 +1067,33 @@ export function formatTaskRepeatRule(rule: TaskRepeatRule): string {
 }
 
 const DATE_KEY = /^(\d{4})-(\d{2})-(\d{2})$/;
+/**
+ * A proposed task's rule moved to a new first due day (#6666): a weekly
+ * rule on one weekday moves to `dueDate`'s weekday, and a monthly one on a
+ * day of the month to its day, as the task form's Repeat follows its due
+ * date. Any other rule is kept as it is. `null` for a rule or day this
+ * module can't read, or when the end leaves no copy after the first.
+ */
+export function taskRepeatRuleOnDay(
+  rule: string,
+  dueDate: string,
+): string | null {
+  const parsed = parseTaskRepeatRule(rule);
+  const match = DATE_KEY.exec(dueDate.slice(0, 10));
+  if (!parsed || !match) return null;
+  const [y, m, d] = [Number(match[1]), Number(match[2]), Number(match[3])];
+  if (!validDate(y, m, d)) return null;
+  const weekday = WEEKDAY_CODES[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]!;
+  const moved: TaskRepeatRule =
+    parsed.freq === "WEEKLY" && parsed.byDay.length === 1
+      ? { ...parsed, byDay: [weekday] }
+      : parsed.freq === "MONTHLY" && parsed.monthDay !== null
+        ? { ...parsed, monthDay: d }
+        : parsed;
+  const text = formatTaskRepeatRule(moved);
+  const day = dueDate.slice(0, 10);
+  return nextTaskRepeatDate(text, day, day) ? text : null;
+}
 
 function dayNumberOfKey(key: string): number | null {
   const match = DATE_KEY.exec(key.slice(0, 10));

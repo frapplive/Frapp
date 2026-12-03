@@ -16,6 +16,7 @@ import {
   noTaskRepeatDraft,
   TASK_REPEAT_NEEDS_DUE_DATE,
   taskFirstDue,
+  taskRepeatDraftFromRule,
   taskRepeatRuleOf,
   taskRepeatSummary,
   type RepeatDraft,
@@ -270,6 +271,12 @@ export interface TaskSuggestionSeed {
   proofKind?: TaskProofKind | null;
   followedBy?: string | null;
   /**
+   * How a Frapp Intelligence card's task repeats (#6666), opening the Repeat
+   * field on it. Only a card that repeats offers Repeat: the officer can
+   * change it or set it to Doesn't repeat.
+   */
+  recurrenceRule?: string | null;
+  /**
    * Accepts the suggestion as the form stands. Rejects with the server's
    * error, whose refusal codes the sheet puts into words.
    */
@@ -400,11 +407,26 @@ export const NewTaskSheet = forwardRef<BottomSheetModal, NewTaskSheetProps>(
     );
     // How it repeats (#5119): the event sheet's control with a Never end,
     // where a new task starts, shown once the member opens the Repeat row.
+    // A repeating Ask card's (#6666) opens on how it repeats, on its due
+    // day's weekday or day of the month as that day moves, as a new task's
+    // Repeat does, so a new due day doesn't leave the old one in the rule.
     const [repeat, setRepeat] = useState<RepeatDraft>(
-      () => opening?.repeat ?? noTaskRepeatDraft(),
+      () =>
+        opening?.repeat ??
+        (suggestion?.recurrenceRule
+          ? {
+              ...taskRepeatDraftFromRule(suggestion.recurrenceRule),
+              byDay: null,
+              monthDay: null,
+              source: null,
+              pristine: false,
+            }
+          : noTaskRepeatDraft()),
     );
     const [repeatOpen, setRepeatOpen] = useState(
-      () => !!opening?.repeat && opening.repeat.preset !== "NONE",
+      () =>
+        (!!opening?.repeat && opening.repeat.preset !== "NONE") ||
+        !!suggestion?.recurrenceRule,
     );
     // From (#5473): a tier, role or group the officer is in, or just them.
     const [followedBy, setFollowedBy] = useState<string | null>(
@@ -540,8 +562,10 @@ export const NewTaskSheet = forwardRef<BottomSheetModal, NewTaskSheetProps>(
     };
     // Repeat is for one person's task made from the Tasks screen (#5119): a
     // task for a group or up for grabs can't repeat yet, a chat's + posts one
-    // card, and a suggestion is one task from one meeting.
-    const repeatOffered = !suggestion && !postToChannel;
+    // card, and a suggestion is one task from one meeting, except an Ask
+    // card that proposed a repeating task (#6666), which can change it.
+    const repeatOffered =
+      (!suggestion || !!suggestion.recurrenceRule) && !postToChannel;
     const showRepeat = repeatOffered && !forGroup && !upForGrabs;
     // No due date can't repeat (#5761): with no first day there is no rule.
     const firstDue = dueDate

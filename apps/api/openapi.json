@@ -41346,6 +41346,10 @@
             "type": "string",
             "description": "The tier, role or group the task is from (#5473): `tier:<id>`, `role:<id>` or `group:<id>`."
           },
+          "recurrence_rule": {
+            "type": "string",
+            "description": "How the task repeats (#6666), in the `recurrence_rule` format of `POST /v1/tasks`. Only a Frapp Intelligence card proposes one, or an officer edit sets it. Absent: it doesn’t repeat."
+          },
           "due_date": {
             "type": "string",
             "nullable": true,
@@ -41823,6 +41827,12 @@
             "type": "string",
             "nullable": true,
             "description": "The tier, role or group the task is from (#5473): `tier:<id>`, `role:<id>` or `group:<id>`, or null for none. The officer accepting must be in it."
+          },
+          "recurrence_rule": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 200,
+            "description": "How the task repeats (#6666), in the `recurrence_rule` format of `POST /v1/tasks`, or null for a task that doesn’t repeat. Only for a task for one member with a due date, and from nobody."
           },
           "due_date": {
             "type": "string",

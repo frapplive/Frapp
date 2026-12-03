@@ -112,6 +112,12 @@ export interface ActTaskPlan {
   steps: string[];
   /** The tier, role or group it is from, by name. */
   from: string | null;
+  /**
+   * With `repeats` on the plan (#6666): the last day a copy may be due,
+   * `YYYY-MM-DD`, or null for a series that runs until an officer ends it.
+   * Optional, so a plan written before it reads as one with no end.
+   */
+  repeat_until?: string | null;
 }
 
 export type ActPlan = z.infer<typeof ActPlanSchema> & {

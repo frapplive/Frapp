@@ -69,6 +69,9 @@ import {
   actPointsTotalLine,
   actWhenLine,
   actTaskFactLines,
+  proposedTaskRepeatLine,
+  taskRepeatRuleOnDay,
+  REPEAT_PRESET_LABELS,
   meetingDueLabel,
   sameTaskWho,
   TASK_PROOF_KIND_LABELS,
@@ -193,6 +196,8 @@ interface CardEdits {
   proof: TaskProofKind;
   /** The tier, role or group a task is from (`followed_by`), or null. */
   from: string | null;
+  /** A repeating task card still repeats: Edit can turn it off (#6666). */
+  repeats: boolean;
   /** Points typed into an event card's empty field (#5148). */
   eventPoints: string;
   /**
@@ -393,6 +398,7 @@ const TASK_FACT_ICONS: Record<
   ReturnType<typeof actTaskFactLines>[number]["kind"],
   LucideIcon
 > = {
+  repeat: Repeat,
   points: Award,
   proof: Camera,
   steps: ListChecks,
@@ -928,10 +934,24 @@ function ActCard({
   const [from, setFrom] = useState<string | null>(
     kept ? kept.from : (task?.followed_by ?? null),
   );
+  // How a repeating card repeats (#6666), and whether it still does. It
+  // follows the due day as it stands, as the task form's Repeat does: moved
+  // to a Friday, "Every Wednesday" becomes "Every Friday"; with no due day
+  // it can't repeat.
+  const dueDay = due ? (dueEntryFields(due)?.due_date ?? null) : null;
+  const repeatRule =
+    task?.recurrence_rule && dueDay
+      ? taskRepeatRuleOnDay(task.recurrence_rule, dueDay)
+      : null;
+  const repeatLine = proposedTaskRepeatLine(repeatRule, dueDay);
+  const [repeats, setRepeats] = useState(kept?.repeats ?? repeatLine !== null);
+  const repeatsShown = repeats && repeatLine !== null;
   // Read only once Edit shows From: the card's facts need just the names.
   const fromChoices = useFollowerChoices({ enabled: !!task && editing });
-  // Up for grabs is from nobody (`spec/behavior/tasks.md`).
-  const fromShown = who?.kind === "someone" ? null : from;
+  // Up for grabs is from nobody (`spec/behavior/tasks.md`), and so is a
+  // repeating task (the task route refuses both), whatever From was picked
+  // while it was set to Doesn't repeat.
+  const fromShown = who?.kind === "someone" || repeatsShown ? null : from;
   // An event's points when nobody said them and nothing matched (#5148).
   const [eventPoints, setEventPoints] = useState(kept?.eventPoints ?? "");
   // The event form: mounted on the first Edit and kept, so a save still out
@@ -962,6 +982,7 @@ function ActCard({
       taskPoints,
       proof,
       from,
+      repeats,
       eventPoints,
       eventFormOpen: eventForm === true,
     });
@@ -979,6 +1000,7 @@ function ActCard({
     taskPoints,
     proof,
     from,
+    repeats,
     eventPoints,
     eventForm,
   ]);
@@ -1094,6 +1116,10 @@ function ActCard({
       }
       if (fromShown !== (task.followed_by ?? null)) {
         changes.followed_by = fromShown;
+      }
+      if (task.recurrence_rule) {
+        const ruleNow = repeatsShown ? repeatRule : null;
+        if (ruleNow !== task.recurrence_rule) changes.recurrence_rule = ruleNow;
       }
       // A task can be confirmed with no due date (#5761).
       if (!who) return setFlagged(true);
@@ -1561,7 +1587,25 @@ function ActCard({
                   dense
                 />
               </div>
-              {who?.kind === "someone" ? null : (
+              {repeatLine ? (
+                <div className="grid content-start gap-1">
+                  <SegmentedChoice
+                    label={ACT_COPY.field_task_repeat}
+                    options={[
+                      { value: "repeats", label: repeatLine },
+                      { value: "once", label: REPEAT_PRESET_LABELS.NONE },
+                    ]}
+                    value={repeats ? "repeats" : "once"}
+                    onChange={(next: "repeats" | "once") =>
+                      setRepeats(next === "repeats")
+                    }
+                    disabled={busy}
+                    dense
+                  />
+                </div>
+              ) : null}
+              {/* A repeating task is from nobody (the task route refuses both). */}
+              {who?.kind === "someone" || repeatsShown ? null : (
                 <CardField
                   id={`${suggestion.id}-task-from`}
                   label={TASK_FOLLOWER_COPY.field}
@@ -1580,7 +1624,11 @@ function ActCard({
             </div>
           ) : (
             <TaskFacts
-              task={task}
+              task={
+                repeatsShown && repeatRule
+                  ? { ...task, recurrence_rule: repeatRule, due_date: dueDay }
+                  : { ...task, recurrence_rule: undefined }
+              }
               fromName={followerName(fromShown, whoDirectory)}
             />
           )}
@@ -1688,12 +1736,17 @@ function editedTask(
     point_reward: points,
     followed_by: from,
     proof_kind: proof,
+    recurrence_rule: repeat,
     ...rest
   } = edits;
   const next: NonNullable<AiSuggestion["task"]> = { ...task, ...rest };
   const lay = <
     K extends
-      "audience_tier_id" | "point_reward" | "followed_by" | "proof_kind",
+      | "audience_tier_id"
+      | "point_reward"
+      | "followed_by"
+      | "proof_kind"
+      | "recurrence_rule",
   >(
     key: K,
     value: NonNullable<AiSuggestion["task"]>[K] | null | undefined,
@@ -1705,6 +1758,7 @@ function editedTask(
   lay("point_reward", points);
   lay("followed_by", from);
   lay("proof_kind", proof);
+  lay("recurrence_rule", repeat);
   return next;
 }
 

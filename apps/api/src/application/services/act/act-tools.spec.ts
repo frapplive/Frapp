@@ -39,6 +39,7 @@ import {
   CreateTaskActTool,
   GivePointsActTool,
   inviteesLine,
+  proposedTaskRepeatRule,
 } from './act-tools';
 
 /** A people resolver for an event card that names nobody one by one. */
@@ -497,6 +498,126 @@ describe('CreateTaskActTool', () => {
     expect(people.resolve).toHaveBeenCalledWith(['Jordan'], expect.anything(), {
       roles: false,
       match: true,
+    });
+  });
+
+  describe('a repeat (#6666)', () => {
+    it('repeats weekly on the first copy’s weekday, with no end unless one was given', async () => {
+      const { tool } = build({ userIds: [JORDAN], notes: [] });
+      const draft = await tool.draft(
+        plan({
+          title: 'Clean the laundry room',
+          people: ['Jordan'],
+          date: '2026-12-09',
+          repeats: 'weekly',
+          task: extras({}),
+        }),
+        toolContext(['tasks:manage']),
+      );
+      expect(draft).toMatchObject({
+        status: 'draft',
+        payload: {
+          assignee_id: JORDAN,
+          due_date: '2026-12-09',
+          recurrence_rule:
+            'FREQ=WEEKLY;INTERVAL=1;BYDAY=WE;TZID=America/New_York',
+        },
+      });
+    });
+
+    it('ends on the day given, and is from nobody', async () => {
+      const { tool, audience } = build(
+        { userIds: [JORDAN], notes: [] },
+        { entries: [{ kind: 'tier', id: TIER, name: 'Exec' }], mine: [] },
+      );
+      const draft = await tool.draft(
+        plan({
+          title: 'Clean the laundry room',
+          people: ['Jordan'],
+          date: '2026-12-09',
+          repeats: 'every_other_week',
+          task: extras({ from: 'Exec', repeat_until: '2027-01-20' }),
+        }),
+        toolContext(['tasks:manage']),
+      );
+      expect(draft).toMatchObject({
+        payload: {
+          recurrence_rule:
+            'FREQ=WEEKLY;INTERVAL=2;BYDAY=WE;UNTIL=20270120;TZID=America/New_York',
+        },
+      });
+      expect(draft).not.toMatchObject({
+        payload: { followed_by: expect.anything() as unknown },
+      });
+      expect(audience.resolve).not.toHaveBeenCalled();
+    });
+
+    it('drops a repeat with no day, for several people, or whose end leaves no second copy', async () => {
+      const dated = { userIds: [JORDAN], notes: [] };
+      const undated = await build(dated).tool.draft(
+        plan({
+          title: 'Sweep',
+          people: ['Jordan'],
+          repeats: 'weekly',
+          task: extras({}),
+        }),
+        toolContext(['tasks:manage']),
+      );
+      const several = await build({
+        userIds: [JORDAN, JACOB],
+        notes: [],
+      }).tool.draft(
+        plan({
+          title: 'Sweep',
+          people: ['Jordan', 'Jacob'],
+          date: '2026-12-09',
+          repeats: 'weekly',
+          task: extras({}),
+        }),
+        toolContext(['tasks:manage']),
+      );
+      const ended = await build(dated).tool.draft(
+        plan({
+          title: 'Sweep',
+          people: ['Jordan'],
+          date: '2026-12-09',
+          repeats: 'weekly',
+          task: extras({ repeat_until: '2026-12-10' }),
+        }),
+        toolContext(['tasks:manage']),
+      );
+      for (const draft of [undated, several, ended]) {
+        expect(draft.status).toBe('draft');
+        expect(
+          (draft as { payload: Record<string, unknown> }).payload,
+        ).not.toHaveProperty('recurrence_rule');
+      }
+    });
+
+    it('ignores the one-shot planner’s repeats, an event’s, on a task', async () => {
+      const draft = await build({ userIds: [JORDAN], notes: [] }).tool.draft(
+        plan({
+          title: 'Send the newsletter',
+          people: ['Jordan'],
+          date: '2026-12-11',
+          repeats: 'weekly',
+        }),
+        toolContext(['tasks:manage']),
+      );
+      expect(
+        (draft as { payload: Record<string, unknown> }).payload,
+      ).not.toHaveProperty('recurrence_rule');
+    });
+
+    it('repeats monthly on the day of the month', () => {
+      expect(
+        proposedTaskRepeatRule(
+          'monthly',
+          '2026-12-09',
+          null,
+          'America/Chicago',
+        ),
+      ).toBe('FREQ=MONTHLY;INTERVAL=1;BYMONTHDAY=9;TZID=America/Chicago');
     });
   });
 

@@ -7,6 +7,7 @@ import {
   POINTS_ADJUSTMENT_MAX,
   POINTS_REASON_MAX_LENGTH,
 } from "./field-limits";
+import { proposedTaskRepeatLine } from "./repeat-draft";
 import { TASK_NO_DUE_DATE_LABEL } from "./task-due";
 import { TASK_FOLLOWER_COPY } from "./task-follower";
 
@@ -85,22 +86,30 @@ export type ActNoteType = (typeof ACT_NOTE_TYPES)[number];
 /** A proposal the member asked for waits this long, then is gone. */
 export const ACT_PROPOSAL_EXPIRY_DAYS = 1;
 
+/** The facts a proposed task's card lists beside its title and due. */
+export type ActTaskFactKind = "repeat" | "points" | "proof" | "steps" | "from";
+
 /**
- * The rest of a proposed task, in the order the New task form asks for it
- * (2026-11-22): its points, what Mark done needs, its steps and the group
- * it is from. One fact each, only what was set, so a card for a plain task
- * reads as it did. Web and the phone show these same words in this order.
+ * The rest of a proposed task (2026-11-22): how it repeats (#6666), then in
+ * the order the New task form asks for them its points, what Mark done
+ * needs, its steps and the group it is from. One fact each, only what was
+ * set, so a card for a plain task reads as it did. Web and the phone show
+ * these same words in this order.
  */
 export function actTaskFactLines(
   task: {
     point_reward?: number | null;
     proof_kind?: string | null;
     subtasks?: readonly string[] | null;
+    due_date?: string | null;
+    recurrence_rule?: string | null;
   },
   fromName: string | null,
-): { kind: "points" | "proof" | "steps" | "from"; text: string }[] {
-  const lines: { kind: "points" | "proof" | "steps" | "from"; text: string }[] =
-    [];
+): { kind: ActTaskFactKind; text: string }[] {
+  const lines: { kind: ActTaskFactKind; text: string }[] = [];
+  // How it repeats (#6666), first: it says when the task comes back.
+  const repeat = proposedTaskRepeatLine(task.recurrence_rule, task.due_date);
+  if (repeat) lines.push({ kind: "repeat", text: repeat });
   const points = task.point_reward ?? 0;
   if (points > 0) {
     lines.push({
@@ -164,6 +173,8 @@ export const ACT_COPY = {
   /** A task card's points and proof fields under Edit (2026-11-22). */
   field_task_points: "Points",
   field_task_proof: "Proof to mark it done",
+  /** A repeating task card's Edit (#6666): how it repeats, or not. */
+  field_task_repeat: "Repeat",
   no_task_name: "Give the task a name.",
   need_assignee: "Pick who this is for.",
   gone: "No longer waiting. Ask again to redo it.",

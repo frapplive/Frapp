@@ -877,6 +877,11 @@ Built 2026-11-12 on web (#718) and on the phone (#718, the mobile half, 2026-11-
     A task asked for with no day, or with "no deadline", is meant to be proposed with **No due date**, as a member can make one by hand ([tasks.md](tasks.md)): Ask's tool and prompt tell the model a task needs no due date and not to ask for a day it wasn't given (#6310, 2026-11-30; how often the model follows that is not measured by any eval yet).
     A time with no day ("by 9pm") is due today at that time, as the task form reads it.
     One up for grabs still needs a day: with none given, no card is made and Ask asks for the day.
+    A task for one member can repeat (#6666, 2026-12-03), as one made by hand can ([tasks.md § Repeating tasks](tasks.md#repeating-tasks)): weekly or every other week on its first due day's weekday, or monthly on that day of the month, with no end unless the member gave one ("every Wednesday until the end of the semester").
+    It needs its first due day, and a task for several members, a role, tier or group, or up for grabs, or one with a From, or an end that leaves no copy after the first, cannot repeat: Ask is told so, makes no card, and asks or says why.
+    The card lists how it repeats first among its details ("Every Wednesday until December 16"); on web its Edit offers Repeat as the repeat or Doesn't repeat, and on the phone the task form opens with its Repeat field set to it.
+    The repeat follows the due day, as the task form's does: a card moved from a Wednesday to a Friday repeats every Friday, and the server moves a rule left as proposed when only the day is changed.
+    Only Ask's own loop proposes a repeating task; the older one-shot reading (`POST /v1/act`) makes one that doesn't repeat.
   - **Put one event, or a repeating series, on the calendar** (`events:create`), inviting whom the event is for.
     A series is weekly, every other week or monthly, on the first meeting's weekday or day of the month, as long as the event form's own default (13 meetings weekly or every other week, 7 monthly), and the card says so ("Every Sunday until February 7, 2027", with "13 times" under it).
     Who is invited is decided per event, in the chapter's own role and tier names, and the card's people row says it ("Cabinet required, nobody else invited") (#5853).
@@ -1042,11 +1047,11 @@ Where this stands, action by action; the field-by-field record, and the guard th
 
 | What a member can do | Route | Frapp AI |
 | --- | --- | --- |
-| Make a task: title, details, one member, several, or a role, tier or group each doing it, due day and time or none, points, proof, steps, From | `POST /v1/tasks` | Yes (`create_task`) |
+| Make a task: title, details, one member, several, or a role, tier or group each doing it, due day and time or none, points, proof, steps, From, and for one member a weekly, every-other-week or monthly repeat (#6666) | `POST /v1/tasks` | Yes (`create_task`) |
 | Post a task up for grabs, for one of several to claim | `POST /v1/open-tasks` | Yes (`create_task`, `who_does: one`) |
 | Make a minutes action item a task | `POST /v1/meetings/:id/action-items/:index/task` | Yes, from the minutes Ask read (`create_task`), though not tied back to the item |
 | Make the named action items tasks as minutes post (#6449) | `POST /v1/meetings/:id/post` with `create_tasks` | No, by design: Ask doesn't post minutes. Item by item is the row above |
-| Make a task that repeats, has a fixed deadline, carries links or reference photos, or posts to a chat | `POST /v1/tasks` | Not yet: #6321 |
+| Make a task that repeats any other way, has a fixed deadline, carries links or reference photos, or posts to a chat | `POST /v1/tasks` | Not yet: #6321 |
 | Edit a task (reassign, move its due, points, proof, From, links, repeat), add or delete a step, add to or take off a group task | `PATCH /v1/tasks/:id`, `.../subtasks`, `.../group/*` | Not yet: #6319 |
 | Delete a task, or the rest of its series | `DELETE /v1/tasks/:id` | Not yet: #6320 |
 | Mark done, tick a step, sign off, send back, ask for or answer more time, give a claimed task back, share to chat | `PATCH :id/status`, `POST :id/confirm`, `:id/reject`, `:id/extension-requests/*`, `:id/release`, `:id/share` | Not yet: #6324 |

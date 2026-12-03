@@ -4,12 +4,16 @@ import {
   POINTS_ADJUSTMENT_MAX,
   TASK_AUDIENCE_EVERYONE,
   TASK_AUDIENCE_SOMEONE,
+  TASK_FOLLOWER_COPY,
   TASK_PEOPLE_MAX,
+  TASK_REPEAT_NEEDS_DUE_DATE,
   TASK_PROOF_KINDS,
   TASK_SUBTASK_TITLE_MAX_LENGTH,
   TASK_SUBTASKS_MAX,
   TASK_SUGGESTION_AUDIENCES,
   TASK_TITLE_MAX_LENGTH,
+  isTaskRepeatRule,
+  taskRepeatRuleOnDay,
   type TaskProofKind,
   type TaskSuggestionAudience,
 } from '@repo/validation';
@@ -101,6 +105,13 @@ export interface TaskSuggestionPayload {
   point_reward?: number;
   proof_kind?: TaskProofKind;
   followed_by?: string;
+  /**
+   * How the task repeats (#6666), in the task form's rule format: only on a
+   * Frapp Intelligence card or an officer's edit, and only for a task for
+   * one member with a due date, as `POST /v1/tasks` takes one. Present only
+   * when set.
+   */
+  recurrence_rule?: string;
 }
 
 /** Where a proposal came from, as the kind is told. */
@@ -193,6 +204,11 @@ function extras(input: {
   };
 }
 
+/** A task repeat rule the task route takes, as its one key, or nothing. */
+function repeatOf(value: unknown): { recurrence_rule?: string } {
+  return isTaskRepeatRule(value) ? { recurrence_rule: value } : {};
+}
+
 /** Reads a stored payload back; the shape `normalizeProposal` wrote. */
 export function readTaskPayload(
   payload: AiSuggestionPayload,
@@ -211,6 +227,7 @@ export function readTaskPayload(
       proof_kind: proofOrNull(payload.proof_kind),
       followed_by: followerOrNull(payload.followed_by),
     }),
+    ...repeatOf(payload.recurrence_rule),
   };
 }
 
@@ -340,6 +357,7 @@ export const TASK_CHANGE_FIELDS: ChangeFieldSpec = {
   point_reward: 'number',
   proof_kind: 'text',
   followed_by: 'text',
+  recurrence_rule: 'text',
 };
 
 /** How the change log names a suggestion for everyone its meeting invites. */
@@ -372,6 +390,7 @@ export function taskChangeView(payload: AiSuggestionPayload): ChangeView {
     // No proof asked reads as "none", as a saved task stores it.
     proof_kind: task.proof_kind ?? 'none',
     followed_by: task.followed_by ?? null,
+    recurrence_rule: task.recurrence_rule ?? null,
   };
 }
 
@@ -490,6 +509,11 @@ export class TaskSuggestionKind implements AiSuggestionKindHandler {
       context.sourceType === MEETING_SOURCE_TYPE
         ? who(input)
         : withoutInvited(who(input));
+    // Only Ask's card repeats (#6666), and only for one member on a day.
+    const repeat =
+      fromAsk && dueDate && asked.audience === null && !asked.assignee_ids
+        ? repeatOf(input.recurrence_rule)
+        : {};
     return toPayload({
       title,
       description: text(
@@ -507,11 +531,13 @@ export class TaskSuggestionKind implements AiSuggestionKindHandler {
         proof_kind: proofOrNull(input.proof_kind),
         // A task up for grabs is the claimer's own once claimed: it is from
         // nobody (`spec/behavior/tasks.md`), so its card never says so.
+        // A repeating task is from nobody too: the task route refuses both.
         followed_by:
-          asked.audience === TASK_AUDIENCE_SOMEONE
+          asked.audience === TASK_AUDIENCE_SOMEONE || repeat.recurrence_rule
             ? null
             : followerOrNull(input.followed_by),
       }),
+      ...repeat,
     });
   }
 
@@ -586,6 +612,30 @@ export class TaskSuggestionKind implements AiSuggestionKindHandler {
       const follower = followerOrNull(edits.followed_by);
       if (follower) next.followed_by = follower;
     }
+    if (has('recurrence_rule')) {
+      delete next.recurrence_rule;
+      if (edits.recurrence_rule !== null) {
+        if (!isTaskRepeatRule(edits.recurrence_rule)) {
+          throw new BadRequestException("That repeat rule can't be read.");
+        }
+        next.recurrence_rule = edits.recurrence_rule;
+      }
+    }
+    // A repeat follows its first due day (#6666), as the task form's Repeat
+    // does: a new day with the rule left as proposed moves it to that day's
+    // weekday or day of the month, so the series doesn't start on one day
+    // and go on another. A rule the end leaves no copy for is kept, and
+    // refused on Confirm.
+    if (
+      has('due_date') &&
+      !has('recurrence_rule') &&
+      next.recurrence_rule &&
+      next.due_date
+    ) {
+      next.recurrence_rule =
+        taskRepeatRuleOnDay(next.recurrence_rule, next.due_date) ??
+        next.recurrence_rule;
+    }
     // Up for grabs is from nobody, whichever edit made it so.
     if (next.audience === TASK_AUDIENCE_SOMEONE) delete next.followed_by;
     return toPayload(next);
@@ -627,6 +677,29 @@ export class TaskSuggestionKind implements AiSuggestionKindHandler {
         code: 'ai.suggestion.incomplete',
         message: 'A task up for grabs needs a due date.',
       });
+    }
+    // A repeat (#6666) holds to what `POST /v1/tasks` takes, in the task
+    // form's words: one member, a day to count from, from nobody.
+    if (task.recurrence_rule) {
+      if (task.audience !== null || task.assignee_ids?.length) {
+        throw new BadRequestException({
+          code: 'ai.suggestion.incomplete',
+          message:
+            "A repeating task is for one member. Pick one, or set it to Doesn't repeat.",
+        });
+      }
+      if (!task.due_date) {
+        throw new BadRequestException({
+          code: 'ai.suggestion.incomplete',
+          message: TASK_REPEAT_NEEDS_DUE_DATE,
+        });
+      }
+      if (task.followed_by) {
+        throw new BadRequestException({
+          code: 'ai.suggestion.incomplete',
+          message: TASK_FOLLOWER_COPY.noRepeat,
+        });
+      }
     }
   }
 
@@ -721,6 +794,9 @@ export class TaskSuggestionKind implements AiSuggestionKindHandler {
       point_reward: task.point_reward ?? null,
       ...(task.proof_kind ? { proof_kind: task.proof_kind } : {}),
       ...(task.followed_by ? { followed_by: task.followed_by } : {}),
+      ...(task.recurrence_rule
+        ? { recurrence_rule: task.recurrence_rule }
+        : {}),
       ...(meetingId ? { meeting_id: meetingId } : {}),
     });
     return { resultId: created.id };

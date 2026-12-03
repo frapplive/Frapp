@@ -387,6 +387,7 @@ const TASK_FACT_GLYPHS: Record<
   ReturnType<typeof actTaskFactLines>[number]["kind"],
   AskCardGlyphName
 > = {
+  repeat: "repeat",
   points: "points",
   proof: "done",
   steps: "task",
@@ -1223,6 +1224,7 @@ function ActCard({
         pointReward: task.point_reward ?? null,
         proofKind: task.proof_kind ?? null,
         followedBy: task.followed_by ?? null,
+        recurrenceRule: task.recurrence_rule ?? null,
         accept: async (form) => {
           setDeciding(true);
           try {
