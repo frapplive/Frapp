@@ -134,6 +134,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Frapp Intelligence can now read the spreadsheets and slide decks in your documents.",
       "Frapp Intelligence can now find any file in your documents by its name, including one it can't read.",
       "Frapp Intelligence can now make a task that repeats every week, every other week or monthly.",
+      "When Frapp Intelligence drafts points or a task for you, the card now says if it couldn't place a name.",
     ],
     web: [
       "Typing @ in a thread reply or a scheduled message's edit lists people to mention, as the message box does.",
