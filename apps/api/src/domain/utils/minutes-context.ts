@@ -59,6 +59,13 @@ export interface MinutesCarriedItem {
   ownerUserId: string | null;
   /** The owner's roster name, when the owner is still a member. */
   ownerName: string | null;
+  /**
+   * An item for several named members (#6631): the roster names of those
+   * still members, in the item's order. Never set with an owner.
+   */
+  ownerNames?: string[];
+  /** An item for everyone the meeting invited (#6631). */
+  forInvited?: true;
   dueDate: string | null;
   /** The start of the meeting whose minutes it is carried from. */
   fromStartTime: string;
@@ -181,6 +188,18 @@ export function topicLines(discussionLog: string): string[] {
     if (next && /^\s*[-•*]\s/.test(next)) topics.push(oneLine(text));
   });
   return topics;
+}
+
+/**
+ * Who a carried item is for, as the prompt tags it: its one owner, its
+ * several, or everyone the meeting invited. Nothing when it names nobody.
+ */
+function carriedOwnerTag(item: MinutesCarriedItem): string {
+  if (item.forInvited) return ' [for everyone invited]';
+  if (item.ownerNames?.length) {
+    return ` [owners: ${item.ownerNames.map(fenceSafe).join(', ')}]`;
+  }
+  return item.ownerName ? ` [owner: ${fenceSafe(item.ownerName)}]` : '';
 }
 
 /** An item still open in a carried-items block Frapp wrote into earlier minutes. */
@@ -312,9 +331,7 @@ export function backgroundBlock(
   if (background.carried.length > 0) {
     lines.push('Open action items from last meeting:');
     for (const item of background.carried) {
-      const owner = item.ownerName
-        ? ` [owner: ${fenceSafe(item.ownerName)}]`
-        : '';
+      const owner = carriedOwnerTag(item);
       const due = item.dueDate ? ` [due ${item.dueDate}]` : '';
       lines.push(`${item.id}. ${fenceSafe(item.text)}${owner}${due}`);
     }

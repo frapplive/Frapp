@@ -13292,6 +13292,11 @@ export interface components {
              * @description With `audience`: only the members holding a role in this tier (2026-11-22).
              */
             audience_tier_id?: string;
+            /**
+             * @description Present, and `true`, only on a suggestion from minutes whose action item is for everyone the meeting invites (#6631). No other who-field is set with it. Accepting it as shown gives each invited member who can be given a task their own copy, read at that moment; an edit that names anyone replaces it.
+             * @enum {boolean}
+             */
+            meeting_invited?: true;
             /** @description Points on completion (2026-11-22). Only a Frapp Intelligence card proposes them, or an officer edit sets them. */
             point_reward?: number;
             /**
