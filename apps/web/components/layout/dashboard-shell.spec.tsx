@@ -136,6 +136,9 @@ vi.mock("@repo/hooks", async (importOriginal) => {
     // The real rules for which counts mean "unread" and which get past a mute.
     sidebarUnreadCounts: actual.sidebarUnreadCounts,
     countsAddressMember: actual.countsAddressMember,
+    countsLookUnread: actual.countsLookUnread,
+    quietsPlainUnread: actual.quietsPlainUnread,
+    unreadStylingMutedIds: actual.unreadStylingMutedIds,
     useChannelUnreadCounts: () => {
       unreadReads.count += 1;
       return { data: mockUnread.value, isError: false };

@@ -1997,6 +1997,11 @@ Until it answers, the phone shows what it already has (#4006, asked by Shawn, 20
   Each answer from `GET /v1/channels/unread` is saved on the phone per member and chapter ([`caching.md`](../../ui/resilience/caching.md) lists it), and stands in while the request has not answered.
   Signing out forgets it, so a first launch and the first after signing in have none.
   The channel list itself is not saved, so on a cold start the marks appear with the list's first paint, not ahead of it.
+- **The last notification levels** (#6471, asked by Shawn, 2026-12-03).
+  A muted channel's plain unread draws quiet, so the levels are saved beside the counts and stand in while `GET /v1/channels/notification-preferences` has not answered; without them the busiest muted channel would draw bold and light the Chat tab until it did.
+  Unread styling (a row's bold and pip, the Chat tab's dot, web's Channels button and the desktop icon's dot) reads the levels by one rule, `unreadStylingMutedIds` and `quietsPlainUnread` in `@repo/hooks`: the last good levels, kept through a failed refetch, and while none were ever known no channel's plain unread lights.
+  A mention and a DM light whatever the levels say.
+  Hide muted reads them the other way round and hides nothing on missing levels (§ Sidebar arrangement).
 - **Chat pushes still in the tray.**
   At launch and each time the app returns from the background, a channel with a chat push in the tray that reads as fully read, or has no count yet, is shown as one unread.
   A push names only its channel, so no mention is claimed and a channel that already has a count keeps it.

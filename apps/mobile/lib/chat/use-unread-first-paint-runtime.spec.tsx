@@ -13,6 +13,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  CHANNEL_NOTIFICATION_PREFERENCES_KEY,
   CHANNEL_UNREAD_COUNTS_KEY,
   FrappClientProvider,
   claimViewedChannel,
@@ -62,9 +63,10 @@ vi.mock("react-native", () => ({
 
 import {
   resetUnreadFirstPaintForTests,
+  useShownMuteLevels,
   useShownUnreadCounts,
 } from "./unread-first-paint";
-import { unreadMemoryKey } from "./unread-memory";
+import { muteLevelsMemoryKey, unreadMemoryKey } from "./unread-memory";
 import { useUnreadFirstPaintRuntime } from "./use-unread-first-paint-runtime";
 
 const storage = vi.mocked(AsyncStorage);
@@ -132,7 +134,10 @@ function heldApi() {
 }
 
 /** The app from launch: the runtime, and a screen reading the counts. */
-async function launch(api: ReturnType<typeof heldApi>) {
+async function launch(
+  api: ReturnType<typeof heldApi>,
+  readLevels?: () => ReadonlySet<string> | undefined,
+) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -156,6 +161,8 @@ async function launch(api: ReturnType<typeof heldApi>) {
         marks: sidebarUnreadCounts(shown),
         provisional: shown.provisional,
         isError: shown.isError,
+        // Only where asked: its reads would queue behind the held unread one.
+        muted: readLevels?.(),
       };
     },
     { wrapper },
@@ -453,6 +460,44 @@ describe("what is saved for the next launch", () => {
     });
 
     expect(storage.setItem).not.toHaveBeenCalled();
+  });
+
+  // #6471: the levels that quiet the counts are saved beside them, trimmed
+  // to what unread styling reads, and only from a fetch.
+  it("saves the notification levels beside the counts, and no optimistic write", async () => {
+    const { queryClient } = await launch(heldApi());
+
+    await act(async () => {
+      queryClient.setQueryData(CHANNEL_NOTIFICATION_PREFERENCES_KEY, [
+        { channel_id: "general", level: "off" },
+      ]);
+      await settled();
+    });
+    expect(storage.setItem).not.toHaveBeenCalled();
+
+    await act(async () => {
+      await queryClient.fetchQuery({
+        queryKey: CHANNEL_NOTIFICATION_PREFERENCES_KEY,
+        queryFn: async () => [
+          { channel_id: "general", level: "off", set_on_channel: true },
+        ],
+      });
+      await settled();
+    });
+    expect(storage.setItem).toHaveBeenCalledWith(
+      muteLevelsMemoryKey("auth-1", "chapter-1"),
+      JSON.stringify([{ channel_id: "general", level: "off" }]),
+    );
+  });
+
+  it("knows the saved levels on a cold start, before the levels answer", async () => {
+    storage.getItem.mockImplementation(async (key: string) =>
+      key === muteLevelsMemoryKey("auth-1", "chapter-1")
+        ? JSON.stringify([{ channel_id: "general", level: "off" }])
+        : null,
+    );
+    const { result } = await launch(heldApi(), useShownMuteLevels);
+    expect(result.current.muted).toEqual(new Set(["general"]));
   });
 
   it("saves nothing signed out", async () => {

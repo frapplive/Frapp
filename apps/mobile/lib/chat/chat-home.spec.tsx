@@ -266,6 +266,8 @@ vi.mock("@repo/hooks", async () => {
     FOLD_ALL_LABEL: actual.FOLD_ALL_LABEL,
     UNFOLD_ALL_LABEL: actual.UNFOLD_ALL_LABEL,
     sidebarMutedChannelIds: actual.sidebarMutedChannelIds,
+    unreadStylingMutedIds: actual.unreadStylingMutedIds,
+    quietsPlainUnread: actual.quietsPlainUnread,
     sidebarUnreadCounts: actual.sidebarUnreadCounts,
     // #5277, #5300: threads with new replies count for arranging, for real.
     channelsWithUnreadThreads: actual.channelsWithUnreadThreads,
@@ -2625,6 +2627,50 @@ describe("Chat home rows (2026-11-07 redesign)", () => {
 
     expect(
       rows(tree).map((row) => [row.props.name, row.props.isMuted]),
+    ).toEqual([
+      ["general", false],
+      ["social", true],
+    ]);
+  });
+
+  // #6471: the counts paint before the levels answer, so a muted channel's
+  // plain unread must not draw bold until they do.
+  it("draws plain unread quiet while the levels have never loaded, and from the saved ones once held", async () => {
+    const { holdUnreadFirstPaint, resetUnreadFirstPaintForTests } =
+      await import("@/lib/chat/unread-first-paint");
+    channelsData.value = [general, social];
+    levelsData.value = undefined as never;
+    const quiet = () =>
+      rows(render()).map((row) => [
+        row.props.name,
+        row.props.isMuted,
+        row.props.quietsUnread,
+      ]);
+    try {
+      // Nothing known: every plain unread is quiet, and nothing says muted.
+      expect(quiet()).toEqual([
+        ["general", false, true],
+        ["social", false, true],
+      ]);
+      // The levels the phone saved last launch stand in.
+      holdUnreadFirstPaint({
+        savedLevels: [{ channel_id: social.id, level: "off" }],
+      });
+      expect(quiet()).toEqual([
+        ["general", false, false],
+        ["social", true, true],
+      ]);
+    } finally {
+      resetUnreadFirstPaintForTests();
+    }
+  });
+
+  it("keeps a muted row quiet through a failed refetch of the levels", () => {
+    channelsData.value = [general, social];
+    levelsData.value = [{ channel_id: social.id, level: "off" }];
+    queryErrors.levels = true;
+    expect(
+      rows(render()).map((row) => [row.props.name, row.props.quietsUnread]),
     ).toEqual([
       ["general", false],
       ["social", true],

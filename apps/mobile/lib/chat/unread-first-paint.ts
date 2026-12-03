@@ -141,7 +141,7 @@ export function shownUnreadCounts(
     isError: boolean;
     dataUpdatedAt: number;
   },
-  first: UnreadFirstPaint,
+  first: Pick<UnreadFirstPaint, "saved" | "tray">,
 ): ShownUnreadCounts {
   if (query.isError) {
     return { data: query.data, isError: true, provisional: false };
