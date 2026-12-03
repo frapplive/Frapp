@@ -429,6 +429,44 @@ export function unreadNonChatNotificationCount(data: unknown): number {
 }
 
 /**
+ * The message a chat row opens at, on web: the one it is tied to (its
+ * `data.messageId`, as a reminder carries it, or the row's own column), or
+ * for a thread reply its thread's first message, which the channel's
+ * timeline holds. A row tied to none (a bundle, a row written before rows
+ * carried the id) names none and opens the channel at its newest messages,
+ * a thread bundle included (`spec/behavior/notifications.md` § Deep Linking).
+ */
+export function notificationMessageAt(row: {
+  data?: unknown;
+  chat_message_id?: string | null;
+}): string | null {
+  const data = isRecord(row.data) ? row.data : null;
+  const tied =
+    (data ? stringAt(data, "messageId") : null) ?? row.chat_message_id ?? null;
+  if (!tied) return null;
+  const target = data && isRecord(data.target) ? data.target : null;
+  return (target ? stringAt(target, "threadRootId") : null) ?? tied;
+}
+
+/**
+ * Where a chat row opens: its conversation, and the message in it
+ * (`notificationMessageAt`). `null` for a row that isn't about a
+ * conversation, or names none.
+ */
+export function notificationChatTarget(row: {
+  data?: unknown;
+  chat_message_id?: string | null;
+}): { channelId: string; messageId: string | null } | null {
+  const data = isRecord(row.data) ? row.data : null;
+  const target = data && isRecord(data.target) ? data.target : null;
+  if (!target || stringAt(target, "screen") !== "chat") return null;
+  const channelId = stringAt(target, "channelId");
+  return channelId
+    ? { channelId, messageId: notificationMessageAt(row) }
+    : null;
+}
+
+/**
  * The conversation a row's entry stands for, as a clear names it to the
  * server (#3948), or `null` for a row that stands on its own: the same rows
  * `notificationSourceKey` groups.

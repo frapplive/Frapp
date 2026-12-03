@@ -14,6 +14,7 @@ import type { AiSuggestion } from '#domain/entities/ai-suggestion.entity';
 import { actionItemKey } from '#domain/utils/minutes-task-proposals';
 import type { IMeetingActionItemTaskRepository } from '#domain/repositories/meeting-action-item-task.repository.interface';
 import type { MeetingActionItemTaskLink } from '#domain/entities/meeting-action-item-task.entity';
+import type { IMeetingActionItemMessageRepository } from '#domain/repositories/meeting-action-item-message.repository.interface';
 import type { RbacService } from './rbac.service';
 import { SystemPermissions } from '#domain/constants/permissions';
 
@@ -104,6 +105,11 @@ function setup(options: {
   /** Tasks made from the minutes' items, by the minutes. */
   links?: Record<string, Partial<MeetingActionItemTaskLink>[]>;
   suggestionsFail?: boolean;
+  /** Action items sent as messages, by the minutes (#6693). */
+  sentMessages?: Record<
+    string,
+    { item_key: string; message_id: string | null }[]
+  >;
   /** Whether the member drafting may manage tasks; yes unless said. */
   managesTasks?: boolean;
 }) {
@@ -164,6 +170,13 @@ function setup(options: {
       ),
     ),
   };
+  const itemMessages = {
+    listForMeeting: jest.fn((chapter: string, meetingId: string) =>
+      Promise.resolve(
+        chapter === CHAPTER ? (options.sentMessages?.[meetingId] ?? []) : [],
+      ),
+    ),
+  };
   const rbac = {
     memberHasAnyPermission: jest.fn(() =>
       Promise.resolve(options.managesTasks ?? true),
@@ -175,8 +188,17 @@ function setup(options: {
     suggestions as unknown as IAiSuggestionRepository,
     itemTasks as unknown as IMeetingActionItemTaskRepository,
     rbac as unknown as RbacService,
+    itemMessages as unknown as IMeetingActionItemMessageRepository,
   );
-  return { service, meetings, events, suggestions, itemTasks, rbac };
+  return {
+    service,
+    meetings,
+    events,
+    suggestions,
+    itemTasks,
+    itemMessages,
+    rbac,
+  };
 }
 
 describe('MeetingDraftContextService (#5477)', () => {
@@ -593,6 +615,69 @@ describe('MeetingDraftContextService (#5477)', () => {
         ownerNames: undefined,
         forInvited: undefined,
       },
+    ]);
+  });
+
+  it('leaves out an item sent as a message at posting, keeps one whose send failed (#6693)', async () => {
+    const told = 'Tell Sam Rivera the retreat moved to Saturday';
+    const unrecorded = 'Tell Jordan Lee the dues deadline';
+    const last = minutes('m-last', 'evt-last', '2026-11-03', {
+      content: {
+        // Carried in from the meeting before, and told this time: it goes
+        // from Old business too.
+        old_business: `- ${told} (Priya Natarajan): still open, carried over.`,
+        action_items: [
+          { text: told, owner_user_id: PRIYA, due_date: null },
+          { text: unrecorded, owner_user_id: PRIYA, due_date: null },
+          // Its send failed, so its claim was given back: no row.
+          {
+            text: 'Tell the chapter about rides',
+            owner_user_id: PRIYA,
+            due_date: null,
+          },
+          { text: 'Book the hall', owner_user_id: PRIYA, due_date: null },
+        ],
+      },
+    });
+    const { service, itemMessages } = setup({
+      earlier: [last],
+      events: [event('evt-last', { start_time: '2026-11-03T00:00:00.000Z' })],
+      sentMessages: {
+        'm-last': [
+          { item_key: actionItemKey(told), message_id: 'msg-1' },
+          // Delivered but not recorded, or its message deleted since: told.
+          { item_key: actionItemKey(unrecorded), message_id: null },
+        ],
+      },
+    });
+    const context = await service.contextFor(
+      CHAPTER,
+      TONIGHT,
+      SECRETARY,
+      ROSTER,
+    );
+    expect(itemMessages.listForMeeting).toHaveBeenCalledWith(CHAPTER, 'm-last');
+    expect(context.background?.carried.map((item) => item.text)).toEqual([
+      'Tell the chapter about rides',
+      'Book the hall',
+    ]);
+  });
+
+  it('carries every item when the sent messages cannot be read (#6693)', async () => {
+    const last = minutes('m-last', 'evt-last', '2026-11-03');
+    const { service, itemMessages } = setup({
+      earlier: [last],
+      events: [event('evt-last', { start_time: '2026-11-03T00:00:00.000Z' })],
+    });
+    itemMessages.listForMeeting.mockRejectedValueOnce(new Error('read failed'));
+    const context = await service.contextFor(
+      CHAPTER,
+      TONIGHT,
+      SECRETARY,
+      ROSTER,
+    );
+    expect(context.background?.carried.map((item) => item.text)).toEqual([
+      'Do the thing from m-last',
     ]);
   });
 

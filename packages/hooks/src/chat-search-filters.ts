@@ -1,11 +1,14 @@
 import { parseBareDateLocalMidnight } from "@repo/formatting";
-import { filterChannelMembers, type SearchHasTrait } from "@repo/hooks";
-import { dateFilterLabel } from "@repo/hooks/document-library";
+import { filterChannelMembers } from "./channel-members";
+import { dateFilterLabel } from "./document-library";
+import type { SearchHasTrait } from "./use-search";
 
 /**
  * The pure half of the chat search filters (#3958): how a Date choice becomes
  * the two instants `GET /v1/search` takes, and how `from:` / `in:` typed in
- * the box is read. `chat-search-popover.tsx` draws them.
+ * the box is read. Today's web search draws all of it
+ * (`chat-search-popover.tsx`); the new Frapp's search pane reads the Date
+ * half (#6450), which is why it lives here and not beside either.
  */
 
 export type SearchDatePreset = "any" | "today" | "7d" | "30d" | "custom";

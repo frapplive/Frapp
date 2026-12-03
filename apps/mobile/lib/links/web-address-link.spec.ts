@@ -78,7 +78,9 @@ describe("a web address opens its phone screen (#6050)", () => {
     }
     // A less specific screen's parameter is context, not a record.
     expect(
-      systemPathForWebLink(`${ORIGIN}/events?day=2026-11-30&event=e1`, [ORIGIN]),
+      systemPathForWebLink(`${ORIGIN}/events?day=2026-11-30&event=e1`, [
+        ORIGIN,
+      ]),
     ).toBe("/event-details?id=e1");
   });
 
@@ -93,11 +95,37 @@ describe("a web address opens its phone screen (#6050)", () => {
       "/chapter-settings",
     );
     for (const link of [
-      `${ORIGIN}/settings?tab=chat&page=chat-admin&channel=c1`,
       `${ORIGIN}/settings?tab=roles&group=g1`,
       `${ORIGIN}/settings?tab=geofences&page=study-zones&zone=z1`,
     ]) {
       expect(webLinkTarget(link, [ORIGIN]), link).toBeNull();
+    }
+  });
+
+  it("opens one channel's settings, on its Description when asked (#6553)", () => {
+    expect(
+      webLinkTarget(`${ORIGIN}/settings?tab=chat&page=chat-admin&channel=c1`, [
+        ORIGIN,
+      ]),
+    ).toEqual({ pathname: "/channel-settings", params: { channelId: "c1" } });
+    expect(
+      webLinkTarget(
+        `${ORIGIN}/settings?tab=chat&page=chat-admin&channel=c1&focus=description`,
+        [ORIGIN],
+      ),
+    ).toEqual({
+      pathname: "/channel-settings",
+      params: { channelId: "c1", focus: "description" },
+    });
+  });
+
+  it("keeps a channel's own sub-pages in the browser: the phone has none (#6553)", () => {
+    for (const page of ["see", "post", "pins", "reports"]) {
+      expect(
+        webLinkTarget(`${ORIGIN}/settings?tab=chat&page=${page}&channel=c1`, [
+          ORIGIN,
+        ]),
+      ).toBeNull();
     }
   });
 

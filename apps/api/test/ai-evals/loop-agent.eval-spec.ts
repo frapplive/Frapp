@@ -135,6 +135,28 @@ describe("the term chapter behind the loop's tools", () => {
   });
 });
 
+describe('a file Frapp cannot read (#6691)', () => {
+  it('is listed by find_documents as unreadable, and in no search', async () => {
+    const read: string[] = [];
+    await runRealQuestions({
+      models: ['scripted'],
+      agent: 'loop',
+      only: ['member-unreadable-file'],
+      onRequest: (request) => {
+        if (request.kind !== 'agent') return;
+        for (const result of request.rounds.flatMap((r) => r.results)) {
+          read.push(result.note ?? '', ...result.sources.map((s) => s.text));
+        }
+      },
+    });
+    const all = read.join('\n');
+    expect(all).toContain('Housing tasks spring 2027');
+    expect(all).toContain('cannot be read here');
+    // Its words were never indexed, so no search returns them.
+    expect(all).not.toContain('Room inspection checklist');
+  });
+});
+
 describe('asked of the tool loop, with a scripted model', () => {
   let run: RealRun;
   beforeAll(async () => {

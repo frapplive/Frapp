@@ -40,6 +40,7 @@ import {
   SkeletonRow,
 } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
+import { Switch } from "../ui/switch";
 import { toast } from "../ui/toast";
 import { DraftRestored, useUnsavedGuard } from "../ui/unsaved-guard";
 import { CONTRAST_EXEMPT, CONTRAST_PAIRS, pairRatio } from "./contrast-pairs";
@@ -847,6 +848,33 @@ function Checkboxes() {
   );
 }
 
+function OnOffSwitches() {
+  const [pinned, setPinned] = useState(true);
+  const [quiet, setQuiet] = useState(false);
+  return (
+    <Samples>
+      <Sample label="Switch, on: the chapter's colour">
+        <Switch
+          label="Pinned to the top of your list"
+          checked={pinned}
+          onCheckedChange={setPinned}
+        />
+      </Sample>
+      <Sample label="Switch, off">
+        <Switch label="Quiet hours" checked={quiet} onCheckedChange={setQuiet} />
+      </Sample>
+      <Sample label="Switch that can't be changed right now">
+        <Switch
+          label="Pinned to the top of your list"
+          checked
+          disabled
+          onCheckedChange={noop}
+        />
+      </Sample>
+    </Samples>
+  );
+}
+
 export const GALLERY_SECTIONS: readonly GallerySection[] = [
   { name: "Window, Pane, Glass and Wash", body: <Surfaces /> },
   { name: "Header actions", body: <Headers /> },
@@ -859,6 +887,7 @@ export const GALLERY_SECTIONS: readonly GallerySection[] = [
   { name: "Dialog", body: <Dialogs /> },
   { name: "Popover and Filter button", body: <Popovers /> },
   { name: "Checkbox", body: <Checkboxes /> },
+  { name: "Switch", body: <OnOffSwitches /> },
   { name: "Chip", body: <Chips /> },
   { name: "Status symbol", body: <StatusSymbols /> },
   { name: "Face", body: <Faces /> },

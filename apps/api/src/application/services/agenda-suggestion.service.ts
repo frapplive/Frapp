@@ -65,6 +65,11 @@ import {
   topicLines,
 } from '#domain/utils/minutes-context';
 import { isSameMeetingKind } from '#domain/utils/next-meeting';
+import {
+  MEETING_ACTION_ITEM_MESSAGE_REPOSITORY,
+  type IMeetingActionItemMessageRepository,
+} from '#domain/repositories/meeting-action-item-message.repository.interface';
+import { toldItemKeys, wasTold } from '#domain/utils/minutes-action-item-key';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 import { AiConsentService } from './ai/ai-consent.service';
 import { AiGatewayService, type AiObjectResult } from './ai/ai-gateway.service';
@@ -150,6 +155,11 @@ export class AgendaSuggestionService {
     private readonly rbac: RbacService,
     private readonly gateway: AiGatewayService,
     private readonly consent: AiConsentService,
+    @Inject(MEETING_ACTION_ITEM_MESSAGE_REPOSITORY)
+    private readonly itemMessages: Pick<
+      IMeetingActionItemMessageRepository,
+      'listForMeeting'
+    >,
   ) {}
 
   /** The event's Suggested list, its tabled matters brought up to date. */
@@ -279,6 +289,30 @@ export class AgendaSuggestionService {
       ),
       timeZone: validTimeZone(options.timeZone),
     };
+  }
+
+  /**
+   * These minutes' items told as messages when they posted, which are done
+   * and not open (#6693, `toldItemKeys`). A read that fails leaves them all
+   * open, never the suggestions.
+   */
+  private async toldFrom(
+    chapterId: string,
+    meetingId: string,
+  ): Promise<ReadonlySet<string>> {
+    try {
+      return toldItemKeys(
+        await this.itemMessages.listForMeeting(chapterId, meetingId),
+      );
+    } catch (error: unknown) {
+      reportCaughtFailure(this.logger, {
+        level: 'warning',
+        site: 'agenda-suggest-told-items',
+        message: 'told action items not read; every item counts as open',
+        error,
+      });
+      return new Set();
+    }
   }
 
   /**
@@ -511,7 +545,7 @@ export class AgendaSuggestionService {
     existing: readonly EventAgendaSuggestion[],
   ): Promise<AgendaSuggestFacts> {
     const { chapterId, event } = context;
-    const [roles, tiers, identities, type, decided] = await Promise.all([
+    const [roles, tiers, identities, type, decided, told] = await Promise.all([
       this.rbac.findByChapter(chapterId),
       this.tiers.findByChapter(chapterId),
       this.members.findChapterMemberIdentities(chapterId),
@@ -519,6 +553,9 @@ export class AgendaSuggestionService {
         ? this.eventTypes.findById(event.event_type_id, chapterId)
         : Promise.resolve(null),
       this.repo.listDecided(chapterId, DECIDED_READ),
+      context.earlier[0]
+        ? this.toldFrom(chapterId, context.earlier[0].id)
+        : Promise.resolve(new Set<string>()),
     ]);
     const tierNames = new Map(tiers.map((tier) => [tier.id, tier.name]));
     const holders = new Map<string, number>();
@@ -579,15 +616,18 @@ export class AgendaSuggestionService {
           gist: minutesGist(content),
           topics: capList(topicLines(content.discussion_log)),
           // Only the last meeting's: what it assigned, and what it still
-          // lists as open. An older meeting's may be done since.
+          // lists as open, less what was told as a message at posting
+          // (#6693). An older meeting's may be done since.
           openItems:
             index === 0
-              ? capList([
-                  ...content.action_items.map((item) => item.text),
-                  ...stillOpenItems(content.old_business).map(
-                    (item) => item.text,
-                  ),
-                ])
+              ? capList(
+                  [
+                    ...content.action_items.map((item) => item.text),
+                    ...stillOpenItems(content.old_business).map(
+                      (item) => item.text,
+                    ),
+                  ].filter((text) => !wasTold(text, told)),
+                )
               : [],
           reports: capList(reportingOffices(content.officer_reports)),
         };

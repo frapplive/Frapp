@@ -7,9 +7,9 @@ import {
   DropdownMenuContent,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { customReminderProblem } from "@repo/hooks/use-message-reminders";
 import {
   CustomReminderDialog,
-  customReminderProblem,
   MessageReminderSubmenu,
 } from "./message-reminder-menu";
 

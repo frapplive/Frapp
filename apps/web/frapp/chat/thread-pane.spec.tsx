@@ -89,6 +89,8 @@ function tools(overrides: Partial<ThreadTools> = {}): ThreadTools {
     setPinned: vi.fn(async () => undefined),
     copy: vi.fn(),
     copyLink: vi.fn(),
+    remind: vi.fn(),
+    remindPick: vi.fn(),
     report: vi.fn(),
     ...overrides,
   };

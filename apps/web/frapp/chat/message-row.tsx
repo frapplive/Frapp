@@ -68,7 +68,7 @@ export type RowKit = {
    * conversation has threads; `null` inside a thread, which holds none.
    */
   openThread: ((message: ChatMessage) => void) | null;
-  /** Scrolls to a loaded message: a reply's quote. */
+  /** Goes to a message of this conversation: a reply's quote. */
   jumpTo: (messageId: string) => void;
   /**
    * Under your last message in a one-to-one conversation, whether it was
@@ -84,6 +84,8 @@ const MENTION_ROW_CLASS =
   "fr:border-l-2 fr:border-accent-primary fr:bg-accent-subtle-bg";
 const PLAIN_ROW_CLASS = "fr:hover:bg-fill-hover";
 const HELD_ROW_CLASS = "fr:bg-fill-hover";
+/** The row a jump landed on, for a moment: a link, a pin, a search hit. */
+const LIT_ROW_CLASS = "fr:bg-fill-active";
 const TOOLBAR_CLASS =
   "fr:absolute fr:-top-4 fr:right-2 fr:z-sticky fr:flex fr:items-center fr:gap-0.5 fr:rounded-full fr:border fr:border-line fr:bg-float fr:p-0.5 fr:shadow-bar";
 /** A message still sending is grey until the server has it. */
@@ -100,6 +102,7 @@ export const MessageRow = memo(function MessageRow({
   startsRun,
   tombstone,
   stale,
+  lit = false,
   kit,
 }: {
   message: ChatMessage;
@@ -109,6 +112,8 @@ export const MessageRow = memo(function MessageRow({
   tombstone: boolean;
   /** Blocked when it was read, and since unblocked. */
   stale?: boolean;
+  /** A jump just landed here: lit for a moment, so the eye finds it. */
+  lit?: boolean;
   kit: RowKit;
 }) {
   if (tombstone) {
@@ -123,16 +128,20 @@ export const MessageRow = memo(function MessageRow({
   }
   const audit = readSystemAuditPayload(message);
   if (audit) return <AuditLine message={message} kit={kit} />;
-  return <SentMessage message={message} startsRun={startsRun} kit={kit} />;
+  return (
+    <SentMessage message={message} startsRun={startsRun} lit={lit} kit={kit} />
+  );
 });
 
 function SentMessage({
   message,
   startsRun,
+  lit,
   kit,
 }: {
   message: ChatMessage;
   startsRun: boolean;
+  lit: boolean;
   kit: RowKit;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -166,9 +175,11 @@ function SentMessage({
         startsRun ? "fr:mt-2 fr:py-1.5" : "fr:py-0.5",
         mentionsViewer
           ? MENTION_ROW_CLASS
-          : held
-            ? HELD_ROW_CLASS
-            : PLAIN_ROW_CLASS,
+          : lit
+            ? LIT_ROW_CLASS
+            : held
+              ? HELD_ROW_CLASS
+              : PLAIN_ROW_CLASS,
       )}
     >
       {startsRun ? (
@@ -332,8 +343,11 @@ function SentMessage({
   );
 }
 
-/** The words of a message: its text, a card's one line, or "Deleted". */
-function Words({
+/**
+ * The words of a message: its text, a card's one line, or "Deleted". A
+ * pinned message is drawn whole with these too (R15Messages).
+ */
+export function Words({
   message,
   chips,
 }: {

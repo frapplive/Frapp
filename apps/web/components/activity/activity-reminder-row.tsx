@@ -11,11 +11,11 @@ import {
   type ActivityRow,
   type MessageReminderPresetId,
 } from "@repo/hooks";
+import { reminderSetDescription } from "@repo/hooks/use-message-reminders";
 import { Badge } from "@/components/ui/badge";
 import { RowMenu, type RowMenuEntry } from "@/components/shared/row-menu";
 import { IconButton } from "@/components/ui/icon-button";
 import { chatDeepLink } from "@/lib/chat/chat-links";
-import { reminderSetDescription } from "@/lib/chat/reminder-copy";
 import { useToast } from "@/lib/hooks/use-toast";
 import { cn, getErrorMessage } from "@/lib/utils";
 import { ActivityRowDetail, ActivityRowLead } from "./activity-row-lead";
