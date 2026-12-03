@@ -85,6 +85,18 @@ vi.mock("@/lib/chapter-branding", () => ({
   }),
 }));
 
+// The cards have their own spec (`ask-proposal.spec.tsx`); here, only what
+// the turn hands them.
+vi.mock("./ask-proposal", async (importOriginal) => {
+  const { Text } = await import("react-native");
+  return {
+    ...(await importOriginal<typeof import("./ask-proposal")>()),
+    AskAnswerCards: (props: { ids: readonly string[]; notes?: unknown }) => (
+      <Text>{`cards ${props.ids.join(",")} notes ${JSON.stringify(props.notes ?? null)}`}</Text>
+    ),
+  };
+});
+
 import { FrappCrest } from "@/components/frapp-crest";
 import {
   AskTurnsUnder,
@@ -259,6 +271,22 @@ describe("asking from a channel", () => {
 });
 
 describe("a turn in the channel", () => {
+  it("hands the cards under its answer what each one says beside it (#6645)", () => {
+    const note = { type: "unmatched_name", name: "Jake" };
+    hooks.exchanges = [
+      answered({
+        answer: {
+          ...answered().answer!,
+          proposals: ["s1", "s2"],
+          proposal_notes: { s1: [note] },
+        },
+      }),
+    ];
+    expect(screenText(render())).toContain(
+      `cards s1,s2 notes ${JSON.stringify({ s1: [note] })}`,
+    );
+  });
+
   it("reads as Frapp speaking, marked private, with the member's question above the answer", () => {
     hooks.exchanges = [answered()];
     const rendered = render();

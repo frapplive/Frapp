@@ -137,6 +137,7 @@ export function useAskTurns({
     cards: exchange.answer?.proposals?.length ? (
       <AskAnswerCards
         ids={exchange.answer.proposals}
+        notes={exchange.answer.proposal_notes}
         ended={exchange.cards ?? NO_CARDS_ENDED}
         kept={kept}
         onKeep={keep}

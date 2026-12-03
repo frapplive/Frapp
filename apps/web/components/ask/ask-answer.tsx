@@ -281,6 +281,7 @@ export function AskReply({
             <CountedAnswerCards
               askId={exchange.answer.ask_id ?? null}
               ids={exchange.answer.proposals}
+              notes={exchange.answer.proposal_notes}
               ended={exchange.cards ?? NO_CARDS_ENDED}
               onEnded={onCardEnded}
             />

@@ -128,9 +128,10 @@ vi.mock("./ask-proposal", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./ask-proposal")>()),
   AskAnswerCards: (props: {
     ids: readonly string[];
+    notes?: unknown;
     onEnded: (id: string, end: unknown) => void;
   }) => (
-    <div data-testid="cards">
+    <div data-testid="cards" data-notes={JSON.stringify(props.notes ?? null)}>
       {props.ids.map((id) => (
         <span key={id}>
           <button
@@ -1061,6 +1062,22 @@ describe("AskTurn", () => {
       await user.click(screen.getByRole("button", { name: "gone s2" }));
       expect(thumbs.signal).toHaveBeenCalledTimes(2);
       expect(ended).toHaveBeenCalledTimes(3);
+    });
+
+    it("hand each card what it says beside it (#6645)", () => {
+      const note = {
+        type: "ambiguous_name",
+        name: "Sam",
+        user_ids: ["a", "b"],
+      };
+      const turn = withCards("Done.");
+      show({
+        ...turn,
+        answer: { ...turn.answer!, proposal_notes: { s2: [note] } },
+      });
+      expect(screen.getByTestId("cards").dataset.notes).toBe(
+        JSON.stringify({ s2: [note] }),
+      );
     });
 
     it("stand alone when the answer is cards and nothing else, with no Copy and no Think harder", () => {

@@ -306,6 +306,18 @@ export const AskEntitySchema = z.object({
 export type AskEntity = z.infer<typeof AskEntitySchema>;
 
 /**
+ * One thing a card under an answer says beside it (`AskAnswer.proposal_notes`):
+ * the shape of `ActNoteDto`. `type` is open: a client ignores one it does
+ * not know.
+ */
+const AskCardNoteSchema = z.object({
+  type: z.string(),
+  name: z.string().optional(),
+  user_ids: z.array(z.string()).optional(),
+  count: z.number().int().optional(),
+});
+
+/**
  * A contact card under an answer (Paul, 2026-12-03): one member's email and
  * phone, as their profile shows them, filled in by the server. The model
  * that wrote the answer never sees either, so no contact detail is sent to
@@ -374,6 +386,15 @@ export const AskAnswerSchema = z.object({
    * cards and nothing else is `answered` with empty `text`: draw the cards.
    */
   proposals: z.array(z.string()).max(ASK_PROPOSALS_MAX).nullish(),
+  /**
+   * What each card in `proposals` says beside it, by suggestion id: the
+   * `notes` a typed request's card has (`ActNoteDto`), such as a name that
+   * was left off or that could be two members. On a tool-loop card the name
+   * is the propose call's argument, written by the model. Only cards with a
+   * note are in it. Live only: a card read back later has none. Absent from
+   * servers before #6645.
+   */
+  proposal_notes: z.record(z.string(), z.array(AskCardNoteSchema)).nullish(),
   /**
    * Contact cards under the answer ({@link AskContactSchema}). Absent from
    * servers before them, and on every answer that asked for none. Never kept
