@@ -33,7 +33,7 @@ const TREASURER_ONLY = new Set([
 const CHAIR_EXTRAS: Readonly<Record<string, string[]>> = {
   'Philanthropy Chair': ['service:approve'],
   // `events:view_attendance` (#6068) is what migration
-  // `20261203203653_event_attendance_view.sql` gives every role holding
+  // `20261203212747_event_attendance_view.sql` gives every role holding
   // `events:update` or `tasks:manage`.
   'Social Chair': ['events:update', 'events:view_attendance'],
   'House Manager': ['tasks:manage', 'events:view_attendance'],

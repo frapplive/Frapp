@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { db, miss } from "../harness.mjs";
 
-// ─── Functional: who came, read only (20261203203653, #6068) ────────────────
+// ─── Functional: who came, read only (20261203212747, #6068) ────────────────
 //
 // Replay runs the migration against empty tables, so replay alone proves
 // nothing about its backfill. This tier seeds one chapter, runs the
@@ -17,7 +17,7 @@ import { db, miss } from "../harness.mjs";
 //   - a role holding `*` gets no override; re-running adds nothing.
 //
 // Everything runs inside one transaction and is rolled back.
-console.log("\n=== Functional: who came, read only (20261203203653) ===");
+console.log("\n=== Functional: who came, read only (20261203212747) ===");
 {
   const ID = (n) => `a6068000-0000-4000-8000-${String(n).padStart(12, "0")}`;
   const CH = ID(1);
@@ -33,7 +33,7 @@ console.log("\n=== Functional: who came, read only (20261203203653) ===");
   const sql = readFileSync(
     join(
       process.cwd(),
-      "supabase/migrations/20261203203653_event_attendance_view.sql",
+      "supabase/migrations/20261203212747_event_attendance_view.sql",
     ),
     "utf8",
   );

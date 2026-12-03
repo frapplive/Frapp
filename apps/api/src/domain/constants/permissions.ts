@@ -228,7 +228,7 @@ const OFFICER_DEFAULT_PERMISSIONS = [
   // chapter opts in from its Recruitment settings page (#4068 decision 9).
   SystemPermissions.RUSH_READ_NOTES,
   // Who came to an event, read only (#6068; Paul, 2026-11-24: "Yes, for any
-  // chapter event"). Migration `20261203203653_event_attendance_view.sql` gives it to every
+  // chapter event"). Migration `20261203212747_event_attendance_view.sql` gives it to every
   // existing tier and role that holds `events:update` or `tasks:manage`.
   SystemPermissions.EVENTS_VIEW_ATTENDANCE,
 ] as const;
