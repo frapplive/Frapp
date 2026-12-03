@@ -618,8 +618,9 @@ export type CurveToken = keyof typeof curve;
  * chrome that should blend in, not something selected (principle 25).
  *
  * Web writes it once for every region, in `frapp.css`'s base layer
- * (`frapp-css.ts`); the phone sets `indicatorOnPhone` on every scrolling list
- * through the new tree's `Screen`, `Menu` and `Picker`.
+ * (`frapp-css.ts`); the phone sets `indicatorOnPhone` on the new tree's shared
+ * scrolling surfaces (`Screen`, `Menu` and `Picker`), and a screen that scrolls
+ * its own list sets it too.
  */
 export const scrollbar = {
   /** The gutter a bar takes on web: the thumb sits `inset` clear inside it. */

@@ -11,7 +11,7 @@ The legacy UI's tokens are in [`foundations.md`](foundations.md) and bind legacy
 | | |
 | --- | --- |
 | The one source | `packages/theme/src/tokens.ts`, exported as `@repo/theme/tokens` |
-| Web (and the desktop frame from #6447) | `@repo/theme/frapp.css`, a Tailwind 4 `@theme` block generated from the source by `packages/theme/src/frapp-css.ts` |
+| Web (and the desktop frame from #6447) | `@repo/theme/frapp.css`, a Tailwind 4 `@theme` block plus the base layer that styles what the browser would draw on its own ([`frapp-ui.md` § What the browser draws](frapp-ui.md#what-the-browser-draws)), both generated from the source by `packages/theme/src/frapp-css.ts` |
 | The phone | `apps/mobile/frapp/theme.ts`, which re-exports the source and adds a font family per weight, tracking in points and a shadow as a style |
 | What holds them together | `packages/theme/src/tokens.spec.ts`: the committed CSS must equal what the source renders, the theme must compile as a closed set, and every text colour must clear 4.5:1 where it is used |
 

@@ -493,6 +493,7 @@ test("web new tree: no browser tooltip from a title attribute", async () => {
     'export const A = () => <button title="Mute" />;',
     "export const A = ({ word }: { word: string }) => <span title={word} />;",
     'export const A = () => <a href="/x" title="Open">Open</a>;',
+    'import * as Popover from "@radix-ui/react-popover"; export const A = () => <Popover.Trigger title="Filter" />;',
   ];
   await expectEach("web", NEW_WEB_FILES, cases.map((code) => [code, TIP]));
   // A component's own `title` is its heading, not the browser's tooltip.

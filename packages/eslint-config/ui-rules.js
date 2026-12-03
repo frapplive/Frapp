@@ -526,10 +526,14 @@ const newTreeWebRules = {
   // The browser's own tooltip: a grey system box after a second's wait, in
   // the system's font, that a keyboard and a touch screen never see (#6721).
   // The new tree's word on hover is HoverWord, and a control's name for a
-  // screen reader is its aria-label.
+  // screen reader is its aria-label. A DOM element, or a primitive's part
+  // (`Popover.Trigger`), which passes it to the DOM. A component's own
+  // `title` is its heading, so `<Button title>` (which forwards its props) is
+  // left to review.
   titleTooltip: [
     {
-      selector: "JSXOpeningElement[name.name=/^[a-z]/] > JSXAttribute[name.name='title']",
+      selector:
+        "JSXOpeningElement:matches([name.name=/^[a-z]/], [name.type='JSXMemberExpression']) > JSXAttribute[name.name='title']",
       message:
         "No browser tooltip in the new tree (#6721): a title attribute draws the system's own grey box. Wrap the control in HoverWord from @/frapp/ui/hover-word for a word on hover, and name it with aria-label.",
     },

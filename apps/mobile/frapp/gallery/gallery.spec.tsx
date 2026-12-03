@@ -1,6 +1,6 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { Text } from "react-native";
+import { ScrollView, Text } from "react-native";
 
 vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
 vi.mock("@repo/hooks", () => ({ useChapterAccent: () => null }));
@@ -10,6 +10,7 @@ vi.mock("@/frapp/face-paint", () => ({
 vi.mock("expo-router", () => ({ useRouter: () => ({ back: vi.fn() }) }));
 
 import { Gallery } from "@/frapp/gallery/gallery";
+import { scrollbar } from "@/frapp/theme";
 import { FrappUi } from "@/frapp/ui/provider";
 
 /**
@@ -75,5 +76,19 @@ describe("the gallery", () => {
       selected: true,
     });
     expect(texts()).toEqual(expect.arrayContaining(sections));
+  });
+
+  it("scrolls under a light indicator, never the iPhone's black one (#6721)", async () => {
+    await act(async () => {
+      tree = create(
+        <FrappUi>
+          <Gallery />
+        </FrappUi>,
+      );
+    });
+    // The gallery's page is the shared `Screen`.
+    const scrolls = tree!.root.findAllByType(ScrollView);
+    expect(scrolls.length).toBeGreaterThan(0);
+    expect(scrolls[0].props.indicatorStyle).toBe(scrollbar.indicatorOnPhone);
   });
 });

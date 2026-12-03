@@ -34,6 +34,11 @@ import {
  * The block opens with `--*: initial`, which drops every default Tailwind
  * ships. Only what is listed here exists, so a class that names anything else
  * is not a class, and lint says so (`spec/ui/cutover.md` § The fence).
+ *
+ * After the theme comes one `@layer base` block (`renderFrappBase`, #6721):
+ * what the browser or the system would draw on its own (scroll bars,
+ * selection, the caret, focus, autofill, native spinners), drawn from the
+ * same tokens so no screen styles its own.
  */
 
 /** `lineStrong` → `line-strong`; `1.5` → `1_5`, which Tailwind reads as `1.5`. */
@@ -234,14 +239,17 @@ export function renderFrappBase(): string {
       "   * popup, autofill, a spinner, a scroll bar it still owns) draws dark.\n" +
       "   * A tap on the phone's browser lights nothing; the control answers. */",
     rule(":root", ["color-scheme: dark", "-webkit-tap-highlight-color: transparent"]),
-    "  /* The window doesn't bounce or glow past its ends (macOS, Android,\n" +
-      "   * the desktop app); a pane inside still scrolls to its own. */",
-    rule("html,\n  body", ["overscroll-behavior: none"]),
+    "  /* The window doesn't bounce or glow past its top and bottom (macOS,\n" +
+      "   * Android, the desktop app). Only the vertical axis: the trackpad's\n" +
+      "   * sideways swipe still goes back and forward. */",
+    rule("html,\n  body", ["overscroll-behavior-y: none"]),
     "  /* Selected text, and the caret: the chapter's colour, as on the phone's\n" +
-      "   * fields. The words turn white, so they stay legible over a chapter\n" +
-      "   * fill whose own words are dark. */",
+      "   * fields. The highlight is the chapter's edge colour, a step brighter\n" +
+      "   * than the tint a selected row or mention already wears, so a\n" +
+      "   * selection over one still shows. The words turn white, so they stay\n" +
+      "   * legible over a chapter fill whose own words are dark. */",
     rule("::selection", [
-      `background-color: ${chapter("subtleBg")}`,
+      `background-color: ${chapter("border")}`,
       `color: ${color.text}`,
     ]),
     rule(":where(input, textarea, [contenteditable])", [
@@ -249,12 +257,18 @@ export function renderFrappBase(): string {
     ]),
     rule("::placeholder", [`color: ${color.textFaint}`, "opacity: 1"]),
     "  /* The keyboard's focus ring, for anything that doesn't draw its own:\n" +
-      "   * the same white ring as the controls (`FOCUS_CLASS`). */",
-    rule(":where(:focus-visible)", [
+      "   * the same white ring as the controls (`FOCUS_CLASS` in the web\n" +
+      "   * tree, which a control's own utilities still override). Not in\n" +
+      "   * `:where()`: it has to outrank preflight's Firefox ring\n" +
+      "   * (`:-moz-focusring`) in this same layer. */",
+    rule(":focus-visible", [
       `outline: 3px solid ${color.focus}`,
       "outline-offset: 2px",
     ]),
-    rule(":where(textarea)", ["resize: none"]),
+    "  /* No resize handle: a text area grows with its words. Not in\n" +
+      "   * `:where()`, which preflight's `textarea { resize: vertical }` would\n" +
+      "   * outrank in this same layer. */",
+    rule("textarea", ["resize: none"]),
     rule(
       ':where(input[type="checkbox"], input[type="radio"], input[type="range"], progress)',
       [`accent-color: ${chapter("primary")}`],
@@ -266,15 +280,17 @@ export function renderFrappBase(): string {
       'input[type="number"]::-webkit-inner-spin-button,\n  input[type="number"]::-webkit-outer-spin-button,\n  input[type="search"]::-webkit-search-cancel-button,\n  input[type="search"]::-webkit-search-decoration',
       ["-webkit-appearance: none", "appearance: none", "margin: 0"],
     ),
-    "  /* Autofill keeps the field's own fill and words. Chromium paints its\n" +
-      "   * yellow or blue with `!important`, so the fill is held off by a\n" +
-      "   * transition that never finishes; Firefox tints it with a filter. */",
+    "  /* Autofill keeps the field's words. Chromium and Safari paint their\n" +
+      "   * yellow or blue behind them with `!important`; clipping the\n" +
+      "   * background to the text hides that fill (and, while the field is\n" +
+      "   * autofilled, the field's own faint fill) and leaves the border and\n" +
+      "   * its transitions alone. Firefox matches `:-webkit-autofill` too. */",
     rule("input:-webkit-autofill,\n  textarea:-webkit-autofill", [
+      "-webkit-background-clip: text",
+      "background-clip: text",
       `-webkit-text-fill-color: ${color.text}`,
       `caret-color: ${chapter("text")}`,
-      "transition:\n      background-color 0s 86400s,\n      color 0s 86400s",
     ]),
-    rule("input:autofill,\n  textarea:autofill", ["filter: none"]),
     "  /* A control's words aren't picked up by a double click or a drag\n" +
       "   * across the window, as in a desktop app; what is read still is. */",
     rule(
@@ -340,7 +356,8 @@ export function renderFrappCss(): string {
     " *",
     " * Import it after Tailwind's own theme (apps/web/frapp/frapp.css shows how).",
     " * `--*: initial` drops every Tailwind default, so the only colours, sizes,",
-    " * radii, type and motion a class can name are the tokens below.",
+    " * radii, type and motion a class can name are the tokens below. The base",
+    " * layer at the end styles what the browser would otherwise draw itself.",
     " */",
   ].join("\n");
   const all = frappThemeVars();

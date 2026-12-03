@@ -7,7 +7,8 @@
  *
  * Import it after Tailwind's own theme (apps/web/frapp/frapp.css shows how).
  * `--*: initial` drops every Tailwind default, so the only colours, sizes,
- * radii, type and motion a class can name are the tokens below.
+ * radii, type and motion a class can name are the tokens below. The base
+ * layer at the end styles what the browser would otherwise draw itself.
  */
 @theme {
   --*: initial;
@@ -292,18 +293,21 @@
     -webkit-tap-highlight-color: transparent;
   }
 
-  /* The window doesn't bounce or glow past its ends (macOS, Android,
-   * the desktop app); a pane inside still scrolls to its own. */
+  /* The window doesn't bounce or glow past its top and bottom (macOS,
+   * Android, the desktop app). Only the vertical axis: the trackpad's
+   * sideways swipe still goes back and forward. */
   html,
   body {
-    overscroll-behavior: none;
+    overscroll-behavior-y: none;
   }
 
   /* Selected text, and the caret: the chapter's colour, as on the phone's
-   * fields. The words turn white, so they stay legible over a chapter
-   * fill whose own words are dark. */
+   * fields. The highlight is the chapter's edge colour, a step brighter
+   * than the tint a selected row or mention already wears, so a
+   * selection over one still shows. The words turn white, so they stay
+   * legible over a chapter fill whose own words are dark. */
   ::selection {
-    background-color: var(--accent-subtle-bg, #342b11);
+    background-color: var(--accent-border, #5f522c);
     color: #f5f5f5;
   }
 
@@ -317,13 +321,19 @@
   }
 
   /* The keyboard's focus ring, for anything that doesn't draw its own:
-   * the same white ring as the controls (`FOCUS_CLASS`). */
-  :where(:focus-visible) {
+   * the same white ring as the controls (`FOCUS_CLASS` in the web
+   * tree, which a control's own utilities still override). Not in
+   * `:where()`: it has to outrank preflight's Firefox ring
+   * (`:-moz-focusring`) in this same layer. */
+  :focus-visible {
     outline: 3px solid rgba(255, 255, 255, 0.7);
     outline-offset: 2px;
   }
 
-  :where(textarea) {
+  /* No resize handle: a text area grows with its words. Not in
+   * `:where()`, which preflight's `textarea { resize: vertical }` would
+   * outrank in this same layer. */
+  textarea {
     resize: none;
   }
 
@@ -347,21 +357,17 @@
     margin: 0;
   }
 
-  /* Autofill keeps the field's own fill and words. Chromium paints its
-   * yellow or blue with `!important`, so the fill is held off by a
-   * transition that never finishes; Firefox tints it with a filter. */
+  /* Autofill keeps the field's words. Chromium and Safari paint their
+   * yellow or blue behind them with `!important`; clipping the
+   * background to the text hides that fill (and, while the field is
+   * autofilled, the field's own faint fill) and leaves the border and
+   * its transitions alone. Firefox matches `:-webkit-autofill` too. */
   input:-webkit-autofill,
   textarea:-webkit-autofill {
+    -webkit-background-clip: text;
+    background-clip: text;
     -webkit-text-fill-color: #f5f5f5;
     caret-color: var(--accent-text, #e7c86b);
-    transition:
-      background-color 0s 86400s,
-      color 0s 86400s;
-  }
-
-  input:autofill,
-  textarea:autofill {
-    filter: none;
   }
 
   /* A control's words aren't picked up by a double click or a drag

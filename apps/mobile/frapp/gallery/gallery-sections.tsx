@@ -813,7 +813,7 @@ export function Forms({ say }: { say: Say }) {
         </Stack>
         <Note>
           {
-            "The keyboard is dark, and the caret and handles take the chapter's colour"
+            "The keyboard is dark on iPhone, and the caret and handles take the chapter's colour"
           }
         </Note>
         <Note>

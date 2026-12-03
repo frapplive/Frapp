@@ -14,9 +14,14 @@ import { Sample, Samples } from "./gallery-kit";
  * base layer, so no screen styles its own. Each sample is something to do to
  * it: hover, scroll, select, tab, autofill.
  *
- * Not here because the new tree never shows them: a native date, time or
- * `<select>` (lint rejects each; `DateField` and `Picker` are in the field
- * sections), and the browser's tooltip (lint rejects a `title` attribute).
+ * Shown in other sections, because the component draws its own: a check
+ * (Checkbox; the new tree has no radio, Choice does that job), the
+ * right-click menu (Menu), and the fields (the field sections). Not here because the new tree
+ * never shows them: a native date, time or `<select>` (lint rejects each;
+ * `DateField` and `Picker` are in the field sections), a number spinner or a
+ * resize handle (the base layer hides both), and the browser's tooltip (lint
+ * rejects a `title` attribute). Dragging a face or the chapter's mark does
+ * nothing anywhere.
  */
 const CHANNELS = [
   "announcements",
@@ -68,12 +73,16 @@ function BrowserDefaults() {
           <TextArea defaultValue="Select these words, or click to place the caret." />
         </Field>
       </Sample>
-      <Sample stack label="Autofill: the field keeps its own fill and words">
+      <Sample
+        stack
+        label="Autofill: the field keeps its words, with no yellow or blue behind them"
+      >
         <Field label="Email">
           <TextField
             type="email"
             name="email"
             autoComplete="email"
+            placeholder="name@chapter.org"
             value={email}
             onChange={(event) => setEmail(event.target.value)}
           />

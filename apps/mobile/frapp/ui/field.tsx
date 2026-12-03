@@ -81,7 +81,9 @@ export type TextFieldProps = Omit<
 
 /**
  * What the system draws in and around a field, set once for every text
- * control (#6721): a dark keyboard, the caret and the selection handles in
+ * control (#6721): a dark keyboard on iPhone (`keyboardAppearance` is
+ * iOS-only; Android's keyboard follows its own theme, and the new tree adds no
+ * accessory bar above it), the caret and the selection handles in
  * the chapter's colour, as web's caret is, and the placeholder. iOS takes one
  * tint for the caret and the handles and lightens it for the highlight.
  * Android paints the highlight in `selectionColor` as given, behind the

@@ -50,12 +50,12 @@ A component that draws its own (a field's placeholder, a control's focus ring) w
 
 - **Scroll bars.** Thin and neutral, clear at rest, shown while the pointer is over the region or the focus is in it, never in the chapter's colour (`scrollbar` tokens). Chromium, Electron and Safari draw them from the `::-webkit-scrollbar` parts and Firefox from `scrollbar-width` and `scrollbar-color`. On the phone the iPhone's indicator is light (`Screen`, `Menu`, `Picker`); Android's follows the dark system theme.
 - **The page is dark** (`color-scheme: dark`), so whatever the browser still draws (a check, a popup, autofill) is dark.
-- **Selected text and the caret** take the chapter's colour, as the phone's fields do: the highlight is `accent-subtle-bg` with the words turned white, and the caret `accent-text`. On the phone every field shares one paint (`Field`): a dark keyboard, and the caret and the selection handles in the chapter's colour.
-- **Focus.** Every control draws its own ring (`FOCUS_CLASS`; the gallery's keyboard spec holds it). The base layer draws the same white ring on anything that slips through, so the browser's outline never shows.
-- **Autofill** keeps the field's own fill and words.
+- **Selected text and the caret** take the chapter's colour, as the phone's fields do: the highlight is `accent-border`, a step brighter than the tint a selected row or a mention wears, with the words turned white, and the caret `accent-text`. On the phone every field shares one paint (`Field`): the caret and the selection handles in the chapter's colour, and a dark keyboard on iPhone (Android's keyboard follows its own theme). No field adds a bar above the keyboard.
+- **Focus.** Every control draws its own ring (`FOCUS_CLASS`; the gallery's keyboard spec holds it). The base layer draws the same white ring on anything that slips through, in every engine, so the browser's outline never shows.
+- **Autofill** keeps the field's words, with no yellow or blue behind them in Chromium, Electron or Safari (the field's own faint fill also drops while it stays autofilled). Firefox paints its autofill colour with `!important`, which no page can override, so there it shows, drawn dark.
 - **Native controls never show.** No number spinner, search-field cross or resize handle; a check or a radio the browser still draws takes the chapter's colour. Lint rejects a native date, time or `<select>`: `DateField` and `Picker` do those jobs.
-- **No browser tooltip.** Lint rejects a `title` attribute; a word on hover is `HoverWord`.
-- **The window doesn't bounce or glow** past its ends, and a tap on the phone's browser lights nothing.
+- **No browser tooltip.** Lint rejects a `title` attribute on an element or a primitive's part (`Popover.Trigger`); a component's own `title` is its heading, so one that forwards its props to the DOM (`Button`, `TextField`) is caught in review. A word on hover is `HoverWord`.
+- **The window doesn't bounce or glow** past its top and bottom (sideways, the trackpad still goes back and forward), and a tap on the phone's browser lights nothing.
 - **A control's words aren't selected** by a double click or a drag across the window; what is read still is. A face or the chapter's mark can't be dragged out as a picture.
 - **The right-click menu** is the app's own wherever a thing has actions (`ContextMenu`, § Menu); elsewhere the browser's stays, so a member can still copy and paste.
 
