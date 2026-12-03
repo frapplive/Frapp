@@ -130,6 +130,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "A muted channel no longer lights up in chat or on the Chat tab while the phone app is starting.",
       "Ask Frapp for a member's email or phone, and it shows them under the answer with a copy button.",
       "Copy a member's email or phone number from their profile with one tap.",
+      "In chat, names are bolder and a little bigger, with more room between senders so each one stands out.",
     ],
     web: [
       "Typing @ in a thread reply or a scheduled message's edit lists people to mention, as the message box does.",
@@ -138,6 +139,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
     phone: [
       "Typing @ in a scheduled message's edit lists people to mention, as the message box does.",
       "Long-press a reaction in chat to see who reacted.",
+      "Swipe left on the channel list to go back to the chat you last had open, right where you left it.",
     ],
   },
   {
