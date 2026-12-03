@@ -153,8 +153,8 @@ function createStyles(tokens: SignetTokens, brand: ChapterBranding) {
       paddingBottom: 2,
       minHeight: 25,
     },
-    rowStartsRun: { paddingTop: tokens.spacing.lg },
-    rowStartsRunCompact: { paddingTop: tokens.spacing.xs },
+    rowStartsRun: { paddingTop: tokens.spacing.lg + tokens.spacing.xs },
+    rowStartsRunCompact: { paddingTop: tokens.spacing.sm },
     rowFollows: { paddingTop: 2 },
     gutter: { width: 32 },
     text: {

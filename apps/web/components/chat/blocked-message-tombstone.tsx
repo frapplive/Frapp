@@ -76,7 +76,7 @@ export function BlockedMessageTombstone({
       className={cn(
         "flex px-5 pb-0.5",
         compact ? "gap-2" : "gap-3",
-        showHeader ? (compact ? "pt-1" : "pt-4") : "pt-0.5",
+        showHeader ? (compact ? "pt-2" : "pt-5") : "pt-0.5",
       )}
       data-blocked="true"
     >

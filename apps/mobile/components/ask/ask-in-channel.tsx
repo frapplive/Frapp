@@ -465,7 +465,8 @@ function createStyles(tokens: SignetTokens) {
       alignItems: "flex-start",
       gap: tokens.spacing.md,
       paddingHorizontal: tokens.spacing.lg,
-      paddingTop: tokens.spacing.lg,
+      // A message row's run start, 20 above (#6642).
+      paddingTop: tokens.spacing.lg + tokens.spacing.xs,
       paddingBottom: tokens.spacing.xs,
     },
     mark: {
@@ -489,9 +490,10 @@ function createStyles(tokens: SignetTokens) {
       alignItems: "center",
       columnGap: tokens.spacing.sm,
     },
+    // A message row's author name: body size at 700 (#6642).
     name: {
-      ...typeRole(tokens.typography.role.label),
-      fontFamily: fontFamilyFor(600),
+      ...typeRole(tokens.typography.role.body),
+      fontFamily: fontFamilyFor(700),
       color: tokens.color.text.foreground,
     },
     private: {

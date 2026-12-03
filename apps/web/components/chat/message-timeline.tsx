@@ -101,9 +101,9 @@ const SKELETON_ROWS: readonly (readonly [boolean, string])[] = [
  * skeleton-shaped:
  *
  * - **Same box metrics as `MessageItem`, in the member's density.** Cozy:
- *   `px-5`, `pb-0.5`, `pt-4` on a row that starts a run and `pt-0.5` on a
+ *   `px-5`, `pb-0.5`, `pt-5` on a row that starts a run and `pt-0.5` on a
  *   follow-on, a `w-8` avatar gutter and a `gap-3` beside it, a 20px author
- *   line and a 25px body line. Compact: `pt-1`, a `w-14` time gutter and
+ *   line and a 25px body line. Compact: `pt-2`, a `w-14` time gutter and
  *   `gap-2`, and the body line only. Copied deliberately: a placeholder whose
  *   padding is "close enough" moves the first real row by the difference.
  * - **Bottom-aligned.** The timeline opens at its end (`initialTopMostItemIndex`
@@ -122,7 +122,7 @@ export function MessageTimelineSkeleton({
   channelId,
 }: { channelId?: string | null } = {}) {
   // Compact rows (§11 § Density) have no avatar or author line: a 56px time
-  // gutter, the name leading a 25px body line, and runs 4 apart.
+  // gutter, the name leading a 25px body line, and runs 8 apart.
   // The channel's display on this browser, when it has one pinned (#3787).
   const compact = useChatDensity(channelId) === "compact";
   return (
@@ -138,7 +138,7 @@ export function MessageTimelineSkeleton({
           className={cn(
             "flex px-5 pb-0.5",
             compact ? "gap-2" : "gap-3",
-            startsRun ? (compact ? "pt-1" : "pt-4") : "pt-0.5",
+            startsRun ? (compact ? "pt-2" : "pt-5") : "pt-0.5",
           )}
         >
           <div className={cn("shrink-0", compact ? "w-14" : "w-8")}>

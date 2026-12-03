@@ -1986,10 +1986,11 @@ function createStyles(tokens: SignetTokens) {
       paddingHorizontal: tokens.spacing.lg,
       paddingBottom: 2,
     },
-    // A run starts 16 below the row above; a follow-on sits 2 below.
-    rowStartsRun: { paddingTop: tokens.spacing.lg },
-    // Compact starts a run 4 below (§11 § Density).
-    rowStartsRunCompact: { paddingTop: tokens.spacing.xs },
+    // A run starts 20 below the row above; a follow-on sits 2 below. A new
+    // sender's block reads apart from the one above it (#6642).
+    rowStartsRun: { paddingTop: tokens.spacing.lg + tokens.spacing.xs },
+    // Compact starts a run 8 below (§11 § Density).
+    rowStartsRunCompact: { paddingTop: tokens.spacing.sm },
     rowFollows: { paddingTop: 2 },
     // Behind the whole row, edge to edge, so the gutter and text stay where
     // every other row has them; the 2pt bar sits inside the 16pt inset.
@@ -2100,14 +2101,14 @@ function createStyles(tokens: SignetTokens) {
       width: tokens.spacing.lg,
     },
     // Compact's time and name, ahead of the body or on a line of their own.
-    // The name is body size at 600 so it shares the text's baseline.
+    // The name is body size at 700 (#6642) so it shares the text's baseline.
     compactTime: {
       ...typeRole(tokens.typography.role.caption),
       color: tokens.color.text.mutedForeground,
     },
     compactName: {
       ...typeRole(tokens.typography.role.body),
-      fontFamily: fontFamilyFor(600),
+      fontFamily: fontFamilyFor(700),
       color: tokens.color.text.foreground,
       flexShrink: 1,
     },
@@ -2118,8 +2119,11 @@ function createStyles(tokens: SignetTokens) {
       gap: tokens.spacing.sm,
       minWidth: 0,
     },
+    // The name reads first: body size at 700, one step above the old label
+    // role, as Discord and Slack set a sender over their text (#6642).
     name: {
-      ...typeRole(tokens.typography.role.label),
+      ...typeRole(tokens.typography.role.body),
+      fontFamily: fontFamilyFor(700),
       color: tokens.color.text.foreground,
       flexShrink: 1,
     },
@@ -2168,8 +2172,8 @@ function createStyles(tokens: SignetTokens) {
       ...typeRole(tokens.typography.role.caption),
       color: tokens.color.text.mutedForeground,
     },
-    // Bubbles (§11 § Bubbles). A new speaker sits 12 below the row above.
-    bubbleRowStartsRun: { paddingTop: tokens.spacing.md },
+    // Bubbles (§11 § Bubbles). A new speaker sits 16 below the row above.
+    bubbleRowStartsRun: { paddingTop: tokens.spacing.lg },
     bubbleMain: {
       flexDirection: "row",
       alignItems: "flex-end",

@@ -17,7 +17,7 @@ import { replyPreviewText } from "@repo/chat-core/reply-preview";
 import { forwardedFromOf } from "@repo/chat-core/types";
 import { TOMBSTONE_TEXT } from "@repo/chat-core/block-copy";
 import { SignetTokens } from "@repo/theme/signet";
-import { typeRole, useFrappTheme } from "@/lib/theme";
+import { fontFamilyFor, typeRole, useFrappTheme } from "@/lib/theme";
 import { describeLoadFailure } from "@repo/hooks/error-copy";
 import { sentAtLabel } from "./message-actions-sheet";
 import {
@@ -505,6 +505,7 @@ function createStyles(tokens: SignetTokens) {
     },
     author: {
       ...typeRole(tokens.typography.role.label),
+      fontFamily: fontFamilyFor(700),
       color: tokens.color.text.foreground,
     },
     preview: {

@@ -374,7 +374,7 @@ describe("MessageTimeline loading state (#2145)", () => {
     // moves the first real row by the difference.
     for (const row of rows) {
       expect(row.className).toContain("gap-3");
-      expect(row.className).toMatch(/\bpt-4\b|\bpt-0\.5\b/);
+      expect(row.className).toMatch(/\bpt-5\b|\bpt-0\.5\b/);
       expect(row.querySelector(".w-8")).not.toBeNull();
     }
   });
@@ -394,7 +394,7 @@ describe("MessageTimeline loading state (#2145)", () => {
     for (const row of rows) {
       expect(row.querySelector(".h-\\[25px\\]")).not.toBeNull();
       expect(row.querySelector(".border")).toBeNull();
-      const startsRun = row.className.includes("pt-4");
+      const startsRun = row.className.includes("pt-5");
       expect(row.querySelector(".h-5") !== null).toBe(startsRun);
     }
   });
@@ -406,7 +406,7 @@ describe("MessageTimeline loading state (#2145)", () => {
     const { container } = renderTimeline([], { isLoading: true });
 
     const rows = [...container.querySelectorAll(".px-5.pb-0\\.5")];
-    expect(rows.some((r) => r.className.includes("pt-4"))).toBe(true);
+    expect(rows.some((r) => r.className.includes("pt-5"))).toBe(true);
     expect(rows.some((r) => r.className.includes("pt-0.5"))).toBe(true);
   });
 

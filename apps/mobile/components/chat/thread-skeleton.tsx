@@ -90,7 +90,7 @@ function createStyles(tokens: SignetTokens) {
       alignItems: "flex-start",
       gap: tokens.spacing.md,
       paddingHorizontal: tokens.spacing.lg,
-      paddingTop: tokens.spacing.lg,
+      paddingTop: tokens.spacing.lg + tokens.spacing.xs,
     },
     // Compact's row: the time and name leading the body on one 25pt line.
     compactRow: {
@@ -99,7 +99,7 @@ function createStyles(tokens: SignetTokens) {
       gap: tokens.spacing.sm,
       height: 25,
       paddingHorizontal: tokens.spacing.lg,
-      marginTop: tokens.spacing.xs,
+      marginTop: tokens.spacing.sm,
     },
     compactBody: { flexShrink: 1 },
     column: {

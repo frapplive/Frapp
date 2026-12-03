@@ -529,11 +529,21 @@ describe("MessageItem compact layout (#2873)", () => {
     expect(tokens).toContain("max-w-full");
   });
 
+  it("sets the author name bold at the body size (#6642)", () => {
+    const { container } = renderItem(message());
+    const name = container.querySelector('[data-slot="author-line"]')
+      ?.firstElementChild as HTMLElement;
+    const tokens = name.className.split(/\s+/);
+    expect(tokens).toContain("text-body");
+    expect(tokens).toContain("font-bold");
+    expect(tokens).not.toContain("text-label");
+  });
+
   it("draws no gutter time on the row that starts a run", () => {
     const { container } = renderItem(message());
     expect(container.querySelector('[data-slot="gutter-time"]')).toBeNull();
     expect(container.querySelector('[role="listitem"]')?.className).toContain(
-      "[--row-pt:1rem]",
+      "[--row-pt:1.25rem]",
     );
   });
 
@@ -721,7 +731,7 @@ describe("MessageItem action bar", () => {
     const lead = renderItem(message());
     expect(
       lead.container.querySelector('[role="listitem"]')?.className,
-    ).toContain("[--row-pt:1rem]");
+    ).toContain("[--row-pt:1.25rem]");
     // One source: the padding reads the variable, so the two cannot drift.
     expect(
       lead.container.querySelector('[role="listitem"]')?.className,
@@ -2623,19 +2633,19 @@ describe("MessageItem compact density", () => {
     ).toContain("opacity-0");
   });
 
-  it("starts a run 4 below the row above and widens the gutter for the time", () => {
+  it("starts a run 8 below the row above and widens the gutter for the time", () => {
     const cozy = renderItem(message());
     const cozyRow =
       cozy.container.querySelector<HTMLElement>('[data-run="start"]');
-    expect(cozyRow?.className).toContain("[--row-pt:1rem]");
+    expect(cozyRow?.className).toContain("[--row-pt:1.25rem]");
     expect(cozyRow?.querySelector(".w-8")).not.toBeNull();
     cozy.unmount();
 
     act(() => setChatDensity("compact"));
     const { container } = renderItem(message());
     const row = container.querySelector<HTMLElement>('[data-run="start"]');
-    expect(row?.className).toContain("[--row-pt:0.25rem]");
-    expect(row?.className).not.toContain("[--row-pt:1rem]");
+    expect(row?.className).toContain("[--row-pt:0.5rem]");
+    expect(row?.className).not.toContain("[--row-pt:1.25rem]");
     expect(row?.querySelector(".w-14")).not.toBeNull();
   });
 
