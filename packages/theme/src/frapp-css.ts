@@ -2,6 +2,7 @@ import {
   accent,
   color,
   curve,
+  emoji,
   eventTypeColor,
   faceTint,
   fontFamily,
@@ -130,9 +131,12 @@ export function frappThemeVars(): readonly (readonly [string, readonly Line[]])[
     ],
     [
       "Sizes with a job",
-      Object.entries(size).map(
-        ([key, value]) => [`--spacing-${tokenName(key)}`, px(value)] as const,
-      ),
+      [
+        ...Object.entries(size).map(
+          ([key, value]) => [`--spacing-${tokenName(key)}`, px(value)] as const,
+        ),
+        ["--spacing-emoji", `${emoji.inText}em`] as const,
+      ],
     ],
     [
       "Radius",

@@ -4,9 +4,9 @@ import { useMemo, useState, type ReactNode } from "react";
 import { Virtuoso } from "react-virtuoso";
 import { emojiLabel, emojiPickerRows } from "@repo/chat-core/emoji";
 import { CHAT_PICKER_WORDS } from "@repo/validation";
-import { undrawableEmoji } from "@/lib/chat/drawable-emoji";
 import { recordRecentEmoji, useRecentEmoji } from "@/lib/chat/recent-emoji";
 import { cn } from "../ui/cn";
+import { Emoji } from "../ui/emoji";
 import { SearchField } from "../ui/field";
 import { FOCUS_CLASS } from "../ui/focus";
 import { Popover } from "../ui/popover";
@@ -63,7 +63,7 @@ function EmojiGrid({ onPick }: { onPick: (emoji: string) => void }) {
   const [search, setSearch] = useState("");
   const recent = useRecentEmoji();
   const rows = useMemo(
-    () => emojiPickerRows(search, { recent, hidden: undrawableEmoji() }),
+    () => emojiPickerRows(search, { recent }),
     [search, recent],
   );
   return (
@@ -103,7 +103,7 @@ function EmojiGrid({ onPick }: { onPick: (emoji: string) => void }) {
                       onClick={() => onPick(emoji)}
                       className={CELL_CLASS}
                     >
-                      {emoji}
+                      <Emoji emoji={emoji} />
                     </button>
                   ))}
                 </div>

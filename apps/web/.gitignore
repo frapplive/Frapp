@@ -39,3 +39,5 @@ next-env.d.ts
 
 # pdf.js runtime data, copied from node_modules by scripts/copy-pdfjs-assets.mjs
 /public/pdfjs/
+# Noto emoji images, copied from node_modules by scripts/copy-emoji-images.mjs
+/public/emoji/

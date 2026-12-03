@@ -133,6 +133,12 @@ Status is a symbol, and its word shows under the pointer, on focus or on a tap (
 There are five statuses on four symbols: late and waiting share the yellow clock and are told apart by the word.
 Never a text pill for a status, and the same status is the same symbol on both apps (P6.2).
 
+### Emoji
+
+An emoji anyone wrote, drawn as Google's Noto image from Frapp's own server, so it looks the same on every device (#6735).
+It is sized to its text (`size-emoji`, 1.25em), keeps the emoji's characters under the image for copying and screen readers, and falls back to the system's glyph when the image can't load.
+`EmojiText` draws a string with each emoji in it as one. Frapp's own words and controls still carry no emoji (§ 7 of the rulebook); this is for members' emoji only.
+
 ### Chip
 
 A small labelled fact.

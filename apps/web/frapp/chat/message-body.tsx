@@ -3,6 +3,7 @@
 import { memo } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkBreaks from "remark-breaks";
+import { splitEmoji } from "@repo/chat-core/emoji-image";
 import { isSafeHref } from "@repo/chat-core/links";
 import {
   MESSAGE_RENDER_ELEMENTS,
@@ -16,6 +17,7 @@ import {
   type HastNode,
 } from "@repo/chat-core/markdown";
 import { cn } from "../ui/cn";
+import { Emoji } from "../ui/emoji";
 
 /**
  * A message's words, as today's chat draws them (#6450): the same parse, the
@@ -29,6 +31,14 @@ import { cn } from "../ui/cn";
  */
 
 const ALLOWED = new Set(MESSAGE_RENDER_ELEMENTS);
+
+/**
+ * The element an emoji in the words becomes, for `Emoji` to draw as its
+ * Noto image (#6735). Raw HTML is never parsed, so only
+ * `rehypeEmojiImages` makes one; it is allowed after the layout has run.
+ */
+const EMOJI_TAG = "span";
+const RENDERED = [...MESSAGE_RENDER_ELEMENTS, EMOJI_TAG];
 
 const TITLE_CLASS = "fr:m-0 fr:inline-block fr:w-full fr:align-top";
 const MENTION_CLASS =
@@ -50,6 +60,37 @@ function rehypeMessageFlow({ source }: { source: string }) {
     }
     root.children = children;
   };
+}
+
+/**
+ * Each emoji in the words, outside code, becomes an `EMOJI_TAG` holding it.
+ * Runs after `rehypeMessageFlow`, so the shared layout reads the words as
+ * every other client does.
+ */
+function rehypeEmojiImages() {
+  const mark = (node: HastNode): void => {
+    if (!node.children) return;
+    if (node.type === "element" && node.tagName === "code") return;
+    node.children = node.children.flatMap((child): HastNode[] => {
+      if (child.type !== "text" || !child.value) {
+        mark(child);
+        return [child];
+      }
+      const parts = splitEmoji(child.value);
+      if (!parts.some((part) => part.kind === "emoji")) return [child];
+      return parts.map((part) =>
+        part.kind === "text"
+          ? { type: "text", value: part.text }
+          : {
+              type: "element",
+              tagName: EMOJI_TAG,
+              properties: { dataEmoji: part.emoji },
+              children: [{ type: "text", value: part.emoji }],
+            },
+      );
+    });
+  };
+  return mark;
 }
 
 export const MessageBody = memo(function MessageBody({
@@ -74,8 +115,11 @@ export const MessageBody = memo(function MessageBody({
           { content, chips, properties: { className: MENTION_CLASS } },
         ],
       ]}
-      rehypePlugins={[[rehypeMessageFlow, { source: flatten ? "" : content }]]}
-      allowedElements={MESSAGE_RENDER_ELEMENTS}
+      rehypePlugins={[
+        [rehypeMessageFlow, { source: flatten ? "" : content }],
+        rehypeEmojiImages,
+      ]}
+      allowedElements={RENDERED}
       unwrapDisallowed
       components={{
         p: ({ children }) => <p className="fr:m-0 fr:inline">{children}</p>,
@@ -114,6 +158,14 @@ export const MessageBody = memo(function MessageBody({
           <mark className={className}>{children}</mark>
         ),
         data: ({ children }) => <>{children}</>,
+        span: ({ node, children }) => {
+          const emoji = node?.properties?.dataEmoji;
+          return typeof emoji === "string" ? (
+            <Emoji emoji={emoji} />
+          ) : (
+            <>{children}</>
+          );
+        },
         pre: ({ children }) => <>{children}</>,
       }}
     >

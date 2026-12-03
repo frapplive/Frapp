@@ -22,6 +22,7 @@ import { useMentionChips } from "@repo/hooks/mention-chips";
 import { MESSAGE_MENU_WORDS, MESSAGE_WORDS } from "@repo/validation";
 import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
+import { Emoji } from "../ui/emoji";
 import { Face } from "../ui/face";
 import { FOCUS_CLASS } from "../ui/focus";
 import { HoverWord } from "../ui/hover-word";
@@ -450,7 +451,9 @@ function Reactions({
                 FOCUS_CLASS,
               )}
             >
-              <span aria-hidden="true">{emoji}</span>
+              <span aria-hidden="true">
+                <Emoji emoji={emoji} />
+              </span>
               {users.length}
             </button>
           </HoverWord>
