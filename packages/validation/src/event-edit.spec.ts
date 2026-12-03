@@ -9,6 +9,8 @@ import {
   leavesAfterSave,
   repeatEditSeriesOf,
   saveRequestFor,
+  SERIES_SCOPE_COPY,
+  saveConflictFor,
   saveScopeFor,
   seriesRuleOf,
   seriesStartsIn,
@@ -484,6 +486,40 @@ describe("saveScopeFor, dates (#6098)", () => {
         NOW,
       ),
     ).toBe("instance");
+  });
+});
+
+describe("saveConflictFor (#6145)", () => {
+  it("stops calendar only and a dated timing in one save on a repeating event", () => {
+    for (const timing of ["all_day", "time_tbd"] as const) {
+      expect(
+        saveConflictFor(occurrence, {
+          calendar_only: true,
+          timing,
+          start_date: "2026-11-09",
+        }),
+      ).toBe(SERIES_SCOPE_COPY.calendarOnlyWithDatedTiming);
+    }
+  });
+
+  it("lets each through on its own, both on a one-time event, and a timed save", () => {
+    expect(saveConflictFor(occurrence, { calendar_only: true })).toBeNull();
+    expect(
+      saveConflictFor(occurrence, {
+        timing: "all_day",
+        start_date: "2026-11-09",
+      }),
+    ).toBeNull();
+    expect(
+      saveConflictFor(occurrence, { calendar_only: true, timing: "timed" }),
+    ).toBeNull();
+    expect(
+      saveConflictFor(single, {
+        calendar_only: true,
+        timing: "all_day",
+        start_date: "2026-11-09",
+      }),
+    ).toBeNull();
   });
 });
 
