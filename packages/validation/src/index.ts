@@ -46,8 +46,6 @@ export * from "./backwork-courses";
 export * from "./beta-off-modules";
 // A member's birthday (#4959): its rules, its words, and where it falls.
 export * from "./birthday";
-// Copying a member's email or phone from their profile, web and phone.
-export * from "./member-contact-copy";
 export * from "./channel-access-lists";
 // A channel's settings on both apps (#6031).
 export * from "./channel-settings-copy";
@@ -181,6 +179,8 @@ export * from "./meeting-recording";
 export * from "./meeting-start";
 // ── Meeting minutes (#4312) ──────────────────────────────────────────────────
 export * from "./meetings";
+// Copying a member's email or phone from their profile, web and phone.
+export * from "./member-contact-copy";
 // Both apps' Member fields rules: picker order, a new field's checks and body (#6029).
 export * from "./member-field-rules";
 // Member nudges (#4781): the one card on Activity the AI writes for a member.
