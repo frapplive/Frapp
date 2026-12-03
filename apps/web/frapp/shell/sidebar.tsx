@@ -44,6 +44,7 @@ import { CHANNEL_LIST_WORDS, ChannelList } from "./channel-list";
 import { ChapterButton } from "./chapter-button";
 import { ConnectionMark } from "./connection-mark";
 import { Count } from "./count";
+import { RestartToUpdate } from "./restart-to-update";
 import { PLACE_PATHS, type ShellRowId } from "./pages";
 
 /** A place's symbol and address. Its name is `SHELL_PLACE_NAMES`. */
@@ -353,6 +354,7 @@ export function Sidebar({
         </>
       )}
 
+      <RestartToUpdate form={form} />
       <div className={rail ? "fr:pb-0.5" : "fr:shrink-0 fr:pt-1"}>
         <AccountMenu form={form} onOpen={onNavigate} />
       </div>
