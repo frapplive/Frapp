@@ -1,12 +1,12 @@
 /**
  * The Frapp desktop app's main process (ADR-29).
  *
- * A thin shell: one window showing the hosted web app, kept running in the
- * tray (Windows, Linux) or the dock (macOS) when the window is closed, so it
- * can notify like Discord and Slack do. Everything a member sees is the web
+ * A thin shell: one window showing the hosted web app, which can keep running
+ * in the tray (Windows, Linux) or the dock (macOS) when the window is closed,
+ * so it can notify like Discord and Slack do (`shared/close-choice.ts`). Everything a member sees is the web
  * app; this file owns only the window, the menus and what may leave it.
  */
-import { app, BrowserWindow, ipcMain, nativeImage, session, shell, WebContentsView, type WebContents } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, nativeImage, session, shell, WebContentsView, type WebContents } from "electron";
 import path from "node:path";
 import { resolveAppOrigin } from "../shared/app-url";
 import { createAuthLinkGate, findAuthLink } from "../shared/auth-link";
@@ -15,10 +15,12 @@ import { parseOpenLink } from "../shared/open-link";
 import { IPC, parseBadgeCount, parseExternalUrl, parseUnreadMessages } from "../shared/bridge";
 import { decideNavigation, isPermissionAllowed } from "../shared/navigation";
 import { offlinePageHtml, WINDOW_BACKGROUND } from "../shared/offline-page";
+import { closeAction, closeQuestion } from "../shared/close-choice";
 import { appViewBounds, titleStripHtml, titleStripWindowOptions } from "../shared/title-strip";
 import type { UpdateProblem } from "../shared/update-report";
 import { variantNamed } from "../shared/variant";
 import { awayMode, MIN_SIZE, windowIsAway } from "../shared/window-state";
+import { loadCloseChoice, saveCloseChoice } from "./close-choice-store";
 import { installContextMenu } from "./context-menu";
 import { installLinuxEntry } from "./linux-entry";
 import { installAppMenu, launchedHidden } from "./menu";
@@ -124,6 +126,7 @@ if (!app.requestSingleInstanceLock()) {
       installAppMenu(menus);
       tray?.rebuild();
     };
+    rebuildAllMenus = rebuildMenus;
     const quietRestart = takeQuietRestart();
     const updater = startUpdater({
       onChange: () => rebuildMenus(),
@@ -220,8 +223,10 @@ function createWindow(options: { hidden?: boolean } = {}): BrowserWindow {
   win.on("close", (event) => {
     if (quitting) return;
     event.preventDefault();
-    if (awayMode(process.platform) === "minimize") win.minimize();
-    else win.hide();
+    const action = closeAction(loadCloseChoice(), process.platform);
+    if (action === "quit") app.quit();
+    else if (action === "away") putAway(win);
+    else void askOnFirstClose(win);
   });
   view.webContents.on("did-fail-load", (_event, code, _description, url, isMainFrame) => {
     // -3 is ERR_ABORTED: a navigation the page or we cancelled, not a failure.
@@ -236,6 +241,46 @@ function createWindow(options: { hidden?: boolean } = {}): BrowserWindow {
     .catch(ignoreLoadFailure);
   view.webContents.loadURL(appOrigin).catch(ignoreLoadFailure);
   return win;
+}
+
+/** Takes the window out of sight while Frapp keeps running (`awayMode`). */
+function putAway(win: BrowserWindow): void {
+  if (awayMode(process.platform) === "minimize") win.minimize();
+  else win.hide();
+}
+
+let askingOnClose = false;
+/** Redraws the app menu and the tray menu; set once the app is ready. */
+let rebuildAllMenus: () => void = () => {};
+/**
+ * The first X on Windows and Linux asks whether to keep running or quit, and
+ * keeps the answer (`shared/close-choice.ts`). Esc counts as Keep running,
+ * what the X did before; the menus' switch changes it later.
+ */
+async function askOnFirstClose(win: BrowserWindow): Promise<void> {
+  if (askingOnClose) return;
+  askingOnClose = true;
+  try {
+    const question = closeQuestion(app.getName(), process.platform);
+    const { response } = await dialog.showMessageBox(win, {
+      type: "question",
+      title: app.getName(),
+      ...question,
+      defaultId: 0,
+      cancelId: 0,
+      noLink: true,
+    });
+    if (response === 1) {
+      saveCloseChoice("quit");
+      app.quit();
+      return;
+    }
+    saveCloseChoice("keep");
+    rebuildAllMenus();
+    if (!win.isDestroyed()) putAway(win);
+  } finally {
+    askingOnClose = false;
+  }
 }
 
 /**
