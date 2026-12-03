@@ -618,14 +618,23 @@ describe('MeetingDraftContextService (#5477)', () => {
     ]);
   });
 
-  it('leaves out an item sent as a message at posting, keeps a failed send (#6693)', async () => {
+  it('leaves out an item sent as a message at posting, keeps one whose send failed (#6693)', async () => {
     const told = 'Tell Sam Rivera the retreat moved to Saturday';
-    const claimed = 'Tell Jordan Lee the dues deadline';
+    const unrecorded = 'Tell Jordan Lee the dues deadline';
     const last = minutes('m-last', 'evt-last', '2026-11-03', {
       content: {
+        // Carried in from the meeting before, and told this time: it goes
+        // from Old business too.
+        old_business: `- ${told} (Priya Natarajan): still open, carried over.`,
         action_items: [
           { text: told, owner_user_id: PRIYA, due_date: null },
-          { text: claimed, owner_user_id: PRIYA, due_date: null },
+          { text: unrecorded, owner_user_id: PRIYA, due_date: null },
+          // Its send failed, so its claim was given back: no row.
+          {
+            text: 'Tell the chapter about rides',
+            owner_user_id: PRIYA,
+            due_date: null,
+          },
           { text: 'Book the hall', owner_user_id: PRIYA, due_date: null },
         ],
       },
@@ -636,8 +645,8 @@ describe('MeetingDraftContextService (#5477)', () => {
       sentMessages: {
         'm-last': [
           { item_key: actionItemKey(told), message_id: 'msg-1' },
-          // A claim whose send died: still open.
-          { item_key: actionItemKey(claimed), message_id: null },
+          // Delivered but not recorded, or its message deleted since: told.
+          { item_key: actionItemKey(unrecorded), message_id: null },
         ],
       },
     });
@@ -649,7 +658,7 @@ describe('MeetingDraftContextService (#5477)', () => {
     );
     expect(itemMessages.listForMeeting).toHaveBeenCalledWith(CHAPTER, 'm-last');
     expect(context.background?.carried.map((item) => item.text)).toEqual([
-      claimed,
+      'Tell the chapter about rides',
       'Book the hall',
     ]);
   });

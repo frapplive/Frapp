@@ -26,10 +26,8 @@ import {
   type MinutesCarriedItem,
   type MinutesTaskOutcome,
 } from '#domain/utils/minutes-context';
-import {
-  actionItemKey,
-  taskProposalsFromMinutes,
-} from '#domain/utils/minutes-task-proposals';
+import { taskProposalsFromMinutes } from '#domain/utils/minutes-task-proposals';
+import { toldItemKeys, wasTold } from '#domain/utils/minutes-action-item-key';
 import { actionItemWhoSplit } from '#domain/utils/minutes-action-item-who';
 import {
   AI_SUGGESTION_REPOSITORY,
@@ -106,8 +104,9 @@ export interface MeetingDraftContext {
  *   first; at most three. The first is "last meeting".
  *
  * Last meeting's open action items are its own action items and the ones
- * its minutes carried over and still list as open (`stillOpenItems`).
- * Whether one is done is never known from records: the draft reads it from
+ * its minutes carried over and still list as open (`stillOpenItems`), less
+ * those told as messages when the minutes posted (#6693). Otherwise whether
+ * one is done is never known from records: the draft reads it from
  * tonight's sources or asks.
  */
 @Injectable()
@@ -196,10 +195,8 @@ export class MeetingDraftContextService {
   }
 
   /**
-   * The keys of last meeting's action items that went out as messages when
-   * its minutes posted (#6693): told, so no longer open. Only a row with its
-   * message counts; a claim whose send died leaves the item open. A read
-   * that fails leaves every item carried, never the background.
+   * Last meeting's items told as messages at posting (#6693, `toldItemKeys`).
+   * A read that fails leaves every item carried, never the background.
    */
   private async sentAsMessages(
     chapterId: string,
@@ -207,11 +204,7 @@ export class MeetingDraftContextService {
   ): Promise<ReadonlySet<string>> {
     try {
       const rows = await this.itemMessages.listForMeeting(chapterId, meetingId);
-      return new Set(
-        rows
-          .filter((row) => row.message_id !== null)
-          .map((row) => row.item_key),
-      );
+      return toldItemKeys(rows);
     } catch (error: unknown) {
       reportCaughtFailure(this.logger, {
         level: 'warning',
@@ -474,20 +467,18 @@ function carriedFrom(
     return matches.length === 1 ? matches[0].userId : null;
   };
   const items = [
-    ...content.action_items
-      .filter((item) => !sent.has(actionItemKey(item.text.trim())))
-      .map((item) => {
-        // One member is the item's owner, as always; several, or everyone the
-        // meeting invited, are carried in words (#6631).
-        const who = actionItemWhoSplit(item);
-        return {
-          text: item.text.trim(),
-          ownerUserId: who.one,
-          ownerUserIds: who.several,
-          forInvited: who.invited,
-          dueDate: item.due_date,
-        };
-      }),
+    ...content.action_items.map((item) => {
+      // One member is the item's owner, as always; several, or everyone the
+      // meeting invited, are carried in words (#6631).
+      const who = actionItemWhoSplit(item);
+      return {
+        text: item.text.trim(),
+        ownerUserId: who.one,
+        ownerUserIds: who.several,
+        forInvited: who.invited,
+        dueDate: item.due_date,
+      };
+    }),
     ...[
       ...stillOpenItems(content.old_business),
       ...stillOpenItems(content.discussion_log),
@@ -498,7 +489,9 @@ function carriedFrom(
       forInvited: false,
       dueDate: null,
     })),
-  ].filter((item) => item.text.length > 0);
+  ]
+    // Told as a message at posting (#6693): done, from any section.
+    .filter((item) => item.text.length > 0 && !wasTold(item.text, sent));
   const seen = new Set<string>();
   return items
     .filter((item) => {
