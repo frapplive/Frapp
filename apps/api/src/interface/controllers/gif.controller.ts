@@ -6,6 +6,7 @@ import {
   Get,
   HttpCode,
   Param,
+  ParseUUIDPipe,
   Post,
   Query,
   UseGuards,
@@ -24,7 +25,10 @@ import { PermissionsGuard } from '../guards/permissions.guard';
 import { RequirePermissions } from '../decorators/permissions.decorator';
 import { FreeTier } from '../decorators/subscription.decorator';
 import { SystemPermissions } from '#domain/constants/permissions';
-import { CurrentUser } from '../decorators/current-user.decorator';
+import {
+  CurrentChapterId,
+  CurrentUser,
+} from '../decorators/current-user.decorator';
 import {
   AddGifFavoriteDto,
   GifAvailabilityDto,
@@ -89,6 +93,22 @@ export class GifController {
     @Body() dto: AddGifFavoriteDto,
   ): Promise<void> {
     return this.gifs.addFavorite(userId, dto);
+  }
+
+  @Post('favorites/messages/:messageId')
+  @HttpCode(204)
+  @ApiOperation({
+    summary: 'Star the GIF a chat message shows, from the message',
+    description:
+      'The GIF is read from the message, which the member must be able to read; a forward of a GIF stars the GIF it carries. 400 when the message has no GIF or it is from another provider, or at the favorites limit.',
+  })
+  @ApiNoContentResponse()
+  addFavoriteFromMessage(
+    @CurrentUser('id') userId: string,
+    @CurrentChapterId() chapterId: string,
+    @Param('messageId', ParseUUIDPipe) messageId: string,
+  ): Promise<void> {
+    return this.gifs.addFavoriteFromMessage(userId, chapterId, messageId);
   }
 
   @Delete('favorites/:gifId')

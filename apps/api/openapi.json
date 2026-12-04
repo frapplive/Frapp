@@ -8927,6 +8927,46 @@
         ]
       }
     },
+    "/v1/gifs/favorites/messages/{messageId}": {
+      "post": {
+        "description": "The GIF is read from the message, which the member must be able to read; a forward of a GIF stars the GIF it carries. 400 when the message has no GIF or it is from another provider, or at the favorites limit.",
+        "operationId": "GifController_addFavoriteFromMessage_v1",
+        "parameters": [
+          {
+            "name": "messageId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Star the GIF a chat message shows, from the message",
+        "tags": [
+          "Chat"
+        ]
+      }
+    },
     "/v1/gifs/favorites/{gifId}": {
       "delete": {
         "operationId": "GifController_removeFavorite_v1",

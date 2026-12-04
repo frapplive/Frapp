@@ -50,6 +50,7 @@ import {
   channelAllowsReplies,
   channelAllowsThreads,
   messageCanStartThread,
+  messageGifToFavorite,
 } from "@repo/chat-core/message-actions";
 import { setChannelLocked } from "@repo/chat-core/density";
 import { typingLabel } from "@repo/chat-core/typing-label";
@@ -1901,6 +1902,12 @@ function ChannelThreadScreen() {
         // draws only once its attachments read lists a photo.
         photos:
           channelId && message.attachment_count > 0 ? { channelId } : undefined,
+        // Add GIF to favorites: the GIF the row shows, a forward's included
+        // unless the block list withholds it.
+        gif:
+          messageGifToFavorite(
+            withForwardedMasked(message, blockState, viewerId),
+          ) ?? undefined,
         // A forward's copy is copied only where the block list clears its
         // author, as its card draws it (#4864).
         copyText: copyableText(

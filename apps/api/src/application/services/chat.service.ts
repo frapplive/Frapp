@@ -64,7 +64,6 @@ import type {
   ChatChannel,
   ChatChannelListItem,
   ChatChannelView,
-  ChatForwardedGif,
   ChatForwardedMessage,
   ChatMessage,
   ChatMessageKind,
@@ -101,7 +100,7 @@ import { ChatMentionService } from './chat-mention.service';
 import { logThrowable } from '../../infrastructure/observability/log-throwable';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 import { chatPushPreview } from './chat-push-preview';
-import type { MessageGif } from './gif.service';
+import { storedGifOf, type MessageGif } from './gif.service';
 import { NotificationService } from './notification.service';
 
 const MAX_PINNED_MESSAGES = 50;
@@ -1577,7 +1576,7 @@ export class ChatService {
     if (source.is_deleted || (source.kind ?? 'text') !== 'text') {
       throw refuse();
     }
-    const gif = forwardedGifOf(source.metadata?.gif);
+    const gif = storedGifOf(source.metadata?.gif);
     const attachmentCount = attachmentCountOf(source.metadata);
     const inner = source.forwarded_from ?? null;
     if (inner && !source.content.trim() && !gif && attachmentCount === 0) {
@@ -2575,33 +2574,6 @@ export class ChatService {
       (row) => accessible.has(row.channel_id) && !hidden.has(row.channel_id),
     );
   }
-}
-
-/**
- * A GIF message's `metadata.gif`, as a forward's copy carries it (#4864), or
- * null when there is none or it isn't the shape `GifService.messageGif`
- * writes.
- */
-function forwardedGifOf(gif: unknown): ChatForwardedGif | null {
-  if (!gif || typeof gif !== 'object') return null;
-  const g = gif as Record<string, unknown>;
-  if (
-    typeof g.provider !== 'string' ||
-    typeof g.id !== 'string' ||
-    typeof g.url !== 'string' ||
-    typeof g.width !== 'number' ||
-    typeof g.height !== 'number'
-  ) {
-    return null;
-  }
-  return {
-    provider: g.provider,
-    id: g.id,
-    title: typeof g.title === 'string' ? g.title : '',
-    url: g.url,
-    width: g.width,
-    height: g.height,
-  };
 }
 
 /** `metadata.attachment_count` when it is a whole positive number, else 0. */

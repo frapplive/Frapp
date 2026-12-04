@@ -53,11 +53,7 @@ import {
   DropdownMenuTrigger,
   MENU_DESTRUCTIVE_ITEM_CLASS,
 } from "@/components/ui/dropdown-menu";
-import {
-  ACTION_BAR_BUTTON,
-  CHIP,
-  CHIP_HIT_AREA,
-} from "./chip";
+import { ACTION_BAR_BUTTON, CHIP, CHIP_HIT_AREA } from "./chip";
 import {
   AuditGlyph,
   BookmarkGlyph,
@@ -86,6 +82,7 @@ import {
 import { SAVE_LABEL, UNSAVE_LABEL } from "@repo/chat-core/save-copy";
 import { LinkPreviewCard } from "./link-preview-card";
 import { MessageGifImage } from "./message-gif";
+import { GifFavoriteMenuItem } from "./gif-favorite-menu-item";
 import { ForwardedCard } from "./forwarded-card";
 import { QuotedMessage, replyPreviewText } from "./reply-quote";
 import {
@@ -100,6 +97,7 @@ import {
   EDITED_MARKER,
   isCardMessage,
   messageCanStartThread,
+  messageGifToFavorite,
   showsEditedMarker,
   type MemberLookup,
 } from "@repo/chat-core/message-actions";
@@ -1252,8 +1250,18 @@ export function MessageItem({
    */
   // The More menu's three groups (#6637): what the bar used to draw as icons,
   // sharing the message, and moderation.
+  // The GIF this row shows, for Add GIF to favorites: its own, or the one a
+  // forward it carries shows, unless the viewer's block list withholds it.
+  const gifToFavorite = messageGifToFavorite(
+    withForwardedMasked(message, blockState, viewerId),
+  );
   const hasOwnGroup =
-    !!onToggleBookmark || !!onRemind || canFlag || canEdit || canDelete;
+    !!onToggleBookmark ||
+    !!gifToFavorite ||
+    !!onRemind ||
+    canFlag ||
+    canEdit ||
+    canDelete;
   const hasShareGroup = canForward || canRemovePreview;
   const hasModerationGroup = canReport || canTimeOut || canMute || canBlock;
   const hasMoreMenu = hasOwnGroup || hasShareGroup || hasModerationGroup;
@@ -1350,7 +1358,8 @@ export function MessageItem({
             <DropdownMenuContent align="end">
               {/*
                 What the bar used to draw as icons (#6637), in its order:
-                Save, Remind me, Flag, Edit, Delete. Then Forward and Remove
+                Save, Remind me, Flag, Edit, Delete, with Add GIF to
+                favorites after Save on a GIF. Then Forward and Remove
                 preview, then the moderation group.
               */}
               {onToggleBookmark ? (
@@ -1360,6 +1369,12 @@ export function MessageItem({
                   <BookmarkGlyph className="size-4" active={isBookmarked} />
                   {isBookmarked ? UNSAVE_LABEL : SAVE_LABEL}
                 </DropdownMenuItem>
+              ) : null}
+              {gifToFavorite ? (
+                <GifFavoriteMenuItem
+                  messageId={message.id}
+                  gif={gifToFavorite}
+                />
               ) : null}
               {onRemind ? (
                 <MessageReminderSubmenu
@@ -2304,10 +2319,7 @@ function MessageFlagSubmenu({
         {options.map(({ flag, label }) => (
           <DropdownMenuItem
             key={flag}
-            className={cn(
-              flag === "important" &&
-                MENU_DESTRUCTIVE_ITEM_CLASS,
-            )}
+            className={cn(flag === "important" && MENU_DESTRUCTIVE_ITEM_CLASS)}
             onSelect={() => onPick(flag)}
           >
             {flag === "important" ? (

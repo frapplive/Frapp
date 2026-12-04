@@ -13,6 +13,7 @@ import { isKlipyMediaUrl } from '../../infrastructure/gifs/klipy-gif-search';
 import type { GifFavorite } from '#domain/entities';
 import type { IGifFavoriteRepository } from '#domain/repositories/gif-favorite.repository.interface';
 import { GIF_FAVORITES_MAX, GifService } from './gif.service';
+import type { ChannelAccessService } from './channel-access.service';
 
 const dance: GifResult = {
   id: 'dance',
@@ -65,10 +66,17 @@ function fakeFavorites(
   } satisfies IGifFavoriteRepository;
 }
 
+/** For tests that never read a message. */
+const noAccess = {} as ChannelAccessService;
+
 describe('GifService', () => {
   it('says whether GIFs are set up, and by whom', () => {
     expect(
-      new GifService(fakeSearch(false), fakeFavorites()).availability(),
+      new GifService(
+        fakeSearch(false),
+        fakeFavorites(),
+        noAccess,
+      ).availability(),
     ).toEqual({
       available: false,
       provider: 'KLIPY',
@@ -76,7 +84,11 @@ describe('GifService', () => {
   });
 
   it('answers 503, not an empty list, when no key is set', async () => {
-    const service = new GifService(fakeSearch(false), fakeFavorites());
+    const service = new GifService(
+      fakeSearch(false),
+      fakeFavorites(),
+      noAccess,
+    );
     await expect(service.trending(1)).rejects.toBeInstanceOf(
       ServiceUnavailableException,
     );
@@ -86,13 +98,13 @@ describe('GifService', () => {
     const search = fakeSearch();
     search.search.mockResolvedValue({ outcome: 'unavailable' });
     await expect(
-      new GifService(search, fakeFavorites()).search('party', 1),
+      new GifService(search, fakeFavorites(), noAccess).search('party', 1),
     ).rejects.toBeInstanceOf(ServiceUnavailableException);
   });
 
   it('caches trending and repeated searches', async () => {
     const search = fakeSearch();
-    const service = new GifService(search, fakeFavorites());
+    const service = new GifService(search, fakeFavorites(), noAccess);
     await service.trending(1);
     await service.trending(1);
     await service.search('Party ', 1);
@@ -104,15 +116,17 @@ describe('GifService', () => {
 
   it('serves trending for a blank search', async () => {
     const search = fakeSearch();
-    await new GifService(search, fakeFavorites()).search('   ', 1);
+    await new GifService(search, fakeFavorites(), noAccess).search('   ', 1);
     expect(search.trending).toHaveBeenCalled();
     expect(search.search).not.toHaveBeenCalled();
   });
 
   it('signs every result it hands out', async () => {
-    const page = await new GifService(fakeSearch(), fakeFavorites()).trending(
-      1,
-    );
+    const page = await new GifService(
+      fakeSearch(),
+      fakeFavorites(),
+      noAccess,
+    ).trending(1);
     expect(page.results).toHaveLength(1);
     expect(page.results[0]?.token).toMatch(/^[\w-]{43}$/);
   });
@@ -125,7 +139,11 @@ describe('GifService', () => {
       full: { ...dance.full, width: 4000, height: 10 },
     };
     search.trending.mockResolvedValue(okOutcome(pageOf([sliver, dance])));
-    const page = await new GifService(search, fakeFavorites()).trending(1);
+    const page = await new GifService(
+      search,
+      fakeFavorites(),
+      noAccess,
+    ).trending(1);
     expect(page.results.map((gif) => gif.id)).toEqual(['dance']);
   });
 
@@ -133,21 +151,22 @@ describe('GifService', () => {
     const search = fakeSearch();
     search.trending.mockResolvedValue(okOutcome(pageOf([dance], 51)));
     expect(
-      (await new GifService(search, fakeFavorites()).trending(50)).next_page,
+      (await new GifService(search, fakeFavorites(), noAccess).trending(50))
+        .next_page,
     ).toBeNull();
   });
 
   it('tells the provider about a share only when set up', () => {
     const on = fakeSearch();
-    new GifService(on, fakeFavorites()).recordShare('dance');
+    new GifService(on, fakeFavorites(), noAccess).recordShare('dance');
     expect(on.recordShare).toHaveBeenCalledWith('dance');
     const off = fakeSearch(false);
-    new GifService(off, fakeFavorites()).recordShare('dance');
+    new GifService(off, fakeFavorites(), noAccess).recordShare('dance');
     expect(off.recordShare).not.toHaveBeenCalled();
   });
 
   describe('messageGif', () => {
-    const service = new GifService(fakeSearch(), fakeFavorites());
+    const service = new GifService(fakeSearch(), fakeFavorites(), noAccess);
     let sent: {
       id: string;
       title: string;
@@ -219,7 +238,9 @@ describe('GifService', () => {
 
     it('answers 503 when GIFs are not set up', () => {
       expect(() =>
-        new GifService(fakeSearch(false), fakeFavorites()).messageGif(sent),
+        new GifService(fakeSearch(false), fakeFavorites(), noAccess).messageGif(
+          sent,
+        ),
       ).toThrow(ServiceUnavailableException);
     });
   });
@@ -241,7 +262,11 @@ describe('GifService', () => {
     };
 
     it('lists them signed, so a send from Favorites passes the check', async () => {
-      const service = new GifService(fakeSearch(), fakeFavorites([starred]));
+      const service = new GifService(
+        fakeSearch(),
+        fakeFavorites([starred]),
+        noAccess,
+      );
       const page = await service.listFavorites('u1');
       expect(page.next_page).toBeNull();
       expect(page.results).toHaveLength(1);
@@ -260,14 +285,14 @@ describe('GifService', () => {
 
     it("asks only for this server's provider", async () => {
       const favorites = fakeFavorites([{ ...starred, provider: 'tenor' }]);
-      const service = new GifService(fakeSearch(), favorites);
+      const service = new GifService(fakeSearch(), favorites, noAccess);
       expect((await service.listFavorites('u1')).results).toEqual([]);
       expect(favorites.listByUser).toHaveBeenCalledWith('u1', 'klipy');
     });
 
     it('stars only a GIF this server handed out', async () => {
       const favorites = fakeFavorites();
-      const service = new GifService(fakeSearch(), favorites);
+      const service = new GifService(fakeSearch(), favorites, noAccess);
       const [signed] = (await service.trending(1)).results;
       await service.addFavorite('u1', signed);
       expect(favorites.add).toHaveBeenCalledWith(
@@ -292,7 +317,7 @@ describe('GifService', () => {
 
     it('refuses a star past the limit, with the reason', async () => {
       const favorites = fakeFavorites([], GIF_FAVORITES_MAX);
-      const service = new GifService(fakeSearch(), favorites);
+      const service = new GifService(fakeSearch(), favorites, noAccess);
       const [signed] = (await service.trending(1)).results;
       await expect(service.addFavorite('u1', signed)).rejects.toThrow(
         /up to 200 favorite GIFs/,
@@ -303,16 +328,112 @@ describe('GifService', () => {
 
     it('lets a re-star through at the limit as a no-op', async () => {
       const favorites = fakeFavorites([], GIF_FAVORITES_MAX, true);
-      const service = new GifService(fakeSearch(), favorites);
+      const service = new GifService(fakeSearch(), favorites, noAccess);
       const [signed] = (await service.trending(1)).results;
       await expect(service.addFavorite('u1', signed)).resolves.toBeUndefined();
       expect(favorites.has).toHaveBeenCalledWith('u1', 'klipy', 'dance');
       expect(favorites.add).not.toHaveBeenCalled();
     });
 
+    describe('from a chat message', () => {
+      const stored = {
+        provider: 'klipy',
+        id: 'dance',
+        title: 'Happy dance',
+        url: dance.full.url,
+        width: 498,
+        height: 280,
+      };
+      function accessTo(message: Record<string, unknown>) {
+        const assertMessageAccess = jest.fn(() =>
+          Promise.resolve({ is_deleted: false, metadata: {}, ...message }),
+        );
+        return {
+          access: { assertMessageAccess } as unknown as ChannelAccessService,
+          assertMessageAccess,
+        };
+      }
+
+      it('stars the GIF the message shows, after checking it can be read', async () => {
+        const favorites = fakeFavorites();
+        const { access, assertMessageAccess } = accessTo({
+          metadata: { gif: stored },
+        });
+        await new GifService(
+          fakeSearch(),
+          favorites,
+          access,
+        ).addFavoriteFromMessage('u1', 'ch1', 'm1');
+        expect(assertMessageAccess).toHaveBeenCalledWith('m1', 'ch1', 'u1');
+        expect(favorites.add).toHaveBeenCalledWith('u1', {
+          provider: 'klipy',
+          gif_id: 'dance',
+          title: 'Happy dance',
+          full_url: dance.full.url,
+          full_width: 498,
+          full_height: 280,
+          preview_url: dance.full.url,
+          preview_width: 498,
+          preview_height: 280,
+        });
+      });
+
+      it("stars a forward's GIF, but not once the original is gone", async () => {
+        const favorites = fakeFavorites();
+        const forward = { message_id: 'm0', gif: stored };
+        await new GifService(
+          fakeSearch(),
+          favorites,
+          accessTo({ forwarded_from: forward }).access,
+        ).addFavoriteFromMessage('u1', 'ch1', 'm1');
+        expect(favorites.add).toHaveBeenCalledTimes(1);
+        await expect(
+          new GifService(
+            fakeSearch(),
+            favorites,
+            accessTo({ forwarded_from: { ...forward, deleted: true } }).access,
+          ).addFavoriteFromMessage('u1', 'ch1', 'm1'),
+        ).rejects.toThrow(BadRequestException);
+      });
+
+      it('refuses a message with no GIF, a deleted one, or another provider', async () => {
+        const favorites = fakeFavorites();
+        const run = (message: Record<string, unknown>) =>
+          new GifService(
+            fakeSearch(),
+            favorites,
+            accessTo(message).access,
+          ).addFavoriteFromMessage('u1', 'ch1', 'm1');
+        await expect(run({})).rejects.toThrow('This message has no GIF');
+        await expect(
+          run({ is_deleted: true, metadata: { gif: stored } }),
+        ).rejects.toThrow('Message not found');
+        await expect(
+          run({ metadata: { gif: { ...stored, provider: 'tenor' } } }),
+        ).rejects.toThrow(BadRequestException);
+        await expect(
+          run({
+            metadata: { gif: { ...stored, url: 'https://evil.test/a.gif' } },
+          }),
+        ).rejects.toThrow(BadRequestException);
+        expect(favorites.add).not.toHaveBeenCalled();
+      });
+
+      it('holds a message GIF to the same limit', async () => {
+        const favorites = fakeFavorites([], GIF_FAVORITES_MAX);
+        await expect(
+          new GifService(
+            fakeSearch(),
+            favorites,
+            accessTo({ metadata: { gif: stored } }).access,
+          ).addFavoriteFromMessage('u1', 'ch1', 'm1'),
+        ).rejects.toThrow(/up to 200 favorite GIFs/);
+      });
+    });
+
     it("unstars by this server's provider", async () => {
       const favorites = fakeFavorites();
-      await new GifService(fakeSearch(), favorites).removeFavorite(
+      await new GifService(fakeSearch(), favorites, noAccess).removeFavorite(
         'u1',
         'dance',
       );

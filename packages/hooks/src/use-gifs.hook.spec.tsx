@@ -2,9 +2,12 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { createHookWrapper } from "./test-utils";
 import {
+  isMessageGifStarred,
   useGifFavorites,
   useToggleGifFavorite,
+  useToggleMessageGifFavorite,
   type GifResult,
+  type MessageGifRef,
 } from "./use-gifs";
 
 const gif = (id: string): GifResult => ({
@@ -116,5 +119,90 @@ describe("GIF favorites (#5772)", () => {
 
     await act(async () => answerPost(ok()));
     await waitFor(() => expect(calls).toEqual(["star", "unstar"]));
+  });
+});
+
+describe("GIF favorites from a chat message", () => {
+  const posted: MessageGifRef = {
+    provider: "klipy",
+    id: "dance",
+    title: "Happy dance",
+    url: "https://static.klipy.com/dance.gif",
+    width: 498,
+    height: 280,
+  };
+  function useFromMessage() {
+    return {
+      favorites: useGifFavorites(),
+      toggle: useToggleMessageGifFavorite(),
+    };
+  }
+
+  it("stars by the message, and shows it starred at once", async () => {
+    let answer!: (value: unknown) => void;
+    const client = {
+      GET: vi.fn().mockResolvedValue(ok({ results: [gif("wave")] })),
+      POST: vi.fn(() => new Promise((resolve) => (answer = resolve))),
+    };
+    const wrapper = createHookWrapper({ client, chapterId: "chapter-1" });
+    const { result } = renderHook(useFromMessage, { wrapper });
+    await waitFor(() =>
+      expect(result.current.favorites.isStarred("wave")).toBe(true),
+    );
+
+    act(() =>
+      result.current.toggle.mutate({
+        messageId: "m1",
+        gif: posted,
+        starred: true,
+      }),
+    );
+
+    await waitFor(() =>
+      expect(result.current.favorites.isStarred("dance")).toBe(true),
+    );
+    expect(client.POST).toHaveBeenCalledWith(
+      "/v1/gifs/favorites/messages/{messageId}",
+      { params: { path: { messageId: "m1" } } },
+    );
+    await act(async () => answer(ok()));
+  });
+
+  it("unstars by the GIF, and puts it back with the reason on a refusal", async () => {
+    const client = {
+      GET: vi.fn().mockResolvedValue(ok({ results: [gif("dance")] })),
+      DELETE: vi.fn().mockResolvedValue(refused),
+    };
+    const wrapper = createHookWrapper({ client, chapterId: "chapter-1" });
+    const { result } = renderHook(useFromMessage, { wrapper });
+    await waitFor(() =>
+      expect(result.current.favorites.isStarred("dance")).toBe(true),
+    );
+
+    const onError = vi.fn();
+    act(() =>
+      result.current.toggle.mutate(
+        { messageId: "m1", gif: posted, starred: false },
+        { onError },
+      ),
+    );
+
+    await waitFor(() => expect(onError).toHaveBeenCalled());
+    expect(client.DELETE).toHaveBeenCalledWith("/v1/gifs/favorites/{gifId}", {
+      params: { path: { gifId: "dance" } },
+    });
+    expect(result.current.favorites.isStarred("dance")).toBe(true);
+  });
+
+  it("counts a message GIF as starred only for this server's provider", () => {
+    expect(isMessageGifStarred([gif("dance")], posted, "KLIPY")).toBe(true);
+    expect(
+      isMessageGifStarred(
+        [gif("dance")],
+        { ...posted, provider: "tenor" },
+        "KLIPY",
+      ),
+    ).toBe(false);
+    expect(isMessageGifStarred([gif("wave")], posted, "KLIPY")).toBe(false);
   });
 });

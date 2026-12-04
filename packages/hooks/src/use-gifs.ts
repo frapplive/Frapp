@@ -219,3 +219,90 @@ export function useToggleGifFavorite() {
       queryClient.invalidateQueries({ queryKey: key, exact: true }),
   });
 }
+
+/** The GIF a chat message shows: its `metadata.gif`, or a forward's copy. */
+export interface MessageGifRef {
+  provider: string;
+  id: string;
+  title: string;
+  url: string;
+  width: number;
+  height: number;
+}
+
+/**
+ * Whether a message's GIF is among the member's favorites. Only this
+ * server's provider's GIFs can be: Favorites lists no other.
+ */
+export function isMessageGifStarred(
+  favorites: readonly GifResult[],
+  gif: MessageGifRef,
+  provider: string,
+): boolean {
+  return (
+    gif.provider === provider.toLowerCase() &&
+    favorites.some((item) => item.id === gif.id)
+  );
+}
+
+/**
+ * Stars or unstars the GIF a chat message shows, from the message (web's
+ * More menu and the phone's long-press sheet). A star names the message and
+ * the API reads the GIF from it; an unstar is the picker's own. The list
+ * changes at once and changes back if the server refuses, as the picker's
+ * star does, and the two share one queue so they reach the server in order.
+ */
+export function useToggleMessageGifFavorite() {
+  const client = useFrappClient();
+  const chapterId = useActiveChapterId();
+  const queryClient = useQueryClient();
+  const key = gifKeys.detail(chapterId!, "favorites");
+  return useMutation<
+    void,
+    Error,
+    { messageId: string; gif: MessageGifRef; starred: boolean },
+    { previous: GifResult[] | undefined }
+  >({
+    mutationKey: ["gifs", "favorite"],
+    scope: { id: "gif-favorite" },
+    onMutate: async ({ gif, starred }) => {
+      await queryClient.cancelQueries({ queryKey: key, exact: true });
+      const previous = queryClient.getQueryData<GifResult[]>(key);
+      const rest = (previous ?? []).filter((item) => item.id !== gif.id);
+      // The message holds only the full rendition, and no token: the refetch
+      // below brings the signed row before anything can send it.
+      const rendition = { url: gif.url, width: gif.width, height: gif.height };
+      const optimistic: GifResult = {
+        id: gif.id,
+        title: gif.title,
+        preview: rendition,
+        full: rendition,
+        token: "",
+      };
+      queryClient.setQueryData<GifResult[]>(
+        key,
+        starred ? [optimistic, ...rest] : rest,
+      );
+      return { previous };
+    },
+    mutationFn: async ({ messageId, gif, starred }) => {
+      const result = starred
+        ? await client.POST("/v1/gifs/favorites/messages/{messageId}", {
+            params: { path: { messageId } },
+          })
+        : await client.DELETE("/v1/gifs/favorites/{gifId}", {
+            params: { path: { gifId: gif.id } },
+          });
+      throwUnlessOk(result);
+    },
+    onError: (_error, _input, context) => {
+      if (context?.previous === undefined) {
+        queryClient.removeQueries({ queryKey: key, exact: true });
+      } else {
+        queryClient.setQueryData(key, context.previous);
+      }
+    },
+    onSettled: () =>
+      queryClient.invalidateQueries({ queryKey: key, exact: true }),
+  });
+}

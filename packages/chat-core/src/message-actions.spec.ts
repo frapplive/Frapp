@@ -14,6 +14,7 @@ import {
   isOwnMessage,
   isOwnPostedAnswer,
   isCardMessage,
+  messageGifToFavorite,
   replyTargetId,
 } from "./message-actions";
 
@@ -297,5 +298,57 @@ describe("message-thread access (#3785)", () => {
     expect(
       channelAllowsThreadReplies({ can_post: false, is_read_only: false }),
     ).toBe(false);
+  });
+});
+
+describe("messageGifToFavorite", () => {
+  const gif = {
+    provider: "klipy",
+    id: "dance",
+    title: "Happy dance",
+    url: "https://static.klipy.com/dance.gif",
+    width: 498,
+    height: 280,
+  };
+  const row = { _status: "confirmed" as const, is_deleted: false, gif };
+  const forward = {
+    message_id: "m0",
+    channel_id: "c0",
+    sender_id: "user-2",
+    author_name: null,
+    content: "",
+    gif,
+    attachment_count: 0,
+    created_at: "2026-12-04T12:00:00Z",
+    deleted: false,
+    sender_blocked: false,
+  };
+
+  it("offers a confirmed row's own GIF", () => {
+    expect(messageGifToFavorite(row)).toBe(gif);
+  });
+
+  it("offers nothing on a pending, failed or deleted row, or one with no GIF", () => {
+    expect(messageGifToFavorite({ ...row, _status: "pending" })).toBeNull();
+    expect(messageGifToFavorite({ ...row, _status: "failed" })).toBeNull();
+    expect(messageGifToFavorite({ ...row, is_deleted: true })).toBeNull();
+    expect(messageGifToFavorite({ ...row, gif: undefined })).toBeNull();
+  });
+
+  it("offers a forward's GIF unless its original is gone or its author blocked", () => {
+    const forwarded = { ...row, gif: undefined, forwarded_from: forward };
+    expect(messageGifToFavorite(forwarded)).toBe(gif);
+    expect(
+      messageGifToFavorite({
+        ...forwarded,
+        forwarded_from: { ...forward, deleted: true },
+      }),
+    ).toBeNull();
+    expect(
+      messageGifToFavorite({
+        ...forwarded,
+        forwarded_from: { ...forward, sender_blocked: true },
+      }),
+    ).toBeNull();
   });
 });

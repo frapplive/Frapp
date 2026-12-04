@@ -1319,6 +1319,10 @@ Tenor, which most apps used, shut its API down on 2026-06-30; Discord moved to K
   Favorites are the member's own, the same in every chapter, newest first, up to 200 (`GIF_FAVORITES_MAX`; a star past that is refused with "You can keep up to 200 favorite GIFs. Remove one to add another.").
   They live in `gif_favorites`, one row per member and GIF, which only the API reads, and account deletion removes them.
   A star must carry the result's token, as a send must, so only a GIF this server's search returned can be starred; `GET /v1/gifs/favorites` signs each again, so a GIF sent from Favorites passes the same check. A favorite from a provider the server no longer uses is left out.
+- **Favorite a GIF from chat** (Paul, 2026-12-04).
+  A GIF someone posted can go straight into Favorites from its message: "Add GIF to favorites" in web's More menu, after Save, and in the phone's long-press sheet, after Save to Photos (WhatsApp's Star and iMessage's Save sit in the same sheet); it reads "Remove GIF from favorites" once it is one.
+  It is offered on a confirmed, undeleted GIF message, and on a forward that shows a GIF, but not where the original was deleted or the viewer blocked its author, nor for a GIF from a provider the server no longer uses (`messageGifToFavorite` in `@repo/chat-core`).
+  A message stores no token, so `POST /v1/gifs/favorites/messages/{messageId}` names the message instead: the API checks the member can read it and reads the GIF from the row, which only the server writes. A message keeps only the full rendition, so the Favorites tile draws that. The 200 limit and its wording are the picker's.
   The star turns at once and turns back with the reason if the server refuses.
 - **When it is offered.**
   Only when the server has a provider key (`KLIPY_API_KEY`), which `GET /v1/gifs/availability` reports, so a server without one shows no button or row rather than a broken picker.

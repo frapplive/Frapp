@@ -2754,6 +2754,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/gifs/favorites/messages/{messageId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Star the GIF a chat message shows, from the message
+         * @description The GIF is read from the message, which the member must be able to read; a forward of a GIF stars the GIF it carries. 400 when the message has no GIF or it is from another provider, or at the favorites limit.
+         */
+        post: operations["GifController_addFavoriteFromMessage_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/gifs/favorites/{gifId}": {
         parameters: {
             query?: never;
@@ -24108,6 +24128,34 @@ export interface operations {
                 "application/json": components["schemas"]["AddGifFavoriteDto"];
             };
         };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    GifController_addFavoriteFromMessage_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                messageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             204: {
                 headers: {

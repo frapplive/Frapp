@@ -1,6 +1,6 @@
 import { auditLogAllowsChange, isAskAnswerPostedBy } from "@repo/validation";
 import { isBlockableSender } from "./blocks";
-import type { ChatMessage } from "./types";
+import type { ChatMessage, MessageGif } from "./types";
 
 /**
  * Which of Reply, Edit and Delete a message offers, decided once for web and
@@ -231,6 +231,30 @@ export function showsEditedMarker(message: {
 }): boolean {
   return !!message.edited_at && !message.is_deleted;
 }
+
+/**
+ * The GIF "Add GIF to favorites" stars from a message: its own GIF, or the
+ * one a forward of a GIF shows. `null` on a pending, failed or deleted row,
+ * and on a forward whose original is gone or whose author the viewer blocked
+ * (pass the row through `withForwardedMasked` first, which blanks that copy),
+ * since the member sees no GIF there to keep. The API reads the GIF from the
+ * message, so this decides only whether to offer the row.
+ * `spec/behavior/chat/README.md` § GIFs.
+ */
+export function messageGifToFavorite(
+  message: Pick<ChatMessage, "_status" | "is_deleted" | "gif"> &
+    Partial<Pick<ChatMessage, "forwarded_from">>,
+): MessageGif | null {
+  if (!canActOnMessage(message)) return null;
+  if (message.gif) return message.gif;
+  const forwarded = message.forwarded_from;
+  if (!forwarded || forwarded.deleted || forwarded.sender_blocked) return null;
+  return forwarded.gif ?? null;
+}
+
+/** The row's words, one wording for both clients. */
+export const ADD_GIF_FAVORITE_LABEL = "Add GIF to favorites";
+export const REMOVE_GIF_FAVORITE_LABEL = "Remove GIF from favorites";
 
 /** The delete confirmation, one wording for both clients. */
 export const DELETE_MESSAGE_CONFIRM_TITLE = "Delete this message?";
