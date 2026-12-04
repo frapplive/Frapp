@@ -12,14 +12,17 @@ Read with `gcloud` from Cloud Shell on 2026-11-17. The folders, the four admin g
 | --- | --- | --- | --- |
 | Common (`575917033023`) | Frapp sign-in | `signet-frapp` | Google sign-in's OAuth clients and the verified "Frapp" brand, plus Calendar connect's two clients, "Frapp Calendar (production)" (made 2026-11-13; the name as the console showed it 2026-11-19) and "Frapp Calendar (staging)" (made 2026-11-17) ([§ The sign-in project](#the-sign-in-project)) |
 | Common | Frapp | `frapp-67722` | Firebase: Android push, and the Play upload service account ([`mobile.md`](mobile.md)) |
+| Common | console | `frapp-console` | The developer console's one machine (`console`, `us-east1-b`), its releases and backups buckets, and the two service accounts it and its deploys run as. Made on 2026-12-04 by [`scripts/gcp/console-bootstrap.sh`](../../../scripts/gcp/console-bootstrap.sh), whose header lists everything in it ([#6610](https://github.com/frapplive/Frapp/issues/6610)); read from that run's output, not re-read since. No software is on the machine yet |
 | Common | central-logging-monitoring | `cs-project-cob1stf1` | Holds the organization's audit log bucket ([§ Audit logs](#audit-logs)) |
 | Production (`1053187101656`) | prod | `cs-project-nyit2x59` | Production API on Cloud Run, production Vertex AI |
 | Non-Production (`59613721753`) | nonprod | `cs-project-6vw9f5xp` | Staging API on Cloud Run, staging Vertex AI |
-| Development (`501304903226`) | development | `cs-project-un3otdnn` | Nothing yet |
+| Development (`501304903226`) | development | `cs-project-un3otdnn` | Nothing, and off the billing account since 2026-12-04 (see Billing below) |
 
 A project ID never changes, so `signet-frapp` keeps its old ID. Members never see it: the consent screen shows the brand, and the client IDs carry only the project number (`661618060468`).
 
 Billing: one account, "My Billing Account" (`0192F1-ED549B-AD9589`), upgraded from the free trial, with a $100 monthly budget alert (both read in the console on 2026-11-16, not re-read on 11-17). `signet-frapp` was linked to it on 2026-11-17 only because Cloud Monitoring alerts need a billing account; sign-in and Calendar themselves cost nothing.
+
+The account caps how many projects it can bill. On 2026-12-04 linking `frapp-console` failed with `Cloud billing quota exceeded`; the cap's number was not read, and five or more projects were linked at the time (`gcloud billing projects list --billing-account=0192F1-ED549B-AD9589`). To free a slot the owner unlinked `development`, which held only what Google creates by itself: the default network with its subnets, routes and firewall rules, one default service account, and the standard log buckets and sinks (`gcloud asset search-all-resources --scope=projects/cs-project-un3otdnn --billing-project=cs-project-un3otdnn`, read that day). Putting it back needs a free slot, or a larger quota through the form Google's error links to: `gcloud billing projects link cs-project-un3otdnn --billing-account=0192F1-ED549B-AD9589`. A project's enabled services say nothing about what exists in it (the guided setup enabled about 58 in `development`); the asset search does.
 
 ## Who can do what
 
@@ -44,6 +47,7 @@ The organization enforces about twenty constraints. These are the ones Frapp wor
 - **No service account key files** (`iam.disableServiceAccountKeyCreation` and `iam.managed.disableServiceAccountKeyCreation`). This applies in `signet-frapp` too since it joined. `nonprod` has a project-level exception to `iam.managed.disableServiceAccountKeyCreation`, made for the staging Vertex key while Render still served staging. Once that key is deleted ([`cloud-run.md` § Secrets](cloud-run.md#secrets)), remove the exception so `nonprod` inherits the rule again: `gcloud org-policies delete iam.managed.disableServiceAccountKeyCreation --project=cs-project-6vw9f5xp --billing-project=cs-project-6vw9f5xp`.
 - Keys made before a project joined keep working, but a new one can't be made. That matters for `frapp-67722`: the Play upload account's key in EAS ([`mobile.md`](mobile.md)) can't be re-created there without a project-level exception like `nonprod`'s.
 - **No public buckets** (`storage.publicAccessPrevention`, `storage.uniformBucketLevelAccess`).
+- **One public address in `frapp-console`** (`compute.vmExternalIpAccess`). A project-level policy there, set by `scripts/gcp/console-bootstrap.sh` on 2026-12-04, allows an external IP on the instance `console` in `us-east1-b` and on nothing else, so any other machine made in that project gets none. The script was written on the understanding that the organization refuses external IPs everywhere else; that organization-level rule has not been read back for this page.
 
 To list them all: `gcloud org-policies list --organization=1033325313086 --billing-project=cs-project-6vw9f5xp`.
 
