@@ -138,6 +138,9 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Officers and chairs can now see who came to an event, and ask Frapp, without being able to mark attendance.",
       "A link to a channel's settings opens Channel settings in the phone app.",
       "A thread's reply count no longer counts deleted replies.",
+      "The desktop app has back and forward arrows at the top, to return to the channel you were just in.",
+      "In the desktop app, closing the window now asks once whether to keep Frapp running or quit.",
+      "The desktop app shows one Restart to update button once a new version is ready, in place of the download reminder.",
     ],
     web: [
       "Typing @ in a thread reply or a scheduled message's edit lists people to mention, as the message box does.",
