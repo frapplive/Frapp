@@ -28,6 +28,7 @@
 import type { Db } from "./db.js";
 import { GithubRefused, type GithubApp } from "./github-app.js";
 import { issueNumberAtEnd } from "./github-http.js";
+import { createPullDetails } from "./github-pulls.js";
 
 export const PAGE = 100;
 /** A whole copy is made again once this old. */
@@ -216,6 +217,10 @@ export interface CopyState {
   lastDeliveryAt: Date | null;
   lastError: string | null;
   lastErrorAt: Date | null;
+  /** Pull request details (src/github-pulls.ts): when they were last read, and what last went wrong reading them. */
+  pullsReadAt: Date | null;
+  pullsError: string | null;
+  pullsErrorAt: Date | null;
 }
 
 const date = (value: Date | string | null) => (value === null ? null : new Date(value));
@@ -230,6 +235,9 @@ export async function copyState(db: Db): Promise<CopyState> {
     last_delivery_at: Date | string | null;
     last_error: string | null;
     last_error_at: Date | string | null;
+    pulls_read_at: Date | string | null;
+    pulls_error: string | null;
+    pulls_error_at: Date | string | null;
   }>("select (select count(*) from console.github_items) as items, s.* from console.github_sync s");
   const row = rows[0];
   if (!row) throw new Error("console.github_sync has no row; migration 0002 makes it.");
@@ -241,21 +249,59 @@ export async function copyState(db: Db): Promise<CopyState> {
     lastDeliveryAt: date(row.last_delivery_at),
     lastError: row.last_error,
     lastErrorAt: date(row.last_error_at),
+    pullsReadAt: date(row.pulls_read_at),
+    pullsError: row.pulls_error,
+    pullsErrorAt: date(row.pulls_error_at),
   };
 }
 
-/** What a delivery says changed: the issues and pull requests to read again, and those GitHub says are gone. */
-export function namedIn(event: string, payload: unknown): { read: number[]; gone: number[] } {
+/** What a delivery says changed. */
+export interface Named {
+  /** Issues and pull requests to read again. */
+  read: number[];
+  /** Those GitHub says are gone. */
+  gone: number[];
+  /** Pull requests whose details (checks, review, conflicts) to read again. */
+  pulls: number[];
+  /** Commits whose pull requests' details to read again: a check names its commit more reliably than its pull request. */
+  shas: string[];
+  /** The merge queue changed. */
+  queue: boolean;
+}
+
+/** What a delivery says changed: what to read again, and what GitHub says is gone. */
+export function namedIn(event: string, payload: unknown): Named {
   const body = (payload ?? {}) as Record<string, unknown>;
   const numberOf = (key: string) => {
     const value = (body[key] as { number?: unknown } | undefined)?.number;
     return typeof value === "number" && Number.isInteger(value) ? [value] : [];
   };
   const named = [...new Set([...numberOf("issue"), ...numberOf("pull_request"), ...numberOf("sub_issue"), ...numberOf("parent_issue")])];
+  const nothing = { pulls: [], shas: [], queue: false };
   // A deleted or transferred issue no longer answers under this repository.
-  if (event === "issues" && (body.action === "deleted" || body.action === "transferred")) return { read: [], gone: named };
-  return { read: named, gone: [] };
+  if (event === "issues" && (body.action === "deleted" || body.action === "transferred")) return { read: [], gone: named, ...nothing };
+  // A review is a verdict on the pull request; a push, a reopening or a place in the queue changes what can merge.
+  if (event === "pull_request" || event === "pull_request_review") {
+    return { read: named, gone: [], pulls: body.action === "closed" ? [] : numberOf("pull_request"), shas: [], queue: event === "pull_request" };
+  }
+  // Checks: the suite or the run names its commit, and the pull requests GitHub knows end there. A suite only
+  // just asked for has nothing to say yet, and the push that asked for it is a pull request delivery of its own.
+  if ((event === "check_suite" || event === "check_run") && body.action !== "requested" && body.action !== "created") {
+    const checked = (body[event] ?? {}) as { head_sha?: unknown; pull_requests?: unknown };
+    const pulls = Array.isArray(checked.pull_requests)
+      ? checked.pull_requests.flatMap((pull: unknown) => {
+          const number = (pull as { number?: unknown } | null)?.number;
+          return typeof number === "number" && Number.isInteger(number) ? [number] : [];
+        })
+      : [];
+    return { read: [], gone: [], pulls: [...new Set(pulls)], shas: shaOf(checked.head_sha), queue: false };
+  }
+  if (event === "status") return { read: [], gone: [], pulls: [], shas: shaOf(body.sha), queue: false };
+  if (event === "merge_group") return { read: [], gone: [], pulls: [], shas: [], queue: true };
+  return { read: named, gone: [], ...nothing };
 }
+
+const shaOf = (value: unknown) => (typeof value === "string" && /^[0-9a-f]{7,64}$/.test(value) ? [value] : []);
 
 export interface GithubCopy {
   /**
@@ -295,6 +341,11 @@ export function createGithubCopy({
   /** Items a delivery named that could not be read then; the next refresh reads them first. */
   const owed = new Set<number>();
   const skipped = (number: unknown, reason: string) => log(JSON.stringify({ event: "github_copy_item_skipped", number, reason }));
+  const details = createPullDetails({ db, app, now, log });
+  /** What reading pull request details is told to wait for is what every read waits for: one hourly allowance. */
+  const allowanceBack = (at: Date | null) => {
+    if (at && (!waitUntil || at > waitUntil)) waitUntil = at;
+  };
 
   /** Puts a failure in the journal and on Health. Returns Health's wording of it. */
   const failed = async (what: string, error: unknown) => {
@@ -373,68 +424,77 @@ export function createGithubCopy({
     log(JSON.stringify({ event: "github_copy_dropped", numbers: missing }));
   };
 
+  /** The issues and pull requests themselves: the first copy, or the catch-up read and then the whole copy when it is due. */
+  const readItems = async (): Promise<"full" | "caught_up"> => {
+    const state = await copyState(db);
+    let what = "the first copy";
+    try {
+      if (!state.fullCopyAt) {
+        // Cut short, it carries on from where it had reached.
+        const end = await walk(state.caughtUpTo, (cursor) =>
+          db.query("update console.github_sync set caught_up_to = $1, last_read_at = $2", [cursor, now()]).then(() => {}),
+        );
+        await db.query(
+          "update console.github_sync set full_copy_at = $1, last_read_at = $1, caught_up_to = greatest(caught_up_to, $2), last_error = null, last_error_at = null",
+          [now(), end],
+        );
+        owed.clear();
+        log(JSON.stringify({ event: "github_copied", items: (await copyState(db)).items }));
+        return "full";
+      }
+
+      // The short reads first, so a whole copy that keeps failing never holds them up.
+      what = "the catch-up read";
+      for (const number of [...owed]) {
+        try {
+          await readAgain(number);
+          owed.delete(number);
+        } catch (error) {
+          // A spent allowance stops everything. Anything else is one item's trouble, and it stays owed.
+          if (error instanceof GithubRefused && error.retryAt) throw error;
+          log(JSON.stringify({ event: "github_copy_still_owed", number, reason: error instanceof Error ? error.message : String(error) }));
+        }
+      }
+      const end = await walk(state.caughtUpTo, () => Promise.resolve());
+      // A whole copy that failed stays on Health until one succeeds: this read is not what it was waiting for.
+      await db.query(
+        "update console.github_sync set caught_up_to = greatest(caught_up_to, $1), last_read_at = $2::timestamptz, last_error = $3::text, last_error_at = case when $3::text is null then null else $2::timestamptz end",
+        [end, now(), wholeCopyError],
+      );
+      const due = now().getTime() - state.fullCopyAt.getTime() > FULL_COPY_HOURS * 3_600_000;
+      if (!due || (fullCopyNotBefore && fullCopyNotBefore > now())) return "caught_up";
+
+      what = "the whole copy";
+      fullCopyNotBefore = new Date(now().getTime() + FULL_COPY_RETRY_MINUTES * 60_000);
+      const began = now();
+      const seen = new Set<number>();
+      const last = await walk(null, () => Promise.resolve(), seen);
+      await dropMissing(seen, began);
+      await db.query(
+        "update console.github_sync set full_copy_at = $1, last_read_at = $1, caught_up_to = greatest(caught_up_to, $2), last_error = null, last_error_at = null",
+        [now(), last],
+      );
+      fullCopyNotBefore = null;
+      wholeCopyError = null;
+      owed.clear();
+      log(JSON.stringify({ event: "github_copied", items: (await copyState(db)).items }));
+      return "full";
+    } catch (error) {
+      const words = await failed(what, error);
+      if (what === "the whole copy") wholeCopyError = words;
+      throw error;
+    }
+  };
+
   const refresh = () =>
     inTurn(async (): Promise<"full" | "caught_up" | "waiting"> => {
       if (waitUntil && waitUntil > now()) return "waiting";
       waitUntil = null;
-      const state = await copyState(db);
-      let what = "the first copy";
-      try {
-        if (!state.fullCopyAt) {
-          // Cut short, it carries on from where it had reached.
-          const end = await walk(state.caughtUpTo, (cursor) =>
-            db.query("update console.github_sync set caught_up_to = $1, last_read_at = $2", [cursor, now()]).then(() => {}),
-          );
-          await db.query(
-            "update console.github_sync set full_copy_at = $1, last_read_at = $1, caught_up_to = greatest(caught_up_to, $2), last_error = null, last_error_at = null",
-            [now(), end],
-          );
-          owed.clear();
-          log(JSON.stringify({ event: "github_copied", items: (await copyState(db)).items }));
-          return "full";
-        }
-
-        // The short reads first, so a whole copy that keeps failing never holds them up.
-        what = "the catch-up read";
-        for (const number of [...owed]) {
-          try {
-            await readAgain(number);
-            owed.delete(number);
-          } catch (error) {
-            // A spent allowance stops everything. Anything else is one item's trouble, and it stays owed.
-            if (error instanceof GithubRefused && error.retryAt) throw error;
-            log(JSON.stringify({ event: "github_copy_still_owed", number, reason: error instanceof Error ? error.message : String(error) }));
-          }
-        }
-        const end = await walk(state.caughtUpTo, () => Promise.resolve());
-        // A whole copy that failed stays on Health until one succeeds: this read is not what it was waiting for.
-        await db.query(
-          "update console.github_sync set caught_up_to = greatest(caught_up_to, $1), last_read_at = $2::timestamptz, last_error = $3::text, last_error_at = case when $3::text is null then null else $2::timestamptz end",
-          [end, now(), wholeCopyError],
-        );
-        const due = now().getTime() - state.fullCopyAt.getTime() > FULL_COPY_HOURS * 3_600_000;
-        if (!due || (fullCopyNotBefore && fullCopyNotBefore > now())) return "caught_up";
-
-        what = "the whole copy";
-        fullCopyNotBefore = new Date(now().getTime() + FULL_COPY_RETRY_MINUTES * 60_000);
-        const began = now();
-        const seen = new Set<number>();
-        const last = await walk(null, () => Promise.resolve(), seen);
-        await dropMissing(seen, began);
-        await db.query(
-          "update console.github_sync set full_copy_at = $1, last_read_at = $1, caught_up_to = greatest(caught_up_to, $2), last_error = null, last_error_at = null",
-          [now(), last],
-        );
-        fullCopyNotBefore = null;
-        wholeCopyError = null;
-        owed.clear();
-        log(JSON.stringify({ event: "github_copied", items: (await copyState(db)).items }));
-        return "full";
-      } catch (error) {
-        const words = await failed(what, error);
-        if (what === "the whole copy") wholeCopyError = words;
-        throw error;
-      }
+      const read = await readItems();
+      // After the items, because which pull requests are due is decided from them. Its failures are its own,
+      // on their own line of Health: the copy of issues is current whether or not this is.
+      allowanceBack(await details.pass());
+      return read;
     });
 
   /**
@@ -443,7 +503,7 @@ export function createGithubCopy({
    * the delivery is forgotten, so sending it again from the App's page is
    * taken as new.
    */
-  const apply = (id: string, event: string, read: readonly number[], gone: readonly number[]) =>
+  const apply = (id: string, event: string, { read, gone, pulls, shas, queue }: Named) =>
     inTurn(async () => {
       const left = new Set(read);
       try {
@@ -456,7 +516,10 @@ export function createGithubCopy({
         for (const number of left) if (owed.size < OWED_AT_MOST) owed.add(number);
         await failed(`reading again after a ${event} delivery`, error);
         await db.query("delete from console.github_deliveries where id = $1", [id]).catch(() => {});
+        return;
       }
+      // The item first: details are stored only for a pull request the copy holds as open.
+      if (pulls.length + shas.length > 0 || queue) allowanceBack(await details.readNamed(pulls, shas));
     });
 
   return {
@@ -471,8 +534,8 @@ export function createGithubCopy({
       );
       if (rows.length === 0) return { taken: false, settled: Promise.resolve() };
       if (event === "ping") log(JSON.stringify({ event: "github_ping", delivery: id }));
-      const { read, gone } = namedIn(event, payload);
-      const settled = read.length + gone.length > 0 ? apply(id, event, read, gone) : Promise.resolve();
+      const named = namedIn(event, payload);
+      const settled = named.read.length + named.gone.length + named.pulls.length + named.shas.length > 0 || named.queue ? apply(id, event, named) : Promise.resolve();
       return { taken: true, settled };
     },
   };

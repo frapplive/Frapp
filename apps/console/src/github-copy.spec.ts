@@ -8,6 +8,7 @@ import { appJwt, createGithubApp, GithubRefused, readPrivateKey, signedByGithub,
 import { askedByLine, closedBy, copyState, createGithubCopy, DROP_AT_MOST, namedIn, PAGE, storeItems, sweepDeliveries, toRow, type GithubIssue } from "./github-copy.js";
 import { loadGithubSecrets } from "./secrets.js";
 import { copyLines } from "./http/pages.js";
+import { pullAnswers } from "./testing/fake-github.js";
 import { OWNER, READ_ONLY, type Running, start, testDatabase } from "./testing/harness.js";
 
 const { privateKey: PEM, publicKey: PUBLIC } = generateKeyPairSync("rsa", {
@@ -17,6 +18,8 @@ const { privateKey: PEM, publicKey: PUBLIC } = generateKeyPairSync("rsa", {
 });
 const NOON = new Date("2026-12-04T17:00:00Z");
 const SECRET = "a webhook secret";
+/** What `namedIn` adds for a delivery that says nothing about a pull request's details. */
+const NOTHING_MORE = { pulls: [], shas: [], queue: false };
 
 const open: Db[] = [];
 let running: Running | undefined;
@@ -53,12 +56,22 @@ function fakeGithub(initial: GithubIssue[] = []) {
   const issues = new Map(initial.map((item) => [item.number, item]));
   const asked: string[] = [];
   let failing: (() => Error) | null = null;
+  // Pull request details are another module's reads (github-pulls.spec.ts). Here GitHub has none to give:
+  // every pull request answers 404 and the merge queue is empty, and `asked` stays the copy's own reads.
+  const details = pullAnswers(new Map(), { queue: [], refuse: {} });
   const app: GithubApp = {
     ...READ_ONLY,
     get<T>(path: string) {
+      const reply = (body: unknown) => Promise.resolve({ status: 200, body: body as T, remaining: 4000, resetAt: null });
+      if (/^\/(pulls|commits|git)\//.test(path)) {
+        try {
+          return reply(details(path));
+        } catch (error) {
+          return Promise.reject(error as Error);
+        }
+      }
       asked.push(path);
       if (failing) return Promise.reject(failing());
-      const reply = (body: unknown) => Promise.resolve({ status: 200, body: body as T, remaining: 4000, resetAt: null });
       const one = /^\/issues\/(\d+)$/.exec(path);
       if (one) {
         const found = issues.get(Number(one[1]));
@@ -564,23 +577,42 @@ describe("a delivery", () => {
   });
 
   it("reads both ends of a sub-issue change, and a pull request by its number", () => {
-    expect(namedIn("sub_issues", { action: "sub_issue_added", sub_issue: { number: 6785 }, parent_issue: { number: 6608 } })).toEqual({ read: [6785, 6608], gone: [] });
-    expect(namedIn("pull_request", { action: "closed", pull_request: { number: 6784 } })).toEqual({ read: [6784], gone: [] });
-    expect(namedIn("issue_comment", { action: "created", issue: { number: 12 }, comment: {} })).toEqual({ read: [12], gone: [] });
-    expect(namedIn("issues", { action: "deleted", issue: { number: 12 } })).toEqual({ read: [], gone: [12] });
-    expect(namedIn("issues", { action: "transferred", issue: { number: 12 } })).toEqual({ read: [], gone: [12] });
-    expect(namedIn("ping", { zen: "x" })).toEqual({ read: [], gone: [] });
-    expect(namedIn("issues", null)).toEqual({ read: [], gone: [] });
+    expect(namedIn("sub_issues", { action: "sub_issue_added", sub_issue: { number: 6785 }, parent_issue: { number: 6608 } })).toEqual({ read: [6785, 6608], gone: [], ...NOTHING_MORE });
+    // A closed pull request's item is read again; its details are not, and the queue it may have left is.
+    expect(namedIn("pull_request", { action: "closed", pull_request: { number: 6784 } })).toEqual({ read: [6784], gone: [], pulls: [], shas: [], queue: true });
+    expect(namedIn("pull_request", { action: "synchronize", pull_request: { number: 6784 } })).toEqual({ read: [6784], gone: [], pulls: [6784], shas: [], queue: true });
+    expect(namedIn("issue_comment", { action: "created", issue: { number: 12 }, comment: {} })).toEqual({ read: [12], gone: [], ...NOTHING_MORE });
+    expect(namedIn("issues", { action: "deleted", issue: { number: 12 } })).toEqual({ read: [], gone: [12], ...NOTHING_MORE });
+    expect(namedIn("issues", { action: "transferred", issue: { number: 12 } })).toEqual({ read: [], gone: [12], ...NOTHING_MORE });
+    expect(namedIn("ping", { zen: "x" })).toEqual({ read: [], gone: [], ...NOTHING_MORE });
+    expect(namedIn("issues", null)).toEqual({ read: [], gone: [], ...NOTHING_MORE });
   });
 
-  it("reads a reviewed pull request again, and takes the events it has no use for yet without reading anything", () => {
-    for (const event of ["pull_request_review", "pull_request_review_comment", "pull_request_review_thread"]) {
-      expect(namedIn(event, { action: "submitted", pull_request: { number: 6809 } })).toEqual({ read: [6809], gone: [] });
+  it("reads a reviewed pull request and its details again, and only the item for a comment on its code", () => {
+    expect(namedIn("pull_request_review", { action: "submitted", pull_request: { number: 6809 } })).toEqual({ read: [6809], gone: [], pulls: [6809], shas: [], queue: false });
+    for (const event of ["pull_request_review_comment", "pull_request_review_thread"]) {
+      expect(namedIn(event, { action: "created", pull_request: { number: 6809 } })).toEqual({ read: [6809], gone: [], ...NOTHING_MORE });
     }
-    const nothing = { read: [], gone: [] };
-    expect(namedIn("check_suite", { action: "completed", check_suite: { head_sha: "abc", pull_requests: [{ number: 6809 }] } })).toEqual(nothing);
+  });
+
+  it("reads the details of the pull requests a finished check names, by number and by commit", () => {
+    const sha = "a".repeat(40);
+    const suite = { head_sha: sha, pull_requests: [{ number: 6809 }, { number: 6809 }, { id: 1 }] };
+    expect(namedIn("check_suite", { action: "completed", check_suite: suite })).toEqual({ read: [], gone: [], pulls: [6809], shas: [sha], queue: false });
+    expect(namedIn("check_suite", { action: "rerequested", check_suite: suite })).toMatchObject({ pulls: [6809], shas: [sha] });
+    // Only just asked for: nothing has run, and the push that asked is a pull request delivery of its own.
+    expect(namedIn("check_suite", { action: "requested", check_suite: suite })).toEqual({ read: [], gone: [], ...NOTHING_MORE });
+    expect(namedIn("check_run", { action: "created", check_run: suite })).toEqual({ read: [], gone: [], ...NOTHING_MORE });
+    expect(namedIn("check_run", { action: "completed", check_run: { head_sha: sha } })).toEqual({ read: [], gone: [], pulls: [], shas: [sha], queue: false });
+    expect(namedIn("status", { sha, state: "success", context: "ci" })).toEqual({ read: [], gone: [], pulls: [], shas: [sha], queue: false });
+    // A commit is taken only when it reads as one.
+    expect(namedIn("status", { sha: "'; drop table", state: "success" })).toEqual({ read: [], gone: [], ...NOTHING_MORE });
+    expect(namedIn("merge_group", { action: "checks_requested", merge_group: { head_ref: "refs/heads/gh-readonly-queue/main/pr-1-abc" } })).toEqual({ read: [], gone: [], pulls: [], shas: [], queue: true });
+  });
+
+  it("takes the events it has no use for yet without reading anything", () => {
+    const nothing = { read: [], gone: [], ...NOTHING_MORE };
     expect(namedIn("workflow_run", { action: "completed", workflow_run: { id: 1, pull_requests: [{ number: 6809 }] } })).toEqual(nothing);
-    expect(namedIn("status", { sha: "abc", state: "success", context: "ci" })).toEqual(nothing);
     expect(namedIn("deployment_status", { deployment_status: { state: "success" }, deployment: { environment: "staging" } })).toEqual(nothing);
     expect(namedIn("push", { ref: "refs/heads/main", commits: [] })).toEqual(nothing);
   });
@@ -812,7 +844,7 @@ describe("the Health page's GitHub lines", () => {
   });
 
   it("say behind when no whole copy has finished for two days, and failing before a first copy that cannot start", () => {
-    const base = { items: 10, caughtUpTo: NOON, lastReadAt: NOON, lastDeliveryAt: null, lastError: null, lastErrorAt: null };
+    const base = { items: 10, caughtUpTo: NOON, lastReadAt: NOON, lastDeliveryAt: null, lastError: null, lastErrorAt: null, pullsReadAt: null, pullsError: null, pullsErrorAt: null };
     const twoDaysOn = new Date(NOON.getTime() + 49 * 3_600_000);
     expect(copyLines({ ...base, fullCopyAt: NOON }, twoDaysOn)).toContain('title="Behind"');
     expect(copyLines({ ...base, fullCopyAt: NOON }, new Date(NOON.getTime() + 47 * 3_600_000))).toContain('title="Current"');

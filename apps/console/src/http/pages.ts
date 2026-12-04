@@ -269,7 +269,15 @@ export function copyLines(copy: CopyState | null, now: Date, blocked: string | n
   const delivery = copy.lastDeliveryAt
     ? line(status("ok", "Received"), "Last GitHub delivery", escapeHtml(writtenDate(copy.lastDeliveryAt)))
     : line(status("wt", "None yet"), "Last GitHub delivery", "None yet");
-  return state + delivery;
+  // Checks, reviews and the merge queue are read by themselves (src/github-pulls.ts), so they fail by themselves.
+  const pullsRead = copy.pullsReadAt ? `read ${escapeHtml(agoInline(copy.pullsReadAt, now))}` : "not read yet";
+  const pulls =
+    copy.pullsError !== null
+      ? line(status("bad", "Failing"), "Pull request details", `Failing: ${escapeHtml(copy.pullsError)} Last ${pullsRead}`)
+      : copy.pullsReadAt
+        ? line(status("ok", "Current"), "Pull request details", `Checks, reviews and the merge queue, ${pullsRead}`)
+        : line(status("idle", "Not read yet"), "Pull request details", "Not read yet");
+  return state + pulls + delivery;
 }
 
 /** What the console's App may do on GitHub, by GitHub's own account: this is what decides whether an issue can be filed from the console. */

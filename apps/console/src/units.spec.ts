@@ -188,6 +188,7 @@ describe("migrations", () => {
         "console.audit_log",
         "console.github_deliveries",
         "console.github_items",
+        "console.github_pulls",
         "console.github_sync",
         "console.sessions",
         "console_meta.migrations",
