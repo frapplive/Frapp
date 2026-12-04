@@ -2,9 +2,7 @@
  * The playbook's tools: how an agent leaves a lesson for the agents after
  * it, finds the ones left for it, and says whether one held (playbook.ts).
  *
- * The list is made by `playbookTools`, which tools.ts calls with its own
- * tool maker, so this file takes only types from tools.ts and the two can
- * be loaded in either order.
+ * The maker comes from tool-kit.ts, and tools.ts adds this list to its own.
  */
 
 import { NotValid } from "./github-act.js";
@@ -26,7 +24,7 @@ import {
   WHY_MOST,
   type Lesson,
 } from "./playbook.js";
-import type { tool as makeTool, Tool, ToolContext } from "./tools.js";
+import { tool, type Tool, type ToolContext } from "./tool-kit.js";
 
 const NO_SECRETS = "Never put a token, a key, a password or anyone's private details in it: say where a secret is kept, by name.";
 const ISSUE = { type: "integer", description: "The issue or pull request this came from. The one you checked in on when left out.", min: 1, optional: true } as const;
@@ -63,7 +61,7 @@ async function say(context: ToolContext, args: { lesson: number; why: string; is
   return { lesson: after.id, standing: after.standing, held: after.confirmed, did_not_hold: after.disputed, console_url: pageOf(context, after.id) };
 }
 
-export const playbookTools = (tool: typeof makeTool): Tool[] => [
+export const PLAYBOOK: Tool[] = [
   tool({
     name: "find_lessons",
     title: "Find lessons in the playbook",

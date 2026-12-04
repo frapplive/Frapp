@@ -18,7 +18,8 @@ import { openSession, sessionFor, type AgentSession, type Caller, type Outcome }
 import type { Db } from "./db.js";
 import { NotAllowed, NotValid, refusalWords } from "./github-act.js";
 import { GithubRefused } from "./github-app.js";
-import { INSTRUCTIONS, ReadOnly, TOOLS, toolNamed, type ToolContext } from "./tools.js";
+import { ReadOnly, type ToolContext } from "./tool-kit.js";
+import { INSTRUCTIONS, TOOLS, toolNamed } from "./tools.js";
 
 /** The protocol versions answered, newest first. A client asking for another is offered the newest. */
 const PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26"] as const;

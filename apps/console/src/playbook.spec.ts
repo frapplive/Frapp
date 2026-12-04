@@ -8,7 +8,8 @@ import { storeItems } from "./github-copy.js";
 import { addLesson, findLessons, GRADUATES_AT, graduateLesson, handoverText, HANDED_MOST, judge, lesson as readLesson, lessonsAtStart, retireLesson, shelves } from "./playbook.js";
 import { issue } from "./testing/fake-github.js";
 import { OWNER, start, testDatabase, textOf, type Running } from "./testing/harness.js";
-import { toolNamed, type ToolContext } from "./tools.js";
+import type { ToolContext } from "./tool-kit.js";
+import { toolNamed } from "./tools.js";
 
 /**
  * The playbook: an agent leaves a lesson, others say whether it held, an
