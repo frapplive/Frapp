@@ -91,6 +91,8 @@ export interface MemberProfile {
   bio: string | null;
   graduation_year: number | null;
   major: string | null;
+  /** `users.pronouns` (#6780): free text the member set, or null. */
+  pronouns: string | null;
   current_city: string | null;
   current_company: string | null;
   email: string;
@@ -1516,6 +1518,7 @@ export class MemberService {
       bio: user.bio,
       graduation_year: user.graduation_year,
       major: user.major,
+      pronouns: user.pronouns ?? null,
       current_city: user.current_city,
       current_company: user.current_company,
       email: user.email,

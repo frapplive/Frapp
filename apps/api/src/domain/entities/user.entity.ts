@@ -48,6 +48,12 @@ export interface User {
   graduation_year: number | null;
   /** Free text, like "Mechanical Engineering". Added 2026-11-06. */
   major: string | null;
+  /**
+   * Free text, like "she/her" (#6780), or null. Only they set it; it shows
+   * after the line under their name. Optional so fixtures that predate it
+   * still type-check.
+   */
+  pronouns?: string | null;
   current_city: string | null;
   current_company: string | null;
   /**

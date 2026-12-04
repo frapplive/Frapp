@@ -17,6 +17,16 @@ const SAVED: ProfileFields = {
 };
 
 describe("profileSaveBody", () => {
+  it("sends changed pronouns trimmed, and a cleared one blank (#6780)", () => {
+    expect(profileSaveBody(SAVED, { ...SAVED, pronouns: " she/her " })).toEqual(
+      { pronouns: "she/her" },
+    );
+    const set = { ...SAVED, pronouns: "she/her" };
+    expect(profileSaveBody(set, { ...set, pronouns: "" })).toEqual({
+      pronouns: "",
+    });
+  });
+
   it("sends nothing when nothing changed", () => {
     expect(profileSaveBody(SAVED, { ...SAVED })).toEqual({});
   });

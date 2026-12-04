@@ -18,6 +18,7 @@ export type ProfileFields = {
   display_name?: string | null;
   phone?: string | null;
   major?: string | null;
+  pronouns?: string | null;
   bio?: string | null;
   graduation_year?: number | null;
   current_city?: string | null;
@@ -31,6 +32,7 @@ export type ProfileFields = {
 const TEXT_FIELDS = [
   "display_name",
   "major",
+  "pronouns",
   "bio",
   "current_city",
   "current_company",

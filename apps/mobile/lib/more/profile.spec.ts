@@ -17,6 +17,7 @@ describe("selectViewerProfile", () => {
         birthday_day: 4,
         birthday_year: null,
         birthday_visibility: "chapter",
+        pronouns: "she/her",
       }),
     ).toEqual({
       displayName: "Paul Carlson",
@@ -34,6 +35,7 @@ describe("selectViewerProfile", () => {
       birthdayDay: 4,
       birthdayYear: null,
       birthdayVisibility: "chapter",
+      pronouns: "she/her",
       nameLocked: false,
     });
   });

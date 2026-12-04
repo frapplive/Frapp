@@ -29126,6 +29126,12 @@
             "description": "Free text, like \"Mechanical Engineering\". An empty string clears it.",
             "maxLength": 100
           },
+          "pronouns": {
+            "type": "string",
+            "description": "Free text, like \"she/her\" or \"he/they\" (#6780). Trimmed; null or an empty string clears it.",
+            "nullable": true,
+            "maxLength": 40
+          },
           "current_city": {
             "type": "string",
             "description": "An empty string clears it.",
@@ -31105,6 +31111,11 @@
             "type": "string",
             "nullable": true
           },
+          "pronouns": {
+            "type": "string",
+            "nullable": true,
+            "description": "The member's pronouns, like \"she/her\" (#6780), or null. Only they set them."
+          },
           "current_city": {
             "type": "string",
             "nullable": true
@@ -31202,6 +31213,7 @@
           "bio",
           "graduation_year",
           "major",
+          "pronouns",
           "current_city",
           "current_company",
           "email",

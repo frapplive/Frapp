@@ -31,6 +31,7 @@ import {
   MAJOR_MAX_LENGTH,
   PHONE_INVALID_MESSAGE,
   PHONE_MAX_LENGTH,
+  PRONOUNS_MAX_LENGTH,
   RELEASE_NOTE_VERSION_PATTERN,
   tooLongRefusal,
   USER_BIO_MAX_LENGTH,
@@ -52,6 +53,25 @@ class PhoneNumberConstraint implements ValidatorConstraintInterface {
 
   defaultMessage(): string {
     return PHONE_INVALID_MESSAGE;
+  }
+}
+
+/**
+ * Pronouns within `PRONOUNS_MAX_LENGTH` counted as Postgres's `char_length`
+ * counts them (code points), which the `users_pronouns_length` check enforces.
+ * `@MaxLength` skips emoji variation selectors, so it would pass a value the
+ * column then refuses with a 500 (#6780).
+ */
+@ValidatorConstraint({ name: 'pronounsLength', async: false })
+class PronounsLengthConstraint implements ValidatorConstraintInterface {
+  validate(value: unknown): boolean {
+    return (
+      typeof value === 'string' && [...value].length <= PRONOUNS_MAX_LENGTH
+    );
+  }
+
+  defaultMessage(): string {
+    return tooLongRefusal('your pronouns', PRONOUNS_MAX_LENGTH);
   }
 }
 
@@ -259,6 +279,20 @@ export class UpdateUserDto {
   @IsString()
   @MaxLength(MAJOR_MAX_LENGTH)
   major?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Free text, like "she/her" or "he/they" (#6780). Trimmed; null or an empty string clears it.',
+    type: String,
+    nullable: true,
+    maxLength: PRONOUNS_MAX_LENGTH,
+  })
+  @IsOptional()
+  @Transform(({ value }) => blankToNull(value))
+  @ValidateIf((_obj, value) => value !== null)
+  @IsString()
+  @Validate(PronounsLengthConstraint)
+  pronouns?: string | null;
 
   @ApiPropertyOptional({
     description: 'An empty string clears it.',

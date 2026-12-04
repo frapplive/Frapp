@@ -19,6 +19,13 @@ export const PROFILE_FIELD_COPY = {
     // picks the spelling the chapter already pings instead of a near twin.
     suggestionsLabel: "Majors in your chapter",
   },
+  // Optional (#6780): typed freely, or one of the suggestions under the
+  // field, which fill it in. Shown after the line under a member's name.
+  pronouns: {
+    label: "Pronouns",
+    placeholder: "Add your pronouns",
+    suggestionsLabel: "Suggested pronouns",
+  },
   // Optional, and the member's alone (#3711): leaving it empty keeps it off
   // their profile, which the hint under the field says.
   phone: {
@@ -40,6 +47,25 @@ export const PROFILE_FIELD_COPY = {
   city: { label: "City", placeholder: "Where you live now" },
   company: { label: "Company", placeholder: "Where you work" },
 } as const;
+
+/**
+ * The pronouns offered as chips under the field (#6780), the three most apps
+ * suggest (Pinterest, TikTok, Handshake). Tapping one fills the field;
+ * anything else is typed.
+ */
+export const PRONOUN_SUGGESTIONS = ["she/her", "he/him", "they/them"] as const;
+
+/**
+ * The line under a member's name with their pronouns after it, Pinterest and
+ * Discord style: "Fall 2025 · she/her". Blank parts are left out, and an
+ * empty result means the line isn't drawn.
+ */
+export function withPronouns(
+  line: string | null | undefined,
+  pronouns: string | null | undefined,
+): string {
+  return [line?.trim(), pronouns?.trim()].filter(Boolean).join(" · ");
+}
 
 /** The heading over City and Company, which exist for the alumni directory. */
 export const PROFILE_ALUMNI_SECTION = {

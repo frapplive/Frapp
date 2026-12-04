@@ -42,6 +42,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PronounsField } from "@/components/profile/pronouns-field";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/lib/hooks/use-toast";
 import { ProfileSection } from "@/components/profile/profile-section";
@@ -68,6 +69,7 @@ type CurrentUser = {
   avatar_url?: string | null;
   graduation_year?: number | null;
   major?: string | null;
+  pronouns?: string | null;
   current_city?: string | null;
   current_company?: string | null;
   phone?: string | null;
@@ -272,6 +274,7 @@ export function ProfilePanel() {
     major: saved?.major,
     company: saved?.current_company,
     graduationYear: saved?.graduation_year,
+    pronouns: saved?.pronouns,
   });
 
   return (
@@ -416,6 +419,12 @@ export function ProfilePanel() {
                 </p>
               ) : null}
             </div>
+            <PronounsField
+              value={profile.pronouns ?? ""}
+              onChange={(pronouns) =>
+                setProfileDraft((prev) => ({ ...prev, pronouns }))
+              }
+            />
             <ProfileAboutFields
               value={profile}
               majors={chapterMajors}

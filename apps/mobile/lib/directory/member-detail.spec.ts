@@ -187,6 +187,22 @@ describe("selectMemberDetail", () => {
     expect(detail?.meta).toBeNull();
   });
 
+  it("puts the member's pronouns last on the meta line (#6780)", () => {
+    expect(selectMemberDetail(profile({ pronouns: "he/him" }))?.meta).toBe(
+      "Acme Inc. · Chicago · '27 · he/him",
+    );
+    expect(
+      selectMemberDetail(
+        profile({
+          current_company: null,
+          current_city: null,
+          graduation_year: null,
+          pronouns: "they/them",
+        }),
+      )?.meta,
+    ).toBe("they/them");
+  });
+
   it("drops bio and email when unset rather than rendering an empty string", () => {
     const detail = selectMemberDetail(profile({ bio: null, email: "" }));
     expect(detail?.bio).toBeNull();

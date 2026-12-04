@@ -15,7 +15,7 @@
  */
 import { formatCustomFieldValue, parseInstant } from "@repo/formatting";
 import { formatGraduationYear, memberLabel } from "@repo/hooks";
-import { formatBirthday } from "@repo/validation";
+import { formatBirthday, withPronouns } from "@repo/validation";
 import {
   initialsFor,
   isRecord,
@@ -57,8 +57,8 @@ export interface MemberDetail {
   major: string | null;
   bio: string | null;
   /**
-   * e.g. `"Economics · Acme Inc. · Chicago · '27"`, or `null` when nothing is
-   * known.
+   * e.g. `"Economics · Acme Inc. · Chicago · '27 · she/her"`, the member's
+   * pronouns last (#6780), or `null` when nothing is known.
    */
   meta: string | null;
   /**
@@ -130,12 +130,16 @@ export function selectMemberDetail(data: unknown): MemberDetail | null {
     graduationYear: num(data, "graduation_year"),
     major: str(data, "major"),
     bio: str(data, "bio"),
-    meta: metaLine([
-      str(data, "major"),
-      str(data, "current_company"),
-      str(data, "current_city"),
-      formatGraduationYear(num(data, "graduation_year")),
-    ]),
+    meta:
+      withPronouns(
+        metaLine([
+          str(data, "major"),
+          str(data, "current_company"),
+          str(data, "current_city"),
+          formatGraduationYear(num(data, "graduation_year")),
+        ]),
+        str(data, "pronouns"),
+      ) || null,
     joinedLabel: formatJoinedDate(str(data, "created_at")),
     roleIds: stringArray(data.role_ids),
     customFields: parseCustomFields(data.custom_fields),
