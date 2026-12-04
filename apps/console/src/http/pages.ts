@@ -47,6 +47,7 @@ const ICONS = {
   agents: "M12 3v4M6 7h12a2 2 0 012 2v8a2 2 0 01-2 2H6a2 2 0 01-2-2V9a2 2 0 012-2zM9 12.5v1.5M15 12.5v1.5",
   work: "M4 6h10M4 12h10M4 18h6M15 17l2 2 4-4.5",
   hub: "M5 5h14a1 1 0 011 1v9a1 1 0 01-1 1h-7l-4 3.5V16H5a1 1 0 01-1-1V6a1 1 0 011-1z",
+  playbook: "M7 3h11a1 1 0 011 1v16H7a2 2 0 01-2-2V5a2 2 0 012-2zM5 18a2 2 0 012-2h12M9 7.5h6",
   health: "M3 12h4l2.5-6 4 12 2.5-6h5",
   settings: "M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4",
   mark: "M6 8l4 4-4 4M13 16h5",
@@ -79,6 +80,7 @@ export const SECTIONS = [
   { path: "/agents", title: "Agents", icon: "agents" },
   { path: "/work", title: "Work", icon: "work" },
   { path: "/hub", title: "Hub", icon: "hub" },
+  { path: "/playbook", title: "Playbook", icon: "playbook" },
   { path: "/health", title: "Health", icon: "health" },
   { path: "/settings", title: "Settings", icon: "settings" },
 ] as const;
@@ -368,8 +370,8 @@ export interface PageData {
 
 const NEVER: Loaded<never> = { data: null, syncedAt: null, problem: null };
 
-/** The three sections that are one page each here. Work is several, in `work-pages.ts`; Agents is in `agent-pages.ts`. */
-export function sectionPage(path: Exclude<SectionPath, "/work" | "/agents">, session: Session, config: ConsoleConfig, data: PageData): string {
+/** The three sections that are one page each here. Work is several, in `work-pages.ts`; Agents is in `agent-pages.ts`; the playbook is in `playbook-pages.ts`. */
+export function sectionPage(path: Exclude<SectionPath, "/work" | "/agents" | "/playbook">, session: Session, config: ConsoleConfig, data: PageData): string {
   const title = SECTIONS.find((candidate) => candidate.path === path)?.title ?? "Console";
   const page = (body: string) => shell(path, session, title, heading(title), body);
   if (path === "/health") return page(healthBody(data.health, data.repo ?? NEVER, data.now));

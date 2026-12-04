@@ -15,6 +15,7 @@ import { checkIn, CHECK_IN_STATES, type AgentSession, type Caller } from "./agen
 import type { Db } from "./db.js";
 import { BOARD_STATES, isPriority, KINDS, NotValid, PRIORITIES, type Acts, type Asker } from "./github-act.js";
 import { githubUrl, REPOSITORY } from "./github.js";
+import { handedAtStart, playbookTools } from "./tools-playbook.js";
 import { find, hrefOf, issueBoard, item as readItem, SECTIONS, STATE_WORD, type IssueRow, type Item, type Linked } from "./work.js";
 
 // ── What a tool takes ────────────────────────────────────────────────────────
@@ -123,7 +124,7 @@ export interface Tool {
   run(context: ToolContext, sent: unknown): Promise<ToolAnswer>;
 }
 
-function tool<const S extends Shape>(definition: {
+export function tool<const S extends Shape>(definition: {
   name: string;
   title: string;
   description: string;
@@ -223,7 +224,7 @@ const TRACKER: Tool[] = [
     name: "check_in",
     title: "Say what you are working on",
     description:
-      "Tell the console which issue or pull request this session is working on, and how far along it is. Call it when you start, when you move to another issue, and when you stop. Every later call in this session is logged under that number, and the Agents page shows it.",
+      "Tell the console which issue or pull request this session is working on, and how far along it is. Call it when you start, when you move to another issue, and when you stop. Every later call in this session is logged under that number, and the Agents page shows it. When you say you are starting, the answer carries the playbook's lessons that fit the issue: read them before you plan.",
     writes: true,
     input: {
       issue: { ...NUMBER, description: "The issue or pull request you are working on. Leave out when the work has none yet.", optional: true },
@@ -238,7 +239,9 @@ const TRACKER: Tool[] = [
       if (args.session_link !== undefined && !/^https:\/\/claude\.ai\/[\w\-./?=&%#:]*$/.test(args.session_link)) throw new NotValid('"session_link" is not a link to claude.ai.');
       if (args.branch !== undefined && !/^[\w\-./]+$/.test(args.branch)) throw new NotValid('"branch" is not a branch name.');
       await checkIn(context.db, context.session.id, { issue: args.issue ?? null, branch: args.branch ?? null, sessionLink: args.session_link ?? null, state: args.state }, context.now);
-      return { checked_in: true, issue: args.issue ?? null, state: args.state };
+      // An agent that is starting is handed what the agents before it learned (playbook.ts).
+      const handed = args.state === "starting" ? await handedAtStart(context, args.issue ?? null, TOOLS.map((one) => one.name)) : {};
+      return { checked_in: true, issue: args.issue ?? null, state: args.state, ...handed };
     },
   }),
   tool({
@@ -458,7 +461,7 @@ const TRACKER: Tool[] = [
 ];
 
 /** Every tool the console serves, in the order a client is shown them. */
-export const TOOLS: readonly Tool[] = [...TRACKER];
+export const TOOLS: readonly Tool[] = [...TRACKER, ...playbookTools(tool)];
 
 const BY_NAME = new Map(TOOLS.map((one) => [one.name, one]));
 export const toolNamed = (name: string) => BY_NAME.get(name) ?? null;
@@ -469,4 +472,5 @@ export const INSTRUCTIONS =
   "Read the board and issues here, and make every tracker change here: file, comment, set a priority, move an issue between states, close and reopen. " +
   "Call check_in when you start on an issue, when you move to another, and when you stop, so the console can show what each agent is doing. " +
   "Every call is logged with who made it and which issue it was about, never with what was written. " +
+  "The playbook is what agents here learned: read the lessons check_in hands you when you start, say whether each one you tested held, and add what the next agent would otherwise learn again. " +
   "Merging, production and secrets are not tools here: those stay with a person.";
