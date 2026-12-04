@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { CircleCheck } from "lucide-react";
-import { taskMentionShown, useTaskMention } from "@repo/hooks";
+import { taskMentionShown, useNowDate, useTaskMention } from "@repo/hooks";
 import { tasksTaskLink } from "@/lib/tasks/task-links";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "../ui/focus";
@@ -19,7 +19,8 @@ import { FOCUS_CLASS } from "../ui/focus";
  */
 export function TaskPill({ taskId }: { taskId: string }) {
   const read = useTaskMention(taskId);
-  const shown = taskMentionShown(read.data, new Date());
+  // The shared clock, so a due turns overdue while the channel stays open.
+  const shown = taskMentionShown(read.data, useNowDate());
   const body = (
     <>
       <CircleCheck

@@ -90,8 +90,13 @@ import { useStagedFiles, type StagedFile } from "./staged-files";
  * The New message pane has none yet: it has no channel to count readers in. A person picked goes with the send as a pick, so the
  * mention reaches the one picked.
  *
- * Not here yet, with its slice of #6450: links with `+`. A slash command or
- * a question for Frapp is held with a line saying so, never posted as words.
+ * Typing `+` (#6450 step 3e) lists the tasks the member can see, wherever
+ * the chapter has Tasks on, the New message pane included (`mention-list.tsx`):
+ * a pick writes `+` and the title, and the send writes the task's token in
+ * its place, which the message draws as a pill (`task-pill.tsx`).
+ *
+ * A slash command or a question for Frapp is held with a line saying so,
+ * never posted as words.
  */
 
 /** The symbol on each of the plus's form rows (R6Composer). */
@@ -137,6 +142,7 @@ export function Composer({
   dropZone,
   create,
   mentions,
+  draftKey = null,
 }: {
   placeholder: string;
   draft: string;
@@ -206,6 +212,11 @@ export function Composer({
   create?: ComposerCreate;
   /** Who `@` offers here: set, typing `@` opens the list. */
   mentions?: ComposerMentions | null;
+  /**
+   * Whose draft the box holds (a channel, a thread), where its words are
+   * kept past this composer: the `@` and `+` picks in it are kept too.
+   */
+  draftKey?: string | null;
 }) {
   const field = useRef<HTMLTextAreaElement | null>(null);
   const root = useRef<HTMLDivElement | null>(null);
@@ -312,6 +323,7 @@ export function Composer({
     mentions,
     scope: editing ? editScope(editing.messageId) : DRAFT_SCOPE,
     seed: editSeed,
+    draftKey,
   });
 
   const submit = () => {
@@ -564,7 +576,7 @@ export function Composer({
         dragging ? "fr:border-control-edge" : "fr:border-line-strong",
       )}
     >
-      {mention.open && mentions ? (
+      {mention.open ? (
         <MentionList
           id={mentionListId}
           rows={mention.rows}
@@ -603,7 +615,7 @@ export function Composer({
           write(event.target.value);
         }}
         {...mention.fieldProps}
-        aria-autocomplete={mentions ? "list" : undefined}
+        aria-autocomplete="list"
         aria-controls={mention.open ? mentionListId : undefined}
         aria-activedescendant={
           mention.activeRow

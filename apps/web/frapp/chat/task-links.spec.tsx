@@ -26,6 +26,7 @@ const state = vi.hoisted(() => ({
   mention: undefined as TaskMention | null | undefined,
   labelFor: (() => "+Task") as (taskId: string) => string,
   refresh: (() => undefined) as (content: string) => void,
+  now: new Date(),
 }));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
@@ -39,6 +40,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useTaskMentionLabelFor: () => state.labelFor,
   useRefreshTaskMentionsAfterSend: () => state.refresh,
   useTaskMention: () => ({ data: state.mention }),
+  useNowDate: () => state.now,
   useRequestChatUploadUrl: () => ({ mutateAsync: vi.fn() }),
   useUploadSignedUrl: () => ({ mutateAsync: vi.fn() }),
 }));
@@ -71,6 +73,7 @@ beforeEach(() => {
   state.mention = undefined;
   state.labelFor = () => "+Task";
   state.refresh = vi.fn();
+  state.now = new Date();
 });
 afterEach(cleanup);
 
@@ -87,12 +90,18 @@ function Harness({
   onSend = vi.fn(),
   onSaveEdit = vi.fn(async () => undefined),
   target = null,
+  mentions = MENTIONS,
+  draftKey = null,
+  initialDraft = "",
 }: {
   onSend?: (...args: unknown[]) => void;
   onSaveEdit?: (...args: unknown[]) => Promise<void>;
   target?: ComposerTarget | null;
+  mentions?: ComposerMentions | null;
+  draftKey?: string | null;
+  initialDraft?: string;
 }) {
-  const [draft, setDraft] = useState("");
+  const [draft, setDraft] = useState(initialDraft);
   return (
     <Composer
       placeholder="Message # general"
@@ -103,7 +112,8 @@ function Harness({
       onSend={onSend}
       onSaveEdit={onSaveEdit}
       onTyping={() => undefined}
-      mentions={MENTIONS}
+      mentions={mentions}
+      draftKey={draftKey}
     />
   );
 }
@@ -168,11 +178,12 @@ describe("the composer's + list (R6Composer)", () => {
       "read this before saturday +Ride list for formal ",
     );
     expect(list()).not.toBeInTheDocument();
-    // Typing on after a pick never reopens the list on the pick's `+`.
-    await user.type(field(), "please");
+    // Typing on after a pick never reopens the list on the pick's `+`,
+    // even with words of its own title.
+    await user.type(field(), "list");
     expect(list()).not.toBeInTheDocument();
     await user.keyboard("{Enter}");
-    const body = `read this before saturday ${taskMentionToken(RIDE)} please`;
+    const body = `read this before saturday ${taskMentionToken(RIDE)} list`;
     expect(onSend).toHaveBeenCalledWith(body, [], []);
     expect(state.refresh).toHaveBeenCalledWith(body);
     expect(field().value).toBe("");
@@ -231,11 +242,62 @@ describe("the composer's + list (R6Composer)", () => {
     expect(field().value).toBe("see +Ride list for formal");
     await user.type(field(), " and +ris");
     await user.keyboard("{Enter}{Enter}");
-    expect(onSaveEdit).toHaveBeenCalledWith(
-      "m1",
-      `see ${taskMentionToken(RIDE)} and ${taskMentionToken(RISK)}`,
-      [],
+    const saved = `see ${taskMentionToken(RIDE)} and ${taskMentionToken(RISK)}`;
+    expect(onSaveEdit).toHaveBeenCalledWith("m1", saved, []);
+    expect(state.refresh).toHaveBeenCalledWith(saved);
+  });
+
+  it("spends the picks with the send: the same words typed again link nothing", async () => {
+    const onSend = vi.fn();
+    const user = userEvent.setup();
+    render(<Harness onSend={onSend} />);
+    await user.type(field(), "+rid");
+    await user.keyboard("{Enter}{Enter}");
+    expect(onSend).toHaveBeenLastCalledWith(taskMentionToken(RIDE), [], []);
+    await user.type(field(), "+Ride list for formal");
+    await user.keyboard("{Escape}{Enter}");
+    expect(onSend).toHaveBeenLastCalledWith("+Ride list for formal", [], []);
+  });
+
+  it("links the copy picked last when a label is erased and picked again", async () => {
+    state.tasks = [
+      task(RIDE, "Clean kitchen", { assignee_name: "Cole Hartman" }),
+      task(RISK, "Clean kitchen", { assignee_name: "Riley Park" }),
+    ];
+    const onSend = vi.fn();
+    const user = userEvent.setup();
+    render(<Harness onSend={onSend} />);
+    await user.type(field(), "+clean");
+    await user.keyboard("{Enter}");
+    await user.clear(field());
+    await user.type(field(), "+clean");
+    await user.keyboard("{ArrowDown}{Enter}{Enter}");
+    expect(onSend).toHaveBeenCalledWith(taskMentionToken(RISK), [], []);
+  });
+
+  it("keeps a draft's picks with its words when the composer comes back", async () => {
+    const onSend = vi.fn();
+    const user = userEvent.setup();
+    const first = render(<Harness draftKey="channel-a" />);
+    await user.type(field(), "+rid");
+    await user.keyboard("{Enter}");
+    const words = field().value;
+    first.unmount();
+    render(
+      <Harness onSend={onSend} draftKey="channel-a" initialDraft={words} />,
     );
+    await user.click(field());
+    await user.keyboard("{Enter}");
+    expect(onSend).toHaveBeenCalledWith(taskMentionToken(RIDE), [], []);
+  });
+
+  it("lists tasks in a composer with no one to @, as the New message pane is", async () => {
+    const user = userEvent.setup();
+    render(<Harness mentions={null} />);
+    await user.type(field(), "+rid");
+    expect(options()).toEqual(["Ride list for formalCole Hartman"]);
+    await user.type(field(), " @ri");
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
   });
 });
 
@@ -261,6 +323,27 @@ describe("a linked task in a message (R6Composer: lands as a pill)", () => {
     const pill = screen.getByRole("link", { name: /Ride list for formal/ });
     expect(pill).toHaveAttribute("href", `/activity?task=${RIDE}`);
     expect(pill.textContent).toBe("Ride list for formal\u00a0· Cole\u00a0Hartman");
+  });
+
+  it("reads its due against the shared clock, so it turns overdue in place", () => {
+    state.mention = {
+      task_id: RIDE,
+      state: "ok",
+      title: "Ride list for formal",
+      done: false,
+      assignee_name: null,
+      // Ahead on the real clock, past on the shared one.
+      due_at: "2030-01-01T17:00:00.000Z",
+      due_date: null,
+      status: "TODO",
+      reminder_count: 0,
+    } as TaskMention;
+    state.now = new Date("2030-01-02T17:00:00.000Z");
+    render(
+      <MessageBody content={taskMentionToken(RIDE)} chips={() => false} />,
+    );
+    const due = screen.getByRole("link").lastElementChild as HTMLElement;
+    expect(due.className).toContain("fr:text-bad");
   });
 
   it("reads \"a task\" and opens nothing for a reader who can't see it", () => {

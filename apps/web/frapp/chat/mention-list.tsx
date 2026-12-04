@@ -10,6 +10,7 @@ import {
 import { CircleCheck, Users } from "lucide-react";
 import {
   taskMentionFacts,
+  useNowDate,
   useTaskMentionOptions,
   useTaskMentionsOn,
   type MemberAvatarTint,
@@ -28,6 +29,7 @@ import {
   reservedMentionName,
   taskPickLabel,
   withMentionPick,
+  withNewTaskPick,
   withTaskPicksApplied,
   type MentionCandidate,
   type MentionPick,
@@ -119,6 +121,27 @@ const rowKey = (row: Row) =>
 /** The picks a field holds, by scope (`DRAFT_SCOPE`, or an edit's). */
 type Held<T> = Record<string, T[]>;
 
+/**
+ * A draft's picks, by its `draftKey`, for as long as the page is open: the
+ * draft's words outlive the composer (a channel's draft, a thread's), so its
+ * picks do too, or a `+` label coming back would send as plain words that
+ * link nothing. An edit's picks end with the edit, so only the draft's are
+ * kept.
+ */
+const heldDrafts = new Map<
+  string,
+  { people: MentionPick[]; tasks: TaskMentionPick[] }
+>();
+
+/** The draft picks `draftKey` holds, as a scope's state starts them. */
+function heldFor<T>(
+  draftKey: string | null | undefined,
+  read: (held: { people: MentionPick[]; tasks: TaskMentionPick[] }) => T[],
+): Held<T> {
+  const held = draftKey ? heldDrafts.get(draftKey) : undefined;
+  return held && read(held).length > 0 ? { [DRAFT_SCOPE]: read(held) } : {};
+}
+
 /** `held` without `scope`'s picks. */
 function without<T>(held: Held<T>, scope: string): Held<T> {
   if (!held[scope]) return held;
@@ -139,6 +162,7 @@ export function useMentionList({
   mentions,
   scope,
   seed = null,
+  draftKey = null,
 }: {
   field: RefObject<HTMLTextAreaElement | null>;
   text: string;
@@ -155,6 +179,11 @@ export function useMentionList({
    * saves as the same token. Taken once each time it changes.
    */
   seed?: { scope: string; tasks: TaskMentionPick[] } | null;
+  /**
+   * Whose draft this is (a channel, a thread), where the draft's words are
+   * kept beyond this composer: its picks are kept with them.
+   */
+  draftKey?: string | null;
 }) {
   const tasksOn = useTaskMentionsOn();
   const [caret, setCaret] = useState<number | null>(null);
@@ -166,8 +195,30 @@ export function useMentionList({
   // The `@` whose list Escape closed: it stays closed until another starts.
   const [dismissed, setDismissed] = useState<number | null>(null);
   const [highlight, setHighlight] = useState(0);
-  const [picks, setPicks] = useState<Held<MentionPick>>({});
-  const [taskPicks, setTaskPicks] = useState<Held<TaskMentionPick>>({});
+  const [picks, setPicks] = useState<Held<MentionPick>>(() =>
+    heldFor(draftKey, (held) => held.people),
+  );
+  const [taskPicks, setTaskPicks] = useState<Held<TaskMentionPick>>(() =>
+    heldFor(draftKey, (held) => held.tasks),
+  );
+  // Another draft in the same composer takes up its own picks.
+  const [draftKeyWas, setDraftKeyWas] = useState(draftKey);
+  if (draftKey !== draftKeyWas) {
+    setDraftKeyWas(draftKey);
+    setPicks(heldFor(draftKey, (held) => held.people));
+    setTaskPicks(heldFor(draftKey, (held) => held.tasks));
+  }
+  const draftPeople = picks[DRAFT_SCOPE];
+  const draftTasks = taskPicks[DRAFT_SCOPE];
+  useEffect(() => {
+    if (!draftKey || draftKey !== draftKeyWas) return;
+    if (draftPeople?.length || draftTasks?.length) {
+      heldDrafts.set(draftKey, {
+        people: draftPeople ?? [],
+        tasks: draftTasks ?? [],
+      });
+    } else heldDrafts.delete(draftKey);
+  }, [draftKey, draftKeyWas, draftPeople, draftTasks]);
   // An edit's picks end with it, saved or not: a later edit of the same
   // message starts with none but its seed. The draft's wait for it.
   const [scopeWas, setScopeWas] = useState(scope);
@@ -197,7 +248,7 @@ export function useMentionList({
   }, [field, text]);
 
   const at = Math.min(caret ?? text.length, text.length);
-  const typing = Boolean(mentions) && focused && typedText === text;
+  const typing = focused && typedText === text;
   const active =
     typing && mentions
       ? activeMentionQuery(text, at, mentions.spacedNames)
@@ -247,10 +298,12 @@ export function useMentionList({
         label: taskPickLabel(row.task.title),
       };
       next = draftWithTaskPick(text, taskActive, taskPick);
-      // One per pick, in the order made (`withTaskPicksApplied`).
+      // One per pick, in the order made (`withTaskPicksApplied`); a label
+      // erased since leaves its pick behind (`withNewTaskPick`), as the
+      // phone's does.
       setTaskPicks((held) => ({
         ...held,
-        [scope]: [...(held[scope] ?? []), taskPick],
+        [scope]: withNewTaskPick(held[scope] ?? [], text, taskPick),
       }));
     } else {
       if (!active) return;
@@ -365,7 +418,8 @@ export function MentionList({
   id: string;
   rows: readonly Row[];
   current: number;
-  mentions: ComposerMentions;
+  /** Who `@` offers; a composer without them lists only tasks. */
+  mentions: ComposerMentions | null | undefined;
   onPick: (row: Row) => void;
 }) {
   return (
@@ -417,8 +471,12 @@ function MentionRowBody({
   mentions,
 }: {
   row: Row;
-  mentions: ComposerMentions;
+  mentions: ComposerMentions | null | undefined;
 }) {
+  if (row.kind === "task") {
+    return <TaskRowBody task={row.task} />;
+  }
+  if (!mentions) return null;
   if (row.kind === "member") {
     const { member } = row;
     return (
@@ -435,9 +493,6 @@ function MentionRowBody({
         <Trailing words={mentions.titleOf(member.user_id)} />
       </>
     );
-  }
-  if (row.kind === "task") {
-    return <TaskRowBody task={row.task} />;
   }
   if (row.kind === "role") {
     const { role } = row;
@@ -471,7 +526,7 @@ function MentionRowBody({
  * tells two copies of a group task apart.
  */
 function TaskRowBody({ task }: { task: TaskMentionOption }) {
-  const facts = taskMentionFacts(task, new Date());
+  const facts = taskMentionFacts(task, useNowDate());
   return (
     <>
       <span
