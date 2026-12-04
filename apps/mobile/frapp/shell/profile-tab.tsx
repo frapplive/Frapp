@@ -8,7 +8,6 @@ import { Screen } from "../ui/screen";
 import { EmptyLine } from "../ui/states";
 import { Symbol } from "../ui/symbol";
 import { SHELL_PATHS } from "./places";
-import { useShapeSwitch } from "./shape-sheet";
 import { useLeavePreview } from "./use-leave-preview";
 import { useShellNav } from "./use-shell-nav";
 
@@ -27,7 +26,6 @@ export function ProfileTab() {
   const open = useShellNav();
   const { signOut } = useAuthSession();
   const { leave, leaving } = useLeavePreview();
-  const shape = useShapeSwitch();
 
   const more: MenuEntry[] = [
     {
@@ -45,8 +43,6 @@ export function ProfileTab() {
       icon: "filter",
       onSelect: () => open(SHELL_PATHS.glassTest),
     },
-    // Preview only, until Paul picks a set (#6720).
-    shape.entry,
     "separator",
     {
       label: PREVIEW_WORDS.leave,
@@ -62,22 +58,17 @@ export function ProfileTab() {
   ];
 
   return (
-    <>
-      <Screen header={<Header title={SHELL_WORDS.profile} more={more} />}>
-        <EmptyLine line={PLACEHOLDER_LINE} />
-        <Group>
-          <Row
-            size="base"
-            lead={<Symbol name="settings" tint={color.textMuted} />}
-            title={SHELL_WORDS.settings}
-            trailing={
-              <Symbol name="open" size="small" tint={color.textFaint} />
-            }
-            onOpen={() => open(SHELL_PATHS.settings)}
-          />
-        </Group>
-      </Screen>
-      {shape.sheet}
-    </>
+    <Screen header={<Header title={SHELL_WORDS.profile} more={more} />}>
+      <EmptyLine line={PLACEHOLDER_LINE} />
+      <Group>
+        <Row
+          size="base"
+          lead={<Symbol name="settings" tint={color.textMuted} />}
+          title={SHELL_WORDS.settings}
+          trailing={<Symbol name="open" size="small" tint={color.textFaint} />}
+          onOpen={() => open(SHELL_PATHS.settings)}
+        />
+      </Group>
+    </Screen>
   );
 }

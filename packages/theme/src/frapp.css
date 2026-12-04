@@ -116,9 +116,9 @@
   --spacing-16: 64px;
 
   /* Sizes with a job */
-  --spacing-window-inset: 12px;
-  --spacing-pane-gap: 12px;
-  --spacing-pane-pad: 28px;
+  --spacing-window-inset: 8px;
+  --spacing-pane-gap: 8px;
+  --spacing-pane-pad: 24px;
   --spacing-pane-header: 68px;
   --spacing-pane-header-compact: 56px;
   --spacing-sidebar: 268px;
@@ -134,8 +134,8 @@
   --spacing-search: 640px;
   --spacing-search-list: 456px;
   --spacing-pane-narrow: 576px;
-  --spacing-screen-inset: 14px;
-  --spacing-screen-pad: 22px;
+  --spacing-screen-inset: 12px;
+  --spacing-screen-pad: 20px;
   --spacing-floating-bar: 62px;
   --spacing-tab: 48px;
   --spacing-grab-width: 40px;
@@ -178,16 +178,16 @@
   --spacing-status-button: 28px;
 
   /* Radius */
-  --radius-pane: 20px;
-  --radius-group: 14px;
-  --radius-control: 12px;
-  --radius-tile: 10px;
-  --radius-chip: 8px;
-  --radius-mark: 6px;
+  --radius-pane: 14px;
+  --radius-group: 10px;
+  --radius-control: 8px;
+  --radius-tile: 8px;
+  --radius-chip: 6px;
+  --radius-mark: 4px;
   --radius-bar: 3px;
-  --radius-sheet: 30px;
-  --radius-button: 9999px;
-  --radius-field: 9999px;
+  --radius-sheet: 24px;
+  --radius-button: 8px;
+  --radius-field: 8px;
   --radius-full: 9999px;
 
   /* Type */

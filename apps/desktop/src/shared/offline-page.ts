@@ -42,7 +42,7 @@ export function offlinePageHtml(appUrl: string, appName: string): string {
   button {
     font: inherit; font-weight: 700; color: inherit; background: transparent; cursor: pointer;
     height: ${size.control}px; padding: 0 ${space[4]}px;
-    border: 1px solid ${color.controlEdge}; border-radius: ${radius.full}px;
+    border: 1px solid ${color.controlEdge}; border-radius: ${radius.button}px;
   }
   button:hover { background: ${color.fillHover}; }
   button:active { background: ${color.fillActive}; }

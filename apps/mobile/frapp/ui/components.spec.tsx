@@ -25,7 +25,7 @@ import {
   UNSAVED_CHANGES_WORDS,
 } from "@repo/validation";
 import { errorCopy } from "@repo/hooks/error-copy";
-import { accent, color, faceTint } from "@/frapp/theme";
+import { accent, color, faceTint, size } from "@/frapp/theme";
 import { Button, IconButton, NewButton } from "@/frapp/ui/button";
 import { Chip } from "@/frapp/ui/chip";
 import { DateField, formatTimeLabel, TimeField } from "@/frapp/ui/date-field";
@@ -1122,14 +1122,14 @@ describe("a menu's size and place", () => {
     const style = flat(menu().props.style);
     expect(style.minWidth).toBe(236);
     expect(style.width).toBeUndefined();
-    expect(style.maxWidth).toBe(402 - 14 - 14);
+    expect(style.maxWidth).toBe(402 - size.screenInset * 2);
     act(() =>
       menu().props.onLayout({
         nativeEvent: { layout: { width: 300, height: 60 } },
       }),
     );
     expect(flat(menu().props.style)).toMatchObject({
-      left: 402 - 14 - 300,
+      left: 402 - size.screenInset - 300,
       top: 200,
     });
   });

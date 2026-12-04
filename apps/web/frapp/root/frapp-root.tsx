@@ -7,7 +7,6 @@ import { NetworkProvider } from "@/lib/providers/network-provider";
 import { ObservabilityIdentityProvider } from "@/lib/providers/observability-identity-provider";
 import { QueryProvider } from "@/lib/providers/query-provider";
 import { FacePaint } from "../face-paint";
-import { ShapePreview } from "../shape-preview";
 
 /**
  * The new Frapp's own root (#6447): everything a page under it reads from
@@ -36,8 +35,6 @@ export function FrappRoot({ children }: { children: ReactNode }) {
           <AnalyticsProvider>
             <NetworkProvider>
               <FacePaint>{children}</FacePaint>
-              {/* Preview only, until Paul picks a set (#6720). */}
-              <ShapePreview />
             </NetworkProvider>
           </AnalyticsProvider>
         </ObservabilityIdentityProvider>

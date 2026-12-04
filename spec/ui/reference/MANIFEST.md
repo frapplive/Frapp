@@ -29,6 +29,7 @@ Paul's later decisions, each never to be re-asked. Where one disagrees with a bo
 
 **The whole app**
 
+- Corners and margins are tighter than the boards draw: panes 14, groups 10, controls 8, and buttons and fields take the same 8 corners instead of round ends; on web the window's inset and the gap between panes are 8 and a pane's padding 24, on the phone the screen inset 12 and the text inset 20 (Paul, 2026-12-03 and 2026-12-04, [#6720](https://github.com/frapplive/Frapp/issues/6720), after finding the new look "still too bubbly"). The Radius line in [`tokens.md`](../design-system/tokens.md) has every value.
 - Built dark only. Light mode is drawn (R15Light) and parked until after the beta (Paul, 2026-11-30, 3:22 PM).
 - Groups are removed: the design leaves them off, and their tables, API and screens go at the cutover's sweep (Paul, 2026-11-30).
 - Glass chrome, solid floating panes: sidebar, bars, headers and menus are glass; anything read sits on a solid raised pane, with space around the edges and between panes (Paul, 2026-11-28). *Corrected by Paul, 2026-12-01 ([#6445](https://github.com/frapplive/Frapp/issues/6445#issuecomment-7301924377)): menus, popovers and dialogs are solid floating layers with a soft dark shadow, as every board draws them; glass stays for the sidebar, bars, headers and the phone's tab bar.*

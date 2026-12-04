@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -45,7 +45,6 @@ vi.mock("@repo/hooks", async () => {
 });
 
 import { NEW_FRAPP_COOKIE, readNewFrappCookie } from "../preview.js";
-import { SHAPE_STORAGE_KEY, ShapePreview } from "../shape-preview";
 import { AccountMenu } from "./account-menu";
 
 async function openMenu() {
@@ -94,9 +93,6 @@ describe("your menu", () => {
       "Settings",
       "What's new",
       "Sign out",
-      // Preview only, until Paul picks a set (#6720): its name, then the
-      // set in force.
-      "Corners and spacingToday",
       "Back to the current Frapp",
     ]);
   });
@@ -158,52 +154,5 @@ describe("your menu", () => {
     expect(
       within(menu).getByRole("menuitem", { name: "Back to the current Frapp" }),
     ).toHaveAttribute("aria-disabled", "true");
-  });
-  // The preview's corners-and-spacing switch (#6720). Deleted with it.
-  it("switches the corners and spacing from the preview's rows, live", async () => {
-    window.localStorage.removeItem(SHAPE_STORAGE_KEY);
-    const user = userEvent.setup();
-    const { container } = render(
-      <>
-        <AccountMenu form="full" onOpen={vi.fn()} />
-        <ShapePreview />
-      </>,
-    );
-    expect(container.querySelector("style")).toBeNull();
-    // A row in the list beside the menu, by the keyboard, as the context
-    // menu's own spec picks one (`ui/keyboard.spec.tsx`).
-    const pick = async (name: RegExp) => {
-      await user.click(
-        screen.getByRole("button", { name: "Jordan Hale, your menu" }),
-      );
-      const row = await screen.findByRole("menuitem", {
-        name: /Corners and spacing/,
-      });
-      act(() => row.focus());
-      await user.keyboard("{ArrowRight}");
-      // The list opens on its first row; go to the one wanted.
-      await waitFor(() =>
-        expect(
-          screen.getByRole("menuitemcheckbox", { name: /^Today/ }),
-        ).toHaveFocus(),
-      );
-      const choice = screen.getByRole("menuitemcheckbox", { name });
-      act(() => choice.focus());
-      await user.keyboard("{Enter}");
-    };
-
-    await pick(/^Tighter/);
-    expect(
-      JSON.parse(window.localStorage.getItem(SHAPE_STORAGE_KEY) ?? "null"),
-    ).toEqual({ set: "tighter", roundControls: true });
-    expect(container.querySelector("style")?.textContent).toContain(
-      "--fr-radius-pane: 14px;",
-    );
-
-    await pick(/^Same corners as the set/);
-    expect(container.querySelector("style")?.textContent).toContain(
-      "--fr-radius-button: 8px;",
-    );
-    window.localStorage.removeItem(SHAPE_STORAGE_KEY);
   });
 });

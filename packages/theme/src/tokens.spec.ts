@@ -110,12 +110,18 @@ describe("tokens.ts stands alone", () => {
 });
 
 describe("the brief's fixed values (#6444)", () => {
-  it("keeps the window's layout and the three radii", () => {
-    expect(size.windowInset).toBe(12);
-    expect(size.paneGap).toBe(12);
-    expect(radius.pane).toBe(20);
-    expect(radius.group).toBe(14);
-    expect(radius.control).toBe(12);
+  it("keeps the window's layout and the radii Paul picked (#6720)", () => {
+    // The "Tighter" set, with buttons and fields cornered like controls.
+    expect(size.windowInset).toBe(8);
+    expect(size.paneGap).toBe(8);
+    expect(size.panePad).toBe(24);
+    expect(size.screenInset).toBe(12);
+    expect(size.screenPad).toBe(20);
+    expect(radius.pane).toBe(14);
+    expect(radius.group).toBe(10);
+    expect(radius.control).toBe(8);
+    expect(radius.button).toBe(radius.control);
+    expect(radius.field).toBe(radius.control);
   });
 
   it("sets every display role light", () => {

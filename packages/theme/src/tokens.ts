@@ -291,11 +291,11 @@ export type SpaceStep = keyof typeof space;
  */
 export const size = {
   /** The space between the window's edge and anything in it. */
-  windowInset: 12,
+  windowInset: 8,
   /** The space between two panes. */
-  paneGap: 12,
+  paneGap: 8,
   /** A pane's own inset: its header and its content start here. */
-  panePad: 28,
+  panePad: 24,
   /** A pane's header, and the compact one over a file or a thread. */
   paneHeader: 68,
   paneHeaderCompact: 56,
@@ -340,8 +340,8 @@ export const size = {
   paneNarrow: 576,
 
   /** The phone's screen inset for groups and bars, and for titles and text. */
-  screenInset: 14,
-  screenPad: 22,
+  screenInset: 12,
+  screenPad: 20,
   /** The phone's floating tab bar and action bar. */
   floatingBar: 62,
   /** A tab in the phone's tab bar: the pill its glyph and label sit on. */
@@ -420,192 +420,39 @@ export const size = {
 export type SizeToken = keyof typeof size;
 
 /**
- * Corner radii. Panes are 20, groups 14, controls 12; `full` is a pill or a
- * circle. States are squared and controls are round: a chip is 8, a button
- * is a pill.
+ * Corner radii. Panes are 14, groups 10, controls 8; `full` is a circle.
+ * Buttons and fields take the controls' corners, not round ends: Paul picked
+ * the "Tighter" set and the same corners for buttons and fields (#6720,
+ * 2026-12-03 and 2026-12-04).
  */
 export const radius = {
-  pane: 20,
-  group: 14,
-  control: 12,
+  pane: 14,
+  group: 10,
+  control: 8,
   /** A tile behind a symbol, a thumbnail, the chapter's mark. */
-  tile: 10,
-  chip: 8,
+  tile: 8,
+  chip: 6,
   /** An event in a month cell, a small swatch. */
-  mark: 6,
+  mark: 4,
   /** A thin bar: a meter, a scroll thumb, an event's colour stripe. */
   bar: 3,
   /** The top of a phone sheet. */
-  sheet: 30,
+  sheet: 24,
   /**
    * A button (worded or a symbol), a picker, a segmented control, and a bar
-   * of buttons floating over a message. Round ends today; #6720 has Paul
-   * trying them with the corners of the rest instead.
+   * of buttons floating over a message. Its own token so a control can be
+   * cornered without squaring a face.
    */
-  button: 9999,
+  button: 8,
   /**
    * A search field, the composer, and a door drawn as one (the phone's ask
-   * line). Round ends today (#6720). A text field in a form is not one: it
-   * takes `control`.
+   * line). A text field in a form takes `control`.
    */
-  field: 9999,
+  field: 8,
   full: 9999,
 } as const;
 
 export type RadiusToken = keyof typeof radius;
-
-/**
- * PREVIEW ONLY, and temporary (#6720). Sets of corner radii and margins Paul
- * tries on his own screens before the values above are settled: "Today" is
- * the tokens as they are, and each set after it is a step tighter, down to
- * near flat. Web and the desktop app write a set over the stylesheet's
- * variables; the phone's theme reads it when the app starts.
- *
- * Nothing here is a token: no component reads a set. Once Paul picks, his
- * pick is written into `radius` and `size` above, and this, the switch and
- * `ShapeChoice` are deleted in the same PR.
- */
-export type ShapeSetName = "today" | "tighter" | "tightest" | "flat";
-
-export type ShapeSet = {
-  readonly radius: {
-    readonly [
-      K in "pane" | "group" | "control" | "tile" | "chip" | "mark" | "sheet"
-    ]: number;
-  };
-  readonly size: {
-    readonly [
-      K in "windowInset" | "paneGap" | "panePad" | "screenInset" | "screenPad"
-    ]: number;
-  };
-};
-
-export const shapeSets: Readonly<Record<ShapeSetName, ShapeSet>> = {
-  today: {
-    radius: {
-      pane: radius.pane,
-      group: radius.group,
-      control: radius.control,
-      tile: radius.tile,
-      chip: radius.chip,
-      mark: radius.mark,
-      sheet: radius.sheet,
-    },
-    size: {
-      windowInset: size.windowInset,
-      paneGap: size.paneGap,
-      panePad: size.panePad,
-      screenInset: size.screenInset,
-      screenPad: size.screenPad,
-    },
-  },
-  tighter: {
-    radius: {
-      pane: 14,
-      group: 10,
-      control: 8,
-      tile: 8,
-      chip: 6,
-      mark: 4,
-      sheet: 24,
-    },
-    size: {
-      windowInset: 8,
-      paneGap: 8,
-      panePad: 24,
-      screenInset: 12,
-      screenPad: 20,
-    },
-  },
-  tightest: {
-    radius: {
-      pane: 10,
-      group: 8,
-      control: 6,
-      tile: 6,
-      chip: 4,
-      mark: 3,
-      sheet: 18,
-    },
-    size: {
-      windowInset: 6,
-      paneGap: 6,
-      panePad: 20,
-      screenInset: 10,
-      screenPad: 18,
-    },
-  },
-  flat: {
-    radius: {
-      pane: 6,
-      group: 6,
-      control: 4,
-      tile: 4,
-      chip: 4,
-      mark: 2,
-      sheet: 12,
-    },
-    size: {
-      windowInset: 4,
-      paneGap: 4,
-      panePad: 16,
-      screenInset: 8,
-      screenPad: 16,
-    },
-  },
-};
-
-/** The sets in the order the switch lists them, today first. */
-export const SHAPE_SET_ORDER: readonly ShapeSetName[] = [
-  "today",
-  "tighter",
-  "tightest",
-  "flat",
-];
-
-/**
- * What the preview switch holds: a set, and whether buttons and fields keep
- * their round ends or take the set's `control` corner.
- */
-export type ShapeChoice = { set: ShapeSetName; roundControls: boolean };
-
-export const TODAY_SHAPE: ShapeChoice = { set: "today", roundControls: true };
-
-/**
- * The radii and sizes a choice changes, by token name: the set's values,
- * plus `button` and `field`, which keep round ends or take the set's
- * `control` corner. Web turns these into its stylesheet's variables; the
- * phone's theme spreads them over the tokens.
- */
-export function shapeOverrides(choice: ShapeChoice): {
-  radius: ShapeSet["radius"] & { button: number; field: number };
-  size: ShapeSet["size"];
-} {
-  const chosen = shapeSets[choice.set];
-  const controls = choice.roundControls ? radius.full : chosen.radius.control;
-  return {
-    radius: { ...chosen.radius, button: controls, field: controls },
-    size: chosen.size,
-  };
-}
-
-/** A stored choice, read back; anything unreadable is today's. */
-export function parseShapeChoice(raw: string | null | undefined): ShapeChoice {
-  if (!raw) return TODAY_SHAPE;
-  try {
-    const value: unknown = JSON.parse(raw);
-    if (typeof value !== "object" || value === null) return TODAY_SHAPE;
-    const { set, roundControls } = value as Record<string, unknown>;
-    return {
-      set: SHAPE_SET_ORDER.includes(set as ShapeSetName)
-        ? (set as ShapeSetName)
-        : "today",
-      roundControls: typeof roundControls === "boolean" ? roundControls : true,
-    };
-  } catch {
-    return TODAY_SHAPE;
-  }
-}
 
 /* -------------------------------------------------------------------------- */
 /* Type                                                                        */
