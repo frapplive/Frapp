@@ -5,6 +5,7 @@
  * console's own copy of GitHub, and every row opens inside the console.
  */
 
+import { dayIn, ZONE } from "../day.js";
 import { KINDS, PRIORITIES, TEXT_MAX, TITLE_MAX } from "../github-act.js";
 import { REPOSITORY } from "../github.js";
 import type { Session } from "../sessions.js";
@@ -276,7 +277,8 @@ export interface IssueForm {
   epic: string;
 }
 
-export const EMPTY_FORM: IssueForm = { title: "", text: "", where: "backlog", priority: "", area: "", kind: "", epic: "" };
+/** A new issue waits in triage unless it is sent on: the backlog expects a priority, and triage is where one is given. */
+export const EMPTY_FORM: IssueForm = { title: "", text: "", where: "triage", priority: "", area: "", kind: "", epic: "" };
 
 const KIND_WORD: Record<string, string> = { bug: "Bug", enhancement: "Enhancement" };
 
@@ -303,8 +305,8 @@ export function newIssuePage(
 ): string {
   const picks =
     pick("where", "Where it goes", form.where, [
-      ["backlog", "Backlog"],
       ["triage", "Triage"],
+      ["backlog", "Backlog"],
     ]) +
     pick("priority", "Priority", form.priority, [["", "No priority"], ...PRIORITIES.map((value) => [value, PRIORITY_WORD[value] ?? value] as const)]) +
     pick("epic", "Epic", form.epic, [["", "No epic"], ...choices.epics.map((epic) => [String(epic.number), epic.title] as const)]) +
@@ -335,16 +337,12 @@ export function newIssuePage(
 
 // ── Roadmap ──────────────────────────────────────────────────────────────────
 
-const ZONE = "America/New_York";
 const WEEKS = 8;
 const WEEK_MS = 7 * 86_400_000;
 
 /** The Monday that starts the week `date` is in, in the owner's time zone, as a UTC day. */
 function weekStart(date: Date): number {
-  const [year, month, day] = new Intl.DateTimeFormat("en-CA", { timeZone: ZONE, year: "numeric", month: "2-digit", day: "2-digit" })
-    .format(date)
-    .split("-")
-    .map(Number) as [number, number, number];
+  const [year, month, day] = dayIn(date).split("-").map(Number) as [number, number, number];
   const utc = Date.UTC(year, month - 1, day);
   return utc - ((new Date(utc).getUTCDay() + 6) % 7) * 86_400_000;
 }
@@ -519,7 +517,8 @@ function commentsSection(item: Item, comments: Comments | null, now: Date, acts:
   return `<section class="st" id="comments"><div class="sec">Comments <span class="n">${item.comments}</span></div><div class="grp">${rows}${form}</div></section>`;
 }
 
-const OPEN_STATES: ReadonlySet<string> = new Set(["in_review", "in_progress", "backlog", "triage", "parked"]);
+/** The states an issue can be changed in: the open ones, which are the board's sections. */
+const isOpen = (state: Item["state"]): boolean => (SECTIONS as readonly string[]).includes(state);
 
 /** An issue's priority as a chip that opens the four it can have. */
 function priorityMenu(item: Item, session: Session): string {
@@ -528,13 +527,14 @@ function priorityMenu(item: Item, session: Session): string {
   return (
     `<details class="menu pkm"><summary class="chip" aria-label="Priority: ${item.priority ? (PRIORITY_WORD[item.priority] ?? item.priority) : "none"}. Change it">` +
     `${item.priority ? (PRIORITY_WORD[item.priority] ?? item.priority) : "None"}${icon("open", "cv")}</summary><div class="pop">` +
-    post(session, `${hrefOf(item)}/priority`, PRIORITIES.map((value) => choice(value, PRIORITY_WORD[value] ?? value)).join("") + choice("none", "None")) +
+    post(session, `${hrefOf(item)}/priority`, // Only an issue still in triage can go without one.
+      PRIORITIES.map((value) => choice(value, PRIORITY_WORD[value] ?? value)).join("") + (item.state === "triage" ? choice("none", "None") : "")) +
     `</div></details>`
   );
 }
 
 function itemBody(item: Item, comments: Comments | null, now: Date, acts: ItemActs): string {
-  const editable = acts.write.can && !item.isPull && OPEN_STATES.has(item.state);
+  const editable = acts.write.can && !item.isPull && isOpen(item.state);
   const closed = item.closedAt ? `, ${item.state === "merged" ? "merged" : "closed"} ${agoInline(item.closedAt, now)}` : "";
   const byline =
     `<div class="mid by1">${face(item.author)}<span class="wh">${escapeHtml(item.author)}</span>` +
@@ -600,7 +600,7 @@ export function itemPage(session: Session, item: Item, comments: Comments | null
   const ending =
     !write.can || item.isPull
       ? ""
-      : OPEN_STATES.has(item.state)
+      : isOpen(item.state)
         ? post(
             session,
             `${hrefOf(item)}/close`,

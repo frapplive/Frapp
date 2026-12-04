@@ -4,7 +4,8 @@
  * keys, closing an open menu on a click elsewhere, sending a form that
  * writes only once, and the related issues under a new issue's title. Every
  * page works without it (Find is also a page, `/find`, menus are `details`,
- * and the server itself refuses a second copy of an issue just filed).
+ * and the server itself files no second copy of an issue just filed, or
+ * still being filed).
  *
  * Results are put into the page as text, never as markup.
  */
@@ -40,6 +41,19 @@ export const SCRIPT = `(() => {
   if (title && related) {
     // A half-written issue is kept in this tab, so closing the form loses nothing and there is nothing to ask.
     const text = title.form.querySelector("textarea[name=text]");
+    // The backlog expects a priority, so Create waits for one. The server refuses the pair too.
+    const where = title.form.querySelector("select[name=where]");
+    const priority = title.form.querySelector("select[name=priority]");
+    const create = title.form.querySelector("button[type=submit]");
+    const ready = () => {
+      const waits = where.value === "backlog" && !priority.value;
+      create.disabled = waits;
+      create.classList.toggle("off", waits);
+      create.title = waits ? "Give it a priority first" : "";
+    };
+    where.addEventListener("change", ready);
+    priority.addEventListener("change", ready);
+    ready();
     const kept = (() => {
       try {
         return JSON.parse(window.sessionStorage.getItem("new-issue") || "null");

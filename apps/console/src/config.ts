@@ -4,6 +4,8 @@ import { readFileSync } from "node:fs";
 interface AllowedAccount {
   id: number;
   login: string;
+  /** What the person is called on the tracker's "Asked by" lines, where the allowlist says. */
+  name?: string;
 }
 
 export interface ConsoleConfig {
@@ -51,7 +53,10 @@ function parseAllowlist(value: unknown): AllowedAccount[] {
     ) {
       throw new Error(`An allowlist entry needs a GitHub numeric id and a login: ${JSON.stringify(entry)}`);
     }
-    return { id: account.id as number, login: account.login };
+    if (account.name !== undefined && (typeof account.name !== "string" || !/^[^\n_]{1,60}$/.test(account.name.trim()))) {
+      throw new Error(`An allowlist entry's name is one line of at most 60 characters with no underscore: ${JSON.stringify(entry)}`);
+    }
+    return { id: account.id as number, login: account.login, ...(account.name ? { name: account.name.trim() } : {}) };
   });
 }
 

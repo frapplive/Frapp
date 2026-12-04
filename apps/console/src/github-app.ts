@@ -91,6 +91,11 @@ export interface GithubApp {
    * GitHub could not be asked and nothing is kept.
    */
   allowed(): Promise<Granted | null>;
+  /**
+   * The login GitHub shows on what the App writes, `frapp-console[bot]`, once
+   * GitHub has described the installation; null before that.
+   */
+  login(): string | null;
 }
 
 /** How long an answer about what the installation may do is kept. */
@@ -135,13 +140,15 @@ export function createGithubApp({
   };
 
   let granted: { value: Granted; at: number } | null = null;
+  let slug: string | null = null;
   let asking: Promise<unknown> | null = null;
   const describe = async () => {
-    const found = await asApp<{ id?: unknown; permissions?: unknown }>("GET", `/repos/${repository}/installation`);
+    const found = await asApp<{ id?: unknown; permissions?: unknown; app_slug?: unknown }>("GET", `/repos/${repository}/installation`);
     if (typeof found.id !== "number") throw new Error("GitHub named no installation of the App on this repository.");
     const permissions = found.permissions && typeof found.permissions === "object" ? (found.permissions as Record<string, unknown>) : {};
     const value = Object.fromEntries(Object.entries(permissions).filter((entry): entry is [string, string] => typeof entry[1] === "string"));
     granted = { value, at: now().getTime() };
+    if (typeof found.app_slug === "string" && found.app_slug) slug = found.app_slug;
     return found.id;
   };
 
@@ -188,8 +195,11 @@ export function createGithubApp({
       token = null;
       installation = null;
     }
+    const spent = (response.status === 403 || response.status === 429) && remaining === 0;
+    // A token may carry what the installation was allowed when it was made. A refusal that is not the hourly
+    // allowance drops it, so a permission the owner has since approved is not held back until the token ends.
+    if (response.status === 403 && !spent) token = null;
     if (!response.ok) {
-      const spent = (response.status === 403 || response.status === 429) && remaining === 0;
       throw new GithubRefused(response.status, what, spent ? resetAt : null);
     }
     return { response, remaining, resetAt };
@@ -217,5 +227,6 @@ export function createGithubApp({
       if (!granted) await asking;
       return granted?.value ?? null;
     },
+    login: () => (slug === null ? null : `${slug}[bot]`),
   };
 }

@@ -8,8 +8,8 @@ import { authorizeUrl, endSupabaseSession, exchangeCode, type SupabaseAuth } fro
 import { isAllowed, type ConsoleConfig } from "../config.js";
 import type { Db } from "../db.js";
 import { lastBackupAt } from "../backup.js";
-import { createActs, isPriority, KINDS, NotValid, type Acts, type Asker, type Kind } from "../github-act.js";
-import { GithubRefused, signedByGithub, type GithubApp } from "../github-app.js";
+import { createActs, isPriority, NotValid, type Acts, type Asker } from "../github-act.js";
+import { GithubRefused, signedByGithub, type GithubApp, type Granted } from "../github-app.js";
 import { copyState, type GithubCopy } from "../github-copy.js";
 import { createGithub, type Github } from "../github.js";
 import type { Secrets } from "../secrets.js";
@@ -85,8 +85,8 @@ const HEALTH_CACHE_MS = 5_000;
 const MAX_FORM_BYTES = 8_192;
 /** A form that writes an issue or a comment. The text's own limit is checked after; this bounds what is read to find out. */
 const MAX_WRITE_BYTES = 1024 * 1024;
-/** The same title from the same person inside this long is the same press of the button, not a second issue. */
-const SAME_ISSUE_MS = 60_000;
+/** After a view waited for GitHub to say what the App may do and got no answer, how long before another view waits. */
+const GRANTED_RETRY_MS = 30_000;
 /** The longest a page waits to learn what the App may do. */
 const GRANTED_WAIT_MS = 1_500;
 /** GitHub caps a delivery at 25 MB; what the console subscribes to is a few hundred KB at most. A larger one is refused, and the catch-up read finds its change. */
@@ -430,7 +430,7 @@ export function createApp(options: AppOptions) {
       const connected = options.copy?.() ?? null;
       if (connected) {
         data.health.copy = await copyState(db);
-        data.health.granted = await connected.app.allowed();
+        data.health.granted = await grantedSoon(connected.app);
       } else data.health.copyBlocked = options.copyBlocked?.() ?? null;
     }
     return send(response, 200, sectionPage(section.path, session, config, data));
@@ -457,7 +457,8 @@ export function createApp(options: AppOptions) {
         comments: body.map((comment): Comment => {
           const author = comment.user?.login ?? "Unknown";
           // A comment made from the console is the App's on GitHub, signed with who wrote it; here it is shown as theirs.
-          const signed = author.endsWith("[bot]") ? /^([\s\S]*)\n\n_([^_\n]{1,60}), from the Frapp console_\s*$/.exec(comment.body ?? "") : null;
+          // Only the console's own App: another bot's comment that ends the same way stays that bot's.
+          const signed = author === connected.app.login() ? /^([\s\S]*)\n\n_([^_\n]{1,60}), from the Frapp console_\s*$/.exec(comment.body ?? "") : null;
           return { author: signed?.[2] ?? author, body: signed?.[1] ?? comment.body ?? "", at: new Date(comment.created_at) };
         }),
         // The copy knows how many the item has, so this is said only when some really are left out.
@@ -477,32 +478,47 @@ export function createApp(options: AppOptions) {
     return comments;
   }
 
+  /**
+   * What GitHub granted the App, without holding a page for it. The answer is
+   * kept by the App, so this waits only while GitHub has never answered, and
+   * then for one view in each `GRANTED_RETRY_MS`: the views between are told
+   * at once that it is not known, while the question stays asked behind them.
+   */
+  let grantedWaitedAt = -Infinity;
+  async function grantedSoon(app: GithubApp): Promise<Granted | null> {
+    const wait = now().getTime() - grantedWaitedAt >= GRANTED_RETRY_MS ? GRANTED_WAIT_MS : 0;
+    let timer: NodeJS.Timeout | undefined;
+    const granted = await Promise.race([
+      app.allowed(),
+      new Promise<null>((resolve) => {
+        timer = setTimeout(() => resolve(null), wait);
+      }),
+    ]).finally(() => clearTimeout(timer));
+    if (granted === null && wait > 0) grantedWaitedAt = now().getTime();
+    return granted;
+  }
+
   /** Whether a change can be made from the console now: connected, and granted write on issues by GitHub's own account of it. */
   async function writing(): Promise<Writing> {
     const connected = options.copy?.() ?? null;
     if (!connected) return { can: false, why: "The console is not connected to GitHub" };
-    // Asked once and kept, so this waits only when GitHub has never answered; a page is not held for that.
-    let timer: NodeJS.Timeout | undefined;
-    const granted = await Promise.race([
-      connected.app.allowed(),
-      new Promise<null>((resolve) => {
-        timer = setTimeout(() => resolve(null), GRANTED_WAIT_MS);
-      }),
-    ]).finally(() => clearTimeout(timer));
+    const granted = await grantedSoon(connected.app);
     if (granted === null) return { can: false, why: "GitHub has not said what the console may do" };
     return granted.issues === "write" ? { can: true, why: "" } : { can: false, why: "The console's GitHub App can read issues but not write them" };
   }
 
+  /** The name written on what a person files: the allowlist's where it gives one, else the one the tracker already knows the account by. */
+  const askerName = async (session: Session) => config.allowlist.find((account) => account.id === session.githubId)?.name ?? (await nameFor(db, session.login));
+
   const actsKept = new WeakMap<GithubApp, Acts>();
   const actsOf = (app: GithubApp) => {
     let acts = actsKept.get(app);
-    if (!acts) actsKept.set(app, (acts = createActs({ db, app, now })));
+    if (!acts) actsKept.set(app, (acts = createActs({ db, app, now, log })));
     return acts;
   };
-  const lastFiled = new Map<number, { title: string; number: number; at: number }>();
 
   const newIssue = async (response: ServerResponse, session: Session, status: number, form: IssueForm = EMPTY_FORM, problem = "") => {
-    const [board, choices, asker, write] = await Promise.all([issueBoard(db), issueChoices(db), nameFor(db, session.login), writing()]);
+    const [board, choices, asker, write] = await Promise.all([issueBoard(db), issueChoices(db), askerName(session), writing()]);
     return send(response, status, newIssuePage(session, board, now(), write, choices, asker, form, problem));
   };
 
@@ -526,37 +542,31 @@ export function createApp(options: AppOptions) {
     const connected = options.copy?.() ?? null;
     if (!connected) throw new HttpError(403, "The console is not connected to GitHub, so nothing can be changed from here.");
     const acts = actsOf(connected.app);
-    const asker: Asker = { githubId: session.githubId, login: session.login, name: await nameFor(db, session.login) };
+    const asker: Asker = { githubId: session.githubId, login: session.login, name: await askerName(session) };
     const field = (name: string) => form.get(name) ?? "";
 
     if (!one) {
       const typed: IssueForm = {
         title: field("title"),
         text: field("text"),
-        where: field("where") === "triage" ? "triage" : "backlog",
+        where: field("where") === "backlog" ? "backlog" : "triage",
         priority: field("priority"),
         area: field("area"),
         kind: field("kind"),
         epic: field("epic"),
       };
-      const last = lastFiled.get(session.githubId);
-      if (last && last.title === typed.title.trim() && now().getTime() - last.at < SAME_ISSUE_MS) return redirect(response, `/work/issues/${last.number}`);
       try {
-        if (typed.priority && !isPriority(typed.priority)) throw new NotValid("That priority is not one the tracker has.");
-        if (typed.kind && !(KINDS as readonly string[]).includes(typed.kind)) throw new NotValid("That kind is not one the tracker has.");
-        if (typed.epic && !/^\d{1,9}$/.test(typed.epic)) throw new NotValid("That epic is not an open issue.");
-        // GitHub makes a label it is handed and does not have, so only one already in use is sent.
-        if (typed.area && !(await issueChoices(db)).areas.includes(typed.area)) throw new NotValid("That area is not one the tracker has.");
-        const number = await acts.createIssue(asker, {
+        // Everything typed is checked where the issue is made, so the console's buttons and anything else that files one answer to the same rules.
+        const { number } = await acts.createIssue(asker, {
           title: typed.title,
           text: typed.text,
-          priority: typed.priority && isPriority(typed.priority) ? typed.priority : null,
+          priority: typed.priority || null,
           triage: typed.where === "triage",
           area: typed.area || null,
-          kind: (typed.kind || null) as Kind | null,
+          kind: typed.kind || null,
+          // Not a number reads as no such epic.
           epic: typed.epic ? Number(typed.epic) : null,
         });
-        lastFiled.set(session.githubId, { title: typed.title.trim(), number, at: now().getTime() });
         return redirect(response, `/work/issues/${number}`);
       } catch (error) {
         if (error instanceof NotValid) return newIssue(response, session, 422, typed, error.message);

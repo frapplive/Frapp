@@ -1,4 +1,5 @@
 import type { ConsoleConfig } from "../config.js";
+import { dayIn, ZONE } from "../day.js";
 import { BACKUP_LATE_HOURS } from "../backup.js";
 import type { Granted } from "../github-app.js";
 import { FULL_COPY_HOURS, type CopyState } from "../github-copy.js";
@@ -10,7 +11,6 @@ const ESCAPES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;"
 /** Every value that reaches a page goes through this. */
 export const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (character) => ESCAPES[character] ?? character);
 
-const ZONE = "America/New_York";
 
 /** "December 4, 2026 at 1:30 PM Eastern": dates are written out, in the owner's time zone. */
 export function writtenDate(date: Date): string {
@@ -18,10 +18,7 @@ export function writtenDate(date: Date): string {
   return `${formatted} Eastern`;
 }
 
-const dayNumber = (date: Date) => {
-  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: ZONE, year: "numeric", month: "2-digit", day: "2-digit" }).format(date);
-  return Math.floor(Date.parse(`${parts}T00:00:00Z`) / 86_400_000);
-};
+const dayNumber = (date: Date) => Math.floor(Date.parse(`${dayIn(date)}T00:00:00Z`) / 86_400_000);
 
 /** How long ago, the way a person would say it: "12m ago", "Yesterday", "Monday", "November 18". */
 export function ago(date: Date, now: Date): string {
