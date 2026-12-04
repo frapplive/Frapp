@@ -45,7 +45,10 @@ describe("Playwright OS deps install without the apt mirrors when it can", () =>
 
   it("tries the cached packages and Playwright's offline check before any apt", () => {
     const restore = at(text, "actions/cache/restore@");
-    const offline = at(text, "apt-get install -y --no-download", restore);
+    const offline = at(text, "Dir::Etc::SourceList=", restore);
+    // apt 3 refuses local .debs under --no-download, so the cached set
+    // never installed and every run fetched from the mirrors (2026-12-04).
+    assert.doesNotMatch(text, /apt-get install[^\n]*--no-download/);
     const check = at(text, DRY_RUN, offline);
     // The hit path must end at the check, or every run still reaches the mirrors.
     assert.match(
