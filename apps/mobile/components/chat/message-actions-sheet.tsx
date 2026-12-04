@@ -32,6 +32,8 @@ import { formatTimeOfDay } from "@repo/formatting";
 import { SignetTokens } from "@repo/theme/signet";
 import { ListRow, ListSection } from "@/components/list-section";
 import { SavePhotosRow } from "@/components/chat/save-photos-row";
+import { GifFavoriteRow } from "@/components/chat/gif-favorite-row";
+import type { MessageGif } from "@repo/chat-core/types";
 import {
   SheetGrabber,
   SheetHeader,
@@ -219,6 +221,11 @@ export interface MessageActionsTarget {
    * draws only when they hold a photo (`SavePhotosRow`).
    */
   photos?: { channelId: string };
+  /**
+   * Add GIF to favorites: the GIF the message shows (`messageGifToFavorite`),
+   * which draws the row (`GifFavoriteRow`).
+   */
+  gif?: MessageGif;
   /**
    * Mark unread (#3723): a confirmed message on the channel's timeline. The
    * thread moves the viewer's read cursor to just before it and leaves the
@@ -861,6 +868,7 @@ export const MessageActionsSheet = forwardRef<
             </ListSection>
           ) : null}
           {target?.copyText ||
+          target?.gif ||
           (target?.canMarkUnread && onMarkUnread) ||
           target?.link ||
           (target?.pin && onSetPinned) ||
@@ -880,6 +888,9 @@ export const MessageActionsSheet = forwardRef<
                   channelId={target.photos.channelId}
                   messageId={target.messageId}
                 />
+              ) : null}
+              {target.gif ? (
+                <GifFavoriteRow messageId={target.messageId} gif={target.gif} />
               ) : null}
               {target.canMarkUnread && onMarkUnread ? (
                 <ListRow

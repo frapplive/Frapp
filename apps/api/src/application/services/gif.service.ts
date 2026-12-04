@@ -2,10 +2,14 @@ import {
   BadRequestException,
   Inject,
   Injectable,
+  NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
+import { ChannelAccessService } from './channel-access.service';
+import { ChatBlockService } from './chat-block.service';
 import {
   GIF_FAVORITE_REPOSITORY,
+  type GifFavoriteInput,
   type IGifFavoriteRepository,
 } from '#domain/repositories/gif-favorite.repository.interface';
 import { timingSafeEqual } from 'node:crypto';
@@ -100,6 +104,8 @@ export class GifService {
     @Inject(GIF_SEARCH) private readonly gifs: IGifSearch,
     @Inject(GIF_FAVORITE_REPOSITORY)
     private readonly favorites: IGifFavoriteRepository,
+    private readonly channelAccess: ChannelAccessService,
+    private readonly blocks: ChatBlockService,
   ) {}
 
   /**
@@ -154,18 +160,7 @@ export class GifService {
         "gif.preview must be the GIF provider's own https media",
       );
     }
-    // A re-star (a stale list on another device) is a no-op even at the cap.
-    // Two stars racing at 199 can both land; the cap is a soft bound.
-    if (await this.favorites.has(userId, gif.provider, gif.id)) return;
-    if (
-      (await this.favorites.countByUser(userId, gif.provider)) >=
-      GIF_FAVORITES_MAX
-    ) {
-      throw new BadRequestException(
-        `You can keep up to ${GIF_FAVORITES_MAX} favorite GIFs. Remove one to add another.`,
-      );
-    }
-    await this.favorites.add(userId, {
+    await this.star(userId, {
       provider: gif.provider,
       gif_id: gif.id,
       title: gif.title,
@@ -176,6 +171,84 @@ export class GifService {
       preview_width: width,
       preview_height: height,
     });
+  }
+
+  /**
+   * Stars the GIF a chat message shows, from the message itself: its own GIF,
+   * or the one a forward of a GIF carries. The member must be able to read the
+   * message (`ChannelAccessService.assertMessageAccess`), and the GIF is read
+   * from the row, never taken from the client: `metadata.gif` is
+   * server-written ({@link messageGif}), so it needs no token. A message
+   * stores only the full rendition, so the Favorites tile draws that.
+   */
+  async addFavoriteFromMessage(
+    userId: string,
+    chapterId: string,
+    messageId: string,
+  ): Promise<void> {
+    if (!this.gifs.isConfigured()) {
+      throw new ServiceUnavailableException("GIFs aren't set up yet");
+    }
+    const message = await this.channelAccess.assertMessageAccess(
+      messageId,
+      chapterId,
+      userId,
+    );
+    if (message.is_deleted) throw new NotFoundException('Message not found');
+    // As a read would mask the row (`chat-block-mask.ts`): a GIF whose author
+    // the caller blocked is not one they were shown, so it is not offered.
+    const blocked = new Set(
+      await this.blocks.listBlockedUserIds(chapterId, userId),
+    );
+    const shown = (senderId: string | null | undefined) =>
+      !senderId || !blocked.has(senderId);
+    const forwarded = message.forwarded_from;
+    const gif =
+      (shown(message.sender_id) ? storedGifOf(message.metadata?.gif) : null) ??
+      (forwarded && forwarded.deleted !== true && shown(forwarded.sender_id)
+        ? storedGifOf(forwarded.gif)
+        : null);
+    const provider = this.gifs.provider.toLowerCase();
+    if (!gif) throw new BadRequestException('This message has no GIF');
+    // One from a provider this server no longer uses could never be sent
+    // from Favorites, and the list shows only this provider's; one that
+    // doesn't draw would be a favorite Favorites never lists.
+    if (
+      gif.provider !== provider ||
+      !this.gifs.isMediaUrl(gif.url) ||
+      !drawsAtSize(gif)
+    ) {
+      throw new BadRequestException(
+        "That GIF can't be added to your favorites.",
+      );
+    }
+    await this.star(userId, {
+      provider,
+      gif_id: gif.id,
+      title: gif.title.trim().slice(0, 200),
+      full_url: gif.url,
+      full_width: gif.width,
+      full_height: gif.height,
+      preview_url: gif.url,
+      preview_width: gif.width,
+      preview_height: gif.height,
+    });
+  }
+
+  /** Adds a favorite under the cap; one already starred is a no-op. */
+  private async star(userId: string, row: GifFavoriteInput): Promise<void> {
+    // A re-star (a stale list on another device) is a no-op even at the cap.
+    // Two stars racing at 199 can both land; the cap is a soft bound.
+    if (await this.favorites.has(userId, row.provider, row.gif_id)) return;
+    if (
+      (await this.favorites.countByUser(userId, row.provider)) >=
+      GIF_FAVORITES_MAX
+    ) {
+      throw new BadRequestException(
+        `You can keep up to ${GIF_FAVORITES_MAX} favorite GIFs. Remove one to add another.`,
+      );
+    }
+    await this.favorites.add(userId, row);
   }
 
   removeFavorite(userId: string, gifId: string): Promise<void> {
@@ -231,7 +304,7 @@ export class GifService {
     if (!isEdge(width) || !isEdge(height)) {
       throw new BadRequestException('gif width and height are out of range');
     }
-    if (width > height * MAX_GIF_ASPECT || height > width * MAX_GIF_ASPECT) {
+    if (!drawsAtSize(input)) {
       throw new BadRequestException('gif is too narrow to draw');
     }
     const expected = this.gifs.sign(
@@ -258,9 +331,7 @@ export class GifService {
       const { url, width, height } = gif.full;
       const token = this.gifs.sign(tokenMessage(gif.id, url, width, height));
       // A result a send would refuse is never offered.
-      if (!token || !isEdge(width) || !isEdge(height)) continue;
-      if (width > height * MAX_GIF_ASPECT || height > width * MAX_GIF_ASPECT)
-        continue;
+      if (!token || !drawsAtSize(gif.full)) continue;
       results.push({ ...gif, token });
     }
     return {
@@ -298,6 +369,42 @@ export class GifService {
     }
     return page;
   }
+}
+
+/**
+ * A message's `metadata.gif` (or a forward's copy of one), or null when there
+ * is none or it isn't the shape {@link GifService.messageGif} writes.
+ */
+export function storedGifOf(gif: unknown): MessageGif | null {
+  if (!gif || typeof gif !== 'object') return null;
+  const g = gif as Record<string, unknown>;
+  if (
+    typeof g.provider !== 'string' ||
+    typeof g.id !== 'string' ||
+    typeof g.url !== 'string' ||
+    typeof g.width !== 'number' ||
+    typeof g.height !== 'number'
+  ) {
+    return null;
+  }
+  return {
+    provider: g.provider,
+    id: g.id,
+    title: typeof g.title === 'string' ? g.title : '',
+    url: g.url,
+    width: g.width,
+    height: g.height,
+  };
+}
+
+/** In range on both edges, and not so narrow it draws as a sliver. */
+function drawsAtSize({ width, height }: { width: number; height: number }) {
+  return (
+    isEdge(width) &&
+    isEdge(height) &&
+    width <= height * MAX_GIF_ASPECT &&
+    height <= width * MAX_GIF_ASPECT
+  );
 }
 
 function isEdge(value: number): boolean {

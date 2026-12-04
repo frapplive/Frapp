@@ -36,6 +36,7 @@ import {
   noDepartedMembers,
   rosterMembership,
   withDeparted,
+  messageGifToFavorite,
   type DepartedMembers,
 } from "@repo/chat-core/message-actions";
 import { typingLabel } from "@repo/chat-core/typing-label";
@@ -812,6 +813,12 @@ export function MessageThreadScreen({
         // Save to the camera roll, on a message that has files; the row
         // draws only once its attachments read lists a photo.
         photos: message.attachment_count > 0 ? { channelId } : undefined,
+        // Add GIF to favorites: the GIF the row shows, a forward's included
+        // unless the block list withholds it.
+        gif:
+          messageGifToFavorite(
+            withForwardedMasked(message, blockState, viewerId),
+          ) ?? undefined,
         // As the channel's: a forward's copy only where the list clears it.
         copyText: copyableText(
           withForwardedMasked(message, blockState, viewerId),
