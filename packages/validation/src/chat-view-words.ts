@@ -90,6 +90,8 @@ export const CHAT_PICKER_WORDS = {
   emoji: "Emoji",
   searchEmoji: "Search emoji",
   noEmoji: "No emoji match.",
+  /** The panel's chunk didn't arrive. */
+  didntLoad: "The emoji didn't load",
   /** The heading over a search's matches. */
   searchResults: "Search results",
   /** The row of section symbols along the picker's foot. */

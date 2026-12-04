@@ -182,4 +182,16 @@ describe("the toolbar's quick reactions", () => {
     );
     expect(localStorage.getItem(FREQUENT_EMOJI_STORAGE_KEY)).toBeNull();
   });
+
+  it("hold still after a press, so a quick second click lands on the same emoji", async () => {
+    const { toggleReaction } = draw(message());
+    const fire = String.fromCodePoint(0x1f525);
+    const name = CHAT_PICKER_WORDS.reactWith(fire);
+    const before = quickButtons();
+    await userEvent.click(screen.getByRole("button", { name }));
+    // Fire now ranks first, but the row hasn't moved under the pointer.
+    expect(quickButtons()).toEqual(before);
+    await userEvent.click(screen.getByRole("button", { name }));
+    expect(toggleReaction).toHaveBeenNthCalledWith(2, expect.anything(), fire);
+  });
 });

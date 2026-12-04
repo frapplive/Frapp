@@ -469,21 +469,35 @@ function QuickReactions({
   message: ChatMessage;
   kit: RowKit;
 }) {
-  const quick = useQuickReactions();
+  const ranked = useQuickReactions();
+  // A press re-ranks the row; the buttons hold still until the pointer or
+  // the focus leaves them, so a quick second click lands where the first
+  // did rather than on the emoji that slid under it.
+  const [held, setHeld] = useState<readonly string[] | null>(null);
+  const quick = held ?? ranked;
   return (
-    <>
+    <span
+      className="fr:flex fr:items-center fr:gap-0.5"
+      onPointerLeave={() => setHeld(null)}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setHeld(null);
+      }}
+    >
       {quick.map((emoji) => (
         <IconButton
           key={emoji}
           size="small"
           label={CHAT_PICKER_WORDS.reactWith(emoji)}
-          onClick={() => reactWith(kit, message, emoji)}
+          onClick={() => {
+            setHeld(quick);
+            reactWith(kit, message, emoji);
+          }}
           className="fr:text-body"
         >
           <Emoji emoji={emoji} />
         </IconButton>
       ))}
-    </>
+    </span>
   );
 }
 

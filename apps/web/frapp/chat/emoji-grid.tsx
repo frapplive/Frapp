@@ -22,7 +22,11 @@ import {
   Smile,
   Volleyball,
 } from "lucide-react";
-import { GroupedVirtuoso, type GroupedVirtuosoHandle } from "react-virtuoso";
+import {
+  GroupedVirtuoso,
+  type CalculateViewLocation,
+  type GroupedVirtuosoHandle,
+} from "react-virtuoso";
 import {
   EMOJI_COLUMNS,
   FREQUENT_EMOJI_HEADING,
@@ -111,6 +115,27 @@ function layout(sections: { emojis: string[] }[]) {
   return { lines, counts, firstLine };
 }
 
+/**
+ * The height of a section's name, which stays over the top of the list:
+ * Virtuoso counts a line as in view once its top passes the list's top, so
+ * a line under the name would stay hidden as the arrows reach it.
+ */
+const SECTION_NAME_PX = 32;
+
+const belowSectionName: CalculateViewLocation = ({
+  itemTop,
+  itemBottom,
+  viewportTop,
+  viewportBottom,
+  locationParams,
+}) => {
+  if (itemTop < viewportTop + SECTION_NAME_PX) {
+    return { ...locationParams, align: "start" };
+  }
+  if (itemBottom > viewportBottom) return { ...locationParams, align: "end" };
+  return null;
+};
+
 /** The line holding flat index `at`. */
 function lineOf(lines: readonly Line[], at: number): number {
   let low = 0;
@@ -183,7 +208,10 @@ export function EmojiGrid({
   const move = (to: number) => {
     const next = Math.max(0, Math.min(total - 1, to));
     setActive(next);
-    list.current?.scrollIntoView({ index: lineOf(lines, next) });
+    list.current?.scrollIntoView({
+      index: lineOf(lines, next),
+      calculateViewLocation: belowSectionName,
+    });
   };
 
   /** The same column on the line above or below, or its last emoji. */
