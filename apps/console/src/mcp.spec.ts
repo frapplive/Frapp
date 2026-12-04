@@ -5,7 +5,8 @@ import type { OAuthClientInformationMixed, OAuthClientMetadata, OAuthTokens } fr
 import { afterEach, describe, expect, it } from "vitest";
 
 import { MCP_PATH, REGISTERED_CLIENT, sweepDoor } from "./agent-door.js";
-import { parseArguments, TOOLS } from "./tools.js";
+import { parseArguments } from "./tool-kit.js";
+import { TOOLS } from "./tools.js";
 import type { Db } from "./db.js";
 import type { Granted } from "./github-app.js";
 import { createGithubCopy, storeItems } from "./github-copy.js";

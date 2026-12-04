@@ -23,7 +23,7 @@ import {
   type Addressee,
 } from "./agent-talk.js";
 import { NotValid } from "./github-act.js";
-import type { Tool, ToolContext, ToolMaker } from "./tools.js";
+import { tool, type Tool, type ToolContext } from "./tool-kit.js";
 import { hrefOf, item as readItem, underEpic, type Linked } from "./work.js";
 
 const linkedOf = (linked: Linked | null) => (linked ? { number: linked.number, title: linked.title, state: linked.state } : null);
@@ -35,7 +35,7 @@ async function held(context: ToolContext, number: number) {
   return found;
 }
 
-export const agentTools = (tool: ToolMaker): Tool[] => [
+export const AGENT_TOOLS: Tool[] = [
   tool({
     name: "list_agents",
     title: "See who is working on what",
