@@ -59,6 +59,12 @@ describe("event agenda helpers (#4934)", () => {
     expect(toggleAgendaItem(items, "b")[1].done).toBe(true);
   });
 
+  it("sets a check to the value given, so a replay never undoes it (#6483)", () => {
+    const items = [{ id: "a", text: "A", done: true }];
+    expect(toggleAgendaItem(items, "a", true)[0].done).toBe(true);
+    expect(toggleAgendaItem(items, "a", false)[0].done).toBe(false);
+  });
+
   it("says why an agenda can't be saved", () => {
     expect(agendaProblem([{ text: "ok" }])).toBeNull();
     expect(agendaProblem([{ text: " " }])).toMatch(/needs some text/);
@@ -213,6 +219,8 @@ describe("the agenda's outline (#6478)", () => {
     const tabled = toggleAgendaTabled([item("a", { done: true })], "a");
     expect(tabled).toEqual([item("a", { tabled: true })]);
     expect(toggleAgendaTabled(tabled, "a")).toEqual([item("a")]);
+    // Given a value, it sets the mark rather than flipping it (#6483).
+    expect(toggleAgendaTabled(tabled, "a", true)).toEqual(tabled);
   });
 
   it("adds to the end of either part", () => {

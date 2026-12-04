@@ -34,7 +34,7 @@ import {
   useAgendaSuggestions,
   useCurrentChapter,
   useEventListsEditor,
-  type EventLists,
+  type EventListsRead,
 } from "@repo/hooks";
 import {
   AGENDA_CHECK_OFF_LOCKED_COPY,
@@ -132,7 +132,7 @@ export function EventMeetingLists({
   onDragging,
 }: {
   eventId: string;
-  lists: EventLists;
+  lists: EventListsRead;
   /** Holds `events:update` (a real answer), and the event is there. */
   canEdit: boolean;
   /**
@@ -575,7 +575,11 @@ function AgendaPart({
               ? AGENDA_TABLED_COPY.unmark
               : AGENDA_TABLED_COPY.mark,
             run: () =>
-              onChange((current) => toggleAgendaTabled(current, item.id)),
+              // Set, not flipped, so a replay on a newer agenda (#6483)
+              // never undoes the same mark made there.
+              onChange((current) =>
+                toggleAgendaTabled(current, item.id, !item.tabled),
+              ),
           });
         }
         if (reshape) {
@@ -608,7 +612,9 @@ function AgendaPart({
               onChange((current) => stepAgendaItem(current, item.id, direction))
             }
             onToggle={() =>
-              onChange((current) => toggleAgendaItem(current, item.id))
+              onChange((current) =>
+                toggleAgendaItem(current, item.id, !item.done),
+              )
             }
           />
         );

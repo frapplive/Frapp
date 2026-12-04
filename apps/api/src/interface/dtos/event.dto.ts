@@ -54,6 +54,7 @@ import {
   EVENT_ROLE_ID_MAX_LENGTH,
   EVENT_ROLE_IDS_MAX,
   EVENT_USER_IDS_MAX,
+  INT4_MAX,
 } from '#domain/constants/field-limits';
 
 /**
@@ -636,6 +637,14 @@ export class EventResponseDto implements Event {
   agenda: EventAgendaItem[];
 
   @ApiProperty({
+    type: 'integer',
+    minimum: 0,
+    description:
+      'Moves by one each time `agenda` changes (#6483). An editor sends it back as `agenda_revision` with its next agenda save, so a save made from a stale copy is refused instead of dropping what another officer saved since.',
+  })
+  agenda_revision: number;
+
+  @ApiProperty({
     type: [EventAttachmentDto],
     description: ATTACHMENTS_DESCRIPTION,
   })
@@ -949,6 +958,19 @@ export class UpdateEventDto {
   @IsOptional()
   @IsStrictBoolean()
   agenda_outline?: boolean;
+
+  @ApiPropertyOptional({
+    type: 'integer',
+    minimum: 0,
+    maximum: INT4_MAX,
+    description:
+      "Set with `agenda`: the event's `agenda_revision` the sent list was edited from (#6483). When another save has changed the agenda since, the save is a 409 `event.agenda_stale` and nothing in the request is written; read the event again, re-apply the change to its agenda and send that with the new revision. Without it the agenda is written as sent (phone builds from before it).",
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(INT4_MAX)
+  agenda_revision?: number;
 
   @ApiPropertyOptional({
     type: [GeofenceCoordinateDto],

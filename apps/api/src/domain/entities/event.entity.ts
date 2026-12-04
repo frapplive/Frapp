@@ -111,6 +111,13 @@ export interface Event {
    */
   agenda: EventAgendaItem[];
   /**
+   * Moves by one each time `agenda` changes, whoever writes it (a database
+   * trigger, #6483). A save that names the revision it was edited from is
+   * refused once it has moved, so a stale copy can't drop another officer's
+   * change.
+   */
+  agenda_revision: number;
+  /**
    * Titled links and Chapter Files documents for this meeting (#4934), owned
    * the same way as `agenda`.
    */

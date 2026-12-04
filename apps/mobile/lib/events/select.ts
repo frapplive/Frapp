@@ -90,6 +90,11 @@ export interface EventDetail extends EventRow {
   notes: string | null;
   /** This meeting's agenda, in order (§ Agenda and attachments). */
   agenda: EventAgendaItem[];
+  /**
+   * The agenda's revision (#6483), sent back with an agenda save so one made
+   * from a stale copy is refused. Absent when the read doesn't carry it.
+   */
+  agenda_revision?: number;
   /** This meeting's links and Chapter Files documents, in order. */
   attachments: EventAttachment[];
   check_in_zone_name: string | null;
@@ -286,6 +291,7 @@ export function withoutMeetingLists(data: unknown): unknown {
   if (!isRecord(data)) return data;
   const rest = { ...data };
   delete rest.agenda;
+  delete rest.agenda_revision;
   delete rest.attachments;
   return rest;
 }
@@ -300,6 +306,10 @@ export function selectEventDetail(data: unknown): EventDetail | null {
     description: str(data, "description"),
     notes: str(data, "notes"),
     agenda: readEventAgenda(data.agenda),
+    agenda_revision:
+      typeof data.agenda_revision === "number"
+        ? data.agenda_revision
+        : undefined,
     attachments: readFrappLinks(data.attachments),
     check_in_zone_name: str(data, "check_in_zone_name"),
     hasCheckInZone:

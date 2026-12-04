@@ -161,6 +161,7 @@ const UPDATE_EVENT = {
   notes: { gap: EDIT_DELETE_EVENT },
   agenda: { gap: EDIT_DELETE_EVENT },
   agenda_outline: { gap: EDIT_DELETE_EVENT },
+  agenda_revision: { gap: EDIT_DELETE_EVENT },
   attachments: { gap: EDIT_DELETE_EVENT },
   attachments_all_kinds: { gap: EDIT_DELETE_EVENT },
   check_in_zone: { gap: EDIT_DELETE_EVENT },

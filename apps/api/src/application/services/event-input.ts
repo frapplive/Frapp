@@ -144,6 +144,13 @@ export interface UpdateEventInput {
    * item with its id. Never stored.
    */
   agenda_outline?: boolean;
+  /**
+   * The `agenda_revision` the sent `agenda` was edited from (#6483). When it
+   * no longer matches the stored one the save is refused 409
+   * `event.agenda_stale` and nothing is written. Without it (phone builds
+   * from before it) the agenda is written as sent. Never stored.
+   */
+  agenda_revision?: number;
   check_in_zone?: GeofenceCoordinate[] | null;
   check_in_zone_name?: string | null;
   check_in_opens_minutes?: number;
@@ -159,7 +166,11 @@ export interface UpdateEventInput {
  */
 export type SeriesUpdateInput = Omit<
   UpdateEventInput,
-  'agenda' | 'attachments' | 'attachments_all_kinds' | 'agenda_outline'
+  | 'agenda'
+  | 'attachments'
+  | 'attachments_all_kinds'
+  | 'agenda_outline'
+  | 'agenda_revision'
 >;
 
 type AttendanceLists = Pick<
