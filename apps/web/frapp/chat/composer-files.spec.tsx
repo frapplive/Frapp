@@ -11,8 +11,13 @@ import userEvent from "@testing-library/user-event";
 import { useRef, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { GifResult } from "@repo/hooks";
-import { COMPOSER_WORDS, GIF_PICKER_WORDS } from "@repo/validation";
-import { Composer, type ComposerTarget } from "./composer";
+import { PLUS_MENU_CREATE_ROWS } from "@repo/chat-core/plus-menu";
+import {
+  COMPOSER_WORDS,
+  CREATE_CARD_WORDS,
+  GIF_PICKER_WORDS,
+} from "@repo/validation";
+import { Composer, type ComposerCreate, type ComposerTarget } from "./composer";
 import { resetStagedFilesForTests } from "./staged-files";
 
 /**
@@ -93,11 +98,13 @@ function Harness({
   onSend = vi.fn(),
   onSendGif,
   target = null,
+  create,
 }: {
   uploadTo?: string | null;
   onSend?: (text: string, attachments: unknown[]) => void;
   onSendGif?: (gif: unknown) => void;
   target?: ComposerTarget | null;
+  create?: ComposerCreate;
 }) {
   const [draft, setDraft] = useState("");
   const zone = useRef<HTMLDivElement | null>(null);
@@ -116,9 +123,36 @@ function Harness({
         uploadTo={uploadTo}
         onSendGif={onSendGif}
         dropZone={zone}
+        create={create}
       />
     </div>
   );
+}
+
+/** The plus's forms for a member who may make all three, everything on. */
+function creating(overrides: Partial<ComposerCreate> = {}): ComposerCreate {
+  return {
+    context: {
+      rows: PLUS_MENU_CREATE_ROWS,
+      forms: [
+        { command: "poll", roleAllows: true },
+        { command: "event", roleAllows: true },
+        { command: "task", roleAllows: true },
+      ],
+      moduleStatus: "ready",
+      isModuleEnabled: () => true,
+      offline: false,
+      roleRetryHint: "",
+    },
+    drafts: new Set(),
+    onOpen: vi.fn(),
+    ...overrides,
+  };
+}
+
+async function openPlus(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole("button", { name: COMPOSER_WORDS.add }));
+  return screen.findByRole("menu");
 }
 
 function fileInput(): HTMLInputElement {
@@ -448,5 +482,93 @@ describe("a pasted or dropped file", () => {
       dataTransfer: { types: ["Files"], files: [] },
     });
     expect(screen.queryByText(COMPOSER_WORDS.dropHere)).not.toBeInTheDocument();
+  });
+});
+
+describe("the plus's Poll, Event and Task (R6Composer, #6450 step 3c)", () => {
+  it("holds Photo, GIF, Poll, Event and Task and nothing else", async () => {
+    const user = userEvent.setup();
+    render(<Harness onSendGif={vi.fn()} create={creating()} />);
+    const menu = await openPlus(user);
+    expect(
+      within(menu)
+        .getAllByRole("menuitem")
+        .map((row) => row.textContent),
+    ).toEqual([
+      COMPOSER_WORDS.photo,
+      COMPOSER_WORDS.gif,
+      "Poll",
+      "Event",
+      "Task",
+    ]);
+  });
+
+  it("opens the form picked", async () => {
+    const user = userEvent.setup();
+    const create = creating();
+    render(<Harness create={create} />);
+    await openPlus(user);
+    await user.click(screen.getByRole("menuitem", { name: "Event" }));
+    expect(create.onOpen).toHaveBeenCalledWith("event");
+  });
+
+  it("leaves out what the role can't make", async () => {
+    const user = userEvent.setup();
+    const create = creating();
+    create.context = {
+      ...create.context,
+      forms: [
+        { command: "poll", roleAllows: true },
+        { command: "event", roleAllows: false },
+        { command: "task", roleAllows: false },
+      ],
+    };
+    render(<Harness create={create} />);
+    const menu = await openPlus(user);
+    expect(within(menu).queryByRole("menuitem", { name: /Event/ })).toBeNull();
+    expect(within(menu).queryByRole("menuitem", { name: /Task/ })).toBeNull();
+    expect(within(menu).getByRole("menuitem", { name: "Poll" })).toBeTruthy();
+  });
+
+  it("greys a row that can't be made this second, and says why beside it", async () => {
+    const user = userEvent.setup();
+    const create = creating();
+    create.context = { ...create.context, offline: true };
+    render(<Harness create={create} />);
+    await openPlus(user);
+    // A poll queues like a message; an event can't be made offline.
+    const event = screen.getByRole("menuitem", { name: /Event/ });
+    expect(event.textContent).toContain("Reconnect first");
+    expect(event.getAttribute("aria-disabled")).toBe("true");
+    await user.click(event);
+    expect(create.onOpen).not.toHaveBeenCalled();
+    expect(
+      screen
+        .getByRole("menuitem", { name: "Poll" })
+        .getAttribute("aria-disabled"),
+    ).not.toBe("true");
+  });
+
+  it("marks a form holding a kept draft", async () => {
+    const user = userEvent.setup();
+    render(<Harness create={creating({ drafts: new Set(["poll"]) })} />);
+    await openPlus(user);
+    expect(
+      screen.getByRole("menuitem", { name: /Poll/ }).textContent,
+    ).toContain(CREATE_CARD_WORDS.draft);
+  });
+
+  it("isn't offered while a reply is staged, as today's plus isn't", async () => {
+    const user = userEvent.setup();
+    render(
+      <Harness
+        create={creating()}
+        target={{ kind: "reply", messageId: "m1", name: "Maya", text: "hi" }}
+      />,
+    );
+    await openPlus(user);
+    expect(
+      screen.getByRole("menuitem", { name: /Poll/ }).textContent,
+    ).toContain("Not while replying");
   });
 });

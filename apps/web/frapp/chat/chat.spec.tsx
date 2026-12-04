@@ -1,3 +1,4 @@
+import { CLOSE_POLL_LABEL } from "@repo/chat-core/polls";
 import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
@@ -59,6 +60,7 @@ function menu(overrides: Partial<MessageMenuInput> = {}): MenuEntry[] {
     remindPick: vi.fn(),
     report: vi.fn(),
     delete: vi.fn(),
+    closePoll: vi.fn(),
   };
   return messageMenu({
     own: false,
@@ -71,6 +73,7 @@ function menu(overrides: Partial<MessageMenuInput> = {}): MenuEntry[] {
     canCopyLink: true,
     canThread: false,
     canRemind: false,
+    canClosePoll: false,
     on,
     ...overrides,
   });
@@ -86,6 +89,23 @@ function rows(entries: readonly MenuEntry[]): string[] {
       : [row];
   });
 }
+
+describe("Close poll (#6804)", () => {
+  it("comes first in More, before Pin, and never red", () => {
+    const more = menu({ canClosePoll: true, canPin: true }).find(
+      (entry) => entry !== "separator" && entry.label === CONTROL_WORDS.more,
+    );
+    const rare = more && more !== "separator" ? (more.submenu ?? []) : [];
+    expect(rows(rare).slice(0, 2)).toEqual([
+      CLOSE_POLL_LABEL,
+      MESSAGE_MENU_WORDS.pin,
+    ]);
+  });
+
+  it("isn't offered where the viewer can't close the poll", () => {
+    expect(rows(menu()).join()).not.toContain(CLOSE_POLL_LABEL);
+  });
+});
 
 describe("Remind me (R6Menu)", () => {
   it("sits in More after Pin, opening today's times and then your own", () => {
@@ -126,6 +146,7 @@ describe("Remind me (R6Menu)", () => {
       canCopyLink: false,
       canThread: false,
       canRemind: true,
+      canClosePoll: false,
       on: {
         reply: vi.fn(),
         thread: vi.fn(),
@@ -139,6 +160,7 @@ describe("Remind me (R6Menu)", () => {
         remindPick,
         report: vi.fn(),
         delete: vi.fn(),
+        closePoll: vi.fn(),
       },
     });
     const find = (

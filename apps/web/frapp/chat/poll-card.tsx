@@ -7,7 +7,6 @@ import { pollCardFacts } from "@repo/chat-core/card-lines";
 import {
   castPollVote,
   pollOptionPercent,
-  pollsGateOf,
   pollsGateReason,
   POLL_VOTE_ACTION_TYPE,
   tallyPollVotes,
@@ -15,13 +14,14 @@ import {
   type PollPayload,
 } from "@repo/chat-core/polls";
 import type { ChatMessage } from "@repo/chat-core/types";
-import { useCurrentChapter, useNow } from "@repo/hooks";
-import { CHAT_CARD_WORDS, isModuleEnabled } from "@repo/validation";
+import { useNow } from "@repo/hooks";
+import { CHAT_CARD_WORDS } from "@repo/validation";
 import { cn } from "../ui/cn";
 import { EmojiText } from "../ui/emoji";
 import { FOCUS_CLASS } from "../ui/focus";
 import { LinkButton } from "../ui/section-header";
 import { CardLine, CardShell, CardTitle, CardType } from "../ui/message-card";
+import { useChapterModules } from "./chapter-modules";
 import type { RowKit } from "./row-kit";
 
 const OPTION_CLASS =
@@ -46,7 +46,8 @@ const FILL_OTHER_CLASS = "fr:bg-control-mark";
  * chapter (or not yet known to be on), which says why under the options.
  * The options are a group named by the question, so a screen reader hears
  * which poll an option belongs to.
- * Closing a poll early isn't on the card yet.
+ * Closing one early is a row in the message's menu (#6804), as R6Menu keeps
+ * the rest there.
  */
 export function PollCard({
   message,
@@ -58,17 +59,7 @@ export function PollCard({
   kit: RowKit;
 }) {
   const now = useNow();
-  const chapter = useCurrentChapter();
-  const enabled = (
-    chapter.data as { enabled_modules?: Record<string, boolean> } | undefined
-  )?.enabled_modules;
-  const gate = pollsGateOf({
-    pollsEnabled:
-      chapter.data !== undefined
-        ? isModuleEnabled(enabled, "polls")
-        : undefined,
-    fetchStatus: chapter.fetchStatus,
-  });
+  const { pollsGate: gate, retry } = useChapterModules();
   // Two quick presses on a multi-choice poll, before the first is answered.
   const pending = useRef<PendingPollPicks | null>(null);
   const reasonId = useId();
@@ -159,7 +150,7 @@ export function PollCard({
           {gate === "error" ? (
             <>
               {" "}
-              <LinkButton size="meta" onClick={() => void chapter.refetch()}>
+              <LinkButton size="meta" onClick={retry}>
                 {CHAT_CARD_WORDS.retry}
               </LinkButton>
             </>

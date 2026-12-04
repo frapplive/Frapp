@@ -36,6 +36,8 @@ import { scrollWithin } from "../ui/scroll-within";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { toast } from "../ui/toast";
 import { Composer, ComposerClosed, type ComposerTarget } from "./composer";
+import { useChapterModules } from "./chapter-modules";
+import { ClosePollDialog, closablePoll } from "./close-poll-dialog";
 import { DeleteMessageDialog } from "./delete-dialog";
 import { messageMenu } from "./message-menu";
 import { MessageRow, type RowKit } from "./message-row";
@@ -87,6 +89,11 @@ export type ThreadTools = {
     | null;
   /** How many can read the conversation, for a poll's line. */
   memberCount: number | null;
+  /**
+   * Closes a poll early (`useChatChannel().closePoll`): `null` for the first
+   * message, the thread for a reply. Toasts and rejects on failure.
+   */
+  closePoll: (id: string, root: string | null) => Promise<void>;
 };
 
 /**
@@ -211,7 +218,10 @@ export function ThreadPane({
     isAuditLog,
     act,
     memberCount,
+    closePoll,
   } = tools;
+  const { pollsGate } = useChapterModules();
+  const [closingPoll, setClosingPoll] = useState<ChatMessage | null>(null);
 
   const menuOf = useCallback(
     (message: ChatMessage): MenuEntry[] => {
@@ -237,6 +247,10 @@ export function ThreadPane({
         canCopyLink: first,
         canThread: false,
         canRemind: !message.is_deleted,
+        canClosePoll: closablePoll(message, viewerId, {
+          pollsGate,
+          canManageChannels: canManage,
+        }),
         on: {
           reply: () => undefined,
           thread: () => undefined,
@@ -258,10 +272,12 @@ export function ThreadPane({
           remindPick: () => remindPick(message.id),
           report: () => report(message.id),
           delete: () => setDeleting(message),
+          closePoll: () => setClosingPoll(message),
         },
       });
     },
     [
+      pollsGate,
       rootId,
       viewerId,
       isMember,
@@ -538,6 +554,13 @@ export function ThreadPane({
         onClose={() => setDeleting(null)}
         onDelete={(message) =>
           void settle(message.id, remove(message.id, rootOf(message.id)))
+        }
+      />
+      <ClosePollDialog
+        message={closingPoll}
+        onClose={() => setClosingPoll(null)}
+        onConfirm={(message) =>
+          void settle(message.id, closePoll(message.id, rootOf(message.id)))
         }
       />
     </Pane>

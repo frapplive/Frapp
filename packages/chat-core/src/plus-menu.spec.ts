@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   PLUS_MENU_COMMANDS,
+  PLUS_MENU_CREATE_ROWS,
   PLUS_MENU_PERMISSIONS,
   PLUS_MENU_ROWS,
+  plusCreateForms,
   plusMenuForms,
   plusMenuModel,
   plusMenuShortcut,
@@ -275,5 +277,48 @@ describe("plusMenuForms", () => {
   it("allows a form once its grants are read and held", () => {
     const forms = plusMenuForms(["poll"], ["polls:create"], false);
     expect(forms[0]!.roleAllows).toBe(true);
+  });
+});
+
+describe("the new look's plus (R6Composer, #6450 step 3c)", () => {
+  it("offers Poll, Event and Task and nothing else: no Find a time", () => {
+    const model = plusMenuModel(
+      ctx({
+        rows: PLUS_MENU_CREATE_ROWS,
+        forms: plusCreateForms(
+          ["polls:create", "events:create", "tasks:manage", "members:view"],
+          false,
+        ),
+      }),
+    );
+    expect(model.rows.map((row) => row.command)).toEqual([
+      "poll",
+      "event",
+      "task",
+    ]);
+  });
+
+  it("offers Task to a role that can make a task, not to one that can only read them", () => {
+    const reader = plusCreateForms(["members:view"], false);
+    expect(reader.find((form) => form.command === "task")!.roleAllows).toBe(
+      false,
+    );
+    const maker = plusCreateForms(["tasks:manage", "members:view"], false);
+    expect(maker.find((form) => form.command === "task")!.roleAllows).toBe(
+      true,
+    );
+  });
+
+  it("waits for the role read without blaming the role, and says when it failed", () => {
+    expect(plusCreateForms(undefined, false).map((f) => f.roleAllows)).toEqual([
+      "loading",
+      "loading",
+      "loading",
+    ]);
+    expect(plusCreateForms(undefined, true).map((f) => f.roleAllows)).toEqual([
+      "unknown",
+      "unknown",
+      "unknown",
+    ]);
   });
 });

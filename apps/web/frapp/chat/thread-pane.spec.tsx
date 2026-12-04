@@ -150,6 +150,7 @@ function tools(overrides: Partial<ThreadTools> = {}): ThreadTools {
     report: vi.fn(),
     act: vi.fn(async () => undefined),
     memberCount: null,
+    closePoll: vi.fn(() => Promise.resolve()),
     ...overrides,
   };
 }

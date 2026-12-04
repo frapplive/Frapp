@@ -11,11 +11,27 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import { ArrowUp, Check, Image, Paperclip, Plus, Smile, X } from "lucide-react";
+import {
+  ArrowUp,
+  Calendar,
+  ChartNoAxesColumn,
+  Check,
+  CircleCheck,
+  Image,
+  Paperclip,
+  Plus,
+  Smile,
+  X,
+} from "lucide-react";
 import type { OutboxAttachment } from "@repo/chat-core/adapters";
 import { getSlashCommand, parseSlashInput } from "@repo/chat-core/integrations";
+import { plusMenuModel, type PlusMenuContext } from "@repo/chat-core/plus-menu";
 import { gifToSend, useGifAvailability, type GifToSend } from "@repo/hooks";
-import { askMentionQuestion, COMPOSER_WORDS } from "@repo/validation";
+import {
+  askMentionQuestion,
+  COMPOSER_WORDS,
+  CREATE_CARD_WORDS,
+} from "@repo/validation";
 import { filesFromClipboard } from "@/lib/chat/clipboard-files";
 import { cn } from "../ui/cn";
 import { EmojiText } from "../ui/emoji";
@@ -23,6 +39,7 @@ import { FOCUS_CLASS } from "../ui/focus";
 import { HoverWord } from "../ui/hover-word";
 import { IconButton } from "../ui/icon-button";
 import { Menu, type MenuEntry } from "../ui/menu";
+import type { CreateKind } from "./create-drafts";
 import { EmojiPicker } from "./emoji-picker";
 import { GifPicker, GifSymbol } from "./gif-picker";
 import { useStagedFiles, type StagedFile } from "./staged-files";
@@ -44,10 +61,38 @@ import { useStagedFiles, type StagedFile } from "./staged-files";
  * message, a reply when one is staged. Where a GIF is all it can add (a
  * thread's reply), the plus opens the GIF picker itself.
  *
- * Not here yet, each with its slice of #6450: the plus's Poll, Event and
- * Task, the `@` list, and links with `+`. A slash command or a question for
- * Frapp is held with a line saying so, never posted as words.
+ * Its Poll, Event and Task (#6450 step 3c) open their forms beside the
+ * conversation (`create-pane.tsx`). What the plus offers, greys and why is
+ * the shared `plusMenuModel`, with the board's rows: a role that can't make
+ * one doesn't see it, and one that can't be made this second (offline, a
+ * reply or photos waiting) is greyed with its reason. A form holding a kept
+ * draft says Draft beside its row.
+ *
+ * Not here yet, each with its slice of #6450: the `@` list, and links with
+ * `+`. A slash command or a question for Frapp is held with a line saying
+ * so, never posted as words.
  */
+
+/** The symbol on each of the plus's form rows (R6Composer). */
+const CREATE_ICONS: Record<CreateKind, ReactNode> = {
+  poll: <ChartNoAxesColumn />,
+  event: <Calendar />,
+  task: <CircleCheck />,
+};
+
+/**
+ * The plus's Poll, Event and Task: what the shared model needs beyond the
+ * composer's own reply and photos, which forms hold a draft, and what
+ * picking one does.
+ */
+export type ComposerCreate = {
+  context: Omit<
+    PlusMenuContext,
+    "replying" | "attachmentNoun" | "attachmentsStaged" | "attachmentLimit"
+  >;
+  drafts: ReadonlySet<CreateKind>;
+  onOpen: (kind: CreateKind) => void;
+};
 export type ComposerTarget =
   | { kind: "reply"; messageId: string; name: string; text: string }
   | { kind: "edit"; messageId: string; text: string };
@@ -69,6 +114,7 @@ export function Composer({
   uploadTo = null,
   onSendGif,
   dropZone,
+  create,
 }: {
   placeholder: string;
   draft: string;
@@ -117,6 +163,12 @@ export function Composer({
   onSendGif?: (gif: GifToSend) => void;
   /** Where a file can be dropped: the whole conversation. The composer if unset. */
   dropZone?: RefObject<HTMLElement | null>;
+  /**
+   * The plus's Poll, Event and Task. Not in a thread's reply, whose cards
+   * would land in the channel rather than the thread, nor a new message,
+   * which has no conversation yet.
+   */
+  create?: ComposerCreate;
 }) {
   const field = useRef<HTMLTextAreaElement | null>(null);
   const root = useRef<HTMLDivElement | null>(null);
@@ -126,9 +178,12 @@ export function Composer({
   const [adding, setAdding] = useState(false);
   const [pickingGif, setPickingGif] = useState(false);
   const plusButton = useRef<HTMLButtonElement | null>(null);
-  // The plus's menu opened the GIF picker, so its close leaves the focus
-  // in the picker rather than handing it back to the plus.
-  const gifFromMenu = useRef(false);
+  // The plus's menu opened the GIF picker or a form, so its close leaves
+  // the focus there rather than handing it back to the plus.
+  const handedOff = useRef(false);
+  // A form picked from the plus opens once the menu has closed: opened
+  // while the menu still holds the focus, its title couldn't take it.
+  const opening = useRef<CreateKind | null>(null);
   const [dragging, setDragging] = useState(false);
   const staged = useStagedFiles(uploadTo);
   const gifs = useGifAvailability();
@@ -331,6 +386,26 @@ export function Composer({
     };
   }, [dropZone, takesPhotos]);
 
+  // The forms' rows, by the shared model. Never while editing, held or
+  // waiting on a send, as Photo and GIF aren't.
+  const createRows =
+    create && !editing && !hold && !busy
+      ? plusMenuModel({
+          ...create.context,
+          replying: target?.kind === "reply",
+          attachmentNoun: "photo",
+          attachmentsStaged: staged.files.length,
+          // Only the rows are read: Photo counts its own limit.
+          attachmentLimit: Number.MAX_SAFE_INTEGER,
+        }).rows.flatMap((row) =>
+          row.command === "poll" ||
+          row.command === "event" ||
+          row.command === "task"
+            ? [{ kind: row.command, label: row.label, why: row.disabledReason }]
+            : [],
+        )
+      : [];
+
   const addEntries: MenuEntry[] = [
     ...(takesPhotos
       ? [
@@ -349,16 +424,29 @@ export function Composer({
             // The menu keeps the focus off its button as it closes (below),
             // so the picker's search holds it.
             onSelect: () => {
-              gifFromMenu.current = true;
+              handedOff.current = true;
               setPickingGif(true);
             },
           },
         ]
       : []),
+    ...createRows.map(({ kind, label, why }): MenuEntry => ({
+      label,
+      icon: CREATE_ICONS[kind],
+      detail:
+        why ?? (create?.drafts.has(kind) ? CREATE_CARD_WORDS.draft : undefined),
+      disabled: why !== null,
+      onSelect: () => {
+        handedOff.current = true;
+        opening.current = kind;
+      },
+    })),
   ];
 
   let plus: ReactNode = null;
-  if (takesPhotos) {
+  // Where a GIF is all the plus holds (a thread's reply), it opens the
+  // picker itself rather than a menu of one.
+  if (takesPhotos || createRows.length > 0) {
     plus = (
       <Menu
         open={adding}
@@ -368,9 +456,12 @@ export function Composer({
         label={COMPOSER_WORDS.add}
         entries={addEntries}
         onCloseAutoFocus={(event) => {
-          if (!gifFromMenu.current) return;
-          gifFromMenu.current = false;
+          if (!handedOff.current) return;
+          handedOff.current = false;
           event.preventDefault();
+          const kind = opening.current;
+          opening.current = null;
+          if (kind) create?.onOpen(kind);
         }}
         trigger={
           <IconButton label={COMPOSER_WORDS.add} quietLabel>

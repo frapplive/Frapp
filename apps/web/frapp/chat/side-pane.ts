@@ -2,11 +2,13 @@
 
 import { useCallback, useState } from "react";
 import { CHAT_MESSAGE_PARAM, CHAT_THREAD_PARAM } from "@/lib/chat/chat-links";
+import type { CreateKind } from "./create-drafts";
 
 /**
  * The one pane beside a conversation (R6Chat, R6Thread, R15Messages): who is
- * in it, a thread, a search inside it, its pinned messages, or a channel's
- * details. Only one is open at a time.
+ * in it, a thread, a search inside it, its pinned messages, a channel's
+ * details, or a form the composer's plus opened (a poll, an event or a task,
+ * #6450 step 3c). Only one is open at a time.
  */
 export type SidePane =
   | { kind: "members" }
@@ -14,12 +16,13 @@ export type SidePane =
   | { kind: AskedPane };
 
 /**
- * A pane the member opened from the header, for this visit only: Search,
+ * A pane the member opened, for this visit only: from the header, Search,
  * Pinned (from a direct conversation's menu), or the channel's details
- * behind "...". Not remembered as Members is; a conversation never opens on
- * one.
+ * behind "..."; from the composer's plus, a poll's, an event's or a task's
+ * form, whose draft is kept while it is away (`create-drafts.ts`). Not
+ * remembered as Members is; a conversation never opens on one.
  */
-export type AskedPane = "search" | "pinned" | "details";
+export type AskedPane = "search" | "pinned" | "details" | CreateKind;
 
 /**
  * Which pane is open. In order: the thread the address names, where the

@@ -112,6 +112,7 @@ import {
 import { formatConversationTime, formatTimestampFull } from "@repo/formatting";
 import { TypingLine } from "./typing-line";
 import {
+  CREATE_CARD_WORDS,
   replyAskRefusal,
   can,
   canAll,
@@ -345,7 +346,10 @@ import {
   pollDraftFromArgs,
   type PollDraft,
 } from "@repo/chat-core/poll-draft";
-import { eventQuickDraftFrom, type EventQuickDraft } from "./event-quick-draft";
+import {
+  eventQuickDraftFrom,
+  type EventQuickDraft,
+} from "@repo/chat-core/event-quick-draft";
 import { emptyFindTimeDraft, type FindTimeFormDraft } from "./find-time-draft";
 import {
   FindTimeScheduleContext,
@@ -382,9 +386,8 @@ import { InlineNote, InlineNoteAction } from "@/components/shared/inline-note";
 
 /** What a + menu form says when its write threw after the request went out. */
 const FORM_UNCONFIRMED_WARNING = {
-  event:
-    "Couldn't confirm the event was created. Check the calendar before you create it again.",
-  task: "Couldn't confirm the task was created. Check the task board before you create it again.",
+  event: CREATE_CARD_WORDS.eventUnconfirmed,
+  task: CREATE_CARD_WORDS.taskUnconfirmed,
   hours:
     "Couldn't confirm the hours were logged. Check the Service page before you log them again.",
   points:
