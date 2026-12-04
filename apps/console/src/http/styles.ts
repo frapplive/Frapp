@@ -287,13 +287,31 @@ select.chip.pk:focus-visible{outline:3px solid rgba(255,255,255,.7);outline-offs
 .fld.sm{height:32px;width:120px;border-radius:10px}
 .tl{--cols:minmax(0,1fr) minmax(0,1.2fr) 60px 48px}
 .tl .num{text-align:right}
-.lg{--cols:160px minmax(0,150px) minmax(0,1fr) 90px minmax(0,1.2fr) 70px}
+.lg{--cols:176px minmax(0,150px) minmax(0,1fr) 90px minmax(0,1.2fr) 70px}
 .ag a.tt{color:inherit}
 .ag a.tt:hover{color:var(--acc)}
 .lg .x-ms{text-align:right}
 .lg .x-sym{display:none}
-.lg a{font-weight:400;color:inherit}
-.lg a:hover{color:var(--acc)}
+.cl{border-top:1px solid var(--line)}
+.cl:first-child{border-top:0}
+.cl>summary{border-top:0}
+.cl>summary::-webkit-details-marker{display:none}
+.cl>summary:focus-visible{outline:3px solid rgba(255,255,255,.7);outline-offset:-3px}
+.cl[open]>summary{background:var(--held)}
+.cd{padding:14px 14px 16px;border-top:1px solid var(--line);background:rgba(0,0,0,.2);font-size:13.5px;white-space:normal}
+.cdg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:18px;align-items:start}
+.cdg .sec{padding:0;min-height:28px}
+.pay{display:flex;flex-direction:column;gap:4px;min-width:0}
+.code.wrap{white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px}
+.wr{white-space:pre-wrap;overflow-wrap:anywhere}
+.nbs{--cols:104px minmax(0,1fr) 16px 70px}
+.nb.on{background:var(--held)}
+.nb .x-ms{text-align:right}
+.lv[hidden],[data-live-pause][hidden]{display:none}
+.lv{gap:6px;font-size:12.5px;font-weight:400;color:var(--mut2)}
+.lv .dot{width:8px;height:8px;border-radius:50%;background:var(--mut2)}
+.lv.on .dot{background:var(--ok)}
+.ctr{justify-content:center;padding-top:6px}
 
 @media (max-width:1180px){
   .wk{--cols:16px 52px minmax(0,1fr) 120px 96px}
@@ -302,8 +320,10 @@ select.chip.pk:focus-visible{outline:3px solid rgba(255,255,255,.7);outline-offs
   .pl .x-on,.pl .x-pr{display:none}
   .tlh,.tlr{grid-template-columns:240px minmax(0,1fr)}
   .g21{grid-template-columns:minmax(0,1fr)}
-  .lg{--cols:160px minmax(0,130px) minmax(0,1fr) 80px minmax(0,1fr)}
+  .lg{--cols:176px minmax(0,130px) minmax(0,1fr) 80px minmax(0,1fr)}
   .lg .x-ms{display:none}
+  .cdg{grid-template-columns:minmax(0,1fr)}
+  .nbs{--cols:104px minmax(0,1fr) 16px}
 }
 @media (max-width:820px){
   .sd{position:static;width:auto;margin:12px 12px 0;flex-direction:row;flex-wrap:wrap;align-items:center;gap:4px}

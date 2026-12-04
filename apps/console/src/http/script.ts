@@ -2,12 +2,16 @@
  * The console's one script, served from its own address and nowhere else.
  * It adds what a page cannot do by itself: the Find menu over any page, its
  * keys, closing an open menu on a click elsewhere, sending a form that
- * writes only once, a copy button, and the related issues under a new issue's title. Every
+ * writes only once, a copy button, the related issues under a new issue's title, and the
+ * call log's rows that open and arrive as calls are made. Every
  * page works without it (Find is also a page, `/find`, menus are `details`,
  * and the server itself files no second copy of an issue just filed, or
  * still being filed).
  *
- * Results are put into the page as text, never as markup.
+ * Results are put into the page as text, never as markup. The one
+ * exception is the call log: a row and what it opens to are the server's
+ * own pages' markup, fetched from the console's own address and parsed
+ * without running anything.
  */
 export const SCRIPT = `(() => {
   "use strict";
@@ -29,10 +33,12 @@ export const SCRIPT = `(() => {
   });
   // A copy button puts its text on the clipboard and says so for a moment, in its own title.
   document.addEventListener("click", (event) => {
-    const button = event.target instanceof Element ? event.target.closest("button[data-copy]") : null;
+    const button = event.target instanceof Element ? event.target.closest("button[data-copy],button[data-copy-from]") : null;
     if (!button || !navigator.clipboard) return;
     const said = button.getAttribute("title");
-    navigator.clipboard.writeText(button.getAttribute("data-copy")).then(() => {
+    // Its own text, or the text of the element it names.
+    const from = button.hasAttribute("data-copy") ? null : document.getElementById(button.getAttribute("data-copy-from"));
+    navigator.clipboard.writeText(from ? from.textContent : button.getAttribute("data-copy") || "").then(() => {
       button.classList.add("done");
       button.setAttribute("title", "Copied");
       button.setAttribute("aria-label", "Copied");
@@ -123,6 +129,105 @@ export const SCRIPT = `(() => {
         if (mine === turn) show(results);
       }, 250);
     });
+  }
+
+  // The server's own markup, as nodes. Nothing in it runs.
+  const nodesOf = (html) => [...new DOMParser().parseFromString(html, "text/html").body.childNodes];
+  // A call in the log opens in place; what was recorded about it is fetched the first time.
+  document.addEventListener("toggle", (event) => {
+    const row = event.target instanceof HTMLDetailsElement && event.target.hasAttribute("data-call") ? event.target : null;
+    if (!row || !row.open || row.dataset.got) return;
+    row.dataset.got = "1";
+    fetch("/settings/gateway/calls/" + row.dataset.call + "?part=1", { headers: { Accept: "text/html" }, credentials: "same-origin" })
+      .then((response) => {
+        // Signed out, or the session ended: the page says so on the next load.
+        if (response.redirected || response.status === 401 || response.status === 403) return window.location.reload();
+        if (!response.ok) throw new Error("not read");
+        return response.text().then((html) => row.querySelector(".cd").replaceChildren(...nodesOf(html)));
+      })
+      .catch(() => {
+        // The link to the call's own page is still there, and the next opening asks again.
+        delete row.dataset.got;
+      });
+  }, true);
+  // The log is live: a call made while the page is open is put at its top, and today's counts go up.
+  const live = document.querySelector("[data-live]");
+  if (live && typeof window.EventSource === "function") {
+    const list = live.querySelector("[data-live-list]");
+    const state = live.querySelector("[data-live-state]");
+    const pause = live.querySelector("[data-live-pause]");
+    const ROWS_MOST = 500;
+    let last = Number(live.dataset.liveLast) || 0;
+    let source = null;
+    let paused = false;
+    let failures = 0;
+    let again = 0;
+    const say = (word, on) => {
+      state.hidden = false;
+      state.classList.toggle("on", on);
+      state.lastElementChild.textContent = word;
+    };
+    const add = (node) => {
+      // A count shown as "10,000+" has stopped counting.
+      if (!node || /[^0-9,]/.test(node.textContent)) return;
+      node.textContent = (Number(node.textContent.replace(/,/g, "")) + 1).toLocaleString("en-US");
+    };
+    const stop = () => {
+      window.clearTimeout(again);
+      if (source) source.close();
+      source = null;
+    };
+    const start = () => {
+      stop();
+      source = new EventSource(live.dataset.live + (live.dataset.live.includes("?") ? "&" : "?") + "after=" + last);
+      source.addEventListener("open", () => {
+        failures = 0;
+        say("Live", true);
+      });
+      source.addEventListener("error", () => {
+        if (paused) return;
+        // A browser comes back by itself from a dropped connection. From a refusal it does not, so that is tried again here, a few times.
+        if (source && source.readyState === 2) {
+          failures += 1;
+          if (failures > 5) return say("Not live", false);
+          again = window.setTimeout(start, 5000 * failures);
+        }
+        say("Reconnecting", false);
+      });
+      // More was missed than is sent one by one.
+      source.addEventListener("reload", () => window.location.reload());
+      source.addEventListener("call", (event) => {
+        const call = JSON.parse(event.data);
+        if (!(call.id > last)) return;
+        last = call.id;
+        if (call.tool) {
+          add(document.querySelector('[data-tally="calls"]'));
+          add(document.querySelector('[data-tally-tool="' + call.tool.replace(/[^a-z_]/g, "") + '"]'));
+        }
+        if (call.refused) add(document.querySelector('[data-tally="refused"]'));
+        if (!call.html) return;
+        const empty = list.querySelector("[data-live-empty]");
+        if (empty) empty.remove();
+        list.prepend(...nodesOf(call.html));
+        add(live.querySelector("[data-live-count]"));
+        // The page holds a bounded number of rows; an open one is left where it is.
+        const rows = list.querySelectorAll("details.cl");
+        for (let at = rows.length - 1; at >= ROWS_MOST && !rows[at].open; at -= 1) rows[at].remove();
+      });
+    };
+    pause.hidden = false;
+    pause.addEventListener("click", () => {
+      paused = !paused;
+      pause.textContent = paused ? "Resume" : "Pause";
+      if (paused) {
+        stop();
+        say("Paused", false);
+      } else {
+        failures = 0;
+        start();
+      }
+    });
+    start();
   }
 
   const dialog = document.getElementById("find");

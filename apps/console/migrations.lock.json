@@ -1,5 +1,6 @@
 {
   "0001_sessions_and_audit.sql": "06f29da2f8531f9a35c3e30aa467b454e74668c861786c72a6f311ea69b70506",
   "0002_github_copy.sql": "a55b539564e4f3ff31a3ba80dbc04a81215da4a4c2c636c86a1ed0bbaaccefe2",
-  "0003_agent_door.sql": "82e268592f7afe1ac15ea0b93a28c70e40f7d2a7083e52c0c7d1aa1ef5e1949c"
+  "0003_agent_door.sql": "82e268592f7afe1ac15ea0b93a28c70e40f7d2a7083e52c0c7d1aa1ef5e1949c",
+  "0005_call_log.sql": "44d3b40980e5780e107a9fbbdc4d5b1e3fc4d9e5243c04adda043f16f2eb7df0"
 }
