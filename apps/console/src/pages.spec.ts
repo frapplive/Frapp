@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { ago } from "./http/pages.js";
+import { ago, messagePage, notAvailablePage, signInPage } from "./http/pages.js";
 import { sweepSessions } from "./sessions.js";
 import { OWNER, start, textOf, type Running } from "./testing/harness.js";
 
@@ -162,6 +162,37 @@ describe("the pages' frame", () => {
     const html = await (await browser.get("/health")).text();
     expect(html).toContain('<a class="rw on" href="/health" aria-current="page">');
     expect(html).toContain('<a class="rw" href="/work">');
+  });
+});
+
+describe("the screens someone sees without the console around them", () => {
+  const MARK = '<span class="mk" aria-hidden="true">';
+
+  it("are the mark, the screen's name and one thing to do", () => {
+    const pages = [
+      { page: signInPage(), name: "Frapp Console", action: "Continue with GitHub" },
+      { page: notAvailablePage(), name: "Not available", action: "Use another account" },
+      { page: messagePage("Not found", "There is no such page."), name: "Not found", action: "Back to the console" },
+    ];
+    for (const { page, name, action } of pages) {
+      const main = page.slice(page.indexOf('<main class="door">'));
+      expect(main.startsWith(`<main class="door">${MARK}`)).toBe(true);
+      expect(main).toContain(`</span><h1>${name}</h1>`);
+      expect(main.match(/<a /g)).toHaveLength(1);
+      expect(main).toContain(`${action}</a>`);
+      expect(page).not.toContain("<script");
+    }
+  });
+
+  it("put a sign-in notice under the button, and show none when there is nothing to say", () => {
+    const page = signInPage("Sign-in did not complete.");
+    expect(page.indexOf("Sign-in did not complete.")).toBeGreaterThan(page.indexOf("Continue with GitHub</a>"));
+    expect(signInPage()).not.toContain('role="status"');
+  });
+
+  it("say a message screen's one line between its name and its way back, as text", () => {
+    const page = messagePage("Not allowed", "That <request> is not allowed.");
+    expect(page).toContain('<h1>Not allowed</h1><p class="mu">That &lt;request&gt; is not allowed.</p><a class="btn gh" href="/">Back to the console</a>');
   });
 });
 
