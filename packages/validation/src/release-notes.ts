@@ -134,6 +134,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
     ],
     phone: [
       "Save an album photo or a chat photo to your camera roll, or a whole album at once.",
+      "On iPhone, a channel push from someone with no profile photo shows their initials, not the Frapp logo.",
     ],
   },
   {
