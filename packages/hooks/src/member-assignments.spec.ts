@@ -268,6 +268,35 @@ describe("memberAssignmentSections", () => {
     );
   });
 
+  it("gives every row a colour no other role wears, and what it can do (#6744)", () => {
+    const roles = ROLES.map((r) =>
+      r.id === "r-vp"
+        ? { ...r, color: "#6FD08C", permissions: ["events:create"] }
+        : r.id === "r-rush"
+          ? { ...r, permissions: ["rush:manage", "events:create"] }
+          : r,
+    );
+    const rows = sections({ roles }).flatMap((s) => s.rows);
+    const colors = rows.map((r) => r.color);
+    expect(colors.every(Boolean)).toBe(true);
+    expect(new Set(colors).size).toBe(colors.length);
+    const row = (name: string) => rows.find((r) => r.name === name)!;
+    expect(row("Vice President").color).toBe("#6FD08C");
+    expect(row("President").summary).toBe("Can do everything");
+    expect(row("Vice President").summary).toBe("Manages events");
+    expect(row("Rush Chair").summary).toBe("Manages events and recruitment");
+    expect(row("Past Cor Sec").summary).toBe("No extra permissions");
+    // A chip wears the same colour as its row.
+    const chips = memberRoleChips({
+      roles,
+      tiers: TIERS,
+      heldRoleIds: ["r-rush"],
+      reach: VP_REACH,
+      canManageRoles: true,
+    });
+    expect(chips[0]?.color).toBe(row("Rush Chair").color);
+  });
+
   it("never offers the Everyone role", () => {
     const names = sections().flatMap((s) => s.rows.map((r) => r.name));
     expect(names).not.toContain("Everyone");

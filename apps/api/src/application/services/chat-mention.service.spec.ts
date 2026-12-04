@@ -114,6 +114,44 @@ describe('mentionRoleViews', () => {
     });
   });
 
+  it("paints each row with its hue, names a role's tier and counts who it reaches (#6744)", () => {
+    const tiered = roles.map((r) =>
+      r.id === 'brothers' ? { ...r, tier_id: 't1' } : r,
+    );
+    const views = mentionRoleViews(tiered, members, {
+      tiers: [
+        {
+          id: 't1',
+          chapter_id: 'ch-1',
+          name: 'Actives',
+          position: 1,
+          permissions: [],
+          mentionable: true,
+          created_at: '2026-11-06T00:00:00Z',
+        } as never,
+      ],
+    });
+    const entry = (name: string) =>
+      toMentionRoleEntry(views.find((view) => view.name === name)!);
+    // Officers stores no paintable colour ('blue'), so all three roles take
+    // the first unused hues in list order: Officers, Rush Chair, Brothers.
+    expect(entry('Officers')).toMatchObject({
+      hue: '#F2994A',
+      tier: null,
+      member_count: 1,
+    });
+    expect(entry('Rush Chair').hue).toBe('#5CC8F0');
+    expect(entry('Brothers')).toMatchObject({
+      hue: '#B392F0',
+      tier: 'Actives',
+      member_count: 2,
+    });
+    // The tier continues after the roles; Everyone takes no derived hue.
+    expect(entry('Actives').tier).toBeNull();
+    expect(entry('Actives').hue).toMatch(/^#/);
+    expect(entry('everyone')).toMatchObject({ hue: null, member_count: 4 });
+  });
+
   it('adds an empty @here on the Everyone switch', () => {
     expect(mentionRoleViews(roles, members).at(-1)).toMatchObject({
       name: 'here',

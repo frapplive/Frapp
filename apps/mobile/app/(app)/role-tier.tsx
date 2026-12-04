@@ -322,7 +322,7 @@ export default function RoleTierScreen() {
                 <ListRow
                   key={role.id}
                   label={role.name}
-                  leading={<ColorDot color={role.color} />}
+                  leading={<ColorDot color={data.hues.get(role.id)} />}
                   value={count === null ? null : memberCountLabel(count)}
                   accessibilityHint="Opens what this role can do."
                   onPress={() =>

@@ -88,6 +88,7 @@ vi.mock("@repo/hooks", async () => {
     memberRoleChips: actual.memberRoleChips,
     needsBaseRole: actual.needsBaseRole,
     NO_BASE_ROLE_LABEL: actual.NO_BASE_ROLE_LABEL,
+    useIsPermissionHidden: () => () => false,
     usePledgeClasses: () => ({
       data: [{ id: "pc-1", name: "Fall 2025" }],
     }),

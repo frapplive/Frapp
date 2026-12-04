@@ -8,6 +8,7 @@ import { serverCopyOf } from "@repo/hooks/error-copy";
 import {
   ASSIGN_COPY,
   memberAssignmentSections,
+  useIsPermissionHidden,
   useRoles,
   useUpdateMemberRoles,
   type AssignmentRow,
@@ -108,6 +109,7 @@ export const MemberRolesSheet = forwardRef<
   const updateRoles = useUpdateMemberRoles();
   const rolesQuery = useRoles();
   const rolesData = useRolesData();
+  const isHidden = useIsPermissionHidden();
 
   const [draft, setDraft] = useState<string[]>([]);
   const [search, setSearch] = useState("");
@@ -165,6 +167,7 @@ export const MemberRolesSheet = forwardRef<
       heldRoleIds: draft,
       userId: session.userId,
       query: search,
+      isHidden,
     });
     const optionsById = new Map(options.map((o) => [o.id, o]));
     const out: SheetItem[] = [];
@@ -187,7 +190,7 @@ export const MemberRolesSheet = forwardRef<
       }
     }
     return out;
-  }, [session, rolesData, draft, search, options]);
+  }, [session, rolesData, draft, search, options, isHidden]);
 
   const isShown = (memberId: string) =>
     sessionRef.current?.memberId === memberId;
@@ -354,9 +357,11 @@ export const MemberRolesSheet = forwardRef<
                 >
                   {row.name}
                 </Text>
-                {row.disabledReason ? (
-                  <Text style={styles.caption}>{row.disabledReason}</Text>
-                ) : null}
+                {/* Why it can't be given, else what it can do (#6744),
+                    as web's list says under each name. */}
+                <Text style={styles.caption} numberOfLines={1}>
+                  {row.disabledReason ?? row.summary}
+                </Text>
               </View>
               {/* A fixed slot, so names line up whichever rows are on. */}
               <View

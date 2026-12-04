@@ -36,6 +36,7 @@ const { RAW_ROLES } = vi.hoisted(() => ({
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useCurrentChapter: () => ({ data: undefined }),
+  useIsPermissionHidden: () => () => false,
   useRoles: () => ({ refetch: state.refetchRoles }),
   useUpdateMemberRoles: () => ({
     mutateAsync: state.mutateAsync,

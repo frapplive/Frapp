@@ -238,7 +238,7 @@ export function TierPermissionsPage({
             return (
               <SettingsRow
                 key={role.id}
-                leading={<ColorDot color={role.color} />}
+                leading={<ColorDot color={data.hues.get(role.id)} />}
                 label={role.name}
                 value={
                   count === undefined

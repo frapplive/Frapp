@@ -34221,6 +34221,20 @@
           "mentionable": {
             "type": "boolean",
             "description": "Whether the caller may `@` it: its own switch (`mentionable` on the role, tier or group, on by default), or the caller holding `channels:manage` or `roles:manage`. A token naming one the sender may not ping reaches nobody."
+          },
+          "hue": {
+            "type": "string",
+            "nullable": true,
+            "description": "The color its picker row wears (#6744): `color`, else one derived for display (`roleHues` in `@repo/validation`: the first palette hue no role, tier or group of the chapter wears yet, neighbours kept apart), so every row reads apart. Never stored. Null for `@everyone`."
+          },
+          "tier": {
+            "type": "string",
+            "nullable": true,
+            "description": "A role's tier's name, which its picker row names (\"Officers · 4 people\"); null for a tier, a group or a role outside the tiers."
+          },
+          "member_count": {
+            "type": "number",
+            "description": "How many members a mention of it reaches in the chapter (#6744), which its picker row says. `@everyone` counts the whole chapter."
           }
         },
         "required": [
@@ -34228,7 +34242,10 @@
           "kind",
           "name",
           "color",
-          "mentionable"
+          "mentionable",
+          "hue",
+          "tier",
+          "member_count"
         ]
       },
       "ChannelNotificationPreferenceDto": {

@@ -308,6 +308,8 @@ export * from "./repeat-draft";
 // codes, shared by the API and both apps (#5730).
 export * from "./role-assignment";
 export * from "./role-colors";
+export * from "./role-hues";
+export * from "./role-summary";
 export * from "./role-rank";
 // The recruitment pipeline's stage categories, closed reasons and limits (#5924).
 export * from "./rush-pipeline";

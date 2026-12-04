@@ -7,14 +7,22 @@ import type { MentionSuggestionItem } from "./mention-list";
 describe("createMentionSuggestion — items()", () => {
   const roster = [
     { user_id: "u1", display_name: "Jane Doe", avatar_url: null },
-    { user_id: "u2", display_name: "John Smith", avatar_url: "https://x/avatar.png" },
+    {
+      user_id: "u2",
+      display_name: "John Smith",
+      avatar_url: "https://x/avatar.png",
+    },
     { user_id: "u3", display_name: "", avatar_url: null },
   ];
 
   function itemsFor(query: string): MentionSuggestionItem[] {
     const rosterRef = { current: roster };
     const suggestion = createMentionSuggestion(rosterRef);
-    return suggestion.items!({ query, editor: {} as never, signal: new AbortController().signal }) as MentionSuggestionItem[];
+    return suggestion.items!({
+      query,
+      editor: {} as never,
+      signal: new AbortController().signal,
+    }) as MentionSuggestionItem[];
   }
 
   it("returns every roster member with a non-empty name when the query is empty", () => {
@@ -131,7 +139,9 @@ describe("createMentionSuggestion — items()", () => {
 });
 
 describe("createMentionSuggestion — roles", () => {
-  const roster = [{ user_id: "u1", display_name: "Jane Doe", avatar_url: null }];
+  const roster = [
+    { user_id: "u1", display_name: "Jane Doe", avatar_url: null },
+  ];
   const roles = [
     { role_id: "r1", name: "Officers", mentionable: true },
     { role_id: "r2", name: "Member", mentionable: false },
@@ -163,10 +173,52 @@ describe("createMentionSuggestion — roles", () => {
         id: "r1",
         label: "Officers",
         displayName: "Officers",
+        hue: null,
+        tier: null,
+        memberCount: null,
         avatarUrl: null,
         avatarTint: null,
       },
     ]);
+  });
+
+  it("carries a role's colour, tier and count onto its row (#6744)", () => {
+    const suggestion = createMentionSuggestion(
+      { current: roster },
+      {
+        current: [
+          {
+            role_id: "r9",
+            name: "Secretary",
+            mentionable: true,
+            kind: "role",
+            color: null,
+            hue: "#5CC8F0",
+            tier: "Exec board",
+            member_count: 1,
+          },
+          {
+            role_id: "r10",
+            name: "Treasurer",
+            mentionable: true,
+            kind: "role",
+            color: "#6FD08C",
+          },
+        ],
+      },
+    );
+    const items = suggestion.items!({
+      query: "e",
+      editor: {} as never,
+    }) as Array<Record<string, unknown>>;
+    const row = (id: string) => items.find((item) => item.id === id);
+    expect(row("r9")).toMatchObject({
+      hue: "#5CC8F0",
+      tier: "Exec board",
+      memberCount: 1,
+    });
+    // An older API sends no hue: the stored colour paints.
+    expect(row("r10")).toMatchObject({ hue: "#6FD08C", memberCount: null });
   });
 
   it("carries a group's kind onto the pick, which its badge names it by (#6317)", () => {

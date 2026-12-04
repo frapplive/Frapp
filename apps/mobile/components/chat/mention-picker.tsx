@@ -13,7 +13,10 @@ import {
   activeMentionQuery,
   mentionPickerRows,
   mentionRoleHint,
+  mentionRoleLine,
+  peopleCountLabel,
   reservedMentionName,
+  roleColorOrNull,
   spacedMentionNames,
   type MentionCandidate,
   type MentionPick,
@@ -45,6 +48,14 @@ export interface MentionRoleRow {
   kind?: string;
   /** A group's kind: `pledge_class`, `class_year` or `major` (#6317). */
   group_kind?: string | null;
+  /** Its stored colour, painted when an older API sends no `hue`. */
+  color?: string | null;
+  /** The colour its row wears, its own or derived (#6744). */
+  hue?: string | null;
+  /** A role's tier's name (#6744). */
+  tier?: string | null;
+  /** How many members the mention reaches (#6744). */
+  member_count?: number | null;
 }
 
 export type PickerEntry = MentionPickerRow<MentionCandidate, MentionRoleRow>;
@@ -233,6 +244,13 @@ export function MentionPicker({
     }
     const name =
       entry.kind === "member" ? entry.member.display_name : entry.role.name;
+    // A role row's colour (#6744): its own, else the one the API derived.
+    // `@everyone` and `@here` are the whole channel, so they stay neutral.
+    const hue =
+      entry.kind === "role" && reservedMentionName(name) === null
+        ? roleColorOrNull(entry.role.hue ?? entry.role.color)
+        : null;
+    const roleLine = entry.kind === "role" ? mentionRoleLine(entry.role) : null;
     return (
       <Pressable
         key={
@@ -246,7 +264,7 @@ export function MentionPicker({
             ? `Mention ${name}`
             : reservedMentionName(name) !== null
               ? `Mention @${name}. ${mentionRoleHint(name)}`
-              : `Mention everyone in the ${name} ${mentionRoleHint(name, entry.role.kind, entry.role.group_kind).toLowerCase()}`
+              : `Mention everyone in the ${name} ${mentionRoleHint(name, entry.role.kind, entry.role.group_kind).toLowerCase()}${typeof entry.role.member_count === "number" ? `, ${peopleCountLabel(entry.role.member_count)}` : ""}`
         }
         onPress={() => onPick(entry)}
         style={({ pressed }) => [
@@ -264,27 +282,34 @@ export function MentionPicker({
             textStyle={styles.mentionAvatarText}
           />
         ) : (
-          // A role has no face: the Roles nav glyph, as web's row and
-          // the web sidebar draw it, neutral (foundations.md §6).
-          <View style={styles.mentionAvatar}>
+          // A role has no face: the Roles nav glyph, as web's row and the
+          // web sidebar draw it, in the role's colour so roles read apart
+          // (#6744, Winston 2026-12-03; was neutral, components.md § Mention
+          // picker). Never the accent.
+          <View style={styles.mentionAvatar} testID="mention-role-glyph">
             <NavGlyph
               paths={NAV_GLYPHS.roles}
-              color={styles.mentionAvatarText.color}
+              color={hue ?? styles.mentionAvatarText.color}
               size={MENTION_ROLE_GLYPH_SIZE}
             />
           </View>
         )}
-        <Text numberOfLines={1} style={styles.mentionName}>
-          {name}
-        </Text>
-        {entry.kind === "role" ? (
-          // "Role", "Tier", "Pledge class", "Class year" or "Major", or who
-          // `@everyone` and `@here`
-          // reach (shared with web).
-          <Text style={styles.mentionKind}>
-            {mentionRoleHint(name, entry.role.kind, entry.role.group_kind)}
+        {roleLine !== null ? (
+          // The name, and under it who the mention notifies (#6744), as
+          // web's row says it.
+          <View style={styles.mentionText}>
+            <Text numberOfLines={1} style={styles.mentionName}>
+              {name}
+            </Text>
+            <Text numberOfLines={1} style={styles.mentionLine}>
+              {roleLine}
+            </Text>
+          </View>
+        ) : (
+          <Text numberOfLines={1} style={styles.mentionName}>
+            {name}
           </Text>
-        ) : null}
+        )}
       </Pressable>
     );
   });
@@ -361,7 +386,16 @@ export function createMentionListStyles(tokens: SignetTokens) {
       color: tokens.color.text.foreground,
       flexShrink: 1,
     },
-    // "Role" at the end of a role row, as web's says it.
+    // A role row's name over its line (#6744).
+    mentionText: {
+      flexShrink: 1,
+      flexGrow: 1,
+    },
+    mentionLine: {
+      ...typeRole(tokens.typography.role.caption),
+      color: tokens.color.text.mutedForeground,
+    },
+    // What picking Frapp does, at the end of its row.
     mentionKind: {
       ...typeRole(tokens.typography.role.caption),
       color: tokens.color.text.mutedForeground,

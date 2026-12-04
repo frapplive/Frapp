@@ -8,9 +8,27 @@ import {
 } from "./mention-list";
 
 const ITEMS: MentionSuggestionItem[] = [
-  { kind: "member", id: "u1", label: "JaneDoe", displayName: "Jane Doe", avatarUrl: null },
-  { kind: "member", id: "u2", label: "JohnSmith", displayName: "John Smith", avatarUrl: null },
-  { kind: "member", id: "u3", label: "AlexKim", displayName: "Alex Kim", avatarUrl: null },
+  {
+    kind: "member",
+    id: "u1",
+    label: "JaneDoe",
+    displayName: "Jane Doe",
+    avatarUrl: null,
+  },
+  {
+    kind: "member",
+    id: "u2",
+    label: "JohnSmith",
+    displayName: "John Smith",
+    avatarUrl: null,
+  },
+  {
+    kind: "member",
+    id: "u3",
+    label: "AlexKim",
+    displayName: "Alex Kim",
+    avatarUrl: null,
+  },
 ];
 
 function renderList(items: MentionSuggestionItem[], command = vi.fn()) {
@@ -30,7 +48,9 @@ function renderList(items: MentionSuggestionItem[], command = vi.fn()) {
 function press(ref: React.RefObject<MentionListHandle | null>, key: string) {
   let handled = false;
   act(() => {
-    handled = ref.current!.onKeyDown({ event: { key } as KeyboardEvent } as never);
+    handled = ref.current!.onKeyDown({
+      event: { key } as KeyboardEvent,
+    } as never);
   });
   return handled;
 }
@@ -52,6 +72,40 @@ describe("MentionList", () => {
     expect(screen.getByRole("option", { name: /here/ })).toHaveTextContent(
       "Notifies who's online",
     );
+  });
+
+  it("paints a role row's glyph in its colour and says who it notifies (#6744)", () => {
+    renderList([
+      {
+        kind: "role",
+        id: "r1",
+        label: "Secretary",
+        displayName: "Secretary",
+        avatarUrl: null,
+        hue: "#5CC8F0",
+        tier: "Exec board",
+        memberCount: 1,
+      },
+      {
+        kind: "role",
+        id: "everyone",
+        label: "everyone",
+        displayName: "everyone",
+        avatarUrl: null,
+        hue: null,
+        memberCount: 40,
+      },
+    ]);
+    const role = screen.getByRole("option", { name: /Secretary/ });
+    expect(role).toHaveTextContent("Exec board · 1 person");
+    const glyph = role.querySelector<HTMLElement>("[data-mention-role-glyph]");
+    expect(glyph?.style.color).toBe("rgb(92, 200, 240)");
+    const everyone = screen.getByRole("option", { name: /everyone/ });
+    expect(everyone).toHaveTextContent("Notifies the whole channel");
+    expect(
+      everyone.querySelector<HTMLElement>("[data-mention-role-glyph]")?.style
+        .color,
+    ).toBe("");
   });
 
   it("draws a role row with the group glyph and says it is a role", () => {
@@ -245,7 +299,9 @@ describe("MentionList — selectedIndex clamped synchronously, not only via effe
       rerender(<MentionList ref={ref} items={narrowed} command={command} />);
       // Same act() batch as the narrowing render — the clamp must already
       // be in effect for this render, not only after a subsequent one.
-      ref.current!.onKeyDown({ event: { key: "Enter" } as KeyboardEvent } as never);
+      ref.current!.onKeyDown({
+        event: { key: "Enter" } as KeyboardEvent,
+      } as never);
     });
     expect(command).toHaveBeenCalledWith(ITEMS[2]);
   });

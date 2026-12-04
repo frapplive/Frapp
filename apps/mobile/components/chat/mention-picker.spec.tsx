@@ -73,3 +73,34 @@ describe("MentionPicker: a group's kind (#6317)", () => {
     ).toBeGreaterThan(0);
   });
 });
+
+describe("MentionPicker: a role's colour and reach (#6744)", () => {
+  it("paints the glyph in the role's colour and says its tier and who it notifies", () => {
+    const tree = render(
+      [
+        {
+          role_id: "s",
+          name: "Secretary",
+          mentionable: true,
+          kind: "role",
+          color: null,
+          hue: "#5CC8F0",
+          tier: "Exec board",
+          member_count: 1,
+        },
+      ],
+      "sec",
+    );
+    expect(screenText(tree)).toContain("Exec board · 1 person");
+    const glyph = tree.root.findByProps({ testID: "mention-role-glyph" });
+    const painted = glyph.findAll((node) => node.props.color === "#5CC8F0");
+    expect(painted.length).toBeGreaterThan(0);
+    expect(
+      tree.root.findAll(
+        (node) =>
+          node.props.accessibilityLabel ===
+          "Mention everyone in the Secretary role, 1 person",
+      ).length,
+    ).toBeGreaterThan(0);
+  });
+});
