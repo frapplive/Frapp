@@ -27,7 +27,6 @@
 
 import type { Db } from "./db.js";
 import { GithubRefused, type GithubApp } from "./github-app.js";
-import { askedByLine, closedBy } from "./github.js";
 import { issueNumberAtEnd } from "./github-http.js";
 
 export const PAGE = 100;
@@ -84,6 +83,24 @@ interface ItemRow {
   created_at: string;
   updated_at: string;
   closed_at: string | null;
+}
+
+/**
+ * Who wanted it, where its body says: the name on an issue's "Asked by: Paul,
+ * 2026-12-04" line, or on a pull request's "Requested by **Paul**" line.
+ */
+export function askedByLine(body: string | null | undefined): string | null {
+  const match = /^[\s_]*(?:\*\*)?(?:Asked|Requested) by:?(?:\*\*)?:?\s*([^,\n(·]+)/im.exec(body ?? "");
+  const name = match?.[1]?.trim().replace(/[*_`]/g, "").trim() ?? "";
+  // "Asked by: none" is how some issues say nobody did.
+  return name && name.length <= 40 && !/^(none|nobody|n\/a|-+)$/i.test(name) ? name : null;
+}
+
+/** The issues a pull request says it closes: "Fixes #12", "closes #3", "Resolves #9". */
+export function closedBy(body: string | null | undefined): number[] {
+  const found: number[] = [];
+  for (const match of (body ?? "").matchAll(/\b(?:fix(?:e[sd])?|close[sd]?|resolve[sd]?)\s+#(\d+)/gi)) found.push(Number(match[1]));
+  return found;
 }
 
 /** One of GitHub's issues as a row. Throws on a payload without the fields a row cannot do without. */

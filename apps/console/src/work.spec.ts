@@ -1,0 +1,890 @@
+import { afterEach, describe, expect, it } from "vitest";
+
+import type { Db } from "./db.js";
+import { GithubRefused, type GithubApp } from "./github-app.js";
+import { createGithubCopy, storeItems, type GithubIssue } from "./github-copy.js";
+import { markdown } from "./http/markdown.js";
+import { SCRIPT } from "./http/script.js";
+import { parseFilter } from "./http/work-pages.js";
+import { OWNER, start, testDatabase, textOf, type Running } from "./testing/harness.js";
+import { find, issueBoard, item, pullBoard, roadmap, stateOf } from "./work.js";
+
+const NOON = new Date("2026-12-04T17:00:00Z");
+
+const open: Db[] = [];
+let running: Running | undefined;
+afterEach(async () => {
+  await running?.stop();
+  running = undefined;
+  await Promise.all(open.splice(0).map((db) => db.close()));
+});
+
+/** An issue as GitHub lists it: open, in the backlog, asked for by nobody in particular. */
+function issue(number: number, over: Partial<GithubIssue> & { labelled?: string[]; parent?: number } = {}): GithubIssue {
+  const { labelled = [], parent, ...rest } = over;
+  return {
+    number,
+    title: `Issue ${number}`,
+    state: "open",
+    user: { login: "octo-author" },
+    assignees: [],
+    labels: labelled.map((name) => ({ name, color: "ededed" })),
+    comments: 0,
+    body: "",
+    created_at: "2026-11-01T12:00:00Z",
+    updated_at: "2026-12-04T16:00:00Z",
+    ...(parent ? { parent_issue_url: `https://api.github.com/repos/frapplive/Frapp/issues/${parent}` } : {}),
+    ...rest,
+  };
+}
+
+const pull = (number: number, over: Parameters<typeof issue>[1] = {}) => issue(number, { title: `Pull ${number}`, pull_request: {}, ...over });
+const closed = (reason: "completed" | "not_planned", at = "2026-12-01T12:00:00Z") => ({ state: "closed", state_reason: reason, closed_at: at });
+
+async function copied(items: GithubIssue[], readAt: Date | null = NOON) {
+  const db = await testDatabase();
+  open.push(db);
+  await storeItems(db, items, NOON);
+  if (readAt) await db.query("update console.github_sync set last_read_at = $1", [readAt]);
+  return db;
+}
+
+/** A signed-in browser on a console whose copy holds these items. `comments` answers the one read a page makes of GitHub. */
+async function signedIn(items: GithubIssue[], comments?: (path: string) => unknown) {
+  const db = await copied(items);
+  const asked: string[] = [];
+  const app: GithubApp = {
+    get<T>(path: string) {
+      asked.push(path);
+      try {
+        return Promise.resolve({ status: 200, body: comments?.(path) as T, remaining: 4000, resetAt: null });
+      } catch (error) {
+        return Promise.reject(error as Error);
+      }
+    },
+  };
+  const copy = createGithubCopy({ db, app, now: () => NOON, log: () => {} });
+  running = await start({ db, now: () => NOON, ...(comments ? { copy: () => ({ webhookSecret: "secret", copy, app }) } : {}) });
+  const browser = running.browser();
+  await browser.signIn(OWNER);
+  const page = async (path: string) => {
+    const response = await browser.get(path);
+    const html = await response.text();
+    return { status: response.status, html, text: textOf(html), location: response.headers.get("location") };
+  };
+  return { db, browser, page, asked, logs: running.logs, origin: running.origin };
+}
+
+const numbers = (rows: readonly { number: number }[]) => rows.map((row) => row.number);
+
+describe("where an issue stands", () => {
+  const labels = (...names: string[]) => names.map((name) => ({ name, color: "" }));
+  const open = (...names: string[]) => stateOf({ state: "open", state_reason: null, labels: labels(...names) });
+
+  it("is read from the board's labels, and work under way is never hidden by a hold", () => {
+    expect(open()).toBe("backlog");
+    expect(open("P1", "area:chat")).toBe("backlog");
+    expect(open("triage")).toBe("triage");
+    expect(open("in-progress")).toBe("in_progress");
+    expect(open("in-review", "in-progress")).toBe("in_review");
+    // Parked takes an issue out of the backlog and out of triage, and nothing else.
+    expect(open("parked")).toBe("parked");
+    expect(open("parked", "triage")).toBe("parked");
+    expect(open("parked", "in-progress")).toBe("in_progress");
+  });
+
+  it("is done or not planned once it is closed, whatever labels it kept", () => {
+    expect(stateOf({ state: "closed", state_reason: "completed", labels: labels("in-progress") })).toBe("done");
+    expect(stateOf({ state: "closed", state_reason: null, labels: [] })).toBe("done");
+    expect(stateOf({ state: "closed", state_reason: "not_planned", labels: [] })).toBe("dropped");
+    expect(stateOf({ state: "closed", state_reason: "duplicate", labels: [] })).toBe("dropped");
+  });
+});
+
+describe("the issues board", () => {
+  it("sorts every open issue into its section and leaves out pull requests, closed issues and the routines' own", async () => {
+    const db = await copied([
+      issue(1, { labelled: ["in-review"] }),
+      issue(2, { labelled: ["in-progress"] }),
+      issue(3),
+      issue(4, { labelled: ["triage"] }),
+      issue(5, { labelled: ["parked"] }),
+      issue(6, { labelled: ["in-progress", "routine-state"] }),
+      issue(7, closed("completed")),
+      pull(8, { labelled: ["in-review"] }),
+    ]);
+    const board = await issueBoard(db);
+    expect(board.copied).toBe(true);
+    expect(board.readAt).toEqual(NOON);
+    expect(board.sections.map((section) => [section.state, section.total, numbers(section.rows)])).toEqual([
+      ["in_review", 1, [1]],
+      ["in_progress", 1, [2]],
+      ["backlog", 1, [3]],
+      ["triage", 1, [4]],
+      // Parked is counted among the others and listed only when asked for.
+      ["parked", 1, []],
+    ]);
+    expect((await issueBoard(db, { show: "parked" })).sections.map((section) => [section.state, numbers(section.rows)])).toEqual([["parked", [5]]]);
+  });
+
+  it("says nothing is copied before the first issue arrives", async () => {
+    const board = await issueBoard(await copied([], null));
+    expect(board.copied).toBe(false);
+    expect(board.readAt).toBeNull();
+    expect(board.sections.every((section) => section.total === 0)).toBe(true);
+  });
+
+  it("reads each row's facts from the issue: priority, area, epic, who is on it, who asked, and the open pull request that closes it", async () => {
+    const db = await copied([
+      issue(10, { title: "[Epic] The console" }),
+      issue(11, {
+        title: "[human] Create the GitHub App",
+        parent: 10,
+        labelled: ["P2", "area:console", "area:infra", "incident", "claimed:account-b"],
+        body: "Asked by: Paul, 2026-12-04",
+        updated_at: "2026-12-04T16:35:00Z",
+      }),
+      issue(12, { parent: 10, assignees: [{ login: "octo-builder" }], labelled: ["human"] }),
+      pull(40, { body: "Fixes #11" }),
+      // A merged pull request no longer stands for the issue it closed.
+      pull(41, { body: "Fixes #12", ...closed("completed"), pull_request: { merged_at: "2026-12-01T12:00:00Z" } }),
+    ]);
+    const rows = new Map((await issueBoard(db)).sections.flatMap((section) => section.rows).map((row) => [row.number, row]));
+    expect(rows.get(10)).toMatchObject({ title: "The console", isEpic: true, epic: null, askedBy: "octo-author" });
+    expect(rows.get(11)).toMatchObject({
+      title: "Create the GitHub App",
+      byHand: true,
+      isEpic: false,
+      priority: "P2",
+      incident: true,
+      areas: ["console", "infra"],
+      epic: { number: 10, title: "The console" },
+      assignees: [],
+      claimedBy: "Account B",
+      pull: 40,
+      askedBy: "Paul",
+      changedAt: new Date("2026-12-04T16:35:00Z"),
+    });
+    expect(rows.get(12)).toMatchObject({ byHand: true, assignees: ["octo-builder"], claimedBy: null, pull: null, priority: null });
+  });
+
+  it("puts an incident first in the backlog, then the most urgent, then the most recently changed", async () => {
+    const db = await copied([
+      issue(1, { labelled: ["P3"], updated_at: "2026-12-04T10:00:00Z" }),
+      issue(2, { labelled: ["P1"], updated_at: "2026-12-01T10:00:00Z" }),
+      issue(3, { updated_at: "2026-12-04T12:00:00Z" }),
+      issue(4, { labelled: ["P1"], updated_at: "2026-12-03T10:00:00Z" }),
+      issue(5, { labelled: ["P4", "incident"], updated_at: "2026-11-20T10:00:00Z" }),
+    ]);
+    expect(numbers((await issueBoard(db)).sections[2]?.rows ?? [])).toEqual([5, 4, 2, 1, 3]);
+  });
+
+  it("cuts a long section to a readable length, and says how many there are in all", async () => {
+    const many = Array.from({ length: 30 }, (_, index) => issue(100 + index));
+    const waiting = Array.from({ length: 12 }, (_, index) => issue(200 + index, { labelled: ["triage"] }));
+    const db = await copied([...many, ...waiting, ...Array.from({ length: 205 }, (_, index) => issue(1000 + index, { labelled: ["parked"] }))]);
+    const board = await issueBoard(db);
+    expect(board.sections.map((section) => [section.state, section.total, section.rows.length])).toEqual([
+      ["in_review", 0, 0],
+      ["in_progress", 0, 0],
+      ["backlog", 30, 25],
+      ["triage", 12, 10],
+      ["parked", 205, 0],
+    ]);
+    // Alone, a section runs to two hundred.
+    expect((await issueBoard(db, { show: "backlog" })).sections[0]?.rows).toHaveLength(30);
+    const parked = (await issueBoard(db, { show: "parked" })).sections[0];
+    expect([parked?.total, parked?.rows.length]).toEqual([205, 200]);
+  });
+
+  it("narrows by priority, area, epic at any depth, who asked and who is on it", async () => {
+    const db = await copied([
+      issue(10, { title: "Epic: outer" }),
+      issue(20, { title: "Inner", parent: 10 }),
+      issue(21, { parent: 20, labelled: ["P1", "area:chat"], body: "Asked by: Paul" }),
+      issue(22, { parent: 20, labelled: ["P2", "area:chat", "triage"], assignees: [{ login: "octo-builder" }] }),
+      issue(30, { labelled: ["P1", "area:web", "parked"], body: "Asked by: Paul" }),
+    ]);
+    const kept = async (filter: Parameters<typeof issueBoard>[1]) =>
+      numbers((await issueBoard(db, filter)).sections.flatMap((section) => section.rows)).sort((a, b) => a - b);
+    expect(await kept({ priority: "P1" })).toEqual([21, 30]);
+    expect(await kept({ area: "chat" })).toEqual([21, 22]);
+    expect(await kept({ epic: 10 })).toEqual([20, 21, 22]);
+    expect(await kept({ epic: 20, priority: "P2" })).toEqual([22]);
+    expect(await kept({ askedBy: "Paul" })).toEqual([21, 30]);
+    expect(await kept({ onIt: "octo-builder" })).toEqual([22]);
+    expect(await kept({ onIt: "none", area: "chat" })).toEqual([21]);
+    expect(await kept({ epic: 999 })).toEqual([]);
+    // A narrowed board holds nothing back: parked issues that match are listed.
+    expect((await issueBoard(db, { epic: 10 })).epicTitle).toBe("outer");
+  });
+
+  it("counts an agent account's claim as someone being on it, in the column, the filter and its choices", async () => {
+    const db = await copied([
+      issue(50, { labelled: ["claimed:account-b"] }),
+      issue(51, { labelled: ["claimed:account-b"], assignees: [{ login: "octo-builder" }] }),
+      issue(52),
+    ]);
+    const kept = async (onIt: string) => numbers((await issueBoard(db, { onIt })).sections.flatMap((section) => section.rows)).sort((a, b) => a - b);
+    expect(await kept("none")).toEqual([52]);
+    expect(await kept("Account B")).toEqual([50]);
+    expect(await kept("octo-builder")).toEqual([51]);
+    expect((await issueBoard(db)).choices.onIt).toEqual(["Account B", "octo-builder"]);
+    expect(await item(db, 50)).toMatchObject({ claimedBy: "Account B", assignees: [] });
+  });
+
+  it("works the names out again once the copy has read GitHub again", async () => {
+    const paul = (number: number) => issue(number, { user: { login: "octo-owner" }, body: "Asked by: Paul" });
+    const db = await copied([...Array.from({ length: 9 }, (_, index) => paul(100 + index)), issue(121, { user: { login: "octo-owner" } })]);
+    const askedBy = async () => (await item(db, 121))?.askedBy;
+    // Nine are too few to tell.
+    expect(await askedBy()).toBe("octo-owner");
+    await storeItems(db, [paul(109)], NOON);
+    await db.query("update console.github_sync set last_read_at = $1", [new Date(NOON.getTime() + 300_000)]);
+    expect(await askedBy()).toBe("Paul");
+  });
+
+  it("calls an account by the name most of its issues give, so one person is not listed twice", async () => {
+    // Twelve issues one account opened: ten name Paul, one names Shawn, one names nobody.
+    const mine = Array.from({ length: 10 }, (_, index) => issue(100 + index, { user: { login: "octo-owner" }, body: "Asked by: Paul" }));
+    const db = await copied([
+      ...mine,
+      issue(120, { user: { login: "octo-owner" }, body: "Asked by: Shawn" }),
+      issue(121, { user: { login: "octo-owner" } }),
+      // An account with too few to tell keeps its login.
+      issue(130, { user: { login: "octo-guest" } }),
+      issue(131, { user: { login: "octo-guest" }, body: "Asked by: Winston" }),
+      pull(140, { user: { login: "octo-owner" } }),
+    ]);
+    const board = await issueBoard(db);
+    const asked = new Map(board.sections.flatMap((section) => section.rows).map((row) => [row.number, row.askedBy]));
+    expect(asked.get(121)).toBe("Paul");
+    expect(asked.get(120)).toBe("Shawn");
+    expect(asked.get(130)).toBe("octo-guest");
+    expect(board.choices.askedBy).toEqual(["Paul", "octo-guest", "Shawn", "Winston"]);
+    expect((await pullBoard(db, NOON)).open[0]).toMatchObject({ number: 140, author: "octo-owner", askedBy: "Paul" });
+    // Its own page does not say the owner opened it "for" the owner.
+    expect(await item(db, 121)).toMatchObject({ author: "octo-owner", askedBy: "Paul", askedByAuthor: true });
+    expect(await item(db, 120)).toMatchObject({ askedBy: "Shawn", askedByAuthor: false });
+  });
+
+  it("offers the areas, epics and people the open issues use most", async () => {
+    const db = await copied([
+      issue(10, { title: "[Epic] Chat" }),
+      issue(11, { parent: 10, labelled: ["area:chat"], body: "Asked by: Paul", assignees: [{ login: "octo-builder" }] }),
+      issue(12, { parent: 10, labelled: ["area:chat", "area:web"], body: "Asked by: Paul" }),
+      issue(13, { labelled: ["area:web"], ...closed("completed") }),
+    ]);
+    expect((await issueBoard(db)).choices).toEqual({
+      areas: ["chat", "web"],
+      epics: [{ number: 10, title: "Chat" }],
+      askedBy: ["Paul", "octo-author"],
+      onIt: ["octo-builder"],
+    });
+  });
+
+  it("reads only a filter it knows from an address", () => {
+    const read = (query: string) => parseFilter(new URLSearchParams(query));
+    expect(read("priority=P1&area=chat&epic=6608&asked=Paul&on=none&show=triage")).toEqual({
+      priority: "P1",
+      area: "chat",
+      epic: 6608,
+      askedBy: "Paul",
+      onIt: "none",
+      show: "triage",
+    });
+    expect(read("priority=P9&epic=abc&show=everything&other=1")).toEqual({});
+    expect(read(`area=${"x".repeat(200)}`).area).toHaveLength(60);
+  });
+});
+
+describe("the roadmap", () => {
+  it("is the open epics that sit under no other, each with what is under it counted at any depth", async () => {
+    const db = await copied([
+      issue(10, { title: "[Epic] Outer", created_at: "2026-10-20T12:00:00Z" }),
+      issue(11, { parent: 10, ...closed("completed", "2026-11-20T12:00:00Z"), created_at: "2026-10-15T12:00:00Z" }),
+      issue(12, { parent: 10, ...closed("not_planned") }),
+      issue(20, { title: "Inner", parent: 10 }),
+      issue(21, { parent: 20, labelled: ["in-progress"] }),
+      issue(22, { parent: 20, ...closed("completed") }),
+      issue(30, { title: "[Epic] Quiet", created_at: "2026-10-01T12:00:00Z" }),
+      issue(31, { parent: 30 }),
+      issue(32, { parent: 30 }),
+      issue(33, { parent: 30 }),
+      issue(40, { title: "Finished", ...closed("completed", "2026-11-02T12:00:00Z") }),
+      issue(41, { parent: 40, ...closed("completed", "2026-11-03T12:00:00Z") }),
+      issue(50, { title: "No issues under it" }),
+    ]);
+    const map = await roadmap(db);
+    // Work under way comes first, though the quiet epic has more left to do.
+    expect(numbers(map.epics)).toEqual([10, 30]);
+    expect(map.finished).toBe(1);
+    const outer = map.epics[0];
+    // One of the three that count is done under the inner epic's one of two; the one not planned is in neither.
+    expect([outer?.title, outer?.done, outer?.total]).toEqual(["Outer", 2, 3]);
+    // It started with its earliest issue, and has not ended while anything under it is open.
+    expect(outer?.startedAt).toEqual(new Date("2026-10-15T12:00:00Z"));
+    expect(outer?.endedAt).toBeNull();
+    // Unfinished first, the furthest along at the top.
+    expect(outer?.children.map((child) => [child.number, child.state])).toEqual([
+      [20, "backlog"],
+      [11, "done"],
+      [12, "dropped"],
+    ]);
+    expect(outer?.children[0]).toMatchObject({ done: 1, total: 2 });
+  });
+
+  it("ends an epic when the last thing under it closed, and is not caught by a loop in the copy", async () => {
+    const db = await copied([
+      issue(40, { ...closed("completed", "2026-11-02T12:00:00Z") }),
+      issue(41, { parent: 40, ...closed("completed", "2026-11-03T12:00:00Z") }),
+      issue(60, { parent: 61 }),
+      issue(61, { parent: 60 }),
+      issue(70),
+      issue(71, { parent: 70 }),
+    ]);
+    const map = await roadmap(db);
+    expect(numbers(map.epics)).toEqual([70]);
+    expect(map.finished).toBe(1);
+  });
+});
+
+describe("the pull requests board", () => {
+  it("is what is open, what is a draft, and what merged in the last seven days", async () => {
+    const merged = (at: string) => ({ ...closed("completed", at), pull_request: { merged_at: at } });
+    const db = await copied([
+      issue(5, { body: "Asked by: Shawn" }),
+      pull(40, { body: "Fixes #5", updated_at: "2026-12-04T16:00:00Z" }),
+      pull(41, { body: "_Requested by **Paul** · [project thread](https://example.test)_\n\nFixes #5", updated_at: "2026-12-04T15:00:00Z" }),
+      pull(42, { draft: true }),
+      pull(43, merged("2026-12-03T12:00:00Z")),
+      pull(44, merged("2026-11-20T12:00:00Z")),
+      pull(45, { ...closed("completed") }),
+    ]);
+    const board = await pullBoard(db, NOON);
+    expect(numbers(board.open)).toEqual([40, 41]);
+    expect(numbers(board.drafts)).toEqual([42]);
+    expect(numbers(board.merged)).toEqual([43]);
+    expect(board.mergedTotal).toBe(1);
+    // Who wanted it: the name its own body gives, else whoever asked for the issue it closes, else its author.
+    expect(board.open.map((row) => [row.closes, row.askedBy])).toEqual([
+      [[5], "Shawn"],
+      [[5], "Paul"],
+    ]);
+    expect(board.drafts[0]).toMatchObject({ askedBy: "octo-author", closes: [] });
+  });
+
+  it("lists the newest thirty of a busy week and counts them all", async () => {
+    const db = await copied(
+      Array.from({ length: 34 }, (_, index) => {
+        const at = new Date(NOON.getTime() - (index + 1) * 3_600_000).toISOString();
+        return pull(100 + index, { ...closed("completed", at), pull_request: { merged_at: at } });
+      }),
+    );
+    const board = await pullBoard(db, NOON);
+    expect(board.merged).toHaveLength(30);
+    expect(board.merged[0]?.number).toBe(100);
+    expect(board.mergedTotal).toBe(34);
+  });
+});
+
+describe("one issue or pull request", () => {
+  it("is an issue with its epic, the issues under it and the pull requests that close it", async () => {
+    const db = await copied([
+      issue(10, { title: "[Epic] The console", labelled: ["P2", "area:console", "in-progress"], body: "Asked by: Paul", comments: 2 }),
+      issue(11, { parent: 10, ...closed("completed") }),
+      issue(12, { parent: 10, labelled: ["in-review"] }),
+      issue(13, { parent: 10 }),
+      pull(40, { body: "Fixes #12" }),
+      pull(41, { body: "Fixes #12", ...closed("completed"), pull_request: { merged_at: "2026-12-01T12:00:00Z" } }),
+    ]);
+    expect(await item(db, 10)).toMatchObject({
+      isPull: false,
+      title: "The console",
+      state: "in_progress",
+      askedBy: "Paul",
+      author: "octo-author",
+      priority: "P2",
+      labels: ["area:console", "in-progress"],
+      comments: 2,
+      epic: null,
+      children: [
+        { number: 12, state: "in_review" },
+        { number: 13, state: "backlog" },
+        { number: 11, state: "done" },
+      ],
+      linked: [],
+    });
+    expect(await item(db, 12)).toMatchObject({
+      epic: { number: 10, title: "The console", isPull: false },
+      linked: [
+        { number: 41, isPull: true, state: "merged" },
+        { number: 40, isPull: true, state: "open" },
+      ],
+    });
+    expect(await item(db, 999)).toBeNull();
+  });
+
+  it("is a pull request with the issues it closes, asked for by whoever asked for those", async () => {
+    const db = await copied([issue(5, { body: "Asked by: Shawn" }), pull(40, { body: "Fixes #5 and fixes #6", draft: true })]);
+    expect(await item(db, 40)).toMatchObject({ isPull: true, state: "draft", askedBy: "Shawn", linked: [{ number: 5, isPull: false, state: "backlog" }], children: [] });
+  });
+
+  it("names the same person on a pull request's page as in the list: whoever asked for the first issue its body names", async () => {
+    const db = await copied([issue(10, { body: "Asked by: Paul" }), issue(20, { body: "Asked by: Shawn" }), pull(41, { body: "Fixes #20, fixes #10" })]);
+    expect((await pullBoard(db, NOON)).open[0]).toMatchObject({ number: 41, askedBy: "Shawn" });
+    expect(await item(db, 41)).toMatchObject({ askedBy: "Shawn", askedByAuthor: false });
+  });
+});
+
+describe("find", () => {
+  const items = [
+    issue(12, { title: "Sign-in page for the console" }),
+    issue(13, { title: "Console health page", ...closed("completed") }),
+    pull(14, { title: "The console's sign-in page" }),
+    issue(15, { title: "100% of members_seen" }),
+    issue(16, { title: "Page 12 of the guide", updated_at: "2026-12-04T16:30:00Z" }),
+  ];
+
+  it("matches every word in a title, in any order and any case, open ones first", async () => {
+    const db = await copied(items);
+    expect(numbers(await find(db, "console page"))).toEqual([12, 14, 13]);
+    expect(numbers(await find(db, "PAGE sign-in"))).toEqual([12, 14]);
+    expect(numbers(await find(db, "console page", "pulls"))).toEqual([14]);
+    expect(numbers(await find(db, "console page", "issues"))).toEqual([12, 13]);
+    expect(numbers(await find(db, "console page", "all", 1))).toEqual([12]);
+    expect(await find(db, "   ")).toEqual([]);
+    expect(await find(db, "no such words")).toEqual([]);
+  });
+
+  it("finds an item by its number, ahead of a title that only mentions it", async () => {
+    const db = await copied(items);
+    expect(numbers(await find(db, "12"))).toEqual([12, 16]);
+    expect(numbers(await find(db, "#14"))).toEqual([14]);
+  });
+
+  it("reads a percent sign and an underscore as themselves", async () => {
+    const db = await copied(items);
+    expect(numbers(await find(db, "100%"))).toEqual([15]);
+    expect(numbers(await find(db, "members_seen"))).toEqual([15]);
+    expect(numbers(await find(db, "%"))).toEqual([15]);
+    expect(numbers(await find(db, "_"))).toEqual([15]);
+  });
+});
+
+describe("the Work pages", () => {
+  const board = [
+    issue(10, { title: "[Epic] The console" }),
+    issue(11, {
+      title: "Sign-in page",
+      parent: 10,
+      labelled: ["in-review", "P2"],
+      body: "Asked by: Paul, 2026-12-04\n\nMore.",
+      assignees: [{ login: "octo-builder" }],
+      updated_at: "2026-12-04T16:35:00Z",
+    }),
+    issue(12, { title: "Health page", labelled: ["in-progress", "claimed:account-b"], updated_at: "2026-12-03T15:00:00Z" }),
+    issue(13, { title: "Push is failing", labelled: ["triage", "incident"] }),
+    issue(14, { title: '<script>alert("x")</script>', labelled: ["P1"], body: "Asked by: <b>someone</b>" }),
+    pull(40, { title: "Sign-in", body: "Sign-in.\n\nFixes #11" }),
+  ];
+
+  it("list the tracker by state, and every row opens in the console", async () => {
+    const { page } = await signedIn(board);
+    const { status, html, text } = await page("/work");
+    expect(status).toBe(200);
+    expect(text).toContain("In review 1");
+    expect(text).toMatch(/#11 Sign-in page High The console O octo-builder #40 P Paul 25m ago/);
+    expect(text).toContain("In progress 1");
+    // Nobody is assigned, so the agent account that claimed it stands in.
+    expect(text).toMatch(/#12 Health page None B Account B None O octo-author Yesterday/);
+    expect(text).toContain("Backlog 2");
+    expect(text).toMatch(/#10 The console Epic None No one yet/);
+    expect(text).toContain("Triage 1");
+    expect(text).toContain("Push is failing Incident");
+    expect(text).toContain("Copied from GitHub just now");
+    expect(html).toContain('<a class="tb" href="/work/issues/11">');
+    // GitHub is one menu item away, and nothing else on the page leaves the console.
+    expect([...html.matchAll(/href="(https:[^"]+)"/g)].map((match) => match[1])).toEqual([
+      "https://github.com/frapplive/Frapp/issues/new/choose",
+      "https://github.com/frapplive/Frapp/issues",
+    ]);
+  });
+
+  it("escape what a title and a name carry, and carry no style or script of their own", async () => {
+    const { page } = await signedIn(board);
+    for (const path of ["/work", "/work/roadmap", "/work/pulls", "/work/issues/14", "/work/pulls/40", "/find?q=script"]) {
+      const { status, html } = await page(path);
+      expect([path, status]).toEqual([path, 200]);
+      expect(html).not.toContain("<script>alert");
+      expect(html).not.toContain("<b>someone</b>");
+      // The content security policy would drop both; a page that needs one is broken.
+      expect(html).not.toMatch(/\sstyle=/);
+      expect(html).not.toMatch(/\son[a-z]+=/);
+      expect([...html.matchAll(/<script[^>]*>/g)].map((match) => match[0])).toEqual(['<script src="/assets/console.js" defer>']);
+    }
+    expect((await page("/work")).html).toContain("&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt;");
+  });
+
+  it("narrow from the filter menu, and each filter in force takes itself off", async () => {
+    const { page } = await signedIn(board);
+    const { html, text } = await page("/work?priority=P2&epic=10");
+    expect(text).toContain("In review 1");
+    expect(text).toContain("Backlog 0");
+    expect(text).toContain("Nothing is waiting in the backlog.");
+    expect(html).toContain('<a class="chip on" href="/work?epic=10" aria-label="Remove the filter High">');
+    expect(html).toContain('<a class="chip on" href="/work?priority=P2" aria-label="Remove the filter The console">');
+    expect(html).toContain('<a href="/work">Clear filters</a>');
+    // In the menu, the chosen priority is marked and choosing it again takes it off; another one replaces it.
+    expect(html).toContain('<a class="chip on" href="/work?epic=10" aria-current="true">High</a>');
+    expect(html).toContain('<a class="chip" href="/work?priority=P1&amp;epic=10">Urgent</a>');
+  });
+
+  it("offer the whole of a section that was cut", async () => {
+    const { page } = await signedIn(Array.from({ length: 30 }, (_, index) => issue(100 + index)));
+    const cut = await page("/work");
+    expect(cut.text).toContain("Backlog 30 Show all 30");
+    expect(cut.html).toContain('<a href="/work?show=backlog">Show all 30</a>');
+    const whole = await page("/work?show=backlog");
+    expect(whole.text).not.toContain("Triage");
+    expect(whole.html).toContain('<a href="/work">All sections</a>');
+    expect(whole.html.match(/<a class="tb" /g)).toHaveLength(30);
+  });
+
+  it("say so when nothing has been copied yet, on every tab", async () => {
+    const { db, page } = await signedIn([]);
+    await db.query("update console.github_sync set last_read_at = null");
+    for (const path of ["/work", "/work/roadmap", "/work/pulls"]) {
+      const { status, text } = await page(path);
+      expect([path, status]).toEqual([path, 200]);
+      expect(text).toContain("Nothing has been copied from GitHub yet");
+      expect(text).toContain("Not copied from GitHub yet");
+    }
+  });
+
+  it("draw the roadmap as epics over eight weeks, each bar from its first issue to today", async () => {
+    const { page } = await signedIn([
+      // Midnight Eastern on Monday, November 9: half way along the eight weeks that end with this one.
+      issue(10, { title: "[Epic] The console", created_at: "2026-11-09T05:00:00Z" }),
+      issue(11, { title: "Sign-in page", parent: 10, labelled: ["in-progress"], created_at: "2026-11-09T05:00:00Z" }),
+      issue(12, { parent: 10, ...closed("completed"), created_at: "2026-11-09T05:00:00Z" }),
+      issue(13, { parent: 10, ...closed("not_planned"), created_at: "2026-11-09T05:00:00Z" }),
+      issue(20, { title: "Long finished", ...closed("completed", "2026-09-02T12:00:00Z"), created_at: "2026-09-01T12:00:00Z" }),
+      issue(21, { parent: 20, ...closed("completed", "2026-09-02T12:00:00Z"), created_at: "2026-09-01T12:00:00Z" }),
+    ]);
+    const { html, text } = await page("/work/roadmap");
+    expect(text).toContain("Epics 1 1 finished Epic October 12");
+    expect(text).toContain("Epic October 12 19 26 November 2 9 16 23 This week");
+    expect(text).toContain("The console #10 · 1 of 2 done");
+    // Friday noon is 96% of the way along; the epic is half done.
+    expect(html).toContain('<span class="bar l50 w46"><i class="w50"></i></span><i class="today l96"></i>');
+    // Work is under way, so it is open, with the unfinished issue and a line for the rest.
+    expect(html).toContain('<details class="ep" open>');
+    expect(html).toContain('<a class="tlr sub" href="/work/issues/11">');
+    // An issue's own bar is empty until it is done.
+    expect(html).toContain('<span class="bar l50 w46"><i class="w0"></i></span>');
+    expect(text).toContain("1 done, 1 not planned");
+    expect(html).toContain('<a class="tlr sub more" href="/work/issues/10">');
+  });
+
+  it("list pull requests: open, drafts, and the week's merges", async () => {
+    const at = "2026-12-03T17:00:00Z";
+    const { page } = await signedIn([
+      ...board,
+      pull(41, { title: "A draft", draft: true }),
+      pull(42, { title: "Merged yesterday", ...closed("completed", at), pull_request: { merged_at: at }, updated_at: "2026-12-04T16:59:00Z" }),
+    ]);
+    const { html, text } = await page("/work/pulls");
+    expect(text).toContain("Open 1");
+    expect(text).toMatch(/#40 Sign-in O octo-author #11 P Paul/);
+    expect(text).toContain("Drafts 1");
+    expect(text).toContain("Merged in the last 7 days 1");
+    // A merged pull request says when it merged, not when it was last touched.
+    expect(text).toMatch(/#42 Merged yesterday O octo-author None O octo-author Yesterday/);
+    expect(html).toContain('<a class="tb" href="/work/pulls/40">');
+    expect(html).toContain('href="https://github.com/frapplive/Frapp/pulls"');
+  });
+});
+
+describe("an open incident on Health", () => {
+  it("opens in the console when the copy holds it, and on GitHub when it does not yet", async () => {
+    const { page } = await signedIn([issue(13, { title: "Push is failing", labelled: ["incident"] })]);
+    if (!running) throw new Error("not running");
+    running.providers.repository.issues = [
+      { number: 13, title: "Push is failing", labels: ["incident"] },
+      { number: 14, title: "Sign-in is failing", labels: ["incident"] },
+    ];
+    const { html } = await page("/health");
+    expect(html).toContain('<a class="r t" href="/work/issues/13">');
+    expect(html).toContain('<a class="r t" href="https://github.com/frapplive/Frapp/issues/14" rel="noreferrer">');
+  });
+});
+
+describe("an issue's page", () => {
+  const BODY = [
+    "Asked by: Paul, 2026-12-04",
+    "",
+    "## What",
+    "",
+    "A **proper** page, see #10 and [the guide](https://example.test/guide).",
+    "",
+    "- [x] Drawn",
+    "- [ ] Built",
+    "",
+    '<img src=x onerror="alert(1)"> <script>alert(2)</script>',
+    "[run](javascript:alert(3))",
+  ].join("\n");
+  const items = [
+    issue(10, { title: "[Epic] The console" }),
+    issue(11, { title: "Sign-in page", parent: 10, labelled: ["in-review", "P2", "area:console"], body: BODY, assignees: [{ login: "octo-builder" }], comments: 2 }),
+    issue(12, { parent: 10, ...closed("completed") }),
+    pull(40, { title: "Sign-in", body: "Fixes #11" }),
+  ];
+
+  it("shows the issue inside the console: its state, its facts, its body and what it is linked to", async () => {
+    const { page } = await signedIn(items);
+    const { status, html, text } = await page("/work/issues/11");
+    expect(status).toBe(200);
+    expect(html).toContain("<title>#11 Sign-in page · Frapp Console</title>");
+    expect(text).toContain("octo-author opened this for Paul, November 1");
+    expect(text).toContain("State In review Changed 1h ago");
+    expect(text).toContain("Pull requests 1 Sign-in #40");
+    expect(text).toContain("Epic The console Priority High Asked by P Paul On it O octo-builder Opened November 1, 2026");
+    // The state and the priority are said once, as words; the labels left are the ones that say something else.
+    expect(text).toContain("Labels area:console");
+    expect(html).toContain('<a class="lk2 el" href="/work/issues/10">The console</a>');
+    expect(html).toContain('<a class="r d" href="/work/pulls/40">');
+    expect(html).toContain('href="https://github.com/frapplive/Frapp/issues/11"');
+    // The body is rendered: a heading under the page's own, emphasis, a task list, and links that stay in the console where they can.
+    expect(html).toContain("<h4>What</h4>");
+    expect(html).toContain("<strong>proper</strong>");
+    expect(html).toContain('<a class="mono" href="/work/issues/10">#10</a>');
+    expect(html).toContain('<a href="https://example.test/guide" rel="noreferrer">the guide</a>');
+    expect(html).toContain('<li class="task"><span class="cb on" role="img" aria-label="Done"></span><span>Drawn</span></li>');
+    // What the body carries as HTML is shown as the text it is, and a link that is not a web address is not a link.
+    expect(html).toContain("&lt;img src=x onerror=&quot;alert(1)&quot;&gt; &lt;script&gt;alert(2)&lt;/script&gt;");
+    expect(html).not.toContain("javascript:");
+  });
+
+  it("puts an epic's issues first, the unfinished ones in view", async () => {
+    const { page } = await signedIn(items);
+    const { html, text } = await page("/work/issues/10");
+    expect(text).toContain("Issues under it 1 of 2 done Sign-in page #11 1 done Issue 12 #12 Description Nothing was written.");
+    expect(html).toContain('<details class="fin">');
+  });
+
+  it("answers at the address its kind has, and says so when the copy has no such number", async () => {
+    const { page } = await signedIn(items);
+    // "#40" in a body links to an issue's address; a pull request answers at its own.
+    expect(await page("/work/issues/40")).toMatchObject({ status: 303, location: "/work/pulls/40" });
+    expect(await page("/work/pulls/11")).toMatchObject({ status: 303, location: "/work/issues/11" });
+    const missing = await page("/work/issues/999");
+    expect(missing.status).toBe(404);
+    expect(missing.text).toContain("The console's copy of GitHub has no such issue or pull request.");
+    for (const path of ["/work/issues/abc", "/work/issues/11/edit", "/work/nothing", "/work/issues/1234567890"]) expect([path, (await page(path)).status]).toEqual([path, 404]);
+  });
+
+  it("reads its comments from GitHub when it is opened, and keeps them a minute", async () => {
+    const { page, asked } = await signedIn(items, () => [
+      { user: { login: "octo-reviewer" }, body: "Looks **right**. <script>alert(1)</script>", created_at: "2026-12-04T16:00:00Z" },
+      { user: null, body: null, created_at: "2026-12-04T16:30:00Z" },
+    ]);
+    const { html, text } = await page("/work/issues/11");
+    expect(text).toContain("Comments 2 O octo-reviewer 1h ago Looks right . &lt;script&gt;alert(1)&lt;/script&gt;");
+    expect(html).toContain("Looks <strong>right</strong>. &lt;script&gt;alert(1)&lt;/script&gt;");
+    expect(text).toContain("U Unknown 30m ago");
+    await page("/work/issues/11");
+    expect(asked).toEqual(["/issues/11/comments?per_page=100"]);
+    // An issue with no comments asks GitHub nothing.
+    await page("/work/issues/10");
+    expect(asked).toHaveLength(1);
+  });
+
+  it("says later comments are left out only when the issue has more than the page shows", async () => {
+    const hundred = Array.from({ length: 100 }, (_, index) => ({ user: { login: "octo-reviewer" }, body: `Comment ${index}`, created_at: "2026-12-04T16:00:00Z" }));
+    const exactly = await signedIn([issue(11, { comments: 100 })], () => hundred);
+    expect((await exactly.page("/work/issues/11")).text).not.toContain("Later comments are not shown here.");
+    await running?.stop();
+    const over = await signedIn([issue(11, { comments: 140 })], () => hundred);
+    expect((await over.page("/work/issues/11")).text).toContain("Later comments are not shown here.");
+  });
+
+  it("still shows the issue when its comments cannot be read, or the console is not connected", async () => {
+    const refused = await signedIn(items, (path) => {
+      throw new GithubRefused(502, path);
+    });
+    const { status, text } = await refused.page("/work/issues/11");
+    expect(status).toBe(200);
+    expect(text).toContain("Sign-in page");
+    expect(text).toContain("Comments could not be read just now: GitHub did not answer.");
+    expect(refused.logs.some((line) => line.includes('"event":"comments_failed"') && line.includes('"number":11'))).toBe(true);
+    await running?.stop();
+
+    const alone = await signedIn(items);
+    expect((await alone.page("/work/issues/11")).text).toContain("The console is not connected to GitHub, so comments are not shown.");
+    expect(alone.asked).toEqual([]);
+  });
+});
+
+describe("Find", () => {
+  const items = [issue(12, { title: "Sign-in page", labelled: ["in-review"] }), pull(14, { title: "The sign-in page", draft: true }), issue(15, { title: 'A "quoted" <title>' })];
+
+  it("answers the page's script with what it found, as data", async () => {
+    const { browser } = await signedIn(items);
+    const response = await browser.get("/find.json?q=sign-in+page");
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toBe("application/json");
+    expect(await response.json()).toEqual({
+      results: [
+        { number: 12, title: "Sign-in page", pull: false, word: "In review", symbol: "wt", href: "/work/issues/12" },
+        { number: 14, title: "The sign-in page", pull: true, word: "Draft", symbol: "dr", href: "/work/pulls/14" },
+      ],
+    });
+    expect(await (await browser.get("/find.json?q=sign-in&kind=pulls")).json()).toMatchObject({ results: [{ number: 14 }] });
+    expect(await (await browser.get("/find.json?q=sign-in&kind=everything")).json()).toMatchObject({ results: [{ number: 12 }, { number: 14 }] });
+    // A title goes out as JSON's own text; the script puts it on the page as text, never as markup.
+    expect(await (await browser.get("/find.json?q=quoted")).json()).toMatchObject({ results: [{ title: 'A "quoted" <title>' }] });
+    expect(await (await browser.get("/find.json")).json()).toEqual({ results: [] });
+  });
+
+  it("works as a page of its own, for a browser that runs no script", async () => {
+    const { page } = await signedIn(items);
+    const { html, text } = await page("/find?q=sign-in");
+    expect(text).toContain("Found 2 Sign-in page #12 · In review · Issue");
+    expect(text).toContain("The sign-in page #14 · Draft · Pull request");
+    expect(html).toContain('<input name="q" type="search" value="sign-in"');
+    expect((await page("/find?q=nothing+like+it")).text).toContain("Found 0 Nothing matches.");
+    expect((await page("/find")).text).not.toContain("Found");
+    expect((await page(`/find?q=${encodeURIComponent('"><b>')}`)).html).toContain('value="&quot;&gt;&lt;b&gt;"');
+  });
+
+  it("tells a signed-out script it is signed out, and a signed-out person nothing", async () => {
+    running = await start();
+    const json = await fetch(`${running.origin}/find.json?q=x`, { redirect: "manual" });
+    expect(json.status).toBe(401);
+    expect(await json.json()).toEqual({ results: [] });
+    for (const path of ["/find?q=x", "/work/roadmap", "/work/issues/1"]) {
+      const response = await fetch(running.origin + path, { redirect: "manual" });
+      expect([path, response.status, response.headers.get("location")]).toEqual([path, 303, "/"]);
+    }
+  });
+});
+
+describe("the page's one script", () => {
+  it("is served from the console's own address, which is the only place a page may load one from", async () => {
+    running = await start();
+    const response = await fetch(`${running.origin}/assets/console.js`);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toBe("text/javascript; charset=utf-8");
+    const policy = response.headers.get("content-security-policy") ?? "";
+    expect(policy).toContain("script-src 'self'");
+    expect(policy).toContain("connect-src 'self'");
+    expect(policy).not.toContain("unsafe");
+    expect(await response.text()).toBe(SCRIPT);
+    // A browser that has it is told so without being sent it again.
+    const etag = response.headers.get("etag") ?? "";
+    expect(etag).toMatch(/^"[\w-]{16}"$/);
+    expect((await fetch(`${running.origin}/assets/console.js`, { headers: { "If-None-Match": etag } })).status).toBe(304);
+  });
+
+  it("is a script a browser can read, and writes what it is given as text", () => {
+    expect(() => new Function(SCRIPT)).not.toThrow();
+    expect(SCRIPT).not.toContain("innerHTML");
+    expect(SCRIPT).not.toContain("eval(");
+  });
+});
+
+describe("an issue's Markdown", () => {
+  it("becomes headings, lists, code, quotes, tables and rules", () => {
+    expect(markdown("# Title\n\nOne line\nand the next.\n\n---\n")).toBe("<h3>Title</h3><p>One line<br>and the next.</p><hr>");
+    expect(markdown("###### Deep")).toBe("<h6>Deep</h6>");
+    expect(markdown("- one\n- two\n  - under two\n    carried on\n\n1. first\n2. second")).toBe("<ul><li>one</li><li>two<ul><li>under two carried on</li></ul></li></ul><ol><li>first</li><li>second</li></ol>");
+    expect(markdown("```ts\nconst a = `<b>`;\n**not bold**\n```\nafter")).toBe('<pre class="code">const a = `&lt;b&gt;`;\n**not bold**</pre><p>after</p>');
+    expect(markdown("> quoted **text**\n> - item")).toBe("<blockquote><p>quoted <strong>text</strong></p><ul><li>item</li></ul></blockquote>");
+    expect(markdown("| A | B |\n|---|:--|\n| 1 | `x\\|y` |\n| 2 |")).toBe(
+      '<div class="tw"><table><thead><tr><th>A</th><th>B</th></tr></thead><tbody><tr><td>1</td><td><code>x|y</code></td></tr><tr><td>2</td><td></td></tr></tbody></table></div>',
+    );
+  });
+
+  it("reads emphasis, code and links in a line, and leaves snake_case and 2*3*4 alone", () => {
+    expect(markdown("**bold**, *slanted*, _also_, ~~gone~~ and `a *code* span`")).toBe("<p><strong>bold</strong>, <em>slanted</em>, <em>also</em>, <del>gone</del> and <code>a *code* span</code></p>");
+    expect(markdown("a snake_case_name and 2*3*4")).toBe("<p>a snake_case_name and 2*3*4</p>");
+    expect(markdown("See https://example.test/a?b=1&c=2. Or <https://example.test/b>.")).toBe(
+      '<p>See <a href="https://example.test/a?b=1&amp;c=2" rel="noreferrer">https://example.test/a?b=1&amp;c=2</a>. Or <a href="https://example.test/b" rel="noreferrer">https://example.test/b</a>.</p>',
+    );
+    // A label is read like any line, and what it holds comes back whole.
+    expect(markdown("[the `code` **guide**](https://example.test/g)")).toBe('<p><a href="https://example.test/g" rel="noreferrer">the <code>code</code> <strong>guide</strong></a></p>');
+    expect(markdown("Fixes #12 (and #13), not abc#14 or #12345678")).toBe(
+      '<p>Fixes <a class="mono" href="/work/issues/12">#12</a> (and <a class="mono" href="/work/issues/13">#13</a>), not abc#14 or #12345678</p>',
+    );
+    // An image is not loaded from anywhere: it is a link to itself.
+    expect(markdown("![A screen](https://example.test/s.png)")).toBe('<p><a href="https://example.test/s.png" rel="noreferrer">A screen</a></p>');
+  });
+
+  it("passes through no tag, attribute or address a stranger wrote", () => {
+    const hostile = [
+      '<script>alert(1)</script><img src=x onerror=alert(2)><a href="javascript:alert(3)">x</a>',
+      "[x](javascript:alert(4)) [y](data:text/html,<script>alert(5)</script>) [z](//example.test) [w](vbscript:x)",
+      '[q](https://example.test/"onmouseover="alert(6))',
+      "![i](javascript:alert(7))",
+      "`<script>alert(8)</script>`",
+      "```\n</pre><script>alert(9)</script>\n```",
+      "| <b>h</b> |\n|---|\n| <i>c</i> |",
+      "# <u>heading</u>",
+      "- [x] <s>task</s>",
+      "0 99",
+    ].join("\n\n");
+    const html = markdown(hostile);
+    // Every tag in the result is one the renderer itself writes.
+    const tags = new Set([...html.matchAll(/<\/?([a-z0-9]+)/g)].map((match) => match[1]));
+    expect([...tags].sort()).toEqual(["a", "code", "div", "h3", "li", "p", "pre", "span", "table", "tbody", "td", "th", "thead", "tr", "ul"]);
+    // And every attribute: a class, a role, a label, a rel, and an address that is a web address.
+    const attributes = [...html.matchAll(/<[a-z0-9]+((?:\s+[a-z-]+="[^"]*")*)\s*>/g)].flatMap((match) => [...(match[1] ?? "").matchAll(/([a-z-]+)="([^"]*)"/g)].map((found) => [found[1], found[2]]));
+    for (const [name, value] of attributes) {
+      expect(["class", "role", "aria-label", "rel", "href"]).toContain(name);
+      if (name === "href") expect(value).toMatch(/^https:\/\/example\.test\//);
+    }
+    expect(html).not.toMatch(/[]/);
+  });
+
+  it("never writes one link inside another's address, whatever order a stranger nests them in", () => {
+    const nested = [
+      "https://example.test/a[label](https://example.test/onmouseover=alert(1)//)",
+      "[a](https://example.test/x![b](https://example.test/y))",
+      "<https://example.test/a[l](https://example.test/b)>",
+      "[https://example.test/in](https://example.test/out) [![badge](https://example.test/i.svg)](https://example.test/out) [see #7](https://example.test/out)",
+    ];
+    for (const source of nested) {
+      const html = markdown(source);
+      // Every address is closed before the next tag opens, and no link sits inside a link.
+      for (const [, href] of html.matchAll(/href="([^"]*)"/g)) expect(href).toMatch(/^https:\/\/example\.test\/[^<>\s]*$/);
+      expect(html).not.toMatch(/<a\b[^>]*>(?:(?!<\/a>).)*<a\b/);
+      expect(html.replace(/<a href="[^"]*" rel="noreferrer">|<\/a>|<\/?p>/g, "")).not.toMatch(/[<>"]/);
+    }
+    expect(markdown(nested[3] as string)).toBe(
+      '<p><a href="https://example.test/out" rel="noreferrer">https://example.test/in</a> <a href="https://example.test/out" rel="noreferrer">badge</a> <a href="https://example.test/out" rel="noreferrer">see #7</a></p>',
+    );
+  });
+
+  it("draws a quote inside a quote to a fixed depth, so a line of thousands of marks is still a page", () => {
+    expect(markdown("> a\n> > b")).toBe("<blockquote><p>a</p><blockquote><p>b</p></blockquote></blockquote>");
+    const deep = markdown(`${">".repeat(20_000)} deep`);
+    expect(deep.match(/<blockquote>/g)).toHaveLength(6);
+    expect(deep).toContain("<p>deep</p>");
+  });
+
+  it("drops notes to tools, opens what was folded, and stops at a length no issue reaches", () => {
+    expect(markdown("Before<!-- a note\nover lines -->after\n<!-- never closed")).toBe("<p>Beforeafter</p>");
+    expect(markdown("<details><summary>More</summary>\n\nInside<br>it</details>")).toBe("<p>More</p><p>Inside<br>it</p>");
+    const long = markdown(`${"word ".repeat(13_000)}`);
+    expect(long.endsWith('<p class="fa">The rest is not shown here.</p>')).toBe(true);
+    expect(markdown("")).toBe("");
+  });
+
+  it("is quick on a line built to be slow", () => {
+    const started = performance.now();
+    markdown(`${"**a ".repeat(15_000)}\n${"[".repeat(20_000)}\n${"`".repeat(19_000)}\n${"_a ".repeat(1_300)}`);
+    markdown(Array.from({ length: 2_000 }, () => "**a ".repeat(7)).join("\n"));
+    expect(performance.now() - started).toBeLessThan(500);
+  });
+});
