@@ -57,7 +57,11 @@ function Segments<T extends string>({
     <View
       accessibilityRole={role}
       accessibilityLabel={label}
-      style={[styles.track, !stretch && styles.trackHug]}
+      style={[
+        styles.track,
+        step === "small" && styles.trackSmall,
+        !stretch && styles.trackHug,
+      ]}
     >
       {options.map((option) => {
         const held = option.value === value;
@@ -82,8 +86,8 @@ function Segments<T extends string>({
                 : { checked: held, disabled: option.disabled }
             }
             disabled={option.disabled}
-            // A segment is 36 or 32 tall: the slop makes up the touch size.
-            hitSlop={{ top: space[1.5], bottom: space[1.5] }}
+            // The track is 44 or 36 tall: the slop makes up the touch size.
+            hitSlop={{ top: space[2], bottom: space[2] }}
             onPress={() => {
               if (held) return;
               selectionHaptic();
@@ -223,25 +227,30 @@ export function Tabs<T extends string>({
 }
 
 const styles = StyleSheet.create({
+  // The track is the control: its outer height is a button's or a field's
+  // of the same size, so the three line up side by side (#6706). The
+  // segments fill what its edge and padding leave.
   track: {
     flexDirection: "row",
+    alignItems: "stretch",
+    height: size.controlLarge,
     padding: space[0.5],
     borderRadius: radius.button,
     borderWidth: 1,
     borderColor: color.line,
     backgroundColor: color.fillHover,
   },
+  trackSmall: { height: size.control },
   trackHug: { alignSelf: "flex-start" },
   segment: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: space[1.5],
-    height: size.control,
     paddingHorizontal: space[3.5],
     borderRadius: radius.button,
   },
-  segmentSmall: { height: size.controlSmall, paddingHorizontal: space[3] },
+  segmentSmall: { paddingHorizontal: space[3] },
   segmentStretch: { flex: 1, paddingHorizontal: space[1] },
   held: { backgroundColor: color.held },
   heldOk: { backgroundColor: color.okWash },

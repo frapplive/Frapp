@@ -41,6 +41,31 @@ The legacy UI's components are in [`components.md`](components.md) and bind lega
 7. **Everything is reachable.**
    Every control can be reached by keyboard and shows its focus.
    A floating layer holds focus while it is open and gives it back when it closes, and Escape closes the top one (P7).
+   Holding focus means Tab and Shift+Tab go round its controls and never leave it; where it has none, Tab does nothing (#6673).
+   A click outside a popover is the one close that leaves focus where the click put it.
+
+## Edges and heights
+
+Paul, 2026-12-03, from the phone gallery: buttons, labels and what is typed in fields sat at different left edges and heights, and "the phone should always feel aligned correctly" ([#6706](https://github.com/frapplive/Frapp/issues/6706)).
+The components hold the four rules below, by token, so a screen that is composed from them is aligned without setting anything itself.
+Where a board draws a heading a few points inside its group, this ruling postdates the board and wins.
+
+- **One left edge.**
+  On the phone it is `screenInset`: the gutter, the `Header`'s title or its back button, a `SectionHeader`, a `Field`'s label and error, a hint line, and the border of every group, field, button, switch and bar.
+  A sheet's edge is the same inset from the sheet's side, and its title, its search line and its rows start there.
+  On web a pane's edge is `panePad`, and a `SectionHeader` starts on it with no inset of its own.
+  A compact `PaneHeader` still starts 16 in; putting it on the pane's edge is [#6769](https://github.com/frapplive/Frapp/issues/6769).
+  A dialog's edge is its own padding.
+- **One inset inside a box.**
+  `controlInset` is where the text, or the symbol before it, starts in a `TextField`, a `TextArea`, a `SearchField`, a `Picker`'s pill and a `Row` (and the empty line, the error card and the skeleton that stand in for rows), at every size, on both apps.
+  A chip, and a picker's chip-sized pill, keep the chip's own inset.
+- **One height per size.**
+  A control in a form, a header, a bar or a row is one of `controlSmall` 32, `control` 36 and `controlLarge` 44 tall, or `chip` 26.
+  The composer (48) and the tab bar's plus (the bar's own 62) are sized by what they sit in, not by this scale.
+  A `ViewSwitch`, a `Choice` and `Tabs` take the outer height of the `Button` of the same size on the same app (36 and 32 on web, 44 and 36 on the phone): the track is the control, and its segments fill it.
+  A field and a search box are 44, or 36 in a dialog; a picker's pill is 32, or 26 in a dense row.
+- **A control in a row is centred on the row,** and the gap on its right is the row's own `controlInset`.
+  What scrolls under the phone's floating bar ends with the bar's room (`Screen` adds it; a screen never does).
 
 ## What the browser draws
 
@@ -105,7 +130,7 @@ A section that folds shows a chevron after its name.
 - **Danger** is only the confirming press inside a dialog. A destructive entry anywhere else is a menu row.
 - A button is sized to its words, never stretched across a page (principle 12).
 - **Pending** dims the button where it is. No spinner, and nothing moves (P4.2).
-- **A main action that can't be done yet is greyed, not hidden** (principle 13): it stays focusable, a press does nothing, and it gives its reason ("Add a title first") under the pointer on web, on a tap on the phone, and to a screen reader.
+- **A main action that can't be done yet is greyed, not hidden** (principle 13): it stays focusable, a press does nothing, and it gives its reason ("Add a title first") under the pointer, on keyboard focus and on a click or tap on web, on a tap on the phone, and to a screen reader as its description whether or not the reason is showing (#6678).
 
 ### IconButton
 
@@ -125,7 +150,7 @@ It shows how many filters are on and opens its filters in a `Popover`.
 ### HoverWord
 
 The word behind a symbol: one or two lines on a solid floating layer.
-On web it shows under the pointer and on keyboard focus; on the phone, on a tap.
+On web it shows under the pointer and on keyboard focus, and a control can also show it on a press (a greyed main action, § Button); on the phone, on a tap.
 
 ## Lists
 
@@ -232,6 +257,7 @@ A filter names itself on its pill while its list reads the plain choices (`says`
 
 A solid panel under the button that opened it, for a quick list or a filter.
 Escape or a click outside closes it.
+Tab goes round inside it (rule 7); Escape, and a pick in a picker, put the focus back on its button.
 It is not a place for a record or a form.
 A popover a menu row opens floats from what it is about instead of a button of its own (`anchor`): the composer's GIF picker floats over the field, opened from the plus's GIF row. That menu keeps the focus off its button as it closes (`Menu`'s `onCloseAutoFocus`), so the focus stays in the popover rather than closing it. With no button of its own, a popover says where the focus goes when it closes (the GIF picker puts it back in the field), and a control inside its anchor that toggles it is not a press outside.
 

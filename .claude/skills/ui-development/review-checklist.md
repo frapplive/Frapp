@@ -86,6 +86,12 @@ failed and how it was fixed or filed, by id or rulebook section. The questions t
   native control or `title` tooltip, on web, the desktop app or the phone; each is styled once
   ([`frapp-ui.md` § What the browser draws](../../../spec/ui/design-system/frapp-ui.md#what-the-browser-draws)),
   never by the screen. (#6721)
+- **Edges and heights:** hold a vertical guide down the screen's left edge. Do every heading, label,
+  hint and the border of every group, field, button and bar start on it, and the text inside every
+  field, search box, picker and row at one inset? Are controls side by side one height, and a control
+  in a row centred with the row's own gap? Does the last row clear a floating bar? A screen never
+  sets these itself: a miss is fixed in the component
+  ([`frapp-ui.md` § Edges and heights](../../../spec/ui/design-system/frapp-ui.md#edges-and-heights)). (#6706)
 - **Look:** glass only on chrome (sidebar, bars, headers, the tab bar; a menu, a popover or a dialog
   is solid), read things on solid floating panes with space between them, the chapter's colour only
   on selected, on and links? (23 to 25)

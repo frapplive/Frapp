@@ -26,7 +26,7 @@ export function EmptyLine({
   return (
     <p
       className={cn(
-        "fr:m-0 fr:flex fr:flex-wrap fr:items-center fr:gap-x-2 fr:px-4 fr:py-3.5 fr:text-label fr:text-text-muted",
+        "fr:m-0 fr:flex fr:flex-wrap fr:items-center fr:gap-x-2 fr:px-control-inset fr:py-3.5 fr:text-label fr:text-text-muted",
         className,
       )}
     >
@@ -76,7 +76,7 @@ export function ErrorCard({
     <div
       role="alert"
       className={cn(
-        "fr:flex fr:items-center fr:gap-3 fr:rounded-group fr:border fr:border-line fr:bg-raised fr:px-3.5 fr:py-3",
+        "fr:flex fr:items-center fr:gap-3 fr:rounded-group fr:border fr:border-line fr:bg-raised fr:px-control-inset fr:py-3",
         className,
       )}
     >
@@ -149,7 +149,7 @@ export function SkeletonRow({
       role="listitem"
       aria-hidden="true"
       className={cn(
-        "fr:flex fr:items-center fr:gap-3.5 fr:border-t fr:border-line fr:px-4 fr:first:border-t-0",
+        "fr:flex fr:items-center fr:gap-3.5 fr:border-t fr:border-line fr:px-control-inset fr:first:border-t-0",
         size === "base" ? "fr:h-row" : "fr:h-row-compact",
       )}
     >

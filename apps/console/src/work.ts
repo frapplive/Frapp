@@ -198,6 +198,9 @@ const byPriorityThenChange = (a: IssueRow, b: IssueRow) =>
   Number(b.incident) - Number(a.incident) || (a.priority ?? "P9").localeCompare(b.priority ?? "P9") || b.changedAt.getTime() - a.changedAt.getTime();
 const byChange = (a: IssueRow, b: IssueRow) => b.changedAt.getTime() - a.changedAt.getTime();
 
+/** Where an issue or a pull request opens in the console. */
+export const hrefOf = (linked: { isPull: boolean; number: number }) => `/work/${linked.isPull ? "pulls" : "issues"}/${linked.number}`;
+
 export const SECTIONS = ["in_review", "in_progress", "backlog", "triage", "parked"] as const;
 export type Section = (typeof SECTIONS)[number];
 

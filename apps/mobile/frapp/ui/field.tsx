@@ -257,7 +257,7 @@ const styles = StyleSheet.create({
   fieldError: { ...text("meta"), color: color.bad },
   input: {
     height: size.controlLarge,
-    paddingHorizontal: space[3.5],
+    paddingHorizontal: size.controlInset,
     paddingVertical: 0,
     borderRadius: radius.control,
     borderWidth: 1,
@@ -266,11 +266,7 @@ const styles = StyleSheet.create({
     ...text("body"),
     color: color.text,
   },
-  inputSmall: {
-    height: size.control,
-    paddingHorizontal: space[3],
-    ...text("label"),
-  },
+  inputSmall: { height: size.control, ...text("label") },
   area: {
     height: "auto",
     minHeight: size.fieldArea,
@@ -283,14 +279,14 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: space[2.5],
     height: size.controlLarge,
-    paddingLeft: space[4],
+    paddingLeft: size.controlInset,
     paddingRight: space[2],
     borderRadius: radius.field,
     borderWidth: 1,
     borderColor: color.lineStrong,
     backgroundColor: color.fillField,
   },
-  searchSmall: { height: size.control, paddingLeft: space[3.5] },
+  searchSmall: { height: size.control },
   searchHas: { borderColor: color.controlEdge },
   searchInput: {
     flex: 1,

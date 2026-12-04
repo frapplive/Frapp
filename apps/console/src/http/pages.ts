@@ -3,7 +3,7 @@ import { dayIn, ZONE } from "../day.js";
 import { BACKUP_LATE_HOURS } from "../backup.js";
 import type { Granted } from "../github-app.js";
 import { FULL_COPY_HOURS, type CopyState } from "../github-copy.js";
-import { REPOSITORY, type Deploy, type Incident, type Loaded, type RepoHealth } from "../github.js";
+import { githubUrl, type Deploy, type Incident, type Loaded, type RepoHealth } from "../github.js";
 import type { Session } from "../sessions.js";
 
 const ESCAPES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
@@ -11,6 +11,13 @@ const ESCAPES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;"
 /** Every value that reaches a page goes through this. */
 export const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (character) => ESCAPES[character] ?? character);
 
+
+/** A number as a page writes it: 6,694. */
+export const count = (value: number) => value.toLocaleString("en-US");
+
+/** A form that changes something: the session's token rides in it, and the server takes it from nowhere else. */
+export const post = (session: Pick<Session, "csrfToken">, action: string, inner: string, attributes = "") =>
+  `<form method="post" action="${action}"${attributes}><input type="hidden" name="csrf" value="${escapeHtml(session.csrfToken)}">${inner}</form>`;
 
 /** "December 4, 2026 at 1:30 PM Eastern": dates are written out, in the owner's time zone. */
 export function writtenDate(date: Date): string {
@@ -51,6 +58,7 @@ const ICONS = {
   plus: "M12 5v14M5 12h14",
   close: "M6 6l12 12M18 6L6 18",
   out: "M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 01-1 1H5a1 1 0 01-1-1V7a1 1 0 011-1h5",
+  copy: "M10 9h9a1 1 0 011 1v9a1 1 0 01-1 1h-9a1 1 0 01-1-1v-9a1 1 0 011-1zM5 15H4.5A1.5 1.5 0 013 13.5V5a1 1 0 011-1h9a1 1 0 011 1v1",
   github:
     "M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 00-1.3-3.2 4.2 4.2 0 00-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 00-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 00-.1 3.2A4.6 4.6 0 004 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21",
 } as const;
@@ -106,7 +114,7 @@ function document(title: string, body: string, { script = false, door = false }:
  * one thing to do. It is a tool's door, so it carries no description of the
  * tool; a line of text appears only when there is something to know.
  */
-function door(title: string, inner: string): string {
+export function door(title: string, inner: string): string {
   return document(
     title,
     `<main class="door"><span class="mk" aria-hidden="true">${icon("mark")}</span><h1>${escapeHtml(title)}</h1>${inner}</main>`,
@@ -165,9 +173,7 @@ export function shell(current: SectionPath, session: Session, pageTitle: string,
     (item) =>
       `<a class="rw${item.path === current ? " on" : ""}" href="${item.path}"${item.path === current ? ' aria-current="page"' : ""}>${icon(item.icon)}${item.title}</a>`,
   ).join("");
-  const signOut =
-    `<form method="post" action="/auth/logout"><input type="hidden" name="csrf" value="${escapeHtml(session.csrfToken)}">` +
-    `<button class="mi" type="submit">Sign out</button></form>`;
+  const signOut = post(session, "/auth/logout", `<button class="mi" type="submit">Sign out</button>`);
   return document(
     `${pageTitle} · Frapp Console`,
     `<nav class="sd glass" aria-label="Console"${behind}>` +
@@ -275,7 +281,7 @@ function grantedLine(granted: Granted | null): string {
 }
 
 const incidentRow = (incident: Incident, now: Date, copied: boolean) =>
-  `<a class="r t" ${copied ? `href="/work/issues/${incident.number}"` : `href="https://github.com/${REPOSITORY}/issues/${incident.number}" rel="noreferrer"`}>${status("bad", "Open incident")}<div class="bx"><div class="tt el">${escapeHtml(incident.title)}</div>` +
+  `<a class="r t" ${copied ? `href="/work/issues/${incident.number}"` : `href="${githubUrl(incident.number)}" rel="noreferrer"`}>${status("bad", "Open incident")}<div class="bx"><div class="tt el">${escapeHtml(incident.title)}</div>` +
   `<div class="mt el">Changed ${escapeHtml(agoInline(incident.changedAt, now))} · <span class="mono">#${incident.number}</span></div></div></a>`;
 
 function healthBody(health: HealthView, loaded: Loaded<RepoHealth>, now: Date): string {
@@ -329,7 +335,7 @@ function healthBody(health: HealthView, loaded: Loaded<RepoHealth>, now: Date): 
 
 // ── Settings and the pages not built yet ─────────────────────────────────────
 
-function settingsBody(session: Session, config: ConsoleConfig): string {
+function settingsBody(session: Session, config: ConsoleConfig, connections: number): string {
   return (
     `<div class="g21"><div class="stack">` +
     `<section class="st"><div class="sec">Session</div><div class="grp pad"><dl class="kv">` +
@@ -342,6 +348,12 @@ function settingsBody(session: Session, config: ConsoleConfig): string {
         .join(""),
       { count: config.allowlist.length },
     ) +
+    `</div><div class="stack">` +
+    section(
+      "Agents",
+      `<a class="r t" href="/settings/gateway">${icon("agents")}<div class="bx"><div class="tt">The gateway</div>` +
+        `<div class="mt el">${connections === 1 ? "1 Claude account connected" : `${connections} Claude accounts connected`}</div></div>${icon("open")}</a>`,
+    ) +
     `</div></div>`
   );
 }
@@ -350,16 +362,17 @@ export interface PageData {
   now: Date;
   health: HealthView;
   repo?: Loaded<RepoHealth>;
+  /** How many Claude accounts are connected, for Settings. */
+  connections?: number;
 }
 
 const NEVER: Loaded<never> = { data: null, syncedAt: null, problem: null };
 
-/** The four sections that are one page each. Work is several, in `work-pages.ts`. */
-export function sectionPage(path: Exclude<SectionPath, "/work">, session: Session, config: ConsoleConfig, data: PageData): string {
+/** The three sections that are one page each here. Work is several, in `work-pages.ts`; Agents is in `agent-pages.ts`. */
+export function sectionPage(path: Exclude<SectionPath, "/work" | "/agents">, session: Session, config: ConsoleConfig, data: PageData): string {
   const title = SECTIONS.find((candidate) => candidate.path === path)?.title ?? "Console";
   const page = (body: string) => shell(path, session, title, heading(title), body);
   if (path === "/health") return page(healthBody(data.health, data.repo ?? NEVER, data.now));
-  if (path === "/settings") return page(settingsBody(session, config));
-  const empty = path === "/agents" ? "No agents are connected." : "No messages.";
-  return page(section(path === "/agents" ? "Sessions" : "Messages", emptyRow(empty)));
+  if (path === "/settings") return page(settingsBody(session, config, data.connections ?? 0));
+  return page(section("Messages", emptyRow("No messages.")));
 }

@@ -102,7 +102,7 @@ export function Header({
   const trails = search || filter || (more && more.length > 0) || action;
   return (
     <View>
-      <View style={[styles.row, lead !== "none" && styles.rowLed]}>
+      <View style={styles.row}>
         {lead === "none" ? null : (
           <IconButton
             surface="glass"
@@ -181,10 +181,10 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: space[2.5],
     minHeight: size.paneHeaderCompact,
-    paddingLeft: size.screenPad,
-    paddingRight: space[4.5],
+    // The title, or the back button before it, starts at the screen's one
+    // edge, and the last button ends at it (#6706).
+    paddingHorizontal: size.screenInset,
   },
-  rowLed: { paddingLeft: space[4] },
   fill: { flex: 1 },
   title: { flex: 1, ...text("displayLarge"), color: color.text },
   // A title that opens something is as wide as its words, so the press

@@ -17,6 +17,9 @@
 import { GITHUB_API, githubHeaders } from "./github-http.js";
 
 export const REPOSITORY = "frapplive/Frapp";
+
+/** Where an issue or a pull request is on GitHub. */
+export const githubUrl = (number: number, isPull = false) => `https://github.com/${REPOSITORY}/${isPull ? "pull" : "issues"}/${number}`;
 const FRESH_MS = 15 * 60_000;
 const RETRY_MS = 60_000;
 /** An answer older than this is not shown while a newer one is read: the page waits for it. */

@@ -136,15 +136,14 @@
   --spacing-search-list: 456px;
   --spacing-pane-narrow: 576px;
   --spacing-screen-inset: 14px;
-  --spacing-screen-pad: 22px;
   --spacing-floating-bar: 62px;
+  --spacing-floating-bar-foot: 22px;
   --spacing-tab: 54px;
   --spacing-grab-width: 40px;
   --spacing-grab-height: 4px;
   --spacing-quick-action: 56px;
   --spacing-dialog-phone: 320px;
   --spacing-nav-row: 40px;
-  --spacing-nav-row-compact: 36px;
   --spacing-nav-row-dense: 32px;
   --spacing-row: 52px;
   --spacing-row-compact: 44px;
@@ -153,6 +152,7 @@
   --spacing-control: 36px;
   --spacing-control-small: 32px;
   --spacing-control-large: 44px;
+  --spacing-control-inset: 14px;
   --spacing-composer: 48px;
   --spacing-chip: 26px;
   --spacing-touch: 44px;

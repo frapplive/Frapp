@@ -188,7 +188,7 @@ const styles = StyleSheet.create({
   head: {
     alignItems: "center",
     gap: space[3],
-    paddingHorizontal: size.screenPad,
+    paddingHorizontal: size.screenInset,
     paddingTop: space[2],
     paddingBottom: space[6],
   },

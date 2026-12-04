@@ -3,6 +3,7 @@ import { createServer } from "node:http";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { sweepDoor } from "./agent-door.js";
 import { backUpIfDue, restoreDatabase, storeFor } from "./backup.js";
 import { loadConfig } from "./config.js";
 import { bootHint, connect, isLocalDatabase } from "./db.js";
@@ -69,6 +70,7 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
   const hourly = async () => {
     await sweepSessions(db).catch((error: unknown) => console.error(JSON.stringify({ event: "sweep_failed", reason: reason(error) })));
     await sweepDeliveries(db).catch((error: unknown) => console.error(JSON.stringify({ event: "sweep_failed", reason: reason(error) })));
+    await sweepDoor(db).catch((error: unknown) => console.error(JSON.stringify({ event: "sweep_failed", reason: reason(error) })));
     if (!store) return;
     try {
       const object = await backUpIfDue(db, store);

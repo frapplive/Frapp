@@ -1,0 +1,879 @@
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { UnauthorizedError, type OAuthClientProvider } from "@modelcontextprotocol/sdk/client/auth.js";
+import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import type { OAuthClientInformationMixed, OAuthClientMetadata, OAuthTokens } from "@modelcontextprotocol/sdk/shared/auth.js";
+import { afterEach, describe, expect, it } from "vitest";
+
+import { MCP_PATH, REGISTERED_CLIENT, sweepDoor } from "./agent-door.js";
+import { parseArguments, TOOLS } from "./tools.js";
+import type { Db } from "./db.js";
+import type { Granted } from "./github-app.js";
+import { createGithubCopy, storeItems } from "./github-copy.js";
+import { fakeGithub, issue, labelsOf, type Stored } from "./testing/fake-github.js";
+import { OWNER, start, STRANGER, testDatabase, textOf, type Running } from "./testing/harness.js";
+
+/**
+ * The agent door, end to end, with the official MCP client: it finds the
+ * console's sign-in from a 401, a person approves it in a browser, it trades
+ * the code for tokens, and then lists and calls tools. Nothing here speaks
+ * the protocol by hand except where a test is about a malformed request.
+ */
+
+const NOON = new Date("2026-12-04T17:00:00Z");
+const CALLBACK = "https://claude.ai/api/mcp/auth_callback";
+const CLAUDE_DOCUMENT = "https://claude.ai/oauth/mcp-oauth-client-metadata";
+
+const open: Db[] = [];
+const clients: Client[] = [];
+let running: Running | undefined;
+let clock = NOON;
+afterEach(async () => {
+  await Promise.all(clients.splice(0).map((client) => client.close().catch(() => {})));
+  await running?.stop();
+  running = undefined;
+  clock = NOON;
+  failing = null;
+  slowed = null;
+  await Promise.all(open.splice(0).map((db) => db.close()));
+});
+
+/** What Claude keeps for one connector: its tokens, and where it was last sent to ask a person. */
+class Keeps implements OAuthClientProvider {
+  kept: OAuthTokens | undefined;
+  verifier = "";
+  sentTo: URL | undefined;
+  clientMetadataUrl?: string;
+  /** What the client was told to call itself: with a document, the document's own address. */
+  saved: OAuthClientInformationMixed | undefined;
+  constructor(private readonly how: "registered" | "document") {
+    if (how === "document") this.clientMetadataUrl = CLAUDE_DOCUMENT;
+  }
+  get redirectUrl() {
+    return CALLBACK;
+  }
+  get clientMetadata(): OAuthClientMetadata {
+    return { redirect_uris: [CALLBACK], client_name: "Claude", token_endpoint_auth_method: "none", grant_types: ["authorization_code", "refresh_token"], response_types: ["code"] };
+  }
+  clientInformation(): OAuthClientInformationMixed | undefined {
+    return this.how === "registered" ? { client_id: REGISTERED_CLIENT } : this.saved;
+  }
+  saveClientInformation(information: OAuthClientInformationMixed) {
+    this.saved = information;
+  }
+  tokens() {
+    return this.kept;
+  }
+  saveTokens(tokens: OAuthTokens) {
+    this.kept = tokens;
+  }
+  redirectToAuthorization(url: URL) {
+    this.sentTo = url;
+  }
+  saveCodeVerifier(verifier: string) {
+    this.verifier = verifier;
+  }
+  codeVerifier() {
+    return this.verifier;
+  }
+}
+
+/** Set to a piece of SQL to make every query holding it fail, as a database that is down would. */
+let failing: string | null = null;
+/** Set to a piece of SQL to make every query holding it take this long. */
+let slowed: { sql: string; ms: number } | null = null;
+
+async function console_(items: Stored[] = [issue(1)], granted: Granted | null = { issues: "write", pull_requests: "read" }, allowlist = [OWNER]) {
+  const real = await testDatabase();
+  open.push(real);
+  const db: Db = {
+    query: (async (sql: string, values?: unknown[]) => {
+      if (failing && sql.includes(failing)) throw new Error("the database is down");
+      if (slowed && sql.includes(slowed.sql)) await new Promise((resolve) => setTimeout(resolve, slowed?.ms));
+      return real.query(sql, values);
+    }) as Db["query"],
+    exec: (sql) => real.exec(sql),
+    transaction: (run) => real.transaction(run),
+    close: () => real.close(),
+  };
+  await storeItems(db, items, NOON);
+  await db.query("update console.github_sync set last_read_at = $1", [NOON]);
+  const github = fakeGithub(items, granted);
+  const copy = createGithubCopy({ db, app: github.app, now: () => NOON, log: () => {} });
+  running = await start({ db, now: () => clock, allowlist, copy: () => ({ webhookSecret: "secret", copy, app: github.app }) });
+  running.providers.documents.set(CLAUDE_DOCUMENT, { client_id: CLAUDE_DOCUMENT, client_name: "Claude", redirect_uris: [CALLBACK], token_endpoint_auth_method: "none" });
+  return { ...github, db, running };
+}
+
+const csrfOf = (html: string) => /name="csrf" value="([^"]+)"/.exec(html)?.[1] ?? "";
+const hiddenOf = (html: string) => Object.fromEntries([...html.matchAll(/<input type="hidden" name="([^"]+)" value="([^"]*)">/g)].map((match) => [match[1] as string, (match[2] as string).replace(/&amp;/g, "&")]));
+
+/** A person, signed in to the console, answers the page Claude sent them to. Returns where their browser is sent next. */
+async function answer(sentTo: URL, label: string | null, account = OWNER) {
+  const browser = (running as Running).browser();
+  await browser.signIn(account);
+  const page = await browser.get(sentTo.pathname + sentTo.search);
+  const html = await page.text();
+  if (page.status !== 200) return { status: page.status, html, location: null, page };
+  const response = await browser.post("/connect", { ...hiddenOf(html), label: label ?? "", decision: label === null ? "cancel" : "connect" });
+  return { status: response.status, html, location: response.headers.get("location"), page, response };
+}
+
+/** The whole of connecting, as Claude and a person do it. Returns a client that can call tools. */
+async function connected(label = "Account A", how: "registered" | "document" = "registered", account = OWNER) {
+  const { origin } = running as Running;
+  const keeps = new Keeps(how);
+  const first = new Client({ name: "claude-test", version: "1.0.0" });
+  await expect(first.connect(new StreamableHTTPClientTransport(new URL(origin + MCP_PATH), { authProvider: keeps }))).rejects.toBeInstanceOf(UnauthorizedError);
+  const sentTo = keeps.sentTo as URL;
+  const answered = await answer(sentTo, label, account);
+  const back = new URL(answered.location ?? "");
+  const finishing = new StreamableHTTPClientTransport(new URL(origin + MCP_PATH), { authProvider: keeps });
+  await finishing.finishAuth(back.searchParams.get("code") ?? "");
+  const client = new Client({ name: "claude-test", version: "1.0.0" });
+  const transport = new StreamableHTTPClientTransport(new URL(origin + MCP_PATH), { authProvider: keeps });
+  await client.connect(transport);
+  clients.push(client);
+  return { client, transport, keeps, sentTo, back, answered };
+}
+
+type Said = { content: { type: string; text: string }[]; isError?: boolean };
+const call = async (client: Client, name: string, args: Record<string, unknown> = {}) => {
+  const said = (await client.callTool({ name, arguments: args })) as Said;
+  const text = said.content[0]?.text ?? "";
+  return { isError: said.isError === true, text, value: said.isError ? null : (JSON.parse(text) as Record<string, unknown>) };
+};
+
+const logged = async (db: Db, where = "method = 'tools/call'") =>
+  (await db.query<{ tool: string | null; target: number | null; outcome: string; reason: string | null; label: string | null; github_login: string | null; working_on: number | null; method: string }>(
+    `select method, tool, target, outcome, reason, label, github_login, working_on from console.agent_calls where ${where} order by id`,
+  )).rows;
+
+const post = (path: string, body: unknown, headers: Record<string, string> = {}) =>
+  fetch((running as Running).origin + path, { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream", ...headers }, body: typeof body === "string" ? body : JSON.stringify(body) });
+
+describe("finding the way in", () => {
+  it("answers a call without a token with 401 and where the sign-in is described", async () => {
+    const { db } = await console_();
+    const response = await post(MCP_PATH, { jsonrpc: "2.0", id: 1, method: "initialize", params: {} });
+    expect(response.status).toBe(401);
+    expect(response.headers.get("www-authenticate")).toBe(`Bearer resource_metadata="${running?.origin}/.well-known/oauth-protected-resource/agent/mcp"`);
+    expect(await logged(db, "true")).toMatchObject([{ method: "request", outcome: "refused", reason: "no_token", label: null }]);
+  });
+
+  it("describes itself the way Claude's connector documentation asks", async () => {
+    await console_();
+    const origin = running?.origin ?? "";
+    const resource = (await (await fetch(`${origin}/.well-known/oauth-protected-resource/agent/mcp`)).json()) as Record<string, unknown>;
+    // The resource is the address typed into Claude, to the letter, and the console is its own authorization server.
+    expect(resource).toMatchObject({ resource: `${origin}/agent/mcp`, authorization_servers: [origin] });
+    const server = (await (await fetch(`${origin}/.well-known/oauth-authorization-server`)).json()) as Record<string, unknown>;
+    expect(server).toMatchObject({
+      issuer: origin,
+      authorization_endpoint: `${origin}/connect`,
+      token_endpoint: `${origin}/agent/token`,
+      code_challenge_methods_supported: ["S256"],
+      // These two together are what makes Claude use its own description of itself instead of registering.
+      token_endpoint_auth_methods_supported: ["none"],
+      client_id_metadata_document_supported: true,
+    });
+    // There is nowhere to register a client.
+    expect(server.registration_endpoint).toBeUndefined();
+  });
+
+  it("takes a POST and nothing else at the endpoint, logs what it turned away, and answers 404 beside it", async () => {
+    const { db } = await console_();
+    const { keeps } = await connected();
+    const origin = running?.origin ?? "";
+    const bearer = { Authorization: `Bearer ${(keeps.kept as OAuthTokens).access_token}` };
+    expect((await fetch(origin + MCP_PATH, { headers: bearer })).status).toBe(405);
+    expect((await fetch(origin + MCP_PATH, { method: "DELETE", headers: bearer })).status).toBe(405);
+    // Without a token the answer is the one every call gets: sign in first.
+    expect((await fetch(origin + MCP_PATH)).status).toBe(401);
+    expect((await fetch(`${origin}/agent/token`)).status).toBe(405);
+    expect((await fetch(`${origin}/agent/anything`)).status).toBe(404);
+    expect((await fetch(`${origin}/agent`)).status).toBe(404);
+    // The official client asks for a stream by itself after it connects, so there are at least the two asked for here.
+    const turnedAway = (await logged(db, "reason = 'not_post'")).map((row) => [row.method, row.outcome, row.label]);
+    expect(turnedAway.filter(([method]) => method === "request").length).toBeGreaterThanOrEqual(2);
+    expect(new Set(turnedAway.map((row) => row.join(" ")))).toEqual(new Set(["request refused Account A", "token refused "]));
+    expect(turnedAway.filter(([method]) => method === "token")).toHaveLength(1);
+    // A client asks for a stream as a matter of course, so none of these is counted as a refusal.
+    const browser = (running as Running).browser();
+    await browser.signIn(OWNER);
+    expect(textOf(await (await browser.get("/settings/gateway")).text())).toContain("Refused or failed today 0");
+  });
+});
+
+describe("letting a Claude account in", () => {
+  it("connects the official client through the console's own sign-in, by the registered client id", async () => {
+    const { db } = await console_();
+    const { client, sentTo, back, answered } = await connected("Account A");
+    // Claude is sent to the console's own page, with a challenge and the resource it wants.
+    expect(sentTo.origin + sentTo.pathname).toBe(`${running?.origin}/connect`);
+    expect(sentTo.searchParams.get("code_challenge_method")).toBe("S256");
+    expect(sentTo.searchParams.get("resource")).toBe(`${running?.origin}/agent/mcp`);
+    // The page says who asks, where the answer goes, and as whom it will act; it offers a name.
+    const text = textOf(answered.html);
+    expect(text).toContain("Connect Claude");
+    expect(text).toContain("Claude, at claude.ai, will read the tracker and change issues as octo-owner.");
+    // The page cannot tell which Claude account asked, and says what a yes hands over.
+    expect(text).toContain("Whichever Claude account opened this page is the one that gets in.");
+    expect(answered.html).toContain('name="label" required maxlength="40" autocomplete="off" spellcheck="false" value="Account A"');
+    // Its form may lead to Claude's address and to nowhere else off the console.
+    expect(answered.page.headers.get("content-security-policy")).toContain("form-action 'self' https://claude.ai;");
+    expect(back.origin + back.pathname).toBe(CALLBACK);
+    expect(back.searchParams.get("iss")).toBe(running?.origin);
+    expect(client.getServerVersion()).toMatchObject({ name: "frapp-console", version: "test-release" });
+    expect(client.getInstructions()).toContain("check_in");
+    const { rows } = await db.query("select github_login, label, client_id, client_name from console.agent_connections");
+    expect(rows).toEqual([{ github_login: "octo-owner", label: "Account A", client_id: "frapp-console", client_name: "Claude" }]);
+    const { rows: audits } = await db.query("select action, detail from console.audit_log where action like 'agent_%'");
+    expect(audits).toEqual([{ action: "agent_connected", detail: { label: "Account A", client: "Claude" } }]);
+    // No token is kept as it was given.
+    const { rows: tokens } = await db.query<{ kind: string; length: number }>("select kind, length(token_hash) as length from console.agent_tokens order by kind");
+    expect(tokens.map((token) => [token.kind, token.length])).toEqual([["access", 32], ["code", 32], ["refresh", 32]]);
+  });
+
+  it("connects by Claude's own description of itself, read from Anthropic's address", async () => {
+    const { db } = await console_();
+    const { client, sentTo } = await connected("Account B", "document");
+    expect(sentTo.searchParams.get("client_id")).toBe(CLAUDE_DOCUMENT);
+    expect((await client.listTools()).tools.length).toBe(TOOLS.length);
+    const { rows } = await db.query("select label, client_id from console.agent_connections");
+    expect(rows).toEqual([{ label: "Account B", client_id: CLAUDE_DOCUMENT }]);
+  });
+
+  it("sends someone who is not signed in through the sign-in and back to the same question", async () => {
+    await console_();
+    const keeps = new Keeps("registered");
+    await expect(new Client({ name: "c", version: "1" }).connect(new StreamableHTTPClientTransport(new URL(running?.origin + MCP_PATH), { authProvider: keeps }))).rejects.toBeInstanceOf(UnauthorizedError);
+    const sentTo = keeps.sentTo as URL;
+    const browser = (running as Running).browser();
+    const door = await browser.get(sentTo.pathname + sentTo.search);
+    expect(door.status).toBe(200);
+    expect(textOf(await door.text())).toContain("Sign in to connect Claude.");
+    const signedIn = await browser.signIn(OWNER);
+    expect(signedIn.headers.get("location")).toBe(sentTo.pathname + sentTo.search);
+    expect(browser.cookies.has("console_next")).toBe(false);
+    expect(textOf(await (await browser.get(signedIn.headers.get("location") ?? "")).text())).toContain("Connect Claude");
+  });
+
+  it("refuses a client that is not Claude, and one whose answer would go somewhere Claude did not declare", async () => {
+    const { db } = await console_();
+    const browser = (running as Running).browser();
+    await browser.signIn(OWNER);
+    const ask = (change: Record<string, string>) =>
+      browser.get(`/connect?${new URLSearchParams({ response_type: "code", client_id: REGISTERED_CLIENT, redirect_uri: CALLBACK, state: "s", code_challenge: "c".repeat(43), code_challenge_method: "S256", ...change })}`);
+    expect((await ask({})).status).toBe(200);
+    for (const change of [
+      { redirect_uri: "https://evil.example/callback" },
+      { redirect_uri: "https://claude.ai.evil.example/api/mcp/auth_callback" },
+      { client_id: "someone-else" },
+      // A description of itself from anywhere but Anthropic is never even read.
+      { client_id: "https://evil.example/client.json" },
+      { client_id: "https://claude.ai.evil.example/client.json" },
+      { client_id: "https://claude.ai/oauth/no-such-document" },
+      { code_challenge_method: "plain" },
+      { response_type: "token" },
+      { resource: "https://another.example/mcp" },
+    ] as Record<string, string>[]) {
+      const response = await ask(change);
+      expect([change, response.status]).toEqual([change, 400]);
+      expect(response.headers.get("location")).toBeNull();
+      expect(textOf(await response.text())).toContain("Can't connect");
+    }
+    // A document that names another address as its own, or declares another place to send a code, lets nothing in.
+    (running as Running).providers.documents.set("https://claude.ai/oauth/odd", { client_id: "https://claude.ai/oauth/other", redirect_uris: [CALLBACK] });
+    expect((await ask({ client_id: "https://claude.ai/oauth/odd" })).status).toBe(400);
+    expect((await ask({ client_id: CLAUDE_DOCUMENT, redirect_uri: "https://claude.ai/somewhere-else" })).status).toBe(400);
+    expect((await db.query("select 1 from console.agent_connections")).rows).toEqual([]);
+  });
+
+  it("makes no connection for a cancel, a bad name, a forged form, or an account off the allowlist", async () => {
+    const { db } = await console_();
+    const keeps = new Keeps("registered");
+    await expect(new Client({ name: "c", version: "1" }).connect(new StreamableHTTPClientTransport(new URL(running?.origin + MCP_PATH), { authProvider: keeps }))).rejects.toBeInstanceOf(UnauthorizedError);
+    const sentTo = keeps.sentTo as URL;
+    const cancelled = await answer(sentTo, null);
+    expect(new URL(cancelled.location ?? "").searchParams.get("error")).toBe("access_denied");
+    const unnamed = await answer(sentTo, "  <b>!!  ");
+    expect(unnamed.status).toBe(422);
+    expect(textOf(await (unnamed.response as Response).text())).toContain("A name is up to 40 letters");
+    // An underscore would end the signature under a comment early, so a name has none.
+    expect((await answer(sentTo, "dev_box")).status).toBe(422);
+    // A request longer than the console takes is said to be, signed in or not, and never silently dropped.
+    const long = new URLSearchParams(sentTo.search);
+    long.set("state", "s".repeat(2_500));
+    for (const visitor of [(running as Running).browser(), await (async () => {
+      const signedIn = (running as Running).browser();
+      await signedIn.signIn(OWNER);
+      return signedIn;
+    })()]) {
+      const tooLong = await visitor.get(`/connect?${long}`);
+      expect(tooLong.status).toBe(400);
+      expect(textOf(await tooLong.text())).toContain("That request is longer than the console takes.");
+    }
+    // Another site cannot press Connect for a signed-in person.
+    const browser = (running as Running).browser();
+    await browser.signIn(OWNER);
+    const page = await (await browser.get(sentTo.pathname + sentTo.search)).text();
+    const form = { ...hiddenOf(page), label: "Account A", decision: "connect" };
+    expect((await browser.post("/connect", form, { Origin: "https://evil.example" })).status).toBe(403);
+    expect((await browser.post("/connect", { ...form, csrf: "x".repeat(csrfOf(page).length) })).status).toBe(403);
+    // Someone who is not on the allowlist never sees the page.
+    const stranger = (running as Running).browser();
+    expect((await stranger.signIn(STRANGER)).status).toBe(403);
+    expect((await stranger.get(sentTo.pathname + sentTo.search)).status).toBe(200);
+    expect((await db.query("select 1 from console.agent_connections")).rows).toEqual([]);
+    expect((await db.query("select 1 from console.agent_tokens")).rows).toEqual([]);
+  });
+
+  it("trades a code once, only for its own verifier, and a refresh token for a new pair", async () => {
+    const { db } = await console_();
+    const { keeps, back } = await connected();
+    const token = (form: Record<string, string>) =>
+      fetch(`${running?.origin}/agent/token`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(form).toString() });
+    // The code the client already traded is spent.
+    const again = await token({ grant_type: "authorization_code", code: back.searchParams.get("code") ?? "", code_verifier: keeps.verifier, client_id: REGISTERED_CLIENT, redirect_uri: CALLBACK });
+    expect([again.status, await again.json()]).toEqual([400, { error: "invalid_grant" }]);
+    // A fresh code with the wrong verifier, or for another client, gets nothing.
+    for (const wrong of [{ code_verifier: "v".repeat(43) }, { client_id: "someone-else" }, { redirect_uri: "https://claude.ai/elsewhere" }]) {
+      const fresh = new Keeps("registered");
+      await expect(new Client({ name: "c", version: "1" }).connect(new StreamableHTTPClientTransport(new URL(running?.origin + MCP_PATH), { authProvider: fresh }))).rejects.toBeInstanceOf(UnauthorizedError);
+      const code = new URL((await answer(fresh.sentTo as URL, "Account A")).location ?? "").searchParams.get("code") ?? "";
+      const response = await token({ grant_type: "authorization_code", code, code_verifier: fresh.verifier, client_id: REGISTERED_CLIENT, redirect_uri: CALLBACK, ...wrong });
+      expect([wrong, response.status]).toEqual([wrong, 400]);
+    }
+    // A refresh token gives a new pair, and the old access token keeps working until it runs out.
+    const first = keeps.kept as OAuthTokens;
+    const renewed = await token({ grant_type: "refresh_token", refresh_token: first.refresh_token ?? "", client_id: REGISTERED_CLIENT });
+    const pair = (await renewed.json()) as OAuthTokens;
+    expect(renewed.status).toBe(200);
+    expect(pair).toMatchObject({ token_type: "Bearer", expires_in: 3600 });
+    expect(pair.refresh_token).not.toBe(first.refresh_token);
+    // Sent again within two minutes (a client that never got the answer), it still works; after that it does not.
+    expect((await token({ grant_type: "refresh_token", refresh_token: first.refresh_token ?? "" })).status).toBe(200);
+    clock = new Date(NOON.getTime() + 3 * 60_000);
+    // A spent token that comes back later than that is held by two: every token from that sign-in stops, the newest pair too.
+    const ping = (access: string) => post(MCP_PATH, { jsonrpc: "2.0", id: 1, method: "ping" }, { Authorization: `Bearer ${access}` });
+    expect((await ping(pair.access_token)).status).toBe(200);
+    expect((await token({ grant_type: "refresh_token", refresh_token: first.refresh_token ?? "" })).status).toBe(400);
+    expect((await ping(pair.access_token)).status).toBe(401);
+    expect((await token({ grant_type: "refresh_token", refresh_token: pair.refresh_token ?? "" })).status).toBe(400);
+    expect((await db.query("select 1 from console.agent_tokens t join console.agent_connections c on c.id = t.connection_id where c.label = 'Account A' and t.kind <> 'code'")).rows).toEqual([]);
+    expect((await token({ grant_type: "password", username: "a", password: "b" })).status).toBe(400);
+    // A form too large to be one, with or without its length declared, and one that is not a form: each answered in JSON.
+    for (const sent of [
+      { headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: `refresh_token=${"x".repeat(9_000)}` },
+      { headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new Blob([`refresh_token=${"x".repeat(9_000)}`]).stream(), duplex: "half" },
+      { headers: { "Content-Type": "application/json" }, body: "{}" },
+    ]) {
+      const response = await fetch(`${running?.origin}/agent/token`, { method: "POST", ...sent } as RequestInit);
+      expect([response.status, await response.json()]).toEqual([400, { error: "invalid_request" }]);
+    }
+    // Each try at the token endpoint is in the log, with why it was refused and never the token.
+    const rows = await logged(db, "method = 'token'");
+    expect(rows.map((row) => [row.outcome, row.reason])).toEqual([
+      ["ok", null],
+      ["refused", "code"],
+      ["refused", "verifier"],
+      ["refused", "client"],
+      ["refused", "client"],
+      ["ok", null],
+      ["ok", null],
+      ["refused", "reused"],
+      ["refused", "refresh_token"],
+      ["refused", "grant_type"],
+      ["invalid", "too_large"],
+      ["invalid", "too_large"],
+      ["invalid", "unreadable"],
+    ]);
+  });
+
+  it("refuses a token that is wrong, run out, ended, or whose person is off the allowlist, from the next call on", async () => {
+    const { db } = await console_();
+    const { client, keeps } = await connected();
+    expect((await call(client, "whoami")).value).toMatchObject({ connection: "Account A" });
+    const bearer = { Authorization: `Bearer ${(keeps.kept as OAuthTokens).access_token}` };
+    const ping = (headers: Record<string, string>) => post(MCP_PATH, { jsonrpc: "2.0", id: 9, method: "ping" }, headers);
+    expect((await ping(bearer)).status).toBe(200);
+    expect((await ping({ Authorization: `Bearer ${"x".repeat(43)}` })).status).toBe(401);
+    expect((await ping({ Authorization: "Basic abc" })).status).toBe(401);
+    // An hour on, the access token has run out.
+    clock = new Date(NOON.getTime() + 3_601_000);
+    expect((await ping(bearer)).status).toBe(401);
+    clock = NOON;
+    // The person ends the connection from the gateway page: its very next call is refused, and its refresh token is gone.
+    const browser = (running as Running).browser();
+    await browser.signIn(OWNER);
+    const page = await (await browser.get("/settings/gateway")).text();
+    expect(textOf(page)).toContain("Account A");
+    // The address a Claude account is given can be copied whole, scheme and all.
+    expect(page).toMatch(/<button class="ib cp" type="button" data-copy="https?:\/\/[^"]+\/agent\/mcp"/);
+    const ended = await browser.post("/settings/connections/1/end", { csrf: csrfOf(page) });
+    expect([ended.status, ended.headers.get("location")]).toEqual([303, "/settings/gateway"]);
+    const refused = await ping(bearer);
+    expect(refused.status).toBe(401);
+    expect(refused.headers.get("www-authenticate")).toContain('error="invalid_token"');
+    const renewed = await fetch(`${running?.origin}/agent/token`, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ grant_type: "refresh_token", refresh_token: (keeps.kept as OAuthTokens).refresh_token ?? "" }).toString(),
+    });
+    expect(renewed.status).toBe(400);
+    expect(textOf(await (await browser.get("/settings/gateway")).text())).toContain("No Claude account is connected.");
+    expect((await db.query("select action, detail from console.audit_log where action = 'agent_connection_ended'")).rows).toEqual([{ action: "agent_connection_ended", detail: { connection: 1 } }]);
+  });
+
+  it("stops serving a connection the moment its person leaves the allowlist", async () => {
+    await console_([issue(1)], undefined, [OWNER, STRANGER]);
+    const keeps = new Keeps("registered");
+    await expect(new Client({ name: "c", version: "1" }).connect(new StreamableHTTPClientTransport(new URL(running?.origin + MCP_PATH), { authProvider: keeps }))).rejects.toBeInstanceOf(UnauthorizedError);
+    const back = new URL((await answer(keeps.sentTo as URL, "Theirs", STRANGER)).location ?? "");
+    await new StreamableHTTPClientTransport(new URL(running?.origin + MCP_PATH), { authProvider: keeps }).finishAuth(back.searchParams.get("code") ?? "");
+    const token = (keeps.kept as OAuthTokens).access_token;
+    // The same database, served by a console whose allowlist no longer has them.
+    const { db } = { db: open[0] as Db };
+    await running?.stop();
+    running = await start({ db, now: () => clock });
+    const response = await post(MCP_PATH, { jsonrpc: "2.0", id: 1, method: "ping" }, { Authorization: `Bearer ${token}` });
+    expect(response.status).toBe(401);
+    // Nor can it renew: the token endpoint reads the allowlist too.
+    const renewed = await fetch(`${running.origin}/agent/token`, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ grant_type: "refresh_token", refresh_token: (keeps.kept as OAuthTokens).refresh_token ?? "" }).toString(),
+    });
+    expect([renewed.status, await renewed.json()]).toEqual([400, { error: "invalid_grant" }]);
+    expect((await logged(db, "reason = 'not_on_allowlist'")).map((row) => [row.method, row.github_login])).toEqual([
+      ["request", "octo-stranger"],
+      ["token", "octo-stranger"],
+    ]);
+  });
+});
+
+describe("the tools", () => {
+  it("lists every tool with what a client needs to show it", async () => {
+    await console_();
+    const { client } = await connected();
+    const { tools } = await client.listTools();
+    expect(tools.map((tool) => tool.name)).toEqual(["whoami", "check_in", "list_board", "find_issues", "get_issue", "create_issue", "add_comment", "set_priority", "set_state", "close_issue", "reopen_issue"]);
+    for (const tool of tools) {
+      expect(tool.name.length).toBeLessThanOrEqual(64);
+      expect(tool.title).toBeTruthy();
+      expect(tool.annotations?.readOnlyHint).toBe(!["check_in", "create_issue", "add_comment", "set_priority", "set_state", "close_issue", "reopen_issue"].includes(tool.name));
+      expect(tool.annotations?.destructiveHint).toBe(false);
+      expect(tool.inputSchema).toMatchObject({ type: "object", additionalProperties: false });
+    }
+    // Nothing that merges, deploys or reads a secret is a tool.
+    expect(tools.map((tool) => `${tool.name} ${tool.description}`).join(" ")).not.toMatch(/\b(merge_|deploy|secret_)/);
+  });
+
+  it("reads the board, finds, and reads an issue with its comments", async () => {
+    const { comments } = await console_([
+      issue(5, { title: "[Epic] Chat" }),
+      issue(6, { title: "Messages arrive twice", labelled: ["P1", "area:chat", "in-progress"], parent: 5, body: "Asked by: Paul, 2026-12-01\n\nSeen on a phone.", comments: 2 }),
+      issue(7, { title: "Typing indicator sticks", labelled: ["P3", "area:chat"] }),
+      issue(8, { title: "Something odd", labelled: ["triage"] }),
+    ]);
+    comments.set(6, [
+      { user: { login: "octo-author" }, body: "First look.", created_at: "2026-12-02T12:00:00Z" },
+      { user: { login: "frapp-console[bot]" }, body: 'Found it.\n\n_Claude ("Account A", for Paul), from the Frapp console_', created_at: "2026-12-03T12:00:00Z" },
+    ]);
+    const { client } = await connected();
+    const board = (await call(client, "list_board")).value as { sections: { state: string; total: number; issues: { number: number; priority: string | null; epic: number | null }[] }[] };
+    expect(board.sections.map((section) => [section.state, section.total])).toEqual([["in_review", 0], ["in_progress", 1], ["backlog", 2], ["triage", 1], ["parked", 0]]);
+    expect(board.sections[1]?.issues).toMatchObject([{ number: 6, priority: "P1", epic: 5 }]);
+    const narrowed = (await call(client, "list_board", { state: "backlog", priority: "P3", area: "area:chat" })).value as typeof board;
+    expect(narrowed.sections.map((section) => section.issues.map((one) => one.number))).toEqual([[7]]);
+    expect((await call(client, "find_issues", { text: "typing sticks" })).value).toMatchObject({ found: [{ number: 7, kind: "issue", state: "backlog" }] });
+    const read = (await call(client, "get_issue", { number: 6 })).value;
+    expect(read).toMatchObject({
+      number: 6,
+      kind: "issue",
+      title: "Messages arrive twice",
+      state: "in_progress",
+      priority: "P1",
+      asked_by: "Paul",
+      epic: { number: 5 },
+      description: "Asked by: Paul, 2026-12-01\n\nSeen on a phone.",
+      comment_count: 2,
+      comments: [
+        { by: "octo-author", text: "First look." },
+        // A comment made through the console reads as its author's, without the signature line.
+        { by: 'Claude ("Account A", for Paul)', text: "Found it." },
+      ],
+      url: "https://github.com/frapplive/Frapp/issues/6",
+      console_url: `${running?.origin}/work/issues/6`,
+    });
+    expect((await call(client, "get_issue", { number: 6, comments: false })).value).not.toHaveProperty("comments");
+    const missing = await call(client, "get_issue", { number: 999 });
+    expect([missing.isError, missing.text]).toEqual([true, "The console's copy of GitHub has no #999."]);
+  });
+
+  it("files, comments, prioritises, moves, closes and reopens through the same acts as the buttons, named as the agent's", async () => {
+    const { db, sent, issues, running } = await console_([issue(5, { title: "[Epic] Chat" }), issue(6, { title: "Old", labelled: ["area:chat", "triage", "keep-me"] })]);
+    const { client } = await connected("Account B");
+    const filed = (await call(client, "create_issue", { title: "Send button is cut off", description: "On a narrow phone.", state: "backlog", priority: "P2", area: "chat", kind: "bug", epic: 5 })).value;
+    expect(filed).toMatchObject({ number: 7, state: "backlog", priority: "P2", url: "https://github.com/frapplive/Frapp/issues/7" });
+    expect(sent[0]).toEqual({
+      method: "POST",
+      path: "/issues",
+      body: {
+        title: "Send button is cut off",
+        // The asker is the person the connection acts for: an agent cannot file in another's name.
+        body: 'Asked by: octo-owner (filed by Claude, "Account B", through the Frapp console), 2026-12-04\nEpic: #5\n\nOn a narrow phone.\n',
+        labels: ["P2", "area:chat", "bug"],
+      },
+    });
+    // The same thing sent twice is one issue.
+    const twice = (await call(client, "create_issue", { title: "Send button is cut off", description: "On a narrow phone.", state: "backlog", priority: "P2" })).value;
+    expect(twice).toMatchObject({ number: 7, already_filed: true });
+    expect(issues.size).toBe(3);
+
+    await call(client, "add_comment", { number: 6, text: "Looked into it." });
+    expect(sent.at(-1)).toEqual({ method: "POST", path: "/issues/6/comments", body: { body: 'Looked into it.\n\n_Claude ("Account B", for octo-owner), from the Frapp console_' } });
+    // Nothing leaves triage without a priority, to the backlog or past it; the labels it had are kept.
+    for (const state of ["backlog", "in_progress"]) {
+      const early = await call(client, "set_state", { number: 6, state });
+      expect([early.isError, early.text]).toEqual([true, "An issue needs a priority before it leaves triage. Give it one first."]);
+    }
+    expect((await call(client, "set_priority", { number: 6, priority: "P3" })).value).toMatchObject({ number: 6, priority: "P3", state: "triage" });
+    expect((await call(client, "set_state", { number: 6, state: "in_progress" })).value).toMatchObject({ state: "in_progress" });
+    // One label off and one on, each by itself, so the labels it had are kept whatever else changes them meanwhile.
+    expect(sent.slice(-2)).toEqual([
+      { method: "DELETE", path: "/issues/6/labels/triage", body: undefined },
+      { method: "POST", path: "/issues/6/labels", body: { labels: ["in-progress"] } },
+    ]);
+    expect(labelsOf(issues.get(6))).toEqual(["P3", "area:chat", "in-progress", "keep-me"]);
+    expect((await call(client, "set_state", { number: 6, state: "in_review" })).value).toMatchObject({ state: "in_review" });
+    expect((await call(client, "close_issue", { number: 6, reason: "completed" })).value).toMatchObject({ state: "done" });
+    const closed = await call(client, "set_state", { number: 6, state: "backlog" });
+    expect(closed.text).toBe("That issue is closed. Open it again first.");
+    expect((await call(client, "reopen_issue", { number: 6 })).value).toMatchObject({ state: "in_review" });
+    // The page a person opens shows what the agent did, at once.
+    const browser = running.browser();
+    await browser.signIn(OWNER);
+    expect(textOf(await (await browser.get("/work/issues/7")).text())).toContain("Send button is cut off");
+
+    // The audit log names the person and the connection, and never what was written.
+    const { rows: audits } = await db.query<{ action: string; actor_login: string; detail: Record<string, unknown> }>(
+      "select action, actor_login, detail from console.audit_log where action not like 'agent_%' and action <> 'sign_in' order by id",
+    );
+    expect(audits.map((row) => [row.action, row.actor_login, row.detail])).toEqual([
+      ["issue_created", "octo-owner", { number: 7, epic: 5, agent: "Account B" }],
+      ["comment_added", "octo-owner", { number: 6, agent: "Account B" }],
+      ["priority_set", "octo-owner", { number: 6, priority: "P3", agent: "Account B" }],
+      ["state_set", "octo-owner", { number: 6, state: "in_progress", agent: "Account B" }],
+      ["state_set", "octo-owner", { number: 6, state: "in_review", agent: "Account B" }],
+      ["issue_closed", "octo-owner", { number: 6, reason: "completed", agent: "Account B" }],
+      ["issue_reopened", "octo-owner", { number: 6, agent: "Account B" }],
+    ]);
+    // The call log has a row for every call, refused ones too, with the number and the tool.
+    const rows = await logged(db);
+    expect(rows.map((row) => [row.tool, row.target, row.outcome, row.reason])).toEqual([
+      ["create_issue", 7, "ok", null],
+      ["create_issue", 7, "ok", null],
+      ["add_comment", 6, "ok", null],
+      ["set_state", 6, "invalid", "not_valid"],
+      ["set_state", 6, "invalid", "not_valid"],
+      ["set_priority", 6, "ok", null],
+      ["set_state", 6, "ok", null],
+      ["set_state", 6, "ok", null],
+      ["close_issue", 6, "ok", null],
+      ["set_state", 6, "invalid", "not_valid"],
+      ["reopen_issue", 6, "ok", null],
+    ]);
+    expect(new Set(rows.map((row) => `${row.label} ${row.github_login}`))).toEqual(new Set(["Account B octo-owner"]));
+    // Nothing that was written is anywhere in either log.
+    const everything = JSON.stringify([(await db.query("select * from console.agent_calls")).rows, (await db.query("select * from console.audit_log")).rows, (await db.query("select * from console.agent_sessions")).rows]);
+    for (const written of ["Send button", "narrow phone", "Looked into it"]) expect(everything).not.toContain(written);
+  });
+
+  it("says what is wrong with what it was sent, and changes nothing", async () => {
+    const { sent } = await console_([issue(1, { labelled: ["area:chat"] }), issue(2, { pull_request: {}, title: "A pull request" })]);
+    const { client } = await connected();
+    for (const [name, args, says] of [
+      ["create_issue", { title: "   ", description: "" }, "The title is empty."],
+      ["create_issue", { title: "T", description: "", state: "backlog" }, "The backlog expects a priority. Give it one, or send it to triage."],
+      ["create_issue", { title: "T", description: "", area: "invented" }, "That area is not one the tracker has."],
+      ["create_issue", { title: "T", description: "", epic: 999 }, "That epic is not an open issue."],
+      ["create_issue", { title: "T", description: "", priority: "P9" }, '"priority" is not one of: P1, P2, P3, P4.'],
+      ["create_issue", { title: "T", description: "", labels: ["x"] }, 'There is no argument named "labels".'],
+      ["create_issue", { description: "" }, '"title" is missing.'],
+      ["create_issue", { title: "T", description: "", asked_by: "Paul" }, 'There is no argument named "asked_by".'],
+      ["set_state", { number: 1, state: "parked" }, '"state" is not one of: triage, backlog, in_progress, in_review.'],
+      ["set_priority", { number: "1", priority: "P1" }, '"number" is not a whole number.'],
+      ["set_priority", { number: 2, priority: "P1" }, "#2 is a pull request. Only a comment can be made on one from here."],
+      ["close_issue", { number: 2, reason: "completed" }, "#2 is a pull request. Only a comment can be made on one from here."],
+      ["close_issue", { number: 1, reason: "merged" }, '"reason" is not one of: completed, not_planned.'],
+      ["add_comment", { number: 1, text: "  " }, "The comment is empty."],
+      ["add_comment", { number: 77, text: "Hello" }, "The console's copy of GitHub has no #77."],
+    ] as const) {
+      const said = await call(client, name, args);
+      expect([name, args, said.isError, said.text]).toEqual([name, args, true, says]);
+    }
+    expect(sent).toEqual([]);
+    // A pull request can be commented on.
+    expect((await call(client, "add_comment", { number: 2, text: "Looks right." })).isError).toBe(false);
+    // A tool the console does not have is the protocol's own error.
+    await expect(client.callTool({ name: "merge_pull_request", arguments: { number: 2 } })).rejects.toThrow(/no tool by that name/);
+  });
+
+  it("leaves a live alert and the owner's hold to a person: an agent comments, and neither closes nor moves them", async () => {
+    const { db, sent, issues } = await console_([
+      issue(8, { title: "Staging API is down", labelled: ["incident", "P1"] }),
+      issue(9, { title: "After the beta", labelled: ["parked", "P3", "in-progress"] }),
+    ]);
+    const { client } = await connected();
+    const alert = "That issue is a live alert (incident). An agent may comment on it, and never closes or moves it. Nothing was changed.";
+    for (const [name, args, says] of [
+      ["close_issue", { number: 8, reason: "completed" }, alert],
+      ["set_state", { number: 8, state: "in_progress" }, alert],
+      ["set_state", { number: 9, state: "backlog" }, "That issue is parked: its owner is holding it where it is. Nothing was changed."],
+    ] as const) {
+      const said = await call(client, name, args);
+      expect([name, said.isError, said.text]).toEqual([name, true, says]);
+    }
+    expect(sent).toEqual([]);
+    expect(labelsOf(issues.get(9))).toEqual(["P3", "in-progress", "parked"]);
+    expect(issues.get(8)?.state).toBe("open");
+    // It can still say what it found.
+    expect((await call(client, "add_comment", { number: 8, text: "The deploy before it changed the port." })).isError).toBe(false);
+    expect((await logged(db)).map((row) => [row.tool, row.target, row.outcome, row.reason])).toEqual([
+      ["close_issue", 8, "refused", "not_allowed"],
+      ["set_state", 8, "refused", "not_allowed"],
+      ["set_state", 9, "refused", "not_allowed"],
+      ["add_comment", 8, "ok", null],
+    ]);
+    // The log's page says why in words.
+    const browser = (running as Running).browser();
+    await browser.signIn(OWNER);
+    expect(textOf(await (await browser.get("/settings/gateway?outcome=refused")).text())).toContain("Refused: not an agent's to do");
+  });
+
+  it("answers a write with the reason when the console may only read, and says GitHub's refusal when it refuses", async () => {
+    const { db, sent, state } = await console_([issue(1)], { issues: "read" });
+    const { client } = await connected();
+    expect((await call(client, "whoami")).value).toMatchObject({ acting_for: "octo-owner", github_login: "octo-owner", connection: "Account A", can_write: false, why_not: "The console's GitHub App can read issues but not write them" });
+    // Reading still works.
+    expect((await call(client, "get_issue", { number: 1 })).isError).toBe(false);
+    for (const [name, args] of [
+      ["create_issue", { title: "T", description: "" }],
+      ["add_comment", { number: 1, text: "Hello" }],
+      ["set_priority", { number: 1, priority: "P1" }],
+      ["set_state", { number: 1, state: "in_progress" }],
+      ["close_issue", { number: 1, reason: "completed" }],
+      ["reopen_issue", { number: 1 }],
+    ] as const) {
+      const said = await call(client, name, args);
+      expect([name, said.isError, said.text]).toEqual([name, true, "The console's GitHub App can read issues but not write them. Nothing was changed."]);
+    }
+    expect(sent).toEqual([]);
+    expect((await logged(db, "outcome = 'refused' and method = 'tools/call'")).map((row) => row.reason)).toEqual(Array(6).fill("read_only"));
+    await running?.stop();
+
+    const second = await console_([issue(1)]);
+    second.state.refuse = 403;
+    const again = await connected();
+    const refused = await call(again.client, "set_priority", { number: 1, priority: "P1" });
+    expect([refused.isError, refused.text]).toEqual([true, "GitHub refused: the console's App is not allowed to do that. Nothing was changed."]);
+    expect((await logged(second.db)).map((row) => [row.tool, row.outcome, row.reason])).toEqual([["set_priority", "failed", "github_403"]]);
+    expect((await second.db.query("select 1 from console.audit_log where action = 'priority_set'")).rows).toEqual([]);
+    void state;
+  });
+});
+
+describe("what an agent is working on", () => {
+  it("binds a session's later calls to the issue it checked in on, and shows it on the Agents page", async () => {
+    const { db } = await console_([issue(6, { title: "Messages arrive twice", labelled: ["P1"] }), issue(7)]);
+    const { client, transport } = await connected();
+    expect((await call(client, "whoami")).value).toMatchObject({ checked_in: { issue: null, state: null } });
+    const said = await call(client, "check_in", { issue: 6, state: "working", branch: "claude/fix-twice", session_link: "https://claude.ai/code/session_abc" });
+    expect(said.value).toEqual({ checked_in: true, issue: 6, state: "working" });
+    await call(client, "find_issues", { text: "anything" });
+    await call(client, "get_issue", { number: 7 });
+    const rows = await logged(db);
+    // The check-in is about #6; the calls after it carry #6 as what the agent was working on.
+    expect(rows.map((row) => [row.tool, row.target, row.working_on])).toEqual([
+      ["whoami", null, null],
+      ["check_in", 6, null],
+      ["find_issues", null, 6],
+      ["get_issue", 7, 6],
+    ]);
+    for (const [args, says] of [
+      [{ issue: 99, state: "working" }, "The console's copy of GitHub has no #99."],
+      [{ state: "napping" }, '"state" is not one of: starting, working, blocked, waiting_for_review, done.'],
+      [{ state: "working", session_link: "https://evil.example/x" }, '"session_link" is not a link to claude.ai.'],
+      [{ state: "working", branch: "a b; rm" }, '"branch" is not a branch name.'],
+    ] as const) {
+      expect((await call(client, "check_in", args)).text).toBe(says);
+    }
+
+    const browser = (running as Running).browser();
+    await browser.signIn(OWNER);
+    const agents = await (await browser.get("/agents")).text();
+    expect(textOf(agents)).toContain("Messages arrive twice #6");
+    expect(textOf(agents)).toContain("Working · for octo-owner · last call just now");
+    expect(agents).toContain('href="https://claude.ai/code/session_abc" rel="noreferrer"');
+    // The gateway's log, narrowed to that issue, holds the calls made while working on it and the ones about it:
+    // the check-in, the two reads after it, and the four check-ins that were refused.
+    const log = textOf(await (await browser.get("/settings/gateway?issue=6")).text());
+    expect(log).toContain("Calls 7");
+    expect(log).toContain("check_in");
+    expect(log).toContain("find_issues");
+    expect(log).not.toContain("whoami #");
+    const narrowed = textOf(await (await browser.get(`/settings/gateway?session=${transport.sessionId}&tool=get_issue&outcome=ok&person=octo-owner&connection=1`)).text());
+    expect(narrowed).toContain("Calls 1");
+    expect(textOf(await (await browser.get("/settings/gateway?outcome=failed")).text())).toContain("No call matches.");
+    expect(textOf(await (await browser.get("/settings/gateway?all=1")).text())).toMatch(/Requests \d+/);
+
+    // A session id from another connection, or one that never was, is a session that is over.
+    const bearer = { Authorization: `Bearer ${((await connected("Account B")).keeps.kept as OAuthTokens).access_token}` };
+    const other = await post(MCP_PATH, { jsonrpc: "2.0", id: 1, method: "ping" }, { ...bearer, "Mcp-Session-Id": transport.sessionId ?? "" });
+    expect(other.status).toBe(404);
+  });
+
+  it("narrows the log by person, by connection and by session, and lets a person end only their own connection", async () => {
+    const { db } = await console_([issue(1)], undefined, [OWNER, STRANGER]);
+    const a = await connected("Account A");
+    const b = await connected("Account B");
+    const theirs = await connected("Theirs", "registered", STRANGER);
+    await call(a.client, "whoami");
+    for (let n = 0; n < 2; n += 1) await call(b.client, "whoami");
+    for (let n = 0; n < 3; n += 1) await call(theirs.client, "whoami");
+    const browser = (running as Running).browser();
+    await browser.signIn(OWNER);
+    const shows = async (query: string) => /Calls (\d+)/.exec(textOf(await (await browser.get(`/settings/gateway?${query}`)).text()))?.[1];
+    expect(await shows("")).toBe("6");
+    expect(await shows("person=octo-owner")).toBe("3");
+    expect(await shows("person=octo-stranger")).toBe("3");
+    expect(await shows("connection=2")).toBe("2");
+    expect(await shows("connection=3")).toBe("3");
+    expect(await shows(`session=${a.transport.sessionId}`)).toBe("1");
+    expect(await shows(`session=${b.transport.sessionId}&person=octo-stranger`)).toBe("0");
+
+    // Every row says where it came from and how long it took.
+    const { rows } = await db.query<{ source: string | null; ms: number; session_id: string | null }>("select source, ms, session_id from console.agent_calls where method = 'tools/call' order by id");
+    expect(rows.every((row) => /^(::ffff:)?127\.0\.0\.1$|^::1$/.test(row.source ?? ""))).toBe(true);
+    expect(rows.every((row) => Number.isInteger(row.ms) && row.ms >= 0)).toBe(true);
+    expect(rows.map((row) => row.session_id)).toEqual([a, b, b, theirs, theirs, theirs].map((one) => one.transport.sessionId));
+    // The front door writes the address it saw last, and that is the one kept.
+    const bearer = { Authorization: `Bearer ${(a.keeps.kept as OAuthTokens).access_token}` };
+    await post(MCP_PATH, { jsonrpc: "2.0", id: 1, method: "ping" }, { ...bearer, "X-Forwarded-For": "203.0.113.9, 198.51.100.7" });
+    expect((await db.query("select source from console.agent_calls order by id desc limit 1")).rows).toEqual([{ source: "198.51.100.7" }]);
+
+    // The page offers the owner an end to their own connections and not to anyone else's, and the server holds to it.
+    const page = await (await browser.get("/settings/gateway")).text();
+    expect(page).toContain('action="/settings/connections/1/end"');
+    expect(page).toContain('action="/settings/connections/2/end"');
+    expect(page).not.toContain('action="/settings/connections/3/end"');
+    expect((await browser.post("/settings/connections/3/end", { csrf: csrfOf(page) })).status).toBe(303);
+    expect((await call(theirs.client, "whoami")).value).toMatchObject({ connection: "Theirs" });
+    expect((await db.query("select 1 from console.audit_log where action = 'agent_connection_ended'")).rows).toEqual([]);
+  });
+
+  it("says how long a call took", async () => {
+    const { db } = await console_();
+    const { client } = await connected();
+    // The read of the issue is held up, and the row's time has the wait in it.
+    slowed = { sql: "console.github_items", ms: 60 };
+    await call(client, "get_issue", { number: 1, comments: false });
+    slowed = null;
+    await call(client, "whoami");
+    const { rows } = await db.query<{ tool: string; ms: number }>("select tool, ms from console.agent_calls where method = 'tools/call' order by id");
+    expect(rows.map((row) => row.tool)).toEqual(["get_issue", "whoami"]);
+    expect(rows[0]?.ms).toBeGreaterThanOrEqual(55);
+    expect(rows[1]?.ms).toBeLessThan(55);
+  });
+
+  it("clears out what has ended: spent tokens, approvals nobody finished, and the log past its keep", async () => {
+    const { db } = await console_();
+    const { client } = await connected();
+    await call(client, "whoami");
+    const keeps = new Keeps("registered");
+    await expect(new Client({ name: "c", version: "1" }).connect(new StreamableHTTPClientTransport(new URL(running?.origin + MCP_PATH), { authProvider: keeps }))).rejects.toBeInstanceOf(UnauthorizedError);
+    await answer(keeps.sentTo as URL, "Never finished");
+    const count = async (table: string) => Number((await db.query<{ n: string }>(`select count(*) as n from console.${table}`)).rows[0]?.n);
+    expect(await count("agent_connections")).toBe(2);
+    await sweepDoor(db, new Date(NOON.getTime() + 2 * 86_400_000));
+    // The code and the access token have run out; the refresh token has not. The approval nobody finished is gone.
+    expect((await db.query("select kind from console.agent_tokens")).rows).toEqual([{ kind: "refresh" }]);
+    expect(await count("agent_connections")).toBe(1);
+    expect(await count("agent_calls")).toBeGreaterThan(0);
+    await sweepDoor(db, new Date(NOON.getTime() + 181 * 86_400_000));
+    expect(await count("agent_calls")).toBe(0);
+    expect(await count("agent_sessions")).toBe(0);
+  });
+});
+
+describe("a request that is not the protocol", () => {
+  it("answers each with the protocol's own error and logs it", async () => {
+    const { db } = await console_();
+    const { keeps } = await connected();
+    const bearer = { Authorization: `Bearer ${(keeps.kept as OAuthTokens).access_token}` };
+    const said = async (body: unknown) => {
+      const response = await post(MCP_PATH, body, bearer);
+      return [response.status, response.status === 202 ? null : ((await response.json()) as { error?: { code: number } }).error?.code ?? null];
+    };
+    expect(await said("{not json")).toEqual([400, -32700]);
+    expect(await said([{ jsonrpc: "2.0", id: 1, method: "ping" }])).toEqual([400, -32600]);
+    expect(await said({ id: 1, method: "ping" })).toEqual([400, -32600]);
+    expect(await said({ jsonrpc: "2.0", id: 1, method: "resources/list" })).toEqual([200, -32601]);
+    expect(await said({ jsonrpc: "2.0", method: "notifications/cancelled" })).toEqual([202, null]);
+    expect(await said({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "whoami", arguments: [] } })).toEqual([200, null]);
+    const large = await post(MCP_PATH, JSON.stringify({ jsonrpc: "2.0", id: 1, method: "ping", params: { pad: "x".repeat(300_000) } }), bearer);
+    expect(large.status).toBe(413);
+    // A client that asks for a version the console does not speak is offered the newest it does.
+    const hello = await post(MCP_PATH, { jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2099-01-01", capabilities: {}, clientInfo: { name: "x", version: "1" } } }, bearer);
+    expect(((await hello.json()) as { result: { protocolVersion: string } }).result.protocolVersion).toBe("2025-11-25");
+    expect(hello.headers.get("mcp-session-id")).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect((await logged(db, "outcome = 'invalid'")).map((row) => [row.method, row.reason])).toEqual([
+      ["unreadable", "not_json"],
+      ["unreadable", "not_a_message"],
+      ["unreadable", "not_a_message"],
+      ["resources/list", "unknown_method"],
+      ["tools/call", "not_valid"],
+      ["unreadable", "too_large"],
+    ]);
+  });
+
+  it("answers in JSON, and still writes the row, when the console's own database fails under a call", async () => {
+    const { db } = await console_();
+    const { keeps, transport } = await connected();
+    const bearer = { Authorization: `Bearer ${(keeps.kept as OAuthTokens).access_token}` };
+    // The session cannot be looked up.
+    failing = "update console.agent_sessions";
+    const lost = await post(MCP_PATH, { jsonrpc: "2.0", id: 7, method: "tools/call", params: { name: "whoami", arguments: {} } }, { ...bearer, "Mcp-Session-Id": transport.sessionId ?? "" });
+    expect([lost.status, lost.headers.get("content-type"), await lost.json()]).toEqual([500, "application/json", { jsonrpc: "2.0", id: 7, error: { code: -32603, message: "The console could not answer just now. If this was a change, it may not have been made." } }]);
+    // Who is calling cannot be looked up.
+    failing = "from console.agent_tokens t join";
+    const unknown = await post(MCP_PATH, { jsonrpc: "2.0", id: 8, method: "ping" }, bearer);
+    expect([unknown.status, await unknown.json()]).toEqual([503, { error: "temporarily_unavailable" }]);
+    // The token endpoint cannot read its tokens.
+    failing = "update console.agent_tokens";
+    const renewed = await fetch(`${running?.origin}/agent/token`, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ grant_type: "refresh_token", refresh_token: (keeps.kept as OAuthTokens).refresh_token ?? "" }).toString(),
+    });
+    expect([renewed.status, await renewed.json()]).toEqual([503, { error: "temporarily_unavailable" }]);
+    failing = null;
+    expect((await logged(db, "outcome = 'failed'")).map((row) => [row.method, row.outcome, row.reason, row.label])).toEqual([
+      ["tools/call", "failed", "error", "Account A"],
+      ["request", "failed", "error", null],
+      ["token", "failed", "error", null],
+    ]);
+    // Nothing was spent by the failure: the same refresh token still renews.
+    expect((await post(MCP_PATH, { jsonrpc: "2.0", id: 9, method: "ping" }, bearer)).status).toBe(200);
+  });
+
+  it("reads arguments against a tool's shape and lets nothing else through", () => {
+    const shape = { number: { type: "integer", description: "n", min: 1 }, note: { type: "string", description: "s", max: 5, optional: true }, sure: { type: "boolean", description: "b", optional: true } } as const;
+    expect(parseArguments(shape, { number: 4, note: "hello", sure: false })).toEqual({ number: 4, note: "hello", sure: false });
+    expect(parseArguments(shape, { number: 4, note: null })).toEqual({ number: 4 });
+    for (const bad of [{ number: 0 }, { number: 1.5 }, { number: 1e12 }, { number: 4, note: "too long" }, { number: 4, sure: "yes" }, { number: 4, __proto__: { x: 1 }, extra: 1 }, "text", [1]]) {
+      expect(() => parseArguments(shape, bad)).toThrow();
+    }
+  });
+});

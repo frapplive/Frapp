@@ -100,7 +100,7 @@ export function GlassTabBar<Key extends string>({
  */
 export function useFloatingBarBottom(): number {
   const insets = useSafeAreaInsets();
-  return Math.max(insets.bottom, size.screenPad);
+  return Math.max(insets.bottom, size.floatingBarFoot);
 }
 
 /** The room a screen leaves at its foot so its last row clears the bar. */

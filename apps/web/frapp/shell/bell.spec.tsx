@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NOTIFICATIONS_WORDS } from "@repo/validation";
@@ -76,6 +76,14 @@ describe("the bell", () => {
     expect(
       screen.getByRole("button", { name: "Notifications" }),
     ).toBeInTheDocument();
+  });
+
+  it("closes on a click outside (#6673)", async () => {
+    const { user } = await openBell();
+    await user.click(document.body);
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Notifications" })).toBeNull(),
+    );
   });
 
   it("tells someone new what will land here", async () => {

@@ -79,6 +79,8 @@ interface FakeProviders {
   repository: FakeRepository;
   /** Every request made to GitHub's repository endpoints, as path and query. */
   repositoryRequests: string[];
+  /** What Anthropic serves at an address: a client's description of itself, by its URL. */
+  documents: Map<string, unknown>;
 }
 
 /** An open incident as GitHub lists it; the Health page reads nothing else of an issue. */
@@ -125,6 +127,7 @@ function fakeProviders(): FakeProviders {
     githubDown: false,
     repository: { issues: [], deployments: {}, aheadBy: 0, runs: [], failWith: null },
     repositoryRequests: [],
+    documents: new Map(),
     codeFor(account, codeChallenge) {
       const code = `code-${++counter}`;
       codes.set(code, { account, challenge: codeChallenge });
@@ -156,6 +159,9 @@ function fakeProviders(): FakeProviders {
         if (providers.githubDown) return json(503, {});
         const account = tokens.get((headers.get("authorization") ?? "").replace("Bearer ", ""));
         return account ? json(200, account) : json(401, { message: "Bad credentials" });
+      }
+      if (url.hostname === "claude.ai" || url.hostname === "claude.com") {
+        return providers.documents.has(url.href) ? json(200, providers.documents.get(url.href)) : json(404, {});
       }
       if (url.origin === "https://api.github.com") {
         providers.repositoryRequests.push(`${url.pathname}${url.search}`);
