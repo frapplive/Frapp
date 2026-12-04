@@ -15,6 +15,7 @@ import {
   eventTakesAttendance,
   eventTimingFieldsOf,
   deleteOffersSeriesChoice,
+  readAgendaRevision,
   readEventAgenda,
   readFrappLinks,
   SERIES_SCOPE_COPY,
@@ -313,6 +314,8 @@ export function EventDetailSheet({
   // response schema, so both are read defensively.
   const agenda = readEventAgenda(resolvedEvent?.agenda);
   const attachments = readFrappLinks(resolvedEvent?.attachments);
+  // What an agenda save is made against, so a stale one is refused (#6483).
+  const agendaRevision = readAgendaRevision(resolvedEvent?.agenda_revision);
   // `checkInZoneState`: a zone with a bad point refuses every check-in, which
   // is not "no zone", and a zoneless event whose check-in needs an officer's
   // code (#4808) is not "check in from anywhere" either.
@@ -762,7 +765,7 @@ export function EventDetailSheet({
                   <EventMeetingLists
                     key={`lists-${eventId}`}
                     eventId={eventId}
-                    lists={{ agenda, attachments }}
+                    lists={{ agenda, attachments, agendaRevision }}
                     meetingsOn={meetingsOn === true}
                     // Not while the event is gone or never loaded: every
                     // write would 404, as Edit and Delete already know.

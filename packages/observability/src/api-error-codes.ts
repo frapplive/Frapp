@@ -258,6 +258,10 @@ export const MEMBER_CAUSED_ERROR_CODES = [
   // An agenda change other than a check-off once the meeting has started
   // (Paul, 2026-11-20): a page opened before the start and saved after.
   "event.agenda_locked",
+  // An agenda save made from a copy another officer's save has changed
+  // since (#6483). The editor re-reads, re-applies and saves again on its
+  // own, so this reaches a person only when that retry is refused too.
+  "event.agenda_stale",
   // Asking for minutes (#5471): they were posted meanwhile, or the meeting
   // hasn't ended yet. The third is a 503 (the reminder couldn't be sent and
   // nothing was recorded), so its status reports it as a server fault.

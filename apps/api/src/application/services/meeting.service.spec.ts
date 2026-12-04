@@ -89,6 +89,7 @@ const event = (overrides: Partial<Event> = {}): Event => ({
   check_in_opens_minutes: 10,
   event_type_id: null,
   agenda: [],
+  agenda_revision: 0,
   attachments: [],
   created_by: SECRETARY,
   created_at: '2026-11-01T00:00:00.000Z',

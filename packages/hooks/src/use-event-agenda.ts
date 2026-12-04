@@ -3,11 +3,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
+  readAgendaRevision,
+  readEventAgenda,
   withEventLinkTitles,
   type EventAgendaItem,
   type EventAttachment,
   type FrappTitledLink,
 } from "@repo/validation";
+import { codeOf } from "@repo/api-sdk";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
 
 /**
@@ -22,6 +25,28 @@ export interface EventLists {
 }
 
 export type EventListField = keyof EventLists;
+
+/**
+ * The lists as the server read them, with the agenda's revision (#6483):
+ * the event's `agenda_revision`, sent back with an agenda save so one made
+ * from a stale copy is refused instead of dropping another officer's change.
+ * Absent where the read has none, and then the agenda saves as before.
+ */
+export type EventListsRead = EventLists & { agendaRevision?: number };
+
+/**
+ * How many times a save refused as stale (`event.agenda_stale`) is made
+ * again on the agenda as it now stands before the editor gives up, as for
+ * any refused save. Each try is one write against the route's ten a minute.
+ */
+export const EVENT_AGENDA_STALE_RETRIES = 2;
+
+/** An event read's `agenda_revision`; the event routes declare no response schema. */
+function agendaRevisionOf(row: unknown): number | undefined {
+  return readAgendaRevision(
+    (row as { agenda_revision?: unknown } | null | undefined)?.agenda_revision,
+  );
+}
 
 /**
  * How long an editor waits after a change before saving, so a run of quick
@@ -39,13 +64,22 @@ export const EVENT_LISTS_SAVE_DELAY_MS = 700;
  * coalesced and never overlap: changes made in the delay, or while a save is
  * out, go in the next one, and every save carries the latest whole list, so
  * no save can undo another. A refused save drops every unsaved change, goes
- * back to the server's lists, and calls `onFailed`; nothing retries it,
- * since a stale list sent later would overwrite what was saved since.
+ * back to the server's lists, and calls `onFailed`. Only a stale refusal is
+ * tried again (below), on the agenda as it now stands: any other is not,
+ * since the same list sent later would overwrite what was saved since.
  * Changes still waiting when the editor unmounts are sent then.
+ *
+ * Another officer may save the same agenda meanwhile (#6483). Each agenda
+ * save names the revision its list was edited from, and the API refuses one
+ * that has moved (409 `event.agenda_stale`, nothing written). The editor
+ * then reads the event again, replays its own changes (the updates passed
+ * to `change`, which work by item id) on the agenda as it now stands, and
+ * saves that, so neither officer's add, removal, check-off or Tabled mark is
+ * lost. Only when that keeps being refused does it give up as above.
  */
 export function useEventListsEditor(
   eventId: string,
-  server: EventLists,
+  server: EventListsRead,
   options: { onFailed?: (error: unknown) => void } = {},
 ) {
   const client = useFrappClient();
@@ -61,6 +95,14 @@ export function useEventListsEditor(
   const onFailed = useRef(options.onFailed);
   const mounted = useRef(true);
   const keys = useRef({ chapterId, eventId });
+  // The agenda's revision the edited agenda was built from, and the updates
+  // made to it since that the server doesn't hold yet (#6483): replayed on
+  // a newer agenda when a save is refused as stale.
+  const agendaBase = useRef<number | undefined>(undefined);
+  const agendaUpdates = useRef<
+    ((current: EventAgendaItem[]) => EventAgendaItem[])[]
+  >([]);
+  const staleRetries = useRef(0);
   // The latest render's values, for the handlers and timers that read them
   // later. Written after the commit, not during render; nothing reads them
   // before then, since every reader is a handler, a timer or a save.
@@ -84,7 +126,12 @@ export function useEventListsEditor(
       attachments?: FrappTitledLink[];
       attachments_all_kinds?: boolean;
       agenda_outline?: boolean;
+      agenda_revision?: number;
     } = {};
+    const sentFields = new Set(dirty.current);
+    // The agenda updates this save carries: on success the server holds
+    // them, and only the ones made while it was out are left to replay.
+    const sentUpdates = agendaUpdates.current.length;
     for (const field of dirty.current) {
       const value = editedRef.current[field];
       if (field === "agenda" && value) {
@@ -92,6 +139,9 @@ export function useEventListsEditor(
         // This build sends each item's outline (#6478), so a sub-item
         // brought back out or a Tabled mark taken off is saved as sent.
         body.agenda_outline = true;
+        if (agendaBase.current !== undefined) {
+          body.agenda_revision = agendaBase.current;
+        }
       }
       if (field === "attachments" && value) {
         body.attachments = withEventLinkTitles(value as EventAttachment[]);
@@ -105,25 +155,45 @@ export function useEventListsEditor(
     const { chapterId: chapter, eventId: id } = keys.current;
     const detailKey = ["events", chapter, id];
     try {
-      const { error } = await client.PATCH("/v1/events/{id}", {
+      const { data, error } = await client.PATCH("/v1/events/{id}", {
         params: { path: { id } },
         body,
       });
       if (error) throw error;
       // The read now holds what was saved, so nothing flashes back while
       // the refetches below are out.
-      // The flag is the request's, not the event's: keep it out of the cache.
-      const saved = { ...body };
+      // The flags are the request's, not the event's: keep them out of the
+      // cache. The revision is the one the save left.
+      const saved: Record<string, unknown> = { ...body };
       delete saved.attachments_all_kinds;
       delete saved.agenda_outline;
+      delete saved.agenda_revision;
+      const revision = agendaRevisionOf(data);
+      if (body.agenda && revision !== undefined) {
+        saved.agenda_revision = revision;
+        agendaBase.current = revision;
+      }
+      if (body.agenda) {
+        agendaUpdates.current = agendaUpdates.current.slice(sentUpdates);
+      }
+      staleRetries.current = 0;
       queryClient.setQueryData(detailKey, (row: unknown) =>
         row && typeof row === "object" ? { ...row, ...saved } : row,
       );
     } catch (failure) {
-      dirty.current.clear();
-      editedRef.current = {};
-      if (mounted.current) setEdited({});
-      onFailed.current?.(failure);
+      const rebased =
+        codeOf(failure) === "event.agenda_stale" &&
+        staleRetries.current < EVENT_AGENDA_STALE_RETRIES &&
+        (await rebaseAgenda(sentFields).catch(() => false));
+      if (!rebased) {
+        dirty.current.clear();
+        editedRef.current = {};
+        agendaBase.current = undefined;
+        agendaUpdates.current = [];
+        staleRetries.current = 0;
+        if (mounted.current) setEdited({});
+        onFailed.current?.(failure);
+      }
     } finally {
       inFlight.current = false;
     }
@@ -142,10 +212,46 @@ export function useEventListsEditor(
     // the editor hand back to them.
     if (!inFlight.current && dirty.current.size === 0) {
       editedRef.current = {};
+      agendaBase.current = undefined;
+      agendaUpdates.current = [];
       if (mounted.current) {
         setEdited({});
         setSaving(false);
       }
+    }
+
+    /**
+     * After a stale refusal: read the event again, replay every agenda
+     * update not yet saved on the agenda it now holds, and queue the
+     * refused save's fields again. False when the read gives no revision to
+     * save against, and then the refusal stands.
+     */
+    async function rebaseAgenda(fields: Set<EventListField>) {
+      const { data, error } = await client.GET("/v1/events/{id}", {
+        params: { path: { id } },
+      });
+      const revision = agendaRevisionOf(data);
+      const fresh = (data as { agenda?: unknown } | undefined)?.agenda;
+      if (error || revision === undefined || !Array.isArray(fresh)) {
+        return false;
+      }
+      staleRetries.current += 1;
+      agendaBase.current = revision;
+      const replayed = agendaUpdates.current.reduce<EventAgendaItem[]>(
+        (list, update) => update(list),
+        readEventAgenda(fresh),
+      );
+      editedRef.current = { ...editedRef.current, agenda: replayed };
+      if (mounted.current) setEdited(editedRef.current);
+      // The read is newer than what the screen had: it holds the other
+      // officer's save, which the edited agenda now carries too.
+      queryClient.setQueryData(detailKey, (row: unknown) =>
+        row && typeof row === "object"
+          ? { ...row, agenda: fresh, agenda_revision: revision }
+          : row,
+      );
+      for (const field of fields) dirty.current.add(field);
+      return true;
     }
   }, [client, queryClient]);
 
@@ -171,6 +277,19 @@ export function useEventListsEditor(
       const current = (editedRef.current[field] ??
         serverRef.current[field]) as EventLists[F];
       const next = update(current);
+      if (field === "agenda") {
+        // The first unsaved change: the revision it is built on.
+        if (editedRef.current.agenda === undefined) {
+          agendaBase.current = serverRef.current.agendaRevision;
+          agendaUpdates.current = [];
+        }
+        agendaUpdates.current = [
+          ...agendaUpdates.current,
+          update as unknown as (
+            current: EventAgendaItem[],
+          ) => EventAgendaItem[],
+        ];
+      }
       editedRef.current = { ...editedRef.current, [field]: next };
       setEdited(editedRef.current);
       dirty.current.add(field);

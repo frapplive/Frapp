@@ -7,6 +7,7 @@ import {
   useEventListsEditor,
   type EventLists,
 } from "./use-event-agenda";
+import { toggleAgendaTabled } from "@repo/validation";
 import { createHookWrapper } from "./test-utils";
 
 /**
@@ -195,5 +196,239 @@ describe("useEventListsEditor (#4934)", () => {
     });
     expect(settled).toBe(true);
     expect(PATCH).toHaveBeenCalledTimes(2);
+  });
+});
+
+/**
+ * Two officers saving the same agenda at once (#6483): each save names the
+ * revision it was edited from, and one refused as stale re-reads the event,
+ * replays its own changes on what is there now, and saves again.
+ */
+describe("useEventListsEditor, a stale save (#6483)", () => {
+  const STALE = {
+    data: undefined,
+    error: { statusCode: 409, code: "event.agenda_stale", message: "stale" },
+  };
+  // What the other officer saved meanwhile: B checked, and a New business
+  // item added.
+  const THEIRS = {
+    id: "evt-1",
+    agenda: [
+      { id: "a", text: "A", done: false },
+      { id: "b", text: "B", done: true },
+      { id: "n", text: "Formal", done: false, section: "new_business" },
+    ],
+    attachments: [],
+    agenda_revision: 8,
+  };
+
+  function setupAt(
+    PATCH: ReturnType<typeof vi.fn>,
+    GET: ReturnType<typeof vi.fn>,
+    onFailed = vi.fn(),
+  ) {
+    // Kept past the run-out timers, so a test can read what was cached.
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { gcTime: Infinity } },
+    });
+    queryClient.setQueryData(["events", CHAPTER, "evt-1"], {
+      id: "evt-1",
+      ...SERVER,
+      agenda_revision: 7,
+    });
+    const Wrapper = createHookWrapper({
+      client: { PATCH, GET },
+      queryClient,
+      chapterId: CHAPTER,
+    });
+    const view = renderHook(
+      () =>
+        useEventListsEditor(
+          "evt-1",
+          { ...SERVER, agendaRevision: 7 },
+          { onFailed },
+        ),
+      { wrapper: Wrapper },
+    );
+    return { ...view, queryClient, onFailed };
+  }
+
+  it("sends the revision it was edited from", async () => {
+    const PATCH = vi
+      .fn()
+      .mockResolvedValue({ data: { agenda_revision: 8 }, error: undefined });
+    const { result } = setupAt(PATCH, vi.fn());
+    act(() => result.current.change("agenda", check("a")));
+    await act(async () => {
+      await vi.runAllTimersAsync();
+    });
+    expect(PATCH.mock.calls[0]?.[1].body).toMatchObject({
+      agenda_revision: 7,
+    });
+  });
+
+  it("keeps the other officer's changes and saves its own on top", async () => {
+    const PATCH = vi
+      .fn()
+      .mockResolvedValueOnce(STALE)
+      .mockResolvedValue({ data: { agenda_revision: 9 }, error: undefined });
+    const GET = vi.fn().mockResolvedValue({ data: THEIRS, error: undefined });
+    const { result, onFailed, queryClient } = setupAt(PATCH, GET);
+    act(() => result.current.change("agenda", check("a")));
+    await act(async () => {
+      await vi.runAllTimersAsync();
+    });
+    expect(GET).toHaveBeenCalledTimes(1);
+    expect(PATCH).toHaveBeenCalledTimes(2);
+    expect(PATCH.mock.calls[1]?.[1].body).toEqual({
+      agenda: [
+        { id: "a", text: "A", done: true },
+        { id: "b", text: "B", done: true },
+        { id: "n", text: "Formal", done: false, section: "new_business" },
+      ],
+      agenda_outline: true,
+      agenda_revision: 8,
+    });
+    expect(onFailed).not.toHaveBeenCalled();
+    expect(
+      queryClient.getQueryData<{ agenda_revision: number }>([
+        "events",
+        CHAPTER,
+        "evt-1",
+      ])?.agenda_revision,
+    ).toBe(9);
+  });
+
+  it("re-applies a mark as set, never undoing the same mark made there", async () => {
+    const PATCH = vi
+      .fn()
+      .mockResolvedValueOnce(STALE)
+      .mockResolvedValue({ data: { agenda_revision: 9 }, error: undefined });
+    const GET = vi.fn().mockResolvedValue({ data: THEIRS, error: undefined });
+    const { result } = setupAt(PATCH, GET);
+    // This officer checks B too, as the row showed it unchecked.
+    act(() =>
+      result.current.change("agenda", (items) =>
+        items.map((item) => (item.id === "b" ? { ...item, done: true } : item)),
+      ),
+    );
+    await act(async () => {
+      await vi.runAllTimersAsync();
+    });
+    expect(
+      PATCH.mock.calls[1]?.[1].body.agenda.find(
+        (item: { id: string }) => item.id === "b",
+      ),
+    ).toMatchObject({ done: true });
+  });
+
+  it("replays only what isn't saved yet, so an item added earlier isn't added twice", async () => {
+    let answer!: (value: unknown) => void;
+    const PATCH = vi
+      .fn()
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            answer = resolve;
+          }),
+      )
+      .mockResolvedValueOnce(STALE)
+      .mockResolvedValue({ data: { agenda_revision: 10 }, error: undefined });
+    // The agenda now holds this officer's saved X and the other's B check.
+    const GET = vi.fn().mockResolvedValue({
+      data: {
+        ...THEIRS,
+        agenda: [...THEIRS.agenda, { id: "x", text: "X", done: false }],
+        agenda_revision: 9,
+      },
+      error: undefined,
+    });
+    const { result } = setupAt(PATCH, GET);
+    act(() =>
+      result.current.change("agenda", (items) => [
+        ...items,
+        { id: "x", text: "X", done: false },
+      ]),
+    );
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(EVENT_LISTS_SAVE_DELAY_MS);
+    });
+    // A is checked while X's save is out.
+    act(() => result.current.change("agenda", check("a")));
+    await act(async () => {
+      answer({ data: { agenda_revision: 8 }, error: undefined });
+      await vi.runAllTimersAsync();
+    });
+    // X's save, A's stale one at 8, and A's again at 9.
+    expect(PATCH).toHaveBeenCalledTimes(3);
+    expect(PATCH.mock.calls[1]?.[1].body.agenda_revision).toBe(8);
+    const last = PATCH.mock.calls[2]?.[1].body;
+    expect(last.agenda_revision).toBe(9);
+    expect(
+      last.agenda.filter((item: { id: string }) => item.id === "x"),
+    ).toHaveLength(1);
+    expect(
+      last.agenda.find((item: { id: string }) => item.id === "a"),
+    ).toMatchObject({
+      done: true,
+    });
+  });
+
+  it("re-applies a Tabled mark on the other officer's agenda", async () => {
+    const PATCH = vi
+      .fn()
+      .mockResolvedValueOnce(STALE)
+      .mockResolvedValue({ data: { agenda_revision: 9 }, error: undefined });
+    const GET = vi.fn().mockResolvedValue({ data: THEIRS, error: undefined });
+    const { result } = setupAt(PATCH, GET);
+    act(() =>
+      result.current.change("agenda", (items) =>
+        toggleAgendaTabled(items, "a", true),
+      ),
+    );
+    await act(async () => {
+      await vi.runAllTimersAsync();
+    });
+    const saved = PATCH.mock.calls[1]?.[1].body.agenda;
+    expect(saved.find((item: { id: string }) => item.id === "a")).toMatchObject(
+      {
+        tabled: true,
+      },
+    );
+    // The other officer's New business item and check-off stay.
+    expect(saved.find((item: { id: string }) => item.id === "n")).toBeDefined();
+    expect(saved.find((item: { id: string }) => item.id === "b")).toMatchObject(
+      {
+        done: true,
+      },
+    );
+  });
+
+  it("gives up as for any refusal once the retries are spent", async () => {
+    const PATCH = vi.fn().mockResolvedValue(STALE);
+    const GET = vi.fn().mockResolvedValue({ data: THEIRS, error: undefined });
+    const { result, onFailed } = setupAt(PATCH, GET);
+    act(() => result.current.change("agenda", check("a")));
+    await act(async () => {
+      await vi.runAllTimersAsync();
+    });
+    // The first save and two retries.
+    expect(PATCH).toHaveBeenCalledTimes(3);
+    expect(onFailed).toHaveBeenCalledTimes(1);
+    expect(result.current.agenda).toEqual(SERVER.agenda);
+  });
+
+  it("gives up at once when the event can't be read again", async () => {
+    const PATCH = vi.fn().mockResolvedValue(STALE);
+    const GET = vi
+      .fn()
+      .mockResolvedValue({ data: undefined, error: { message: "gone" } });
+    const { result, onFailed } = setupAt(PATCH, GET);
+    act(() => result.current.change("agenda", check("a")));
+    await act(async () => {
+      await vi.runAllTimersAsync();
+    });
+    expect(PATCH).toHaveBeenCalledTimes(1);
+    expect(onFailed).toHaveBeenCalledTimes(1);
   });
 });

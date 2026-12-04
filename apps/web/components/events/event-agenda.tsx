@@ -25,7 +25,7 @@ import {
   useAgendaSuggestionActions,
   useAgendaSuggestions,
   useEventListsEditor,
-  type EventLists,
+  type EventListsRead,
 } from "@repo/hooks";
 import {
   addAgendaItem,
@@ -103,7 +103,7 @@ export function EventMeetingLists({
   meetingsOn = false,
 }: {
   eventId: string;
-  lists: EventLists;
+  lists: EventListsRead;
   /** Holds `events:update`, and the event is there to write to. */
   canEdit: boolean;
   /**
@@ -480,7 +480,10 @@ function AgendaPart({
                     disabled: locked,
                     onSelect: () =>
                       onChange((current) =>
-                        toggleAgendaTabled(current, item.id),
+                        // The mark as this row showed it, flipped: a
+                        // replay on a newer agenda sets it, never undoes
+                        // the same mark made there (#6483).
+                        toggleAgendaTabled(current, item.id, !item.tabled),
                       ),
                   },
                 ]
@@ -540,7 +543,9 @@ function AgendaPart({
                     aria-label={item.text}
                     aria-describedby={describedBy}
                     onChange={() =>
-                      onChange((current) => toggleAgendaItem(current, item.id))
+                      onChange((current) =>
+                        toggleAgendaItem(current, item.id, !item.done),
+                      )
                     }
                     className={cn(
                       dashboardTableCheckboxClassName,
