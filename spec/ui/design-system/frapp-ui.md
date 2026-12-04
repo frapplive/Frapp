@@ -52,12 +52,14 @@ Where a board draws a heading a few points inside its group, this ruling postdat
   On the phone it is `screenInset`: the gutter, the `Header`'s title or its back button, a `SectionHeader`, a `Field`'s label and error, a hint line, and the border of every group, field, button, switch and bar.
   A sheet's edge is the same inset from the sheet's side, and its title, its search line and its rows start there.
   On web a pane's edge is `panePad`, and a `SectionHeader` starts on it with no inset of its own.
+  A compact `PaneHeader` still starts 16 in; putting it on the pane's edge is [#6769](https://github.com/frapplive/Frapp/issues/6769).
   A dialog's edge is its own padding.
 - **One inset inside a box.**
   `controlInset` is where the text, or the symbol before it, starts in a `TextField`, a `TextArea`, a `SearchField`, a `Picker`'s pill and a `Row` (and the empty line, the error card and the skeleton that stand in for rows), at every size, on both apps.
   A chip, and a picker's chip-sized pill, keep the chip's own inset.
 - **One height per size.**
-  Every control's height is one of `controlSmall` 32, `control` 36 and `controlLarge` 44, or `chip` 26.
+  A control in a form, a header, a bar or a row is one of `controlSmall` 32, `control` 36 and `controlLarge` 44 tall, or `chip` 26.
+  The composer (48) and the tab bar's plus (the bar's own 62) are sized by what they sit in, not by this scale.
   A `ViewSwitch`, a `Choice` and `Tabs` take the outer height of the `Button` of the same size on the same app (36 and 32 on web, 44 and 36 on the phone): the track is the control, and its segments fill it.
   A field and a search box are 44, or 36 in a dialog; a picker's pill is 32, or 26 in a dense row.
 - **A control in a row is centred on the row,** and the gap on its right is the row's own `controlInset`.

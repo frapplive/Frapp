@@ -6,11 +6,20 @@ vi.mock("@repo/hooks", () => ({ useChapterAccent: () => null }));
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
+// The picker's list draws its rows here, as a phone does.
+vi.mock("react-native", async () => {
+  const { reactNativeStub, RenderingFlatList } =
+    await import("@/test/react-native-stub");
+  return { ...reactNativeStub, FlatList: RenderingFlatList };
+});
 
+import { Text } from "react-native";
 import { size } from "@/frapp/theme";
+import { flatStyle } from "@/test/flat-style";
 import { Button } from "@/frapp/ui/button";
 import { Field, SearchField, TextArea, TextField } from "@/frapp/ui/field";
 import { Header } from "@/frapp/ui/header";
+import { LongPress } from "@/frapp/ui/menu";
 import { Picker } from "@/frapp/ui/picker";
 import { FrappUi } from "@/frapp/ui/provider";
 import { Group, Row } from "@/frapp/ui/row";
@@ -26,16 +35,7 @@ import { EmptyLine, ErrorCard, SkeletonRow } from "@/frapp/ui/states";
  */
 type Node = { type: unknown; props: Record<string, unknown> };
 
-const flat = (style: unknown): Record<string, unknown> =>
-  Object.assign({}, ...[style].flat(Infinity).filter(Boolean));
-const drawn = (node: Node) => {
-  const style = node.props.style;
-  return flat(
-    typeof style === "function"
-      ? (style as (state: { pressed: boolean }) => unknown)({ pressed: false })
-      : style,
-  );
-};
+const drawn = (node: Node) => flatStyle(node.props.style);
 
 let tree: ReactTestRenderer | undefined;
 const draw = async (ui: React.ReactElement) => {
@@ -93,6 +93,77 @@ describe("one left edge", () => {
     expect(drawnValues("paddingHorizontal")[0]).toBe(size.screenInset);
     // No second inset for a header that leads with a button.
     expect(drawnValues("paddingLeft")).toEqual([]);
+  });
+});
+
+describe("a sheet's one edge", () => {
+  const ROLES = Array.from({ length: 9 }, (_, index) => ({
+    value: `r${index}`,
+    label: `Role ${index}`,
+  }));
+
+  it("its title, its search line and its rows all start at the sheet's edge", async () => {
+    await draw(
+      <Picker label="Role" value="r0" onChange={() => {}} options={ROLES} />,
+    );
+    act(() => (pressable("Role, Role 0").props.onPress as () => void)());
+    // The title's row.
+    const title = tree!.root
+      .findAllByType(Text)
+      .find((node) => [node.props.children].flat().join("") === "Role")!;
+    expect(drawn(title.parent as unknown as Node).paddingHorizontal).toBe(
+      size.screenInset,
+    );
+    // An option, and the line the search box sits in.
+    expect(drawn(pressable("Role 1")).paddingHorizontal).toBe(
+      size.screenInset,
+    );
+    const search = hosts("TextInput")[0]!;
+    const insets = hosts("View")
+      .filter((node) =>
+        tree!.root
+          .findAll((inner) => inner.props === node.props)[0]!
+          .findAll((inner) => inner.props === search.props).length > 0,
+      )
+      .map((node) => drawn(node).paddingHorizontal)
+      .filter((value) => value !== undefined);
+    expect(insets.at(-1)).toBe(size.screenInset);
+    // Nothing in the sheet starts at an inset of its own.
+    expect(drawnValues("paddingLeft")).toEqual([
+      size.controlInset,
+      size.controlInset,
+    ]);
+  });
+});
+
+describe("a menu that opens as a sheet", () => {
+  it("starts its head and its rows at the sheet's edge", async () => {
+    await draw(
+      <LongPress
+        label="Bylaws"
+        head={<Text>Bylaws, the file</Text>}
+        entries={[{ label: "Copy link", icon: "link", onSelect: () => {} }]}
+      >
+        <Text>Bylaws</Text>
+      </LongPress>,
+    );
+    act(() =>
+      (
+        pressable("Bylaws").props.onLongPress as (event: unknown) => void
+      )({ nativeEvent: { pageX: 10, pageY: 10 } }),
+    );
+    expect(drawn(pressable("Copy link")).paddingHorizontal).toBe(
+      size.screenInset,
+    );
+    const head = tree!.root
+      .findAllByType(Text)
+      .find(
+        (node) =>
+          [node.props.children].flat().join("") === "Bylaws, the file",
+      )!;
+    expect(drawn(head.parent as unknown as Node).paddingHorizontal).toBe(
+      size.screenInset,
+    );
   });
 });
 

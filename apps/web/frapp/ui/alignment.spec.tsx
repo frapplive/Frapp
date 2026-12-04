@@ -1,11 +1,12 @@
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { Button } from "./button";
 import { Field, SearchField, TextArea, TextField } from "./field";
 import { Picker } from "./picker";
 import { Row } from "./row";
 import { SectionHeader } from "./section-header";
-import { Choice, ViewSwitch } from "./segments";
+import { Choice, Tabs, ViewSwitch } from "./segments";
 import { EmptyLine } from "./states";
 
 /**
@@ -103,6 +104,44 @@ describe("one inset inside a box", () => {
 });
 
 describe("one height per size", () => {
+  it("tabs across a page are a base switch too: the list carries the height its tabs fill", () => {
+    render(
+      <Tabs
+        label="Maya Kim"
+        value="about"
+        onChange={() => {}}
+        tabs={[
+          { value: "about", label: "About", content: null },
+          { value: "points", label: "Points", content: null },
+        ]}
+      />,
+    );
+    expect(classes(screen.getByRole("tablist"))).toContain("fr:h-control");
+    for (const tab of screen.getAllByRole("tab")) {
+      expect(classes(tab).filter((name) => name.startsWith("fr:h-"))).toEqual(
+        ["fr:h-full"],
+      );
+    }
+  });
+
+  it("a picker's search line starts what is typed at the one inset", async () => {
+    render(
+      <Picker
+        label="Role"
+        value="r0"
+        onChange={() => {}}
+        options={Array.from({ length: 9 }, (_, index) => ({
+          value: `r${index}`,
+          label: `Role ${index}`,
+        }))}
+      />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Role, Role 0" }));
+    expect(leftInsets(screen.getByRole("combobox"))).toEqual([
+      "fr:px-control-inset",
+    ]);
+  });
+
   it("a switch's track is as tall as the button of its size, and its segments fill it", () => {
     render(
       <>

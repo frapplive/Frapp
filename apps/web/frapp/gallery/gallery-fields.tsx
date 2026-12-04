@@ -45,7 +45,7 @@ function Fields() {
       : undefined;
   return (
     <div className="fr:flex fr:flex-col fr:gap-5">
-      <div className="fr:grid fr:grid-cols-2 fr:gap-5 fr:px-1">
+      <div className="fr:grid fr:grid-cols-2 fr:gap-5">
         <Sample stack label="Field with a TextField: filled">
           <Field label="Name">
             <TextField value={name} onChange={(event) => setName(event.target.value)} />
@@ -79,7 +79,7 @@ function Fields() {
           <TextArea value={bio} onChange={(event) => setBio(event.target.value)} />
         </Field>
       </Sample>
-      <div className="fr:grid fr:grid-cols-2 fr:gap-5 fr:px-1">
+      <div className="fr:grid fr:grid-cols-2 fr:gap-5">
         <Sample stack label="SearchField: empty">
           <SearchField value={query} onChange={setQuery} placeholder="Search 47 actives" />
         </Sample>

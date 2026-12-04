@@ -346,8 +346,12 @@ export const size = {
    * anywhere else.
    */
   screenInset: 14,
-  /** The phone's floating tab bar and action bar. */
+  /**
+   * The phone's floating tab bar and action bar, and the least either sits
+   * above the foot of the screen where there is no home indicator to clear.
+   */
   floatingBar: 62,
+  floatingBarFoot: 22,
   /**
    * A tab in the phone's tab bar: the lens its glyph and label sit on, the
    * bar's height less `space[1]` above and below, so the lens sits an even

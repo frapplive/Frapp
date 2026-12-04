@@ -386,8 +386,8 @@ These cause most of the iterations, so they come first.
   dialog's own edge inside them). Inside a box, the text or the symbol before it starts at one inset
   (`controlInset`) in every field, search box, picker and row. Controls side by side are the same
   height: a switch's outer height is its button's. A control in a row is centred on the row, with the
-  same gap on its right as the row's words have on the left. What scrolls under a floating bar gets the
-  bar's height as bottom inset. All of it by token, never a number, so every corner-and-spacing set
+  same gap on its right as the row's words have on the left. What scrolls under a floating bar ends
+  with the bar's room, which the phone's `Screen` adds (a screen never sets it). All of it by token, never a number, so every corner-and-spacing set
   draws it, and it is held in the components, never fixed screen by screen: "the phone should always
   feel aligned correctly". Web and the phone alike
   ([`frapp-ui.md` § Edges and heights](../../../spec/ui/design-system/frapp-ui.md#edges-and-heights)).

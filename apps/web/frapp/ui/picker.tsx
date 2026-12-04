@@ -114,7 +114,7 @@ export const OPTION_LIST_CLASS =
 
 /** The search line at the top of a long picker's list. */
 export const OPTION_SEARCH_CLASS =
-  "fr:h-control-large fr:w-full fr:border-0 fr:border-b fr:border-line fr:bg-transparent fr:px-4 fr:font-sans fr:text-label fr:text-text fr:outline-none fr:placeholder:text-text-faint";
+  "fr:h-control-large fr:w-full fr:border-0 fr:border-b fr:border-line fr:bg-transparent fr:px-control-inset fr:font-sans fr:text-label fr:text-text fr:outline-none fr:placeholder:text-text-faint";
 
 export const OPTION_EMPTY_CLASS =
   "fr:px-2.5 fr:py-2 fr:text-label fr:text-text-muted";
