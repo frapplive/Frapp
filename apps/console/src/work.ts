@@ -1,0 +1,647 @@
+/**
+ * What the Work pages show, read from the console's own copy of GitHub
+ * (src/github-copy.ts). Nothing here asks GitHub anything: a page is a query
+ * or two against Postgres, so it opens at once and shows the same thing
+ * whether or not GitHub is reachable.
+ *
+ * The tracker is large (about 1,400 open issues, 300 of them waiting for
+ * triage), so every list here is cut to a length a person can read, says how
+ * many there are in all, and can be narrowed.
+ */
+
+import type { Db } from "./db.js";
+
+type Label = { name: string; color: string };
+
+/** Where an issue stands. The first five are open; the last two are closed. */
+export type WorkState = "in_review" | "in_progress" | "backlog" | "triage" | "parked" | "done" | "dropped";
+
+export const STATE_WORD: Record<WorkState, string> = {
+  in_review: "In review",
+  in_progress: "In progress",
+  backlog: "Backlog",
+  triage: "Triage",
+  parked: "Parked",
+  done: "Done",
+  dropped: "Not planned",
+};
+
+/** An open pull request is ready or a draft; a closed one was merged or not. */
+export type PullState = "open" | "draft" | "merged" | "closed";
+
+export const PULL_WORD: Record<PullState, string> = { open: "Open", draft: "Draft", merged: "Merged", closed: "Closed, not merged" };
+
+const names = (labels: readonly Label[]) => labels.map((label) => label.name);
+
+/**
+ * An issue's state, from the labels the tracker's board is made of
+ * (docs/ci-cd/github-pm.md). `parked` is a hold on top of a state: it hides
+ * an issue from the backlog and from triage, never work already under way.
+ */
+export function stateOf(row: { state: string; state_reason: string | null; labels: readonly Label[] }): WorkState {
+  if (row.state !== "open") return row.state_reason === "not_planned" || row.state_reason === "duplicate" ? "dropped" : "done";
+  const has = new Set(names(row.labels));
+  if (has.has("in-review")) return "in_review";
+  if (has.has("in-progress")) return "in_progress";
+  if (has.has("parked")) return "parked";
+  if (has.has("triage")) return "triage";
+  return "backlog";
+}
+
+const pullStateOf = (row: { state: string; draft: boolean; merged_at: unknown }): PullState =>
+  row.merged_at ? "merged" : row.state !== "open" ? "closed" : row.draft ? "draft" : "open";
+
+/** "[Epic] Developer console" and "Epic: every screen" are shown without the tag. */
+const epicName = (title: string) => title.replace(/^\s*(?:\[epic\]|epic:)\s*/i, "");
+
+const HUMAN = /^\s*(?:\[[^\]]*\]\s*)*\[human\]\s*/i;
+
+/** A `[human]` issue is done by a person, by hand; the tag is shown as a chip, not in the title. */
+const byHand = (title: string, labels: readonly Label[]) => HUMAN.test(title) || names(labels).includes("human");
+
+/** "Account B" for a `claimed:account-b` label: which agent account has taken the issue. */
+function claimedBy(labels: readonly string[]): string | null {
+  const claim = labels.find((label) => label.startsWith("claimed:"))?.slice("claimed:".length);
+  if (!claim) return null;
+  const words = claim.split("-").filter(Boolean);
+  return words.map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(" ") || null;
+}
+
+export interface IssueRow {
+  number: number;
+  title: string;
+  state: WorkState;
+  /** `P1` to `P4`, when the issue has one. */
+  priority: string | null;
+  incident: boolean;
+  byHand: boolean;
+  /** True when other issues sit under this one. */
+  isEpic: boolean;
+  /** `area:chat` and the like, without the prefix. */
+  areas: string[];
+  epic: { number: number; title: string } | null;
+  assignees: string[];
+  /** The agent account holding it ("Account B"), from its `claimed:account-b` label. */
+  claimedBy: string | null;
+  /** The open pull request that says it closes this issue. */
+  pull: number | null;
+  askedBy: string;
+  changedAt: Date;
+}
+
+interface IssueRecord {
+  number: number;
+  title: string;
+  state: string;
+  state_reason: string | null;
+  labels: Label[];
+  assignees: string[];
+  asked_by: string | null;
+  author_login: string | null;
+  updated_at: Date | string;
+  parent_number: number | null;
+  parent_title: string | null;
+  is_epic: boolean;
+}
+
+const ISSUE_COLUMNS =
+  "i.number, i.title, i.state, i.state_reason, i.labels, i.assignees, i.asked_by, i.author_login, i.updated_at, i.parent_number, p.title as parent_title, " +
+  "exists (select 1 from console.github_items c where c.parent_number = i.number and not c.is_pull) as is_epic";
+const ISSUE_FROM = "console.github_items i left join console.github_items p on p.number = i.parent_number";
+
+/**
+ * The name each account goes by, learned from the copy: when more than half
+ * of what an account opened names one person on its "Asked by" line, that is
+ * the account's own name. So an issue with no such line is asked by "Paul", not
+ * by a login that would sit beside "Paul" as if it were someone else.
+ */
+const OWN_NAME_SAMPLES = 10;
+const OWN_NAME_SHARE = 0.5;
+async function ownNames(db: Db): Promise<Map<string, string>> {
+  const { rows } = await db.query<{ author_login: string; asked_by: string; items: string | number }>(
+    "select author_login, asked_by, count(*) as items from console.github_items where author_login is not null and asked_by is not null group by author_login, asked_by",
+  );
+  const totals = new Map<string, number>();
+  for (const row of rows) totals.set(row.author_login, (totals.get(row.author_login) ?? 0) + Number(row.items));
+  const own = new Map<string, string>();
+  for (const row of rows) {
+    const total = totals.get(row.author_login) ?? 0;
+    if (total >= OWN_NAME_SAMPLES && Number(row.items) / total > OWN_NAME_SHARE) own.set(row.author_login, row.asked_by);
+  }
+  return own;
+}
+/** An account by its own name where one is known, else its login. */
+const nameOf = (login: string | null, own: ReadonlyMap<string, string>) => (login === null ? "Unknown" : (own.get(login) ?? login));
+
+function toIssue(record: IssueRecord, pulls: ReadonlyMap<number, number>, own: ReadonlyMap<string, string>): IssueRow {
+  const labels = names(record.labels);
+  return {
+    number: record.number,
+    title: epicName(record.title.replace(HUMAN, "")),
+    state: stateOf(record),
+    priority: labels.find((label) => /^P[1-4]$/.test(label)) ?? null,
+    incident: labels.includes("incident"),
+    byHand: byHand(record.title, record.labels),
+    isEpic: record.is_epic,
+    areas: labels.filter((label) => label.startsWith("area:")).map((label) => label.slice(5)),
+    epic: record.parent_number === null ? null : { number: record.parent_number, title: epicName(record.parent_title ?? `#${record.parent_number}`) },
+    assignees: record.assignees,
+    claimedBy: claimedBy(labels),
+    pull: pulls.get(record.number) ?? null,
+    askedBy: record.asked_by ?? nameOf(record.author_login, own),
+    changedAt: new Date(record.updated_at),
+  };
+}
+
+/** Which open pull request says it closes which issue; the newest wins. */
+async function openPullsByIssue(db: Db): Promise<Map<number, number>> {
+  const { rows } = await db.query<{ number: number; closes: number[] }>(
+    "select number, closes from console.github_items where is_pull and state = 'open' and closes <> '[]'::jsonb order by number",
+  );
+  const pulls = new Map<number, number>();
+  for (const row of rows) for (const issue of row.closes) pulls.set(issue, row.number);
+  return pulls;
+}
+
+/** Whether anything has been copied from GitHub yet, and when GitHub was last read. */
+export async function copyRead(db: Db): Promise<{ copied: boolean; readAt: Date | null }> {
+  const { rows } = await db.query<{ last_read_at: Date | string | null; copied: boolean }>(
+    "select last_read_at, exists (select 1 from console.github_items) as copied from console.github_sync",
+  );
+  return { copied: rows[0]?.copied === true, readAt: rows[0]?.last_read_at ? new Date(rows[0].last_read_at) : null };
+}
+
+const byPriorityThenChange = (a: IssueRow, b: IssueRow) =>
+  Number(b.incident) - Number(a.incident) || (a.priority ?? "P9").localeCompare(b.priority ?? "P9") || b.changedAt.getTime() - a.changedAt.getTime();
+const byChange = (a: IssueRow, b: IssueRow) => b.changedAt.getTime() - a.changedAt.getTime();
+
+export const SECTIONS = ["in_review", "in_progress", "backlog", "triage", "parked"] as const;
+export type Section = (typeof SECTIONS)[number];
+
+/** How many rows a section shows among the others, and alone. */
+const ROWS: Record<Section, number> = { in_review: 50, in_progress: 50, backlog: 25, triage: 10, parked: 0 };
+export const ROWS_ALONE = 200;
+
+export interface IssueFilter {
+  priority?: string;
+  area?: string;
+  /** An epic's number: the issues under it, at any depth. */
+  epic?: number;
+  askedBy?: string;
+  /** A login, or `none` for issues nobody is on. */
+  onIt?: string;
+  /** Show this section alone, at length. */
+  show?: Section;
+}
+
+export interface IssueBoard {
+  /** False until the first issue has been copied. */
+  copied: boolean;
+  sections: { state: Section; total: number; rows: IssueRow[] }[];
+  /** What the filter menu offers, most used first. */
+  choices: {
+    areas: string[];
+    epics: { number: number; title: string }[];
+    askedBy: string[];
+    onIt: string[];
+  };
+  /** The filtered epic's name, for its chip. */
+  epicTitle: string | null;
+  readAt: Date | null;
+}
+
+const mostUsed = (values: Iterable<string>, limit: number) => {
+  const counts = new Map<string, number>();
+  for (const value of values) counts.set(value, (counts.get(value) ?? 0) + 1);
+  return [...counts.entries()]
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .slice(0, limit)
+    .map(([value]) => value);
+};
+
+/** Every issue number under an epic, at any depth, from each issue's parent. */
+function under(epic: number, parents: readonly { number: number; parent_number: number | null }[]): Set<number> {
+  const children = new Map<number, number[]>();
+  for (const row of parents) {
+    if (row.parent_number === null) continue;
+    const list = children.get(row.parent_number);
+    if (list) list.push(row.number);
+    else children.set(row.parent_number, [row.number]);
+  }
+  const found = new Set<number>();
+  const walk = [epic];
+  while (walk.length) {
+    for (const child of children.get(walk.pop() as number) ?? []) {
+      if (!found.has(child)) {
+        found.add(child);
+        walk.push(child);
+      }
+    }
+  }
+  return found;
+}
+
+export async function issueBoard(db: Db, filter: IssueFilter = {}): Promise<IssueBoard> {
+  const [{ rows: records }, pulls, read, own] = await Promise.all([
+    db.query<IssueRecord>(`select ${ISSUE_COLUMNS} from ${ISSUE_FROM} where not i.is_pull and i.state = 'open'`),
+    openPullsByIssue(db),
+    copyRead(db),
+    ownNames(db),
+  ]);
+  // The routines' own bookkeeping issues are infrastructure, not work.
+  const all = records.filter((record) => !names(record.labels).includes("routine-state")).map((record) => toIssue(record, pulls, own));
+
+  let inEpic: Set<number> | null = null;
+  let epicTitle: string | null = null;
+  if (filter.epic !== undefined) {
+    const { rows: parents } = await db.query<{ number: number; parent_number: number | null; title: string }>(
+      "select number, parent_number, title from console.github_items where not is_pull and (parent_number is not null or number = $1)",
+      [filter.epic],
+    );
+    inEpic = under(filter.epic, parents);
+    epicTitle = epicName(parents.find((row) => row.number === filter.epic)?.title ?? `#${filter.epic}`);
+  }
+  const kept = all.filter(
+    (issue) =>
+      (!filter.priority || issue.priority === filter.priority) &&
+      (!filter.area || issue.areas.includes(filter.area)) &&
+      (!inEpic || inEpic.has(issue.number)) &&
+      (!filter.askedBy || issue.askedBy === filter.askedBy) &&
+      (!filter.onIt || (filter.onIt === "none" ? issue.assignees.length === 0 : issue.assignees.includes(filter.onIt))),
+  );
+
+  const narrowed = Boolean(filter.priority || filter.area || inEpic || filter.askedBy || filter.onIt);
+  const sections = SECTIONS.filter((state) => !filter.show || filter.show === state).map((state) => {
+    const rows = kept.filter((issue) => issue.state === state).sort(state === "backlog" ? byPriorityThenChange : byChange);
+    // A narrowed board has little in each section, so none is held back.
+    const limit = filter.show ? ROWS_ALONE : narrowed ? Math.max(ROWS[state], 50) : ROWS[state];
+    return { state, total: rows.length, rows: rows.slice(0, limit) };
+  });
+
+  const epics = new Map<number, string>();
+  for (const issue of all) if (issue.epic) epics.set(issue.epic.number, issue.epic.title);
+  const epicUse = mostUsed(
+    all.flatMap((issue) => (issue.epic ? [String(issue.epic.number)] : [])),
+    8,
+  );
+  return {
+    copied: read.copied,
+    sections,
+    choices: {
+      areas: mostUsed(
+        all.flatMap((issue) => issue.areas),
+        12,
+      ),
+      epics: epicUse.map((number) => ({ number: Number(number), title: epics.get(Number(number)) ?? `#${number}` })),
+      askedBy: mostUsed(
+        all.map((issue) => issue.askedBy),
+        6,
+      ),
+      onIt: mostUsed(
+        all.flatMap((issue) => issue.assignees),
+        6,
+      ),
+    },
+    epicTitle,
+    readAt: read.readAt,
+  };
+}
+
+// ── Roadmap ──────────────────────────────────────────────────────────────────
+
+export interface RoadmapNode {
+  number: number;
+  title: string;
+  state: WorkState;
+  /** An epic: an issue with issues under it. */
+  children: RoadmapNode[];
+  /** Issues under this one at any depth that are finished, and all of them; ones closed as not planned are in neither. */
+  done: number;
+  total: number;
+  /** When work on it started and, once nothing under it is open, when it ended. */
+  startedAt: Date;
+  endedAt: Date | null;
+}
+
+export interface Roadmap {
+  /** Open epics that are under no other epic, the ones with work under way first. */
+  epics: RoadmapNode[];
+  /** How many epics are finished, which the page counts and does not list. */
+  finished: number;
+}
+
+interface TreeRecord {
+  number: number;
+  title: string;
+  state: string;
+  state_reason: string | null;
+  labels: Label[];
+  parent_number: number | null;
+  created_at: Date | string;
+  closed_at: Date | string | null;
+}
+
+const ACTIVE: ReadonlySet<WorkState> = new Set<WorkState>(["in_review", "in_progress"]);
+/** Unfinished work first, the furthest along at the top; then what is done. */
+const STATE_ORDER: Record<WorkState, number> = { in_review: 0, in_progress: 1, backlog: 2, triage: 3, parked: 4, done: 5, dropped: 6 };
+
+export async function roadmap(db: Db): Promise<Roadmap> {
+  const { rows } = await db.query<TreeRecord>(
+    "select i.number, i.title, i.state, i.state_reason, i.labels, i.parent_number, i.created_at, i.closed_at from console.github_items i " +
+      "where not i.is_pull and (i.parent_number is not null or exists (select 1 from console.github_items c where c.parent_number = i.number and not c.is_pull))",
+  );
+  const byNumber = new Map(rows.map((row) => [row.number, row]));
+  const childrenOf = new Map<number, TreeRecord[]>();
+  for (const row of rows) {
+    if (row.parent_number === null || !byNumber.has(row.parent_number)) continue;
+    const list = childrenOf.get(row.parent_number);
+    if (list) list.push(row);
+    else childrenOf.set(row.parent_number, [row]);
+  }
+
+  // GitHub refuses a sub-issue loop, but a copy read in the middle of a move could hold one.
+  const build = (row: TreeRecord, above: ReadonlySet<number>): RoadmapNode => {
+    const state = stateOf(row);
+    const path = new Set(above).add(row.number);
+    const children = (childrenOf.get(row.number) ?? [])
+      .filter((child) => !path.has(child.number))
+      .map((child) => build(child, path))
+      .sort((a, b) => STATE_ORDER[a.state] - STATE_ORDER[b.state] || a.number - b.number);
+    let done = 0;
+    let total = 0;
+    let startedAt = new Date(row.created_at);
+    let endedAt: Date | null = row.closed_at ? new Date(row.closed_at) : null;
+    let open = row.state === "open";
+    for (const child of children) {
+      if (child.children.length > 0) {
+        done += child.done;
+        total += child.total;
+      } else if (child.state !== "dropped") {
+        total += 1;
+        if (child.state === "done") done += 1;
+      }
+      if (child.startedAt < startedAt) startedAt = child.startedAt;
+      if (child.endedAt === null) open = open || child.state !== "dropped";
+      else if (!endedAt || child.endedAt > endedAt) endedAt = child.endedAt;
+    }
+    return { number: row.number, title: epicName(row.title).replace(HUMAN, ""), state, children, done, total, startedAt, endedAt: open ? null : endedAt };
+  };
+
+  const tops = rows.filter((row) => childrenOf.has(row.number) && (row.parent_number === null || !byNumber.has(row.parent_number)));
+  const built = tops.map((row) => build(row, new Set()));
+  const active = (node: RoadmapNode): boolean => ACTIVE.has(node.state) || node.children.some(active);
+  const open = built.filter((node) => node.state !== "done" && node.state !== "dropped");
+  return {
+    epics: open.sort((a, b) => Number(active(b)) - Number(active(a)) || b.total - b.done - (a.total - a.done) || a.number - b.number),
+    finished: built.length - open.length,
+  };
+}
+
+/** True when an epic, or anything under it, is being worked on now. */
+export const underWay = (node: RoadmapNode): boolean => ACTIVE.has(node.state) || node.children.some(underWay);
+
+// ── Pull requests ────────────────────────────────────────────────────────────
+
+export interface PullRow {
+  number: number;
+  title: string;
+  state: PullState;
+  author: string;
+  /** The issues its body says it closes. */
+  closes: number[];
+  askedBy: string;
+  changedAt: Date;
+  mergedAt: Date | null;
+}
+
+export const MERGED_DAYS = 7;
+const MERGED_ROWS = 30;
+
+export interface PullBoard {
+  copied: boolean;
+  open: PullRow[];
+  drafts: PullRow[];
+  /** Merged in the last week, newest first, cut to a readable length; `mergedTotal` is all of them. */
+  merged: PullRow[];
+  mergedTotal: number;
+  readAt: Date | null;
+}
+
+interface PullRecord {
+  number: number;
+  title: string;
+  state: string;
+  draft: boolean;
+  merged_at: Date | string | null;
+  author_login: string | null;
+  asked_by: string | null;
+  closes: number[];
+  updated_at: Date | string;
+}
+
+const PULL_COLUMNS = "number, title, state, draft, merged_at, author_login, asked_by, closes, updated_at";
+
+/** Who wanted a pull request: the name its own body gives, else whoever asked for the issue it closes, else its author. */
+async function toPulls(db: Db, records: readonly PullRecord[]): Promise<PullRow[]> {
+  const issues = [...new Set(records.flatMap((record) => (record.asked_by ? [] : record.closes)))];
+  const own = await ownNames(db);
+  const asked = new Map<number, string>();
+  if (issues.length > 0) {
+    const { rows } = await db.query<{ number: number; asked_by: string }>(
+      "select number, asked_by from console.github_items where number = any($1::int[]) and asked_by is not null",
+      [issues],
+    );
+    for (const row of rows) asked.set(row.number, row.asked_by);
+  }
+  return records.map((record) => ({
+    number: record.number,
+    title: record.title,
+    state: pullStateOf(record),
+    author: record.author_login ?? "Unknown",
+    closes: record.closes,
+    askedBy: record.asked_by ?? record.closes.map((issue) => asked.get(issue)).find(Boolean) ?? nameOf(record.author_login, own),
+    changedAt: new Date(record.updated_at),
+    mergedAt: record.merged_at ? new Date(record.merged_at) : null,
+  }));
+}
+
+export async function pullBoard(db: Db, now: Date): Promise<PullBoard> {
+  const since = new Date(now.getTime() - MERGED_DAYS * 86_400_000);
+  const [{ rows: open }, { rows: merged }, { rows: count }, read] = await Promise.all([
+    db.query<PullRecord>(`select ${PULL_COLUMNS} from console.github_items where is_pull and state = 'open' order by updated_at desc`),
+    db.query<PullRecord>(`select ${PULL_COLUMNS} from console.github_items where is_pull and merged_at > $1 order by merged_at desc limit ${MERGED_ROWS}`, [
+      since,
+    ]),
+    db.query<{ n: string | number }>("select count(*) as n from console.github_items where is_pull and merged_at > $1", [since]),
+    copyRead(db),
+  ]);
+  const rows = await toPulls(db, [...open, ...merged]);
+  return {
+    copied: read.copied,
+    open: rows.filter((row) => row.state === "open"),
+    drafts: rows.filter((row) => row.state === "draft"),
+    merged: rows.filter((row) => row.state === "merged"),
+    mergedTotal: Number(count[0]?.n ?? 0),
+    readAt: read.readAt,
+  };
+}
+
+// ── One issue or pull request ────────────────────────────────────────────────
+
+/** Another item, as a row on this one's page. */
+export interface Linked {
+  number: number;
+  title: string;
+  isPull: boolean;
+  state: WorkState | PullState;
+}
+
+export interface Item {
+  number: number;
+  isPull: boolean;
+  title: string;
+  state: WorkState | PullState;
+  body: string | null;
+  author: string;
+  askedBy: string;
+  /** True when whoever asked for it is the account that opened it. */
+  askedByAuthor: boolean;
+  assignees: string[];
+  labels: string[];
+  priority: string | null;
+  byHand: boolean;
+  comments: number;
+  createdAt: Date;
+  changedAt: Date;
+  closedAt: Date | null;
+  epic: Linked | null;
+  /** The issues under an epic, unfinished first. */
+  children: Linked[];
+  /** For an issue, the pull requests that say they close it; for a pull request, the issues it says it closes. */
+  linked: Linked[];
+}
+
+interface LinkedRecord {
+  number: number;
+  title: string;
+  is_pull: boolean;
+  state: string;
+  state_reason: string | null;
+  draft: boolean;
+  merged_at: Date | string | null;
+  labels: Label[];
+}
+
+const LINKED_COLUMNS = "number, title, is_pull, state, state_reason, draft, merged_at, labels";
+
+const toLinked = (record: LinkedRecord): Linked => ({
+  number: record.number,
+  title: record.is_pull ? record.title : epicName(record.title).replace(HUMAN, ""),
+  isPull: record.is_pull,
+  state: record.is_pull ? pullStateOf(record) : stateOf(record),
+});
+
+const linkedOrder = (linked: Linked) => (linked.isPull ? 0 : STATE_ORDER[linked.state as WorkState]);
+
+export async function item(db: Db, number: number): Promise<Item | null> {
+  const { rows } = await db.query<
+    LinkedRecord & {
+      body: string | null;
+      author_login: string | null;
+      asked_by: string | null;
+      assignees: string[];
+      comments: number;
+      closes: number[];
+      parent_number: number | null;
+      created_at: Date | string;
+      updated_at: Date | string;
+      closed_at: Date | string | null;
+    }
+  >(
+    `select ${LINKED_COLUMNS}, body, author_login, asked_by, assignees, comments, closes, parent_number, created_at, updated_at, closed_at ` +
+      "from console.github_items where number = $1",
+    [number],
+  );
+  const row = rows[0];
+  if (!row) return null;
+  const [parent, children, linked] = await Promise.all([
+    row.parent_number === null
+      ? Promise.resolve({ rows: [] as LinkedRecord[] })
+      : db.query<LinkedRecord>(`select ${LINKED_COLUMNS} from console.github_items where number = $1`, [row.parent_number]),
+    db.query<LinkedRecord>(`select ${LINKED_COLUMNS} from console.github_items where parent_number = $1 and not is_pull`, [number]),
+    row.is_pull
+      ? row.closes.length > 0
+        ? db.query<LinkedRecord>(`select ${LINKED_COLUMNS} from console.github_items where number = any($1::int[]) and not is_pull order by number`, [row.closes])
+        : Promise.resolve({ rows: [] as LinkedRecord[] })
+      : db.query<LinkedRecord>(`select ${LINKED_COLUMNS} from console.github_items where is_pull and closes @> $1::jsonb order by number desc`, [
+          JSON.stringify([number]),
+        ]),
+  ]);
+  const labels = names(row.labels);
+  const authorName = nameOf(row.author_login, await ownNames(db));
+  const asked =
+    row.asked_by ??
+    (row.is_pull && row.closes.length > 0
+      ? (
+          await db.query<{ asked_by: string }>(
+            "select asked_by from console.github_items where number = any($1::int[]) and asked_by is not null order by number limit 1",
+            [row.closes],
+          )
+        ).rows[0]?.asked_by
+      : undefined) ??
+    authorName;
+  return {
+    number: row.number,
+    isPull: row.is_pull,
+    title: row.is_pull ? row.title : epicName(row.title.replace(HUMAN, "")),
+    state: row.is_pull ? pullStateOf(row) : stateOf(row),
+    body: row.body,
+    author: row.author_login ?? "Unknown",
+    askedBy: asked,
+    askedByAuthor: asked === authorName,
+    assignees: row.assignees,
+    labels: labels.filter((label) => !/^P[1-4]$/.test(label)),
+    priority: labels.find((label) => /^P[1-4]$/.test(label)) ?? null,
+    byHand: !row.is_pull && byHand(row.title, row.labels),
+    comments: row.comments,
+    createdAt: new Date(row.created_at),
+    changedAt: new Date(row.updated_at),
+    closedAt: row.closed_at ? new Date(row.closed_at) : null,
+    epic: parent.rows[0] ? toLinked(parent.rows[0]) : null,
+    children: children.rows.map(toLinked).sort((a, b) => linkedOrder(a) - linkedOrder(b) || a.number - b.number),
+    linked: linked.rows.map(toLinked),
+  };
+}
+
+// ── Find ─────────────────────────────────────────────────────────────────────
+
+export type FindKind = "all" | "issues" | "pulls";
+
+export interface Found extends Linked {
+  changedAt: Date;
+}
+
+const FIND_ROWS = 12;
+
+/**
+ * Issues and pull requests whose title holds every word asked for, or whose
+ * number is the one asked for. Open ones first, then the most recently
+ * changed. Titles and numbers only: nothing a member wrote is in the copy.
+ */
+export async function find(db: Db, text: string, kind: FindKind = "all", limit = FIND_ROWS): Promise<Found[]> {
+  const words = text
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 6);
+  if (words.length === 0) return [];
+  const number = /^#?(\d{1,9})$/.exec(text.trim());
+  const patterns = words.map((word) => `%${word.replace(/[\\%_]/g, "\\$&")}%`);
+  const { rows } = await db.query<LinkedRecord & { updated_at: Date | string }>(
+    `select ${LINKED_COLUMNS}, updated_at from console.github_items ` +
+      "where (title ilike all($1::text[]) or number = $2) and ($3 = 'all' or is_pull = ($3 = 'pulls')) " +
+      "order by (number = $2) desc, (state = 'open') desc, updated_at desc limit $4",
+    [patterns, number ? Number(number[1]) : -1, kind, limit],
+  );
+  return rows.map((row) => ({ ...toLinked(row), changedAt: new Date(row.updated_at) }));
+}

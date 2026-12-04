@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import type { Db } from "./db.js";
 import { appJwt, createGithubApp, GithubRefused, readPrivateKey, signedByGithub, type GithubApp } from "./github-app.js";
-import { copyState, createGithubCopy, DROP_AT_MOST, namedIn, PAGE, storeItems, sweepDeliveries, toRow, type GithubIssue } from "./github-copy.js";
+import { askedByLine, closedBy, copyState, createGithubCopy, DROP_AT_MOST, namedIn, PAGE, storeItems, sweepDeliveries, toRow, type GithubIssue } from "./github-copy.js";
 import { loadGithubSecrets } from "./secrets.js";
 import { copyLines } from "./http/pages.js";
 import { OWNER, start, testDatabase, type Running } from "./testing/harness.js";
@@ -232,6 +232,22 @@ describe("what a row holds", () => {
     expect(toRow(issue(7, minute(1), { body: "Asked by: Paul, 2026-12-04\n\nFixes #3" }))).toMatchObject({ asked_by: "Paul", closes: [] });
     expect(toRow(issue(8, minute(1), { body: "Fixes #3, closes #3 and resolves #5.", pull_request: {} }))).toMatchObject({ asked_by: null, closes: [3, 5] });
     expect(toRow(issue(9, minute(1), { body: null }))).toMatchObject({ asked_by: null, closes: [] });
+  });
+
+  it("finds who asked on an issue's line or a pull request's, and takes no long or empty answer for a name", () => {
+    expect(askedByLine("Asked by: Paul, 2026-12-04")).toBe("Paul");
+    expect(askedByLine("**Asked by:** Shawn (in chat)")).toBe("Shawn");
+    expect(askedByLine("Intro\n\nAsked by: pre-push review of PR #1\n")).toBe("pre-push review of PR #1");
+    expect(askedByLine("_Requested by **Paul** · [project thread](https://example.test)_")).toBe("Paul");
+    expect(askedByLine("No such line")).toBeNull();
+    expect(askedByLine(null)).toBeNull();
+    expect(askedByLine(`Asked by: ${"x".repeat(80)}`)).toBeNull();
+    for (const nobody of ["none", "None", "nobody", "n/a", "--"]) expect(askedByLine(`Asked by: ${nobody}`)).toBeNull();
+  });
+
+  it("finds the issues a pull request closes, in the words GitHub itself acts on", () => {
+    expect(closedBy("Fixes #12 and closes #3.\nResolved #9. Mentions #40.")).toEqual([12, 3, 9]);
+    expect(closedBy(null)).toEqual([]);
   });
 
   it("is never replaced by an older answer, and is by one of the same moment", async () => {
@@ -569,7 +585,7 @@ describe("the route GitHub posts to", () => {
     const db = await database();
     const github = fakeGithub([issue(5, minute(9))]);
     const copy = createGithubCopy({ db, app: github.app, now: () => NOON, log: () => {} });
-    running = await start({ db, copy: () => ({ webhookSecret: SECRET, copy }) });
+    running = await start({ db, copy: () => ({ webhookSecret: SECRET, copy, app: github.app }) });
     return { db, github, origin: running.origin, logs: running.logs };
   }
 
@@ -683,7 +699,7 @@ describe("the Health page's GitHub lines", () => {
     const github = fakeGithub([issue(1, minute(1)), issue(2, minute(2))]);
     let clock = NOON;
     const copy = createGithubCopy({ db, app: github.app, now: () => clock, log: () => {} });
-    running = await start({ db, now: () => clock, copy: () => ({ webhookSecret: SECRET, copy }) });
+    running = await start({ db, now: () => clock, copy: () => ({ webhookSecret: SECRET, copy, app: github.app }) });
     const signedIn = running.browser();
     await signedIn.signIn(OWNER);
     const page = async () => (await signedIn.get("/health")).text();

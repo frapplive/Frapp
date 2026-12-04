@@ -8,14 +8,17 @@ import { authorizeUrl, endSupabaseSession, exchangeCode, type SupabaseAuth } fro
 import { isAllowed, type ConsoleConfig } from "../config.js";
 import type { Db } from "../db.js";
 import { lastBackupAt } from "../backup.js";
-import { signedByGithub } from "../github-app.js";
+import { signedByGithub, type GithubApp } from "../github-app.js";
 import { copyState, type GithubCopy } from "../github-copy.js";
 import { createGithub, type Github } from "../github.js";
 import type { Secrets } from "../secrets.js";
 import { countSessions, createSession, endSession, endSessionsOf, findSession, sameToken, SESSION_HOURS, type Session } from "../sessions.js";
 import { cookie, parseCookies } from "./cookies.js";
-import { messagePage, notAvailablePage, sectionPage, SECTIONS, signInPage, type PageData, type SectionPath } from "./pages.js";
+import { copyRead, find, issueBoard, item as readItem, pullBoard, roadmap, type FindKind } from "../work.js";
+import { messagePage, notAvailablePage, sectionPage, SECTIONS, signInPage, type PageData } from "./pages.js";
+import { SCRIPT } from "./script.js";
 import { STYLES } from "./styles.js";
+import { findPage, hrefOf, issuesPage, itemPage, parseFilter, pullsPage, roadmapPage, symbolOf, wordOf, type Comment, type Comments } from "./work-pages.js";
 
 export interface AppOptions {
   config: ConsoleConfig;
@@ -26,7 +29,7 @@ export interface AppOptions {
   fetchImpl?: typeof fetch;
   now?: () => Date;
   log?: (line: string) => void;
-  /** What the Work and Health pages read from GitHub; made from `fetchImpl` when not given. */
+  /** What the Health page reads from GitHub; made from `fetchImpl` when not given. */
   github?: Github;
   /** True where this machine keeps nightly backups, so the Health page shows the newest. */
   backups?: boolean;
@@ -35,17 +38,21 @@ export interface AppOptions {
    * null. Asked on each use, because the secrets can arrive while the
    * server runs.
    */
-  copy?: () => { webhookSecret: string; copy: GithubCopy } | null;
+  copy?: () => { webhookSecret: string; copy: GithubCopy; app: GithubApp } | null;
   /** Why the copy could not be started although something is stored for it (a key Node cannot read, Secret Manager refusing); else null. */
   copyBlocked?: () => string | null;
   /** The interface font's bytes (Figtree, from packages/theme); without them pages fall back to the system's. */
   font?: Buffer | null;
 }
 
-/** Sent with every response: nothing here runs a script, loads from elsewhere or sits in a frame. */
+/**
+ * Sent with every response: a page loads its styles, its font and its one
+ * script from the console's own address and from nowhere else, runs no
+ * script written into a page, and sits in no frame.
+ */
 const SECURITY_HEADERS: Record<string, string> = {
   "Content-Security-Policy":
-    "default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+    "default-src 'none'; style-src 'self'; script-src 'self'; connect-src 'self'; font-src 'self'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
   "X-Content-Type-Options": "nosniff",
   // Not `no-referrer`: under that policy a browser sends `Origin: null` with
   // the console's own form posts, which the write check below must refuse.
@@ -65,7 +72,15 @@ const MAX_HOOK_BYTES = 2 * 1024 * 1024;
 const HOOKS_AT_ONCE = 4;
 /** The shape of GitHub's signature header; anything else is refused before a byte of the body is read. */
 const HOOK_SIGNATURE = /^sha256=[0-9a-f]{64}$/;
-const STYLES_ETAG = `"${createHash("sha256").update(STYLES).digest("base64url").slice(0, 16)}"`;
+const etagOf = (text: string) => `"${createHash("sha256").update(text).digest("base64url").slice(0, 16)}"`;
+const ASSETS: Record<string, { body: string; type: string; etag: string }> = {
+  "/assets/console.css": { body: STYLES, type: "text/css; charset=utf-8", etag: etagOf(STYLES) },
+  "/assets/console.js": { body: SCRIPT, type: "text/javascript; charset=utf-8", etag: etagOf(SCRIPT) },
+};
+/** How many comments one page shows, and how long an item's comments are kept before GitHub is asked again. */
+const COMMENT_ROWS = 100;
+const COMMENTS_FRESH_MS = 60_000;
+const COMMENTS_KEPT = 50;
 
 class HttpError extends Error {
   constructor(
@@ -315,11 +330,11 @@ export function createApp(options: AppOptions) {
     // then it answers 404 to whoever the front door lets through.
     if (path === "/agent" || path.startsWith("/agent/")) return send(response, 404, "", {}, "text/plain");
     if (path === "/hooks/github") return hook(request, response);
-    if (path === "/assets/console.css" && reading) {
-      if (request.headers["if-none-match"] === STYLES_ETAG) {
-        return send(response, 304, "", { ETag: STYLES_ETAG, "Cache-Control": "no-cache" });
-      }
-      return send(response, 200, STYLES, { ETag: STYLES_ETAG, "Cache-Control": "no-cache" }, "text/css; charset=utf-8");
+    const asset = ASSETS[path];
+    if (asset && reading) {
+      const headers = { ETag: asset.etag, "Cache-Control": "no-cache" };
+      if (request.headers["if-none-match"] === asset.etag) return send(response, 304, "", headers);
+      return send(response, 200, asset.body, headers, asset.type);
     }
     if (path === "/assets/figtree.woff2" && reading && font) {
       response.writeHead(200, { ...SECURITY_HEADERS, "Content-Type": "font/woff2", "Cache-Control": "public, max-age=604800" });
@@ -336,6 +351,8 @@ export function createApp(options: AppOptions) {
     if (found === "refused") return send(response, 403, notAvailablePage(), { "Set-Cookie": [clear(SESSION_COOKIE)] });
     if (found === "none") {
       if (path === "/" && reading) return send(response, 200, signInPage());
+      // The script's own question gets an answer it can tell from a page.
+      if (path === "/find.json") return send(response, 401, JSON.stringify({ results: [] }), {}, "application/json");
       // Nothing about which pages exist is told to someone who is not signed in.
       if (reading) return redirect(response, "/");
       return send(response, 401, signInPage("Sign in to continue."));
@@ -350,8 +367,9 @@ export function createApp(options: AppOptions) {
       return redirect(response, "/", [clear(SESSION_COOKIE)]);
     }
     if (path === "/") return redirect(response, "/agents");
+    if (path === "/work" || path.startsWith("/work/") || path === "/find" || path === "/find.json") return work(response, session, url);
     const section = SECTIONS.find((candidate) => candidate.path === path);
-    if (!section) throw new HttpError(404, "There is no such page.");
+    if (!section || section.path === "/work") throw new HttpError(404, "There is no such page.");
     const data: PageData = {
       now: now(),
       health: {
@@ -367,14 +385,86 @@ export function createApp(options: AppOptions) {
     };
     // GitHub is read only for the page that shows it, and a slow or failing
     // GitHub shows the last answer instead of holding the page.
-    if (section.path === "/work") data.work = await github.work();
     if (section.path === "/health") {
       data.repo = await github.health();
       if (options.backups) data.health.lastBackup = await lastBackupAt(db);
       if (options.copy?.()) data.health.copy = await copyState(db);
       else data.health.copyBlocked = options.copyBlocked?.() ?? null;
     }
-    return send(response, 200, sectionPage(section.path as SectionPath, session, config, data));
+    return send(response, 200, sectionPage(section.path, session, config, data));
+  }
+
+  /**
+   * An item's comments, which the copy does not hold: read through the App
+   * when its page is opened, and kept a minute so a reload does not ask
+   * again. Null where the console is not connected to GitHub.
+   */
+  const commentsKept = new Map<number, { at: number; comments: Comments }>();
+  async function commentsOf(number: number): Promise<Comments | null> {
+    const connected = options.copy?.() ?? null;
+    if (!connected) return null;
+    const kept = commentsKept.get(number);
+    if (kept && now().getTime() - kept.at < COMMENTS_FRESH_MS) return kept.comments;
+    let comments: Comments;
+    try {
+      const { body } = await connected.app.get<{ user?: { login?: string } | null; body?: string | null; created_at: string }[]>(
+        `/issues/${number}/comments?per_page=${COMMENT_ROWS}`,
+      );
+      if (!Array.isArray(body)) throw new Error("GitHub's list of comments was not a list.");
+      comments = {
+        comments: body.map((comment): Comment => ({ author: comment.user?.login ?? "Unknown", body: comment.body ?? "", at: new Date(comment.created_at) })),
+        more: body.length === COMMENT_ROWS,
+      };
+    } catch (error) {
+      log(JSON.stringify({ event: "comments_failed", number, reason: (error as Error).message }));
+      comments = { problem: "GitHub did not answer." };
+    }
+    commentsKept.delete(number);
+    commentsKept.set(number, { at: now().getTime(), comments });
+    // The oldest goes first: a Map keeps the order things were put in.
+    for (const key of commentsKept.keys()) {
+      if (commentsKept.size <= COMMENTS_KEPT) break;
+      commentsKept.delete(key);
+    }
+    return comments;
+  }
+
+  /** The Work pages and Find, all read from the console's own copy of GitHub. */
+  async function work(response: ServerResponse, session: Session, url: URL) {
+    const path = url.pathname;
+    const moment = now();
+    if (path === "/work") {
+      const filter = parseFilter(url.searchParams);
+      return send(response, 200, issuesPage(session, await issueBoard(db, filter), filter, moment));
+    }
+    if (path === "/work/roadmap") {
+      const [map, read] = await Promise.all([roadmap(db), copyRead(db)]);
+      return send(response, 200, roadmapPage(session, map, read.readAt, moment));
+    }
+    if (path === "/work/pulls") return send(response, 200, pullsPage(session, await pullBoard(db, moment), moment));
+    if (path === "/find" || path === "/find.json") {
+      const text = (url.searchParams.get("q") ?? "").slice(0, 120);
+      const asked = url.searchParams.get("kind");
+      const kind: FindKind = asked === "issues" || asked === "pulls" ? asked : "all";
+      const found = await find(db, text, kind);
+      if (path === "/find") return send(response, 200, findPage(session, text, found, moment));
+      const results = found.map((result) => ({
+        number: result.number,
+        title: result.title,
+        pull: result.isPull,
+        word: wordOf(result),
+        symbol: symbolOf(result),
+        href: hrefOf(result),
+      }));
+      return send(response, 200, JSON.stringify({ results }), {}, "application/json");
+    }
+    const one = /^\/work\/(issues|pulls)\/(\d{1,9})$/.exec(path);
+    if (!one) throw new HttpError(404, "There is no such page.");
+    const found = await readItem(db, Number(one[2]));
+    if (!found) throw new HttpError(404, "The console's copy of GitHub has no such issue or pull request.");
+    // "#6506" in a body is a link to an issue's address; a pull request answers at its own.
+    if (found.isPull !== (one[1] === "pulls")) return redirect(response, hrefOf(found));
+    return send(response, 200, itemPage(session, found, found.comments > 0 ? await commentsOf(found.number) : null, moment));
   }
 
   return async function handle(request: IncomingMessage, response: ServerResponse) {

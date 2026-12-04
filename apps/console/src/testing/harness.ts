@@ -49,6 +49,14 @@ export async function testDatabase(): Promise<Db> {
   return db;
 }
 
+/** The text of a page with its tags taken out, so a test reads what a person would. */
+export const textOf = (html: string) =>
+  html
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&#39;/g, "'")
+    .replace(/&amp;/g, "&")
+    .replace(/\s+/g, " ");
+
 export const OWNER = { id: 187889249, login: "octo-owner" };
 export const STRANGER = { id: 4242, login: "octo-stranger" };
 const SUPABASE_URL = "https://consoleref.supabase.co";
@@ -61,25 +69,20 @@ interface FakeProviders {
   githubDown: boolean;
   /** The repository as GitHub's public API would describe it; a test fills in what it needs. */
   repository: FakeRepository;
-  /** Every request made to GitHub's repository and search endpoints, as path and query. */
+  /** Every request made to GitHub's repository endpoints, as path and query. */
   repositoryRequests: string[];
 }
 
+/** An open incident as GitHub lists it; the Health page reads nothing else of an issue. */
 interface FakeIssue {
   number: number;
   title: string;
   labels?: string[];
-  body?: string;
-  author?: string;
-  assignees?: string[];
-  parent?: number;
   updatedAt?: string;
-  pullRequest?: boolean;
 }
 
 interface FakeRepository {
   issues: FakeIssue[];
-  pulls: { number: number; body: string }[];
   deployments: Record<string, { sha: string; created_at: string }[]>;
   aheadBy: number;
   runs: { head_sha: string; status: string; conclusion: string | null; updated_at: string }[];
@@ -88,45 +91,16 @@ interface FakeRepository {
 }
 
 const REPO = "/repos/frapplive/Frapp";
-const STATE_LABELS = ["triage", "in-progress", "in-review", "routine-state", "incident"];
 
-function apiIssue(issue: FakeIssue) {
-  return {
-    number: issue.number,
-    title: issue.title,
-    html_url: `https://github.com/frapplive/Frapp/issues/${issue.number}`,
-    body: issue.body ?? "",
-    updated_at: issue.updatedAt ?? "2026-12-04T11:00:00Z",
-    user: { login: issue.author ?? "octo-owner" },
-    assignees: (issue.assignees ?? []).map((login) => ({ login })),
-    labels: (issue.labels ?? []).map((name) => ({ name })),
-    parent_issue_url: issue.parent ? `https://api.github.com/repos/frapplive/Frapp/issues/${issue.parent}` : null,
-    ...(issue.pullRequest ? { pull_request: {} } : {}),
-  };
-}
-
-/** GitHub's answer for one repository or search request, or null when the path is not one the console reads. */
+/** GitHub's answer for one repository request, or null when the path is not one the Health page reads. */
 function repositoryAnswer(repository: FakeRepository, url: URL): unknown {
   const path = url.pathname;
   const query = url.searchParams;
   if (path === `${REPO}/issues`) {
-    return repository.issues.filter((issue) => (issue.labels ?? []).includes(query.get("labels") ?? "")).map(apiIssue);
+    return repository.issues
+      .filter((issue) => (issue.labels ?? []).includes(query.get("labels") ?? ""))
+      .map((issue) => ({ number: issue.number, title: issue.title, updated_at: issue.updatedAt ?? "2026-12-04T11:00:00Z" }));
   }
-  if (path === "/search/issues") {
-    const q = query.get("q") ?? "";
-    const backlog = repository.issues.filter(
-      (issue) => !issue.pullRequest && !(issue.labels ?? []).some((label) => STATE_LABELS.includes(label)),
-    );
-    const matching = q.includes("label:P1,P2")
-      ? backlog.filter((issue) => (issue.labels ?? []).some((label) => label === "P1" || label === "P2"))
-      : backlog;
-    return { total_count: matching.length, items: matching.slice(0, Number(query.get("per_page") ?? 30)).map(apiIssue) };
-  }
-  if (path.startsWith(`${REPO}/issues/`)) {
-    const issue = repository.issues.find((candidate) => String(candidate.number) === path.slice(`${REPO}/issues/`.length));
-    return issue ? apiIssue(issue) : null;
-  }
-  if (path === `${REPO}/pulls`) return repository.pulls;
   if (path === `${REPO}/deployments`) return (repository.deployments[query.get("environment") ?? ""] ?? []).slice(0, 1);
   if (path.startsWith(`${REPO}/compare/`)) return { ahead_by: repository.aheadBy };
   if (path === `${REPO}/actions/workflows/ci.yml/runs`) return { workflow_runs: repository.runs.slice(0, 1) };
@@ -141,7 +115,7 @@ function fakeProviders(): FakeProviders {
   const providers: FakeProviders = {
     signedOutOfSupabase: [],
     githubDown: false,
-    repository: { issues: [], pulls: [], deployments: {}, aheadBy: 0, runs: [], failWith: null },
+    repository: { issues: [], deployments: {}, aheadBy: 0, runs: [], failWith: null },
     repositoryRequests: [],
     codeFor(account, codeChallenge) {
       const code = `code-${++counter}`;

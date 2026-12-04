@@ -1,19 +1,20 @@
 /**
- * What the Work and Health pages read from GitHub: the repository's issues,
- * pull requests, deploys and checks. Read-only, and public data only, so it
- * needs no token: the repository is public and GitHub answers anyone.
+ * What the Health page reads from GitHub that the console's own copy does not
+ * hold: deploys, the checks on main, and the open incidents. Read-only, and
+ * public data only, so it needs no token: the repository is public and GitHub
+ * answers anyone. (Issues and pull requests are read from the copy the
+ * GitHub App keeps, src/github-copy.ts.)
  *
- * Without a token GitHub allows 60 requests an hour from one address (and 10
- * searches a minute), so nothing here pages through the whole tracker. Each
- * page of the console is a handful of narrow requests, the answer is kept for
- * fifteen minutes, and when GitHub refuses or is down the last answer is shown
- * with the time it was read.
+ * Without a token GitHub allows 60 requests an hour from one address, so
+ * this is a handful of narrow requests, the answer is kept for fifteen
+ * minutes, and when GitHub refuses or is down the last answer is shown with
+ * the time it was read.
  *
  * A page never waits on GitHub when there is an answer under an hour old: it
  * shows that one and the newer one is read behind it, for the next look.
  */
 
-import { GITHUB_API, githubHeaders, issueNumberAtEnd } from "./github-http.js";
+import { GITHUB_API, githubHeaders } from "./github-http.js";
 
 export const REPOSITORY = "frapplive/Frapp";
 const FRESH_MS = 15 * 60_000;
@@ -21,34 +22,11 @@ const RETRY_MS = 60_000;
 /** An answer older than this is not shown while a newer one is read: the page waits for it. */
 const SHOWABLE_MS = 60 * 60_000;
 const REQUEST_MS = 8_000;
-/** How many backlog rows the Work page shows; the count beside it is the whole backlog. */
-export const BACKLOG_ROWS = 25;
-/** Epic titles looked up in one refresh; the rest show their number until the next. */
-const EPIC_LOOKUPS = 12;
 
-type WorkState = "in_review" | "in_progress" | "backlog" | "triage";
-
-export interface WorkItem {
+export interface Incident {
   number: number;
   title: string;
-  url: string;
-  state: WorkState;
-  /** `P1` to `P4`, when the issue has one. */
-  priority: string | null;
-  incident: boolean;
-  epic: { number: number; title: string | null } | null;
-  assignees: string[];
-  pullRequest: number | null;
-  askedBy: string;
   changedAt: Date;
-}
-
-export interface WorkData {
-  inReview: WorkItem[];
-  inProgress: WorkItem[];
-  backlog: WorkItem[];
-  backlogTotal: number;
-  triage: WorkItem[];
 }
 
 export interface Deploy {
@@ -57,7 +35,7 @@ export interface Deploy {
 }
 
 export interface RepoHealth {
-  incidents: WorkItem[];
+  incidents: Incident[];
   staging: Deploy | null;
   production: Deploy | null;
   /** Commits on main that production does not have; null when it could not be counted. */
@@ -74,68 +52,19 @@ export interface Loaded<T> {
 }
 
 export interface Github {
-  work(): Promise<Loaded<WorkData>>;
   health(): Promise<Loaded<RepoHealth>>;
-  /** Reads both once, so the first person to open a page does not wait. Never rejects. */
+  /** Reads once, so the first person to open Health does not wait. Never rejects. */
   warm(): Promise<void>;
 }
 
 interface ApiIssue {
   number: number;
   title: string;
-  html_url: string;
-  body?: string | null;
   updated_at: string;
-  user?: { login?: string } | null;
-  assignees?: { login: string }[];
-  labels?: (string | { name?: string })[];
-  parent_issue_url?: string | null;
   pull_request?: unknown;
 }
 
-const labelsOf = (issue: ApiIssue) => (issue.labels ?? []).map((label) => (typeof label === "string" ? label : (label.name ?? "")));
-
-/** The name on an issue's "Asked by: Paul, 2026-12-04" line, or null when it has none. */
-export function askedByLine(body: string | null | undefined): string | null {
-  const match = /^\s*(?:\*\*)?Asked by:?(?:\*\*)?:?\s*([^,\n(]+)/im.exec(body ?? "");
-  const name = match?.[1]?.trim().replace(/[*_`]/g, "") ?? "";
-  return name && name.length <= 40 ? name : null;
-}
-
-/** Who wanted an issue: the name on its "Asked by:" line, else its author. */
-export const askedBy = (body: string | null | undefined, author: string) => askedByLine(body) ?? author;
-
-/** The issues a pull request says it closes: "Fixes #12", "closes #3", "Resolves #9". */
-export function closedBy(body: string | null | undefined): number[] {
-  const found: number[] = [];
-  for (const match of (body ?? "").matchAll(/\b(?:fix(?:e[sd])?|close[sd]?|resolve[sd]?)\s+#(\d+)/gi)) found.push(Number(match[1]));
-  return found;
-}
-
-function toItem(issue: ApiIssue, state: WorkState, pulls: Map<number, number>, epics: Map<number, string>): WorkItem {
-  const labels = labelsOf(issue);
-  const epicNumber = issueNumberAtEnd(issue.parent_issue_url);
-  return {
-    number: issue.number,
-    title: issue.title,
-    url: issue.html_url,
-    state,
-    priority: labels.find((label) => /^P[1-4]$/.test(label)) ?? null,
-    incident: labels.includes("incident"),
-    epic: epicNumber === null ? null : { number: epicNumber, title: epics.get(epicNumber) ?? null },
-    assignees: (issue.assignees ?? []).map((assignee) => assignee.login),
-    pullRequest: pulls.get(issue.number) ?? null,
-    askedBy: askedBy(issue.body, issue.user?.login ?? "unknown"),
-    changedAt: new Date(issue.updated_at),
-  };
-}
-
-const byPriorityThenChange = (a: WorkItem, b: WorkItem) =>
-  (a.priority ?? "P9").localeCompare(b.priority ?? "P9") || b.changedAt.getTime() - a.changedAt.getTime();
-
 export function createGithub({ fetchImpl = fetch, now = () => new Date() }: { fetchImpl?: typeof fetch; now?: () => Date } = {}): Github {
-  const epicTitles = new Map<number, string>();
-
   async function get<T>(path: string): Promise<T> {
     const response = await fetchImpl(`${GITHUB_API}${path}`, {
       headers: githubHeaders(),
@@ -146,58 +75,6 @@ export function createGithub({ fetchImpl = fetch, now = () => new Date() }: { fe
     return (await response.json()) as T;
   }
 
-  const issuesLabelled = async (label: string) =>
-    (await get<ApiIssue[]>(`/repos/${REPOSITORY}/issues?state=open&labels=${label}&sort=updated&per_page=100`)).filter(
-      (issue) => !issue.pull_request,
-    );
-
-  async function loadWork(): Promise<WorkData> {
-    // The backlog is every open issue with no state label. It is far too long
-    // to list, so it is searched: the most urgent rows, and the whole count.
-    const backlogQuery = `repo:${REPOSITORY} is:issue is:open -label:triage -label:in-progress -label:in-review -label:routine-state -label:incident`;
-    const [review, progress, triage, urgent, pullRequests] = await Promise.all([
-      issuesLabelled("in-review"),
-      issuesLabelled("in-progress"),
-      issuesLabelled("triage"),
-      get<{ total_count: number; items: ApiIssue[] }>(
-        `/search/issues?q=${encodeURIComponent(`${backlogQuery} label:P1,P2`)}&sort=updated&order=desc&per_page=${BACKLOG_ROWS}`,
-      ),
-      get<{ number: number; body?: string | null }[]>(`/repos/${REPOSITORY}/pulls?state=open&sort=updated&direction=desc&per_page=100`),
-    ]);
-    const all = await get<{ total_count: number }>(`/search/issues?q=${encodeURIComponent(backlogQuery)}&per_page=1`);
-
-    const pulls = new Map<number, number>();
-    for (const pull of pullRequests) for (const issue of closedBy(pull.body)) if (!pulls.has(issue)) pulls.set(issue, pull.number);
-
-    const everything = [...review, ...progress, ...triage, ...urgent.items];
-    const parents = new Set<number>();
-    for (const issue of everything) {
-      const parent = issueNumberAtEnd(issue.parent_issue_url);
-      if (parent !== null && !epicTitles.has(parent)) parents.add(parent);
-    }
-    // An epic's title is one request each, so only a few are looked up per
-    // refresh, and one that fails just shows its number.
-    await Promise.all(
-      [...parents].slice(0, EPIC_LOOKUPS).map(async (number) => {
-        try {
-          epicTitles.set(number, (await get<{ title: string }>(`/repos/${REPOSITORY}/issues/${number}`)).title.replace(/^\[Epic\]\s*|^Epic:\s*/i, ""));
-        } catch {
-          // Shown by number until a later refresh reads it.
-        }
-      }),
-    );
-
-    const shown = (issues: ApiIssue[], state: WorkState) =>
-      issues.filter((issue) => !labelsOf(issue).includes("routine-state")).map((issue) => toItem(issue, state, pulls, epicTitles));
-    return {
-      inReview: shown(review, "in_review"),
-      inProgress: shown(progress, "in_progress"),
-      backlog: shown(urgent.items, "backlog").sort(byPriorityThenChange),
-      backlogTotal: all.total_count,
-      triage: shown(triage, "triage"),
-    };
-  }
-
   async function loadHealth(): Promise<RepoHealth> {
     const latest = async (environment: string): Promise<Deploy | null> => {
       const [deploy] = await get<{ sha: string; created_at: string }[]>(
@@ -206,7 +83,7 @@ export function createGithub({ fetchImpl = fetch, now = () => new Date() }: { fe
       return deploy ? { sha: deploy.sha, at: new Date(deploy.created_at) } : null;
     };
     const [incidents, staging, production, runs] = await Promise.all([
-      issuesLabelled("incident"),
+      get<ApiIssue[]>(`/repos/${REPOSITORY}/issues?state=open&labels=incident&sort=updated&per_page=100`),
       latest("staging"),
       latest("production"),
       get<{ workflow_runs: { head_sha: string; status: string; conclusion: string | null; updated_at: string }[] }>(
@@ -223,7 +100,9 @@ export function createGithub({ fetchImpl = fetch, now = () => new Date() }: { fe
     }
     const run = runs.workflow_runs[0];
     return {
-      incidents: incidents.map((issue) => toItem(issue, "triage", new Map(), epicTitles)),
+      incidents: incidents
+        .filter((issue) => !issue.pull_request)
+        .map((issue) => ({ number: issue.number, title: issue.title, changedAt: new Date(issue.updated_at) })),
       staging,
       production,
       waiting,
@@ -266,13 +145,11 @@ export function createGithub({ fetchImpl = fetch, now = () => new Date() }: { fe
     };
   }
 
-  const work = kept(loadWork);
   const health = kept(loadHealth);
   return {
-    work,
     health,
     warm: async () => {
-      await Promise.all([work(), health()]);
+      await health();
     },
   };
 }

@@ -1,7 +1,7 @@
 import type { ConsoleConfig } from "../config.js";
 import { BACKUP_LATE_HOURS } from "../backup.js";
 import { FULL_COPY_HOURS, type CopyState } from "../github-copy.js";
-import { BACKLOG_ROWS, REPOSITORY, type Deploy, type Loaded, type RepoHealth, type WorkData, type WorkItem } from "../github.js";
+import type { Deploy, Incident, Loaded, RepoHealth } from "../github.js";
 import type { Session } from "../sessions.js";
 
 const ESCAPES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
@@ -36,7 +36,7 @@ export function ago(date: Date, now: Date): string {
 }
 
 /** `ago` for the middle of a sentence: "Changed yesterday", but still "Changed Monday". */
-const agoInline = (date: Date, now: Date) => ago(date, now).replace(/^(Yesterday|Just now)$/, (text) => text.toLowerCase());
+export const agoInline = (date: Date, now: Date) => ago(date, now).replace(/^(Yesterday|Just now)$/, (text) => text.toLowerCase());
 
 const ICONS = {
   agents: "M12 3v4M6 7h12a2 2 0 012 2v8a2 2 0 01-2 2H6a2 2 0 01-2-2V9a2 2 0 012-2zM9 12.5v1.5M15 12.5v1.5",
@@ -45,10 +45,18 @@ const ICONS = {
   health: "M3 12h4l2.5-6 4 12 2.5-6h5",
   settings: "M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4",
   mark: "M6 8l4 4-4 4M13 16h5",
-  plus: "M12 5v14M5 12h14",
+  find: "M17.5 11a6.5 6.5 0 11-13 0 6.5 6.5 0 0113 0zM16 16l4.5 4.5",
+  filter: "M4 6h16M7 12h10M10 18h4",
+  more: "M5 12h.01M12 12h.01M19 12h.01",
+  back: "M15 5l-7 7 7 7",
+  open: "M9 6l6 6-6 6",
+  out: "M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 01-1 1H5a1 1 0 01-1-1V7a1 1 0 011-1h5",
+  github:
+    "M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 00-1.3-3.2 4.2 4.2 0 00-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 00-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 00-.1 3.2A4.6 4.6 0 004 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21",
 } as const;
 
-const icon = (name: keyof typeof ICONS) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[name]}"/></svg>`;
+export const icon = (name: keyof typeof ICONS, extra = "") =>
+  `<svg${extra ? ` class="${extra}"` : ""} viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[name]}"/></svg>`;
 
 export const SECTIONS = [
   { path: "/agents", title: "Agents", icon: "agents" },
@@ -60,134 +68,125 @@ export const SECTIONS = [
 
 export type SectionPath = (typeof SECTIONS)[number]["path"];
 
-/** The same face colour for the same name, every time. */
-function face(name: string, small = true): string {
+/** The same face colour for the same name, every time. A circle is a person; a rounded square is an agent's account. */
+export function face(name: string, small = true, square = false): string {
   let sum = 0;
   for (const character of name) sum = (sum + character.charCodeAt(0)) % 6;
-  return `<span class="av${small ? " s2" : ""} c${sum + 1}" aria-hidden="true">${escapeHtml(name.slice(0, 1).toUpperCase())}</span>`;
+  return `<span class="av${small ? " s2" : ""}${square ? " sq" : ""} c${sum + 1}" aria-hidden="true">${escapeHtml((square ? name.slice(-1) : name.slice(0, 1)).toUpperCase())}</span>`;
 }
 
+export type Symbol = "ok" | "wt" | "bad" | "run" | "idle" | "dr" | "mg" | "off";
+
 /** A status is a symbol; its word is its title. */
-const status = (kind: "ok" | "wt" | "bad" | "run" | "idle" | "dr", word: string) =>
+export const status = (kind: Symbol, word: string) =>
   `<span class="s ${kind}" role="img" aria-label="${escapeHtml(word)}" title="${escapeHtml(word)}"></span>`;
 
-function document(title: string, body: string): string {
+function document(title: string, body: string, { script = false, door = false }: { script?: boolean; door?: boolean } = {}): string {
   return (
     `<!doctype html><html lang="en"><head><meta charset="utf-8">` +
     `<meta name="viewport" content="width=device-width, initial-scale=1">` +
     `<meta name="robots" content="noindex">` +
-    `<title>${escapeHtml(title)}</title><link rel="stylesheet" href="/assets/console.css"></head>` +
-    `<body><div class="wash" aria-hidden="true"><i></i><i></i><i></i></div>${body}</body></html>`
+    `<title>${escapeHtml(title)}</title><link rel="stylesheet" href="/assets/console.css">` +
+    (script ? `<script src="/assets/console.js" defer></script>` : "") +
+    `</head><body><div class="wash${door ? " all" : ""}" aria-hidden="true"><i></i><i></i><i></i></div>${body}</body></html>`
   );
 }
 
-function door(title: string, inner: string): string {
+/** The page someone without a session sees: the console's name, and one thing to do or one thing to know. */
+function door(title: string, inner: string, foot = ""): string {
   return document(
     title,
-    `<main class="door"><div class="card"><span class="mk" aria-hidden="true">${icon("mark")}</span>${inner}</div></main>`,
+    `<main class="door"><div class="card glass"><span class="mk" aria-hidden="true">${icon("mark")}</span>${inner}</div>` +
+      `<p class="foot mono">${foot || "console.frapp.live"}</p></main>`,
+    { door: true },
   );
 }
 
 export function signInPage(notice = ""): string {
   return door(
     "Frapp Console",
-    `<h1>Frapp Console</h1>${notice ? `<p class="mu">${escapeHtml(notice)}</p>` : ""}` +
-      `<a class="btn" href="/auth/login">Sign in with GitHub</a>`,
+    `<div class="hi"><h1>Frapp Console</h1><p class="mu">Agents, work and health for Frapp, in one place.</p></div>` +
+      (notice ? `<p class="say" role="status">${status("wt", "Notice")}<span>${escapeHtml(notice)}</span></p>` : "") +
+      `<a class="btn lg" href="/auth/login">${icon("github")}Continue with GitHub</a>` +
+      `<p class="fa sm">Private to the Frapp team</p>`,
   );
 }
 
 export function notAvailablePage(): string {
-  return door("Not available", `<h1>Not available</h1><p class="mu">This console isn't available for this account.</p>`);
+  return door(
+    "Not available",
+    `<div class="hi"><h1>Not available</h1><p class="mu">This console isn't available for this account.</p></div>` +
+      `<a class="btn gh" href="/auth/login">Use another account</a>`,
+  );
 }
 
 export function messagePage(title: string, message: string): string {
-  return door(title, `<h1>${escapeHtml(title)}</h1><p class="mu">${escapeHtml(message)}</p>`);
+  return door(title, `<div class="hi"><h1>${escapeHtml(title)}</h1><p class="mu">${escapeHtml(message)}</p></div><a class="btn gh" href="/">Back to the console</a>`);
 }
 
-function shell(current: SectionPath, session: Session, header: string, body: string): string {
-  const section = SECTIONS.find((candidate) => candidate.path === current);
-  const title = section?.title ?? "Console";
+/** A menu that opens from a round button. It is a `details`, so it opens without any script. */
+export const menu = (label: string, button: string, items: string, { up = false, wide = false }: { up?: boolean; wide?: boolean } = {}) =>
+  `<details class="menu${up ? " up" : ""}"><summary class="ib" aria-label="${escapeHtml(label)}" title="${escapeHtml(label)}">${button}</summary>` +
+  `<div class="pop${wide ? " wide" : ""}">${items}</div></details>`;
+
+/**
+ * Find, as it sits in every page: closed until the script opens it. The
+ * same question can be asked without the script, at `/find`.
+ */
+const FIND_DIALOG =
+  `<dialog class="dlg find" id="find" aria-label="Find">` +
+  `<form class="cmdin" method="get" action="/find" role="search">${icon("find")}` +
+  `<input name="q" type="search" autocomplete="off" spellcheck="false" placeholder="Find an issue or a pull request" aria-label="Find" role="combobox" aria-expanded="true" aria-autocomplete="list" aria-controls="find-list">` +
+  `<button class="kbd" type="button" data-close>esc</button></form>` +
+  `<div class="mid kinds" role="group" aria-label="Show">` +
+  `<button class="chip on" type="button" data-kind="all" aria-pressed="true">All</button>` +
+  `<button class="chip" type="button" data-kind="issues" aria-pressed="false">Issues</button>` +
+  `<button class="chip" type="button" data-kind="pulls" aria-pressed="false">Pull requests</button></div>` +
+  `<div class="cg" id="find-list" role="listbox" aria-label="Found"></div>` +
+  `<div class="cft"><span class="mid"><span class="kbd">&#8593;</span><span class="kbd">&#8595;</span>Move</span>` +
+  `<span class="mid"><span class="kbd">&#8629;</span>Open</span></div>` +
+  `</dialog>`;
+
+/**
+ * The signed-in window: the sidebar, and one pane. `header` is what sits in
+ * the pane's top row, starting with its `h1`.
+ */
+export function shell(current: SectionPath, session: Session, pageTitle: string, header: string, body: string): string {
   const nav = SECTIONS.map(
     (item) =>
       `<a class="rw${item.path === current ? " on" : ""}" href="${item.path}"${item.path === current ? ' aria-current="page"' : ""}>${icon(item.icon)}${item.title}</a>`,
   ).join("");
+  const signOut =
+    `<form method="post" action="/auth/logout"><input type="hidden" name="csrf" value="${escapeHtml(session.csrfToken)}">` +
+    `<button class="mi" type="submit">Sign out</button></form>`;
   return document(
-    `${title} · Frapp Console`,
+    `${pageTitle} · Frapp Console`,
     `<nav class="sd glass" aria-label="Console">` +
       `<div class="mid top"><span class="mk" aria-hidden="true">${icon("mark")}</span><span>Frapp Console</span></div>` +
+      `<div class="mid acts"><a class="fld" href="/find" data-find="all">${icon("find")}<span class="fx">Find</span><span class="kbd" aria-hidden="true">/</span></a></div>` +
       nav +
       `<span class="fx"></span>` +
       `<div class="mid me">${face(session.login, false)}<div class="bx"><div class="tt el">${escapeHtml(session.login)}</div><div class="mt">Owner</div></div>` +
-      `<form method="post" action="/auth/logout"><input type="hidden" name="csrf" value="${escapeHtml(session.csrfToken)}">` +
-      `<button class="btn gh sm" type="submit">Sign out</button></form></div></nav>` +
-      `<main class="pane"><div class="hd"><h1>${title}</h1><span class="fx"></span>${header}</div><div class="col">${body}</div></main>`,
+      menu("Your menu", icon("more", "dots"), `<a class="mi" href="/settings">Settings</a>${signOut}`, { up: true }) +
+      `</div></nav>` +
+      `<main class="pane"><div class="hd">${header}</div><div class="col">${body}</div></main>` +
+      FIND_DIALOG,
+    { script: true },
   );
 }
 
-const section = (title: string, rows: string, { count, link }: { count?: number; link?: string } = {}) =>
+/** A pane's top row for one of the five sections: its name, then whatever the page adds. */
+export const heading = (title: string, rest = "") => `<h1>${escapeHtml(title)}</h1>${rest || `<span class="fx"></span>`}`;
+
+export const section = (title: string, rows: string, { count, link }: { count?: number; link?: string } = {}) =>
   `<section class="st"><div class="sec">${title}${count === undefined ? "" : ` <span class="n">${count}</span>`}${link ?? ""}</div><div class="grp">${rows}</div></section>`;
 
-const emptyRow = (text: string) => `<div class="r"><span class="mu">${escapeHtml(text)}</span></div>`;
+export const emptyRow = (text: string) => `<div class="r"><span class="mu">${escapeHtml(text)}</span></div>`;
 
 /** When the page's GitHub data was read, and whether the newest read failed. */
 function synced(loaded: Loaded<unknown>): string {
   const when = loaded.syncedAt ? `Last synced ${writtenDate(loaded.syncedAt)}` : "Last synced: never";
   return `<p class="note">${escapeHtml(loaded.problem ? `${when}. GitHub could not be read just now: ${loaded.problem}.` : when)}</p>`;
-}
-
-// ── Work ─────────────────────────────────────────────────────────────────────
-
-const STATE_SYMBOL = {
-  in_review: status("wt", "In review"),
-  in_progress: status("run", "In progress"),
-  backlog: status("idle", "Backlog"),
-  triage: status("dr", "Triage"),
-} as const;
-
-const PRIORITY_WORD: Record<string, string> = { P1: "Urgent", P2: "High" };
-
-function workRow(item: WorkItem, now: Date): string {
-  const chips =
-    (item.incident ? `<span class="chip bad">Incident</span>` : "") +
-    (item.priority && PRIORITY_WORD[item.priority] ? `<span class="chip">${PRIORITY_WORD[item.priority]}</span>` : "");
-  const epic = item.epic ? escapeHtml(item.epic.title ?? `#${item.epic.number}`) : "None";
-  const onIt = item.assignees[0]
-    ? `<span class="who x-on">${face(item.assignees[0])}<span class="el">${escapeHtml(item.assignees[0])}</span></span>`
-    : `<span class="fa x-on">No one yet</span>`;
-  return (
-    `<a class="tb" href="${escapeHtml(item.url)}" rel="noreferrer">${STATE_SYMBOL[item.state]}` +
-    `<span class="mono mu">#${item.number}</span>` +
-    `<span class="ttl"><span class="tt el">${escapeHtml(item.title)}</span>${chips}</span>` +
-    `<span class="${item.epic ? "mu" : "fa"} el x-epic">${epic}</span>` +
-    onIt +
-    (item.pullRequest ? `<span class="mono x-pr">#${item.pullRequest}</span>` : `<span class="fa x-pr">None</span>`) +
-    `<span class="who x-ask">${face(item.askedBy)}<span class="el">${escapeHtml(item.askedBy)}</span></span>` +
-    `<span class="fa x-when">${escapeHtml(ago(item.changedAt, now))}</span></a>`
-  );
-}
-
-function workBody(loaded: Loaded<WorkData>, now: Date): string {
-  const work = loaded.data;
-  if (!work) return section("Issues", emptyRow("No work is loaded.")) + synced(loaded);
-  const rows = (items: WorkItem[]) => items.map((item) => workRow(item, now)).join("");
-  const group = (title: string, items: WorkItem[], empty: string, extra: { count?: number; link?: string } = {}) =>
-    section(title, items.length ? rows(items) : emptyRow(empty), { count: extra.count ?? items.length, link: extra.link });
-  const backlogUrl = `https://github.com/${REPOSITORY}/issues?q=${encodeURIComponent("is:issue is:open -label:triage -label:in-progress -label:in-review -label:routine-state -label:incident")}`;
-  return (
-    `<div class="wk stack">` +
-    `<div class="tb th"><span></span><span></span><span>Issue</span><span class="x-epic">Epic</span><span class="x-on">On it</span><span class="x-pr">Pull request</span><span class="x-ask">Asked by</span><span class="x-when">Changed</span></div>` +
-    group("In review", work.inReview, "Nothing is in review.") +
-    group("In progress", work.inProgress, "Nothing is in progress.") +
-    group(
-      "Backlog",
-      work.backlog.slice(0, BACKLOG_ROWS),
-      "No urgent or high issue is waiting.",
-      { count: work.backlogTotal, link: `<a href="${escapeHtml(backlogUrl)}" rel="noreferrer">Show all</a>` },
-    ) +
-    group("Triage", work.triage, "Nothing is waiting for triage.") +
-    `</div>` +
-    synced(loaded)
-  );
 }
 
 // ── Health ───────────────────────────────────────────────────────────────────
@@ -252,6 +251,10 @@ export function copyLines(copy: CopyState | null, now: Date, blocked: string | n
   return state + delivery;
 }
 
+const incidentRow = (incident: Incident, now: Date) =>
+  `<a class="r t" href="/work/issues/${incident.number}">${status("bad", "Open incident")}<div class="bx"><div class="tt el">${escapeHtml(incident.title)}</div>` +
+  `<div class="mt el">Changed ${escapeHtml(agoInline(incident.changedAt, now))} · <span class="mono">#${incident.number}</span></div></div></a>`;
+
 function healthBody(health: HealthView, loaded: Loaded<RepoHealth>, now: Date): string {
   const repo = loaded.data;
   const consoleRows =
@@ -273,12 +276,7 @@ function healthBody(health: HealthView, loaded: Loaded<RepoHealth>, now: Date): 
 
   const incidents = repo
     ? repo.incidents.length
-      ? repo.incidents
-          .map(
-            (item) =>
-              `<a class="r t" href="${escapeHtml(item.url)}" rel="noreferrer">${status("bad", "Open incident")}<div class="bx"><div class="tt el">${escapeHtml(item.title)}</div><div class="mt el">Changed ${escapeHtml(agoInline(item.changedAt, now))} · <span class="mono">#${item.number}</span></div></div></a>`,
-          )
-          .join("")
+      ? repo.incidents.map((incident) => incidentRow(incident, now)).join("")
       : `<div class="r">${status("ok", "None open")}<span class="mu">No open incidents.</span></div>`
     : emptyRow("Not loaded.");
 
@@ -327,19 +325,17 @@ function settingsBody(session: Session, config: ConsoleConfig): string {
 export interface PageData {
   now: Date;
   health: HealthView;
-  work?: Loaded<WorkData>;
   repo?: Loaded<RepoHealth>;
 }
 
 const NEVER: Loaded<never> = { data: null, syncedAt: null, problem: null };
 
-export function sectionPage(path: SectionPath, session: Session, config: ConsoleConfig, data: PageData): string {
-  if (path === "/work") {
-    const newIssue = `<a class="btn gh" href="https://github.com/${REPOSITORY}/issues/new/choose" rel="noreferrer">${icon("plus")}New issue</a>`;
-    return shell(path, session, newIssue, workBody(data.work ?? NEVER, data.now));
-  }
-  if (path === "/health") return shell(path, session, "", healthBody(data.health, data.repo ?? NEVER, data.now));
-  if (path === "/settings") return shell(path, session, "", settingsBody(session, config));
+/** The four sections that are one page each. Work is several, in `work-pages.ts`. */
+export function sectionPage(path: Exclude<SectionPath, "/work">, session: Session, config: ConsoleConfig, data: PageData): string {
+  const title = SECTIONS.find((candidate) => candidate.path === path)?.title ?? "Console";
+  const page = (body: string) => shell(path, session, title, heading(title), body);
+  if (path === "/health") return page(healthBody(data.health, data.repo ?? NEVER, data.now));
+  if (path === "/settings") return page(settingsBody(session, config));
   const empty = path === "/agents" ? "No agents are connected." : "No messages.";
-  return shell(path, session, "", section(path === "/agents" ? "Sessions" : "Messages", emptyRow(empty)));
+  return page(section(path === "/agents" ? "Sessions" : "Messages", emptyRow(empty)));
 }
