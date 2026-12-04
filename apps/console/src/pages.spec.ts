@@ -161,12 +161,35 @@ describe("the pages' frame", () => {
     const { running } = await signedIn();
     const door = await (await fetch(`${running.origin}/`)).text();
     expect(door).toContain('<link rel="icon" href="/assets/mark.svg" type="image/svg+xml">');
-    for (const path of ["/assets/mark.svg", "/favicon.ico"]) {
-      const icon = await fetch(`${running.origin}${path}`);
-      expect(icon.status).toBe(200);
-      expect(icon.headers.get("content-type")).toBe("image/svg+xml");
-      expect(await icon.text()).toMatch(/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg"/);
-    }
+    const icon = await fetch(`${running.origin}/assets/mark.svg`);
+    expect(icon.status).toBe(200);
+    expect(icon.headers.get("content-type")).toBe("image/svg+xml");
+    expect(await icon.text()).toMatch(/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg"/);
+  });
+
+  it("serves the mark as a PNG and as a real .ico too, for what cannot draw an SVG", async () => {
+    const { running } = await signedIn();
+    const door = await (await fetch(`${running.origin}/`)).text();
+    expect(door).toContain('<link rel="icon" href="/assets/mark.png" type="image/png" sizes="192x192"><link rel="apple-touch-icon" href="/assets/mark.png">');
+
+    const png = await fetch(`${running.origin}/assets/mark.png`);
+    expect([png.status, png.headers.get("content-type")]).toEqual([200, "image/png"]);
+    const dots = Buffer.from(await png.arrayBuffer());
+    expect(dots.subarray(0, 8).toString("latin1")).toBe("\u0089PNG\r\n\u001a\n");
+    // The size the page and the MCP server say it is: the width and height in the PNG's own header.
+    expect([dots.readUInt32BE(16), dots.readUInt32BE(20)]).toEqual([192, 192]);
+    expect((await fetch(`${running.origin}/assets/mark.png`, { headers: { "If-None-Match": png.headers.get("etag") ?? "" } })).status).toBe(304);
+
+    // Asked for by address alone, with no page read and no session.
+    const ico = await fetch(`${running.origin}/favicon.ico`);
+    expect([ico.status, ico.headers.get("content-type")]).toEqual([200, "image/x-icon"]);
+    const file = Buffer.from(await ico.arrayBuffer());
+    // An icon file holding one picture, 48 dots square, which starts where the entry says and is a PNG.
+    expect([file.readUInt16LE(0), file.readUInt16LE(2), file.readUInt16LE(4), file.readUInt8(6), file.readUInt8(7)]).toEqual([0, 1, 1, 48, 48]);
+    const at = file.readUInt32LE(18);
+    expect(file.readUInt32LE(14)).toBe(file.length - at);
+    expect(file.subarray(at + 1, at + 4).toString("latin1")).toBe("PNG");
+    expect([file.readUInt32BE(at + 16), file.readUInt32BE(at + 20)]).toEqual([48, 48]);
   });
 
   it("marks the section a person is on", async () => {

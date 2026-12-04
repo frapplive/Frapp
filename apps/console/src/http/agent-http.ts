@@ -49,7 +49,7 @@ import { isAllowed, type ConsoleConfig } from "../config.js";
 import type { Db } from "../db.js";
 import type { Acts } from "../github-act.js";
 import type { Session } from "../sessions.js";
-import { AGENTS_SEEN_HOURS, agentsPage, connectPage, gatewayPage, nextLabel, parseCallFilter } from "./agent-pages.js";
+import { AGENTS_SEEN_HOURS, agentsPage, connectPage, connectedPage, gatewayPage, nextLabel, parseCallFilter } from "./agent-pages.js";
 import { cookie, parseCookies } from "./cookies.js";
 import { messagePage, signInPage } from "./pages.js";
 import type { Comments, Writing } from "./work-pages.js";
@@ -101,6 +101,7 @@ export function createDoor(host: DoorHost) {
   const mcpHost: McpHost = {
     db,
     release: config.release,
+    publicUrl: config.publicUrl,
     log,
     async context(caller, session, at) {
       // An item's comments as a page reads them, less the case where they could not be read.
@@ -345,7 +346,8 @@ export function createDoor(host: DoorHost) {
       }
       const code = await approve(db, session, label, found.client, found.request, now());
       await audit(db, "agent_connected", session, { label, client: found.client.name });
-      host.redirect(response, returnTo(found.request, config.publicUrl, { code }));
+      // The person is told it was made before their browser goes back to Claude. The page holds the code, so it is kept nowhere.
+      send(response, 200, connectedPage(session, found.client, label, returnTo(found.request, config.publicUrl, { code })));
       return true;
     },
   };

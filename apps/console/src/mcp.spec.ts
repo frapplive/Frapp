@@ -113,9 +113,12 @@ async function answer(sentTo: URL, label: string | null, account = OWNER) {
   await browser.signIn(account);
   const page = await browser.get(sentTo.pathname + sentTo.search);
   const html = await page.text();
-  if (page.status !== 200) return { status: page.status, html, location: null, page };
+  if (page.status !== 200) return { status: page.status, html, after: "", location: null, page };
   const response = await browser.post("/connect", { ...hiddenOf(html), label: label ?? "", decision: label === null ? "cancel" : "connect" });
-  return { status: response.status, html, location: response.headers.get("location"), page, response };
+  // A cancel sends the browser straight back. A yes shows a page first, which goes back by itself.
+  const after = response.status === 200 ? await response.text() : "";
+  const onward = /<meta http-equiv="refresh" content="\d+;url=([^"]+)">/.exec(after)?.[1]?.replace(/&amp;/g, "&") ?? null;
+  return { status: response.status, html, after, location: response.headers.get("location") ?? onward, page, response };
 }
 
 /** The whole of connecting, as Claude and a person do it. Returns a client that can call tools. */
@@ -221,9 +224,25 @@ describe("letting a Claude account in", () => {
     expect(answered.html).toContain('name="label" required maxlength="40" autocomplete="off" spellcheck="false" value="Account A"');
     // Its form may lead to Claude's address and to nowhere else off the console.
     expect(answered.page.headers.get("content-security-policy")).toContain("form-action 'self' https://claude.ai;");
+    // Pressing Connect says it was made, under which name and for whom, and then goes back to Claude with the code.
+    expect(answered.status).toBe(200);
+    expect(textOf(answered.after)).toContain("Connected");
+    expect(textOf(answered.after)).toContain("Claude is connected as Account A, acting for octo-owner.");
+    expect(answered.after).toContain(`<meta http-equiv="refresh" content="2;url=${CALLBACK}?code=`);
+    expect(/<a class="btn" href="([^"]+)">Back to Claude<\/a>/.exec(answered.after)?.[1]?.replace(/&amp;/g, "&")).toBe(back.href);
+    // The page holds a code, so no browser or proxy keeps it.
+    expect(answered.response?.headers.get("cache-control")).toBe("no-store");
     expect(back.origin + back.pathname).toBe(CALLBACK);
     expect(back.searchParams.get("iss")).toBe(running?.origin);
     expect(client.getServerVersion()).toMatchObject({ name: "frapp-console", version: "test-release" });
+    // Its mark, for a client that shows one beside a server's name: a PNG and the SVG, at the console's own address.
+    expect(client.getServerVersion()).toMatchObject({
+      websiteUrl: running?.origin,
+      icons: [
+        { src: `${running?.origin}/assets/mark.png`, mimeType: "image/png", sizes: ["192x192"] },
+        { src: `${running?.origin}/assets/mark.svg`, mimeType: "image/svg+xml", sizes: ["any"] },
+      ],
+    });
     expect(client.getInstructions()).toContain("check_in");
     const { rows } = await db.query("select github_login, label, client_id, client_name from console.agent_connections");
     expect(rows).toEqual([{ github_login: "octo-owner", label: "Account A", client_id: "frapp-console", client_name: "Claude" }]);
