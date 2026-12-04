@@ -74,6 +74,7 @@ import {
   repeatRuleOf,
   repeatSummary,
   saveRequestFor,
+  saveConflictFor,
   saveScopeFor,
   SERIES_SCOPE_COPY,
   EVENT_FORM_AGENDA_REPEAT_NOTE,
@@ -1685,6 +1686,10 @@ export function EventEditorDialog({
           onOpenChange(false);
           return;
         }
+        // Calendar only with All day or TBD on a repeating event can't go
+        // as one request (#6145), so say which to save first.
+        const conflict = saveConflictFor(editTarget, patch);
+        if (conflict) throw new MemberFacingError(conflict);
         // A Repeat change is about the series, so it isn't asked
         // (`saveScopeFor`); anything else on a repeating event is.
         const asked = saveScopeFor(editTarget, patch, new Date());

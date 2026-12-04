@@ -98,7 +98,7 @@ const HELD_ROW_CLASS = "fr:bg-fill-hover";
 /** The row a jump landed on, for a moment: a link, a pin, a search hit. */
 const LIT_ROW_CLASS = "fr:bg-fill-active";
 const TOOLBAR_CLASS =
-  "fr:absolute fr:-top-4 fr:right-2 fr:z-sticky fr:flex fr:items-center fr:gap-0.5 fr:rounded-full fr:border fr:border-line fr:bg-float fr:p-0.5 fr:shadow-bar";
+  "fr:absolute fr:-top-4 fr:right-2 fr:z-sticky fr:flex fr:items-center fr:gap-0.5 fr:rounded-button fr:border fr:border-line fr:bg-float fr:p-0.5 fr:shadow-bar";
 /** A message still sending is grey until the server has it. */
 const WORDS_STATE_CLASSES = {
   settled: "fr:text-text",
@@ -604,7 +604,7 @@ function ThreadSummary({
       type="button"
       onClick={onOpen}
       className={cn(
-        "fr:mt-1.5 fr:inline-flex fr:h-control-small fr:cursor-pointer fr:items-center fr:gap-2 fr:rounded-full fr:border fr:border-line fr:bg-fill-hover fr:pr-3 fr:pl-1 fr:text-meta fr:text-text-muted fr:hover:border-line-strong fr:hover:text-text",
+        "fr:mt-1.5 fr:inline-flex fr:h-control-small fr:cursor-pointer fr:items-center fr:gap-2 fr:rounded-button fr:border fr:border-line fr:bg-fill-hover fr:pr-3 fr:pl-1 fr:text-meta fr:text-text-muted fr:hover:border-line-strong fr:hover:text-text",
         FOCUS_CLASS,
       )}
     >

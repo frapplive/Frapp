@@ -116,8 +116,6 @@ beforeEach(() => {
     discard: vi.fn(),
     emitTyping: vi.fn(),
   };
-  // jsdom has no layout.
-  Element.prototype.scrollIntoView = vi.fn();
 });
 
 afterEach(() => {

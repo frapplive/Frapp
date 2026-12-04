@@ -17,7 +17,7 @@
     "@repo/formatting": "*",
     "@repo/org-archetypes": "*",
     "@repo/validation": "*",
-    "@supabase/supabase-js": "^2.119.2",
+    "@supabase/supabase-js": "^2.120.0",
     "@tanstack/react-query": "^5.108.4"
   },
   "devDependencies": {

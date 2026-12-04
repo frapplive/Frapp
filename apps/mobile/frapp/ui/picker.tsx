@@ -251,7 +251,7 @@ const styles = StyleSheet.create({
     height: size.controlSmall,
     paddingLeft: space[3],
     paddingRight: space[2.5],
-    borderRadius: radius.full,
+    borderRadius: radius.button,
     borderWidth: 1,
     borderColor: color.lineStrong,
     backgroundColor: color.fillField,

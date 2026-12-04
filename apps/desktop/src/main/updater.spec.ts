@@ -12,6 +12,19 @@ const fake = vi.hoisted(() => ({
   isPackaged: true,
 }));
 
+const notifications = vi.hoisted(() => {
+  const made: unknown[] = [];
+  class Notification {
+    static isSupported = () => true;
+    constructor(options: unknown) {
+      made.push(options);
+    }
+    on() {}
+    show() {}
+  }
+  return { made, Notification };
+});
+
 vi.mock("electron", () => ({
   app: {
     getPath: () => fake.userData,
@@ -21,7 +34,8 @@ vi.mock("electron", () => ({
       return fake.isPackaged;
     },
   },
-  Notification: { isSupported: () => false },
+  // Supported, so a notification the updater raised would be caught.
+  Notification: notifications.Notification,
 }));
 
 const updater = vi.hoisted(() => ({ current: null as null | (EventEmitter & Record<string, unknown>) }));
@@ -107,5 +121,38 @@ describe("startUpdater's update problems (#6595)", () => {
     // It doesn't even listen: nothing it could hold.
     expect(updater.current!.listenerCount("error")).toBe(0);
     expect(takeProblem()).toBeNull();
+  });
+});
+
+describe("startUpdater's Restart to update (Paul, 2026-12-03)", () => {
+  it("names the waiting version for the page, installs it on the page's press, and raises no notification", () => {
+    notifications.made.length = 0;
+    const { status, restart } = start();
+    expect(status()).toEqual({ updates: true, ready: null, failing: false });
+    // Nothing is waiting yet: a press does nothing.
+    restart();
+    expect(updater.current!.quitAndInstall).not.toHaveBeenCalled();
+    updater.current!.emit("update-available", { version: "0.1.3120" });
+    expect(status().ready).toBeNull();
+    updater.current!.emit("update-downloaded", { version: "0.1.3120" });
+    expect(status().ready).toBe("0.1.3120");
+    expect(notifications.made).toEqual([]);
+    restart();
+    expect(updater.current!.quitAndInstall).toHaveBeenCalledTimes(1);
+  });
+
+  it("says updating is failing only after two failed tries in a row, and not after one that worked", () => {
+    const { status } = start();
+    updater.current!.emit("error", new Error("net::ERR_INTERNET_DISCONNECTED"));
+    expect(status().failing).toBe(false);
+    updater.current!.emit("error", new Error("net::ERR_INTERNET_DISCONNECTED"));
+    expect(status().failing).toBe(true);
+    updater.current!.emit("update-not-available", {});
+    expect(status().failing).toBe(false);
+  });
+
+  it("tells the page a build that doesn't update itself", () => {
+    fs.rmSync(path.join(resources, "app-update.yml"));
+    expect(start().status()).toEqual({ updates: false, ready: null, failing: false });
   });
 });

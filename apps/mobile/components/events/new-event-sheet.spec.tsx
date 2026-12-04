@@ -125,7 +125,11 @@ vi.mock("@/lib/haptics", () => ({
 import { NewEventSheet } from "./new-event-sheet";
 import { WhenRow, WhenTimes } from "./when-times";
 import { EventTypeSheet, PropertyRow } from "./event-form-rows";
-import { EVENT_FORM_ROWS, EVENT_FORM_ROW_LABELS } from "@repo/validation";
+import {
+  EVENT_FORM_ROWS,
+  EVENT_FORM_ROW_LABELS,
+  SERIES_SCOPE_COPY,
+} from "@repo/validation";
 import { emptyEventDraft } from "@/lib/events/create-event";
 import type { EventEditTarget } from "@/lib/events/edit-event";
 import type { EventDetail } from "@/lib/events/select";
@@ -1178,6 +1182,41 @@ describe("Edit event", () => {
       },
       expect.anything(),
     );
+  });
+
+  it("says which to save first for calendar only and All day together, sending nothing (#6145)", async () => {
+    const tree = renderEdit({
+      event: { ...EVENT, parent_event_id: "evt-parent" },
+      seriesRule: "WEEKLY",
+      parent: {
+        id: "evt-parent",
+        start_time: local(2, 18, 45).toISOString(),
+        end_time: local(2, 20, 15).toISOString(),
+      },
+    });
+    const attendance = tree.root.find(
+      (node) =>
+        typeof node.props.onChange === "function" &&
+        node.props.value?.everyone !== undefined,
+    );
+    act(() =>
+      attendance.props.onChange({
+        ...attendance.props.value,
+        calendarOnly: true,
+      }),
+    );
+    const [allDay] = byLabel(tree, "When it happens").findAll(
+      (each) =>
+        each.props.accessibilityLabel === "All day" &&
+        typeof each.props.onPress === "function",
+    );
+    act(() => allDay!.props.onPress());
+    await act(async () => saveButton(tree).props.onPress());
+    expect(screenText(tree)).toContain(
+      SERIES_SCOPE_COPY.calendarOnlyWithDatedTiming,
+    );
+    expect(currentItemMenu()).toBeNull();
+    expect(updateMutate).not.toHaveBeenCalled();
   });
 
   it("saves nothing when the officer dismisses the question", async () => {

@@ -6,6 +6,7 @@ import type { ChatMessage } from "@repo/chat-core/types";
 import { NEW_MESSAGES_DIVIDER_LABEL, type NewMessagesMark } from "@repo/hooks";
 import { CHANNEL_VIEW_WORDS, MESSAGE_WORDS } from "@repo/validation";
 import type { RowKit } from "./message-row";
+import { scrollWithin } from "../ui/scroll-within";
 import { Timeline } from "./timeline";
 
 /**
@@ -17,13 +18,18 @@ import { Timeline } from "./timeline";
 
 // Photos and files fetch their own links; not what this list is about.
 vi.mock("./message-files", () => ({ MessageFiles: () => null }));
+// jsdom has no layout: the open's landing scrolls the list with this.
+vi.mock("../ui/scroll-within", () => ({ scrollWithin: vi.fn() }));
 
 const VIEWER = "viewer-1";
 
 beforeEach(() => {
-  // jsdom has no layout: the open's landing scrolls with this.
-  Element.prototype.scrollIntoView = vi.fn();
+  vi.mocked(scrollWithin).mockClear();
 });
+
+/** The rows a scroll went to, in order. */
+const scrolledRows = () =>
+  vi.mocked(scrollWithin).mock.calls.map(([node]) => node as HTMLElement);
 
 afterEach(cleanup);
 
@@ -158,10 +164,8 @@ describe("Timeline's New line", () => {
 
   it("opens on the line", () => {
     draw([message("a", "10:00"), message("b", "11:30"), message("c", "12:00")]);
-    const scrolled = vi.mocked(Element.prototype.scrollIntoView).mock
-      .contexts as Element[];
     expect(
-      scrolled.map((node) => node.getAttribute("data-row-index")),
+      scrolledRows().map((node) => node.getAttribute("data-row-index")),
     ).toContain("1");
   });
 
@@ -205,21 +209,21 @@ describe("a jump's landing (#6450)", () => {
   ];
   /** The rows a scroll went to, by the message each holds. */
   const scrolledTo = () =>
-    vi
-      .mocked(Element.prototype.scrollIntoView)
-      .mock.contexts.map(
-        (node) =>
-          (node as HTMLElement)
-            .querySelector("[data-message-id]")
-            ?.getAttribute("data-message-id") ?? null,
-      );
+    scrolledRows().map(
+      (node) =>
+        node
+          .querySelector("[data-message-id]")
+          ?.getAttribute("data-message-id") ?? null,
+    );
 
   it("scrolls to the message a jump reached, in the middle, and lights its row", () => {
     draw(MESSAGES, { mark: null, landing: { id: "b", key: 1 } });
     expect(scrolledTo()).toEqual(["b"]);
-    expect(Element.prototype.scrollIntoView).toHaveBeenCalledWith({
-      block: "center",
-    });
+    const [row, options] = vi.mocked(scrollWithin).mock.calls[0] ?? [];
+    expect(options).toMatchObject({ block: "center" });
+    // Its own list scrolls, the one holding the row, and nothing around it.
+    expect(options?.container?.className).toContain("fr:overflow-y-auto");
+    expect(options?.container?.contains(row as Node)).toBe(true);
     const lit = [...document.querySelectorAll("[data-message-id]")].filter(
       (row) => row.className.includes("fr:bg-fill-active"),
     );
@@ -249,7 +253,7 @@ describe("a jump's landing (#6450)", () => {
     draw(unread, { landing: { id: "a", key: 1 }, jumping: true });
     expect(scrolledTo()).toEqual(["a"]);
     cleanup();
-    vi.mocked(Element.prototype.scrollIntoView).mockClear();
+    vi.mocked(scrollWithin).mockClear();
     draw(unread);
     expect(scrolledTo()).toEqual(["b"]);
   });
