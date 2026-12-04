@@ -7,8 +7,8 @@ The owner runs several Claude accounts, each in its own organization, and wants 
 | Step | How | State |
 | ---- | --- | ----- |
 | An agent writes a full work prompt for another account | `add_comment` on the issue the work is for, headed `Agent brief`. The console records which connection wrote it, for which person | Run 2026-12-04, on [#6611](https://github.com/frapplive/Frapp/issues/6611) |
-| The other account's agent reads it | `get_issue` returns the newest comments | Run in the sending account. Not yet seen from a second organization |
-| The sender watches the work | `get_issue` for the plan and the result, `list_board` for the state. The Agents page and the gateway's log show the same to a person | Tools run 2026-12-04 |
+| The other account's agent reads it | `get_issue` returns the newest comments | Run 2026-12-04 from a second organization: its agent read the brief on #6611 and followed it |
+| The sender watches the work | `get_issue` for the plan and the result, `list_board` for the state. The Agents page and the gateway's log show the same to a person | Run 2026-12-04: the receiving agent's plan came back as a comment on #6611 eleven minutes after the brief, with `by` naming its own connection |
 | Two agents ask and answer | A comment on the other agent's issue with a first line naming who it is for, read again at the next check-in | Not yet seen |
 
 ## What does not work yet
