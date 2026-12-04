@@ -67,6 +67,8 @@ export interface GatewayData {
   connections: readonly Connection[];
   summary: DoorSummary;
   log: CallPage;
+  /** The newest call there was when the page was read: where its stream starts. */
+  newest: number;
   filter: CallFilter;
   /** The cursor of the page shown, when it is not the newest. */
   before?: number;
@@ -114,7 +116,7 @@ export function gatewayPage(session: Session, data: GatewayData): string {
   ).join("");
 
   const calls =
-    callsSection({ summary, log: data.log, filter, ...(data.before === undefined ? {} : { before: data.before }), now }) +
+    callsSection({ summary, log: data.log, newest: data.newest, filter, ...(data.before === undefined ? {} : { before: data.before }), now }) +
     `<p class="note">A row is kept ${CALLS_KEPT_DAYS} days, and what a call sent and was answered ${DETAILS_KEPT_DAYS}. A token, a code or a cookie is never recorded.</p>`;
 
   const body =

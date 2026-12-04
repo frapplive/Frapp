@@ -5,7 +5,8 @@ import type { OAuthClientInformationMixed, OAuthClientMetadata, OAuthTokens } fr
 import { afterEach, describe, expect, it } from "vitest";
 
 import { MCP_PATH, REGISTERED_CLIENT, sweepDoor } from "./agent-door.js";
-import { DETAILS_KEPT_MOST, isQuiet, record, sweepCalls, withoutSecrets } from "./call-log.js";
+import { DETAILS_KEPT_MOST, isQuiet, record, sweepCalls, withoutSecrets, withoutSecretText } from "./call-log.js";
+import { createLive } from "./live.js";
 import { parseArguments, TOOLS } from "./tools.js";
 import type { Db } from "./db.js";
 import type { Granted } from "./github-app.js";
@@ -948,6 +949,40 @@ describe("the call log", () => {
     expect(withoutSecrets({ code: "x", codes: ["kept"], deep: [{ client_secret: "y" }] })).toEqual({ code: "[not recorded]", codes: ["kept"], deep: [{ client_secret: "[not recorded]" }] });
   });
 
+  it("takes what is shaped like a secret out of words a client wrote, and out of what it was answered", async () => {
+    const { db } = await console_([issue(6)]);
+    const { client, keeps } = await connected();
+    const tokens = keeps.kept as OAuthTokens;
+    const browser = (running as Running).browser();
+    await browser.signIn(OWNER);
+    const cookie = [...browser.cookies].map(([name, value]) => `${name}=${value}`).join("; ");
+    const cookieValues = [...browser.cookies.values()];
+    // A comment that is refused (the issue is not in the copy) reaches nothing but the log.
+    const body = [
+      `curl -H "authorization: bearer ${tokens.access_token}" https://example.test`,
+      `a bare token ${tokens.access_token} in a sentence`,
+      `Cookie: ${cookie}`,
+      `https://example.test/back?code=abc123&state=kept&refresh_token=${tokens.refresh_token}`,
+    ].join("\n");
+    await call(client, "add_comment", { number: 404, body });
+    await call(client, "add_comment", { number: 6, body });
+    const all = JSON.stringify((await db.query("select c.*, d.* from console.agent_calls c left join console.agent_call_details d on d.call_id = c.id")).rows);
+    for (const secret of [tokens.access_token, tokens.refresh_token, ...cookieValues, "abc123"]) {
+      expect(secret).toBeTruthy();
+      expect(all).not.toContain(secret);
+    }
+    expect(all).toContain("state=kept");
+    // The shapes, one by one; ordinary words and ids are left as they are.
+    expect(withoutSecretText("BEARER abcdefgh12345678 and bearer of news")).toBe("Bearer [not recorded] and bearer of news");
+    expect(withoutSecretText("Set-Cookie: sid=1; Path=/\nnext line")).toBe("Set-Cookie: [not recorded]\nnext line");
+    expect(withoutSecretText("see ?access_token=x.y-z&page=2")).toBe("see ?access_token=[not recorded]&page=2");
+    expect(withoutSecretText(`gho_${"a".repeat(36)} github_pat_${"b".repeat(30)}`)).toBe("[not recorded] [not recorded]");
+    expect(withoutSecretText(`eyJ${"a".repeat(10)}.${"b".repeat(10)}.${"c".repeat(10)}`)).toBe("[not recorded]");
+    expect(withoutSecretText(`${"a".repeat(43)} ${"a".repeat(42)} ${"a".repeat(44)}`)).toBe(`[not recorded] ${"a".repeat(42)} ${"a".repeat(44)}`);
+    expect(withoutSecretText("commit 0e96d3099f5c8b48161309f017ae64b75d38a2a1 closes #6836, error code 5")).toBe("commit 0e96d3099f5c8b48161309f017ae64b75d38a2a1 closes #6836, error code 5");
+    expect(withoutSecrets({ result: [{ text: "authorization: Basic abc" }] })).toEqual({ result: [{ text: "authorization: [not recorded]" }] });
+  });
+
   it("keeps a client's handshake out of the first view and out of the count of what went wrong", async () => {
     await console_();
     const { client, keeps } = await connected();
@@ -1117,10 +1152,83 @@ describe("the call log", () => {
     const back = await listen("?after=0", { "Last-Event-ID": String(id) });
     expect((await back.calls(1)).map((one) => one.tool)).toEqual(["set_priority"]);
     await back.close();
-    // A page that starts says the newest call it drew; one that was away for more than a page's worth is told to load again.
+    // A page that starts says the newest call there was when it was read.
     const started = await listen(`?after=${id - 1}`);
     expect((await started.calls(2)).map((one) => one.tool)).toEqual(["get_issue", "set_priority"]);
     await started.close();
+  });
+
+  it("starts a page's stream after the newest call of all, so a filter far back neither reloads the page nor counts a call twice", async () => {
+    const { db } = await console_();
+    const caller = { connectionId: 1, githubId: OWNER.id, login: OWNER.login, label: "Account A" };
+    await db.query("insert into console.agent_connections (github_id, github_login, label, client_id) values ($1, $2, 'Account A', 'frapp-console')", [OWNER.id, OWNER.login]);
+    const make = (tool: string, n: number) => record(db, { caller, session: null, method: "tools/call", tool, outcome: "ok", ms: 1, source: null }, new Date(NOON.getTime() + n * 1000));
+    await make("get_issue", 0);
+    for (let n = 1; n <= 230; n += 1) await make("whoami", n);
+    const browser = (running as Running).browser();
+    await browser.signIn(OWNER);
+    // The newest row each of these shows is 230 calls back, or there is none; the stream still starts at the newest call.
+    for (const filter of ["?tool=get_issue", "?tool=close_issue", "?outcome=failed"]) {
+      const page = await (await browser.get(`/settings/gateway${filter}`)).text();
+      expect(page).toContain('data-live-last="231"');
+    }
+    const cookies = { Cookie: [...browser.cookies].map(([name, value]) => `${name}=${value}`).join("; ") };
+    const read = async (after: number) => {
+      const response = await fetch(`${running?.origin}/settings/gateway/stream?tool=get_issue&after=${after}`, { headers: cookies });
+      const reader = (response.body as ReadableStream<Uint8Array>).getReader();
+      let text = "";
+      // The retry line comes first; what was missed comes in the next write.
+      while (!/event: /.test(text)) {
+        const turn = await Promise.race([reader.read(), new Promise<null>((done) => setTimeout(() => done(null), 300))]);
+        if (turn === null || turn.done) break;
+        text += new TextDecoder().decode(turn.value);
+      }
+      await reader.cancel();
+      return text;
+    };
+    // From the newest call there is nothing to catch up on: no reload, and no call sent to be counted again.
+    expect(await read(231)).not.toMatch(/event: /);
+    // Only a page that really was away for more than is sent one by one is told to load again, and it then starts from the newest.
+    expect(await read(1)).toContain("event: reload");
+  });
+
+  it("sends what a page missed ahead of what is published while that is read, and writes rows in the order of their ids", async () => {
+    const live = createLive();
+    const written: string[] = [];
+    const response = { writableLength: 0, writeHead() {}, write: (text: string) => written.push(text), end() {}, on() {} };
+    let caughtUp: (events: { event: string; data: unknown; id: number }[]) => void = () => {};
+    live.stream<number>({ on() {} } as never, response as never, {
+      topic: "t",
+      headers: {},
+      render: (id) => [{ event: "call", data: { id }, id }],
+      first: () => new Promise((done) => (caughtUp = done)),
+    });
+    // Published before the catch-up has been read: held, not lost, and sent after it.
+    live.publish("t", 3);
+    expect(written.join("")).not.toContain("event:");
+    caughtUp([{ event: "call", data: { id: 2 }, id: 2 }, { event: "call", data: { id: 3 }, id: 3 }]);
+    await new Promise((done) => setImmediate(done));
+    live.publish("t", 4);
+    expect([...written.join("").matchAll(/id: (\d+)/g)].map((match) => match[1])).toEqual(["2", "3", "3", "4"]);
+    live.close();
+    // Calls recorded at the same moment are told to the pages in the order of their ids.
+    const { db } = await console_();
+    const browser = (running as Running).browser();
+    await browser.signIn(OWNER);
+    const stream = await fetch(`${running?.origin}/settings/gateway/stream?all=1`, { headers: { Cookie: [...browser.cookies].map(([name, value]) => `${name}=${value}`).join("; ") } });
+    const reader = (stream.body as ReadableStream<Uint8Array>).getReader();
+    await Promise.all(Array.from({ length: 12 }, () => fetch(running?.origin + MCP_PATH, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })));
+    let text = "";
+    while ([...text.matchAll(/event: call/g)].length < 12) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      text += new TextDecoder().decode(value);
+    }
+    await reader.cancel();
+    const ids = [...text.matchAll(/id: (\d+)/g)].map((match) => Number(match[1]));
+    expect(ids).toHaveLength(12);
+    expect(ids).toEqual([...ids].sort((a, b) => a - b));
+    expect(Number((await db.query<{ n: number }>("select count(*)::int as n from console.agent_calls")).rows[0]?.n)).toBe(12);
   });
 
   it("removes what a call sent and was answered at the end of its keep, and the row at the end of its own", async () => {

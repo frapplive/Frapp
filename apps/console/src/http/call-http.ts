@@ -8,7 +8,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 
 import { connections } from "../agent-door.js";
-import { callDetail, calls, callsAfter, countsAsRefused, doorSummary, matches, record, type Call, type CallFilter, type CallRecord } from "../call-log.js";
+import { callDetail, calls, callsAfter, countsAsRefused, doorSummary, matches, newestCallId, record, type Call, type CallFilter, type CallRecord } from "../call-log.js";
 import { isAllowed, type ConsoleConfig } from "../config.js";
 import { dayStart } from "../day.js";
 import type { Db } from "../db.js";
@@ -51,14 +51,22 @@ export function createCallLog(host: CallLogHost) {
     },
   });
 
+  // Rows are written one after another, so the order they are told to the pages in is the order of their ids:
+  // a page, and a browser coming back with the last id it saw, can then take "after this one" at its word.
+  let written: Promise<void> = Promise.resolve();
+
   return {
     /** One row of the log, and word of it to the pages that are open. A log that cannot be written never fails the call it is about. */
-    async keep(call: CallRecord): Promise<void> {
-      try {
-        live.publish(TOPIC, await record(db, call, now()));
-      } catch (error) {
-        log(JSON.stringify({ event: "call_not_logged", reason: (error as Error).message }));
-      }
+    keep(call: CallRecord): Promise<void> {
+      const at = now();
+      written = written.then(async () => {
+        try {
+          live.publish(TOPIC, await record(db, call, at));
+        } catch (error) {
+          log(JSON.stringify({ event: "call_not_logged", reason: (error as Error).message }));
+        }
+      });
+      return written;
     },
 
     /** The log's pages, for a signed-in person. True when the request was one of them and has been answered. */
@@ -67,8 +75,10 @@ export function createCallLog(host: CallLogHost) {
       if (path === GATEWAY) {
         const filter = parseCallFilter(url.searchParams);
         const before = parseId(url.searchParams.get("before"));
+        // Read before the counts and the rows: the stream starts after it, so a call that lands meanwhile is sent, not lost.
+        const newest = await newestCallId(db);
         const [open, summary, logged] = await Promise.all([connections(db), doorSummary(db, dayStart(now())), calls(db, filter, before === undefined ? {} : { before })]);
-        send(response, 200, gatewayPage(session, { publicUrl: config.publicUrl, connections: open, summary, log: logged, filter, ...(before === undefined ? {} : { before }), now: now() }));
+        send(response, 200, gatewayPage(session, { publicUrl: config.publicUrl, connections: open, summary, log: logged, newest, filter, ...(before === undefined ? {} : { before }), now: now() }));
         return true;
       }
       if (path === STREAM_PATH) {
@@ -76,15 +86,15 @@ export function createCallLog(host: CallLogHost) {
         // A browser coming back says the last call it saw; a page starting says the newest it drew.
         const header = request.headers["last-event-id"];
         const after = parseId(typeof header === "string" ? header : undefined) ?? parseId(url.searchParams.get("after"));
-        let first: LiveEvent[] = [];
-        if (after !== undefined) {
-          const missed = await callsAfter(db, after, CAUGHT_UP_MOST);
-          first = missed.length > CAUGHT_UP_MOST ? [{ event: "reload", data: {} }] : missed.map((call) => eventFor(call, filter, now()));
-        }
         const streaming = live.stream<Call>(request, response, {
           topic: TOPIC,
           headers: { "Content-Security-Policy": host.contentSecurityPolicy, "X-Content-Type-Options": "nosniff" },
-          first,
+          // Read once the page is already listening, so no call falls between the two; one that is in both is sent twice and drawn once.
+          async first() {
+            if (after === undefined) return [];
+            const missed = await callsAfter(db, after, CAUGHT_UP_MOST);
+            return missed.length > CAUGHT_UP_MOST ? [{ event: "reload", data: {} }] : missed.map((call) => eventFor(call, filter, now()));
+          },
           // The allowlist is read again for every call sent, as it is for every page.
           render: (call) => (isAllowed(config, session.githubId) ? [eventFor(call, filter, now())] : []),
         });

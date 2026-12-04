@@ -12,7 +12,7 @@
  * is the concept canvas's own Logs board.
  */
 
-import { CALLS_COUNTED, DETAILS_KEPT_DAYS, OUTCOMES, TEXT_KEPT, type Call, type CallDetail, type CallFilter, type CallPage, type DoorSummary, type Outcome } from "../call-log.js";
+import { CALLS_COUNTED, DETAILS_KEPT_DAYS, keptValue, OUTCOMES, TEXT_KEPT, type Call, type CallDetail, type CallFilter, type CallPage, type DoorSummary, type Outcome } from "../call-log.js";
 import { dayIn, ZONE } from "../day.js";
 import type { Session } from "../sessions.js";
 import { callHref } from "../tools-calls.js";
@@ -179,25 +179,16 @@ export function callRow(call: Call, now: Date): string {
 
 // ── One call, opened ─────────────────────────────────────────────────────────
 
-/** JSON set out to be read, when the text is JSON and all of it was kept; else the text as it is. */
-function readable(text: string): string {
-  try {
-    return JSON.stringify(JSON.parse(text), null, 2);
-  } catch {
-    return text;
-  }
-}
-
 const bytes = (value: number) => `${count(value)} ${value === 1 ? "byte" : "bytes"}`;
 
 function payloadBlock(title: string, id: string, text: string | null, size: number | null): string {
   if (text === null) return "";
-  const cut = text.length >= TEXT_KEPT && (size ?? 0) > Buffer.byteLength(text);
+  const { value, cut } = keptValue(text, size);
   return (
     `<div class="pl"><div class="sec">${title}${size === null ? "" : ` <span class="n">${bytes(size)}</span>`}` +
     (cut ? `<span class="n">The first ${count(TEXT_KEPT)} characters are kept</span>` : "") +
     `<button class="ib cp tail" type="button" data-copy-from="${id}" aria-label="Copy" title="Copy">${icon("copy")}</button></div>` +
-    `<pre class="code wrap" id="${id}" tabindex="0">${escapeHtml(cut ? text : readable(text))}</pre></div>`
+    `<pre class="code wrap" id="${id}" tabindex="0">${escapeHtml(typeof value === "string" ? value : JSON.stringify(value, null, 2))}</pre></div>`
   );
 }
 
@@ -288,9 +279,10 @@ export function callPage(session: Session, call: CallDetail, now: Date): string 
 /**
  * The log as the gateway shows it: the filter, a page of rows, and the way
  * to older ones. On its newest page it is live: `data-live` is the stream
- * the script listens to, starting after the newest row drawn.
+ * the script listens to, starting after the newest call there was when the
+ * page was read (not the newest row shown, which a filter may put far back).
  */
-export function callsSection(data: { summary: DoorSummary; log: CallPage; filter: CallFilter; before?: number; now: Date }): string {
+export function callsSection(data: { summary: DoorSummary; log: CallPage; newest: number; filter: CallFilter; before?: number; now: Date }): string {
   const { summary, filter, now, log } = data;
   const shown = log.rows.length;
   // The total is counted up to a ceiling; past it, it is that many or more.
@@ -301,7 +293,7 @@ export function callsSection(data: { summary: DoorSummary; log: CallPage; filter
     ? `<span class="lv mid" data-live-state hidden><span class="dot" aria-hidden="true"></span><span>Live</span></span>` +
       `<button class="btn gh sm" type="button" data-live-pause hidden>Pause</button>`
     : `<a href="${logHref(filter)}">Newest</a>`;
-  const stream = newest ? ` data-live="${escapeHtml(addressOf(STREAM_PATH, filter))}" data-live-last="${log.rows[0]?.id ?? 0}"` : "";
+  const stream = newest ? ` data-live="${escapeHtml(addressOf(STREAM_PATH, filter))}" data-live-last="${data.newest}"` : "";
   const older = log.older === null ? "" : `<div class="mid ctr"><a class="btn gh sm" href="${logHref(filter, { before: String(log.older) })}">Older</a></div>`;
   return (
     `<section class="st" id="calls"${stream}><div class="sec">${filter.everything ? "Requests" : "Calls"} <span class="n" data-live-count>${total}</span>` +

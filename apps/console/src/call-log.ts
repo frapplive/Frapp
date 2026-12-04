@@ -46,17 +46,58 @@ const EXPECTED_REASONS: ReadonlySet<string> = new Set(["no_token", "not_post", "
 export const isQuiet = (call: { method: string; outcome: Outcome; reason?: string | null }): boolean =>
   call.method !== "tools/call" && (call.outcome === "ok" || EXPECTED_REASONS.has(call.reason ?? ""));
 
-const SECRET_KEY = /authorization|cookie|token|secret|password|verifier|^code$/i;
+const SECRET_KEY = /authorization|cookie|token(?!_type)|secret|password|verifier|^code$/i;
 const NOT_RECORDED = "[not recorded]";
-const BEARER = /\bBearer\s+[A-Za-z0-9._~+/=-]{8,}/g;
+/**
+ * What a secret looks like inside words someone wrote (an issue's body, a
+ * comment, an error): a bearer token in any case, a cookie or authorization
+ * header, a token or code in an address, a string shaped like one of the
+ * console's own tokens or cookies (32 random bytes, 43 characters), a
+ * GitHub token, a signed web token. Shapes, so a secret of some other shape
+ * that a person pastes into a comment is not caught.
+ */
+const SECRET_SHAPES: readonly [RegExp, string][] = [
+  [/\b(set-cookie|cookie|authorization)(["']?\s*[:=]\s*)[^\r\n"\\]+/gi, `$1$2${NOT_RECORDED}`],
+  [/\bbearer\s+[A-Za-z0-9._~+/=-]{8,}/gi, `Bearer ${NOT_RECORDED}`],
+  [/\b(code|access_token|refresh_token|id_token|token|client_secret|code_verifier)=[^&\s"'#<>]+/gi, `$1=${NOT_RECORDED}`],
+  [/\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})/g, NOT_RECORDED],
+  [/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g, NOT_RECORDED],
+  [/(?<![A-Za-z0-9_-])[A-Za-z0-9_-]{43}(?![A-Za-z0-9_-])/g, NOT_RECORDED],
+];
 
-/** A copy of what was sent with anything that could let someone in taken out, whatever a client chose to send. */
+/** Text with anything shaped like a secret taken out. */
+export const withoutSecretText = (text: string): string => SECRET_SHAPES.reduce((left, [shape, put]) => left.replace(shape, put), text);
+
+/**
+ * A copy of what was sent or answered with anything that could let someone
+ * in taken out, whatever a client chose to send: a value under a key that
+ * names a secret, and anything shaped like one inside a text.
+ */
 export function withoutSecrets(value: unknown, depth = 0): unknown {
-  if (typeof value === "string") return value.replace(BEARER, `Bearer ${NOT_RECORDED}`);
+  if (typeof value === "string") return withoutSecretText(value);
   if (typeof value !== "object" || value === null) return value;
   if (depth > 8) return NOT_RECORDED;
   if (Array.isArray(value)) return value.map((one) => withoutSecrets(one, depth + 1));
   return Object.fromEntries(Object.entries(value).map(([key, one]) => [key, SECRET_KEY.test(key) ? NOT_RECORDED : withoutSecrets(one, depth + 1)]));
+}
+
+/** True when a kept text is the start of a longer one: `kept` cut it at `TEXT_KEPT`. */
+const wasCut = (text: string, bytes: number | null): boolean => text.length >= TEXT_KEPT && (bytes ?? 0) > Buffer.byteLength(text);
+
+/**
+ * A kept text as the JSON it is, when all of it was kept and it is JSON;
+ * else the text as far as it goes (a refusal's words, or a cut payload).
+ */
+export function keptValue(text: string, bytes: number | null): { value: unknown; cut: boolean } {
+  const cut = wasCut(text, bytes);
+  if (!cut) {
+    try {
+      return { value: JSON.parse(text) as unknown, cut };
+    } catch {
+      // Not JSON.
+    }
+  }
+  return { value: text, cut };
 }
 
 /** Text as it is kept: cut to the bound, with the size of the whole. */
@@ -157,8 +198,8 @@ export async function record(db: Db, call: CallRecord, now = new Date()): Promis
     responseBytes: whole(call.responseBytes),
   };
   const sent = kept(call.sent === undefined ? undefined : withoutSecrets(call.sent));
-  const answered = kept(call.answered);
-  const error = call.error ? call.error.replace(BEARER, `Bearer ${NOT_RECORDED}`).slice(0, ERROR_KEPT) : null;
+  const answered = kept(call.answered === undefined ? undefined : withoutSecrets(call.answered));
+  const error = call.error ? withoutSecretText(call.error).slice(0, ERROR_KEPT) : null;
   const userAgent = call.userAgent?.slice(0, 300) ?? null;
   const parts = call.parts ? Object.fromEntries(Object.entries(call.parts).flatMap(([name, ms]) => (whole(ms as number) === null ? [] : [[name, whole(ms as number)]]))) : {};
   const hasDetail = sent.text !== null || answered.text !== null || error !== null || userAgent !== null || Object.keys(parts).length > 0;
@@ -344,6 +385,12 @@ export async function calls(db: Db, filter: CallFilter = {}, { before, limit = C
 }
 
 /** The calls after a given one, oldest first: what a page that was away catches up on. */
+/** The newest call's id, 0 for an empty log: where a page drawn now starts listening from, whatever its filter shows. */
+export async function newestCallId(db: Db): Promise<number> {
+  const { rows } = await db.query<{ id: string | number | null }>("select max(id) as id from console.agent_calls");
+  return Number(rows[0]?.id ?? 0);
+}
+
 export async function callsAfter(db: Db, after: number, limit: number): Promise<Call[]> {
   const { rows } = await db.query<CallRow>(`select ${COLUMNS} from console.agent_calls where id > $1 order by id limit ${Math.max(1, Math.min(limit, CALL_ROWS_MOST)) + 1}`, [after]);
   return rows.map(toCall);

@@ -31,8 +31,10 @@ update console.agent_calls
 set quiet = true
 where method <> 'tools/call' and (outcome = 'ok' or reason in ('no_token', 'not_post', 'unknown_method'));
 
--- The log is read newest first and paged by id, so every filter the page and
--- the tools offer has an index that ends in the id. `at` keeps its own, for
+-- The log is read newest first and paged by id, so each filter that narrows
+-- the log a lot on its own (person, connection, session, tool, issue, what
+-- did not end well) has an index that ends in the id. Two filters together
+-- walk one of them and check the other on each row. `at` keeps its own, for
 -- today's counts and for the sweep.
 drop index console.agent_calls_session_idx;
 drop index console.agent_calls_target_idx;

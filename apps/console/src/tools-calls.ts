@@ -7,7 +7,7 @@
  * and that one do not import each other.
  */
 
-import { callDetail, calls, OUTCOMES, TEXT_KEPT, type Call, type CallFilter } from "./call-log.js";
+import { callDetail, calls, keptValue, OUTCOMES, type Call, type CallFilter } from "./call-log.js";
 import { NotValid } from "./github-act.js";
 import type { Tool, ToolMaker } from "./tools.js";
 
@@ -36,16 +36,7 @@ const rowOf = (publicUrl: string, call: Call) => ({
 
 /** What was kept of a payload: the JSON itself when all of it was kept, else the text as far as it goes. */
 function payload(text: string | null, bytes: number | null) {
-  if (text === null) return { value: null, bytes, cut: false };
-  const cut = text.length >= TEXT_KEPT && (bytes ?? 0) > Buffer.byteLength(text);
-  if (!cut) {
-    try {
-      return { value: JSON.parse(text) as unknown, bytes, cut };
-    } catch {
-      // Not JSON: a refusal's words, say.
-    }
-  }
-  return { value: text, bytes, cut };
+  return text === null ? { value: null, bytes, cut: false } : { ...keptValue(text, bytes), bytes };
 }
 
 export function callTools(tool: ToolMaker): Tool[] {

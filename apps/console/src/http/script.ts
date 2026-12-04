@@ -158,6 +158,8 @@ export const SCRIPT = `(() => {
     const pause = live.querySelector("[data-live-pause]");
     const ROWS_MOST = 500;
     let last = Number(live.dataset.liveLast) || 0;
+    // A call can be sent twice (caught up on, and published as the stream opened); it is counted and drawn once.
+    const seen = new Set();
     let source = null;
     let paused = false;
     let failures = 0;
@@ -198,8 +200,10 @@ export const SCRIPT = `(() => {
       source.addEventListener("reload", () => window.location.reload());
       source.addEventListener("call", (event) => {
         const call = JSON.parse(event.data);
-        if (!(call.id > last)) return;
-        last = call.id;
+        if (!(call.id > 0) || seen.has(call.id) || document.getElementById("call-" + call.id)) return;
+        seen.add(call.id);
+        if (seen.size > 2000) seen.delete(seen.values().next().value);
+        if (call.id > last) last = call.id;
         if (call.tool) {
           add(document.querySelector('[data-tally="calls"]'));
           add(document.querySelector('[data-tally-tool="' + call.tool.replace(/[^a-z_]/g, "") + '"]'));
