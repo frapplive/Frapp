@@ -46,10 +46,9 @@ vi.mock("@tiptap/react", async () => {
 });
 const { pickerSources } = vi.hoisted(() => ({
   /** Who the `@` list is asked to offer, by channel (#6783). */
-  pickerSources: vi.fn((_channelId: string | null) => ({
-    members: [],
-    roles: [],
-  })),
+  pickerSources: vi.fn<
+    (channelId: string | null) => { members: never[]; roles: never[] }
+  >(() => ({ members: [], roles: [] })),
 }));
 vi.mock("@repo/hooks", () => ({
   useChapterRoster: () => ({ data: [] }),

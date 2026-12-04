@@ -32,10 +32,9 @@ const {
   mockPickerSources,
 } = vi.hoisted(() => ({
   /** Who the `@` list is asked to offer, by channel (#6783). */
-  mockPickerSources: vi.fn((_channelId: string | null) => ({
-    members: [],
-    roles: [],
-  })),
+  mockPickerSources: vi.fn<
+    (channelId: string | null) => { members: never[]; roles: never[] }
+  >(() => ({ members: [], roles: [] })),
   capturedExtensions: [] as unknown[][],
   // Each `onUpdate` the composer built, so a spec can run it with an editor
   // reading back any text, without a contenteditable.
