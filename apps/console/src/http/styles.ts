@@ -233,6 +233,8 @@ select.chip.pk{font:inherit;font-size:12px;font-weight:600;height:26px;max-width
 select.chip.pk:focus-visible{outline:3px solid rgba(255,255,255,.7);outline-offset:2px}
 .r[hidden]{display:none}
 .r .k{width:104px;flex:none}
+.r .lb{flex:none}
+.r .va{flex:1;min-width:0;text-align:right;overflow-wrap:anywhere;padding:4px 0}
 .r .stack2{display:flex;flex-direction:column;gap:4px;min-width:0}
 .cmf{display:flex;flex-direction:column;gap:10px;padding:12px 14px;border-top:1px solid var(--line)}
 .cmf:first-child{border-top:0}

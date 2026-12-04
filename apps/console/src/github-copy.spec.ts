@@ -137,13 +137,14 @@ describe("reading GitHub as the App", () => {
     let clock = NOON;
     let tokens = 0;
     let next: Response | null = null;
-    const installed: { permissions: Record<string, string>; down: boolean } = { permissions: { issues: "write", metadata: "read" }, down: false };
+    const installed: { permissions: Record<string, string>; down: boolean; missing: boolean } = { permissions: { issues: "write", metadata: "read" }, down: false, missing: false };
     const fetchImpl = ((input: string | URL | Request, init?: RequestInit) => {
       const url = String(input);
       const authorization = new Headers(init?.headers).get("authorization") ?? "";
       calls.push({ method: init?.method ?? "GET", url, authorization, body: typeof init?.body === "string" ? init.body : null });
       if (url.endsWith("/repos/acme/app/installation")) {
-        return Promise.resolve(installed.down ? new Response("{}", { status: 503 }) : Response.json({ id: 77, permissions: installed.permissions }));
+        if (installed.missing) return Promise.resolve(new Response("{}", { status: 404 }));
+        return Promise.resolve(installed.down ? new Response("{}", { status: 503 }) : Response.json({ id: 77, app_slug: "frapp-console", permissions: installed.permissions }));
       }
       if (url.endsWith("/app/installations/77/access_tokens")) {
         tokens += 1;
@@ -191,6 +192,36 @@ describe("reading GitHub as the App", () => {
     expect(await app.send("DELETE", "/issues/9/labels/triage")).toBeNull();
     answerNext(new Response("{}", { status: 403, headers: { "x-ratelimit-remaining": "4000" } }));
     await expect(app.send("PATCH", "/issues/9", { state: "closed" })).rejects.toMatchObject({ status: 403, retryAt: null });
+  });
+
+  it("says in words that the App is not installed, and finds the installation once it is", async () => {
+    const { app, installed } = github();
+    installed.missing = true;
+    await expect(app.get("/issues")).rejects.toMatchObject({
+      status: 404,
+      message: "The console's GitHub App is not installed on acme/app. Install it there from the App's settings page, under Install App.",
+    });
+    expect(app.login()).toBeNull();
+    // Installed since: the next read finds it, with nothing restarted.
+    installed.missing = false;
+    expect((await app.get("/issues")).status).toBe(200);
+    expect(app.login()).toBe("frapp-console[bot]");
+  });
+
+  it("takes a new token after a refusal that is not the hourly allowance", async () => {
+    const { app, calls, answerNext } = github();
+    const minted = () => calls.filter((call) => call.url.endsWith("/access_tokens")).length;
+    await app.get("/issues");
+    expect(minted()).toBe(1);
+    answerNext(new Response("{}", { status: 403, headers: { "x-ratelimit-remaining": "4000" } }));
+    await expect(app.send("POST", "/issues", { title: "x" })).rejects.toMatchObject({ status: 403 });
+    await app.get("/issues");
+    expect(minted()).toBe(2);
+    // The allowance being spent is not the token's fault, and it is kept.
+    answerNext(new Response("{}", { status: 403, headers: { "x-ratelimit-remaining": "0", "x-ratelimit-reset": "1796410800" } }));
+    await expect(app.get("/issues")).rejects.toMatchObject({ status: 403 });
+    await app.get("/issues");
+    expect(minted()).toBe(2);
   });
 
   it("says what the installation was granted, and asks GitHub again only after ten minutes", async () => {
@@ -752,7 +783,7 @@ describe("the Health page's GitHub lines", () => {
     running = await start();
     const browser = running.browser();
     await browser.signIn(OWNER);
-    expect(await (await browser.get("/health")).text()).toContain('<span class="fx">GitHub copy</span><span class="mu sm">Not connected</span>');
+    expect(await (await browser.get("/health")).text()).toContain('<span class="lb">GitHub copy</span><span class="mu sm va">Not connected</span>');
     await running.stop();
 
     const db = await database();
@@ -765,18 +796,18 @@ describe("the Health page's GitHub lines", () => {
     const page = async () => (await signedIn.get("/health")).text();
 
     expect(await page()).toContain("First copy under way");
-    expect(await page()).toContain('<span class="fx">Last GitHub delivery</span><span class="mu sm">None yet</span>');
+    expect(await page()).toContain('<span class="lb">Last GitHub delivery</span><span class="mu sm va">None yet</span>');
     await copy.refresh();
     await copy.deliver({ id: "d-1", event: "ping", payload: {} });
     clock = new Date(NOON.getTime() + 12 * 60_000);
     const current = await page();
-    expect(current).toContain('title="Current"></span><span class="fx">GitHub copy</span><span class="mu sm"><span class="num">2</span> issues and pull requests, read 12m ago</span>');
-    expect(current).toContain('<span class="fx">Last GitHub delivery</span><span class="mu sm">December 4, 2026 at 12:00 PM Eastern</span>');
+    expect(current).toContain('title="Current"></span><span class="lb">GitHub copy</span><span class="mu sm va"><span class="num">2</span> issues and pull requests, read 12m ago</span>');
+    expect(current).toContain('<span class="lb">Last GitHub delivery</span><span class="mu sm va">December 4, 2026 at 12:00 PM Eastern</span>');
 
     github.fail(() => new GithubRefused(502, "GET /issues"));
     await copy.refresh().catch(() => {});
     expect(await page()).toContain(
-      'title="Failing"></span><span class="fx">GitHub copy</span><span class="mu sm">Failing: the catch-up read: GitHub answered HTTP 502 for GET /issues. Holding <span class="num">2</span> issues and pull requests, read 12m ago</span>',
+      'title="Failing"></span><span class="lb">GitHub copy</span><span class="mu sm va">Failing: the catch-up read: GitHub answered HTTP 502 for GET /issues. Holding <span class="num">2</span> issues and pull requests, read 12m ago</span>',
     );
   });
 
@@ -791,7 +822,7 @@ describe("the Health page's GitHub lines", () => {
 
   it("say why, when the App's values are stored and the console cannot start with them", async () => {
     const reason = "GITHUB_APP_PRIVATE_KEY is not a private key Node can read. Store the whole .pem file GitHub gave, first line to last.";
-    expect(copyLines(null, NOON, reason)).toContain(`title="Can&#39;t connect"></span><span class="fx">GitHub copy</span><span class="mu sm">Can't connect: ${reason}</span>`);
+    expect(copyLines(null, NOON, reason)).toContain(`title="Can&#39;t connect"></span><span class="lb">GitHub copy</span><span class="mu sm va">Can't connect: ${reason}</span>`);
     expect(copyLines(null, NOON, "<b>")).toContain("Can't connect: &lt;b&gt;");
     running = await start({ copyBlocked: () => "Secret Manager answered HTTP 403 for GITHUB_APP_PRIVATE_KEY in console-test." });
     const browser = running.browser();

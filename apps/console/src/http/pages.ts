@@ -219,7 +219,8 @@ function deployRow(name: string, deploy: Deploy | null, now: Date): string {
 }
 
 const line = (symbol: string, label: string, value: string) =>
-  `<div class="r d">${symbol}<span class="fx">${label}</span><span class="mu sm">${value}</span></div>`;
+  // The label keeps its width and the value takes the rest, so a long reason wraps beside its label and never over it.
+  `<div class="r d">${symbol}<span class="lb">${label}</span><span class="mu sm va">${value}</span></div>`;
 
 /** The newest backup, late when it is older than a day and a half. */
 function backupLine(lastBackup: HealthView["lastBackup"], now: Date): string {

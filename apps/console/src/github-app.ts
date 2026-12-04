@@ -107,8 +107,10 @@ export class GithubRefused extends Error {
     what: string,
     /** When GitHub's hourly allowance comes back, if that is why it refused. */
     readonly retryAt: Date | null = null,
+    /** Plain words for a refusal whose cause is known, in place of the status and the address. */
+    words?: string,
   ) {
-    super(`GitHub answered HTTP ${status} for ${what}.`);
+    super(words ?? `GitHub answered HTTP ${status} for ${what}.`);
   }
 }
 
@@ -143,7 +145,13 @@ export function createGithubApp({
   let slug: string | null = null;
   let asking: Promise<unknown> | null = null;
   const describe = async () => {
-    const found = await asApp<{ id?: unknown; permissions?: unknown; app_slug?: unknown }>("GET", `/repos/${repository}/installation`);
+    const found = await asApp<{ id?: unknown; permissions?: unknown; app_slug?: unknown }>("GET", `/repos/${repository}/installation`).catch((error: unknown) => {
+      // GitHub knows the App (it took the JWT) and has no installation of it here: the one failure a person fixes with a click, so it is said in words.
+      if (error instanceof GithubRefused && error.status === 404) {
+        throw new GithubRefused(404, `GET /repos/${repository}/installation as the App`, null, `The console's GitHub App is not installed on ${repository}. Install it there from the App's settings page, under Install App.`);
+      }
+      throw error;
+    });
     if (typeof found.id !== "number") throw new Error("GitHub named no installation of the App on this repository.");
     const permissions = found.permissions && typeof found.permissions === "object" ? (found.permissions as Record<string, unknown>) : {};
     const value = Object.fromEntries(Object.entries(permissions).filter((entry): entry is [string, string] => typeof entry[1] === "string"));
