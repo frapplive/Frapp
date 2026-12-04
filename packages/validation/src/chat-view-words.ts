@@ -207,6 +207,47 @@ export const COMPOSER_WORDS = {
    */
   notHereYet:
     "Commands and questions for Frapp aren't in the new chat yet. Turn the preview off to send this.",
+  /** The plus at the field's start, and its menu (R6Composer). */
+  add: "Add to the message",
+  photo: "Photo",
+  gif: "GIF",
+  /** The plus where a GIF is all it holds: a thread's reply. */
+  sendGif: "Send a GIF",
+  /** A photo or file waiting above the field: "Remove beach.jpg". */
+  removeFile: (name: string) => `Remove ${name}`,
+  /** Its name for a screen reader while it uploads. */
+  uploading: (name: string) => `${name}, uploading`,
+  /** Send, greyed while a photo is still on its way up. */
+  stillUploading: "Wait for your photos to finish",
+  /** Over the conversation while files are held above it. */
+  dropHere: "Drop to add to the message",
+  uploadFailed: (name: string) => `${name} didn't upload`,
+  tooLarge: (limit: string) => `Photos and files can be up to ${limit}`,
+  wrongType: "Chat takes photos, PDFs, Office files, text and CSV",
+  /** More picked than a message holds: the first ones are kept. */
+  tooMany: (limit: number) => `A message holds up to ${limit} photos and files`,
+} as const;
+
+/**
+ * The GIF picker (#4631, R6Composer): search over trending GIFs, and the
+ * member's favorites. The field names the provider, the attribution its
+ * terms ask for.
+ */
+export const GIF_PICKER_WORDS = {
+  label: "GIFs",
+  search: "Search",
+  favorites: "Favorites",
+  field: (provider: string) => `Search ${provider || "GIFs"}`,
+  send: (title: string) => (title ? `Send GIF: ${title}` : "Send GIF"),
+  star: "Add to favorites",
+  unstar: "Remove from favorites",
+  starFailed: "Couldn't add it to your favorites",
+  unstarFailed: "Couldn't take it off your favorites",
+  noMatch: (query: string) => `No GIFs match "${query}"`,
+  noFavorites: "No favorites yet. Star a GIF to keep it here.",
+  failed: "GIFs didn't load",
+  favoritesFailed: "Your favorites didn't load",
+  moreFailed: "More didn't load",
 } as const;
 
 /** The Messages page (R6DMs): direct conversations, newest first. */

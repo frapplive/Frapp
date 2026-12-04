@@ -517,6 +517,12 @@ export function ThreadPane({
               if (!viewerId) setDraft(text);
             });
           }}
+          // A GIF reply leaves the draft in place; one that fails stays as a
+          // row with Retry, as a typed reply does.
+          onSendGif={(gif) => {
+            atEnd.current = true;
+            void thread.sendGif(gif).then(({ error }) => notSent(error));
+          }}
           // Rejects on failure, so the composer keeps the edit open.
           onSaveEdit={(messageId, text) =>
             edit(messageId, text, rootOf(messageId)).then(() => {

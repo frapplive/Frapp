@@ -41,6 +41,9 @@ const page = vi.hoisted(() => ({
 
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
+  useGifAvailability: () => ({ available: false, provider: "" }),
+  useRequestChatUploadUrl: () => ({ mutateAsync: vi.fn() }),
+  useUploadSignedUrl: () => ({ mutateAsync: vi.fn() }),
   useViewerUserId: () => "me",
   useActiveChapterId: () => "chapter",
   useChapterRoster: () => ({

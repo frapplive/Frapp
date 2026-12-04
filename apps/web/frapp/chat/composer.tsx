@@ -6,17 +6,26 @@ import {
   useRef,
   useState,
   type ChangeEvent,
+  type ClipboardEvent,
   type KeyboardEvent,
+  type ReactNode,
+  type RefObject,
 } from "react";
-import { ArrowUp, Check, Smile, X } from "lucide-react";
+import { ArrowUp, Check, Image, Paperclip, Plus, Smile, X } from "lucide-react";
+import type { OutboxAttachment } from "@repo/chat-core/adapters";
 import { getSlashCommand, parseSlashInput } from "@repo/chat-core/integrations";
+import { gifToSend, useGifAvailability, type GifToSend } from "@repo/hooks";
 import { askMentionQuestion, COMPOSER_WORDS } from "@repo/validation";
+import { filesFromClipboard } from "@/lib/chat/clipboard-files";
 import { cn } from "../ui/cn";
 import { EmojiText } from "../ui/emoji";
 import { FOCUS_CLASS } from "../ui/focus";
 import { HoverWord } from "../ui/hover-word";
 import { IconButton } from "../ui/icon-button";
+import { Menu, type MenuEntry } from "../ui/menu";
 import { EmojiPicker } from "./emoji-picker";
+import { GifPicker, GifSymbol } from "./gif-picker";
+import { useStagedFiles, type StagedFile } from "./staged-files";
 
 /**
  * The composer (R6Composer, R15Messages): one row that grows with what is
@@ -28,9 +37,16 @@ import { EmojiPicker } from "./emoji-picker";
  * sender and words), or change your own (with a check to save). Your draft
  * is kept per conversation while you edit, and comes back after.
  *
- * Not here yet, each with its slice of #6450: the plus with photos, files
- * and cards, the `@` list, and links with `+`. A slash command or a question
- * for Frapp is held with a line saying so, never posted as words.
+ * The plus at the field's start (R6Composer, #6450 step 3b) adds a Photo or
+ * a GIF. Photos, and a file pasted or dropped on the conversation, go up at
+ * once and wait above the field until sent, each with its own remove, dim
+ * while still on their way; Send waits for them. A GIF goes as its own
+ * message, a reply when one is staged. Where a GIF is all it can add (a
+ * thread's reply), the plus opens the GIF picker itself.
+ *
+ * Not here yet, each with its slice of #6450: the plus's Poll, Event and
+ * Task, the `@` list, and links with `+`. A slash command or a question for
+ * Frapp is held with a line saying so, never posted as words.
  */
 export type ComposerTarget =
   | { kind: "reply"; messageId: string; name: string; text: string }
@@ -50,6 +66,9 @@ export function Composer({
   needs = null,
   takesFocus = true,
   busy = false,
+  uploadTo = null,
+  onSendGif,
+  dropZone,
 }: {
   placeholder: string;
   draft: string;
@@ -57,10 +76,11 @@ export function Composer({
   target: ComposerTarget | null;
   onCancelTarget: () => void;
   /**
-   * Sends a new message, or a reply to `target`. Answering `false` says the
-   * words weren't taken, and the box keeps them.
+   * Sends a new message, or a reply to `target`, with the photos and files
+   * waiting above the field. Answering `false` says they weren't taken, and
+   * the box keeps them.
    */
-  onSend: (text: string) => void | false;
+  onSend: (text: string, attachments: OutboxAttachment[]) => void | false;
   /** Saves the change to `target`'s message. Rejects to keep editing. */
   onSaveEdit: (messageId: string, text: string) => Promise<void>;
   onTyping: () => void;
@@ -87,10 +107,30 @@ export function Composer({
    * its words still in it (P4.2): nothing can be written or sent meanwhile.
    */
   busy?: boolean;
+  /**
+   * The channel a photo or file goes up to: set, the plus offers Photo, and
+   * a paste or drop of files adds them. Not in a new message, which has no
+   * channel yet, nor in a thread's reply, which carries none.
+   */
+  uploadTo?: string | null;
+  /** Sends a picked GIF as its own message; set, the plus offers GIF. */
+  onSendGif?: (gif: GifToSend) => void;
+  /** Where a file can be dropped: the whole conversation. The composer if unset. */
+  dropZone?: RefObject<HTMLElement | null>;
 }) {
   const field = useRef<HTMLTextAreaElement | null>(null);
+  const root = useRef<HTMLDivElement | null>(null);
+  const filePicker = useRef<HTMLInputElement | null>(null);
   const reasonId = useId();
   const [picking, setPicking] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [pickingGif, setPickingGif] = useState(false);
+  // The plus's menu opened the GIF picker, so its close leaves the focus
+  // in the picker rather than handing it back to the plus.
+  const gifFromMenu = useRef(false);
+  const [dragging, setDragging] = useState(false);
+  const staged = useStagedFiles(uploadTo);
+  const gifs = useGifAvailability();
   const [held, setHeld] = useState<string | null>(null);
   // Said under the box once Send was pressed without it, until it is met.
   const [needsSaid, setNeedsSaid] = useState(false);
@@ -109,11 +149,28 @@ export function Composer({
     if (editing) setEditText(editing.text);
   }
   const text = editing ? editText : draft;
-  const empty = text.trim().length === 0;
-  // Send can't be pressed: held, nothing written, or an edit still saving.
-  const blocked = Boolean(hold) || Boolean(needs) || empty || saving || busy;
+  // Photos and GIFs join a new message or a reply, never an edit, and not
+  // while nothing can be sent.
+  const takesPhotos = Boolean(uploadTo) && !editing && !hold && !busy;
+  const takesGif =
+    Boolean(onSendGif) && gifs.available && !editing && !hold && !busy;
+  // Waiting above the field: kept while editing, drawn again after.
+  const files = editing ? [] : staged.files;
+  const uploading = !editing && staged.uploading;
+  const empty = text.trim().length === 0 && files.length === 0;
+  // Send can't be pressed: held, nothing written, a photo still going up,
+  // or an edit still saving.
+  const blocked =
+    Boolean(hold) || Boolean(needs) || empty || uploading || saving || busy;
   // What Send says on hover and to a screen reader while it can't be pressed.
-  const reason = hold ?? needs ?? (empty ? COMPOSER_WORDS.nothingToSend : null);
+  const reason =
+    hold ??
+    needs ??
+    (empty
+      ? COMPOSER_WORDS.nothingToSend
+      : uploading
+        ? COMPOSER_WORDS.stillUploading
+        : null);
 
   // A strip opening, or a conversation changing, puts the cursor in the box.
   const targetKey = target ? `${target.kind}:${target.messageId}` : "";
@@ -151,6 +208,10 @@ export function Composer({
       setHeld(COMPOSER_WORDS.nothingToSend);
       return;
     }
+    if (uploading) {
+      setHeld(COMPOSER_WORDS.stillUploading);
+      return;
+    }
     if (saving) return;
     if (editing) {
       setSaving(true);
@@ -165,7 +226,31 @@ export function Composer({
       setHeld(why);
       return;
     }
-    if (onSend(text.trim()) !== false) onDraftChange("");
+    if (onSend(text.trim(), staged.ready) !== false) {
+      onDraftChange("");
+      staged.clear();
+    }
+  };
+
+  const addFiles = (picked: readonly File[]) => {
+    setHeld(null);
+    staged.add(picked);
+    field.current?.focus();
+  };
+
+  // A paste that carries files and no words of its own (a screenshot, a
+  // copied image) adds them as a pick would; any other paste is words.
+  const onPaste = (event: ClipboardEvent<HTMLTextAreaElement>) => {
+    if (!takesPhotos) return;
+    const pasted = filesFromClipboard(event.clipboardData);
+    if (pasted.length === 0) return;
+    event.preventDefault();
+    addFiles(pasted);
+  };
+
+  const sendGif = (gif: Parameters<typeof gifToSend>[0]) => {
+    onSendGif?.(gifToSend(gif, gifs.provider));
+    requestAnimationFrame(() => field.current?.focus());
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -193,8 +278,218 @@ export function Composer({
     });
   };
 
+  // Files dragged over the conversation: it says where they go, and a drop
+  // adds them. Listened for on the zone itself, which is the conversation's
+  // whole pane, not just this row.
+  const addRef = useRef(addFiles);
+  useEffect(() => {
+    addRef.current = addFiles;
+  });
+  useEffect(() => {
+    const zone = dropZone?.current ?? root.current;
+    if (!zone || !takesPhotos) return;
+    let depth = 0;
+    const carriesFiles = (event: DragEvent) =>
+      Array.from(event.dataTransfer?.types ?? []).includes("Files");
+    const enter = (event: DragEvent) => {
+      if (!carriesFiles(event)) return;
+      event.preventDefault();
+      depth += 1;
+      setDragging(true);
+    };
+    const over = (event: DragEvent) => {
+      if (!carriesFiles(event)) return;
+      event.preventDefault();
+      if (event.dataTransfer) event.dataTransfer.dropEffect = "copy";
+    };
+    const leave = (event: DragEvent) => {
+      if (!carriesFiles(event)) return;
+      depth = Math.max(0, depth - 1);
+      if (depth === 0) setDragging(false);
+    };
+    const drop = (event: DragEvent) => {
+      if (!carriesFiles(event)) return;
+      event.preventDefault();
+      depth = 0;
+      setDragging(false);
+      addRef.current(Array.from(event.dataTransfer?.files ?? []));
+    };
+    zone.addEventListener("dragenter", enter);
+    zone.addEventListener("dragover", over);
+    zone.addEventListener("dragleave", leave);
+    zone.addEventListener("drop", drop);
+    return () => {
+      zone.removeEventListener("dragenter", enter);
+      zone.removeEventListener("dragover", over);
+      zone.removeEventListener("dragleave", leave);
+      zone.removeEventListener("drop", drop);
+      setDragging(false);
+    };
+  }, [dropZone, takesPhotos]);
+
+  const addEntries: MenuEntry[] = [
+    ...(takesPhotos
+      ? [
+          {
+            label: COMPOSER_WORDS.photo,
+            icon: <Image />,
+            onSelect: () => filePicker.current?.click(),
+          },
+        ]
+      : []),
+    ...(takesGif
+      ? [
+          {
+            label: COMPOSER_WORDS.gif,
+            icon: <GifSymbol />,
+            // The menu keeps the focus off its button as it closes (below),
+            // so the picker's search holds it.
+            onSelect: () => {
+              gifFromMenu.current = true;
+              setPickingGif(true);
+            },
+          },
+        ]
+      : []),
+  ];
+
+  let plus: ReactNode = null;
+  if (takesPhotos) {
+    plus = (
+      <Menu
+        open={adding}
+        onOpenChange={setAdding}
+        side="top"
+        align="start"
+        label={COMPOSER_WORDS.add}
+        entries={addEntries}
+        onCloseAutoFocus={(event) => {
+          if (!gifFromMenu.current) return;
+          gifFromMenu.current = false;
+          event.preventDefault();
+        }}
+        trigger={
+          <IconButton label={COMPOSER_WORDS.add} quietLabel>
+            <Plus aria-hidden="true" />
+          </IconButton>
+        }
+      />
+    );
+  } else if (takesGif) {
+    plus = (
+      <IconButton
+        label={COMPOSER_WORDS.sendGif}
+        aria-expanded={pickingGif}
+        onClick={() => setPickingGif((open) => !open)}
+      >
+        <Plus aria-hidden="true" />
+      </IconButton>
+    );
+  }
+
+  const box = (
+    <div
+      className={cn(
+        "fr:flex fr:min-h-composer fr:items-end fr:gap-2.5 fr:rounded-field fr:border fr:bg-fill-field fr:py-1.5 fr:pr-1.5 fr:focus-within:border-control-edge",
+        plus ? "fr:pl-1.5" : "fr:pl-5",
+        dragging ? "fr:border-control-edge" : "fr:border-line-strong",
+      )}
+    >
+      {plus}
+      {takesPhotos ? (
+        <input
+          ref={filePicker}
+          type="file"
+          accept="image/*"
+          multiple
+          hidden
+          tabIndex={-1}
+          aria-hidden="true"
+          onChange={(event: ChangeEvent<HTMLInputElement>) => {
+            const picked = Array.from(event.target.files ?? []);
+            event.target.value = "";
+            addFiles(picked);
+          }}
+        />
+      ) : null}
+      <textarea
+        ref={field}
+        rows={1}
+        value={text}
+        readOnly={busy}
+        aria-busy={busy || undefined}
+        aria-label={placeholder}
+        placeholder={placeholder}
+        onChange={(event: ChangeEvent<HTMLTextAreaElement>) =>
+          write(event.target.value)
+        }
+        onKeyDown={onKeyDown}
+        onPaste={onPaste}
+        className="fr:max-h-field-area fr:min-w-0 fr:flex-1 fr:resize-none fr:self-center fr:border-0 fr:bg-transparent fr:py-1.5 fr:text-body fr:text-text fr:outline-none fr:read-only:text-text-muted fr:placeholder:truncate fr:placeholder:text-text-faint"
+      />
+      <EmojiPicker
+        open={picking}
+        onOpenChange={setPicking}
+        onPick={insertEmoji}
+        trigger={
+          <IconButton label={COMPOSER_WORDS.emoji}>
+            <Smile aria-hidden="true" />
+          </IconButton>
+        }
+      />
+      <HoverWord word={reason}>
+        <button
+          type="button"
+          aria-label={editing ? COMPOSER_WORDS.saveEdit : COMPOSER_WORDS.send}
+          aria-disabled={blocked}
+          aria-describedby={reason ? reasonId : undefined}
+          onClick={submit}
+          className={cn(
+            "fr:grid fr:size-control fr:shrink-0 fr:place-items-center fr:rounded-button fr:border-0 fr:p-0",
+            blocked
+              ? "fr:cursor-default fr:bg-fill-active fr:text-text-off"
+              : "fr:cursor-pointer fr:bg-main-button fr:text-on-main-button fr:hover:bg-main-button-hover",
+            FOCUS_CLASS,
+          )}
+        >
+          {editing ? (
+            <Check aria-hidden="true" className="fr:size-icon-small" />
+          ) : (
+            <ArrowUp aria-hidden="true" className="fr:size-icon-small" />
+          )}
+        </button>
+      </HoverWord>
+      {/* Send's reason, read with it whether or not the word is showing. */}
+      <span id={reasonId} hidden>
+        {reason}
+      </span>
+    </div>
+  );
+
   return (
-    <div className={cn("fr:shrink-0", className)}>
+    <div ref={root} className={cn("fr:shrink-0", className)}>
+      {dragging ? (
+        <p
+          role="status"
+          className="fr:m-0 fr:mb-2 fr:pl-5 fr:text-meta fr:text-text-muted"
+        >
+          {COMPOSER_WORDS.dropHere}
+        </p>
+      ) : null}
+      {files.length > 0 ? (
+        <ul className="fr:m-0 fr:mb-3 fr:flex fr:list-none fr:flex-wrap fr:gap-1.5 fr:px-2 fr:pt-1.5">
+          {files.map((file) => (
+            <WaitingFile
+              key={file.key}
+              file={file}
+              onRemove={() => {
+                staged.remove(file.key);
+                field.current?.focus();
+              }}
+            />
+          ))}
+        </ul>
+      ) : null}
       {target ? (
         <div className="fr:mb-2 fr:flex fr:items-start fr:gap-2 fr:pl-4">
           <div className="fr:min-w-0 fr:flex-1 fr:border-l-2 fr:border-line-strong fr:pl-2">
@@ -229,58 +524,17 @@ export function Composer({
           </IconButton>
         </div>
       ) : null}
-      <div className="fr:flex fr:min-h-composer fr:items-end fr:gap-2.5 fr:rounded-field fr:border fr:border-line-strong fr:bg-fill-field fr:py-1.5 fr:pr-1.5 fr:pl-5 fr:focus-within:border-control-edge">
-        <textarea
-          ref={field}
-          rows={1}
-          value={text}
-          readOnly={busy}
-          aria-busy={busy || undefined}
-          aria-label={placeholder}
-          placeholder={placeholder}
-          onChange={(event: ChangeEvent<HTMLTextAreaElement>) =>
-            write(event.target.value)
-          }
-          onKeyDown={onKeyDown}
-          className="fr:max-h-field-area fr:min-w-0 fr:flex-1 fr:resize-none fr:self-center fr:border-0 fr:bg-transparent fr:py-1.5 fr:text-body fr:text-text fr:outline-none fr:read-only:text-text-muted fr:placeholder:truncate fr:placeholder:text-text-faint"
+      {takesGif ? (
+        <GifPicker
+          anchor={box}
+          open={pickingGif}
+          onOpenChange={setPickingGif}
+          provider={gifs.provider}
+          onPick={sendGif}
         />
-        <EmojiPicker
-          open={picking}
-          onOpenChange={setPicking}
-          onPick={insertEmoji}
-          trigger={
-            <IconButton label={COMPOSER_WORDS.emoji}>
-              <Smile aria-hidden="true" />
-            </IconButton>
-          }
-        />
-        <HoverWord word={reason}>
-          <button
-            type="button"
-            aria-label={editing ? COMPOSER_WORDS.saveEdit : COMPOSER_WORDS.send}
-            aria-disabled={blocked}
-            aria-describedby={reason ? reasonId : undefined}
-            onClick={submit}
-            className={cn(
-              "fr:grid fr:size-control fr:shrink-0 fr:place-items-center fr:rounded-button fr:border-0 fr:p-0",
-              blocked
-                ? "fr:cursor-default fr:bg-fill-active fr:text-text-off"
-                : "fr:cursor-pointer fr:bg-main-button fr:text-on-main-button fr:hover:bg-main-button-hover",
-              FOCUS_CLASS,
-            )}
-          >
-            {editing ? (
-              <Check aria-hidden="true" className="fr:size-icon-small" />
-            ) : (
-              <ArrowUp aria-hidden="true" className="fr:size-icon-small" />
-            )}
-          </button>
-        </HoverWord>
-        {/* Send's reason, read with it whether or not the word is showing. */}
-        <span id={reasonId} hidden>
-          {reason}
-        </span>
-      </div>
+      ) : (
+        box
+      )}
       {hold || (needs && needsSaid) || held ? (
         <p
           role="status"
@@ -317,5 +571,63 @@ export function ComposerClosed({ line }: { line: string }) {
     <p className="fr:m-0 fr:shrink-0 fr:px-pane-pad fr:pt-3.5 fr:pb-6 fr:text-center fr:text-meta fr:text-text-muted">
       {line}
     </p>
+  );
+}
+
+/**
+ * One photo or file waiting above the field (R6Composer): the photo itself
+ * as a square, a file as its symbol and name, and its own remove on the
+ * corner. Dim in place while it is still going up, with no spinner (P4.2).
+ */
+function WaitingFile({
+  file,
+  onRemove,
+}: {
+  file: StagedFile;
+  onRemove: () => void;
+}) {
+  const uploading = !file.attachment;
+  return (
+    <li
+      aria-busy={uploading || undefined}
+      className={cn(
+        "fr:relative fr:size-16 fr:shrink-0 fr:rounded-tile fr:border fr:border-line-strong fr:bg-fill-active fr:transition-opacity fr:duration-micro",
+        uploading && "fr:opacity-away",
+      )}
+    >
+      {file.previewUrl ? (
+        // eslint-disable-next-line @next/next/no-img-element -- a blob: URL of the picked file, which Next's image optimiser can't load.
+        <img
+          src={file.previewUrl}
+          alt={
+            uploading ? COMPOSER_WORDS.uploading(file.filename) : file.filename
+          }
+          className="fr:block fr:size-full fr:rounded-tile fr:object-cover"
+        />
+      ) : (
+        <span className="fr:flex fr:size-full fr:flex-col fr:items-center fr:justify-center fr:gap-1 fr:px-1.5 fr:text-small fr:text-text-muted">
+          <Paperclip
+            aria-hidden="true"
+            className="fr:size-icon-small fr:shrink-0"
+          />
+          <span className="fr:w-full fr:truncate fr:text-center">
+            {uploading
+              ? COMPOSER_WORDS.uploading(file.filename)
+              : file.filename}
+          </span>
+        </span>
+      )}
+      <button
+        type="button"
+        aria-label={COMPOSER_WORDS.removeFile(file.filename)}
+        onClick={onRemove}
+        className={cn(
+          "fr:absolute fr:-top-1.5 fr:-right-1.5 fr:grid fr:size-5 fr:cursor-pointer fr:place-items-center fr:rounded-button fr:border fr:border-line-strong fr:bg-float fr:p-0 fr:text-text fr:hover:bg-fill-active",
+          FOCUS_CLASS,
+        )}
+      >
+        <X aria-hidden="true" className="fr:size-2.5" />
+      </button>
+    </li>
   );
 }

@@ -29,6 +29,7 @@ const POPOVER_WIDTH_CLASSES = {
 
 export function Popover({
   trigger,
+  anchor,
   open,
   onOpenChange,
   align = "start",
@@ -40,7 +41,13 @@ export function Popover({
   children,
 }: {
   /** The button that opens it. It must take a ref and spread its props. */
-  trigger: ReactNode;
+  trigger?: ReactNode;
+  /**
+   * What it floats from when no button of its own opens it: a menu row
+   * elsewhere opens it (the composer's plus opens the GIF picker over the
+   * field). Takes a ref like `trigger`; give one or the other.
+   */
+  anchor?: ReactNode;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
   align?: "start" | "center" | "end";
@@ -56,7 +63,12 @@ export function Popover({
   const host = useLayerHost();
   return (
     <RadixPopover.Root open={open} onOpenChange={onOpenChange}>
-      <RadixPopover.Trigger asChild>{trigger}</RadixPopover.Trigger>
+      {trigger ? (
+        <RadixPopover.Trigger asChild>{trigger}</RadixPopover.Trigger>
+      ) : null}
+      {anchor ? (
+        <RadixPopover.Anchor asChild>{anchor}</RadixPopover.Anchor>
+      ) : null}
       <RadixPopover.Portal container={host}>
         <RadixPopover.Content
           align={align}

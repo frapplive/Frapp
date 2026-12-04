@@ -44,6 +44,9 @@ vi.mock("../ui/toast", async (importOriginal) => ({
 // A poll card reads whether Polls is on; the thread's chapter has it on.
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
+  useGifAvailability: () => ({ available: false, provider: "" }),
+  useRequestChatUploadUrl: () => ({ mutateAsync: vi.fn() }),
+  useUploadSignedUrl: () => ({ mutateAsync: vi.fn() }),
   useCurrentChapter: () => ({
     data: { enabled_modules: {} },
     isPending: false,

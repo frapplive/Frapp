@@ -99,6 +99,14 @@ const WEB_PLUMBING_MODULES = [
   "chat/chat-links",
   "chat/use-thread-block-list",
   "chat/recent-emoji",
+  // A photo or file sent from chat (#6450 step 3b): the size, blur and
+  // smaller copy a photo is described with before it goes up, the two PUTs
+  // (the photo and its smaller copy), and the files a paste carries, named
+  // as today's chat names a pasted screenshot. One upload path for both
+  // trees, so a photo sent from either draws the same for everyone.
+  "chat/photo-preview",
+  "photo-upload",
+  "chat/clipboard-files",
   // An open thread (#6450 step 2): its replies' own cache, fed by the open
   // channel's realtime and backfilled after a gap, its read cursor, the
   // member's follow, and who is typing in it. One thread cache per browser,
