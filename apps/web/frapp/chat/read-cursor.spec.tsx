@@ -13,7 +13,7 @@ import {
   viewedChannelId,
 } from "@repo/hooks";
 import { ReadCheck, ReadLine } from "./read-check";
-import { receiptFor, useReadCursor } from "./read-cursor";
+import { receiptFor, useOpenMark, useReadCursor } from "./read-cursor";
 
 /**
  * The read cursor and the read line, as today's chat has them
@@ -25,16 +25,36 @@ import { receiptFor, useReadCursor } from "./read-cursor";
 const calls = vi.hoisted(() => ({
   stamp: vi.fn<(channelId: string) => void>(),
   unread: vi.fn<(messageId: string) => Promise<void>>(),
+  /** What each opening stamp asked for. */
+  opened: [] as unknown[],
+  /** The opening stamp's answer: what it replaced (#6081). */
+  answer: {} as unknown,
+  /** `GET /v1/channels/unread`, or `undefined` before it answers. */
+  counts: undefined as unknown,
 }));
 
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
-  useMarkChannelRead: () => ({ mutate: calls.stamp }),
+  useMarkChannelRead: () => ({
+    mutate: calls.stamp,
+    // Stable, as a mutation's is, so the opening stamp runs once a visit.
+    mutateAsync: stampAsync,
+  }),
   useMarkMessageUnread: () => ({ mutateAsync: calls.unread }),
+  useChannelUnreadCounts: () => ({ data: calls.counts }),
 }));
+
+async function stampAsync(variables: { id: string; previous: boolean }) {
+  calls.stamp(variables.id);
+  calls.opened.push(variables);
+  return calls.answer;
+}
 
 afterEach(() => {
   cleanup();
+  calls.opened = [];
+  calls.answer = {};
+  calls.counts = undefined;
   calls.stamp.mockReset();
   calls.unread.mockReset();
   releaseChannelUnread("general");
@@ -175,5 +195,56 @@ describe("ReadCheck", () => {
     // The word is drawn for the eye; the check already says it aloud.
     expect(screen.getAllByText("Read")).toHaveLength(1);
     expect(screen.getByRole("img", { name: "Read" })).toBeTruthy();
+  });
+});
+
+describe("the New line after the opening stamp (#6081)", () => {
+  const before = {
+    channel_id: "general",
+    unread_count: 3,
+    last_read_at: "2026-12-04T18:00:00Z",
+    first_unread_at: "2026-12-04T18:05:00Z",
+  };
+
+  function opened() {
+    return renderHook(() => {
+      const { stamped } = useReadCursor("general");
+      return useOpenMark("general", stamped);
+    });
+  }
+
+  it("asks the opening stamp what it replaced", () => {
+    renderHook(() => useReadCursor("general"));
+    expect(calls.opened).toEqual([{ id: "general", previous: true }]);
+  });
+
+  it("puts the line where the stamp says the first unread was when the counts mark nothing", async () => {
+    // A reload whose first counts answered after the stamp: already read.
+    calls.counts = [
+      {
+        channel_id: "general",
+        unread_count: 0,
+        last_read_at: "2026-12-04T19:00:00Z",
+      },
+    ];
+    calls.answer = { previous: before };
+    const { result } = opened();
+    await act(async () => undefined);
+    expect(result.current).toEqual({
+      lastReadAt: "2026-12-04T18:00:00Z",
+      count: 3,
+      firstUnreadAt: "2026-12-04T18:05:00Z",
+    });
+  });
+
+  it("keeps the counts the member saw when they mark something", async () => {
+    calls.counts = [
+      { ...before, unread_count: 2, last_read_at: "2026-12-04T18:30:00Z" },
+    ];
+    calls.answer = { previous: before };
+    const { result } = opened();
+    await act(async () => undefined);
+    expect(result.current?.count).toBe(2);
+    expect(result.current?.lastReadAt).toBe("2026-12-04T18:30:00Z");
   });
 });
