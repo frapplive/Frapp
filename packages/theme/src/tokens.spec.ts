@@ -126,6 +126,11 @@ describe("the brief's fixed values (#6444)", () => {
     }
   });
 
+  it("sits the phone's tab lens an even step inside the floating bar (#6707)", () => {
+    // The bar pads the lens by space[1] all round, so its height is fixed by the bar's.
+    expect(size.tab).toBe(size.floatingBar - 2 * space[1]);
+  });
+
   it("has exactly eight event-type colours", () => {
     expect(Object.keys(eventTypeColor)).toHaveLength(8);
     expect(new Set(Object.values(eventTypeColor)).size).toBe(8);

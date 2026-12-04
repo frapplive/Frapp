@@ -51,7 +51,11 @@ vi.mock("@repo/hooks", async () => {
   };
 });
 
-import { CHANNEL_LIST_WORDS, ChannelList } from "./channel-list";
+import {
+  CHANNEL_LIST_WORDS,
+  ChannelList,
+  moreUnreadLabel,
+} from "./channel-list";
 
 const channel = (
   id: string,
@@ -127,6 +131,24 @@ describe("the channel list", () => {
       "data-unread",
       "true",
     );
+  });
+
+  it("scrolls only the list to the next unread channel below it", async () => {
+    state.channels = [channel("a", "announcements"), channel("b", "everyone")];
+    state.unread = [{ channel_id: "b", unread_count: 1, mention_count: 0 }];
+    const scrolled = vi.spyOn(Element.prototype, "scrollTo");
+    render(<ChannelList openChannelId={null} onOpen={vi.fn()} />);
+    // jsdom lays nothing out, so every unread row reads as below the fold.
+    await userEvent
+      .setup()
+      .click(screen.getByRole("button", { name: moreUnreadLabel(1) }));
+    expect(scrolled).toHaveBeenCalledTimes(1);
+    const [list] = scrolled.mock.contexts as HTMLElement[];
+    expect(list?.getAttribute("role")).toBe("group");
+    expect(
+      list?.contains(screen.getByRole("button", { name: /everyone/ })),
+    ).toBe(true);
+    scrolled.mockRestore();
   });
 
   // #6471: one rule with the phone. A muted channel's plain unread stays

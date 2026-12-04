@@ -344,8 +344,12 @@ export const size = {
   screenPad: 22,
   /** The phone's floating tab bar and action bar. */
   floatingBar: 62,
-  /** A tab in the phone's tab bar: the pill its glyph and label sit on. */
-  tab: 48,
+  /**
+   * A tab in the phone's tab bar: the lens its glyph and label sit on, the
+   * bar's height less `space[1]` above and below, so the lens sits an even
+   * margin inside the bar (#6707).
+   */
+  tab: 54,
   /** The grab handle at the top of a phone sheet. */
   grabWidth: 40,
   grabHeight: 4,

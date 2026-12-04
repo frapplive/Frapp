@@ -538,6 +538,16 @@ const newTreeWebRules = {
         "No browser tooltip in the new tree (#6721): a title attribute draws the system's own grey box. Wrap the control in HoverWord from @/frapp/ui/hover-word for a word on hover, and name it with aria-label.",
     },
   ],
+  // `scrollIntoView` scrolls every scrollable ancestor, `overflow: hidden`
+  // ones included, so a jump near a list's end shifted the whole app frame
+  // with nothing to scroll it back (#6450). `scrollWithin` scrolls one list.
+  scrollWithin: [
+    {
+      selector:
+        "CallExpression > MemberExpression.callee[property.name='scrollIntoView']",
+      message: `Scroll a row with scrollWithin from frapp/ui/scroll-within.ts in the new tree ${FENCE}: scrollIntoView also scrolls the window frame and the panes around the list, and the whole app shifts.`,
+    },
+  ],
   // The new tree's one action menu (rulebook § 9). The current app's rule of
   // the same name points at its own RowMenu, which the fence forbids here,
   // so the new tree's config drops that one and takes this in its place.
@@ -552,7 +562,7 @@ const newTreeWebRules = {
 
 /**
  * The new tree's web rules minus the named ones (`"tokens"`, `"glassOnly"`,
- * `"moreMenu"`, `"titleTooltip"`).
+ * `"moreMenu"`, `"titleTooltip"`, `"scrollWithin"`).
  * A config object for one file replaces the rule's whole option list, so it
  * spreads this after the app's own UI rules, as the new tree's object does.
  *

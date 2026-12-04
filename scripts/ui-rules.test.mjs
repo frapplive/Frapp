@@ -529,6 +529,18 @@ test("web new tree: only the menu's own file draws a ⋯, and the message names 
   assert.ok(has(neighbour, MORE), `a neighbour must not be excused\n${neighbour}`);
 });
 
+test("web new tree: a row is scrolled within its own list, never with scrollIntoView", async () => {
+  const SCROLL = "Scroll a row with scrollWithin";
+  await expectEach("web", NEW_WEB_FILES, [
+    ["export const go = (node: Element) => node.scrollIntoView({ block: \"center\" });", SCROLL],
+    ["export const go = (node?: Element) => node?.scrollIntoView();", SCROLL],
+  ]);
+  // Scrolling a list itself stays legal.
+  await expectNone("web", NEW_WEB_FILES[0], [
+    "export const go = (node: HTMLElement) => node.scrollTo({ top: 0 });",
+  ]);
+});
+
 const SIZE = "size tokens only";
 const TYPE = "Set type with the theme's text()";
 
