@@ -88,6 +88,9 @@ import {
 import type { StagedPhoto } from "@/lib/chat/use-chat-channel";
 import { reactNativeStub } from "@/test/react-native-stub";
 import { drawnText } from "@/test/screen-text";
+import { AnalyticsContext } from "@/lib/analytics-provider";
+import { SENT_TEXT_RETURNED_EVENT } from "@/lib/use-cleared-on-send";
+import { assertContentFreeProperties } from "@repo/validation";
 
 /**
  * The composer's attachment half, pinned where review alone would not catch a
@@ -953,6 +956,7 @@ describe("ChatComposer @-mention picker", () => {
 describe("ChatComposer clears the box on send", () => {
   function sendFrom(text: string) {
     const clear = vi.fn();
+    const track = vi.fn();
     const props: ChatComposerProps = {
       value: text,
       onChangeText: vi.fn(),
@@ -961,9 +965,11 @@ describe("ChatComposer clears the box on send", () => {
       placeholder: "Message",
     };
     const node = (value: string, context?: ComposerContext) => (
-      <FrappThemeProvider>
-        <ChatComposer {...props} value={value} context={context} />
-      </FrappThemeProvider>
+      <AnalyticsContext.Provider value={track}>
+        <FrappThemeProvider>
+          <ChatComposer {...props} value={value} context={context} />
+        </FrappThemeProvider>
+      </AnalyticsContext.Provider>
     );
     let tree!: ReactTestRenderer;
     act(() => {
@@ -982,8 +988,74 @@ describe("ChatComposer clears the box on send", () => {
     rerender("");
     const type = (next: string) =>
       act(() => input().props.onChangeText?.(next));
-    return { props, clear, type, rerender };
+    return { props, clear, track, type, rerender };
   }
+
+  // A member's report, 2026-12-04 (iOS staging 0.14.0, which predates the
+  // 2026-12-02 fix): whether a copy that gets through comes after the window
+  // is unproven, so each copy is reported with how late it came.
+  describe("reports each copy that comes back", () => {
+    it("says a copy inside the window was turned away, and how late it came", () => {
+      vi.useFakeTimers();
+      try {
+        const { track, type } = sendFrom("Meet at noon");
+        act(() => vi.advanceTimersByTime(400));
+        type("Meet at Noon");
+        expect(track).toHaveBeenCalledTimes(1);
+        const [event, properties] = track.mock.calls[0];
+        expect(event).toBe(SENT_TEXT_RETURNED_EVENT);
+        expect(properties).toEqual({
+          surface: "chat",
+          ms_since_send: expect.any(Number),
+          turned_away: true,
+        });
+        expect(properties.ms_since_send).toBeGreaterThanOrEqual(400);
+        // Content-free: the API would refuse it otherwise.
+        expect(() =>
+          assertContentFreeProperties({ name: event, properties }),
+        ).not.toThrow();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("says a copy after the window got through", () => {
+      vi.useFakeTimers();
+      try {
+        const { props, track, type } = sendFrom("Meet at noon");
+        act(() => vi.advanceTimersByTime(5000));
+        type("Meet at Noon");
+        expect(props.onChangeText).toHaveBeenLastCalledWith("Meet at Noon");
+        expect(track).toHaveBeenCalledWith(SENT_TEXT_RETURNED_EVENT, {
+          surface: "chat",
+          ms_since_send: expect.any(Number),
+          turned_away: false,
+        });
+        expect(track.mock.calls[0][1].ms_since_send).toBeGreaterThanOrEqual(
+          5000,
+        );
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("reports nothing for the next message, or a copy a minute on", () => {
+      vi.useFakeTimers();
+      try {
+        const next = sendFrom("hello");
+        next.type("h");
+        next.type("hello");
+        expect(next.track).not.toHaveBeenCalled();
+
+        const late = sendFrom("Meet at noon");
+        act(() => vi.advanceTimersByTime(61_000));
+        late.type("Meet at noon");
+        expect(late.track).not.toHaveBeenCalled();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+  });
 
   it("turns away the field's late copy of the text just sent", () => {
     vi.useFakeTimers();

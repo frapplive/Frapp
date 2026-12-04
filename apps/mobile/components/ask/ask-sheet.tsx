@@ -302,7 +302,7 @@ export const AskSheet = forwardRef<
   // The box on screen empties with the draft on a send, as the chat
   // composer's does: iOS can put the question back after the clear.
   const inputRef = useRef<TextInput>(null);
-  const { markSent, isStaleEcho } = useClearedOnSend(inputRef, draft);
+  const { markSent, isStaleEcho } = useClearedOnSend(inputRef, draft, "ask");
   // Dictation (#5276): the room, the joining and the Original chip are the
   // chat composer's too (`useFieldDictation`).
   const cleanDictation = useCleanDictation();

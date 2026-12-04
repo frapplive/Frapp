@@ -465,6 +465,16 @@ Because these events have no dedicated table, the query lives in the provider (P
 
 If either report needs to stay queryable without a PostHog provider configured — as the activation funnel deliberately is — that is a bigger change (a dedicated outbox-metrics table, mirroring `chapter_activation_milestones`), not an extension of this instrumentation.
 
+## Composer Telemetry
+
+On the phone, iOS can hand a sent message back to the text box after Send: a keystroke or autocorrect still in flight at the tap lands after the clear. `apps/mobile/lib/use-cleared-on-send.ts` turns away such a copy for three seconds after Send. Whether a copy that still gets through comes later than that is unproven, so every copy that reaches JS within a minute of Send is reported once as it arrives (2026-12-04):
+
+| Event name                    | Recorded when                                              | Extra properties                                            |
+| ----------------------------- | ---------------------------------------------------------- | ----------------------------------------------------------- |
+| `composer-sent-text-returned` | The phone's box hands back a copy of the message just sent | `surface` (`chat` or `ask`), `ms_since_send`, `turned_away` |
+
+`turned_away` is `false` when the copy came after the three-second window and stayed in the box. A member who types the same message again within the minute, as their first change after Send, is counted too, so read a lone report with that in mind. The event goes through `AnalyticsContext` like the outbox events, carries no text, and the server adds the app version and build, so a report from a member can be matched to their build. A copy that never reaches JS is cleared by the hook's retries and isn't reported.
+
 ## Search Telemetry
 
 The web Find dialog (`apps/web/components/layout/find-dialog.tsx`, opened from the top bar's field) fires one client event, `search-completed` (defined in `packages/hooks/src/search-analytics.ts`), once per settled search — a query that clears the 3-character minimum ([`search.md`](search.md)) and finishes fetching, deduped on the query's `dataUpdatedAt` so a re-render never double-counts and a repeat search of the same text (`useSearch`'s `staleTime: 0` refetches it) still counts once per real fetch. Reopening the dialog on the query it kept refetches that query but is not counted, because the member did not search again; a search abandoned by closing the dialog before it settles is not counted either, because it never settled.

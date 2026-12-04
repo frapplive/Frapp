@@ -337,7 +337,7 @@ export function ChatComposer({
     taskMentions && !mention.open && mention.typingCaret !== null
       ? activeTaskMentionQuery(value, mention.typingCaret, taskPickLabels)
       : null;
-  const sendClear = useClearedOnSend(inputRef, value);
+  const sendClear = useClearedOnSend(inputRef, value, "chat");
   // An edit opened just after a send is the member's own typing: nothing in
   // it is the box's leftover copy of what was sent.
   const endSendWindow = sendClear.endWindow;
