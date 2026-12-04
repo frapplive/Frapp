@@ -126,8 +126,6 @@ a.chip.on{gap:6px}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:36px;padding:0 16px;border-radius:999px;border:1px solid transparent;background:#f5f5f5;color:#0b0a0d;font-size:14px;font-weight:700;white-space:nowrap;flex:none}
 .btn.gh{background:transparent;color:#f5f5f5;border-color:rgba(255,255,255,.26)}
 .btn.sm{height:32px;padding:0 14px;font-size:13.5px}
-.btn.lg{height:46px;font-size:15px;gap:10px}
-.btn.lg svg{width:20px;height:20px}
 a.btn:hover{color:#0b0a0d}a.btn.gh:hover{color:#f5f5f5}
 
 .s{width:16px;height:16px;border-radius:50%;flex:none;display:grid;place-items:center}
@@ -230,14 +228,14 @@ dialog{color:inherit}
 .cft{display:flex;align-items:center;gap:16px;height:44px;padding:0 18px;border-top:1px solid var(--line);font-size:12.5px;color:var(--mut2);flex:none}
 .cft .mid{gap:6px;flex:none}
 
-.door{min-height:100vh;display:grid;place-items:center;padding:24px 24px 64px;position:relative}
-.door .card{width:min(400px,100%);border-radius:24px;padding:32px 30px 26px;display:flex;flex-direction:column;gap:22px;box-shadow:0 30px 80px rgba(0,0,0,.45)}
-.door .mk{width:48px;height:48px;border-radius:15px}
-.door .mk svg{width:26px;height:26px}
-.door .hi{display:grid;gap:6px}
-.door h1{font-size:30px;font-weight:300;letter-spacing:-.02em;line-height:36px}
-.say{display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:12px;border:1px solid var(--line2);background:rgba(255,255,255,.04);font-size:13.5px}
-.door .foot{position:absolute;bottom:22px;left:0;right:0;text-align:center;color:var(--mut2);font-size:12px}
+.door{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding:24px;text-align:center}
+.door .mk{width:44px;height:44px;border-radius:14px}
+.door .mk svg{width:24px;height:24px}
+.door h1{font-size:19px;font-weight:600;letter-spacing:-.01em;line-height:24px;margin-top:-4px}
+.door .mu{max-width:340px;margin-top:-10px}
+.door .btn{gap:9px;height:40px;padding:0 20px;margin-top:10px}
+.door .btn svg{width:17px;height:17px}
+.say{display:flex;gap:8px;align-items:center;font-size:13.5px;color:var(--mut)}
 
 @media (max-width:1180px){
   .wk{--cols:16px 52px minmax(0,1fr) 120px 96px}

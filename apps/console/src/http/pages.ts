@@ -92,12 +92,15 @@ function document(title: string, body: string, { script = false, door = false }:
   );
 }
 
-/** The page someone without a session sees: the console's name, and one thing to do or one thing to know. */
-function door(title: string, inner: string, foot = ""): string {
+/**
+ * The page someone without a session sees: the mark, the screen's name, and
+ * one thing to do. It is a tool's door, so it carries no description of the
+ * tool; a line of text appears only when there is something to know.
+ */
+function door(title: string, inner: string): string {
   return document(
     title,
-    `<main class="door"><div class="card glass"><span class="mk" aria-hidden="true">${icon("mark")}</span>${inner}</div>` +
-      `<p class="foot mono">${foot || "console.frapp.live"}</p></main>`,
+    `<main class="door"><span class="mk" aria-hidden="true">${icon("mark")}</span><h1>${escapeHtml(title)}</h1>${inner}</main>`,
     { door: true },
   );
 }
@@ -105,23 +108,17 @@ function door(title: string, inner: string, foot = ""): string {
 export function signInPage(notice = ""): string {
   return door(
     "Frapp Console",
-    `<div class="hi"><h1>Frapp Console</h1><p class="mu">Agents, work and health for Frapp, in one place.</p></div>` +
-      (notice ? `<p class="say" role="status">${status("wt", "Notice")}<span>${escapeHtml(notice)}</span></p>` : "") +
-      `<a class="btn lg" href="/auth/login">${icon("github")}Continue with GitHub</a>` +
-      `<p class="fa sm">Private to the Frapp team</p>`,
+    `<a class="btn" href="/auth/login">${icon("github")}Continue with GitHub</a>` +
+      (notice ? `<p class="say" role="status">${status("wt", "Notice")}<span>${escapeHtml(notice)}</span></p>` : ""),
   );
 }
 
 export function notAvailablePage(): string {
-  return door(
-    "Not available",
-    `<div class="hi"><h1>Not available</h1><p class="mu">This console isn't available for this account.</p></div>` +
-      `<a class="btn gh" href="/auth/login">Use another account</a>`,
-  );
+  return door("Not available", `<p class="mu">This console isn't available for this account.</p><a class="btn gh" href="/auth/login">Use another account</a>`);
 }
 
 export function messagePage(title: string, message: string): string {
-  return door(title, `<div class="hi"><h1>${escapeHtml(title)}</h1><p class="mu">${escapeHtml(message)}</p></div><a class="btn gh" href="/">Back to the console</a>`);
+  return door(title, `<p class="mu">${escapeHtml(message)}</p><a class="btn gh" href="/">Back to the console</a>`);
 }
 
 /** A menu that opens from a round button. It is a `details`, so it opens without any script. */

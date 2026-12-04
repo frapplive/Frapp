@@ -18,8 +18,9 @@ describe("signed out", () => {
     expect(home.status).toBe(200);
     const page = await home.text();
     expect(page).toContain("Continue with GitHub");
-    // The door says what the console is and who it is for, and loads no script.
-    expect(page).toContain("Private to the Frapp team");
+    // The door is the console's name and one thing to do: no line describing it, and no script.
+    expect(page).toContain("<h1>Frapp Console</h1>");
+    expect(page).not.toMatch(/<p[ >]/);
     expect(page).not.toContain("<script");
     for (const path of ["/agents", "/work", "/hub", "/health", "/settings", "/no-such-page"]) {
       const response = await browser.get(path);
