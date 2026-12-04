@@ -13,10 +13,12 @@ import { standingHref } from "@/lib/standing/standing-doors";
 import { everyonesTasksLink, tasksTaskLink } from "@/lib/tasks/task-links";
 
 /**
- * Where a row in the member's notification list opens: today's bell
- * (`components/layout/notifications-popover.tsx`) and the desktop app's
- * system notifications (`lib/desktop/use-desktop-runtime.ts`), in either
- * look, since the new one serves its pages at the same addresses (#6723).
+ * Where a row in the member's notification list opens in today's look: its
+ * bell (`components/layout/notifications-popover.tsx`) and, under today's
+ * shell, the desktop app's system notifications
+ * (`lib/desktop/use-desktop-runtime.ts`). The new look opens its own bell's
+ * addresses instead (`entryAddress` in `frapp/shell/bell.tsx`), for its bell
+ * and its system notifications alike (#6723).
  */
 
 /** A row of the member's notification list, as the API returns it. */

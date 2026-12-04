@@ -3,7 +3,9 @@ import "@/frapp/frapp.css";
 import { AppGate } from "@/frapp/gate/app-gate";
 import { PreviewGate } from "@/frapp/preview-gate";
 import { FrappRoot } from "@/frapp/root/frapp-root";
+import { entryAddress } from "@/frapp/shell/bell";
 import { FrappShell } from "@/frapp/shell/frapp-shell";
+import { DesktopRuntime } from "@/lib/desktop/desktop-runtime";
 
 /**
  * The new Frapp (cutover, #6440). Its pages live under `/x` and are served at
@@ -17,11 +19,20 @@ import { FrappShell } from "@/frapp/shell/frapp-shell";
  * since an account that isn't previewing belongs in the current app; then
  * the account's own standing (a chapter, the Terms, access, the welcome);
  * and only then the shell and the page.
+ *
+ * The desktop app's runtime (#6723: the icon's count and dot, system
+ * notifications, update reports, the install record) sits beside the
+ * account gate, not under it, as it sits beside today's gates: it keeps
+ * counting and notifying while the Terms page or the chapter picker is up,
+ * and stays mounted through a chapter switch's hold. Its clicks open what the
+ * new bell's entry opens (`entryAddress`), never today's addresses. It runs
+ * nothing in a browser.
  */
 export default function NewFrappLayout({ children }: { children: ReactNode }) {
   return (
     <FrappRoot>
       <PreviewGate>
+        <DesktopRuntime linkFor={entryAddress} />
         <AppGate>
           <FrappShell>{children}</FrappShell>
         </AppGate>

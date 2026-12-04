@@ -195,6 +195,25 @@ describe("useDesktopRuntime", () => {
     expect(state.push).toHaveBeenCalledWith("/opened/n-2");
   });
 
+  it("opens the address the mounting shell names, and only brings the window forward when it names none (#6723)", () => {
+    const linkFor = vi.fn((row: { id: string }) =>
+      row.id === "n-1" ? "/x/chat/c-1" : null,
+    );
+    state.notifications = [];
+    const { rerender } = renderHook(() => useDesktopRuntime(linkFor));
+    state.notifications = [chatRow("n-1", "c-1", 1), chatRow("n-2", "c-2", 6)];
+    rerender();
+
+    shown[0]!.onclick?.();
+    expect(state.push).toHaveBeenLastCalledWith("/x/chat/c-1");
+
+    state.push.mockClear();
+    shown[1]!.onclick?.();
+    expect(bridge.showWindow).toHaveBeenCalled();
+    expect(state.markRead).toHaveBeenLastCalledWith("n-2");
+    expect(state.push).not.toHaveBeenCalled();
+  });
+
   it("judges news by the server's times, not this computer's clock", () => {
     // Every row here is years from `Date.now()`; only their order matters.
     state.notifications = [chatRow("n-1", "c-1", 5)];

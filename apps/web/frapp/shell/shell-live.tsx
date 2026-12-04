@@ -4,7 +4,6 @@ import type { ReactNode } from "react";
 import { useFrappUser } from "@/lib/auth/use-frapp-user";
 import { ChatProvider } from "@/lib/chat/chat-provider";
 import { useChatRealtimeBinding } from "@/lib/chat/use-chat-realtime-binding";
-import { DesktopRuntime } from "@/lib/desktop/desktop-runtime";
 import { ChapterPresenceProvider } from "@/lib/providers/chapter-presence-provider";
 import { useRealtimeTable } from "@/lib/realtime/use-realtime-table";
 import { ToastBridge } from "../root/toast-bridge";
@@ -29,10 +28,6 @@ import { ToastBridge } from "../root/toast-bridge";
  *   app keeps chat mounted on every page; so does this, so a message queued
  *   offline sends from whichever page the member is on.
  * - **Toasts** the plumbing reports, drawn in the new look (`ToastBridge`).
- * - **The desktop app's runtime** (`DesktopRuntime`, #6723), the one today's
- *   shell mounts: the unread count on the taskbar or dock icon and its
- *   quieter dot, a system notification for each new row in the bell,
- *   update-failure reports and the install record. Nothing in a browser.
  */
 export function ShellLive({ children }: { children: ReactNode }) {
   return (
@@ -55,10 +50,5 @@ function LiveBindings() {
     invalidate: [["notifications"]],
     enabled: Boolean(userId),
   });
-  return (
-    <>
-      <ToastBridge />
-      <DesktopRuntime />
-    </>
-  );
+  return <ToastBridge />;
 }

@@ -24,7 +24,10 @@ import {
 } from "@repo/hooks";
 import { unreadNonChatNotificationCount } from "@repo/hooks/notification-rows";
 import { isDirectChannel } from "@repo/validation";
-import { deepLinkFor } from "@/lib/notifications/deep-link";
+import {
+  deepLinkFor,
+  type NotificationRow,
+} from "@/lib/notifications/deep-link";
 import { asArray } from "@/lib/as-array";
 import { desktopBridge } from "@/lib/desktop/bridge";
 import {
@@ -56,6 +59,9 @@ type UnreadRow = {
  */
 export const DESKTOP_REFRESH_MS = 60_000;
 
+/** Where a click on a notification goes; null opens nothing. */
+export type NotificationLink = (row: NotificationRow) => string | null;
+
 /**
  * What the dashboard does only inside the desktop app (ADR-29 decision 6,
  * #4842): keep the unread count on the dock or taskbar icon, and raise a
@@ -65,8 +71,16 @@ export const DESKTOP_REFRESH_MS = 60_000;
  * Mounted by `DesktopRuntime`, only where the shell's bridge exists, so a
  * browser pays for none of it. The rules for which rows are raised are in
  * `lib/desktop/notices.ts`.
+ *
+ * `linkFor` is where a click on a system notification goes, and the shell
+ * that mounts the runtime passes its own: today's dashboard opens today's
+ * addresses (`deepLinkFor`), and the new look opens its bell's
+ * (`entryAddress`), so a click never leaves the look the member is in. With
+ * no address, the click only brings the window forward and reads the row.
  */
-export function useDesktopRuntime(): void {
+export function useDesktopRuntime(
+  linkFor: NotificationLink = deepLinkFor,
+): void {
   const notifications = useNotifications();
   const unread = useChannelUnreadCounts();
   const channels = useChannels();
@@ -242,9 +256,10 @@ export function useDesktopRuntime(): void {
       if (notice.unreadIds.length === 1) markRead.mutate(notice.unreadIds[0]!);
       else if (notice.unreadIds.length > 1)
         markManyRead.mutate({ ids: notice.unreadIds });
-      router.push(deepLinkFor(row as Parameters<typeof deepLinkFor>[0]));
+      const address = linkFor(row as NotificationRow);
+      if (address) router.push(address);
     };
-  }, [markRead, markManyRead, router, chapterId]);
+  }, [markRead, markManyRead, router, chapterId, linkFor]);
 
   useEffect(() => {
     if (notifications.data === undefined) return;
