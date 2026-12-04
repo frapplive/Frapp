@@ -16,7 +16,6 @@
  * for are at the top of that migration.
  */
 
-import type { AgentSession, Caller } from "./agent-door.js";
 import type { Db } from "./db.js";
 
 /** A row is kept this long. */
@@ -123,8 +122,10 @@ interface Parts {
 }
 
 export interface CallRecord {
-  caller: Caller | null;
-  session: AgentSession | null;
+  /** Who called, as far as the log names them (a `Caller` is one). */
+  caller: { connectionId: number; login: string; label: string } | null;
+  /** The MCP session the call was in (an `AgentSession` is one). */
+  session: { id: string; clientName: string | null; clientVersion: string | null; protocol: string | null; workingOn: number | null } | null;
   method: string;
   tool?: string | null;
   target?: number | null;
