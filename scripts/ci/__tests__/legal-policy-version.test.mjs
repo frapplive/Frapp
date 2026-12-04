@@ -92,6 +92,9 @@
 //   library for album and document photos (2026-12-01, #6464, wording Paul
 //   approved), moved only the Privacy pin on the #4763 camera precedent,
 //   pending the owner's material-or-not ruling in its PR.
+//   Naming the library for saving a chapter photo when the member taps Save
+//   (2026-12-04, #6772) was ruled non-material by the owner on his decision
+//   card that day, so it moved only the Privacy pin.
 //
 // SCOPE. Reads source files, never the module, so the API specs' mocks of
 // `#domain/constants/legal` (`'test-version'`, `'current-version'`) can't
@@ -135,7 +138,7 @@ export const PINNED_PAGES = {
   privacy: {
     path: "apps/landing/app/privacy/page.tsx",
     lastUpdated: "November 2026",
-    fingerprint: "4be5fe413e65d0fa",
+    fingerprint: "e4184ad31fecb887",
   },
   ferpa: {
     path: "apps/landing/app/ferpa/page.tsx",
