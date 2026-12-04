@@ -10,6 +10,8 @@ import {
   isEveryoneRole,
   reservedMentionName,
   resolveMentions,
+  chapterRoleHues,
+  huesAfterRoles,
   sendMentionReading,
   type MentionPick,
   type MentionRole,
@@ -60,6 +62,15 @@ export interface MentionRoleView extends MentionRole {
    * picker names it by (#6317); absent on a role or tier.
    */
   group_kind?: ChapterGroup['kind'];
+  /**
+   * The colour its picker row wears (#6744): its own, else the one
+   * `roleHues` derives over the chapter's roles, then its tiers and groups,
+   * so every row reads apart. Null for `@everyone` and `@here`, which are no
+   * one role. Display only: nothing derived is stored.
+   */
+  hue?: string | null;
+  /** A role's tier's name, which its picker row names; null otherwise. */
+  tier?: string | null;
 }
 
 /**
@@ -74,10 +85,13 @@ export function toMentionRoleEntry({
   color,
   mentionable,
   group_kind,
+  hue,
+  tier,
+  member_ids,
 }: MentionRoleView): Pick<
   MentionRoleView,
   'role_id' | 'kind' | 'name' | 'color' | 'mentionable' | 'group_kind'
-> {
+> & { hue: string | null; tier: string | null; member_count: number } {
   return {
     role_id,
     kind,
@@ -85,6 +99,9 @@ export function toMentionRoleEntry({
     color,
     mentionable,
     ...(group_kind ? { group_kind } : {}),
+    hue: hue ?? null,
+    tier: tier ?? null,
+    member_count: member_ids.length,
   };
 }
 
@@ -517,6 +534,7 @@ export function mentionRoleViews(
         : null,
     ),
   );
+  paintRows(views, roles, sets.tiers ?? []);
   if (roles.length === 0) return views;
   const everyone = roles.find(isEveryoneRole);
   views.push({
@@ -529,6 +547,40 @@ export function mentionRoleViews(
     mentionable: false,
   });
   return views;
+}
+
+/**
+ * Each row's `hue` and a role row's `tier` (#6744). A role's hue is
+ * `chapterRoleHues`, the rule the Roles list paints with, so a role wears one
+ * colour on both. Tiers and groups then take hues the roles don't wear
+ * (`huesAfterRoles`), without moving any role's. `@everyone` stays neutral:
+ * it is the whole chapter, not one role.
+ */
+function paintRows(
+  views: MentionRoleView[],
+  roles: readonly Role[],
+  tiers: readonly RoleTier[],
+): void {
+  const roleHueMap = chapterRoleHues(roles, tiers);
+  const otherHues = huesAfterRoles(
+    roleHueMap,
+    views
+      .filter((view) => view.kind !== 'role')
+      .map((view) => ({ id: view.role_id, color: view.color })),
+  );
+  const tierNames = new Map(tiers.map((tier) => [tier.id, tier.name]));
+  const tierOf = new Map(roles.map((role) => [role.id, role.tier_id]));
+  for (const view of views) {
+    const everyone =
+      view.kind === 'role' && view.name === EVERYONE_MENTION_NAME;
+    view.hue = everyone
+      ? null
+      : ((view.kind === 'role'
+          ? roleHueMap.get(view.role_id)
+          : otherHues.get(view.role_id)) ?? null);
+    const tierId = view.kind === 'role' ? tierOf.get(view.role_id) : null;
+    view.tier = tierId ? (tierNames.get(tierId) ?? null) : null;
+  }
 }
 
 /** The chapter's tiers and groups, with who is in each group (#4076). */

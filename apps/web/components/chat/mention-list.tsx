@@ -2,7 +2,7 @@
 
 import { forwardRef, useRef } from "react";
 import type { MemberAvatarTint } from "@repo/hooks";
-import { ASK_COPY, mentionRoleHint } from "@repo/validation";
+import { ASK_COPY, mentionRoleLine } from "@repo/validation";
 import { FrappCrest } from "@/components/ask/frapp-crest";
 import { RolesGlyph } from "@/components/layout/nav-glyphs";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -39,6 +39,16 @@ export interface MentionSuggestionItem {
   roleKind?: string;
   /** A group row's kind, which its hint names ("Pledge class", #6317). */
   groupKind?: string | null;
+  /**
+   * A role row's colour (#6744): its own, else the one the API derived, so
+   * no two role rows look alike. `null` for `@everyone`, `@here` and a row
+   * an older API sent with no colour.
+   */
+  hue?: string | null;
+  /** A role row's tier's name, which its line names (#6744). */
+  tier?: string | null;
+  /** How many people a role row's mention notifies (#6744). */
+  memberCount?: number | null;
   /** A member row's initials paint (#3860); `null` on a role row. */
   avatarTint?: MemberAvatarTint | null;
   /**
@@ -162,15 +172,24 @@ export const MentionList = forwardRef<MentionListHandle, MentionListProps>(
             ) : item.kind === "role" ? (
               // A role has no face, so its 24px slot holds the Roles nav glyph
               // (the same silhouette as the sidebar's Roles and mobile's row)
-              // on the fill an initials avatar takes, and the row says "Role"
-              // at its end. Neutral, never the role's color or the accent
-              // (foundations.md §6).
+              // on the fill an initials avatar takes, drawn in the role's
+              // colour so roles read apart at a glance (#6744, Winston
+              // 2026-12-03; was neutral, components.md § A row that mentions you).
+              // Never the accent. `@everyone` and `@here` stay neutral.
               <span
                 className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-popover"
                 aria-hidden="true"
                 data-mention-role-glyph
+                // Palette literal: chapter data rendered as a raw swatch; the
+                // glyph paints in `currentColor`.
+                style={item.hue ? { color: item.hue } : undefined}
               >
-                <RolesGlyph className="h-3.5 w-3.5 text-muted-foreground" />
+                <RolesGlyph
+                  className={cn(
+                    "h-3.5 w-3.5",
+                    !item.hue && "text-muted-foreground",
+                  )}
+                />
               </span>
             ) : (
               <Avatar className="h-6 w-6 shrink-0" aria-hidden="true">
@@ -182,22 +201,32 @@ export const MentionList = forwardRef<MentionListHandle, MentionListProps>(
                 </AvatarFallback>
               </Avatar>
             )}
-            <span className="min-w-0 flex-1 truncate">{item.displayName}</span>
+            {item.kind === "role" ? (
+              // The name, and under it who the mention notifies (#6744).
+              <span className="min-w-0 flex-1">
+                <span className="block truncate">{item.displayName}</span>
+                <span className="block truncate text-muted-foreground">
+                  {/* Its tier, or what it is, and who it notifies
+                      ("Officers · 4 people"); `@everyone` and `@here` say who
+                      they reach (`mentionRoleLine`, shared with mobile). */}
+                  {mentionRoleLine({
+                    name: item.displayName,
+                    kind: item.roleKind,
+                    group_kind: item.groupKind,
+                    tier: item.tier,
+                    member_count: item.memberCount,
+                  })}
+                </span>
+              </span>
+            ) : (
+              <span className="min-w-0 flex-1 truncate">
+                {item.displayName}
+              </span>
+            )}
             {item.kind === "ask" ? (
               // What picking it does, said before it is picked.
               <span className="shrink-0 text-muted-foreground">
                 {ASK_COPY.mention_hint}
-              </span>
-            ) : item.kind === "role" ? (
-              // "Role", "Tier", "Pledge class", "Class year" or "Major", or who
-              // `@everyone` and `@here` reach, as Slack's and
-              // Discord's pickers say (`mentionRoleHint`, shared with mobile).
-              <span className="shrink-0 text-muted-foreground">
-                {mentionRoleHint(
-                  item.displayName,
-                  item.roleKind,
-                  item.groupKind,
-                )}
               </span>
             ) : null}
           </button>

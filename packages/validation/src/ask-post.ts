@@ -9,6 +9,7 @@
  * on, and the asker is told what they could not before anything is written.
  */
 import { z } from "zod";
+import { joinNamesCapped } from "./ai-copy";
 import { AI_REPORT_RECEIPT_MAX_LENGTH } from "./ai-report";
 import type { AskSourceKind } from "./ask";
 
@@ -169,11 +170,10 @@ const WARNING_NAMES = 3;
 export function askPostRestrictedList(
   restricted: readonly Pick<AskPostRestricted, "title">[],
 ): string {
-  const names = restricted.slice(0, WARNING_NAMES).map((item) => item.title);
-  const more = restricted.length - names.length;
-  if (more > 0) return `${names.join(", ")} and ${more} more`;
-  if (names.length <= 1) return names.join("");
-  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+  return joinNamesCapped(
+    restricted.map((item) => item.title),
+    WARNING_NAMES,
+  );
 }
 
 export const ASK_POST_COPY = {

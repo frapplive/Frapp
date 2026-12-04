@@ -50,6 +50,7 @@ import {
   reachesRole,
   reachesTier,
   shownPermissionCount,
+  tieredRoleAbilities,
   type TieredRole,
 } from "@repo/hooks/role-tiers";
 import { useRolesData } from "@/components/roles/use-roles-data";
@@ -64,7 +65,10 @@ export type RolesLinks = {
   role: (roleId: string) => string;
 };
 
-/** A role's colour, as the dot that leads its row. */
+/**
+ * A role's colour, as the dot that leads its row: pass its hue from
+ * `useRolesData().hues` (its own colour, else a derived one, #6744).
+ */
 export function ColorDot({ color }: { color: string | null | undefined }) {
   const hex = roleColorOrNull(color);
   return (
@@ -146,7 +150,7 @@ function TierList({
   links: RolesLinks;
   onOpenRole: (roleId: string) => void;
 }) {
-  const { roles, tiers, memberCounts, reach, canManage, words } = data;
+  const { roles, tiers, hues, memberCounts, reach, canManage, words } = data;
   const run = useToastedRun();
   const { confirm, confirmDialog } = useConfirmDialog();
   const createTier = useCreateRoleTier();
@@ -292,14 +296,14 @@ function TierList({
       <SettingsRow
         key={role.id}
         id={`role-row-${role.id}`}
-        leading={<ColorDot color={role.color} />}
+        leading={<ColorDot color={hues.get(role.id)} />}
         label={role.name}
+        // What it can do beyond every member (#6744); its group names its
+        // tier. Everyone says how it's pinged instead.
         description={
-          isWildcardRole(role)
-            ? "Can do everything"
-            : isEveryoneRole(role)
-              ? "Pinged as @everyone"
-              : undefined
+          isEveryoneRole(role)
+            ? "Pinged as @everyone"
+            : tieredRoleAbilities(role, roles, isHidden)
         }
         value={
           count === undefined

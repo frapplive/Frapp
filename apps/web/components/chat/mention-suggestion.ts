@@ -1,7 +1,11 @@
 import type { SuggestionOptions } from "@tiptap/suggestion";
 import { memberAvatarHue } from "@repo/hooks";
 import { memberAvatarTint } from "@repo/theme/member-avatar-tint";
-import { mentionPickerRows } from "@repo/validation";
+import {
+  mentionPickerRows,
+  reservedMentionName,
+  roleColorOrNull,
+} from "@repo/validation";
 import { MentionList, type MentionSuggestionItem } from "./mention-list";
 import { suggestionPopupRender } from "./suggestion-list";
 
@@ -23,6 +27,14 @@ export interface MentionRoleEntry {
   kind?: string;
   /** A group's kind: `pledge_class`, `class_year` or `major` (#6317). */
   group_kind?: string | null;
+  /** Its stored colour, painted when an older API sends no `hue`. */
+  color?: string | null;
+  /** The colour its row wears, its own or derived (#6744). */
+  hue?: string | null;
+  /** A role's tier's name (#6744). */
+  tier?: string | null;
+  /** How many members the mention reaches (#6744). */
+  member_count?: number | null;
 }
 
 /**
@@ -70,6 +82,14 @@ function filterMentionEntries(
             displayName: entry.role.name,
             roleKind: entry.role.kind,
             groupKind: entry.role.group_kind,
+            // `@everyone` and `@here` are the whole channel, not one role,
+            // so they stay neutral.
+            hue:
+              reservedMentionName(entry.role.name) !== null
+                ? null
+                : roleColorOrNull(entry.role.hue ?? entry.role.color),
+            tier: entry.role.tier ?? null,
+            memberCount: entry.role.member_count ?? null,
             avatarUrl: null,
             avatarTint: null,
           },

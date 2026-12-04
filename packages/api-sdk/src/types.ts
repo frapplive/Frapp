@@ -10796,6 +10796,12 @@ export interface components {
             color: string | null;
             /** @description Whether the caller may `@` it: its own switch (`mentionable` on the role, tier or group, on by default), or the caller holding `channels:manage` or `roles:manage`. A token naming one the sender may not ping reaches nobody. */
             mentionable: boolean;
+            /** @description The color its picker row wears (#6744): `color` when clients paint it (`roleColorOrNull`, normalized to uppercase), else one derived for display (`chapterRoleHues` in `@repo/validation` for a role, the rule the Roles list uses; a tier or group takes a hue no role wears). Never stored, so it can differ from `color` for an unpaintable stored value. Null for `@everyone`. */
+            hue: string | null;
+            /** @description A role's tier's name, which its picker row names ("Officers · 4 people"); null for a tier, a group or a role outside the tiers. */
+            tier: string | null;
+            /** @description How many members of the chapter hold it (#6744), which its picker row shows ("Officers · 4 people"). Chapter-wide: in a channel not everyone can read, a mention notifies only the holders who can read it, so fewer than this. */
+            member_count: number;
         };
         ChannelNotificationPreferenceDto: {
             /** Format: uuid */

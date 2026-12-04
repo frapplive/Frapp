@@ -7,6 +7,7 @@ import {
   callerReach,
   normalizeTieredRoles,
   normalizeTiers,
+  tieredRoleHues,
   tierWords,
 } from "./role-tiers";
 import type { useMembers } from "./use-members";
@@ -48,6 +49,8 @@ export function useRolesDataFrom({
     () => normalizeTiers(tiersQuery.data),
     [tiersQuery.data],
   );
+  // Each role's colour, its own or a derived one (#6744).
+  const hues = useMemo(() => tieredRoleHues(roles, tiers), [roles, tiers]);
 
   // `null` until the members read lands, so a row shows no count rather than
   // "0 members" for a role that may well have some.
@@ -87,6 +90,7 @@ export function useRolesDataFrom({
     tiersQuery,
     roles,
     tiers,
+    hues,
     memberCounts,
     reach,
     canManage: can("roles:manage", myPermissions),
