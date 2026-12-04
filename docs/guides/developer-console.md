@@ -30,7 +30,7 @@ How sign-in works, in order:
 3. The server asks GitHub who the account is, using the GitHub token from step 2, and compares the numeric id with the allowlist.
 4. It ends the Supabase session either way, and for an allowed account starts a session of its own: a random id in an `HttpOnly` cookie, of which the database holds only the SHA-256, good for 12 hours.
 
-The allowlist is checked again on every request, so removing an account ends its access at the next deploy even if it holds a session. Every sign-in, refusal and sign-out is a row in `console.audit_log`. Each form post carries the session's CSRF token and is refused from another origin.
+The allowlist is checked again on every request, so removing an account ends its access at the next deploy even if it holds a session. Every sign-in, refusal and sign-out is a row in `console.audit_log`, and so is every change made to GitHub from the console ([§ What the console changes on GitHub](#what-the-console-changes-on-github)). Each form post carries the session's CSRF token and is refused from another origin.
 
 Both tables have row level security on and no grants, and the project's Data API is off, so a signed-in GitHub account that is not on the allowlist can read nothing through Supabase either. Only the server, which connects as the database's owner, reads them.
 
@@ -48,7 +48,30 @@ Until the copy has its first item, each tab says nothing has been copied yet and
 
 **Health** shows the console's own state (the release it runs, the database, when it was last backed up, signed-in sessions, where the copy of GitHub stands), the open `incident` issues, the newest `staging` and `production` deployment with how many commits on `main` production does not have, and the newest CI run on `main`. Deployments and CI runs are not in the copy, so Health reads those and the incidents from GitHub's public API with no token ([`src/github.ts`](../../apps/console/src/github.ts)). An incident opens on its page in the console when the copy holds it, and on GitHub when it does not yet (before the App is connected, or in the minutes before a new one is copied). Without a token GitHub allows one address 60 requests an hour. The page is about five requests, so the answer is kept for fifteen minutes in the process's memory, and a failed read is tried again after a minute. The page never waits on GitHub while it has an answer under an hour old: it shows that one, and the newer one is read behind it for the next look. When GitHub refuses or is down, the page shows the last answer with the time it was read and says why it is old. A restart forgets the answer.
 
-The pages are HTML from the server with one stylesheet and one script, both served by the console itself: its content policy lets a page load nothing from another site and run no script written into a page, and no element carries its own `style` (a roadmap bar is placed by a class). The script ([`src/http/script.ts`](../../apps/console/src/http/script.ts)) opens Find over any page and closes an open menu on a click elsewhere; it puts what it is given on the page as text, never as markup. Every page works without it: menus are `details` elements, and Find is also a page. The typeface is Figtree, copied from [`packages/theme/fonts/`](../../packages/theme/fonts/) into the build.
+The pages are HTML from the server with one stylesheet and one script, both served by the console itself: its content policy lets a page load nothing from another site and run no script written into a page, and no element carries its own `style` (a roadmap bar is placed by a class). The script ([`src/http/script.ts`](../../apps/console/src/http/script.ts)) opens Find over any page, closes an open menu on a click elsewhere, sends a form that writes only once, and lists the issues that look related under a new issue's title; it puts what it is given on the page as text, never as markup. Every page works without it: menus are `details` elements, Find is also a page, and New issue is a page of its own. The typeface is Figtree, copied from [`packages/theme/fonts/`](../../packages/theme/fonts/) into the build.
+
+## What the console changes on GitHub
+
+A signed-in person can do six things to GitHub without leaving the console ([`src/github-act.ts`](../../apps/console/src/github-act.ts), [#6815](https://github.com/frapplive/Frapp/issues/6815)):
+
+| From | What it does on GitHub |
+| ---- | ---------------------- |
+| **New issue** on the Issues tab (`/work/new`) | Files an issue with its title, description, priority, area, kind and epic. It goes to the backlog, or to triage when that is chosen (the `triage` label). Under an epic it is also made that epic's sub-issue |
+| The comment box on an issue or a pull request | Adds a comment |
+| **Priority** on an issue's page | Sets the one `P1` to `P4` label, or removes it |
+| **Move to Backlog** on an issue in triage | Removes the `triage` label. Greyed until the issue has a priority, which the backlog expects ([`github-pm.md`](../ci-cd/github-pm.md)) |
+| **Close as done**, **Close as not planned** in an issue's "..." menu | Closes it with that reason |
+| **Open it again** in a closed issue's "..." menu | Reopens it |
+
+It cannot merge, push, or change a pull request beyond commenting: the App holds no permission for those ([§ The copy of GitHub](#the-copy-of-github)).
+
+- **Who GitHub says did it.** The App, not the person: an App's installation token acts as the App. So each write carries the person's name the way the tracker already reads it, an `Asked by: <name> (from the Frapp console), <date>` first line on an issue (with `Epic: #N` under it) and `_<name>, from the Frapp console_` under a comment. The console's own pages show such a comment as the person's.
+- **What decides whether it can.** GitHub's own account of what the installation was granted (`GET /repos/{owner}/{repo}/installation`, asked with the App's JWT and kept ten minutes). Health shows it on the "GitHub App" line. While issues are not writable, or the console is not connected, New issue is greyed with the reason and an issue's page offers no comment box or actions.
+- **What the page shows after.** GitHub's answer to the write is stored in the copy before the person is sent on, so the page they land on shows the change without waiting for its delivery. Labels are changed from the set GitHub holds at that moment, not the one the copy last saw.
+- **When GitHub refuses.** The same page comes back with what was typed still in it and one line saying why: not allowed (GitHub's 403 or 404), the hourly allowance spent, or no answer. Nothing is recorded as done, and the journal has a `write_failed` line.
+- **Twice.** The script sends a writing form once. Without it, the same title from the same person inside a minute opens the issue just filed and files no second one.
+- **The audit log.** One row per change: `issue_created`, `comment_added`, `priority_set`, `moved_to_backlog`, `issue_closed`, `issue_reopened`, each with the issue's number and never with what was written. `issue_not_put_under_epic` records an issue that was filed but could not be made its epic's sub-issue; its `Epic:` line still says where it belongs.
+- **What is written is public.** This repository is public, so a title, a description and a comment typed here can be read by anyone, exactly as on GitHub's own form.
 
 ## The agent door
 
@@ -110,13 +133,13 @@ The connection to the database is encrypted. How is decided in the server alone:
 
 ## The copy of GitHub
 
-The console keeps its own copy of this repository's issues and pull requests in its database ([`src/github-copy.ts`](../../apps/console/src/github-copy.ts), table `console.github_items`), so that its pages can read Postgres and not GitHub ([#6785](https://github.com/frapplive/Frapp/issues/6785)). The Work pages read it ([§ What the pages read](#what-the-pages-read)). As of 2026-12-04 it is not connected yet: it needs a GitHub App the owner creates, and Health says "Not connected" while any of the App's three values is missing ([§ Secrets](#secrets)).
+The console keeps its own copy of this repository's issues and pull requests in its database ([`src/github-copy.ts`](../../apps/console/src/github-copy.ts), table `console.github_items`), so that its pages can read Postgres and not GitHub ([#6785](https://github.com/frapplive/Frapp/issues/6785)). The Work pages read it ([§ What the pages read](#what-the-pages-read)). It needs a GitHub App, which the owner created on 2026-12-04, and Health says "Not connected" while any of the App's three values is missing ([§ Secrets](#secrets)).
 
 The console reads GitHub as a **GitHub App** installed on this one repository, which can read it and write to its issues, and can change nothing else ([`src/github-app.ts`](../../apps/console/src/github-app.ts)). What the App is given, on its settings page:
 
 | Setting | Value |
 | ------- | ----- |
-| Repository permissions | **Issues: Read and write**; **Pull requests**, **Checks**, **Commit statuses**, **Actions**, **Contents** and **Deployments: Read-only**. The copy reads issues and pull requests today and writes nothing. The owner chose on 2026-12-04 to grant write on issues and every read the plan for the console needs up front (checks for pull request details, [#6801](https://github.com/frapplive/Frapp/issues/6801); runs, deploys and pushes for a console that oversees agents, [#6768](https://github.com/frapplive/Frapp/issues/6768)), because a permission added later has to be approved again by the owner. It is given no permission that could merge or push |
+| Repository permissions | **Issues: Read and write**; **Pull requests**, **Checks**, **Commit statuses**, **Actions**, **Contents** and **Deployments: Read-only**. The copy reads issues and pull requests, and the console writes to issues ([§ What the console changes on GitHub](#what-the-console-changes-on-github)). The owner chose on 2026-12-04 to grant write on issues and every read the plan for the console needs up front (checks for pull request details, [#6801](https://github.com/frapplive/Frapp/issues/6801); runs, deploys and pushes for a console that oversees agents, [#6768](https://github.com/frapplive/Frapp/issues/6768)), because a permission added later has to be approved again by the owner. It is given no permission that could merge or push |
 | Webhook | Active, URL `https://console.frapp.live/hooks/github`, and the secret stored as `GITHUB_WEBHOOK_SECRET`. The console reads a delivery sent as JSON or as a form |
 | Subscribe to events | **Issues**, **Issue comment**, **Sub issues**, **Pull request**, **Pull request review**, **Pull request review comment**, **Pull request review thread**, **Check suite**, **Status**, **Workflow run**, **Deployment status** and **Push**. The copy acts on a delivery that names an issue or a pull request and only counts the others, which later steps will read. Check run and Workflow job are left out: they fire for every job of every push, and Check suite and Workflow run say the same thing once. With none ticked GitHub sends only its first ping, and the copy is kept by the catch-up read alone |
 | Where it can be installed | Only on this account, and installed on this repository only |
@@ -133,7 +156,7 @@ The first copy is about 67 requests (some 6,700 issues and pull requests at 100 
 
 One item that cannot be stored (GitHub sending one without a number or its dates, or text Postgres refuses) is left out and the rest of its page is stored; the journal names it in a `github_copy_item_skipped` line.
 
-Health has two lines for it: "GitHub copy", which reads Not connected, Can't connect with the reason, First copy under way, a count with when it was last read, Behind (no whole copy for two days) or Failing with the reason; and "Last GitHub delivery". The nightly backup leaves these tables out, because a restored console reads all of it from GitHub again.
+Health has three lines for it: "GitHub copy", which reads Not connected, Can't connect with the reason, First copy under way, a count with when it was last read, Behind (no whole copy for two days) or Failing with the reason; "GitHub App", which says whether GitHub granted the App write on issues or read alone; and "Last GitHub delivery". The nightly backup leaves these tables out, because a restored console reads all of it from GitHub again.
 
 **When it can't connect.** All three values are stored and the console could not start with them. The reason on Health names which: `GITHUB_APP_PRIVATE_KEY is not a private key Node can read` means the stored value is not the whole `.pem` file, first line to last; `Secret Manager answered HTTP 403` means the machine's identity may not read that secret. The console tries again every five minutes, so a corrected value needs no restart.
 
@@ -221,4 +244,4 @@ That serves the sign-in page against the local Supabase database; a real sign-in
 
 ## Not built yet
 
-Tracked on the epic: a pull request's checks, reviews and whether it can merge, starting work on an issue from the console, the Agents and Hub pages, and the agent door itself. The console cannot change anything on GitHub: its App reads only, so "New issue" opens GitHub's own form. Also still open: verifying the database's certificate ([§ Secrets](#secrets)).
+Tracked on the epic: a pull request's checks, reviews and whether it can merge, starting work on an issue from the console, the Agents and Hub pages, and the agent door itself. Also not built: assigning an issue, editing its title, description or other labels, and moving it under another epic, which are still done on GitHub. Also still open: verifying the database's certificate ([§ Secrets](#secrets)).

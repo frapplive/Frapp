@@ -8,7 +8,7 @@ import { appJwt, createGithubApp, GithubRefused, readPrivateKey, signedByGithub,
 import { askedByLine, closedBy, copyState, createGithubCopy, DROP_AT_MOST, namedIn, PAGE, storeItems, sweepDeliveries, toRow, type GithubIssue } from "./github-copy.js";
 import { loadGithubSecrets } from "./secrets.js";
 import { copyLines } from "./http/pages.js";
-import { OWNER, start, testDatabase, type Running } from "./testing/harness.js";
+import { OWNER, READ_ONLY, type Running, start, testDatabase } from "./testing/harness.js";
 
 const { privateKey: PEM, publicKey: PUBLIC } = generateKeyPairSync("rsa", {
   modulusLength: 2048,
@@ -54,6 +54,7 @@ function fakeGithub(initial: GithubIssue[] = []) {
   const asked: string[] = [];
   let failing: (() => Error) | null = null;
   const app: GithubApp = {
+    ...READ_ONLY,
     get<T>(path: string) {
       asked.push(path);
       if (failing) return Promise.reject(failing());
@@ -132,15 +133,18 @@ describe("the App's own identity", () => {
 
 describe("reading GitHub as the App", () => {
   function github() {
-    const calls: { method: string; url: string; authorization: string }[] = [];
+    const calls: { method: string; url: string; authorization: string; body: string | null }[] = [];
     let clock = NOON;
     let tokens = 0;
     let next: Response | null = null;
+    const installed: { permissions: Record<string, string>; down: boolean } = { permissions: { issues: "write", metadata: "read" }, down: false };
     const fetchImpl = ((input: string | URL | Request, init?: RequestInit) => {
       const url = String(input);
       const authorization = new Headers(init?.headers).get("authorization") ?? "";
-      calls.push({ method: init?.method ?? "GET", url, authorization });
-      if (url.endsWith("/repos/acme/app/installation")) return Promise.resolve(Response.json({ id: 77 }));
+      calls.push({ method: init?.method ?? "GET", url, authorization, body: typeof init?.body === "string" ? init.body : null });
+      if (url.endsWith("/repos/acme/app/installation")) {
+        return Promise.resolve(installed.down ? new Response("{}", { status: 503 }) : Response.json({ id: 77, permissions: installed.permissions }));
+      }
       if (url.endsWith("/app/installations/77/access_tokens")) {
         tokens += 1;
         return Promise.resolve(Response.json({ token: `token-${tokens}`, expires_at: new Date(clock.getTime() + 3_600_000).toISOString() }, { status: 201 }));
@@ -153,6 +157,7 @@ describe("reading GitHub as the App", () => {
     return {
       app,
       calls,
+      installed,
       later: (ms: number) => {
         clock = new Date(clock.getTime() + ms);
       },
@@ -175,6 +180,49 @@ describe("reading GitHub as the App", () => {
     // The first two are signed by the App itself; the read carries the installation's token.
     expect(calls[0]?.authorization.split(".")).toHaveLength(3);
     expect(calls[2]?.authorization).toBe("Bearer token-1");
+  });
+
+  it("writes with the installation's token, as JSON, and takes a removal's empty answer", async () => {
+    const { app, calls, answerNext } = github();
+    answerNext(Response.json({ number: 9 }, { status: 201 }));
+    expect(await app.send<{ number: number }>("POST", "/issues", { title: "A title" })).toEqual({ number: 9 });
+    expect(calls.at(-1)).toMatchObject({ method: "POST", url: "https://api.github.com/repos/acme/app/issues", authorization: "Bearer token-1", body: '{"title":"A title"}' });
+    answerNext(new Response(null, { status: 204 }));
+    expect(await app.send("DELETE", "/issues/9/labels/triage")).toBeNull();
+    answerNext(new Response("{}", { status: 403, headers: { "x-ratelimit-remaining": "4000" } }));
+    await expect(app.send("PATCH", "/issues/9", { state: "closed" })).rejects.toMatchObject({ status: 403, retryAt: null });
+  });
+
+  it("says what the installation was granted, and asks GitHub again only after ten minutes", async () => {
+    const { app, calls, installed, later } = github();
+    const asked = () => calls.filter((call) => call.url.endsWith("/installation")).length;
+    expect(await app.allowed()).toEqual({ issues: "write", metadata: "read" });
+    // The read that needs a token finds the installation already known.
+    await app.get("/issues/1");
+    expect(asked()).toBe(1);
+    installed.permissions = { issues: "read" };
+    later(9 * 60_000);
+    expect(await app.allowed()).toEqual({ issues: "write", metadata: "read" });
+    expect(asked()).toBe(1);
+    later(2 * 60_000);
+    // The old answer is given at once, and the new one is there for whoever asks next.
+    expect(await app.allowed()).toEqual({ issues: "write", metadata: "read" });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(await app.allowed()).toEqual({ issues: "read" });
+    expect(asked()).toBe(2);
+  });
+
+  it("keeps the last answer about what it may do while GitHub cannot be asked, and has none before the first", async () => {
+    const down = github();
+    down.installed.down = true;
+    expect(await down.app.allowed()).toBeNull();
+    const { app, installed, later } = github();
+    expect(await app.allowed()).toEqual({ issues: "write", metadata: "read" });
+    installed.down = true;
+    later(11 * 60_000);
+    await app.allowed();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(await app.allowed()).toEqual({ issues: "write", metadata: "read" });
   });
 
   it("keeps the token until it is nearly over, then takes a new one", async () => {

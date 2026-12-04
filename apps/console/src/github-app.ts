@@ -7,7 +7,9 @@
  * Both are made here and kept in memory only; the private key and the
  * webhook secret come from Secret Manager (src/secrets.ts).
  *
- * The App reads. Nothing in the console writes to GitHub with it.
+ * The App reads the repository and writes to its issues, which is all the
+ * console is allowed: what it may do is whatever its installation was
+ * granted, and `allowed()` reads that from GitHub instead of assuming it.
  */
 
 import { createHmac, createPrivateKey, createSign, timingSafeEqual, type KeyObject } from "node:crypto";
@@ -70,11 +72,29 @@ interface GithubReply<T> {
   resetAt: Date | null;
 }
 
+/** What the installation was granted, by GitHub's own names: `{ issues: "write", pull_requests: "read" }`. */
+export type Granted = Readonly<Record<string, string>>;
+
 /** GitHub as the App's installation on one repository sees it. */
 export interface GithubApp {
   /** A GET under the repository, for example `get("/issues?state=all")`. Throws on anything but 200. */
   get<T>(path: string): Promise<GithubReply<T>>;
+  /**
+   * A write under the repository: `send("POST", "/issues", { title })`.
+   * Returns GitHub's answer. Throws `GithubRefused` on anything but a 2XX;
+   * a 403 or 404 here is GitHub saying the installation may not do this.
+   */
+  send<T>(method: "POST" | "PATCH" | "PUT" | "DELETE", path: string, body?: unknown): Promise<T>;
+  /**
+   * What the installation is allowed, asked of GitHub and kept ten minutes,
+   * so a permission the owner approves shows without a restart. Null when
+   * GitHub could not be asked and nothing is kept.
+   */
+  allowed(): Promise<Granted | null>;
 }
+
+/** How long an answer about what the installation may do is kept. */
+const GRANTED_FRESH_MS = 10 * 60_000;
 
 export class GithubRefused extends Error {
   constructor(
@@ -114,18 +134,23 @@ export function createGithubApp({
     return (await response.json()) as T;
   };
 
+  let granted: { value: Granted; at: number } | null = null;
+  let asking: Promise<unknown> | null = null;
+  const describe = async () => {
+    const found = await asApp<{ id?: unknown; permissions?: unknown }>("GET", `/repos/${repository}/installation`);
+    if (typeof found.id !== "number") throw new Error("GitHub named no installation of the App on this repository.");
+    const permissions = found.permissions && typeof found.permissions === "object" ? (found.permissions as Record<string, unknown>) : {};
+    const value = Object.fromEntries(Object.entries(permissions).filter((entry): entry is [string, string] => typeof entry[1] === "string"));
+    granted = { value, at: now().getTime() };
+    return found.id;
+  };
+
   /** Which installation is this repository's. Asked once; a failure is asked again. */
   const installationId = () => {
-    installation ??= asApp<{ id?: unknown }>("GET", `/repos/${repository}/installation`).then(
-      (found) => {
-        if (typeof found.id !== "number") throw new Error("GitHub named no installation of the App on this repository.");
-        return found.id;
-      },
-      (error: unknown) => {
-        installation = null;
-        throw error;
-      },
-    );
+    installation ??= describe().catch((error: unknown) => {
+      installation = null;
+      throw error;
+    });
     return installation;
   };
 
@@ -145,27 +170,52 @@ export function createGithubApp({
     return renewing;
   };
 
+  /** One request under the repository with the installation's token. Throws `GithubRefused` unless GitHub answers 2XX. */
+  const ask = async (method: string, path: string, body?: unknown) => {
+    const what = `${method} /repos/${repository}${path.split("?")[0]}`;
+    const response = await fetchImpl(`${GITHUB_API}/repos/${repository}${path}`, {
+      method,
+      headers: { ...githubHeaders(`Bearer ${await installationToken()}`), ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      signal: AbortSignal.timeout(20_000),
+    });
+    const left = response.headers.get("x-ratelimit-remaining");
+    const reset = response.headers.get("x-ratelimit-reset");
+    const remaining = left === null ? null : Number(left);
+    const resetAt = reset === null ? null : new Date(Number(reset) * 1000);
+    // A token GitHub no longer takes (revoked, or the App re-installed) is dropped, so the next call makes a new one.
+    if (response.status === 401) {
+      token = null;
+      installation = null;
+    }
+    if (!response.ok) {
+      const spent = (response.status === 403 || response.status === 429) && remaining === 0;
+      throw new GithubRefused(response.status, what, spent ? resetAt : null);
+    }
+    return { response, remaining, resetAt };
+  };
+
   return {
     async get<T>(path: string) {
-      const what = `GET /repos/${repository}${path.split("?")[0]}`;
-      const response = await fetchImpl(`${GITHUB_API}/repos/${repository}${path}`, {
-        headers: githubHeaders(`Bearer ${await installationToken()}`),
-        signal: AbortSignal.timeout(20_000),
-      });
-      const left = response.headers.get("x-ratelimit-remaining");
-      const reset = response.headers.get("x-ratelimit-reset");
-      const remaining = left === null ? null : Number(left);
-      const resetAt = reset === null ? null : new Date(Number(reset) * 1000);
-      // A token GitHub no longer takes (revoked, or the App re-installed) is dropped, so the next call makes a new one.
-      if (response.status === 401) {
-        token = null;
-        installation = null;
-      }
-      if (!response.ok) {
-        const spent = (response.status === 403 || response.status === 429) && remaining === 0;
-        throw new GithubRefused(response.status, what, spent ? resetAt : null);
-      }
+      const { response, remaining, resetAt } = await ask("GET", path);
       return { status: response.status, body: (await response.json()) as T, remaining, resetAt };
+    },
+    async send<T>(method: "POST" | "PATCH" | "PUT" | "DELETE", path: string, body?: unknown) {
+      const { response } = await ask(method, path, body);
+      // A removal answers 204, with nothing to read.
+      return (response.status === 204 ? null : await response.json()) as T;
+    },
+    async allowed() {
+      if (granted && now().getTime() - granted.at < GRANTED_FRESH_MS) return granted.value;
+      // The last answer stands while GitHub is asked again, or cannot be: a page never waits on this twice.
+      // The first ask is also the one that finds the installation, so the token's own lookup does not repeat it.
+      asking ??= (installation === null ? installationId() : describe())
+        .catch(() => {})
+        .finally(() => {
+          asking = null;
+        });
+      if (!granted) await asking;
+      return granted?.value ?? null;
     },
   };
 }

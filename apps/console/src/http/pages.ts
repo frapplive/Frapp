@@ -1,5 +1,6 @@
 import type { ConsoleConfig } from "../config.js";
 import { BACKUP_LATE_HOURS } from "../backup.js";
+import type { Granted } from "../github-app.js";
 import { FULL_COPY_HOURS, type CopyState } from "../github-copy.js";
 import { REPOSITORY, type Deploy, type Incident, type Loaded, type RepoHealth } from "../github.js";
 import type { Session } from "../sessions.js";
@@ -50,6 +51,8 @@ const ICONS = {
   more: "M5 12h.01M12 12h.01M19 12h.01",
   back: "M15 5l-7 7 7 7",
   open: "M9 6l6 6-6 6",
+  plus: "M12 5v14M5 12h14",
+  close: "M6 6l12 12M18 6L6 18",
   out: "M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 01-1 1H5a1 1 0 01-1-1V7a1 1 0 011-1h5",
   github:
     "M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 00-1.3-3.2 4.2 4.2 0 00-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 00-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 00-.1 3.2A4.6 4.6 0 004 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21",
@@ -146,9 +149,12 @@ const FIND_DIALOG =
 
 /**
  * The signed-in window: the sidebar, and one pane. `header` is what sits in
- * the pane's top row, starting with its `h1`.
+ * the pane's top row, starting with its `h1`. `over` is a dialog drawn over
+ * the window, for a page that is one.
  */
-export function shell(current: SectionPath, session: Session, pageTitle: string, header: string, body: string): string {
+export function shell(current: SectionPath, session: Session, pageTitle: string, header: string, body: string, over = ""): string {
+  // With something drawn over the window, what is behind it takes no click and no key.
+  const behind = over ? " inert" : "";
   const nav = SECTIONS.map(
     (item) =>
       `<a class="rw${item.path === current ? " on" : ""}" href="${item.path}"${item.path === current ? ' aria-current="page"' : ""}>${icon(item.icon)}${item.title}</a>`,
@@ -158,7 +164,7 @@ export function shell(current: SectionPath, session: Session, pageTitle: string,
     `<button class="mi" type="submit">Sign out</button></form>`;
   return document(
     `${pageTitle} · Frapp Console`,
-    `<nav class="sd glass" aria-label="Console">` +
+    `<nav class="sd glass" aria-label="Console"${behind}>` +
       `<div class="mid top"><span class="mk" aria-hidden="true">${icon("mark")}</span><span>Frapp Console</span></div>` +
       `<div class="mid acts"><a class="fld" href="/find" data-find="all">${icon("find")}<span class="fx">Find</span><span class="kbd" aria-hidden="true">/</span></a></div>` +
       nav +
@@ -166,7 +172,8 @@ export function shell(current: SectionPath, session: Session, pageTitle: string,
       `<div class="mid me">${face(session.login, false)}<div class="bx"><div class="tt el">${escapeHtml(session.login)}</div><div class="mt">Owner</div></div>` +
       menu("Your menu", icon("more", "dots"), `<a class="mi" href="/settings">Settings</a>${signOut}`, { up: true }) +
       `</div></nav>` +
-      `<main class="pane"><div class="hd">${header}</div><div class="col">${body}</div></main>` +
+      `<main class="pane"${behind}><div class="hd">${header}</div><div class="col">${body}</div></main>` +
+      over +
       FIND_DIALOG,
     { script: true },
   );
@@ -202,6 +209,8 @@ interface HealthView {
   copyBlocked: string | null;
   /** The open incidents the copy holds, which have a page in the console; any other opens on GitHub. */
   incidentsCopied: ReadonlySet<number>;
+  /** What GitHub granted the console's App; null when it is not connected or GitHub has not said. */
+  granted: Granted | null;
 }
 
 const shortSha = (sha: string) => (/^[0-9a-f]{40}$/.test(sha) ? sha.slice(0, 7) : sha);
@@ -250,6 +259,14 @@ export function copyLines(copy: CopyState | null, now: Date, blocked: string | n
   return state + delivery;
 }
 
+/** What the console's App may do on GitHub, by GitHub's own account: this is what decides whether an issue can be filed from the console. */
+function grantedLine(granted: Granted | null): string {
+  if (!granted) return line(status("wt", "Not known"), "GitHub App", "GitHub has not said what it may do");
+  return granted.issues === "write"
+    ? line(status("ok", "Allowed"), "GitHub App", "Reads the repository, writes issues")
+    : line(status("wt", "Read only"), "GitHub App", "Reads the repository. Not allowed to write issues");
+}
+
 const incidentRow = (incident: Incident, now: Date, copied: boolean) =>
   `<a class="r t" ${copied ? `href="/work/issues/${incident.number}"` : `href="https://github.com/${REPOSITORY}/issues/${incident.number}" rel="noreferrer"`}>${status("bad", "Open incident")}<div class="bx"><div class="tt el">${escapeHtml(incident.title)}</div>` +
   `<div class="mt el">Changed ${escapeHtml(agoInline(incident.changedAt, now))} · <span class="mono">#${incident.number}</span></div></div></a>`;
@@ -271,6 +288,7 @@ function healthBody(health: HealthView, loaded: Loaded<RepoHealth>, now: Date): 
     line(status("ok", "Running"), "Running since", escapeHtml(writtenDate(health.startedAt))) +
     backupLine(health.lastBackup, now) +
     copyLines(health.copy, now, health.copyBlocked) +
+    (health.copy ? grantedLine(health.granted) : "") +
     line(status("idle", "Count"), "Signed-in sessions", `<span class="num">${health.sessions}</span>`);
 
   const incidents = repo

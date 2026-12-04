@@ -8,17 +8,34 @@ import { authorizeUrl, endSupabaseSession, exchangeCode, type SupabaseAuth } fro
 import { isAllowed, type ConsoleConfig } from "../config.js";
 import type { Db } from "../db.js";
 import { lastBackupAt } from "../backup.js";
-import { signedByGithub, type GithubApp } from "../github-app.js";
+import { createActs, isPriority, KINDS, NotValid, type Acts, type Asker, type Kind } from "../github-act.js";
+import { GithubRefused, signedByGithub, type GithubApp } from "../github-app.js";
 import { copyState, type GithubCopy } from "../github-copy.js";
 import { createGithub, type Github } from "../github.js";
 import type { Secrets } from "../secrets.js";
 import { countSessions, createSession, endSession, endSessionsOf, findSession, sameToken, SESSION_HOURS, type Session } from "../sessions.js";
 import { cookie, parseCookies } from "./cookies.js";
-import { copiedAmong, copyRead, find, issueBoard, item as readItem, pullBoard, roadmap, type FindKind } from "../work.js";
+import { copiedAmong, copyRead, find, issueBoard, issueChoices, item as readItem, nameFor, pullBoard, related, roadmap, type FindKind, type Item } from "../work.js";
 import { messagePage, notAvailablePage, sectionPage, SECTIONS, signInPage, type PageData } from "./pages.js";
 import { SCRIPT } from "./script.js";
 import { STYLES } from "./styles.js";
-import { findPage, hrefOf, issuesPage, itemPage, parseFilter, pullsPage, roadmapPage, symbolOf, wordOf, type Comment, type Comments } from "./work-pages.js";
+import {
+  EMPTY_FORM,
+  findPage,
+  hrefOf,
+  issuesPage,
+  itemPage,
+  newIssuePage,
+  parseFilter,
+  pullsPage,
+  roadmapPage,
+  symbolOf,
+  wordOf,
+  type Comment,
+  type Comments,
+  type IssueForm,
+  type Writing,
+} from "./work-pages.js";
 
 export interface AppOptions {
   config: ConsoleConfig;
@@ -66,6 +83,12 @@ const SECURITY_HEADERS: Record<string, string> = {
 const PKCE_SECONDS = 600;
 const HEALTH_CACHE_MS = 5_000;
 const MAX_FORM_BYTES = 8_192;
+/** A form that writes an issue or a comment. The text's own limit is checked after; this bounds what is read to find out. */
+const MAX_WRITE_BYTES = 1024 * 1024;
+/** The same title from the same person inside this long is the same press of the button, not a second issue. */
+const SAME_ISSUE_MS = 60_000;
+/** The longest a page waits to learn what the App may do. */
+const GRANTED_WAIT_MS = 1_500;
 /** GitHub caps a delivery at 25 MB; what the console subscribes to is a few hundred KB at most. A larger one is refused, and the catch-up read finds its change. */
 const MAX_HOOK_BYTES = 2 * 1024 * 1024;
 /** Deliveries whose bodies are being read at one moment. The signature can only be checked once the body is in memory, so this bounds what a stranger can make the console hold. */
@@ -102,11 +125,24 @@ async function readBody(request: IncomingMessage, limit: number): Promise<Buffer
   return Buffer.concat(chunks);
 }
 
-async function readForm(request: IncomingMessage): Promise<URLSearchParams> {
+async function readForm(request: IncomingMessage, limit = MAX_FORM_BYTES): Promise<URLSearchParams> {
   if (!(request.headers["content-type"] ?? "").startsWith("application/x-www-form-urlencoded")) {
     throw new HttpError(415, "That request's format is not supported.");
   }
-  return new URLSearchParams((await readBody(request, MAX_FORM_BYTES)).toString("utf8"));
+  return new URLSearchParams((await readBody(request, limit)).toString("utf8"));
+}
+
+/** Why GitHub did not make a change, in words for the page. */
+function refusal(error: unknown): string {
+  if (error instanceof GithubRefused) {
+    if (error.retryAt) return "GitHub's hourly allowance is used up. Nothing was changed.";
+    if (error.status === 403) return "GitHub refused: the console's App is not allowed to do that. Nothing was changed.";
+    if (error.status === 404) return "GitHub found nothing there to change: it is gone, or the console's App may not touch it. Nothing was changed.";
+    if (error.status === 410) return "GitHub says issues are turned off for this repository. Nothing was changed.";
+    if (error.status === 422) return "GitHub would not take that as written. Nothing was changed.";
+    return `GitHub answered HTTP ${error.status}. It may not have made the change.`;
+  }
+  return "GitHub did not answer. It may not have made the change.";
 }
 
 /**
@@ -234,9 +270,9 @@ export function createApp(options: AppOptions) {
   }
 
   /** A write is accepted only from the console's own pages: its origin, and the session's token in the form. */
-  async function requireCsrf(request: IncomingMessage, session: Session): Promise<URLSearchParams> {
+  async function requireCsrf(request: IncomingMessage, session: Session, limit = MAX_FORM_BYTES): Promise<URLSearchParams> {
     if (request.headers.origin !== config.publicUrl) throw new HttpError(403, "That request did not come from the console.");
-    const form = await readForm(request);
+    const form = await readForm(request, limit);
     if (!sameToken(form.get("csrf") ?? "", session.csrfToken)) {
       throw new HttpError(403, "That request did not come from the console.");
     }
@@ -360,7 +396,7 @@ export function createApp(options: AppOptions) {
     const { id, session } = found;
 
     if (method === "POST") {
-      if (path !== "/auth/logout") throw new HttpError(404, "There is no such page.");
+      if (path !== "/auth/logout") return act(request, response, session, path);
       await requireCsrf(request, session);
       await endSession(db, id);
       await audit(db, "sign_out", session);
@@ -382,6 +418,7 @@ export function createApp(options: AppOptions) {
         copy: null,
         copyBlocked: null,
         incidentsCopied: new Set(),
+        granted: null,
       },
     };
     // GitHub is read only for the page that shows it, and a slow or failing
@@ -390,8 +427,11 @@ export function createApp(options: AppOptions) {
       data.repo = await github.health();
       data.health.incidentsCopied = await copiedAmong(db, data.repo.data?.incidents.map((incident) => incident.number) ?? []);
       if (options.backups) data.health.lastBackup = await lastBackupAt(db);
-      if (options.copy?.()) data.health.copy = await copyState(db);
-      else data.health.copyBlocked = options.copyBlocked?.() ?? null;
+      const connected = options.copy?.() ?? null;
+      if (connected) {
+        data.health.copy = await copyState(db);
+        data.health.granted = await connected.app.allowed();
+      } else data.health.copyBlocked = options.copyBlocked?.() ?? null;
     }
     return send(response, 200, sectionPage(section.path, session, config, data));
   }
@@ -414,7 +454,12 @@ export function createApp(options: AppOptions) {
       );
       if (!Array.isArray(body)) throw new Error("GitHub's list of comments was not a list.");
       comments = {
-        comments: body.map((comment): Comment => ({ author: comment.user?.login ?? "Unknown", body: comment.body ?? "", at: new Date(comment.created_at) })),
+        comments: body.map((comment): Comment => {
+          const author = comment.user?.login ?? "Unknown";
+          // A comment made from the console is the App's on GitHub, signed with who wrote it; here it is shown as theirs.
+          const signed = author.endsWith("[bot]") ? /^([\s\S]*)\n\n_([^_\n]{1,60}), from the Frapp console_\s*$/.exec(comment.body ?? "") : null;
+          return { author: signed?.[2] ?? author, body: signed?.[1] ?? comment.body ?? "", at: new Date(comment.created_at) };
+        }),
         // The copy knows how many the item has, so this is said only when some really are left out.
         more: total > body.length,
       };
@@ -432,13 +477,141 @@ export function createApp(options: AppOptions) {
     return comments;
   }
 
+  /** Whether a change can be made from the console now: connected, and granted write on issues by GitHub's own account of it. */
+  async function writing(): Promise<Writing> {
+    const connected = options.copy?.() ?? null;
+    if (!connected) return { can: false, why: "The console is not connected to GitHub" };
+    // Asked once and kept, so this waits only when GitHub has never answered; a page is not held for that.
+    let timer: NodeJS.Timeout | undefined;
+    const granted = await Promise.race([
+      connected.app.allowed(),
+      new Promise<null>((resolve) => {
+        timer = setTimeout(() => resolve(null), GRANTED_WAIT_MS);
+      }),
+    ]).finally(() => clearTimeout(timer));
+    if (granted === null) return { can: false, why: "GitHub has not said what the console may do" };
+    return granted.issues === "write" ? { can: true, why: "" } : { can: false, why: "The console's GitHub App can read issues but not write them" };
+  }
+
+  const actsKept = new WeakMap<GithubApp, Acts>();
+  const actsOf = (app: GithubApp) => {
+    let acts = actsKept.get(app);
+    if (!acts) actsKept.set(app, (acts = createActs({ db, app, now })));
+    return acts;
+  };
+  const lastFiled = new Map<number, { title: string; number: number; at: number }>();
+
+  const newIssue = async (response: ServerResponse, session: Session, status: number, form: IssueForm = EMPTY_FORM, problem = "") => {
+    const [board, choices, asker, write] = await Promise.all([issueBoard(db), issueChoices(db), nameFor(db, session.login), writing()]);
+    return send(response, status, newIssuePage(session, board, now(), write, choices, asker, form, problem));
+  };
+
+  const showItem = async (response: ServerResponse, session: Session, status: number, found: Item, said: { problem?: string; draft?: string } = {}) =>
+    send(
+      response,
+      status,
+      itemPage(session, found, found.comments > 0 ? await commentsOf(found.number, found.comments) : null, now(), await writing(), said),
+    );
+
+  /**
+   * Every change a person makes from the console. The form's token and
+   * origin are checked before anything else is read from it; GitHub makes
+   * the change; and the person lands on the page that shows it. A refusal
+   * comes back on the same page, with what was typed still there.
+   */
+  async function act(request: IncomingMessage, response: ServerResponse, session: Session, path: string) {
+    const one = /^\/work\/(issues|pulls)\/(\d{1,9})\/(comment|priority|backlog|close|reopen)$/.exec(path);
+    if (path !== "/work/new" && !one) throw new HttpError(404, "There is no such page.");
+    const form = await requireCsrf(request, session, MAX_WRITE_BYTES);
+    const connected = options.copy?.() ?? null;
+    if (!connected) throw new HttpError(403, "The console is not connected to GitHub, so nothing can be changed from here.");
+    const acts = actsOf(connected.app);
+    const asker: Asker = { githubId: session.githubId, login: session.login, name: await nameFor(db, session.login) };
+    const field = (name: string) => form.get(name) ?? "";
+
+    if (!one) {
+      const typed: IssueForm = {
+        title: field("title"),
+        text: field("text"),
+        where: field("where") === "triage" ? "triage" : "backlog",
+        priority: field("priority"),
+        area: field("area"),
+        kind: field("kind"),
+        epic: field("epic"),
+      };
+      const last = lastFiled.get(session.githubId);
+      if (last && last.title === typed.title.trim() && now().getTime() - last.at < SAME_ISSUE_MS) return redirect(response, `/work/issues/${last.number}`);
+      try {
+        if (typed.priority && !isPriority(typed.priority)) throw new NotValid("That priority is not one the tracker has.");
+        if (typed.kind && !(KINDS as readonly string[]).includes(typed.kind)) throw new NotValid("That kind is not one the tracker has.");
+        if (typed.epic && !/^\d{1,9}$/.test(typed.epic)) throw new NotValid("That epic is not an open issue.");
+        // GitHub makes a label it is handed and does not have, so only one already in use is sent.
+        if (typed.area && !(await issueChoices(db)).areas.includes(typed.area)) throw new NotValid("That area is not one the tracker has.");
+        const number = await acts.createIssue(asker, {
+          title: typed.title,
+          text: typed.text,
+          priority: typed.priority && isPriority(typed.priority) ? typed.priority : null,
+          triage: typed.where === "triage",
+          area: typed.area || null,
+          kind: (typed.kind || null) as Kind | null,
+          epic: typed.epic ? Number(typed.epic) : null,
+        });
+        lastFiled.set(session.githubId, { title: typed.title.trim(), number, at: now().getTime() });
+        return redirect(response, `/work/issues/${number}`);
+      } catch (error) {
+        if (error instanceof NotValid) return newIssue(response, session, 422, typed, error.message);
+        log(JSON.stringify({ event: "write_failed", what: "issue_created", reason: (error as Error).message }));
+        return newIssue(response, session, 502, typed, refusal(error));
+      }
+    }
+
+    const number = Number(one[2]);
+    const what = one[3] as "comment" | "priority" | "backlog" | "close" | "reopen";
+    const found = await readItem(db, number);
+    // Only a comment can be made on a pull request; everything else here is an issue's.
+    if (!found || found.isPull !== (one[1] === "pulls") || (found.isPull && what !== "comment")) throw new HttpError(404, "There is no such page.");
+    try {
+      if (what === "comment") {
+        await acts.comment(asker, number, field("text"));
+        commentsKept.delete(number);
+      } else if (what === "priority") {
+        const priority = field("priority");
+        if (priority !== "none" && !isPriority(priority)) throw new NotValid("That priority is not one the tracker has.");
+        await acts.setPriority(asker, number, priority === "none" ? null : priority);
+      } else if (what === "backlog") {
+        await acts.toBacklog(asker, number);
+      } else if (what === "close") {
+        const reason = field("reason");
+        if (reason !== "completed" && reason !== "not_planned") throw new NotValid("That is not a way to close an issue.");
+        await acts.close(asker, number, reason);
+      } else {
+        await acts.reopen(asker, number);
+      }
+      return redirect(response, hrefOf(found) + (what === "comment" ? "#comments" : ""));
+    } catch (error) {
+      const draft = what === "comment" ? { draft: field("text") } : {};
+      if (error instanceof NotValid) return showItem(response, session, 422, found, { problem: error.message, ...draft });
+      log(JSON.stringify({ event: "write_failed", what, number, reason: (error as Error).message }));
+      return showItem(response, session, 502, found, { problem: refusal(error), ...draft });
+    }
+  }
+
   /** The Work pages and Find, all read from the console's own copy of GitHub. */
   async function work(response: ServerResponse, session: Session, url: URL) {
     const path = url.pathname;
     const moment = now();
     if (path === "/work") {
       const filter = parseFilter(url.searchParams);
-      return send(response, 200, issuesPage(session, await issueBoard(db, filter), filter, moment));
+      return send(response, 200, issuesPage(session, await issueBoard(db, filter), filter, moment, await writing()));
+    }
+    if (path === "/work/related.json") {
+      const results = (await related(db, (url.searchParams.get("title") ?? "").slice(0, 300))).map((one) => ({ number: one.number, title: one.title, href: hrefOf(one) }));
+      return send(response, 200, JSON.stringify({ results }), {}, "application/json");
+    }
+    if (path === "/work/new") {
+      // Without the means to file one, the board says why on its greyed button.
+      if (!(await writing()).can) return redirect(response, "/work");
+      return newIssue(response, session, 200);
     }
     if (path === "/work/roadmap") {
       const [map, read] = await Promise.all([roadmap(db), copyRead(db)]);
@@ -467,7 +640,7 @@ export function createApp(options: AppOptions) {
     if (!found) throw new HttpError(404, "The console's copy of GitHub has no such issue or pull request.");
     // "#6506" in a body is a link to an issue's address; a pull request answers at its own.
     if (found.isPull !== (one[1] === "pulls")) return redirect(response, hrefOf(found));
-    return send(response, 200, itemPage(session, found, found.comments > 0 ? await commentsOf(found.number, found.comments) : null, moment));
+    return showItem(response, session, 200, found);
   }
 
   return async function handle(request: IncomingMessage, response: ServerResponse) {

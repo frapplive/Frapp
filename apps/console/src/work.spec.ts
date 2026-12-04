@@ -6,7 +6,7 @@ import { createGithubCopy, storeItems, type GithubIssue } from "./github-copy.js
 import { markdown } from "./http/markdown.js";
 import { SCRIPT } from "./http/script.js";
 import { parseFilter } from "./http/work-pages.js";
-import { OWNER, start, testDatabase, textOf, type Running } from "./testing/harness.js";
+import { OWNER, READ_ONLY, type Running, start, testDatabase, textOf } from "./testing/harness.js";
 import { find, issueBoard, item, pullBoard, roadmap, stateOf } from "./work.js";
 
 const NOON = new Date("2026-12-04T17:00:00Z");
@@ -54,6 +54,7 @@ async function signedIn(items: GithubIssue[], comments?: (path: string) => unkno
   const db = await copied(items);
   const asked: string[] = [];
   const app: GithubApp = {
+    ...READ_ONLY,
     get<T>(path: string) {
       asked.push(path);
       try {
