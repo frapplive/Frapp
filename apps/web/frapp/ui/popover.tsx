@@ -1,7 +1,7 @@
 "use client";
 
 import * as RadixPopover from "@radix-ui/react-popover";
-import type { ReactNode } from "react";
+import type { KeyboardEvent, ReactNode } from "react";
 import { cn } from "./cn";
 import { useLayerHost } from "./layer-host";
 
@@ -10,9 +10,13 @@ import { useLayerHost } from "./layer-host";
  * it, for a quick list or a few settings (the filters, a date's month,
  * Repeats). Solid, with the float shadow, never glass (Paul, 2026-12-01).
  *
- * Escape and a click outside close it, and focus goes back to its button. It
- * carries no title and no Cancel (rulebook § 4). It is not a side card and
- * not a dialog: a record or a form opens its own page or pane.
+ * It holds focus while it is open (`frapp-ui.md` rule 7): Tab and Shift+Tab
+ * go round its controls and never leave it, and where it has none to Tab to
+ * (a short picker's list, a sentence) Tab does nothing. Escape, a click
+ * outside or a pick closes it; Escape and a pick give focus back to its
+ * button, and a click outside leaves it where the click put it. It carries
+ * no title and no Cancel (rulebook § 4). It is not a side card and not a
+ * dialog: a record or a form opens its own page or pane.
  */
 export const FLOAT_SURFACE_CLASS =
   "fr:z-float fr:rounded-group fr:border fr:border-line-strong fr:bg-float fr:font-sans fr:text-label fr:text-text fr:shadow-float fr:outline-none";
@@ -20,6 +24,44 @@ export const FLOAT_SURFACE_CLASS =
 /** How a floating layer arrives: a short fade, cut for reduced motion. */
 export const FLOAT_ENTER_CLASS =
   "fr:transition-opacity fr:duration-micro fr:starting:opacity-hidden fr:motion-reduce:transition-none";
+
+/** What Tab can land on. */
+const TAB_STOPS =
+  'a[href], button, input, select, textarea, [tabindex]:not([tabindex="-1"])';
+
+function tabStopsIn(container: HTMLElement): HTMLElement[] {
+  return [...container.querySelectorAll<HTMLElement>(TAB_STOPS)].filter(
+    (node) =>
+      node.tabIndex >= 0 &&
+      !node.hasAttribute("disabled") &&
+      node.getAttribute("aria-hidden") !== "true",
+  );
+}
+
+/**
+ * Keeps Tab inside. Radix goes round when focus is on the first or last
+ * stop; this covers focus on something that is no stop at all, such as a
+ * short picker's list, where the browser would carry Tab out of the panel
+ * and close it with focus lost on the page. A key from a popover opened
+ * inside this one (a picker in the filters) reaches this one too, through
+ * React's tree; the inner one answers it.
+ */
+function holdTab(event: KeyboardEvent<HTMLDivElement>) {
+  if (event.key !== "Tab" || event.altKey || event.ctrlKey || event.metaKey) {
+    return;
+  }
+  if (
+    event.defaultPrevented ||
+    !event.currentTarget.contains(event.target as Node)
+  ) {
+    return;
+  }
+  const stops = tabStopsIn(event.currentTarget);
+  const focused = document.activeElement;
+  if (focused instanceof HTMLElement && stops.includes(focused)) return;
+  event.preventDefault();
+  (event.shiftKey ? stops.at(-1) : stops[0])?.focus();
+}
 
 const POPOVER_WIDTH_CLASSES = {
   /** As wide as what is in it. */
@@ -87,6 +129,7 @@ export function Popover({
           aria-label={label}
           onInteractOutside={onInteractOutside}
           onCloseAutoFocus={onCloseAutoFocus}
+          onKeyDown={holdTab}
           className={cn(
             FLOAT_SURFACE_CLASS,
             FLOAT_ENTER_CLASS,

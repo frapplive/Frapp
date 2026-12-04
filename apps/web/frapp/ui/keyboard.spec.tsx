@@ -10,6 +10,7 @@ import { Dialog } from "./dialog";
 import { SearchField } from "./field";
 import { ContextMenu, MoreMenu, type MenuEntry } from "./menu";
 import { FilterButton, NewButton, PaneHeader } from "./pane-header";
+import { Picker } from "./picker";
 import { Popover } from "./popover";
 import { Group, Row } from "./row";
 import { Choice, ViewSwitch } from "./segments";
@@ -541,6 +542,158 @@ describe("menus and dialogs trap focus and give it back", () => {
     await user.keyboard("{Escape}");
     await waitFor(() =>
       expect(screen.queryByRole("dialog", { name: "Filters" })).not.toBeInTheDocument(),
+    );
+  });
+
+  it("Tab and Shift+Tab go round a popover's controls and never leave it", async () => {
+    const user = userEvent.setup();
+    render(
+      <>
+        <button>Before</button>
+        <Popover label="Filters" trigger={<Button>Filter</Button>}>
+          <button>First</button>
+          <button>Last</button>
+        </Popover>
+        <button>After</button>
+      </>,
+    );
+    await user.click(screen.getByRole("button", { name: "Filter" }));
+    const panel = screen.getByRole("dialog", { name: "Filters" });
+    const first = within(panel).getByRole("button", { name: "First" });
+    const last = within(panel).getByRole("button", { name: "Last" });
+    expect(first).toHaveFocus();
+    await user.tab();
+    expect(last).toHaveFocus();
+    await user.tab();
+    expect(first).toHaveFocus();
+    await user.tab({ shift: true });
+    expect(last).toHaveFocus();
+    expect(panel).toBeInTheDocument();
+  });
+
+  it("a short picker keeps Tab on its list, and a pick gives focus back to the pill", async () => {
+    const user = userEvent.setup();
+    function Sort() {
+      const [value, setValue] = useState<"new" | "old" | null>(null);
+      return (
+        <>
+          <button>Before</button>
+          <Picker
+            label="Sorted by"
+            placeholder="Sort"
+            value={value}
+            onChange={setValue}
+            options={[
+              { value: "new", label: "Newest" },
+              { value: "old", label: "Oldest" },
+            ]}
+          />
+          <button>After</button>
+        </>
+      );
+    }
+    render(<Sort />);
+    const pill = screen.getByRole("button", { name: /Sorted by/ });
+    await user.click(pill);
+    const panel = screen.getByRole("dialog", { name: "Sorted by" });
+    expect(panel).toContainElement(document.activeElement as HTMLElement);
+    await user.tab();
+    expect(screen.getByRole("dialog", { name: "Sorted by" })).toBe(panel);
+    expect(panel).toContainElement(document.activeElement as HTMLElement);
+    await user.tab({ shift: true });
+    expect(panel).toContainElement(document.activeElement as HTMLElement);
+    await user.keyboard("{Enter}");
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Sorted by" })).not.toBeInTheDocument(),
+    );
+    await waitFor(() => expect(pill).toHaveFocus());
+  });
+
+  it("a long picker keeps Tab on its search line", async () => {
+    const user = userEvent.setup();
+    const many = Array.from({ length: 12 }, (_, at) => ({
+      value: `role-${at}`,
+      label: `Role ${at + 1}`,
+    }));
+    render(
+      <>
+        <Picker label="Role" placeholder="Pick a role" value={null} onChange={vi.fn()} options={many} />
+        <button>After</button>
+      </>,
+    );
+    await user.click(screen.getByRole("button", { name: /Role/ }));
+    const search = await screen.findByRole("combobox");
+    await user.click(search);
+    await user.tab();
+    expect(search).toHaveFocus();
+    await user.tab({ shift: true });
+    expect(search).toHaveFocus();
+  });
+
+  it("Tab stays in the filters, and in a picker opened inside them", async () => {
+    const user = userEvent.setup();
+    function Filters() {
+      const [from, setFrom] = useState<"anyone" | "me" | null>(null);
+      return (
+        <PaneHeader
+          title="Messages"
+          filter={
+            <FilterButton>
+              <Button size="small">Clear</Button>
+              <Picker
+                label="From"
+                placeholder="From"
+                value={from}
+                onChange={setFrom}
+                options={[
+                  { value: "anyone", label: "Anyone" },
+                  { value: "me", label: "Me" },
+                ]}
+              />
+            </FilterButton>
+          }
+        />
+      );
+    }
+    render(<Filters />);
+    await user.click(screen.getByRole("button", { name: /Filter/ }));
+    const filters = screen.getByRole("dialog", { name: "Filter" });
+    const clear = within(filters).getByRole("button", { name: "Clear" });
+    const from = within(filters).getByRole("button", { name: /From/ });
+    expect(clear).toHaveFocus();
+    await user.tab();
+    expect(from).toHaveFocus();
+    await user.tab();
+    expect(clear).toHaveFocus();
+    await user.tab({ shift: true });
+    expect(from).toHaveFocus();
+    await user.keyboard("{Enter}");
+    const list = await screen.findByRole("dialog", { name: "From" });
+    await user.tab();
+    expect(list).toContainElement(document.activeElement as HTMLElement);
+    expect(filters).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(from).toHaveFocus());
+    expect(screen.getByRole("dialog", { name: "Filter" })).toBe(filters);
+  });
+
+  it("a click outside a popover still closes it", async () => {
+    const user = userEvent.setup();
+    render(
+      <>
+        <Popover label="Connection" trigger={<Button>Offline</Button>}>
+          The connection dropped.
+        </Popover>
+        <button>Elsewhere</button>
+      </>,
+    );
+    await user.click(screen.getByRole("button", { name: "Offline" }));
+    expect(screen.getByRole("dialog", { name: "Connection" })).toBeInTheDocument();
+    await user.tab();
+    expect(screen.getByRole("dialog", { name: "Connection" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Elsewhere" }));
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Connection" })).not.toBeInTheDocument(),
     );
   });
 
