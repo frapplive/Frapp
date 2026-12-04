@@ -1,0 +1,121 @@
+name: Console deploy
+
+# Builds the developer console and publishes the build to the console's
+# releases bucket (#6610). That is the whole deploy: the console's machine
+# looks at the bucket once a minute, fetches a new release, switches to it,
+# checks its own health and switches back by itself if the check fails
+# (scripts/gcp/console/console-release.mjs). Nothing in this repository can
+# log in to that machine, and this repository being public is why there is no
+# self-hosted runner on it.
+#
+# The console is not part of the member app: its own Google Cloud project, its
+# own Supabase project, and a GitHub environment (`console`) that exists only
+# so Google can tell this job from every other. The job signs in to Google
+# with its OIDC token and no key, as `console-deployer`, which can write to the
+# releases bucket and nothing else; Google accepts the token only from this
+# environment on `main` (scripts/gcp/console-bootstrap.sh). No secret is read
+# here: the build holds ids and the allowlist, and the machine reads its two
+# secrets itself.
+#
+# Taking a release back by hand: re-run the run of this workflow that
+# published the release you want. It publishes that commit again and the
+# machine moves to it.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/console/**"
+      # The interface font the build copies in.
+      - "packages/theme/fonts/**"
+      - ".github/environments.json"
+      - "scripts/ci/console-publish.mjs"
+      - "scripts/ci/desktop-publish.mjs"
+      - "scripts/ci/lib/**"
+      - ".github/workflows/console-deploy.yml"
+      - ".github/actions/node-setup/**"
+      - "package-lock.json"
+  workflow_dispatch:
+
+# One at a time, in order, and never cancelled halfway: a publish is two
+# uploads, and the second names the first.
+concurrency:
+  group: console-deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  # Installs and builds with no credential in reach: `npm ci` runs every
+  # dependency's install scripts, so the job that signs in to Google installs
+  # nothing and takes this job's build as an artifact.
+  build:
+    name: Test and build
+    # A manual run from any other branch would only be refused by Google.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup Node and install dependencies
+        uses: ./.github/actions/node-setup
+        with:
+          install: ci
+
+      # The same suite CI ran on the way in, against the commit being shipped.
+      - name: Console tests
+        run: npm run test -w frapp-console
+
+      - name: Build
+        env:
+          CONSOLE_RELEASE: ${{ github.sha }}
+        run: npm run build -w frapp-console
+
+      - name: Hand the build to the publish job
+        uses: actions/upload-artifact@v7
+        with:
+          name: console-build
+          path: apps/console/dist
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Publish to the releases bucket
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # The only place the console's Google project takes this repository's sign-in.
+    environment: console
+    permissions:
+      contents: read
+      # The job's OIDC token, which Google trades for `console-deployer`.
+      id-token: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: ./.github/actions/node-setup
+        with:
+          install: none
+
+      - name: Fetch the build
+        uses: actions/download-artifact@v8
+        with:
+          name: console-build
+          path: ${{ runner.temp }}/console-build
+
+      - name: Publish
+        env:
+          CONSOLE_RELEASE: ${{ github.sha }}
+          CONSOLE_DIST: ${{ runner.temp }}/console-build
+        run: node scripts/ci/console-publish.mjs

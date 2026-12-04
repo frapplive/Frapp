@@ -26,7 +26,7 @@ const COMMON_FOLDER = "575917033023";
 // A fresh organization: the project doesn't exist until it is created, and a
 // describe of anything else the script creates fails, unless STUB_ALL_EXIST
 // says a run already made everything. `org-policies set-policy` copies its
-// file aside, because the script deletes it.
+// file aside under the policy's name, because the script deletes it.
 const STUB = `#!/usr/bin/env bash
 printf '%s\\n' "$*" >> "$GCLOUD_LOG"
 args="$*"
@@ -37,7 +37,7 @@ case "$args" in
   "projects describe "*"value(name)"*) echo "$STUB_PROJECT_NAME" ;;
   "projects describe "*) [[ -n "$STUB_PROJECT_EXISTS" || -e "$STUB_DIR/project-created" ]] || exit 1 ;;
   "billing projects describe "*) echo "$STUB_BILLING" ;;
-  "org-policies set-policy "*) cp "$3" "$STUB_DIR/policy.yaml" ;;
+  "org-policies set-policy "*) cp "$3" "$STUB_DIR/policy-$(sed -n 's|^name: .*/policies/||p' "$3").yaml" ;;
   *"storage buckets update "*"--lifecycle-file="*) for a in "$@"; do case "$a" in --lifecycle-file=*) cp "\${a#--lifecycle-file=}" "$STUB_DIR/lifecycle.json" ;; esac; done ;;
   *"compute addresses describe"*"value(address)"*) echo 203.0.113.7 ;;
   "projects get-ancestors-iam-policy "*) printf '%s' "$STUB_API_GRANTS" ;;
@@ -96,7 +96,8 @@ function run(
       stderr: res.stderr,
       stdout: res.stdout,
       calls: readFileSync(log, "utf8").split("\n"),
-      policy: read("policy.yaml"),
+      policy: read("policy-compute.vmExternalIpAccess.yaml"),
+      sharingPolicy: read("policy-iam.allowedPolicyMemberDomains.yaml"),
       lifecycle: read("lifecycle.json"),
     };
   } finally {
@@ -303,4 +304,43 @@ test("a flag with no value prints usage instead of exiting silently", () => {
   assert.equal(r.status, 2);
   assert.match(r.stderr, /usage:/);
   assert.deepEqual(r.calls, [""]);
+});
+
+test("without --infisical-org-id nothing of Infisical's is made and the sharing rule is untouched", () => {
+  const r = run();
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.sharingPolicy, "");
+  assert.equal(call(r.calls, "infisical"), "");
+  assert.match(r.stdout, /infisicalAccount:\s+not set up/);
+});
+
+test("--infisical-org-id admits Infisical in this project only, then lets it act as the sync account", () => {
+  const r = run(["--infisical-org-id", "df92581a-0fe9-42b5-b526-0a1e88ec8085"]);
+  assert.equal(r.status, 0, r.stderr);
+  // The project adds Infisical's customer to what it inherits; it never replaces the organization's rule.
+  assert.match(r.sharingPolicy, /^name: projects\/frapp-console\/policies\/iam\.allowedPolicyMemberDomains$/m);
+  assert.match(r.sharingPolicy, /inheritFromParent: true/);
+  assert.deepEqual(r.sharingPolicy.match(/- is:.*/g), ["- is:C03rsjmyl"]);
+  assert.ok(call(r.calls, "--project=frapp-console", "service-accounts create infisical-df92581a-0fe9"));
+  const grant = call(r.calls, "roles/iam.serviceAccountTokenCreator");
+  assert.match(grant, /infisical-df92581a-0fe9@frapp-console\.iam\.gserviceaccount\.com/);
+  assert.match(grant, /--member=serviceAccount:infisical-us@infisical-us\.iam\.gserviceaccount\.com/);
+  // The policy is set before the grant that needs it.
+  assert.ok(
+    r.calls.findIndex((c) => c.startsWith("org-policies set-policy") && c.includes("--billing-project=frapp-console")) >= 0,
+  );
+  const policyCalls = r.calls.map((c, i) => (c.startsWith("org-policies set-policy") ? i : -1)).filter((i) => i >= 0);
+  assert.ok(policyCalls.at(-1) < r.calls.indexOf(grant));
+  // Its roles are in the console project and nowhere else.
+  const roles = r.calls.filter((c) => c.includes("infisical-df92581a-0fe9@") && c.includes("add-iam-policy-binding"));
+  assert.ok(roles.length >= 3);
+  assert.ok(roles.every((c) => c.includes("--project=frapp-console")));
+  assert.match(r.stdout, /infisicalAccount:\s+infisical-df92581a-0fe9@frapp-console\.iam\.gserviceaccount\.com/);
+});
+
+test("an --infisical-org-id that is not a UUID stops before anything is created", () => {
+  const r = run(["--infisical-org-id", "frapp"]);
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /must be the organization's UUID/);
+  assert.equal(call(r.calls, "projects create"), "");
 });

@@ -319,9 +319,13 @@ module.exports = {
         "at runtime, and electron-builder refuses to package an app that lists it under " +
         "dependencies. `electron-updater`: scripts/bundle.mjs compiles it into the one file " +
         "the app ships, so it is needed at build time only (#4843). And scripts/bundle.mjs " +
-        "itself, which is that build step and never ships.",
+        "itself, which is that build step and never ships. apps/console's scripts/build.mjs " +
+        "is the same kind of file: it bundles the console with esbuild and is not in a release (#6610).",
       from: {
-        pathNot: NOT_SHIPPED_CODE + (WORKSPACE === "apps/desktop" ? "|(^|/)scripts/bundle\\.mjs$" : ""),
+        pathNot:
+          NOT_SHIPPED_CODE +
+          (WORKSPACE === "apps/desktop" ? "|(^|/)scripts/bundle\\.mjs$" : "") +
+          (WORKSPACE === "apps/console" ? "|(^|/)scripts/build\\.mjs$" : ""),
       },
       to: {
         dependencyTypes: ["npm-dev"],

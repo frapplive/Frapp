@@ -1,0 +1,13 @@
+# Runs the updater once a minute, starting half a minute after boot.
+# Installed by scripts/gcp/console-machine.sh.
+
+[Unit]
+Description=Frapp console: look for a new release every minute
+
+[Timer]
+OnBootSec=30s
+OnUnitInactiveSec=60s
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target
