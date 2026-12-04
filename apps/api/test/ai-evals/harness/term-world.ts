@@ -384,6 +384,7 @@ export function createTermWorld(
     bio: null,
     graduation_year: null,
     major: null,
+    pronouns: null,
     current_city: null,
     current_company: null,
     // The profile carries contact details, as the product's does. No tool

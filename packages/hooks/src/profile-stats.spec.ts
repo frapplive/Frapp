@@ -93,6 +93,25 @@ describe("profileIdentityLine", () => {
     ).toBe("'27");
   });
 
+  it("puts the pronouns last, alone when nothing else is set (#6780)", () => {
+    expect(
+      profileIdentityLine({
+        major: "Economics",
+        company: null,
+        graduationYear: 2027,
+        pronouns: " she/her ",
+      }),
+    ).toBe("Economics · '27 · she/her");
+    expect(
+      profileIdentityLine({
+        major: null,
+        company: null,
+        graduationYear: null,
+        pronouns: "they/them",
+      }),
+    ).toBe("they/them");
+  });
+
   it("is null when nothing is set", () => {
     expect(
       profileIdentityLine({

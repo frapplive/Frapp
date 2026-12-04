@@ -31,6 +31,8 @@ import {
   PHONE_MAX_LENGTH,
   PROFILE_ALUMNI_SECTION,
   PROFILE_FIELD_COPY,
+  PRONOUN_SUGGESTIONS,
+  PRONOUNS_MAX_LENGTH,
   showsAfterGraduation,
   USER_BIO_MAX_LENGTH,
   USER_CITY_MAX_LENGTH,
@@ -53,6 +55,7 @@ import {
 import { useChapterBranding } from "@/lib/chapter-branding";
 import { Toggle } from "@/components/toggle";
 import { ListRow, ListSection } from "@/components/list-section";
+import { Chip, ChipRow } from "@/components/filter-chips";
 import {
   applyEdit,
   BIRTHDAY_FIELD_ACCESSIBLE_LABELS,
@@ -408,7 +411,7 @@ export const EditProfileSheet = forwardRef<
       textContentType?: "telephoneNumber";
       /** A quiet line under the field, replaced by its refusal when there is one. */
       hint?: string;
-      autoCapitalize?: "words" | "sentences";
+      autoCapitalize?: "none" | "words" | "sentences";
       maxLength?: number;
       /** What a screen reader announces, when the label is abbreviated. */
       accessibleLabel?: string;
@@ -532,6 +535,40 @@ export const EditProfileSheet = forwardRef<
           readOnly: nameLocked,
           hint: nameLocked ? NAME_LOCK_COPY.lockedLine : undefined,
         })}
+        {/* Pronouns (#6780, Paul's picks 2026-12-04): optional, typed
+            freely, with three chips under the field as Instagram and
+            Handshake draw them. A chip fills the field and is lit while the
+            field holds it; tapping a lit one clears it. Web's
+            `PronounsField` draws the same. */}
+        {field("pronouns", copy.pronouns.label, {
+          placeholder: copy.pronouns.placeholder,
+          autoCapitalize: "none",
+          maxLength: PRONOUNS_MAX_LENGTH,
+        })}
+        <View
+          accessibilityRole="list"
+          accessibilityLabel={copy.pronouns.suggestionsLabel}
+          style={styles.pronounChips}
+        >
+          <ChipRow scroll={false}>
+            {PRONOUN_SUGGESTIONS.map((suggestion) => {
+              const on = shown.pronouns.trim().toLowerCase() === suggestion;
+              return (
+                <Chip
+                  key={suggestion}
+                  label={suggestion}
+                  on={on}
+                  onPress={() => edit("pronouns")(on ? "" : suggestion)}
+                  accessibilityRole="button"
+                  accessibilityState={{
+                    selected: on,
+                    disabled: updateUser.isPending,
+                  }}
+                />
+              );
+            })}
+          </ChipRow>
+        </View>
         {field("phone", copy.phone.label, {
           placeholder: copy.phone.placeholder,
           keyboardType: "phone-pad",
@@ -698,6 +735,11 @@ function createStyles(tokens: SignetTokens, accent: string) {
     },
     fieldGroup: {
       gap: tokens.spacing.sm,
+    },
+    // The pronoun chips read as part of their field: the field group's own
+    // gap from it, not the body's gap between fields.
+    pronounChips: {
+      marginTop: tokens.spacing.sm - tokens.spacing.lg,
     },
     row: {
       flexDirection: "row",

@@ -26,6 +26,8 @@ import type { ViewerProfile } from "@/lib/more/profile";
  */
 export type ProfileDraft = {
   displayName: string;
+  /** Free text (#6780), or one of `PRONOUN_SUGGESTIONS` tapped in. */
+  pronouns: string;
   phone: string;
   major: string;
   graduationYear: string;
@@ -61,6 +63,7 @@ const MAJOR_TOO_LONG_MESSAGE = `Keep your major under ${MAJOR_MAX_LENGTH} charac
 export function draftFromProfile(profile: ViewerProfile | null): ProfileDraft {
   return {
     displayName: profile?.displayName ?? "",
+    pronouns: profile?.pronouns ?? "",
     // Shown formatted, as the field formats what is typed (#5798).
     phone: formatPhone(profile?.phone),
     major: profile?.major ?? "",
@@ -193,6 +196,13 @@ export function profilePatch(
     patch.birthday_visibility = parseBirthdayVisibility(
       draft.birthdayVisibility,
     );
+  }
+
+  // Pronouns (#6780) may be cleared: blank is sent as null, which the API
+  // stores. The field stops at the cap, which the API also refuses past.
+  const pronouns = draft.pronouns.trim();
+  if (pronouns !== original.pronouns.trim()) {
+    patch.pronouns = pronouns.length > 0 ? pronouns : null;
   }
 
   const bio = draft.bio.trim();

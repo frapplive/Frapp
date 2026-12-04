@@ -8863,6 +8863,8 @@ export interface components {
             graduation_year?: number | null;
             /** @description Free text, like "Mechanical Engineering". An empty string clears it. */
             major?: string;
+            /** @description Free text, like "she/her" or "he/they" (#6780). Trimmed; null or an empty string clears it. */
+            pronouns?: string | null;
             /** @description An empty string clears it. */
             current_city?: string;
             /** @description An empty string clears it. */
@@ -9597,6 +9599,8 @@ export interface components {
             bio: string | null;
             graduation_year: number | null;
             major: string | null;
+            /** @description The member's pronouns, like "she/her" (#6780), or null. Only they set them. */
+            pronouns: string | null;
             current_city: string | null;
             current_company: string | null;
             email: string;

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { withPronouns } from "@repo/validation";
 
 /** A member profile read (`GET /v1/members/by-user/{userId}`), loosely typed. */
 export type MemberRecord = Record<string, unknown>;
@@ -39,7 +40,8 @@ export function stringIds(value: unknown): string[] {
 
 /**
  * The line under the name, as mobile's sheet draws it (`selectMemberDetail`):
- * major, company, city and the class year, e.g. `Economics · Chicago · '27`.
+ * major, company, city and the class year, then the member's pronouns
+ * (#6780), e.g. `Economics · Chicago · '27 · she/her`.
  */
 export function metaLine(member: MemberRecord | null): string | null {
   const year = member?.graduation_year;
@@ -51,5 +53,7 @@ export function metaLine(member: MemberRecord | null): string | null {
       ? `'${String(year).slice(-2)}`
       : null,
   ].filter((part): part is string => part !== null);
-  return parts.length > 0 ? parts.join(" · ") : null;
+  return (
+    withPronouns(parts.join(" · "), stringField(member, "pronouns")) || null
+  );
 }

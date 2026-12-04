@@ -18,6 +18,8 @@ export interface ViewerProfile {
   phone: string | null;
   graduationYear: number | null;
   major: string | null;
+  /** Free text like "she/her" (#6780), or `null`. */
+  pronouns: string | null;
   currentCity: string | null;
   currentCompany: string | null;
   bio: string | null;
@@ -48,6 +50,7 @@ export function selectViewerProfile(data: unknown): ViewerProfile | null {
     phone: str(data, "phone"),
     graduationYear: num(data, "graduation_year"),
     major: str(data, "major"),
+    pronouns: str(data, "pronouns"),
     currentCity: str(data, "current_city"),
     currentCompany: str(data, "current_company"),
     bio: str(data, "bio"),

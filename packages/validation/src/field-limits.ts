@@ -118,6 +118,14 @@ export const GRADUATION_YEAR_MAX = 2100;
 export const MAJOR_MAX_LENGTH = 100;
 
 /**
+ * A member's pronouns (`users.pronouns`, #6780), free text like "she/her" or
+ * "he/they", set on web `/profile` and the phone's Edit profile sheet.
+ * Discord's limit; the API refuses a longer value, the column's check stops
+ * anything past it, and both fields stop at it.
+ */
+export const PRONOUNS_MAX_LENGTH = 40;
+
+/**
  * A member's phone number (`users.phone`, #3711): stored E.164 when it is a
  * valid number, else trimmed as typed (#5798). Room for an international
  * number with its spaces (an extension is refused); the column's check stops

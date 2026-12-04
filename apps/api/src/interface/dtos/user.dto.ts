@@ -31,6 +31,7 @@ import {
   MAJOR_MAX_LENGTH,
   PHONE_INVALID_MESSAGE,
   PHONE_MAX_LENGTH,
+  PRONOUNS_MAX_LENGTH,
   RELEASE_NOTE_VERSION_PATTERN,
   tooLongRefusal,
   USER_BIO_MAX_LENGTH,
@@ -259,6 +260,22 @@ export class UpdateUserDto {
   @IsString()
   @MaxLength(MAJOR_MAX_LENGTH)
   major?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Free text, like "she/her" or "he/they" (#6780). Trimmed; null or an empty string clears it.',
+    type: String,
+    nullable: true,
+    maxLength: PRONOUNS_MAX_LENGTH,
+  })
+  @IsOptional()
+  @Transform(({ value }) => blankToNull(value))
+  @ValidateIf((_obj, value) => value !== null)
+  @IsString()
+  @MaxLength(PRONOUNS_MAX_LENGTH, {
+    message: tooLongRefusal('your pronouns', PRONOUNS_MAX_LENGTH),
+  })
+  pronouns?: string | null;
 
   @ApiPropertyOptional({
     description: 'An empty string clears it.',

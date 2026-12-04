@@ -22,6 +22,7 @@ const PROFILE: ViewerProfile = {
   phone: null,
   graduationYear: 2027,
   major: "Computer Science",
+  pronouns: null,
   currentCity: "Troy, NY",
   currentCompany: null,
   bio: "CS, intramural soccer.",
@@ -42,6 +43,7 @@ describe("draftFromProfile (#3387)", () => {
   it("opens on the profile as it stands, with blanks for unset fields", () => {
     expect(ORIGINAL).toEqual({
       displayName: "Alex Rivera",
+      pronouns: "",
       phone: "",
       major: "Computer Science",
       bio: "CS, intramural soccer.",
@@ -58,6 +60,7 @@ describe("draftFromProfile (#3387)", () => {
   it("opens on blanks before the profile has loaded", () => {
     expect(draftFromProfile(null)).toEqual({
       displayName: "",
+      pronouns: "",
       phone: "",
       major: "",
       bio: "",
@@ -86,6 +89,18 @@ describe("profilePatch (#3387)", () => {
         edited({ company: "  Acme  ", city: "Troy, NY " }),
       ),
     ).toEqual({ ok: true, patch: { current_company: "Acme" } });
+  });
+
+  it("sends pronouns trimmed, and a cleared one as null (#6780)", () => {
+    expect(profilePatch(ORIGINAL, edited({ pronouns: " she/her " }))).toEqual({
+      ok: true,
+      patch: { pronouns: "she/her" },
+    });
+    const set = draftFromProfile({ ...PROFILE, pronouns: "they/them" });
+    expect(profilePatch(set, { ...set, pronouns: "  " })).toEqual({
+      ok: true,
+      patch: { pronouns: null },
+    });
   });
 
   it("refuses a blank name, spaces included", () => {
@@ -198,6 +213,7 @@ describe("profilePatch birthday (#4959)", () => {
 describe("applyEdit and rebaseEdits (#3387)", () => {
   const ORIGINAL = {
     displayName: "Alex Rivera",
+    pronouns: "",
     phone: "",
     major: "",
     bio: "",
