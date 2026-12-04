@@ -137,7 +137,7 @@
   --spacing-screen-inset: 14px;
   --spacing-screen-pad: 22px;
   --spacing-floating-bar: 62px;
-  --spacing-tab: 48px;
+  --spacing-tab: 54px;
   --spacing-grab-width: 40px;
   --spacing-grab-height: 4px;
   --spacing-quick-action: 56px;
@@ -186,6 +186,8 @@
   --radius-mark: 6px;
   --radius-bar: 3px;
   --radius-sheet: 30px;
+  --radius-button: 9999px;
+  --radius-field: 9999px;
   --radius-full: 9999px;
 
   /* Type */

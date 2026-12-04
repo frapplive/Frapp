@@ -990,6 +990,18 @@ describe("EventDetailSheet for a live event, by role (#3855)", () => {
     expect(within(people).getByText("Marcus Lee")).toBeInTheDocument();
   });
 
+  it("gives an officer or chair who may only see who came the roster, without the roll call (#6068)", () => {
+    permissionsState.value = ["members:view", "events:view_attendance"];
+    eventQueryState.data = liveEvent;
+    renderLive(liveEvent);
+
+    // The panel itself keeps every write behind `events:update`
+    // (`events-gating.spec.tsx`); here it mounts, and Take roll call doesn't.
+    expect(screen.getByTestId("attendance-roster")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Take roll call" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Edit event" })).toBeNull();
+  });
+
   it("gives an officer the roster while check-in is open, with check-in leading the page", () => {
     permissionsState.value = ["members:view", "events:update"];
     eventQueryState.data = liveEvent;

@@ -17,6 +17,7 @@ import {
   OPTION_SEARCH_CLASS,
 } from "./picker";
 import { Popover } from "./popover";
+import { scrollWithin } from "./scroll-within";
 
 /**
  * A time is picked, never typed into a native input (P7.6, rulebook § 4).
@@ -165,7 +166,7 @@ function TimeList({
   const start = value && times.includes(value) ? value : quarterOf(anchor);
   const [active, setActive] = useState(start);
   const reveal = useCallback((node: HTMLDivElement | null) => {
-    node?.scrollIntoView({ block: "center" });
+    scrollWithin(node, { block: "center" });
   }, []);
   return (
     <Command

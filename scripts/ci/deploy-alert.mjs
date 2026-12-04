@@ -52,14 +52,18 @@
 //     muted;
 //   * on a later successful deploy (with a deploy plan, one for main's tip),
 //     closes that issue, so "alert issue open" reliably means "the deploy path
-//     is broken right now".
+//     is broken right now". A config with `holdRepeats` (staging) keeps it open
+//     instead while one step has failed `threshold` times in `windowDays`: a
+//     step that keeps failing is broken even between its failures (#6734).
 //
 // Channel choice: GitHub Issues, matching `ci-wake.mjs` / `pr-base-sync.mjs`
 // (which post to PRs) and the tracker itself (#680 retired Linear). A staging
 // deploy is merge-driven with no PR to comment on, so an issue is the
 // equivalent target.
 // No new service, no new token — `GITHUB_TOKEN` with job-scoped `issues: write`,
-// plus `actions: read` where the config sets `quietWhenNeverStarted`.
+// plus `actions: read` to read this attempt's jobs: which steps failed (every
+// config; staging's `holdRepeats` counts them) and, where the config sets
+// `quietWhenNeverStarted`, whether the deploy job started.
 //
 // Env inputs:
 //   GITHUB_TOKEN       — required (issues: write)
@@ -68,9 +72,10 @@
 //   ALERT_CONFIG       — required, which ALERT_CONFIGS entry to use. There is
 //                        no default: every call site names itself
 //   RUN_URL            — required, html_url of this run
-//   RUN_ID, RUN_ATTEMPT — `github.run_id` and `github.run_attempt`; needed where
-//                        the config sets `quietWhenNeverStarted` (without them
-//                        a never-started deploy raises)
+//   RUN_ID, RUN_ATTEMPT — `github.run_id` and `github.run_attempt`. Without them
+//                        a failure records no failed step (so it never counts
+//                        toward `holdRepeats`), and where the config sets
+//                        `quietWhenNeverStarted` a never-started deploy raises
 //   HEAD_BRANCH        — the deployed ref (always `main` since #1340)
 //   HEAD_SHA           — the deployed commit
 //
@@ -87,6 +92,8 @@ import {
   ALERT_LOOKUP_LABEL,
   defineAlert,
   findAlertIssues as findAlertIssuesByIdentity,
+  findAlertIssuesDetailed,
+  markerLine,
   raiseAlert as raiseAlertIssue,
   resolveAlert as resolveAlertIssue,
   selectAlertConfig,
@@ -153,11 +160,19 @@ export const DEPLOY_STAGING_CONFIG = {
   planOutput: { job: "deploy", output: "plan" },
   // What the alert issue tells its reader closes it. Not "a later successful
   // deploy": a `forward` deploy succeeds without closing it.
-  closesOn: "a later run for `main`'s tip deploys successfully or finds the API up to date",
+  closesOn:
+    "a later run for `main`'s tip deploys successfully or finds the API up to date, " +
+    "and no step has failed twice in the last 7 days",
   alert: defineAlert({
     title: "Deploy staging is failing — merges are not reaching staging",
     labels: ["area:ci", "P1"],
   }),
+  // A step that keeps failing holds the alert open (Paul, 2026-12-03). Every
+  // merge redeploys staging, so a flaky step "recovers" minutes later and the
+  // alert used to close itself each time: the API image's base pull failed
+  // staging four times from 12-01 to 12-03, and closing hid it until it
+  // failed the one production deploy (#6734). See `findRepeatHold`.
+  holdRepeats: { windowDays: 7, threshold: 2 },
   retiredAlerts: [
     defineAlert({ title: "Deploy API is failing — pushes are not reaching the environment" }),
     defineAlert({
@@ -503,6 +518,152 @@ export function buildRunSummary({
   return lines.join("\n");
 }
 
+// ── Repeat failures (#6734) ─────────────────────────────────────────────────
+// Every raise records the steps that failed in a hidden marker line, so a
+// later successful run can count, from the alert issue alone, how often each
+// step failed recently. A step that failed `threshold` times inside
+// `windowDays` holds the alert open (`findRepeatHold`). The marker is an HTML
+// comment, so GitHub renders nothing for it.
+
+export const FAILED_STEPS_MARKER = "<!-- deploy-alert:failed-steps ";
+export const HELD_MARKER = "<!-- deploy-alert:held -->";
+
+/** The visible "Failed steps" line, or "" when unknown. */
+function failedStepsLine(failedSteps) {
+  if (!failedSteps?.length) return "";
+  return `- Failed ${failedSteps.length === 1 ? "step" : "steps"}: ${failedSteps.map((name) => `\`${name}\``).join(", ")}`;
+}
+
+/**
+ * The hidden marker line, or "" when no failed step is known. A failure with
+ * no failed step (a cancelled or timed-out job, a deploy job that never ran,
+ * an unreadable jobs list) records nothing, so it never counts toward a hold:
+ * only a named step failing again is a repeat.
+ */
+export function failedStepsMarker(failedSteps) {
+  if (!failedSteps?.length) return "";
+  // `-->` inside a name would end the comment early; no step is named that.
+  return `${FAILED_STEPS_MARKER}${JSON.stringify(failedSteps).replaceAll("-->", "--\\u003e")} -->`;
+}
+
+/** The names a marker line records, or [] for a body without one. */
+export function readFailedStepsMarker(body) {
+  const line = markerLine(body, FAILED_STEPS_MARKER);
+  if (!line) return [];
+  try {
+    const names = JSON.parse(line.slice(FAILED_STEPS_MARKER.length).replace(/\s*-->$/, ""));
+    return Array.isArray(names) ? names.filter((name) => typeof name === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * The names of the steps that failed in this attempt's failed jobs, or null
+ * when they can't be read (`actions: read`). Read for THIS attempt, like
+ * `deployNeverStarted`: a re-run keeps the run id.
+ */
+export async function readFailedSteps({ token, repo, runId, runAttempt, fetchImpl = fetch }) {
+  if (!runId || !runAttempt) return null;
+  const res = await ghRequest({
+    token,
+    fetchImpl,
+    path: `/repos/${repo}/actions/runs/${runId}/attempts/${runAttempt}/jobs?per_page=100`,
+  });
+  if (!res.ok || !Array.isArray(res.data?.jobs)) return null;
+  const names = res.data.jobs
+    .filter((job) => job?.conclusion === "failure" && String(job?.run_attempt) === String(runAttempt))
+    .flatMap((job) => (Array.isArray(job.steps) ? job.steps : []))
+    .filter((step) => step?.conclusion === "failure" && typeof step?.name === "string")
+    .map((step) => step.name);
+  return names.length ? [...new Set(names)] : null;
+}
+
+/**
+ * Adds how often each recorded step failed on `issue` since `since` to
+ * `counts`: its own body when it was opened inside the window, and its
+ * comments. Returns whether its newest comment is a hold, or null when the
+ * comments can't be read.
+ */
+async function countRecentFailures({ token, repo, fetchImpl, issue, since, counts }) {
+  const add = (body) => {
+    for (const name of new Set(readFailedStepsMarker(body))) counts.set(name, (counts.get(name) ?? 0) + 1);
+  };
+  if (issue.created_at && Date.parse(issue.created_at) >= since.getTime()) add(issue.body);
+  let lastComment = null;
+  // `since` filters on updated_at, so the created_at check below still runs.
+  for (let page = 1; page <= 10; page += 1) {
+    const res = await ghRequest({
+      token,
+      fetchImpl,
+      path: `/repos/${repo}/issues/${issue.number}/comments?since=${since.toISOString()}&per_page=100&page=${page}`,
+    });
+    if (!res.ok || !Array.isArray(res.data)) return null;
+    for (const comment of res.data) {
+      lastComment = comment;
+      if (Date.parse(comment.created_at) >= since.getTime()) add(comment.body);
+    }
+    if (res.data.length < 100) break;
+  }
+  return { lastCommentHeld: typeof lastComment?.body === "string" && lastComment.body.startsWith(HELD_MARKER) };
+}
+
+/**
+ * Whether a successful run must leave this config's open alert open, because
+ * one step failed `threshold` or more times in the last `windowDays` (#6734).
+ *
+ * Returns { lookup, hold }. `lookup` is the alert's `findAlertIssuesDetailed`
+ * read, for `resolveAlert` to reuse. `hold` is null (no hold configured, no
+ * open alert, nothing repeated, or a history that couldn't be read: an unread
+ * history closes as it always did rather than holding on a guess), or
+ * { issue, repeats, lastCommentHeld, duplicates }. Failures are counted across
+ * every open issue under the title, so a duplicate filed during a lookup blip
+ * doesn't split a repeat in two; the newest open issue is the one held, and
+ * `duplicates` are the rest, for the caller to close.
+ */
+export async function findRepeatHold({ token, repo, fetchImpl, config = DEFAULT_ALERT_CONFIG, now = new Date() }) {
+  const hold = config.holdRepeats;
+  if (!hold) return { lookup: null, hold: null };
+  const lookup = await findAlertIssuesDetailed({ token, repo, fetchImpl, alert: config.alert });
+  // Newest first (the lookup pins sort=created&direction=desc).
+  const open = lookup.lookupOk ? lookup.issues.filter((issue) => issue.state === "open") : [];
+  if (open.length === 0) return { lookup, hold: null };
+  const since = new Date(now.getTime() - hold.windowDays * 24 * 60 * 60 * 1000);
+  const counts = new Map();
+  let lastCommentHeld = false;
+  for (const [index, issue] of open.entries()) {
+    const read = await countRecentFailures({ token, repo, fetchImpl, issue, since, counts });
+    if (!read) return { lookup, hold: null };
+    if (index === 0) lastCommentHeld = read.lastCommentHeld;
+  }
+  const repeats = [...counts]
+    .filter(([, count]) => count >= hold.threshold)
+    .map(([step, count]) => ({ step, count }));
+  if (repeats.length === 0) return { lookup, hold: null };
+  return { lookup, hold: { issue: open[0], repeats, lastCommentHeld, duplicates: open.slice(1) } };
+}
+
+/** Body for the comment that holds an alert open after a recovery (#6734). */
+export function buildHeldCommentBody({ repeats, headSha, runUrl, config = DEFAULT_ALERT_CONFIG }) {
+  const { windowDays, threshold } = config.holdRepeats;
+  const which = repeats.map(({ step, count }) => `\`${step}\` failed ${count} times`).join(", ");
+  const lines = [
+    HELD_MARKER,
+    `**${config.workflowLabel} recovered, but this stays open.** In the last ${windowDays} days, ${which}.`,
+    "",
+    "A step that keeps failing is a defect, not bad luck. The next merge redeploys and hides it here,",
+    "but a production deploy runs once and has no next merge to hide behind.",
+    "",
+    `This issue closes itself on the first successful run after no step has failed ${threshold} times in`,
+    `${windowDays} days. Fixing the step is what gets it there.`,
+    "",
+    `- Commit: \`${headSha ?? "unknown"}\``,
+  ];
+  if (runUrl) lines.push(`- Run: ${runUrl}`);
+  lines.push("", "_Posted automatically by `scripts/ci/deploy-alert.mjs`._");
+  return lines.join("\n");
+}
+
 /** Body for the alert issue when it is first created. */
 export function buildAlertIssueBody({
   headline,
@@ -511,6 +672,7 @@ export function buildAlertIssueBody({
   headSha,
   runUrl,
   escalated = false,
+  failedSteps = null,
   config = DEFAULT_ALERT_CONFIG,
 }) {
   return [
@@ -537,9 +699,11 @@ export function buildAlertIssueBody({
     "### Latest failure",
     "",
     `- ${escalated ? "Jobs that did not run" : "Failed jobs"}: ${failed.map((name) => `\`${name}\``).join(", ")}`,
+    failedStepsLine(failedSteps),
     `- Ref: \`${headBranch ?? "unknown"}\``,
     `- Commit: \`${headSha ?? "unknown"}\``,
     runUrl ? `- Run: ${runUrl}` : "",
+    failedStepsMarker(failedSteps),
     "",
     "### Why this issue exists",
     "",
@@ -563,6 +727,7 @@ export function buildAlertCommentBody({
   runUrl,
   reopened,
   escalated = false,
+  failedSteps = null,
   config = DEFAULT_ALERT_CONFIG,
 }) {
   const lines = [
@@ -573,10 +738,12 @@ export function buildAlertCommentBody({
     headline,
     "",
     `- ${escalated ? "Jobs that did not run" : "Failed jobs"}: ${failed.map((name) => `\`${name}\``).join(", ")}`,
+    ...(failedSteps?.length ? [failedStepsLine(failedSteps)] : []),
     `- Ref: \`${headBranch ?? "unknown"}\``,
     `- Commit: \`${headSha ?? "unknown"}\``,
   ];
   if (runUrl) lines.push(`- Run: ${runUrl}`);
+  if (failedSteps?.length) lines.push(failedStepsMarker(failedSteps));
   lines.push(
     "",
     `_Posted automatically by \`scripts/ci/deploy-alert.mjs\`. ${OUTCOME_COPY.closesWhen(config.closesOn)}_`,
@@ -645,6 +812,7 @@ export async function raiseAlert({
   headSha,
   runUrl,
   escalated = false,
+  failedSteps = null,
   config = DEFAULT_ALERT_CONFIG,
 }) {
   return raiseAlertIssue({
@@ -653,7 +821,7 @@ export async function raiseAlert({
     fetchImpl,
     alert: config.alert,
     buildIssueBody: () =>
-      buildAlertIssueBody({ headline, failed, headBranch, headSha, runUrl, escalated, config }),
+      buildAlertIssueBody({ headline, failed, headBranch, headSha, runUrl, escalated, failedSteps, config }),
     buildCommentBody: ({ reopened }) =>
       buildAlertCommentBody({
         headline,
@@ -663,6 +831,7 @@ export async function raiseAlert({
         runUrl,
         reopened,
         escalated,
+        failedSteps,
         config,
       }),
   });
@@ -688,15 +857,22 @@ export async function resolveAlert({
   headSha,
   runUrl,
   config = DEFAULT_ALERT_CONFIG,
+  // False when `findRepeatHold` holds the config's own alert open: only the
+  // retired titles are closed.
+  includeMain = true,
+  // `findRepeatHold`'s read of the config's own alert, reused rather than read
+  // twice (lib/alert-issue.mjs's `lookupFor`).
+  lookup = null,
 }) {
   const results = [];
-  for (const alert of [config.alert, ...(config.retiredAlerts ?? [])]) {
+  for (const alert of [...(includeMain ? [config.alert] : []), ...(config.retiredAlerts ?? [])]) {
     results.push(
       await resolveAlertIssue({
         token,
         repo,
         fetchImpl,
         alert,
+        lookup: alert === config.alert ? lookup : null,
         buildRecoveryBody: () =>
           buildRecoveryCommentBody({
             deployed,
@@ -772,6 +948,7 @@ export async function runDeployAlert({
   writeSummary = defaultWriteSummary,
   logger = console,
   config = DEFAULT_ALERT_CONFIG,
+  now = () => new Date(),
 }) {
   const jobResults = readJobResults(needs, config);
   const plan = readPlan(needs, config);
@@ -900,6 +1077,9 @@ export async function runDeployAlert({
   logger.log?.(`${outcome === "failed" ? "::error::" : "::notice::"}${headline}`);
 
   if (outcome === "failed") {
+    const failedSteps = escalated
+      ? null
+      : await readFailedSteps({ token, repo, runId, runAttempt, fetchImpl });
     const alert = await raiseAlert({
       token,
       repo,
@@ -910,6 +1090,7 @@ export async function runDeployAlert({
       headSha,
       runUrl,
       escalated,
+      failedSteps,
       config,
     });
     logger.log?.(
@@ -926,7 +1107,44 @@ export async function runDeployAlert({
   }
 
   if (outcome === "deployed") {
-    const alert = await resolveAlert({
+    const { lookup, hold: held } = await findRepeatHold({ token, repo, fetchImpl, config, now: now() });
+    if (held) {
+      // Said once per hold: later green runs stay quiet until a new failure
+      // lands between them, so a held alert doesn't gain a comment per merge.
+      if (!held.lastCommentHeld) {
+        await ghRequest({
+          token,
+          fetchImpl,
+          method: "POST",
+          path: `/repos/${repo}/issues/${held.issue.number}/comments`,
+          body: { body: buildHeldCommentBody({ repeats: held.repeats, headSha, runUrl, config }) },
+        });
+      }
+      // A duplicate filed during a lookup blip still closes, as `resolveAlert`
+      // would close it: one held issue carries the alert.
+      for (const duplicate of held.duplicates) {
+        await ghRequest({
+          token,
+          fetchImpl,
+          method: "POST",
+          path: `/repos/${repo}/issues/${duplicate.number}/comments`,
+          body: { body: `Duplicate of #${held.issue.number}, which stays open: a step keeps failing. Closing this copy.\n\n_Closed automatically by \`scripts/ci/deploy-alert.mjs\`._` },
+        });
+        await ghRequest({
+          token,
+          fetchImpl,
+          method: "PATCH",
+          path: `/repos/${repo}/issues/${duplicate.number}`,
+          body: { state: "closed", state_reason: "duplicate" },
+        });
+      }
+      logger.log?.(
+        `::warning::[deploy-alert] the deploy succeeded, but alert issue #${held.issue.number} stays open: ${held.repeats
+          .map(({ step, count }) => `${step} failed ${count} times`)
+          .join(", ")} in the last ${config.holdRepeats.windowDays} days`,
+      );
+    }
+    const resolved = await resolveAlert({
       token,
       repo,
       fetchImpl,
@@ -935,7 +1153,15 @@ export async function runDeployAlert({
       headSha,
       runUrl,
       config,
+      includeMain: !held,
+      lookup,
     });
+    // The retired titles' result is logged below either way. A hold reports
+    // `held` unless closing a retired title failed or couldn't be read.
+    const alert =
+      held && (resolved.action === "closed" || resolved.action === "none")
+        ? { ...resolved, action: "held", issueNumber: held.issue.number }
+        : resolved;
     if (alert.action === "closed") {
       logger.log?.(`[deploy-alert] closed alert issue(s): ${alert.closed.join(", ")}`);
     } else if (alert.action === "failed") {

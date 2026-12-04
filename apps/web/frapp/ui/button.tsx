@@ -25,7 +25,7 @@ import { HoverWord } from "./hover-word";
  * nothing moves (principle 14).
  */
 const BUTTON_BASE_CLASS =
-  "fr:inline-flex fr:shrink-0 fr:items-center fr:justify-center fr:gap-1.5 fr:rounded-full fr:border fr:text-label fr:font-bold fr:whitespace-nowrap fr:transition-colors fr:select-none fr:disabled:cursor-default fr:disabled:opacity-disabled";
+  "fr:inline-flex fr:shrink-0 fr:items-center fr:justify-center fr:gap-1.5 fr:rounded-button fr:border fr:text-label fr:font-bold fr:whitespace-nowrap fr:transition-colors fr:select-none fr:disabled:cursor-default fr:disabled:opacity-disabled";
 
 /**
  * A variant at rest and under the pointer. `cn` doesn't merge, so a button

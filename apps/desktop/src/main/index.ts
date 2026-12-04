@@ -12,11 +12,13 @@ import { resolveAppOrigin } from "../shared/app-url";
 import { createAuthLinkGate, findAuthLink } from "../shared/auth-link";
 import { markDescription, markPng, unreadMark } from "../shared/badge-overlay";
 import { parseOpenLink } from "../shared/open-link";
+import { appCommandStep, historyState, parseHistoryStep, stepHistory, STRIP_IPC } from "../shared/history";
 import { IPC, parseBadgeCount, parseExternalUrl, parseUnreadMessages } from "../shared/bridge";
 import { decideNavigation, isPermissionAllowed } from "../shared/navigation";
 import { offlinePageHtml, WINDOW_BACKGROUND } from "../shared/offline-page";
 import { closeAction, closeQuestion } from "../shared/close-choice";
 import { appViewBounds, titleStripHtml, titleStripWindowOptions } from "../shared/title-strip";
+import type { UpdateStatus } from "../shared/update-policy";
 import type { UpdateProblem } from "../shared/update-report";
 import { variantNamed } from "../shared/variant";
 import { awayMode, MIN_SIZE, windowIsAway } from "../shared/window-state";
@@ -144,6 +146,8 @@ if (!app.requestSingleInstanceLock()) {
       },
     });
     takeUpdateProblem = updater.takeProblem;
+    updateStatus = updater.status;
+    restartToUpdate = updater.restart;
     const menus = {
       isPackaged: app.isPackaged,
       showWindow,
@@ -168,8 +172,15 @@ function createWindow(options: { hidden?: boolean } = {}): BrowserWindow {
     backgroundColor: WINDOW_BACKGROUND,
     autoHideMenuBar: true,
     ...titleStripWindowOptions(process.platform),
-    // The window's own page is the strip: a constant page with no script.
-    webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, webviewTag: false },
+    // The window's own page is the strip: a constant page with no script,
+    // whose preload wires its back and forward arrows.
+    webPreferences: {
+      preload: path.join(__dirname, "../preload/strip.js"),
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+      webviewTag: false,
+    },
   });
   const view = new WebContentsView({
     webPreferences: {
@@ -203,6 +214,7 @@ function createWindow(options: { hidden?: boolean } = {}): BrowserWindow {
   if (state.maximized) pendingMaximize.add(win);
   trackWindowState(win);
   installContextMenu(view.webContents);
+  installHistoryControls(win, view.webContents);
 
   win.once("ready-to-show", () => {
     if (!options.hidden) reveal(win);
@@ -237,7 +249,7 @@ function createWindow(options: { hidden?: boolean } = {}): BrowserWindow {
   });
 
   win
-    .loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(titleStripHtml(variant.appName))}`)
+    .loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(titleStripHtml(variant.appName, process.platform))}`)
     .catch(ignoreLoadFailure);
   view.webContents.loadURL(appOrigin).catch(ignoreLoadFailure);
   return win;
@@ -282,6 +294,38 @@ async function askOnFirstClose(win: BrowserWindow): Promise<void> {
     askingOnClose = false;
   }
 }
+
+/**
+ * Back and forward (`shared/history.ts`): keep the strip's arrows greyed
+ * while there is nowhere to go, and take a mouse's side buttons. The arrows
+ * and the menu's keys step the same history.
+ */
+function installHistoryControls(win: BrowserWindow, contents: WebContents): void {
+  const showState = (): void => {
+    if (win.isDestroyed() || win.webContents.isDestroyed() || contents.isDestroyed()) return;
+    win.webContents.send(STRIP_IPC.state, historyState(contents.navigationHistory));
+  };
+  // A new page, or a step inside the web app (a channel opened by its router).
+  contents.on("did-navigate", showState);
+  contents.on("did-navigate-in-page", showState);
+  // The strip's page loads after the app's may have moved.
+  win.webContents.on("did-finish-load", showState);
+  // A sign-in ends on the app after a run of sign-in pages; Back must not
+  // walk the member into them again.
+  contents.on("did-stop-loading", () => {
+    if (!clearHistoryAfterSignIn.delete(contents)) return;
+    contents.navigationHistory.clear();
+    showState();
+  });
+  // Windows and Linux: a mouse's back and forward buttons.
+  win.on("app-command", (_event, command) => {
+    const step = appCommandStep(command);
+    if (step !== null) stepHistory(contents.navigationHistory, step);
+  });
+}
+
+/** Pages finishing a sign-in, whose history is cleared once it lands. */
+const clearHistoryAfterSignIn = new WeakSet<WebContents>();
 
 /**
  * `loadURL` rejects when the page fails to load. `did-fail-load` already shows
@@ -338,6 +382,15 @@ function installBridge(): void {
     unreadMessages = unread;
     showUnreadMark();
   });
+  // An arrow on a window's strip: only that window's own strip page can ask,
+  // and it steps that window's web app.
+  ipcMain.on(STRIP_IPC.step, (event, value: unknown) => {
+    const step = parseHistoryStep(value);
+    const win = BrowserWindow.fromWebContents(event.sender);
+    if (step === null || !win || win.webContents !== event.sender) return;
+    const contents = appViews.get(win)?.webContents;
+    if (contents && !contents.isDestroyed()) stepHistory(contents.navigationHistory, step);
+  });
   // A click on one of the page's notifications: the page can't raise a window
   // hidden in the tray itself. Only the app's own page can ask.
   ipcMain.on(IPC.showWindow, (event) => {
@@ -345,6 +398,13 @@ function installBridge(): void {
   });
   // A failed update, for the page to report (#6595). Handed over once.
   ipcMain.handle(IPC.takeUpdateProblem, (event) => (fromApp(event) ? takeUpdateProblem() : null));
+  // The page's Restart to update control: whether an update is waiting (or
+  // updating is stuck), and the press that installs it. Only the app's own
+  // page can ask.
+  ipcMain.handle(IPC.updateStatus, (event) => (fromApp(event) ? updateStatus() : null));
+  ipcMain.on(IPC.restartToUpdate, (event) => {
+    if (fromApp(event)) restartToUpdate();
+  });
   // Answers whether the browser was opened, so the page can say when it wasn't.
   ipcMain.handle(IPC.openExternal, async (event, value: unknown): Promise<boolean> => {
     const url = parseExternalUrl(value);
@@ -363,6 +423,8 @@ function installBridge(): void {
 
 /** Set once the updater starts; nothing failed before then. */
 let takeUpdateProblem: () => UpdateProblem | null = () => null;
+let updateStatus: () => UpdateStatus = () => ({ updates: false, ready: null, failing: false });
+let restartToUpdate: () => void = () => {};
 
 /** The last marks sent, so a window made later (reopened from the tray) gets its mark. */
 let unreadBadge = 0;
@@ -425,6 +487,7 @@ function openAuthLink(link: string): boolean {
   if (contents === null) return false;
   const target = authLinks.accept(link, appOrigin);
   if (target === null) return false;
+  clearHistoryAfterSignIn.add(contents);
   contents.loadURL(target).catch(ignoreLoadFailure);
   return true;
 }

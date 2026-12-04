@@ -226,7 +226,7 @@ const styles = StyleSheet.create({
   track: {
     flexDirection: "row",
     padding: space[0.5],
-    borderRadius: radius.full,
+    borderRadius: radius.button,
     borderWidth: 1,
     borderColor: color.line,
     backgroundColor: color.fillHover,
@@ -239,7 +239,7 @@ const styles = StyleSheet.create({
     gap: space[1.5],
     height: size.control,
     paddingHorizontal: space[3.5],
-    borderRadius: radius.full,
+    borderRadius: radius.button,
   },
   segmentSmall: { height: size.controlSmall, paddingHorizontal: space[3] },
   segmentStretch: { flex: 1, paddingHorizontal: space[1] },

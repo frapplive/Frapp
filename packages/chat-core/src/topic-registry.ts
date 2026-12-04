@@ -37,7 +37,8 @@ function registryTopic(topic: string): string {
  *
  * This is the difference between minting a fresh channel and silently getting
  * the old one back, so callers use it to decide whether to pay for a teardown
- * at all — a first join is the common case and stays synchronous.
+ * at all — a first join is the common case and stays synchronous (once
+ * Realtime holds the member's token; see `realtime-auth.ts`).
  */
 export function isTopicOccupied(
   client: SupabaseClient,

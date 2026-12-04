@@ -75,8 +75,9 @@ export const QUIET_RESTART_FRESH_MS = 5 * 60_000;
  * update used to wait for the app to quit, and an app that lives in the tray
  * is never quit: closing the window only hides it. So while the window is
  * closed, the app restarts itself, installs, and comes back hidden. With the
- * window open nothing moves under the member; the menus and one notification
- * offer the restart, and it happens once they close the window.
+ * window open nothing moves under the member; the page's Restart to update
+ * and the menus offer the restart, and it happens once they put the window
+ * away.
  *
  * Never again for a version whose quiet install already failed here
  * (`failedVersion`): an install that keeps failing would otherwise quit the
@@ -160,3 +161,27 @@ export function setUpdateChannel(
   updater.channel = channel;
   updater.allowDowngrade = false;
 }
+
+/**
+ * What the page is told about this copy's updating (Paul, 2026-12-03): a
+ * downloaded version waiting for a restart, which it offers as Restart to
+ * update; and whether the page should fall back to the download, because
+ * this copy doesn't update itself at all or its own updating keeps failing
+ * (#6593: an install whose updating failed is the one that needs telling).
+ */
+export type UpdateStatus = {
+  /** Whether this build updates itself (`updatesSupported`). */
+  updates: boolean;
+  /** The downloaded version waiting to install, or `null`. */
+  ready: string | null;
+  /** Whether its last `UPDATE_FAILURES_BEFORE_FALLBACK` tries all failed. */
+  failing: boolean;
+};
+
+/**
+ * Failed checks, downloads or installs in a row before the page offers the
+ * download. One is not enough: a laptop that was offline for one check is
+ * not stuck. Checks are four hours apart, so two in a row is a copy that
+ * has not been able to update for hours.
+ */
+export const UPDATE_FAILURES_BEFORE_FALLBACK = 2;

@@ -26,7 +26,11 @@ import type { EventExcuseStatus } from '#domain/entities/event-excuse.entity';
 import { EVENT_CHECK_IN_SCREEN_REPOSITORY } from '#domain/repositories/event-check-in-screen.repository.interface';
 import type { IEventCheckInScreenRepository } from '#domain/repositories/event-check-in-screen.repository.interface';
 import { RbacService } from './rbac.service';
-import { attendanceFor, visibleEventOrNotFound } from './event-role-targeting';
+import {
+  attendanceFor,
+  visibleEventOrNotFound,
+  visibleEventWithOrganizerRole,
+} from './event-role-targeting';
 import {
   checkInWindowBounds,
   eventRequiresAnyone,
@@ -711,6 +715,33 @@ export class AttendanceService {
     }
 
     return this.attendanceRepo.findByEvent(eventId);
+  }
+
+  /**
+   * The event's attendance as `userId` may read it (#6068,
+   * `spec/behavior/events.md` § Who came). An `events:update` holder reads
+   * every row as it stands. A holder of `events:view_attendance` alone (the
+   * officers and chairs) reads who came to any event they can see: an event
+   * they can't see 404s as a missing one does (`isEventVisibleTo`), and each
+   * row's `excuse_reason` is null, because the reason is the member's and
+   * seeing who came does not need it. The route is gated on holding one of
+   * the two; this decides which read they get.
+   */
+  async getAttendanceFor(
+    eventId: string,
+    chapterId: string,
+    userId: string,
+  ): Promise<EventAttendance[]> {
+    const { role } = await visibleEventWithOrganizerRole(
+      await this.eventRepo.findById(eventId, chapterId),
+      chapterId,
+      userId,
+      { rbac: this.rbac, memberRepo: this.memberRepo },
+    );
+    const rows = await this.attendanceRepo.findByEvent(eventId);
+    return role === 'officer'
+      ? rows
+      : rows.map((row) => ({ ...row, excuse_reason: null }));
   }
 
   /**

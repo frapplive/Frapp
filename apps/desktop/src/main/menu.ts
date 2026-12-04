@@ -1,4 +1,5 @@
 import { app, Menu, type MenuItemConstructorOptions, type WebContents } from "electron";
+import { historyAccelerators, stepHistory } from "../shared/history";
 import { loadCloseChoice, saveCloseChoice } from "./close-choice-store";
 
 /**
@@ -29,7 +30,16 @@ export function installAppMenu(options: {
   );
   const login: MenuItemConstructorOptions[] =
     settingItems.length > 0 ? [...settingItems, { type: "separator" }] : [];
+  const keys = historyAccelerators(process.platform);
+  const step = (direction: "back" | "forward"): void => {
+    const contents = options.appContents();
+    if (contents !== null) stepHistory(contents.navigationHistory, direction);
+  };
   const view: MenuItemConstructorOptions[] = [
+    // The same steps as the strip's arrows (`shared/history.ts`).
+    { label: "Back", accelerator: keys.back, click: () => step("back") },
+    { label: "Forward", accelerator: keys.forward, click: () => step("forward") },
+    { type: "separator" },
     { label: "Reload", accelerator: "CmdOrCtrl+R", click: () => options.appContents()?.reload() },
     ...(options.isPackaged
       ? []

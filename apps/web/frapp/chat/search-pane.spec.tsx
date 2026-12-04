@@ -90,7 +90,6 @@ const last = () => search.asked.at(-1);
 beforeEach(() => {
   search.asked = [];
   search.answer = answer([]);
-  Element.prototype.scrollIntoView = vi.fn();
 });
 afterEach(cleanup);
 

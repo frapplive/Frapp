@@ -99,8 +99,9 @@ issues carry stale assignees, and an `in-progress` label can outlive its session
 A claim is **live** when its `claim_id` has no later `AGENT-RELEASE` carrying the same id and its
 lease hasn't expired. Measure lease age from server time: the `created_at` that
 `issue_read get_comments` returns for the claim comment or its newest `AGENT-HEARTBEAT`, never a
-timestamp written inside a comment body (the author's own clock). The MCP can't edit comments, so
-every heartbeat is a fresh comment. One `claim_id` may appear on several issues (a batch), but
+timestamp written inside a comment body (the author's own clock). So every heartbeat is a fresh
+comment: editing an earlier one leaves its `created_at` where it was, and would rewrite the
+append-only record §0.5 relies on. One `claim_id` may appear on several issues (a batch), but
 liveness is always judged per issue, in that issue's own comment stream: an `AGENT-RELEASE` on one
 member releases that member only. Taking over is different: a `Batch:` line in a dead claim
 obligates the whole batch (§0.7).

@@ -359,12 +359,14 @@ The line under the top bar in a browser on a computer ([`web-dashboard/README.md
 
 ### Update the desktop app (inside the app)
 
-The line under the top bar inside a desktop app that is older than the newest one ([`web-dashboard/README.md` § Update the desktop app (inside the app)](../web-dashboard/README.md#update-the-desktop-app-inside-the-app), #6593). On staging the app is named `Frapp Staging`.
+The line under the top bar inside the desktop app: Restart to update once an update is waiting, or the download in a copy too old to say so ([`web-dashboard/README.md` § Update the desktop app (inside the app)](../web-dashboard/README.md#update-the-desktop-app-inside-the-app), #6593). On staging the app is named `Frapp Staging`.
 
 | Part | Text |
 |---|---|
-| Line | `A newer Frapp is out. You have 0.1.0; the newest is 0.1.3038.` |
-| Button | `Download the update` |
+| Line, update waiting | `Version 0.1.3120 is ready.` |
+| Button, update waiting | `Restart to update` (the new Frapp's sidebar button too; its rail symbol is named `Restart to update to 0.1.3120`) |
+| Line, copy that can't update itself | `A newer Frapp is out. You have 0.1.0; the newest is 0.1.3038.` |
+| Button, copy that can't update itself | `Download the update` (the new Frapp's sidebar button too) |
 | Close button | Labelled `Dismiss the Update the desktop app notice` for a screen reader. |
 
 ### Events (dashboard)
