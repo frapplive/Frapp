@@ -1,6 +1,9 @@
+import { createHash } from "node:crypto";
+
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { ago, messagePage, notAvailablePage, signInPage } from "./http/pages.js";
+import { ago, messagePage, notAvailablePage, signInPage, TAB_ICON } from "./http/pages.js";
+import { MARK_DRAWN_FROM } from "./mark-raster.js";
 import { sweepSessions } from "./sessions.js";
 import { OWNER, start, textOf, type Running } from "./testing/harness.js";
 
@@ -170,7 +173,7 @@ describe("the pages' frame", () => {
   it("serves the mark as a PNG and as a real .ico too, for what cannot draw an SVG", async () => {
     const { running } = await signedIn();
     const door = await (await fetch(`${running.origin}/`)).text();
-    expect(door).toContain('<link rel="icon" href="/assets/mark.png" type="image/png" sizes="192x192"><link rel="apple-touch-icon" href="/assets/mark.png">');
+    expect(door).toContain('<link rel="icon" href="/assets/mark.png" type="image/png" sizes="192x192"><link rel="apple-touch-icon" href="/assets/mark-touch.png">');
 
     const png = await fetch(`${running.origin}/assets/mark.png`);
     expect([png.status, png.headers.get("content-type")]).toEqual([200, "image/png"]);
@@ -190,6 +193,15 @@ describe("the pages' frame", () => {
     expect(file.readUInt32LE(14)).toBe(file.length - at);
     expect(file.subarray(at + 1, at + 4).toString("latin1")).toBe("PNG");
     expect([file.readUInt32BE(at + 16), file.readUInt32BE(at + 20)]).toEqual([48, 48]);
+
+    // A phone's home screen gets its own: 180 dots, and of a kind that has nothing see-through (a PNG's colour type 2 is plain colour).
+    const touch = Buffer.from(await (await fetch(`${running.origin}/assets/mark-touch.png`)).arrayBuffer());
+    expect([touch.readUInt32BE(16), touch.readUInt32BE(20), touch.readUInt8(25)]).toEqual([180, 180, 2]);
+  });
+
+  it("keeps the mark's pictures drawn from the mark as it is now", () => {
+    // The pictures are made from `TAB_ICON` by a script. When the mark changes, they are drawn again.
+    expect(MARK_DRAWN_FROM, "TAB_ICON has changed: run `node apps/console/scripts/draw-mark.mjs` and commit what it writes").toBe(createHash("sha256").update(TAB_ICON).digest("hex"));
   });
 
   it("marks the section a person is on", async () => {

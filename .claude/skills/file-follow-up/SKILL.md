@@ -61,11 +61,13 @@ via `/next` → PR with `Fixes #N`. An issue with an open `Blocked by #N` isn't 
 ## Filing through the console
 
 A session with the Frapp console's tools ([`AGENTS.md` § Work tracking](../../../AGENTS.md#work-tracking))
-files with `create_issue`, after `find_issues`. Everything above holds, with these differences:
+files a person's ask with `create_issue`, after `find_issues`, when that person is the one its
+connection acts for (`whoami` says who). Everything above holds, with these differences:
 
 - The console writes the `Asked by:` line itself, naming the person the connection acts for and
-  that Claude filed it. When the work is something you found, not something they asked for, say in
-  the body what it follows from (the PR, the issue, the routine).
+  that Claude filed it, and cannot name anyone else. So work that another person asked for, or that
+  nobody asked for (a routine's finding, a follow-up you found), is filed with `issue_write` as
+  above, with an `Asked by:` line that names where it came from.
 - `state` is `triage` unless it is a person's own ask, which goes to `backlog` with its `priority`.
   `area` is the one area without its prefix, `epic` files it under that epic in the same call, and
   `kind` is `bug` or `enhancement` where one fits.

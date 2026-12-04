@@ -112,7 +112,7 @@ function document(title: string, body: string, { script = false, door = false, h
     `<meta name="viewport" content="width=device-width, initial-scale=1">` +
     `<meta name="robots" content="noindex">` +
     `<title>${escapeHtml(title)}</title><link rel="icon" href="/assets/mark.svg" type="image/svg+xml">` +
-    `<link rel="icon" href="/assets/mark.png" type="image/png" sizes="${MARK_PNG_SIZE}x${MARK_PNG_SIZE}"><link rel="apple-touch-icon" href="/assets/mark.png">` +
+    `<link rel="icon" href="/assets/mark.png" type="image/png" sizes="${MARK_PNG_SIZE}x${MARK_PNG_SIZE}"><link rel="apple-touch-icon" href="/assets/mark-touch.png">` +
     `<link rel="stylesheet" href="/assets/console.css">` +
     (script ? `<script src="/assets/console.js" defer></script>` : "") +
     head +
@@ -192,7 +192,7 @@ export function shell(current: SectionPath, session: Session, pageTitle: string,
       `<div class="mid acts"><a class="fld" href="/find" data-find="all">${icon("find")}<span class="fx">Find</span><span class="kbd" aria-hidden="true">/</span></a></div>` +
       nav +
       `<span class="fx"></span>` +
-      `<div class="mid me">${face(session.login, false)}<div class="bx"><div class="tt el">${escapeHtml(session.login)}</div><div class="mt">Owner</div></div>` +
+      `<div class="mid me">${face(session.login, false)}<div class="bx"><div class="tt el">${escapeHtml(session.login)}</div></div>` +
       menu("Your menu", icon("more", "dots"), `<a class="mi" href="/settings">Settings</a>${signOut}`, { up: true }) +
       `</div></nav>` +
       `<main class="pane"${behind}><div class="hd">${header}</div><div class="col">${body}</div></main>` +

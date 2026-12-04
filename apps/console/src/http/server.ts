@@ -15,7 +15,7 @@ import { copyState, type GithubCopy } from "../github-copy.js";
 import { createGithub, type Github } from "../github.js";
 import type { Secrets } from "../secrets.js";
 import { countSessions, createSession, endSession, endSessionsOf, findSession, sameToken, SESSION_HOURS, type Session } from "../sessions.js";
-import { MARK_ICO, MARK_PNG } from "../mark-raster.js";
+import { MARK_ICO, MARK_PNG, MARK_TOUCH_PNG } from "../mark-raster.js";
 import { createDoor } from "./agent-http.js";
 import { cookie, parseCookies } from "./cookies.js";
 import { copiedAmong, copyRead, find, hrefOf, issueBoard, issueChoices, item as readItem, nameFor, pullBoard, related, roadmap, type FindKind, type Item } from "../work.js";
@@ -104,6 +104,8 @@ const ASSETS: Record<string, { body: string | Buffer; type: string; etag: string
   "/assets/mark.svg": { body: TAB_ICON, type: "image/svg+xml", etag: etagOf(TAB_ICON) },
   // The same mark for what cannot draw an SVG: a list of connectors in Claude, a crawler that keeps sites' icons.
   "/assets/mark.png": { body: MARK_PNG, type: "image/png", etag: etagOf(MARK_PNG) },
+  // A phone's home screen: square and with nothing see-through, because the phone rounds it and paints black where it can see through.
+  "/assets/mark-touch.png": { body: MARK_TOUCH_PNG, type: "image/png", etag: etagOf(MARK_TOUCH_PNG) },
   // Asked for by address alone, before any page has been read.
   "/favicon.ico": { body: MARK_ICO, type: "image/x-icon", etag: etagOf(MARK_ICO) },
 };
