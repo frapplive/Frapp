@@ -17,7 +17,8 @@
 import type { Actor } from "./audit.js";
 import { audit } from "./audit.js";
 import type { Db } from "./db.js";
-import { NotAllowed, NotValid } from "./github-act.js";
+import { clean, NotAllowed, NotValid } from "./github-act.js";
+import { containing } from "./work.js";
 
 // ── What a lesson is ─────────────────────────────────────────────────────────
 
@@ -74,7 +75,13 @@ export interface Lesson {
 export interface Writer extends Actor {
   /** The connection's name, for an agent. */
   label?: string | null;
-  /** The agent's session, which is what keeps it from judging its own lesson. */
+  /**
+   * The connection itself: one connected Claude account. It is what keeps an
+   * agent from judging its own lesson and gives each account one say, since a
+   * session is new every time an agent connects again.
+   */
+  connectionId?: number | null;
+  /** The agent's session, kept for the record. */
   sessionId?: string | null;
 }
 
@@ -150,18 +157,45 @@ const COUNTED = `(${SELECT}) c`;
  * Text that looks like it holds a credential. A lesson is handed to every
  * agent and may end up in a public repository, so it says where a secret is
  * kept, by name, and never the secret.
+ *
+ * This knows the shapes of the keys this repository uses (GitHub, Anthropic
+ * and OpenAI, Stripe, Slack, AWS, Google, Supabase, Infisical), private
+ * keys, signed tokens, a Bearer header, a password in a URL, and a value
+ * given to a name that ends in KEY, TOKEN, SECRET or PASSWORD. It is a net
+ * for a slip, not a proof: a secret in a shape it does not know gets through,
+ * so the tools and the skill still tell the agent never to write one.
  */
-const SECRET =
-  /gh[pousr]_[A-Za-z0-9]{20,}|github_pat_\w{20,}|sk-[A-Za-z0-9_-]{20,}|xox[abprs]-[A-Za-z0-9-]{10,}|AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY|eyJ[\w-]{10,}\.eyJ[\w-]{10,}|sb_secret_\w+|\bBearer\s+[\w.~+/-]{20,}|\b[a-z][a-z0-9+]*:\/\/[^\s/:@]+:[^\s/@]+@/;
+const SECRET = new RegExp(
+  [
+    "gh[pousr]_[A-Za-z0-9]{20,}",
+    "github_pat_\\w{20,}",
+    "sk-[A-Za-z0-9_-]{20,}",
+    "\\b[sr]k_(?:test|live)_[A-Za-z0-9]{10,}",
+    "\\bwhsec_[A-Za-z0-9]{10,}",
+    "xox[abprs]-[A-Za-z0-9-]{10,}",
+    "AKIA[0-9A-Z]{16}",
+    "\\bAIza[\\w-]{30,}",
+    "\\bst\\.[0-9a-f-]{20,}\\.[0-9a-f]{16,}\\.[0-9a-f]{16,}",
+    "\\bsbp_[0-9a-f]{20,}",
+    "sb_secret_\\w+",
+    "-----BEGIN [A-Z ]*PRIVATE KEY",
+    "eyJ[\\w-]{10,}\\.eyJ[\\w-]{10,}",
+    "\\bBearer\\s+[\\w.~+/-]{20,}",
+    "\\b[a-z][a-z0-9+]*:\\/\\/[^\\s/:@]+:[^\\s/@]+@",
+  ].join("|"),
+);
+/** A value given to a name that says it is a secret, in any case. The value has a digit in it, so "TOKEN=<from Infisical>" passes. */
+const SECRET_GIVEN = /\b[a-z0-9_]*(?:key|token|secret|password|passwd)\s*[=:]\s*["']?(?=[a-z0-9_\-./+]*\d)[a-z0-9_\-./+]{12,}/i;
+const holdsSecret = (text: string) => SECRET.test(text) || SECRET_GIVEN.test(text);
 
 const NO_SECRETS = "That looks like it holds a token, a key or a password. A lesson never holds one: say where it is kept, by name.";
 
 /** One piece of a lesson's text: trimmed, within its length, and holding no credential. */
 function words(name: string, value: string, most: number): string {
-  const text = value.replace(/\r\n?/g, "\n").trim();
+  const text = clean(value).trim();
   if (!text) throw new NotValid(`"${name}" is empty.`);
   if (text.length > most) throw new NotValid(`"${name}" is too long: the most is ${most.toLocaleString("en-US")} characters.`);
-  if (SECRET.test(text)) throw new NotValid(NO_SECRETS);
+  if (holdsSecret(text)) throw new NotValid(NO_SECRETS);
   return text;
 }
 
@@ -175,10 +209,10 @@ function readArea(value: string | null | undefined): string | null {
 
 /** The tool or command a lesson is about, on one line; null for none. */
 function readTool(value: string | null | undefined): string | null {
-  const tool = (value ?? "").trim().replace(/\s+/g, " ");
+  const tool = clean(value ?? "").trim().replace(/\s+/g, " ");
   if (!tool) return null;
   if (tool.length > TOOL_MOST) throw new NotValid(`"tool" is too long: the most is ${TOOL_MOST} characters.`);
-  if (SECRET.test(tool)) throw new NotValid(NO_SECRETS);
+  if (holdsSecret(tool)) throw new NotValid(NO_SECRETS);
   return tool;
 }
 
@@ -214,8 +248,8 @@ export async function addLesson(db: Db, writer: Writer, said: LessonText, now = 
   const same = await db.query<{ id: string | number }>("select id from console.lessons where retired_at is null and lower(do_next) = lower($1) order by id limit 1", [lesson.doNext]);
   if (same.rows[0]) return { id: Number(same.rows[0].id), already: true };
   const { rows } = await db.query<{ id: string | number }>(
-    "insert into console.lessons (what_happened, do_next, area, tool, issue, github_id, github_login, label, session_id, created_at) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) returning id",
-    [lesson.whatHappened, lesson.doNext, lesson.area, lesson.tool, lesson.issue, writer.githubId, writer.login, writer.label ?? null, writer.sessionId ?? null, now],
+    "insert into console.lessons (what_happened, do_next, area, tool, issue, github_id, github_login, label, connection_id, session_id, created_at) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) returning id",
+    [lesson.whatHappened, lesson.doNext, lesson.area, lesson.tool, lesson.issue, writer.githubId, writer.login, writer.label ?? null, writer.connectionId ?? null, writer.sessionId ?? null, now],
   );
   const id = Number(rows[0]?.id);
   await audit(db, "lesson_added", actorOf(writer), detailOf(writer, id));
@@ -224,11 +258,13 @@ export async function addLesson(db: Db, writer: Writer, said: LessonText, now = 
 
 /**
  * An agent's word on a lesson another agent wrote: it held, or it did not,
- * and why. One say for each session; saying again replaces it.
+ * and why. One say for each connection, which is one connected Claude
+ * account; saying again replaces it. A session would not do for either rule:
+ * an agent gets a new one each time it connects again.
  */
 export async function judge(
   db: Db,
-  writer: Writer & { label: string; sessionId: string },
+  writer: Writer & { label: string; connectionId: number },
   id: number,
   held: boolean,
   why: string,
@@ -236,16 +272,18 @@ export async function judge(
   now = new Date(),
 ): Promise<Lesson> {
   const reason = words("why", why, WHY_MOST);
-  const { rows } = await db.query<{ session_id: string | null; retired_at: Date | string | null }>("select session_id, retired_at from console.lessons where id = $1", [id]);
+  const { rows } = await db.query<{ connection_id: string | number | null; retired_at: Date | string | null }>("select connection_id, retired_at from console.lessons where id = $1", [id]);
   const found = rows[0];
   if (!found) throw new NotValid(`The playbook has no lesson ${id}.`);
   if (found.retired_at) throw new NotValid(`Lesson ${id} is retired. Add a new lesson if what it said is true again.`);
   // The point is a second pair of eyes.
-  if (found.session_id === writer.sessionId) throw new NotAllowed("This session wrote that lesson, so its word on it would count for nothing. Another agent's does.");
+  if (found.connection_id !== null && Number(found.connection_id) === writer.connectionId) {
+    throw new NotAllowed("This connection wrote that lesson, so its word on it would count for nothing. An agent in another Claude account can say whether it held.");
+  }
   await db.query(
-    "insert into console.lesson_verdicts (lesson_id, held, why, github_id, github_login, label, session_id, issue, at) values ($1, $2, $3, $4, $5, $6, $7, $8, $9) " +
-      "on conflict (lesson_id, session_id) do update set held = excluded.held, why = excluded.why, issue = excluded.issue, at = excluded.at",
-    [id, held, reason, writer.githubId, writer.login, writer.label, writer.sessionId, issue, now],
+    "insert into console.lesson_verdicts (lesson_id, held, why, github_id, github_login, label, connection_id, session_id, issue, at) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) " +
+      "on conflict (lesson_id, connection_id) do update set held = excluded.held, why = excluded.why, label = excluded.label, session_id = excluded.session_id, issue = excluded.issue, at = excluded.at",
+    [id, held, reason, writer.githubId, writer.login, writer.label, writer.connectionId, writer.sessionId ?? null, issue, now],
   );
   await audit(db, held ? "lesson_confirmed" : "lesson_disputed", actorOf(writer), detailOf(writer, id));
   return (await lesson(db, id)) as Lesson;
@@ -320,8 +358,6 @@ export interface LessonFilter {
   issue?: number;
 }
 
-const like = (word: string) => `%${word.replace(/[\\%_]/g, (character) => `\\${character}`)}%`;
-
 /** Lessons that match, the best regarded first and then the newest. */
 export async function findLessons(db: Db, filter: LessonFilter = {}, limit = 50): Promise<Lesson[]> {
   const where = [SHELF_SQL[filter.shelf ?? "in_use"]];
@@ -331,7 +367,7 @@ export async function findLessons(db: Db, filter: LessonFilter = {}, limit = 50)
   if (filter.tool) where.push(`lower(c.tool) = lower(${value(filter.tool.trim())})`);
   if (filter.issue !== undefined) where.push(`c.issue = ${value(filter.issue)}`);
   for (const word of (filter.text ?? "").split(/\s+/).filter(Boolean).slice(0, 8)) {
-    where.push(`(c.what_happened || ' ' || c.do_next || ' ' || coalesce(c.area, '') || ' ' || coalesce(c.tool, '')) ilike ${value(like(word))}`);
+    where.push(`(c.what_happened || ' ' || c.do_next || ' ' || coalesce(c.area, '') || ' ' || coalesce(c.tool, '')) ilike ${value(containing(word))}`);
   }
   const { rows } = await db.query<LessonRow>(`select * from ${COUNTED} where ${where.join(" and ")} order by c.confirmed - c.disputed desc, c.created_at desc, c.id desc limit ${value(limit)}`, values);
   return rows.map(lessonOf);
@@ -359,15 +395,16 @@ export async function shelves(db: Db): Promise<{ counts: Record<Shelf, number>; 
 // ── Handed over at the start ─────────────────────────────────────────────────
 
 /**
- * The few lessons an agent starting on an issue should read first: the ones
- * from that issue, then the ones about its area or about a tool it will
- * use, then the ones about nothing in particular; within each, the best
- * regarded and then the newest. Retired lessons, ones already in the
- * repository and ones agents keep disputing are left out.
+ * The few lessons an agent starting on an issue should read first. A lesson
+ * is in the running when it came from that issue, is about the issue's area
+ * or a tool the agent will use, or is about nothing in particular. They are
+ * ranked by a score that adds up (from the issue 4, its area 2, a tool 1),
+ * then the best regarded, then the newest. Retired lessons, ones already in
+ * the repository and ones agents keep disputing are left out.
  *
- * `check_in` calls this for an agent that says it is starting, and whatever
- * starts an agent calls it too, to write the same lessons into the text the
- * agent is started with (`handoverText`). `tools` is the tools the agent is
+ * `check_in` calls this for an agent that says it is starting. Whatever
+ * comes to start agents (#6768) is to call it too, and write the same
+ * lessons into the text the agent is started with (`handoverText`). `tools` is the tools the agent is
  * likely to use: the console's own, and any the caller knows of.
  */
 export async function lessonsAtStart(db: Db, about: { issue: number | null; tools?: readonly string[] }, limit = HANDED_MOST): Promise<Lesson[]> {

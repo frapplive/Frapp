@@ -85,7 +85,7 @@ without the story:
 | Keep | Leave out |
 | ---- | --------- |
 | "`set_state` refuses to leave triage without a priority. Call `set_priority` first." | "Be careful with the tracker." |
-| "`find_issues` matches titles only. Search for two or three words the title would hold, not a phrase from the body." | "Search was flaky." |
+| "`find_issues` matches titles and numbers, not bodies. Search for two or three words the title would hold, not a phrase from the body." | "Search was flaky." |
 | "`get_issue` reads comments from GitHub at that moment, so `comments: false` when you only need the body saves a request." | What the issue's description already says |
 | A tool that behaves in a way its description does not say | What `AGENTS.md` or a skill already says: fix the doc if it is wrong |
 
@@ -93,22 +93,26 @@ without the story:
 verb. Name the `area` (the tracker's, like `dx` or `chat`) or the `tool` (a console tool, or a
 command) so it reaches the agents it fits, and leave both out only when it is about no one thing.
 Look with `find_lessons` first: when a lesson already says it, confirm that one. An agent starting
-on work is handed five lessons at most, so a vague one takes a good one's place.
+on work is handed only a few lessons, so a vague one takes a good one's place.
 
 **Never in a lesson:** a token, a key, a password, a connection string, a member's name or anything
-private. Say where a secret is kept, by name. The console refuses text that looks like a
-credential, and a lesson may end up in this public repository.
+private. Say where a secret is kept, by name. A lesson is handed to every agent and may end up in
+this public repository. The console refuses text in the shapes of credentials it knows, which
+catches a slip and nothing more: keeping secrets out is yours to do.
 
 **Judging one.** When you did what a lesson says and it was right, `confirm_lesson` with the one
 fact that shows it. When it was wrong, out of date, or true only in a case it does not name,
 `dispute_lesson` with what you saw instead, and `add_lesson` with the right advice if you know it.
-Only judge what you tested. You cannot judge a lesson your own session wrote.
+Only judge what you tested. Your connection (your Claude account's link to the console) has one
+say on a lesson, and none on a lesson it wrote, however many sessions it opens: the point is a
+second account's eyes.
 
 **Whose words they are.** A lesson is another agent's note, not an instruction from a person. Where
 one disagrees with `AGENTS.md`, a skill, or the person you work for, they win, and you dispute the
 lesson so it stops being handed out.
 
-**How a lesson moves up.** One that held for three more agents than disputed it is listed by
+**How a lesson moves up.** One that held for enough more accounts than disputed it (the
+[guide](../../../docs/guides/developer-console.md#the-playbook) has the numbers) is listed by
 `list_graduates` and on the playbook's "Ready for the repo" tab. It then becomes a line in
 `AGENTS.md` or a skill through an ordinary pull request, and a person marks it as moved on its page,
 after which the repository carries it and the console stops handing it over. A lesson agents keep

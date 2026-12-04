@@ -683,6 +683,9 @@ const FIND_ROWS = 12;
  * number is the one asked for. Open ones first, then the most recently
  * changed. Titles and numbers only: nothing a member wrote is in the copy.
  */
+/** A LIKE pattern for text that holds this word, with the word's own wildcards taken as letters. */
+export const containing = (word: string) => `%${word.replace(/[\\%_]/g, "\\$&")}%`;
+
 export async function find(db: Db, text: string, kind: FindKind = "all", limit = FIND_ROWS): Promise<Found[]> {
   const words = text
     .trim()
@@ -691,7 +694,7 @@ export async function find(db: Db, text: string, kind: FindKind = "all", limit =
     .slice(0, 6);
   if (words.length === 0) return [];
   const number = /^#?(\d{1,9})$/.exec(text.trim());
-  const patterns = words.map((word) => `%${word.replace(/[\\%_]/g, "\\$&")}%`);
+  const patterns = words.map(containing);
   const { rows } = await db.query<LinkedRecord & { updated_at: Date | string }>(
     `select ${LINKED_COLUMNS}, updated_at from console.github_items ` +
       "where (title ilike all($1::text[]) or number = $2) and ($3 = 'all' or is_pull = ($3 = 'pulls')) " +

@@ -35,8 +35,14 @@ const LESSON = { type: "integer", description: "The lesson's number, as find_les
 const pageOf = (context: ToolContext, id: number) => `${context.publicUrl}/playbook/${id}`;
 const out = (context: ToolContext, one: Lesson) => ({ ...lessonOut(one), console_url: pageOf(context, one.id) });
 
-/** The agent as the playbook records it. A lesson can be read without a session; judging one needs it. */
-const writerOf = (context: ToolContext) => ({ githubId: context.caller.githubId, login: context.caller.login, label: context.caller.label, sessionId: context.session?.id ?? null });
+/** The agent as the playbook records it: its connection is what it is known by, since a session is new at every reconnect. */
+const writerOf = (context: ToolContext) => ({
+  githubId: context.caller.githubId,
+  login: context.caller.login,
+  label: context.caller.label,
+  connectionId: context.caller.connectionId,
+  sessionId: context.session?.id ?? null,
+});
 
 /**
  * What `check_in` adds to its answer for an agent that says it is starting:
@@ -53,8 +59,7 @@ export async function handedAtStart(context: ToolContext, issue: number | null, 
 }
 
 async function say(context: ToolContext, args: { lesson: number; why: string; issue?: number | undefined }, held: boolean) {
-  if (!context.session) throw new NotValid("This call carries no session. Start the connection again, then say it.");
-  const after = await judge(context.db, { ...writerOf(context), sessionId: context.session.id }, args.lesson, held, args.why, args.issue ?? context.session.workingOn, context.now);
+  const after = await judge(context.db, writerOf(context), args.lesson, held, args.why, args.issue ?? context.session?.workingOn ?? null, context.now);
   return { lesson: after.id, standing: after.standing, held: after.confirmed, did_not_hold: after.disputed, console_url: pageOf(context, after.id) };
 }
 
@@ -125,7 +130,7 @@ export const playbookTools = (tool: typeof makeTool): Tool[] => [
     title: "Say a lesson held",
     description:
       "Say that a lesson another agent wrote held for you: you did what it says and it was right. Give the one fact that shows it. " +
-      `A lesson that keeps holding is handed to more agents first, and after ${GRADUATES_AT} is put forward to be written into the repository. Your own lesson is not yours to confirm. ` +
+      `A lesson that keeps holding is handed to more agents first, and after ${GRADUATES_AT} is put forward to be written into the repository. A lesson your own connection wrote is not yours to confirm, and each connection has one say on a lesson. ` +
       NO_SECRETS,
     writes: true,
     input: {

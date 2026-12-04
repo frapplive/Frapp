@@ -35,18 +35,18 @@ async function database() {
 }
 
 const PERSON = { githubId: OWNER.id, login: OWNER.login };
-/** An agent: one session of one connected Claude account. */
-const agent = (label: string, sessionId: string) => ({ ...PERSON, label, sessionId });
-const A = agent("Account A", "session-a");
-const B = agent("Account B", "session-b");
-const C = agent("Account C", "session-c");
-const D = agent("Account D", "session-d");
+/** An agent: one session of one connection, which is one connected Claude account. */
+const agent = (label: string, connectionId: number, sessionId: string) => ({ ...PERSON, label, connectionId, sessionId });
+const A = agent("Account A", 1, "session-a");
+const B = agent("Account B", 2, "session-b");
+const C = agent("Account C", 3, "session-c");
+const D = agent("Account D", 4, "session-d");
 
 const SAID = { whatHappened: "The merge left openapi.json conflicted.", doNext: "Merge main with npm run merge:main, never git merge." };
 
 /** What a tool runs with, for one agent, without the door in front of it. */
 function contextFor(db: Db, who: typeof A, workingOn: number | null = null, at = NOON): ToolContext {
-  const caller: Caller = { githubId: who.githubId, login: who.login, connectionId: 1, label: who.label } as Caller;
+  const caller: Caller = { githubId: who.githubId, login: who.login, connectionId: who.connectionId, label: who.label };
   const session: AgentSession = { id: who.sessionId, clientName: "claude-test", workingOn, branch: null, sessionLink: null, state: null };
   return {
     db,
@@ -89,31 +89,49 @@ describe("a lesson", () => {
       `Authorization: Bearer ${"c".repeat(40)}`,
       "postgresql://postgres:hunter2@db.example.com:5432/postgres",
       `eyJ${"d".repeat(20)}.eyJ${"e".repeat(20)}.sig`,
+      `sk_test_51${"f".repeat(24)}`,
+      `rk_live_51${"g".repeat(24)}`,
+      `whsec_${"h".repeat(32)}`,
+      `st.1234abcd-12ab-34cd-56ef-1234567890ab.${"0a".repeat(16)}.${"1b".repeat(16)}`,
+      `AIzaSy${"i".repeat(33)}`,
+      // Put together here so the repository's own secret scan does not take the made-up values for real ones.
+      ["STRIPE_SECRET_KEY", `abc123${"j".repeat(12)}`].join("="),
+      ["password", `"hunter2${"k".repeat(8)}"`].join(": "),
     ]) {
       await expect(addLesson(db, A, { ...SAID, whatHappened: `It worked with ${secret}` }), secret).rejects.toThrow(/never holds one/);
     }
     await expect(addLesson(db, A, { ...SAID, tool: `curl -H ghp_${"a".repeat(36)}` })).rejects.toThrow(/never holds one/);
     // Naming where a secret is kept is what a lesson should do.
     await expect(addLesson(db, A, { ...SAID, doNext: "Read INFISICAL_SERVICE_TOKEN from the environment; the Bearer header is built for you." })).resolves.toMatchObject({ already: false });
-    expect((await db.query("select 1 from console.lessons")).rows).toHaveLength(1);
+    await expect(addLesson(db, A, { ...SAID, doNext: "Set STRIPE_SECRET_KEY=<the dev value in Infisical> before the run; the token: is read by the API." })).resolves.toMatchObject({ already: false });
+    expect((await db.query("select 1 from console.lessons")).rows).toHaveLength(2);
   });
 
-  it("earns and loses standing from what other agents say, one say for each session, and never its author's", async () => {
+  it("drops control characters a database or a terminal would choke on", async () => {
+    const db = await database();
+    const { id } = await addLesson(db, A, { whatHappened: "It \u0000failed\u001b[31m twice.\r\nThen it passed.", doNext: "Run it\u0007 again.", tool: "npm\u0000 test" });
+    expect(await readLesson(db, id)).toMatchObject({ whatHappened: "It failed[31m twice.\nThen it passed.", doNext: "Run it again.", tool: "npm test" });
+    expect(await judge(db, B, id, true, "Held\u0000 here.", null)).toMatchObject({ confirmed: 1 });
+  });
+
+  it("earns and loses standing from what other agents say, one say for each connection, and never its author's", async () => {
     const db = await database();
     const { id } = await addLesson(db, A, SAID, NOON);
     await expect(judge(db, A, id, true, "It held for me.", null)).rejects.toThrow(NotAllowed);
+    // Connecting again gives the author a new session, and still no say.
+    await expect(judge(db, { ...A, sessionId: "session-a-again" }, id, true, "It held for me.", null)).rejects.toThrow(/This connection wrote/);
     await expect(judge(db, B, 999, true, "It held.", null)).rejects.toThrow(/no lesson 999/);
     await expect(judge(db, B, id, true, " ", null)).rejects.toThrow(NotValid);
 
     expect(await judge(db, B, id, true, "merge:main regenerated the SDK types.", 2, later(1))).toMatchObject({ standing: "held", confirmed: 1, disputed: 0 });
-    // The same session changing its mind replaces what it said.
-    expect(await judge(db, B, id, false, "It left a migration unnumbered.", 2, later(2))).toMatchObject({ standing: "disputed", confirmed: 0, disputed: 1 });
+    // The same connection changing its mind replaces what it said, from whichever session.
+    expect(await judge(db, { ...B, sessionId: "session-b-again" }, id, false, "It left a migration unnumbered.", 2, later(2))).toMatchObject({ standing: "disputed", confirmed: 0, disputed: 1 });
     expect(await judge(db, C, id, true, "Held on a controller change.", null, later(3))).toMatchObject({ standing: "disputed", confirmed: 1, disputed: 1 });
     expect(await judge(db, B, id, true, "It held after all.", 2, later(4))).toMatchObject({ standing: "held", confirmed: 2, disputed: 0 });
     expect(await judge(db, D, id, true, "Held again.", null, later(5))).toMatchObject({ standing: "ready", confirmed: GRADUATES_AT });
 
     await retireLesson(db, PERSON, id, true, later(6));
-    await expect(judge(db, agent("Account E", "session-e"), id, true, "Held.", null)).rejects.toThrow(/retired/);
+    await expect(judge(db, agent("Account E", 5, "session-e"), id, true, "Held.", null)).rejects.toThrow(/retired/);
   });
 });
 
@@ -216,7 +234,9 @@ describe("the playbook's tools", () => {
     expect(await run(contextFor(db, B, 2), "confirm_lesson", { lesson: 1, why: "The SDK types were regenerated." })).toMatchObject({ lesson: 1, standing: "held", held: 1, did_not_hold: 0 });
     expect(await run(contextFor(db, C), "dispute_lesson", { lesson: 1, why: "A migration was left unnumbered.", issue: 3 })).toMatchObject({ standing: "disputed", held: 1, did_not_hold: 1 });
     await expect(run(contextFor(db, A), "confirm_lesson", { lesson: 1, why: "Mine." })).rejects.toThrow(NotAllowed);
-    await expect(run({ ...contextFor(db, B), session: null }, "confirm_lesson", { lesson: 1, why: "Held." })).rejects.toThrow(/no session/);
+    // A new session of the account that wrote it is still its author, and a call with no session still counts once for its connection.
+    await expect(run({ ...contextFor(db, { ...A, sessionId: "session-a-again" }) }, "confirm_lesson", { lesson: 1, why: "Mine." })).rejects.toThrow(NotAllowed);
+    expect(await run({ ...contextFor(db, B), session: null }, "confirm_lesson", { lesson: 1, why: "The SDK types were regenerated.", issue: 2 })).toMatchObject({ held: 1, did_not_hold: 1 });
 
     const found = await run(contextFor(db, D), "find_lessons", { text: "merge" });
     expect(found.lessons).toMatchObject([{ lesson: 1, do_next: SAID.doNext, area: "dx", from_issue: 1, held: 1, did_not_hold: 1, written_by: `Account A, for ${OWNER.login}` }]);
@@ -236,6 +256,13 @@ describe("the playbook's tools", () => {
     expect(await run(contextFor(db, D), "check_in", { issue: 1, state: "working" })).toEqual({ checked_in: true, issue: 1, state: "working" });
     // Nothing fits an issue in another area, and the answer says so with an empty list.
     expect(await run(contextFor(db, D), "check_in", { issue: 2, state: "starting" })).toEqual({ checked_in: true, issue: 2, state: "starting", lessons: [] });
+
+    // The check-in is saved before the lessons are read, so the playbook failing does not fail it.
+    const noPlaybook: Db = { ...db, query: (text, params) => (text.includes("console.lessons") ? Promise.reject(new Error("the playbook is down")) : db.query(text, params)) };
+    const anyway = await run(contextFor(noPlaybook, D), "check_in", { issue: 1, state: "starting" });
+    expect(anyway).toMatchObject({ checked_in: true, issue: 1, state: "starting", lessons: [] });
+    expect(String(anyway.lessons_note)).toContain("find_lessons");
+    expect(await readLesson(db, 1)).toMatchObject({ handed: 1 });
   });
 
   it("lists the lessons that are ready for the repository, until a person marks one as moved", async () => {
@@ -334,6 +361,11 @@ describe("the playbook's pages", () => {
     expect(added.headers.get("location")).toBe("/playbook/1");
     // A person's lesson has no connection: it is theirs.
     expect(await readLesson(db, 1)).toMatchObject({ label: null, login: OWNER.login, area: "dx", tool: "check_in", issue: 1 });
+    // The same advice a second time adds nothing, and says so with what was typed still there.
+    const twice = await browser.post("/playbook/new", { csrf, doNext: "do the thing.", whatHappened: "A different story.", area: "", tool: "", issue: "" });
+    expect(twice.status).toBe(422);
+    expect(textOf(await twice.text())).toContain("Lesson 1 already says this");
+    expect((await db.query("select 1 from console.lessons")).rows).toHaveLength(1);
 
     expect(await (await browser.get("/playbook/1/edit")).text()).toContain(">Do the thing.</textarea>");
     expect((await browser.post("/playbook/1/edit", { csrf, doNext: "Do the other thing.", whatHappened: "It happened twice.", area: "", tool: "", issue: "" })).headers.get("location")).toBe("/playbook/1");

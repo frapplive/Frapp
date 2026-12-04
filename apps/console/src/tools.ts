@@ -240,7 +240,15 @@ const TRACKER: Tool[] = [
       if (args.branch !== undefined && !/^[\w\-./]+$/.test(args.branch)) throw new NotValid('"branch" is not a branch name.');
       await checkIn(context.db, context.session.id, { issue: args.issue ?? null, branch: args.branch ?? null, sessionLink: args.session_link ?? null, state: args.state }, context.now);
       // An agent that is starting is handed what the agents before it learned (playbook.ts).
-      const handed = args.state === "starting" ? await handedAtStart(context, args.issue ?? null, TOOLS.map((one) => one.name)) : {};
+      // The check-in is saved by now, so a failure to read lessons must not make it look as if it was not.
+      const handed =
+        args.state === "starting"
+          ? await handedAtStart(
+              context,
+              args.issue ?? null,
+              TOOLS.map((one) => one.name),
+            ).catch(() => ({ lessons: [], lessons_note: "The playbook could not be read just now. Call find_lessons before you plan." }))
+          : {};
       return { checked_in: true, issue: args.issue ?? null, state: args.state, ...handed };
     },
   }),

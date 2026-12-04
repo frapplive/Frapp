@@ -21,11 +21,14 @@ create table console.lessons (
   tool text,
   -- The issue or pull request it came from.
   issue integer,
-  -- Who wrote it: the person, and for an agent the name of its connection
-  -- and its session. A lesson a person typed on the page has neither.
+  -- Who wrote it: the person, and for an agent its connection (one connected
+  -- Claude account), that connection's name as it was, and its session. A
+  -- lesson a person typed on the page has none of the three. The connection
+  -- is a number and not a foreign key, so the lesson outlives it.
   github_id bigint not null,
   github_login text not null,
   label text,
+  connection_id bigint,
   session_id text,
   created_at timestamptz not null default now(),
   edited_at timestamptz,
@@ -44,8 +47,10 @@ create index lessons_issue_idx on console.lessons (issue) where issue is not nul
 alter table console.lessons enable row level security;
 revoke all on console.lessons from public;
 
--- One agent session's word on one lesson: it held, or it did not, and why.
--- A session has one say on a lesson; saying again replaces what it said.
+-- One connection's word on one lesson: it held, or it did not, and why. A
+-- connection (one connected Claude account) has one say on a lesson, and
+-- saying again replaces what it said. A session would not do: an agent gets
+-- a new one each time it connects again.
 create table console.lesson_verdicts (
   id bigint generated always as identity primary key,
   -- Not a foreign key: a backup is restored a table at a time, in name
@@ -57,11 +62,12 @@ create table console.lesson_verdicts (
   github_id bigint not null,
   github_login text not null,
   label text not null,
-  session_id text not null,
+  connection_id bigint not null,
+  session_id text,
   -- The issue the agent was working on when it found out.
   issue integer,
   at timestamptz not null default now(),
-  unique (lesson_id, session_id)
+  unique (lesson_id, connection_id)
 );
 alter table console.lesson_verdicts enable row level security;
 revoke all on console.lesson_verdicts from public;

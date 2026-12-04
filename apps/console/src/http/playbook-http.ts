@@ -89,7 +89,9 @@ export function createPlaybook(host: PlaybookHost) {
         }
         const typed = typedOf(await host.requireCsrf(request, session, MAX_LESSON_BYTES));
         try {
-          const { id } = await addLesson(db, session, textOf(typed), now());
+          const { id, already } = await addLesson(db, session, textOf(typed), now());
+          // Nothing was added, so what was typed stays on the page with where the same advice already is.
+          if (already) throw new NotValid(`Lesson ${id} already says this under "Next time", so nothing was added. Open it from the list, or word this one's "Next time" differently.`);
           host.redirect(response, `/playbook/${id}`);
         } catch (error) {
           if (!(error instanceof NotValid)) throw error;
