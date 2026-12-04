@@ -125,7 +125,6 @@ beforeEach(() => {
   onClose.mockReset();
   toasts.toast.mockReset();
   keepNewMessageDraft("me", "chapter", { to: [], text: "" });
-  Element.prototype.scrollIntoView = vi.fn();
 });
 afterEach(cleanup);
 

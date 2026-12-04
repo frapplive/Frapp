@@ -44,6 +44,7 @@ import { cn } from "../ui/cn";
 import { Face } from "../ui/face";
 import { Pane } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
+import { scrollWithin } from "../ui/scroll-within";
 import { LinkButton } from "../ui/section-header";
 import { EmptyLine, Skeleton, SkeletonRow } from "../ui/states";
 import { toast } from "../ui/toast";
@@ -283,7 +284,7 @@ export function NewMessagePane({
   const activeId = options[at]?.id;
   useEffect(() => {
     if (!activeId) return;
-    document.getElementById(activeId)?.scrollIntoView?.({ block: "nearest" });
+    scrollWithin(document.getElementById(activeId));
   }, [activeId]);
 
   // The words stay in the box, dimmed, until the conversation has them:
