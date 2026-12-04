@@ -7,6 +7,7 @@ import {
   useState,
   type ReactElement,
   type ReactNode,
+  type RefObject,
 } from "react";
 import { Star } from "lucide-react";
 import {
@@ -36,9 +37,9 @@ import { toast } from "../ui/toast";
  * (#5772): a star on a GIF keeps it, shown on hover or focus and kept once
  * starred. Behavior: `spec/behavior/chat/README.md` § GIFs.
  *
- * It floats from `anchor` (the composer's field), not from a button of its
- * own: the plus's menu row opens it, and where a GIF is all the plus holds
- * (a thread's reply), the plus itself is the anchor.
+ * It floats from `anchor` (the composer's field row), not from a button of
+ * its own: the plus's menu row opens it, or, where a GIF is all the plus
+ * holds (a thread's reply), the plus toggles it from inside that row.
  */
 export function GifPicker({
   anchor,
@@ -46,6 +47,8 @@ export function GifPicker({
   onOpenChange,
   provider,
   onPick,
+  keepOpenOn,
+  onClosed,
 }: {
   anchor: ReactElement;
   open: boolean;
@@ -53,10 +56,24 @@ export function GifPicker({
   /** The provider's name, for the field's "Search KLIPY". */
   provider: string;
   onPick: (gif: GifResult) => void;
+  /** A control inside the anchor that toggles it: a press there isn't outside. */
+  keepOpenOn?: RefObject<HTMLElement | null>;
+  /** After it closes, in place of handing the focus to a trigger it hasn't. */
+  onClosed?: () => void;
 }) {
   return (
     <Popover
       anchor={anchor}
+      onInteractOutside={(event) => {
+        const target = event.target;
+        if (target instanceof Node && keepOpenOn?.current?.contains(target)) {
+          event.preventDefault();
+        }
+      }}
+      onCloseAutoFocus={(event) => {
+        event.preventDefault();
+        onClosed?.();
+      }}
       open={open}
       onOpenChange={onOpenChange}
       side="top"

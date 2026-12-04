@@ -255,6 +255,22 @@ export function Conversation({
   const [target, setTarget] = useState<ComposerTarget | null>(null);
   // Files dropped anywhere on the conversation join the message (3b).
   const pane = useRef<HTMLElement | null>(null);
+  // A file dropped where nothing takes it (the thread beside, a read-only
+  // channel, a message being edited) is refused rather than opened by the
+  // browser in place of the app, as today's chat refuses one.
+  useEffect(() => {
+    const refuse = (event: DragEvent) => {
+      if (Array.from(event.dataTransfer?.types ?? []).includes("Files")) {
+        event.preventDefault();
+      }
+    };
+    window.addEventListener("dragover", refuse);
+    window.addEventListener("drop", refuse);
+    return () => {
+      window.removeEventListener("dragover", refuse);
+      window.removeEventListener("drop", refuse);
+    };
+  }, []);
   const [deleting, setDeleting] = useState<ChatMessage | null>(null);
   const [reporting, setReporting] = useState<string | null>(null);
   const [reminding, setReminding] = useState<string | null>(null);

@@ -1,20 +1,18 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useSyncExternalStore } from "react";
 import { CHAT_FILE_LIMIT } from "@repo/chat-core/attachments";
 import type { OutboxAttachment } from "@repo/chat-core/adapters";
-import { definitiveRefusalMessage } from "@repo/chat-core/chat-client";
 import { useRequestChatUploadUrl, useUploadSignedUrl } from "@repo/hooks";
-import { errorCopy } from "@repo/hooks/error-copy";
 import {
   COMPOSER_WORDS,
   MAX_UPLOAD_LABEL,
   inspectUploadFile,
-  readPreviewUpload,
-  readSignedUpload,
 } from "@repo/validation";
-import { describeChatPhoto } from "@/lib/chat/photo-preview";
-import { putPhotoWithPreview } from "@/lib/photo-upload";
+import {
+  uploadChatFile,
+  uploadFailureDescription,
+} from "@/lib/chat/chat-upload";
 import { toast } from "../ui/toast";
 
 /**
@@ -32,6 +30,48 @@ export type StagedFile = {
   attachment: OutboxAttachment | null;
 };
 
+/*
+ * What waits, per conversation, for this tab. Held outside React because a
+ * conversation's pane remounts each time the member opens it (it is keyed
+ * by the channel): photos staged in one conversation are still there after
+ * a look at another, beside the draft that is kept the same way, and an
+ * upload still on its way lands where it was started.
+ */
+const NONE: StagedFile[] = [];
+const waiting = new Map<string, StagedFile[]>();
+const listeners = new Set<() => void>();
+// Removed before its upload landed: the upload is forgotten when it does.
+const removed = new Set<string>();
+
+function rowsOf(channelId: string | null): StagedFile[] {
+  return (channelId && waiting.get(channelId)) || NONE;
+}
+
+function change(
+  channelId: string,
+  next: (rows: StagedFile[]) => StagedFile[],
+): void {
+  const rows = next(rowsOf(channelId));
+  if (rows.length === 0) waiting.delete(channelId);
+  else waiting.set(channelId, rows);
+  for (const listener of listeners) listener();
+}
+
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+function release(url: string | null): void {
+  if (url) URL.revokeObjectURL(url);
+}
+
+/** Test seam: nothing waiting anywhere. */
+export function resetStagedFilesForTests(): void {
+  waiting.clear();
+  removed.clear();
+}
+
 /**
  * The files waiting for the next send in one conversation. A pick, a paste
  * and a drop share one path: the same type and size checks as today's
@@ -42,104 +82,20 @@ export type StagedFile = {
 export function useStagedFiles(channelId: string | null) {
   const requestUploadUrl = useRequestChatUploadUrl();
   const uploadSignedUrl = useUploadSignedUrl();
-  // Kept with the conversation they were staged in: another conversation
-  // starts with nothing waiting, and an upload still on its way for the last
-  // one lands nowhere.
-  const [held, setHeld] = useState<{
-    channelId: string | null;
-    files: StagedFile[];
-  }>({ channelId, files: [] });
-  const files = held.channelId === channelId ? held.files : NONE;
-  // What every change starts from, read between renders: a second paste
-  // before the first one's render still counts the first toward the limit.
-  const latest = useRef(held);
-  const commit = useCallback(
-    (channel: string | null, next: (rows: StagedFile[]) => StagedFile[]) => {
-      const base =
-        latest.current.channelId === channel ? latest.current.files : NONE;
-      latest.current = { channelId: channel, files: next(base) };
-      setHeld(latest.current);
-    },
-    [],
+  const files = useSyncExternalStore(
+    subscribe,
+    () => rowsOf(channelId),
+    () => NONE,
   );
-  const removed = useRef(new Set<string>());
-  const urls = useRef(new Set<string>());
-
-  const release = useCallback((url: string | null) => {
-    if (!url) return;
-    URL.revokeObjectURL(url);
-    urls.current.delete(url);
-  }, []);
-
-  useEffect(() => {
-    const owned = urls.current;
-    return () => {
-      for (const url of owned) URL.revokeObjectURL(url);
-      owned.clear();
-    };
-  }, []);
-
-  const upload = useCallback(
-    async (key: string, file: File, contentType: string, channel: string) => {
-      try {
-        // Size, blur and a smaller copy for readers; never throws.
-        const described = await describeChatPhoto(file, contentType);
-        const signed = await requestUploadUrl.mutateAsync({
-          id: channel,
-          body: {
-            filename: file.name,
-            content_type: contentType,
-            ...(described.preview ? { with_preview: true } : {}),
-          },
-        });
-        const { signedUrl, storagePath } = readSignedUpload(signed);
-        const previewStoragePath = await putPhotoWithPreview({
-          put: uploadSignedUrl.mutateAsync,
-          signedUrl,
-          file,
-          contentType,
-          previewTicket: described.preview ? readPreviewUpload(signed) : null,
-          preview: described.preview,
-        });
-        if (removed.current.has(key)) return;
-        if (latest.current.channelId !== channel) return;
-        const attachment: OutboxAttachment = {
-          storagePath,
-          filename: file.name,
-          contentType,
-          byteSize: file.size,
-          width: described.width,
-          height: described.height,
-          thumbhash: described.thumbhash,
-          ...(previewStoragePath ? { previewStoragePath } : {}),
-        };
-        commit(channel, (rows) =>
-          rows.map((row) => (row.key === key ? { ...row, attachment } : row)),
-        );
-      } catch (error) {
-        if (removed.current.has(key)) return;
-        if (latest.current.channelId !== channel) return;
-        commit(channel, (rows) => {
-          release(rows.find((row) => row.key === key)?.previewUrl ?? null);
-          return rows.filter((row) => row.key !== key);
-        });
-        toast({
-          line: `${COMPOSER_WORDS.uploadFailed(file.name)}. ${failureReason(error)}`,
-        });
-      } finally {
-        removed.current.delete(key);
-      }
-    },
-    [commit, release, requestUploadUrl, uploadSignedUrl],
-  );
+  const mint = requestUploadUrl.mutateAsync;
+  const put = uploadSignedUrl.mutateAsync;
 
   const add = useCallback(
     (picked: readonly File[]) => {
       if (!channelId || picked.length === 0) return;
-      const waiting =
-        latest.current.channelId === channelId ? latest.current.files : NONE;
-      const room = Math.max(0, CHAT_FILE_LIMIT - waiting.length);
+      const room = Math.max(0, CHAT_FILE_LIMIT - rowsOf(channelId).length);
       let refused: "size" | "type" | null = null;
+      let allowed = 0;
       const taken: StagedFile[] = [];
       for (const file of picked) {
         const inspected = inspectUploadFile("document", file);
@@ -147,61 +103,84 @@ export function useStagedFiles(channelId: string | null) {
           refused ??= inspected.reason === "size" ? "size" : "type";
           continue;
         }
+        allowed += 1;
         if (taken.length >= room) continue;
         const key = `${file.name}:${file.size}:${Math.random().toString(36).slice(2)}`;
-        const previewUrl = inspected.contentType.startsWith("image/")
-          ? objectUrl(file)
-          : null;
-        if (previewUrl) urls.current.add(previewUrl);
         taken.push({
           key,
           filename: file.name,
           contentType: inspected.contentType,
-          previewUrl,
+          previewUrl: inspected.contentType.startsWith("image/")
+            ? objectUrl(file)
+            : null,
           attachment: null,
         });
-        void upload(key, file, inspected.contentType, channelId);
+        void uploadChatFile({
+          file,
+          contentType: inspected.contentType,
+          channelId,
+          mint,
+          put,
+        }).then(
+          (attachment) => {
+            if (removed.delete(key)) return;
+            change(channelId, (rows) =>
+              rows.map((row) =>
+                row.key === key ? { ...row, attachment } : row,
+              ),
+            );
+          },
+          (error: unknown) => {
+            if (removed.delete(key)) return;
+            change(channelId, (rows) => {
+              release(rows.find((row) => row.key === key)?.previewUrl ?? null);
+              return rows.filter((row) => row.key !== key);
+            });
+            toast({
+              line: `${COMPOSER_WORDS.uploadFailed(file.name)}. ${uploadFailureDescription(error)}`,
+            });
+          },
+        );
       }
-      if (taken.length > 0) commit(channelId, (rows) => [...rows, ...taken]);
-      if (refused === "size") {
-        toast({ line: COMPOSER_WORDS.tooLarge(MAX_UPLOAD_LABEL) });
-      } else if (refused === "type") {
-        toast({ line: COMPOSER_WORDS.wrongType });
-      } else if (picked.length > room) {
-        toast({ line: COMPOSER_WORDS.tooMany(CHAT_FILE_LIMIT) });
-      }
+      if (taken.length > 0) change(channelId, (rows) => [...rows, ...taken]);
+      // Everything left out is said, in one line: a refusal, and the files
+      // past the limit, which a refusal in the same pick would otherwise hide.
+      const said = [
+        refused === "size" ? COMPOSER_WORDS.tooLarge(MAX_UPLOAD_LABEL) : null,
+        refused === "type" ? COMPOSER_WORDS.wrongType : null,
+        allowed > room ? COMPOSER_WORDS.tooMany(CHAT_FILE_LIMIT) : null,
+      ].filter((line): line is string => line !== null);
+      if (said.length > 0) toast({ line: said.join(". ") });
     },
-    [channelId, commit, upload],
+    [channelId, mint, put],
   );
 
   const remove = useCallback(
     (key: string) => {
-      removed.current.add(key);
-      commit(channelId, (rows) => {
+      if (!channelId) return;
+      change(channelId, (rows) => {
         const row = rows.find((entry) => entry.key === key);
-        // One already up is no longer waited on, so its forgetting is now.
-        if (row?.attachment) removed.current.delete(key);
+        // One still going up is forgotten when it lands.
+        if (row && !row.attachment) removed.add(key);
         release(row?.previewUrl ?? null);
         return rows.filter((entry) => entry.key !== key);
       });
     },
-    [channelId, commit, release],
+    [channelId],
   );
 
   /** Empties the row once a send has taken what was waiting. */
-  const clear = useCallback(
-    () =>
-      commit(channelId, (rows) => {
-        for (const row of rows) release(row.previewUrl);
-        return NONE;
-      }),
-    [channelId, commit, release],
-  );
+  const clear = useCallback(() => {
+    if (!channelId) return;
+    change(channelId, (rows) => {
+      for (const row of rows) release(row.previewUrl);
+      return NONE;
+    });
+  }, [channelId]);
 
   return {
     files,
     uploading: files.some((row) => !row.attachment),
-    canAdd: Boolean(channelId),
     /** What a send carries now: every file the bucket already has. */
     ready: files.flatMap((row) => (row.attachment ? [row.attachment] : [])),
     add,
@@ -212,8 +191,6 @@ export function useStagedFiles(channelId: string | null) {
 
 export type StagedFiles = ReturnType<typeof useStagedFiles>;
 
-const NONE: StagedFile[] = [];
-
 function objectUrl(file: File): string | null {
   if (typeof URL.createObjectURL !== "function") return null;
   try {
@@ -221,14 +198,4 @@ function objectUrl(file: File): string | null {
   } catch {
     return null;
   }
-}
-
-/**
- * Why an upload failed, as today's composer says it: the server's own
- * reason when it refused for good (lost the right to post, a file it
- * won't take), else what a retry might fix.
- */
-function failureReason(error: unknown): string {
-  if (error instanceof Error) return errorCopy(error, "Try again in a moment.");
-  return definitiveRefusalMessage(error) ?? "Try again in a moment.";
 }

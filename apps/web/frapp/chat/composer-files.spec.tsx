@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { GifResult } from "@repo/hooks";
 import { COMPOSER_WORDS, GIF_PICKER_WORDS } from "@repo/validation";
 import { Composer, type ComposerTarget } from "./composer";
+import { resetStagedFilesForTests } from "./staged-files";
 
 /**
  * The composer's plus, step 3b of #6450 (R6Composer): Photo and GIF, the
@@ -78,7 +79,10 @@ beforeEach(() => {
   URL.revokeObjectURL = vi.fn();
 });
 
-afterEach(() => cleanup());
+afterEach(() => {
+  cleanup();
+  resetStagedFilesForTests();
+});
 
 function photo(name = "beach.png", type = "image/png", bytes = 1200) {
   return new File([new Uint8Array(bytes)], name, { type });
@@ -138,6 +142,49 @@ describe("the composer's plus", () => {
         .getAllByRole("menuitem")
         .map((row) => row.textContent),
     ).toEqual([COMPOSER_WORDS.photo, COMPOSER_WORDS.gif]);
+  });
+
+  it("opens the file picker from Photo", async () => {
+    const user = userEvent.setup();
+    render(<Harness onSendGif={vi.fn()} />);
+    const click = vi.spyOn(fileInput(), "click").mockImplementation(() => {});
+    await user.click(screen.getByRole("button", { name: COMPOSER_WORDS.add }));
+    await user.click(
+      await screen.findByRole("menuitem", { name: COMPOSER_WORDS.photo }),
+    );
+    expect(click).toHaveBeenCalledOnce();
+  });
+
+  it("opens the GIF picker from GIF, and Escape puts the cursor back in the field", async () => {
+    const user = userEvent.setup();
+    render(<Harness onSendGif={vi.fn()} />);
+    await user.click(screen.getByRole("button", { name: COMPOSER_WORDS.add }));
+    await user.click(
+      await screen.findByRole("menuitem", { name: COMPOSER_WORDS.gif }),
+    );
+    expect(
+      await screen.findByRole("searchbox", {
+        name: GIF_PICKER_WORDS.field("KLIPY"),
+      }),
+    ).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("searchbox", {
+          name: GIF_PICKER_WORDS.field("KLIPY"),
+        }),
+      ).not.toBeInTheDocument(),
+    );
+    expect(screen.getByRole("textbox")).toHaveFocus();
+  });
+
+  it("keeps the field in place when GIFs turn up after it, so its cursor stays", () => {
+    hooks.gifs = { available: false, provider: "" };
+    const { rerender } = render(<Harness onSendGif={vi.fn()} />);
+    const field = screen.getByRole("textbox");
+    hooks.gifs = { available: true, provider: "KLIPY" };
+    rerender(<Harness onSendGif={vi.fn()} />);
+    expect(screen.getByRole("textbox")).toBe(field);
   });
 
   it("leaves GIF out where the server has no GIF search", async () => {
@@ -309,6 +356,33 @@ describe("photos waiting above the field", () => {
     expect(await screen.findAllByRole("listitem")).toHaveLength(10);
   });
 
+  it("says both when one pick is refused in part and runs past ten", () => {
+    render(<Harness />);
+    fireEvent.change(fileInput(), {
+      target: {
+        files: [
+          new File(["x"], "run.exe", { type: "application/x-msdownload" }),
+          ...Array.from({ length: 11 }, (_, i) => photo(`p${i}.png`)),
+        ],
+      },
+    });
+    expect(toast).toHaveBeenCalledWith({
+      line: `${COMPOSER_WORDS.wrongType}. ${COMPOSER_WORDS.tooMany(10)}`,
+    });
+  });
+
+  it("keeps the photos waiting when the conversation is opened again", async () => {
+    const { unmount } = render(<Harness />);
+    fireEvent.change(fileInput(), { target: { files: [photo()] } });
+    await screen.findByRole("img", { name: "beach.png" });
+    unmount();
+    render(<Harness />);
+    expect(screen.getByRole("img", { name: "beach.png" })).toBeInTheDocument();
+    cleanup();
+    render(<Harness uploadTo="c2" />);
+    expect(screen.queryByRole("img")).not.toBeInTheDocument();
+  });
+
   it("drops a photo whose upload failed, and says so", async () => {
     hooks.mint.mockRejectedValue(new Error("Failed to fetch"));
     render(<Harness />);
@@ -335,7 +409,7 @@ describe("a pasted or dropped file", () => {
     });
     expect(await screen.findByRole("listitem")).toBeInTheDocument();
     hooks.mint.mockClear();
-    fireEvent.paste(box, {
+    const kept = fireEvent.paste(box, {
       clipboardData: {
         files: [],
         items: [],
@@ -343,6 +417,8 @@ describe("a pasted or dropped file", () => {
         getData: () => "hi",
       },
     });
+    // Not prevented: the browser pastes the words into the field.
+    expect(kept).toBe(true);
     expect(hooks.mint).not.toHaveBeenCalled();
   });
 

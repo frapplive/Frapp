@@ -125,6 +125,7 @@ export function Composer({
   const [picking, setPicking] = useState(false);
   const [adding, setAdding] = useState(false);
   const [pickingGif, setPickingGif] = useState(false);
+  const plusButton = useRef<HTMLButtonElement | null>(null);
   // The plus's menu opened the GIF picker, so its close leaves the focus
   // in the picker rather than handing it back to the plus.
   const gifFromMenu = useRef(false);
@@ -154,6 +155,9 @@ export function Composer({
   const takesPhotos = Boolean(uploadTo) && !editing && !hold && !busy;
   const takesGif =
     Boolean(onSendGif) && gifs.available && !editing && !hold && !busy;
+  // A picker that closed because GIFs went away (a thread went offline)
+  // doesn't come back on its own when they return.
+  if (!takesGif && pickingGif) setPickingGif(false);
   // Waiting above the field: kept while editing, drawn again after.
   const files = editing ? [] : staged.files;
   const uploading = !editing && staged.uploading;
@@ -378,6 +382,7 @@ export function Composer({
   } else if (takesGif) {
     plus = (
       <IconButton
+        ref={plusButton}
         label={COMPOSER_WORDS.sendGif}
         aria-expanded={pickingGif}
         onClick={() => setPickingGif((open) => !open)}
@@ -524,17 +529,21 @@ export function Composer({
           </IconButton>
         </div>
       ) : null}
-      {takesGif ? (
-        <GifPicker
-          anchor={box}
-          open={pickingGif}
-          onOpenChange={setPickingGif}
-          provider={gifs.provider}
-          onPick={sendGif}
-        />
-      ) : (
-        box
-      )}
+      {/* Always the same wrapper, so the field never remounts (losing its
+          focus and cursor) when GIFs become available or a thread goes
+          offline: only whether the picker can open changes. */}
+      <GifPicker
+        anchor={box}
+        open={takesGif && pickingGif}
+        onOpenChange={setPickingGif}
+        provider={gifs.provider}
+        onPick={sendGif}
+        // The plus that toggles it is inside the field it floats from, so a
+        // press there isn't a press outside, and a close puts the cursor
+        // back in the field.
+        keepOpenOn={plusButton}
+        onClosed={() => field.current?.focus()}
+      />
       {hold || (needs && needsSaid) || held ? (
         <p
           role="status"

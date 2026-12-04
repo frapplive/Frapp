@@ -59,10 +59,11 @@ import {
 } from "@repo/hooks";
 import * as Sentry from "@sentry/nextjs";
 import type { OutboxAttachment } from "@repo/chat-core/adapters";
-import { describeChatPhoto } from "@/lib/chat/photo-preview";
-import { putPhotoWithPreview } from "@/lib/photo-upload";
+import {
+  uploadChatFile,
+  uploadFailureDescription,
+} from "@/lib/chat/chat-upload";
 import { filesFromClipboard } from "@/lib/chat/clipboard-files";
-import { definitiveRefusalMessage } from "@repo/chat-core/chat-client";
 // Imported, never restated. A structural copy of this shape is assignable even
 // when it is missing a field, so a hand-written `{ ok, error? }` silently erases
 // any outcome added later — which is exactly what happened at the
@@ -83,8 +84,6 @@ import {
   inspectUploadFile,
   isBetaOffModule,
   readChannelAsk,
-  readPreviewUpload,
-  readSignedUpload,
   type AskAccess,
   type MentionPick,
 } from "@repo/validation";
@@ -624,25 +623,7 @@ function StagedFileChip({
   );
 }
 
-/**
- * The description on the "Couldn't upload file" toast (#2199).
- *
- * The mint (`useRequestChatUploadUrl`) rethrows the API's parsed error body, a
- * plain object, and `definitiveRefusalMessage` reads it the way mobile's photo
- * upload does. A definitive refusal is the server telling the member why, and
- * retrying can't change it: a member who lost posting rights inside the channel
- * list's staleTime (the mint authorizes as a post), or a file the API refuses.
- * A 429 reads as the rate-limit sentence, a wait of a minute. Anything else a
- * retry could fix (a 5xx, no status) gets retry advice.
- *
- * A thrown `Error` is not an API body (`readSignedUpload`'s contract error, the
- * storage PUT's `SignedUploadError`, a network failure) and goes through the
- * shared `errorCopy`, which never shows a storage status or `Failed to fetch`.
- */
-export function uploadFailureDescription(err: unknown): string {
-  if (err instanceof Error) return errorCopy(err, "Retry in a moment.");
-  return definitiveRefusalMessage(err) ?? "Retry in a moment.";
-}
+export { uploadFailureDescription };
 
 /**
  * Composing help, behind a `?` and nowhere else.
@@ -1452,32 +1433,17 @@ export function Composer({
         { key, filename: file.name, previewUrl },
       ]);
       try {
-        // Size, blur and preview copy for readers (`lib/chat/photo-preview`).
-        // Never throws; whatever it could not make is not sent.
-        const described = await describeChatPhoto(file, contentType);
-        const signed = await requestUploadUrl.mutateAsync({
-          id: channelId,
-          body: {
-            filename: file.name,
-            content_type: contentType,
-            ...(described.preview ? { with_preview: true } : {}),
-          },
-        });
-        const { signedUrl, storagePath } = readSignedUpload(signed);
-        // Both PUTs at once; a preview that fails is left out of the claim,
-        // and readers draw the original.
-        const previewStoragePath = await putPhotoWithPreview({
-          put: uploadSignedUrl.mutateAsync,
-          signedUrl,
+        const attachment = await uploadChatFile({
           file,
           contentType,
-          previewTicket: described.preview ? readPreviewUpload(signed) : null,
-          preview: described.preview,
+          channelId,
+          mint: requestUploadUrl.mutateAsync,
+          put: uploadSignedUrl.mutateAsync,
         });
         if (cancelledUploadsRef.current.has(key)) return;
         if (previewUrl) {
           setPreviews((current) =>
-            new Map(current).set(storagePath, previewUrl),
+            new Map(current).set(attachment.storagePath, previewUrl),
           );
         }
         // A pending chip, not text spliced into the body. The old behaviour
@@ -1487,19 +1453,7 @@ export function Composer({
         // cleaned up on delete, and a member could edit the sigil out and orphan
         // the file. The path now travels beside the body and becomes a
         // `chat_message_attachments` row server-side.
-        setPending((current) => [
-          ...current,
-          {
-            storagePath,
-            filename: file.name,
-            contentType,
-            byteSize: file.size,
-            width: described.width,
-            height: described.height,
-            thumbhash: described.thumbhash,
-            ...(previewStoragePath ? { previewStoragePath } : {}),
-          },
-        ]);
+        setPending((current) => [...current, attachment]);
       } catch (err) {
         if (cancelledUploadsRef.current.has(key)) return;
         toast({
