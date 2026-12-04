@@ -1043,7 +1043,7 @@ export class MentionRolesQueryDto {
   @ApiPropertyOptional({
     format: 'uuid',
     description:
-      "The channel whose picker this is (#6765): each row then counts only the holders who can read it, and a row that reaches nobody there is left out. The caller must be able to read it. Without it, the rows are chapter-wide.",
+      'The channel whose picker this is (#6765): each row then counts only the holders who can read it, and a row that reaches nobody there is left out. The caller must be able to read it. Without it, the rows are chapter-wide.',
   })
   @IsOptional()
   @IsUUID()
