@@ -38,11 +38,16 @@ import type { Db } from "./db.js";
 import { metadataToken } from "./secrets.js";
 
 const SCHEMA = "console";
-/** Tables a copy leaves out, each for the reason in the header. */
-const LEFT_OUT: ReadonlySet<string> = new Set(["sessions"]);
+/**
+ * Tables a copy leaves out. `sessions` for the reason in the header. The
+ * three `github_` tables are the console's copy of GitHub (src/github-copy.ts):
+ * all of it is read from GitHub again by a restored console, and it would be
+ * most of every backup.
+ */
+const LEFT_OUT: ReadonlySet<string> = new Set(["sessions", "github_items", "github_sync", "github_deliveries"]);
 const FORMAT = 1;
 /** The most the backed-up tables may take on disk (rows, indexes and all) for a copy to be built in memory. */
-export const MAX_TABLE_BYTES = 100 * 1024 * 1024;
+const MAX_TABLE_BYTES = 100 * 1024 * 1024;
 /** A backup older than this is shown as late on the Health page. */
 export const BACKUP_LATE_HOURS = 36;
 

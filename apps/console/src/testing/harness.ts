@@ -7,7 +7,7 @@ import { PGlite, type Transaction } from "@electric-sql/pglite";
 import type { ConsoleConfig } from "../config.js";
 import type { Db } from "../db.js";
 import { challengeFor } from "../auth/pkce.js";
-import { createApp } from "../http/server.js";
+import { createApp, type AppOptions } from "../http/server.js";
 import { migrate, readMigrations } from "../migrate.js";
 
 export const MIGRATIONS = fileURLToPath(new URL("../../migrations", import.meta.url));
@@ -206,8 +206,10 @@ interface Browser {
   signIn(account: { id: number; login: string }): Promise<Response>;
 }
 
-export async function start(overrides: Partial<ConsoleConfig> & { db?: Db; now?: () => Date; backups?: boolean } = {}): Promise<Running> {
-  const { db: givenDb, now, backups = false, ...configOverrides } = overrides;
+export async function start(
+  overrides: Partial<ConsoleConfig> & { db?: Db; now?: () => Date; backups?: boolean; copy?: AppOptions["copy"]; copyBlocked?: AppOptions["copyBlocked"] } = {},
+): Promise<Running> {
+  const { db: givenDb, now, backups = false, copy, copyBlocked, ...configOverrides } = overrides;
   const db = givenDb ?? (await testDatabase());
   const providers = fakeProviders();
   const logs: string[] = [];
@@ -234,6 +236,8 @@ export async function start(overrides: Partial<ConsoleConfig> & { db?: Db; now?:
       fetchImpl: providers.fetchImpl,
       font: Buffer.from("a font"),
       backups,
+      ...(copy ? { copy } : {}),
+      ...(copyBlocked ? { copyBlocked } : {}),
       now,
       log: (line) => logs.push(line),
     }),

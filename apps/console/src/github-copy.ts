@@ -1,0 +1,471 @@
+/**
+ * The console's own copy of this repository's issues and pull requests.
+ *
+ * Three things keep it current, each covering what the one before can miss:
+ *
+ *  1. A delivery from GitHub (a webhook) names an issue or pull request that
+ *     changed, and the console reads that one again. The delivery is treated
+ *     as a hint, never as the data: what is stored is always GitHub's answer
+ *     at the moment of reading, so two deliveries arriving out of order, or
+ *     one arriving twice, cannot leave an older state behind.
+ *  2. Every few minutes a catch-up read asks for everything changed since
+ *     the newest change held. GitHub does not send a failed delivery again
+ *     by itself, and the console can be down when one is sent.
+ *  3. Once a day everything is read again. Some changes do not move an
+ *     item's `updated_at` (an epic is not touched when a sub-issue is added
+ *     to it), so nothing that asks "what changed since" can see them. The
+ *     same read is the only one that can notice an issue deleted, or moved
+ *     to another repository, while its delivery was missed: a row the whole
+ *     list no longer names is dropped.
+ *
+ * An epic's progress is counted from its sub-issues' rows here, not taken
+ * from the epic's own row, for the same reason.
+ *
+ * `GET /issues` lists issues and pull requests together, which is what the
+ * copy wants: one list, one clock.
+ */
+
+import type { Db } from "./db.js";
+import { GithubRefused, type GithubApp } from "./github-app.js";
+import { askedByLine, closedBy } from "./github.js";
+import { issueNumberAtEnd } from "./github-http.js";
+
+export const PAGE = 100;
+/** A whole copy is made again once this old. */
+export const FULL_COPY_HOURS = 24;
+/** A whole copy that failed is tried again after this long; the catch-up read carries on meanwhile. */
+const FULL_COPY_RETRY_MINUTES = 60;
+/** Deliveries are remembered this long, to tell a repeat from a new one. */
+const DELIVERY_DAYS = 7;
+/**
+ * The most rows one whole copy may drop for being missing from GitHub's
+ * list. Deleting an issue is rare, so a list missing more than this is taken
+ * as a list cut short, and nothing is dropped.
+ */
+export const DROP_AT_MOST = 25;
+/** The most items owed a second read at one time. Past this the daily whole copy is what finds them. */
+const OWED_AT_MOST = 200;
+
+/** What `GET /issues` and `GET /issues/{n}` return, as far as the copy reads it. */
+export interface GithubIssue {
+  number: number;
+  title: string;
+  state: string;
+  state_reason?: string | null;
+  draft?: boolean | null;
+  pull_request?: { merged_at?: string | null } | null;
+  user?: { login?: string } | null;
+  assignees?: readonly ({ login?: string } | null)[] | null;
+  labels?: readonly (string | { name?: string; color?: string | null })[] | null;
+  parent_issue_url?: string | null;
+  comments?: number | null;
+  body?: string | null;
+  created_at: string;
+  updated_at: string;
+  closed_at?: string | null;
+}
+
+interface ItemRow {
+  number: number;
+  is_pull: boolean;
+  title: string;
+  state: "open" | "closed";
+  state_reason: string | null;
+  draft: boolean;
+  merged_at: string | null;
+  author_login: string | null;
+  assignees: string[];
+  labels: { name: string; color: string }[];
+  parent_number: number | null;
+  comments: number;
+  body: string | null;
+  asked_by: string | null;
+  closes: number[];
+  created_at: string;
+  updated_at: string;
+  closed_at: string | null;
+}
+
+/** One of GitHub's issues as a row. Throws on a payload without the fields a row cannot do without. */
+export function toRow(issue: GithubIssue): ItemRow {
+  if (!Number.isInteger(issue.number) || typeof issue.title !== "string" || !issue.created_at || !issue.updated_at) {
+    throw new Error("GitHub sent an issue without a number, a title or its dates.");
+  }
+  return {
+    number: issue.number,
+    is_pull: issue.pull_request != null,
+    title: issue.title,
+    state: issue.state === "open" ? "open" : "closed",
+    state_reason: issue.state_reason ?? null,
+    draft: issue.draft === true,
+    merged_at: issue.pull_request?.merged_at ?? null,
+    author_login: issue.user?.login ?? null,
+    assignees: (issue.assignees ?? []).flatMap((person) => (person?.login ? [person.login] : [])),
+    labels: (issue.labels ?? []).flatMap((label) => {
+      const name = typeof label === "string" ? label : label.name;
+      return name ? [{ name, color: (typeof label === "string" ? null : label.color) ?? "" }] : [];
+    }),
+    parent_number: issueNumberAtEnd(issue.parent_issue_url),
+    comments: issue.comments ?? 0,
+    body: issue.body ?? null,
+    asked_by: askedByLine(issue.body),
+    closes: issue.pull_request != null ? [...new Set(closedBy(issue.body))] : [],
+    created_at: issue.created_at,
+    updated_at: issue.updated_at,
+    closed_at: issue.closed_at ?? null,
+  };
+}
+
+const COLUMNS =
+  "number, is_pull, title, state, state_reason, draft, merged_at, author_login, assignees, labels, parent_number, comments, body, asked_by, closes, created_at, updated_at, closed_at";
+const RECORD =
+  "number integer, is_pull boolean, title text, state text, state_reason text, draft boolean, merged_at timestamptz, author_login text, " +
+  "assignees jsonb, labels jsonb, parent_number integer, comments integer, body text, asked_by text, closes jsonb, created_at timestamptz, updated_at timestamptz, closed_at timestamptz";
+const UPDATES = COLUMNS.split(", ")
+  .filter((column) => column !== "number")
+  .map((column) => `${column} = excluded.${column}`)
+  .join(", ");
+
+/** Postgres text cannot hold a NUL character, and its jsonb refuses the escape for one. */
+const withoutNul = (_key: string, value: unknown) => (typeof value === "string" ? value.replaceAll("\u0000", "") : value);
+
+const storeRows = async (db: Db, rows: readonly ItemRow[], now: Date): Promise<number> => {
+  const { rows: written } = await db.query<{ number: number }>(
+    `insert into console.github_items (${COLUMNS}, copied_at) ` +
+      `select ${COLUMNS}, $2 from jsonb_to_recordset($1::jsonb) as x(${RECORD}) ` +
+      `on conflict (number) do update set ${UPDATES}, copied_at = excluded.copied_at ` +
+      `where console.github_items.updated_at <= excluded.updated_at returning number`,
+    [JSON.stringify(rows, withoutNul), now],
+  );
+  return written.length;
+};
+
+/**
+ * Stores what GitHub answered. A row GitHub's own clock says is newer than
+ * the answer is left alone; an answer of the same moment replaces it, because
+ * some changes do not move that clock. Returns how many rows were written.
+ *
+ * One item that cannot be stored does not cost the others theirs: it is left
+ * out and `skipped` is told, so a walk gets past it. When nothing in the
+ * answer can be stored the fault is not one item's, and the error is thrown.
+ */
+export async function storeItems(
+  db: Db,
+  issues: readonly GithubIssue[],
+  now: Date,
+  skipped: (number: unknown, reason: string) => void = () => {},
+): Promise<number> {
+  const reasonOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
+  // One statement cannot write a row twice, so of two answers for a number the later one stays.
+  const rows = new Map<number, ItemRow>();
+  const unreadable: { number: unknown; error: unknown }[] = [];
+  for (const issue of issues) {
+    try {
+      rows.set(issue.number, toRow(issue));
+    } catch (error) {
+      unreadable.push({ number: (issue as { number?: unknown } | null)?.number, error });
+    }
+  }
+  if (rows.size === 0) {
+    if (unreadable[0]) throw unreadable[0].error;
+    return 0;
+  }
+  for (const { number, error } of unreadable) skipped(number, reasonOf(error));
+  try {
+    return await storeRows(db, [...rows.values()], now);
+  } catch (error) {
+    if (rows.size === 1) throw error;
+    // Whichever row Postgres refused, the rest are stored one at a time.
+    let written = 0;
+    const refused: { number: number; error: unknown }[] = [];
+    for (const row of rows.values()) {
+      try {
+        written += await storeRows(db, [row], now);
+      } catch (one) {
+        refused.push({ number: row.number, error: one });
+      }
+    }
+    if (refused.length === rows.size) throw error;
+    for (const { number, error: one } of refused) skipped(number, reasonOf(one));
+    return written;
+  }
+}
+
+export interface CopyState {
+  items: number;
+  caughtUpTo: Date | null;
+  fullCopyAt: Date | null;
+  lastReadAt: Date | null;
+  lastDeliveryAt: Date | null;
+  lastError: string | null;
+  lastErrorAt: Date | null;
+}
+
+const date = (value: Date | string | null) => (value === null ? null : new Date(value));
+
+/** Where the copy stands, for the Health page. */
+export async function copyState(db: Db): Promise<CopyState> {
+  const { rows } = await db.query<{
+    items: string | number;
+    caught_up_to: Date | string | null;
+    full_copy_at: Date | string | null;
+    last_read_at: Date | string | null;
+    last_delivery_at: Date | string | null;
+    last_error: string | null;
+    last_error_at: Date | string | null;
+  }>("select (select count(*) from console.github_items) as items, s.* from console.github_sync s");
+  const row = rows[0];
+  if (!row) throw new Error("console.github_sync has no row; migration 0002 makes it.");
+  return {
+    items: Number(row.items),
+    caughtUpTo: date(row.caught_up_to),
+    fullCopyAt: date(row.full_copy_at),
+    lastReadAt: date(row.last_read_at),
+    lastDeliveryAt: date(row.last_delivery_at),
+    lastError: row.last_error,
+    lastErrorAt: date(row.last_error_at),
+  };
+}
+
+/** What a delivery says changed: the issues and pull requests to read again, and those GitHub says are gone. */
+export function namedIn(event: string, payload: unknown): { read: number[]; gone: number[] } {
+  const body = (payload ?? {}) as Record<string, unknown>;
+  const numberOf = (key: string) => {
+    const value = (body[key] as { number?: unknown } | undefined)?.number;
+    return typeof value === "number" && Number.isInteger(value) ? [value] : [];
+  };
+  const named = [...new Set([...numberOf("issue"), ...numberOf("pull_request"), ...numberOf("sub_issue"), ...numberOf("parent_issue")])];
+  // A deleted or transferred issue no longer answers under this repository.
+  if (event === "issues" && (body.action === "deleted" || body.action === "transferred")) return { read: [], gone: named };
+  return { read: named, gone: [] };
+}
+
+export interface GithubCopy {
+  /**
+   * Takes one delivery whose signature has been checked. Answers at once:
+   * `taken` is false for a delivery already seen. The reading it leads to
+   * happens after, and `settled` resolves when it is done.
+   */
+  deliver(delivery: { id: string; event: string; payload: unknown }): Promise<{ taken: boolean; settled: Promise<void> }>;
+  /** Brings the copy up to date: a whole copy when there is none or it is a day old, else what changed since. */
+  refresh(): Promise<"full" | "caught_up" | "waiting">;
+}
+
+export function createGithubCopy({
+  db,
+  app,
+  now = () => new Date(),
+  log = (line: string) => console.log(line),
+}: {
+  db: Db;
+  app: GithubApp;
+  now?: () => Date;
+  log?: (line: string) => void;
+}): GithubCopy {
+  /** Reads never overlap: each waits for the one before, whatever its end. */
+  let line: Promise<unknown> = Promise.resolve();
+  const inTurn = <T>(work: () => Promise<T>): Promise<T> => {
+    const next = line.then(work, work);
+    line = next.catch(() => {});
+    return next;
+  };
+  /** GitHub's hourly allowance is spent until this moment. */
+  let waitUntil: Date | null = null;
+  /** A whole copy failed, and is not tried again before this moment. */
+  let fullCopyNotBefore: Date | null = null;
+  /** Why the last whole copy failed. Health keeps saying so while the catch-up read carries on. */
+  let wholeCopyError: string | null = null;
+  /** Items a delivery named that could not be read then; the next refresh reads them first. */
+  const owed = new Set<number>();
+  const skipped = (number: unknown, reason: string) => log(JSON.stringify({ event: "github_copy_item_skipped", number, reason }));
+
+  /** Puts a failure in the journal and on Health. Returns Health's wording of it. */
+  const failed = async (what: string, error: unknown) => {
+    if (error instanceof GithubRefused && error.retryAt) waitUntil = error.retryAt;
+    const reason = error instanceof Error ? error.message : String(error);
+    log(JSON.stringify({ event: "github_copy_failed", what, reason }));
+    const words = `${what}: ${reason}`.slice(0, 500);
+    await db.query("update console.github_sync set last_error = $1, last_error_at = $2", [words, now()]).catch(() => {});
+    return words;
+  };
+
+  /**
+   * Walks everything changed since `from`, oldest change first, a page at a
+   * time. An item changed during the walk moves to the end of the order and
+   * is met again, so the walk ends caught up. Returns the newest change met.
+   * `seen` collects every number the list named.
+   */
+  const walk = async (from: Date | null, afterPage: (cursor: Date) => Promise<void>, seen?: Set<number>): Promise<Date | null> => {
+    let cursor = from;
+    let page = 1;
+    for (;;) {
+      // A second earlier than the cursor: whether `since` includes its own
+      // moment is not something to depend on, and a repeat costs nothing.
+      const since = cursor ? `&since=${encodeURIComponent(new Date(cursor.getTime() - 1000).toISOString())}` : "";
+      const { body } = await app.get<GithubIssue[]>(`/issues?state=all&sort=updated&direction=asc&per_page=${PAGE}&page=${page}${since}`);
+      if (!Array.isArray(body)) throw new Error("GitHub's list of issues was not a list.");
+      await storeItems(db, body, now(), skipped);
+      let newest: Date | null = null;
+      for (const issue of body) {
+        if (typeof issue?.number === "number") seen?.add(issue.number);
+        const changed = new Date(issue?.updated_at ?? Number.NaN);
+        if (!Number.isNaN(changed.getTime()) && (!newest || changed > newest)) newest = changed;
+      }
+      if (body.length < PAGE) {
+        const end = newest && (!cursor || newest > cursor) ? newest : cursor;
+        if (end) await afterPage(end);
+        return end;
+      }
+      // A full page: carry on from its newest change. When a whole page
+      // shares one moment the cursor cannot move, so the next page of the
+      // same question is asked instead.
+      if (newest && (!cursor || newest > cursor)) {
+        cursor = newest;
+        page = 1;
+        await afterPage(cursor);
+      } else {
+        page += 1;
+      }
+    }
+  };
+
+  /** Reads one item again, or drops its row when GitHub says it is gone (404 and 410: deleted, or moved to another repository). */
+  const readAgain = async (number: number) => {
+    try {
+      const { body } = await app.get<GithubIssue>(`/issues/${number}`);
+      await storeItems(db, [body], now());
+    } catch (error) {
+      if (!(error instanceof GithubRefused) || (error.status !== 404 && error.status !== 410)) throw error;
+      await db.query("delete from console.github_items where number = $1", [number]);
+    }
+  };
+
+  /**
+   * Drops the rows a whole list did not name. A row stored since the list
+   * began is kept: it was made, or read again, while the list was being read.
+   */
+  const dropMissing = async (seen: ReadonlySet<number>, began: Date) => {
+    const { rows } = await db.query<{ number: number }>("select number from console.github_items where copied_at < $1", [began]);
+    const missing = rows.map((row) => row.number).filter((number) => !seen.has(number));
+    if (missing.length === 0) return;
+    if (missing.length > DROP_AT_MOST) {
+      log(JSON.stringify({ event: "github_copy_kept_missing", missing: missing.length }));
+      return;
+    }
+    await db.query("delete from console.github_items where number = any($1::int[]) and copied_at < $2", [missing, began]);
+    log(JSON.stringify({ event: "github_copy_dropped", numbers: missing }));
+  };
+
+  const refresh = () =>
+    inTurn(async (): Promise<"full" | "caught_up" | "waiting"> => {
+      if (waitUntil && waitUntil > now()) return "waiting";
+      waitUntil = null;
+      const state = await copyState(db);
+      let what = "the first copy";
+      try {
+        if (!state.fullCopyAt) {
+          // Cut short, it carries on from where it had reached.
+          const end = await walk(state.caughtUpTo, (cursor) =>
+            db.query("update console.github_sync set caught_up_to = $1, last_read_at = $2", [cursor, now()]).then(() => {}),
+          );
+          await db.query(
+            "update console.github_sync set full_copy_at = $1, last_read_at = $1, caught_up_to = greatest(caught_up_to, $2), last_error = null, last_error_at = null",
+            [now(), end],
+          );
+          owed.clear();
+          log(JSON.stringify({ event: "github_copied", items: (await copyState(db)).items }));
+          return "full";
+        }
+
+        // The short reads first, so a whole copy that keeps failing never holds them up.
+        what = "the catch-up read";
+        for (const number of [...owed]) {
+          try {
+            await readAgain(number);
+            owed.delete(number);
+          } catch (error) {
+            // A spent allowance stops everything. Anything else is one item's trouble, and it stays owed.
+            if (error instanceof GithubRefused && error.retryAt) throw error;
+            log(JSON.stringify({ event: "github_copy_still_owed", number, reason: error instanceof Error ? error.message : String(error) }));
+          }
+        }
+        const end = await walk(state.caughtUpTo, () => Promise.resolve());
+        // A whole copy that failed stays on Health until one succeeds: this read is not what it was waiting for.
+        await db.query(
+          "update console.github_sync set caught_up_to = greatest(caught_up_to, $1), last_read_at = $2::timestamptz, last_error = $3::text, last_error_at = case when $3::text is null then null else $2::timestamptz end",
+          [end, now(), wholeCopyError],
+        );
+        const due = now().getTime() - state.fullCopyAt.getTime() > FULL_COPY_HOURS * 3_600_000;
+        if (!due || (fullCopyNotBefore && fullCopyNotBefore > now())) return "caught_up";
+
+        what = "the whole copy";
+        fullCopyNotBefore = new Date(now().getTime() + FULL_COPY_RETRY_MINUTES * 60_000);
+        const began = now();
+        const seen = new Set<number>();
+        const last = await walk(null, () => Promise.resolve(), seen);
+        await dropMissing(seen, began);
+        await db.query(
+          "update console.github_sync set full_copy_at = $1, last_read_at = $1, caught_up_to = greatest(caught_up_to, $2), last_error = null, last_error_at = null",
+          [now(), last],
+        );
+        fullCopyNotBefore = null;
+        wholeCopyError = null;
+        owed.clear();
+        log(JSON.stringify({ event: "github_copied", items: (await copyState(db)).items }));
+        return "full";
+      } catch (error) {
+        const words = await failed(what, error);
+        if (what === "the whole copy") wholeCopyError = words;
+        throw error;
+      }
+    });
+
+  /**
+   * Reads the named items again, one request each, and drops the ones GitHub
+   * says are gone. What could not be read is owed to the next refresh, and
+   * the delivery is forgotten, so sending it again from the App's page is
+   * taken as new.
+   */
+  const apply = (id: string, event: string, read: readonly number[], gone: readonly number[]) =>
+    inTurn(async () => {
+      const left = new Set(read);
+      try {
+        for (const number of gone) await db.query("delete from console.github_items where number = $1", [number]);
+        for (const number of read) {
+          await readAgain(number);
+          left.delete(number);
+        }
+      } catch (error) {
+        for (const number of left) if (owed.size < OWED_AT_MOST) owed.add(number);
+        await failed(`reading again after a ${event} delivery`, error);
+        await db.query("delete from console.github_deliveries where id = $1", [id]).catch(() => {});
+      }
+    });
+
+  return {
+    refresh,
+    async deliver({ id, event, payload }) {
+      // One statement, so a delivery is never remembered without being counted.
+      const { rows } = await db.query<{ id: string }>(
+        "with taken as (insert into console.github_deliveries (id, event, received_at) values ($1, $2, $3) on conflict (id) do nothing returning id), " +
+          "noted as (update console.github_sync set last_delivery_at = $3 where exists (select 1 from taken)) " +
+          "select id from taken",
+        [id, event, now()],
+      );
+      if (rows.length === 0) return { taken: false, settled: Promise.resolve() };
+      if (event === "ping") log(JSON.stringify({ event: "github_ping", delivery: id }));
+      const { read, gone } = namedIn(event, payload);
+      const settled = read.length + gone.length > 0 ? apply(id, event, read, gone) : Promise.resolve();
+      return { taken: true, settled };
+    },
+  };
+}
+
+/** Forgets deliveries older than a week. Returns how many went. */
+export async function sweepDeliveries(db: Db, now = new Date()): Promise<number> {
+  const { rows } = await db.query<{ n: string | number }>(
+    "with gone as (delete from console.github_deliveries where received_at < $1 returning 1) select count(*) as n from gone",
+    [new Date(now.getTime() - DELIVERY_DAYS * 86_400_000)],
+  );
+  return Number(rows[0]?.n ?? 0);
+}

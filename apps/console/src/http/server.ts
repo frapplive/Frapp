@@ -8,6 +8,8 @@ import { authorizeUrl, endSupabaseSession, exchangeCode, type SupabaseAuth } fro
 import { isAllowed, type ConsoleConfig } from "../config.js";
 import type { Db } from "../db.js";
 import { lastBackupAt } from "../backup.js";
+import { signedByGithub } from "../github-app.js";
+import { copyState, type GithubCopy } from "../github-copy.js";
 import { createGithub, type Github } from "../github.js";
 import type { Secrets } from "../secrets.js";
 import { countSessions, createSession, endSession, endSessionsOf, findSession, sameToken, SESSION_HOURS, type Session } from "../sessions.js";
@@ -28,6 +30,14 @@ export interface AppOptions {
   github?: Github;
   /** True where this machine keeps nightly backups, so the Health page shows the newest. */
   backups?: boolean;
+  /**
+   * The console's copy of GitHub once its App's secrets are stored, else
+   * null. Asked on each use, because the secrets can arrive while the
+   * server runs.
+   */
+  copy?: () => { webhookSecret: string; copy: GithubCopy } | null;
+  /** Why the copy could not be started although something is stored for it (a key Node cannot read, Secret Manager refusing); else null. */
+  copyBlocked?: () => string | null;
   /** The interface font's bytes (Figtree, from packages/theme); without them pages fall back to the system's. */
   font?: Buffer | null;
 }
@@ -49,6 +59,12 @@ const SECURITY_HEADERS: Record<string, string> = {
 const PKCE_SECONDS = 600;
 const HEALTH_CACHE_MS = 5_000;
 const MAX_FORM_BYTES = 8_192;
+/** GitHub caps a delivery at 25 MB; what the console subscribes to is a few hundred KB at most. A larger one is refused, and the catch-up read finds its change. */
+const MAX_HOOK_BYTES = 2 * 1024 * 1024;
+/** Deliveries whose bodies are being read at one moment. The signature can only be checked once the body is in memory, so this bounds what a stranger can make the console hold. */
+const HOOKS_AT_ONCE = 4;
+/** The shape of GitHub's signature header; anything else is refused before a byte of the body is read. */
+const HOOK_SIGNATURE = /^sha256=[0-9a-f]{64}$/;
 const STYLES_ETAG = `"${createHash("sha256").update(STYLES).digest("base64url").slice(0, 16)}"`;
 
 class HttpError extends Error {
@@ -60,18 +76,22 @@ class HttpError extends Error {
   }
 }
 
-async function readForm(request: IncomingMessage): Promise<URLSearchParams> {
-  if (!(request.headers["content-type"] ?? "").startsWith("application/x-www-form-urlencoded")) {
-    throw new HttpError(415, "That request's format is not supported.");
-  }
+async function readBody(request: IncomingMessage, limit: number): Promise<Buffer> {
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const chunk of request) {
     size += (chunk as Buffer).length;
-    if (size > MAX_FORM_BYTES) throw new HttpError(413, "That request is too large.");
+    if (size > limit) throw new HttpError(413, "That request is too large.");
     chunks.push(chunk as Buffer);
   }
-  return new URLSearchParams(Buffer.concat(chunks).toString("utf8"));
+  return Buffer.concat(chunks);
+}
+
+async function readForm(request: IncomingMessage): Promise<URLSearchParams> {
+  if (!(request.headers["content-type"] ?? "").startsWith("application/x-www-form-urlencoded")) {
+    throw new HttpError(415, "That request's format is not supported.");
+  }
+  return new URLSearchParams((await readBody(request, MAX_FORM_BYTES)).toString("utf8"));
 }
 
 /**
@@ -208,6 +228,68 @@ export function createApp(options: AppOptions) {
     return form;
   }
 
+  /**
+   * A delivery from GitHub. The only route a caller without a session may
+   * post to, and what lets it in is the signature: GitHub's HMAC of the
+   * exact bytes under a secret only GitHub and the console hold. Answers
+   * before the reading the delivery leads to, well inside GitHub's ten
+   * seconds.
+   *
+   * The signature covers the body, so the body has to be read before the
+   * caller is known. What a stranger can make the console hold is bounded
+   * first: no signature of the right shape, no read; a stated length over
+   * the cap, no read; and only a few bodies are read at one moment.
+   */
+  let hooksBeingRead = 0;
+  async function hook(request: IncomingMessage, response: ServerResponse) {
+    // `Connection: close` on a refusal: its body was never read, so the connection cannot carry another request.
+    const plain = (status: number, headers: Record<string, string> = {}) => send(response, status, "", headers, "text/plain");
+    const unread = (status: number) => plain(status, { Connection: "close" });
+    if (request.method !== "POST") return send(response, 405, "", { Allow: "POST", Connection: "close" }, "text/plain");
+    const connected = options.copy?.() ?? null;
+    // Not connected yet: GitHub records the delivery as failed, and it can be sent again from the App's page.
+    if (!connected) return unread(503);
+    const header = (name: string) => {
+      const value = request.headers[name];
+      return typeof value === "string" ? value : undefined;
+    };
+    if (!HOOK_SIGNATURE.test(header("x-hub-signature-256") ?? "")) {
+      log(JSON.stringify({ event: "hook_refused", reason: "no signature" }));
+      return unread(401);
+    }
+    if (Number(header("content-length") ?? 0) > MAX_HOOK_BYTES) return unread(413);
+    // GitHub records this one as failed, and the catch-up read finds its change.
+    if (hooksBeingRead >= HOOKS_AT_ONCE) return unread(503);
+    let body: Buffer;
+    hooksBeingRead += 1;
+    try {
+      body = await readBody(request, MAX_HOOK_BYTES);
+    } finally {
+      hooksBeingRead -= 1;
+    }
+    if (!signedByGithub(connected.webhookSecret, body, header("x-hub-signature-256"))) {
+      log(JSON.stringify({ event: "hook_refused", reason: "signature" }));
+      return plain(401);
+    }
+    const id = header("x-github-delivery");
+    const event = header("x-github-event");
+    // GitHub sends a delivery as JSON, or as a form whose `payload` field is that JSON, by a setting of the webhook. Either is read.
+    const text = body.toString("utf8");
+    const form = (header("content-type") ?? "").startsWith("application/x-www-form-urlencoded");
+    let payload: unknown;
+    try {
+      payload = JSON.parse(form ? (new URLSearchParams(text).get("payload") ?? "") : text);
+    } catch {
+      payload = undefined;
+    }
+    if (!id || !event || payload === undefined) {
+      log(JSON.stringify({ event: "hook_refused", reason: "a signed delivery that could not be read" }));
+      return plain(400);
+    }
+    const { taken } = await connected.copy.deliver({ id: id.slice(0, 100), event: event.slice(0, 100), payload });
+    return plain(taken ? 202 : 200);
+  }
+
   async function route(request: IncomingMessage, response: ServerResponse) {
     const method = request.method ?? "GET";
     const url = new URL(request.url ?? "/", config.publicUrl);
@@ -232,6 +314,7 @@ export function createApp(options: AppOptions) {
     // The agent door (a token per person) is built in a later phase. Until
     // then it answers 404 to whoever the front door lets through.
     if (path === "/agent" || path.startsWith("/agent/")) return send(response, 404, "", {}, "text/plain");
+    if (path === "/hooks/github") return hook(request, response);
     if (path === "/assets/console.css" && reading) {
       if (request.headers["if-none-match"] === STYLES_ETAG) {
         return send(response, 304, "", { ETag: STYLES_ETAG, "Cache-Control": "no-cache" });
@@ -278,6 +361,8 @@ export function createApp(options: AppOptions) {
         startedAt,
         sessions: await countSessions(db, now()),
         lastBackup: "off",
+        copy: null,
+        copyBlocked: null,
       },
     };
     // GitHub is read only for the page that shows it, and a slow or failing
@@ -286,6 +371,8 @@ export function createApp(options: AppOptions) {
     if (section.path === "/health") {
       data.repo = await github.health();
       if (options.backups) data.health.lastBackup = await lastBackupAt(db);
+      if (options.copy?.()) data.health.copy = await copyState(db);
+      else data.health.copyBlocked = options.copyBlocked?.() ?? null;
     }
     return send(response, 200, sectionPage(section.path as SectionPath, session, config, data));
   }

@@ -88,14 +88,17 @@ describe("a backup", () => {
     expect((await auditRows(into)).map((row) => Number(row.id))).toEqual([1]);
   });
 
-  it("covers every table of the console's schema but sessions, so a new table is never forgotten", async () => {
+  it("covers every table of the console's schema but sessions and the copy of GitHub, so a new table is never forgotten", async () => {
     const db = await database();
     const { rows } = await db.query<{ table_name: string }>(
       "select table_name from information_schema.tables where table_schema = 'console' and table_type = 'BASE TABLE'",
     );
     const all = rows.map((row) => row.table_name).sort();
     expect(all).toContain("sessions");
-    expect(await tablesBackedUp(db)).toEqual(all.filter((table) => table !== "sessions"));
+    // A table added later is backed up unless it is named here, with its reason, in backup.ts.
+    const leftOut = ["sessions", "github_items", "github_sync", "github_deliveries"];
+    for (const table of leftOut) expect(all).toContain(table);
+    expect(await tablesBackedUp(db)).toEqual(all.filter((table) => !leftOut.includes(table)));
   });
 
   it("holds no session: a copy of the backup signs nobody in", async () => {
