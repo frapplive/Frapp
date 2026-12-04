@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
+import { CHAT_FILE_LIMIT } from "@repo/chat-core/attachments";
 import type { DispatchResult } from "@repo/chat-core/dispatch";
 import { FOCUS_RING_WITHIN } from "@/components/ui/focus";
 import { noteComposerShellFocusable } from "@/lib/chat/cold-load-marks";
@@ -319,8 +320,7 @@ export function ComposerShell({
   );
 }
 
-/** Files one message can carry; the mobile composer's limit too. */
-export const CHAT_FILE_LIMIT = 10;
+export { CHAT_FILE_LIMIT };
 
 /**
  * Whether the composer takes text at all: the one rule `Composer` and its

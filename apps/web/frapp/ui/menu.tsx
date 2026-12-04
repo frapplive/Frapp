@@ -191,6 +191,7 @@ export function Menu({
   head,
   open,
   onOpenChange,
+  onCloseAutoFocus,
 }: {
   /** The button that opens it. It must take a ref and spread its props. */
   trigger: ReactNode;
@@ -207,6 +208,12 @@ export function Menu({
   head?: ReactNode;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
+  /**
+   * As it closes, before the focus goes back to its button. A row that
+   * opens a layer of its own (the composer's GIF picker) prevents it, so
+   * the focus stays in that layer rather than closing it.
+   */
+  onCloseAutoFocus?: (event: Event) => void;
 }) {
   const host = useLayerHost();
   return (
@@ -220,6 +227,7 @@ export function Menu({
           collisionPadding={12}
           aria-label={label}
           className={MENU_CLASS}
+          onCloseAutoFocus={onCloseAutoFocus}
         >
           {head ? (
             <>

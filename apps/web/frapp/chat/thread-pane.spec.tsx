@@ -1,4 +1,10 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { normalizeRow, type ChatMessage } from "@repo/chat-core/types";
@@ -37,6 +43,8 @@ vi.mock("@/lib/providers/network-provider", () => ({
   useNetwork: () => network,
 }));
 const toasts = vi.hoisted(() => ({ lines: [] as string[] }));
+// GIF search, off unless a test turns it on.
+const gifs = vi.hoisted(() => ({ available: false }));
 vi.mock("../ui/toast", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../ui/toast")>()),
   toast: (message: { line: string }) => toasts.lines.push(message.line),
@@ -44,6 +52,44 @@ vi.mock("../ui/toast", async (importOriginal) => ({
 // A poll card reads whether Polls is on; the thread's chapter has it on.
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
+  useGifAvailability: () => ({ available: gifs.available, provider: "KLIPY" }),
+  useGifSearch: () => ({
+    results: [
+      {
+        id: "g1",
+        title: "thumbs up",
+        preview: {
+          url: "https://static.klipy.com/p.webp",
+          width: 100,
+          height: 80,
+        },
+        full: {
+          url: "https://static.klipy.com/f.webp",
+          width: 400,
+          height: 320,
+        },
+        token: "signed",
+      },
+    ],
+    isLoading: false,
+    isError: false,
+    isSearching: false,
+    hasNextPage: false,
+    isFetchingNextPage: false,
+    isFetchNextPageError: false,
+    fetchNextPage: vi.fn(),
+    refetch: vi.fn(),
+  }),
+  useGifFavorites: () => ({
+    favorites: [],
+    isStarred: () => false,
+    isLoading: false,
+    isError: false,
+    refetch: vi.fn(),
+  }),
+  useToggleGifFavorite: () => ({ mutate: vi.fn() }),
+  useRequestChatUploadUrl: () => ({ mutateAsync: vi.fn() }),
+  useUploadSignedUrl: () => ({ mutateAsync: vi.fn() }),
   useCurrentChapter: () => ({
     data: { enabled_modules: {} },
     isPending: false,
@@ -124,6 +170,7 @@ beforeEach(() => {
     typingUsers: [],
     setFollow: vi.fn(async () => undefined),
     send: vi.fn(async () => ({ error: null })),
+    sendGif: vi.fn(async () => ({ error: null })),
     retry: vi.fn(async () => ({ error: null })),
     discard: vi.fn(),
     emitTyping: vi.fn(),
@@ -134,6 +181,7 @@ afterEach(() => {
   cleanup();
   network.isOffline = false;
   toasts.lines = [];
+  gifs.available = false;
 });
 
 function pane(
@@ -520,5 +568,47 @@ describe("the thread pane", () => {
     );
     await userEvent.keyboard("{Escape}");
     expect(onClose).not.toHaveBeenCalled();
+  });
+});
+
+describe("a GIF in a thread's reply (#6450 step 3b)", () => {
+  it("opens the picker from the plus and sends the pick as a reply", async () => {
+    gifs.available = true;
+    const user = userEvent.setup();
+    pane();
+    await user.click(
+      screen.getByRole("button", { name: COMPOSER_WORDS.sendGif }),
+    );
+    await user.click(
+      await screen.findByRole("button", { name: "Send GIF: thumbs up" }),
+    );
+    expect(thread.current.sendGif).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "g1", token: "signed" }),
+    );
+  });
+
+  it("says a GIF reply didn't send", async () => {
+    gifs.available = true;
+    thread.current.sendGif = vi.fn(async () => ({ error: "No connection." }));
+    const user = userEvent.setup();
+    pane();
+    await user.click(
+      screen.getByRole("button", { name: COMPOSER_WORDS.sendGif }),
+    );
+    await user.click(
+      await screen.findByRole("button", { name: "Send GIF: thumbs up" }),
+    );
+    await waitFor(() =>
+      expect(toasts.lines.at(-1)).toContain("No connection."),
+    );
+  });
+
+  it("has no plus offline, since a reply has no queue", () => {
+    gifs.available = true;
+    network.isOffline = true;
+    pane();
+    expect(
+      screen.queryByRole("button", { name: COMPOSER_WORDS.sendGif }),
+    ).not.toBeInTheDocument();
   });
 });

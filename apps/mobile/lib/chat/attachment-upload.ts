@@ -4,6 +4,7 @@ import * as ImagePicker from "expo-image-picker";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { OutboxAttachment } from "@repo/chat-core/adapters";
 import { describeChatPhoto } from "./photo-preview";
+import { CHAT_FILE_LIMIT } from "@repo/chat-core/attachments";
 import { definitiveRefusalMessage } from "@repo/chat-core/chat-client";
 import {
   AVATAR_MAX_EDGE,
@@ -870,8 +871,8 @@ export async function pickUploadAndConfirmImage(
   }
 }
 
-/** The most photos one chat pick stages: iMessage and Discord both stop at 10. */
-export const CHAT_PHOTO_LIMIT = 10;
+/** The most photos one chat pick stages: one message's limit, as on web. */
+export const CHAT_PHOTO_LIMIT = CHAT_FILE_LIMIT;
 
 const CHAT_COPY: ImagePickOptions["copy"] = {
   askAccess: "Frapp needs access to your photos to send one.",

@@ -1,0 +1,201 @@
+"use client";
+
+import { useCallback, useSyncExternalStore } from "react";
+import { CHAT_FILE_LIMIT } from "@repo/chat-core/attachments";
+import type { OutboxAttachment } from "@repo/chat-core/adapters";
+import { useRequestChatUploadUrl, useUploadSignedUrl } from "@repo/hooks";
+import {
+  COMPOSER_WORDS,
+  MAX_UPLOAD_LABEL,
+  inspectUploadFile,
+} from "@repo/validation";
+import {
+  uploadChatFile,
+  uploadFailureDescription,
+} from "@/lib/chat/chat-upload";
+import { toast } from "../ui/toast";
+
+/**
+ * A photo or file waiting above the composer's field (R6Composer, "Photos
+ * waiting to send"). It goes up as soon as it is picked, pasted or dropped,
+ * as today's chat does, so Send only waits for what is still on its way:
+ * `attachment` is set once the bucket has it.
+ */
+export type StagedFile = {
+  key: string;
+  filename: string;
+  contentType: string;
+  /** The picked image itself, drawn while it waits; null for a file. */
+  previewUrl: string | null;
+  attachment: OutboxAttachment | null;
+};
+
+/*
+ * What waits, per conversation, for this tab. Held outside React because a
+ * conversation's pane remounts each time the member opens it (it is keyed
+ * by the channel): photos staged in one conversation are still there after
+ * a look at another, beside the draft that is kept the same way, and an
+ * upload still on its way lands where it was started.
+ */
+const NONE: StagedFile[] = [];
+const waiting = new Map<string, StagedFile[]>();
+const listeners = new Set<() => void>();
+// Removed before its upload landed: the upload is forgotten when it does.
+const removed = new Set<string>();
+
+function rowsOf(channelId: string | null): StagedFile[] {
+  return (channelId && waiting.get(channelId)) || NONE;
+}
+
+function change(
+  channelId: string,
+  next: (rows: StagedFile[]) => StagedFile[],
+): void {
+  const rows = next(rowsOf(channelId));
+  if (rows.length === 0) waiting.delete(channelId);
+  else waiting.set(channelId, rows);
+  for (const listener of listeners) listener();
+}
+
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+function release(url: string | null): void {
+  if (url) URL.revokeObjectURL(url);
+}
+
+/** Test seam: nothing waiting anywhere. */
+export function resetStagedFilesForTests(): void {
+  waiting.clear();
+  removed.clear();
+}
+
+/**
+ * The files waiting for the next send in one conversation. A pick, a paste
+ * and a drop share one path: the same type and size checks as today's
+ * composer (`inspectUploadFile("document")`), the same limit per message
+ * (`CHAT_FILE_LIMIT`), and a toast for what was left out. Removing one drops
+ * it from the message; one still uploading is forgotten when it lands.
+ */
+export function useStagedFiles(channelId: string | null) {
+  const requestUploadUrl = useRequestChatUploadUrl();
+  const uploadSignedUrl = useUploadSignedUrl();
+  const files = useSyncExternalStore(
+    subscribe,
+    () => rowsOf(channelId),
+    () => NONE,
+  );
+  const mint = requestUploadUrl.mutateAsync;
+  const put = uploadSignedUrl.mutateAsync;
+
+  const add = useCallback(
+    (picked: readonly File[]) => {
+      if (!channelId || picked.length === 0) return;
+      const room = Math.max(0, CHAT_FILE_LIMIT - rowsOf(channelId).length);
+      let refused: "size" | "type" | null = null;
+      let allowed = 0;
+      const taken: StagedFile[] = [];
+      for (const file of picked) {
+        const inspected = inspectUploadFile("document", file);
+        if (!inspected.ok) {
+          refused ??= inspected.reason === "size" ? "size" : "type";
+          continue;
+        }
+        allowed += 1;
+        if (taken.length >= room) continue;
+        const key = `${file.name}:${file.size}:${Math.random().toString(36).slice(2)}`;
+        taken.push({
+          key,
+          filename: file.name,
+          contentType: inspected.contentType,
+          previewUrl: inspected.contentType.startsWith("image/")
+            ? objectUrl(file)
+            : null,
+          attachment: null,
+        });
+        void uploadChatFile({
+          file,
+          contentType: inspected.contentType,
+          channelId,
+          mint,
+          put,
+        }).then(
+          (attachment) => {
+            if (removed.delete(key)) return;
+            change(channelId, (rows) =>
+              rows.map((row) =>
+                row.key === key ? { ...row, attachment } : row,
+              ),
+            );
+          },
+          (error: unknown) => {
+            if (removed.delete(key)) return;
+            change(channelId, (rows) => {
+              release(rows.find((row) => row.key === key)?.previewUrl ?? null);
+              return rows.filter((row) => row.key !== key);
+            });
+            toast({
+              line: `${COMPOSER_WORDS.uploadFailed(file.name)}. ${uploadFailureDescription(error)}`,
+            });
+          },
+        );
+      }
+      if (taken.length > 0) change(channelId, (rows) => [...rows, ...taken]);
+      // Everything left out is said, in one line: a refusal, and the files
+      // past the limit, which a refusal in the same pick would otherwise hide.
+      const said = [
+        refused === "size" ? COMPOSER_WORDS.tooLarge(MAX_UPLOAD_LABEL) : null,
+        refused === "type" ? COMPOSER_WORDS.wrongType : null,
+        allowed > room ? COMPOSER_WORDS.tooMany(CHAT_FILE_LIMIT) : null,
+      ].filter((line): line is string => line !== null);
+      if (said.length > 0) toast({ line: said.join(". ") });
+    },
+    [channelId, mint, put],
+  );
+
+  const remove = useCallback(
+    (key: string) => {
+      if (!channelId) return;
+      change(channelId, (rows) => {
+        const row = rows.find((entry) => entry.key === key);
+        // One still going up is forgotten when it lands.
+        if (row && !row.attachment) removed.add(key);
+        release(row?.previewUrl ?? null);
+        return rows.filter((entry) => entry.key !== key);
+      });
+    },
+    [channelId],
+  );
+
+  /** Empties the row once a send has taken what was waiting. */
+  const clear = useCallback(() => {
+    if (!channelId) return;
+    change(channelId, (rows) => {
+      for (const row of rows) release(row.previewUrl);
+      return NONE;
+    });
+  }, [channelId]);
+
+  return {
+    files,
+    uploading: files.some((row) => !row.attachment),
+    /** What a send carries now: every file the bucket already has. */
+    ready: files.flatMap((row) => (row.attachment ? [row.attachment] : [])),
+    add,
+    remove,
+    clear,
+  };
+}
+
+export type StagedFiles = ReturnType<typeof useStagedFiles>;
+
+function objectUrl(file: File): string | null {
+  if (typeof URL.createObjectURL !== "function") return null;
+  try {
+    return URL.createObjectURL(file);
+  } catch {
+    return null;
+  }
+}

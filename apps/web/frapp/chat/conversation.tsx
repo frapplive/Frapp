@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, Pin, Search, Users, X } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AUDIT_LOG_COMPOSER_NOTE } from "@repo/chat-core/audit-log-copy";
@@ -253,6 +253,24 @@ export function Conversation({
   );
 
   const [target, setTarget] = useState<ComposerTarget | null>(null);
+  // Files dropped anywhere on the conversation join the message (3b).
+  const pane = useRef<HTMLElement | null>(null);
+  // A file dropped where nothing takes it (the thread beside, a read-only
+  // channel, a message being edited) is refused rather than opened by the
+  // browser in place of the app, as today's chat refuses one.
+  useEffect(() => {
+    const refuse = (event: DragEvent) => {
+      if (Array.from(event.dataTransfer?.types ?? []).includes("Files")) {
+        event.preventDefault();
+      }
+    };
+    window.addEventListener("dragover", refuse);
+    window.addEventListener("drop", refuse);
+    return () => {
+      window.removeEventListener("dragover", refuse);
+      window.removeEventListener("drop", refuse);
+    };
+  }, []);
   const [deleting, setDeleting] = useState<ChatMessage | null>(null);
   const [reporting, setReporting] = useState<string | null>(null);
   const [reminding, setReminding] = useState<string | null>(null);
@@ -674,7 +692,7 @@ export function Conversation({
 
   return (
     <>
-      <Pane aria-label={title} hidden={covered}>
+      <Pane ref={pane} aria-label={title} hidden={covered}>
         <PaneHeader
           title={direct ? title : `# ${title}`}
           lead={
@@ -859,12 +877,23 @@ export function Conversation({
             target={target}
             onCancelTarget={() => setTarget(null)}
             onTyping={chat.emitTyping}
-            onSend={(text) => {
+            onSend={(text, attachments) => {
               const replyToId =
                 target?.kind === "reply" ? target.messageId : undefined;
               setTarget(null);
               void chat
-                .send(text, { replyToId })
+                .send(text, { replyToId, attachments })
+                .catch((error: unknown) => toast({ line: errorCopy(error) }));
+            }}
+            uploadTo={channelId}
+            dropZone={pane}
+            // A GIF goes as its own message, a reply when one is staged.
+            onSendGif={(gif) => {
+              const replyToId =
+                target?.kind === "reply" ? target.messageId : null;
+              if (replyToId) setTarget(null);
+              void chat
+                .sendGif(gif, { replyToId })
                 .catch((error: unknown) => toast({ line: errorCopy(error) }));
             }}
             onSaveEdit={(messageId, text) => chat.edit(messageId, text)}

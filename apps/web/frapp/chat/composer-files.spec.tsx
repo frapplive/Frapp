@@ -1,0 +1,452 @@
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { useRef, useState } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { GifResult } from "@repo/hooks";
+import { COMPOSER_WORDS, GIF_PICKER_WORDS } from "@repo/validation";
+import { Composer, type ComposerTarget } from "./composer";
+import { resetStagedFilesForTests } from "./staged-files";
+
+/**
+ * The composer's plus, step 3b of #6450 (R6Composer): Photo and GIF, the
+ * photos waiting above the field with their own remove, a pasted or dropped
+ * file, and Send waiting for an upload. The upload itself is today's
+ * (`useRequestChatUploadUrl`, the signed PUT), stubbed here.
+ */
+const hooks = vi.hoisted(() => ({
+  gifs: { available: true, provider: "KLIPY" },
+  mint: vi.fn(),
+  put: vi.fn(),
+  favorites: [] as GifResult[],
+  results: [] as GifResult[],
+}));
+
+const toast = vi.hoisted(() => vi.fn());
+
+vi.mock("@repo/hooks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks")>()),
+  useGifAvailability: () => hooks.gifs,
+  useRequestChatUploadUrl: () => ({ mutateAsync: hooks.mint }),
+  useUploadSignedUrl: () => ({ mutateAsync: hooks.put }),
+  useGifSearch: () => ({
+    results: hooks.results,
+    isLoading: false,
+    isError: false,
+    isSearching: false,
+    hasNextPage: false,
+    isFetchingNextPage: false,
+    isFetchNextPageError: false,
+    fetchNextPage: vi.fn(),
+    refetch: vi.fn(),
+  }),
+  useGifFavorites: () => ({
+    favorites: hooks.favorites,
+    isStarred: () => false,
+    isLoading: false,
+    isError: false,
+    refetch: vi.fn(),
+  }),
+  useToggleGifFavorite: () => ({ mutate: vi.fn() }),
+}));
+
+vi.mock("../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../ui/toast")>()),
+  toast,
+}));
+
+beforeEach(() => {
+  hooks.gifs = { available: true, provider: "KLIPY" };
+  hooks.results = [];
+  let next = 0;
+  hooks.mint.mockImplementation(async () => {
+    next += 1;
+    return {
+      upload_url: `https://storage.test/put/${next}`,
+      storage_path: `chat/c1/${next}.png`,
+    };
+  });
+  hooks.put.mockResolvedValue(undefined);
+  toast.mockReset();
+  URL.createObjectURL = vi.fn(() => "blob:picked");
+  URL.revokeObjectURL = vi.fn();
+});
+
+afterEach(() => {
+  cleanup();
+  resetStagedFilesForTests();
+});
+
+function photo(name = "beach.png", type = "image/png", bytes = 1200) {
+  return new File([new Uint8Array(bytes)], name, { type });
+}
+
+function Harness({
+  uploadTo = "c1",
+  onSend = vi.fn(),
+  onSendGif,
+  target = null,
+}: {
+  uploadTo?: string | null;
+  onSend?: (text: string, attachments: unknown[]) => void;
+  onSendGif?: (gif: unknown) => void;
+  target?: ComposerTarget | null;
+}) {
+  const [draft, setDraft] = useState("");
+  const zone = useRef<HTMLDivElement | null>(null);
+  return (
+    <div ref={zone} data-testid="zone">
+      <p>the conversation</p>
+      <Composer
+        placeholder="Message # general"
+        draft={draft}
+        onDraftChange={setDraft}
+        target={target}
+        onCancelTarget={() => undefined}
+        onSend={onSend}
+        onSaveEdit={async () => undefined}
+        onTyping={() => undefined}
+        uploadTo={uploadTo}
+        onSendGif={onSendGif}
+        dropZone={zone}
+      />
+    </div>
+  );
+}
+
+function fileInput(): HTMLInputElement {
+  const input = document.querySelector<HTMLInputElement>('input[type="file"]');
+  if (!input) throw new Error("no file input");
+  return input;
+}
+
+function send() {
+  return screen.getByRole("button", { name: COMPOSER_WORDS.send });
+}
+
+describe("the composer's plus", () => {
+  it("offers Photo and GIF, the two things 3b adds", async () => {
+    const user = userEvent.setup();
+    render(<Harness onSendGif={vi.fn()} />);
+    await user.click(screen.getByRole("button", { name: COMPOSER_WORDS.add }));
+    const menu = await screen.findByRole("menu");
+    expect(
+      within(menu)
+        .getAllByRole("menuitem")
+        .map((row) => row.textContent),
+    ).toEqual([COMPOSER_WORDS.photo, COMPOSER_WORDS.gif]);
+  });
+
+  it("opens the file picker from Photo", async () => {
+    const user = userEvent.setup();
+    render(<Harness onSendGif={vi.fn()} />);
+    const click = vi.spyOn(fileInput(), "click").mockImplementation(() => {});
+    await user.click(screen.getByRole("button", { name: COMPOSER_WORDS.add }));
+    await user.click(
+      await screen.findByRole("menuitem", { name: COMPOSER_WORDS.photo }),
+    );
+    expect(click).toHaveBeenCalledOnce();
+  });
+
+  it("opens the GIF picker from GIF, and Escape puts the cursor back in the field", async () => {
+    const user = userEvent.setup();
+    render(<Harness onSendGif={vi.fn()} />);
+    await user.click(screen.getByRole("button", { name: COMPOSER_WORDS.add }));
+    await user.click(
+      await screen.findByRole("menuitem", { name: COMPOSER_WORDS.gif }),
+    );
+    expect(
+      await screen.findByRole("searchbox", {
+        name: GIF_PICKER_WORDS.field("KLIPY"),
+      }),
+    ).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("searchbox", {
+          name: GIF_PICKER_WORDS.field("KLIPY"),
+        }),
+      ).not.toBeInTheDocument(),
+    );
+    expect(screen.getByRole("textbox")).toHaveFocus();
+  });
+
+  it("keeps the field in place when GIFs turn up after it, so its cursor stays", () => {
+    hooks.gifs = { available: false, provider: "" };
+    const { rerender } = render(<Harness onSendGif={vi.fn()} />);
+    const field = screen.getByRole("textbox");
+    hooks.gifs = { available: true, provider: "KLIPY" };
+    rerender(<Harness onSendGif={vi.fn()} />);
+    expect(screen.getByRole("textbox")).toBe(field);
+  });
+
+  it("leaves GIF out where the server has no GIF search", async () => {
+    hooks.gifs = { available: false, provider: "" };
+    const user = userEvent.setup();
+    render(<Harness onSendGif={vi.fn()} />);
+    await user.click(screen.getByRole("button", { name: COMPOSER_WORDS.add }));
+    const menu = await screen.findByRole("menu");
+    expect(within(menu).getAllByRole("menuitem")).toHaveLength(1);
+  });
+
+  it("opens the GIF picker itself where a GIF is all it adds, and a pick sends it", async () => {
+    const gif: GifResult = {
+      id: "g1",
+      title: "thumbs up",
+      preview: {
+        url: "https://static.klipy.com/p.webp",
+        width: 100,
+        height: 80,
+      },
+      full: { url: "https://static.klipy.com/f.webp", width: 400, height: 320 },
+      token: "signed",
+    };
+    hooks.results = [gif];
+    const onSendGif = vi.fn();
+    const user = userEvent.setup();
+    render(<Harness uploadTo={null} onSendGif={onSendGif} />);
+    await user.click(
+      screen.getByRole("button", { name: COMPOSER_WORDS.sendGif }),
+    );
+    expect(
+      await screen.findByRole("searchbox", {
+        name: GIF_PICKER_WORDS.field("KLIPY"),
+      }),
+    ).toBeInTheDocument();
+    await user.click(
+      screen.getByRole("button", { name: GIF_PICKER_WORDS.send("thumbs up") }),
+    );
+    expect(onSendGif).toHaveBeenCalledWith({
+      provider: "klipy",
+      id: "g1",
+      title: "thumbs up",
+      url: "https://static.klipy.com/f.webp",
+      width: 400,
+      height: 320,
+      token: "signed",
+    });
+  });
+
+  it("isn't there with nothing to add, nor while editing", () => {
+    hooks.gifs = { available: false, provider: "" };
+    const { rerender } = render(<Harness uploadTo={null} />);
+    expect(
+      screen.queryByRole("button", { name: COMPOSER_WORDS.add }),
+    ).not.toBeInTheDocument();
+    hooks.gifs = { available: true, provider: "KLIPY" };
+    rerender(
+      <Harness
+        onSendGif={vi.fn()}
+        target={{ kind: "edit", messageId: "m1", text: "hey" }}
+      />,
+    );
+    expect(
+      screen.queryByRole("button", { name: COMPOSER_WORDS.add }),
+    ).not.toBeInTheDocument();
+  });
+});
+
+describe("photos waiting above the field", () => {
+  it("draws a picked photo dim while it goes up, and Send waits for it", async () => {
+    let land: () => void = () => undefined;
+    hooks.put.mockImplementation(
+      () => new Promise<void>((resolve) => (land = resolve)),
+    );
+    render(<Harness />);
+    fireEvent.change(fileInput(), { target: { files: [photo()] } });
+    const waiting = await screen.findByRole("img", {
+      name: COMPOSER_WORDS.uploading("beach.png"),
+    });
+    expect(waiting.closest("li")).toHaveAttribute("aria-busy", "true");
+    expect(send()).toHaveAttribute("aria-disabled", "true");
+    await userEvent.setup().click(send());
+    expect(screen.getByRole("status")).toHaveTextContent(
+      COMPOSER_WORDS.stillUploading,
+    );
+    await act(async () => land());
+    expect(
+      await screen.findByRole("img", { name: "beach.png" }),
+    ).toBeInTheDocument();
+    expect(send()).toHaveAttribute("aria-disabled", "false");
+  });
+
+  it("sends the photos with the words, then empties the row", async () => {
+    const onSend = vi.fn();
+    const user = userEvent.setup();
+    render(<Harness onSend={onSend} />);
+    fireEvent.change(fileInput(), {
+      target: { files: [photo("a.png"), photo("b.png")] },
+    });
+    await screen.findByRole("img", { name: "b.png" });
+    await waitFor(() =>
+      expect(send()).toHaveAttribute("aria-disabled", "false"),
+    );
+    await user.type(screen.getByRole("textbox"), "work party pics");
+    await user.click(send());
+    expect(onSend).toHaveBeenCalledWith("work party pics", [
+      expect.objectContaining({
+        storagePath: "chat/c1/1.png",
+        filename: "a.png",
+        contentType: "image/png",
+        byteSize: 1200,
+      }),
+      expect.objectContaining({
+        storagePath: "chat/c1/2.png",
+        filename: "b.png",
+      }),
+    ]);
+    expect(screen.queryByRole("img")).not.toBeInTheDocument();
+  });
+
+  it("sends photos alone, with nothing written", async () => {
+    const onSend = vi.fn();
+    const user = userEvent.setup();
+    render(<Harness onSend={onSend} />);
+    fireEvent.change(fileInput(), { target: { files: [photo()] } });
+    await screen.findByRole("img", { name: "beach.png" });
+    await user.click(send());
+    expect(onSend).toHaveBeenCalledWith("", [
+      expect.objectContaining({ filename: "beach.png" }),
+    ]);
+  });
+
+  it("takes one off with its own remove", async () => {
+    const onSend = vi.fn();
+    const user = userEvent.setup();
+    render(<Harness onSend={onSend} />);
+    fireEvent.change(fileInput(), {
+      target: { files: [photo("a.png"), photo("b.png")] },
+    });
+    await screen.findByRole("img", { name: "b.png" });
+    await user.click(
+      screen.getByRole("button", { name: COMPOSER_WORDS.removeFile("a.png") }),
+    );
+    expect(
+      screen.queryByRole("img", { name: "a.png" }),
+    ).not.toBeInTheDocument();
+    await user.click(send());
+    expect(onSend.mock.calls[0]![1]).toEqual([
+      expect.objectContaining({ filename: "b.png" }),
+    ]);
+  });
+
+  it("says what was left out: a type chat won't take, and past ten", async () => {
+    render(<Harness />);
+    fireEvent.change(fileInput(), {
+      target: {
+        files: [
+          new File(["x"], "run.exe", { type: "application/x-msdownload" }),
+        ],
+      },
+    });
+    expect(toast).toHaveBeenCalledWith({ line: COMPOSER_WORDS.wrongType });
+    fireEvent.change(fileInput(), {
+      target: {
+        files: Array.from({ length: 12 }, (_, i) => photo(`p${i}.png`)),
+      },
+    });
+    expect(toast).toHaveBeenCalledWith({ line: COMPOSER_WORDS.tooMany(10) });
+    expect(await screen.findAllByRole("listitem")).toHaveLength(10);
+  });
+
+  it("says both when one pick is refused in part and runs past ten", () => {
+    render(<Harness />);
+    fireEvent.change(fileInput(), {
+      target: {
+        files: [
+          new File(["x"], "run.exe", { type: "application/x-msdownload" }),
+          ...Array.from({ length: 11 }, (_, i) => photo(`p${i}.png`)),
+        ],
+      },
+    });
+    expect(toast).toHaveBeenCalledWith({
+      line: `${COMPOSER_WORDS.wrongType}. ${COMPOSER_WORDS.tooMany(10)}`,
+    });
+  });
+
+  it("keeps the photos waiting when the conversation is opened again", async () => {
+    const { unmount } = render(<Harness />);
+    fireEvent.change(fileInput(), { target: { files: [photo()] } });
+    await screen.findByRole("img", { name: "beach.png" });
+    unmount();
+    render(<Harness />);
+    expect(screen.getByRole("img", { name: "beach.png" })).toBeInTheDocument();
+    cleanup();
+    render(<Harness uploadTo="c2" />);
+    expect(screen.queryByRole("img")).not.toBeInTheDocument();
+  });
+
+  it("drops a photo whose upload failed, and says so", async () => {
+    hooks.mint.mockRejectedValue(new Error("Failed to fetch"));
+    render(<Harness />);
+    fireEvent.change(fileInput(), { target: { files: [photo()] } });
+    await waitFor(() => expect(toast).toHaveBeenCalled());
+    expect(toast.mock.calls[0]![0].line).toMatch(
+      COMPOSER_WORDS.uploadFailed("beach.png"),
+    );
+    expect(screen.queryByRole("listitem")).not.toBeInTheDocument();
+  });
+});
+
+describe("a pasted or dropped file", () => {
+  it("adds a pasted screenshot, and leaves pasted words to the field", async () => {
+    render(<Harness />);
+    const box = screen.getByRole("textbox");
+    fireEvent.paste(box, {
+      clipboardData: {
+        files: [photo("shot.png")],
+        items: [],
+        types: ["Files"],
+        getData: () => "",
+      },
+    });
+    expect(await screen.findByRole("listitem")).toBeInTheDocument();
+    hooks.mint.mockClear();
+    const kept = fireEvent.paste(box, {
+      clipboardData: {
+        files: [],
+        items: [],
+        types: ["text/plain"],
+        getData: () => "hi",
+      },
+    });
+    // Not prevented: the browser pastes the words into the field.
+    expect(kept).toBe(true);
+    expect(hooks.mint).not.toHaveBeenCalled();
+  });
+
+  it("adds a file dropped anywhere on the conversation, saying where it goes while held", async () => {
+    render(<Harness />);
+    const zone = screen.getByTestId("zone");
+    const dataTransfer = {
+      types: ["Files"],
+      files: [photo("drop.png")],
+      dropEffect: "none",
+    };
+    fireEvent.dragEnter(zone, { dataTransfer });
+    expect(screen.getByRole("status")).toHaveTextContent(
+      COMPOSER_WORDS.dropHere,
+    );
+    fireEvent.drop(zone, { dataTransfer });
+    expect(
+      await screen.findByRole("img", { name: "drop.png" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(COMPOSER_WORDS.dropHere)).not.toBeInTheDocument();
+  });
+
+  it("takes no drop where nothing uploads: a thread's reply", () => {
+    render(<Harness uploadTo={null} />);
+    const zone = screen.getByTestId("zone");
+    fireEvent.dragEnter(zone, {
+      dataTransfer: { types: ["Files"], files: [] },
+    });
+    expect(screen.queryByText(COMPOSER_WORDS.dropHere)).not.toBeInTheDocument();
+  });
+});

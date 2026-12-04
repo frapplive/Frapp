@@ -15,6 +15,15 @@ import { PaneHeader } from "../ui/pane-header";
 import { Composer, heldReason, type ComposerTarget } from "./composer";
 import { messageMenu, type MessageMenuInput } from "./message-menu";
 
+// The composer's plus reads whether GIFs are set up and mints upload URLs;
+// these specs mount it without the API client.
+vi.mock("@repo/hooks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks")>()),
+  useGifAvailability: () => ({ available: false, provider: "" }),
+  useRequestChatUploadUrl: () => ({ mutateAsync: vi.fn() }),
+  useUploadSignedUrl: () => ({ mutateAsync: vi.fn() }),
+}));
+
 /**
  * The channel view's own rules (#6450's first slice): the message menu's
  * rows and order, the composer's send, and what it holds back. The data
@@ -274,7 +283,7 @@ describe("the composer", () => {
       screen.getByRole("button", { name: COMPOSER_WORDS.send }),
     ).toHaveAttribute("aria-disabled", "false");
     await user.keyboard("{Enter}");
-    expect(onSend).toHaveBeenCalledWith("bring chairs\nand a tent");
+    expect(onSend).toHaveBeenCalledWith("bring chairs\nand a tent", []);
     expect(box).toHaveValue("");
   });
 

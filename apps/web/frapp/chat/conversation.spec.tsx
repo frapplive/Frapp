@@ -33,6 +33,10 @@ const page = vi.hoisted(() => ({
   send: vi.fn<(text: string, opts?: unknown) => Promise<void>>(
     async () => undefined,
   ),
+  sendGif: vi.fn<(gif: unknown, opts?: unknown) => Promise<void>>(
+    async () => undefined,
+  ),
+  composer: null as Record<string, unknown> | null,
   toast: vi.fn(),
   leave: vi.fn(),
   setLevel: vi.fn(),
@@ -111,6 +115,7 @@ vi.mock("@/lib/chat/use-chat-channel", () => ({
     typingUsers: [],
     emitTyping: vi.fn(),
     send: page.send,
+    sendGif: page.sendGif,
     edit: vi.fn(async () => undefined),
     delete: vi.fn(async () => undefined),
     react: vi.fn(async () => undefined),
@@ -147,7 +152,12 @@ vi.mock("../ui/toast", () => ({
 }));
 vi.mock("./report-dialog", () => ({ ReportDialog: () => null }));
 vi.mock("./composer", () => ({
-  Composer: () => null,
+  // Kept so a test can play the composer: what the conversation does with
+  // a send, a GIF and a drop is its own wiring.
+  Composer: (props: Record<string, unknown>) => {
+    page.composer = props;
+    return null;
+  },
   ComposerClosed: () => null,
 }));
 vi.mock("./timeline", () => ({
@@ -600,5 +610,61 @@ describe("answering a card", () => {
     render(<Conversation channel={{ ...CHANNEL, is_audit_log: true }} />);
     expect((page.kit as RowKit).act).toBeNull();
     expect(page.threadTools).toBeNull();
+  });
+});
+
+describe("the composer's photos and GIFs (#6450 step 3b)", () => {
+  const photo = {
+    storagePath: "chat/c1/a.png",
+    filename: "a.png",
+    contentType: "image/png",
+    byteSize: 1200,
+    width: null,
+    height: null,
+    thumbhash: null,
+  };
+  const gif = {
+    provider: "klipy",
+    id: "g1",
+    title: "thumbs up",
+    url: "https://static.klipy.com/f.webp",
+    width: 400,
+    height: 320,
+    token: "signed",
+  };
+
+  it("uploads to this channel, drops on the whole pane, and sends the photos with the words", () => {
+    render(<Conversation channel={CHANNEL} />);
+    const composer = page.composer!;
+    expect(composer.uploadTo).toBe(CHANNEL.id);
+    expect((composer.dropZone as { current: HTMLElement | null }).current).toBe(
+      screen.getByRole("region", { name: CHANNEL.name }),
+    );
+    act(() =>
+      (composer.onSend as (text: string, files: unknown[]) => void)(
+        "work party pics",
+        [photo],
+      ),
+    );
+    expect(page.send).toHaveBeenCalledWith("work party pics", {
+      replyToId: undefined,
+      attachments: [photo],
+    });
+  });
+
+  it("sends a GIF as its own message", () => {
+    render(<Conversation channel={CHANNEL} />);
+    act(() => (page.composer!.onSendGif as (gif: unknown) => void)(gif));
+    expect(page.sendGif).toHaveBeenLastCalledWith(gif, { replyToId: null });
+  });
+
+  it("refuses a file dropped where nothing takes it, rather than letting the browser open it", () => {
+    render(<Conversation channel={CHANNEL} />);
+    const drop = new Event("drop", { bubbles: true, cancelable: true });
+    Object.defineProperty(drop, "dataTransfer", {
+      value: { types: ["Files"], files: [] },
+    });
+    window.dispatchEvent(drop);
+    expect(drop.defaultPrevented).toBe(true);
   });
 });

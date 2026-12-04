@@ -54,3 +54,10 @@ export function viewableImageExtension(
   const base = baseType(contentType);
   return (base !== null && VIEWABLE_IMAGE_EXTENSIONS.get(base)) || null;
 }
+
+/**
+ * How many photos and files one message carries, on web (today's composer
+ * and the new tree's) and on the phone. A pick, paste or drop past it
+ * keeps the first ones; iMessage and Discord both stop at 10.
+ */
+export const CHAT_FILE_LIMIT = 10;
