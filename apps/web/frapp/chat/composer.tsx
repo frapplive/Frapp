@@ -12,6 +12,7 @@ import { ArrowUp, Check, Smile, X } from "lucide-react";
 import { getSlashCommand, parseSlashInput } from "@repo/chat-core/integrations";
 import { askMentionQuestion, COMPOSER_WORDS } from "@repo/validation";
 import { cn } from "../ui/cn";
+import { EmojiText } from "../ui/emoji";
 import { FOCUS_CLASS } from "../ui/focus";
 import { HoverWord } from "../ui/hover-word";
 import { IconButton } from "../ui/icon-button";
@@ -211,7 +212,7 @@ export function Composer({
             </p>
             {target.kind === "reply" ? (
               <p className="fr:m-0 fr:truncate fr:text-meta fr:text-text-faint">
-                {target.text}
+                <EmojiText text={target.text} />
               </p>
             ) : null}
           </div>

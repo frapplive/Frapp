@@ -287,7 +287,7 @@ describe("the composer", () => {
           kind: "reply",
           messageId: "m1",
           name: "Elias Brandt",
-          text: "bring chairs",
+          text: "bring chairs 🎉",
         }}
         onCancelTarget={onCancelTarget}
       />,
@@ -295,7 +295,12 @@ describe("the composer", () => {
     expect(
       screen.getByText(COMPOSER_WORDS.replyingTo, { exact: false }),
     ).toHaveTextContent("Elias Brandt");
-    expect(screen.getByText("bring chairs")).toBeInTheDocument();
+    // The quoted line draws its emoji as Noto's, keeping the words (#6735).
+    const quoted = screen.getByText("bring chairs", { exact: false });
+    expect(quoted).toHaveTextContent("bring chairs 🎉");
+    expect(quoted.querySelector("img")?.getAttribute("src")).toBe(
+      "/emoji/16.0.0/1f389.png",
+    );
     // The box takes the cursor as the strip opens.
     expect(screen.getByRole("textbox")).toHaveFocus();
     await user.keyboard("{Escape}");

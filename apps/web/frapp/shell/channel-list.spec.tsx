@@ -95,6 +95,15 @@ describe("the channel list", () => {
     ).toBeInTheDocument();
   });
 
+  it("draws emoji in a channel's name as Noto's, keeping the words (#6735)", () => {
+    state.channels = [channel("a", "socials 🎉")];
+    render(<ChannelList openChannelId={null} onOpen={vi.fn()} />);
+    const row = screen.getByRole("button", { name: "socials 🎉" });
+    expect(row.querySelector("img")?.getAttribute("src")).toBe(
+      "/emoji/16.0.0/1f389.png",
+    );
+  });
+
   it("leaves direct messages to the Messages page", () => {
     state.channels = [
       channel("a", "announcements"),

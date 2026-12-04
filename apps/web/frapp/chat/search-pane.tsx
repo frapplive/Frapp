@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment, useMemo, useState, type ReactNode } from "react";
+import { splitEmoji } from "@repo/chat-core/emoji-image";
 import { replyPreviewText } from "@repo/chat-core/reply-preview";
 import type { ChatMessage } from "@repo/chat-core/types";
 import { formatDay, formatTimestampFull } from "@repo/formatting";
@@ -26,6 +27,7 @@ import { isDirectChannel, SIDE_PANE_WORDS } from "@repo/validation";
 import type { ChatChannel } from "@/lib/chat/chat-channel";
 import { useChatViewerId } from "@/lib/chat/viewer-id";
 import { Chip } from "../ui/chip";
+import { Emoji, EmojiText } from "../ui/emoji";
 import { conversationTitle } from "./conversation-title";
 import { cn } from "../ui/cn";
 import { DateField } from "../ui/date-field";
@@ -311,7 +313,7 @@ export function SearchPane({
                         </span>
                         {place ? (
                           <span className="fr:block fr:truncate fr:text-small fr:text-text-faint">
-                            {place}
+                            <EmojiText text={place} />
                           </span>
                         ) : null}
                         <span className="fr:line-clamp-3 fr:text-label fr:break-words fr:text-text-muted">
@@ -351,6 +353,10 @@ const MARK_CLASS = `${MARK_TIGHT_CLASS} fr:px-0.5`;
  * A result's words with each place a searched word appears lit
  * (R15Messages), whatever its case. The text is the member's own, so it is
  * cut and wrapped, never read as markup.
+ *
+ * Each emoji in it is drawn as Noto's (#6735) and is never cut: one a
+ * searched word falls inside ("👍" in "👍🏽", "👨" in a family) is lit whole,
+ * so its halves never draw as two images.
  */
 export function lit(
   text: string,
@@ -358,8 +364,46 @@ export function lit(
   /** Inside a name: the lit letters keep their place in the word. */
   tight = false,
 ): ReactNode {
-  if (words.length === 0) return text;
-  const lower = text.toLowerCase();
+  if (words.length === 0) return <EmojiText text={text} />;
+  const markClass = tight ? MARK_TIGHT_CLASS : MARK_CLASS;
+  return splitEmoji(text).map((part, index) => {
+    if (part.kind === "text") {
+      return (
+        <Fragment key={index}>{litWords(part.text, words, markClass)}</Fragment>
+      );
+    }
+    const emoji = <Emoji emoji={part.emoji} />;
+    return words.some((word) => part.emoji.includes(word)) ? (
+      <mark key={index} className={markClass}>
+        {emoji}
+      </mark>
+    ) : (
+      <Fragment key={index}>{emoji}</Fragment>
+    );
+  });
+}
+
+/**
+ * Lowercase that keeps every character's length, so a place found in it is
+ * the same place in the words: a letter whose lowercase is longer ("İ"
+ * becomes "i̇") stays as it is.
+ */
+function foldCase(text: string): string {
+  let folded = "";
+  for (const char of text) {
+    const lower = char.toLowerCase();
+    folded += lower.length === char.length ? lower : char;
+  }
+  return folded;
+}
+
+/** Words with no emoji in them, each searched word lit. */
+function litWords(
+  text: string,
+  words: readonly string[],
+  markClass: string,
+): ReactNode {
+  const lower = foldCase(text);
   const parts: ReactNode[] = [];
   let at = 0;
   while (at < text.length) {
@@ -375,7 +419,7 @@ export function lit(
     if (next === -1) break;
     if (next > at) parts.push(text.slice(at, next));
     parts.push(
-      <mark key={next} className={tight ? MARK_TIGHT_CLASS : MARK_CLASS}>
+      <mark key={next} className={markClass}>
         {text.slice(next, next + found.length)}
       </mark>,
     );

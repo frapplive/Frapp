@@ -20,6 +20,7 @@ import {
 } from "@repo/hooks/channel-access";
 import { SIDE_PANE_WORDS } from "@repo/validation";
 import type { ChatChannel } from "@/lib/chat/chat-channel";
+import { EmojiText } from "../ui/emoji";
 import { Face } from "../ui/face";
 import { Pane } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
@@ -124,7 +125,7 @@ export function DetailsPane({
         <div className="fr:flex fr:flex-col fr:gap-3">
           {channel.description ? (
             <p className="fr:m-0 fr:px-1 fr:text-label fr:break-words fr:text-text">
-              {channel.description}
+              <EmojiText text={channel.description} />
             </p>
           ) : null}
           <Group>
