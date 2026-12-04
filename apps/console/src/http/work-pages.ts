@@ -25,6 +25,7 @@ import {
   type Item,
   type Linked,
   type PullBoard,
+  conflictsOf,
   type PullFacts,
   type PullRow,
   type PullState,
@@ -435,7 +436,7 @@ const readySymbol = (ready: Readiness) =>
       ? status("run", READY_WORD.queued)
       : status(ready.stopped ? "bad" : "wt", `Not ready: ${ready.reasons[0] ?? ""}`);
 
-/** The check runs on its newest commit, in a few words. The same words on the list and on its page. */
+/** The check runs on its newest commit, in a few words, for the list; its page says the same in a row of its own. */
 function checksWords(facts: PullFacts | null): { words: string; tone: "" | "bad" | "fa" } {
   const checks = facts?.checks;
   if (!checks) return { words: facts ? "Not read" : "", tone: "fa" };
@@ -456,7 +457,7 @@ function pullRow(pull: PullRow, now: Date): string {
   const checks = open ? checksWords(facts) : { words: "", tone: "" };
   // The Review column is the board's: what stands between it and a merge on the review side, a conflict included,
   // so the title keeps its width. Auto-merge is on its page only: agents here turn it on for nearly every pull request.
-  const conflicts = open && facts !== null && (facts.mergeable === false || facts.mergeableState === "dirty");
+  const conflicts = open && facts !== null && conflictsOf(facts);
   const review = !open
     ? { words: "", tone: "" }
     : facts?.review === "changes_requested"
@@ -597,7 +598,7 @@ function mergeSection(item: Item, now: Date): string {
       : facts.review === "changes_requested"
         ? row(status("bad", "Changes asked for"), "Review", "Changes asked for")
         : row(status("idle", facts.review ? "None yet" : "Not read"), "Review", facts.review ? "None yet" : "Not read");
-  const conflicts = facts.mergeable === false || facts.mergeableState === "dirty";
+  const conflicts = conflictsOf(facts);
   const baseRow = conflicts
     ? row(status("bad", "Conflict"), `Into ${base}`, `Conflicts with ${base}`)
     : facts.mergeable === null

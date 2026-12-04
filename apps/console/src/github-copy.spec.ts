@@ -581,6 +581,10 @@ describe("a delivery", () => {
     // A closed pull request's item is read again; its details are not, and the queue it may have left is.
     expect(namedIn("pull_request", { action: "closed", pull_request: { number: 6784 } })).toEqual({ read: [6784], gone: [], pulls: [], shas: [], queue: true });
     expect(namedIn("pull_request", { action: "synchronize", pull_request: { number: 6784 } })).toEqual({ read: [6784], gone: [], pulls: [6784], shas: [], queue: true });
+    // A label, an assignee or a review request changes nothing a detail read holds: the item alone is read.
+    for (const action of ["labeled", "unlabeled", "assigned", "review_requested"]) {
+      expect(namedIn("pull_request", { action, pull_request: { number: 6784 } })).toEqual({ read: [6784], gone: [], pulls: [], shas: [], queue: false });
+    }
     expect(namedIn("issue_comment", { action: "created", issue: { number: 12 }, comment: {} })).toEqual({ read: [12], gone: [], ...NOTHING_MORE });
     expect(namedIn("issues", { action: "deleted", issue: { number: 12 } })).toEqual({ read: [], gone: [12], ...NOTHING_MORE });
     expect(namedIn("issues", { action: "transferred", issue: { number: 12 } })).toEqual({ read: [], gone: [12], ...NOTHING_MORE });

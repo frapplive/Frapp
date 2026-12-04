@@ -274,11 +274,16 @@ export function copyLines(copy: CopyState | null, now: Date, blocked: string | n
   const pulls =
     copy.pullsError !== null
       ? line(status("bad", "Failing"), "Pull request details", `Failing: ${escapeHtml(copy.pullsError)} Last ${pullsRead}`)
-      : copy.pullsReadAt
+      : copy.pullsReadAt && now.getTime() - copy.pullsReadAt.getTime() > PULLS_BEHIND_MINUTES * 60_000
+        ? line(status("wt", "Behind"), "Pull request details", `Behind: last ${pullsRead}`)
+        : copy.pullsReadAt
         ? line(status("ok", "Current"), "Pull request details", `Checks, reviews and the merge queue, ${pullsRead}`)
         : line(status("idle", "Not read yet"), "Pull request details", "Not read yet");
   return state + pulls + delivery;
 }
+
+/** A pass reads them every five minutes; three missed in a row is behind. */
+const PULLS_BEHIND_MINUTES = 20;
 
 /** What the console's App may do on GitHub, by GitHub's own account: this is what decides whether an issue can be filed from the console. */
 function grantedLine(granted: Granted | null): string {

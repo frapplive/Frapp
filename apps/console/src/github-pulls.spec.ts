@@ -50,7 +50,21 @@ async function copying(items: GithubIssue[], fixtures: Record<number, PullFixtur
   open.push(db);
   const issues = new Map(items.map((one) => [one.number, one]));
   const pulls = new Map(Object.entries(fixtures).map(([number, fixture]) => [Number(number), fixture]));
-  const state: { queue: number[]; refuse: Partial<Record<"pull" | "checks" | "reviews" | "queue", number>>; spentUntil: Date | null } = { queue: [], refuse: {}, spentUntil: null };
+  const state: {
+    queue: number[];
+    refuse: Partial<Record<"pull" | "checks" | "reviews" | "queue", number>>;
+    spentUntil: Date | null;
+    broken: number | null;
+    itemsDown: boolean;
+  } = {
+    queue: [],
+    refuse: {},
+    spentUntil: null,
+    /** One pull request whose own read GitHub fails, the others answering. */
+    broken: null,
+    /** GitHub fails every read of the issue list and of an issue. */
+    itemsDown: false,
+  };
   const asked: string[] = [];
   const details = pullAnswers(pulls, state);
   let clock = NOON;
@@ -69,11 +83,13 @@ async function copying(items: GithubIssue[], fixtures: Record<number, PullFixtur
         );
         try {
           if (state.spentUntil) throw new GithubRefused(403, `GET ${path}`, state.spentUntil);
+          if (path === `/pulls/${state.broken}`) throw new GithubRefused(502, `GET ${path}`);
           return reply(details(path));
         } catch (error) {
           return Promise.reject(error as Error);
         }
       }
+      if (state.itemsDown) return Promise.reject(new GithubRefused(502, `GET ${path}`));
       const one = /^\/issues\/(\d+)$/.exec(path);
       if (one) {
         const found = issues.get(Number(one[1]));
@@ -236,9 +252,10 @@ describe("whether a pull request can merge", () => {
     // Green, no conflict, and GitHub still will not: a rule on the branch the console cannot read.
     expect(readinessOf(facts({ mergeableState: "blocked" })).reasons).toEqual(["Held by a rule on main"]);
     expect(readinessOf(facts({ mergeable: null, mergeableState: "unknown" })).reasons).toEqual(["GitHub has not said whether it can merge"]);
-    // Checks the console could not read do not hold back what GitHub would merge, and are the reason when it would not.
-    expect(readinessOf(facts({ checks: null })).state).toBe("ready");
-    expect(readinessOf(facts({ checks: null, mergeableState: "blocked" })).reasons).toEqual(["Checks were not read"]);
+    // What the console could not read is never taken as passed: GitHub calls a failed check it does not require "unstable", and would merge.
+    expect(readinessOf(facts({ checks: null })).reasons).toEqual(["Checks were not read"]);
+    expect(readinessOf(facts({ checks: null, mergeableState: "unstable" })).state).toBe("not_ready");
+    expect(readinessOf(facts({ review: null })).reasons).toEqual(["Its review was not read"]);
     expect(readinessOf(null)).toEqual({ state: "not_ready", reasons: ["Not read from GitHub yet"], stopped: false });
   });
 });
@@ -460,7 +477,7 @@ describe("pull request details in the copy", () => {
 });
 
 describe("a delivery about a pull request's checks, review or place in the queue", () => {
-  it("reads the pull requests a finished check names, by number or by the commit, at once", async () => {
+  it("reads the pull requests a finished check names, by number or by the commit, at once, and not the queue", async () => {
     const github = await copying([pull(40), pull(41)], {
       40: pullFixture("a", { mergeable_state: "blocked", runs: [{ name: "lint", status: "in_progress" }] }),
       41: pullFixture("b", { mergeable_state: "blocked", runs: [{ name: "lint", status: "in_progress" }] }),
@@ -470,10 +487,10 @@ describe("a delivery about a pull request's checks, review or place in the queue
     github.pulls.set(40, pullFixture("a"));
     github.pulls.set(41, pullFixture("b"));
     await github.deliver("check_suite", { action: "completed", check_suite: { head_sha: SHA("a"), pull_requests: [] } });
-    expect(github.taken()).toEqual(["pull 40", "checks a", "reviews 40", "queue"]);
+    expect(github.taken()).toEqual(["pull 40", "checks a", "reviews 40"]);
     expect(await github.ready(40)).toMatchObject({ state: "ready" });
     await github.deliver("check_suite", { action: "completed", check_suite: { head_sha: SHA("f"), pull_requests: [{ number: 41 }] } });
-    expect(github.taken()).toEqual(["pull 41", "checks b", "reviews 41", "queue"]);
+    expect(github.taken()).toEqual(["pull 41", "checks b", "reviews 41"]);
     // A suite only just asked for reads nothing.
     await github.deliver("check_suite", { action: "requested", check_suite: { head_sha: SHA("a"), pull_requests: [{ number: 40 }] } });
     expect(github.taken()).toEqual([]);
@@ -485,7 +502,7 @@ describe("a delivery about a pull request's checks, review or place in the queue
     github.taken();
     github.pulls.set(40, pullFixture("a", { mergeable_state: "blocked", reviews: [{ user: { login: "octo-owner" }, state: "CHANGES_REQUESTED" }] }));
     await github.deliver("pull_request_review", { action: "submitted", pull_request: { number: 40 } });
-    expect(github.taken()).toEqual(["pull 40", "checks a", "reviews 40", "queue"]);
+    expect(github.taken()).toEqual(["pull 40", "checks a", "reviews 40"]);
     expect(await github.ready(40)).toEqual({ state: "not_ready", reasons: ["Changes asked for"], stopped: true });
   });
 
@@ -509,13 +526,13 @@ describe("a delivery about a pull request's checks, review or place in the queue
     expect(await item(github.db, 40)).toMatchObject({ state: "merged", ready: null, facts: { inQueue: false, additions: 212 } });
   });
 
-  it("owes a read that failed to the next pass", async () => {
+  it("owes a read that failed to the next pass, and reads the rest it names", async () => {
     const github = await copying([pull(40)], { 40: pullFixture("a") });
     await github.copy.refresh();
     github.taken();
     github.state.refuse.pull = 502;
     await github.deliver("check_suite", { action: "completed", check_suite: { head_sha: SHA("a") } });
-    expect((await copyState(github.db)).pullsError).toBe("Reading a pull request after a delivery: GitHub answered HTTP 502 for GET /repos/frapplive/Frapp/pulls/40.");
+    expect((await copyState(github.db)).pullsError).toBe("Pull request #40 was not read: GitHub answered HTTP 502 for GET /repos/frapplive/Frapp/pulls/40.");
     github.state.refuse = {};
     github.taken();
     github.at(later(5));
@@ -527,12 +544,12 @@ describe("a delivery about a pull request's checks, review or place in the queue
 });
 
 describe("when GitHub refuses part of a pull request's details", () => {
-  it("holds what it could read, says on Health what it could not, and takes GitHub's word on whether it can merge", async () => {
+  it("holds what it could read, says on Health what it could not, and calls nothing ready whose checks it could not read", async () => {
     const github = await copying([pull(40), pull(41)], { 40: pullFixture("a"), 41: pullFixture("b", { mergeable_state: "blocked" }) });
     github.state.refuse.checks = 403;
     await github.copy.refresh();
     expect(await github.facts(40)).toMatchObject({ checks: null, review: "none", additions: 212, inQueue: false });
-    expect(await github.ready(40)).toMatchObject({ state: "ready" });
+    expect(await github.ready(40)).toEqual({ state: "not_ready", reasons: ["Checks were not read"], stopped: false });
     expect(await github.ready(41)).toEqual({ state: "not_ready", reasons: ["Checks were not read"], stopped: false });
     const state = await copyState(github.db);
     expect(state.pullsError).toBe(`Checks were not read: GitHub answered HTTP 403 for GET /repos/frapplive/Frapp/commits/${SHA("b")}/check-runs.`);
@@ -555,7 +572,7 @@ describe("when GitHub refuses part of a pull request's details", () => {
     );
   });
 
-  it("does not know the queue when its branches cannot be read, and says reviews were not read", async () => {
+  it("does not know the queue when its branches cannot be read, and keeps the review it held for the same commit", async () => {
     const github = await copying([pull(40)], { 40: pullFixture("a") });
     github.state.queue = [40];
     await github.copy.refresh();
@@ -564,7 +581,7 @@ describe("when GitHub refuses part of a pull request's details", () => {
     github.touch(40, later(1));
     github.at(later(5));
     await github.copy.refresh();
-    expect(await github.facts(40)).toMatchObject({ inQueue: null, review: null, checks: { passed: 1 } });
+    expect(await github.facts(40)).toMatchObject({ inQueue: null, review: "none", checks: { passed: 1 } });
     expect((await copyState(github.db)).pullsError).toBe("The merge queue was not read: GitHub answered HTTP 403 for GET /repos/frapplive/Frapp/git/matching-refs/heads/gh-readonly-queue.");
   });
 
@@ -573,12 +590,64 @@ describe("when GitHub refuses part of a pull request's details", () => {
     github.state.refuse.pull = 403;
     expect(await github.copy.refresh()).toBe("full");
     const state = await copyState(github.db);
-    expect(state).toMatchObject({ items: 1, lastError: null, pullsReadAt: null });
-    expect(state.pullsError).toBe("Reading pull request details: GitHub answered HTTP 403 for GET /repos/frapplive/Frapp/pulls/40.");
-    expect(copyLines(state, NOON)).toContain("Failing: Reading pull request details: GitHub answered HTTP 403 for GET /repos/frapplive/Frapp/pulls/40. Last not read yet");
+    expect(state).toMatchObject({ items: 1, lastError: null });
+    expect(state.pullsError).toBe("Pull request #40 was not read: GitHub answered HTTP 403 for GET /repos/frapplive/Frapp/pulls/40.");
+    expect(copyLines(state, NOON)).toContain("Failing: Pull request #40 was not read: GitHub answered HTTP 403 for GET /repos/frapplive/Frapp/pulls/40.");
     expect(copyLines(state, NOON)).toContain('title="Current"></span><span class="lb">GitHub copy</span>');
-    expect(github.logs.some((line) => line.includes('"event":"github_pulls_failed"'))).toBe(true);
-    expect(copyLines({ ...state, pullsError: null }, NOON)).toContain('title="Not read yet"></span><span class="lb">Pull request details</span><span class="mu sm va">Not read yet</span>');
+    expect(github.logs.some((line) => line.includes('"event":"github_pull_not_read"'))).toBe(true);
+    expect(copyLines({ ...state, pullsError: null, pullsReadAt: null }, NOON)).toContain(
+      'title="Not read yet"></span><span class="lb">Pull request details</span><span class="mu sm va">Not read yet</span>',
+    );
+    // Read, then no pass for longer than three would take: behind, not current.
+    expect(copyLines({ ...state, pullsError: null, pullsReadAt: NOON }, later(25))).toContain('title="Behind"></span><span class="lb">Pull request details</span>');
+  });
+
+  it("reads the others and the queue when one pull request fails, and asks about the failed one again", async () => {
+    const github = await copying([pull(40), pull(41)], { 40: pullFixture("a"), 41: pullFixture("b") });
+    github.state.queue = [41];
+    github.state.broken = 40;
+    await github.copy.refresh();
+    expect(await github.facts(40)).toBeNull();
+    expect(await github.ready(41)).toMatchObject({ state: "queued" });
+    expect((await copyState(github.db)).pullsError).toBe("Pull request #40 was not read: GitHub answered HTTP 502 for GET /pulls/40.");
+    github.state.broken = null;
+    github.taken();
+    github.at(later(5));
+    await github.copy.refresh();
+    expect(github.taken()).toEqual(["pull 40", "checks a", "reviews 40", "queue"]);
+    expect(await github.ready(40)).toMatchObject({ state: "ready" });
+  });
+
+  it("still reads checks and reviews when the catch-up read of issues fails", async () => {
+    const github = await copying([pull(40)], { 40: pullFixture("a", { mergeable_state: "blocked", runs: [{ name: "lint", status: "in_progress" }] }) });
+    await github.copy.refresh();
+    github.pulls.set(40, pullFixture("a"));
+    github.state.itemsDown = true;
+    github.taken();
+    // Running checks on a pull request that has sat a while are asked about hourly.
+    github.at(later(61));
+    await expect(github.copy.refresh()).rejects.toThrow("HTTP 502");
+    expect(github.taken()).toEqual(["pull 40", "checks a", "reviews 40", "queue"]);
+    expect(await github.ready(40)).toMatchObject({ state: "ready" });
+  });
+
+  it("keeps the failed checks it held when a read of them fails, so a hiccup never shows one ready", async () => {
+    const failed = [{ name: "duplication", status: "completed", conclusion: "failure" }, { name: "lint", status: "completed", conclusion: "success" }];
+    const github = await copying([pull(40)], { 40: pullFixture("a", { mergeable_state: "unstable", runs: failed }) });
+    await github.copy.refresh();
+    expect(await github.ready(40)).toMatchObject({ state: "not_ready", stopped: true });
+    github.state.refuse.checks = 502;
+    await github.deliver("check_suite", { action: "completed", check_suite: { head_sha: SHA("a"), pull_requests: [{ number: 40 }] } });
+    expect(await github.facts(40)).toMatchObject({ checks: { failed: 1, failedNames: ["duplication"] } });
+    expect(await github.ready(40)).toMatchObject({ state: "not_ready", reasons: ["1 of 2 checks failed"] });
+  });
+
+  it("reads every page of a pull request's reviews, so the newest verdict counts", async () => {
+    const comments = Array.from({ length: 120 }, () => ({ user: { login: "bot" }, state: "COMMENTED" }));
+    const reviews = [{ user: { login: "octo-owner" }, state: "CHANGES_REQUESTED" }, ...comments, { user: { login: "octo-owner" }, state: "APPROVED" }];
+    const github = await copying([pull(40)], { 40: pullFixture("a", { reviews }) });
+    await github.copy.refresh();
+    expect(await github.facts(40)).toMatchObject({ review: "approved" });
   });
 
   it("waits for GitHub's hourly allowance when reading details spends it", async () => {

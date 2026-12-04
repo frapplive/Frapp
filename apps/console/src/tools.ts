@@ -16,6 +16,7 @@ import type { Db } from "./db.js";
 import { BOARD_STATES, isPriority, KINDS, NotValid, PRIORITIES, type Acts, type Asker } from "./github-act.js";
 import { githubUrl, REPOSITORY } from "./github.js";
 import {
+  conflictsOf,
   find,
   hrefOf,
   issueBoard,
@@ -205,7 +206,7 @@ const mergingOf = (facts: PullFacts | null, ready: Readiness | null) =>
         ...(ready ? { state: ready.state, why_not: ready.reasons } : {}),
         checks: facts.checks ? { passed: facts.checks.passed, failed: facts.checks.failed, running: facts.checks.running, of: facts.checks.total, failed_names: facts.checks.failedNames } : null,
         review: facts.review,
-        conflicts: facts.mergeable === null ? null : !facts.mergeable,
+        conflicts: conflictsOf(facts) ? true : facts.mergeable === null ? null : false,
         in_merge_queue: facts.inQueue,
         github_merges_it_when_ready: facts.autoMerge,
         branch: facts.headRef,
@@ -311,7 +312,7 @@ const TRACKER: Tool[] = [
     name: "list_pulls",
     title: "Read the pull requests",
     description:
-      "The open pull requests by whether they can merge: ready, in the merge queue, not ready (with why: failed checks by name, a conflict, changes asked for, checks still running or not started) and drafts. Each has its checks, its review, its size, the issues it closes and who asked for it. A pull request whose details have not been read yet has no `merging`. Merging is not a tool: a person merges, on GitHub.",
+      "The open pull requests by whether they can merge: ready, in the merge queue, not ready (with why: failed checks by name, a conflict, changes asked for, checks still running or not started) and drafts. Each has its checks, its review, its size, the issues it closes and who asked for it. A pull request whose details have not been read yet has `merging: null`. Merging is not a tool: a person merges, on GitHub.",
     writes: false,
     input: {},
     async run(context) {

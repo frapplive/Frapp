@@ -27,8 +27,8 @@ import { GithubRefused, type GithubApp } from "./github-app.js";
 export const DUE_AT_MOST = 40;
 /** The most failed checks named on a pull request. */
 const FAILED_NAMES_MOST = 10;
-/** A commit's check runs are read a hundred at a time, this many times at most. */
-const CHECK_PAGES_MOST = 5;
+/** A commit's check runs, and a pull request's reviews, are read a hundred at a time, this many times at most. */
+const PAGES_MOST = 5;
 /** The most pull requests whose read failed that are remembered for the next pass. */
 const OWED_AT_MOST = 200;
 
@@ -125,9 +125,9 @@ export function queuedIn(refs: readonly unknown[]): Set<number> {
  * `whole` is all three requests; without it only the pull request itself is
  * asked, which is all a moved base branch can have changed.
  *
- * A pull request whose checks are running is asked about more often the more
- * recently it changed: every pass at first, hourly once it has sat for half a
- * day. One whose checks never started is asked about for six hours and then
+ * A pull request whose checks are running, or whose checks or review could
+ * not be read last time, is asked about more often the more recently it
+ * changed: every pass at first, hourly once it has sat for half a day. One whose checks never started is asked about for six hours and then
  * left to the daily read, so an old one without CI costs nothing.
  *
  * GitHub does not say whether a pull request in the merge queue merges
@@ -138,7 +138,7 @@ export function queuedIn(refs: readonly unknown[]): Set<number> {
 const DUE =
   "with open as (" +
   "  select i.number, i.updated_at, p.number as held, p.item_updated_at, p.read_at, p.mergeable_pending, p.in_queue," +
-  "    (p.checks_running > 0 or (p.checks_total = 0 and $1::timestamptz - i.updated_at < interval '6 hours'))" +
+  "    (p.checks_running > 0 or p.checks_total is null or p.review is null or (p.checks_total = 0 and $1::timestamptz - i.updated_at < interval '6 hours'))" +
   "      and extract(epoch from ($1::timestamptz - p.read_at)) >= least(greatest(extract(epoch from ($1::timestamptz - i.updated_at)) / 12, 240), 3600) as unsettled" +
   "  from console.github_items i left join console.github_pulls p on p.number = i.number" +
   "  where i.is_pull and i.state = 'open'" +
@@ -169,8 +169,8 @@ export interface PullDetails {
    * that is what stopped it.
    */
   pass(): Promise<Date | null>;
-  /** Reads these pull requests now, by number or by the commit their branch ends at, then the merge queue. As `pass` otherwise. */
-  readNamed(numbers: readonly number[], shas: readonly string[]): Promise<Date | null>;
+  /** Reads these pull requests now, by number or by the commit their branch ends at, and the merge queue when `queue`. As `pass` otherwise. */
+  readNamed(numbers: readonly number[], shas: readonly string[], queue: boolean): Promise<Date | null>;
 }
 
 export function createPullDetails({ db, app, now, log }: { db: Db; app: GithubApp; now: () => Date; log: (line: string) => void }): PullDetails {
@@ -190,7 +190,7 @@ export function createPullDetails({ db, app, now, log }: { db: Db; app: GithubAp
 
   const readChecks = async (sha: string): Promise<Checks> => {
     const runs: (GithubCheckRun | null)[] = [];
-    for (let page = 1; page <= CHECK_PAGES_MOST; page += 1) {
+    for (let page = 1; page <= PAGES_MOST; page += 1) {
       // GitHub's default here is the newest run of each name, which is what a re-run needs.
       const { body } = await app.get<{ check_runs?: unknown }>(`/commits/${sha}/check-runs?per_page=100&page=${page}`);
       const got = Array.isArray(body?.check_runs) ? (body.check_runs as (GithubCheckRun | null)[]) : [];
@@ -198,6 +198,18 @@ export function createPullDetails({ db, app, now, log }: { db: Db; app: GithubAp
       if (got.length < 100) break;
     }
     return checksOf(runs);
+  };
+
+  /** Its reviews, oldest first as GitHub lists them, so the newest verdict of each reviewer is read last. */
+  const readReviews = async (number: number): Promise<Review> => {
+    const reviews: (GithubReview | null)[] = [];
+    for (let page = 1; page <= PAGES_MOST; page += 1) {
+      const { body } = await app.get<unknown>(`/pulls/${number}/reviews?per_page=100&page=${page}`);
+      const got = Array.isArray(body) ? (body as (GithubReview | null)[]) : [];
+      reviews.push(...got);
+      if (got.length < 100) break;
+    }
+    return reviewOf(reviews);
   };
 
   /**
@@ -231,19 +243,18 @@ export function createPullDetails({ db, app, now, log }: { db: Db; app: GithubAp
         ? null
         : { total: held.checks_total, passed: held.checks_passed ?? 0, failed: held.checks_failed ?? 0, running: held.checks_running ?? 0, failedNames: held.failed_checks ?? [] };
     let review = held.review;
-    // A new head has new checks, whatever was asked for.
+    // A new head has new checks, whatever was asked for. A read that fails keeps what was held for the same
+    // commit, so one GitHub hiccup does not turn a failed check into nothing; a new commit's checks are not known.
+    if (!sameHead) checks = null;
     if (!light || !sameHead) {
       try {
         checks = await readChecks(sha);
       } catch (error) {
-        checks = null;
         trouble = `Checks were not read: ${refusal(error)}`;
       }
       try {
-        const { body } = await app.get<unknown>(`/pulls/${number}/reviews?per_page=100`);
-        review = reviewOf(Array.isArray(body) ? (body as (GithubReview | null)[]) : []);
+        review = await readReviews(number);
       } catch (error) {
-        review = null;
         trouble ??= `Reviews were not read: ${refusal(error)}`;
       }
     }
@@ -309,6 +320,23 @@ export function createPullDetails({ db, app, now, log }: { db: Db; app: GithubAp
     return null;
   };
 
+  /**
+   * Reads one, and keeps a failure to that one: a spent hourly allowance stops
+   * the pass, anything else (GitHub failing on one pull request, a timeout) is
+   * that pull request's trouble, and the rest are read. It stays due, so the
+   * next pass asks again.
+   */
+  const readOne = async (number: number, light = false): Promise<string | null> => {
+    try {
+      return await read(number, light);
+    } catch (error) {
+      if (error instanceof GithubRefused && error.retryAt) throw error;
+      const reason = error instanceof Error ? error.message : String(error);
+      log(JSON.stringify({ event: "github_pull_not_read", number, reason }));
+      return `Pull request #${number} was not read: ${reason}`;
+    }
+  };
+
   /** Runs `work`, and writes how it went where Health reads it. */
   const recorded = async (what: string, work: () => Promise<string | null>): Promise<Date | null> => {
     try {
@@ -331,11 +359,11 @@ export function createPullDetails({ db, app, now, log }: { db: Db; app: GithubAp
       recorded("Reading pull request details", async () => {
         let trouble: string | null = null;
         for (const number of [...owed]) {
-          trouble = (await read(number)) ?? trouble;
+          trouble = (await readOne(number)) ?? trouble;
           owed.delete(number);
         }
         const { rows } = await db.query<{ number: number; whole: boolean }>(DUE, [now(), DUE_AT_MOST]);
-        for (const row of rows) trouble = (await read(row.number, !row.whole)) ?? trouble;
+        for (const row of rows) trouble = (await readOne(row.number, !row.whole)) ?? trouble;
         // Asking is what makes GitHub work out whether one merges cleanly, and it usually has within seconds:
         // the ones it had not answered are asked once more before the pass ends.
         const { rows: pending } = await db.query<{ number: number }>(
@@ -343,10 +371,10 @@ export function createPullDetails({ db, app, now, log }: { db: Db; app: GithubAp
             "where p.mergeable_pending and p.in_queue is not true and i.state = 'open' and p.number = any($1::int[]) order by p.number",
           [rows.map((row) => row.number)],
         );
-        for (const row of pending) trouble = (await read(row.number, true)) ?? trouble;
+        for (const row of pending) trouble = (await readOne(row.number, true)) ?? trouble;
         return (await readQueue()) ?? trouble;
       }),
-    readNamed: (numbers, shas) =>
+    readNamed: (numbers, shas, queue) =>
       recorded("Reading a pull request after a delivery", async () => {
         const named = new Set(numbers);
         if (shas.length > 0) {
@@ -355,16 +383,28 @@ export function createPullDetails({ db, app, now, log }: { db: Db; app: GithubAp
         }
         let trouble: string | null = null;
         const left = new Set(named);
+        const owe = (number: number) => {
+          if (owed.size < OWED_AT_MOST) owed.add(number);
+        };
         try {
           for (const number of named) {
-            trouble = (await read(number)) ?? trouble;
+            try {
+              trouble = (await read(number)) ?? trouble;
+            } catch (error) {
+              // One that fails is owed to the next pass and the rest are read; a spent allowance owes them all.
+              if (error instanceof GithubRefused && error.retryAt) throw error;
+              owe(number);
+              const reason = error instanceof Error ? error.message : String(error);
+              log(JSON.stringify({ event: "github_pull_not_read", number, reason }));
+              trouble = `Pull request #${number} was not read: ${reason}`;
+            }
             left.delete(number);
           }
         } catch (error) {
-          for (const number of left) if (owed.size < OWED_AT_MOST) owed.add(number);
+          for (const number of left) owe(number);
           throw error;
         }
-        return (await readQueue()) ?? trouble;
+        return (queue ? await readQueue() : null) ?? trouble;
       }),
   };
 }

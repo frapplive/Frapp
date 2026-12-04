@@ -478,6 +478,9 @@ export interface Readiness {
   stopped: boolean;
 }
 
+/** It conflicts with its base: GitHub's answer, or its word for one, which can say so before the answer is worked out again. */
+export const conflictsOf = (facts: PullFacts): boolean => facts.mergeable === false || facts.mergeableState === "dirty";
+
 /** The words GitHub uses for a pull request it would merge if asked. */
 const MAY_MERGE = new Set(["clean", "unstable", "has_hooks"]);
 
@@ -496,15 +499,19 @@ export function readinessOf(facts: PullFacts | null): Readiness {
   const base = facts.baseRef ?? "main";
   const stops: string[] = [];
   const waits: string[] = [];
-  if (facts.mergeable === false || facts.mergeableState === "dirty") stops.push(`Conflicts with ${base}`);
+  if (conflictsOf(facts)) stops.push(`Conflicts with ${base}`);
   const checks = facts.checks;
   if (checks && checks.failed > 0) stops.push(`${checks.failed} of ${checks.total} checks failed`);
   else if (checks && checks.running > 0) waits.push(`Checks running, ${checks.passed} of ${checks.total} passed`);
   else if (checks && checks.total === 0) waits.push("Checks have not started");
+  // What could not be read is not taken as passed: GitHub calls a pull request with a failed check it does not
+  // require "unstable", which it would merge.
+  else if (!checks) waits.push("Checks were not read");
+  if (facts.review === null) waits.push("Its review was not read");
   if (facts.review === "changes_requested") stops.push("Changes asked for");
   if (facts.mergeableState === "behind") waits.push(`Behind ${base}`);
   if (stops.length + waits.length === 0 && !MAY_MERGE.has(facts.mergeableState)) {
-    waits.push(facts.mergeable === null ? "GitHub has not said whether it can merge" : checks ? `Held by a rule on ${base}` : "Checks were not read");
+    waits.push(facts.mergeable === null ? "GitHub has not said whether it can merge" : `Held by a rule on ${base}`);
   }
   return stops.length + waits.length === 0 ? { state: "ready", reasons: [], stopped: false } : { state: "not_ready", reasons: [...stops, ...waits], stopped: stops.length > 0 };
 }

@@ -148,10 +148,11 @@ export function pullAnswers(pulls: Map<number, PullFixture>, state: { queue: num
       delete pull.reviews;
       return pull;
     }
-    const reviews = /^\/pulls\/(\d+)\/reviews\?per_page=100$/.exec(path);
+    const reviews = /^\/pulls\/(\d+)\/reviews\?per_page=100&page=(\d+)$/.exec(path);
     if (reviews) {
       refuse("reviews");
-      return structuredClone(pulls.get(Number(reviews[1]))?.reviews ?? []);
+      const page = Number(reviews[2]);
+      return structuredClone((pulls.get(Number(reviews[1]))?.reviews ?? []).slice((page - 1) * 100, page * 100));
     }
     const checks = /^\/commits\/([0-9a-f]+)\/check-runs\?per_page=100&page=(\d+)$/.exec(path);
     if (checks) {

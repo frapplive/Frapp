@@ -281,8 +281,11 @@ export function namedIn(event: string, payload: unknown): Named {
   // A deleted or transferred issue no longer answers under this repository.
   if (event === "issues" && (body.action === "deleted" || body.action === "transferred")) return { read: [], gone: named, ...nothing };
   // A review is a verdict on the pull request; a push, a reopening or a place in the queue changes what can merge.
-  if (event === "pull_request" || event === "pull_request_review") {
-    return { read: named, gone: [], pulls: body.action === "closed" ? [] : numberOf("pull_request"), shas: [], queue: event === "pull_request" };
+  if (event === "pull_request_review") return { read: named, gone: [], pulls: numberOf("pull_request"), shas: [], queue: false };
+  if (event === "pull_request") {
+    const details = typeof body.action === "string" && DETAIL_ACTIONS.has(body.action);
+    // A closed one's details are not read, but the queue it may have left by merging is.
+    return { read: named, gone: [], pulls: details ? numberOf("pull_request") : [], shas: [], queue: details || body.action === "closed" };
   }
   // Checks: the suite or the run names its commit, and the pull requests GitHub knows end there. A suite only
   // just asked for has nothing to say yet, and the push that asked for it is a pull request delivery of its own.
@@ -300,6 +303,24 @@ export function namedIn(event: string, payload: unknown): Named {
   if (event === "merge_group") return { read: [], gone: [], pulls: [], shas: [], queue: true };
   return { read: named, gone: [], ...nothing };
 }
+
+/**
+ * The pull request actions that can change its checks, mergeability, review or place in the queue. A label, an
+ * edit of its text or an assignee cannot, and agents move labels often: those re-read the item alone, which
+ * keeps the three requests a detail read costs for what can change one.
+ */
+const DETAIL_ACTIONS = new Set([
+  "opened",
+  "reopened",
+  "synchronize",
+  "edited",
+  "ready_for_review",
+  "converted_to_draft",
+  "enqueued",
+  "dequeued",
+  "auto_merge_enabled",
+  "auto_merge_disabled",
+]);
 
 const shaOf = (value: unknown) => (typeof value === "string" && /^[0-9a-f]{7,64}$/.test(value) ? [value] : []);
 
@@ -490,10 +511,18 @@ export function createGithubCopy({
     inTurn(async (): Promise<"full" | "caught_up" | "waiting"> => {
       if (waitUntil && waitUntil > now()) return "waiting";
       waitUntil = null;
-      const read = await readItems();
       // After the items, because which pull requests are due is decided from them. Its failures are its own,
-      // on their own line of Health: the copy of issues is current whether or not this is.
-      allowanceBack(await details.pass());
+      // on their own line of Health, and the items' are theirs: a catch-up read that keeps failing does not
+      // stop checks and reviews from being read. A spent allowance stops both.
+      let read: "full" | "caught_up" | null = null;
+      let failure: unknown = null;
+      try {
+        read = await readItems();
+      } catch (error) {
+        failure = error;
+      }
+      if (!(failure instanceof GithubRefused && failure.retryAt)) allowanceBack(await details.pass());
+      if (read === null) throw failure;
       return read;
     });
 
@@ -519,7 +548,7 @@ export function createGithubCopy({
         return;
       }
       // The item first: details are stored only for a pull request the copy holds as open.
-      if (pulls.length + shas.length > 0 || queue) allowanceBack(await details.readNamed(pulls, shas));
+      if (pulls.length + shas.length > 0 || queue) allowanceBack(await details.readNamed(pulls, shas, queue));
     });
 
   return {
