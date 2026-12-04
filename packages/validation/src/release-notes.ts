@@ -123,6 +123,20 @@ export function releaseNoteLineCount(note: ReleaseNote): number {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
   {
+    date: "2026-12-04",
+    title: "New in this update",
+    changes: [
+      "Chat channels opened from a notification now show where your new messages start.",
+      "Channels with imported Discord history open on your new message right away, without loading the old history first.",
+    ],
+    web: [
+      "An album photo opened full size has Download beside the close, as chat photos do.",
+    ],
+    phone: [
+      "Save an album photo or a chat photo to your camera roll, or a whole album at once.",
+    ],
+  },
+  {
     date: "2026-12-03",
     title: "New in this update",
     changes: [
