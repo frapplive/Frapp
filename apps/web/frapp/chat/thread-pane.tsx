@@ -73,6 +73,20 @@ export type ThreadTools = {
   remind: (messageId: string, at: Date) => void;
   remindPick: (messageId: string) => void;
   report: (messageId: string) => void;
+  /**
+   * Answers a card (`useChatChannel().act`): `null` for the first message,
+   * the thread for a reply. `null` where nothing may be answered.
+   */
+  act:
+    | ((
+        id: string,
+        actionType: string,
+        payload: Record<string, unknown>,
+        root: string | null,
+      ) => Promise<void>)
+    | null;
+  /** How many can read the conversation, for a poll's line. */
+  memberCount: number | null;
 };
 
 /**
@@ -195,6 +209,8 @@ export function ThreadPane({
     canReply,
     canPost,
     isAuditLog,
+    act,
+    memberCount,
   } = tools;
 
   const menuOf = useCallback(
@@ -296,6 +312,14 @@ export function ThreadPane({
           { block: "center", container: list.current },
         ),
       receiptOf: () => null,
+      act: act
+        ? (message, actionType, payload) =>
+            void settle(
+              message.id,
+              act(message.id, actionType, payload, rootOf(message.id)),
+            )
+        : null,
+      memberCount,
     }),
     [
       viewerId,
@@ -310,6 +334,8 @@ export function ThreadPane({
       retry,
       discard,
       notSent,
+      act,
+      memberCount,
     ],
   );
 

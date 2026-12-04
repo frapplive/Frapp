@@ -16,7 +16,7 @@ import {
   viewerIsCardAssignee,
   type LiveTask,
 } from "./task-card";
-import { countCheckedIn } from "./use-attendance";
+import { checkedInUserIds, countCheckedIn } from "./use-attendance";
 
 function live(overrides: Partial<LiveTask> = {}): LiveTask {
   return {
@@ -403,6 +403,20 @@ describe("countCheckedIn", () => {
     expect(countCheckedIn(undefined)).toBe(null);
     expect(countCheckedIn({ status: "PRESENT" })).toBe(null);
     expect(countCheckedIn([])).toBe(0);
+  });
+});
+
+describe("checkedInUserIds", () => {
+  it("names who is there, in the roster's order", () => {
+    expect(
+      checkedInUserIds([
+        { status: "LATE", user_id: "b" },
+        { status: "ABSENT", user_id: "c" },
+        { status: "PRESENT", user_id: "a" },
+        { status: "PRESENT" },
+      ]),
+    ).toEqual(["b", "a"]);
+    expect(checkedInUserIds(undefined)).toBe(null);
   });
 });
 

@@ -115,6 +115,7 @@ vi.mock("@/lib/chat/use-chat-channel", () => ({
     retry: vi.fn(),
     discard: vi.fn(),
     setPinned: vi.fn(async () => undefined),
+    act: vi.fn(async () => undefined),
   }),
 }));
 vi.mock("@/lib/chat/use-thread-block-list", () => ({

@@ -92,6 +92,8 @@ function tools(overrides: Partial<ThreadTools> = {}): ThreadTools {
     remind: vi.fn(),
     remindPick: vi.fn(),
     report: vi.fn(),
+    act: vi.fn(async () => undefined),
+    memberCount: null,
     ...overrides,
   };
 }

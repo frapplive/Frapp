@@ -1,0 +1,241 @@
+"use client";
+
+import Link from "next/link";
+import { taskCardFacts } from "@repo/chat-core/card-lines";
+import type { TaskPayload } from "@repo/chat-core/cards";
+import {
+  canReadCardTask,
+  cardTaskDue,
+  isSentBack,
+  readLiveTask,
+  TASK_ACTION_LABELS,
+  taskCardControls,
+  taskDueLine,
+  taskStatusLabel,
+  useConfirmTask,
+  useCurrentChapter,
+  useMyPermissions,
+  useNow,
+  useTask,
+  useUpdateTaskStatus,
+  viewerIsCardAssignee,
+  type LiveTask,
+} from "@repo/hooks";
+import { errorCopy } from "@repo/hooks/error-copy";
+import {
+  can,
+  CHAT_CARD_WORDS,
+  isModuleEnabled,
+  isSubscriptionStatus,
+  subscriptionWriteState,
+} from "@repo/validation";
+import { tasksTaskLink } from "@/lib/tasks/task-links";
+import { useNetwork } from "@/lib/providers/network-provider";
+import { Button } from "../ui/button";
+import { cn } from "../ui/cn";
+import { FOCUS_CLASS } from "../ui/focus";
+import { toast } from "../ui/toast";
+import { CardLine, CardShell, CardTitle, CardType } from "./card-shell";
+import type { RowKit } from "./row-kit";
+
+/**
+ * A task posted in a conversation (R6Cards): its title, its status once it
+ * can be read, due when, what marking it done asks for, its points, and the
+ * one step the viewer can take from here.
+ *
+ * As today's card (`taskCardControls`): only the assignee and a
+ * `tasks:manage` holder can read the task (anyone else would be refused, so
+ * they see the card as it was posted), and nothing is offered until that
+ * read is in, because the posted status is the one it had then. The
+ * assignee starts it and marks it done; an officer confirms someone else's
+ * completion. What takes more than a press (proof to add, a reason to send
+ * it back) opens the task's page. Nothing is offered while Tasks is off for
+ * the chapter, and the buttons wait for a sent message, the chapter's
+ * subscription (task changes are a paid feature) and a connection.
+ *
+ * A posted task always has its assignee, so there is nothing to claim: the
+ * board's Claim is the assignee's Start here.
+ */
+export function TaskCard({
+  payload,
+  confirmed,
+  kit,
+}: {
+  payload: TaskPayload;
+  /** The message is on the server: a card still sending takes no action. */
+  confirmed: boolean;
+  kit: RowKit;
+}) {
+  const now = useNow();
+  const permissions = useMyPermissions().data?.permissions as
+    readonly string[] | undefined;
+  const canManage = can("tasks:manage", permissions);
+  const isAssignee =
+    !!kit.viewerId && kit.viewerId === payload.assignee_user_id;
+  const read = useTask(
+    canReadCardTask({ isAssignee, canManage }) ? payload.task_id : "",
+  );
+  const live = readLiveTask(read.data);
+  const chapter = useCurrentChapter();
+  const chapterData = chapter.data as
+    | {
+        enabled_modules?: Record<string, boolean>;
+        subscription_status?: unknown;
+        past_due_since?: string | null;
+      }
+    | undefined;
+  const tasksOff =
+    chapterData !== undefined &&
+    !isModuleEnabled(chapterData.enabled_modules, "tasks");
+  const { isOffline } = useNetwork();
+  const updateStatus = useUpdateTaskStatus();
+  const confirmTask = useConfirmTask();
+
+  const assigneeNow = viewerIsCardAssignee(
+    kit.viewerId,
+    payload.assignee_user_id,
+    live,
+  );
+  const controls = tasksOff
+    ? []
+    : taskCardControls({ live, isAssignee: assigneeNow, canManage });
+  const atOnce = live !== null && completesAtOnce(live);
+  const start = controls.includes("start");
+  const complete = controls.includes("complete") && atOnce;
+  const confirm = controls.includes("confirm");
+  const onPage =
+    controls.includes("reject") || (controls.includes("complete") && !atOnce);
+
+  // Task changes are paid, even from chat, which is free (#841); a chapter
+  // still loading is let through, as today's gate does.
+  const status = chapterData?.subscription_status;
+  const subscription = isSubscriptionStatus(status)
+    ? subscriptionWriteState({
+        status,
+        pastDueSince: chapterData?.past_due_since ?? null,
+      })
+    : null;
+  const unmet =
+    subscription && !subscription.allowed
+      ? subscription.reason
+      : isOffline
+        ? CHAT_CARD_WORDS.offline
+        : null;
+  const busy = !confirmed || updateStatus.isPending || confirmTask.isPending;
+
+  const due = taskDueLine(
+    cardTaskDue(live, payload),
+    live?.status ?? null,
+    new Date(now),
+  );
+  const rest = taskCardFacts({
+    due: null,
+    proofKind: live?.proof_kind,
+    points: payload.point_reward ?? 0,
+  });
+  const word = live ? taskStatusLabel(live) : null;
+
+  return (
+    <CardShell>
+      <CardType>
+        {word
+          ? CHAT_CARD_WORDS.typed(CHAT_CARD_WORDS.task, word)
+          : CHAT_CARD_WORDS.task}
+      </CardType>
+      <CardTitle text={payload.title} />
+      <div className="fr:mt-1 fr:flex fr:items-center fr:gap-3">
+        <CardLine className="fr:min-w-0 fr:flex-1">
+          {CHAT_CARD_WORDS.assignedTo(
+            assigneeNow ? null : payload.assignee_name,
+          )}
+          {due ? (
+            <>
+              {" · "}
+              <span className={cn(due.overdue && "fr:text-bad")}>
+                {due.text}
+              </span>
+            </>
+          ) : null}
+          {rest ? ` · ${rest}` : null}
+        </CardLine>
+        {start ? (
+          <Button
+            size="small"
+            unmet={unmet}
+            pending={busy}
+            onClick={() =>
+              updateStatus.mutate(
+                { id: payload.task_id, body: { status: "IN_PROGRESS" } },
+                {
+                  onError: (error) =>
+                    toast({
+                      line: errorCopy(error, CHAT_CARD_WORDS.startFailed),
+                    }),
+                },
+              )
+            }
+          >
+            {TASK_ACTION_LABELS.start}
+          </Button>
+        ) : null}
+        {complete ? (
+          <Button
+            size="small"
+            unmet={unmet}
+            pending={busy}
+            onClick={() =>
+              updateStatus.mutate(
+                { id: payload.task_id, body: { status: "COMPLETED" } },
+                {
+                  onError: (error) =>
+                    toast({
+                      line: errorCopy(error, CHAT_CARD_WORDS.doneFailed),
+                    }),
+                },
+              )
+            }
+          >
+            {TASK_ACTION_LABELS.complete}
+          </Button>
+        ) : null}
+        {confirm ? (
+          <Button
+            size="small"
+            unmet={unmet}
+            pending={busy}
+            onClick={() =>
+              confirmTask.mutate(payload.task_id, {
+                onError: (error) =>
+                  toast({
+                    line: errorCopy(error, CHAT_CARD_WORDS.confirmFailed),
+                  }),
+              })
+            }
+          >
+            {TASK_ACTION_LABELS.confirm}
+          </Button>
+        ) : null}
+        {onPage ? (
+          <Link
+            href={tasksTaskLink(payload.task_id)}
+            className={cn(
+              "fr:shrink-0 fr:rounded-chip fr:text-label fr:font-semibold fr:text-accent-text fr:no-underline fr:hover:underline",
+              FOCUS_CLASS,
+            )}
+          >
+            {CHAT_CARD_WORDS.openTask}
+          </Link>
+        ) : null}
+      </div>
+    </CardShell>
+  );
+}
+
+/**
+ * Whether Mark done is one press: the task asks for no proof, and it wasn't
+ * sent back (the assignee then answers the officer). Otherwise the task's
+ * page takes the proof or the reply.
+ */
+function completesAtOnce(live: LiveTask): boolean {
+  return live.proof_kind === "none" && !isSentBack(live);
+}

@@ -69,9 +69,13 @@ function draw(entry: ChatMessage) {
     discard: vi.fn(),
     jumpTo: vi.fn(),
     receiptOf: () => null,
+    act: null,
+    memberCount: null,
   };
   render(
-    <VirtuosoMockContext.Provider value={{ viewportHeight: 288, itemHeight: 32 }}>
+    <VirtuosoMockContext.Provider
+      value={{ viewportHeight: 288, itemHeight: 32 }}
+    >
       <div role="list">
         <MessageRow message={entry} startsRun tombstone={false} kit={kit} />
       </div>
@@ -140,7 +144,9 @@ describe("the toolbar's quick reactions", () => {
     const button = screen.getByRole("button", {
       name: CHAT_PICKER_WORDS.reactWith(THUMBS),
     });
-    expect(within(button).getByRole("presentation", { hidden: true })).toBeTruthy();
+    expect(
+      within(button).getByRole("presentation", { hidden: true }),
+    ).toBeTruthy();
     expect(button.querySelector("img")?.getAttribute("src")).toBe(
       "/emoji/16.0.0/1f44d.png",
     );

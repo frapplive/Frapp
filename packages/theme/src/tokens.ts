@@ -415,6 +415,15 @@ export const size = {
   photo: 132,
   /** A message's only photo, at its longest edge. */
   photoAlone: 320,
+  /**
+   * A card in a message: an event, a poll or a task (R6Cards), at its
+   * widest. A narrower conversation takes it narrower.
+   */
+  card: 430,
+  /** The track a poll option's share fills (R6Cards). */
+  meter: 5,
+  /** An event card's stripe in its type's colour, down its left (R6Cards). */
+  stripe: 3,
   /** The tallest a picker's list grows before it scrolls: eight rows. */
   pickerList: 288,
   /** The button around a status symbol. */

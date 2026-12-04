@@ -1,0 +1,463 @@
+import { cleanup, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import type { ReactNode } from "react";
+import { VirtuosoMockContext } from "react-virtuoso";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { ChatMessage } from "@repo/chat-core/types";
+import { CHAT_CARD_WORDS } from "@repo/validation";
+import { resetEmojiChoicesForTests } from "./emoji-choices";
+import { MessageRow, type RowKit } from "./message-row";
+
+/**
+ * The event, poll and task cards in a conversation (R6Cards), drawn by the
+ * message row in place of the card's one line.
+ */
+const data = vi.hoisted(() => ({
+  now: 0,
+  permissions: [] as string[],
+  event: { data: undefined as unknown, error: null as unknown },
+  eventTypes: [] as unknown[],
+  roster: undefined as unknown,
+  chapter: undefined as unknown,
+  chapterFetch: "idle" as "idle" | "fetching",
+  task: undefined as unknown,
+  offline: false,
+  attendanceIds: [] as string[],
+  taskIds: [] as string[],
+  updateStatus: vi.fn(),
+  confirmTask: vi.fn(),
+}));
+
+vi.mock("@repo/hooks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks")>()),
+  useNow: () => data.now,
+  useEvent: () => data.event,
+  useEventTypes: () => ({ data: data.eventTypes }),
+  useMyPermissions: () => ({ data: { permissions: data.permissions } }),
+  useAttendance: (id: string) => {
+    data.attendanceIds.push(id);
+    return { data: id ? data.roster : undefined };
+  },
+  useCurrentChapter: () => ({
+    data: data.chapter,
+    fetchStatus: data.chapterFetch,
+    refetch: vi.fn(),
+  }),
+  useTask: (id: string) => {
+    data.taskIds.push(id);
+    return { data: id ? data.task : undefined };
+  },
+  useUpdateTaskStatus: () => ({ mutate: data.updateStatus, isPending: false }),
+  useConfirmTask: () => ({ mutate: data.confirmTask, isPending: false }),
+}));
+vi.mock("@/lib/providers/network-provider", () => ({
+  useNetwork: () => ({ isOffline: data.offline }),
+}));
+vi.mock("next/link", () => ({
+  default: ({
+    href,
+    children,
+    ...rest
+  }: {
+    href: string;
+    children: ReactNode;
+  }) => (
+    <a href={href} {...rest}>
+      {children}
+    </a>
+  ),
+}));
+vi.mock("./message-files", () => ({ MessageFiles: () => null }));
+
+const VIEWER = "viewer-1";
+const NOW = new Date(2026, 11, 1, 12, 0);
+
+beforeEach(() => {
+  localStorage.clear();
+  resetEmojiChoicesForTests();
+  data.now = NOW.getTime();
+  data.permissions = [];
+  data.event = { data: undefined, error: null };
+  data.eventTypes = [];
+  data.roster = undefined;
+  data.chapter = {
+    enabled_modules: {},
+    subscription_status: "active",
+    past_due_since: null,
+  };
+  data.chapterFetch = "idle";
+  data.task = undefined;
+  data.offline = false;
+  data.attendanceIds = [];
+  data.taskIds = [];
+  data.updateStatus.mockReset();
+  data.confirmTask.mockReset();
+});
+afterEach(cleanup);
+
+function message(overrides: Partial<ChatMessage> = {}): ChatMessage {
+  return {
+    id: "m1",
+    channel_id: "brothers",
+    sender_id: "member-2",
+    author_name: null,
+    author_avatar_path: null,
+    author_external_id: null,
+    content: "the card's line",
+    kind: "text",
+    payload: null,
+    reply_to_id: null,
+    is_pinned: false,
+    pinned_at: null,
+    edited_at: null,
+    is_deleted: false,
+    created_at: "2026-11-29T16:02:00Z",
+    client_message_id: "client-m1",
+    attachment_count: 0,
+    mentions: [],
+    reactions: {},
+    actions: [],
+    _status: "confirmed",
+    ...overrides,
+  } as ChatMessage;
+}
+
+function draw(entry: ChatMessage, kit: Partial<RowKit> = {}) {
+  const act = vi.fn();
+  const full: RowKit = {
+    viewerId: VIEWER,
+    authorOf: () => ({ name: "Elias Brandt", src: null, tint: null }),
+    nameOf: (id) => `Person ${id}`,
+    quoteOf: () => null,
+    menuOf: () => [],
+    canReply: true,
+    startReply: vi.fn(),
+    toggleReaction: vi.fn(),
+    canReact: true,
+    openThread: null,
+    retry: vi.fn(),
+    discard: vi.fn(),
+    jumpTo: vi.fn(),
+    receiptOf: () => null,
+    act,
+    memberCount: 47,
+    ...kit,
+  };
+  render(
+    <VirtuosoMockContext.Provider
+      value={{ viewportHeight: 288, itemHeight: 32 }}
+    >
+      <div role="list">
+        <MessageRow message={entry} startsRun tombstone={false} kit={full} />
+      </div>
+    </VirtuosoMockContext.Provider>,
+  );
+  return { act };
+}
+
+const EVENT_PAYLOAD = {
+  event_id: "e1",
+  name: "Power Point Night",
+  start_time: new Date(2026, 11, 4, 20, 0).toISOString(),
+  end_time: new Date(2026, 11, 4, 22, 0).toISOString(),
+  location: "Chapter house",
+  point_value: 5,
+  is_mandatory: false,
+  created_at: "2026-11-29T16:02:00Z",
+};
+
+describe("the event card", () => {
+  it("draws its type, name, when, where and points, and opens the event", () => {
+    data.event = {
+      data: { ...EVENT_PAYLOAD, id: "e1", event_type_id: "type-1" },
+      error: null,
+    };
+    data.eventTypes = [
+      { id: "type-1", name: "Brotherhood", color_key: "coral" },
+    ];
+    draw(message({ kind: "event", payload: EVENT_PAYLOAD }));
+    expect(screen.getByText("Event · Brotherhood")).toBeTruthy();
+    expect(screen.getByText("Power Point Night")).toBeTruthy();
+    expect(screen.getByText(/· Chapter house · 5 points$/)).toBeTruthy();
+    expect(
+      screen
+        .getByRole("link", { name: CHAT_CARD_WORDS.openEvent })
+        .getAttribute("href"),
+    ).toBe("/events?event=e1");
+    expect(screen.queryByText("the card's line")).toBeNull();
+  });
+
+  it("draws from its snapshot until the event is read", () => {
+    draw(message({ kind: "event", payload: EVENT_PAYLOAD }));
+    expect(screen.getByText("Event")).toBeTruthy();
+    expect(screen.getByText("Power Point Night")).toBeTruthy();
+  });
+
+  it("counts who checked in for an officer, and reads no roster for a member", () => {
+    data.roster = [
+      { user_id: "a", status: "PRESENT" },
+      { user_id: "b", status: "LATE" },
+      { user_id: "c", status: "ABSENT" },
+    ];
+    draw(message({ kind: "event", payload: EVENT_PAYLOAD }));
+    expect(screen.queryByText(/checked in/)).toBeNull();
+    expect(data.attendanceIds.every((id) => id === "")).toBe(true);
+    cleanup();
+
+    data.permissions = ["events:view_attendance"];
+    draw(message({ kind: "event", payload: EVENT_PAYLOAD }));
+    expect(screen.getByText(CHAT_CARD_WORDS.checkedIn(2))).toBeTruthy();
+  });
+
+  it("says when the event was deleted, with nothing to open", () => {
+    data.event = { data: undefined, error: { status: 404 } };
+    draw(message({ kind: "event", payload: EVENT_PAYLOAD }));
+    expect(screen.getByText(CHAT_CARD_WORDS.eventDeleted)).toBeTruthy();
+    expect(
+      screen.queryByRole("link", { name: CHAT_CARD_WORDS.openEvent }),
+    ).toBeNull();
+  });
+});
+
+const POLL_PAYLOAD = {
+  question: "formal date",
+  options: [
+    { id: "a", label: "april 11" },
+    { id: "b", label: "april 18" },
+    { id: "c", label: "april 25" },
+  ],
+  closes_at: new Date(2026, 11, 7, 21, 0).toISOString(),
+};
+
+function vote(userId: string, optionId: string) {
+  return {
+    id: `vote-${userId}`,
+    message_id: "m1",
+    user_id: userId,
+    action_type: "vote",
+    payload: { option_id: optionId },
+    created_at: "2026-11-29T17:00:00Z",
+  };
+}
+
+function option(label: string) {
+  return screen.getByRole("button", { name: new RegExp(`^${label}, `) });
+}
+
+describe("the poll card", () => {
+  const POLL_VOTES = [vote(VIEWER, "a"), vote("u2", "a"), vote("u3", "b")];
+
+  it("draws the question, each option's count, and who voted of the members", () => {
+    draw(
+      message({
+        kind: "poll",
+        payload: POLL_PAYLOAD,
+        actions: POLL_VOTES,
+      } as Partial<ChatMessage>),
+    );
+    expect(screen.getByText("Poll")).toBeTruthy();
+    expect(screen.getByText("formal date")).toBeTruthy();
+    expect(option("april 11").getAttribute("aria-label")).toBe(
+      CHAT_CARD_WORDS.option("april 11", 2),
+    );
+    expect(option("april 25").getAttribute("aria-label")).toBe(
+      CHAT_CARD_WORDS.option("april 25", 0),
+    );
+    expect(screen.getByText(/^3 of 47 voted · Closes /)).toBeTruthy();
+  });
+
+  it("checks your vote, and a press votes for an option", async () => {
+    const { act } = draw(
+      message({
+        kind: "poll",
+        payload: POLL_PAYLOAD,
+        actions: POLL_VOTES,
+      } as Partial<ChatMessage>),
+    );
+    expect(option("april 11").getAttribute("aria-pressed")).toBe("true");
+    expect(option("april 18").getAttribute("aria-pressed")).toBe("false");
+    await userEvent.click(option("april 18"));
+    expect(act).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "m1" }),
+      "vote",
+      { option_id: "b" },
+    );
+  });
+
+  it("takes no vote once closed", async () => {
+    const { act } = draw(
+      message({
+        kind: "poll",
+        payload: { ...POLL_PAYLOAD, closed_at: "2026-11-30T10:00:00Z" },
+        actions: POLL_VOTES,
+      } as Partial<ChatMessage>),
+    );
+    expect(screen.getByText(/· Closed$/)).toBeTruthy();
+    expect((option("april 18") as HTMLButtonElement).disabled).toBe(true);
+    await userEvent.click(option("april 18"));
+    expect(act).not.toHaveBeenCalled();
+  });
+
+  it("takes no vote while Polls is off, and says why", () => {
+    data.chapter = { enabled_modules: { polls: false } };
+    draw(message({ kind: "poll", payload: POLL_PAYLOAD }));
+    expect(screen.getByText(/Polls are turned off/)).toBeTruthy();
+    expect((option("april 11") as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("takes no vote on a message still sending", () => {
+    draw(message({ kind: "poll", payload: POLL_PAYLOAD, _status: "pending" }));
+    expect((option("april 11") as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("takes no vote where nothing may be answered", () => {
+    draw(message({ kind: "poll", payload: POLL_PAYLOAD }), { act: null });
+    expect((option("april 11") as HTMLButtonElement).disabled).toBe(true);
+  });
+});
+
+const TASK_PAYLOAD = {
+  task_id: "t1",
+  title: "Wash the kitchen rags",
+  assigner_user_id: "member-2",
+  assigner_name: "Ben Castillo",
+  assignee_user_id: VIEWER,
+  assignee_name: "Devin Okafor",
+  due_date: null,
+  status: "TODO",
+  point_reward: 5,
+  created_at: "2026-11-29T16:02:00Z",
+};
+
+function liveTask(overrides: Record<string, unknown> = {}) {
+  return {
+    id: "t1",
+    status: "TODO",
+    stored_status: "TODO",
+    points_awarded: false,
+    assignee_id: VIEWER,
+    due_date: null,
+    point_reward: 5,
+    proof_kind: "photo",
+    ...overrides,
+  };
+}
+
+describe("the task card", () => {
+  it("draws its title, whose it is, what done needs and its points", () => {
+    data.task = liveTask();
+    draw(message({ kind: "task", payload: TASK_PAYLOAD }));
+    expect(screen.getByText("Task · To do")).toBeTruthy();
+    expect(screen.getByText("Wash the kitchen rags")).toBeTruthy();
+    expect(
+      screen.getByText("For you · A photo when done · 5 points"),
+    ).toBeTruthy();
+  });
+
+  it("starts your task with a press", async () => {
+    data.task = liveTask();
+    draw(message({ kind: "task", payload: TASK_PAYLOAD }));
+    await userEvent.click(screen.getByRole("button", { name: "Start" }));
+    expect(data.updateStatus).toHaveBeenCalledWith(
+      { id: "t1", body: { status: "IN_PROGRESS" } },
+      expect.anything(),
+    );
+  });
+
+  it("offers nothing on someone else's task, and doesn't read it", () => {
+    data.task = liveTask({ assignee_id: "someone" });
+    draw(
+      message({
+        kind: "task",
+        payload: { ...TASK_PAYLOAD, assignee_user_id: "someone" },
+      }),
+    );
+    expect(screen.getByText("Task")).toBeTruthy();
+    expect(screen.getByText(/^For Devin Okafor · 5 points$/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Start" })).toBeNull();
+    expect(data.taskIds.every((id) => id === "")).toBe(true);
+  });
+
+  it("offers nothing on a task already done", () => {
+    data.task = liveTask({
+      status: "COMPLETED",
+      stored_status: "COMPLETED",
+      points_awarded: true,
+    });
+    draw(message({ kind: "task", payload: TASK_PAYLOAD }));
+    expect(screen.getByText("Task · Confirmed")).toBeTruthy();
+    for (const name of ["Start", "Mark done", "Confirm"]) {
+      expect(screen.queryByRole("button", { name })).toBeNull();
+    }
+  });
+
+  it("offers nothing until the task is read, or while Tasks is off", () => {
+    draw(message({ kind: "task", payload: TASK_PAYLOAD }));
+    expect(screen.queryByRole("button", { name: "Start" })).toBeNull();
+    cleanup();
+
+    data.task = liveTask();
+    data.chapter = { enabled_modules: { tasks: false } };
+    draw(message({ kind: "task", payload: TASK_PAYLOAD }));
+    expect(screen.queryByRole("button", { name: "Start" })).toBeNull();
+  });
+
+  it("holds Start back while offline", async () => {
+    data.task = liveTask();
+    data.offline = true;
+    draw(message({ kind: "task", payload: TASK_PAYLOAD }));
+    const start = screen.getByRole("button", { name: "Start" });
+    expect(start.getAttribute("aria-disabled")).toBe("true");
+    await userEvent.click(start);
+    expect(data.updateStatus).not.toHaveBeenCalled();
+  });
+
+  it("sends an officer to the task's page to look at a photo before confirming", () => {
+    data.permissions = ["tasks:manage"];
+    data.task = liveTask({
+      assignee_id: "someone",
+      status: "COMPLETED",
+      stored_status: "COMPLETED",
+    });
+    draw(
+      message({
+        kind: "task",
+        payload: { ...TASK_PAYLOAD, assignee_user_id: "someone" },
+      }),
+    );
+    expect(screen.getByRole("button", { name: "Confirm" })).toBeTruthy();
+    expect(
+      screen
+        .getByRole("link", { name: CHAT_CARD_WORDS.openTask })
+        .getAttribute("href"),
+    ).toBe("/activity?task=t1");
+  });
+});
+
+describe("every other card", () => {
+  it("keeps its one line", () => {
+    draw(
+      message({
+        kind: "signup",
+        content: "Sign up for the car wash",
+        payload: { slots: [] },
+      }),
+    );
+    expect(screen.getByText("Sign up for the car wash")).toBeTruthy();
+  });
+
+  it("keeps its one line when its payload doesn't read", () => {
+    draw(
+      message({
+        kind: "poll",
+        content: "formal date",
+        payload: { question: "formal date", options: [] },
+      }),
+    );
+    const row = screen.getByRole("listitem");
+    expect(within(row).getByText("formal date")).toBeTruthy();
+    expect(
+      within(row).queryByRole("button", { name: /, \d+ votes?$/ }),
+    ).toBeNull();
+  });
+});

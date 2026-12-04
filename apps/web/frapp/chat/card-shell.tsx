@@ -1,0 +1,82 @@
+import type { ReactNode } from "react";
+import { cn } from "../ui/cn";
+import { EVENT_COLOR_CLASSES, type EventColor } from "../ui/chip";
+import { EmojiText } from "../ui/emoji";
+
+/**
+ * The frame of a card in a message (R6Cards): a raised surface with a
+ * hairline edge, as wide as the board's at most, under the sender's name.
+ * Shared by the event, poll and task cards. A card in chat is the board's
+ * own design, not a list row, so "Rows, not cards" doesn't apply to it.
+ */
+const CARD_CLASS =
+  "fr:relative fr:mt-1.5 fr:w-full fr:max-w-card fr:rounded-group fr:border fr:border-line fr:bg-raised fr:py-3";
+/** Room on the left for an event's stripe. */
+const STRIPED_PAD_CLASS = "fr:pr-3.5 fr:pl-6";
+const PLAIN_PAD_CLASS = "fr:px-3.5";
+/** The stripe of an event whose type has no colour this client knows. */
+const PLAIN_STRIPE_CLASS = "fr:bg-line-strong";
+
+export function CardShell({
+  stripe,
+  children,
+}: {
+  /**
+   * An event's stripe down the left, in its type's colour, or `"plain"`
+   * where it has none. Polls and tasks have no stripe.
+   */
+  stripe?: EventColor | "plain";
+  children: ReactNode;
+}) {
+  return (
+    <div
+      className={cn(CARD_CLASS, stripe ? STRIPED_PAD_CLASS : PLAIN_PAD_CLASS)}
+    >
+      {stripe ? (
+        <span
+          aria-hidden="true"
+          className={cn(
+            "fr:absolute fr:inset-y-3 fr:left-2 fr:w-stripe fr:rounded-bar",
+            stripe === "plain"
+              ? PLAIN_STRIPE_CLASS
+              : EVENT_COLOR_CLASSES[stripe],
+          )}
+        />
+      ) : null}
+      {children}
+    </div>
+  );
+}
+
+/** The type line a card leads with: "Event · Brotherhood", "Poll", "Task". */
+export function CardType({ children }: { children: ReactNode }) {
+  return (
+    <p className="fr:m-0 fr:text-small fr:font-semibold fr:text-text-muted">
+      {children}
+    </p>
+  );
+}
+
+/** The card's title, in the member's own words. */
+export function CardTitle({ text }: { text: string }) {
+  return (
+    <p className="fr:m-0 fr:text-body fr:font-semibold fr:break-words fr:text-text">
+      <EmojiText text={text} />
+    </p>
+  );
+}
+
+/** A line of facts or a state, quiet. */
+export function CardLine({
+  children,
+  className,
+}: {
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <p className={cn("fr:m-0 fr:text-meta fr:text-text-muted", className)}>
+      {children}
+    </p>
+  );
+}

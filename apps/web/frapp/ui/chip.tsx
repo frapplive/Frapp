@@ -85,9 +85,7 @@ export function Chip({
     );
   }
   return (
-    <span
-      className={cn(CHIP_BASE_CLASS, lookClass, className)}
-    >
+    <span className={cn(CHIP_BASE_CLASS, lookClass, className)}>
       {body}
       {onRemove ? (
         <button
@@ -106,8 +104,11 @@ export function Chip({
   );
 }
 
-/** The dot a chip or a row leads with, in an event type's colour. */
-const EVENT_DOT_CLASSES = {
+/**
+ * An event type's colour as a fill, by its key (`eventTypeColor` in the
+ * tokens): a chip's or a row's dot, an event card's stripe.
+ */
+export const EVENT_COLOR_CLASSES = {
   amber: "fr:bg-event-amber",
   coral: "fr:bg-event-coral",
   sky: "fr:bg-event-sky",
@@ -118,18 +119,28 @@ const EVENT_DOT_CLASSES = {
   green: "fr:bg-event-green",
 } as const;
 
+export type EventColor = keyof typeof EVENT_COLOR_CLASSES;
+
+/** An event type's colour key, or `null` for one this client doesn't know. */
+export function eventColorOf(key: unknown): EventColor | null {
+  return typeof key === "string" && Object.hasOwn(EVENT_COLOR_CLASSES, key)
+    ? (key as EventColor)
+    : null;
+}
+
+/** The dot a chip or a row leads with, in an event type's colour. */
 export function EventDot({
   type,
 }: {
   /** The event type's colour key (`eventTypeColor` in the tokens). */
-  type: keyof typeof EVENT_DOT_CLASSES;
+  type: EventColor;
 }) {
   return (
     <i
       aria-hidden="true"
       className={cn(
         "fr:block fr:size-2 fr:shrink-0 fr:rounded-full",
-        EVENT_DOT_CLASSES[type],
+        EVENT_COLOR_CLASSES[type],
       )}
     />
   );

@@ -1,0 +1,170 @@
+import {
+  formatEndsLabel,
+  formatEventWhen,
+  formatPoints,
+} from "@repo/formatting";
+import {
+  CHAT_CARD_WORDS,
+  eventTakesAttendance,
+  type TaskProofKind,
+} from "@repo/validation";
+import { isCardClosed } from "./card-closing";
+import { readEventPayload, readTaskPayload } from "./cards";
+import type { EventPayload, TaskPayload } from "./integrations/payloads";
+import {
+  pollChoiceHint,
+  readPollPayload,
+  type PollPayload,
+  type PollTally,
+} from "./polls";
+import type { ChatMessage } from "./types";
+
+/**
+ * The lines of the new look's event, poll and task cards (R6Cards), worded
+ * once for web and the phone: a type line, a title, and one line of facts
+ * joined by a middle dot. The words are `CHAT_CARD_WORDS` in
+ * `@repo/validation`.
+ */
+
+/** A message the new look draws as a card, with the card it reads. */
+export type DrawnCard =
+  | { kind: "event"; payload: EventPayload }
+  | { kind: "poll"; payload: PollPayload }
+  | { kind: "task"; payload: TaskPayload };
+
+/**
+ * The card a message draws, or `null` for every other message: one that
+ * isn't an event, a poll or a task, a deleted one (its payload is gone), and
+ * one whose payload doesn't read, which keeps its one line instead.
+ */
+export function readDrawnCard(message: ChatMessage): DrawnCard | null {
+  if (message.is_deleted) return null;
+  if (message.kind === "event") {
+    const payload = readEventPayload(message);
+    return payload ? { kind: "event", payload } : null;
+  }
+  if (message.kind === "poll") {
+    const payload = readPollPayload(message);
+    return payload ? { kind: "poll", payload } : null;
+  }
+  if (message.kind === "task") {
+    const payload = readTaskPayload(message);
+    return payload ? { kind: "task", payload } : null;
+  }
+  return null;
+}
+
+/** Facts on one line, joined by a middle dot; an empty one is left out. */
+export function cardFacts(
+  ...facts: readonly (string | null | undefined | false)[]
+): string {
+  return facts.filter((fact): fact is string => !!fact).join(" · ");
+}
+
+/** "Event · Brotherhood", or "Event" for an event with no type. */
+export function eventCardType(typeName: string | null | undefined): string {
+  const name = typeName?.trim();
+  return name
+    ? CHAT_CARD_WORDS.typed(CHAT_CARD_WORDS.event, name)
+    : CHAT_CARD_WORDS.event;
+}
+
+/** The fields of an event as `GET /v1/events/{id}` serves them, loosely. */
+export type LiveEventFields = {
+  name?: unknown;
+  start_time?: unknown;
+  end_time?: unknown;
+  location?: unknown;
+  point_value?: unknown;
+};
+
+/**
+ * The card's event: the snapshot it was posted with, brought up to date by
+ * the event as it is now where that has been read, so an edit to the name,
+ * the time, the place or the points shows on the card too.
+ */
+export function liveEventCard(
+  payload: EventPayload,
+  live: LiveEventFields | null | undefined,
+): EventPayload {
+  if (!live) return payload;
+  return {
+    ...payload,
+    ...(typeof live.name === "string" ? { name: live.name } : {}),
+    ...(typeof live.start_time === "string"
+      ? { start_time: live.start_time }
+      : {}),
+    ...(typeof live.end_time === "string" ? { end_time: live.end_time } : {}),
+    ...(live.location === null || typeof live.location === "string"
+      ? { location: live.location?.trim() ? live.location : null }
+      : {}),
+    ...(typeof live.point_value === "number" &&
+    Number.isFinite(live.point_value)
+      ? { point_value: live.point_value }
+      : {}),
+  };
+}
+
+/**
+ * "Friday, December 4 at 8:00 PM · Chapter house · 5 points": when, where,
+ * and the points for being there, on an event that takes attendance.
+ */
+export function eventCardFacts(event: EventPayload, now: Date): string {
+  return cardFacts(
+    formatEventWhen(event, now),
+    event.location,
+    event.point_value > 0 &&
+      eventTakesAttendance(event) &&
+      formatPoints(event.point_value),
+  );
+}
+
+/**
+ * The line under a poll's options: "24 of 47 voted · Closes Monday at 9:00
+ * PM". A multi-choice poll leads with its hint ("Select one or more"), a
+ * poll with no deadline says so, and a closed one says Closed. `members` is
+ * how many can read the conversation, or `null` while that is unknown; a
+ * count lower than the voters (members who left) isn't drawn.
+ */
+export function pollCardFacts(
+  payload: PollPayload,
+  tally: PollTally,
+  members: number | null,
+  now: number,
+): string {
+  const closed = isCardClosed(payload, now);
+  const voted =
+    tally.voters === 0
+      ? CHAT_CARD_WORDS.noVotes
+      : CHAT_CARD_WORDS.voted(
+          tally.voters,
+          members !== null && members >= tally.voters ? members : null,
+        );
+  const closing = closed
+    ? CHAT_CARD_WORDS.closed
+    : payload.closes_at
+      ? formatEndsLabel("Closes", payload.closes_at, new Date(now))
+      : CHAT_CARD_WORDS.noEndDate;
+  return cardFacts(pollChoiceHint(payload, closed), voted, closing);
+}
+
+/**
+ * "Due Saturday · A photo when done · 5 points": the due line as the task's
+ * status words it (`taskDueLine` in `@repo/hooks`), what marking it done
+ * asks for, and its points.
+ */
+export function taskCardFacts(input: {
+  due: string | null | undefined;
+  proofKind: TaskProofKind | null | undefined;
+  points: number;
+}): string {
+  const proof =
+    input.proofKind === "photo" || input.proofKind === "link"
+      ? CHAT_CARD_WORDS.proof[input.proofKind]
+      : null;
+  return cardFacts(
+    input.due,
+    proof,
+    input.points > 0 && formatPoints(input.points),
+  );
+}

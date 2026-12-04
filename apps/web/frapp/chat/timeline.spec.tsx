@@ -88,6 +88,8 @@ const KIT: RowKit = {
   discard: vi.fn(),
   jumpTo: vi.fn(),
   receiptOf: () => null,
+  act: null,
+  memberCount: null,
 };
 
 /** Read up to 10:30; two messages from others since. */
