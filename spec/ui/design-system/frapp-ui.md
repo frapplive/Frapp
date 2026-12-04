@@ -130,7 +130,7 @@ A section that folds shows a chevron after its name.
 - **Danger** is only the confirming press inside a dialog. A destructive entry anywhere else is a menu row.
 - A button is sized to its words, never stretched across a page (principle 12).
 - **Pending** dims the button where it is. No spinner, and nothing moves (P4.2).
-- **A main action that can't be done yet is greyed, not hidden** (principle 13): it stays focusable, a press does nothing, and it gives its reason ("Add a title first") under the pointer on web, on a tap on the phone, and to a screen reader.
+- **A main action that can't be done yet is greyed, not hidden** (principle 13): it stays focusable, a press does nothing, and it gives its reason ("Add a title first") under the pointer, on keyboard focus and on a click or tap on web, on a tap on the phone, and to a screen reader as its description whether or not the reason is showing (#6678).
 
 ### IconButton
 
@@ -150,7 +150,7 @@ It shows how many filters are on and opens its filters in a `Popover`.
 ### HoverWord
 
 The word behind a symbol: one or two lines on a solid floating layer.
-On web it shows under the pointer and on keyboard focus; on the phone, on a tap.
+On web it shows under the pointer and on keyboard focus, and a control can also show it on a press (a greyed main action, § Button); on the phone, on a tap.
 
 ## Lists
 
