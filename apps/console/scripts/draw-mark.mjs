@@ -11,6 +11,7 @@
 //
 // Usage: node apps/console/scripts/draw-mark.mjs
 
+import { Buffer } from "node:buffer";
 import { createHash } from "node:crypto";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

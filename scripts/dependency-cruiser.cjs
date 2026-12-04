@@ -320,12 +320,13 @@ module.exports = {
         "dependencies. `electron-updater`: scripts/bundle.mjs compiles it into the one file " +
         "the app ships, so it is needed at build time only (#4843). And scripts/bundle.mjs " +
         "itself, which is that build step and never ships. apps/console's scripts/build.mjs " +
-        "is the same kind of file: it bundles the console with esbuild and is not in a release (#6610).",
+        "is the same kind of file: it bundles the console with esbuild and is not in a release (#6610). " +
+        "So is its scripts/draw-mark.mjs, which a developer runs to redraw the icon files (#6834).",
       from: {
         pathNot:
           NOT_SHIPPED_CODE +
           (WORKSPACE === "apps/desktop" ? "|(^|/)scripts/bundle\\.mjs$" : "") +
-          (WORKSPACE === "apps/console" ? "|(^|/)scripts/build\\.mjs$" : ""),
+          (WORKSPACE === "apps/console" ? "|(^|/)scripts/(build|draw-mark)\\.mjs$" : ""),
       },
       to: {
         dependencyTypes: ["npm-dev"],
