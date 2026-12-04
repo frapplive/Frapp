@@ -125,7 +125,7 @@ It shows how many filters are on and opens its filters in a `Popover`.
 ### HoverWord
 
 The word behind a symbol: one or two lines on a solid floating layer.
-On web it shows under the pointer and on keyboard focus; on the phone, on a tap.
+On web it shows under the pointer and on keyboard focus, and a control can also show it on a press (a greyed main action, § Button); on the phone, on a tap.
 
 ## Lists
 

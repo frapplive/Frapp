@@ -3,9 +3,11 @@
 import { Slot } from "@radix-ui/react-slot";
 import {
   useId,
+  useRef,
   useState,
   type ComponentPropsWithRef,
   type MouseEvent,
+  type PointerEvent,
 } from "react";
 import { cn } from "./cn";
 import { FOCUS_CLASS } from "./focus";
@@ -80,7 +82,10 @@ type ButtonSize = keyof typeof BUTTON_SIZE_CLASSES;
 export type ButtonProps = ComponentPropsWithRef<"button"> & {
   variant?: ButtonVariant;
   size?: ButtonSize;
-  /** Why it can't be pressed yet. Greys it and shows the reason on hover. */
+  /**
+   * Why it can't be pressed yet. Greys it, shows the reason on hover, focus
+   * and a press, and makes it the button's description.
+   */
   unmet?: string | null;
   /** Its work is in flight: dimmed in place, and a second press does nothing. */
   pending?: boolean;
@@ -96,26 +101,41 @@ export function Button({
   asChild = false,
   className,
   onClick,
+  onPointerDown,
   type,
+  "aria-describedby": describedBy,
   ...props
 }: ButtonProps) {
   const Element = asChild ? Slot : "button";
   const held = Boolean(unmet) || pending;
   const reasonId = useId();
-  // The word shows on a click too. The click is stopped below, so the
-  // tooltip's own close on a click never runs and this open stands.
+  // Whether the word shows. It is ours, not the tooltip's, so a press can
+  // open it: a tap in Safari brings no hover and no focus, only a click.
   const [saying, setSaying] = useState(false);
-  // Met, then unmet again later: the old click doesn't show the new reason.
+  // Met, then unmet again later: the old press doesn't show the new reason.
   if (saying && !unmet) setSaying(false);
+  // The tooltip closes on a press; a press on a greyed button is asking for
+  // the reason, so that one close is not taken. Only the close the press
+  // itself makes, in the same event, is skipped.
+  const pressing = useRef(false);
+  const sayingChange = (next: boolean) => {
+    if (!next && pressing.current) return;
+    setSaying(next);
+  };
+  // One description at a time: while the word shows, the tooltip names
+  // itself as the description (Radix's Slot joins the two, which would read
+  // the reason twice); while it doesn't, the hidden reason does. A caller's
+  // own description takes the reason's place.
+  const reason = unmet ? (describedBy ?? reasonId) : describedBy;
   return (
     <>
-      <HoverWord word={unmet} open={saying} onOpenChange={setSaying}>
+      <HoverWord word={unmet} open={saying} onOpenChange={sayingChange}>
         <Element
           type={asChild ? undefined : (type ?? "button")}
           aria-disabled={unmet ? true : undefined}
-          // Always, not only while the word shows, so a screen reader moving
-          // by its own cursor or by touch hears the reason too.
-          aria-describedby={unmet ? reasonId : undefined}
+          // Not only while the word shows, so a screen reader moving by its
+          // own cursor or by touch hears the reason too.
+          aria-describedby={unmet && saying ? undefined : reason}
           aria-busy={pending ? true : undefined}
           className={cn(
             BUTTON_BASE_CLASS,
@@ -126,6 +146,14 @@ export function Button({
             FOCUS_CLASS,
             className,
           )}
+          onPointerDown={(event: PointerEvent<HTMLButtonElement>) => {
+            onPointerDown?.(event);
+            if (!unmet) return;
+            pressing.current = true;
+            queueMicrotask(() => {
+              pressing.current = false;
+            });
+          }}
           onClick={(event: MouseEvent<HTMLButtonElement>) => {
             if (held) {
               event.preventDefault();
@@ -137,7 +165,7 @@ export function Button({
           {...props}
         />
       </HoverWord>
-      {unmet ? (
+      {unmet && !describedBy ? (
         // Hidden, and still read as the description it is named by.
         <span id={reasonId} hidden>
           {unmet}

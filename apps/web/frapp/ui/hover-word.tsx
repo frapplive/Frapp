@@ -12,7 +12,9 @@ import { useLayerHost } from "./layer-host";
  *
  * It names what is already there. It never carries an instruction or the
  * only copy of something a person needs: touch has no hover, so the control
- * also carries the word as its accessible name.
+ * also carries the word itself, as its accessible name (an icon button) or
+ * its description (a greyed main action's reason). A control that shows
+ * the word on a press too passes `open` and `onOpenChange`.
  */
 const HoverWordsContext = createContext(false);
 

@@ -6,66 +6,96 @@ import {
   waitFor,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Button } from "./button";
+import { HoverWords } from "./hover-word";
 
 afterEach(cleanup);
 
+/** Inside the window's provider, as on a screen: the word comes at 400 ms. */
+function drawn(ui: ReactNode) {
+  return render(<HoverWords>{ui}</HoverWords>);
+}
+
+const REASON = "Add a title first";
+
 /**
  * A greyed main action gives its reason to everyone (frapp-ui.md § Button,
- * principle 13; #6678): on a click as well as on hover and focus, and to a
- * screen reader whether or not the word is showing.
+ * principle 13; #6678): on a press as well as on hover and focus, and to a
+ * screen reader, once, whether or not the word is showing.
  */
 describe("a greyed main action", () => {
-  it("keeps its reason showing when clicked, and does nothing else", async () => {
+  it("keeps its reason showing through a press, and does nothing else", async () => {
     const user = userEvent.setup();
     const onClick = vi.fn();
-    render(
-      <Button variant="main" unmet="Add a title first" onClick={onClick}>
+    drawn(
+      <Button variant="main" unmet={REASON} onClick={onClick}>
         Create event
       </Button>,
     );
     const button = screen.getByRole("button", { name: "Create event" });
     await user.hover(button);
-    expect(await screen.findByRole("tooltip")).toHaveTextContent(
-      "Add a title first",
-    );
-    // The press used to close the word it was asking about.
-    await user.click(button);
-    expect(screen.getByRole("tooltip")).toHaveTextContent("Add a title first");
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(REASON);
+    // Held down: the press used to close the word it was asking about.
+    await user.pointer({ keys: "[MouseLeft>]", target: button });
+    expect(screen.getByRole("tooltip")).toHaveTextContent(REASON);
+    await user.pointer({ keys: "[/MouseLeft]", target: button });
+    expect(screen.getByRole("tooltip")).toHaveTextContent(REASON);
     expect(onClick).not.toHaveBeenCalled();
   });
 
   it("shows its reason on a tap, where there is no hover", async () => {
     const onClick = vi.fn();
-    render(
-      <Button variant="main" unmet="Add a title first" onClick={onClick}>
+    drawn(
+      <Button variant="main" unmet={REASON} onClick={onClick}>
         Create event
       </Button>,
     );
     // Safari on a phone or tablet sends a tap as a bare click: no hover,
     // and no focus on a button. Only the click can show the word there.
     fireEvent.click(screen.getByRole("button", { name: "Create event" }));
-    expect(await screen.findByRole("tooltip")).toHaveTextContent(
-      "Add a title first",
-    );
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(REASON);
     expect(onClick).not.toHaveBeenCalled();
   });
 
-  it("is described by its reason whether or not the word shows", () => {
-    render(
-      <Button variant="main" unmet="Add a title first">
+  it("is described by its reason, once, whether or not the word shows", async () => {
+    const user = userEvent.setup();
+    drawn(
+      <Button variant="main" unmet={REASON}>
         Create event
       </Button>,
     );
-    expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
     const button = screen.getByRole("button", { name: "Create event" });
-    expect(button).toHaveAccessibleDescription("Add a title first");
+    expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+    expect(button).toHaveAccessibleDescription(REASON);
     expect(button).toHaveAttribute("aria-disabled", "true");
+    // The copy that describes it while the word is away is never drawn.
+    expect(screen.getByText(REASON)).not.toBeVisible();
+    await user.tab();
+    expect(await screen.findByRole("tooltip")).toBeInTheDocument();
+    expect(button).toHaveAccessibleDescription(REASON);
   });
 
-  it("once met, has no description, and a click does its work", async () => {
+  it("keeps a description its screen gives it in place of the reason", () => {
+    drawn(
+      <>
+        <p id="create-help">Add a title first. Members see it in Events.</p>
+        <Button variant="main" unmet={REASON} aria-describedby="create-help">
+          Create event
+        </Button>
+      </>,
+    );
+    expect(
+      screen.getByRole("button", { name: "Create event" }),
+    ).toHaveAccessibleDescription(
+      "Add a title first. Members see it in Events.",
+    );
+    // No second, unused copy of the reason.
+    expect(screen.queryByText(REASON)).not.toBeInTheDocument();
+  });
+
+  it("once met, has no description, and a press does its work", async () => {
     const user = userEvent.setup();
     const onClick = vi.fn();
     function Form() {
@@ -77,7 +107,7 @@ describe("a greyed main action", () => {
           </button>
           <Button
             variant="main"
-            unmet={title ? null : "Add a title first"}
+            unmet={title ? null : REASON}
             onClick={onClick}
           >
             Create event
@@ -85,9 +115,8 @@ describe("a greyed main action", () => {
         </>
       );
     }
-    render(<Form />);
-    const create = screen.getByRole("button", { name: "Create event" });
-    await user.click(create);
+    drawn(<Form />);
+    await user.click(screen.getByRole("button", { name: "Create event" }));
     expect(await screen.findByRole("tooltip")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Type a title" }));
     await waitFor(() =>
@@ -101,10 +130,34 @@ describe("a greyed main action", () => {
     expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
   });
 
-  it("a pending button says nothing on a click and takes no second press", async () => {
+  it("met and then unmet again, waits to be asked before showing the new reason", async () => {
+    function Create({ unmet }: { unmet: string | null }) {
+      return (
+        <Button variant="main" unmet={unmet}>
+          Create event
+        </Button>
+      );
+    }
+    const { rerender } = drawn(<Create unmet={REASON} />);
+    fireEvent.click(screen.getByRole("button", { name: "Create event" }));
+    expect(await screen.findByRole("tooltip")).toBeInTheDocument();
+    rerender(
+      <HoverWords>
+        <Create unmet={null} />
+      </HoverWords>,
+    );
+    rerender(
+      <HoverWords>
+        <Create unmet="Pick a date first" />
+      </HoverWords>,
+    );
+    expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+  });
+
+  it("a pending button says nothing on a press and takes no second press", async () => {
     const user = userEvent.setup();
     const onClick = vi.fn();
-    render(
+    drawn(
       <Button variant="main" pending onClick={onClick}>
         Saving
       </Button>,
