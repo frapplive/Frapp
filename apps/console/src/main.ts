@@ -15,7 +15,7 @@ import { loadGithubSecrets, loadSecrets } from "./secrets.js";
 import { sweepSessions } from "./sessions.js";
 
 /**
- * Boot: read the build's config, fetch the two secrets, bring the database
+ * Boot: read the build's config, fetch the two secrets it cannot run without, bring the database
  * up to date, then listen on this machine only. The front door (Caddy) is
  * the one thing that reaches this port.
  */
@@ -44,11 +44,15 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
   const fontPath = join(here, "assets", "figtree.woff2");
   const font = existsSync(fontPath) ? readFileSync(fontPath) : null;
   const github = createGithub();
-  // The console's copy of GitHub, once its App's three secrets are stored.
+  // The console's copy of GitHub, once its App's three values are stored.
   // Until then the console runs without it, and looks again every few
   // minutes, so storing them needs no restart.
   let copy: { webhookSecret: string; copy: GithubCopy } | null = null;
-  const server = createServer(createApp({ config, secrets, db, databaseVerified, font, github, backups: store !== null, copy: () => copy }));
+  // Why it could not be started although something is stored for it; Health shows this.
+  let copyBlocked: string | null = null;
+  const server = createServer(
+    createApp({ config, secrets, db, databaseVerified, font, github, backups: store !== null, copy: () => copy, copyBlocked: () => copyBlocked }),
+  );
   // A slow or silent client must not hold a connection open for long.
   server.requestTimeout = 30_000;
   server.headersTimeout = 15_000;
@@ -80,16 +84,26 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
   // bring the copy up to date. Deliveries from GitHub do the same within
   // seconds; this is for the ones that never arrived.
   const keepCopy = async () => {
-    try {
-      if (!copy) {
+    if (!copy) {
+      try {
         const found = await loadGithubSecrets({ projectId: config.gcpProjectId, env });
+        copyBlocked = null;
         if (!found) return;
+        // Throws for a private key Node cannot read.
         const app = createGithubApp({ secrets: found, repository: REPOSITORY });
         copy = { webhookSecret: found.webhookSecret, copy: createGithubCopy({ db, app }) };
         console.log(JSON.stringify({ event: "github_app_configured" }));
+      } catch (error) {
+        // The reasons name a secret and what was wrong with it, never a value.
+        copyBlocked = reason(error).slice(0, 300);
+        console.error(JSON.stringify({ event: "github_copy_blocked", reason: copyBlocked }));
+        return;
       }
+    }
+    try {
       await copy.copy.refresh();
     } catch (error) {
+      // Already written to the journal and to Health by the copy itself.
       console.error(JSON.stringify({ event: "github_copy_waiting", reason: reason(error) }));
     }
   };

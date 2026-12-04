@@ -12,7 +12,7 @@ The console is not part of the member app. It has its own Google Cloud project, 
 | Machine | One small Google Cloud VM, `console` in the project `frapp-console`, on Ubuntu 24.04 | [`scripts/gcp/console-bootstrap.sh`](../../scripts/gcp/console-bootstrap.sh), [`google-cloud.md`](../ops/deployment/google-cloud.md) |
 | Front door | Caddy on port 443, with a certificate it gets and renews by itself | [`scripts/gcp/console/Caddyfile.template`](../../scripts/gcp/console/Caddyfile.template) |
 | Data | The console's own Supabase project: its Postgres database, and Supabase Auth for GitHub sign-in | `console.supabaseProjectRef` in [`.github/environments.json`](../../.github/environments.json), [`apps/console/migrations/`](../../apps/console/migrations/) |
-| Secrets | Two values, kept in the console's own Infisical project and synced to the console project's Secret Manager | [§ Secrets](#secrets) |
+| Secrets | Two values the console cannot run without, and three more for its GitHub App. All five are kept in the console's own Infisical project and synced to the console project's Secret Manager | [§ Secrets](#secrets) |
 | Ids | Project, host and Supabase project, in one block | `console` in [`.github/environments.json`](../../.github/environments.json), read through `consoleIds()` |
 
 The machine's public address is deliberately not in this repository, which is public. The owner has it, and DNS has it.
@@ -36,7 +36,7 @@ Both tables have row level security on and no grants, and the project's Data API
 
 ## What the pages read
 
-Work and Health read this repository from GitHub's public API, in [`apps/console/src/github.ts`](../../apps/console/src/github.ts). The repository is public, so the console holds no GitHub token and can change nothing on GitHub: every row is a link to the issue or pull request, and "+ New issue" opens GitHub's own form.
+Work and Health read this repository from GitHub's public API, in [`apps/console/src/github.ts`](../../apps/console/src/github.ts). The repository is public, so these reads use no token, and nothing in the console can change anything on GitHub (the GitHub App behind [§ The copy of GitHub](#the-copy-of-github) reads only): every row is a link to the issue or pull request, and "+ New issue" opens GitHub's own form.
 
 - **Work** lists the open issues labelled `in-review`, `in-progress` and `triage`, and the 25 most recently changed `P1` and `P2` issues of the Backlog with a count of the whole Backlog. `routine-state` and `incident` issues are left out. An issue's epic is its parent issue, its pull request is the open one whose body says `Fixes #N`, and "asked by" is the `Asked by:` line of its body, or its author.
 - **Health** shows the console's own state (the release it runs, the database, when it was last backed up, signed-in sessions), the open `incident` issues, the newest `staging` and `production` deployment with how many commits on `main` production does not have, and the newest CI run on `main`.
@@ -84,14 +84,14 @@ CI runs the machine script for real on a clean Ubuntu 24.04 (the `console-machin
 
 ## Secrets
 
-The console needs two values, and neither is in the repository or on the machine's disk. The server reads both from the console project's Secret Manager at boot, with the machine's own identity ([`src/secrets.ts`](../../apps/console/src/secrets.ts)).
+The console cannot run without two values, and neither is in the repository or on the machine's disk. The server reads both from the console project's Secret Manager at boot, with the machine's own identity ([`src/secrets.ts`](../../apps/console/src/secrets.ts)).
 
 | Name | What it is |
 | ---- | ---------- |
 | `DATABASE_URL` | The Supabase database's session pooler connection string. The pooler, because the machine has no IPv6 and the direct host is IPv6-only on Supabase's free plan |
 | `SUPABASE_PUBLISHABLE_KEY` | The Supabase project's publishable key, which its sign-in endpoints ask for. Not the service key |
 
-Three more are optional, and the console boots and serves without them ([§ The copy of GitHub](#the-copy-of-github)). All three or none: one missing reads as none.
+Three more are optional, read from the same Secret Manager, and the console boots and serves without them ([§ The copy of GitHub](#the-copy-of-github)). All three or none: one missing reads as none.
 
 | Name | What it is |
 | ---- | ---------- |
@@ -99,27 +99,40 @@ Three more are optional, and the console boots and serves without them ([§ The 
 | `GITHUB_APP_PRIVATE_KEY` | The whole `.pem` file GitHub gave when the App's private key was generated, first line to last |
 | `GITHUB_WEBHOOK_SECRET` | The webhook secret typed into the App's settings |
 
-Both live in the console's own Infisical project, environment Production, and a GCP Secret Manager sync copies them to `frapp-console` (owner's pick, 2026-12-04; set up that day). Change a value in Infisical, never in Secret Manager, as for every other app secret ([`SECRETS_MANAGEMENT.md`](../internal/environment/SECRETS_MANAGEMENT.md)). The console reads a changed value at its next restart; the three GitHub values are the exception the first time they are stored, because the console looks for them every five minutes until it has them. `ANTHROPIC_API_KEY` is never set on this machine.
+All five live in the console's own Infisical project, environment Production, and a GCP Secret Manager sync copies them to `frapp-console` (owner's pick, 2026-12-04; set up that day with the first two). Add or change a value in Infisical, never in Secret Manager, as for every other app secret ([`SECRETS_MANAGEMENT.md`](../internal/environment/SECRETS_MANAGEMENT.md)). The console reads a changed value at its next restart; the three GitHub values are the exception the first time they are stored, because the console looks for them every five minutes until it has them. `ANTHROPIC_API_KEY` is never set on this machine.
 
 The connection to the database is encrypted. How is decided in the server alone: a `sslmode` in the stored URL is dropped before it reaches the driver, which would otherwise let it replace the server's setting. It is also verified against Supabase's certificate authority only when a release carries `supabase-ca.crt` beside `server.mjs`; no release does yet, and until one does the server reports the database as not verified.
 
 ## The copy of GitHub
 
-The console keeps its own copy of this repository's issues and pull requests in its database ([`src/github-copy.ts`](../../apps/console/src/github-copy.ts), table `console.github_items`), so that its pages can read Postgres and not GitHub ([#6785](https://github.com/frapplive/Frapp/issues/6785)). As of 2026-12-04 the copy is built and nothing reads it yet: Work and Health still read GitHub as [§ What the pages read](#what-the-pages-read) says, and the pages that read the copy are [#6786](https://github.com/frapplive/Frapp/issues/6786). It is also not connected yet: it needs a GitHub App the owner creates, and Health says "Not connected" until the App's three values are stored ([§ Secrets](#secrets)).
+The console keeps its own copy of this repository's issues and pull requests in its database ([`src/github-copy.ts`](../../apps/console/src/github-copy.ts), table `console.github_items`), so that its pages can read Postgres and not GitHub ([#6785](https://github.com/frapplive/Frapp/issues/6785)). As of 2026-12-04 the copy is built and nothing reads it yet: Work and Health still read GitHub as [§ What the pages read](#what-the-pages-read) says, and the pages that read the copy are [#6786](https://github.com/frapplive/Frapp/issues/6786). It is also not connected yet: it needs a GitHub App the owner creates, and Health says "Not connected" while any of the App's three values is missing ([§ Secrets](#secrets)).
 
-The console reads GitHub as a **GitHub App** installed on this one repository, with read access to issues and pull requests and nothing else ([`src/github-app.ts`](../../apps/console/src/github-app.ts)). An App holds no long-lived token: the server signs a ten-minute JWT with the App's private key and trades it for an installation token that lasts an hour, both kept in memory only. An installation is allowed at least 5,000 requests an hour, against 60 without a token.
+The console reads GitHub as a **GitHub App** installed on this one repository, which can read and change nothing ([`src/github-app.ts`](../../apps/console/src/github-app.ts)). What the App is given, on its settings page:
+
+| Setting | Value |
+| ------- | ----- |
+| Repository permissions | **Issues: Read-only** and **Pull requests: Read-only**, which the copy reads today. **Checks: Read-only** and **Commit statuses: Read-only** as well: nothing reads them yet, pull request details will ([#6801](https://github.com/frapplive/Frapp/issues/6801)), and a permission added later has to be approved again by the owner |
+| Webhook | Active, URL `https://console.frapp.live/hooks/github`, and the secret stored as `GITHUB_WEBHOOK_SECRET`. The console reads a delivery sent as JSON or as a form |
+| Subscribe to events | **Issues**, **Sub issues**, **Pull request** and **Issue comment**. With none ticked GitHub sends only its first ping, and the copy is kept by the catch-up read alone |
+| Where it can be installed | Only on this account, and installed on this repository only |
+
+An App holds no long-lived token: the server signs a ten-minute JWT with the App's private key and trades it for an installation token that lasts an hour, both kept in memory only. An installation is allowed at least 5,000 requests an hour, against 60 without a token.
 
 Three things keep the copy current, each for what the one before can miss:
 
-1. **Deliveries.** GitHub posts to `https://console.frapp.live/hooks/github` when an issue, a pull request, a sub-issue link or a comment changes. It is the one route a caller without a session may post to, and what lets a delivery in is its signature: GitHub's HMAC SHA-256 of the exact bytes, under the webhook secret, compared in constant time. Anything else gets 401 before its body is looked at. A delivery is a hint, not the data: the console reads the named item again from GitHub and stores that answer, so deliveries that arrive twice or out of order cannot leave an older state behind. The route answers before that reading, well inside the ten seconds GitHub allows.
-2. **A catch-up read every five minutes**, and when the console starts, for everything changed since the newest change held. GitHub does not send a failed delivery again by itself, and the console can be down when one is sent.
-3. **A whole copy once a day.** Some changes do not move an item's `updated_at`: adding a sub-issue to an epic leaves the epic untouched (seen on this repository, 2026-12-04). For the same reason an epic's progress is counted from its sub-issues' rows, not read from the epic's own.
+1. **Deliveries.** GitHub posts to `https://console.frapp.live/hooks/github` when an issue, a pull request, a sub-issue link or a comment changes. It is the one route a caller without a session may post to, and what lets a delivery in is its signature: GitHub's HMAC SHA-256 of the exact bytes, under the webhook secret, compared in constant time. The signature covers the body, so the body has to be read before the caller is known, and what a stranger can make the console hold is bounded first: a post with no signature header of the right shape gets 401 and one that states a length over 2 MB gets 413, both before a byte of the body is read, and four bodies at most are read at one moment (a fifth gets 503). A wrong signature gets 401 once the body is read. While the App is not connected every post gets 503. A delivery is a hint, not the data: the console reads the named item again from GitHub and stores that answer, so deliveries that arrive twice or out of order cannot leave an older state behind. The route answers before that reading, well inside the ten seconds GitHub allows. When the reading fails, the items are read at the next catch-up and the delivery is forgotten, so sending it again is taken as new.
+2. **A catch-up read every five minutes**, and when the console starts, for everything changed since the newest change held. GitHub does not send a failed delivery again by itself, and the console can be down when one is sent. It runs before the whole copy when both are due, so a whole copy that keeps failing never holds it up.
+3. **A whole copy once a day.** Some changes do not move an item's `updated_at`: adding a sub-issue to an epic leaves the epic untouched (seen on this repository, 2026-12-04). For the same reason an epic's progress is counted from its sub-issues' rows, not read from the epic's own. The whole copy is also the only read that can notice an issue deleted, or moved to another repository, while its delivery was missed: a row GitHub's whole list no longer names is dropped. At most 25 rows in one copy; a list missing more than that is taken as a list cut short, nothing is dropped, and the journal says `github_copy_kept_missing`. A whole copy that fails is tried again an hour later.
 
 The first copy is about 67 requests (some 6,700 issues and pull requests at 100 a page) and carries on from where it had reached if it is cut short.
 
-Health has two lines for it: "GitHub copy", which reads Not connected, First copy under way, a count with when it was last read, Behind (no whole copy for two days) or Failing with the reason; and "Last GitHub delivery". The nightly backup leaves these tables out, because a restored console reads all of it from GitHub again.
+One item that cannot be stored (GitHub sending one without a number or its dates, or text Postgres refuses) is left out and the rest of its page is stored; the journal names it in a `github_copy_item_skipped` line.
 
-**When it is failing or behind.** The reason on Health is the console's own wording of what GitHub answered. `HTTP 401 … as the App` means GitHub does not accept the client ID and private key together: check that `GITHUB_APP_PRIVATE_KEY` holds the whole `.pem` and that the key has not been deleted on the App's page. `HTTP 404 … /installation` means the App is not installed on this repository. `HTTP 403` with the hourly limit spent clears by itself when the hour ends. A delivery GitHub shows as failed can be sent again from the App's settings, **Advanced**, **Recent Deliveries**; the catch-up read makes that optional.
+Health has two lines for it: "GitHub copy", which reads Not connected, Can't connect with the reason, First copy under way, a count with when it was last read, Behind (no whole copy for two days) or Failing with the reason; and "Last GitHub delivery". The nightly backup leaves these tables out, because a restored console reads all of it from GitHub again.
+
+**When it can't connect.** All three values are stored and the console could not start with them. The reason on Health names which: `GITHUB_APP_PRIVATE_KEY is not a private key Node can read` means the stored value is not the whole `.pem` file, first line to last; `Secret Manager answered HTTP 403` means the machine's identity may not read that secret. The console tries again every five minutes, so a corrected value needs no restart.
+
+**When it is failing or behind.** The reason on Health is the console's own wording of what GitHub answered. `HTTP 401 … as the App` means GitHub does not accept the client ID and private key together: check that `GITHUB_APP_PRIVATE_KEY` holds the whole `.pem` and that the key has not been deleted on the App's page. `HTTP 404 … /installation` means the App is not installed on this repository. `HTTP 403` with the hourly limit spent clears by itself when the hour ends. A delivery GitHub shows as failed can be sent again from the App's settings, **Advanced**, **Recent Deliveries**; the catch-up read makes that optional for everything but a change that moves no `updated_at` (a sub-issue link), which otherwise waits for the daily copy.
 
 ## Backups
 

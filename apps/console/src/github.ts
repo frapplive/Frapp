@@ -13,8 +13,9 @@
  * shows that one and the newer one is read behind it, for the next look.
  */
 
+import { GITHUB_API, githubHeaders, issueNumberAtEnd } from "./github-http.js";
+
 export const REPOSITORY = "frapplive/Frapp";
-const API = "https://api.github.com";
 const FRESH_MS = 15 * 60_000;
 const RETRY_MS = 60_000;
 /** An answer older than this is not shown while a newer one is read: the page waits for it. */
@@ -113,8 +114,7 @@ export function closedBy(body: string | null | undefined): number[] {
 
 function toItem(issue: ApiIssue, state: WorkState, pulls: Map<number, number>, epics: Map<number, string>): WorkItem {
   const labels = labelsOf(issue);
-  const parent = /\/issues\/(\d+)$/.exec(issue.parent_issue_url ?? "");
-  const epicNumber = parent ? Number(parent[1]) : null;
+  const epicNumber = issueNumberAtEnd(issue.parent_issue_url);
   return {
     number: issue.number,
     title: issue.title,
@@ -137,8 +137,8 @@ export function createGithub({ fetchImpl = fetch, now = () => new Date() }: { fe
   const epicTitles = new Map<number, string>();
 
   async function get<T>(path: string): Promise<T> {
-    const response = await fetchImpl(`${API}${path}`, {
-      headers: { Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "frapp-console" },
+    const response = await fetchImpl(`${GITHUB_API}${path}`, {
+      headers: githubHeaders(),
       signal: AbortSignal.timeout(REQUEST_MS),
     });
     if (response.status === 403 || response.status === 429) throw new Error("GitHub's hourly limit for this machine is used up");
@@ -172,8 +172,8 @@ export function createGithub({ fetchImpl = fetch, now = () => new Date() }: { fe
     const everything = [...review, ...progress, ...triage, ...urgent.items];
     const parents = new Set<number>();
     for (const issue of everything) {
-      const parent = /\/issues\/(\d+)$/.exec(issue.parent_issue_url ?? "");
-      if (parent && !epicTitles.has(Number(parent[1]))) parents.add(Number(parent[1]));
+      const parent = issueNumberAtEnd(issue.parent_issue_url);
+      if (parent !== null && !epicTitles.has(parent)) parents.add(parent);
     }
     // An epic's title is one request each, so only a few are looked up per
     // refresh, and one that fails just shows its number.

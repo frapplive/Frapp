@@ -11,9 +11,8 @@
  */
 
 import { createHmac, createPrivateKey, createSign, timingSafeEqual, type KeyObject } from "node:crypto";
+import { GITHUB_API, githubHeaders } from "./github-http.js";
 
-const GITHUB_API = "https://api.github.com";
-const API_VERSION = "2022-11-28";
 /** GitHub refuses a JWT that lasts over ten minutes; a minute less leaves room for two clocks to disagree. */
 const JWT_SECONDS = 9 * 60;
 /** A token this close to its end is replaced before it is used. */
@@ -101,12 +100,6 @@ export function createGithubApp({
   now?: () => Date;
 }): GithubApp {
   const key = readPrivateKey(secrets.privateKey);
-  const headers = (authorization: string) => ({
-    Accept: "application/vnd.github+json",
-    Authorization: authorization,
-    "X-GitHub-Api-Version": API_VERSION,
-    "User-Agent": "frapp-console",
-  });
   let installation: Promise<number> | null = null;
   let token: { value: string; expiresAt: Date } | null = null;
   let renewing: Promise<string> | null = null;
@@ -114,7 +107,7 @@ export function createGithubApp({
   const asApp = async <T>(method: "GET" | "POST", path: string): Promise<T> => {
     const response = await fetchImpl(GITHUB_API + path, {
       method,
-      headers: headers(`Bearer ${appJwt(secrets.clientId, key, now())}`),
+      headers: githubHeaders(`Bearer ${appJwt(secrets.clientId, key, now())}`),
       signal: AbortSignal.timeout(15_000),
     });
     if (!response.ok) throw new GithubRefused(response.status, `${method} ${path} as the App`);
@@ -156,7 +149,7 @@ export function createGithubApp({
     async get<T>(path: string) {
       const what = `GET /repos/${repository}${path.split("?")[0]}`;
       const response = await fetchImpl(`${GITHUB_API}/repos/${repository}${path}`, {
-        headers: headers(`Bearer ${await installationToken()}`),
+        headers: githubHeaders(`Bearer ${await installationToken()}`),
         signal: AbortSignal.timeout(20_000),
       });
       const left = response.headers.get("x-ratelimit-remaining");

@@ -1,4 +1,5 @@
 import type { Actor } from "../audit.js";
+import { GITHUB_API, githubHeaders } from "../github-http.js";
 
 /**
  * Asks GitHub itself who a token belongs to. The allowlist is checked against
@@ -7,13 +8,8 @@ import type { Actor } from "../audit.js";
  * answers for their token.
  */
 export async function githubAccount(providerToken: string, fetchImpl: typeof fetch = fetch): Promise<Actor> {
-  const response = await fetchImpl("https://api.github.com/user", {
-    headers: {
-      Authorization: `Bearer ${providerToken}`,
-      Accept: "application/vnd.github+json",
-      "X-GitHub-Api-Version": "2022-11-28",
-      "User-Agent": "frapp-console",
-    },
+  const response = await fetchImpl(`${GITHUB_API}/user`, {
+    headers: githubHeaders(`Bearer ${providerToken}`),
     signal: AbortSignal.timeout(10_000),
   });
   if (!response.ok) throw new Error(`GitHub did not confirm the account (HTTP ${response.status}).`);

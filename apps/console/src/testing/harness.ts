@@ -207,9 +207,9 @@ interface Browser {
 }
 
 export async function start(
-  overrides: Partial<ConsoleConfig> & { db?: Db; now?: () => Date; backups?: boolean; copy?: AppOptions["copy"] } = {},
+  overrides: Partial<ConsoleConfig> & { db?: Db; now?: () => Date; backups?: boolean; copy?: AppOptions["copy"]; copyBlocked?: AppOptions["copyBlocked"] } = {},
 ): Promise<Running> {
-  const { db: givenDb, now, backups = false, copy, ...configOverrides } = overrides;
+  const { db: givenDb, now, backups = false, copy, copyBlocked, ...configOverrides } = overrides;
   const db = givenDb ?? (await testDatabase());
   const providers = fakeProviders();
   const logs: string[] = [];
@@ -237,6 +237,7 @@ export async function start(
       font: Buffer.from("a font"),
       backups,
       ...(copy ? { copy } : {}),
+      ...(copyBlocked ? { copyBlocked } : {}),
       now,
       log: (line) => logs.push(line),
     }),

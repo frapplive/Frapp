@@ -202,6 +202,8 @@ interface HealthView {
   lastBackup: Date | null | "off";
   /** Where the console's copy of GitHub stands; null until its App is connected. */
   copy: CopyState | null;
+  /** Why the copy could not be started although its App's values are stored; null when that is not the case. */
+  copyBlocked: string | null;
 }
 
 const shortSha = (sha: string) => (/^[0-9a-f]{40}$/.test(sha) ? sha.slice(0, 7) : sha);
@@ -224,12 +226,17 @@ function backupLine(lastBackup: HealthView["lastBackup"], now: Date): string {
 }
 
 /** The console's copy of GitHub: whether it exists, how current it is, and when GitHub last called. */
-export function copyLines(copy: CopyState | null, now: Date): string {
-  if (!copy) return line(status("idle", "Not connected"), "GitHub copy", "Not connected");
+export function copyLines(copy: CopyState | null, now: Date, blocked: string | null = null): string {
+  if (!copy) {
+    return blocked
+      ? line(status("bad", "Can't connect"), "GitHub copy", `Can't connect: ${escapeHtml(blocked)}`)
+      : line(status("idle", "Not connected"), "GitHub copy", "Not connected");
+  }
   const count = `<span class="num">${copy.items.toLocaleString("en-US")}</span> issues and pull requests`;
   const read = copy.lastReadAt ? `, read ${escapeHtml(agoInline(copy.lastReadAt, now))}` : "";
-  // An error newer than the last good read: the copy is not being kept, and the reason is the console's own wording.
-  const failing = copy.lastError !== null && copy.lastErrorAt !== null && (!copy.lastReadAt || copy.lastErrorAt > copy.lastReadAt);
+  // An error no good read has cleared: something is not being kept, and the reason is the console's own wording.
+  // (A catch-up read leaves a failed whole copy's error in place, with its own moment.)
+  const failing = copy.lastError !== null && copy.lastErrorAt !== null && (!copy.lastReadAt || copy.lastErrorAt >= copy.lastReadAt);
   // Twice the daily interval with no whole copy.
   const overdue = copy.fullCopyAt !== null && now.getTime() - copy.fullCopyAt.getTime() > 2 * FULL_COPY_HOURS * 3_600_000;
   const state = failing
@@ -261,7 +268,7 @@ function healthBody(health: HealthView, loaded: Loaded<RepoHealth>, now: Date): 
     ) +
     line(status("ok", "Running"), "Running since", escapeHtml(writtenDate(health.startedAt))) +
     backupLine(health.lastBackup, now) +
-    copyLines(health.copy, now) +
+    copyLines(health.copy, now, health.copyBlocked) +
     line(status("idle", "Count"), "Signed-in sessions", `<span class="num">${health.sessions}</span>`);
 
   const incidents = repo

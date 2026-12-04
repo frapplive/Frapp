@@ -1,7 +1,8 @@
 import type { GithubAppSecrets } from "./github-app.js";
 
 /**
- * The two values the console cannot run without. On the machine they come
+ * The two values the console cannot run without (the GitHub App's three,
+ * further down, it can). On the machine they come
  * from the console project's Secret Manager, which Infisical's sync fills
  * (the console has an Infisical project of its own), read with the machine's
  * own identity. Nothing is written to disk. A developer or a test passes

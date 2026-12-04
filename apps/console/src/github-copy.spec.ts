@@ -1,10 +1,11 @@
 import { createHmac, createVerify, generateKeyPairSync } from "node:crypto";
+import { request as httpRequest, type ClientRequest } from "node:http";
 
 import { afterEach, describe, expect, it } from "vitest";
 
 import type { Db } from "./db.js";
 import { appJwt, createGithubApp, GithubRefused, readPrivateKey, signedByGithub, type GithubApp } from "./github-app.js";
-import { copyState, createGithubCopy, namedIn, PAGE, storeItems, sweepDeliveries, toRow, type GithubIssue } from "./github-copy.js";
+import { copyState, createGithubCopy, DROP_AT_MOST, namedIn, PAGE, storeItems, sweepDeliveries, toRow, type GithubIssue } from "./github-copy.js";
 import { loadGithubSecrets } from "./secrets.js";
 import { copyLines } from "./http/pages.js";
 import { OWNER, start, testDatabase, type Running } from "./testing/harness.js";
@@ -301,7 +302,7 @@ describe("the copy", () => {
     await expect(copy.refresh()).rejects.toThrow("GitHub answered HTTP 502");
     const cut = await copyState(db);
     expect(cut).toMatchObject({ items: PAGE, fullCopyAt: null });
-    expect(cut.lastError).toBe("the whole copy: GitHub answered HTTP 502 for GET /issues.");
+    expect(cut.lastError).toBe("the first copy: GitHub answered HTTP 502 for GET /issues.");
     expect(logs.some((line) => line.includes("github_copy_failed"))).toBe(true);
 
     github.asked.length = 0;
@@ -343,6 +344,103 @@ describe("the copy", () => {
     expect(github.asked).toHaveLength(0);
     clock = new Date(back.getTime() + 1000);
     expect(await copy.refresh()).toBe("full");
+  });
+
+  it("still catches up while the daily whole copy keeps failing, and tries that again an hour later", async () => {
+    const db = await database();
+    const github = fakeGithub([issue(1, minute(1)), issue(2, minute(2))]);
+    let clock = NOON;
+    const copy = createGithubCopy({ db, app: github.app, now: () => clock, log: () => {} });
+    await copy.refresh();
+
+    // A day on, the whole list fails every time; a question with `since` is still answered.
+    const real = github.app.get.bind(github.app);
+    let whole: "fails" | "works" = "fails";
+    github.app.get = ((path: string) =>
+      whole === "fails" && path.startsWith("/issues?") && !path.includes("since=") ? Promise.reject(new GithubRefused(502, "GET /issues")) : real(path)) as GithubApp["get"];
+    clock = new Date(NOON.getTime() + 25 * 3_600_000);
+    github.set(issue(2, "2026-12-05T17:30:00Z", { title: "Changed while the delivery was missed" }));
+    await expect(copy.refresh()).rejects.toThrow("HTTP 502");
+    expect((await db.query("select title from console.github_items where number = 2")).rows).toEqual([{ title: "Changed while the delivery was missed" }]);
+    const state = await copyState(db);
+    expect(state.caughtUpTo).toEqual(new Date("2026-12-05T17:30:00Z"));
+    expect(state.fullCopyAt).toEqual(NOON);
+    expect(state.lastError).toBe("the whole copy: GitHub answered HTTP 502 for GET /issues.");
+
+    // Five minutes later only the catch-up is asked, and Health still says the whole copy is failing.
+    github.asked.length = 0;
+    clock = new Date(clock.getTime() + 300_000);
+    expect(await copy.refresh()).toBe("caught_up");
+    expect(github.asked).toHaveLength(1);
+    expect(github.asked[0]).toContain("since=");
+    const between = await copyState(db);
+    expect(between.lastReadAt).toEqual(clock);
+    expect(copyLines(between, clock)).toContain("Failing: the whole copy: GitHub answered HTTP 502 for GET /issues.");
+
+    whole = "works";
+    clock = new Date(clock.getTime() + 3_600_000);
+    expect(await copy.refresh()).toBe("full");
+    expect((await copyState(db)).lastError).toBeNull();
+  });
+
+  it("gets past one item it cannot store, and stores the rest of its page", async () => {
+    const db = await database();
+    const noTitle = { ...issue(2, minute(2)), title: undefined } as unknown as GithubIssue;
+    const github = fakeGithub([
+      issue(1, minute(1), { title: "A NUL\u0000 in the title", body: "and\u0000 in the body" }),
+      noTitle,
+      issue(3, minute(3), { created_at: "not a date" }),
+      issue(4, minute(4)),
+    ]);
+    const logs: string[] = [];
+    const copy = createGithubCopy({ db, app: github.app, now: () => NOON, log: (line) => logs.push(line) });
+    expect(await copy.refresh()).toBe("full");
+    expect(await numbers(db)).toEqual([1, 4]);
+    expect((await db.query("select title, body from console.github_items where number = 1")).rows).toEqual([{ title: "A NUL in the title", body: "and in the body" }]);
+    const skipped = logs.filter((line) => line.includes("github_copy_item_skipped")).map((line) => (JSON.parse(line) as { number: number }).number);
+    expect(skipped.sort()).toEqual([2, 3]);
+    expect((await copyState(db)).caughtUpTo).toEqual(new Date(minute(4)));
+  });
+
+  it("throws when nothing in an answer can be stored, because that is not one item's fault", async () => {
+    const db = await database();
+    const noTitle = { ...issue(2, minute(2)), title: undefined } as unknown as GithubIssue;
+    await expect(storeItems(db, [noTitle], NOON)).rejects.toThrow("without a number, a title or its dates");
+    await expect(storeItems(db, [issue(3, minute(3), { created_at: "not a date" }), issue(4, "nor this")], NOON)).rejects.toThrow();
+    expect(await numbers(db)).toEqual([]);
+  });
+
+  it("drops an issue deleted on GitHub while its delivery was missed, at the next whole copy", async () => {
+    const db = await database();
+    const github = fakeGithub([issue(1, minute(1)), issue(2, minute(2)), issue(3, minute(3))]);
+    let clock = NOON;
+    const logs: string[] = [];
+    const copy = createGithubCopy({ db, app: github.app, now: () => clock, log: (line) => logs.push(line) });
+    await copy.refresh();
+    github.issues.delete(2);
+    clock = new Date(NOON.getTime() + 3_600_000);
+    expect(await copy.refresh()).toBe("caught_up");
+    expect(await numbers(db)).toEqual([1, 2, 3]);
+    clock = new Date(NOON.getTime() + 25 * 3_600_000);
+    expect(await copy.refresh()).toBe("full");
+    expect(await numbers(db)).toEqual([1, 3]);
+    expect(logs.some((line) => line.includes('"github_copy_dropped"') && line.includes("[2]"))).toBe(true);
+  });
+
+  it("drops nothing when a whole list is missing more than a deletion or two would explain", async () => {
+    const db = await database();
+    const all = Array.from({ length: DROP_AT_MOST + 5 }, (_, index) => issue(index + 1, minute(index)));
+    const github = fakeGithub(all);
+    let clock = NOON;
+    const logs: string[] = [];
+    const copy = createGithubCopy({ db, app: github.app, now: () => clock, log: (line) => logs.push(line) });
+    await copy.refresh();
+    // GitHub's list comes back nearly empty.
+    for (const item of all.slice(1)) github.issues.delete(item.number);
+    clock = new Date(NOON.getTime() + 25 * 3_600_000);
+    expect(await copy.refresh()).toBe("full");
+    expect(await numbers(db)).toHaveLength(DROP_AT_MOST + 5);
+    expect(logs.some((line) => line.includes('"github_copy_kept_missing"'))).toBe(true);
   });
 });
 
@@ -406,6 +504,52 @@ describe("a delivery", () => {
     expect((await db.query("select title from console.github_items")).rows).toEqual([{ title: "Changed" }]);
   });
 
+  it("whose reading failed is taken again when GitHub is asked to send it again, and is owed to the next refresh", async () => {
+    const db = await database();
+    const github = fakeGithub([issue(1, minute(1)), issue(2, minute(2))]);
+    let clock = NOON;
+    const copy = createGithubCopy({ db, app: github.app, now: () => clock, log: () => {} });
+    await copy.refresh();
+    // A sub-issue joins an epic, which moves no clock, and GitHub is down when the console reads it again.
+    github.set(issue(1, minute(1), { parent_issue_url: "https://api.github.com/repos/a/b/issues/2" }));
+    github.fail(() => new GithubRefused(502, "GET /issues/1"));
+    const payload = { action: "sub_issue_added", sub_issue: { number: 1 }, parent_issue: { number: 2 } };
+    const first = await copy.deliver({ id: "d-1", event: "sub_issues", payload });
+    expect(first.taken).toBe(true);
+    await first.settled;
+    expect((await db.query("select id from console.github_deliveries")).rows).toEqual([]);
+    expect((await db.query("select parent_number from console.github_items where number = 1")).rows).toEqual([{ parent_number: null }]);
+
+    // GitHub still fails for that one item: it stays owed, and the catch-up read is not held up by it.
+    const real = github.app.get.bind(github.app);
+    github.fail(null);
+    github.app.get = ((path: string) => (path === "/issues/1" ? Promise.reject(new GithubRefused(502, "GET /issues/1")) : real(path))) as GithubApp["get"];
+    expect(await copy.refresh()).toBe("caught_up");
+    github.app.get = real;
+
+    // The next refresh reads what the delivery named, although nothing that asks "what changed since" could find it.
+    clock = new Date(NOON.getTime() + 300_000);
+    expect(await copy.refresh()).toBe("caught_up");
+    expect((await db.query("select parent_number from console.github_items where number = 1")).rows).toEqual([{ parent_number: 2 }]);
+
+    // And the same delivery sent again from the App's page is new, not a repeat.
+    const again = await copy.deliver({ id: "d-1", event: "sub_issues", payload });
+    expect(again.taken).toBe(true);
+    await again.settled;
+    expect((await copy.deliver({ id: "d-1", event: "sub_issues", payload })).taken).toBe(false);
+  });
+
+  it("is counted when it is remembered and not when it is a repeat", async () => {
+    const db = await database();
+    let clock = NOON;
+    const copy = createGithubCopy({ db, app: fakeGithub().app, now: () => clock, log: () => {} });
+    expect((await copy.deliver({ id: "p-1", event: "ping", payload: {} })).taken).toBe(true);
+    expect((await copyState(db)).lastDeliveryAt).toEqual(NOON);
+    clock = new Date(NOON.getTime() + 60_000);
+    expect((await copy.deliver({ id: "p-1", event: "ping", payload: {} })).taken).toBe(false);
+    expect((await copyState(db)).lastDeliveryAt).toEqual(NOON);
+  });
+
   it("is forgotten after a week", async () => {
     const db = await database();
     const copy = createGithubCopy({ db, app: fakeGithub().app, now: () => new Date(NOON.getTime() - 8 * 86_400_000), log: () => {} });
@@ -459,8 +603,64 @@ describe("the route GitHub posts to", () => {
     expect((await post(origin, "{}", { "X-Hub-Signature-256": sign("{}") })).status).toBe(400);
     const get = await fetch(`${origin}/hooks/github`, { redirect: "manual" });
     expect(get.status).toBe(405);
-    const big = "x".repeat(5 * 1024 * 1024 + 1);
+    const big = "x".repeat(2 * 1024 * 1024 + 1);
     expect((await post(origin, big, { "X-Hub-Signature-256": sign(big), "X-GitHub-Event": "issues", "X-GitHub-Delivery": "abc-4" })).status).toBe(413);
+  });
+
+  it("takes a delivery GitHub sends as a form", async () => {
+    const { db, origin } = await connected();
+    const body = `payload=${encodeURIComponent(JSON.stringify({ action: "opened", issue: { number: 5 } }))}`;
+    const response = await post(origin, body, {
+      "Content-Type": "application/x-www-form-urlencoded",
+      "X-Hub-Signature-256": sign(body),
+      "X-GitHub-Event": "issues",
+      "X-GitHub-Delivery": "abc-6",
+    });
+    expect(response.status).toBe(202);
+    await expect.poll(() => numbers(db)).toEqual([5]);
+  });
+
+  it("reads the bodies of only a few callers at one moment, and none from a caller with no signature", async () => {
+    const { origin } = await connected();
+    const { hostname, port } = new URL(origin);
+    /** A caller who sends its headers and then stalls on its body. */
+    const stalled = (signature: string | null) =>
+      new Promise<{ request: ClientRequest; status: Promise<number> }>((resolve) => {
+        const request = httpRequest({
+          hostname,
+          port,
+          path: "/hooks/github",
+          method: "POST",
+          headers: { "Content-Type": "application/json", "Content-Length": "1000", ...(signature ? { "X-Hub-Signature-256": signature } : {}) },
+        });
+        const status = new Promise<number>((done) => {
+          request.on("response", (response) => {
+            response.resume();
+            done(response.statusCode ?? 0);
+          });
+          request.on("error", () => done(0));
+        });
+        request.write("{", () => resolve({ request, status }));
+      });
+    const shaped = `sha256=${"0".repeat(64)}`;
+
+    // No signature of the right shape: answered at once, with the body still unsent.
+    const unsigned = await stalled(null);
+    expect(await unsigned.status).toBe(401);
+    const misshapen = await stalled("sha256=abcd");
+    expect(await misshapen.status).toBe(401);
+
+    // Four callers with a signature of the right shape hold a body open; the fifth is turned away.
+    const holding = await Promise.all([1, 2, 3, 4].map(() => stalled(shaped)));
+    const fifth = await stalled(shaped);
+    expect(await fifth.status).toBe(503);
+    for (const caller of [unsigned, misshapen, fifth, ...holding]) caller.request.destroy();
+
+    // Once they are gone a real delivery is taken again.
+    const body = JSON.stringify({ zen: "Keep it logically awesome." });
+    await expect
+      .poll(async () => (await post(origin, body, { "X-Hub-Signature-256": sign(body), "X-GitHub-Event": "ping", "X-GitHub-Delivery": `abc-${Math.random()}` })).status)
+      .toBe(202);
   });
 
   it("answers 503 until the App's secrets are stored, so GitHub records the delivery as not taken", async () => {
@@ -509,8 +709,18 @@ describe("the Health page's GitHub lines", () => {
     const twoDaysOn = new Date(NOON.getTime() + 49 * 3_600_000);
     expect(copyLines({ ...base, fullCopyAt: NOON }, twoDaysOn)).toContain('title="Behind"');
     expect(copyLines({ ...base, fullCopyAt: NOON }, new Date(NOON.getTime() + 47 * 3_600_000))).toContain('title="Current"');
-    const neverRead = { ...base, items: 0, caughtUpTo: null, lastReadAt: null, fullCopyAt: null, lastError: "the whole copy: GitHub answered HTTP 401 for GET /repos/a/b/installation as the App.", lastErrorAt: NOON };
-    expect(copyLines(neverRead, NOON)).toContain("Failing: the whole copy: GitHub answered HTTP 401");
+    const neverRead = { ...base, items: 0, caughtUpTo: null, lastReadAt: null, fullCopyAt: null, lastError: "the first copy: GitHub answered HTTP 401 for GET /repos/a/b/installation as the App.", lastErrorAt: NOON };
+    expect(copyLines(neverRead, NOON)).toContain("Failing: the first copy: GitHub answered HTTP 401");
+  });
+
+  it("say why, when the App's values are stored and the console cannot start with them", async () => {
+    const reason = "GITHUB_APP_PRIVATE_KEY is not a private key Node can read. Store the whole .pem file GitHub gave, first line to last.";
+    expect(copyLines(null, NOON, reason)).toContain(`title="Can&#39;t connect"></span><span class="fx">GitHub copy</span><span class="mu sm">Can't connect: ${reason}</span>`);
+    expect(copyLines(null, NOON, "<b>")).toContain("Can't connect: &lt;b&gt;");
+    running = await start({ copyBlocked: () => "Secret Manager answered HTTP 403 for GITHUB_APP_PRIVATE_KEY in console-test." });
+    const browser = running.browser();
+    await browser.signIn(OWNER);
+    expect(await (await browser.get("/health")).text()).toContain("Can't connect: Secret Manager answered HTTP 403 for GITHUB_APP_PRIVATE_KEY in console-test.");
   });
 });
 

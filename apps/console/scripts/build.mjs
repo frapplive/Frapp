@@ -9,8 +9,8 @@
 //
 // Nothing here is a secret. The ids come from `.github/environments.json`
 // (the `console` block, read through `consoleIds()` so they are checked once)
-// and the allowlist from `allowlist.json`; the two secrets the server needs
-// are read on the machine at boot (src/secrets.ts).
+// and the allowlist from `allowlist.json`; the server's secrets are read on
+// the machine, at boot and after (src/secrets.ts).
 //
 // Env inputs:
 //   CONSOLE_RELEASE   the commit this build is from; `dev` when unset
