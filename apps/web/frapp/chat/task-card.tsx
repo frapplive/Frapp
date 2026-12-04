@@ -113,12 +113,17 @@ export function TaskCard({
   // is confirmed on the task's page, where the proof is (Open task: the
   // controls then include Send back).
   const confirm = controls.includes("confirm") && live?.proof_kind === "none";
-  // An officer can always reach the task (to edit it, as today's card's
-  // pencil does) until its points are paid; the card itself edits nothing.
+  // An officer can reach a task the card offers them nothing on (to edit
+  // it, as today's card's pencil does) until its points are paid; the card
+  // itself edits nothing. Beside a press it would be a second action.
   const onPage =
     controls.includes("reject") ||
     (controls.includes("complete") && !atOnce) ||
-    (!tasksOff && canEditCardTask({ live, canManage }) && !confirm);
+    (!tasksOff &&
+      canEditCardTask({ live, canManage }) &&
+      !start &&
+      !complete &&
+      !confirm);
 
   // Task changes are paid, even from chat, which is free (#841). As today's
   // gate (`useSubscriptionGate`), the buttons wait while the chapter loads, so
