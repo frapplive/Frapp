@@ -1,4 +1,5 @@
 import { throwUnlessOk, type components } from "@repo/api-sdk";
+import { useMemo } from "react";
 import {
   keepPreviousData,
   useInfiniteQuery,
@@ -137,6 +138,10 @@ export function useGifSearch(query: string, enabled = true) {
  * The member's favorite GIFs (#5772), newest first: the picker's Favorites
  * tab, and the star on every tile. Per member, so the same list in every
  * chapter; each comes back signed, so it sends as a search result does.
+ *
+ * `favorites` holds only signed rows, so a picker never sends one without a
+ * token. A GIF starred from a chat message is unsigned until the list is read
+ * again (`useToggleMessageGifFavorite`); `isStarred` counts it at once.
  */
 export function useGifFavorites(enabled = true) {
   const client = useFrappClient();
@@ -151,48 +156,86 @@ export function useGifFavorites(enabled = true) {
     staleTime: 5 * 60_000,
     enabled: enabled && !!chapterId,
   });
-  const favorites = query.data ?? [];
+  const all = query.data ?? EMPTY;
+  const favorites = useMemo(() => all.filter((gif) => !!gif.token), [all]);
   return {
     favorites,
-    isStarred: (id: string) => favorites.some((gif) => gif.id === id),
+    isStarred: (id: string) => all.some((gif) => gif.id === id),
     isLoading: query.isLoading,
     isError: query.isError,
     refetch: query.refetch,
   };
 }
 
+const EMPTY: GifResult[] = [];
+
 /**
- * Stars or unstars a GIF (#5772). The star turns at once and turns back if
- * the server refuses; a refusal's reason (the limit) is the error's message.
+ * The mutation both stars share (#5772): the list changes at once and changes
+ * back if the server refuses, and one queue (`scope`) holds every star and
+ * unstar, from the picker or a message, so a quick star then unstar reaches
+ * the server in that order; otherwise the slower POST lands last and the undo
+ * is lost. `onError` is the mutation's own, so it runs after the control that
+ * started it has unmounted (a menu that closed on select).
  */
-export function useToggleGifFavorite() {
-  const client = useFrappClient();
+function useFavoriteMutation<Input extends { starred: boolean }>(
+  request: (input: Input) => Promise<Parameters<typeof throwUnlessOk>[0]>,
+  optimistic: (input: Input) => GifResult,
+  onError?: (error: Error, input: Input) => void,
+) {
   const chapterId = useActiveChapterId();
   const queryClient = useQueryClient();
   const key = gifKeys.detail(chapterId!, "favorites");
-  return useMutation<
-    void,
-    Error,
-    { gif: GifResult; starred: boolean },
-    { previous: GifResult[] | undefined }
-  >({
-    mutationKey: ["gifs", "favorite"],
-    // One at a time: a quick star then unstar must reach the server in that
-    // order, or the slower POST lands last and the undo is lost.
-    scope: { id: "gif-favorite" },
-    onMutate: async ({ gif, starred }) => {
-      await queryClient.cancelQueries({ queryKey: key, exact: true });
-      const previous = queryClient.getQueryData<GifResult[]>(key);
-      const rest = (previous ?? []).filter((item) => item.id !== gif.id);
-      queryClient.setQueryData<GifResult[]>(
-        key,
-        starred ? [gif, ...rest] : rest,
-      );
-      return { previous };
+  return useMutation<void, Error, Input, { previous: GifResult[] | undefined }>(
+    {
+      mutationKey: ["gifs", "favorite"],
+      scope: { id: "gif-favorite" },
+      onMutate: async (input) => {
+        await queryClient.cancelQueries({ queryKey: key, exact: true });
+        const previous = queryClient.getQueryData<GifResult[]>(key);
+        const gif = optimistic(input);
+        const rest = (previous ?? []).filter((item) => item.id !== gif.id);
+        queryClient.setQueryData<GifResult[]>(
+          key,
+          input.starred ? [gif, ...rest] : rest,
+        );
+        return { previous };
+      },
+      mutationFn: async (input) => {
+        throwUnlessOk(await request(input));
+      },
+      onError: (error, input, context) => {
+        // Starred before the list ever loaded: there is nothing to put back,
+        // and setQueryData ignores undefined, so drop the guess instead.
+        if (context?.previous === undefined) {
+          queryClient.removeQueries({ queryKey: key, exact: true });
+        } else {
+          queryClient.setQueryData(key, context.previous);
+        }
+        onError?.(error, input);
+      },
+      // Refetched even with nothing on screen reading it, so a star from a
+      // closed menu is signed before a picker opens.
+      onSettled: () =>
+        queryClient.invalidateQueries({
+          queryKey: key,
+          exact: true,
+          refetchType: "all",
+        }),
     },
-    mutationFn: async ({ gif, starred }) => {
-      const result = starred
-        ? await client.POST("/v1/gifs/favorites", {
+  );
+}
+
+/**
+ * Stars or unstars a picker result (#5772). The star turns at once and turns
+ * back if the server refuses; a refusal's reason (the limit) is the error's
+ * message.
+ */
+export function useToggleGifFavorite() {
+  const client = useFrappClient();
+  return useFavoriteMutation<{ gif: GifResult; starred: boolean }>(
+    ({ gif, starred }) =>
+      starred
+        ? client.POST("/v1/gifs/favorites", {
             body: {
               id: gif.id,
               title: gif.title,
@@ -201,23 +244,11 @@ export function useToggleGifFavorite() {
               token: gif.token,
             },
           })
-        : await client.DELETE("/v1/gifs/favorites/{gifId}", {
+        : client.DELETE("/v1/gifs/favorites/{gifId}", {
             params: { path: { gifId: gif.id } },
-          });
-      throwUnlessOk(result);
-    },
-    onError: (_error, _input, context) => {
-      // Starred before the list ever loaded: there is nothing to put back,
-      // and setQueryData ignores undefined, so drop the guess instead.
-      if (context?.previous === undefined) {
-        queryClient.removeQueries({ queryKey: key, exact: true });
-      } else {
-        queryClient.setQueryData(key, context.previous);
-      }
-    },
-    onSettled: () =>
-      queryClient.invalidateQueries({ queryKey: key, exact: true }),
-  });
+          }),
+    ({ gif }) => gif,
+  );
 }
 
 /** The GIF a chat message shows: its `metadata.gif`, or a forward's copy. */
@@ -231,78 +262,65 @@ export interface MessageGifRef {
 }
 
 /**
- * Whether a message's GIF is among the member's favorites. Only this
- * server's provider's GIFs can be: Favorites lists no other.
+ * Stars or unstars the GIF a chat message shows, from the message. A star
+ * names the message and the API reads the GIF from it; an unstar is the
+ * picker's own. The message holds only the full rendition and no token, so
+ * the row it adds at once is unsigned until the refetch (`useGifFavorites`
+ * keeps it out of what a picker sends).
  */
-export function isMessageGifStarred(
-  favorites: readonly GifResult[],
-  gif: MessageGifRef,
-  provider: string,
-): boolean {
-  return (
-    gif.provider === provider.toLowerCase() &&
-    favorites.some((item) => item.id === gif.id)
-  );
-}
-
-/**
- * Stars or unstars the GIF a chat message shows, from the message (web's
- * More menu and the phone's long-press sheet). A star names the message and
- * the API reads the GIF from it; an unstar is the picker's own. The list
- * changes at once and changes back if the server refuses, as the picker's
- * star does, and the two share one queue so they reach the server in order.
- */
-export function useToggleMessageGifFavorite() {
+export function useToggleMessageGifFavorite(
+  onError?: (error: Error, input: { starred: boolean }) => void,
+) {
   const client = useFrappClient();
-  const chapterId = useActiveChapterId();
-  const queryClient = useQueryClient();
-  const key = gifKeys.detail(chapterId!, "favorites");
-  return useMutation<
-    void,
-    Error,
-    { messageId: string; gif: MessageGifRef; starred: boolean },
-    { previous: GifResult[] | undefined }
-  >({
-    mutationKey: ["gifs", "favorite"],
-    scope: { id: "gif-favorite" },
-    onMutate: async ({ gif, starred }) => {
-      await queryClient.cancelQueries({ queryKey: key, exact: true });
-      const previous = queryClient.getQueryData<GifResult[]>(key);
-      const rest = (previous ?? []).filter((item) => item.id !== gif.id);
-      // The message holds only the full rendition, and no token: the refetch
-      // below brings the signed row before anything can send it.
+  return useFavoriteMutation<{
+    messageId: string;
+    gif: MessageGifRef;
+    starred: boolean;
+  }>(
+    ({ messageId, gif, starred }) =>
+      starred
+        ? client.POST("/v1/gifs/favorites/messages/{messageId}", {
+            params: { path: { messageId } },
+          })
+        : client.DELETE("/v1/gifs/favorites/{gifId}", {
+            params: { path: { gifId: gif.id } },
+          }),
+    ({ gif }) => {
       const rendition = { url: gif.url, width: gif.width, height: gif.height };
-      const optimistic: GifResult = {
+      return {
         id: gif.id,
         title: gif.title,
         preview: rendition,
         full: rendition,
         token: "",
       };
-      queryClient.setQueryData<GifResult[]>(
-        key,
-        starred ? [optimistic, ...rest] : rest,
-      );
-      return { previous };
     },
-    mutationFn: async ({ messageId, gif, starred }) => {
-      const result = starred
-        ? await client.POST("/v1/gifs/favorites/messages/{messageId}", {
-            params: { path: { messageId } },
-          })
-        : await client.DELETE("/v1/gifs/favorites/{gifId}", {
-            params: { path: { gifId: gif.id } },
-          });
-      throwUnlessOk(result);
-    },
-    onError: (_error, _input, context) => {
-      if (context?.previous === undefined) {
-        queryClient.removeQueries({ queryKey: key, exact: true });
-      } else {
-        queryClient.setQueryData(key, context.previous);
-      }
-    },
-    onSettled: () =>
-      queryClient.invalidateQueries({ queryKey: key, exact: true }),
-  });
+    onError,
+  );
+}
+
+/**
+ * Add GIF to favorites on a GIF message, web's More menu and the phone's
+ * long-press sheet alike: whether to show the row, what it reads, and what a
+ * press does. Hidden where GIFs aren't set up, and for a GIF from a provider
+ * the server no longer uses, which Favorites could never send. `onError`
+ * gets the server's reason and whether it was a star.
+ */
+export function useMessageGifFavorite(
+  messageId: string,
+  gif: MessageGifRef,
+  onError: (error: Error, starring: boolean) => void,
+) {
+  const { available, provider } = useGifAvailability();
+  const visible = available && gif.provider === provider.toLowerCase();
+  const { isStarred } = useGifFavorites(visible);
+  const { mutate } = useToggleMessageGifFavorite((error, { starred }) =>
+    onError(error, starred),
+  );
+  const starred = visible && isStarred(gif.id);
+  return {
+    visible,
+    starred,
+    toggle: () => mutate({ messageId, gif, starred: !starred }),
+  };
 }

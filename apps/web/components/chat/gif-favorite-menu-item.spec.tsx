@@ -11,24 +11,34 @@ import { GifFavoriteMenuItem } from "./gif-favorite-menu-item";
 // member's favorites, starring by the message.
 
 const state = vi.hoisted(() => ({
-  available: true,
-  favorites: [] as { id: string }[],
-  mutate: vi.fn(),
+  visible: true,
+  starred: false,
+  toggle: vi.fn(),
   toast: vi.fn(),
+  onError: undefined as undefined | ((error: Error, starring: boolean) => void),
+  args: [] as unknown[],
 }));
 
 vi.mock("@/lib/hooks/use-toast", () => ({
+  toast: state.toast,
   useToast: () => ({ toast: state.toast }),
 }));
 
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
-  useGifAvailability: () => ({
-    available: state.available,
-    provider: "KLIPY",
-  }),
-  useGifFavorites: () => ({ favorites: state.favorites }),
-  useToggleMessageGifFavorite: () => ({ mutate: state.mutate }),
+  useMessageGifFavorite: (
+    messageId: string,
+    gif: unknown,
+    onError: (error: Error, starring: boolean) => void,
+  ) => {
+    state.args = [messageId, gif];
+    state.onError = onError;
+    return {
+      visible: state.visible,
+      starred: state.starred,
+      toggle: state.toggle,
+    };
+  },
 }));
 
 const gif = {
@@ -52,24 +62,22 @@ function renderItem(target = gif) {
 }
 
 beforeEach(() => {
-  state.available = true;
-  state.favorites = [];
-  state.mutate.mockReset();
+  state.visible = true;
+  state.starred = false;
+  state.toggle.mockReset();
   state.toast.mockReset();
 });
 afterEach(cleanup);
 
 describe("GifFavoriteMenuItem", () => {
-  it("adds by the message, and toasts the reason when refused", () => {
+  it("adds this message's GIF, and toasts the server's reason when refused", () => {
     renderItem();
     fireEvent.click(
       screen.getByRole("menuitem", { name: "Add GIF to favorites" }),
     );
-    expect(state.mutate).toHaveBeenCalledWith(
-      { messageId: "m1", gif, starred: true },
-      expect.anything(),
-    );
-    state.mutate.mock.calls[0]![1].onError(new Error("You can keep up to 200"));
+    expect(state.toggle).toHaveBeenCalled();
+    expect(state.args).toEqual(["m1", gif]);
+    state.onError!(new Error("You can keep up to 200"), true);
     expect(state.toast).toHaveBeenCalledWith(
       expect.objectContaining({
         title: "Couldn't add to favorites",
@@ -79,21 +87,16 @@ describe("GifFavoriteMenuItem", () => {
   });
 
   it("offers Remove for a favorite", () => {
-    state.favorites = [{ id: "dance" }];
+    state.starred = true;
     renderItem();
-    fireEvent.click(
+    expect(
       screen.getByRole("menuitem", { name: "Remove GIF from favorites" }),
-    );
-    expect(state.mutate.mock.calls[0]![0]).toMatchObject({ starred: false });
+    ).toBeTruthy();
   });
 
-  it("is absent where GIFs aren't set up, or for another provider's GIF", () => {
-    state.available = false;
+  it("is absent when the hook says not to show it", () => {
+    state.visible = false;
     renderItem();
-    expect(screen.queryByRole("menuitem")).toBeNull();
-    cleanup();
-    state.available = true;
-    renderItem({ ...gif, provider: "tenor" });
     expect(screen.queryByRole("menuitem")).toBeNull();
   });
 });

@@ -6,6 +6,7 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { ChannelAccessService } from './channel-access.service';
+import { ChatBlockService } from './chat-block.service';
 import {
   GIF_FAVORITE_REPOSITORY,
   type GifFavoriteInput,
@@ -104,6 +105,7 @@ export class GifService {
     @Inject(GIF_FAVORITE_REPOSITORY)
     private readonly favorites: IGifFavoriteRepository,
     private readonly channelAccess: ChannelAccessService,
+    private readonly blocks: ChatBlockService,
   ) {}
 
   /**
@@ -193,21 +195,28 @@ export class GifService {
       userId,
     );
     if (message.is_deleted) throw new NotFoundException('Message not found');
+    // As a read would mask the row (`chat-block-mask.ts`): a GIF whose author
+    // the caller blocked is not one they were shown, so it is not offered.
+    const blocked = new Set(
+      await this.blocks.listBlockedUserIds(chapterId, userId),
+    );
+    const shown = (senderId: string | null | undefined) =>
+      !senderId || !blocked.has(senderId);
     const forwarded = message.forwarded_from;
     const gif =
-      storedGifOf(message.metadata?.gif) ??
-      (forwarded && forwarded.deleted !== true
+      (shown(message.sender_id) ? storedGifOf(message.metadata?.gif) : null) ??
+      (forwarded && forwarded.deleted !== true && shown(forwarded.sender_id)
         ? storedGifOf(forwarded.gif)
         : null);
     const provider = this.gifs.provider.toLowerCase();
     if (!gif) throw new BadRequestException('This message has no GIF');
     // One from a provider this server no longer uses could never be sent
-    // from Favorites, and the list shows only this provider's.
+    // from Favorites, and the list shows only this provider's; one that
+    // doesn't draw would be a favorite Favorites never lists.
     if (
       gif.provider !== provider ||
       !this.gifs.isMediaUrl(gif.url) ||
-      !isEdge(gif.width) ||
-      !isEdge(gif.height)
+      !drawsAtSize(gif)
     ) {
       throw new BadRequestException(
         "That GIF can't be added to your favorites.",
@@ -295,7 +304,7 @@ export class GifService {
     if (!isEdge(width) || !isEdge(height)) {
       throw new BadRequestException('gif width and height are out of range');
     }
-    if (width > height * MAX_GIF_ASPECT || height > width * MAX_GIF_ASPECT) {
+    if (!drawsAtSize(input)) {
       throw new BadRequestException('gif is too narrow to draw');
     }
     const expected = this.gifs.sign(
@@ -322,9 +331,7 @@ export class GifService {
       const { url, width, height } = gif.full;
       const token = this.gifs.sign(tokenMessage(gif.id, url, width, height));
       // A result a send would refuse is never offered.
-      if (!token || !isEdge(width) || !isEdge(height)) continue;
-      if (width > height * MAX_GIF_ASPECT || height > width * MAX_GIF_ASPECT)
-        continue;
+      if (!token || !drawsAtSize(gif.full)) continue;
       results.push({ ...gif, token });
     }
     return {
@@ -388,6 +395,16 @@ export function storedGifOf(gif: unknown): MessageGif | null {
     width: g.width,
     height: g.height,
   };
+}
+
+/** In range on both edges, and not so narrow it draws as a sliver. */
+function drawsAtSize({ width, height }: { width: number; height: number }) {
+  return (
+    isEdge(width) &&
+    isEdge(height) &&
+    width <= height * MAX_GIF_ASPECT &&
+    height <= width * MAX_GIF_ASPECT
+  );
 }
 
 function isEdge(value: number): boolean {

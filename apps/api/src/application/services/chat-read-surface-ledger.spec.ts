@@ -105,6 +105,7 @@ const CHAT_REACTION_SERVICE_SPEC =
 const POLL_SERVICE_SPEC = 'application/services/poll.service.spec.ts';
 const PHOTO_ALBUM_SERVICE_SPEC =
   'application/services/photo-album.service.spec.ts';
+const GIF_SERVICE_SPEC = 'application/services/gif.service.spec.ts';
 const CHAT_IMPORTANT_SERVICE_SPEC =
   'application/services/chat-important.service.spec.ts';
 
@@ -137,9 +138,47 @@ const CHAT_CONTROLLERS = [
   'ChatBlockController',
   'ChatImportantController',
   'PollController',
+  // GIF favorites read a chat message's GIF (2026-12-04).
+  'GifController',
 ];
 
 const HTTP_LEDGER: Record<string, Entry> = {
+  // ── GIFs ───────────────────────────────────────────────────────────
+  // The provider's search results and the caller's own favorites: nothing a
+  // member wrote.
+  GifController_availability_v1: {
+    status: 'no-foreign-content',
+    why: 'Whether GIF search is set up.',
+  },
+  GifController_trending_v1: {
+    status: 'no-foreign-content',
+    why: "The GIF provider's trending results.",
+  },
+  GifController_search_v1: {
+    status: 'no-foreign-content',
+    why: "The GIF provider's search results.",
+  },
+  GifController_favorites_v1: {
+    status: 'no-foreign-content',
+    why: "The caller's own favorite GIFs.",
+  },
+  GifController_addFavorite_v1: {
+    status: 'no-foreign-content',
+    why: "Stars a picker result into the caller's own favorites.",
+  },
+  GifController_removeFavorite_v1: {
+    status: 'no-foreign-content',
+    why: "Unstars one of the caller's own favorites.",
+  },
+  // Copies a message's GIF into the caller's favorites, so it reads another
+  // member's message: not one whose author the caller blocked.
+  GifController_addFavoriteFromMessage_v1: {
+    status: 'masked',
+    proof: {
+      spec: GIF_SERVICE_SPEC,
+      test: 'refuses a GIF whose author the caller blocked, as a read would hide it',
+    },
+  },
   // ── Channels and categories ────────────────────────────────────────
   ChatController_listChannels_v1: CHANNEL_METADATA,
   ChatController_createChannel_v1: CHANNEL_METADATA,
