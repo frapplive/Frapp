@@ -1,4 +1,4 @@
-import { color } from "@repo/theme/tokens";
+import { color, radius } from "@repo/theme/tokens";
 import { describe, expect, it } from "vitest";
 import { offlinePageHtml, WINDOW_BACKGROUND } from "./offline-page";
 
@@ -31,5 +31,11 @@ describe("offlinePageHtml", () => {
     const written = style.match(/#[0-9a-fA-F]{3,8}\b|rgba?\([^)]*\)/g) ?? [];
     expect(written.length).toBeGreaterThan(0);
     for (const value of written) expect(named).toContain(value);
+  });
+
+  it("corners its button like every other button, not round (#6720)", () => {
+    const html = offlinePageHtml("https://app.frapp.live", "Frapp");
+    const button = html.slice(html.indexOf("  button {"), html.indexOf("}", html.indexOf("  button {")));
+    expect(button).toContain(`border-radius: ${radius.button}px;`);
   });
 });

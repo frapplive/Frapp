@@ -120,6 +120,10 @@ describe("the brief's fixed values (#6444)", () => {
     expect(radius.pane).toBe(14);
     expect(radius.group).toBe(10);
     expect(radius.control).toBe(8);
+    expect(radius.tile).toBe(8);
+    expect(radius.chip).toBe(6);
+    expect(radius.mark).toBe(4);
+    expect(radius.sheet).toBe(24);
     expect(radius.button).toBe(radius.control);
     expect(radius.field).toBe(radius.control);
   });

@@ -48,6 +48,8 @@ Neither app has a token file of its own: Stage 0 gave each app one (`apps/web/fr
 The boards' stylesheets (`spec/ui/reference/app/app.css`, `onboarding/onb.css`) are a drawing, not a system: they use 36 font sizes and 29 radii.
 Each was lifted onto a scale; anything within a pixel or two of a step took the step.
 
+The radius rows first rounded each board radius to the nearest step of a softer scale (pane 20, group 14, control 12, tile 10, chip 8, mark 6, sheet 30). On 2026-12-04 Paul tightened every step ([#6720](https://github.com/frapplive/Frapp/issues/6720)): a board radius keeps the token it was given, and the token's value is now the one in the Radius line above, so the boards draw every corner rounder than Frapp does.
+
 | The boards draw | The token | Why |
 | --- | --- | --- |
 | Type 15.5 (sidebar and channel rows, messages) | `body` 15 | One reading size. The half pixel does not survive a non-retina screen. |
@@ -59,13 +61,13 @@ Each was lifted onto a scale; anything within a pixel or two of a step took the 
 | Lead rows 21 and 22 | `heading` 22 | |
 | Line heights 21 and 23 on 15px text | 22 | One line height per size. |
 | Weight 800 (the chapter's mark) | `bold` 700 | One heavy weight; the phone registers one face per weight. |
-| Radius 22 and 24 (a dialog, a large window) | `pane` 20 | A dialog is a pane that floats. |
-| Radius 16 and 18 (a popover, cards) | `group` 14 | |
-| Radius 11 and 13 | `control` 12 | |
-| Radius 9 (menu rows, small tiles) | `tile` 10 | |
-| Radius 7 and 6 (a swatch, an event in a month) | `chip` 8 or `mark` 6, whichever is nearer | |
+| Radius 22 and 24 (a dialog, a large window) | `pane` 14 | A dialog is a pane that floats. |
+| Radius 16 and 18 (a popover, cards) | `group` 10 | |
+| Radius 11 and 13 | `control` 8 | |
+| Radius 9 (menu rows, small tiles) | `tile` 8 | |
+| Radius 7 and 6 (a swatch, an event in a month) | `mark` 4; a chip takes `chip` 6 | |
 | Radius 2, 3 and 4 (meters, stripes, scroll thumbs) | `bar` 3 | |
-| Radius 28 and 30 (the top of a phone sheet) | `sheet` 30 | |
+| Radius 28 and 30 (the top of a phone sheet) | `sheet` 24 | |
 | Spacing 5, 7, 9, 11, 13 | The even step either side | The drawing is on a 2px grid everywhere else. |
 | Spacing 22 and 26 | 20, 24 or 28 | The scale goes in fours above 20. |
 | Control heights 30 and 34 | `control-small` 32 | |

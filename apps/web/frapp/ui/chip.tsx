@@ -6,7 +6,7 @@ import { cn } from "./cn";
 import { FOCUS_CLASS } from "./focus";
 
 /**
- * A chip. States are squared and controls are round:
+ * A chip. A state is squared and a pick is round:
  *
  * - a **state** chip says something about a thing (a role, a type, "Draft")
  *   and is squared;

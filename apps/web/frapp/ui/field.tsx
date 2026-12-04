@@ -156,10 +156,10 @@ const SEARCH_SIZE_CLASSES = {
 } as const;
 
 /**
- * The search field: a pill with the search symbol, and an X once it holds
- * text. Its placeholder says what it searches, with the count where the list
- * has one ("Search 47 actives"). Escape clears what was typed; Escape on an
- * empty field leaves it.
+ * The search field: the search symbol, cornered like a control (`field`),
+ * and an X once it holds text. Its placeholder says what it searches, with
+ * the count where the list has one ("Search 47 actives"). Escape clears what
+ * was typed; Escape on an empty field leaves it.
  */
 export function SearchField({
   value,

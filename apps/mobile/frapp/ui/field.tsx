@@ -162,7 +162,8 @@ export function TextArea({
 }
 
 /**
- * Search: a pill with the search symbol, and an X once it holds text
+ * Search: the search symbol, cornered like a control (`field`), and an X
+ * once it holds text
  * (the boards' `.srch`; R3Phones, "Find a name").
  */
 export function SearchField({
