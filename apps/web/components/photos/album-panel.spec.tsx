@@ -85,7 +85,9 @@ describe("an album", () => {
     renderPanel();
     expect(screen.getByText("This album was deleted.")).toBeInTheDocument();
     expect(screen.queryByText("Couldn't load this album")).toBeNull();
-    expect(screen.queryByRole("button", { name: /try again|retry/i })).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: /try again|retry/i }),
+    ).toBeNull();
     expect(handlers.onGone).toHaveBeenCalledTimes(1);
   });
 
@@ -231,6 +233,20 @@ describe("an album", () => {
     expect(shown()).toHaveAttribute("src", "https://storage.test/p3.jpg");
     await userEvent.keyboard("{ArrowRight}");
     expect(shown()).toHaveAttribute("src", "https://storage.test/p1.jpg");
+  });
+
+  it("offers Download beside the close, a link to the photo shown", async () => {
+    state.album = albumWith(false);
+    renderPanel();
+    await userEvent.click(screen.getByRole("button", { name: "Photo 3 of 3" }));
+    const viewer = await screen.findByRole("dialog", { name: "Spring formal" });
+    const download = within(viewer).getByRole("link", { name: "Download" });
+    expect(download).toHaveAttribute("href", "https://storage.test/p3.jpg");
+    expect(download).toHaveAttribute("download");
+    await userEvent.keyboard("{ArrowRight}");
+    expect(
+      within(viewer).getByRole("link", { name: "Download" }),
+    ).toHaveAttribute("href", "https://storage.test/p1.jpg");
   });
 });
 

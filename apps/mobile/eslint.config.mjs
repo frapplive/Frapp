@@ -12,9 +12,9 @@ import {
  */
 const nativeModuleImport = {
   selector:
-    "ImportExpression > Literal[value=/^(@stripe\\/stripe-react-native|react-native-keyboard-controller|expo-notifications|expo-apple-authentication|expo-audio|expo-speech-recognition|react-native-webview|@react-native-google-signin\\/google-signin)($|\\/)/]",
+    "ImportExpression > Literal[value=/^(@stripe\\/stripe-react-native|react-native-keyboard-controller|expo-notifications|expo-apple-authentication|expo-audio|expo-speech-recognition|react-native-webview|expo-media-library|@react-native-google-signin\\/google-signin)($|\\/)/]",
   message:
-    "Dynamic import() of a non-Expo-Go native module is still an import. Go through the isolation module (@/lib/payments/stripe, @/lib/keyboard, @/lib/notifications/push, @/lib/apple-auth, @/lib/google-auth, @/lib/minutes/recorder/device, @/lib/dictation/speech, @/lib/webview).",
+    "Dynamic import() of a non-Expo-Go native module is still an import. Go through the isolation module (@/lib/payments/stripe, @/lib/keyboard, @/lib/notifications/push, @/lib/apple-auth, @/lib/google-auth, @/lib/minutes/recorder/device, @/lib/dictation/speech, @/lib/webview, @/lib/media-library).",
 };
 
 /** @type {import("eslint").Linter.Config[]} */
@@ -122,6 +122,11 @@ export default [
               group: ["expo-speech-recognition", "expo-speech-recognition/*"],
               message:
                 "Import via @/lib/dictation/speech. The package reads its native module at import, which crashes Expo Go, and on web it would run the browser's recogniser, which Ask doesn't offer.",
+            },
+            {
+              group: ["expo-media-library", "expo-media-library/*"],
+              message:
+                "Import via @/lib/media-library. A build before 0.17.0 has no native media library, and the package requires its native module at import, which also kills expo export --platform web.",
             },
             {
               group: ["react-native-webview", "react-native-webview/*"],

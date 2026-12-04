@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Camera, ImagePlus, Link2, Loader2, X } from "lucide-react";
+import { Camera, Download, ImagePlus, Link2, Loader2, X } from "lucide-react";
 import {
   MemberFacingError,
   putSignedUpload,
@@ -45,8 +45,13 @@ import { SegmentedChoice } from "@/components/ui/segmented";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { FieldError } from "@/components/shared/short-form";
-import { MediaViewer } from "@/components/shared/media-viewer";
-import { cn, getErrorMessage } from "@/lib/utils";
+import { viewableImageExtension } from "@repo/chat-core/attachments";
+import {
+  MediaViewer,
+  VIEWER_CONTROL,
+  VIEWER_CONTROL_SIZE,
+} from "@/components/shared/media-viewer";
+import { cn, downloadBlob, getErrorMessage } from "@/lib/utils";
 
 /**
  * Task photos and proof on web (#4565, #4635; `spec/behavior/tasks.md`
@@ -143,6 +148,60 @@ function StoredPhoto({
 }
 
 /**
+ * The viewer's Download for a task photo. A task photo's link is signed to
+ * show inline, not to force a download as chat's and an album's are, so
+ * following it would only open the photo in a tab: the bytes are fetched and
+ * saved instead, named by the image type the server sent. Anything that isn't
+ * a viewable image is not saved. Album and chat photos use
+ * `ViewerDownloadLink`.
+ */
+function TaskPhotoDownload({
+  taskId,
+  photoId,
+}: {
+  taskId: string;
+  photoId: string;
+}) {
+  const url = useTaskPhotoUrl(taskId, photoId);
+  const [busy, setBusy] = useState(false);
+  if (!url.data) return null;
+  const link = url.data;
+  async function save() {
+    setBusy(true);
+    try {
+      const response = await fetch(link);
+      if (!response.ok) throw new Error(String(response.status));
+      const blob = await response.blob();
+      const extension = viewableImageExtension(blob.type);
+      if (!extension) throw new Error("not an image");
+      downloadBlob(blob, `task-photo.${extension}`);
+    } catch {
+      // Out of the app's hands (an expired link, a blocked fetch): the photo
+      // in a tab, where the browser's own Save Image works.
+      window.open(link, "_blank", "noopener,noreferrer");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <button
+      type="button"
+      aria-label="Download"
+      title="Download"
+      disabled={busy}
+      onClick={() => void save()}
+      className={cn(VIEWER_CONTROL, VIEWER_CONTROL_SIZE)}
+    >
+      {busy ? (
+        <Loader2 aria-hidden="true" className="size-[18px] animate-spin" />
+      ) : (
+        <Download aria-hidden="true" className="size-[18px]" />
+      )}
+    </button>
+  );
+}
+
+/**
  * A full-size viewer over a set of a task's photos, in the shared
  * `MediaViewer` chat images and documents open in: the arrows and the arrow
  * keys page through the set, the way Google Photos and an Asana attachment
@@ -180,6 +239,15 @@ function TaskPhotoViewer({
         onStep: (delta) =>
           onIndexChange((at + delta + photos.length) % photos.length),
       }}
+      actions={
+        photo ? (
+          <TaskPhotoDownload
+            key={photo.id}
+            taskId={taskId}
+            photoId={photo.id}
+          />
+        ) : null
+      }
     >
       {photo ? (
         <StoredPhoto

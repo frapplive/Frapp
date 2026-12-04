@@ -18,14 +18,13 @@ import { Platform, Share } from "react-native";
  * nothing checked (`spec/behavior/chat/README.md` § File and image uploads).
  *
  * **What the sheet offers.** iOS heads the sheet with the file's name and
- * thumbnail and offers Save to Files and the installed apps that take the
- * type. It does not offer Save Image (to Photos): that
- * action writes to the photo library, which iOS allows only with an
- * `NSPhotoLibraryAddUsageDescription` purpose string the app doesn't declare,
- * and without it iOS terminates the app. So the iOS sheet excludes it, and the
- * purpose string is an integrator change to the frozen `app.json` (#2888).
- * Android lists the installed apps that accept the type, so what opening or
- * saving means there depends on the device (Drive, a PDF viewer, Files).
+ * thumbnail and offers Save to Files, Save Image for a photo (to Photos,
+ * which the `NSPhotoLibraryAddUsageDescription` purpose string allows since
+ * 0.17.0, #2888) and the installed apps that take the type. Android lists the
+ * installed apps that accept the type, so what opening or saving means there
+ * depends on the device (Drive, a PDF viewer, Files). A photo's own Save,
+ * straight to the camera roll on both, is `lib/save-photos.ts`, which
+ * downloads through {@link downloadRemoteFile} too.
  */
 export interface RemoteFile {
   /**
@@ -54,14 +53,11 @@ export interface ShareRemoteFileOptions {
 }
 
 /**
- * iOS activities that write somewhere the app holds no permission for.
- * Save to Camera Roll needs the photo-library purpose string (above);
- * Assign to Contact writes a contact photo.
+ * iOS activities that write somewhere the app holds no permission for:
+ * Assign to Contact writes a contact photo. (Save to Camera Roll was here
+ * too until the app declared the photo-library add purpose string, #2888.)
  */
-const EXCLUDED_IOS_ACTIVITIES = [
-  "com.apple.UIKit.activity.SaveToCameraRoll",
-  "com.apple.UIKit.activity.AssignToContact",
-];
+const EXCLUDED_IOS_ACTIVITIES = ["com.apple.UIKit.activity.AssignToContact"];
 
 /** Longest name stem a caller writes, well under every file system's limit. */
 const MAX_STEM_LENGTH = 80;
@@ -81,6 +77,39 @@ export function safeFileStem(name: string): string {
 }
 
 /**
+ * Downloads `file` into `<cache>/<folder>/<key>/<name>`, or `null` when it
+ * couldn't be: no cache directory, a network failure, or any status but 200.
+ * `downloadAsync` resolves on any HTTP status and writes the error body to the
+ * file, so without the status check an expired URL would hand on an XML error
+ * page. `headers` are the response's, for a caller that names the file by the
+ * type the server sent.
+ */
+export async function downloadRemoteFile(
+  file: Pick<RemoteFile, "key" | "url" | "name">,
+  folder: string,
+): Promise<{ uri: string; headers: Record<string, string> } | null> {
+  try {
+    const cache = FileSystem.cacheDirectory;
+    if (!cache) return null;
+    const directory = `${cache}${folder}/${encodeURIComponent(file.key)}/`;
+    await FileSystem.makeDirectoryAsync(directory, { intermediates: true });
+    const download = await FileSystem.downloadAsync(
+      file.url,
+      `${directory}${file.name}`,
+    );
+    if (download.status !== 200) {
+      void FileSystem.deleteAsync(download.uri, { idempotent: true }).catch(
+        () => undefined,
+      );
+      return null;
+    }
+    return { uri: download.uri, headers: download.headers ?? {} };
+  } catch {
+    return null;
+  }
+}
+
+/**
  * False when the file couldn't be downloaded or shared, for the caller to say
  * so. True once the sheet was presented, or when `shouldPresent` declined it.
  * A member who dismisses the sheet is not a failure.
@@ -90,20 +119,11 @@ export async function shareRemoteFile(
   { folder, dialogTitle, shouldPresent = () => true }: ShareRemoteFileOptions,
 ): Promise<boolean> {
   try {
-    const cache = FileSystem.cacheDirectory;
-    if (!cache) return false;
     const onIos = Platform.OS === "ios";
     if (!onIos && !(await Sharing.isAvailableAsync())) return false;
 
-    const directory = `${cache}${folder}/${encodeURIComponent(file.key)}/`;
-    await FileSystem.makeDirectoryAsync(directory, { intermediates: true });
-    const download = await FileSystem.downloadAsync(
-      file.url,
-      `${directory}${file.name}`,
-    );
-    // `downloadAsync` resolves on any HTTP status and writes the error body to
-    // the file, so an expired URL would otherwise share an XML error page.
-    if (download.status !== 200) return false;
+    const download = await downloadRemoteFile(file, folder);
+    if (!download) return false;
     if (!shouldPresent()) return true;
 
     if (onIos) {

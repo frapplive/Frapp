@@ -149,6 +149,12 @@ const CAMERA_PHOTO = { file: "apps/mobile/lib/chat/attachment-upload.ts", call: 
  *     compiles to `withBlockedPermissions(['android.permission.CAMERA'])`, which
  *     broke QR check-in on every Android build once (#2296); check 2 fails on
  *     the removal.
+ *   - Two plugins write NSPhotoLibraryUsageDescription: expo-image-picker (the
+ *     picker) and expo-media-library (Save to Photos, which writes its own Add
+ *     key too). Both carry the same text, for the camera key's reason above.
+ *     expo-media-library's `granularPermissions: []` keeps READ_MEDIA_IMAGES
+ *     and READ_MEDIA_VIDEO out of the Android manifest (a Play policy
+ *     declaration for a read the app never makes); check 2 fails on either.
  */
 export const IOS_PURPOSE_STRINGS = new Map([
   [
@@ -185,6 +191,16 @@ export const IOS_PURPOSE_STRINGS = new Map([
         file: "apps/mobile/lib/chat/attachment-upload.ts",
         call: "requestMediaLibraryPermissionsAsync(",
       },
+    },
+  ],
+  [
+    // Save to Photos (0.17.0): a chat photo, an album's photo or all of an
+    // album, a task's photo. expo-media-library's add-only request; the app
+    // never reads the library through it (the picker above does that).
+    "NSPhotoLibraryAddUsageDescription",
+    {
+      text: "Frapp saves a chapter photo to your library when you tap Save on it.",
+      requestedBy: { file: "apps/mobile/lib/save-photos.ts", call: "requestPermissionsAsync(" },
     },
   ],
   [
@@ -278,7 +294,12 @@ export const ANDROID_TEMPLATE_PERMISSIONS = new Map([
  * Permissions the app manifest strips with `tools:node="remove"`, each with the
  * reason nothing in the app needs it.
  */
-export const ANDROID_REMOVED_PERMISSIONS = new Map();
+export const ANDROID_REMOVED_PERMISSIONS = new Map([
+  [
+    "android.permission.READ_MEDIA_VISUAL_USER_SELECTED",
+    "expo-media-library's plugin adds it for reading a partly shared library; the app only adds photos (Save to Photos), which Android 13 and up allows without any permission",
+  ],
+]);
 
 /**
  * Required-reason API symbols per privacy-manifest category, from Apple's

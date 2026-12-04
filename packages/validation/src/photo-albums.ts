@@ -42,6 +42,8 @@ export const PHOTOS_COPY = {
   makeCover: "Make cover",
   removeFromAlbum: "Remove from album",
   deleteAlbum: "Delete album",
+  /** The phone's ⋯, for every member: the whole album to the camera roll. */
+  saveAll: "Save all photos",
   emptyChapter: "No albums yet",
   emptyAlbum: "No photos yet",
   loadFailed: "Couldn't load Photos",

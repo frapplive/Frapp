@@ -809,6 +809,9 @@ export function MessageThreadScreen({
       }
       setActionTarget({
         messageId: message.id,
+        // Save to the camera roll, on a message that has files; the row
+        // draws only once its attachments read lists a photo.
+        photos: message.attachment_count > 0 ? { channelId } : undefined,
         // As the channel's: a forward's copy only where the list clears it.
         copyText: copyableText(
           withForwardedMasked(message, blockState, viewerId),
@@ -848,6 +851,7 @@ export function MessageThreadScreen({
     },
     [
       onMenuOpenChange,
+      channelId,
       viewerId,
       blockState,
       isMember,

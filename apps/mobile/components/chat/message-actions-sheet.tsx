@@ -31,6 +31,7 @@ import { dayDividerLabel } from "@repo/chat-core/grouping";
 import { formatTimeOfDay } from "@repo/formatting";
 import { SignetTokens } from "@repo/theme/signet";
 import { ListRow, ListSection } from "@/components/list-section";
+import { SavePhotosRow } from "@/components/chat/save-photos-row";
 import {
   SheetGrabber,
   SheetHeader,
@@ -212,6 +213,12 @@ export interface MessageActionsTarget {
    * drawn.
    */
   copyText: string | null;
+  /**
+   * Save to Photos: a message with files, in this channel. The row reads the
+   * message's attachments (the timeline's query, so usually no request) and
+   * draws only when they hold a photo (`SavePhotosRow`).
+   */
+  photos?: { channelId: string };
   /**
    * Mark unread (#3723): a confirmed message on the channel's timeline. The
    * thread moves the viewer's read cursor to just before it and leaves the
@@ -866,6 +873,12 @@ export const MessageActionsSheet = forwardRef<
                   label={isCopied("text") ? COPIED_LABEL : "Copy text"}
                   action
                   onPress={() => copy("text")}
+                />
+              ) : null}
+              {target.photos ? (
+                <SavePhotosRow
+                  channelId={target.photos.channelId}
+                  messageId={target.messageId}
                 />
               ) : null}
               {target.canMarkUnread && onMarkUnread ? (

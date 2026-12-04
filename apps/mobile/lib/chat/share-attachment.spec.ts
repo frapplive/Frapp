@@ -9,8 +9,8 @@ import { shareAttachment, shareFileName } from "./share-attachment";
  * local file, so the image is downloaded first. What these pin: the file's
  * extension follows the type the viewer drew, never the sender's filename; a
  * failure anywhere comes back as `false` for the viewer to report; nothing is
- * presented once the viewer has moved on; and iOS never offers Save Image,
- * which would crash the app without a purpose string it doesn't declare.
+ * presented once the viewer has moved on; and iOS offers Save Image now that
+ * the app declares the add-only photo-library purpose string (#2888).
  */
 const fs = vi.mocked(FileSystem);
 const sharing = vi.mocked(Sharing);
@@ -78,12 +78,15 @@ describe("shareAttachment", () => {
     );
   });
 
-  it("leaves Save Image out of the iOS sheet", async () => {
+  it("offers Save Image on iOS, which the add-only purpose string allows (#2888)", async () => {
     await shareAttachment(IMAGE);
 
     const [, options] = vi.mocked(Share.share).mock.calls[0]!;
-    expect(options?.excludedActivityTypes).toContain(
+    expect(options?.excludedActivityTypes).not.toContain(
       "com.apple.UIKit.activity.SaveToCameraRoll",
+    );
+    expect(options?.excludedActivityTypes).toContain(
+      "com.apple.UIKit.activity.AssignToContact",
     );
   });
 

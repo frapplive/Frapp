@@ -279,6 +279,7 @@ updates:
       - dependency-name: "expo-linking"
       - dependency-name: "expo-localization"
       - dependency-name: "expo-location"
+      - dependency-name: "expo-media-library"
       - dependency-name: "expo-network"
       - dependency-name: "expo-notifications"
       - dependency-name: "expo-router"

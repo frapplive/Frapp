@@ -38,6 +38,8 @@ import {
 import { shareAttachment } from "@/lib/chat/share-attachment";
 import { chatPhotoCacheKey } from "@/lib/chat/photo-cache";
 import { ShareGlyph } from "@/components/control-glyphs";
+import { SavePhotoButton, SavePhotoNote } from "@/components/photo-save";
+import { useSavePhotos } from "@/lib/use-save-photos";
 import {
   PhotoPager,
   PhotoPagerButton,
@@ -52,7 +54,8 @@ import { VIEWER_CONTROL_COLOR, VIEWER_GLYPH_SIZE } from "./viewer-glyphs";
  * The chat thread's image viewer (#2874): tapping an image in a message opens
  * the message's images in the shared photo pager (`components/photo-pager.tsx`,
  * the one albums and tasks open in), swiped sideways between, each with pinch,
- * pan and double-tap to zoom and a share action beside the close. Web's
+ * pan and double-tap to zoom, and Save (to the camera roll, `lib/save-photos.ts`)
+ * and Share beside the close. Web's
  * counterpart is `apps/web/components/chat/image-viewer.tsx`.
  *
  * It draws the attachment's signed URL in an `Image`, which never runs a
@@ -194,6 +197,7 @@ function ChatPhotoPager({
   // Which image a share failed on: the message is about that image, so
   // paging to another one clears it without an effect to reset it.
   const [failedId, setFailedId] = useState<string | null>(null);
+  const saver = useSavePhotos();
 
   // The row that opened the viewer already holds this query, so opening sends
   // no request (`refetchOnMount: false`: a refetch mints new signed URLs and
@@ -269,24 +273,41 @@ function ChatPhotoPager({
       // Icons only, beside the close: the image is the content, and nothing
       // around it should compete with it (Paul, 2026-11-05).
       actions={(image) => (
-        <PhotoPagerButton
-          label="Share photo"
-          busy={isSharing}
-          onPress={() => void share(image)}
-        >
-          {isSharing ? (
-            <ActivityIndicator size="small" color={VIEWER_CONTROL_COLOR} />
-          ) : (
-            <ShareGlyph color={VIEWER_CONTROL_COLOR} size={VIEWER_GLYPH_SIZE} />
-          )}
-        </PhotoPagerButton>
+        <>
+          {saver.available ? (
+            <SavePhotoButton
+              saving={saver.stateFor(image.id)?.status === "saving"}
+              onPress={() => {
+                // The line under the photo is about this tap now.
+                setFailedId(null);
+                void saver.save(image.id, [image]);
+              }}
+            />
+          ) : null}
+          <PhotoPagerButton
+            label="Share photo"
+            busy={isSharing}
+            onPress={() => void share(image)}
+          >
+            {isSharing ? (
+              <ActivityIndicator size="small" color={VIEWER_CONTROL_COLOR} />
+            ) : (
+              <ShareGlyph
+                color={VIEWER_CONTROL_COLOR}
+                size={VIEWER_GLYPH_SIZE}
+              />
+            )}
+          </PhotoPagerButton>
+        </>
       )}
       note={(image) =>
         failedId === image.id ? (
           <Text accessibilityLiveRegion="polite" style={styles.error}>
             Couldn&apos;t share that photo. Try again.
           </Text>
-        ) : null
+        ) : (
+          <SavePhotoNote state={saver.stateFor(image.id)} />
+        )
       }
     />
   );

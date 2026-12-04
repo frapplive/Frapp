@@ -35,6 +35,7 @@ import {
 } from "@/components/item-actions-menu";
 import { PhotosGlyph } from "@/components/more/more-glyphs";
 import { PhotoPager, usePhotoPager } from "@/components/photo-pager";
+import { SavePhotoButton, SavePhotoNote } from "@/components/photo-save";
 import { PlaceEmptyState } from "@/components/place-empty-state";
 import { AddPhotosSheet } from "@/components/photos/add-photos-sheet";
 import { AlbumImage } from "@/components/photos/album-image";
@@ -47,7 +48,9 @@ import { destinationHue } from "@/lib/more/destination-hue";
 import { confirmAlert } from "@/lib/minutes/meetings-on";
 import { renameAlbum } from "@/lib/photos/album-writes";
 import { firstParam } from "@/lib/route-params";
+import { CAMERA_ROLL_NAME } from "@/lib/save-photos";
 import { typeRole, useFrappTheme } from "@/lib/theme";
+import { useSavePhotos } from "@/lib/use-save-photos";
 
 const BACK_TO_PHOTOS: BackTarget = {
   label: PHOTOS_COPY.title,
@@ -61,11 +64,13 @@ const BACK_TO_PHOTOS: BackTarget = {
  * and swipes to the next (`PhotoPager`).
  *
  * **Add photos** is the floating glass "+", for every member
- * (`AddPhotosSheet`: Upload, Take photo, or From a channel). The album's creator and an
- * `albums:manage` holder (`can_edit`) get the rest: the header's ⋯ holds
- * Rename, Change cover and Delete album (red, last, confirmed), and a photo's
- * long press holds Make cover and Remove from album (confirmed, saying
- * whether it stays in chat). Change cover turns the grid into a pick: the
+ * (`AddPhotosSheet`: Upload, Take photo, or From a channel), and so is saving
+ * to the camera roll (`lib/save-photos.ts`): Save in the pager's top bar,
+ * Save to Photos in a photo's long press, Save all photos in the header's ⋯.
+ * The album's creator and an `albums:manage` holder (`can_edit`) get the
+ * rest: the ⋯ adds Rename, Change cover and Delete album (red, last,
+ * confirmed), and a photo's long press adds Make cover and Remove from album
+ * (confirmed, saying whether it stays in chat). Change cover turns the grid into a pick: the
  * title reads "Change cover", a tap on a photo makes it the cover, and the ×
  * leaves without one.
  *
@@ -166,6 +171,12 @@ function AlbumPage({
   const [renaming, setRenaming] = useState(false);
   const [pickingCover, setPickingCover] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
+  const saver = useSavePhotos();
+  const saveAllKey = `album:${album.id}`;
+  // A long press saves one photo under its own key, so it runs beside a Save
+  // all, and each says how it went on its own line.
+  const saveOneKey = `album-photo:${album.id}`;
+  const saveLines = [saver.stateFor(saveAllKey), saver.stateFor(saveOneKey)];
 
   useEffect(() => {
     if (renaming) renameRef.current?.present();
@@ -181,6 +192,10 @@ function AlbumPage({
   }, [addOnArrival, router]);
 
   const editable = album.can_edit;
+  // An editor offline keeps Save all, and the menu says why the edits are
+  // gone rather than dropping them without a word.
+  const editsBlocked =
+    editable && writeBlockedReason ? writeBlockedReason : undefined;
   const photos = album.photos;
   const coverIndex = photos.findIndex(
     (photo) => photo.id === album.cover_photo_id,
@@ -248,7 +263,18 @@ function AlbumPage({
     }
   }
 
-  const headerActions: ItemMenuAction[] = [
+  const saveAll: ItemMenuAction[] =
+    saver.available && photos.length > 0
+      ? [
+          {
+            key: "save-all",
+            label: PHOTOS_COPY.saveAll,
+            run: () => void saver.save(saveAllKey, photos),
+          },
+        ]
+      : [];
+
+  const editActions: ItemMenuAction[] = [
     {
       key: "rename",
       label: PHOTOS_COPY.rename,
@@ -270,12 +296,30 @@ function AlbumPage({
       run: () => void handleDelete(),
     },
   ];
+  // Save all first, as the one every member has; an editor's writes follow,
+  // and only while they can be written.
+  const headerActions = [
+    ...saveAll,
+    ...(editable && !writeBlockedReason ? editActions : []),
+  ];
 
-  const photoMenu = (photo: AlbumPhoto) =>
-    editable && !pickingCover && !writeBlockedReason
-      ? itemMenu.handleFor({
-          title: album.title,
-          actions: [
+  const saveOne: (photo: AlbumPhoto) => ItemMenuAction[] = (photo) =>
+    saver.available
+      ? [
+          {
+            key: "save",
+            label: `Save to ${CAMERA_ROLL_NAME}`,
+            run: () => void saver.save(saveOneKey, [photo]),
+          },
+        ]
+      : [];
+
+  const photoMenu = (photo: AlbumPhoto) => {
+    if (pickingCover) return null;
+    const actions: ItemMenuAction[] = [
+      ...saveOne(photo),
+      ...(editable && !writeBlockedReason
+        ? [
             ...(photo.id === album.cover_photo_id
               ? []
               : [
@@ -291,9 +335,17 @@ function AlbumPage({
               destructive: true,
               run: () => void remove(photo),
             },
-          ],
+          ]
+        : []),
+    ];
+    return actions.length > 0
+      ? itemMenu.handleFor({
+          title: album.title,
+          message: editsBlocked,
+          actions,
         })
       : null;
+  };
 
   let headerAction: React.ReactNode;
   if (pickingCover) {
@@ -302,13 +354,17 @@ function AlbumPage({
         <CloseGlyph color={tokens.color.text.foreground} />
       </HeaderButton>
     );
-  } else if (editable) {
+  } else if (editable || saveAll.length > 0) {
     headerAction = (
       <HeaderButton
         label={`More for ${album.title}`}
-        disabled={!!writeBlockedReason}
+        disabled={headerActions.length === 0}
         onPress={() =>
-          openItemMenu({ title: album.title, actions: headerActions })
+          openItemMenu({
+            title: album.title,
+            message: editsBlocked,
+            actions: headerActions,
+          })
         }
       >
         <MoreGlyph color={tokens.color.text.foreground} />
@@ -343,6 +399,15 @@ function AlbumPage({
                 style={styles.fullPhoto}
               />
             )}
+            actions={(photo) =>
+              saver.available ? (
+                <SavePhotoButton
+                  saving={saver.stateFor(photo.id)?.status === "saving"}
+                  onPress={() => void saver.save(photo.id, [photo])}
+                />
+              ) : null
+            }
+            note={(photo) => <SavePhotoNote state={saver.stateFor(photo.id)} />}
           />
         ),
       }}
@@ -384,6 +449,17 @@ function AlbumPage({
           {failure}
         </Text>
       ) : null}
+      {saveLines.map((line) =>
+        line ? (
+          <Text
+            key={line.key}
+            accessibilityLiveRegion="polite"
+            style={line.status === "failed" ? styles.failure : styles.saveLine}
+          >
+            {line.message ?? "Saving…"}
+          </Text>
+        ) : null,
+      )}
       {itemMenu.element}
       <AddPhotosSheet ref={addRef} albumId={album.id} />
       {renaming ? (
@@ -424,6 +500,11 @@ function createStyles(tokens: SignetTokens) {
     failure: {
       ...typeRole(tokens.typography.role.caption),
       color: tokens.color.semantic.destructiveText,
+      paddingHorizontal: tokens.spacing.xs,
+    },
+    saveLine: {
+      ...typeRole(tokens.typography.role.caption),
+      color: tokens.color.text.mutedForeground,
       paddingHorizontal: tokens.spacing.xs,
     },
     pressed: { opacity: 0.7 },

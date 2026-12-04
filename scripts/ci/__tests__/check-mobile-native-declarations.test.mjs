@@ -84,6 +84,8 @@ function currentManifest() {
     ["android.permission.POST_NOTIFICATIONS"],
     ["android.permission.FOREGROUND_SERVICE"],
     ["android.permission.FOREGROUND_SERVICE_MICROPHONE"],
+    // expo-media-library's plugin adds it; app.json's blockedPermissions removes it.
+    ["android.permission.READ_MEDIA_VISUAL_USER_SELECTED", REMOVE],
   ]);
 }
 
@@ -760,6 +762,7 @@ function fixture({
   put("apps/mobile/lib/minutes/recorder/device.ts", RECORDER);
   put("apps/mobile/lib/dictation/speech.ts", "requestPermissionsAsync();");
   put("apps/mobile/lib/chat/attachment-upload.ts", "requestMediaLibraryPermissionsAsync(); requestCameraPermissionsAsync();");
+  put("apps/mobile/lib/save-photos.ts", "requestPermissionsAsync(true);");
   const podDirs = {};
   podDirs["expo-location"] = join(root, "node_modules/expo-location/ios");
   put("node_modules/expo-location/ios/Requesters/MotionActivityPermissionRequester.swift", motionRequester);

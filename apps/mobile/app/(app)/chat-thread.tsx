@@ -1897,6 +1897,10 @@ function ChannelThreadScreen() {
       }
       setActionTarget({
         messageId: message.id,
+        // Save to the camera roll, on a message that has files; the row
+        // draws only once its attachments read lists a photo.
+        photos:
+          channelId && message.attachment_count > 0 ? { channelId } : undefined,
         // A forward's copy is copied only where the block list clears its
         // author, as its card draws it (#4864).
         copyText: copyableText(

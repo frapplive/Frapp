@@ -9,13 +9,10 @@ import {
 } from "react";
 import { useMessageAttachments } from "@repo/hooks";
 import { isViewableImage } from "@repo/chat-core/attachments";
-import { Download } from "lucide-react";
 import {
   MediaViewer,
-  VIEWER_CONTROL,
-  VIEWER_CONTROL_SIZE,
+  ViewerDownloadLink,
 } from "@/components/shared/media-viewer";
-import { cn } from "@/lib/utils";
 
 export interface ViewerImage {
   id: string;
@@ -113,8 +110,7 @@ export const PREVIEW_ATTRIBUTE = "data-attachment-preview";
  * It draws the signed URL in an `<img>`, which never runs a response as a
  * document, so it keeps the trust rule the forced download exists for
  * (`spec/behavior/chat/README.md` § File and image uploads). Its download
- * action is the same `<a download>` a file row is: the URL still carries
- * `Content-Disposition: attachment`, so navigating to it saves the file.
+ * action is `ViewerDownloadLink`, the same `<a download>` a file row is.
  */
 export function ImageViewer({ viewer }: { viewer: ImageViewerState }) {
   // Mounted only while open. The attachments query reaches for the API client
@@ -174,7 +170,9 @@ function OpenImageViewer({
       label={image?.filename ?? ""}
       description={total > 1 ? "" : "Image attachment."}
       step={
-        index === null ? undefined : { index, total, onStep: step, noun: "image" }
+        index === null
+          ? undefined
+          : { index, total, onStep: step, noun: "image" }
       }
       // Back to the preview of the image it was showing, which may not be the
       // one that opened it. Looked up now rather than held, because the row
@@ -191,19 +189,7 @@ function OpenImageViewer({
       }}
       actions={
         image ? (
-          <a
-            href={image.url}
-            target="_blank"
-            rel="noreferrer"
-            // UX only, like the file row's: the forced download is the URL's
-            // own `Content-Disposition`.
-            download={image.filename}
-            aria-label="Download"
-            title="Download"
-            className={cn(VIEWER_CONTROL, VIEWER_CONTROL_SIZE)}
-          >
-            <Download aria-hidden="true" className="size-[18px]" />
-          </a>
+          <ViewerDownloadLink href={image.url} filename={image.filename} />
         ) : null
       }
     >

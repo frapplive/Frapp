@@ -664,9 +664,10 @@ Both renderers apply it, from `packages/chat-core/src/markdown-parse-budget.ts`.
   Mobile opens the message's images in the photo pager albums and tasks open in (`apps/mobile/components/chat/image-viewer.tsx` on `apps/mobile/components/photo-pager.tsx`, drawn in the overlay layer per [`../../ui/mobile/patterns.md`](../../ui/mobile/patterns.md) § Overlays): one image a page on an opaque black ground, swiped sideways, "2 of 3" and the close in the top corner, each page read as "Photo 2 of 3" with a hint to pinch or double-tap to zoom.
   Each image zooms by pinch, pan and double-tap; while it is zoomed the swipe holds, so a drag pans the image, and once it fits again a swipe pages, as Apple Photos does.
   Its controls keep clear of the top and bottom safe-area insets. An image that can't load says "Couldn't load this photo." (`PHOTO_LOAD_FAILED`, `@repo/validation`), the words every phone photo viewer uses.
-  Its share icon, beside the close, downloads the image and hands it to the system share sheet.
+  Its Save icon, beside the close, saves the image to the camera roll ([`../photos.md` § What a member sees and does](../photos.md#what-a-member-sees-and-does), "Saving to the phone"), and so does Save to Photos in the message's long press ("Save to your gallery" on Android), which saves every photo in the message.
+  Its share icon, beside Save, downloads the image and hands it to the system share sheet.
   The file keeps the sender's name as its stem, made safe to be one path segment, but its extension comes from the declared type, never from that name (`shareFileName`).
-  On iOS that sheet offers Save to Files but not Save Image: saving to Photos needs a purpose string the app doesn't declare yet ([#2888](https://github.com/pdcarlson/Frapp/issues/2888)).
+  On iOS that sheet offers Save to Files and Save Image, which the add-only photo-library purpose string allows since app version 0.17.0 ([#2888](https://github.com/frapplive/Frapp/issues/2888)).
   On Android it lists the installed apps that accept an image.
   Both clients close the viewer when its message stops being shown in full (deleted, masked or held by the block list) or when a refetch no longer lists the image.
   The viewer holds only which message and image it shows and reads the images through the same attachments query as the row, so a refetch hands it fresh signed URLs; they last an hour.
