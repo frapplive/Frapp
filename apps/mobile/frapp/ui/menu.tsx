@@ -16,7 +16,16 @@ import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { CONTROL_WORDS } from "@repo/validation";
 import { pressHaptic } from "@/lib/haptics";
-import { color, elevation, motion, radius, size, space, text } from "../theme";
+import {
+  color,
+  elevation,
+  motion,
+  radius,
+  scrollbar,
+  size,
+  space,
+  text,
+} from "../theme";
 import { IconButton } from "./button";
 import { Layer } from "./layer";
 import { useAccent } from "./provider";
@@ -262,7 +271,10 @@ export function MenuSheet({
   return (
     <Sheet open={open} onClose={onClose} label={label}>
       <View style={styles.sheetHead}>{head}</View>
-      <ScrollView accessibilityRole="menu">
+      <ScrollView
+        accessibilityRole="menu"
+        indicatorStyle={scrollbar.indicatorOnPhone}
+      >
         <Rows entries={entries} onClose={onClose} roomy />
       </ScrollView>
     </Sheet>

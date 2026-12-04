@@ -82,6 +82,10 @@ failed and how it was fixed or filed, by id or rulebook section. The questions t
   P3.6, P5, P7.4)
 - **Words:** no explaining line, no abbreviation, no internal, no emoji, the same words on both apps?
   (6 to 10, P1, P2, P6.5)
+- **No browser or OS default shows:** no system scroll bar, highlight, focus outline, autofill colour,
+  native control or `title` tooltip, on web, the desktop app or the phone; each is styled once
+  ([`frapp-ui.md` § What the browser draws](../../../spec/ui/design-system/frapp-ui.md#what-the-browser-draws)),
+  never by the screen. (#6721)
 - **Look:** glass only on chrome (sidebar, bars, headers, the tab bar; a menu, a popover or a dialog
   is solid), read things on solid floating panes with space between them, the chapter's colour only
   on selected, on and links? (23 to 25)

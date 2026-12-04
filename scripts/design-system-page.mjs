@@ -293,6 +293,7 @@ const KNOWN_GROUPS = [
   "opacity",
   "motion",
   "curve",
+  "scrollbar",
 ];
 /** The glass keys that are colours, and the name `frapp.css` gives each. */
 const GLASS_COLOURS = { fill: "chrome-glass", fillSolid: "chrome-glass-solid", edge: "chrome-glass-edge" };
@@ -482,7 +483,7 @@ function buildMotionGlassWash({ tokens, comments, cssVars, stamp }) {
   const table = (head, rows) => [row(head), row(head.map(() => "---")), ...rows.map(row)].join("\n");
   // A table cell is one line, and a pipe would end it.
   const note = (block, key) => describe(comments, block, key).note.replace(/\|/g, "\\|");
-  const { glass, wash, motion, curve } = tokens;
+  const { glass, wash, motion, curve, scrollbar } = tokens;
   const shown = (value) =>
     Array.isArray(value)
       ? value
@@ -537,6 +538,15 @@ function buildMotionGlassWash({ tokens, comments, cssVars, stamp }) {
     table(
       ["Token", "Value", "For"],
       Object.entries(wash).map(([key, value]) => [`\`wash.${key}\``, shown(value), note("wash", key)]),
+    ),
+    "",
+    "## Scroll bars",
+    "",
+    comments.scrollbar.leadBlock,
+    "",
+    table(
+      ["Token", "Value", "For"],
+      Object.entries(scrollbar).map(([key, value]) => [`\`scrollbar.${key}\``, shown(value), note("scrollbar", key)]),
     ),
     "",
   ].join("\n");
