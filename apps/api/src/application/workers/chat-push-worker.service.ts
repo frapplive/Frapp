@@ -53,10 +53,10 @@ import {
   SYSTEM_SENDER_ID,
 } from '@repo/validation';
 import {
-  canAccessChannel,
   listsNameGroups,
   type ChannelAccessHolder,
 } from '#domain/utils/channel-access';
+import { canReadAs } from '../services/channel-access.service';
 import { RbacService } from '../services/rbac.service';
 import type { FrappSupabaseClient } from '../../infrastructure/supabase/database.types';
 import { ChatBlockService } from '../services/chat-block.service';
@@ -947,9 +947,11 @@ export class ChatPushWorkerService
   }
 
   /**
-   * Reduce candidates to those allowed to `read` the channel, via the shared
-   * `canAccessChannel` predicate: the same one the chat and poll surfaces
-   * authorize through, so the push audience cannot drift from the read
+   * Reduce candidates to those allowed to `read` the channel, via
+   * `canReadAs`: the one reader rule every reader list composes (the channel's
+   * member list, `readersOf`, and the `@` mentions a channel offers and
+   * stores, #6783) over the `canAccessChannel` predicate the chat and poll
+   * surfaces authorize through, so the push audience cannot drift from the read
    * audience, `members:view` included (#5643): a member whose roles carry
    * neither it nor `*` gets no push from any channel, DMs included.
    *
@@ -996,13 +998,7 @@ export class ChatPushWorkerService
       const holder = holders.get(userId);
       // Not in the chapter's roster: not a reader.
       if (!holder) return false;
-      return canAccessChannel({
-        channel: shape,
-        userId,
-        isChapterMember: true,
-        holder,
-        operation: 'read',
-      });
+      return canReadAs(shape, { user_id: userId, channel_access: holder });
     });
   }
 

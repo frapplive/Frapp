@@ -4979,6 +4979,16 @@ describe('ChatService', () => {
       mockMemberRepo.findChapterMemberIdentities.mockResolvedValue([
         { user_id: 'user-sam', display_name: 'Sam', role_ids: [] },
       ]);
+      // Sam reads the channel it lands in (#6783).
+      mockRbac.getChapterMemberAccess.mockResolvedValue([
+        {
+          user_id: 'user-sam',
+          channel_access: MEMBER_ACCESS_HOLDER,
+          top_role_rank: null,
+          top_tier: null,
+          top_role: null,
+        },
+      ]);
 
       await forward({ content: '@Sam see this' });
 
@@ -6878,6 +6888,86 @@ describe('ChatService', () => {
       mockMemberRepo.findChapterMemberIdentities.mockResolvedValue(roster);
     }
 
+    /** Who `RbacService` says is in the chapter, each holding `members:view`. */
+    function seedAccess(userIds: readonly string[]) {
+      mockRbac.getChapterMemberAccess.mockResolvedValue(
+        userIds.map((user_id) => ({
+          user_id,
+          channel_access: MEMBER_ACCESS_HOLDER,
+          top_role_rank: null,
+          top_tier: null,
+          top_role: null,
+        })),
+      );
+    }
+
+    // Everyone on the roster reads the public channel these send in; the
+    // #6783 cases below narrow it.
+    beforeEach(() => seedAccess(roster.map((member) => member.user_id)));
+
+    describe("a mention of a member who can't read the channel (#6783)", () => {
+      // Jane (user-2) is the only Officer, and isn't in this private channel.
+      const privateChannel: ChatChannel = {
+        ...baseChannel,
+        type: 'PRIVATE',
+        member_ids: ['user-1', 'user-3'],
+      };
+
+      beforeEach(() => {
+        seedRoster();
+        mockChannelRepo.findById.mockResolvedValue(privateChannel);
+        mockRbac.findByChapter.mockResolvedValue([
+          role('r-officers', 'Officers'),
+        ]);
+        mockMessageRepo.create.mockResolvedValue(baseMessage);
+      });
+
+      async function send(content: string) {
+        await service.sendMessage({
+          channel_id: privateChannel.id,
+          chapter_id: 'ch-1',
+          sender_id: 'user-1',
+          content,
+        });
+        return mockMessageRepo.create.mock.calls.at(-1)?.[0];
+      }
+
+      it('is not stored, so the name stays plain text', async () => {
+        const row = await send('hey @janedoe and @Janet');
+        expect(row?.mentions).toEqual(['user-3']);
+        expect(row?.content).toBe('hey @janedoe and @Janet');
+      });
+
+      it("reaches only a role's holders who can read it", async () => {
+        expect((await send('@Officers meeting')).mentions).toEqual([]);
+      });
+
+      it('still resolves the name chapter-wide, so @Jan stays ambiguous', async () => {
+        // Jane can't read it, but `@jan` must not fall to Janet for that.
+        expect((await send('@jan hi')).mentions).toEqual([]);
+      });
+
+      it('keeps the chapter-wide mentions when the readers read fails', async () => {
+        mockRbac.getChapterMemberAccess.mockRejectedValue(new Error('db down'));
+        expect((await send('hey @janedoe')).mentions).toEqual(['user-2']);
+      });
+
+      it('is narrowed on an edit too', async () => {
+        mockMessageRepo.findById.mockResolvedValue({
+          ...baseMessage,
+          channel_id: privateChannel.id,
+          sender_id: 'user-1',
+          mentions: [],
+        });
+        mockMessageRepo.update.mockResolvedValue(baseMessage);
+        await service.editMessage('msg-1', 'ch-1', 'user-1', '@janedoe @Janet');
+        expect(mockMessageRepo.update).toHaveBeenCalledWith(
+          'msg-1',
+          expect.objectContaining({ mentions: ['user-3'] }),
+        );
+      });
+    });
+
     const role = (
       id: string,
       name: string,
@@ -7148,6 +7238,7 @@ describe('ChatService', () => {
           ...roster,
           { user_id: 'user-4', display_name: 'Jane Doe', role_ids: [] },
         ]);
+        seedAccess(['user-1', 'user-2', 'user-3', 'user-4']);
 
         await service.editMessage('msg-1', 'ch-1', 'user-1', '@Jane Doe hi!', [
           { user_id: 'user-4', label: 'Jane Doe' },

@@ -10805,7 +10805,7 @@ export interface components {
             hue: string | null;
             /** @description A role's tier's name, which its picker row names ("Officers · 4 people"); null for a tier, a group or a role outside the tiers. */
             tier: string | null;
-            /** @description How many members of the chapter hold it (#6744), which its picker row shows ("Officers · 4 people"). Chapter-wide: in a channel not everyone can read, a mention notifies only the holders who can read it, so fewer than this. */
+            /** @description How many members hold it (#6744), which its picker row shows ("Officers · 4 people"). Asked with `channel_id` (#6765), only the holders who can read that channel, less the caller: who the mention would notify there. Asked without one (and in `GET /v1/bootstrap`), chapter-wide. */
             member_count: number;
         };
         ChannelNotificationPreferenceDto: {
@@ -21391,7 +21391,10 @@ export interface operations {
     };
     ChatController_getMentionRoles_v1: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The channel whose picker this is (#6765): each row then counts only the holders who can read it, less the caller, and a row that reaches nobody there is left out (`@everyone`'s stays). The caller must be able to read it. Without it, the rows are chapter-wide. */
+                channel_id?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
