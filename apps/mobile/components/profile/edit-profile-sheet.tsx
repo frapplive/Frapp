@@ -558,7 +558,12 @@ export const EditProfileSheet = forwardRef<
                   key={suggestion}
                   label={suggestion}
                   on={on}
-                  onPress={() => edit("pronouns")(on ? "" : suggestion)}
+                  // The text fields go read-only during a save; a tap here
+                  // then would be dropped unsent, so it does nothing.
+                  onPress={() => {
+                    if (updateUser.isPending) return;
+                    edit("pronouns")(on ? "" : suggestion);
+                  }}
                   accessibilityRole="button"
                   accessibilityState={{
                     selected: on,

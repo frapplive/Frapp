@@ -366,6 +366,21 @@ describe("EditProfileSheet (#3387)", () => {
     expect(input(tree, "Pronouns").props.value).toBe("");
   });
 
+  it("ignores a pronoun chip tapped while a save runs", () => {
+    heldSave();
+    const tree = render();
+
+    type(tree, "City", "Albany, NY");
+    act(() => {
+      saveButton(tree).props.onPress();
+    });
+    refetch(tree, PROFILE); // re-render with the save in flight
+    act(() => {
+      pronounChip(tree, "she/her").props.onPress();
+    });
+    expect(input(tree, "Pronouns").props.value).toBe("");
+  });
+
   it("sends typed pronouns as written", () => {
     const tree = render();
 

@@ -57,6 +57,25 @@ class PhoneNumberConstraint implements ValidatorConstraintInterface {
 }
 
 /**
+ * Pronouns within `PRONOUNS_MAX_LENGTH` counted as Postgres's `char_length`
+ * counts them (code points), which the `users_pronouns_length` check enforces.
+ * `@MaxLength` skips emoji variation selectors, so it would pass a value the
+ * column then refuses with a 500 (#6780).
+ */
+@ValidatorConstraint({ name: 'pronounsLength', async: false })
+class PronounsLengthConstraint implements ValidatorConstraintInterface {
+  validate(value: unknown): boolean {
+    return (
+      typeof value === 'string' && [...value].length <= PRONOUNS_MAX_LENGTH
+    );
+  }
+
+  defaultMessage(): string {
+    return tooLongRefusal('your pronouns', PRONOUNS_MAX_LENGTH);
+  }
+}
+
+/**
  * A phone number stored normalized (#5798): E.164 (`+15185550142`) when it is
  * a valid number, so search and `tel:` links see one shape whatever the app
  * sent; a shipped build that sends `(518) 555-0142` still saves.
@@ -272,9 +291,7 @@ export class UpdateUserDto {
   @Transform(({ value }) => blankToNull(value))
   @ValidateIf((_obj, value) => value !== null)
   @IsString()
-  @MaxLength(PRONOUNS_MAX_LENGTH, {
-    message: tooLongRefusal('your pronouns', PRONOUNS_MAX_LENGTH),
-  })
+  @Validate(PronounsLengthConstraint)
   pronouns?: string | null;
 
   @ApiPropertyOptional({

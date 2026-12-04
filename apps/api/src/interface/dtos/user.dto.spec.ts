@@ -114,6 +114,12 @@ describe('UpdateUserDto', () => {
     await expect(
       transform(UpdateUserDto, { pronouns: 7 }),
     ).rejects.toBeInstanceOf(BadRequestException);
+    // Counted as the column's check counts: U+2764 U+FE0F is two code points.
+    await expect(
+      transform(UpdateUserDto, {
+        pronouns: `${'p'.repeat(PRONOUNS_MAX_LENGTH - 1)}\u2764\uFE0F`,
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
   });
 
   // The same name rule as an officer's correction (`CorrectMemberProfileDto`).
