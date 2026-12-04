@@ -1172,6 +1172,15 @@ describe("the palette on the new UI's surfaces", () => {
           4.5,
         );
       }
+      // Selected text on web (#6721): the words turn the new look's white
+      // over the chapter's border step (`@repo/theme/frapp.css`'s base layer).
+      hold(
+        seed,
+        "selected text",
+        "--accent-border",
+        ratio("#F5F5F5", palette["--accent-border"]),
+        4.5,
+      );
     }
     expect(failures).toEqual([]);
   }, 60_000);

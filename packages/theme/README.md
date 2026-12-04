@@ -5,8 +5,9 @@ Shared Tailwind preset, CSS variables and design tokens for Frapp apps.
 ## The new Frapp's tokens (`./tokens`, `./frapp.css`)
 
 The UI cutover's new tree (epic #6440) draws from one source: `src/tokens.ts`, exported as
-`@repo/theme/tokens`. `src/frapp.css` (`@repo/theme/frapp.css`) is a Tailwind 4 `@theme` block
-generated from it by `src/frapp-css.ts`; `src/tokens.spec.ts` fails when the two disagree, compiles the
+`@repo/theme/tokens`. `src/frapp.css` (`@repo/theme/frapp.css`) is a Tailwind 4 `@theme` block,
+plus a base layer that styles what the browser would otherwise draw (scroll bars, selection, focus,
+autofill), generated from it by `src/frapp-css.ts`; `src/tokens.spec.ts` fails when the two disagree, compiles the
 theme to prove it is a closed set, and measures every text colour's contrast. After changing a token:
 
 ```bash

@@ -114,6 +114,7 @@ test("every key of every token group is on the page", () => {
     opacity: (key) => has(`opacity-${kebab(key)}`),
     motion: (key) => onPage(key),
     curve: (key) => onPage(key),
+    scrollbar: (key) => onPage(`scrollbar.${key}`),
   };
   for (const [group, value] of Object.entries(source)) {
     if (group === "fontFamily") {
