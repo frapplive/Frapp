@@ -48,9 +48,10 @@ import type { RowKit } from "./row-kit";
  * they see the card as it was posted), and nothing is offered until that
  * read is in, because the posted status is the one it had then. The
  * assignee starts it and marks it done; an officer confirms someone else's
- * completion. What takes more than a press (proof to add, a reason to send
- * it back) opens the task's page. Nothing is offered while Tasks is off for
- * the chapter, and the buttons wait for a sent message, the chapter's
+ * completion when it came with no proof. What takes more than a press
+ * (proof to add or to look at, a reason to send it back) opens the task's
+ * page. Nothing is offered while Tasks is off for the chapter, and the
+ * buttons wait for a sent message, the chapter (while it loads), its
  * subscription (task changes are a paid feature) and a connection.
  *
  * A posted task always has its assignee, so there is nothing to claim: the
@@ -102,12 +103,18 @@ export function TaskCard({
   const atOnce = live !== null && completesAtOnce(live);
   const start = controls.includes("start");
   const complete = controls.includes("complete") && atOnce;
-  const confirm = controls.includes("confirm");
+  // The card draws no photo or link, so a completion with proof to look at
+  // is confirmed on the task's page, where the proof is (Open task: the
+  // controls then include Send back).
+  const confirm = controls.includes("confirm") && live?.proof_kind === "none";
   const onPage =
     controls.includes("reject") || (controls.includes("complete") && !atOnce);
 
-  // Task changes are paid, even from chat, which is free (#841); a chapter
-  // still loading is let through, as today's gate does.
+  // Task changes are paid, even from chat, which is free (#841). As today's
+  // gate (`useSubscriptionGate`), the buttons wait while the chapter loads, so
+  // a press on a lapsed chapter is held rather than refused late. A read
+  // that isn't running (no chapter yet) holds nothing, as there.
+  const chapterLoading = chapter.isPending && chapter.fetchStatus !== "idle";
   const status = chapterData?.subscription_status;
   const subscription = isSubscriptionStatus(status)
     ? subscriptionWriteState({
@@ -121,7 +128,11 @@ export function TaskCard({
       : isOffline
         ? CHAT_CARD_WORDS.offline
         : null;
-  const busy = !confirmed || updateStatus.isPending || confirmTask.isPending;
+  const busy =
+    !confirmed ||
+    chapterLoading ||
+    updateStatus.isPending ||
+    confirmTask.isPending;
 
   const due = taskDueLine(
     cardTaskDue(live, payload),

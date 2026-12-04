@@ -78,6 +78,48 @@ describe("the event card's lines", () => {
     expect(card.point_value).toBe(10);
     expect(liveEventCard(event(), null).name).toBe("Power Point Night");
   });
+
+  it("draws an event edited to all day by its days, not its midnights", () => {
+    const card = liveEventCard(event(), {
+      timing: "all_day",
+      start_time: new Date(2026, 11, 4).toISOString(),
+      end_time: new Date(2026, 11, 5).toISOString(),
+      start_date: "2026-12-04",
+      end_date: null,
+    });
+    expect(card.timing).toBe("all_day");
+    const facts = eventCardFacts(card, NOW);
+    expect(facts).toMatch(/^Friday · All day · Chapter house/);
+    expect(facts).not.toMatch(/12:00 AM/);
+  });
+
+  it("drops the points of an event edited to calendar only", () => {
+    const card = liveEventCard(event(), { calendar_only: true });
+    expect(card.calendar_only).toBe(true);
+    expect(eventCardFacts(card, NOW)).toBe(
+      "Friday · 8:00 – 10:00 PM · Chapter house",
+    );
+  });
+
+  it("drops the points of an event edited to time TBD", () => {
+    const card = liveEventCard(event(), {
+      timing: "time_tbd",
+      start_date: "2026-12-04",
+      end_date: null,
+    });
+    expect(eventCardFacts(card, NOW)).not.toMatch(/points/);
+  });
+
+  it("ignores a shape it can't read", () => {
+    const card = liveEventCard(event(), {
+      timing: "someday",
+      start_date: 4,
+      calendar_only: "yes",
+    });
+    expect(card.timing).toBeUndefined();
+    expect(card.start_date).toBeUndefined();
+    expect(card.calendar_only).toBeUndefined();
+  });
 });
 
 describe("the poll card's line", () => {

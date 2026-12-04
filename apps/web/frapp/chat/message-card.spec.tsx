@@ -20,12 +20,15 @@ const data = vi.hoisted(() => ({
   roster: undefined as unknown,
   chapter: undefined as unknown,
   chapterFetch: "idle" as "idle" | "fetching",
+  chapterPending: false,
+  refetchChapter: vi.fn(),
   task: undefined as unknown,
   offline: false,
   attendanceIds: [] as string[],
   taskIds: [] as string[],
   updateStatus: vi.fn(),
   confirmTask: vi.fn(),
+  toast: vi.fn(),
 }));
 
 vi.mock("@repo/hooks", async (importOriginal) => ({
@@ -40,8 +43,9 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   },
   useCurrentChapter: () => ({
     data: data.chapter,
+    isPending: data.chapterPending,
     fetchStatus: data.chapterFetch,
-    refetch: vi.fn(),
+    refetch: data.refetchChapter,
   }),
   useTask: (id: string) => {
     data.taskIds.push(id);
@@ -68,6 +72,10 @@ vi.mock("next/link", () => ({
   ),
 }));
 vi.mock("./message-files", () => ({ MessageFiles: () => null }));
+vi.mock("../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../ui/toast")>()),
+  toast: data.toast,
+}));
 
 const VIEWER = "viewer-1";
 const NOW = new Date(2026, 11, 1, 12, 0);
@@ -86,6 +94,9 @@ beforeEach(() => {
     past_due_since: null,
   };
   data.chapterFetch = "idle";
+  data.chapterPending = false;
+  data.refetchChapter.mockReset();
+  data.toast.mockReset();
   data.task = undefined;
   data.offline = false;
   data.attendanceIds = [];
@@ -209,13 +220,49 @@ describe("the event card", () => {
     expect(screen.getByText(CHAT_CARD_WORDS.checkedIn(2))).toBeTruthy();
   });
 
-  it("says when the event was deleted, with nothing to open", () => {
+  it("says an event it can't read isn't available, with nothing to open", () => {
     data.event = { data: undefined, error: { status: 404 } };
     draw(message({ kind: "event", payload: EVENT_PAYLOAD }));
-    expect(screen.getByText(CHAT_CARD_WORDS.eventDeleted)).toBeTruthy();
+    expect(screen.getByText(CHAT_CARD_WORDS.eventUnavailable)).toBeTruthy();
     expect(
       screen.queryByRole("link", { name: CHAT_CARD_WORDS.openEvent }),
     ).toBeNull();
+  });
+
+  it("never calls a role-hidden event deleted", () => {
+    // `GET /v1/events/:id` 404s an event aimed at roles the viewer isn't in,
+    // as it does a deleted one, so the card can't tell them apart.
+    data.event = { data: undefined, error: { status: 404 } };
+    draw(
+      message({
+        kind: "event",
+        payload: { ...EVENT_PAYLOAD, required_role_ids: ["officers"] },
+      }),
+    );
+    expect(screen.queryByText(/deleted/i)).toBeNull();
+    expect(screen.getByText(CHAT_CARD_WORDS.eventUnavailable)).toBeTruthy();
+    expect(screen.getByText("Power Point Night")).toBeTruthy();
+  });
+
+  it("draws its stripe in the type's colour, or plain without one", () => {
+    data.event = {
+      data: { ...EVENT_PAYLOAD, id: "e1", event_type_id: "type-1" },
+      error: null,
+    };
+    data.eventTypes = [
+      { id: "type-1", name: "Brotherhood", color_key: "coral" },
+    ];
+    draw(message({ kind: "event", payload: EVENT_PAYLOAD }));
+    const row = screen.getByRole("listitem");
+    expect(row.querySelector(".fr\\:bg-event-coral")).not.toBeNull();
+    expect(row.querySelector(".fr\\:bg-line-strong")).toBeNull();
+    cleanup();
+
+    data.event = { data: { ...EVENT_PAYLOAD, id: "e1" }, error: null };
+    draw(message({ kind: "event", payload: EVENT_PAYLOAD }));
+    const plain = screen.getByRole("listitem");
+    expect(plain.querySelector(".fr\\:bg-line-strong")).not.toBeNull();
+    expect(plain.querySelector("[class*='fr:bg-event-']")).toBeNull();
   });
 });
 
@@ -264,6 +311,49 @@ describe("the poll card", () => {
       CHAT_CARD_WORDS.option("april 25", 0),
     );
     expect(screen.getByText(/^3 of 47 voted · Closes /)).toBeTruthy();
+  });
+
+  it("groups the options under the question", () => {
+    draw(message({ kind: "poll", payload: POLL_PAYLOAD }));
+    const group = screen.getByRole("group", { name: "formal date" });
+    expect(within(group).getAllByRole("button")).toHaveLength(3);
+  });
+
+  it("builds two quick presses on a multi-choice poll on each other", async () => {
+    const { act } = draw(
+      message({
+        kind: "poll",
+        payload: { ...POLL_PAYLOAD, choice_mode: "multi" },
+      } as Partial<ChatMessage>),
+    );
+    await userEvent.click(option("april 11"));
+    await userEvent.click(option("april 18"));
+    expect(act).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({ id: "m1" }),
+      "vote",
+      { option_id: ["a"] },
+    );
+    expect(act).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({ id: "m1" }),
+      "vote",
+      { option_id: ["a", "b"] },
+    );
+  });
+
+  it("says when the Polls check failed, and Try again reads it again", async () => {
+    data.chapter = undefined;
+    data.chapterFetch = "idle";
+    draw(message({ kind: "poll", payload: POLL_PAYLOAD }));
+    expect(
+      screen.getByText(/Couldn't check whether polls are on/),
+    ).toBeTruthy();
+    expect((option("april 11") as HTMLButtonElement).disabled).toBe(true);
+    await userEvent.click(
+      screen.getByRole("button", { name: CHAT_CARD_WORDS.retry }),
+    );
+    expect(data.refetchChapter).toHaveBeenCalledTimes(1);
   });
 
   it("checks your vote, and a press votes for an option", async () => {
@@ -412,6 +502,92 @@ describe("the task card", () => {
     expect(data.updateStatus).not.toHaveBeenCalled();
   });
 
+  it("marks a task that needs no proof done with a press", async () => {
+    data.task = liveTask({
+      status: "IN_PROGRESS",
+      stored_status: "IN_PROGRESS",
+      proof_kind: "none",
+    });
+    draw(message({ kind: "task", payload: TASK_PAYLOAD }));
+    await userEvent.click(screen.getByRole("button", { name: "Mark done" }));
+    expect(data.updateStatus).toHaveBeenCalledWith(
+      { id: "t1", body: { status: "COMPLETED" } },
+      expect.anything(),
+    );
+  });
+
+  it("says why a refused press failed, in the card's words when the server says nothing better", async () => {
+    data.task = liveTask();
+    draw(message({ kind: "task", payload: TASK_PAYLOAD }));
+    await userEvent.click(screen.getByRole("button", { name: "Start" }));
+    const [, options] = data.updateStatus.mock.calls[0] as [
+      unknown,
+      { onError: (error: unknown) => void },
+    ];
+    options.onError(new Error("boom"));
+    expect(data.toast).toHaveBeenCalledWith({
+      line: CHAT_CARD_WORDS.startFailed,
+    });
+  });
+
+  it("holds the buttons while the chapter loads", async () => {
+    data.task = liveTask();
+    data.chapter = undefined;
+    data.chapterPending = true;
+    data.chapterFetch = "fetching";
+    draw(message({ kind: "task", payload: TASK_PAYLOAD }));
+    const start = screen.getByRole("button", { name: "Start" });
+    expect(start.getAttribute("aria-busy")).toBe("true");
+    await userEvent.click(start);
+    expect(data.updateStatus).not.toHaveBeenCalled();
+  });
+
+  it("holds Start back on a chapter whose subscription lapsed", async () => {
+    data.task = liveTask();
+    for (const chapter of [
+      {
+        enabled_modules: {},
+        subscription_status: "past_due",
+        past_due_since: "2026-01-01T00:00:00Z",
+      },
+      { enabled_modules: {}, subscription_status: "canceled" },
+    ]) {
+      data.chapter = chapter;
+      draw(message({ kind: "task", payload: TASK_PAYLOAD }));
+      const start = screen.getByRole("button", { name: "Start" });
+      expect(start.getAttribute("aria-disabled")).toBe("true");
+      await userEvent.click(start);
+      expect(data.updateStatus).not.toHaveBeenCalled();
+      cleanup();
+    }
+  });
+
+  it("confirms someone else's task that needed no proof with a press", async () => {
+    data.permissions = ["tasks:manage"];
+    data.task = liveTask({
+      assignee_id: "someone",
+      status: "COMPLETED",
+      stored_status: "COMPLETED",
+      proof_kind: "none",
+    });
+    draw(
+      message({
+        kind: "task",
+        payload: { ...TASK_PAYLOAD, assignee_user_id: "someone" },
+      }),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Confirm" }));
+    expect(data.confirmTask).toHaveBeenCalledWith("t1", expect.anything());
+    const [, options] = data.confirmTask.mock.calls[0] as [
+      unknown,
+      { onError: (error: unknown) => void },
+    ];
+    options.onError(new Error("boom"));
+    expect(data.toast).toHaveBeenCalledWith({
+      line: CHAT_CARD_WORDS.confirmFailed,
+    });
+  });
+
   it("sends an officer to the task's page to look at a photo before confirming", () => {
     data.permissions = ["tasks:manage"];
     data.task = liveTask({
@@ -425,7 +601,7 @@ describe("the task card", () => {
         payload: { ...TASK_PAYLOAD, assignee_user_id: "someone" },
       }),
     );
-    expect(screen.getByRole("button", { name: "Confirm" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Confirm" })).toBeNull();
     expect(
       screen
         .getByRole("link", { name: CHAT_CARD_WORDS.openTask })

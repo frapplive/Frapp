@@ -6,6 +6,7 @@ import {
 import {
   CHAT_CARD_WORDS,
   eventTakesAttendance,
+  isEventTiming,
   type TaskProofKind,
 } from "@repo/validation";
 import { isCardClosed } from "./card-closing";
@@ -76,12 +77,25 @@ export type LiveEventFields = {
   end_time?: unknown;
   location?: unknown;
   point_value?: unknown;
+  timing?: unknown;
+  start_date?: unknown;
+  end_date?: unknown;
+  calendar_only?: unknown;
 };
+
+/** A day field as the event carries it: a string, or `null` for none. */
+function isDayField(value: unknown): value is string | null {
+  return value === null || typeof value === "string";
+}
 
 /**
  * The card's event: the snapshot it was posted with, brought up to date by
  * the event as it is now where that has been read, so an edit to the name,
- * the time, the place or the points shows on the card too.
+ * the time, the place or the points shows on the card too. Its shape comes
+ * along (timing, its days, calendar-only): a posted card is always of a timed
+ * event, so an event edited since to all day or time TBD is drawn by its days
+ * rather than its stored midnights, and one that no longer takes attendance
+ * drops its points.
  */
 export function liveEventCard(
   payload: EventPayload,
@@ -101,6 +115,12 @@ export function liveEventCard(
     ...(typeof live.point_value === "number" &&
     Number.isFinite(live.point_value)
       ? { point_value: live.point_value }
+      : {}),
+    ...(isEventTiming(live.timing) ? { timing: live.timing } : {}),
+    ...(isDayField(live.start_date) ? { start_date: live.start_date } : {}),
+    ...(isDayField(live.end_date) ? { end_date: live.end_date } : {}),
+    ...(typeof live.calendar_only === "boolean"
+      ? { calendar_only: live.calendar_only }
       : {}),
   };
 }

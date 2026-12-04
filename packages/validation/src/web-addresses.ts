@@ -1,5 +1,5 @@
 import { DOCUMENTS_TYPE_PARAM } from "./document-links";
-import { DOCUMENT_LINK_PARAM } from "./frapp-link";
+import { DOCUMENT_LINK_PARAM, EVENT_LINK_PARAM } from "./frapp-link";
 import {
   CHAT_LINK_CHANNEL_PARAM,
   CHAT_LINK_MESSAGE_PARAM,
@@ -45,7 +45,7 @@ export const WEB_ADDRESS_PARAMS = {
   backwork: { panel: "panel" },
   events: {
     day: "day",
-    event: "event",
+    event: EVENT_LINK_PARAM,
     edit: "edit",
     hours: "hours",
     excuse: "excuse",

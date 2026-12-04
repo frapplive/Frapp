@@ -57,10 +57,16 @@ export function CardType({ children }: { children: ReactNode }) {
   );
 }
 
-/** The card's title, in the member's own words. */
-export function CardTitle({ text }: { text: string }) {
+/**
+ * The card's title, in the member's own words. `id` lets what the card holds
+ * be named by it (a poll's options are a group named by its question).
+ */
+export function CardTitle({ text, id }: { text: string; id?: string }) {
   return (
-    <p className="fr:m-0 fr:text-body fr:font-semibold fr:break-words fr:text-text">
+    <p
+      id={id}
+      className="fr:m-0 fr:text-body fr:font-semibold fr:break-words fr:text-text"
+    >
       <EmojiText text={text} />
     </p>
   );

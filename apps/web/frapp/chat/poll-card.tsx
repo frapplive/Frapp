@@ -44,6 +44,8 @@ const FILL_OTHER_CLASS = "fr:bg-control-mark";
  * multi-choice poll build on each other (`castPollVote`). Nobody votes on a
  * closed poll, a message still sending, or while Polls is off for the
  * chapter (or not yet known to be on), which says why under the options.
+ * The options are a group named by the question, so a screen reader hears
+ * which poll an option belongs to.
  * Closing a poll early isn't on the card yet.
  */
 export function PollCard({
@@ -70,6 +72,7 @@ export function PollCard({
   // Two quick presses on a multi-choice poll, before the first is answered.
   const pending = useRef<PendingPollPicks | null>(null);
   const reasonId = useId();
+  const questionId = useId();
 
   const tally = tallyPollVotes(message, payload.options, kit.viewerId);
   const closed = isCardClosed(payload, now);
@@ -86,8 +89,12 @@ export function PollCard({
   return (
     <CardShell>
       <CardType>{CHAT_CARD_WORDS.poll}</CardType>
-      <CardTitle text={payload.question} />
-      <div className="fr:my-2.5 fr:flex fr:flex-col fr:gap-2">
+      <CardTitle id={questionId} text={payload.question} />
+      <div
+        role="group"
+        aria-labelledby={questionId}
+        className="fr:my-2.5 fr:flex fr:flex-col fr:gap-2"
+      >
         {payload.options.map((option) => {
           const count = tally.byOption[option.id] ?? 0;
           const picked = mine.has(option.id);

@@ -99,8 +99,11 @@ export const CHAT_CARD_WORDS = {
   /** The type line with what kind of it: "Event · Brotherhood". */
   typed: (kind: string, detail: string) => `${kind} · ${detail}`,
   openEvent: "Open event",
-  /** An event card whose event is gone. */
-  eventDeleted: "This event was deleted.",
+  /**
+   * An event card the API answers 404 for: deleted since, or aimed at roles
+   * the viewer isn't in, which the API won't tell apart.
+   */
+  eventUnavailable: "This event isn't available.",
   /** Who checked in, for an officer who can see the roster. */
   checkedIn: (count: number) => `${count} checked in`,
   /** "24 of 47 voted", or "24 voted" while the count of members is unknown. */
