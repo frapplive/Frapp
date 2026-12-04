@@ -15,6 +15,7 @@ import {
   onAccessTokenChange,
   REFUSAL_CONFIRM_MS,
 } from "./join-denied";
+import { realtimeAuthPending } from "./realtime-auth";
 import { isTopicOccupied, releaseTopic } from "./topic-registry";
 
 /**
@@ -149,13 +150,22 @@ export function attachTopicChannel(
       // below would then have nothing to undo, so stop here instead.
       if (detached) return;
     }
+    // A private join sent before Realtime has the member's token is checked
+    // as nobody and refused (`realtime-auth.ts`), so it waits for the token.
+    if (options.private) {
+      const authWait = realtimeAuthPending(client);
+      if (authWait) {
+        await authWait;
+        if (detached) return;
+      }
+    }
     // `private: true` routes the subscription through `realtime.messages` RLS,
     // which is what authorises the scoped change topics (see
     // `change-topics.ts`). A public channel on those topics would hand every
     // ping to anyone who guessed the string, so this flag is a security
     // control, not a tuning knob. The JWT it authorises against is put on the
-    // socket by supabase-js itself — it calls `realtime.setAuth()` on init and
-    // on every auth transition — so there is nothing to wire here.
+    // socket by supabase-js on every auth transition, but only asynchronously,
+    // which is why a private join waits for it above (`realtime-auth.ts`).
     const channel = options.private
       ? client.channel(topic, { config: { private: true } })
       : client.channel(topic);

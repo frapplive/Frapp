@@ -130,6 +130,18 @@ describe("the sidebar's places", () => {
     );
   });
 
+  it.each(["rail", "full"] as const)(
+    "puts the open page's row on the held lens in the chapter's colour, in the %s sidebar (#6707)",
+    (form) => {
+      draw(form, "calendar");
+      const open = screen.getByRole("link", { name: "Calendar" });
+      const rest = screen.getByRole("link", { name: "Messages" });
+      expect(open).toHaveClass("fr:bg-held", "fr:text-accent-text");
+      expect(rest).not.toHaveClass("fr:bg-held");
+      expect(rest).not.toHaveClass("fr:text-accent-text");
+    },
+  );
+
   it("keeps the channel list in the full sidebar", () => {
     draw("full");
     expect(screen.getByText("The channel list")).toBeInTheDocument();

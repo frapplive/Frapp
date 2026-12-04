@@ -9,6 +9,8 @@ import {
   leavesAfterSave,
   repeatEditSeriesOf,
   saveRequestFor,
+  SERIES_SCOPE_COPY,
+  saveConflictFor,
   saveScopeFor,
   seriesRuleOf,
   seriesStartsIn,
@@ -484,6 +486,55 @@ describe("saveScopeFor, dates (#6098)", () => {
         NOW,
       ),
     ).toBe("instance");
+  });
+});
+
+describe("saveConflictFor (#6145)", () => {
+  it("stops calendar only and a dated timing in one save on a repeating event", () => {
+    for (const timing of ["all_day", "time_tbd"] as const) {
+      expect(
+        saveConflictFor(occurrence, {
+          calendar_only: true,
+          timing,
+          start_date: "2026-11-09",
+        }),
+      ).toBe(SERIES_SCOPE_COPY.calendarOnlyWithDatedTiming);
+    }
+  });
+
+  it("holds back a time change with it too, which would move the series unasked", () => {
+    expect(
+      saveConflictFor(occurrence, {
+        calendar_only: true,
+        timing: "timed",
+        start_time: "2026-11-10T23:45:00.000Z",
+        end_time: "2026-11-11T01:15:00.000Z",
+      }),
+    ).toBe(SERIES_SCOPE_COPY.calendarOnlyWithDatedTiming);
+    expect(
+      saveConflictFor(occurrence, {
+        calendar_only: true,
+        start_time: "2026-11-10T23:45:00.000Z",
+      }),
+    ).toBe(SERIES_SCOPE_COPY.calendarOnlyWithDatedTiming);
+  });
+
+  it("lets each through on its own, and both on a one-time event", () => {
+    expect(saveConflictFor(occurrence, { calendar_only: true })).toBeNull();
+    expect(
+      saveConflictFor(occurrence, {
+        timing: "all_day",
+        start_date: "2026-11-09",
+      }),
+    ).toBeNull();
+
+    expect(
+      saveConflictFor(single, {
+        calendar_only: true,
+        timing: "all_day",
+        start_date: "2026-11-09",
+      }),
+    ).toBeNull();
   });
 });
 

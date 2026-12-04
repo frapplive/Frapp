@@ -5,6 +5,7 @@ import { Header } from "../ui/header";
 import type { MenuEntry } from "../ui/menu";
 import { Screen } from "../ui/screen";
 import { ViewSwitch } from "../ui/segments";
+import { useShapeSwitch } from "../shell/shape-sheet";
 import { toast } from "../ui/toast";
 import { Controls, Forms, Layers, Lists } from "./gallery-sections";
 
@@ -24,7 +25,10 @@ export function Gallery() {
   const [view, setView] = useState<View>("controls");
   const [linked, setLinked] = useState(false);
   const [said, setSaid] = useState("Nothing pressed yet");
+  const shape = useShapeSwitch();
   const more: MenuEntry[] = [
+    // Preview only, until Paul picks a set (#6720).
+    shape.entry,
     {
       label: linked ? "Remove the link" : "Add the link",
       icon: "link",
@@ -37,52 +41,55 @@ export function Gallery() {
     },
   ];
   return (
-    <Screen
-      header={
-        <Header
-          title="Gallery"
-          lead="back"
-          backTo="Messages"
-          onLead={() => router.back()}
-          more={more}
-          views={
-            <ViewSwitch
-              label="Gallery views"
-              value={view}
-              onChange={setView}
-              views={[
-                { value: "controls", label: "Controls" },
-                { value: "lists", label: "Lists" },
-                { value: "forms", label: "Forms" },
-                { value: "layers", label: "Layers" },
-              ]}
-            />
-          }
-        />
-      }
-      bar={
-        <ActionBar
-          summary={{
-            title: linked ? "Link added" : "A link is needed",
-            meta: said,
-          }}
-          main={{
-            label: "Mark done",
-            unmet: linked ? null : "Add the link first",
-            onPress: () => setSaid("Mark done"),
-          }}
-        />
-      }
-    >
-      {view === "controls" ? (
-        <Controls say={setSaid} linked={linked} onLinked={setLinked} />
-      ) : view === "lists" ? (
-        <Lists say={setSaid} />
-      ) : view === "forms" ? (
-        <Forms say={setSaid} />
-      ) : (
-        <Layers say={setSaid} />
-      )}
-    </Screen>
+    <>
+      <Screen
+        header={
+          <Header
+            title="Gallery"
+            lead="back"
+            backTo="Messages"
+            onLead={() => router.back()}
+            more={more}
+            views={
+              <ViewSwitch
+                label="Gallery views"
+                value={view}
+                onChange={setView}
+                views={[
+                  { value: "controls", label: "Controls" },
+                  { value: "lists", label: "Lists" },
+                  { value: "forms", label: "Forms" },
+                  { value: "layers", label: "Layers" },
+                ]}
+              />
+            }
+          />
+        }
+        bar={
+          <ActionBar
+            summary={{
+              title: linked ? "Link added" : "A link is needed",
+              meta: said,
+            }}
+            main={{
+              label: "Mark done",
+              unmet: linked ? null : "Add the link first",
+              onPress: () => setSaid("Mark done"),
+            }}
+          />
+        }
+      >
+        {view === "controls" ? (
+          <Controls say={setSaid} linked={linked} onLinked={setLinked} />
+        ) : view === "lists" ? (
+          <Lists say={setSaid} />
+        ) : view === "forms" ? (
+          <Forms say={setSaid} />
+        ) : (
+          <Layers say={setSaid} />
+        )}
+      </Screen>
+      {shape.sheet}
+    </>
   );
 }

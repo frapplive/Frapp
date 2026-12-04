@@ -89,7 +89,6 @@ beforeEach(() => {
   state.members = Array.from({ length: 8 }, (_, index) => ({
     user_id: `m${index}`,
   }));
-  Element.prototype.scrollIntoView = vi.fn();
 });
 afterEach(cleanup);
 

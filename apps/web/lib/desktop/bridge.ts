@@ -33,6 +33,15 @@ export type DesktopBridge = {
    * before #6595.
    */
   takeUpdateProblem?(): Promise<unknown>;
+  /**
+   * This copy's updating: whether it updates itself, the version downloaded
+   * and waiting, and whether its updating keeps failing.
+   * `lib/desktop/update-ready.ts` checks its shape. Absent in a shell built
+   * before 2026-12-03.
+   */
+  updateStatus?(): Promise<unknown>;
+  /** Install the waiting update now: the app quits, installs and reopens. */
+  restartToUpdate?(): void;
 };
 
 /** The shell's bridge, or `null` in a browser and on the server. */

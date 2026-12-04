@@ -214,7 +214,7 @@ export function SearchField({
   return (
     <div
       className={cn(
-        "fr:flex fr:min-w-0 fr:items-center fr:gap-2.5 fr:rounded-full fr:border fr:bg-fill-field fr:pr-1.5 fr:transition-colors fr:focus-within:border-accent-text fr:focus-within:ring-3 fr:focus-within:ring-accent-subtle-bg fr:has-[:disabled]:opacity-disabled",
+        "fr:flex fr:min-w-0 fr:items-center fr:gap-2.5 fr:rounded-field fr:border fr:bg-fill-field fr:pr-1.5 fr:transition-colors fr:focus-within:border-accent-text fr:focus-within:ring-3 fr:focus-within:ring-accent-subtle-bg fr:has-[:disabled]:opacity-disabled",
         value ? "fr:border-control-edge" : "fr:border-line-strong",
         SEARCH_SIZE_CLASSES[size],
         className,
@@ -250,7 +250,7 @@ export function SearchField({
           aria-label={CONTROL_WORDS.clearSearch}
           onClick={clear}
           className={cn(
-            "fr:grid fr:shrink-0 fr:cursor-pointer fr:place-items-center fr:rounded-full fr:border-0 fr:bg-transparent fr:p-0 fr:text-text-muted fr:transition-colors fr:hover:bg-fill-hover fr:hover:text-text fr:active:bg-fill-active",
+            "fr:grid fr:shrink-0 fr:cursor-pointer fr:place-items-center fr:rounded-button fr:border-0 fr:bg-transparent fr:p-0 fr:text-text-muted fr:transition-colors fr:hover:bg-fill-hover fr:hover:text-text fr:active:bg-fill-active",
             size === "small" ? "fr:size-7" : "fr:size-control-small",
             FOCUS_CLASS,
           )}
