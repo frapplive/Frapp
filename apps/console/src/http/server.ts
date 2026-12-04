@@ -429,7 +429,7 @@ export function createApp(options: AppOptions) {
     };
     if (section.path === "/settings") {
       data.connections = (await connections(db)).length;
-      data.startable = (await starts.accounts()).filter((account) => account.ready).length;
+      data.startable = await starts.readyCount();
     }
     // GitHub is read only for the page that shows it, and a slow or failing
     // GitHub shows the last answer instead of holding the page.

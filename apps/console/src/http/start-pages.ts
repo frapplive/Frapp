@@ -32,7 +32,7 @@ function startRow(session: Session, start: StartRow, now: Date, { withIssue = tr
       ? `<a class="btn gh sm op" href="${escapeHtml(start.sessionUrl)}" rel="noreferrer" title="Open session">${icon("out")}<span class="x-lbl">Open session</span></a>`
       : "";
   return (
-    `<div class="r t sr">${status(start.outcome === "started" ? "ok" : "bad", start.outcome === "started" ? "Started" : "Not started")}` +
+    `<div class="r t sr">${start.outcome === "started" ? status("ok", "Started") : start.outcome === "asked" ? status("wt", "Starting") : status("bad", "Not started")}` +
     `<div class="bx"><div class="ttl">${what}</div>` +
     // What Anthropic answered is read whole, so a failed start's line is not cut short.
     `<div class="mt${failed ? "" : " el"}">${lead}${escapeHtml(start.account)} · by ${escapeHtml(by)} · ${escapeHtml(agoInline(start.at, now))}${escapeHtml(failed)}</div></div>${open}</div>`
@@ -45,6 +45,8 @@ interface AccountsData {
   /** False while the console holds no key to seal a token with. */
   canStore: boolean;
   now: Date;
+  /** Why a start asked for from this page was not made. */
+  problem?: string;
 }
 
 export function accountsPage(session: Session, data: AccountsData): string {
@@ -77,8 +79,10 @@ export function accountsPage(session: Session, data: AccountsData): string {
     `<section class="st"><div class="sec">The task's prompt` +
     `<button class="ib cp tail" type="button" data-copy="${escapeHtml(TASK_PROMPT)}" aria-label="Copy the prompt" title="Copy the prompt">${icon("copy")}</button></div>` +
     `<div class="grp pad md"><pre class="wr"><code>${escapeHtml(TASK_PROMPT)}</code></pre></div></section>`;
+  const refused = data.problem ? `<div class="grp"><div class="r" role="alert">${status("bad", "Not started")}<span class="fx">${escapeHtml(data.problem)}</span></div></div>` : "";
   const body =
     blocked +
+    refused +
     `<div class="g21"><div class="stack">` +
     section("Claude accounts", rows || emptyRow("No Claude account is connected."), { count: data.accounts.length, link: `<a href="/settings/gateway">The gateway</a>` }) +
     section("Started", data.starts.map((start) => startRow(session, start, data.now)).join("") || emptyRow("Nothing has been started."), data.starts.length ? { count: data.starts.length } : {}) +
@@ -133,6 +137,8 @@ export function issueAgents(session: Session, number: number, data: IssueAgents,
           session,
           action,
           `<input type="hidden" name="kind" value="${kind}">` +
+            // The yes is to the plan on this page: a newer one posted since is not built by this press.
+            (data.plan ? `<input type="hidden" name="plan" value="${data.plan.id}">` : "") +
             choice("", `${verb}, any free account`, ready.every((account) => !account.room)) +
             ready.map((account) => choice(`${account.githubId}:${account.label}`, `${verb} in ${account.label}`, !account.room)).join(""),
           " data-once",

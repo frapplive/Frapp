@@ -31,7 +31,14 @@ export function createStartRoutes(host: StartHost) {
   const { db, starts, now, send, redirect } = host;
 
   /** One of this person's own open connections, by name; a start address is stored for nothing else. */
-  const ownAccount = async (session: Session, label: string) => (await starts.accounts()).find((account) => account.githubId === session.githubId && account.label === label) ?? null;
+  const ownAccount = async (session: Session, label: string) => {
+    const { rows } = await db.query<{ label: string }>("select label from console.agent_connections where github_id = $1 and label = $2 and revoked_at is null limit 1", [session.githubId, label]);
+    return rows[0] ?? null;
+  };
+  const showAccounts = async (response: ServerResponse, session: Session, status: number, problem?: string) => {
+    const [accounts, made] = await Promise.all([starts.accounts(), starts.recent()]);
+    send(response, status, accountsPage(session, { accounts, starts: made, canStore: starts.canStore(), now: now(), ...(problem ? { problem } : {}) }));
+  };
 
   return {
     /** The part of an issue's page about agents. */
@@ -45,8 +52,7 @@ export function createStartRoutes(host: StartHost) {
       const posting = request.method === "POST";
 
       if (path === ACCOUNTS_PATH && !posting) {
-        const [accounts, made] = await Promise.all([starts.accounts(), starts.recent()]);
-        send(response, 200, accountsPage(session, { accounts, starts: made, canStore: starts.canStore(), now: now() }));
+        await showAccounts(response, session, 200);
         return true;
       }
       if (path === ADDRESS_PATH && !posting) {
@@ -87,8 +93,12 @@ export function createStartRoutes(host: StartHost) {
           const started = await starts.start({ kind: "test", issue: null, account: { githubId: session.githubId, label }, by: session });
           await audit(db, "agent_started", session, { start: started.id, kind: "test", account: started.account });
         } catch (error) {
-          // A start that Anthropic refused is on the page as a row; any other refusal has nothing to show but the page itself.
           if (!(error instanceof NotStarted)) throw error;
+          // A start that Anthropic refused is on the page as a row. One the console refused has no row, so the page says why.
+          if (!error.failed) {
+            await showAccounts(response, session, 409, error.message);
+            return true;
+          }
         }
         redirect(response, ACCOUNTS_PATH);
         return true;
@@ -101,11 +111,12 @@ export function createStartRoutes(host: StartHost) {
       if (!found || found.isPull) return false;
       const kind = form.get("kind") ?? "";
       const named = /^(\d{1,12}):(.{1,40})$/.exec(form.get("account") ?? "");
+      const plan = /^\d{1,12}$/.test(form.get("plan") ?? "") ? Number(form.get("plan")) : null;
       try {
         if (!isKind(kind)) throw new NotStarted("That is not a kind of start.");
         const refusal = notStartable(found);
         if (refusal) throw new NotStarted(refusal);
-        const started = await starts.start({ kind, issue: found.number, account: named ? { githubId: Number(named[1]), label: named[2] ?? "" } : null, by: session });
+        const started = await starts.start({ kind, issue: found.number, account: named ? { githubId: Number(named[1]), label: named[2] ?? "" } : null, by: session, plan: kind === "build" ? plan : null });
         await audit(db, "agent_started", session, { start: started.id, kind, issue: found.number, account: started.account });
       } catch (error) {
         if (!(error instanceof NotStarted)) throw error;

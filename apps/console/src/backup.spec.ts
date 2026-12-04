@@ -52,6 +52,20 @@ describe("a backup", () => {
     expect(ids).toEqual([1, 2, 3, 4]);
   });
 
+  it("restores a plan that was built, though its table comes before the start it names", async () => {
+    const from = await database();
+    const { rows: started } = await from.query<{ id: string | number }>(
+      "insert into console.agent_starts (account_github_id, account_login, account_label, kind, issue, by_github_id, by_login, outcome) values ($1, $2, 'Account A', 'build', 7, $1, $2, 'started') returning id",
+      [OWNER.id, OWNER.login],
+    );
+    await from.query("insert into console.agent_plans (issue, body, by_github_id, by_login, by_label, state, build_start_id) values (7, 'The plan.', $1, $2, 'Account A', 'built', $3)", [OWNER.id, OWNER.login, started[0]?.id]);
+    const archive = await exportDatabase(from);
+    const into = await database();
+    expect(await restoreDatabase(into, archive.body)).toEqual({ tables: 4, rows: 2 });
+    const { rows } = await into.query<{ body: string; outcome: string }>("select p.body, s.outcome from console.agent_plans p join console.agent_starts s on s.id = p.build_start_id");
+    expect(rows).toEqual([{ body: "The plan.", outcome: "started" }]);
+  });
+
   it("restores an older copy after a migration added a column: the new column takes its default", async () => {
     const from = await database();
     await audit(from, "sign_in", null);
