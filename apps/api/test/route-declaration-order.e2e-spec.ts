@@ -212,6 +212,7 @@ describe('Route declaration order — a literal route must not be swallowed by :
     expect(mentionServiceMock.listMentionRoles).toHaveBeenCalledWith(
       CHAPTER_ID,
       'member-1',
+      undefined,
     );
     expect(chatServiceMock.getChannel).not.toHaveBeenCalled();
   });

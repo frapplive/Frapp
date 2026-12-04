@@ -909,6 +909,10 @@ vi.mock("@repo/hooks", async () => ({
   useRosterCatchUp: (typists: readonly string[], rows: readonly unknown[]) =>
     mockRosterCatchUp(typists, rows),
   useMentionRoles: () => ({ data: [] }),
+  useMentionPickerSources: () => ({
+    members: mockChapterRoster().data,
+    roles: [],
+  }),
   useMyPermissions: () => mockUseMyPermissions(),
   // Read by `OpsSetupNudge`, which the shell renders above the timeline
   // (#492). Left deliberately inert: `useOrgConfig` above returns no

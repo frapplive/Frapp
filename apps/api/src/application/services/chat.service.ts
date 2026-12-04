@@ -1343,6 +1343,7 @@ export class ChatService {
       input.chapter_id,
       input.sender_id,
       input.content,
+      channel,
       replyTo,
       mentionPicks,
     );
@@ -1874,6 +1875,9 @@ export class ChatService {
     const mentions = await this.mentions.resolveForEdit(
       chapterId,
       senderId,
+      // Who can read it now, which the new body's mentions are narrowed to
+      // (#6783): read only when the new body mentions someone.
+      () => this.requireChannelInChapter(message.channel_id, chapterId),
       content,
       message.mentions ?? [],
       await this.quotedAuthorId(message.reply_to_id ?? null),

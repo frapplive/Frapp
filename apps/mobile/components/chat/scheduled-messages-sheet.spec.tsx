@@ -37,6 +37,10 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useMentionRoles: () => ({
     data: [{ role_id: "r-pledges", name: "Pledges", mentionable: true }],
   }),
+  useMentionPickerSources: () => ({
+    members: [{ user_id: "u-alice", display_name: "Alice Chen" }],
+    roles: [{ role_id: "r-pledges", name: "Pledges", mentionable: true }],
+  }),
 }));
 
 import {

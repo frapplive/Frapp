@@ -1461,6 +1461,7 @@ export function MessageItem({
         ref={editFieldRef}
         value={editValue}
         chips={mentionChips}
+        channelId={message.channel_id}
         resetKey={editResetKey}
         disabled={isSavingEdit}
         onChange={(text, picks) => {

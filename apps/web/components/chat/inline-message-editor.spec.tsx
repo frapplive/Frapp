@@ -25,7 +25,9 @@ const { captured, fake } = vi.hoisted(() => ({
     extensions: Array<{ name?: string }>;
     content: unknown;
     editorProps?: { attributes?: Record<string, string> };
-    onUpdate?: (props: { editor: { getText: (o?: unknown) => string } }) => void;
+    onUpdate?: (props: {
+      editor: { getText: (o?: unknown) => string };
+    }) => void;
   }>,
   /** What the stubbed `useEditor` hands back; null is "not mounted yet". */
   fake: { current: null as unknown },
@@ -42,9 +44,16 @@ vi.mock("@tiptap/react", async () => {
     EditorContent: () => null,
   };
 });
+const { pickerSources } = vi.hoisted(() => ({
+  /** Who the `@` list is asked to offer, by channel (#6783). */
+  pickerSources: vi.fn<
+    (channelId: string | null) => { members: never[]; roles: never[] }
+  >(() => ({ members: [], roles: [] })),
+}));
 vi.mock("@repo/hooks", () => ({
   useChapterRoster: () => ({ data: [] }),
   useMentionRoles: () => ({ data: [] }),
+  useMentionPickerSources: pickerSources,
 }));
 
 import {
@@ -165,6 +174,7 @@ describe("InlineMessageEditor", () => {
   it("is a named, growing text field on the body's type, with the composer's @ list", () => {
     render(
       <InlineMessageEditor
+        channelId="chan-1"
         value="@Paul Carlson hi"
         chips={chipsFor(["u-paul"])}
         onChange={vi.fn()}
@@ -185,6 +195,8 @@ describe("InlineMessageEditor", () => {
     expect(options.extensions.map((extension) => extension.name)).toContain(
       "mention",
     );
+    // The `@` list offers this channel's readers, not the chapter (#6783).
+    expect(pickerSources).toHaveBeenCalledWith("chan-1");
     // The row's chips open as chips.
     expect(JSON.stringify(options.content)).toContain('"type":"mention"');
     // Not the Forward dialog's options: no placeholder, focus on open.
@@ -196,6 +208,7 @@ describe("InlineMessageEditor", () => {
   it("takes a label, a placeholder and no autofocus for a host like Forward's (#6525)", () => {
     render(
       <InlineMessageEditor
+        channelId="chan-1"
         value=""
         ariaLabel="Add a message (optional)"
         placeholder="Add a message (optional)"
@@ -229,10 +242,14 @@ describe("InlineMessageEditor", () => {
       onSave: vi.fn(),
       onCancel: vi.fn(),
     };
-    const { rerender } = render(<InlineMessageEditor ref={ref} {...props} />);
+    const { rerender } = render(
+      <InlineMessageEditor channelId="chan-1" ref={ref} {...props} />,
+    );
     const mention = captured
       .at(-1)!
-      .extensions.find((extension) => extension.name === "mention") as unknown as {
+      .extensions.find(
+        (extension) => extension.name === "mention",
+      ) as unknown as {
       options: { suggestion: Record<string, unknown> };
     };
     expect(mention.options.suggestion.container).toBe("[data-spec-modal]");
@@ -244,14 +261,17 @@ describe("InlineMessageEditor", () => {
         configure: (o: unknown) => unknown;
       }
     ).configure({
-      suggestion: { ...mention.options.suggestion, render: () => ({ onStart: started }) },
+      suggestion: {
+        ...mention.options.suggestion,
+        render: () => ({ onStart: started }),
+      },
     });
     const editor = new Editor({
       extensions: [chatTextKit(), configured as never],
       content: buildEditDoc("hi "),
     });
     fake.current = Object.assign(editor, { setEditable: vi.fn() });
-    rerender(<InlineMessageEditor ref={ref} {...props} />);
+    rerender(<InlineMessageEditor channelId="chan-1" ref={ref} {...props} />);
     editor.commands.focus("end");
     expect(ref.current!.closeMentionList()).toBe(false);
     editor.commands.insertContent("@sh");
@@ -266,6 +286,7 @@ describe("InlineMessageEditor", () => {
     const onChange = vi.fn();
     render(
       <InlineMessageEditor
+        channelId="chan-1"
         value="hi"
         onChange={onChange}
         onSave={vi.fn()}
@@ -291,17 +312,32 @@ describe("InlineMessageEditor", () => {
       onCancel: vi.fn(),
     };
     const { rerender } = render(
-      <InlineMessageEditor value="old" resetKey={0} {...props} />,
+      <InlineMessageEditor
+        channelId="chan-1"
+        value="old"
+        resetKey={0}
+        {...props}
+      />,
     );
     // An update event here would mark the edit dirty before a keystroke and
     // stop the newer copy below from ever loading.
     expect(editor.setEditable).toHaveBeenCalledWith(true, false);
     expect(editor.commands.setContent).not.toHaveBeenCalled();
 
-    rerender(<InlineMessageEditor value="new" resetKey={1} {...props} />);
-    expect(editor.commands.setContent).toHaveBeenCalledWith(buildEditDoc("new"), {
-      emitUpdate: false,
-    });
+    rerender(
+      <InlineMessageEditor
+        channelId="chan-1"
+        value="new"
+        resetKey={1}
+        {...props}
+      />,
+    );
+    expect(editor.commands.setContent).toHaveBeenCalledWith(
+      buildEditDoc("new"),
+      {
+        emitUpdate: false,
+      },
+    );
   });
 });
 
@@ -313,7 +349,13 @@ describe("chatTextKit", () => {
     });
     // Each of these is an input rule in a full StarterKit, which turns the
     // text into a mark or a block and drops the characters `getText` sends.
-    for (const typed of ["**urgent**", "`npm ci`", "~~x~~", "- item", "# title"]) {
+    for (const typed of [
+      "**urgent**",
+      "`npm ci`",
+      "~~x~~",
+      "- item",
+      "# title",
+    ]) {
       editor.commands.setContent("<p></p>");
       for (const char of typed) {
         const { from, to } = editor.state.selection;
@@ -348,9 +390,15 @@ describe("chatMentionExtension onlyOnceTyped", () => {
   function opened(onlyOnceTyped: boolean) {
     const started = vi.fn();
     const roster = {
-      current: [{ user_id: "u-shawn", display_name: "Shawn Lee", avatar_url: null }],
+      current: [
+        { user_id: "u-shawn", display_name: "Shawn Lee", avatar_url: null },
+      ],
     };
-    const extension = chatMentionExtension(roster, { current: [] }, { onlyOnceTyped });
+    const extension = chatMentionExtension(
+      roster,
+      { current: [] },
+      { onlyOnceTyped },
+    );
     const original = extension.options.suggestion.render;
     const configured = extension.configure({
       suggestion: {
@@ -432,7 +480,11 @@ describe("editorMentionPicks (#3835)", () => {
             // What a member row's pick inserts: its row spread onto attrs.
             {
               type: "mention",
-              attrs: { id: "u-paul", label: "Paul Carlson", memberId: "u-paul" },
+              attrs: {
+                id: "u-paul",
+                label: "Paul Carlson",
+                memberId: "u-paul",
+              },
             },
             { type: "text", text: " and " },
             // A role row's pick carries no member id.

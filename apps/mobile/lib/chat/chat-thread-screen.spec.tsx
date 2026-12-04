@@ -647,6 +647,10 @@ vi.mock("@repo/hooks", async (importOriginal) => {
     useMemberDisplayNames: () => ROSTER,
     useChapterRoster: () => ({ data: MENTION_ROSTER }),
     useMentionRoles: () => ({ data: MENTION_ROLES }),
+    useMentionPickerSources: () => ({
+      members: MENTION_ROSTER,
+      roles: MENTION_ROLES,
+    }),
     // No imported authors with avatars in these fixtures.
     useAuthorAvatars: () => ({ data: undefined }),
     usePermissionList: () => permissionList,

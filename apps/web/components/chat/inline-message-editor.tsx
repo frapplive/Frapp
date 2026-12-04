@@ -63,6 +63,13 @@ export interface InlineMessageEditorProps {
   /** Takes focus when it mounts (the default), with the caret at the end. */
   autoFocus?: boolean;
   /**
+   * The channel the text is for, so the `@` list offers only who can read it
+   * (#6783). Required, so no editor falls back to the whole chapter by
+   * leaving it out; `null` (a forward with no conversation picked yet) offers
+   * the chapter.
+   */
+  channelId: string | null;
+  /**
    * A selector for the modal it sits in, where the `@` list mounts
    * (`chatMentionExtension`'s `container`, #6525).
    */
@@ -101,11 +108,12 @@ export const InlineMessageEditor = forwardRef<
     ariaLabel = "Edit message",
     placeholder,
     autoFocus = true,
+    channelId,
     mentionContainer,
   },
   ref,
 ) {
-  const { rosterRef, rolesRef } = useMentionSourceRefs();
+  const { rosterRef, rolesRef } = useMentionSourceRefs(channelId);
   const [mentionKey] = useState(() => new PluginKey("inline-edit-mention"));
   const onChangeRef = useRef(onChange);
   const keysRef = useRef<{ Enter?: () => void; Escape?: () => void }>({});

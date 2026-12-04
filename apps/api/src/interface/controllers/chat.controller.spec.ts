@@ -170,7 +170,7 @@ describe('ChatController', () => {
 
   describe('getMentionRoles', () => {
     it('answers the picker with a count, never the role membership', async () => {
-      const rows = await controller.getMentionRoles('chapter-1', 'user-1');
+      const rows = await controller.getMentionRoles('chapter-1', 'user-1', {});
       expect(rows).toEqual([
         {
           role_id: 'r-1',
@@ -187,6 +187,7 @@ describe('ChatController', () => {
       expect(mentions.listMentionRoles).toHaveBeenCalledWith(
         'chapter-1',
         'user-1',
+        undefined,
       );
     });
   });

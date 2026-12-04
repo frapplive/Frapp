@@ -735,7 +735,7 @@ export function Composer({
   const fileInput = useRef<HTMLInputElement | null>(null);
   // The `@` list's roster and roles (`useMentionSourceRefs`, shared with the
   // inline editor a message turns into on Edit).
-  const { rosterRef, rolesRef, spacedNames } = useMentionSourceRefs();
+  const { rosterRef, rolesRef, spacedNames } = useMentionSourceRefs(channelId);
   // Whether the `@` list offers Frapp, read on each keystroke: the editor's
   // extensions are built once, before it is known whether this member has Ask.
   const askRef = useRef(false);

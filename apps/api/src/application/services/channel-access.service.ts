@@ -178,12 +178,18 @@ function toPredicateChannel(channel: Omit<ChannelAccessFields, 'id'>) {
 }
 
 /**
- * Whether a chapter member reads a channel: the one composition both reader
- * lists use ({@link ChannelAccessService.listChannelMembers},
- * {@link ChannelAccessService.readersOf}), so they cannot drift.
+ * Whether a chapter member reads a channel: the one composition every reader
+ * list uses ({@link ChannelAccessService.listChannelMembers},
+ * {@link ChannelAccessService.readersOf}, the push worker's audience, and
+ * through `readersOf` the `@` mentions a channel offers and stores, #6783), so
+ * they cannot drift. `member` is one entry of
+ * `RbacService.getChapterMemberAccess`; a member it doesn't list reads nothing.
  */
-function canReadAs(
-  channel: ReturnType<typeof toPredicateChannel>,
+export function canReadAs(
+  channel: Pick<
+    ChannelAccessFields,
+    'type' | 'member_ids' | 'who_can_see' | 'who_can_post'
+  >,
   member: Pick<ChapterMemberAccess, 'user_id' | 'channel_access'>,
 ): boolean {
   return canAccessChannel({

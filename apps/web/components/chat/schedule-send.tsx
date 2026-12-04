@@ -597,6 +597,7 @@ function ScheduledEditRow({
           ref={editorRef}
           value={row.content}
           chips={chips}
+          channelId={row.channel_id}
           ariaLabel="Message"
           mentionContainer={mentionContainer}
           disabled={update.isPending}

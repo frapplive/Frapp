@@ -29,7 +29,12 @@ const {
   mockRequestUploadUrl,
   mockUploadSignedUrl,
   mockToast,
+  mockPickerSources,
 } = vi.hoisted(() => ({
+  /** Who the `@` list is asked to offer, by channel (#6783). */
+  mockPickerSources: vi.fn<
+    (channelId: string | null) => { members: never[]; roles: never[] }
+  >(() => ({ members: [], roles: [] })),
   capturedExtensions: [] as unknown[][],
   // Each `onUpdate` the composer built, so a spec can run it with an editor
   // reading back any text, without a contenteditable.
@@ -97,6 +102,7 @@ vi.mock("@repo/hooks", () => ({
   useUploadSignedUrl: () => ({ mutateAsync: mockUploadSignedUrl }),
   useChapterRoster: () => ({ data: [] }),
   useMentionRoles: () => ({ data: [] }),
+  useMentionPickerSources: mockPickerSources,
   // The schedule chevron (#4956): one preset, tomorrow at 9.
   schedulePresets: (now: Date) => {
     const at = new Date(now);
@@ -432,6 +438,8 @@ describe("Composer mention wiring", () => {
     expect(mention).toBeDefined();
     expect(mention!.options.suggestion.char).toBe("@");
     expect(typeof mention!.options.suggestion.items).toBe("function");
+    // It offers the open channel's readers, not the chapter (#6783).
+    expect(mockPickerSources).toHaveBeenCalledWith("chan-1");
   });
 });
 

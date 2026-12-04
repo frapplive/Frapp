@@ -14,10 +14,9 @@ import {
   scheduledFailureCopy,
   scheduledMessageExtras,
   scheduleTimeProblem,
-  useChapterRoster,
   useDeleteScheduledMessage,
   useMemberDisplayNames,
-  useMentionRoles,
+  useMentionPickerSources,
   useScheduledMessages,
   useSendScheduledMessageNow,
   useUpdateScheduledMessage,
@@ -270,14 +269,16 @@ function ScheduledEditRow({
   const [content, setContent] = useState(row.content);
   const [focused, setFocused] = useState(false);
   const inputRef = useRef<TextInput>(null);
-  // Who the `@` offers: the roster and roles the composer reads.
+  // Who the `@` offers: the channel's readers and roles, as the composer's
+  // (#6783, #6765).
   const { avatarFor, avatarTintFor } = useMemberDisplayNames();
+  const picker = useMentionPickerSources(row.channel_id);
   const mention = useMentionPicker(
     inputRef,
     content,
     setContent,
-    useChapterRoster().data,
-    useMentionRoles().data,
+    picker.members,
+    picker.roles,
     false,
   );
   /** Members picked from this edit's `@` list. */

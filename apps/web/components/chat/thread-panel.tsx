@@ -812,6 +812,7 @@ export function ThreadPanel({
               value={loaded.text}
               resetKey={loaded.key}
               chips={replyChips}
+              channelId={channelId}
               ariaLabel="Reply in thread"
               placeholder="Reply in thread…"
               autoFocus={false}

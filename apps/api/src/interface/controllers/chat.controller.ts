@@ -80,6 +80,7 @@ import {
   MarkChannelReadQueryDto,
   ChannelLatestMessageDto,
   MentionRoleDto,
+  MentionRolesQueryDto,
   ChannelAccessOptionDto,
   SetChannelNotificationLevelDto,
   ClearedChannelNotificationPreferenceDto,
@@ -211,8 +212,13 @@ export class ChatController {
   async getMentionRoles(
     @CurrentChapterId() chapterId: string,
     @CurrentUser('id') userId: string,
+    @Query() query: MentionRolesQueryDto,
   ): Promise<MentionRoleDto[]> {
-    const roles = await this.mentions.listMentionRoles(chapterId, userId);
+    const roles = await this.mentions.listMentionRoles(
+      chapterId,
+      userId,
+      query.channel_id,
+    );
     return roles.map(toMentionRoleEntry);
   }
 
