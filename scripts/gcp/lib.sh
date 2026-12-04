@@ -59,3 +59,78 @@ require_project_with_service() {
   fi
   echo "\"$PROJECT_NAME\", service $CLOUD_RUN_SERVICE in $region, host $host"
 }
+
+# A grant naming a service account or pool made seconds ago can fail while
+# Google's IAM catches up. Retry those for about a minute before giving up.
+# A step that waits on something slower sets RETRY_ATTEMPTS for its own call.
+retry() {
+  local attempt attempts="${RETRY_ATTEMPTS:-6}"
+  for ((attempt = 1; attempt <= attempts; attempt++)); do
+    if "$@"; then return 0; fi
+    ((attempt < attempts)) || break
+    echo "  (retrying in 10 s; a new account, pool or policy can take a minute or two to appear)" >&2
+    sleep 10
+  done
+  echo "Still failing. Run the script again in a minute; it picks up where it stopped." >&2
+  return 1
+}
+
+# Usage: ensure_sa <account-name> <display-name>
+ensure_sa() {
+  local name="$1" display="$2"
+  if ! gc iam service-accounts describe "$name@$PROJECT_ID.iam.gserviceaccount.com" >/dev/null 2>&1; then
+    gc iam service-accounts create "$name" --display-name="$display"
+  fi
+}
+
+# Usage: project_role <member> <role>
+project_role() {
+  retry gc projects add-iam-policy-binding "$PROJECT_ID" --member="$1" --role="$2" --condition=None >/dev/null
+}
+
+# GitHub Actions signs in to a project with no stored key through a workload
+# identity pool. Every project gets the same pool and provider names, and
+# scripts/ci/lib/environments.mjs derives them rather than repeating them.
+GITHUB_POOL_ID="github"
+GITHUB_PROVIDER_ID="frapplive-frapp"
+# frapplive/Frapp and its owner, by numeric id (they survive a rename):
+# GET https://api.github.com/repos/frapplive/Frapp
+GITHUB_REPOSITORY_ID="1157424895"
+GITHUB_OWNER_ID="356693519"
+
+# Makes or updates the pool and provider in $PROJECT_ID so that only a job of
+# frapplive/Frapp running in the named GitHub environment can sign in. Needs
+# PROJECT_NUMBER. Sets GITHUB_POOL_PRINCIPAL (what to grant
+# roles/iam.workloadIdentityUser on the account a deploy acts as) and
+# GITHUB_IDENTITY_PROVIDER (what a workflow names to sign in).
+# Usage: ensure_github_sign_in <github-environment>
+ensure_github_sign_in() {
+  local environment="$1" pool_state provider_state condition mapping
+  pool_state="$(gc iam workload-identity-pools describe "$GITHUB_POOL_ID" --location=global --format='value(state)' 2>/dev/null || true)"
+  if [[ -z "$pool_state" ]]; then
+    gc iam workload-identity-pools create "$GITHUB_POOL_ID" --location=global \
+      --display-name="GitHub Actions"
+  elif [[ "$pool_state" == "DELETED" ]]; then
+    gc iam workload-identity-pools undelete "$GITHUB_POOL_ID" --location=global
+  fi
+  condition="assertion.repository_id == '$GITHUB_REPOSITORY_ID' && assertion.repository_owner_id == '$GITHUB_OWNER_ID' && assertion.environment == '$environment'"
+  mapping="google.subject=assertion.sub,attribute.repository_id=assertion.repository_id,attribute.environment=assertion.environment"
+  provider_state="$(gc iam workload-identity-pools providers describe "$GITHUB_PROVIDER_ID" --location=global \
+    --workload-identity-pool="$GITHUB_POOL_ID" --format='value(state)' 2>/dev/null || true)"
+  if [[ -z "$provider_state" ]]; then
+    retry gc iam workload-identity-pools providers create-oidc "$GITHUB_PROVIDER_ID" --location=global \
+      --workload-identity-pool="$GITHUB_POOL_ID" --display-name="frapplive/Frapp" \
+      --issuer-uri="https://token.actions.githubusercontent.com" \
+      --attribute-mapping="$mapping" --attribute-condition="$condition"
+  else
+    if [[ "$provider_state" == "DELETED" ]]; then
+      gc iam workload-identity-pools providers undelete "$GITHUB_PROVIDER_ID" --location=global \
+        --workload-identity-pool="$GITHUB_POOL_ID"
+    fi
+    gc iam workload-identity-pools providers update-oidc "$GITHUB_PROVIDER_ID" --location=global \
+      --workload-identity-pool="$GITHUB_POOL_ID" \
+      --attribute-mapping="$mapping" --attribute-condition="$condition"
+  fi
+  GITHUB_POOL_PRINCIPAL="principalSet://iam.googleapis.com/projects/$PROJECT_NUMBER/locations/global/workloadIdentityPools/$GITHUB_POOL_ID/attribute.environment/$environment"
+  GITHUB_IDENTITY_PROVIDER="projects/$PROJECT_NUMBER/locations/global/workloadIdentityPools/$GITHUB_POOL_ID/providers/$GITHUB_PROVIDER_ID"
+}
