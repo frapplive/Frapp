@@ -219,6 +219,31 @@ describe("the issues board", () => {
     expect((await issueBoard(db, { epic: 10 })).epicTitle).toBe("outer");
   });
 
+  it("counts an agent account's claim as someone being on it, in the column, the filter and its choices", async () => {
+    const db = await copied([
+      issue(50, { labelled: ["claimed:account-b"] }),
+      issue(51, { labelled: ["claimed:account-b"], assignees: [{ login: "octo-builder" }] }),
+      issue(52),
+    ]);
+    const kept = async (onIt: string) => numbers((await issueBoard(db, { onIt })).sections.flatMap((section) => section.rows)).sort((a, b) => a - b);
+    expect(await kept("none")).toEqual([52]);
+    expect(await kept("Account B")).toEqual([50]);
+    expect(await kept("octo-builder")).toEqual([51]);
+    expect((await issueBoard(db)).choices.onIt).toEqual(["Account B", "octo-builder"]);
+    expect(await item(db, 50)).toMatchObject({ claimedBy: "Account B", assignees: [] });
+  });
+
+  it("works the names out again once the copy has read GitHub again", async () => {
+    const paul = (number: number) => issue(number, { user: { login: "octo-owner" }, body: "Asked by: Paul" });
+    const db = await copied([...Array.from({ length: 9 }, (_, index) => paul(100 + index)), issue(121, { user: { login: "octo-owner" } })]);
+    const askedBy = async () => (await item(db, 121))?.askedBy;
+    // Nine are too few to tell.
+    expect(await askedBy()).toBe("octo-owner");
+    await storeItems(db, [paul(109)], NOON);
+    await db.query("update console.github_sync set last_read_at = $1", [new Date(NOON.getTime() + 300_000)]);
+    expect(await askedBy()).toBe("Paul");
+  });
+
   it("calls an account by the name most of its issues give, so one person is not listed twice", async () => {
     // Twelve issues one account opened: ten name Paul, one names Shawn, one names nobody.
     const mine = Array.from({ length: 10 }, (_, index) => issue(100 + index, { user: { login: "octo-owner" }, body: "Asked by: Paul" }));
@@ -404,6 +429,12 @@ describe("one issue or pull request", () => {
     const db = await copied([issue(5, { body: "Asked by: Shawn" }), pull(40, { body: "Fixes #5 and fixes #6", draft: true })]);
     expect(await item(db, 40)).toMatchObject({ isPull: true, state: "draft", askedBy: "Shawn", linked: [{ number: 5, isPull: false, state: "backlog" }], children: [] });
   });
+
+  it("names the same person on a pull request's page as in the list: whoever asked for the first issue its body names", async () => {
+    const db = await copied([issue(10, { body: "Asked by: Paul" }), issue(20, { body: "Asked by: Shawn" }), pull(41, { body: "Fixes #20, fixes #10" })]);
+    expect((await pullBoard(db, NOON)).open[0]).toMatchObject({ number: 41, askedBy: "Shawn" });
+    expect(await item(db, 41)).toMatchObject({ askedBy: "Shawn", askedByAuthor: false });
+  });
 });
 
 describe("find", () => {
@@ -575,6 +606,20 @@ describe("the Work pages", () => {
   });
 });
 
+describe("an open incident on Health", () => {
+  it("opens in the console when the copy holds it, and on GitHub when it does not yet", async () => {
+    const { page } = await signedIn([issue(13, { title: "Push is failing", labelled: ["incident"] })]);
+    if (!running) throw new Error("not running");
+    running.providers.repository.issues = [
+      { number: 13, title: "Push is failing", labels: ["incident"] },
+      { number: 14, title: "Sign-in is failing", labels: ["incident"] },
+    ];
+    const { html } = await page("/health");
+    expect(html).toContain('<a class="r t" href="/work/issues/13">');
+    expect(html).toContain('<a class="r t" href="https://github.com/frapplive/Frapp/issues/14" rel="noreferrer">');
+  });
+});
+
 describe("an issue's page", () => {
   const BODY = [
     "Asked by: Paul, 2026-12-04",
@@ -653,6 +698,15 @@ describe("an issue's page", () => {
     // An issue with no comments asks GitHub nothing.
     await page("/work/issues/10");
     expect(asked).toHaveLength(1);
+  });
+
+  it("says later comments are left out only when the issue has more than the page shows", async () => {
+    const hundred = Array.from({ length: 100 }, (_, index) => ({ user: { login: "octo-reviewer" }, body: `Comment ${index}`, created_at: "2026-12-04T16:00:00Z" }));
+    const exactly = await signedIn([issue(11, { comments: 100 })], () => hundred);
+    expect((await exactly.page("/work/issues/11")).text).not.toContain("Later comments are not shown here.");
+    await running?.stop();
+    const over = await signedIn([issue(11, { comments: 140 })], () => hundred);
+    expect((await over.page("/work/issues/11")).text).toContain("Later comments are not shown here.");
   });
 
   it("still shows the issue when its comments cannot be read, or the console is not connected", async () => {
@@ -791,6 +845,32 @@ describe("an issue's Markdown", () => {
       if (name === "href") expect(value).toMatch(/^https:\/\/example\.test\//);
     }
     expect(html).not.toMatch(/[]/);
+  });
+
+  it("never writes one link inside another's address, whatever order a stranger nests them in", () => {
+    const nested = [
+      "https://example.test/a[label](https://example.test/onmouseover=alert(1)//)",
+      "[a](https://example.test/x![b](https://example.test/y))",
+      "<https://example.test/a[l](https://example.test/b)>",
+      "[https://example.test/in](https://example.test/out) [![badge](https://example.test/i.svg)](https://example.test/out) [see #7](https://example.test/out)",
+    ];
+    for (const source of nested) {
+      const html = markdown(source);
+      // Every address is closed before the next tag opens, and no link sits inside a link.
+      for (const [, href] of html.matchAll(/href="([^"]*)"/g)) expect(href).toMatch(/^https:\/\/example\.test\/[^<>\s]*$/);
+      expect(html).not.toMatch(/<a\b[^>]*>(?:(?!<\/a>).)*<a\b/);
+      expect(html.replace(/<a href="[^"]*" rel="noreferrer">|<\/a>|<\/?p>/g, "")).not.toMatch(/[<>"]/);
+    }
+    expect(markdown(nested[3] as string)).toBe(
+      '<p><a href="https://example.test/out" rel="noreferrer">https://example.test/in</a> <a href="https://example.test/out" rel="noreferrer">badge</a> <a href="https://example.test/out" rel="noreferrer">see #7</a></p>',
+    );
+  });
+
+  it("draws a quote inside a quote to a fixed depth, so a line of thousands of marks is still a page", () => {
+    expect(markdown("> a\n> > b")).toBe("<blockquote><p>a</p><blockquote><p>b</p></blockquote></blockquote>");
+    const deep = markdown(`${">".repeat(20_000)} deep`);
+    expect(deep.match(/<blockquote>/g)).toHaveLength(6);
+    expect(deep).toContain("<p>deep</p>");
   });
 
   it("drops notes to tools, opens what was folded, and stops at a length no issue reaches", () => {

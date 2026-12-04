@@ -117,7 +117,15 @@ const ISSUE_FROM = "console.github_items i left join console.github_items p on p
  */
 const OWN_NAME_SAMPLES = 10;
 const OWN_NAME_SHARE = 0.5;
+// The names change only when the copy is written, so they are worked out once for each state of the copy, not on every page.
+const namesKept = new WeakMap<Db, { stamp: string; names: Map<string, string> }>();
 async function ownNames(db: Db): Promise<Map<string, string>> {
+  const { rows: sync } = await db.query<{ stamp: string | null }>(
+    "select concat_ws(' ', last_read_at, last_delivery_at, full_copy_at) as stamp from console.github_sync",
+  );
+  const stamp = sync[0]?.stamp ?? "";
+  const kept = namesKept.get(db);
+  if (kept && kept.stamp === stamp) return kept.names;
   const { rows } = await db.query<{ author_login: string; asked_by: string; items: string | number }>(
     "select author_login, asked_by, count(*) as items from console.github_items where author_login is not null and asked_by is not null group by author_login, asked_by",
   );
@@ -128,10 +136,15 @@ async function ownNames(db: Db): Promise<Map<string, string>> {
     const total = totals.get(row.author_login) ?? 0;
     if (total >= OWN_NAME_SAMPLES && Number(row.items) / total > OWN_NAME_SHARE) own.set(row.author_login, row.asked_by);
   }
+  namesKept.set(db, { stamp, names: own });
   return own;
 }
 /** An account by its own name where one is known, else its login. */
 const nameOf = (login: string | null, own: ReadonlyMap<string, string>) => (login === null ? "Unknown" : (own.get(login) ?? login));
+
+/** Who is on an issue: the people assigned, else the agent account that claimed it. The filter and its choices read this; the column draws the same rule. */
+const onIt = (issue: Pick<IssueRow, "assignees" | "claimedBy">): string[] =>
+  issue.assignees.length > 0 ? issue.assignees : issue.claimedBy ? [issue.claimedBy] : [];
 
 function toIssue(record: IssueRecord, pulls: ReadonlyMap<number, number>, own: ReadonlyMap<string, string>): IssueRow {
   const labels = names(record.labels);
@@ -161,6 +174,13 @@ async function openPullsByIssue(db: Db): Promise<Map<number, number>> {
   const pulls = new Map<number, number>();
   for (const row of rows) for (const issue of row.closes) pulls.set(issue, row.number);
   return pulls;
+}
+
+/** Which of these issues the copy holds, so a page links only to the ones it can show. */
+export async function copiedAmong(db: Db, numbers: readonly number[]): Promise<Set<number>> {
+  if (numbers.length === 0) return new Set();
+  const { rows } = await db.query<{ number: number }>("select number from console.github_items where number = any($1::int[])", [[...numbers]]);
+  return new Set(rows.map((row) => row.number));
 }
 
 /** Whether anything has been copied from GitHub yet, and when GitHub was last read. */
@@ -267,7 +287,7 @@ export async function issueBoard(db: Db, filter: IssueFilter = {}): Promise<Issu
       (!filter.area || issue.areas.includes(filter.area)) &&
       (!inEpic || inEpic.has(issue.number)) &&
       (!filter.askedBy || issue.askedBy === filter.askedBy) &&
-      (!filter.onIt || (filter.onIt === "none" ? issue.assignees.length === 0 : issue.assignees.includes(filter.onIt))),
+      (!filter.onIt || (filter.onIt === "none" ? onIt(issue).length === 0 : onIt(issue).includes(filter.onIt))),
   );
 
   const narrowed = Boolean(filter.priority || filter.area || inEpic || filter.askedBy || filter.onIt);
@@ -297,10 +317,7 @@ export async function issueBoard(db: Db, filter: IssueFilter = {}): Promise<Issu
         all.map((issue) => issue.askedBy),
         6,
       ),
-      onIt: mostUsed(
-        all.flatMap((issue) => issue.assignees),
-        6,
-      ),
+      onIt: mostUsed(all.flatMap(onIt), 6),
     },
     epicTitle,
     readAt: read.readAt,
@@ -441,25 +458,42 @@ interface PullRecord {
 
 const PULL_COLUMNS = "number, title, state, draft, merged_at, author_login, asked_by, closes, updated_at";
 
-/** Who wanted a pull request: the name its own body gives, else whoever asked for the issue it closes, else its author. */
-async function toPulls(db: Db, records: readonly PullRecord[]): Promise<PullRow[]> {
+/**
+ * Who wanted each pull request: the name its own body gives, else whoever
+ * asked for the first issue it says it closes (in the order its body names
+ * them), else its author. The list and a pull request's own page both ask here.
+ */
+async function pullAskers(
+  db: Db,
+  records: readonly { number: number; asked_by: string | null; closes: number[]; author_login: string | null }[],
+): Promise<Map<number, string>> {
   const issues = [...new Set(records.flatMap((record) => (record.asked_by ? [] : record.closes)))];
-  const own = await ownNames(db);
-  const asked = new Map<number, string>();
-  if (issues.length > 0) {
-    const { rows } = await db.query<{ number: number; asked_by: string }>(
-      "select number, asked_by from console.github_items where number = any($1::int[]) and asked_by is not null",
-      [issues],
-    );
-    for (const row of rows) asked.set(row.number, row.asked_by);
-  }
+  const [own, { rows }] = await Promise.all([
+    ownNames(db),
+    issues.length > 0
+      ? db.query<{ number: number; asked_by: string }>("select number, asked_by from console.github_items where number = any($1::int[]) and asked_by is not null", [
+          issues,
+        ])
+      : Promise.resolve({ rows: [] as { number: number; asked_by: string }[] }),
+  ]);
+  const asked = new Map(rows.map((row) => [row.number, row.asked_by]));
+  return new Map(
+    records.map((record) => [
+      record.number,
+      record.asked_by ?? record.closes.map((issue) => asked.get(issue)).find(Boolean) ?? nameOf(record.author_login, own),
+    ]),
+  );
+}
+
+async function toPulls(db: Db, records: readonly PullRecord[]): Promise<PullRow[]> {
+  const askers = await pullAskers(db, records);
   return records.map((record) => ({
     number: record.number,
     title: record.title,
     state: pullStateOf(record),
     author: record.author_login ?? "Unknown",
     closes: record.closes,
-    askedBy: record.asked_by ?? record.closes.map((issue) => asked.get(issue)).find(Boolean) ?? nameOf(record.author_login, own),
+    askedBy: askers.get(record.number) ?? "Unknown",
     changedAt: new Date(record.updated_at),
     mergedAt: record.merged_at ? new Date(record.merged_at) : null,
   }));
@@ -507,6 +541,8 @@ export interface Item {
   /** True when whoever asked for it is the account that opened it. */
   askedByAuthor: boolean;
   assignees: string[];
+  /** The agent account holding an issue, as on the board. */
+  claimedBy: string | null;
   labels: string[];
   priority: string | null;
   byHand: boolean;
@@ -579,17 +615,7 @@ export async function item(db: Db, number: number): Promise<Item | null> {
   ]);
   const labels = names(row.labels);
   const authorName = nameOf(row.author_login, await ownNames(db));
-  const asked =
-    row.asked_by ??
-    (row.is_pull && row.closes.length > 0
-      ? (
-          await db.query<{ asked_by: string }>(
-            "select asked_by from console.github_items where number = any($1::int[]) and asked_by is not null order by number limit 1",
-            [row.closes],
-          )
-        ).rows[0]?.asked_by
-      : undefined) ??
-    authorName;
+  const asked = row.is_pull ? ((await pullAskers(db, [row])).get(row.number) ?? authorName) : (row.asked_by ?? authorName);
   return {
     number: row.number,
     isPull: row.is_pull,
@@ -600,6 +626,7 @@ export async function item(db: Db, number: number): Promise<Item | null> {
     askedBy: asked,
     askedByAuthor: asked === authorName,
     assignees: row.assignees,
+    claimedBy: row.is_pull ? null : claimedBy(labels),
     labels: labels.filter((label) => !/^P[1-4]$/.test(label)),
     priority: labels.find((label) => /^P[1-4]$/.test(label)) ?? null,
     byHand: !row.is_pull && byHand(row.title, row.labels),

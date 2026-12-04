@@ -1,7 +1,7 @@
 import type { ConsoleConfig } from "../config.js";
 import { BACKUP_LATE_HOURS } from "../backup.js";
 import { FULL_COPY_HOURS, type CopyState } from "../github-copy.js";
-import type { Deploy, Incident, Loaded, RepoHealth } from "../github.js";
+import { REPOSITORY, type Deploy, type Incident, type Loaded, type RepoHealth } from "../github.js";
 import type { Session } from "../sessions.js";
 
 const ESCAPES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
@@ -203,6 +203,8 @@ interface HealthView {
   copy: CopyState | null;
   /** Why the copy could not be started although its App's values are stored; null when that is not the case. */
   copyBlocked: string | null;
+  /** The open incidents the copy holds, which have a page in the console; any other opens on GitHub. */
+  incidentsCopied: ReadonlySet<number>;
 }
 
 const shortSha = (sha: string) => (/^[0-9a-f]{40}$/.test(sha) ? sha.slice(0, 7) : sha);
@@ -251,8 +253,8 @@ export function copyLines(copy: CopyState | null, now: Date, blocked: string | n
   return state + delivery;
 }
 
-const incidentRow = (incident: Incident, now: Date) =>
-  `<a class="r t" href="/work/issues/${incident.number}">${status("bad", "Open incident")}<div class="bx"><div class="tt el">${escapeHtml(incident.title)}</div>` +
+const incidentRow = (incident: Incident, now: Date, copied: boolean) =>
+  `<a class="r t" ${copied ? `href="/work/issues/${incident.number}"` : `href="https://github.com/${REPOSITORY}/issues/${incident.number}" rel="noreferrer"`}>${status("bad", "Open incident")}<div class="bx"><div class="tt el">${escapeHtml(incident.title)}</div>` +
   `<div class="mt el">Changed ${escapeHtml(agoInline(incident.changedAt, now))} · <span class="mono">#${incident.number}</span></div></div></a>`;
 
 function healthBody(health: HealthView, loaded: Loaded<RepoHealth>, now: Date): string {
@@ -276,7 +278,7 @@ function healthBody(health: HealthView, loaded: Loaded<RepoHealth>, now: Date): 
 
   const incidents = repo
     ? repo.incidents.length
-      ? repo.incidents.map((incident) => incidentRow(incident, now)).join("")
+      ? repo.incidents.map((incident) => incidentRow(incident, now, health.incidentsCopied.has(incident.number))).join("")
       : `<div class="r">${status("ok", "None open")}<span class="mu">No open incidents.</span></div>`
     : emptyRow("Not loaded.");
 

@@ -14,7 +14,7 @@ import { createGithub, type Github } from "../github.js";
 import type { Secrets } from "../secrets.js";
 import { countSessions, createSession, endSession, endSessionsOf, findSession, sameToken, SESSION_HOURS, type Session } from "../sessions.js";
 import { cookie, parseCookies } from "./cookies.js";
-import { copyRead, find, issueBoard, item as readItem, pullBoard, roadmap, type FindKind } from "../work.js";
+import { copiedAmong, copyRead, find, issueBoard, item as readItem, pullBoard, roadmap, type FindKind } from "../work.js";
 import { messagePage, notAvailablePage, sectionPage, SECTIONS, signInPage, type PageData } from "./pages.js";
 import { SCRIPT } from "./script.js";
 import { STYLES } from "./styles.js";
@@ -381,12 +381,14 @@ export function createApp(options: AppOptions) {
         lastBackup: "off",
         copy: null,
         copyBlocked: null,
+        incidentsCopied: new Set(),
       },
     };
     // GitHub is read only for the page that shows it, and a slow or failing
     // GitHub shows the last answer instead of holding the page.
     if (section.path === "/health") {
       data.repo = await github.health();
+      data.health.incidentsCopied = await copiedAmong(db, data.repo.data?.incidents.map((incident) => incident.number) ?? []);
       if (options.backups) data.health.lastBackup = await lastBackupAt(db);
       if (options.copy?.()) data.health.copy = await copyState(db);
       else data.health.copyBlocked = options.copyBlocked?.() ?? null;
@@ -400,7 +402,7 @@ export function createApp(options: AppOptions) {
    * again. Null where the console is not connected to GitHub.
    */
   const commentsKept = new Map<number, { at: number; comments: Comments }>();
-  async function commentsOf(number: number): Promise<Comments | null> {
+  async function commentsOf(number: number, total: number): Promise<Comments | null> {
     const connected = options.copy?.() ?? null;
     if (!connected) return null;
     const kept = commentsKept.get(number);
@@ -413,7 +415,8 @@ export function createApp(options: AppOptions) {
       if (!Array.isArray(body)) throw new Error("GitHub's list of comments was not a list.");
       comments = {
         comments: body.map((comment): Comment => ({ author: comment.user?.login ?? "Unknown", body: comment.body ?? "", at: new Date(comment.created_at) })),
-        more: body.length === COMMENT_ROWS,
+        // The copy knows how many the item has, so this is said only when some really are left out.
+        more: total > body.length,
       };
     } catch (error) {
       log(JSON.stringify({ event: "comments_failed", number, reason: (error as Error).message }));
@@ -464,7 +467,7 @@ export function createApp(options: AppOptions) {
     if (!found) throw new HttpError(404, "The console's copy of GitHub has no such issue or pull request.");
     // "#6506" in a body is a link to an issue's address; a pull request answers at its own.
     if (found.isPull !== (one[1] === "pulls")) return redirect(response, hrefOf(found));
-    return send(response, 200, itemPage(session, found, found.comments > 0 ? await commentsOf(found.number) : null, moment));
+    return send(response, 200, itemPage(session, found, found.comments > 0 ? await commentsOf(found.number, found.comments) : null, moment));
   }
 
   return async function handle(request: IncomingMessage, response: ServerResponse) {

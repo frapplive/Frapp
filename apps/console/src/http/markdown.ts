@@ -12,21 +12,25 @@
 const ESCAPES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 const escape = (value: string) => value.replace(/[&<>"']/g, (character) => ESCAPES[character] ?? character);
 
-/** Only a web address or a place on this page is made into a link. */
-const safeHref = (href: string) => (/^(https?:\/\/|#)/i.test(href) ? href : null);
+// Two private-use characters mark where a finished piece of HTML goes back in. `markdown` removes them from the source first.
+const OPEN = "\uE000";
+const CLOSE = "\uE001";
+const HELD = /\uE000(\d+)\uE001/g;
+
+/**
+ * Only a web address or a place on this page is made into a link, and never
+ * one that took in the mark of a held piece: putting that piece back would
+ * write its HTML inside this link's address.
+ */
+const safeHref = (href: string) => (/^(https?:\/\/|#)/i.test(href) && !/[\uE000\uE001]/.test(href) ? href : null);
 
 const link = (href: string, text: string) => {
   const safe = safeHref(href);
   return safe ? `<a href="${escape(safe)}" rel="noreferrer">${text}</a>` : text;
 };
 
-// Two private-use characters mark where a finished piece of HTML goes back in. `markdown` removes them from the source first.
-const OPEN = "\uE000";
-const CLOSE = "\uE001";
-const HELD = /\uE000(\d+)\uE001/g;
-
 // An address may hold one pair of brackets of its own, as an encyclopedia's often does.
-const ADDRESS = String.raw`\(((?:[^()\s]|\([^()\s]*\))+)(?:\s+"[^"]*")?\)`;
+const ADDRESS = String.raw`\(((?:[^()\s\uE000\uE001]|\([^()\s\uE000\uE001]*\))+)(?:\s+"[^"]*")?\)`;
 const IMAGE = new RegExp(String.raw`!\[([^\]]*)\]` + ADDRESS, "g");
 const LINK = new RegExp(String.raw`\[([^\]]+)\]` + ADDRESS, "g");
 
@@ -36,19 +40,26 @@ const MAX_INLINE = 4_000;
 /**
  * One line's worth of inline Markdown. Code spans are lifted out first, so
  * nothing inside one is read as emphasis or a link, and put back escaped.
- * A link's label is read the same way, into the same list of held pieces.
+ * A link's label is read the same way, into the same list of held pieces,
+ * except that nothing in a label becomes a link of its own: a link cannot
+ * sit inside a link.
  */
 function inline(source: string, held: string[] = [], label = false): string {
   if (source.length > MAX_INLINE) return escape(source);
   const hold = (html: string) => `${OPEN}${held.push(html) - 1}${CLOSE}`;
+  const anchor = label ? (_href: string, words: string) => words : link;
   let text = source.replace(/(`+)([^`]|[^`].*?[^`])\1(?!`)/g, (_, __, code: string) => hold(`<code>${escape(code.trim())}</code>`));
   // An image is not loaded (the console loads nothing from elsewhere): it is a link to itself.
-  text = text.replace(IMAGE, (_, alt: string, href: string) => hold(link(href, escape(alt || "Image"))));
-  text = text.replace(LINK, (_, words: string, href: string) => hold(link(href, inline(words, held, true))));
-  text = text.replace(/<(https?:\/\/[^>\s]+)>/g, (_, href: string) => hold(link(href, escape(href))));
-  text = text.replace(/(^|[\s(])(https?:\/\/[^\s<]+[^\s<.,;:!?)\]'"])/g, (_, before: string, href: string) => before + hold(link(href, escape(href))));
+  text = text.replace(IMAGE, (_, alt: string, href: string) => hold(anchor(href, escape(alt || "Image"))));
+  text = text.replace(LINK, (_, words: string, href: string) => {
+    // An image in a label (a badge) was already made a link to itself: inside this link it is only its words.
+    if (safeHref(href)) for (const [, index] of words.matchAll(HELD)) held[Number(index)] = (held[Number(index)] ?? "").replace(/^<a [^>]*>([\s\S]*)<\/a>$/, "$1");
+    return hold(anchor(href, inline(words, held, true)));
+  });
+  text = text.replace(/<(https?:\/\/[^>\s\uE000\uE001]+)>/g, (_, href: string) => hold(anchor(href, escape(href))));
+  text = text.replace(/(^|[\s(])(https?:\/\/[^\s<\uE000\uE001]*[^\s<\uE000\uE001.,;:!?)\]'"])/g, (_, before: string, href: string) => before + hold(anchor(href, escape(href))));
   // "#6608" opens that issue or pull request in the console.
-  text = text.replace(/(^|[\s(])#(\d{1,7})\b/g, (_, before: string, number: string) => before + hold(`<a class="mono" href="/work/issues/${number}">#${number}</a>`));
+  text = text.replace(/(^|[\s(])#(\d{1,7})\b/g, (_, before: string, number: string) => before + (label ? `#${number}` : hold(`<a class="mono" href="/work/issues/${number}">#${number}</a>`)));
   text = escape(text)
     .replace(/\*\*(?=\S)(.+?)(?<=\S)\*\*/g, "<strong>$1</strong>")
     .replace(/(^|[^\w*])\*(?=\S)([^*]+?)(?<=\S)\*(?![\w*])/g, "$1<em>$2</em>")
@@ -103,8 +114,10 @@ function list(items: readonly ListItem[]): string {
 
 /** How much of a body a page renders; an issue is rarely a tenth of this. */
 const MAX_SOURCE = 60_000;
+/** How deep a quote inside a quote is drawn; anything deeper is shown at this depth. */
+const MAX_QUOTES = 6;
 
-export function markdown(source: string): string {
+export function markdown(source: string, quotes = 0): string {
   // Comments in the source are notes to tools, not text; `<details>` and its kin are shown as the text inside them.
   const cut = source.length > MAX_SOURCE;
   const lines = (cut ? source.slice(0, MAX_SOURCE) : source)
@@ -151,9 +164,11 @@ export function markdown(source: string): string {
     if (/^\s{0,3}>/.test(line)) {
       flush();
       const quoted: string[] = [];
-      for (; index < lines.length && /^\s{0,3}>/.test(lines[index] as string); index += 1) quoted.push((lines[index] as string).replace(/^\s{0,3}>\s?/, ""));
+      // At the deepest level every mark left on the line is taken off at once, so a line of thousands cannot nest without end.
+      const marks = quotes + 1 >= MAX_QUOTES ? /^(?:\s{0,3}>\s?)+/ : /^\s{0,3}>\s?/;
+      for (; index < lines.length && /^\s{0,3}>/.test(lines[index] as string); index += 1) quoted.push((lines[index] as string).replace(marks, ""));
       index -= 1;
-      out.push(`<blockquote>${markdown(quoted.join("\n"))}</blockquote>`);
+      out.push(`<blockquote>${markdown(quoted.join("\n"), quotes + 1)}</blockquote>`);
       continue;
     }
     if (line.includes("|") && TABLE_DIVIDER.test(lines[index + 1] ?? "")) {

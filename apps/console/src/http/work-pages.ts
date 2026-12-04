@@ -175,11 +175,11 @@ function filterChips(board: IssueBoard, filter: IssueFilter): string {
 }
 
 /** Who is on an issue: the person assigned, else the agent account that claimed it. */
-function onIt(issue: IssueRow): string {
+const account = (name: string, extra = "") => `<span class="who${extra}">${face(name, true, true)}<span class="el">${escapeHtml(name)}</span></span>`;
+
+function onItCell(issue: IssueRow): string {
   if (issue.assignees[0]) return person(issue.assignees[0], " x-on");
-  return issue.claimedBy
-    ? `<span class="who x-on">${face(issue.claimedBy, true, true)}<span class="el">${escapeHtml(issue.claimedBy)}</span></span>`
-    : `<span class="fa x-on">No one yet</span>`;
+  return issue.claimedBy ? account(issue.claimedBy, " x-on") : `<span class="fa x-on">No one yet</span>`;
 }
 
 function issueRow(issue: IssueRow, now: Date): string {
@@ -193,7 +193,7 @@ function issueRow(issue: IssueRow, now: Date): string {
     `<span class="mono mu">#${issue.number}</span>` +
     `<span class="ttl"><span class="tt el">${escapeHtml(issue.title)}</span>${chips}</span>` +
     `<span class="${issue.epic ? "mu" : "fa"} el x-epic">${issue.epic ? escapeHtml(issue.epic.title) : "None"}</span>` +
-    onIt(issue) +
+    onItCell(issue) +
     (issue.pull ? `<span class="mono x-pr">#${issue.pull}</span>` : `<span class="fa x-pr">None</span>`) +
     person(issue.askedBy, " x-ask") +
     `<span class="fa x-when">${escapeHtml(ago(issue.changedAt, now))}</span></a>`
@@ -434,12 +434,14 @@ function itemBody(item: Item, comments: Comments | null, now: Date): string {
     ? section("Closes", item.linked.length ? item.linked.map(linkedRow).join("") : emptyRow("It names no issue."))
     : section("Pull requests", item.linked.length ? item.linked.map(linkedRow).join("") : emptyRow("None yet."), item.linked.length ? { count: item.linked.length } : {});
 
-  const labels = item.labels.filter((label) => !["triage", "in-progress", "in-review", "parked", "human"].includes(label));
+  // A state label and a `claimed:` label are already said by the symbol and by "On it".
+  const labels = item.labels.filter((label) => !["triage", "in-progress", "in-review", "parked", "human"].includes(label) && !label.startsWith("claimed:"));
+  const on = item.assignees.length ? item.assignees.map((login) => person(login)).join("") : item.claimedBy ? account(item.claimedBy) : "";
   const facts =
     (item.epic ? `<dt>Epic</dt><dd><a class="lk2 el" href="${hrefOf(item.epic)}">${escapeHtml(item.epic.title)}</a></dd>` : "") +
     (item.priority ? `<dt>Priority</dt><dd>${PRIORITY_WORD[item.priority] ?? item.priority}</dd>` : "") +
     `<dt>Asked by</dt><dd>${person(item.askedBy)}</dd>` +
-    (item.isPull ? "" : `<dt>On it</dt><dd>${item.assignees.length ? item.assignees.map((login) => person(login)).join("") : `<span class="fa">No one yet</span>`}</dd>`) +
+    (item.isPull ? "" : `<dt>On it</dt><dd>${on || `<span class="fa">No one yet</span>`}</dd>`) +
     `<dt>Opened</dt><dd>${escapeHtml(writtenDate(item.createdAt))}</dd>` +
     (item.closedAt ? `<dt>${item.state === "merged" ? "Merged" : "Closed"}</dt><dd>${escapeHtml(writtenDate(item.closedAt))}</dd>` : "") +
     (item.byHand ? `<dt>Done by</dt><dd>A person, by hand</dd>` : "") +
