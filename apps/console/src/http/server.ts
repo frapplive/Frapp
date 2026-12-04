@@ -8,21 +8,22 @@ import { authorizeUrl, endSupabaseSession, exchangeCode, type SupabaseAuth } fro
 import { isAllowed, type ConsoleConfig } from "../config.js";
 import type { Db } from "../db.js";
 import { lastBackupAt } from "../backup.js";
-import { createActs, isPriority, NotValid, type Acts, type Asker } from "../github-act.js";
-import { GithubRefused, signedByGithub, type GithubApp, type Granted } from "../github-app.js";
+import { connections } from "../agent-door.js";
+import { createActs, isPriority, NotValid, refusalWords, type Acts, type Asker } from "../github-act.js";
+import { signedByGithub, type GithubApp, type Granted } from "../github-app.js";
 import { copyState, type GithubCopy } from "../github-copy.js";
 import { createGithub, type Github } from "../github.js";
 import type { Secrets } from "../secrets.js";
 import { countSessions, createSession, endSession, endSessionsOf, findSession, sameToken, SESSION_HOURS, type Session } from "../sessions.js";
+import { createDoor } from "./agent-http.js";
 import { cookie, parseCookies } from "./cookies.js";
-import { copiedAmong, copyRead, find, issueBoard, issueChoices, item as readItem, nameFor, pullBoard, related, roadmap, type FindKind, type Item } from "../work.js";
+import { copiedAmong, copyRead, find, hrefOf, issueBoard, issueChoices, item as readItem, nameFor, pullBoard, related, roadmap, type FindKind, type Item } from "../work.js";
 import { messagePage, notAvailablePage, sectionPage, SECTIONS, signInPage, TAB_ICON, type PageData } from "./pages.js";
 import { SCRIPT } from "./script.js";
 import { STYLES } from "./styles.js";
 import {
   EMPTY_FORM,
   findPage,
-  hrefOf,
   issuesPage,
   itemPage,
   newIssuePage,
@@ -131,19 +132,6 @@ async function readForm(request: IncomingMessage, limit = MAX_FORM_BYTES): Promi
     throw new HttpError(415, "That request's format is not supported.");
   }
   return new URLSearchParams((await readBody(request, limit)).toString("utf8"));
-}
-
-/** Why GitHub did not make a change, in words for the page. */
-function refusal(error: unknown): string {
-  if (error instanceof GithubRefused) {
-    if (error.retryAt) return "GitHub's hourly allowance is used up. Nothing was changed.";
-    if (error.status === 403) return "GitHub refused: the console's App is not allowed to do that. Nothing was changed.";
-    if (error.status === 404) return "GitHub found nothing there to change: it is gone, or the console's App may not touch it. Nothing was changed.";
-    if (error.status === 410) return "GitHub says issues are turned off for this repository. Nothing was changed.";
-    if (error.status === 422) return "GitHub would not take that as written. Nothing was changed.";
-    return `GitHub answered HTTP ${error.status}. It may not have made the change.`;
-  }
-  return "GitHub did not answer. It may not have made the change.";
 }
 
 /**
@@ -264,9 +252,12 @@ export function createApp(options: AppOptions) {
     }
     const { id } = await createSession(db, account, now());
     await audit(db, "sign_in", account);
-    redirect(response, "/agents", [
+    // Someone who came to connect a Claude account goes back to that page.
+    const next = door.afterSignIn(request);
+    redirect(response, next?.location ?? "/agents", [
       cookie(SESSION_COOKIE, id, { maxAgeSeconds: SESSION_HOURS * 3600, secure }),
       clear(PKCE_COOKIE),
+      ...(next?.cookies ?? []),
     ]);
   }
 
@@ -363,9 +354,8 @@ export function createApp(options: AppOptions) {
         "application/json",
       );
     }
-    // The agent door (a token per person) is built in a later phase. Until
-    // then it answers 404 to whoever the front door lets through.
-    if (path === "/agent" || path.startsWith("/agent/")) return send(response, 404, "", {}, "text/plain");
+    // The agent door: what Claude's servers call, and the documents that tell them how to sign in.
+    if (await door.open(request, response, path)) return;
     if (path === "/hooks/github") return hook(request, response);
     // A browser asks for /favicon.ico on its own before it has read a page: it gets the same mark.
     const asset = ASSETS[path === "/favicon.ico" ? "/assets/mark.svg" : path];
@@ -387,6 +377,7 @@ export function createApp(options: AppOptions) {
     const found = await sessionFor(request);
     if (found === "refused") return send(response, 403, notAvailablePage(), { "Set-Cookie": [clear(SESSION_COOKIE)] });
     if (found === "none") {
+      if (door.signedOut(request, response, url)) return;
       if (path === "/" && reading) return send(response, 200, signInPage());
       // The script's own question gets an answer it can tell from a page.
       if (path === "/find.json") return send(response, 401, JSON.stringify({ results: [] }), {}, "application/json");
@@ -396,6 +387,7 @@ export function createApp(options: AppOptions) {
     }
     const { id, session } = found;
 
+    if (await door.signedIn(request, response, url, session)) return;
     if (method === "POST") {
       if (path !== "/auth/logout") return act(request, response, session, path);
       await requireCsrf(request, session);
@@ -406,7 +398,7 @@ export function createApp(options: AppOptions) {
     if (path === "/") return redirect(response, "/agents");
     if (path === "/work" || path.startsWith("/work/") || path === "/find" || path === "/find.json") return work(response, session, url);
     const section = SECTIONS.find((candidate) => candidate.path === path);
-    if (!section || section.path === "/work") throw new HttpError(404, "There is no such page.");
+    if (!section || section.path === "/work" || section.path === "/agents") throw new HttpError(404, "There is no such page.");
     const data: PageData = {
       now: now(),
       health: {
@@ -422,6 +414,7 @@ export function createApp(options: AppOptions) {
         granted: null,
       },
     };
+    if (section.path === "/settings") data.connections = (await connections(db)).length;
     // GitHub is read only for the page that shows it, and a slow or failing
     // GitHub shows the last answer instead of holding the page.
     if (section.path === "/health") {
@@ -459,7 +452,7 @@ export function createApp(options: AppOptions) {
           const author = comment.user?.login ?? "Unknown";
           // A comment made from the console is the App's on GitHub, signed with who wrote it; here it is shown as theirs.
           // Only the console's own App: another bot's comment that ends the same way stays that bot's.
-          const signed = author === connected.app.login() ? /^([\s\S]*)\n\n_([^_\n]{1,60}), from the Frapp console_\s*$/.exec(comment.body ?? "") : null;
+          const signed = author === connected.app.login() ? /^([\s\S]*)\n\n_([^_\n]{1,120}), from the Frapp console_\s*$/.exec(comment.body ?? "") : null;
           return { author: signed?.[2] ?? author, body: signed?.[1] ?? comment.body ?? "", at: new Date(comment.created_at) };
         }),
         // The copy knows how many the item has, so this is said only when some really are left out.
@@ -509,7 +502,7 @@ export function createApp(options: AppOptions) {
   }
 
   /** The name written on what a person files: the allowlist's where it gives one, else the one the tracker already knows the account by. */
-  const askerName = async (session: Session) => config.allowlist.find((account) => account.id === session.githubId)?.name ?? (await nameFor(db, session.login));
+  const askerName = async (who: { githubId: number; login: string }) => config.allowlist.find((account) => account.id === who.githubId)?.name ?? (await nameFor(db, who.login));
 
   const actsKept = new WeakMap<GithubApp, Acts>();
   const actsOf = (app: GithubApp) => {
@@ -517,6 +510,28 @@ export function createApp(options: AppOptions) {
     if (!acts) actsKept.set(app, (acts = createActs({ db, app, now, log })));
     return acts;
   };
+
+  const door = createDoor({
+    config,
+    db,
+    now,
+    log,
+    fetchImpl,
+    secure,
+    contentSecurityPolicy: SECURITY_HEADERS["Content-Security-Policy"] ?? "",
+    send,
+    redirect,
+    readBody,
+    requireCsrf,
+    writing,
+    comments: commentsOf,
+    commented: (number) => void commentsKept.delete(number),
+    acts: () => {
+      const connected = options.copy?.() ?? null;
+      return connected ? actsOf(connected.app) : null;
+    },
+    askerName,
+  });
 
   const newIssue = async (response: ServerResponse, session: Session, status: number, form: IssueForm = EMPTY_FORM, problem = "") => {
     const [board, choices, asker, write] = await Promise.all([issueBoard(db), issueChoices(db), askerName(session), writing()]);
@@ -572,7 +587,7 @@ export function createApp(options: AppOptions) {
       } catch (error) {
         if (error instanceof NotValid) return newIssue(response, session, 422, typed, error.message);
         log(JSON.stringify({ event: "write_failed", what: "issue_created", reason: (error as Error).message }));
-        return newIssue(response, session, 502, typed, refusal(error));
+        return newIssue(response, session, 502, typed, refusalWords(error));
       }
     }
 
@@ -603,7 +618,7 @@ export function createApp(options: AppOptions) {
       const draft = what === "comment" ? { draft: field("text") } : {};
       if (error instanceof NotValid) return showItem(response, session, 422, found, { problem: error.message, ...draft });
       log(JSON.stringify({ event: "write_failed", what, number, reason: (error as Error).message }));
-      return showItem(response, session, 502, found, { problem: refusal(error), ...draft });
+      return showItem(response, session, 502, found, { problem: refusalWords(error), ...draft });
     }
   }
 

@@ -147,7 +147,7 @@ say "The agent door opens to a listed range, and reaches the console"
 "${MACHINE[@]}" --test-agent-range 127.0.0.1/32 >/dev/null
 sleep 2
 CODE="$(door -o /dev/null -w '%{http_code}' "https://$HOST/agent/anything")" || fail "a listed address got no answer from the agent door"
-# 404 is the console's own answer until the agent door is built.
+# 404 is the console's own answer for an address the door does not have.
 [[ "$CODE" == 404 ]] || fail "a listed address got HTTP $CODE from the agent door"
 
 trap - EXIT

@@ -5,14 +5,15 @@
  * console's own copy of GitHub, and every row opens inside the console.
  */
 
-import { dayIn, ZONE } from "../day.js";
+import { dayIn, wallIn } from "../day.js";
 import { KINDS, PRIORITIES, TEXT_MAX, TITLE_MAX } from "../github-act.js";
-import { REPOSITORY } from "../github.js";
+import { githubUrl, REPOSITORY } from "../github.js";
 import type { Session } from "../sessions.js";
 import {
   MERGED_DAYS,
   PULL_WORD,
   ROWS_ALONE,
+  hrefOf,
   SECTIONS,
   STATE_WORD,
   underWay,
@@ -32,7 +33,7 @@ import {
   type WorkState,
 } from "../work.js";
 import { markdown } from "./markdown.js";
-import { ago, agoInline, emptyRow, escapeHtml, face, heading, icon, menu, section, shell, status, writtenDate, type Symbol } from "./pages.js";
+import { ago, agoInline, count, emptyRow, escapeHtml, face, heading, icon, menu, post, section, shell, status, writtenDate, type Symbol } from "./pages.js";
 
 const STATE_SYMBOL: Record<WorkState, Symbol> = {
   in_review: "wt",
@@ -50,12 +51,7 @@ export const symbolOf = (linked: Pick<Linked, "isPull" | "state">): Symbol =>
 export const wordOf = (linked: Pick<Linked, "isPull" | "state">) => (linked.isPull ? PULL_WORD[linked.state as PullState] : STATE_WORD[linked.state as WorkState]);
 const stateSymbol = (linked: Pick<Linked, "isPull" | "state">) => status(symbolOf(linked), wordOf(linked));
 
-/** Where an issue or a pull request opens in the console. */
-export const hrefOf = (linked: Pick<Linked, "isPull" | "number">) => `/work/${linked.isPull ? "pulls" : "issues"}/${linked.number}`;
-
 const PRIORITY_WORD: Record<string, string> = { P1: "Urgent", P2: "High", P3: "Normal", P4: "Low" };
-
-const count = (value: number) => value.toLocaleString("en-US");
 
 type Tab = "issues" | "roadmap" | "pulls";
 const TABS: { tab: Tab; href: string; title: string }[] = [
@@ -77,10 +73,6 @@ export interface Writing {
   can: boolean;
   why: string;
 }
-
-/** A form that changes something: the session's token rides in it, and the server takes it from nowhere else. */
-const post = (session: Session, action: string, inner: string, attributes = "") =>
-  `<form method="post" action="${action}"${attributes}><input type="hidden" name="csrf" value="${escapeHtml(session.csrfToken)}">${inner}</form>`;
 
 /** What went wrong with the last thing asked, said once at the top of what it was asked on. */
 const problemRow = (problem: string) =>
@@ -347,13 +339,8 @@ function weekStart(date: Date): number {
   return utc - ((new Date(utc).getUTCDay() + 6) % 7) * 86_400_000;
 }
 
-/** The same moment as a UTC day in the owner's time zone, so it sits on the week it belongs to. */
-function zoned(date: Date): number {
-  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: ZONE, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hourCycle: "h23" })
-    .formatToParts(date)
-    .reduce<Record<string, number>>((all, part) => ({ ...all, [part.type]: Number(part.value) }), {});
-  return Date.UTC(parts.year ?? 0, (parts.month ?? 1) - 1, parts.day ?? 1, parts.hour ?? 0);
-}
+/** The same moment on the owner's clock, so it sits on the week it belongs to. */
+const zoned = (date: Date) => wallIn(date);
 
 /** A whole percentage of the track, which is how the stylesheet places a bar. */
 const percent = (value: number) => Math.max(0, Math.min(100, Math.round(value * 100)));
@@ -611,7 +598,7 @@ export function itemPage(session: Session, item: Item, comments: Comments | null
   const more = menu(
     `More for this ${item.isPull ? "pull request" : "issue"}`,
     icon("more", "dots"),
-    ending + `<a class="mi" href="https://github.com/${REPOSITORY}/${item.isPull ? "pull" : "issues"}/${item.number}" rel="noreferrer">${icon("out")}Open on GitHub</a>`,
+    ending + `<a class="mi" href="${githubUrl(item.number, item.isPull)}" rel="noreferrer">${icon("out")}Open on GitHub</a>`,
   );
   const header =
     `<a class="ib bk" href="${back.href}" aria-label="${back.label}" title="${back.label}">${icon("back")}</a>` +
