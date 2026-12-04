@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { providerIdsFor } from "../lib/environments.mjs";
+import { consoleIds, providerIdsFor } from "../lib/environments.mjs";
 
 /**
  * `scripts/gcp/console-bootstrap.sh` makes the developer console's own Google
@@ -41,6 +41,13 @@ case "$args" in
   *"storage buckets update "*"--lifecycle-file="*) for a in "$@"; do case "$a" in --lifecycle-file=*) cp "\${a#--lifecycle-file=}" "$STUB_DIR/lifecycle.json" ;; esac; done ;;
   *"compute addresses describe"*"value(address)"*) echo 203.0.113.7 ;;
   "projects get-ancestors-iam-policy "*) printf '%s' "$STUB_API_GRANTS" ;;
+  *"monitoring channels list"*) [[ -z "$STUB_ALERTS_EXIST" ]] || echo projects/frapp-console/notificationChannels/111 ;;
+  *"monitoring channels create"*) echo projects/frapp-console/notificationChannels/111 ;;
+  *"uptime list-configs"*) [[ -z "$STUB_ALERTS_EXIST" ]] || echo projects/frapp-console/uptimeCheckConfigs/console-check ;;
+  *"uptime describe"*) echo "$STUB_UPTIME_HOST" ;;
+  *"uptime create"*) echo projects/frapp-console/uptimeCheckConfigs/console-check ;;
+  *"policies list"*) [[ -z "$STUB_ALERTS_EXIST" ]] || echo projects/frapp-console/alertPolicies/9 ;;
+  *"policies create"*|*"policies update"*) for a in "$@"; do case "$a" in --policy-from-file=*) cp "\${a#--policy-from-file=}" "$STUB_DIR/alert-policy.json" ;; esac; done ;;
   *" describe "*"value(state)"*) [[ -n "$STUB_ALL_EXIST" ]] || exit 1; echo ACTIVE ;;
   *" describe "*) [[ -n "$STUB_ALL_EXIST" ]] || exit 1 ;;
 esac
@@ -61,7 +68,16 @@ const policies = (...members) =>
 
 function run(
   args = [],
-  { parent = COMMON_FOLDER, exists = false, allExist = false, name = "console", billing = "False", apiGrants = policies() } = {},
+  {
+    parent = COMMON_FOLDER,
+    exists = false,
+    allExist = false,
+    name = "console",
+    billing = "False",
+    apiGrants = policies(),
+    alertsExist = false,
+    uptimeHost = "console.frapp.live",
+  } = {},
 ) {
   const dir = mkdtempSync(join(tmpdir(), "gcp-console-bootstrap-"));
   try {
@@ -82,6 +98,8 @@ function run(
         STUB_PROJECT_NAME: name,
         STUB_BILLING: billing,
         STUB_API_GRANTS: apiGrants,
+        STUB_ALERTS_EXIST: alertsExist ? "1" : "",
+        STUB_UPTIME_HOST: uptimeHost,
       },
     });
     const read = (name) => {
@@ -99,6 +117,7 @@ function run(
       policy: read("policy-compute.vmExternalIpAccess.yaml"),
       sharingPolicy: read("policy-iam.allowedPolicyMemberDomains.yaml"),
       lifecycle: read("lifecycle.json"),
+      alertPolicy: read("alert-policy.json"),
     };
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -342,5 +361,63 @@ test("an --infisical-org-id that is not a UUID stops before anything is created"
   const r = run(["--infisical-org-id", "frapp"]);
   assert.equal(r.status, 2);
   assert.match(r.stderr, /must be the organization's UUID/);
+  assert.equal(call(r.calls, "projects create"), "");
+});
+
+test("without --alert-email no channel, check or policy is made", () => {
+  const r = run();
+  assert.equal(r.status, 0, r.stderr);
+  for (const made of ["monitoring channels", "monitoring uptime", "monitoring policies"]) assert.equal(call(r.calls, made), "", made);
+  assert.match(r.stdout, /alerts:\s+not set up \(pass --alert-email\)/);
+});
+
+test("--alert-email watches the console's own host and emails one channel when it stops answering", () => {
+  const r = run(["--alert-email", "owner@example.com"]);
+  assert.equal(r.status, 0, r.stderr);
+
+  const channel = call(r.calls, "--project=frapp-console", "monitoring channels create");
+  assert.match(channel, /--type=email/);
+  assert.match(channel, /--channel-labels=email_address=owner@example\.com/);
+
+  const host = consoleIds().consoleHost;
+  const check = call(r.calls, "--project=frapp-console", "monitoring uptime create");
+  assert.ok(check.includes(`--resource-labels=host=${host},project_id=frapp-console`), check);
+  assert.match(check, /--protocol=https --port=443 --path=\/healthz/);
+  assert.match(check, /--validate-ssl=true --status-classes=2xx --period=1 /);
+
+  const policy = JSON.parse(r.alertPolicy);
+  assert.equal(policy.displayName, "Frapp console: not answering");
+  assert.deepEqual(policy.notificationChannels, ["projects/frapp-console/notificationChannels/111"]);
+  assert.match(policy.conditions[0].conditionThreshold.filter, /check_id="console-check"/);
+  assert.match(policy.documentation.content, /developer-console\.md#when-the-console-is-down/);
+  assert.ok(call(r.calls, "monitoring policies create"));
+
+  // The block people paste back never carries the address.
+  assert.match(r.stdout, /alerts:\s+an email when "Frapp console \/healthz" fails/);
+  assert.doesNotMatch(r.stdout.slice(r.stdout.indexOf("Paste this block")), /owner@example\.com/);
+});
+
+test("a second run with --alert-email updates the channel, check and policy and makes no second of any", () => {
+  const r = run(["--alert-email", "new@example.com"], { allExist: true, alertsExist: true });
+  assert.equal(r.status, 0, r.stderr);
+  for (const made of ["monitoring channels create", "monitoring uptime create", "monitoring policies create", "monitoring uptime delete"]) {
+    assert.equal(call(r.calls, made), "", made);
+  }
+  assert.match(call(r.calls, "monitoring channels update"), /--update-channel-labels=email_address=new@example\.com/);
+  assert.match(call(r.calls, "monitoring uptime update"), /--path=\/healthz/);
+  assert.ok(call(r.calls, "monitoring policies update projects/frapp-console/alertPolicies/9"));
+});
+
+test("a check left watching another host is replaced, since a check's host cannot be changed", () => {
+  const r = run(["--alert-email", "owner@example.com"], { allExist: true, alertsExist: true, uptimeHost: "old.frapp.live" });
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(call(r.calls, "monitoring uptime delete console-check"));
+  assert.ok(call(r.calls, "monitoring uptime create"));
+});
+
+test("an --alert-email that is not an address stops before anything is created", () => {
+  const r = run(["--alert-email", "owner-at-example"]);
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /doesn't look like an email address/);
   assert.equal(call(r.calls, "projects create"), "");
 });

@@ -14,6 +14,8 @@ export interface ConsoleConfig {
   /** The console's Google Cloud project, whose Secret Manager holds its secrets. */
   gcpProjectId: string;
   allowlist: readonly AllowedAccount[];
+  /** The bucket nightly backups go to, or null where none are kept (a developer's machine). */
+  backupsBucket: string | null;
   /** The commit this build was made from, or `dev`. */
   release: string;
   port: number;
@@ -69,6 +71,7 @@ export function parseConfig(raw: unknown, env: NodeJS.ProcessEnv = {}): ConsoleC
     supabaseUrl: requireUrl(env.CONSOLE_SUPABASE_URL ?? value.supabaseUrl, "supabaseUrl"),
     gcpProjectId: value.gcpProjectId,
     allowlist: parseAllowlist(value.allowlist),
+    backupsBucket: typeof value.backupsBucket === "string" && value.backupsBucket ? value.backupsBucket : null,
     release: typeof value.release === "string" && value.release ? value.release : "dev",
     port,
   };

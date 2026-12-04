@@ -23,7 +23,8 @@ const VALID = {
 
 describe("config", () => {
   it("reads a build's config", () => {
-    expect(parseConfig(VALID)).toEqual({ ...VALID, port: 8080 });
+    expect(parseConfig(VALID)).toEqual({ ...VALID, port: 8080, backupsBucket: null });
+    expect(parseConfig({ ...VALID, backupsBucket: "console-project-backups" }).backupsBucket).toBe("console-project-backups");
     expect(parseConfig(VALID, { PORT: "9000" }).port).toBe(9000);
   });
 

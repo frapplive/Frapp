@@ -209,3 +209,79 @@ ensure_infisical_sync_account() {
     exit 1
   fi
 }
+
+# One email notification channel, found by its display name, so a rerun moves
+# it to a new address instead of making a second. Sets CHANNEL.
+# Usage: ensure_email_channel <display-name> <description> <email>
+ensure_email_channel() {
+  local name="$1" description="$2" email="$3"
+  CHANNEL="$(gc beta monitoring channels list --filter="displayName=\"$name\"" --format='value(name)' | head -n 1)"
+  if [[ -z "$CHANNEL" ]]; then
+    CHANNEL="$(gc beta monitoring channels create --display-name="$name" --type=email \
+      --description="$description" \
+      --channel-labels="email_address=$email" --format='value(name)')"
+  else
+    gc beta monitoring channels update "$CHANNEL" --update-channel-labels="email_address=$email" >/dev/null
+  fi
+  echo "$CHANNEL"
+}
+
+# An HTTPS uptime check every minute from Google's checker regions, with the
+# certificate validated, found by its display name. Sets UPTIME and CHECK_ID.
+# Usage: ensure_uptime_check <display-name> <host> <path>
+ensure_uptime_check() {
+  local name="$1" host="$2" path="$3" checked_host
+  local period=1   # minutes
+  local timeout=10 # seconds
+  UPTIME="$(gc monitoring uptime list-configs --filter="displayName=\"$name\"" --format='value(name)' | head -n 1)"
+  # A check's host can't be changed in place, so one watching another host is
+  # replaced.
+  if [[ -n "$UPTIME" ]]; then
+    checked_host="$(gc monitoring uptime describe "${UPTIME##*/}" --format='value(monitoredResource.labels.host)')"
+    if [[ "$checked_host" != "$host" ]]; then
+      echo "The check watches $checked_host; replacing it."
+      gc monitoring uptime delete "${UPTIME##*/}" >/dev/null
+      UPTIME=""
+    fi
+  fi
+  if [[ -z "$UPTIME" ]]; then
+    UPTIME="$(gc monitoring uptime create "$name" --resource-type=uptime-url \
+      --resource-labels="host=$host,project_id=$PROJECT_ID" --protocol=https --port=443 --path="$path" \
+      --validate-ssl=true --status-classes=2xx --period="$period" --timeout="$timeout" --format='value(name)')"
+  else
+    gc monitoring uptime update "${UPTIME##*/}" --port=443 --path="$path" \
+      --validate-ssl=true --set-status-classes=2xx --period="$period" --timeout="$timeout" >/dev/null
+  fi
+  CHECK_ID="${UPTIME##*/}"
+  echo "$UPTIME"
+}
+
+# Creates the policy in $WORK/<file>, or updates the policy of the same
+# display name. A log-based metric made a moment ago can take a minute to be
+# accepted, so a create refused over that metric is retried; any other refusal
+# stops the script with Google's message. The caller sets WORK.
+# Usage: apply_policy <file>
+apply_policy() {
+  local file="$1" display existing tries=0
+  display="$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["displayName"])' "$WORK/$file")"
+  existing="$(gc monitoring policies list --filter="displayName=\"$display\"" --format='value(name)' | head -n 1)"
+  if [[ -n "$existing" ]]; then
+    gc monitoring policies update "$existing" --policy-from-file="$WORK/$file" >/dev/null
+    echo "updated: $display"
+    return
+  fi
+  until gc monitoring policies create --policy-from-file="$WORK/$file" >/dev/null 2>"$WORK/create.err"; do
+    cat "$WORK/create.err" >&2
+    if ! grep -q "logging.googleapis.com/user/" "$WORK/create.err"; then
+      exit 1
+    fi
+    tries=$((tries + 1))
+    if [[ $tries -ge 5 ]]; then
+      echo "Google still doesn't know the new log metric after 5 tries. Run this script again in a few minutes." >&2
+      exit 1
+    fi
+    echo "Google refused \"$display\"; retrying in 30 seconds."
+    sleep 30
+  done
+  echo "created: $display"
+}

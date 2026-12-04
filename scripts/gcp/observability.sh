@@ -74,41 +74,11 @@ step "Turning on Cloud Monitoring"
 gc services enable monitoring.googleapis.com logging.googleapis.com
 
 step "Email channel \"$CHANNEL_NAME\""
-CHANNEL="$(gc beta monitoring channels list --filter="displayName=\"$CHANNEL_NAME\"" --format='value(name)' | head -n 1)"
-if [[ -z "$CHANNEL" ]]; then
-  CHANNEL="$(gc beta monitoring channels create --display-name="$CHANNEL_NAME" --type=email \
-    --description="Every Frapp API alert in this project (scripts/gcp/observability.sh)" \
-    --channel-labels="email_address=$ALERT_EMAIL" --format='value(name)')"
-else
-  gc beta monitoring channels update "$CHANNEL" --update-channel-labels="email_address=$ALERT_EMAIL" >/dev/null
-fi
-echo "$CHANNEL"
+ensure_email_channel "$CHANNEL_NAME" "Every Frapp API alert in this project (scripts/gcp/observability.sh)" "$ALERT_EMAIL"
 
-step "Uptime check on https://$HOST/health/ready"
 UPTIME_NAME="Frapp API ($LABEL) /health/ready"
-UPTIME_PERIOD=1   # minutes
-UPTIME_TIMEOUT=10 # seconds
-UPTIME="$(gc monitoring uptime list-configs --filter="displayName=\"$UPTIME_NAME\"" --format='value(name)' | head -n 1)"
-# A check's host can't be changed in place, so one watching another host is
-# replaced.
-if [[ -n "$UPTIME" ]]; then
-  CHECKED_HOST="$(gc monitoring uptime describe "${UPTIME##*/}" --format='value(monitoredResource.labels.host)')"
-  if [[ "$CHECKED_HOST" != "$HOST" ]]; then
-    echo "The check watches $CHECKED_HOST; replacing it."
-    gc monitoring uptime delete "${UPTIME##*/}" >/dev/null
-    UPTIME=""
-  fi
-fi
-if [[ -z "$UPTIME" ]]; then
-  UPTIME="$(gc monitoring uptime create "$UPTIME_NAME" --resource-type=uptime-url \
-    --resource-labels="host=$HOST,project_id=$PROJECT_ID" --protocol=https --port=443 --path=/health/ready \
-    --validate-ssl=true --status-classes=2xx --period="$UPTIME_PERIOD" --timeout="$UPTIME_TIMEOUT" --format='value(name)')"
-else
-  gc monitoring uptime update "${UPTIME##*/}" --port=443 --path=/health/ready \
-    --validate-ssl=true --set-status-classes=2xx --period="$UPTIME_PERIOD" --timeout="$UPTIME_TIMEOUT" >/dev/null
-fi
-CHECK_ID="${UPTIME##*/}"
-echo "$UPTIME"
+step "Uptime check on https://$HOST/health/ready"
+ensure_uptime_check "$UPTIME_NAME" "$HOST" /health/ready
 
 step "Log-based metric $ERROR_METRIC (the API's lines at ERROR or above)"
 # The API's own output only, without its 5xx report (AllExceptionsFilter logs
@@ -122,35 +92,6 @@ if exists logging metrics describe "$ERROR_METRIC"; then
 else
   gc logging metrics create "$ERROR_METRIC" --description="Frapp API log lines at ERROR or above" --log-filter="$ERROR_FILTER"
 fi
-
-# Creates the policy in $WORK/<file>.json, or updates the policy of the same
-# display name. A log-based metric made a moment ago can take a minute to be
-# accepted, so a create refused over that metric is retried; any other refusal
-# stops the script with Google's message.
-apply_policy() {
-  local file="$1" display existing tries=0
-  display="$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["displayName"])' "$WORK/$file")"
-  existing="$(gc monitoring policies list --filter="displayName=\"$display\"" --format='value(name)' | head -n 1)"
-  if [[ -n "$existing" ]]; then
-    gc monitoring policies update "$existing" --policy-from-file="$WORK/$file" >/dev/null
-    echo "updated: $display"
-    return
-  fi
-  until gc monitoring policies create --policy-from-file="$WORK/$file" >/dev/null 2>"$WORK/create.err"; do
-    cat "$WORK/create.err" >&2
-    if ! grep -q "logging.googleapis.com/user/" "$WORK/create.err"; then
-      exit 1
-    fi
-    tries=$((tries + 1))
-    if [[ $tries -ge 5 ]]; then
-      echo "Google still doesn't know the new log metric after 5 tries. Run this script again in a few minutes." >&2
-      exit 1
-    fi
-    echo "Google refused \"$display\"; retrying in 30 seconds."
-    sleep 30
-  done
-  echo "created: $display"
-}
 
 step "Alert policies"
 # Written by Python so the filters need no shell quoting. Every policy emails

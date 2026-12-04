@@ -9,9 +9,11 @@
 #
 # Options: --project-id <id> when `frapp-console` is taken (project ids are
 # unique across all of Google Cloud), --billing-account <id> when the
-# organization's billing account is no longer the one named below, and
+# organization's billing account is no longer the one named below,
 # --infisical-org-id <uuid> (Infisical > Organization Settings) to set up the
-# identity Infisical's Secret Manager sync acts as.
+# identity Infisical's Secret Manager sync acts as, and --alert-email
+# <address> to be emailed when the console stops answering. The address is
+# an argument, not a constant here, because the repository is public.
 #
 # It is safe to run again: every step looks for what it would create first.
 # Nothing here holds a secret, and it creates no service account keys.
@@ -55,6 +57,11 @@
 #     account here and nowhere else. The console's values live in an
 #     Infisical project of their own, so this sync carries nothing of
 #     staging's or production's.
+#   - with --alert-email, an uptime check on https://console.frapp.live/healthz
+#     every minute from Google's checker regions, and one alert policy that
+#     emails that address when the check fails from more than one of them:
+#     the machine is down, the console is not running, or it cannot reach its
+#     database. Email is the pager (docs/ops/alert-routing.md).
 #
 # Why this shape, with prices: the epic's 2026-12-04 decisions. The region is
 # us-east1, the cheapest eastern region for this machine type, a few
@@ -83,6 +90,11 @@ ADDRESS="console"
 RUNTIME_SA_NAME="console-runtime"
 DEPLOYER_SA_NAME="console-deployer"
 GITHUB_ENVIRONMENT="console"
+# The name people reach the console by; `console.host` in
+# .github/environments.json, and a test holds the two equal.
+CONSOLE_HOST="console.frapp.live"
+ALERT_CHANNEL_NAME="Frapp console alerts"
+UPTIME_NAME="Frapp console /healthz"
 BACKUP_DAYS=30
 BACKUP_RECOVERY="7d"
 # Every address Identity-Aware Proxy forwards TCP from, per
@@ -90,9 +102,10 @@ BACKUP_RECOVERY="7d"
 IAP_RANGE="35.235.240.0/20"
 
 INFISICAL_ORG_ID=""
+ALERT_EMAIL=""
 
 usage() {
-  echo "usage: bash scripts/gcp/console-bootstrap.sh [--project-id <id>] [--billing-account <id>] [--infisical-org-id <uuid>]" >&2
+  echo "usage: bash scripts/gcp/console-bootstrap.sh [--project-id <id>] [--billing-account <id>] [--infisical-org-id <uuid>] [--alert-email <address>]" >&2
   exit 2
 }
 
@@ -102,6 +115,7 @@ while [[ $# -gt 0 ]]; do
     --project-id) PROJECT_ID="$2" ;;
     --billing-account) BILLING_ACCOUNT="$2" ;;
     --infisical-org-id) INFISICAL_ORG_ID="$2" ;;
+    --alert-email) ALERT_EMAIL="$2" ;;
     *) usage ;;
   esac
   shift 2
@@ -110,6 +124,11 @@ done
 INFISICAL_SA_NAME=""
 if [[ -n "$INFISICAL_ORG_ID" ]]; then
   INFISICAL_SA_NAME="$(infisical_sa_name --infisical-org-id "$INFISICAL_ORG_ID")" || exit 2
+fi
+
+if [[ -n "$ALERT_EMAIL" && ! "$ALERT_EMAIL" =~ ^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$ ]]; then
+  echo "\"$ALERT_EMAIL\" doesn't look like an email address." >&2
+  exit 2
 fi
 
 RELEASES_BUCKET="gs://$PROJECT_ID-releases"
@@ -299,6 +318,66 @@ YAML
   ensure_infisical_sync_account "$INFISICAL_SA_NAME" 18
 fi
 
+ALERTS="not set up (pass --alert-email)"
+if [[ -n "$ALERT_EMAIL" ]]; then
+  step "An email when https://$CONSOLE_HOST stops answering"
+  ensure_email_channel "$ALERT_CHANNEL_NAME" "Every alert about the developer console (scripts/gcp/console-bootstrap.sh)" "$ALERT_EMAIL"
+  # /healthz asks the database a question, so the check also fails when the
+  # console is up but cannot reach its database.
+  ensure_uptime_check "$UPTIME_NAME" "$CONSOLE_HOST" /healthz
+  WORK="$(mktemp -d)"
+  # The same condition as the API's uptime policy (scripts/gcp/observability.sh):
+  # the check failing from more than one checker region for a minute. An open
+  # incident closes when the check passes again, or by itself after a day.
+  CHANNEL="$CHANNEL" CHECK_ID="$CHECK_ID" CONSOLE_HOST="$CONSOLE_HOST" PROJECT_ID="$PROJECT_ID" ZONE="$ZONE" MACHINE="$MACHINE" \
+    python3 - "$WORK/uptime.json" <<'PY'
+import json, os, sys
+
+e = os.environ
+body = {
+    "displayName": "Frapp console: not answering",
+    "combiner": "OR",
+    "enabled": True,
+    "notificationChannels": [e["CHANNEL"]],
+    "documentation": {
+        "mimeType": "text/markdown",
+        "content": f"https://{e['CONSOLE_HOST']}/healthz has failed from more than one of Google's checker regions. "
+        "The machine is down, the console is not running, or it cannot reach its database.\n\n"
+        f"Project {e['PROJECT_ID']}, machine {e['MACHINE']} in {e['ZONE']}. "
+        "Runbook: https://github.com/frapplive/Frapp/blob/main/docs/guides/developer-console.md#when-the-console-is-down",
+    },
+    "alertStrategy": {"autoClose": "86400s"},
+    "conditions": [
+        {
+            "displayName": "/healthz failing",
+            "conditionThreshold": {
+                "filter": 'metric.type="monitoring.googleapis.com/uptime_check/check_passed" AND resource.type="uptime_url" '
+                f'AND metric.label.check_id="{e["CHECK_ID"]}"',
+                "aggregations": [
+                    {
+                        "alignmentPeriod": "1200s",
+                        "perSeriesAligner": "ALIGN_NEXT_OLDER",
+                        "crossSeriesReducer": "REDUCE_COUNT_FALSE",
+                        "groupByFields": ["resource.label.*"],
+                    }
+                ],
+                "comparison": "COMPARISON_GT",
+                "thresholdValue": 1,
+                "duration": "60s",
+                "trigger": {"count": 1},
+            },
+        }
+    ],
+}
+with open(sys.argv[1], "w") as f:
+    json.dump(body, f, indent=2)
+PY
+  apply_policy uptime.json
+  rm -rf "$WORK"
+  # The address is left out: this block is pasted into chats and issues.
+  ALERTS="an email when \"$UPTIME_NAME\" fails"
+fi
+
 step "Checking no console identity is granted anything on the staging or production project"
 # A console identity with a role there could reach member data, which this
 # project exists to prevent, so a hit stops the script. For each API project
@@ -366,5 +445,6 @@ releasesBucket:     $RELEASES_BUCKET
 backupsBucket:      $BACKUPS_BUCKET
 identityProvider:   $GITHUB_IDENTITY_PROVIDER
 infisicalAccount:   ${INFISICAL_SA:-not set up (pass --infisical-org-id)}
+alerts:             $ALERTS
 defaultNetwork:     $DEFAULT_NETWORK
 EOF

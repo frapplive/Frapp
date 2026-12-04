@@ -39,6 +39,8 @@ export function buildConfig({ ids, allowlist, release }) {
     publicUrl: `https://${ids.consoleHost}`,
     supabaseUrl: ids.consoleSupabaseUrl,
     gcpProjectId: ids.consoleProjectId,
+    // The name console-bootstrap.sh gives the bucket it makes for backups.
+    backupsBucket: `${ids.consoleProjectId}-backups`,
     allowlist: allowlist.accounts.map(({ id, login }) => ({ id, login })),
     release,
   };

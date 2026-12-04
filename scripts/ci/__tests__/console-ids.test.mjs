@@ -82,9 +82,16 @@ describe("what a build ships", () => {
       publicUrl: `https://${ids.consoleHost}`,
       supabaseUrl: ids.consoleSupabaseUrl,
       gcpProjectId: ids.consoleProjectId,
+      backupsBucket: `${ids.consoleProjectId}-backups`,
       allowlist: allowlist.accounts.map(({ id, login }) => ({ id, login })),
       release,
     });
+  });
+
+  it("sends backups to the bucket the setup script makes for them", () => {
+    // console-bootstrap.sh names the bucket; the server only learns the name from its build.
+    assert.match(read("scripts/gcp/console-bootstrap.sh"), /^BACKUPS_BUCKET="gs:\/\/\$PROJECT_ID-backups"$/m);
+    assert.equal(buildConfig({ ids, allowlist, release: "dev" }).backupsBucket, `${ids.consoleProjectId}-backups`);
   });
 
   it("refuses an empty allowlist and a release that is not a commit", () => {
