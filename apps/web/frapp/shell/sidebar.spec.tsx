@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -173,6 +173,9 @@ describe("the connection mark", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(sentence);
     await user.click(screen.getByRole("button", { name: sentence }));
     expect(await screen.findByRole("dialog")).toHaveTextContent(sentence);
+    // A click outside closes it (#6673).
+    await user.click(document.body);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
   it("says the app's state over the open chat's, never both", () => {
