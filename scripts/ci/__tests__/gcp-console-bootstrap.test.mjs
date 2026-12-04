@@ -6,14 +6,17 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { providerIdsFor } from "../lib/environments.mjs";
+
 /**
  * `scripts/gcp/console-bootstrap.sh` makes the developer console's own Google
  * Cloud project and its one machine (#6610), and it only runs by hand in Cloud
  * Shell, so CI would otherwise only parse it. These run it against a stub
  * `gcloud` that records every call, and pin what keeps the console apart from
- * member data and closed to the internet: the folder guard, the two ways in,
- * the one-machine public address rule, who may deploy, and the check that no
- * console account holds a role in the staging or production project.
+ * member data and closed to the internet: the folder and name guards, the two
+ * ways in, the one-machine public address rule, who may deploy, and the check
+ * for a console identity among the project, folder and organization grants
+ * that apply to the staging and production projects.
  */
 
 const repoRoot = join(fileURLToPath(new URL(".", import.meta.url)), "..", "..", "..");
@@ -21,8 +24,9 @@ const SCRIPT = join(repoRoot, "scripts", "gcp", "console-bootstrap.sh");
 const COMMON_FOLDER = "575917033023";
 
 // A fresh organization: the project doesn't exist until it is created, and a
-// describe of anything else the script creates fails. `org-policies
-// set-policy` copies its file aside, because the script deletes it.
+// describe of anything else the script creates fails, unless STUB_ALL_EXIST
+// says a run already made everything. `org-policies set-policy` copies its
+// file aside, because the script deletes it.
 const STUB = `#!/usr/bin/env bash
 printf '%s\\n' "$*" >> "$GCLOUD_LOG"
 args="$*"
@@ -30,18 +34,35 @@ case "$args" in
   "projects create "*) touch "$STUB_DIR/project-created" ;;
   "projects describe "*"value(parent.id)"*) echo "$STUB_PARENT" ;;
   "projects describe "*"value(projectNumber)"*) echo 123456789012 ;;
+  "projects describe "*"value(name)"*) echo "$STUB_PROJECT_NAME" ;;
   "projects describe "*) [[ -n "$STUB_PROJECT_EXISTS" || -e "$STUB_DIR/project-created" ]] || exit 1 ;;
   "billing projects describe "*) echo "$STUB_BILLING" ;;
   "org-policies set-policy "*) cp "$3" "$STUB_DIR/policy.yaml" ;;
   *"storage buckets update "*"--lifecycle-file="*) for a in "$@"; do case "$a" in --lifecycle-file=*) cp "\${a#--lifecycle-file=}" "$STUB_DIR/lifecycle.json" ;; esac; done ;;
   *"compute addresses describe"*"value(address)"*) echo 203.0.113.7 ;;
-  "projects get-iam-policy "*) printf '%s' "$STUB_API_GRANTS" ;;
-  *" describe "*) exit 1 ;;
+  "projects get-ancestors-iam-policy "*) printf '%s' "$STUB_API_GRANTS" ;;
+  *" describe "*"value(state)"*) [[ -n "$STUB_ALL_EXIST" ]] || exit 1; echo ACTIVE ;;
+  *" describe "*) [[ -n "$STUB_ALL_EXIST" ]] || exit 1 ;;
 esac
 exit 0
 `;
 
-function run(args = [], { parent = COMMON_FOLDER, exists = false, billing = "False", apiGrants = "" } = {}) {
+// What `get-ancestors-iam-policy` prints for an API project that grants the
+// console nothing: its own policy and its folder's, one member per line.
+const policies = (...members) =>
+  JSON.stringify(
+    [
+      { id: "cs-project-x", type: "project", policy: { bindings: [{ role: "roles/run.admin", members: ["serviceAccount:frapp-deployer@cs-project-x.iam.gserviceaccount.com"] }] } },
+      { id: "59613721753", type: "folder", policy: { bindings: [{ role: "roles/viewer", members: ["group:gcp-developers@frapp.live", ...members] }] } },
+    ],
+    null,
+    2,
+  );
+
+function run(
+  args = [],
+  { parent = COMMON_FOLDER, exists = false, allExist = false, name = "console", billing = "False", apiGrants = policies() } = {},
+) {
   const dir = mkdtempSync(join(tmpdir(), "gcp-console-bootstrap-"));
   try {
     const log = join(dir, "calls.log");
@@ -56,7 +77,9 @@ function run(args = [], { parent = COMMON_FOLDER, exists = false, billing = "Fal
         GCLOUD_LOG: log,
         STUB_DIR: dir,
         STUB_PARENT: parent,
-        STUB_PROJECT_EXISTS: exists ? "1" : "",
+        STUB_PROJECT_EXISTS: exists || allExist ? "1" : "",
+        STUB_ALL_EXIST: allExist ? "1" : "",
+        STUB_PROJECT_NAME: name,
         STUB_BILLING: billing,
         STUB_API_GRANTS: apiGrants,
       },
@@ -92,11 +115,25 @@ test("a fresh run makes the project in the Common folder and links billing", () 
   assert.match(r.stdout, /publicAddress:\s+203\.0\.113\.7/);
 });
 
-test("a second run creates no second project and doesn't relink billing", () => {
-  const r = run([], { exists: true, billing: "True" });
+test("a second run creates nothing twice", () => {
+  const r = run([], { allExist: true, billing: "True" });
   assert.equal(r.status, 0, r.stderr);
-  assert.equal(call(r.calls, "projects create"), "");
   assert.equal(call(r.calls, "billing projects link"), "");
+  // Project, network, subnet, firewall rules, address, accounts, machine,
+  // buckets, pool and provider: each is looked up and left alone.
+  const created = r.calls.filter((c) => /(^| )(create|create-oidc)( |$)/.test(c));
+  assert.deepEqual(created, []);
+  // The provider is brought up to date in place, which is what keeps a
+  // change to the sign-in condition from needing a delete.
+  assert.match(call(r.calls, "providers update-oidc"), /assertion\.ref == 'refs\/heads\/main'/);
+});
+
+test("an existing project in the Common folder that is not named for the console is refused", () => {
+  // The Common folder also holds the sign-in, Firebase and logging projects.
+  const r = run(["--project-id", "frapp-67722"], { exists: true, name: "Frapp" });
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /named "Frapp", not "console"/);
+  assert.ok(!r.calls.some((c) => c.includes(" create ") || c.includes("services enable") || c.includes("set-policy")));
 });
 
 test("a project outside the Common folder is refused before any change", () => {
@@ -162,10 +199,14 @@ test("both buckets are private, and backups are kept 30 days", () => {
     assert.match(bucket, /--location=us-east1 /);
   }
   assert.deepEqual(JSON.parse(r.lifecycle), { rule: [{ action: { type: "Delete" }, condition: { age: 30 } }] });
-  assert.match(call(r.calls, "storage buckets update"), /gs:\/\/frapp-console-backups /);
+  const update = call(r.calls, "storage buckets update");
+  assert.match(update, /gs:\/\/frapp-console-backups /);
+  // A deleted backup stays recoverable for a stated week, not for whatever
+  // Google's default happens to be.
+  assert.match(update, /--soft-delete-duration=7d/);
 });
 
-test("a deploy may write releases and nothing else, only from the console GitHub environment", () => {
+test("a deploy may write releases and nothing else, only from the console GitHub environment on main", () => {
   const r = run();
   assert.equal(r.status, 0, r.stderr);
   const deployer = "serviceAccount:console-deployer@frapp-console.iam.gserviceaccount.com";
@@ -176,6 +217,9 @@ test("a deploy may write releases and nothing else, only from the console GitHub
   assert.match(condition, /assertion\.repository_id == '1157424895'/);
   assert.match(condition, /assertion\.repository_owner_id == '356693519'/);
   assert.match(condition, /assertion\.environment == 'console'/);
+  // GitHub makes a missing environment with no branch rule, so the ref is
+  // checked by Google too: a job on any other branch cannot sign in.
+  assert.match(condition, /&& assertion\.ref == 'refs\/heads\/main'/);
   assert.match(
     call(r.calls, "roles/iam.workloadIdentityUser"),
     /service-accounts add-iam-policy-binding console-deployer@frapp-console\.iam\.gserviceaccount\.com .*attribute\.environment\/console /,
@@ -196,26 +240,54 @@ test("the machine's identity holds project roles in the console project only", (
   assert.deepEqual(elsewhere, []);
 });
 
-test("the staging and production projects are checked for console accounts, and a clean result passes", () => {
-  const r = run([], { apiGrants: "roles/run.admin\tserviceAccount:frapp-deployer@cs-project-6vw9f5xp.iam.gserviceaccount.com\n" });
+test("the grants that apply to the staging and production projects are read, and a clean result passes", () => {
+  const r = run();
   assert.equal(r.status, 0, r.stderr);
-  const checks = r.calls.filter((c) => c.startsWith("projects get-iam-policy "));
-  const { environments } = JSON.parse(readFileSync(join(repoRoot, ".github", "environments.json"), "utf8"));
+  const checks = r.calls.filter((c) => c.startsWith("projects get-ancestors-iam-policy "));
   assert.deepEqual(
     checks.map((c) => c.split(" ")[2]).sort(),
-    Object.values(environments).map((e) => e.cloudRun.projectId).sort(),
+    [providerIdsFor("staging").gcpProjectId, providerIdsFor("production").gcpProjectId].sort(),
   );
-  assert.match(r.stdout, /cs-project-6vw9f5xp: none/);
+  assert.match(r.stdout, /cs-project-6vw9f5xp: none at project, folder or organization level/);
 });
 
-test("a console account with a role in an API project stops the script", () => {
-  const r = run([], {
-    apiGrants: "roles/secretmanager.secretAccessor\tserviceAccount:console-runtime@frapp-console.iam.gserviceaccount.com\n",
+for (const [what, member] of [
+  ["a console service account", "serviceAccount:console-runtime@frapp-console.iam.gserviceaccount.com"],
+  ["the console's GitHub pool", "principalSet://iam.googleapis.com/projects/123456789012/locations/global/workloadIdentityPools/github/attribute.environment/console"],
+  ["the console project's default Compute Engine account", "serviceAccount:123456789012-compute@developer.gserviceaccount.com"],
+]) {
+  test(`${what} granted something on an API project's folder stops the script`, () => {
+    const r = run([], { apiGrants: policies(member) });
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /A console identity is granted something/);
+    assert.ok(r.stderr.includes(member));
+    assert.doesNotMatch(r.stdout, /Paste this block/);
   });
+}
+
+test("another project's accounts, and a longer project number, are not mistaken for the console's", () => {
+  const r = run([], {
+    apiGrants: policies(
+      "serviceAccount:console-runtime@frapp-console-2.iam.gserviceaccount.com",
+      "serviceAccount:1234567890123-compute@developer.gserviceaccount.com",
+    ),
+  });
+  assert.equal(r.status, 0, r.stderr);
+});
+
+test("a read that returns no grants stops the script instead of passing as clean", () => {
+  const r = run([], { apiGrants: "[]" });
   assert.equal(r.status, 1);
-  assert.match(r.stderr, /holds a role outside the console project/);
-  assert.match(r.stderr, /roles\/secretmanager\.secretAccessor/);
+  assert.match(r.stderr, /the check could not run/);
   assert.doesNotMatch(r.stdout, /Paste this block/);
+});
+
+test("the pool and provider names match the ones a deploy signs in with", () => {
+  const lib = readFileSync(join(repoRoot, "scripts", "gcp", "lib.sh"), "utf8");
+  const pool = lib.match(/^GITHUB_POOL_ID="([^"]+)"$/m)?.[1];
+  const provider = lib.match(/^GITHUB_PROVIDER_ID="([^"]+)"$/m)?.[1];
+  assert.ok(pool && provider);
+  assert.ok(providerIdsFor("staging").cloudRunProvider.endsWith(`/workloadIdentityPools/${pool}/providers/${provider}`));
 });
 
 test("--project-id names every resource after the given id", () => {

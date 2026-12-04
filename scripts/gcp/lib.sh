@@ -62,9 +62,15 @@ require_project_with_service() {
 
 # A grant naming a service account or pool made seconds ago can fail while
 # Google's IAM catches up. Retry those for about a minute before giving up.
-# A step that waits on something slower sets RETRY_ATTEMPTS for its own call.
-retry() {
-  local attempt attempts="${RETRY_ATTEMPTS:-6}"
+retry() { retry_n 6 "$@"; }
+
+# The same, for a step that waits on something slower. The count is an
+# argument, never an environment variable, so nothing in the operator's shell
+# can change how often a step is tried.
+# Usage: retry_n <attempts> <command...>
+retry_n() {
+  local attempt attempts="$1"
+  shift
   for ((attempt = 1; attempt <= attempts; attempt++)); do
     if "$@"; then return 0; fi
     ((attempt < attempts)) || break
@@ -88,9 +94,21 @@ project_role() {
   retry gc projects add-iam-policy-binding "$PROJECT_ID" --member="$1" --role="$2" --condition=None >/dev/null
 }
 
+# A private bucket: no public access, and access decided by IAM alone, which
+# is what the organization requires (docs/ops/deployment/google-cloud.md).
+# Usage: ensure_private_bucket <gs://bucket> <location>
+ensure_private_bucket() {
+  if ! exists storage buckets describe "$1"; then
+    gc storage buckets create "$1" --location="$2" \
+      --uniform-bucket-level-access --public-access-prevention
+  fi
+}
+
 # GitHub Actions signs in to a project with no stored key through a workload
-# identity pool. Every project gets the same pool and provider names, and
-# scripts/ci/lib/environments.mjs derives them rather than repeating them.
+# identity pool. Every project gets the same pool and provider names.
+# scripts/ci/lib/environments.mjs keeps its own copy of the two names to build
+# the provider path a deploy signs in with; change both together
+# (scripts/ci/__tests__/gcp-console-bootstrap.test.mjs holds them equal).
 GITHUB_POOL_ID="github"
 GITHUB_PROVIDER_ID="frapplive-frapp"
 # frapplive/Frapp and its owner, by numeric id (they survive a rename):
@@ -103,9 +121,15 @@ GITHUB_OWNER_ID="356693519"
 # PROJECT_NUMBER. Sets GITHUB_POOL_PRINCIPAL (what to grant
 # roles/iam.workloadIdentityUser on the account a deploy acts as) and
 # GITHUB_IDENTITY_PROVIDER (what a workflow names to sign in).
-# Usage: ensure_github_sign_in <github-environment>
+#
+# The environment claim alone is only as strong as that GitHub environment's
+# deployment-branch rule: GitHub makes a missing environment with no rules the
+# first time any branch's job names it (docs/ci-cd/agent-infra.md § No
+# repository secrets). A caller whose environment has no such rule yet passes
+# a further condition, such as a ref, so Google refuses the sign-in itself.
+# Usage: ensure_github_sign_in <github-environment> [<further-condition>]
 ensure_github_sign_in() {
-  local environment="$1" pool_state provider_state condition mapping
+  local environment="$1" further="${2:-}" pool_state provider_state condition mapping
   pool_state="$(gc iam workload-identity-pools describe "$GITHUB_POOL_ID" --location=global --format='value(state)' 2>/dev/null || true)"
   if [[ -z "$pool_state" ]]; then
     gc iam workload-identity-pools create "$GITHUB_POOL_ID" --location=global \
@@ -114,6 +138,7 @@ ensure_github_sign_in() {
     gc iam workload-identity-pools undelete "$GITHUB_POOL_ID" --location=global
   fi
   condition="assertion.repository_id == '$GITHUB_REPOSITORY_ID' && assertion.repository_owner_id == '$GITHUB_OWNER_ID' && assertion.environment == '$environment'"
+  if [[ -n "$further" ]]; then condition+=" && $further"; fi
   mapping="google.subject=assertion.sub,attribute.repository_id=assertion.repository_id,attribute.environment=assertion.environment"
   provider_state="$(gc iam workload-identity-pools providers describe "$GITHUB_PROVIDER_ID" --location=global \
     --workload-identity-pool="$GITHUB_POOL_ID" --format='value(state)' 2>/dev/null || true)"

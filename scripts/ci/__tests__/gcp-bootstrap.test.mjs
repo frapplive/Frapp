@@ -58,7 +58,7 @@ test("staging: sign-in is limited to this repository, its owner and the staging 
   const c = condition(r.calls);
   assert.match(c, /assertion\.repository_id == '1157424895'/);
   assert.match(c, /assertion\.repository_owner_id == '356693519'/);
-  assert.match(c, /assertion\.environment == 'staging'/);
+  assert.match(c, /assertion\.environment == 'staging'$/);
   assert.match(poolBinding(r.calls), /workloadIdentityPools\/github\/attribute\.environment\/staging /);
   assert.match(r.stdout, /region:\s+us-east4/);
 });

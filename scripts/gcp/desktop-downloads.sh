@@ -66,10 +66,7 @@ step "Turning on Cloud Storage and IAM Credentials"
 gc services enable storage.googleapis.com iamcredentials.googleapis.com
 
 step "Private bucket $BUCKET in $REGION"
-if ! exists storage buckets describe "$BUCKET"; then
-  gc storage buckets create "$BUCKET" --location="$REGION" \
-    --uniform-bucket-level-access --public-access-prevention
-fi
+ensure_private_bucket "$BUCKET" "$REGION"
 
 step "A release may write here: $DEPLOYER_SA"
 gc storage buckets add-iam-policy-binding "$BUCKET" \

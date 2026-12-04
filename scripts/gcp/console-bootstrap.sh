@@ -15,8 +15,11 @@
 # Nothing here holds a secret, and it creates no service account keys.
 #
 # The console serves staging and production, so it lives in neither: it gets
-# its own project in the Common folder, and nothing this script creates is
-# granted a role in the nonprod or prod project. The last step checks that.
+# its own project in the Common folder, and this script grants nothing in the
+# nonprod or prod project. Its last step looks for a console identity among
+# the project, folder and organization grants that apply to those two
+# projects and stops if it finds one. It cannot see a grant made on a single
+# resource inside them (one secret, bucket or service account).
 #
 # What it sets up:
 #   - the project, in the Common folder, linked to the billing account;
@@ -34,13 +37,15 @@
 #     sign-in through OS Login only (no SSH keys in metadata). It comes up
 #     blank; nothing listens on 443 until the console is installed on it;
 #   - two private buckets: releases (what a deploy publishes and the machine
-#     fetches) and backups (the nightly copy of the console's database, kept
-#     30 days);
+#     fetches) and backups (the nightly copy of the console's database). A
+#     backup is deleted after 30 days and stays recoverable for 7 more, and
+#     the machine cannot shorten either, so a mistake or a break-in there
+#     cannot erase the backups at once;
 #   - `console-deployer`, the identity a GitHub Actions deploy acts as, which
 #     may write to the releases bucket and nothing else;
 #   - a workload identity pool that lets GitHub sign in as `console-deployer`
-#     with no stored key, only from frapplive/Frapp and only from a job in
-#     the `console` GitHub environment.
+#     with no stored key, only from frapplive/Frapp, only from a job in the
+#     `console` GitHub environment, and only when that job runs on `main`.
 #
 # Why this shape, with prices: the epic's 2026-12-04 decisions. The region is
 # us-east1, the cheapest eastern region for this machine type, a few
@@ -70,6 +75,7 @@ RUNTIME_SA_NAME="console-runtime"
 DEPLOYER_SA_NAME="console-deployer"
 GITHUB_ENVIRONMENT="console"
 BACKUP_DAYS=30
+BACKUP_RECOVERY="7d"
 # Every address Identity-Aware Proxy forwards TCP from, per
 # https://cloud.google.com/iap/docs/using-tcp-forwarding (read 2026-12-04).
 IAP_RANGE="35.235.240.0/20"
@@ -107,6 +113,14 @@ fi
 PROJECT_PARENT="$(gcloud projects describe "$PROJECT_ID" --format='value(parent.id)')"
 if [[ "$PROJECT_PARENT" != "$COMMON_FOLDER_ID" ]]; then
   echo "Project $PROJECT_ID sits under ${PROJECT_PARENT:-nothing}, not the Common folder ($COMMON_FOLDER_ID). Refusing to use it for the console." >&2
+  exit 1
+fi
+# The Common folder also holds the sign-in, Firebase and logging projects.
+# Only a project named for the console is the console's, so --project-id can
+# never turn one of those into it.
+PROJECT_NAME="$(gcloud projects describe "$PROJECT_ID" --format='value(name)')"
+if [[ "$PROJECT_NAME" != "$PROJECT_DISPLAY_NAME" ]]; then
+  echo "Project $PROJECT_ID is named \"$PROJECT_NAME\", not \"$PROJECT_DISPLAY_NAME\". Refusing to use it for the console." >&2
   exit 1
 fi
 PROJECT_NUMBER="$(gcloud projects describe "$PROJECT_ID" --format='value(projectNumber)')"
@@ -199,7 +213,7 @@ if ! exists compute instances describe "$MACHINE" --zone="$ZONE"; then
   # granted and removed in one place. block-project-ssh-keys: no key pasted
   # into metadata can open the machine. The cloud-platform scope lets the
   # machine's roles above decide what it may do.
-  RETRY_ATTEMPTS=18 retry gc compute instances create "$MACHINE" --zone="$ZONE" --machine-type="$MACHINE_TYPE" \
+  retry_n 18 gc compute instances create "$MACHINE" --zone="$ZONE" --machine-type="$MACHINE_TYPE" \
     --image-family=ubuntu-2404-lts-amd64 --image-project=ubuntu-os-cloud \
     --boot-disk-size=20GB --boot-disk-type=pd-balanced \
     --subnet="$SUBNET" --address="$PUBLIC_ADDRESS" --tags="$NETWORK_TAG" \
@@ -209,21 +223,20 @@ if ! exists compute instances describe "$MACHINE" --zone="$ZONE"; then
     --deletion-protection
 fi
 
-ensure_bucket() {
-  if ! exists storage buckets describe "$1"; then
-    gc storage buckets create "$1" --location="$REGION" \
-      --uniform-bucket-level-access --public-access-prevention
-  fi
-}
-
 step "Private buckets $RELEASES_BUCKET and $BACKUPS_BUCKET"
-ensure_bucket "$RELEASES_BUCKET"
-ensure_bucket "$BACKUPS_BUCKET"
+ensure_private_bucket "$RELEASES_BUCKET" "$REGION"
+ensure_private_bucket "$BACKUPS_BUCKET" "$REGION"
+# A backup is deleted at $BACKUP_DAYS days. Soft delete then keeps it
+# recoverable for $BACKUP_RECOVERY, set here rather than left to Google's
+# default so the window is known. The machine's role below can delete a
+# backup but cannot change either setting, so inside that window it cannot
+# make one unrecoverable.
 BACKUP_LIFECYCLE="$(mktemp)"
 cat >"$BACKUP_LIFECYCLE" <<JSON
 {"rule": [{"action": {"type": "Delete"}, "condition": {"age": $BACKUP_DAYS}}]}
 JSON
-gc storage buckets update "$BACKUPS_BUCKET" --lifecycle-file="$BACKUP_LIFECYCLE" >/dev/null
+gc storage buckets update "$BACKUPS_BUCKET" --lifecycle-file="$BACKUP_LIFECYCLE" \
+  --soft-delete-duration="$BACKUP_RECOVERY" >/dev/null
 rm -f "$BACKUP_LIFECYCLE"
 
 step "The machine may fetch releases and write backups"
@@ -237,35 +250,58 @@ retry gc storage buckets add-iam-policy-binding "$RELEASES_BUCKET" \
   --member="serviceAccount:$DEPLOYER_SA" --role=roles/storage.objectAdmin >/dev/null
 
 step "GitHub keyless sign-in (workload identity pool $GITHUB_POOL_ID)"
-ensure_github_sign_in "$GITHUB_ENVIRONMENT"
+# The `console` GitHub environment does not exist yet, and GitHub would make
+# it with no branch rule for the first job that names it, on any branch. The
+# ref condition makes Google refuse every sign-in that is not a run on main,
+# whatever the environment's own rules say.
+ensure_github_sign_in "$GITHUB_ENVIRONMENT" "assertion.ref == 'refs/heads/main'"
 retry gc iam service-accounts add-iam-policy-binding "$DEPLOYER_SA" \
   --member="$GITHUB_POOL_PRINCIPAL" --role=roles/iam.workloadIdentityUser >/dev/null
 
-step "Checking the console's accounts hold no role in the staging or production project"
-# The two API projects are named in .github/environments.json. A console
-# account with a role there could reach member data, which this project
-# exists to prevent, so a hit stops the script.
-ENVIRONMENTS_FILE="$(dirname "${BASH_SOURCE[0]}")/../../.github/environments.json"
-API_PROJECTS="$(sed -n 's/.*"projectId": *"\([^"]*\)".*/\1/p' "$ENVIRONMENTS_FILE")"
-if [[ -z "$API_PROJECTS" ]]; then
-  echo "Found no project ids in $ENVIRONMENTS_FILE, so the check could not run." >&2
+step "Checking no console identity is granted anything on the staging or production project"
+# A console identity with a role there could reach member data, which this
+# project exists to prevent, so a hit stops the script. For each API project
+# this reads every grant that applies to it at project, folder and
+# organization level, and looks for the console's service accounts (by
+# project id) and for its GitHub pool, default Compute Engine account and
+# Google-managed agents (all named by project number).
+# Not covered: a grant on one resource inside those projects (a single
+# secret, bucket or service account), which these policies do not list.
+#
+# The API projects come from .github/environments.json through the reader
+# every other script uses, so a new block in that file cannot change which
+# projects are checked.
+command -v node >/dev/null 2>&1 || {
+  echo "node is needed to read the API projects from .github/environments.json. Cloud Shell has it." >&2
   exit 1
-fi
+}
+ENVIRONMENTS_LIB="$(cd "$(dirname "${BASH_SOURCE[0]}")/../ci/lib" && pwd)/environments.mjs"
+API_PROJECTS="$(node --input-type=module -e '
+  const { ENVIRONMENTS, providerIdsFor } = await import(process.argv[1]);
+  for (const name of ENVIRONMENTS) console.log(providerIdsFor(name).gcpProjectId);
+' "$ENVIRONMENTS_LIB")"
+CONSOLE_IDENTITIES="@${PROJECT_ID}\\.iam\\.gserviceaccount\\.com|(^|[^0-9])${PROJECT_NUMBER}([^0-9]|\$)"
 CROSS_PROJECT_GRANTS=""
 for api_project in $API_PROJECTS; do
-  # One "role member" line per grant; grep does the matching so the check
-  # doesn't rest on gcloud's filter syntax.
-  grants="$(gcloud projects get-iam-policy "$api_project" --flatten='bindings[].members' \
-    --format='value(bindings.role,bindings.members)')"
-  found="$(grep -F "@$PROJECT_ID.iam.gserviceaccount.com" <<<"$grants" || true)"
+  # Every project has grants. A failed read, or output without any, means the
+  # read did not return what this check expects, and "none found" would then
+  # prove nothing.
+  policies="$(gcloud projects get-ancestors-iam-policy "$api_project" --format=json || true)"
+  if ! grep -q '"bindings"' <<<"$policies"; then
+    echo "Could not read the grants that apply to $api_project, so the check could not run." >&2
+    echo "Everything above is set up. Fix the error shown and run the script again to finish the check." >&2
+    exit 1
+  fi
+  found="$(grep -E "$CONSOLE_IDENTITIES" <<<"$policies" || true)"
   if [[ -n "$found" ]]; then
-    CROSS_PROJECT_GRANTS+="$api_project: $found"$'\n'
+    CROSS_PROJECT_GRANTS+="$api_project:"$'\n'"$found"$'\n'
   else
-    echo "$api_project: none"
+    echo "$api_project: none at project, folder or organization level"
   fi
 done
 if [[ -n "$CROSS_PROJECT_GRANTS" ]]; then
-  echo "A console account holds a role outside the console project. Remove it:" >&2
+  echo "A console identity is granted something that applies to an API project. Find the role with" >&2
+  echo "\`gcloud projects get-ancestors-iam-policy <project>\` and remove the grant:" >&2
   printf '%s' "$CROSS_PROJECT_GRANTS" >&2
   exit 1
 fi
