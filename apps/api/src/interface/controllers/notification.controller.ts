@@ -69,6 +69,7 @@ export class NotificationController {
       dto.token,
       dto.device_name,
       dto.notifications_enabled,
+      dto.draws_chat_pushes,
     );
   }
 

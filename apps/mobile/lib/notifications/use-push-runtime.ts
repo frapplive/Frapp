@@ -101,6 +101,7 @@ import {
   shouldReportOnForeground,
   type RegisterPushTokenBody,
 } from "./push-token-lifecycle";
+import { clearChatShortcuts, drawsChatPushes } from "./chat-push-style";
 import { readPushDeviceName } from "./push-device-name";
 import { pushIsOn, readPushState } from "./push-state";
 
@@ -344,6 +345,7 @@ export function usePushRuntime(): void {
     getToken: getExpoPushToken,
     getDeviceName: readPushDeviceName,
     getNotificationsEnabled: readNotificationsEnabled,
+    getDrawsChatPushes: drawsChatPushes,
     register: (body: RegisterPushTokenBody) =>
       registerRef.current.mutateAsync(body),
     remove: (id: string) => removeRef.current.mutateAsync(id),
@@ -380,6 +382,7 @@ export function usePushRuntime(): void {
       // Only on a real sign-out. `status === "hydrating"` also reports
       // unauthenticated-ish state at launch, and deregistering there would
       // delete a perfectly good row on every cold start.
+      clearChatShortcuts();
       void deregisterStoredPushToken({
         ...tokenLifecycleDeps,
         isCancelled,

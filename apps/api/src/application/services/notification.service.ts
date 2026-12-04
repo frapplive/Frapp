@@ -701,7 +701,11 @@ export class NotificationService {
     if (tokens.length === 0) return;
 
     const { invalidTokens } = await this.pushProvider.sendToUser(
-      tokens.map((token) => token.token),
+      tokens.map((token) => ({
+        token: token.token,
+        // A row read before the column existed has no value: a no.
+        drawsChatPushes: token.draws_chat_pushes === true,
+      })),
       {
         title: payload.title,
         body: payload.body,
@@ -1054,6 +1058,7 @@ export class NotificationService {
     token: string,
     deviceName?: string,
     notificationsEnabled?: boolean,
+    drawsChatPushes = false,
   ): Promise<PushToken> {
     const existing = await this.pushTokenRepo.findByToken(token);
     if (existing) {
@@ -1075,6 +1080,11 @@ export class NotificationService {
           // "Phone app" filter). Absent from an older build, which leaves the
           // stored value as it was.
           notificationsEnabled,
+          // Whether this build draws chat pushes itself (#6035). Unlike the
+          // switch above, an absent answer is a no: it decides the shape of
+          // every chat push, and a `true` left from another build would send
+          // pushes this one can't show in the background.
+          drawsChatPushes,
         );
         return updated ?? existing;
       }
@@ -1096,6 +1106,7 @@ export class NotificationService {
       token,
       device_name: deviceName ?? null,
       notifications_enabled: notificationsEnabled ?? null,
+      draws_chat_pushes: drawsChatPushes,
     });
     try {
       await this.dropOldestPushTokens(userId);

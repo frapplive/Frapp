@@ -158,6 +158,12 @@ describe('NotificationService', () => {
     created_at: '2026-02-27T00:00:00.000Z',
     last_registered_at: '2026-02-27T00:00:00.000Z',
     notifications_enabled: null,
+    draws_chat_pushes: false,
+  };
+  /** What `basePushToken` goes to the provider as. */
+  const basePushTarget = {
+    token: basePushToken.token,
+    drawsChatPushes: false,
   };
 
   const basePreference: NotificationPreference = {
@@ -219,7 +225,7 @@ describe('NotificationService', () => {
 
   const expectSilentPush = () => {
     expect(mockPushProvider.sendToUser).toHaveBeenCalledWith(
-      [basePushToken.token],
+      [basePushTarget],
       expect.objectContaining({ priority: 'SILENT' }),
     );
   };
@@ -401,7 +407,7 @@ describe('NotificationService', () => {
           mockNotificationRepo.create.mock.calls[0][0].data,
         ).not.toHaveProperty('chatMessageId');
         expect(mockPushProvider.sendToUser).toHaveBeenCalledWith(
-          [basePushToken.token],
+          [basePushTarget],
           expect.objectContaining({
             data: expect.objectContaining({
               messageId: 'm-1',
@@ -532,7 +538,7 @@ describe('NotificationService', () => {
         data: { priority: 'URGENT' },
       });
       expect(mockPushProvider.sendToUser).toHaveBeenCalledWith(
-        [basePushToken.token],
+        [basePushTarget],
         expect.objectContaining({ priority: 'URGENT' }),
       );
     });
@@ -554,7 +560,7 @@ describe('NotificationService', () => {
         expect.not.objectContaining({ threadId: expect.anything() }),
       );
       expect(mockPushProvider.sendToUser).toHaveBeenCalledWith(
-        [basePushToken.token],
+        [basePushTarget],
         expect.objectContaining({ threadId: 'chat:channel-1' }),
       );
     });
@@ -579,7 +585,7 @@ describe('NotificationService', () => {
       expect(row).not.toHaveProperty('communication');
       expect(row.data).not.toHaveProperty('communication');
       expect(mockPushProvider.sendToUser).toHaveBeenCalledWith(
-        [basePushToken.token],
+        [basePushTarget],
         expect.objectContaining({ communication }),
       );
     });
@@ -601,7 +607,7 @@ describe('NotificationService', () => {
         expect.not.objectContaining({ categoryId: expect.anything() }),
       );
       expect(mockPushProvider.sendToUser).toHaveBeenCalledWith(
-        [basePushToken.token],
+        [basePushTarget],
         expect.objectContaining({ categoryId: 'event-excuse' }),
       );
     });
@@ -651,7 +657,7 @@ describe('NotificationService', () => {
         data: { priority: 'NORMAL' },
       });
       expect(mockPushProvider.sendToUser).toHaveBeenCalledWith(
-        [basePushToken.token],
+        [basePushTarget],
         expect.objectContaining({
           title: 'Test',
           body: 'Body',
@@ -712,7 +718,7 @@ describe('NotificationService', () => {
       });
 
       expect(mockPushProvider.sendToUser).toHaveBeenCalledWith(
-        [basePushToken.token],
+        [basePushTarget],
         expect.objectContaining({
           priority: 'URGENT',
         }),
@@ -770,7 +776,7 @@ describe('NotificationService', () => {
         });
 
         expect(mockPushProvider.sendToUser).toHaveBeenCalledWith(
-          [basePushToken.token],
+          [basePushTarget],
           expect.objectContaining({ priority: 'URGENT' }),
         );
       });
@@ -789,7 +795,7 @@ describe('NotificationService', () => {
         });
 
         expect(mockPushProvider.sendToUser).toHaveBeenCalledWith(
-          [basePushToken.token],
+          [basePushTarget],
           expect.objectContaining({ priority: 'NORMAL' }),
         );
       });
@@ -809,7 +815,7 @@ describe('NotificationService', () => {
           });
 
           expect(mockPushProvider.sendToUser).toHaveBeenCalledWith(
-            [basePushToken.token],
+            [basePushTarget],
             expect.objectContaining({ priority: 'NORMAL' }),
           );
         },
@@ -1151,7 +1157,7 @@ describe('NotificationService', () => {
         }),
       ]);
       expect(mockPushProvider.sendToUser).toHaveBeenCalledWith(
-        [basePushToken.token],
+        [basePushTarget],
         expect.objectContaining({
           title: 'for u-1',
           body: 'zone America/Chicago',
@@ -1217,7 +1223,7 @@ describe('NotificationService', () => {
         }),
       );
       expect(mockPushProvider.sendToUser).toHaveBeenCalledWith(
-        [basePushToken.token],
+        [basePushTarget],
         expect.objectContaining({ body: 'zone America/New_York' }),
       );
     });
@@ -1391,7 +1397,7 @@ describe('NotificationService', () => {
       });
 
       expect(mockPushProvider.sendToUser).toHaveBeenCalledWith(
-        [basePushToken.token],
+        [basePushTarget],
         expect.objectContaining({ priority: 'URGENT' }),
       );
     });
@@ -1543,6 +1549,7 @@ describe('NotificationService', () => {
         token: 'ExponentPushToken[xxx]',
         device_name: 'iPhone',
         notifications_enabled: null,
+        draws_chat_pushes: false,
       });
       expect(result).toEqual(basePushToken);
     });
@@ -1578,6 +1585,68 @@ describe('NotificationService', () => {
 
       expect(mockPushTokenRepo.markRegistered.mock.calls[0][4]).toBe(true);
       expect(mockPushTokenRepo.markRegistered.mock.calls[1][4]).toBeUndefined();
+    });
+
+    it('stores whether the build draws chat pushes, and a register that says nothing as no (#6035)', async () => {
+      mockPushTokenRepo.findByToken.mockResolvedValueOnce(null);
+      mockPushTokenRepo.findByUser.mockResolvedValue([basePushToken]);
+      mockPushTokenRepo.create.mockResolvedValue(basePushToken);
+      await service.registerPushToken(
+        'u-1',
+        'ExponentPushToken[xxx]',
+        'android 15 · Pixel 9',
+        true,
+        true,
+      );
+      expect(mockPushTokenRepo.create).toHaveBeenCalledWith(
+        expect.objectContaining({ draws_chat_pushes: true }),
+      );
+
+      // A re-register always writes the answer: a `true` stored by one build
+      // must not outlive it into a build that can't show data-only pushes.
+      mockPushTokenRepo.findByToken.mockResolvedValue(basePushToken);
+      mockPushTokenRepo.markRegistered.mockResolvedValue(basePushToken);
+      await service.registerPushToken(
+        'u-1',
+        'ExponentPushToken[xxx]',
+        undefined,
+        undefined,
+        true,
+      );
+      await service.registerPushToken('u-1', 'ExponentPushToken[xxx]');
+      expect(mockPushTokenRepo.markRegistered.mock.calls[0][5]).toBe(true);
+      expect(mockPushTokenRepo.markRegistered.mock.calls[1][5]).toBe(false);
+    });
+
+    it('sends each device the shape its build can draw (#6035)', async () => {
+      mockPushTokenRepo.findByUser.mockResolvedValue([
+        basePushToken,
+        {
+          ...basePushToken,
+          id: 'pt-2',
+          token: 'ExponentPushToken[yyy]',
+          draws_chat_pushes: true,
+        },
+      ]);
+      mockPreferenceRepo.findByUserChapterCategory.mockResolvedValue(
+        basePreference,
+      );
+      mockSettingsRepo.findByUser.mockResolvedValue(null);
+      mockNotificationRepo.create.mockResolvedValue(baseNotification);
+
+      await service.notifyUser('u-1', 'ch-1', {
+        title: 'Sam Rivera in #general',
+        body: 'hi',
+        category: 'chat',
+      });
+
+      expect(mockPushProvider.sendToUser).toHaveBeenCalledWith(
+        [
+          basePushTarget,
+          { token: 'ExponentPushToken[yyy]', drawsChatPushes: true },
+        ],
+        expect.anything(),
+      );
     });
 
     it('moves a token another account registered to the caller, and logs the move without the token', async () => {
@@ -1669,6 +1738,7 @@ describe('NotificationService', () => {
         expect.any(String),
         undefined,
         undefined,
+        false,
       );
       const now = mockPushTokenRepo.markRegistered.mock.calls[0][2];
       expect(Number.isNaN(Date.parse(now))).toBe(false);
@@ -1693,6 +1763,7 @@ describe('NotificationService', () => {
         expect.any(String),
         'ios 26.1 · iPhone',
         undefined,
+        false,
       );
       expect(mockPushTokenRepo.create).not.toHaveBeenCalled();
       expect(result).toEqual(labelled);
@@ -1716,6 +1787,7 @@ describe('NotificationService', () => {
         expect.any(String),
         'ios 26.2 · iPhone',
         undefined,
+        false,
       );
       expect(result).toEqual(after);
     });
@@ -1750,6 +1822,7 @@ describe('NotificationService', () => {
         expect.any(String),
         undefined,
         undefined,
+        false,
       );
       expect(result).toEqual(basePushToken);
     });

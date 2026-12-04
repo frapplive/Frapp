@@ -39,6 +39,12 @@ export type RegisterPushTokenBody = {
    * Omitted when the read failed, which leaves the stored value as it was.
    */
   notifications_enabled?: boolean;
+  /**
+   * `true` when this install draws chat pushes itself (`chat-push-style.ts`,
+   * #6035), so the API sends it data-only chat pushes. Omitted otherwise,
+   * which the API stores as `false`.
+   */
+  draws_chat_pushes?: boolean;
 };
 
 /**
@@ -128,6 +134,8 @@ export async function registerCurrentPushToken(deps: {
   getDeviceName?: () => string | undefined;
   /** What the phone's push switch reads; `undefined` when it can't tell. */
   getNotificationsEnabled?: () => Promise<boolean | undefined>;
+  /** Whether this install draws chat pushes itself (`chat-push-style.ts`). */
+  getDrawsChatPushes?: () => boolean;
   register: (body: RegisterPushTokenBody) => Promise<unknown>;
   remove: (id: string) => Promise<unknown>;
   readStored: () => Promise<PushTokenRow | null>;
@@ -161,6 +169,7 @@ export async function registerCurrentPushToken(deps: {
       if (notificationsEnabled !== undefined) {
         body.notifications_enabled = notificationsEnabled;
       }
+      if (deps.getDrawsChatPushes?.() === true) body.draws_chat_pushes = true;
       const created = await deps.register(body);
       if (deps.isCancelled()) return;
       if (notificationsEnabled !== undefined) {

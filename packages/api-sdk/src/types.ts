@@ -9970,6 +9970,8 @@ export interface components {
             device_name?: string;
             /** @description Whether the phone lets Frapp's notifications show right now (the OS permission, and on Android the app's notification channel). Sent on every register so officers can see who a push reaches. Omitted by older builds, which leaves the stored value as it was. */
             notifications_enabled?: boolean;
+            /** @description Whether this build draws chat pushes itself, as a message from the sender with their photo (Android builds with the app's own notification receiver). The API then sends this token its chat pushes as data-only messages. Omitted means no, and is stored as false. */
+            draws_chat_pushes?: boolean;
         };
         NotificationActionDto: {
             /**
