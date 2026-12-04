@@ -11,7 +11,7 @@
  * events a member owed. Two true numbers beat three with one invented.
  */
 import { formatMinutesRounded } from "@repo/formatting";
-import { can } from "@repo/validation";
+import { can, withPronouns } from "@repo/validation";
 import { useCurrentChapter } from "./use-chapters";
 import { useActiveChapterId } from "./use-frapp-client";
 import { useMyPoints } from "./use-points";
@@ -70,12 +70,14 @@ export function formatGraduationYear(year: number | null): string | null {
 
 /**
  * The line under the name on both apps' Profile: major · company · '27, each
- * part only when set, or `null` when none is.
+ * part only when set, then the member's pronouns last (#6780,
+ * `withPronouns`), or `null` when none is.
  */
 export function profileIdentityLine(parts: {
   major: string | null | undefined;
   company: string | null | undefined;
   graduationYear: number | null | undefined;
+  pronouns?: string | null | undefined;
 }): string | null {
   const year =
     typeof parts.graduationYear === "number" &&
@@ -89,7 +91,7 @@ export function profileIdentityLine(parts: {
   ]
     .filter(Boolean)
     .join(" · ");
-  return line || null;
+  return withPronouns(line, parts.pronouns) || null;
 }
 
 /** The note under the cards when a read failed, or `null` when none did. */

@@ -496,6 +496,21 @@ export const LANDMARKS = [
     ok: (rows) => rows.length === 1 && rows[0].prosecdef === false,
   },
   {
+    // #6780: a member's pronouns, capped at the API's 40 characters, and
+    // cleared with the rest of the profile when the account is deleted.
+    name: "users.pronouns capped at 40 and scrubbed by anonymize_user (#6780)",
+    sql: `select
+            (select pg_get_constraintdef(c.oid) from pg_constraint c
+              where c.conname = 'users_pronouns_length') as cap,
+            (select p.prosrc ~ 'pronouns = null' from pg_proc p
+               join pg_namespace n on n.oid = p.pronamespace
+              where n.nspname = 'public' and p.proname = 'anonymize_user') as scrubbed`,
+    ok: (rows) =>
+      rows.length === 1 &&
+      String(rows[0].cap).includes("40") &&
+      rows[0].scrubbed === true,
+  },
+  {
     // Capability landmark, not a schema landmark: nothing creates the extension
     // yet (the AI corpus migrations are still ahead of us — FRA-309). It pins the
     // FRA-308 decision that pgvector clears this gate by registration alone, so

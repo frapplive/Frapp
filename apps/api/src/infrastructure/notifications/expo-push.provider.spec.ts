@@ -26,10 +26,16 @@ const captureMessage = jest.mocked(Sentry.captureMessage);
 
 // Imported after the mock so the provider's `new Expo()` field picks it up.
 import { ExpoPushProvider, redactPushTokens } from './expo-push.provider';
+import type { PushTarget } from '#domain/adapters/notification.interface';
 
 const VALID_A = 'ExponentPushToken[aaaaaaaaaaaaaaaaaaaaaa]';
 const VALID_B = 'ExponentPushToken[bbbbbbbbbbbbbbbbbbbbbb]';
 const VALID_C = 'ExponentPushToken[cccccccccccccccccccccc]';
+
+/** Devices whose builds don't draw chat pushes themselves: today's message. */
+function to(...tokens: string[]): PushTarget[] {
+  return tokens.map((token) => ({ token, drawsChatPushes: false }));
+}
 
 /** Parse the single `push_delivery` record emitted by a send. */
 function recordFrom(spy: jest.SpyInstance): Record<string, unknown> {
@@ -95,7 +101,7 @@ describe('ExpoPushProvider', () => {
         { status: 'ok', id: 'r-2' },
       ]);
 
-      await provider.sendToUser([VALID_A, VALID_B], {
+      await provider.sendToUser(to(VALID_A, VALID_B), {
         title: 'Hi',
         body: 'There',
         priority: 'URGENT',
@@ -124,7 +130,7 @@ describe('ExpoPushProvider', () => {
         { status: 'ok', id: 'r-1' },
       ]);
 
-      await provider.sendToUser([VALID_A], { title: 'Hi', body: 'There' });
+      await provider.sendToUser(to(VALID_A), { title: 'Hi', body: 'There' });
 
       expect(recordFrom(logSpy)).toMatchObject({
         priority: 'NORMAL',
@@ -137,12 +143,12 @@ describe('ExpoPushProvider', () => {
         { status: 'ok', id: 'r-1' },
       ]);
 
-      await provider.sendToUser([VALID_A], {
+      await provider.sendToUser(to(VALID_A), {
         title: 'Hi',
         body: 'There',
         threadId: 'chat:channel-1',
       });
-      await provider.sendToUser([VALID_A], { title: 'Hi', body: 'There' });
+      await provider.sendToUser(to(VALID_A), { title: 'Hi', body: 'There' });
 
       const [[stacked], [plain]] = mockSendPushNotificationsAsync.mock
         .calls as [Record<string, unknown>[]][];
@@ -155,12 +161,12 @@ describe('ExpoPushProvider', () => {
         { status: 'ok', id: 'r-1' },
       ]);
 
-      await provider.sendToUser([VALID_A], {
+      await provider.sendToUser(to(VALID_A), {
         title: 'Hi',
         body: 'There',
         categoryId: 'event-excuse',
       });
-      await provider.sendToUser([VALID_A], { title: 'Hi', body: 'There' });
+      await provider.sendToUser(to(VALID_A), { title: 'Hi', body: 'There' });
 
       const [[actionable], [plain]] = mockSendPushNotificationsAsync.mock
         .calls as [Record<string, unknown>[]][];
@@ -179,18 +185,18 @@ describe('ExpoPushProvider', () => {
         groupName: '#general',
       };
 
-      await provider.sendToUser([VALID_A], {
+      await provider.sendToUser(to(VALID_A), {
         title: 'Sam Rivera in #general',
         body: 'hi',
         data: { target: { screen: 'chat', channelId: 'ch-1' } },
         communication,
       });
-      await provider.sendToUser([VALID_A], {
+      await provider.sendToUser(to(VALID_A), {
         title: 'Sam Rivera',
         body: 'hi',
         communication: { senderId: 'u-sam', senderName: 'Sam Rivera' },
       });
-      await provider.sendToUser([VALID_A], { title: 'Hi', body: 'There' });
+      await provider.sendToUser(to(VALID_A), { title: 'Hi', body: 'There' });
 
       const [[withPhoto], [noPhoto], [plain]] = mockSendPushNotificationsAsync
         .mock.calls as [Record<string, unknown>[]][];
@@ -209,6 +215,104 @@ describe('ExpoPushProvider', () => {
         expect(plain[0]).not.toHaveProperty(key);
       }
       expect(plain[0].data).toBeUndefined();
+    });
+
+    describe('a phone that draws chat pushes itself (#6035)', () => {
+      const communication = {
+        senderId: 'u-sam',
+        senderName: 'Sam Rivera',
+        senderImageUrl: 'https://storage.example/signed/sam.jpg',
+        groupName: '#general',
+      };
+      const chatPush = {
+        title: 'Sam Rivera in #general',
+        body: 'see you at 8',
+        data: { target: { screen: 'chat', channelId: 'ch-1' } },
+        threadId: 'chat:ch-1',
+        category: 'chat',
+        communication,
+      };
+      const sentMessages = (): Record<string, unknown>[] =>
+        (
+          mockSendPushNotificationsAsync.mock.calls as [
+            Record<string, unknown>[],
+          ][]
+        ).flatMap(([chunk]) => chunk);
+
+      beforeEach(() => {
+        mockSendPushNotificationsAsync.mockResolvedValue([
+          { status: 'ok', id: 'r-1' },
+          { status: 'ok', id: 'r-2' },
+        ]);
+      });
+
+      it('gets a chat push as data-only, its text in data.alert, at high priority', async () => {
+        await provider.sendToUser(
+          [
+            { token: VALID_A, drawsChatPushes: true },
+            { token: VALID_B, drawsChatPushes: false },
+          ],
+          chatPush,
+        );
+
+        const [drawn, standard] = sentMessages();
+        expect(drawn).toEqual({
+          to: VALID_A,
+          data: {
+            target: { screen: 'chat', channelId: 'ch-1' },
+            communication,
+            alert: { title: 'Sam Rivera in #general', body: 'see you at 8' },
+          },
+          priority: 'high',
+        });
+        // Any of these would make Expo send an FCM notification message,
+        // which Firebase draws itself and the app's code never sees.
+        for (const key of ['title', 'body', 'subtitle', 'channelId', 'sound']) {
+          expect(drawn).not.toHaveProperty(key);
+        }
+        // The other device in the same send keeps today's message.
+        expect(standard).toMatchObject({
+          to: VALID_B,
+          title: 'Sam Rivera in #general',
+          body: 'see you at 8',
+          mutableContent: true,
+          threadId: 'chat:ch-1',
+        });
+        expect(standard.data).not.toHaveProperty('alert');
+      });
+
+      it('fills blank copy in data.alert the same way', async () => {
+        await provider.sendToUser([{ token: VALID_A, drawsChatPushes: true }], {
+          ...chatPush,
+          body: '  ',
+        });
+        expect(sentMessages()[0].data).toMatchObject({
+          alert: { title: 'Sam Rivera in #general', body: 'New message' },
+        });
+      });
+
+      it('keeps a quiet-hours push quiet and at normal priority', async () => {
+        await provider.sendToUser([{ token: VALID_A, drawsChatPushes: true }], {
+          ...chatPush,
+          priority: 'SILENT',
+        });
+        expect(sentMessages()[0]).toMatchObject({
+          priority: 'normal',
+          data: { alert: { silent: true } },
+        });
+      });
+
+      it('gets every push that is not a chat push as today', async () => {
+        await provider.sendToUser([{ token: VALID_A, drawsChatPushes: true }], {
+          title: 'Chapter meeting',
+          body: 'Tonight at 8',
+          category: 'events',
+        });
+        expect(sentMessages()[0]).toMatchObject({
+          title: 'Chapter meeting',
+          body: 'Tonight at 8',
+        });
+      });
     });
   });
 
@@ -241,7 +345,7 @@ describe('ExpoPushProvider', () => {
         },
       ],
     ])('never sends %s, and reports it', async (_label, copy) => {
-      await provider.sendToUser([VALID_A], { ...copy, category: 'chat' });
+      await provider.sendToUser(to(VALID_A), { ...copy, category: 'chat' });
 
       const [message] = sentMessages();
       expect(String(message.title).trim()).not.toBe('');
@@ -250,7 +354,7 @@ describe('ExpoPushProvider', () => {
     });
 
     it('names the kind of thing when it has to fill the body', async () => {
-      await provider.sendToUser([VALID_A], {
+      await provider.sendToUser(to(VALID_A), {
         title: 'Chapter',
         body: '',
         category: 'events',
@@ -262,12 +366,12 @@ describe('ExpoPushProvider', () => {
     });
 
     it('reports which halves were blank, per category', async () => {
-      await provider.sendToUser([VALID_A], {
+      await provider.sendToUser(to(VALID_A), {
         title: '',
         body: '',
         category: 'chat',
       });
-      await provider.sendToUser([VALID_A], {
+      await provider.sendToUser(to(VALID_A), {
         title: 'Chapter',
         body: '',
         category: 'events',
@@ -286,7 +390,7 @@ describe('ExpoPushProvider', () => {
     });
 
     it("sends a sender's own copy untouched and reports nothing", async () => {
-      await provider.sendToUser([VALID_A], {
+      await provider.sendToUser(to(VALID_A), {
         title: 'Sam Rivera in #general',
         body: 'see you at 8',
         category: 'chat',
@@ -311,7 +415,7 @@ describe('ExpoPushProvider', () => {
         },
       ]);
 
-      await provider.sendToUser([VALID_A, VALID_B], {
+      await provider.sendToUser(to(VALID_A, VALID_B), {
         title: 'Hi',
         body: 'There',
         category: 'chat',
@@ -336,7 +440,7 @@ describe('ExpoPushProvider', () => {
         { status: 'error', message: 'something went wrong' },
       ]);
 
-      await provider.sendToUser([VALID_A], { title: 'Hi', body: 'There' });
+      await provider.sendToUser(to(VALID_A), { title: 'Hi', body: 'There' });
 
       expect(recordFrom(warnSpy)).toMatchObject({
         ticketErrors: 1,
@@ -354,7 +458,7 @@ describe('ExpoPushProvider', () => {
         },
       ]);
 
-      const result = await provider.sendToUser([VALID_A, VALID_B], {
+      const result = await provider.sendToUser(to(VALID_A, VALID_B), {
         title: 'Hi',
         body: 'There',
       });
@@ -374,7 +478,7 @@ describe('ExpoPushProvider', () => {
         },
       ]);
 
-      const result = await provider.sendToUser([VALID_A], {
+      const result = await provider.sendToUser(to(VALID_A), {
         title: 'Hi',
         body: 'There',
       });
@@ -394,7 +498,7 @@ describe('ExpoPushProvider', () => {
         },
       ]);
 
-      const result = await provider.sendToUser([VALID_A], {
+      const result = await provider.sendToUser(to(VALID_A), {
         title: 'Hi',
         body: 'There',
       });
@@ -425,7 +529,7 @@ describe('ExpoPushProvider', () => {
           },
         ]);
 
-      const result = await provider.sendToUser([VALID_A, VALID_B, VALID_C], {
+      const result = await provider.sendToUser(to(VALID_A, VALID_B, VALID_C), {
         title: 'Hi',
         body: 'There',
       });
@@ -436,7 +540,7 @@ describe('ExpoPushProvider', () => {
 
   describe('invalid tokens', () => {
     it('counts filtered tokens and still emits when none survive', async () => {
-      await provider.sendToUser(['garbage-token'], {
+      await provider.sendToUser(to('garbage-token'), {
         title: 'Hi',
         body: 'There',
         category: 'events',
@@ -458,7 +562,7 @@ describe('ExpoPushProvider', () => {
         { status: 'ok', id: 'r-1' },
       ]);
 
-      await provider.sendToUser([VALID_A, 'garbage-token'], {
+      await provider.sendToUser(to(VALID_A, 'garbage-token'), {
         title: 'Hi',
         body: 'There',
       });
@@ -485,7 +589,7 @@ describe('ExpoPushProvider', () => {
         new TypeError('network unreachable'),
       );
 
-      await provider.sendToUser([VALID_A, VALID_B], {
+      await provider.sendToUser(to(VALID_A, VALID_B), {
         title: 'Hi',
         body: 'There',
       });
@@ -506,7 +610,7 @@ describe('ExpoPushProvider', () => {
       );
 
       await expect(
-        provider.sendToUser([VALID_A], { title: 'Hi', body: 'There' }),
+        provider.sendToUser(to(VALID_A), { title: 'Hi', body: 'There' }),
       ).resolves.toEqual({ invalidTokens: [] });
 
       expect(errorSpy).not.toHaveBeenCalled();
@@ -534,7 +638,7 @@ describe('ExpoPushProvider', () => {
         .mockRejectedValueOnce(new Error('boom'))
         .mockResolvedValueOnce([{ status: 'ok', id: 'r-2' }]);
 
-      await provider.sendToUser([VALID_A, VALID_B], {
+      await provider.sendToUser(to(VALID_A, VALID_B), {
         title: 'Hi',
         body: 'There',
       });
@@ -554,7 +658,7 @@ describe('ExpoPushProvider', () => {
         { status: 'ok', id: 'r-1' },
       ]);
 
-      await provider.sendToUser([VALID_A], {
+      await provider.sendToUser(to(VALID_A), {
         title: 'Hi',
         body: 'There',
         data: { target: { screen: 'chat' } },
@@ -570,7 +674,7 @@ describe('ExpoPushProvider', () => {
         new Error(`${VALID_A} is not a registered push notification recipient`),
       );
 
-      await provider.sendToUser([VALID_A], { title: 'Hi', body: 'There' });
+      await provider.sendToUser(to(VALID_A), { title: 'Hi', body: 'There' });
 
       const logged = providerErrorLines(warnSpy);
       expect(logged).toContain('[REDACTED_PUSH_TOKEN]');
@@ -587,7 +691,7 @@ describe('ExpoPushProvider', () => {
         ),
       );
 
-      await provider.sendToUser([uuidToken], { title: 'Hi', body: 'There' });
+      await provider.sendToUser(to(uuidToken), { title: 'Hi', body: 'There' });
 
       const logged = providerErrorLines(warnSpy);
       expect(logged).toContain('[REDACTED_PUSH_TOKEN]');
@@ -599,7 +703,7 @@ describe('ExpoPushProvider', () => {
         new Error('x'.repeat(5000)),
       );
 
-      await provider.sendToUser([VALID_A], { title: 'Hi', body: 'There' });
+      await provider.sendToUser(to(VALID_A), { title: 'Hi', body: 'There' });
 
       const logged = providerErrorLines(warnSpy);
       expect(logged).not.toBe('');

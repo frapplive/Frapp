@@ -37,6 +37,7 @@ import {
 } from "@repo/hooks";
 import { isDirectChannel } from "@repo/validation";
 import { cn } from "../ui/cn";
+import { EmojiText } from "../ui/emoji";
 import { FOCUS_CLASS } from "../ui/focus";
 import { ContextMenu, type MenuEntry } from "../ui/menu";
 import { scrollWithin } from "../ui/scroll-within";
@@ -268,7 +269,7 @@ export function ChannelList({
         >
           <Chevron aria-hidden="true" className="fr:size-3 fr:shrink-0" />
           <span aria-hidden="true" className="fr:truncate">
-            {section.label}
+            <EmojiText text={section.label} />
           </span>
         </button>,
       );
@@ -302,7 +303,7 @@ export function ChannelList({
             )}
           />
           <span className="fr:min-w-0 fr:flex-1 fr:truncate">
-            {channel.name}
+            <EmojiText text={channel.name} />
           </span>
           {counts && looksUnread ? (
             <span className="fr:sr-only">{unreadAnnouncement(counts)}</span>

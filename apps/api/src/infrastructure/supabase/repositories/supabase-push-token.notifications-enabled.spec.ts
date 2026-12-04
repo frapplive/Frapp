@@ -46,6 +46,7 @@ describe('SupabasePushTokenRepository notifications answer', () => {
     expect(writes[0].row).toEqual({
       last_registered_at: '2026-11-19T00:00:00.000Z',
       notifications_enabled: false,
+      draws_chat_pushes: false,
     });
     expect(writes[1].row).not.toHaveProperty('notifications_enabled');
   });
@@ -57,5 +58,35 @@ describe('SupabasePushTokenRepository notifications answer', () => {
     await repo.create({ user_id: 'u-1', token: 'ExponentPushToken[x]' });
 
     expect(writes[0].row.notifications_enabled).toBeNull();
+  });
+
+  // #6035: whether the build draws chat pushes itself is always written, and
+  // a register that doesn't say is a no, so a stale `true` can't survive.
+  it('stores whether the build draws chat pushes, false when not said', async () => {
+    const { supabase, writes } = client();
+    const repo = new SupabasePushTokenRepository(supabase as never);
+
+    await repo.create({ user_id: 'u-1', token: 'ExponentPushToken[x]' });
+    await repo.create({
+      user_id: 'u-1',
+      token: 'ExponentPushToken[y]',
+      draws_chat_pushes: true,
+    });
+    await repo.markRegistered(
+      'pt-1',
+      'u-1',
+      '2026-12-04T00:00:00.000Z',
+      undefined,
+      undefined,
+      true,
+    );
+    await repo.markRegistered('pt-1', 'u-1', '2026-12-04T00:00:00.000Z');
+
+    expect(writes.map((write) => write.row.draws_chat_pushes)).toEqual([
+      false,
+      true,
+      true,
+      false,
+    ]);
   });
 });

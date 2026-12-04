@@ -34,11 +34,12 @@ import {
   useAgendaSuggestions,
   useCurrentChapter,
   useEventListsEditor,
-  type EventLists,
+  type EventListsRead,
 } from "@repo/hooks";
 import {
   AGENDA_CHECK_OFF_LOCKED_COPY,
   AGENDA_LOCKED_COPY,
+  AGENDA_STALE_COPY,
   AGENDA_SUGGESTION_COPY,
   agendaFromMinutesLabel,
   agendaTabledFromLabel,
@@ -132,7 +133,7 @@ export function EventMeetingLists({
   onDragging,
 }: {
   eventId: string;
-  lists: EventLists;
+  lists: EventListsRead;
   /** Holds `events:update` (a real answer), and the event is there. */
   canEdit: boolean;
   /**
@@ -159,11 +160,22 @@ export function EventMeetingLists({
   // keeps minutes, and shown wherever it holds items.
   const meetingsOn = useMeetingsOn();
   // A refusal says what happened: a meeting that started meanwhile has
-  // locked its agenda, which no retry gets past.
-  const [failed, setFailed] = useState<"locked" | "other" | null>(null);
+  // locked its agenda, which no retry gets past, and another officer's
+  // saves kept changing it past the editor's own retries (#6483).
+  const [failed, setFailed] = useState<"locked" | "stale" | "other" | null>(
+    null,
+  );
   const editor = useEventListsEditor(eventId, lists, {
-    onFailed: (error) =>
-      setFailed(codeOf(error) === "event.agenda_locked" ? "locked" : "other"),
+    onFailed: (error) => {
+      const code = codeOf(error);
+      setFailed(
+        code === "event.agenda_locked"
+          ? "locked"
+          : code === "event.agenda_stale"
+            ? "stale"
+            : "other",
+      );
+    },
   });
   const change: typeof editor.change = (field, update) => {
     setFailed(null);
@@ -203,7 +215,9 @@ export function EventMeetingLists({
         <Text accessibilityRole="alert" style={styles.error}>
           {failed === "locked"
             ? AGENDA_LOCKED_COPY
-            : "Couldn't save the agenda or attachments. Your last change was undone, so try it again in a moment."}
+            : failed === "stale"
+              ? AGENDA_STALE_COPY
+              : "Couldn't save the agenda or attachments. Your last change was undone, so try it again in a moment."}
         </Text>
       ) : null}
     </>
@@ -575,7 +589,11 @@ function AgendaPart({
               ? AGENDA_TABLED_COPY.unmark
               : AGENDA_TABLED_COPY.mark,
             run: () =>
-              onChange((current) => toggleAgendaTabled(current, item.id)),
+              // Set, not flipped, so a replay on a newer agenda (#6483)
+              // never undoes the same mark made there.
+              onChange((current) =>
+                toggleAgendaTabled(current, item.id, !item.tabled),
+              ),
           });
         }
         if (reshape) {
@@ -608,7 +626,9 @@ function AgendaPart({
               onChange((current) => stepAgendaItem(current, item.id, direction))
             }
             onToggle={() =>
-              onChange((current) => toggleAgendaItem(current, item.id))
+              onChange((current) =>
+                toggleAgendaItem(current, item.id, !item.done),
+              )
             }
           />
         );

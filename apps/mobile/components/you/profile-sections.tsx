@@ -14,6 +14,7 @@ import {
   BIRTHDAY_COPY,
   can,
   formatBirthday,
+  PROFILE_FIELD_COPY,
   showsAfterGraduation,
 } from "@repo/validation";
 import type { EditProfileField } from "@/components/profile/edit-profile-sheet";
@@ -108,6 +109,7 @@ export function ProfileHead({
         major: profile.major,
         company: profile.currentCompany,
         graduationYear: profile.graduationYear,
+        pronouns: profile.pronouns,
       })
     : null;
   return (
@@ -244,6 +246,13 @@ export function ProfileDetails({
       <SectionHeader>Details</SectionHeader>
       <ListSection>
         <ListRow variant="detail" label="Email" value={email ?? "Not set"} />
+        <ListRow
+          variant="detail"
+          label={PROFILE_FIELD_COPY.pronouns.label}
+          value={profile?.pronouns ?? "Not set"}
+          accessibilityHint={EDIT_HINT}
+          onPress={() => onEdit("pronouns")}
+        />
         <ListRow
           variant="detail"
           label="Phone"

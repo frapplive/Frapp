@@ -47,6 +47,14 @@ export class MemberProfileDto {
   @ApiProperty({ type: String, nullable: true })
   major: string | null;
 
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'The member\'s pronouns, like "she/her" (#6780), or null. Only they set them.',
+  })
+  pronouns: string | null;
+
   @ApiProperty({ type: String, nullable: true })
   current_city: string | null;
 

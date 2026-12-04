@@ -109,6 +109,17 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /**
+ * An event read's `agenda_revision` (#6483), which an agenda save sends back
+ * so one made from a stale copy is refused; `undefined` when the read has
+ * none (an API from before it), and the save then goes without it.
+ */
+export function readAgendaRevision(value: unknown): number | undefined {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0
+    ? value
+    : undefined;
+}
+
+/**
  * An event read's agenda, as both apps draw it: the read has no response
  * schema, so a missing or malformed list reads as empty, and an entry that
  * isn't an item is skipped rather than drawn broken.
@@ -323,19 +334,24 @@ export function outdentAgendaItem(
 /**
  * The agenda with the item marked tabled, or no longer tabled (#6478): a
  * tabled item is put off to a later meeting rather than checked off, so
- * marking it clears its check.
+ * marking it clears its check. `tabled` sets the mark to that value rather
+ * than flipping it, as {@link toggleAgendaItem}'s `done` does (#6483).
  */
 export function toggleAgendaTabled(
   items: readonly EventAgendaItem[],
   id: string,
+  tabled?: boolean,
 ): EventAgendaItem[] {
   return normalizeAgendaOutline(
     items.map((item) => {
       if (item.id !== id) return item;
       const outline = agendaOutlineOf(item);
+      const next = tabled ?? !outline.tabled;
+      // Marking clears the check; taking the mark off leaves it, so a
+      // replayed un-mark (#6483) keeps a check-off made since.
       return withAgendaOutline(
-        { ...item, done: false },
-        { ...outline, tabled: !outline.tabled },
+        { ...item, done: next ? false : item.done },
+        { ...outline, tabled: next },
       );
     }),
   );
@@ -460,13 +476,19 @@ export function readAgendaTabledFrom(
   };
 }
 
-/** The agenda with one item checked or unchecked. */
+/**
+ * The agenda with one item checked or unchecked. `done` sets it to that
+ * value rather than flipping it, so an editor's change re-applied to an
+ * agenda someone else saved meanwhile (#6483) doesn't undo the same
+ * check-off made there too.
+ */
 export function toggleAgendaItem(
   items: readonly EventAgendaItem[],
   id: string,
+  done?: boolean,
 ): EventAgendaItem[] {
   return items.map((item) =>
-    item.id === id ? { ...item, done: !item.done } : item,
+    item.id === id ? { ...item, done: done ?? !item.done } : item,
   );
 }
 
@@ -584,6 +606,15 @@ export function agendaItemsChanged(
  */
 export const AGENDA_LOCKED_COPY =
   "The meeting has started, so its agenda can only be checked off now.";
+
+/**
+ * A save refused because another officer changed the agenda since this copy
+ * was read (#6483): the API's `event.agenda_stale` message. The editor
+ * re-applies its change to the new agenda and saves again on its own, so a
+ * person reads this only when that retry is refused too.
+ */
+export const AGENDA_STALE_COPY =
+  "Someone else changed this agenda at the same time. Check it and try your change again.";
 
 /**
  * What New business says before anything is in it (#6478): it is where the

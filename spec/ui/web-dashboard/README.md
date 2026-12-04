@@ -1102,7 +1102,7 @@ Added in #6263 by `gampheadband`, 2026-11-30, from Winston's ask of 2026-11-29. 
   - The numbers are three doors in a ruled frame; the phone draws only a points figure beside the You title and leaves service and study to the This semester gauges.
   - Editing is an inline form with Save profile; the phone shows read-only rows that open a sheet.
     A desktop has the room to show every field editable at once, as Slack's and LinkedIn's web profile editors do, while the phone keeps a readable profile and edits on demand.
-  - The email stays in the header, under the major · company · year line; the phone moved it to its Details rows.
+  - The email stays in the header, under the major · company · year line (with the member's pronouns last, #6780); the phone moved it to its Details rows.
     Web has no Details list: its form holds only fields the member edits, and the email is not one of them, so the header, where web shows who you are read-only, is its only place.
 - **Your numbers are doors** (#5950, Paul's pick, 2026-11-24; `components/standing/`): an **All time** frame of up to three cells, Points, Service hours and Study hours, each its figure under its label with a chevron, ruled like This semester's gauges under it, and each opening a panel docked in place of the page with a back arrow to the profile (`/profile?open=points|service|study`, which `/points`, `/service` and `/study` redirect to; one open at a time, and the profile under it keeps what was typed).
   Points and Service hours read through `useMyProfileStats` in `@repo/hooks`, shared with the phone so the two can't disagree; a failed read is a dash, never a zero.

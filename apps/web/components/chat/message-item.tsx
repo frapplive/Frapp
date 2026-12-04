@@ -53,11 +53,7 @@ import {
   DropdownMenuTrigger,
   MENU_DESTRUCTIVE_ITEM_CLASS,
 } from "@/components/ui/dropdown-menu";
-import {
-  ACTION_BAR_BUTTON,
-  CHIP,
-  CHIP_HIT_AREA,
-} from "./chip";
+import { ACTION_BAR_BUTTON, CHIP, CHIP_HIT_AREA } from "./chip";
 import {
   AuditGlyph,
   BookmarkGlyph,
@@ -2086,8 +2082,16 @@ export function MessageItem({
                   text flows beside it and wraps back under it, the way a
                   sentence would (`flow-root` keeps the float inside the row).
                   One step above the body at 700 (#6642), on the body's 25px line.
+
+                  The body's own box is dropped (`contents`), so its text is
+                  inline content of this block, the float's line-mate. As a
+                  block of its own, the message's fit width (`w-fit`) counted
+                  the larger of the name and the text, not the two side by
+                  side, and a short message wrapped at about half the column,
+                  or fell under a name longer than it (#6643). Its type and
+                  color still reach the text by inheritance.
                 */}
-                  <div className="flow-root min-w-0">
+                  <div className="flow-root min-w-0 [&>[data-slot=message-body]]:contents">
                     <AuthorName
                       openProfile={openAuthor}
                       slot="author-line"
@@ -2304,10 +2308,7 @@ function MessageFlagSubmenu({
         {options.map(({ flag, label }) => (
           <DropdownMenuItem
             key={flag}
-            className={cn(
-              flag === "important" &&
-                MENU_DESTRUCTIVE_ITEM_CLASS,
-            )}
+            className={cn(flag === "important" && MENU_DESTRUCTIVE_ITEM_CLASS)}
             onSelect={() => onPick(flag)}
           >
             {flag === "important" ? (

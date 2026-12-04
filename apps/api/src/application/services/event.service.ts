@@ -37,6 +37,7 @@ import {
 import {
   DEFAULT_CHECK_IN_OPENS_MINUTES,
   AGENDA_LOCKED_COPY,
+  AGENDA_STALE_COPY,
   agendaCheckOffOpen,
   agendaItemsChanged,
   normalizeAgendaOutline,
@@ -131,12 +132,15 @@ export class EventService {
   /**
    * Undo `update`'s early write of a meeting's agenda and attachments when
    * the series edit after it refuses. A failed undo is reported rather than
-   * thrown, so the caller still hears the series edit's own error.
+   * thrown, so the caller still hears the series edit's own error. An agenda
+   * is put back only while it is still the one written (`saved`'s revision,
+   * #6483): if another save has changed it since, that save stands.
    */
   private async restoreMeetingOwn(
     before: Event,
     chapterId: string,
     written: Partial<Event>,
+    saved: Event,
   ): Promise<void> {
     const back: Partial<Event> = {};
     if (written.agenda !== undefined) back.agenda = before.agenda;
@@ -144,7 +148,16 @@ export class EventService {
       back.attachments = before.attachments;
     }
     try {
-      await this.eventRepo.update(before.id, chapterId, back);
+      if (back.agenda === undefined) {
+        await this.eventRepo.update(before.id, chapterId, back);
+      } else {
+        await this.eventRepo.updateAtAgendaRevision(
+          before.id,
+          chapterId,
+          back,
+          saved.agenda_revision,
+        );
+      }
     } catch (error) {
       reportCaughtFailure(this.logger, {
         level: 'error',
@@ -770,6 +783,7 @@ export class EventService {
     const {
       agenda: rawAgenda,
       agenda_outline: outlineSent,
+      agenda_revision: revisionSent,
       attachments: rawAttachments,
       attachments_all_kinds: allKinds,
       ...rest
@@ -783,6 +797,12 @@ export class EventService {
       // name another chapter's minutes. So is the outline (#6478) when the
       // save comes from a build that doesn't send it.
       existing ??= await this.findById(id, chapterId);
+      // A list edited from an agenda that has changed since (#6483): judged
+      // before anything else, so the editor re-reads and re-applies rather
+      // than having a stale list read as a move or a removal.
+      if (revisionSent !== undefined) {
+        assertAgendaCurrent(revisionSent, existing.agenda_revision);
+      }
       const merged = keepAgendaServerFields(
         agenda,
         existing.agenda,
@@ -815,6 +835,27 @@ export class EventService {
     }
     const ownsSomething = Object.keys(meetingOwn).length > 0;
     const patch: SeriesUpdateInput = rest;
+    // Only a save that sends the agenda is held to its revision; the stored
+    // one was read above, and the write below lands only if no other save
+    // moved it in between.
+    const atRevision =
+      meetingOwn.agenda !== undefined ? revisionSent : undefined;
+    const write = async (data: Partial<Event>): Promise<Event> => {
+      if (atRevision === undefined) {
+        return this.eventRepo.update(id, chapterId, data);
+      }
+      const written = await this.eventRepo.updateAtAgendaRevision(
+        id,
+        chapterId,
+        data,
+        atRevision,
+      );
+      if (written) return written;
+      // Nothing matched: a 404 if the event was deleted meanwhile, else the
+      // agenda moved since it was read.
+      await this.findById(id, chapterId);
+      throw agendaStale();
+    };
 
     if (scope === 'series') {
       // Hand on the row already read rather than reading it twice.
@@ -831,11 +872,7 @@ export class EventService {
       // Written to the occurrence addressed, never across the series, and
       // before the series edit so a rebuild carries it to the new meeting
       // (`delete_replaced_occurrences`).
-      const withOwn = await this.eventRepo.update(
-        target.id,
-        chapterId,
-        meetingOwn,
-      );
+      const withOwn = await write(meetingOwn);
       if (Object.keys(patch).length === 0) return withOwn;
       try {
         // The series head comes back, as for any series save.
@@ -849,7 +886,7 @@ export class EventService {
       } catch (error) {
         // The series edit refused (or failed) and wrote nothing, so neither
         // does this request: put the meeting's own lists back.
-        await this.restoreMeetingOwn(target, chapterId, meetingOwn);
+        await this.restoreMeetingOwn(target, chapterId, meetingOwn, withOwn);
         throw error;
       }
     }
@@ -895,7 +932,7 @@ export class EventService {
       if (problem) throw new BadRequestException(problem);
     }
 
-    const updated = await this.eventRepo.update(id, chapterId, {
+    const updated = await write({
       ...patch,
       ...meetingOwn,
       // Spread first, then overwrite: `normalizeCheckInZone` returns `undefined`
@@ -929,19 +966,18 @@ export class EventService {
     item: EventAgendaItem,
     now: Date = new Date(),
   ): Promise<EventAgendaItem[]> {
-    const event = await this.findById(id, chapterId);
-    const agenda = event.agenda ?? [];
-    if (agenda.some((entry) => entry.id === item.id)) return agenda;
-    assertAgendaOpen(event.start_time, now);
-    if (agenda.length >= EVENT_AGENDA_MAX) {
-      throw new ConflictException(
-        `An agenda holds at most ${EVENT_AGENDA_MAX} items.`,
-      );
-    }
-    // On the end of the agenda's own items, ahead of New business (#6478).
-    const next = normalizeAgendaOutline([...agenda, item]);
-    await this.eventRepo.update(id, chapterId, { agenda: next });
-    return next;
+    return this.rewriteAgenda(id, chapterId, (event) => {
+      const agenda = event.agenda ?? [];
+      if (agenda.some((entry) => entry.id === item.id)) return null;
+      assertAgendaOpen(event.start_time, now);
+      if (agenda.length >= EVENT_AGENDA_MAX) {
+        throw new ConflictException(
+          `An agenda holds at most ${EVENT_AGENDA_MAX} items.`,
+        );
+      }
+      // On the end of the agenda's own items, ahead of New business (#6478).
+      return normalizeAgendaOutline([...agenda, item]);
+    });
   }
 
   /**
@@ -954,12 +990,38 @@ export class EventService {
     chapterId: string,
     itemId: string,
   ): Promise<EventAgendaItem[]> {
-    const event = await this.findById(id, chapterId);
-    const agenda = event.agenda ?? [];
-    if (!agenda.some((entry) => entry.id === itemId)) return agenda;
-    const next = agenda.filter((entry) => entry.id !== itemId);
-    await this.eventRepo.update(id, chapterId, { agenda: next });
-    return next;
+    return this.rewriteAgenda(id, chapterId, (event) => {
+      const agenda = event.agenda ?? [];
+      if (!agenda.some((entry) => entry.id === itemId)) return null;
+      return agenda.filter((entry) => entry.id !== itemId);
+    });
+  }
+
+  /**
+   * One server-side change to an agenda as it stands (#6483): read the event,
+   * apply `edit`, and write the result only at the revision read, so an
+   * editor's save landing in between is never overwritten; on a moved
+   * revision, read again and re-apply. `edit` returns `null` to leave the
+   * agenda as it is. Returns the agenda as saved.
+   */
+  private async rewriteAgenda(
+    id: string,
+    chapterId: string,
+    edit: (event: Event) => EventAgendaItem[] | null,
+  ): Promise<EventAgendaItem[]> {
+    for (let attempt = 1; ; attempt += 1) {
+      const event = await this.findById(id, chapterId);
+      const next = edit(event);
+      if (next === null) return event.agenda ?? [];
+      const written = await this.eventRepo.updateAtAgendaRevision(
+        id,
+        chapterId,
+        { agenda: next },
+        event.agenda_revision,
+      );
+      if (written) return next;
+      if (attempt >= AGENDA_REWRITE_ATTEMPTS) throw agendaStale();
+    }
   }
 
   async delete(
@@ -1029,6 +1091,29 @@ function withoutRequirements(input: CreateEventInput): CreateEventInput {
       required_role_ids: input.required_role_ids,
     }),
   };
+}
+
+/**
+ * How many times a server-side agenda change (`rewriteAgenda`) reads and
+ * writes before it gives up on an agenda other saves keep moving.
+ */
+const AGENDA_REWRITE_ATTEMPTS = 3;
+
+/**
+ * A save whose agenda was edited from an older `agenda_revision` than the
+ * stored one (#6483): another save changed the agenda since, so writing this
+ * list whole would drop what it added or marked. The editor reads the event
+ * again, re-applies its own change and saves with the new revision.
+ */
+function agendaStale(): ConflictException {
+  return new ConflictException({
+    code: 'event.agenda_stale',
+    message: AGENDA_STALE_COPY,
+  });
+}
+
+function assertAgendaCurrent(sent: number, stored: number): void {
+  if (sent !== stored) throw agendaStale();
 }
 
 /**

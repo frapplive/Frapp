@@ -82,6 +82,19 @@ export interface IEventRepository {
    */
   createMany(data: Partial<Event>[]): Promise<Event[]>;
   update(id: string, chapterId: string, data: Partial<Event>): Promise<Event>;
+  /**
+   * `update`, written only while the row's `agenda_revision` is still
+   * `agendaRevision` (#6483). `null` when it has moved (or the row is gone),
+   * and then nothing was written. Two saves racing from the same revision:
+   * the second waits on the first one's row lock, re-reads the moved
+   * revision and writes nothing.
+   */
+  updateAtAgendaRevision(
+    id: string,
+    chapterId: string,
+    data: Partial<Event>,
+    agendaRevision: number,
+  ): Promise<Event | null>;
   updateMany(
     ids: string[],
     chapterId: string,

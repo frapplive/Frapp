@@ -254,4 +254,50 @@ describe("lighting the match", () => {
     render(<p>{lit("house rules", matchWords("  "))}</p>);
     expect(document.querySelector("mark")).toBeNull();
   });
+
+  it("draws each emoji as Noto's, lit or not, keeping the words (#6735)", () => {
+    render(<p>{lit("Formal 🎉 at 7 👍🏽", matchWords("formal 👍🏽"))}</p>);
+    const sources = (root: ParentNode) =>
+      [...root.querySelectorAll("img")].map((img) => img.getAttribute("src"));
+    expect(sources(document)).toEqual([
+      "/emoji/16.0.0/1f389.png",
+      "/emoji/16.0.0/1f44d-1f3fd.png",
+    ]);
+    const marks = [...document.querySelectorAll("mark")];
+    expect(marks.map((mark) => mark.textContent)).toEqual(["Formal", "👍🏽"]);
+    expect(sources(marks[1]!)).toEqual(["/emoji/16.0.0/1f44d-1f3fd.png"]);
+    expect(document.querySelector("p")?.textContent).toBe("Formal 🎉 at 7 👍🏽");
+  });
+
+  it("never cuts an emoji: a word inside one lights it whole", () => {
+    render(<p>{lit("nice 👍🏽 and 👨‍👩‍👧", matchWords("👍 👨"))}</p>);
+    const marks = [...document.querySelectorAll("mark")];
+    expect(marks.map((mark) => mark.textContent)).toEqual(["👍🏽", "👨‍👩‍👧"]);
+    expect(
+      [...document.querySelectorAll("img")].map((img) =>
+        img.getAttribute("src"),
+      ),
+    ).toEqual([
+      "/emoji/16.0.0/1f44d-1f3fd.png",
+      "/emoji/16.0.0/1f468-200d-1f469-200d-1f467.png",
+    ]);
+    expect(document.querySelector("p")?.textContent).toBe("nice 👍🏽 and 👨‍👩‍👧");
+  });
+
+  it("lights the right letters when lowercasing would lengthen one", () => {
+    render(<p>{lit("İlker Şahin said 👍🏽", matchWords("said 👍🏽"))}</p>);
+    expect(
+      [...document.querySelectorAll("mark")].map((mark) => mark.textContent),
+    ).toEqual(["said", "👍🏽"]);
+    expect(document.querySelector("img")?.getAttribute("src")).toBe(
+      "/emoji/16.0.0/1f44d-1f3fd.png",
+    );
+  });
+
+  it("draws emoji with nothing to light too", () => {
+    render(<p>{lit("house 🏠", matchWords(""))}</p>);
+    expect(document.querySelector("img")?.getAttribute("src")).toBe(
+      "/emoji/16.0.0/1f3e0.png",
+    );
+  });
 });

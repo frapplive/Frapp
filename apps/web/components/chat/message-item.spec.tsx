@@ -1789,10 +1789,7 @@ describe("MessageItem bookmark toggle (#462)", () => {
       screen.queryByRole("menuitem", { name: "Save message" }),
     ).not.toBeInTheDocument();
     // The ribbon reads as on: solid, not the outline (#4292).
-    expect(item.querySelector("svg path")).toHaveAttribute(
-      "fill-opacity",
-      "1",
-    );
+    expect(item.querySelector("svg path")).toHaveAttribute("fill-opacity", "1");
   });
 
   it("asks for the opposite of the current state, not a blind toggle", async () => {
@@ -2828,6 +2825,30 @@ describe("MessageItem compact density", () => {
     expect(window.localStorage.getItem(CHAT_DENSITY_STORAGE_KEY)).toBe(
       "compact",
     );
+  });
+
+  it("flows a short message beside the floated name rather than in a box of its own (#6643)", () => {
+    act(() => setChatDensity("compact"));
+    const { container } = renderItem(message({ content: "yep see you in 10" }));
+    const name = container.querySelector<HTMLElement>(
+      '[data-slot="author-line"]',
+    )!;
+    // The body's box is dropped inside the name's block, so the message's
+    // fit width counts the name and the text side by side. As a block of its
+    // own the text wrapped at about half the column, or fell under the name.
+    expect(name.parentElement!.className.split(/\s+/)).toEqual(
+      expect.arrayContaining([
+        "flow-root",
+        "[&>[data-slot=message-body]]:contents",
+      ]),
+    );
+    const body = name.nextElementSibling!;
+    expect(body.getAttribute("data-slot")).toBe("message-body");
+    // Only the body's own box is dropped: a block wrapped around its text
+    // inside it would sit beside the name again and bring the wrap back.
+    for (const child of body.children) {
+      expect(["P", "SPAN", "A", "CODE", "MARK"]).toContain(child.tagName);
+    }
   });
 
   it("sets the name one step above the body at 700 (#6642)", () => {

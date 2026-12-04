@@ -13,6 +13,7 @@ import {
 } from "@repo/validation";
 import { Button, type ButtonProps } from "./button";
 import { cn } from "./cn";
+import { EmojiText } from "./emoji";
 import { SearchField } from "./field";
 import { FOCUS_CLASS } from "./focus";
 import { IconButton } from "./icon-button";
@@ -200,7 +201,9 @@ export function PaneHeader({
               <div className="fr:flex fr:min-w-16 fr:flex-1 fr:items-center fr:gap-3">
                 {lead}
                 <div className="fr:min-w-0">
-                  <h1 className="fr:m-0 fr:truncate fr:text-title">{title}</h1>
+                  <h1 className="fr:m-0 fr:truncate fr:text-title">
+                    <EmojiText text={title} />
+                  </h1>
                   {meta ? (
                     <p className="fr:m-0 fr:truncate fr:text-meta fr:text-text-muted">
                       {meta}
@@ -216,7 +219,7 @@ export function PaneHeader({
                     compact ? "fr:text-title" : "fr:text-display",
                   )}
                 >
-                  {title}
+                  <EmojiText text={title} />
                 </h1>
                 <p className="fr:m-0 fr:shrink-0 fr:text-meta fr:text-text-muted">
                   {meta}
@@ -229,7 +232,7 @@ export function PaneHeader({
                   compact ? "fr:text-title" : "fr:text-display",
                 )}
               >
-                {title}
+                <EmojiText text={title} />
               </h1>
             )}
             {views}

@@ -149,6 +149,25 @@ export class SupabaseEventRepository implements IEventRepository {
     return updated;
   }
 
+  async updateAtAgendaRevision(
+    id: string,
+    chapterId: string,
+    data: TablesUpdate<'events'>,
+    agendaRevision: number,
+  ): Promise<Event | null> {
+    const { data: updated, error } = await this.supabase
+      .from('events')
+      .update(data)
+      .eq('id', id)
+      .eq('chapter_id', chapterId)
+      .eq('agenda_revision', agendaRevision)
+      .select()
+      .maybeSingle();
+
+    if (error) throw new SupabaseQueryError(error);
+    return updated;
+  }
+
   async updateMany(
     ids: string[],
     chapterId: string,

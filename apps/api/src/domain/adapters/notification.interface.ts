@@ -35,7 +35,11 @@ export interface PushPayload {
    * app's Notification Service Extension
    * (`apps/mobile/targets/notification-service`), which reads this from
    * `data.communication`; a build without the extension shows the push as
-   * before. Android shows the push as before until #6035.
+   * before. Android draws it through the app's own notification receiver
+   * (`apps/mobile/modules/chat-push`, #6035), which needs the push as a
+   * data-only message, so only a token whose build said it draws chat pushes
+   * ({@link PushTarget.drawsChatPushes}) gets one; every other Android token
+   * gets the push as before.
    */
   communication?: PushCommunication;
 }
@@ -56,6 +60,16 @@ export interface PushCommunication {
   groupName?: string;
 }
 
+/** One device to push to: its Expo token, and what its build can draw. */
+export interface PushTarget {
+  token: string;
+  /**
+   * The build draws chat pushes itself (`push_tokens.draws_chat_pushes`), so
+   * a push with `communication` goes to it as a data-only message.
+   */
+  drawsChatPushes: boolean;
+}
+
 export interface SendToUserResult {
   /**
    * Tokens Expo reported as permanently undeliverable (`DeviceNotRegistered`)
@@ -68,7 +82,7 @@ export interface SendToUserResult {
 
 export interface INotificationProvider {
   sendToUser(
-    pushTokens: string[],
+    targets: PushTarget[],
     payload: PushPayload,
   ): Promise<SendToUserResult>;
 }

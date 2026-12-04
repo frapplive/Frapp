@@ -6,6 +6,7 @@ import {
   GRADUATION_YEAR_MAX,
   GRADUATION_YEAR_MIN,
   MAJOR_MAX_LENGTH,
+  PRONOUNS_MAX_LENGTH,
   USER_BIO_MAX_LENGTH,
   USER_CITY_MAX_LENGTH,
   USER_COMPANY_MAX_LENGTH,
@@ -90,6 +91,34 @@ describe('UpdateUserDto', () => {
     });
     await expect(
       transform(UpdateUserDto, { major: `${major}M` }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('trims pronouns, clears blank ones, and refuses past the limit (#6780)', async () => {
+    await expect(
+      transform(UpdateUserDto, { pronouns: '  he/they ' }),
+    ).resolves.toEqual({ pronouns: 'he/they' });
+    await expect(
+      transform(UpdateUserDto, { pronouns: '   ' }),
+    ).resolves.toEqual({ pronouns: null });
+    await expect(transform(UpdateUserDto, { pronouns: null })).resolves.toEqual(
+      { pronouns: null },
+    );
+    const pronouns = 'p'.repeat(PRONOUNS_MAX_LENGTH);
+    await expect(transform(UpdateUserDto, { pronouns })).resolves.toEqual({
+      pronouns,
+    });
+    await expect(
+      transform(UpdateUserDto, { pronouns: `${pronouns}p` }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    await expect(
+      transform(UpdateUserDto, { pronouns: 7 }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    // Counted as the column's check counts: U+2764 U+FE0F is two code points.
+    await expect(
+      transform(UpdateUserDto, {
+        pronouns: `${'p'.repeat(PRONOUNS_MAX_LENGTH - 1)}\u2764\uFE0F`,
+      }),
     ).rejects.toBeInstanceOf(BadRequestException);
   });
 

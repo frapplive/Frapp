@@ -410,7 +410,11 @@ export default function EventDetailsScreen() {
         <EventMeetingLists
           key={`lists-${event.id}`}
           eventId={event.id}
-          lists={{ agenda: event.agenda, attachments: event.attachments }}
+          lists={{
+            agenda: event.agenda,
+            attachments: event.attachments,
+            agendaRevision: event.agenda_revision,
+          }}
           // A real events:update answer, and an event still there: every
           // write to one deleted since would 404.
           canEdit={canDecideExcuses && !eventGone}

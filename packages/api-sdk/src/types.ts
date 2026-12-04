@@ -8863,6 +8863,8 @@ export interface components {
             graduation_year?: number | null;
             /** @description Free text, like "Mechanical Engineering". An empty string clears it. */
             major?: string;
+            /** @description Free text, like "she/her" or "he/they" (#6780). Trimmed; null or an empty string clears it. */
+            pronouns?: string | null;
             /** @description An empty string clears it. */
             current_city?: string;
             /** @description An empty string clears it. */
@@ -9597,6 +9599,8 @@ export interface components {
             bio: string | null;
             graduation_year: number | null;
             major: string | null;
+            /** @description The member's pronouns, like "she/her" (#6780), or null. Only they set them. */
+            pronouns: string | null;
             current_city: string | null;
             current_company: string | null;
             email: string;
@@ -9966,6 +9970,8 @@ export interface components {
             device_name?: string;
             /** @description Whether the phone lets Frapp's notifications show right now (the OS permission, and on Android the app's notification channel). Sent on every register so officers can see who a push reaches. Omitted by older builds, which leaves the stored value as it was. */
             notifications_enabled?: boolean;
+            /** @description Whether this build draws chat pushes itself, as a message from the sender with their photo (Android builds with the app's own notification receiver). The API then sends this token its chat pushes as data-only messages. Omitted means no, and is stored as false. */
+            draws_chat_pushes?: boolean;
         };
         NotificationActionDto: {
             /**
@@ -10297,6 +10303,8 @@ export interface components {
             notes: string | null;
             /** @description This meeting's agenda, in order: at most 30 short items. Sent whole; it replaces the stored list, and `[]` clears it (null is refused). Belongs to this one meeting: with `scope: 'series'` it is still written to the addressed occurrence only (the response is the series head, as for any series save, so read the occurrence again), and a new occurrence starts with none. */
             agenda: components["schemas"]["EventAgendaItemDto"][];
+            /** @description Moves by one each time `agenda` changes (#6483). An editor sends it back as `agenda_revision` with its next agenda save, so a save made from a stale copy is refused instead of dropping what another officer saved since. */
+            agenda_revision: number;
             /** @description This meeting's attachments, in order: at most 10 Frapp links: titled web links, or Chapter Files documents, minutes, events or chat messages. Sent whole; it replaces the stored list, and `[]` clears it. Per meeting, like `agenda`. A record must be the chapter's when it is added; one the meeting already holds stays even if it was deleted since. A repeat of a record already in the list is dropped. On an update, send `attachments_all_kinds: true` with it; without it (phone builds from before Frapp links, which read only web links and documents) the stored minutes, event and message links are kept. */
             attachments: components["schemas"]["EventAttachmentDto"][];
             /** @description Optional check-in geofence. `null` means the event has no zone. */
@@ -10369,6 +10377,8 @@ export interface components {
             notes: string | null;
             /** @description This meeting's agenda, in order: at most 30 short items. Sent whole; it replaces the stored list, and `[]` clears it (null is refused). Belongs to this one meeting: with `scope: 'series'` it is still written to the addressed occurrence only (the response is the series head, as for any series save, so read the occurrence again), and a new occurrence starts with none. */
             agenda: components["schemas"]["EventAgendaItemDto"][];
+            /** @description Moves by one each time `agenda` changes (#6483). An editor sends it back as `agenda_revision` with its next agenda save, so a save made from a stale copy is refused instead of dropping what another officer saved since. */
+            agenda_revision: number;
             /** @description This meeting's attachments, in order: at most 10 Frapp links: titled web links, or Chapter Files documents, minutes, events or chat messages. Sent whole; it replaces the stored list, and `[]` clears it. Per meeting, like `agenda`. A record must be the chapter's when it is added; one the meeting already holds stays even if it was deleted since. A repeat of a record already in the list is dropped. On an update, send `attachments_all_kinds: true` with it; without it (phone builds from before Frapp links, which read only web links and documents) the stored minutes, event and message links are kept. */
             attachments: components["schemas"]["EventAttachmentDto"][];
             /** @description Optional check-in geofence. `null` means the event has no zone. */
@@ -10517,6 +10527,8 @@ export interface components {
             notes: string | null;
             /** @description This meeting's agenda, in order: at most 30 short items. Sent whole; it replaces the stored list, and `[]` clears it (null is refused). Belongs to this one meeting: with `scope: 'series'` it is still written to the addressed occurrence only (the response is the series head, as for any series save, so read the occurrence again), and a new occurrence starts with none. */
             agenda: components["schemas"]["EventAgendaItemDto"][];
+            /** @description Moves by one each time `agenda` changes (#6483). An editor sends it back as `agenda_revision` with its next agenda save, so a save made from a stale copy is refused instead of dropping what another officer saved since. */
+            agenda_revision: number;
             /** @description This meeting's attachments, in order: at most 10 Frapp links: titled web links, or Chapter Files documents, minutes, events or chat messages. Sent whole; it replaces the stored list, and `[]` clears it. Per meeting, like `agenda`. A record must be the chapter's when it is added; one the meeting already holds stays even if it was deleted since. A repeat of a record already in the list is dropped. On an update, send `attachments_all_kinds: true` with it; without it (phone builds from before Frapp links, which read only web links and documents) the stored minutes, event and message links are kept. */
             attachments: components["schemas"]["EventAttachmentDto"][];
             /** @description Optional check-in geofence. `null` means the event has no zone. */
@@ -10591,6 +10603,8 @@ export interface components {
             attachments_all_kinds?: boolean;
             /** @description Set with `agenda` by a build that sends each item's outline (`indented`, `tabled`, `section`, #6478), so the sent values replace what is stored. Without it, each item keeps the stored outline of the item with its id, since phone builds from before the outline drop those fields. */
             agenda_outline?: boolean;
+            /** @description Set with `agenda`: the event's `agenda_revision` the sent list was edited from (#6483). When another save has changed the agenda since, the save is a 409 `event.agenda_stale` and nothing in the request is written; read the event again, re-apply the change to its agenda and send that with the new revision. Without it the agenda is written as sent (phone builds from before it). */
+            agenda_revision?: number;
             /** @description Optional check-in geofence: polygon vertices a member must stand inside to check in. At least 3 points; the closing edge is implicit. Omit for an event with no geofence. Send an empty array to clear an existing zone. */
             check_in_zone?: components["schemas"]["GeofenceCoordinateDto"][];
             /** @description Human-readable name for `check_in_zone`, shown on the mobile scanner ("Inside the Great Hall zone"). */

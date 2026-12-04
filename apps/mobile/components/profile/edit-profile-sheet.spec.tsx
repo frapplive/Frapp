@@ -37,6 +37,7 @@ const PROFILE: ViewerProfile = {
   phone: null,
   graduationYear: 2027,
   major: null,
+  pronouns: null,
   currentCity: "Troy, NY",
   currentCompany: null,
   bio: null,
@@ -86,11 +87,24 @@ const input = (tree: ReactTestRenderer, label: string) =>
       node.props.accessibilityLabel === label,
   );
 
+// The pronoun chips (#6780) carry a `selected` state; Save carries none.
 const saveButton = (tree: ReactTestRenderer) =>
   tree.root.find(
     (node) =>
       (node.type as unknown) === "Pressable" &&
-      node.props.accessibilityState !== undefined,
+      node.props.accessibilityState !== undefined &&
+      node.props.accessibilityState.selected === undefined,
+  );
+
+const pronounChip = (tree: ReactTestRenderer, label: string) =>
+  tree.root.find(
+    (node) =>
+      (node.type as unknown) === "Pressable" &&
+      node.props.accessibilityState?.selected !== undefined &&
+      node.findAll(
+        (child) =>
+          (child.type as unknown) === "Text" && child.props.children === label,
+      ).length > 0,
   );
 
 /** What the screen hands the sheet when `/v1/users/me` refetches. */
@@ -326,6 +340,55 @@ describe("EditProfileSheet (#3387)", () => {
       saveButton(tree).props.onPress();
     });
     expect(mutate.mock.calls[0]![0]).toEqual({ major: "Economics" });
+  });
+
+  it("fills pronouns from a chip, lights it, and clears it on a second tap (#6780)", () => {
+    const tree = render();
+
+    act(() => {
+      pronounChip(tree, "they/them").props.onPress();
+    });
+    expect(input(tree, "Pronouns").props.value).toBe("they/them");
+    expect(
+      pronounChip(tree, "they/them").props.accessibilityState.selected,
+    ).toBe(true);
+    expect(pronounChip(tree, "she/her").props.accessibilityState.selected).toBe(
+      false,
+    );
+    act(() => {
+      saveButton(tree).props.onPress();
+    });
+    expect(mutate.mock.calls[0]![0]).toEqual({ pronouns: "they/them" });
+
+    act(() => {
+      pronounChip(tree, "they/them").props.onPress();
+    });
+    expect(input(tree, "Pronouns").props.value).toBe("");
+  });
+
+  it("ignores a pronoun chip tapped while a save runs", () => {
+    heldSave();
+    const tree = render();
+
+    type(tree, "City", "Albany, NY");
+    act(() => {
+      saveButton(tree).props.onPress();
+    });
+    refetch(tree, PROFILE); // re-render with the save in flight
+    act(() => {
+      pronounChip(tree, "she/her").props.onPress();
+    });
+    expect(input(tree, "Pronouns").props.value).toBe("");
+  });
+
+  it("sends typed pronouns as written", () => {
+    const tree = render();
+
+    type(tree, "Pronouns", " he/they ");
+    act(() => {
+      saveButton(tree).props.onPress();
+    });
+    expect(mutate.mock.calls[0]![0]).toEqual({ pronouns: "he/they" });
   });
 
   it("keeps the draft and says so when a save fails", () => {
