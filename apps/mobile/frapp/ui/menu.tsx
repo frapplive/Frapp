@@ -476,7 +476,8 @@ const styles = StyleSheet.create({
   rowRoomy: {
     gap: space[4],
     minHeight: size.row,
-    paddingHorizontal: space[6],
+    // A sheet's rows start at the sheet's one edge, under its head (#6706).
+    paddingHorizontal: size.screenInset,
     borderRadius: 0,
   },
   rowHeld: { backgroundColor: color.fillActive },
@@ -492,7 +493,7 @@ const styles = StyleSheet.create({
   },
   sheetHead: {
     paddingTop: space[1],
-    paddingHorizontal: size.screenPad,
+    paddingHorizontal: size.screenInset,
     paddingBottom: space[2],
   },
   held: { backgroundColor: color.fillHover },

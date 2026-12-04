@@ -117,7 +117,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: space[2.5],
     minHeight: size.controlLarge,
-    paddingHorizontal: space[4],
+    paddingHorizontal: size.controlInset,
     borderRadius: radius.field,
     borderWidth: 1,
     borderColor: color.controlEdge,

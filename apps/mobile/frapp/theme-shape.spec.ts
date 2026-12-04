@@ -14,7 +14,6 @@ describe("the phone's theme under a stored pick", () => {
     expect(radius.button).toBe(4);
     expect(radius.field).toBe(4);
     expect(size.screenInset).toBe(8);
-    expect(size.screenPad).toBe(16);
     // What the switch never touches stays the token's.
     expect(radius.full).toBe(9999);
     expect(size.control).toBe(36);

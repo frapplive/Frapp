@@ -38,7 +38,7 @@ export function Sample({
 /** Samples side by side, wrapping as the pane narrows. */
 export function Samples({ children }: { children: ReactNode }) {
   return (
-    <div className="fr:flex fr:flex-wrap fr:items-start fr:gap-x-8 fr:gap-y-5 fr:px-1">
+    <div className="fr:flex fr:flex-wrap fr:items-start fr:gap-x-8 fr:gap-y-5">
       {children}
     </div>
   );

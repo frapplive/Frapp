@@ -156,10 +156,12 @@ export function Row({
           // The row's press reaches to its edge; a control inside takes its
           // own. Not one accessible element, so that control stays reachable.
           <Pressable accessible={false} style={styles.trailing} {...press}>
-            {trailing}
+            <View style={styles.trailingLine}>{trailing}</View>
           </Pressable>
         ) : (
-          <View style={styles.trailing}>{trailing}</View>
+          <View style={styles.trailing}>
+            <View style={styles.trailingLine}>{trailing}</View>
+          </View>
         )
       ) : null}
       {thing.node}
@@ -191,7 +193,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: space[3],
-    paddingLeft: space[3.5],
+    paddingLeft: size.controlInset,
     paddingRight: space[3],
     paddingVertical: space[1.5],
   },
@@ -202,11 +204,14 @@ const styles = StyleSheet.create({
   titleUnread: { ...text("bodyLarge", "bold") },
   titleRead: { ...text("bodyLarge", "regular"), color: color.textMuted },
   meta: { ...text("meta"), color: color.textMuted },
+  // A control in a row is centred on the row, with the same gap on its
+  // right as the row's words have on the left (#6706). The column centres
+  // whatever it holds: a pill, a chip or a switch hugs with `alignSelf`,
+  // which a row's own `alignItems` could not centre.
   trailing: {
     flexShrink: 0,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space[2],
-    paddingRight: space[3.5],
+    justifyContent: "center",
+    paddingRight: size.controlInset,
   },
+  trailingLine: { flexDirection: "row", alignItems: "center", gap: space[2] },
 });

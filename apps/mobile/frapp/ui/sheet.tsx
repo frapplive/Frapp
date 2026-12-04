@@ -220,8 +220,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: space[3],
     minHeight: size.controlLarge,
-    paddingLeft: size.screenPad,
-    paddingRight: space[6],
+    paddingHorizontal: size.screenInset,
   },
   title: { flex: 1, ...text("title"), color: color.text },
   handle: {
@@ -241,7 +240,7 @@ const styles = StyleSheet.create({
     flexWrap: "wrap",
     rowGap: space[5],
     paddingTop: space[4],
-    paddingHorizontal: space[4.5],
+    paddingHorizontal: size.screenInset,
     paddingBottom: space[2],
   },
   cell: { width: "33.333%", alignItems: "center", gap: space[2] },

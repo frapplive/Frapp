@@ -672,7 +672,7 @@ function States() {
         </Skeleton>
       </Sample>
       <Sample stack label="Skeleton: lines of text that are loading, by SkeletonLine">
-        <Skeleton label="Loading the description" className="fr:flex fr:flex-col fr:gap-2.5 fr:px-1">
+        <Skeleton label="Loading the description" className="fr:flex fr:flex-col fr:gap-2.5">
           <SkeletonLine width="full" />
           <SkeletonLine width="long" />
           <SkeletonLine width="short" size="meta" />

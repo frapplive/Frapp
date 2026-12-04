@@ -22,6 +22,16 @@ import { Picker } from "./picker";
 const TRACK_CLASS =
   "fr:rounded-button fr:border fr:border-line fr:bg-fill-hover fr:p-0.5";
 
+/**
+ * The track is the control: its outer height is a button's of the same
+ * size, so a switch lines up with the button or the field beside it
+ * (#6706). The segments fill what its edge and padding leave.
+ */
+const TRACK_SIZE_CLASSES = {
+  base: "fr:h-control",
+  small: "fr:h-control-small",
+} as const;
+
 const SEGMENT_CLASS =
   "fr:inline-flex fr:cursor-pointer fr:items-center fr:justify-center fr:gap-1.5 fr:rounded-button fr:border-0 fr:font-semibold fr:whitespace-nowrap fr:transition-colors fr:select-none fr:disabled:cursor-default fr:disabled:text-text-off";
 
@@ -30,8 +40,8 @@ const SEGMENT_REST_CLASS =
   "fr:bg-transparent fr:text-text-muted fr:hover:text-text";
 
 const SEGMENT_SIZE_CLASSES = {
-  base: "fr:h-control-small fr:px-3.5 fr:text-label",
-  small: "fr:h-chip fr:px-3 fr:text-meta",
+  base: "fr:h-full fr:px-3.5 fr:text-label",
+  small: "fr:h-full fr:px-3 fr:text-meta",
 } as const;
 
 /** The held segment, by what holding it means. */
@@ -42,7 +52,7 @@ const SEGMENT_HELD_CLASSES = {
 } as const;
 
 type SegmentTone = keyof typeof SEGMENT_HELD_CLASSES;
-export type SegmentSize = keyof typeof SEGMENT_SIZE_CLASSES;
+export type SegmentSize = keyof typeof TRACK_SIZE_CLASSES;
 
 export type SegmentOption<T extends string> = {
   value: T;
@@ -127,6 +137,7 @@ function Segments<T extends string>({
       onKeyDown={onKeyDown}
       className={cn(
         TRACK_CLASS,
+        TRACK_SIZE_CLASSES[size],
         stretch ? "fr:flex" : "fr:inline-flex fr:shrink-0",
         className,
       )}
@@ -275,7 +286,7 @@ export function Tabs<T extends string>({
       onValueChange={(next) => onChange(next as T)}
       className={cn("fr:flex fr:flex-col fr:gap-5", className)}
     >
-      <RadixTabs.List aria-label={label} className={cn(TRACK_CLASS, "fr:flex")}>
+      <RadixTabs.List aria-label={label} className={cn(TRACK_CLASS, TRACK_SIZE_CLASSES.base, "fr:flex")}>
         {tabs.map((tab) => (
           <RadixTabs.Trigger
             key={tab.value}

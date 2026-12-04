@@ -121,7 +121,7 @@ const styles = StyleSheet.create({
     right: 0,
     alignItems: "center",
     gap: space[1],
-    paddingHorizontal: size.screenPad,
+    paddingHorizontal: size.screenInset,
     zIndex: layer.toast,
     elevation: layer.toast,
   },
