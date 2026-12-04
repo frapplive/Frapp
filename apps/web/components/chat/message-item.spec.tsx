@@ -2842,9 +2842,13 @@ describe("MessageItem compact density", () => {
         "[&>[data-slot=message-body]]:contents",
       ]),
     );
-    expect(name.nextElementSibling?.getAttribute("data-slot")).toBe(
-      "message-body",
-    );
+    const body = name.nextElementSibling!;
+    expect(body.getAttribute("data-slot")).toBe("message-body");
+    // Only the body's own box is dropped: a block wrapped around its text
+    // inside it would sit beside the name again and bring the wrap back.
+    for (const child of body.children) {
+      expect(["P", "SPAN", "A", "CODE", "MARK"]).toContain(child.tagName);
+    }
   });
 
   it("sets the name one step above the body at 700 (#6642)", () => {
