@@ -1,7 +1,7 @@
 import { requireOptionalNativeModule } from "expo";
 import { Platform } from "react-native";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { drawsChatPushes } from "./chat-push-style";
+import { clearChatShortcuts, drawsChatPushes } from "./chat-push-style";
 
 /**
  * What the phone reports as `draws_chat_pushes` (#6035). A wrong `true` makes
@@ -57,6 +57,41 @@ describe("drawsChatPushes", () => {
     Platform.OS = "ios";
     withModule({ drawsChatPushes: () => true });
     expect(drawsChatPushes()).toBe(false);
+    expect(requireModule).not.toHaveBeenCalled();
+  });
+});
+
+describe("clearChatShortcuts", () => {
+  it("asks the Android module to clear the chat shortcuts", () => {
+    Platform.OS = "android";
+    const clear = vi.fn();
+    withModule({ clearChatShortcuts: clear });
+    clearChatShortcuts();
+    expect(clear).toHaveBeenCalledTimes(1);
+  });
+
+  it("does nothing on a build from before the module", () => {
+    Platform.OS = "android";
+    withModule(null);
+    expect(() => clearChatShortcuts()).not.toThrow();
+  });
+
+  it("never throws into sign-out", () => {
+    Platform.OS = "android";
+    withModule({
+      clearChatShortcuts: () => {
+        throw new Error("boom");
+      },
+    });
+    expect(() => clearChatShortcuts()).not.toThrow();
+  });
+
+  it("does nothing on iOS", () => {
+    Platform.OS = "ios";
+    const clear = vi.fn();
+    withModule({ clearChatShortcuts: clear });
+    clearChatShortcuts();
+    expect(clear).not.toHaveBeenCalled();
     expect(requireModule).not.toHaveBeenCalled();
   });
 });

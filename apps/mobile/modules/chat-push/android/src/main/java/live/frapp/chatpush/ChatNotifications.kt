@@ -42,11 +42,22 @@ internal object ChatNotifications {
   /** Text for a push that somehow carries none: never an empty message. */
   private const val FALLBACK_TEXT = "New message"
 
+  /**
+   * Shortcut ids this module publishes start with one of these
+   * ([ChatPush.conversationId]), so [clearShortcuts] removes only its own.
+   */
+  private val SHORTCUT_PREFIXES = listOf("chat:", "sender:")
+
+  /**
+   * The push as a message from its sender. A push with no readable sender
+   * ([ChatPush.senderName] null) is drawn by [plain] instead.
+   */
   fun style(context: Context, stock: Notification, chat: ChatPush, date: Date?): Notification {
-    val avatar: Bitmap? = Avatars.photo(chat.senderImageUrl) ?: Avatars.initials(chat.senderName)
+    val senderName = chat.senderName ?: return plain(context, stock, chat)
+    val avatar: Bitmap? = Avatars.photo(chat.senderImageUrl) ?: Avatars.initials(senderName)
     val icon = avatar?.let { IconCompat.createWithBitmap(it) }
     val sender = Person.Builder()
-      .setName(chat.senderName)
+      .setName(senderName)
       .setKey(chat.senderId)
       .setIcon(icon)
       .build()
@@ -62,7 +73,7 @@ internal object ChatNotifications {
 
     val builder = NotificationCompat.Builder(context, stock)
       .setStyle(style)
-      .setContentTitle(chat.title ?: chat.senderName)
+      .setContentTitle(chat.title ?: senderName)
       .setContentText(text)
       .setCategory(NotificationCompat.CATEGORY_MESSAGE)
     if (chat.silent) builder.setSilent(true)
@@ -70,7 +81,7 @@ internal object ChatNotifications {
     // on the iPhone. Layouts that don't draw the conversation avatar draw this.
     avatar?.let { builder.setLargeIcon(it) }
     channel(context)?.let { builder.setChannelId(it) }
-    shortcut(context, chat, sender, icon)?.let { builder.setShortcutInfo(it) }
+    shortcut(context, chat, senderName, sender, icon)?.let { builder.setShortcutInfo(it) }
     return builder.build()
   }
 
@@ -83,7 +94,7 @@ internal object ChatNotifications {
     try {
       val text = chat.text ?: FALLBACK_TEXT
       NotificationCompat.Builder(context, stock)
-        .setContentTitle(chat.title ?: chat.senderName)
+        .setContentTitle(chat.title ?: chat.senderName ?: context.applicationInfo.loadLabel(context.packageManager))
         .setContentText(text)
         .setStyle(NotificationCompat.BigTextStyle().bigText(text))
         .setSilent(chat.silent)
@@ -114,17 +125,19 @@ internal object ChatNotifications {
   private fun shortcut(
     context: Context,
     chat: ChatPush,
+    senderName: String,
     sender: Person,
     icon: IconCompat?,
   ): ShortcutInfoCompat? =
     try {
       val launch = context.packageManager.getLaunchIntentForPackage(context.packageName)
-      if (launch == null) {
+      val id = chat.conversationId
+      if (launch == null || id == null) {
         null
       } else {
-        val builder = ShortcutInfoCompat.Builder(context, chat.conversationId)
+        val builder = ShortcutInfoCompat.Builder(context, id)
           .setIsConversation()
-          .setShortLabel(chat.groupName ?: chat.senderName)
+          .setShortLabel(chat.groupName ?: senderName)
           .setIcon(icon ?: IconCompat.createWithResource(context, context.applicationInfo.icon))
           .setIntent(launch)
           .setCategories(setOf(CONVERSATION_CATEGORY))
@@ -138,4 +151,28 @@ internal object ChatNotifications {
       Log.w(TAG, "Conversation shortcut failed", e)
       null
     }
+
+  /**
+   * Removes every conversation shortcut this module published, at sign-out,
+   * so the next person to use the phone doesn't find the last member's
+   * conversations, names and photos on the launcher's long-press menu or in
+   * Android's conversation settings. Long-lived shortcuts outlive
+   * `removeAllDynamicShortcuts` (the system caches them for its conversation
+   * surfaces), so they are removed by id.
+   */
+  fun clearShortcuts(context: Context) {
+    try {
+      val ids = ShortcutManagerCompat
+        .getShortcuts(
+          context,
+          ShortcutManagerCompat.FLAG_MATCH_DYNAMIC or ShortcutManagerCompat.FLAG_MATCH_CACHED,
+        )
+        .map { it.id }
+        .filter { id -> SHORTCUT_PREFIXES.any { id.startsWith(it) } }
+        .distinct()
+      if (ids.isNotEmpty()) ShortcutManagerCompat.removeLongLivedShortcuts(context, ids)
+    } catch (e: Exception) {
+      Log.w(TAG, "Clearing conversation shortcuts failed", e)
+    }
+  }
 }

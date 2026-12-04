@@ -7,6 +7,9 @@ import expo.modules.notifications.service.NotificationsService
 
 /**
  * Tells the app's JavaScript whether this install draws chat pushes itself,
+ * and clears the conversation shortcuts those pushes published at sign-out.
+ *
+ * `drawsChatPushes`: whether this install draws chat pushes itself,
  * which it reports with its push token (`draws_chat_pushes`). The API sends a
  * phone that does its chat pushes as data-only messages; one that doesn't
  * would show them nothing in the background, so the answer is read from the
@@ -30,6 +33,12 @@ class FrappChatPushModule : Module() {
         )
         receiver?.name == FrappNotificationsService::class.java.name
       }
+    }
+
+    // At sign-out: the conversation shortcuts chat pushes published.
+    Function("clearChatShortcuts") {
+      appContext.reactContext?.let { ChatNotifications.clearShortcuts(it) }
+      Unit
     }
   }
 }

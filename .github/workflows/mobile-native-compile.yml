@@ -19,6 +19,11 @@ on:
   pull_request:
     paths:
       - "apps/mobile/modules/**"
+      # A dependency move changes the classes the modules extend
+      # (an Expo SDK bump moves expo-notifications), with nothing under
+      # modules/ changing.
+      - "apps/mobile/package.json"
+      - "package-lock.json"
       - ".github/workflows/mobile-native-compile.yml"
 
 permissions:

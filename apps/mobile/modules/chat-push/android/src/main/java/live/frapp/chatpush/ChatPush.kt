@@ -21,16 +21,23 @@ import org.json.JSONObject
  * app is open, or the phone registered before this build) keeps them in its
  * content instead, so either is read. A quieted push says so in
  * `alert.silent`, since a data-only message has no sound setting of its own.
+ *
+ * The API makes a push data-only whenever it carries `communication`, and only
+ * this module shows a data-only push in the background. So a push with an
+ * `alert` is still read when its sender can't be (a missing or blank
+ * `senderName`): it has no [senderName] then and is drawn as plain text,
+ * never dropped.
  */
 internal data class ChatPush(
-  val senderId: String,
-  val senderName: String,
+  /** Null when the push carries no readable sender: then it is drawn as plain text. */
+  val senderId: String?,
+  val senderName: String?,
   /** An https URL to the sender's photo, or null when they have none. */
   val senderImageUrl: String?,
   /** The conversation's name when it is a group (`#general`); null for a DM. */
   val groupName: String?,
-  /** One per conversation, for its shortcut: `chat:<channelId>`, else the sender. */
-  val conversationId: String,
+  /** One per conversation, for its shortcut: `chat:<channelId>`, else `sender:<id>`, else null. */
+  val conversationId: String?,
   val title: String?,
   val text: String?,
   /** `alert.silent`: a quieted push (quiet hours), posted without a sound. */
@@ -40,19 +47,24 @@ internal data class ChatPush(
     fun from(notification: Notification): ChatPush? {
       val content = notification.notificationRequest?.content ?: return null
       val data = content.body ?: return null
-      val communication = data.optJSONObject("communication") ?: return null
-      val senderId = communication.nonBlank("senderId") ?: return null
-      val senderName = communication.nonBlank("senderName") ?: return null
+      val communication = data.optJSONObject("communication")
       val alert = data.optJSONObject("alert")
+      val senderId = communication?.nonBlank("senderId")
+      val senderName = communication?.nonBlank("senderName")
+      val hasSender = senderId != null && senderName != null
+      val title = alert?.nonBlank("title") ?: content.title?.takeIf { it.isNotBlank() }
+      val text = alert?.nonBlank("body") ?: content.text?.takeIf { it.isNotBlank() }
+      // Not a chat push: no sender, and nothing the API wrote for this module.
+      if (!hasSender && (alert == null || (title == null && text == null))) return null
       val channelId = data.optJSONObject("target")?.nonBlank("channelId")
       return ChatPush(
-        senderId = senderId,
-        senderName = senderName,
-        senderImageUrl = communication.nonBlank("senderImageUrl")?.takeIf { it.startsWith("https://") },
-        groupName = communication.nonBlank("groupName"),
-        conversationId = channelId?.let { "chat:$it" } ?: "sender:$senderId",
-        title = alert?.nonBlank("title") ?: content.title?.takeIf { it.isNotBlank() },
-        text = alert?.nonBlank("body") ?: content.text?.takeIf { it.isNotBlank() },
+        senderId = senderId.takeIf { hasSender },
+        senderName = senderName.takeIf { hasSender },
+        senderImageUrl = communication?.nonBlank("senderImageUrl")?.takeIf { it.startsWith("https://") },
+        groupName = communication?.nonBlank("groupName"),
+        conversationId = channelId?.let { "chat:$it" } ?: senderId?.takeIf { hasSender }?.let { "sender:$it" },
+        title = title,
+        text = text,
         silent = alert?.optBoolean("silent") == true,
       )
     }

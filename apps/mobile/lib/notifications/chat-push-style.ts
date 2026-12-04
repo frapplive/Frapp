@@ -16,17 +16,41 @@ import { Platform } from "react-native";
  * module, or a read that throws. `false` keeps today's push, which Android
  * draws without the photo.
  */
-type ChatPushModule = { drawsChatPushes(): boolean };
+type ChatPushModule = {
+  drawsChatPushes(): boolean;
+  clearChatShortcuts?(): void;
+};
+
+function chatPushModule(): ChatPushModule | null {
+  if (Platform.OS !== "android") return null;
+  return requireOptionalNativeModule<ChatPushModule>("FrappChatPush");
+}
 
 export function drawsChatPushes(): boolean {
-  if (Platform.OS !== "android") return false;
   try {
-    const native = requireOptionalNativeModule<ChatPushModule>("FrappChatPush");
+    const native = chatPushModule();
     return (
       typeof native?.drawsChatPushes === "function" &&
       native.drawsChatPushes() === true
     );
   } catch {
     return false;
+  }
+}
+
+/**
+ * At sign-out, removes the conversation shortcuts chat pushes published on
+ * Android (the launcher's long-press menu, the system's conversation
+ * settings), so the next person on the phone doesn't see the last member's
+ * conversations, names and photos. A no-op anywhere the module isn't.
+ */
+export function clearChatShortcuts(): void {
+  try {
+    const native = chatPushModule();
+    if (typeof native?.clearChatShortcuts === "function") {
+      native.clearChatShortcuts();
+    }
+  } catch {
+    // Best effort: a failure here must not block sign-out.
   }
 }

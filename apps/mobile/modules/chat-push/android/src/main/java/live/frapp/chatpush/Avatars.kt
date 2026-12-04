@@ -12,8 +12,9 @@ import java.net.URL
 
 /**
  * The picture a chat push shows for its sender: their profile photo, or their
- * initials on a neutral circle when they have none or it fails to load, the
- * way the iPhone's Notification Service Extension draws them (PR #6781).
+ * initials on a neutral circle when they have none or it fails to load.
+ * The initials follow the app's own rule, `faceInitials` in
+ * `packages/validation/src/component-words.ts`.
  */
 internal object Avatars {
   private const val TAG = "FrappChatPush"
@@ -27,7 +28,7 @@ internal object Avatars {
   /** Square side in pixels: large enough for the conversation avatar. */
   private const val SIDE_PX = 192
 
-  /** The initials circle's fill, the iPhone extension's (0.24, 0.26, 0.30). */
+  /** The initials circle's fill: a neutral slate that white letters read on. */
   private const val INITIALS_FILL = 0xFF3D424D.toInt()
 
   /** The sender's photo as a square, or null when [url] is null or it fails. */
