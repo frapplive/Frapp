@@ -1,0 +1,20 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <application>
+    <!--
+      Takes over expo-notifications' own NotificationsService, which it
+      registers at priority -1 so an app can do this: the library sends every
+      notification event to the receiver with the highest priority for this
+      action (`NotificationsService.findDesignatedBroadcastReceiver`). Only
+      this action: the boot and package-replaced broadcasts stay with the
+      library's receiver, so scheduled notifications aren't set up twice.
+    -->
+    <receiver
+      android:name="live.frapp.chatpush.FrappNotificationsService"
+      android:enabled="true"
+      android:exported="false">
+      <intent-filter android:priority="0">
+        <action android:name="expo.modules.notifications.NOTIFICATION_EVENT" />
+      </intent-filter>
+    </receiver>
+  </application>
+</manifest>

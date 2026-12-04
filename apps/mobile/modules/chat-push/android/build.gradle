@@ -1,0 +1,39 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'live.frapp'
+version = '1.0.0'
+
+android {
+  namespace "live.frapp.chatpush"
+  defaultConfig {
+    versionCode 1
+    versionName '1.0.0'
+  }
+}
+
+// The classes this module extends live in expo-notifications. It reaches the
+// app as the prebuilt AAR in its own `local-maven-repo` (Expo's autolinking
+// links that repository into every project), or as the `:expo-notifications`
+// project when the app builds it from source. Compile against whichever the
+// app links, at the version it links, so the two can never differ.
+def expoNotificationsVersion() {
+  return providers.exec {
+    workingDir projectDir
+    commandLine 'node', '--print', "require('expo-notifications/package.json').version"
+  }.standardOutput.asText.get().trim()
+}
+
+dependencies {
+  if (rootProject.findProject(':expo-notifications') != null) {
+    implementation project(':expo-notifications')
+  } else {
+    implementation "host.exp.exponent:expo.modules.notifications:${expoNotificationsVersion()}"
+  }
+  // The versions expo-notifications 57.0.15 builds with. Its own copies are
+  // runtime-only to a module that depends on its AAR.
+  implementation 'androidx.core:core:1.17.0'
+  implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2'
+}

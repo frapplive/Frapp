@@ -3,6 +3,7 @@ import Expo, { ExpoPushMessage, ExpoPushTicket } from 'expo-server-sdk';
 import type {
   INotificationProvider,
   PushPayload,
+  PushTarget,
   SendToUserResult,
 } from '#domain/adapters/notification.interface';
 import { enqueueSanitizedLog } from '../analytics/posthog-runtime';
@@ -131,12 +132,79 @@ function communicationData(
  *
  * No `richContent.image` for Android: Expo sends it as an FCM notification
  * message, which a backgrounded app has Firebase draw as a full-width picture
- * that cuts the message text. Android's version is #6035.
+ * that cuts the message text. Android's version is {@link drawnChatMessage}.
  */
 function communicationDelivery(
   payload: PushPayload,
 ): Pick<ExpoPushMessage, 'mutableContent'> {
   return payload.communication ? { mutableContent: true } : {};
+}
+
+/**
+ * Today's message: the one every iPhone, and every Android build that doesn't
+ * draw chat pushes itself, gets.
+ */
+function standardMessage(
+  token: string,
+  payload: PushPayload,
+  copy: { title: string; body: string },
+): ExpoPushMessage {
+  return {
+    to: token,
+    title: copy.title,
+    body: copy.body,
+    data: communicationData(payload),
+    ...communicationDelivery(payload),
+    ...(payload.threadId ? { threadId: payload.threadId } : {}),
+    ...(payload.categoryId ? { categoryId: payload.categoryId } : {}),
+    sound: payload.priority === 'SILENT' ? undefined : 'default',
+    priority:
+      payload.priority === 'URGENT'
+        ? 'high'
+        : payload.priority === 'SILENT'
+          ? 'normal'
+          : 'default',
+  };
+}
+
+/**
+ * A chat push for a phone whose build draws chat pushes itself (#6035): an
+ * Android build with the app's own notification receiver
+ * (`apps/mobile/modules/chat-push`), which shows it as a message from the
+ * sender with their photo.
+ *
+ * It has to reach that code, so it is data-only. Expo sends a message with a
+ * `title`, `body`, `subtitle`, `icon` or `channelId` as an FCM notification
+ * message, which Firebase draws by itself while the app is in the background
+ * (https://docs.expo.dev/push-notifications/what-you-need-to-know/). So the
+ * text goes in `data.alert`, beside `data.communication`, and the phone puts
+ * the push on its own channel. `threadId`, `categoryId`, `sound` and
+ * `mutableContent` stay off: chat pushes carry no action buttons, and the
+ * rest are iOS fields.
+ *
+ * Android holds back a normal-priority data message while the phone dozes,
+ * so each goes at high priority, except a `SILENT` one (quiet hours), which
+ * today's message also sends at normal priority and which the phone posts
+ * without a sound (`alert.silent`).
+ */
+function drawnChatMessage(
+  token: string,
+  payload: PushPayload,
+  copy: { title: string; body: string },
+): ExpoPushMessage {
+  const silent = payload.priority === 'SILENT';
+  return {
+    to: token,
+    data: {
+      ...communicationData(payload),
+      alert: {
+        title: copy.title,
+        body: copy.body,
+        ...(silent ? { silent: true } : {}),
+      },
+    },
+    priority: silent ? 'normal' : 'high',
+  };
 }
 
 /** A category as a caught-failure site segment (lowercase, hyphenated). */
@@ -155,9 +223,10 @@ export class ExpoPushProvider implements INotificationProvider {
   private readonly logger = new Logger(ExpoPushProvider.name);
 
   async sendToUser(
-    pushTokens: string[],
+    targets: PushTarget[],
     payload: PushPayload,
   ): Promise<SendToUserResult> {
+    const pushTokens = targets.map((target) => target.token);
     const tally: DeliveryTally = {
       attempted: pushTokens.length,
       invalidTokens: 0,
@@ -172,10 +241,12 @@ export class ExpoPushProvider implements INotificationProvider {
     // interleave even though the chunks run concurrently.
     const invalidTokens: string[] = [];
 
-    const validTokens = pushTokens.filter((t) => Expo.isExpoPushToken(t));
-    tally.invalidTokens = pushTokens.length - validTokens.length;
+    const validTargets = targets.filter((target) =>
+      Expo.isExpoPushToken(target.token),
+    );
+    tally.invalidTokens = pushTokens.length - validTargets.length;
 
-    if (validTokens.length === 0) {
+    if (validTargets.length === 0) {
       // Emit before returning. A send that reaches nobody is exactly the
       // outage this instrumentation exists to surface, and it used to return
       // silently — indistinguishable from "nothing to do".
@@ -197,22 +268,12 @@ export class ExpoPushProvider implements INotificationProvider {
       });
     }
 
-    const messages: ExpoPushMessage[] = validTokens.map((token) => ({
-      to: token,
-      title: copy.title,
-      body: copy.body,
-      data: communicationData(payload),
-      ...communicationDelivery(payload),
-      ...(payload.threadId ? { threadId: payload.threadId } : {}),
-      ...(payload.categoryId ? { categoryId: payload.categoryId } : {}),
-      sound: payload.priority === 'SILENT' ? undefined : 'default',
-      priority:
-        payload.priority === 'URGENT'
-          ? 'high'
-          : payload.priority === 'SILENT'
-            ? 'normal'
-            : 'default',
-    }));
+    const messages: ExpoPushMessage[] = validTargets.map(
+      ({ token, drawsChatPushes }) =>
+        drawsChatPushes && payload.communication
+          ? drawnChatMessage(token, payload, copy)
+          : standardMessage(token, payload, copy),
+    );
 
     const chunks = this.expo.chunkPushNotifications(messages);
 

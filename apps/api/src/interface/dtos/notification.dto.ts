@@ -110,6 +110,14 @@ export class RegisterPushTokenDto {
   @IsOptional()
   @IsStrictBoolean()
   notifications_enabled?: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      "Whether this build draws chat pushes itself, as a message from the sender with their photo (Android builds with the app's own notification receiver). The API then sends this token its chat pushes as data-only messages. Omitted means no, and is stored as false.",
+  })
+  @IsOptional()
+  @IsStrictBoolean()
+  draws_chat_pushes?: boolean;
 }
 
 export class ListNotificationPreferencesQueryDto {

@@ -103,6 +103,21 @@ describe("registerCurrentPushToken", () => {
     });
   });
 
+  it("says the phone draws chat pushes only when it does (#6035)", async () => {
+    const draws = { ...deps(null), getDrawsChatPushes: () => true };
+    await registerCurrentPushToken(draws);
+    expect(draws.register).toHaveBeenCalledWith({
+      token: "ExponentPushToken[new]",
+      draws_chat_pushes: true,
+    });
+
+    const plain = { ...deps(null), getDrawsChatPushes: () => false };
+    await registerCurrentPushToken(plain);
+    expect(plain.register).toHaveBeenCalledWith({
+      token: "ExponentPushToken[new]",
+    });
+  });
+
   it("forgets the answer on sign-out", async () => {
     const d = { ...deps(null), getNotificationsEnabled: async () => true };
     await registerCurrentPushToken(d);

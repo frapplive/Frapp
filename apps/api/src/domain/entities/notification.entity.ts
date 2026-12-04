@@ -34,6 +34,15 @@ export interface PushToken {
    * iOS and Android 13+ issue one with notifications off.
    */
   notifications_enabled: boolean | null;
+  /**
+   * Whether the phone's build draws chat pushes itself, as a message from
+   * the sender with their photo (#6035). The API sends a chat push to such a
+   * token as a data-only message, which a build without the app's own
+   * receiver would not show in the background. False for anything that
+   * hasn't said: iOS, an older build, a phone where Android routes
+   * notifications elsewhere.
+   */
+  draws_chat_pushes: boolean;
 }
 
 export interface NotificationPreference {

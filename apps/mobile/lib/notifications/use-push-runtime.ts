@@ -101,6 +101,7 @@ import {
   shouldReportOnForeground,
   type RegisterPushTokenBody,
 } from "./push-token-lifecycle";
+import { drawsChatPushes } from "./chat-push-style";
 import { readPushDeviceName } from "./push-device-name";
 import { pushIsOn, readPushState } from "./push-state";
 
@@ -344,6 +345,7 @@ export function usePushRuntime(): void {
     getToken: getExpoPushToken,
     getDeviceName: readPushDeviceName,
     getNotificationsEnabled: readNotificationsEnabled,
+    getDrawsChatPushes: drawsChatPushes,
     register: (body: RegisterPushTokenBody) =>
       registerRef.current.mutateAsync(body),
     remove: (id: string) => removeRef.current.mutateAsync(id),

@@ -131,6 +131,11 @@ export interface IPushTokenRepository {
     deviceName?: string,
     /** Left as stored when `undefined` (an older phone build). */
     notificationsEnabled?: boolean,
+    /**
+     * Always written: a register that doesn't say its build draws chat
+     * pushes stores `false`, so a wrong `true` can't outlive the build.
+     */
+    drawsChatPushes?: boolean,
   ): Promise<PushToken | null>;
   delete(id: string, userId: string): Promise<void>;
   deleteByToken(token: string): Promise<void>;

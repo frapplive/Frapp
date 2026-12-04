@@ -1,0 +1,76 @@
+name: Mobile native compile
+
+# Compiles the app's own Android Kotlin (`apps/mobile/modules/*/android`) on a
+# pull request that changes it, against the libraries the app really links.
+#
+# Nothing else compiles it before a merge. CI's `mobile-validate` runs
+# `expo prebuild`, which writes the native projects but compiles nothing, and
+# the first build of a native change is the staging app's, on `main` after the
+# merge (`staging-app.yml`), so a Kotlin mistake used to surface only as a red
+# staging Android build that blocks every one after it. A module that extends
+# a library's classes (`modules/chat-push`, #6035, subclasses
+# expo-notifications') breaks on a signature, not only on a typo.
+#
+# Advisory: it is not a required check, and it holds no secret. It compiles
+# the modules' Kotlin only, not the app, so it is no proof the app builds or
+# runs; the staging build stays that.
+
+on:
+  pull_request:
+    paths:
+      - "apps/mobile/modules/**"
+      - ".github/workflows/mobile-native-compile.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-native-compile-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    name: Compile the app's own Android modules
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      CI: "1"
+      EXPO_NO_TELEMETRY: "1"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # As staging-app.yml's Android job: Java 17 from the runner, and the
+      # Gradle memory the template's defaults run out of on this runner.
+      - name: Use Java 17 and give Gradle the memory the runner has
+        run: |
+          set -euo pipefail
+          if [ -n "${JAVA_HOME_17_X64:-}" ]; then
+            echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+          fi
+          mkdir -p "$HOME/.gradle"
+          echo "org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g" >> "$HOME/.gradle/gradle.properties"
+
+      - name: Setup Node and install dependencies
+        uses: ./.github/actions/node-setup
+        with:
+          install: ci
+
+      - name: Generate the Android project (expo prebuild)
+        working-directory: apps/mobile
+        run: npx expo prebuild --no-install --clean --platform android
+
+      # Every module under apps/mobile/modules that has Android code: its
+      # Gradle project is named after its folder (Expo's autolinking).
+      - name: Compile each module's Kotlin
+        working-directory: apps/mobile/android
+        run: |
+          set -euo pipefail
+          TASKS=()
+          for dir in ../modules/*/android; do
+            TASKS+=(":$(basename "$(dirname "$dir")"):compileReleaseKotlin")
+          done
+          echo "Compiling: ${TASKS[*]}"
+          ./gradlew --no-daemon "${TASKS[@]}"
