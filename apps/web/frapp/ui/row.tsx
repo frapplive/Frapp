@@ -90,7 +90,7 @@ export function Row({
       role="listitem"
       aria-current={current ? "true" : undefined}
       className={cn(
-        "fr:relative fr:flex fr:items-center fr:gap-3.5 fr:border-t fr:border-line fr:px-4 fr:transition-colors fr:first:border-t-0",
+        "fr:relative fr:flex fr:items-center fr:gap-3.5 fr:border-t fr:border-line fr:px-control-inset fr:transition-colors fr:first:border-t-0",
         ROW_SIZE_CLASSES[size],
         current
           ? "fr:bg-held"

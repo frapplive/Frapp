@@ -42,6 +42,27 @@ The legacy UI's components are in [`components.md`](components.md) and bind lega
    Every control can be reached by keyboard and shows its focus.
    A floating layer holds focus while it is open and gives it back when it closes, and Escape closes the top one (P7).
 
+## Edges and heights
+
+Paul, 2026-12-03, from the phone gallery: buttons, labels and what is typed in fields sat at different left edges and heights, and "the phone should always feel aligned correctly" ([#6706](https://github.com/frapplive/Frapp/issues/6706)).
+The components hold the four rules below, by token, so a screen that is composed from them is aligned without setting anything itself.
+Where a board draws a heading a few points inside its group, this ruling postdates the board and wins.
+
+- **One left edge.**
+  On the phone it is `screenInset`: the gutter, the `Header`'s title or its back button, a `SectionHeader`, a `Field`'s label and error, a hint line, and the border of every group, field, button, switch and bar.
+  A sheet's edge is the same inset from the sheet's side, and its title, its search line and its rows start there.
+  On web a pane's edge is `panePad`, and a `SectionHeader` starts on it with no inset of its own.
+  A dialog's edge is its own padding.
+- **One inset inside a box.**
+  `controlInset` is where the text, or the symbol before it, starts in a `TextField`, a `TextArea`, a `SearchField`, a `Picker`'s pill and a `Row` (and the empty line, the error card and the skeleton that stand in for rows), at every size, on both apps.
+  A chip, and a picker's chip-sized pill, keep the chip's own inset.
+- **One height per size.**
+  Every control's height is one of `controlSmall` 32, `control` 36 and `controlLarge` 44, or `chip` 26.
+  A `ViewSwitch`, a `Choice` and `Tabs` take the outer height of the `Button` of the same size on the same app (36 and 32 on web, 44 and 36 on the phone): the track is the control, and its segments fill it.
+  A field and a search box are 44, or 36 in a dialog; a picker's pill is 32, or 26 in a dense row.
+- **A control in a row is centred on the row,** and the gap on its right is the row's own `controlInset`.
+  What scrolls under the phone's floating bar ends with the bar's room (`Screen` adds it; a screen never does).
+
 ## What the browser draws
 
 What the browser or the operating system would draw on its own is styled once, for the whole new tree, and no screen styles its own (Paul, 2026-12-03, #6721).

@@ -79,7 +79,7 @@ const styles = StyleSheet.create({
   sectionTitle: {
     ...text("label", "semibold"),
     color: color.textMuted,
-    paddingHorizontal: size.screenPad,
+    paddingHorizontal: size.screenInset,
   },
   line: {
     flexDirection: "row",
@@ -92,6 +92,6 @@ const styles = StyleSheet.create({
   note: {
     ...text("small"),
     color: color.textFaint,
-    paddingHorizontal: size.screenPad,
+    paddingHorizontal: size.screenInset,
   },
 });

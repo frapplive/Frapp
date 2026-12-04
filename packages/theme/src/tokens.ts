@@ -339,9 +339,13 @@ export const size = {
   /** The narrowest a pane beside chat gets. */
   paneNarrow: 576,
 
-  /** The phone's screen inset for groups and bars, and for titles and text. */
+  /**
+   * The phone's one left edge (Paul, 2026-12-03, #6706): the screen's
+   * gutter, and where every heading, label, hint and the border of every
+   * group, field, button and bar starts. Nothing outside a box starts
+   * anywhere else.
+   */
   screenInset: 14,
-  screenPad: 22,
   /** The phone's floating tab bar and action bar. */
   floatingBar: 62,
   /**
@@ -369,10 +373,21 @@ export const size = {
   /** A row in a menu. */
   menuRow: 36,
 
-  /** A button or an icon button, its small form, and a field or search. */
+  /**
+   * The three heights a control comes in. Controls side by side share one
+   * (#6706): a switch's outer height is one of these, as a button's or a
+   * field's is, so the three line up.
+   */
   control: 36,
   controlSmall: 32,
   controlLarge: 44,
+  /**
+   * Where the text, or the symbol before it, starts inside a box: a field,
+   * a search box, a picker, and a row in a group. One value on both apps
+   * (#6706), so what is typed in one field sits under what is typed in the
+   * field above it, and under a row's title.
+   */
+  controlInset: 14,
   /** The composer. */
   composer: 48,
   /** A chip. */
@@ -489,7 +504,7 @@ export type ShapeSet = {
   };
   readonly size: {
     readonly [
-      K in "windowInset" | "paneGap" | "panePad" | "screenInset" | "screenPad"
+      K in "windowInset" | "paneGap" | "panePad" | "screenInset"
     ]: number;
   };
 };
@@ -510,7 +525,6 @@ export const shapeSets: Readonly<Record<ShapeSetName, ShapeSet>> = {
       paneGap: size.paneGap,
       panePad: size.panePad,
       screenInset: size.screenInset,
-      screenPad: size.screenPad,
     },
   },
   tighter: {
@@ -528,7 +542,6 @@ export const shapeSets: Readonly<Record<ShapeSetName, ShapeSet>> = {
       paneGap: 8,
       panePad: 24,
       screenInset: 12,
-      screenPad: 20,
     },
   },
   tightest: {
@@ -546,7 +559,6 @@ export const shapeSets: Readonly<Record<ShapeSetName, ShapeSet>> = {
       paneGap: 6,
       panePad: 20,
       screenInset: 10,
-      screenPad: 18,
     },
   },
   flat: {
@@ -564,7 +576,6 @@ export const shapeSets: Readonly<Record<ShapeSetName, ShapeSet>> = {
       paneGap: 4,
       panePad: 16,
       screenInset: 8,
-      screenPad: 16,
     },
   },
 };

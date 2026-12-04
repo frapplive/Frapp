@@ -250,7 +250,7 @@ const styles = StyleSheet.create({
     alignSelf: "flex-start",
     gap: space[1.5],
     height: size.controlSmall,
-    paddingLeft: space[3],
+    paddingLeft: size.controlInset,
     paddingRight: space[2.5],
     borderRadius: radius.button,
     borderWidth: 1,
@@ -277,15 +277,17 @@ const styles = StyleSheet.create({
     paddingTop: space[1],
     paddingBottom: space[2],
   },
-  none: { paddingLeft: space[2.5] },
+  // The empty line carries a group's inset; in a sheet it starts at the
+  // sheet's edge, as the options do.
+  none: { marginLeft: -size.controlInset, paddingLeft: size.screenInset },
   listSearched: { height: size.pickerList },
   option: {
     flexDirection: "row",
     alignItems: "center",
     gap: space[3.5],
     minHeight: size.row,
-    paddingLeft: space[6],
-    paddingRight: size.screenPad,
+    // A sheet's rows start at the sheet's one edge, under its title (#6706).
+    paddingHorizontal: size.screenInset,
     paddingVertical: space[1.5],
   },
   optionHeld: { backgroundColor: color.fillHover },

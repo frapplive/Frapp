@@ -30,7 +30,7 @@ const PILL_CLASS =
   "fr:inline-flex fr:max-w-full fr:shrink-0 fr:cursor-pointer fr:items-center fr:gap-1 fr:rounded-button fr:border fr:font-sans fr:font-semibold fr:whitespace-nowrap fr:transition-colors fr:select-none fr:hover:bg-fill-hover fr:active:bg-fill-active fr:disabled:cursor-default fr:disabled:opacity-disabled fr:disabled:hover:bg-fill-field fr:data-[state=open]:bg-fill-active fr:aria-invalid:border-bad-edge";
 
 const PILL_SIZE_CLASSES = {
-  base: "fr:h-control-small fr:pr-2.5 fr:pl-3 fr:text-label",
+  base: "fr:h-control-small fr:pr-2.5 fr:pl-control-inset fr:text-label",
   /** In a dense row: a popover's own controls. */
   small: "fr:h-chip fr:pr-2 fr:pl-2.5 fr:text-meta",
 } as const;

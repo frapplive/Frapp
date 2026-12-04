@@ -1125,7 +1125,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: space[3],
     minHeight: size.rowLarge,
-    paddingHorizontal: space[3.5],
+    paddingHorizontal: size.controlInset,
     paddingVertical: space[2.5],
   },
   rowTitle: { ...text("bodyLarge", "semibold"), color: color.text },

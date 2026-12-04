@@ -93,11 +93,15 @@ export function Field({
 const FIELD_CLASS =
   "fr:w-full fr:min-w-0 fr:rounded-control fr:border fr:border-line-strong fr:bg-fill-field fr:font-sans fr:text-text fr:outline-none fr:transition-colors fr:placeholder:text-text-faint fr:hover:border-control-edge fr:focus:border-accent-text fr:focus:ring-3 fr:focus:ring-accent-subtle-bg fr:disabled:cursor-default fr:disabled:opacity-disabled fr:disabled:hover:border-line-strong fr:aria-invalid:border-bad-edge";
 
+/**
+ * What is typed starts at the one in-control inset at every size (#6706),
+ * so a small field's words sit under a base field's.
+ */
 const FIELD_SIZE_CLASSES = {
   /** On a pane. */
-  base: "fr:h-control-large fr:px-3.5 fr:text-body",
+  base: "fr:h-control-large fr:px-control-inset fr:text-body",
   /** In a dialog or a popover. */
-  small: "fr:h-control fr:px-3 fr:text-label",
+  small: "fr:h-control fr:px-control-inset fr:text-label",
 } as const;
 
 export type FieldSize = keyof typeof FIELD_SIZE_CLASSES;
@@ -142,7 +146,7 @@ export function TextArea({
       aria-invalid={field?.invalid ? true : undefined}
       className={cn(
         FIELD_CLASS,
-        "fr:block fr:min-h-field-area fr:resize-none fr:px-3.5 fr:py-2.5 fr:text-body",
+        "fr:block fr:min-h-field-area fr:resize-none fr:px-control-inset fr:py-2.5 fr:text-body",
         className,
       )}
       {...props}
@@ -151,8 +155,8 @@ export function TextArea({
 }
 
 const SEARCH_SIZE_CLASSES = {
-  base: "fr:h-control-large fr:pl-4 fr:text-body",
-  small: "fr:h-control fr:pl-3.5 fr:text-label",
+  base: "fr:h-control-large fr:pl-control-inset fr:text-body",
+  small: "fr:h-control fr:pl-control-inset fr:text-label",
 } as const;
 
 /**

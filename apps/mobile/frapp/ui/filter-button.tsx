@@ -67,7 +67,7 @@ export function FilterButton({
 const styles = StyleSheet.create({
   filters: {
     gap: space[4],
-    paddingHorizontal: size.screenPad,
+    paddingHorizontal: size.screenInset,
     paddingTop: space[1],
     paddingBottom: space[2],
   },

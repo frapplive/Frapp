@@ -360,7 +360,7 @@ const styles = StyleSheet.create({
   missed: {
     alignItems: "center",
     gap: space[1],
-    paddingHorizontal: size.screenPad,
+    paddingHorizontal: size.screenInset,
     paddingVertical: space[8],
   },
   missedTitle: { ...text("body", "semibold"), color: color.text },

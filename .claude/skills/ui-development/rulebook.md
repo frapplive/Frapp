@@ -380,6 +380,18 @@ These cause most of the iterations, so they come first.
   styled once from the tokens for the whole new tree, on web, the desktop app and the phone, never per screen
   ([`frapp-ui.md` § What the browser draws](../../../spec/ui/design-system/frapp-ui.md#what-the-browser-draws)).
   **lint** rejects a `title` tooltip in the new tree. (12-03, #6721)
+- **One left edge, one inset inside a control, and one height per size.** A screen has one left edge:
+  the gutter, section headings, field labels, hint lines and the borders of groups, fields, buttons and
+  bars all start at the same x (the phone's `screenInset`; a web pane's `panePad`; a sheet's and a
+  dialog's own edge inside them). Inside a box, the text or the symbol before it starts at one inset
+  (`controlInset`) in every field, search box, picker and row. Controls side by side are the same
+  height: a switch's outer height is its button's. A control in a row is centred on the row, with the
+  same gap on its right as the row's words have on the left. What scrolls under a floating bar gets the
+  bar's height as bottom inset. All of it by token, never a number, so every corner-and-spacing set
+  draws it, and it is held in the components, never fixed screen by screen: "the phone should always
+  feel aligned correctly". Web and the phone alike
+  ([`frapp-ui.md` § Edges and heights](../../../spec/ui/design-system/frapp-ui.md#edges-and-heights)).
+  (12-03, #6706)
 - **"You are here" is a held-grey lens with the chapter's colour on its symbol and word, never a
   coloured fill.** The phone's selected tab sits on a grey lens that fills its slot, an even margin inside
   the bar; every tab keeps its word; Profile is your face over its word; the plus stays its own glass
