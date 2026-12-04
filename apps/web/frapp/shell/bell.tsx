@@ -29,6 +29,7 @@ import {
 import { NOTIFICATIONS_WORDS, notificationsLabel } from "@repo/validation";
 import { chatDeepLink } from "@/lib/chat/chat-links";
 import { cn } from "../ui/cn";
+import { EmojiText } from "../ui/emoji";
 import { Face } from "../ui/face";
 import { FOCUS_CLASS } from "../ui/focus";
 import { IconButton } from "../ui/icon-button";
@@ -226,7 +227,7 @@ export function Bell({ onNavigate }: { onNavigate: (path: string) => void }) {
                 </span>
                 {row.body ? (
                   <span className="fr:block fr:truncate fr:text-meta fr:text-text-muted">
-                    {row.body}
+                    <EmojiText text={row.body} />
                   </span>
                 ) : null}
                 {unread ? <span className="fr:sr-only">Unread</span> : null}

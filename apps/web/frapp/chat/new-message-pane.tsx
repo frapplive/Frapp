@@ -41,6 +41,7 @@ import { useChatViewerId } from "@/lib/chat/viewer-id";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { Chip } from "../ui/chip";
 import { cn } from "../ui/cn";
+import { EmojiText } from "../ui/emoji";
 import { Face } from "../ui/face";
 import { Pane } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
@@ -474,7 +475,7 @@ export function NewMessagePane({
                     </span>
                     {option.kind === "conversation" ? (
                       <span className="fr:block fr:truncate fr:text-meta fr:text-text-muted">
-                        {previewOf(option.channel)}
+                        <EmojiText text={previewOf(option.channel)} />
                       </span>
                     ) : null}
                   </span>

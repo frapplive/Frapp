@@ -45,6 +45,7 @@ import {
 } from "@repo/validation";
 import { Chip } from "../ui/chip";
 import { cn } from "../ui/cn";
+import { EmojiText } from "../ui/emoji";
 import { useLayerHost } from "../ui/layer-host";
 import { OPTION_ROW_CLASS } from "../ui/picker";
 import { FLOAT_ENTER_CLASS } from "../ui/popover";
@@ -105,10 +106,12 @@ function ResultRow({
         <Icon />
       </span>
       <span className="fr:min-w-0 fr:flex-1">
-        <span className="fr:block fr:truncate fr:font-semibold">{label}</span>
+        <span className="fr:block fr:truncate fr:font-semibold">
+          <EmojiText text={label} />
+        </span>
         {hint ? (
           <span className="fr:block fr:truncate fr:text-meta fr:font-regular fr:text-text-muted">
-            {hint}
+            <EmojiText text={hint} />
           </span>
         ) : null}
       </span>

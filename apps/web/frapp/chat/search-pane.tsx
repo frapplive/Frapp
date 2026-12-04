@@ -26,6 +26,7 @@ import { isDirectChannel, SIDE_PANE_WORDS } from "@repo/validation";
 import type { ChatChannel } from "@/lib/chat/chat-channel";
 import { useChatViewerId } from "@/lib/chat/viewer-id";
 import { Chip } from "../ui/chip";
+import { EmojiText } from "../ui/emoji";
 import { conversationTitle } from "./conversation-title";
 import { cn } from "../ui/cn";
 import { DateField } from "../ui/date-field";
@@ -350,7 +351,8 @@ const MARK_CLASS = `${MARK_TIGHT_CLASS} fr:px-0.5`;
 /**
  * A result's words with each place a searched word appears lit
  * (R15Messages), whatever its case. The text is the member's own, so it is
- * cut and wrapped, never read as markup.
+ * cut and wrapped, never read as markup; each emoji in it, lit or not, is
+ * drawn as Noto's (#6735).
  */
 export function lit(
   text: string,
@@ -358,7 +360,7 @@ export function lit(
   /** Inside a name: the lit letters keep their place in the word. */
   tight = false,
 ): ReactNode {
-  if (words.length === 0) return text;
+  if (words.length === 0) return <EmojiText text={text} />;
   const lower = text.toLowerCase();
   const parts: ReactNode[] = [];
   let at = 0;
@@ -373,14 +375,14 @@ export function lit(
       }
     }
     if (next === -1) break;
-    if (next > at) parts.push(text.slice(at, next));
+    if (next > at) parts.push(<EmojiText text={text.slice(at, next)} />);
     parts.push(
       <mark key={next} className={tight ? MARK_TIGHT_CLASS : MARK_CLASS}>
-        {text.slice(next, next + found.length)}
+        <EmojiText text={text.slice(next, next + found.length)} />
       </mark>,
     );
     at = next + found.length;
   }
-  if (at < text.length) parts.push(text.slice(at));
+  if (at < text.length) parts.push(<EmojiText text={text.slice(at)} />);
   return parts.map((part, index) => <Fragment key={index}>{part}</Fragment>);
 }

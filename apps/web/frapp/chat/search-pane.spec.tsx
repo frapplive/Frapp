@@ -254,4 +254,25 @@ describe("lighting the match", () => {
     render(<p>{lit("house rules", matchWords("  "))}</p>);
     expect(document.querySelector("mark")).toBeNull();
   });
+
+  it("draws each emoji as Noto's, lit or not, keeping the words (#6735)", () => {
+    render(<p>{lit("Formal 🎉 at 7 👍🏽", matchWords("formal 👍🏽"))}</p>);
+    const sources = (root: ParentNode) =>
+      [...root.querySelectorAll("img")].map((img) => img.getAttribute("src"));
+    expect(sources(document)).toEqual([
+      "/emoji/16.0.0/1f389.png",
+      "/emoji/16.0.0/1f44d-1f3fd.png",
+    ]);
+    const marks = [...document.querySelectorAll("mark")];
+    expect(marks.map((mark) => mark.textContent)).toEqual(["Formal", "👍🏽"]);
+    expect(sources(marks[1]!)).toEqual(["/emoji/16.0.0/1f44d-1f3fd.png"]);
+    expect(document.querySelector("p")?.textContent).toBe("Formal 🎉 at 7 👍🏽");
+  });
+
+  it("draws emoji with nothing to light too", () => {
+    render(<p>{lit("house 🏠", matchWords(""))}</p>);
+    expect(document.querySelector("img")?.getAttribute("src")).toBe(
+      "/emoji/16.0.0/1f3e0.png",
+    );
+  });
 });

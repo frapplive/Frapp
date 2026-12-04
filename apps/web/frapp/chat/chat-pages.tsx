@@ -57,6 +57,7 @@ import {
 import { UnreadDot } from "../shell/count";
 import { useWindowForm } from "../shell/use-window-form";
 import { cn } from "../ui/cn";
+import { EmojiText } from "../ui/emoji";
 import { SearchField } from "../ui/field";
 import { Face } from "../ui/face";
 import { FOCUS_CLASS } from "../ui/focus";
@@ -293,7 +294,9 @@ export function MessagesPage() {
                 )}
               >
                 {status ? <ReadCheck status={status} /> : null}
-                <span className="fr:truncate">{previewOf(channel)}</span>
+                <span className="fr:truncate">
+                  <EmojiText text={previewOf(channel)} />
+                </span>
               </span>
             )}
           </span>
