@@ -14,8 +14,8 @@
 import { checkIn, CHECK_IN_STATES, type AgentSession, type Caller } from "./agent-door.js";
 import type { Db } from "./db.js";
 import { BOARD_STATES, isPriority, KINDS, NotValid, PRIORITIES, type Acts, type Asker } from "./github-act.js";
-import { REPOSITORY } from "./github.js";
-import { find, issueBoard, item as readItem, SECTIONS, STATE_WORD, type IssueRow, type Item, type Linked } from "./work.js";
+import { githubUrl, REPOSITORY } from "./github.js";
+import { find, hrefOf, issueBoard, item as readItem, SECTIONS, STATE_WORD, type IssueRow, type Item, type Linked } from "./work.js";
 
 // ── What a tool takes ────────────────────────────────────────────────────────
 
@@ -158,8 +158,7 @@ const BODY_MOST = 40_000;
 const COMMENT_MOST = 4_000;
 const COMMENTS_MOST = 30;
 
-const githubUrl = (number: number, isPull = false) => `https://github.com/${REPOSITORY}/${isPull ? "pull" : "issues"}/${number}`;
-const consoleUrl = (publicUrl: string, linked: Pick<Linked, "number" | "isPull">) => `${publicUrl}/work/${linked.isPull ? "pulls" : "issues"}/${linked.number}`;
+const consoleUrl = (publicUrl: string, linked: Pick<Linked, "number" | "isPull">) => `${publicUrl}${hrefOf(linked)}`;
 const cut = (text: string, most: number) => (text.length > most ? { text: text.slice(0, most), cut: true } : { text, cut: false });
 
 const rowOf = (issue: IssueRow) => ({
@@ -342,12 +341,11 @@ const TRACKER: Tool[] = [
     name: "create_issue",
     title: "File an issue",
     description:
-      'File an issue on the tracker. Say who asked for it: the person\'s name when a person asked, or what it follows from when you found it yourself ("Claude, from the review of #6801"). Work a person asked for goes to the backlog with a priority; anything you found yourself goes to triage. Look with find_issues first.',
+      "File an issue on the tracker. Its Asked by line names the person this connection acts for, and says it was filed by Claude through this connection; say in the description what it follows from when you found it yourself. Work a person asked for goes to the backlog with a priority; anything you found yourself goes to triage. Look with find_issues first.",
     writes: true,
     input: {
       title: { type: "string", description: "The title: what is wrong or wanted, in plain words.", max: 256 },
       description: { type: "string", description: "The issue's body, in Markdown: what, why, and how to tell it is done.", max: 60_000 },
-      asked_by: { type: "string", description: "Who asked for it. The person this connection acts for when left out.", max: 80, optional: true },
       state: { type: "string", description: "Where it starts. Triage when left out; the backlog needs a priority.", enum: ["triage", "backlog"], optional: true },
       priority: { type: "string", description: "P1 is the most urgent.", enum: PRIORITIES, optional: true },
       area: { type: "string", description: 'An area the tracker already has, without the "area:" prefix: "chat", "dx".', max: 40, optional: true },
@@ -366,7 +364,6 @@ const TRACKER: Tool[] = [
         area,
         kind: args.kind ?? null,
         epic: args.epic ?? null,
-        askedBy: args.asked_by ?? null,
       });
       // The same title from the same person inside a minute is the first one again, not a second issue.
       if (already) return { ...(await after(context, number)), already_filed: true };
@@ -412,7 +409,7 @@ const TRACKER: Tool[] = [
     name: "set_state",
     title: "Move an issue on the board",
     description:
-      "Put an open issue where it now stands: triage, backlog, in_progress (you are starting it), in_review (its pull request is open), or parked. Moving to the backlog needs a priority first. Closing is close_issue.",
+      "Put an open issue where it now stands: triage, backlog, in_progress (you are starting it), or in_review (its pull request is open). Leaving triage needs a priority first. A parked issue is held by its owner and an incident is a live alert: neither can be moved from here. Closing is close_issue.",
     writes: true,
     input: {
       number: NUMBER,
@@ -429,7 +426,8 @@ const TRACKER: Tool[] = [
   tool({
     name: "close_issue",
     title: "Close an issue",
-    description: 'Close an issue: "completed" when the work is done and proven, "not_planned" when it is obsolete or a duplicate. An issue a pull request fixes closes itself when that merges, so this is for the rest.',
+    description:
+      'Close an issue: "completed" when the work is done and proven, "not_planned" when it is obsolete or a duplicate. An issue a pull request fixes closes itself when that merges, so this is for the rest. An incident (a live alert) is never closed from here.',
     writes: true,
     input: {
       number: NUMBER,

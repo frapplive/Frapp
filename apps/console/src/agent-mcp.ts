@@ -16,7 +16,7 @@
 
 import { openSession, sessionFor, type AgentSession, type Caller, type Outcome } from "./agent-door.js";
 import type { Db } from "./db.js";
-import { NotValid, refusalWords } from "./github-act.js";
+import { NotAllowed, NotValid, refusalWords } from "./github-act.js";
 import { GithubRefused } from "./github-app.js";
 import { INSTRUCTIONS, ReadOnly, TOOLS, toolNamed, type ToolContext } from "./tools.js";
 
@@ -28,6 +28,7 @@ const PARSE_ERROR = -32700;
 const INVALID_REQUEST = -32600;
 const METHOD_NOT_FOUND = -32601;
 const INVALID_PARAMS = -32602;
+const INTERNAL_ERROR = -32603;
 const SESSION_NOT_FOUND = -32001;
 
 /** What the call log says of one request. */
@@ -80,6 +81,25 @@ export const unreadable = (): McpAnswer => ({
   body: failure(null, PARSE_ERROR, "That is not JSON."),
   session: null,
   logged: { method: "unreadable", tool: null, target: null, outcome: "invalid", reason: "not_json" },
+});
+
+/** The console itself failed (its database, say) before the message could be answered. Still JSON-RPC, and still a row in the log. */
+export const broken = (message: unknown): McpAnswer => {
+  const sent = typeof message === "object" && message !== null && !Array.isArray(message) ? (message as { id?: unknown; method?: unknown }) : {};
+  return {
+    status: 500,
+    body: failure(isId(sent.id) ? sent.id : null, INTERNAL_ERROR, "The console could not answer just now. If this was a change, it may not have been made."),
+    session: null,
+    logged: { method: typeof sent.method === "string" ? sent.method.slice(0, 60) : "request", tool: null, target: null, outcome: "failed", reason: "error" },
+  };
+};
+
+/** The body could not be read: too large, or the connection broke while it was being sent. */
+export const unread = (tooLarge: boolean): McpAnswer => ({
+  ...unreadable(),
+  status: tooLarge ? 413 : 400,
+  body: failure(null, PARSE_ERROR, tooLarge ? "That message is too large." : "That message did not arrive whole."),
+  logged: { method: "unreadable", tool: null, target: null, outcome: "invalid", reason: tooLarge ? "too_large" : "not_read" },
 });
 
 /** Answers one message from a caller the door has already let in. */
@@ -147,6 +167,7 @@ export async function answerMcp(host: McpHost, caller: Caller, sessionHeader: st
     // Each of these is the tool's answer, which the agent reads and can act on: not a fault of the protocol.
     const answer = (words: string, outcome: Outcome, reason: string): McpAnswer => ({ status: 200, body: result(id, said(words, true)), session, logged: { ...about, outcome, reason } });
     if (error instanceof NotValid) return answer(error.message, "invalid", "not_valid");
+    if (error instanceof NotAllowed) return answer(error.message, "refused", "not_allowed");
     if (error instanceof ReadOnly) return answer(error.message, "refused", "read_only");
     host.log(JSON.stringify({ event: "tool_failed", tool: tool.name, number: about.target, reason: (error as Error).message }));
     if (error instanceof GithubRefused) return answer(refusalWords(error), "failed", `github_${error.status}`);

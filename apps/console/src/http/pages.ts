@@ -3,7 +3,7 @@ import { dayIn, ZONE } from "../day.js";
 import { BACKUP_LATE_HOURS } from "../backup.js";
 import type { Granted } from "../github-app.js";
 import { FULL_COPY_HOURS, type CopyState } from "../github-copy.js";
-import { REPOSITORY, type Deploy, type Incident, type Loaded, type RepoHealth } from "../github.js";
+import { githubUrl, type Deploy, type Incident, type Loaded, type RepoHealth } from "../github.js";
 import type { Session } from "../sessions.js";
 
 const ESCAPES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
@@ -11,6 +11,13 @@ const ESCAPES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;"
 /** Every value that reaches a page goes through this. */
 export const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (character) => ESCAPES[character] ?? character);
 
+
+/** A number as a page writes it: 6,694. */
+export const count = (value: number) => value.toLocaleString("en-US");
+
+/** A form that changes something: the session's token rides in it, and the server takes it from nowhere else. */
+export const post = (session: Pick<Session, "csrfToken">, action: string, inner: string, attributes = "") =>
+  `<form method="post" action="${action}"${attributes}><input type="hidden" name="csrf" value="${escapeHtml(session.csrfToken)}">${inner}</form>`;
 
 /** "December 4, 2026 at 1:30 PM Eastern": dates are written out, in the owner's time zone. */
 export function writtenDate(date: Date): string {
@@ -166,9 +173,7 @@ export function shell(current: SectionPath, session: Session, pageTitle: string,
     (item) =>
       `<a class="rw${item.path === current ? " on" : ""}" href="${item.path}"${item.path === current ? ' aria-current="page"' : ""}>${icon(item.icon)}${item.title}</a>`,
   ).join("");
-  const signOut =
-    `<form method="post" action="/auth/logout"><input type="hidden" name="csrf" value="${escapeHtml(session.csrfToken)}">` +
-    `<button class="mi" type="submit">Sign out</button></form>`;
+  const signOut = post(session, "/auth/logout", `<button class="mi" type="submit">Sign out</button>`);
   return document(
     `${pageTitle} · Frapp Console`,
     `<nav class="sd glass" aria-label="Console"${behind}>` +
@@ -276,7 +281,7 @@ function grantedLine(granted: Granted | null): string {
 }
 
 const incidentRow = (incident: Incident, now: Date, copied: boolean) =>
-  `<a class="r t" ${copied ? `href="/work/issues/${incident.number}"` : `href="https://github.com/${REPOSITORY}/issues/${incident.number}" rel="noreferrer"`}>${status("bad", "Open incident")}<div class="bx"><div class="tt el">${escapeHtml(incident.title)}</div>` +
+  `<a class="r t" ${copied ? `href="/work/issues/${incident.number}"` : `href="${githubUrl(incident.number)}" rel="noreferrer"`}>${status("bad", "Open incident")}<div class="bx"><div class="tt el">${escapeHtml(incident.title)}</div>` +
   `<div class="mt el">Changed ${escapeHtml(agoInline(incident.changedAt, now))} · <span class="mono">#${incident.number}</span></div></div></a>`;
 
 function healthBody(health: HealthView, loaded: Loaded<RepoHealth>, now: Date): string {

@@ -174,7 +174,7 @@ export function readConnect(params: URLSearchParams, publicUrl: string): Connect
   if (value("code_challenge_method") !== "S256" || !isToken(value("code_challenge"))) return { problem: "That request carries no S256 challenge." };
   if (!value("client_id") || value("client_id").length > 300) return { problem: "That request names no client." };
   if (!value("redirect_uri") || value("redirect_uri").length > 500) return { problem: "That request names no address to return to." };
-  if (value("state").length > 2_000) return { problem: "That request's state is too long." };
+  if (value("state").length > 1_500) return { problem: "That request's state is too long." };
   const resource = value("resource");
   if (resource && resource !== resourceOf(publicUrl)) return { problem: "That request is for another server." };
   return { clientId: value("client_id"), redirectUri: value("redirect_uri"), state: value("state"), challenge: value("code_challenge") };
@@ -183,7 +183,8 @@ export function readConnect(params: URLSearchParams, publicUrl: string): Connect
 /** A connection's name: what the person calls the Claude account behind it. */
 export function readLabel(text: string): string | null {
   const label = text.replace(/\s+/g, " ").trim();
-  return /^[A-Za-z0-9][A-Za-z0-9 ._-]{0,39}$/.test(label) ? label : null;
+  // No underscore: the name is written inside a comment's signature, which Markdown closes with one.
+  return /^[A-Za-z0-9][A-Za-z0-9 .-]{0,39}$/.test(label) ? label : null;
 }
 
 /** Where the person's browser goes next: back to Claude with a code, or with the reason there is none. */
@@ -215,7 +216,8 @@ export async function approve(db: Db, actor: Actor, label: string, client: Clien
       );
       id = rows[0]?.id;
     }
-    await tx.query("insert into console.agent_tokens (token_hash, connection_id, kind, detail, created_at, expires_at) values ($1, $2, 'code', $3::jsonb, $4, $5)", [
+    // The code starts a family: every token traded down from it carries the code's hash.
+    await tx.query("insert into console.agent_tokens (token_hash, family, connection_id, kind, detail, created_at, expires_at) values ($1, $1, $2, 'code', $3::jsonb, $4, $5)", [
       hash(code),
       id,
       JSON.stringify({ challenge: request.challenge, redirect_uri: request.redirectUri, client_id: request.clientId }),
@@ -250,12 +252,12 @@ export interface TokenAnswer {
 
 const refusedGrant = (error: string, reason: string, caller: Caller | null = null, status = 400): TokenAnswer => ({ status, body: { error }, caller, reason });
 
-async function pair(db: Db, caller: Caller, now: Date): Promise<TokenAnswer> {
+async function pair(db: Db, caller: Caller, family: Buffer, now: Date): Promise<TokenAnswer> {
   const access = fresh();
   const refresh = fresh();
   await db.query(
-    "insert into console.agent_tokens (token_hash, connection_id, kind, created_at, expires_at) values ($1, $3, 'access', $4, $5), ($2, $3, 'refresh', $4, $6)",
-    [hash(access), hash(refresh), caller.connectionId, now, new Date(now.getTime() + ACCESS_SECONDS * 1000), new Date(now.getTime() + REFRESH_DAYS * 86_400_000)],
+    "insert into console.agent_tokens (token_hash, family, connection_id, kind, created_at, expires_at) values ($1, $7, $3, 'access', $4, $5), ($2, $7, $3, 'refresh', $4, $6)",
+    [hash(access), hash(refresh), caller.connectionId, now, new Date(now.getTime() + ACCESS_SECONDS * 1000), new Date(now.getTime() + REFRESH_DAYS * 86_400_000), family],
   );
   return {
     status: 200,
@@ -270,6 +272,13 @@ async function pair(db: Db, caller: Caller, now: Date): Promise<TokenAnswer> {
  * its challenge was made from, for the client and address it was given to. A
  * refresh token is traded for a new pair. Either is refused once the
  * connection is ended or its person is off the allowlist.
+ *
+ * A refresh token is spent by its first trade. For two minutes after, the
+ * same token is still taken, for a client whose first try got no answer
+ * (the leeway other OAuth servers give a retried request). Past that, a
+ * spent token coming back means two holders have it, and which is the
+ * thief cannot be told: every token traded down from the same sign-in is
+ * removed, so both stop, and the person connects again.
  */
 export async function exchange(db: Db, form: URLSearchParams, allowed: (githubId: number) => boolean, now = new Date()): Promise<TokenAnswer> {
   const value = (name: string) => form.get(name) ?? "";
@@ -278,14 +287,14 @@ export async function exchange(db: Db, form: URLSearchParams, allowed: (githubId
   const presented = grant === "authorization_code" ? value("code") : value("refresh_token");
   if (!isToken(presented)) return refusedGrant("invalid_grant", "unreadable");
 
-  let row: (CallerRow & { detail: { challenge?: string; redirect_uri?: string; client_id?: string }; revoked_at: unknown }) | undefined;
+  let row: (CallerRow & { family: Buffer; detail: { challenge?: string; redirect_uri?: string; client_id?: string }; revoked_at: unknown }) | undefined;
   if (grant === "authorization_code") {
     ({
       rows: [row],
     } = await db.query(
       "update console.agent_tokens t set used_at = $2 from console.agent_connections c " +
         "where t.token_hash = $1 and t.kind = 'code' and t.used_at is null and t.expires_at > $2 and c.id = t.connection_id " +
-        "returning t.connection_id, t.detail, c.github_id, c.github_login, c.label, c.revoked_at",
+        "returning t.connection_id, t.family, t.detail, c.github_id, c.github_login, c.label, c.revoked_at",
       [hash(presented), now],
     ));
   } else {
@@ -294,9 +303,19 @@ export async function exchange(db: Db, form: URLSearchParams, allowed: (githubId
     } = await db.query(
       "update console.agent_tokens t set used_at = coalesce(t.used_at, $2) from console.agent_connections c " +
         "where t.token_hash = $1 and t.kind = 'refresh' and t.expires_at > $2 and (t.used_at is null or t.used_at > $3) and c.id = t.connection_id " +
-        "returning t.connection_id, t.detail, c.github_id, c.github_login, c.label, c.revoked_at",
+        "returning t.connection_id, t.family, t.detail, c.github_id, c.github_login, c.label, c.revoked_at",
       [hash(presented), now, new Date(now.getTime() - REFRESH_GRACE_SECONDS * 1000)],
     ));
+    if (!row) {
+      // Spent, and past its leeway: the whole family goes.
+      const { rows: spent } = await db.query<CallerRow>(
+        "with spent as (select t.family, t.connection_id from console.agent_tokens t where t.token_hash = $1 and t.kind = 'refresh' and t.used_at is not null), " +
+          "gone as (delete from console.agent_tokens t using spent where t.family = spent.family) " +
+          "select c.id as connection_id, c.github_id, c.github_login, c.label from spent join console.agent_connections c on c.id = spent.connection_id",
+        [hash(presented)],
+      );
+      if (spent[0]) return refusedGrant("invalid_grant", "reused", toCaller(spent[0]));
+    }
   }
   if (!row) return refusedGrant("invalid_grant", grant === "authorization_code" ? "code" : "refresh_token");
   const caller = toCaller(row);
@@ -308,7 +327,7 @@ export async function exchange(db: Db, form: URLSearchParams, allowed: (githubId
     // OAuth 2.1 no longer asks for the redirect address here (the verifier does its job), so it is checked only when sent.
     if (value("client_id") !== row.detail.client_id || (form.has("redirect_uri") && value("redirect_uri") !== row.detail.redirect_uri)) return refusedGrant("invalid_grant", "client", caller);
   }
-  return pair(db, caller, now);
+  return pair(db, caller, row.family, now);
 }
 
 /** The caller behind a bearer token, or null. Says nothing about the allowlist: the caller of this checks it. */
@@ -332,6 +351,7 @@ export async function callerFor(db: Db, token: string, now = new Date()): Promis
 
 export interface Connection {
   id: number;
+  githubId: number;
   login: string;
   label: string;
   clientName: string;
@@ -341,11 +361,12 @@ export interface Connection {
 
 /** The connections that can still come in, newest first. */
 export async function connections(db: Db): Promise<Connection[]> {
-  const { rows } = await db.query<{ id: string | number; github_login: string; label: string; client_name: string | null; created_at: Date | string; last_used_at: Date | string | null }>(
-    "select id, github_login, label, client_name, created_at, last_used_at from console.agent_connections where revoked_at is null order by id desc",
+  const { rows } = await db.query<{ id: string | number; github_id: string | number; github_login: string; label: string; client_name: string | null; created_at: Date | string; last_used_at: Date | string | null }>(
+    "select id, github_id, github_login, label, client_name, created_at, last_used_at from console.agent_connections where revoked_at is null order by id desc",
   );
   return rows.map((row) => ({
     id: Number(row.id),
+    githubId: Number(row.github_id),
     login: row.github_login,
     label: row.label,
     clientName: row.client_name ?? "Claude",
@@ -354,10 +375,13 @@ export async function connections(db: Db): Promise<Connection[]> {
   }));
 }
 
-/** Ends a connection: its tokens are gone, so its next call is refused. True when there was one to end. */
-export async function endConnection(db: Db, id: number, now = new Date()): Promise<boolean> {
+/**
+ * Ends a connection: its tokens are gone, so its next call is refused. Only
+ * the person it acts for ends it. True when there was one of theirs to end.
+ */
+export async function endConnection(db: Db, id: number, githubId: number, now = new Date()): Promise<boolean> {
   return db.transaction(async (tx) => {
-    const { rows } = await tx.query("update console.agent_connections set revoked_at = $2 where id = $1 and revoked_at is null returning id", [id, now]);
+    const { rows } = await tx.query("update console.agent_connections set revoked_at = $3 where id = $1 and github_id = $2 and revoked_at is null returning id", [id, githubId, now]);
     if (rows.length === 0) return false;
     await tx.query("delete from console.agent_tokens where connection_id = $1", [id]);
     return true;
@@ -512,6 +536,8 @@ interface CallRow {
 }
 
 const CALL_ROWS = 200;
+/** The most calls a filter's total is counted to. A total above it means "this many or more". */
+export const CALLS_COUNTED = 10_000;
 
 /** The newest calls that pass a filter, and how many pass it in all. */
 export async function calls(db: Db, filter: CallFilter = {}, limit = CALL_ROWS): Promise<{ total: number; rows: Call[] }> {
@@ -531,7 +557,8 @@ export async function calls(db: Db, filter: CallFilter = {}, limit = CALL_ROWS):
   const condition = where.length ? `where ${where.join(" and ")}` : "";
   const [{ rows }, { rows: counted }] = await Promise.all([
     db.query<CallRow>(`select * from console.agent_calls ${condition} order by id desc limit ${Math.max(1, Math.min(limit, 1000))}`, values),
-    db.query<{ n: string | number }>(`select count(*) as n from console.agent_calls ${condition}`, values),
+    // Counted up to a ceiling: past it the page says "or more", and the log is never read to its end for a number.
+    db.query<{ n: string | number }>(`select count(*) as n from (select 1 from console.agent_calls ${condition} limit ${CALLS_COUNTED + 1}) counted`, values),
   ]);
   return {
     total: Number(counted[0]?.n ?? 0),
@@ -562,10 +589,9 @@ export interface DoorSummary {
   connectionsToday: number;
   /** How many times each tool was called today. */
   byTool: Map<string, number>;
-  /** What the filter offers: the people, connections and tools the log holds. */
+  /** What the filter offers: the people who have connected, and their connections, ended ones included. */
   people: string[];
   labels: { id: number; label: string }[];
-  tools: string[];
 }
 
 export async function doorSummary(db: Db, since: Date): Promise<DoorSummary> {
@@ -573,26 +599,23 @@ export async function doorSummary(db: Db, since: Date): Promise<DoorSummary> {
     db.query<{ calls: string | number; refused: string | number; connections: string | number }>(
       "select count(*) filter (where method = 'tools/call') as calls, " +
         // A client's first request carries no token by design: that one is not a refusal worth counting.
-        "count(*) filter (where outcome <> 'ok' and reason is distinct from 'no_token') as refused, " +
+        // Nor is its asking for a stream the console does not offer.
+        "count(*) filter (where outcome <> 'ok' and coalesce(reason, '') not in ('no_token', 'not_post')) as refused, " +
         "count(distinct connection_id) filter (where connection_id is not null) as connections from console.agent_calls where at >= $1",
       [since],
     ),
-    db.query<{ tool: string; today: string | number }>(
-      "select tool, count(*) filter (where at >= $1) as today from console.agent_calls where tool is not null group by tool order by tool",
-      [since],
-    ),
-    db.query<{ connection_id: string | number | null; github_login: string | null; label: string | null }>(
-      "select distinct connection_id, github_login, label from console.agent_calls where github_login is not null order by label",
-    ),
+    // Today's rows only, which the index on `at` finds: the 180 days behind them are not read to draw this page.
+    db.query<{ tool: string; today: string | number }>("select tool, count(*) as today from console.agent_calls where at >= $1 and tool is not null group by tool", [since]),
+    // Who the log can hold is who has connected: a short table, read whole.
+    db.query<{ id: string | number; github_login: string; label: string }>("select id, github_login, label from console.agent_connections order by label, id"),
   ]);
   return {
     callsToday: Number(today[0]?.calls ?? 0),
     refusedToday: Number(today[0]?.refused ?? 0),
     connectionsToday: Number(today[0]?.connections ?? 0),
     byTool: new Map(tools.map((row) => [row.tool, Number(row.today)])),
-    people: [...new Set(who.map((row) => row.github_login as string))].sort(),
-    labels: who.filter((row) => row.connection_id !== null && row.label !== null).map((row) => ({ id: Number(row.connection_id), label: row.label as string })),
-    tools: tools.map((row) => row.tool),
+    people: [...new Set(who.map((row) => row.github_login))].sort(),
+    labels: who.map((row) => ({ id: Number(row.id), label: row.label })),
   };
 }
 

@@ -19,7 +19,10 @@
  *
  * The same six acts, and `setState`, are what an agent reaches through the
  * console's tools (tools.ts). An agent acts for the person who connected it,
- * under the name that person gave the connection, and both are written.
+ * under the name that person gave the connection, and both are written. Two
+ * things on the tracker stay a person's and are refused to an agent: an
+ * `incident` issue is never closed or moved by one, and an issue its owner
+ * has parked stays where it is.
  */
 
 import { audit, type Actor } from "./audit.js";
@@ -42,11 +45,18 @@ export const TEXT_MAX = 60_000;
 
 type CloseReason = "completed" | "not_planned";
 
-/** Where an open issue stands on the board. The Backlog is the one without a label. */
-export const BOARD_STATES = ["triage", "backlog", "in_progress", "in_review", "parked"] as const;
+/**
+ * Where an open issue can be put on the board. The Backlog is the one without
+ * a label. `parked` is not one of these: it is the owner's hold, a label that
+ * sits on top of a state, and nothing here adds or removes it.
+ */
+export const BOARD_STATES = ["triage", "backlog", "in_progress", "in_review"] as const;
 type BoardState = (typeof BOARD_STATES)[number];
-const STATE_LABEL: Record<BoardState, string | null> = { triage: "triage", backlog: null, in_progress: "in-progress", in_review: "in-review", parked: "parked" };
+const STATE_LABEL: Record<BoardState, string | null> = { triage: "triage", backlog: null, in_progress: "in-progress", in_review: "in-review" };
 const STATE_LABELS = new Set(Object.values(STATE_LABEL).filter((label): label is string => label !== null));
+/** The owner's hold, and the watchdogs' live alerts. */
+const PARKED = "parked";
+const INCIDENT = "incident";
 
 /** Who is acting: the signed-in account, and the name the tracker knows it by. */
 export interface Asker extends Actor {
@@ -72,12 +82,13 @@ interface NewIssue {
   kind: string | null;
   /** The epic it goes under, or null. */
   epic: number | null;
-  /** Who asked for it, when that is not the one filing it: an agent names the person, or itself and what it follows from. */
-  askedBy?: string | null;
 }
 
 /** What was typed cannot be sent. The message is written for the page. */
 export class NotValid extends Error {}
+
+/** What was asked is well formed, and is not this caller's to do. The message is written for an agent. */
+export class NotAllowed extends Error {}
 
 /** Why GitHub did not make a change, in words for a page or for an agent. */
 export function refusalWords(error: unknown): string {
@@ -104,7 +115,7 @@ export interface Acts {
   setPriority(asker: Asker, number: number, priority: Priority | null): Promise<void>;
   /** Takes an issue out of triage, which puts it in the backlog. It needs a priority first. */
   toBacklog(asker: Asker, number: number): Promise<void>;
-  /** Puts an open issue where it now stands on the board. The backlog expects a priority first. */
+  /** Puts an open issue where it now stands on the board. Leaving triage needs a priority first. */
   setState(asker: Asker, number: number, state: BoardState): Promise<void>;
   close(asker: Asker, number: number, reason: CloseReason): Promise<void>;
   reopen(asker: Asker, number: number): Promise<void>;
@@ -147,6 +158,10 @@ export function createActs({ db, app, now = () => new Date(), log = () => {} }: 
     if (issue.pull_request != null) throw new NotValid("That is a pull request, not an issue.");
     return { issue, labels: labelNames(issue) };
   };
+  /** A live alert is its owner's: an agent reads it, comments on it and reports, and leaves it open where it is. */
+  const notAnIncident = (asker: Asker, labels: string[]) => {
+    if (asker.agent && labels.includes(INCIDENT)) throw new NotAllowed("That issue is a live alert (incident). An agent may comment on it, and never closes or moves it. Nothing was changed.");
+  };
   /**
    * One label on, or one label off. Each is its own request, so a label
    * someone else adds or removes at the same moment is left as they made it:
@@ -181,10 +196,9 @@ export function createActs({ db, app, now = () => new Date(), log = () => {} }: 
       if (rows.length === 0) throw new NotValid("That epic is not an open issue.");
     }
     const labels = [...(issue.triage ? ["triage"] : []), ...(issue.priority ? [issue.priority] : []), ...(issue.area ? [issue.area] : []), ...(issue.kind ? [issue.kind] : [])];
-    // One line, and nothing the copy's reading of an "Asked by" line would stop at.
-    const askedBy = issue.askedBy == null ? asker.name : checked(issue.askedBy, "Who asked", 80).replace(/\s*\n\s*/g, " ");
+    // The asker is always the signed-in person, or the person an agent's connection acts for: nobody files in another's name.
     const through = asker.agent ? `filed by Claude, "${asker.agent}", through the Frapp console` : "from the Frapp console";
-    const body = `Asked by: ${askedBy} (${through}), ${dayIn(now())}\n` + (issue.epic !== null ? `Epic: #${issue.epic}\n` : "") + (text ? `\n${text}\n` : "");
+    const body = `Asked by: ${asker.name} (${through}), ${dayIn(now())}\n` + (issue.epic !== null ? `Epic: #${issue.epic}\n` : "") + (text ? `\n${text}\n` : "");
     const made = await app.send<GithubIssue & { id?: number }>("POST", "/issues", { title, body, labels });
     if (typeof made?.number !== "number") throw new Error("GitHub filed the issue without saying its number.");
     // From here the issue exists. It is remembered before anything else can fail, so a second press finds it.
@@ -246,7 +260,10 @@ export function createActs({ db, app, now = () => new Date(), log = () => {} }: 
     async setState(asker, number, state) {
       const { issue, labels } = await issueNow(number);
       if (issue.state !== "open") throw new NotValid("That issue is closed. Open it again first.");
-      if (state === "backlog" && !labels.some(isPriority)) throw new NotValid("The backlog expects a priority. Give it one first.");
+      notAnIncident(asker, labels);
+      if (asker.agent && labels.includes(PARKED)) throw new NotAllowed("That issue is parked: its owner is holding it where it is. Nothing was changed.");
+      // The same rule as `toBacklog`: only an issue in triage goes without a priority.
+      if (state !== "triage" && !labels.some(isPriority)) throw new NotValid("An issue needs a priority before it leaves triage. Give it one first.");
       const label = STATE_LABEL[state];
       for (const name of labels) if (STATE_LABELS.has(name) && name !== label) await removeLabel(number, name);
       if (label && !labels.includes(label)) await addLabel(number, label);
@@ -255,6 +272,7 @@ export function createActs({ db, app, now = () => new Date(), log = () => {} }: 
     },
 
     async close(asker, number, reason) {
+      if (asker.agent) notAnIncident(asker, (await issueNow(number)).labels);
       await edit(number, { state: "closed", state_reason: reason });
       await noted("issue_closed", asker, { number, reason });
     },

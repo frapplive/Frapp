@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import { challengeFor, isVerifier, newVerifier } from "./auth/pkce.js";
 import { isAllowed, parseConfig } from "./config.js";
+import { dayIn, dayStart } from "./day.js";
 import { bootHint, isLocalDatabase, tlsOptions, withoutTlsSettings } from "./db.js";
 import { cookie, parseCookies } from "./http/cookies.js";
 import { escapeHtml, writtenDate } from "./http/pages.js";
@@ -94,6 +95,25 @@ describe("cookies and pages", () => {
     expect(sameToken("abc", "abd")).toBe(false);
     expect(sameToken("abc", "abcd")).toBe(false);
     expect(sameToken("", "abc")).toBe(false);
+  });
+});
+
+describe("the owner's day", () => {
+  it("starts at midnight in the owner's time zone, on a day the clocks change too", () => {
+    for (const [at, starts] of [
+      // An ordinary winter afternoon: five hours behind UTC.
+      ["2026-12-04T17:00:00Z", "2026-12-04T05:00:00Z"],
+      // Just after midnight there, and just before it.
+      ["2026-12-04T05:00:01Z", "2026-12-04T05:00:00Z"],
+      ["2026-12-04T04:59:59Z", "2026-12-03T05:00:00Z"],
+      // The clocks went back at 2 AM: the afternoon is 15 hours of clock time from a midnight 16 hours ago.
+      ["2026-11-01T20:00:00Z", "2026-11-01T04:00:00Z"],
+      // The clocks went forward at 2 AM.
+      ["2026-03-08T20:00:00Z", "2026-03-08T05:00:00Z"],
+    ] as const) {
+      expect([at, dayStart(new Date(at)).toISOString()]).toEqual([at, starts.replace("Z", ".000Z")]);
+      expect(dayIn(dayStart(new Date(at)))).toBe(dayIn(new Date(at)));
+    }
   });
 });
 

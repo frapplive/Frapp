@@ -13,7 +13,7 @@
  * behind the console's own sign-in.
  */
 
-import { ZONE } from "../day.js";
+import { dayStart } from "../day.js";
 import type { IncomingMessage, ServerResponse } from "node:http";
 
 import {
@@ -43,7 +43,7 @@ import {
   type Client,
   type ConnectRequest,
 } from "../agent-door.js";
-import { answerMcp, unreadable, type McpHost } from "../agent-mcp.js";
+import { answerMcp, broken, unread, unreadable, type McpAnswer, type McpHost } from "../agent-mcp.js";
 import { audit } from "../audit.js";
 import { isAllowed, type ConsoleConfig } from "../config.js";
 import type { Db } from "../db.js";
@@ -80,16 +80,15 @@ export interface DoorHost {
 /** The most a client may send in one message: an issue's body and room around it. */
 const MAX_MESSAGE_BYTES = 256 * 1024;
 const MAX_TOKEN_FORM_BYTES = 8_192;
-/** How long the way back to `/connect` is remembered across a sign-in, and the longest request remembered. */
+/** How long the way back to `/connect` is remembered across a sign-in. */
 const NEXT_SECONDS = 600;
-const NEXT_MOST = 2_400;
-
-/** Midnight in the owner's time zone, for "today". */
-function startOfDay(now: Date): Date {
-  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: ZONE, hour12: false, hour: "2-digit", minute: "2-digit", second: "2-digit" }).format(now);
-  const [hours = 0, minutes = 0, seconds = 0] = parts.split(":").map(Number);
-  return new Date(now.getTime() - (((hours % 24) * 60 + minutes) * 60 + seconds) * 1000 - now.getMilliseconds());
-}
+/**
+ * The longest connect request taken, as it arrives in the address. One rule
+ * whether or not the person is signed in yet, sized so the request fits the
+ * cookie that carries it across a sign-in (3,200 characters once encoded).
+ */
+const CONNECT_MOST = 2_400;
+const CONNECT_TOO_LONG = "That request is longer than the console takes. Start the connection again from Claude.";
 
 export function createDoor(host: DoorHost) {
   const { config, db, now, log, send } = host;
@@ -134,14 +133,24 @@ export function createDoor(host: DoorHost) {
   /** One row of the log. A log that cannot be written never fails the call it is about. */
   const keep = (call: CallRecord) => record(db, call, now()).catch((error: unknown) => log(JSON.stringify({ event: "call_not_logged", reason: (error as Error).message })));
 
+  /** The reader's own word for a body past its limit (server.ts `readBody`), as opposed to a connection that broke. */
+  const tooLarge = (error: unknown) => error instanceof RangeError || (error as { status?: unknown } | null)?.status === 413;
+  const failed = (event: string, error: unknown) => log(JSON.stringify({ event, reason: (error as Error).message }));
+
   async function mcp(request: IncomingMessage, response: ServerResponse) {
-    // No stream is offered and a session is not ended by its client, so a POST is all there is.
-    if (request.method !== "POST") return send(response, 405, "", { Allow: "POST" }, "text/plain");
     const started = performance.now();
     const source = sourceOf(request);
     const took = () => performance.now() - started;
     const token = /^Bearer ([A-Za-z0-9_-]+)$/.exec(request.headers.authorization ?? "")?.[1];
-    const found = token ? await callerFor(db, token, now()) : null;
+    let found;
+    try {
+      found = token ? await callerFor(db, token, now()) : null;
+    } catch (error) {
+      // Who is calling could not be looked up. Said in JSON, as every answer here is, and still a row in the log.
+      failed("door_failed", error);
+      await keep({ caller: null, session: null, method: "request", outcome: "failed", reason: "error", ms: took(), source });
+      return json(response, 503, { error: "temporarily_unavailable" }, { "Retry-After": "5", Connection: "close" });
+    }
     const caller = found && isAllowed(config, found.githubId) ? found : null;
     if (!caller) {
       const reason = !request.headers.authorization ? "no_token" : found ? "not_on_allowlist" : "bad_token";
@@ -152,36 +161,69 @@ export function createDoor(host: DoorHost) {
         Connection: "close",
       });
     }
+    // No stream is offered and a session is not ended by its client, so a POST is all there is.
+    // A client asks for the stream as a matter of course, so this is logged and is not counted as a refusal.
+    if (request.method !== "POST") {
+      await keep({ caller, session: null, method: "request", outcome: "refused", reason: "not_post", ms: took(), source });
+      return send(response, 405, "", { Allow: "POST" }, "text/plain");
+    }
     let message: unknown;
-    let answer;
+    let answer: McpAnswer | undefined;
     try {
       if (Number(request.headers["content-length"] ?? 0) > MAX_MESSAGE_BYTES) throw new RangeError("too large");
       message = JSON.parse((await host.readBody(request, MAX_MESSAGE_BYTES)).toString("utf8"));
     } catch (error) {
-      answer = unreadable();
-      if (!(error instanceof SyntaxError)) answer = { ...answer, status: 413, logged: { ...answer.logged, reason: "too_large" } };
+      answer = error instanceof SyntaxError ? unreadable() : unread(tooLarge(error));
+      if (answer.logged.reason === "not_read") failed("body_not_read", error);
     }
     const header = request.headers["mcp-session-id"];
-    answer ??= await answerMcp(mcpHost, caller, typeof header === "string" ? header : undefined, message, now());
+    try {
+      answer ??= await answerMcp(mcpHost, caller, typeof header === "string" ? header : undefined, message, now());
+    } catch (error) {
+      failed("mcp_failed", error);
+      answer = broken(message);
+    }
     await keep({ caller, session: answer.session, ...answer.logged, ms: took(), source });
     if (answer.body === null) return send(response, answer.status, "", {}, "text/plain");
+    // A body that was not read whole leaves the connection unfit for another request.
+    const unreadBody = answer.logged.reason === "too_large" || answer.logged.reason === "not_read";
     return json(response, answer.status, answer.body, {
       ...(answer.sessionId ? { "Mcp-Session-Id": answer.sessionId } : {}),
-      ...(answer.status === 413 ? { Connection: "close" } : {}),
+      ...(unreadBody ? { Connection: "close" } : {}),
     });
   }
 
   async function token(request: IncomingMessage, response: ServerResponse) {
-    if (request.method !== "POST") return send(response, 405, "", { Allow: "POST" }, "text/plain");
     const started = performance.now();
     const source = sourceOf(request);
-    if (!(request.headers["content-type"] ?? "").startsWith("application/x-www-form-urlencoded") || Number(request.headers["content-length"] ?? 0) > MAX_TOKEN_FORM_BYTES) {
-      await keep({ caller: null, session: null, method: "token", outcome: "invalid", reason: "unreadable", ms: performance.now() - started, source });
+    const took = () => performance.now() - started;
+    const invalid = async (reason: string) => {
+      await keep({ caller: null, session: null, method: "token", outcome: "invalid", reason, ms: took(), source });
       return json(response, 400, { error: "invalid_request" }, { Connection: "close" });
+    };
+    if (request.method !== "POST") {
+      await keep({ caller: null, session: null, method: "token", outcome: "refused", reason: "not_post", ms: took(), source });
+      return send(response, 405, "", { Allow: "POST" }, "text/plain");
     }
-    const form = new URLSearchParams((await host.readBody(request, MAX_TOKEN_FORM_BYTES)).toString("utf8"));
-    const answer = await exchange(db, form, (githubId) => isAllowed(config, githubId), now());
-    await keep({ caller: answer.caller, session: null, method: "token", outcome: answer.status === 200 ? "ok" : "refused", reason: answer.reason, ms: performance.now() - started, source });
+    if (!(request.headers["content-type"] ?? "").startsWith("application/x-www-form-urlencoded")) return invalid("unreadable");
+    if (Number(request.headers["content-length"] ?? 0) > MAX_TOKEN_FORM_BYTES) return invalid("too_large");
+    let form: URLSearchParams;
+    try {
+      form = new URLSearchParams((await host.readBody(request, MAX_TOKEN_FORM_BYTES)).toString("utf8"));
+    } catch (error) {
+      // A body with no declared length that runs past the limit, or a connection that broke.
+      if (!tooLarge(error)) failed("body_not_read", error);
+      return invalid(tooLarge(error) ? "too_large" : "not_read");
+    }
+    let answer;
+    try {
+      answer = await exchange(db, form, (githubId) => isAllowed(config, githubId), now());
+    } catch (error) {
+      failed("token_failed", error);
+      await keep({ caller: null, session: null, method: "token", outcome: "failed", reason: "error", ms: took(), source });
+      return json(response, 503, { error: "temporarily_unavailable" }, { "Retry-After": "5" });
+    }
+    await keep({ caller: answer.caller, session: null, method: "token", outcome: answer.status === 200 ? "ok" : "refused", reason: answer.reason, ms: took(), source });
     return json(response, answer.status, answer.body, { Pragma: "no-cache" });
   }
 
@@ -226,7 +268,11 @@ export function createDoor(host: DoorHost) {
     signedOut(request: IncomingMessage, response: ServerResponse, url: URL): boolean {
       if (url.pathname !== CONNECT_PATH || request.method !== "GET") return false;
       const query = url.search.slice(1);
-      if (!query || query.length > NEXT_MOST) return false;
+      if (!query) return false;
+      if (query.length > CONNECT_MOST) {
+        send(response, 400, messagePage("Can't connect", CONNECT_TOO_LONG));
+        return true;
+      }
       send(response, 200, signInPage("Sign in to connect Claude."), {
         "Set-Cookie": [cookie(NEXT_COOKIE, Buffer.from(query, "utf8").toString("base64url"), { maxAgeSeconds: NEXT_SECONDS, secure: host.secure })],
       });
@@ -255,7 +301,7 @@ export function createDoor(host: DoorHost) {
       }
       if (path === "/settings/gateway" && !posting) {
         const filter = parseCallFilter(url.searchParams);
-        const [open, summary, logged] = await Promise.all([connections(db), doorSummary(db, startOfDay(now())), calls(db, filter)]);
+        const [open, summary, logged] = await Promise.all([connections(db), doorSummary(db, dayStart(now())), calls(db, filter)]);
         send(response, 200, gatewayPage(session, { publicUrl: config.publicUrl, connections: open, summary, log: logged, filter, keptDays: CALLS_KEPT_DAYS, now: now() }));
         return true;
       }
@@ -263,19 +309,20 @@ export function createDoor(host: DoorHost) {
       if (ending && posting) {
         await host.requireCsrf(request, session);
         const id = Number(ending[1]);
-        if (await endConnection(db, id, now())) await audit(db, "agent_connection_ended", session, { connection: id });
+        // A connection is ended by the person it acts for. Anyone else's stops when its person leaves the allowlist.
+        if (await endConnection(db, id, session.githubId, now())) await audit(db, "agent_connection_ended", session, { connection: id });
         host.redirect(response, "/settings/gateway");
         return true;
       }
       if (path !== CONNECT_PATH) return false;
 
       if (!posting) {
-        const found = await asked(url.searchParams);
+        const found = url.search.length - 1 > CONNECT_MOST ? { problem: CONNECT_TOO_LONG } : await asked(url.searchParams);
         if ("problem" in found) {
           send(response, 400, messagePage("Can't connect", found.problem), { "Set-Cookie": [clearNext] });
           return true;
         }
-        const taken = (await connections(db)).filter((connection) => connection.login === session.login).map((connection) => connection.label);
+        const taken = (await connections(db)).filter((connection) => connection.githubId === session.githubId).map((connection) => connection.label);
         send(response, 200, connectPage(session, found.client, found.request, { label: nextLabel(taken) }), { ...leadingTo(found.request), "Set-Cookie": [clearNext] });
         return true;
       }

@@ -29,6 +29,10 @@ revoke all on console.agent_connections from public;
 -- access token lasts an hour; a refresh token is traded for a new pair.
 create table console.agent_tokens (
   token_hash bytea primary key,
+  -- The code a token was traded down from: every pair that follows from one
+  -- approval carries the same value, so all of them can be removed together
+  -- when a spent refresh token comes back.
+  family bytea not null,
   connection_id bigint not null references console.agent_connections (id) on delete cascade,
   kind text not null check (kind in ('code', 'access', 'refresh')),
   -- For a code: the challenge its holder must answer, and the address and
@@ -41,6 +45,7 @@ create table console.agent_tokens (
 );
 create index agent_tokens_connection_idx on console.agent_tokens (connection_id);
 create index agent_tokens_expires_at_idx on console.agent_tokens (expires_at);
+create index agent_tokens_family_idx on console.agent_tokens (family);
 alter table console.agent_tokens enable row level security;
 revoke all on console.agent_tokens from public;
 
@@ -67,7 +72,7 @@ revoke all on console.agent_sessions from public;
 -- Every request that reached the door, refused ones included. Names, numbers
 -- and outcomes only: never what was written, and never a token. The person
 -- and the connection's name are written on the row itself, so the log still
--- reads after a connection is gone. Three indexes and no more: the log is
+-- reads after a connection is gone. Four indexes and no more: the log is
 -- written on every call and read by a person now and then.
 create table console.agent_calls (
   id bigint generated always as identity primary key,
@@ -94,5 +99,6 @@ create table console.agent_calls (
 create index agent_calls_at_idx on console.agent_calls (at desc);
 create index agent_calls_session_idx on console.agent_calls (session_id, at desc);
 create index agent_calls_target_idx on console.agent_calls (target, at desc) where target is not null;
+create index agent_calls_working_on_idx on console.agent_calls (working_on, at desc) where working_on is not null;
 alter table console.agent_calls enable row level security;
 revoke all on console.agent_calls from public;

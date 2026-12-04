@@ -17,14 +17,13 @@ import type { Secrets } from "../secrets.js";
 import { countSessions, createSession, endSession, endSessionsOf, findSession, sameToken, SESSION_HOURS, type Session } from "../sessions.js";
 import { createDoor } from "./agent-http.js";
 import { cookie, parseCookies } from "./cookies.js";
-import { copiedAmong, copyRead, find, issueBoard, issueChoices, item as readItem, nameFor, pullBoard, related, roadmap, type FindKind, type Item } from "../work.js";
+import { copiedAmong, copyRead, find, hrefOf, issueBoard, issueChoices, item as readItem, nameFor, pullBoard, related, roadmap, type FindKind, type Item } from "../work.js";
 import { messagePage, notAvailablePage, sectionPage, SECTIONS, signInPage, TAB_ICON, type PageData } from "./pages.js";
 import { SCRIPT } from "./script.js";
 import { STYLES } from "./styles.js";
 import {
   EMPTY_FORM,
   findPage,
-  hrefOf,
   issuesPage,
   itemPage,
   newIssuePage,

@@ -4,17 +4,12 @@
  * every call), and the Agents page's list of sessions at work.
  */
 
-import { MCP_PATH, type Call, type CallFilter, type Client, type Connection, type ConnectRequest, type DoorSummary, type Outcome, type SeenAgent } from "../agent-door.js";
-import { ZONE } from "../day.js";
+import { CALLS_COUNTED, MCP_PATH, type Call, type CallFilter, type Client, type Connection, type ConnectRequest, type DoorSummary, type Outcome, type SeenAgent } from "../agent-door.js";
+import { dayIn, ZONE } from "../day.js";
 import type { Session } from "../sessions.js";
 import { TOOLS } from "../tools.js";
-import { agoInline, door, emptyRow, escapeHtml, face, heading, icon, menu, section, shell, status, type Symbol } from "./pages.js";
-
-const count = (value: number) => value.toLocaleString("en-US");
-
-/** A form that changes something: the session's token rides in it. */
-const post = (session: Session, action: string, inner: string, attributes = "") =>
-  `<form method="post" action="${action}"${attributes}><input type="hidden" name="csrf" value="${escapeHtml(session.csrfToken)}">${inner}</form>`;
+import { hrefOf } from "../work.js";
+import { agoInline, count, door, emptyRow, escapeHtml, face, heading, icon, menu, post, section, shell, status, type Symbol } from "./pages.js";
 
 /** An agent's account: a rounded square, where a person is a circle. */
 const account = (name: string, extra = "") => `<span class="who${extra}">${face(name, true, true)}<span class="el">${escapeHtml(name)}</span></span>`;
@@ -48,6 +43,8 @@ export function connectPage(session: Session, client: Client, request: ConnectRe
   return door(
     "Connect Claude",
     `<p class="mu">${escapeHtml(client.name)}, at ${escapeHtml(returnsTo)}, will read the tracker and change issues as ${escapeHtml(session.login)}.</p>` +
+      // The page cannot tell which Claude account asked, so the person is told what a yes hands over, and to whom.
+      `<p class="fa sm">Whichever Claude account opened this page is the one that gets in.</p>` +
       post(
         session,
         "/connect",
@@ -73,6 +70,10 @@ const OUTCOME_SYMBOL: Record<Outcome, Symbol> = { ok: "ok", refused: "bad", inva
 const REASON_WORD: Record<string, string> = {
   read_only: "the console can't write to GitHub",
   not_valid: "",
+  not_allowed: "not an agent's to do",
+  not_post: "not a POST",
+  not_read: "did not arrive whole",
+  reused: "a spent refresh token came back, so its tokens were ended",
   no_token: "no token",
   bad_token: "token not accepted",
   not_on_allowlist: "its person is off the allowlist",
@@ -143,7 +144,7 @@ function filterMenu(summary: DoorSummary, filter: CallFilter): string {
     icon("filter"),
     group("Person", summary.people.map((login) => choice("person", login, login, filter.person)).join("")) +
       group("Connection", summary.labels.map((one) => choice("connection", String(one.id), one.label, connection)).join("")) +
-      group("Tool", summary.tools.map((tool) => choice("tool", tool, tool, filter.tool)).join("")) +
+      group("Tool", TOOLS.map((tool) => choice("tool", tool.name, tool.name, filter.tool)).join("")) +
       group("Outcome", OUTCOMES.map((outcome) => choice("outcome", outcome, OUTCOME_WORD[outcome], filter.outcome)).join("")) +
       group("Show", choice("all", "1", "Every request, not only tool calls", filter.everything ? "1" : undefined)) +
       `<form class="fg" method="get" action="${GATEWAY}">` +
@@ -174,9 +175,8 @@ function filterChips(summary: DoorSummary, filter: CallFilter): string {
 
 /** "2:14 PM" for today, "December 3, 2:14 PM" before it, in the owner's time zone. */
 function clock(date: Date, now: Date): string {
-  const day = (value: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: ZONE }).format(value);
   const time = new Intl.DateTimeFormat("en-US", { timeZone: ZONE, hour: "numeric", minute: "2-digit" }).format(date);
-  return day(date) === day(now) ? time : `${new Intl.DateTimeFormat("en-US", { timeZone: ZONE, month: "long", day: "numeric" }).format(date)}, ${time}`;
+  return dayIn(date) === dayIn(now) ? time : `${new Intl.DateTimeFormat("en-US", { timeZone: ZONE, month: "long", day: "numeric" }).format(date)}, ${time}`;
 }
 
 function callRow(call: Call, filter: CallFilter, now: Date): string {
@@ -190,7 +190,7 @@ function callRow(call: Call, filter: CallFilter, now: Date): string {
   const about =
     number === null
       ? `<span class="fa x-about">None</span>`
-      : `<span class="x-about el"><a class="mono${call.target === null ? " fa" : ""}" href="/work/issues/${number}"${call.target === null ? ' title="The issue it was working on"' : ""}>#${number}</a></span>`;
+      : `<span class="x-about el"><a class="mono${call.target === null ? " fa" : ""}" href="${hrefOf({ isPull: false, number })}"${call.target === null ? ' title="The issue it was working on"' : ""}>#${number}</a></span>`;
   const reason = reasonWord(call.reason);
   const word = OUTCOME_WORD[call.outcome] + (reason ? `: ${reason}` : "");
   const time = clock(call.at, now);
@@ -240,7 +240,10 @@ export function gatewayPage(session: Session, data: GatewayData): string {
               `More for ${connection.label}`,
               icon("more", "dots"),
               `<a class="mi" href="${logHref({}, { connection: String(connection.id) })}">Its calls</a>` +
-                post(session, `/settings/connections/${connection.id}/end`, `<button class="mi" type="submit">End this connection</button>`, " data-once"),
+                // Ended by the person it acts for, and by nobody else.
+                (connection.githubId === session.githubId
+                  ? post(session, `/settings/connections/${connection.id}/end`, `<button class="mi" type="submit">End this connection</button>`, " data-once")
+                  : ""),
             ) +
             `</div>`,
         )
@@ -254,9 +257,11 @@ export function gatewayPage(session: Session, data: GatewayData): string {
   ).join("");
 
   const shown = data.log.rows.length;
-  const tail = data.log.total > shown ? `<span class="fa sm tail">The newest ${count(shown)} of ${count(data.log.total)}</span>` : "";
+  // The total is counted up to a ceiling; past it, it is that many or more.
+  const total = data.log.total > CALLS_COUNTED ? `${count(CALLS_COUNTED)}+` : count(data.log.total);
+  const tail = data.log.total > shown ? `<span class="fa sm tail">The newest ${count(shown)} of ${total}</span>` : "";
   const calls =
-    `<section class="st" id="calls"><div class="sec">${filter.everything ? "Requests" : "Calls"} <span class="n">${count(data.log.total)}</span>${tail}` +
+    `<section class="st" id="calls"><div class="sec">${filter.everything ? "Requests" : "Calls"} <span class="n">${total}</span>${tail}` +
     `<span class="${tail ? "" : "tail "}mid">${filterMenu(summary, filter)}</span></div>` +
     filterChips(summary, filter) +
     `<div class="lg stack"><div class="tb th" aria-hidden="true"><span>When</span><span>Connection</span><span>${filter.everything ? "Request" : "Tool"}</span><span class="x-about">About</span><span class="x-out">Outcome</span><span class="x-sym"></span><span class="x-ms">Took</span></div>` +
@@ -289,7 +294,7 @@ export function agentsPage(session: Session, agents: readonly SeenAgent[], now: 
       const on =
         agent.workingOn === null
           ? `<span class="tt mu el">No issue named</span>`
-          : `<a class="tt el" href="/work/issues/${agent.workingOn}">${escapeHtml(agent.title ?? `Issue ${agent.workingOn}`)}</a><span class="mono mu">#${agent.workingOn}</span>`;
+          : `<a class="tt el" href="${hrefOf({ isPull: false, number: agent.workingOn })}">${escapeHtml(agent.title ?? `Issue ${agent.workingOn}`)}</a><span class="mono mu">#${agent.workingOn}</span>`;
       const open = agent.sessionLink
         ? `<a class="btn gh sm op" href="${escapeHtml(agent.sessionLink)}" rel="noreferrer" title="Open session">${icon("out")}<span class="x-lbl">Open session</span></a>`
         : "";
@@ -301,7 +306,7 @@ export function agentsPage(session: Session, agents: readonly SeenAgent[], now: 
         menu(
           `More for this session`,
           icon("more", "dots"),
-          (agent.workingOn === null ? "" : `<a class="mi" href="/work/issues/${agent.workingOn}">Open #${agent.workingOn}</a>`) +
+          (agent.workingOn === null ? "" : `<a class="mi" href="${hrefOf({ isPull: false, number: agent.workingOn })}">Open #${agent.workingOn}</a>`) +
             `<a class="mi" href="${logHref({}, { session: agent.id })}">Its calls</a>`,
         ) +
         `</div>`
