@@ -31,6 +31,8 @@ export function HoverWord({
   word,
   detail,
   side = "bottom",
+  open,
+  onOpenChange,
   children,
 }: {
   /** What the control is or what the status says. Nothing shows without it. */
@@ -38,6 +40,12 @@ export function HoverWord({
   /** A second, quieter line: who and when. */
   detail?: string;
   side?: "top" | "bottom" | "left" | "right";
+  /**
+   * Whether it shows, for a control that also shows it on a press (a greyed
+   * main action). Left out, hover and keyboard focus decide.
+   */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
   /** The control. It must take a ref and spread its props. */
   children: ReactNode;
 }) {
@@ -45,7 +53,7 @@ export function HoverWord({
   const host = useLayerHost();
   if (!word) return children;
   const tip = (
-    <Tooltip.Root>
+    <Tooltip.Root open={open} onOpenChange={onOpenChange}>
       <Tooltip.Trigger asChild>{children}</Tooltip.Trigger>
       <Tooltip.Portal container={host}>
         <Tooltip.Content

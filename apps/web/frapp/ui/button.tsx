@@ -1,7 +1,12 @@
 "use client";
 
 import { Slot } from "@radix-ui/react-slot";
-import type { ComponentPropsWithRef, MouseEvent } from "react";
+import {
+  useId,
+  useState,
+  type ComponentPropsWithRef,
+  type MouseEvent,
+} from "react";
 import { cn } from "./cn";
 import { FOCUS_CLASS } from "./focus";
 import { HoverWord } from "./hover-word";
@@ -19,8 +24,10 @@ import { HoverWord } from "./hover-word";
  *   work away ("Discard") beside the one that keeps it.
  *
  * A main action is greyed until its requirement is met: pass `unmet` with the
- * reason ("Add a title first"). The button stays focusable and says why on
- * hover and to a screen reader, and a press does nothing (principle 13).
+ * reason ("Add a title first"). The button stays focusable, and a press does
+ * nothing but show why (principle 13): the reason shows on hover, on
+ * keyboard focus and on a click, as the phone shows it on a tap, and it is
+ * the button's description for a screen reader whether or not it shows.
  * `pending` dims it in place while its work is in flight: no spinner, and
  * nothing moves (principle 14).
  */
@@ -94,28 +101,48 @@ export function Button({
 }: ButtonProps) {
   const Element = asChild ? Slot : "button";
   const held = Boolean(unmet) || pending;
+  const reasonId = useId();
+  // The word shows on a click too. The click is stopped below, so the
+  // tooltip's own close on a click never runs and this open stands.
+  const [saying, setSaying] = useState(false);
+  // Met, then unmet again later: the old click doesn't show the new reason.
+  if (saying && !unmet) setSaying(false);
   return (
-    <HoverWord word={unmet}>
-      <Element
-        type={asChild ? undefined : (type ?? "button")}
-        aria-disabled={unmet ? true : undefined}
-        aria-busy={pending ? true : undefined}
-        className={cn(
-          BUTTON_BASE_CLASS,
-          held ? BUTTON_HELD_CLASSES[variant] : BUTTON_VARIANT_CLASSES[variant],
-          BUTTON_SIZE_CLASSES[size],
-          FOCUS_CLASS,
-          className,
-        )}
-        onClick={(event: MouseEvent<HTMLButtonElement>) => {
-          if (held) {
-            event.preventDefault();
-            return;
-          }
-          onClick?.(event);
-        }}
-        {...props}
-      />
-    </HoverWord>
+    <>
+      <HoverWord word={unmet} open={saying} onOpenChange={setSaying}>
+        <Element
+          type={asChild ? undefined : (type ?? "button")}
+          aria-disabled={unmet ? true : undefined}
+          // Always, not only while the word shows, so a screen reader moving
+          // by its own cursor or by touch hears the reason too.
+          aria-describedby={unmet ? reasonId : undefined}
+          aria-busy={pending ? true : undefined}
+          className={cn(
+            BUTTON_BASE_CLASS,
+            held
+              ? BUTTON_HELD_CLASSES[variant]
+              : BUTTON_VARIANT_CLASSES[variant],
+            BUTTON_SIZE_CLASSES[size],
+            FOCUS_CLASS,
+            className,
+          )}
+          onClick={(event: MouseEvent<HTMLButtonElement>) => {
+            if (held) {
+              event.preventDefault();
+              if (unmet) setSaying(true);
+              return;
+            }
+            onClick?.(event);
+          }}
+          {...props}
+        />
+      </HoverWord>
+      {unmet ? (
+        // Hidden, and still read as the description it is named by.
+        <span id={reasonId} hidden>
+          {unmet}
+        </span>
+      ) : null}
+    </>
   );
 }
