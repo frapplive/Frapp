@@ -44,6 +44,7 @@ import type { CreateKind } from "./create-drafts";
 import { EmojiPicker } from "./emoji-picker";
 import { GifPicker, GifSymbol } from "./gif-picker";
 import {
+  DRAFT_SCOPE,
   MentionList,
   mentionOptionId,
   useMentionList,
@@ -76,8 +77,9 @@ import { useStagedFiles, type StagedFile } from "./staged-files";
  * draft says Draft beside its row.
  *
  * Typing `@` (#6450 step 3d) lists people, then roles with how many each
- * reaches, over the field (`mention-list.tsx`), in a new message, a reply
- * and an edit alike. A person picked goes with the send as a pick, so the
+ * reaches, over the field (`mention-list.tsx`), wherever `mentions` is
+ * given: a conversation's message, a thread's reply, and an edit in either.
+ * The New message pane has none yet: it has no channel to count readers in. A person picked goes with the send as a pick, so the
  * mention reaches the one picked.
  *
  * Not here yet, with its slice of #6450: links with `+`. A slash command or
@@ -287,7 +289,7 @@ export function Composer({
     text,
     write,
     mentions,
-    scope: editing ? `edit:${editing.messageId}` : "draft",
+    scope: editing ? `edit:${editing.messageId}` : DRAFT_SCOPE,
   });
 
   const submit = () => {

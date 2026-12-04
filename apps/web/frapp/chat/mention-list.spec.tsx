@@ -1,4 +1,10 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -37,6 +43,8 @@ const MENTIONS: ComposerMentions = {
       member_count: 8,
     },
     { role_id: "r3", name: "Alumni", mentionable: false, member_count: 40 },
+    // The whole channel says who it reaches, never a count.
+    { role_id: "r4", name: "everyone", mentionable: true, member_count: 26 },
   ],
   spacedNames: ["Committee chairs", "Cole Hartman", "Ben Castillo", "Maya Kim"],
   titleOf: (id) =>
@@ -217,6 +225,128 @@ describe("the composer's @ list (R6Composer)", () => {
     await user.keyboard("{Enter}");
     expect(onSaveEdit).toHaveBeenCalledWith("m2", "ask @Cole Hartman", [
       { user_id: "u1", label: "Cole Hartman" },
+    ]);
+  });
+
+  it("says who @everyone reaches rather than counting it", async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    await user.type(field(), "@ev");
+    expect(options()).toEqual(["everyoneNotifies the whole channel"]);
+  });
+
+  it("starts again on the first row as the name goes on", async () => {
+    const onSend = vi.fn();
+    const user = userEvent.setup();
+    render(<Harness onSend={onSend} />);
+    await user.type(field(), "@");
+    await user.keyboard("{ArrowDown}{ArrowDown}{ArrowDown}");
+    expect(field()).toHaveAttribute(
+      "aria-activedescendant",
+      expect.stringContaining("role-r1"),
+    );
+    await user.type(field(), "b");
+    await user.keyboard("{Enter}");
+    expect(field()).toHaveValue("@Ben Castillo ");
+  });
+
+  it("leaves with Shift+Tab rather than picking", async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    await user.type(field(), "cc @");
+    await user.keyboard("{Shift>}{Tab}{/Shift}");
+    expect(field()).not.toHaveFocus();
+    expect(field()).toHaveValue("cc @");
+  });
+
+  it("puts the cursor after a handle that was already written in full", async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    await user.type(field(), "@Maya Kim hi");
+    // Back into the handle: the list opens on it again.
+    (field() as HTMLTextAreaElement).setSelectionRange(5, 5);
+    fireEvent.select(field());
+    expect(list()).toBeInTheDocument();
+    await user.keyboard("{Enter}");
+    expect(field()).toHaveValue("@Maya Kim hi");
+    expect((field() as HTMLTextAreaElement).selectionStart).toBe(10);
+  });
+
+  it("spends a message's picks with it: the next message that names them by hand carries none", async () => {
+    const onSend = vi.fn();
+    const user = userEvent.setup();
+    render(<Harness onSend={onSend} />);
+    await user.type(field(), "@maya{Enter}");
+    await user.keyboard("{Enter}");
+    expect(onSend).toHaveBeenLastCalledWith("@Maya Kim", [], [
+      { user_id: "u3", label: "Maya Kim" },
+    ]);
+    await user.type(field(), "@Maya Kim again");
+    await user.keyboard("{Escape}{Enter}");
+    expect(onSend).toHaveBeenLastCalledWith("@Maya Kim again", [], []);
+  });
+
+  it("keeps a draft's picks while a message is edited, and drops an edit's picks when it is given up", async () => {
+    const onSend = vi.fn();
+    const onSaveEdit = vi.fn(async () => undefined);
+    const user = userEvent.setup();
+    const edit: ComposerTarget = {
+      kind: "edit",
+      messageId: "m2",
+      text: "ask",
+    };
+    const view = render(
+      <Harness onSend={onSend} onSaveEdit={onSaveEdit} initialDraft="" />,
+    );
+    await user.type(field(), "@maya{Enter}");
+    // Edit another message, pick someone there, and give it up.
+    view.rerender(
+      <Harness onSend={onSend} onSaveEdit={onSaveEdit} target={edit} />,
+    );
+    await user.type(field(), " @cole{Enter}");
+    view.rerender(<Harness onSend={onSend} onSaveEdit={onSaveEdit} />);
+    // The draft comes back with its pick.
+    expect(field()).toHaveValue("@Maya Kim ");
+    await user.keyboard("{Enter}");
+    expect(onSend).toHaveBeenLastCalledWith("@Maya Kim", [], [
+      { user_id: "u3", label: "Maya Kim" },
+    ]);
+    // Editing the same message again, the given-up pick is gone.
+    view.rerender(
+      <Harness
+        onSend={onSend}
+        onSaveEdit={onSaveEdit}
+        target={{ ...edit, text: "ask @Cole Hartman" }}
+      />,
+    );
+    await user.click(field());
+    await user.keyboard("{End}{Enter}");
+    expect(onSaveEdit).toHaveBeenLastCalledWith("m2", "ask @Cole Hartman", []);
+  });
+
+  it("keeps a draft's picks when an edit is saved in between", async () => {
+    const onSend = vi.fn();
+    const onSaveEdit = vi.fn(async () => undefined);
+    const user = userEvent.setup();
+    const view = render(<Harness onSend={onSend} onSaveEdit={onSaveEdit} />);
+    await user.type(field(), "@maya{Enter}");
+    view.rerender(
+      <Harness
+        onSend={onSend}
+        onSaveEdit={onSaveEdit}
+        target={{ kind: "edit", messageId: "m2", text: "ask" }}
+      />,
+    );
+    await user.type(field(), " @cole{Enter}");
+    await user.keyboard("{Enter}");
+    expect(onSaveEdit).toHaveBeenLastCalledWith("m2", "ask @Cole Hartman", [
+      { user_id: "u1", label: "Cole Hartman" },
+    ]);
+    view.rerender(<Harness onSend={onSend} onSaveEdit={onSaveEdit} />);
+    await user.click(field());
+    await user.keyboard("{End}{Enter}");
+    expect(onSend).toHaveBeenLastCalledWith("@Maya Kim", [], [
+      { user_id: "u3", label: "Maya Kim" },
     ]);
   });
 

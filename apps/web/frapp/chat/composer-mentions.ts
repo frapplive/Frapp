@@ -19,8 +19,10 @@ import type { ComposerMentions } from "./mention-list";
  * The names with a space in them stay chapter-wide, since a message's text
  * is read chapter-wide: a pick inside "@Jane Doe" replaces all of it.
  *
- * Every read is a cached query the conversation already holds or shares with
- * its thread, so a thread's reply asks for nothing more.
+ * The reads are cached queries a thread's reply shares with its
+ * conversation, so a reply asks for nothing more. A direct conversation,
+ * whose header counts no readers, reads its member list here for the list,
+ * as today's chat does: a group's `@` offers only its own people.
  */
 export function useComposerMentions(channelId: string): ComposerMentions {
   const picker = useMentionPickerSources(channelId);

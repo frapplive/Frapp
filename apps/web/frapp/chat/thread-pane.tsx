@@ -535,15 +535,14 @@ export function ThreadPane({
           hold={isOffline ? SIDE_PANE_WORDS.offline : null}
           mentions={mentions}
           onSend={(text, _attachments, mentionPicks) => {
+            void sendReply(text, undefined, mentionPicks).then(({ error }) =>
+              notSent(error),
+            );
+            // Refused before it becomes a row (signed out): the words, and
+            // the people picked in them, stay in the box rather than vanish.
+            if (!viewerId) return false;
             setDraft("");
             atEnd.current = true;
-            void sendReply(text, undefined, mentionPicks).then(({ error }) => {
-              if (!error) return;
-              notSent(error);
-              // Refused before it became a row (signed out): the words
-              // come back to the box rather than vanish.
-              if (!viewerId) setDraft(text);
-            });
           }}
           // A GIF reply leaves the draft in place; one that fails stays as a
           // row with Retry, as a typed reply does.

@@ -12,6 +12,7 @@ import type { MemberAvatarTint } from "@repo/hooks";
 import {
   activeMentionQuery,
   COMPOSER_WORDS,
+  draftWithMentionPick,
   mentionPickerRows,
   mentionPicksIn,
   mentionRoleHint,
@@ -41,9 +42,10 @@ import { FLOAT_ENTER_CLASS, FLOAT_SURFACE_CLASS } from "../ui/popover";
  * It opens only on text the member is typing, never on text put in the box
  * for them (an edit loading, a draft coming back), as Discord's does and the
  * phone's has since a tester's report of 2026-11-11. The cursor never leaves
- * the field: the arrows move through the rows, Enter or Tab picks, Escape
- * closes the list and nothing else, and a click picks without taking the
- * focus. With no row to offer it isn't drawn, so Enter sends as ever.
+ * the field: the arrows move through the rows, Enter or Tab picks (Shift+Tab
+ * still leaves), Escape closes the list and nothing else, and a click picks
+ * without taking the focus. With no row to offer it isn't drawn, so Enter
+ * sends as ever.
  *
  * Frapp's own row (#4713) is left out: a question for Frapp is held in the
  * new chat until it can ask (`COMPOSER_WORDS.notHereYet`).
@@ -119,6 +121,17 @@ export function useMentionList({
   const [dismissed, setDismissed] = useState<number | null>(null);
   const [highlight, setHighlight] = useState(0);
   const [picks, setPicks] = useState<Record<string, MentionPick[]>>({});
+  // An edit's picks end with it, saved or not: a later edit of the same
+  // message starts with none. The draft's wait for it.
+  const [scopeWas, setScopeWas] = useState(scope);
+  if (scope !== scopeWas) {
+    setScopeWas(scope);
+    if (scopeWas !== DRAFT_SCOPE && picks[scopeWas]) {
+      const rest = { ...picks };
+      delete rest[scopeWas];
+      setPicks(rest);
+    }
+  }
   // Where the cursor goes once a pick's text has reached the field.
   const pendingCaret = useRef<number | null>(null);
 
@@ -154,13 +167,8 @@ export function useMentionList({
 
   const pick = (row: Row) => {
     if (!active) return;
-    // The whole handle goes, the part after the cursor too, and one space
-    // follows it, reusing one already there, as the phone's does.
-    const after = text.slice(active.end);
-    const spaced = after.startsWith(" ");
-    const inserted = `@${row.label}${spaced ? "" : " "}`;
-    const next = text.slice(0, active.start) + inserted + after;
-    const nextCaret = active.start + inserted.length + (spaced ? 1 : 0);
+    // The text a pick writes, the same on the phone.
+    const next = draftWithMentionPick(text, active, row.label);
     if (row.kind === "member") {
       const pick = { user_id: row.member.user_id, label: row.label };
       setPicks((held) => ({
@@ -168,9 +176,15 @@ export function useMentionList({
         [scope]: withMentionPick(held[scope] ?? [], pick),
       }));
     }
-    setCaret(nextCaret);
-    pendingCaret.current = nextCaret;
-    write(next);
+    setCaret(next.caret);
+    if (next.text === text) {
+      // Confirming a handle already written changes no text, so no render
+      // would move the cursor: it moves now.
+      field.current?.setSelectionRange(next.caret, next.caret);
+      return;
+    }
+    pendingCaret.current = next.caret;
+    write(next.text);
   };
 
   const readCaret = () => {
@@ -220,7 +234,8 @@ export function useMentionList({
         setHighlight((current + step + rows.length) % rows.length);
         return true;
       }
-      if ((event.key === "Enter" && !event.shiftKey) || event.key === "Tab") {
+      // Shift+Tab still moves the focus back.
+      if ((event.key === "Enter" || event.key === "Tab") && !event.shiftKey) {
         event.preventDefault();
         const row = rows[current];
         if (row) pick(row);
@@ -235,6 +250,9 @@ export function useMentionList({
     },
   };
 }
+
+/** The scope of a new message's picks, which an edit doesn't end. */
+export const DRAFT_SCOPE = "draft";
 
 /** The ids the field's combobox points at. */
 export function mentionOptionId(listId: string, row: Row) {

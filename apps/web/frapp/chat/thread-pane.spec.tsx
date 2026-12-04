@@ -23,6 +23,7 @@ import {
   moreLabel,
 } from "@repo/validation";
 import { ThreadPane, type ThreadTools } from "./thread-pane";
+import type { ComposerMentions } from "./mention-list";
 
 /**
  * The thread beside a conversation (#6450's second slice, R6Thread). The
@@ -129,6 +130,16 @@ const REPLIES = [
   message("r1", "u3", "in the chapter room?"),
   message("r2", "u1", "yes"),
 ];
+
+/** A conversation's `@` list holding one person. */
+const MAYA: ComposerMentions = {
+  members: [{ user_id: "u9", display_name: "Maya Kim" }],
+  roles: [],
+  spacedNames: ["Maya Kim"],
+  titleOf: () => null,
+  avatarFor: () => null,
+  avatarTintFor: () => ({ fill: "#333", text: "#eee" }) as never,
+};
 
 function tools(overrides: Partial<ThreadTools> = {}): ThreadTools {
   return {
@@ -244,18 +255,7 @@ describe("the thread pane", () => {
   });
 
   it("offers the conversation's @ list in a reply, and sends the person picked into the thread", async () => {
-    pane({
-      tools: tools({
-        mentions: {
-          members: [{ user_id: "u9", display_name: "Maya Kim" }],
-          roles: [],
-          spacedNames: ["Maya Kim"],
-          titleOf: () => null,
-          avatarFor: () => null,
-          avatarTintFor: () => ({ fill: "#333", text: "#eee" }) as never,
-        },
-      }),
-    });
+    pane({ tools: tools({ mentions: MAYA }) });
     const box = screen.getByPlaceholderText(SIDE_PANE_WORDS.threadPlaceholder);
     await userEvent.type(box, "ask @ma");
     await userEvent.click(screen.getByRole("option", { name: /Maya Kim/ }));
@@ -594,12 +594,26 @@ describe("the thread pane", () => {
     );
   });
 
-  it("puts the words back when the reply was refused before it became a row", async () => {
+  it("keeps the words, and the person picked, when the reply was refused before it became a row", async () => {
     thread.current.send = vi.fn(async () => ({ error: "You're signed out." }));
-    pane({ tools: tools({ viewerId: null }) });
+    pane({ tools: tools({ viewerId: null, mentions: MAYA }) });
     const box = screen.getByPlaceholderText(SIDE_PANE_WORDS.threadPlaceholder);
-    await userEvent.type(box, "after roll call{Enter}");
-    await vi.waitFor(() => expect(box).toHaveValue("after roll call"));
+    await userEvent.type(box, "ask @ma");
+    await userEvent.click(screen.getByRole("option", { name: /Maya Kim/ }));
+    await userEvent.type(box, "{Enter}");
+    await vi.waitFor(() =>
+      expect(toasts.lines).toContain(
+        `${SIDE_PANE_WORDS.replyNotSent} You're signed out.`,
+      ),
+    );
+    expect(box).toHaveValue("ask @Maya Kim ");
+    // Sent again, the pick still goes with it.
+    await userEvent.type(box, "{Enter}");
+    expect(thread.current.send).toHaveBeenLastCalledWith(
+      "ask @Maya Kim",
+      undefined,
+      [{ user_id: "u9", label: "Maya Kim" }],
+    );
   });
 
   it("holds a reply offline and says why, since a reply has no outbox", async () => {

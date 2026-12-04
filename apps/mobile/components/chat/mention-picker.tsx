@@ -11,6 +11,7 @@ import type { MemberAvatarTint } from "@repo/hooks";
 import {
   ASK_COPY,
   activeMentionQuery,
+  draftWithMentionPick,
   mentionPickerRows,
   mentionRoleHint,
   mentionRoleLine,
@@ -139,15 +140,9 @@ export function useMentionPicker(
 
   const pick = (label: string) => {
     if (!active) return;
-    // The whole handle goes, the part after the caret too: a caret dropped
-    // into a finished `@JaneDoe` reopens the list, and keeping its tail would
-    // write `@JaneDoe Doe`.
-    const after = value.slice(active.end);
-    // One space after the handle, reusing one already there, as web's does.
-    const spaced = after.startsWith(" ");
-    const inserted = `@${label}${spaced ? "" : " "}`;
-    const next = value.slice(0, active.start) + inserted + after;
-    write(next, active.start + inserted.length + (spaced ? 1 : 0));
+    // The text a pick writes, the same on web (`draftWithMentionPick`).
+    const next = draftWithMentionPick(value, active, label);
+    write(next.text, next.caret);
   };
 
   return {

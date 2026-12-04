@@ -63,6 +63,9 @@ const page = vi.hoisted(() => ({
   messages: [] as unknown[],
   kit: null as unknown,
   threadTools: null as unknown,
+  edit: vi.fn(async () => undefined),
+  /** What `useComposerMentions` answers: who `@` offers here. */
+  mentions: { members: [], roles: [] } as unknown,
   act: vi.fn(async () => undefined),
   closePoll: vi.fn(async () => undefined),
   modules: {} as Record<string, boolean>,
@@ -141,7 +144,7 @@ vi.mock("@/lib/chat/use-chat-channel", () => ({
     emitTyping: vi.fn(),
     send: page.send,
     sendGif: page.sendGif,
-    edit: vi.fn(async () => undefined),
+    edit: page.edit,
     delete: vi.fn(async () => undefined),
     react: vi.fn(async () => undefined),
     unreact: vi.fn(async () => undefined),
@@ -181,7 +184,7 @@ vi.mock("../ui/toast", () => ({
 }));
 vi.mock("./report-dialog", () => ({ ReportDialog: () => null }));
 vi.mock("./composer-mentions", () => ({
-  useComposerMentions: () => null,
+  useComposerMentions: () => page.mentions,
 }));
 vi.mock("./composer", () => ({
   // Kept so a test can play the composer: what the conversation does with
@@ -691,6 +694,29 @@ describe("the composer's photos and GIFs (#6450 step 3b)", () => {
       attachments: [photo],
       mentionPicks: [pick],
     });
+  });
+
+  it("gives its @ list to the composer and to a thread's reply, and an edit's picks to the save (#6450 step 3d)", () => {
+    page.params = new URLSearchParams({ thread: "m1" });
+    render(<Conversation channel={CHANNEL} />);
+    expect(page.composer!.mentions).toBe(page.mentions);
+    const pick = { user_id: "u2", label: "Maya Kim" };
+    void (
+      page.composer!.onSaveEdit as (
+        id: string,
+        text: string,
+        picks: unknown[],
+      ) => Promise<void>
+    )("m1", "ask @Maya Kim", [pick]);
+    expect(page.edit).toHaveBeenLastCalledWith("m1", "ask @Maya Kim", null, [
+      pick,
+    ]);
+    const tools = page.threadTools as ThreadTools;
+    expect(tools.mentions).toBe(page.mentions);
+    void tools.edit("r1", "ask @Maya Kim", "m1", [pick]);
+    expect(page.edit).toHaveBeenLastCalledWith("r1", "ask @Maya Kim", "m1", [
+      pick,
+    ]);
   });
 
   it("sends a GIF as its own message", () => {
