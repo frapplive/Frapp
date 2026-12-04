@@ -19,13 +19,12 @@ import {
   sendMessage,
   takeInbox,
   TEXT_MOST,
-  underEpic,
   writerOf,
   type Addressee,
 } from "./agent-talk.js";
 import { NotValid } from "./github-act.js";
 import type { Tool, ToolContext, ToolMaker } from "./tools.js";
-import { hrefOf, item as readItem, type Linked } from "./work.js";
+import { hrefOf, item as readItem, underEpic, type Linked } from "./work.js";
 
 const linkedOf = (linked: Linked | null) => (linked ? { number: linked.number, title: linked.title, state: linked.state } : null);
 

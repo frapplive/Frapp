@@ -267,6 +267,12 @@ function under(epic: number, parents: readonly { number: number; parent_number: 
   return found;
 }
 
+/** An epic and every issue under it, at any depth: the same walk the board's epic filter makes, with the epic itself. */
+export async function underEpic(db: Db, epic: number): Promise<number[]> {
+  const { rows } = await db.query<{ number: number; parent_number: number | null }>("select number, parent_number from console.github_items where not is_pull and parent_number is not null");
+  return [epic, ...under(epic, rows)];
+}
+
 export async function issueBoard(db: Db, filter: IssueFilter = {}): Promise<IssueBoard> {
   const [{ rows: records }, pulls, read, own] = await Promise.all([
     db.query<IssueRecord>(`select ${ISSUE_COLUMNS} from ${ISSUE_FROM} where not i.is_pull and i.state = 'open'`),
@@ -666,6 +672,48 @@ export async function item(db: Db, number: number): Promise<Item | null> {
     children: children.rows.map(toLinked).sort((a, b) => linkedOrder(a) - linkedOrder(b) || a.number - b.number),
     linked: linked.rows.map(toLinked),
   };
+}
+
+/** What an agent's row needs of the item it works on: the item, the epic above it (itself, when it is one), and its pull request. */
+export interface WorkOn {
+  self: Linked;
+  epic: Linked | null;
+  pull: Linked | null;
+}
+
+/** Several items at once, in three queries however many there are, told by the same rules as `item`. */
+export async function workOn(db: Db, numbers: readonly number[]): Promise<Map<number, WorkOn>> {
+  const found = new Map<number, WorkOn>();
+  if (numbers.length === 0) return found;
+  const { rows } = await db.query<LinkedRecord & { parent_number: number | null; is_epic: boolean }>(
+    `select ${LINKED_COLUMNS}, parent_number, exists (select 1 from console.github_items c where c.parent_number = i.number and not c.is_pull) as is_epic ` +
+      "from console.github_items i where number = any($1::int[])",
+    [[...numbers]],
+  );
+  const parents = [...new Set(rows.flatMap((row) => (row.parent_number === null ? [] : [row.parent_number])))];
+  const issues = rows.filter((row) => !row.is_pull).map((row) => row.number);
+  const [above, pulls] = await Promise.all([
+    parents.length ? db.query<LinkedRecord>(`select ${LINKED_COLUMNS} from console.github_items where number = any($1::int[])`, [parents]) : Promise.resolve({ rows: [] as LinkedRecord[] }),
+    issues.length
+      ? db.query<LinkedRecord & { closes: number[] }>(
+          `select ${LINKED_COLUMNS}, closes from console.github_items where is_pull and closes <> '[]'::jsonb ` +
+            "and exists (select 1 from jsonb_array_elements_text(closes) c where c::int = any($1::int[])) order by number desc",
+          [issues],
+        )
+      : Promise.resolve({ rows: [] as (LinkedRecord & { closes: number[] })[] }),
+  ]);
+  const epics = new Map(above.rows.map((row) => [row.number, toLinked(row)]));
+  for (const row of rows) {
+    const self = toLinked(row);
+    // The open pull request, or else the newest: the rows arrive newest first.
+    const closing = pulls.rows.filter((pull) => pull.closes.includes(row.number)).map(toLinked);
+    found.set(row.number, {
+      self,
+      epic: (row.parent_number === null ? undefined : epics.get(row.parent_number)) ?? (row.is_epic ? self : null),
+      pull: row.is_pull ? self : (closing.find((pull) => pull.state === "open" || pull.state === "draft") ?? closing[0] ?? null),
+    });
+  }
+  return found;
 }
 
 // ── Find ─────────────────────────────────────────────────────────────────────

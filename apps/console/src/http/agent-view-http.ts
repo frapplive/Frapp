@@ -7,12 +7,12 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 
 import { calls } from "../agent-door.js";
-import { agentById, agentsAtWork, agentsOn, conversation, notes, sendMessage, underEpic } from "../agent-talk.js";
+import { agentById, agentsAtWork, agentsOn, conversation, notes, sendMessage } from "../agent-talk.js";
 import { audit } from "../audit.js";
 import type { Db } from "../db.js";
 import { NotValid } from "../github-act.js";
 import type { Session } from "../sessions.js";
-import type { Item } from "../work.js";
+import { underEpic, type Item } from "../work.js";
 import { agentHref, agentsOnSection, agentsPage, agentViewPage, notesSection } from "./agent-view-pages.js";
 
 /** What these pages need of the server they sit in. */

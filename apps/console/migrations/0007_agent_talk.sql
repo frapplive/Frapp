@@ -4,8 +4,8 @@
 -- waits here until the session it is for next calls the console.
 --
 -- Unlike the call log, these tables hold what was written: that is what
--- they are for. They never hold a token or a secret, and a text that looks
--- like one is refused before it is stored.
+-- they are for. They are not a place for a token or a secret: a text shaped
+-- like one is refused before it is stored, which catches known shapes only.
 --
 -- As in 0001: row level security on, no policy and no grant, so only the
 -- console server, which connects as the owner, reads or writes a row.

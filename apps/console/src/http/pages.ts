@@ -368,7 +368,7 @@ export interface PageData {
 
 const NEVER: Loaded<never> = { data: null, syncedAt: null, problem: null };
 
-/** The three sections that are one page each here. Work is several, in `work-pages.ts`; Agents is in `agent-pages.ts`. */
+/** The three sections that are one page each here. Work is several, in `work-pages.ts`; Agents is in `agent-view-pages.ts`. */
 export function sectionPage(path: Exclude<SectionPath, "/work" | "/agents">, session: Session, config: ConsoleConfig, data: PageData): string {
   const title = SECTIONS.find((candidate) => candidate.path === path)?.title ?? "Console";
   const page = (body: string) => shell(path, session, title, heading(title), body);

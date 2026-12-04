@@ -38,7 +38,7 @@ const person = (name: string) => `<span class="who">${face(name)}<span class="el
 const linkedRow = (linked: Linked) =>
   `<a class="r d" href="${hrefOf(linked)}">${status(symbolOf(linked), wordOf(linked))}<span class="fx el">${escapeHtml(linked.title)}</span><span class="mono mu">#${linked.number}</span></a>`;
 
-const workTitle = (agent: WorkingAgent) => agent.work?.title ?? (agent.workingOn === null ? "No issue named" : `Issue ${agent.workingOn}`);
+const workTitle = (agent: WorkingAgent) => agent.work?.title ?? agent.title ?? (agent.workingOn === null ? "No issue named" : `Issue ${agent.workingOn}`);
 
 /** One agent as a row. The row opens the agent's page, where everything about it is. */
 function agentRow(agent: WorkingAgent, now: Date, narrow = false): string {
