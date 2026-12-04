@@ -128,13 +128,18 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
     changes: [
       "Chat channels opened from a notification now show where your new messages start.",
       "Channels with imported Discord history open on your new message right away, without loading the old history first.",
+      "In a channel, @ mentions offer only members who can read it, and role counts show who it reaches.",
+      "Your profile can now show your pronouns under your name.",
+      "The agenda keeps every officer's changes when two of you edit it at the same time.",
     ],
     web: [
       "An album photo opened full size has Download beside the close, as chat photos do.",
+      "In compact chat, a short message now sits on the same line as the name.",
     ],
     phone: [
       "Save an album photo or a chat photo to your camera roll, or a whole album at once.",
       "On iPhone, a channel push from someone with no profile photo shows their initials, not the Frapp logo.",
+      "On Android, chat push notifications show the sender's photo, or their initials, like a message app.",
     ],
   },
   {
