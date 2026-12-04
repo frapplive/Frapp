@@ -1,8 +1,11 @@
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+
 import { describe, expect, it } from "vitest";
 
 import { challengeFor, isVerifier, newVerifier } from "./auth/pkce.js";
 import { isAllowed, parseConfig } from "./config.js";
-import { isLocalDatabase, tlsOptions } from "./db.js";
+import { isLocalDatabase, tlsOptions, withoutTlsSettings } from "./db.js";
 import { cookie, parseCookies } from "./http/cookies.js";
 import { escapeHtml, writtenDate } from "./http/pages.js";
 import { migrate, readMigrations } from "./migrate.js";
@@ -91,6 +94,9 @@ describe("the database connection", () => {
     expect(tlsOptions(remote, "CERT")).toEqual({ ca: "CERT", rejectUnauthorized: true });
     expect(tlsOptions(remote, null)).toEqual({ rejectUnauthorized: false });
     expect(tlsOptions("postgresql://postgres:secret@localhost:5432/postgres", null)).toBe(false);
+    // A `sslmode` in the stored URL would replace those options inside `pg`, so it never reaches it.
+    expect(withoutTlsSettings(`${remote}?sslmode=require&application_name=console`)).toBe(`${remote}?application_name=console`);
+    expect(withoutTlsSettings(remote)).toBe(remote);
     expect(isLocalDatabase("postgresql://postgres:secret@127.0.0.1:5432/postgres")).toBe(true);
     expect(isLocalDatabase(remote)).toBe(false);
     expect(isLocalDatabase("not a url")).toBe(false);
@@ -109,6 +115,26 @@ describe("migrations", () => {
     } finally {
       await db.close();
     }
+  });
+
+  it("stop the boot when one that already ran has been edited", async () => {
+    const db = await testDatabase();
+    try {
+      const [first, ...rest] = readMigrations(MIGRATIONS);
+      if (!first) throw new Error("no migrations");
+      await expect(migrate(db, [{ ...first, sql: `${first.sql}\n-- edited` }, ...rest])).rejects.toThrow(/was changed after it ran/);
+    } finally {
+      await db.close();
+    }
+  });
+
+  it("match migrations.lock.json: a shipped migration is never edited, only followed by a new one", () => {
+    const lock = JSON.parse(readFileSync(new URL("../migrations.lock.json", import.meta.url), "utf8")) as Record<string, string>;
+    const actual = Object.fromEntries(
+      readMigrations(MIGRATIONS).map((migration) => [migration.name, createHash("sha256").update(migration.sql).digest("hex")]),
+    );
+    // A new migration adds its line here; a changed line means a shipped file was edited.
+    expect(actual).toEqual(lock);
   });
 
   it("leave every console table with row level security on and nothing granted to everyone", async () => {

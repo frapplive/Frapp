@@ -200,9 +200,12 @@ ensure_infisical_sync_account() {
   project_role "serviceAccount:$INFISICAL_SA" roles/serviceusage.serviceUsageViewer
   if ! retry_n "$attempts" gc iam service-accounts add-iam-policy-binding "$INFISICAL_SA"     --member="serviceAccount:$INFISICAL_PRINCIPAL" --role=roles/iam.serviceAccountTokenCreator >/dev/null; then
     echo "Google refused to let Infisical act as $name." >&2
-    echo "If the error says the principal doesn't belong to a permitted customer, the organization's" >&2
-    echo "Domain restricted sharing policy needs Infisical's customer ID ($INFISICAL_CUSTOMER_ID) added first;" >&2
-    echo "see docs/ops/deployment/cloud-run.md, then run this script again." >&2
+    echo "If the error says the principal doesn't belong to a permitted customer, the sharing policy" >&2
+    echo "(iam.allowedPolicyMemberDomains) on $PROJECT_ID does not admit Infisical's customer ID" >&2
+    echo "($INFISICAL_CUSTOMER_ID) yet. Read it with:" >&2
+    echo "  gcloud org-policies describe iam.allowedPolicyMemberDomains --project=$PROJECT_ID --effective" >&2
+    echo "A change to it takes a few minutes to apply, so running this script again is the first thing" >&2
+    echo "to try. The policy is set per project: docs/ops/deployment/google-cloud.md says where." >&2
     exit 1
   fi
 }

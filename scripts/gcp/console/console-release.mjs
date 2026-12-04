@@ -21,8 +21,11 @@
 //
 // A new release is not started while the running one is unhealthy, because
 // then a failing health check would say nothing about the new release: a
-// paused database would get every good release marked bad. A first release,
-// with nothing running before it, is always tried.
+// paused database would get every good release marked bad. Three cases do
+// not wait: a first release, with nothing running before it; a running
+// release that is itself marked bad (a first release that never came up, or
+// one a rollback could not bring back), which the new release is there to
+// replace; and the watchdog, which still restarts a silent console.
 //
 // Layout under /opt/console:
 //   releases/<sha>/   one unpacked release each; the last few are kept
@@ -188,10 +191,15 @@ export async function tick({ root = ROOT, source, service, log = () => {}, sleep
 
   const active = activeRelease(root);
   if (pointer && pointer.sha !== active && !state.bad[pointer.sha]) {
-    if (active && !(await service.health()).ok) {
-      // See the header: a deploy onto an unhealthy console proves nothing.
+    // See the header: a deploy onto an unhealthy console proves nothing, so
+    // it waits. Two things must not wait with it. A running release that is
+    // itself known bad (a first release that never came up, or one a rollback
+    // could not bring back) is exactly what the new release is for, so the
+    // deploy goes ahead. And a console that has stopped answering is still
+    // restarted while the release waits.
+    if (active && !state.bad[active] && !(await service.health()).ok) {
       log({ event: "waiting_for_health", release: pointer.sha, running: active });
-      return "waiting_for_health";
+      return (await watchdog({ root, state, service, log })) === "restarted" ? "restarted" : "waiting_for_health";
     }
     await fetchRelease({ root, pointer, source, exec });
     pointAt(root, pointer.sha);
@@ -211,12 +219,19 @@ export async function tick({ root = ROOT, source, service, log = () => {}, sleep
     pointAt(root, active);
     await service.restart();
     const back = await waitHealthy({ service, sha: active, sleep });
+    // A release the rollback could not bring back must not hold up the next one.
+    if (!back) state.bad[active] = "did not come back after a rollback";
     writeState(root, { ...state, silentRuns: 0 });
     log({ event: "rolled_back", from: pointer.sha, to: active, healthy: back });
     return "rolled_back";
   }
 
   if (!active) return "idle";
+  return watchdog({ root, state, service, log });
+}
+
+/** Restarts a console that has not answered for several runs in a row. Returns `idle` or `restarted`. */
+async function watchdog({ root, state, service, log }) {
   if ((await service.alive()).ok) {
     if (state.silentRuns) writeState(root, { ...state, silentRuns: 0 });
     return "idle";

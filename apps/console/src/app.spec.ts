@@ -35,7 +35,7 @@ describe("signed out", () => {
     expect(response.headers.get("content-security-policy")).toContain("default-src 'none'");
     expect(response.headers.get("content-security-policy")).toContain("frame-ancestors 'none'");
     expect(response.headers.get("x-content-type-options")).toBe("nosniff");
-    expect(response.headers.get("referrer-policy")).toBe("no-referrer");
+    expect(response.headers.get("referrer-policy")).toBe("same-origin");
     expect(response.headers.get("cache-control")).toBe("no-store");
   });
 });
@@ -192,6 +192,8 @@ describe("a session", () => {
 
     expect((await browser.post("/auth/logout", { csrf }, { Origin: "https://elsewhere.example" })).status).toBe(403);
     expect((await browser.post("/auth/logout", { csrf }, {})).status).toBe(403);
+    // What a browser sends from a page served with `Referrer-Policy: no-referrer`, which is why the console does not use it.
+    expect((await browser.post("/auth/logout", { csrf }, { Origin: "null" })).status).toBe(403);
     expect((await browser.post("/auth/logout", { csrf: "wrong" })).status).toBe(403);
     expect((await browser.get("/agents")).status).toBe(200);
 

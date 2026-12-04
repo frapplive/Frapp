@@ -49,9 +49,26 @@ export function isLocalDatabase(databaseUrl: string): boolean {
   return host === "localhost" || host === "127.0.0.1" || host === "[::1]";
 }
 
+/**
+ * The connection string without its TLS settings. `pg` lets a `sslmode` in
+ * the string replace the `ssl` option given beside it, so a stored URL ending
+ * `?sslmode=require` would quietly undo `tlsOptions`, and against Supabase's
+ * own authority fail every connection. TLS is decided in one place, above.
+ */
+export function withoutTlsSettings(databaseUrl: string): string {
+  let url: URL;
+  try {
+    url = new URL(databaseUrl);
+  } catch {
+    return databaseUrl;
+  }
+  for (const name of ["sslmode", "ssl", "sslcert", "sslkey", "sslrootcert", "uselibpqcompat"]) url.searchParams.delete(name);
+  return url.toString();
+}
+
 export function connect(databaseUrl: string, { ca = null }: { ca?: string | null } = {}): Db {
   const pool = new pg.Pool({
-    connectionString: databaseUrl,
+    connectionString: withoutTlsSettings(databaseUrl),
     ssl: tlsOptions(databaseUrl, ca),
     // One small machine and a free database: a handful of connections is plenty.
     max: 5,

@@ -180,9 +180,8 @@ jobs:
               - 'package.json'
               # The job installs through node-setup.
               - '.github/actions/**'
-            # What the dependency audit reads (#6571): a new advisory against an
-            # untouched lockfile is not the PR's, and the daily watch
-            # (npm-audit-watch.yml) pages on it, so only these run the audit.
+            # What the console's machine check runs: the app, the machine's
+            # files and the publishing code it builds releases with.
             console:
               - 'apps/console/**'
               - 'scripts/gcp/console/**'
@@ -195,6 +194,9 @@ jobs:
               - 'package-lock.json'
               - '.github/workflows/ci.yml'
               - '.github/actions/**'
+            # What the dependency audit reads (#6571): a new advisory against an
+            # untouched lockfile is not the PR's, and the daily watch
+            # (npm-audit-watch.yml) pages on it, so only these run the audit.
             deps:
               - 'package-lock.json'
               - '**/package.json'

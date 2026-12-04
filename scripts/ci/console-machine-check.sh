@@ -54,7 +54,8 @@ diagnose() {
   sudo cat /opt/console/state.json 2>/dev/null || true
   echo "::endgroup::"
 }
-trap diagnose ERR
+# On any failing exit: `fail` leaves through `exit`, which an ERR trap never sees.
+trap 'status=$?; [[ $status -eq 0 ]] || diagnose; exit $status' EXIT
 
 # A request through the front door, as a browser on the internet would make it.
 door() { curl -sk --max-time 10 --resolve "$HOST:443:127.0.0.1" "$@"; }
@@ -149,5 +150,5 @@ CODE="$(door -o /dev/null -w '%{http_code}' "https://$HOST/agent/anything")" || 
 # 404 is the console's own answer until the agent door is built.
 [[ "$CODE" == 404 ]] || fail "a listed address got HTTP $CODE from the agent door"
 
-trap - ERR
+trap - EXIT
 say "All of it holds."

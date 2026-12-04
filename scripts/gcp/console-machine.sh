@@ -182,9 +182,17 @@ install_file "$RENDERED" /etc/console/release.json 644 || true
 rm -f "$RENDERED"
 
 step "The console service and the updater's timer"
+# A changed unit is only read by systemd on a reload, and only applies to a
+# running service or timer once that is restarted, so both happen below.
 UNITS_CHANGED=""
+CONSOLE_UNIT_CHANGED=""
+TIMER_CHANGED=""
 for unit in console.service console-release.service console-release.timer; do
-  if install_file "$FILES/$unit" "/etc/systemd/system/$unit" 644; then UNITS_CHANGED=1; fi
+  if install_file "$FILES/$unit" "/etc/systemd/system/$unit" 644; then
+    UNITS_CHANGED=1
+    [[ "$unit" != console.service ]] || CONSOLE_UNIT_CHANGED=1
+    [[ "$unit" != console-release.timer ]] || TIMER_CHANGED=1
+  fi
 done
 # Only the CI job: the server's two values from a file, where the real
 # machine reads Secret Manager, and a releases directory the updater may read.
@@ -192,14 +200,26 @@ DROP_IN=/etc/systemd/system/console.service.d/test.conf
 if [[ -n "$TEST_ENV" ]]; then
   RENDERED="$(mktemp)"
   printf '[Service]\nEnvironmentFile=%s\n' "$TEST_ENV" >"$RENDERED"
-  if install_file "$RENDERED" "$DROP_IN" 644; then UNITS_CHANGED=1; fi
+  if install_file "$RENDERED" "$DROP_IN" 644; then
+    UNITS_CHANGED=1
+    CONSOLE_UNIT_CHANGED=1
+  fi
   rm -f "$RENDERED"
 elif [[ -e "$DROP_IN" ]]; then
   rm -f "$DROP_IN"
   UNITS_CHANGED=1
+  CONSOLE_UNIT_CHANGED=1
   changed "removed $DROP_IN"
 fi
 if [[ -n "$UNITS_CHANGED" ]]; then systemctl daemon-reload; fi
+if [[ -n "$CONSOLE_UNIT_CHANGED" ]] && systemctl is-active --quiet console.service; then
+  systemctl restart console.service
+  changed "restarted console.service with its new settings"
+fi
+if [[ -n "$TIMER_CHANGED" ]] && systemctl is-active --quiet console-release.timer; then
+  systemctl restart console-release.timer
+  changed "restarted console-release.timer with its new settings"
+fi
 for unit in console.service console-release.timer; do
   if ! systemctl is-enabled --quiet "$unit"; then
     systemctl enable --quiet "$unit"

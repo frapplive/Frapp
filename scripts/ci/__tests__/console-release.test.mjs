@@ -178,6 +178,57 @@ describe("a deploy", () => {
     assert.deepEqual(log, [{ event: "first_release_unhealthy", release: A }]);
   });
 
+  it("takes a fix after a first release that never came up", async () => {
+    const root = temp();
+    const source = bucket();
+    source.publish(A);
+    const svc = service(root, { broken: [A] });
+    assert.equal(await run(root, source, svc), "first_release_unhealthy");
+    // The broken release is what is running, so waiting for it to be healthy would wait forever.
+    source.publish(B);
+    assert.equal(await run(root, source, svc), "deployed");
+    assert.equal(activeRelease(root), B);
+  });
+
+  it("takes a fix after a rollback that could not bring the old release back", async () => {
+    const root = temp();
+    const source = bucket();
+    const broken = [B];
+    const svc = service(root, { broken });
+    source.publish(A);
+    await run(root, source, svc);
+    source.publish(B);
+    // A stops coming up only once B has replaced it, as when B's migration broke A.
+    const restart = svc.restart;
+    svc.restart = async () => {
+      if (!broken.includes(A)) broken.push(A);
+      await restart();
+    };
+    const log = [];
+    assert.equal(await run(root, source, svc, log), "rolled_back");
+    assert.equal(log.at(-1).healthy, false);
+    assert.deepEqual(Object.keys(readState(root).bad).sort(), [A, B]);
+    source.publish(C);
+    assert.equal(await run(root, source, svc), "deployed");
+    assert.equal(activeRelease(root), C);
+  });
+
+  it("still restarts a console that has stopped answering while a release waits", async () => {
+    const root = temp();
+    const source = bucket();
+    const svc = service(root);
+    source.publish(A);
+    await run(root, source, svc);
+    svc.state.hung = true;
+    source.publish(B);
+    for (let i = 1; i < SILENT_RUNS_BEFORE_RESTART; i += 1) {
+      assert.equal(await run(root, source, svc), "waiting_for_health");
+    }
+    assert.equal(await run(root, source, svc), "restarted");
+    assert.equal(await run(root, source, svc), "deployed");
+    assert.equal(activeRelease(root), B);
+  });
+
   it("waits while the running release is unhealthy, so a database outage marks no good release bad", async () => {
     const root = temp();
     const source = bucket();

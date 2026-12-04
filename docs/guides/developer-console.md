@@ -48,7 +48,7 @@ Nobody logs in to the machine to deploy, and nothing in GitHub can.
 
 A release is not started while the running one is unhealthy, because then a failed health check would say nothing about the new release. So a paused or unreachable database delays a deploy; it does not get a good release marked bad.
 
-Migrations are applied by the server at boot, each in its own transaction. Because a rollback runs older code against the newer schema, a migration must leave the schema usable by the release before it: add, never rename or drop in the same release.
+Migrations are applied by the server at boot, each in its own transaction. One that has shipped is never edited: the server keeps each one's checksum and refuses to boot on a changed file, and [`migrations.lock.json`](../../apps/console/migrations.lock.json) fails the tests first. A new migration is a new file and a new line in that lock. The member database's migration checks (`npm run check:migration-safety`) do not read this folder. Because a rollback runs older code against the newer schema, a migration must leave the schema usable by the release before it: add, never rename or drop in the same release.
 
 To take a release back by hand, re-run the Console deploy run that published the one you want. To make the machine try a failed release again: `sudo /opt/console/node/bin/node /opt/console/bin/console-release-run.mjs --forget-bad` on the machine.
 
@@ -82,7 +82,7 @@ The console needs two values, and neither is in the repository or on the machine
 
 Both live in the console's own Infisical project, environment Production, and a GCP Secret Manager sync copies them to `frapp-console` (owner's pick, 2026-12-04; set up that day). Change a value in Infisical, never in Secret Manager, as for every other app secret ([`SECRETS_MANAGEMENT.md`](../internal/environment/SECRETS_MANAGEMENT.md)). The console reads a changed value at its next restart. `ANTHROPIC_API_KEY` is never set on this machine.
 
-The connection to the database is encrypted. It is also verified against Supabase's certificate authority only when a release carries `supabase-ca.crt` beside `server.mjs`; no release does yet, and until one does the server reports the database as not verified.
+The connection to the database is encrypted. How is decided in the server alone: a `sslmode` in the stored URL is dropped before it reaches the driver, which would otherwise let it replace the server's setting. It is also verified against Supabase's certificate authority only when a release carries `supabase-ca.crt` beside `server.mjs`; no release does yet, and until one does the server reports the database as not verified.
 
 ## Choices recorded here
 
@@ -94,10 +94,11 @@ The connection to the database is encrypted. It is also verified against Supabas
 ## Running it locally
 
 ```bash
+npm run build -w frapp-console
 DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:54322/postgres \
 SUPABASE_PUBLISHABLE_KEY=anything \
 CONSOLE_PUBLIC_URL=http://localhost:8080 \
-npm run build -w frapp-console && node apps/console/dist/server.mjs
+node apps/console/dist/server.mjs
 ```
 
 That serves the sign-in page against the local Supabase database; a real sign-in needs the console's Supabase project, whose redirect list names only `https://console.frapp.live`. `npm run test -w frapp-console` runs the suite against an in-process Postgres, with Supabase and GitHub stood in for.

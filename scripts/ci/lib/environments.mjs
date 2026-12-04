@@ -97,6 +97,28 @@ export function parseEnvironments(text, { source = CONFIG_PATH } = {}) {
 
 let cached = null;
 
+/** The config file's text, or an error that names the file. */
+function readConfig(path, readFile) {
+  try {
+    return readFile(path, "utf8");
+  } catch (error) {
+    throw new Error(`Could not read ${path}: ${error.message}`);
+  }
+}
+
+/** A check that a config value is a string of the right shape; `prefix` says where in the file it sits. */
+const checker = (source, prefix) => (value, pattern, what) => {
+  if (typeof value !== "string" || !pattern.test(value)) {
+    throw new Error(`${source}: ${prefix}${what} must match ${pattern} (got ${JSON.stringify(value)}).`);
+  }
+  return value;
+};
+
+/** The GitHub sign-in provider `scripts/gcp/` makes in every project a workflow deploys to. */
+const workloadIdentityProvider = (projectNumber) =>
+  `projects/${projectNumber}/locations/global/workloadIdentityPools/${WORKLOAD_IDENTITY_POOL}` +
+  `/providers/${WORKLOAD_IDENTITY_PROVIDER}`;
+
 /**
  * Every environment, keyed by name. Cached — the file cannot change mid-run.
  *
@@ -113,12 +135,7 @@ export function loadEnvironments(options = {}) {
   const { path = CONFIG_PATH, readFile = readFileSync } = options;
   const cacheable = path === CONFIG_PATH && readFile === readFileSync;
   if (cached && cacheable) return cached;
-  let text;
-  try {
-    text = readFile(path, "utf8");
-  } catch (error) {
-    throw new Error(`Could not read ${path}: ${error.message}`);
-  }
+  const text = readConfig(path, readFile);
   const parsed = parseEnvironments(text, { source: path });
   if (cacheable) cached = parsed;
   return parsed;
@@ -156,12 +173,7 @@ function cloudRunIds(block, name, source) {
   if (!block || typeof block !== "object") {
     throw new Error(`${source}: "${name}" has no cloudRun block, and the API runs on Cloud Run (#5228).`);
   }
-  const check = (value, pattern, what) => {
-    if (typeof value !== "string" || !pattern.test(value)) {
-      throw new Error(`${source}: "${name}".cloudRun.${what} must match ${pattern} (got ${JSON.stringify(value)}).`);
-    }
-    return value;
-  };
+  const check = checker(source, `"${name}".cloudRun.`);
   const projectId = check(block.projectId, GCP_PROJECT_ID_PATTERN, "projectId");
   const projectNumber = check(block.projectNumber, GCP_PROJECT_NUMBER_PATTERN, "projectNumber");
   const region = check(block.region, GCP_REGION_PATTERN, "region");
@@ -179,9 +191,7 @@ function cloudRunIds(block, name, source) {
     cloudRunImage: `${region}-docker.pkg.dev/${projectId}/${ARTIFACT_REPOSITORY}/api`,
     cloudRunDeployer: `frapp-deployer@${projectId}.iam.gserviceaccount.com`,
     cloudRunRuntime: `frapp-api-runtime@${projectId}.iam.gserviceaccount.com`,
-    cloudRunProvider:
-      `projects/${projectNumber}/locations/global/workloadIdentityPools/${WORKLOAD_IDENTITY_POOL}` +
-      `/providers/${WORKLOAD_IDENTITY_PROVIDER}`,
+    cloudRunProvider: workloadIdentityProvider(projectNumber),
     cloudRunMinInstances: String(minInstances),
     cloudRunMaxInstances: String(maxInstances),
   };
@@ -201,12 +211,7 @@ export function parseProviderIds(text, name, { source = CONFIG_PATH } = {}) {
     throw new Error(`Unknown environment "${name}". Known: ${ENVIRONMENTS.join(", ")}.`);
   }
   const parsed = JSON.parse(text);
-  const check = (value, pattern, what) => {
-    if (typeof value !== "string" || !pattern.test(value)) {
-      throw new Error(`${source}: ${what} must match ${pattern} (got ${JSON.stringify(value)}).`);
-    }
-    return value;
-  };
+  const check = checker(source, "");
   const cloudRun = cloudRunIds(parsed.environments[name].cloudRun, name, source);
   // Two environments in one project would let a staging deploy replace
   // production's service.
@@ -229,12 +234,7 @@ export function parseProviderIds(text, name, { source = CONFIG_PATH } = {}) {
 
 /** One environment's provider ids from the committed config (or an injected one). */
 export function providerIdsFor(name, { path = CONFIG_PATH, readFile = readFileSync } = {}) {
-  let text;
-  try {
-    text = readFile(path, "utf8");
-  } catch (error) {
-    throw new Error(`Could not read ${path}: ${error.message}`);
-  }
+  const text = readConfig(path, readFile);
   return parseProviderIds(text, name, { source: path });
 }
 
@@ -254,12 +254,7 @@ export function parseConsoleIds(text, { source = CONFIG_PATH } = {}) {
   const parsed = JSON.parse(text);
   const block = parsed.console;
   if (!block || typeof block !== "object") throw new Error(`${source} has no "console" object.`);
-  const check = (value, pattern, what) => {
-    if (typeof value !== "string" || !pattern.test(value)) {
-      throw new Error(`${source}: console.${what} must match ${pattern} (got ${JSON.stringify(value)}).`);
-    }
-    return value;
-  };
+  const check = checker(source, "console.");
   const projectId = check(block.projectId, GCP_PROJECT_ID_PATTERN, "projectId");
   const projectNumber = check(block.projectNumber, GCP_PROJECT_NUMBER_PATTERN, "projectNumber");
   const host = check(block.host, CONSOLE_HOST_PATTERN, "host");
@@ -282,20 +277,13 @@ export function parseConsoleIds(text, { source = CONFIG_PATH } = {}) {
     consoleSupabaseUrl: `https://${supabaseProjectRef}.supabase.co`,
     consoleDeployer: `console-deployer@${projectId}.iam.gserviceaccount.com`,
     consoleReleasesBucket: `${projectId}-releases`,
-    consoleProvider:
-      `projects/${projectNumber}/locations/global/workloadIdentityPools/${WORKLOAD_IDENTITY_POOL}` +
-      `/providers/${WORKLOAD_IDENTITY_PROVIDER}`,
+    consoleProvider: workloadIdentityProvider(projectNumber),
   };
 }
 
 /** The console's ids from the committed config (or an injected one). */
 export function consoleIds({ path = CONFIG_PATH, readFile = readFileSync } = {}) {
-  let text;
-  try {
-    text = readFile(path, "utf8");
-  } catch (error) {
-    throw new Error(`Could not read ${path}: ${error.message}`);
-  }
+  const text = readConfig(path, readFile);
   return parseConsoleIds(text, { source: path });
 }
 
