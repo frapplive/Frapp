@@ -15,6 +15,7 @@ import {
   eventTakesAttendance,
   eventTimingFieldsOf,
   deleteOffersSeriesChoice,
+  readAgendaRevision,
   readEventAgenda,
   readFrappLinks,
   SERIES_SCOPE_COPY,
@@ -314,10 +315,7 @@ export function EventDetailSheet({
   const agenda = readEventAgenda(resolvedEvent?.agenda);
   const attachments = readFrappLinks(resolvedEvent?.attachments);
   // What an agenda save is made against, so a stale one is refused (#6483).
-  const agendaRevision =
-    typeof resolvedEvent?.agenda_revision === "number"
-      ? resolvedEvent.agenda_revision
-      : undefined;
+  const agendaRevision = readAgendaRevision(resolvedEvent?.agenda_revision);
   // `checkInZoneState`: a zone with a bad point refuses every check-in, which
   // is not "no zone", and a zoneless event whose check-in needs an officer's
   // code (#4808) is not "check in from anywhere" either.

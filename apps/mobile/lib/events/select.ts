@@ -23,6 +23,7 @@ import {
   checkInOpensMinutes,
   eventTakesAttendance,
   eventTimingFieldsOf,
+  readAgendaRevision,
   readEventAgenda,
   readFrappLinks,
   type EventAgendaItem,
@@ -306,10 +307,7 @@ export function selectEventDetail(data: unknown): EventDetail | null {
     description: str(data, "description"),
     notes: str(data, "notes"),
     agenda: readEventAgenda(data.agenda),
-    agenda_revision:
-      typeof data.agenda_revision === "number"
-        ? data.agenda_revision
-        : undefined,
+    agenda_revision: readAgendaRevision(data.agenda_revision),
     attachments: readFrappLinks(data.attachments),
     check_in_zone_name: str(data, "check_in_zone_name"),
     hasCheckInZone:

@@ -11,7 +11,7 @@
 
 - **Purpose**: `events` gains `agenda_revision integer not null default 0`, and the BEFORE UPDATE trigger `events_bump_agenda_revision` sets it to the stored value plus one when `agenda` changes, and back to the stored value otherwise, so only the trigger moves it. Writes no rows.
 - **Checks**: `select count(*) from public.events where agenda_revision <> 0;` is `0` straight after; `select tgname from pg_trigger where tgrelid = 'public.events'::regclass and tgname = 'events_bump_agenda_revision';` returns one row; saving an agenda in the app then shows that event's `agenda_revision` at `1`.
-- **Promoter notes**: apply before the API that writes against the column; the API before it never names it. Phone builds don't send the revision and save as before, so no client order matters.
+- **Promoter notes**: apply before the API that writes against the column; the API before it never names it. Phone builds from before it don't send the revision and save as before, so no client order matters.
 
 ## Rollback
 

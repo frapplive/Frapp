@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
+  readAgendaRevision,
   readEventAgenda,
   withEventLinkTitles,
   type EventAgendaItem,
@@ -42,9 +43,9 @@ export const EVENT_AGENDA_STALE_RETRIES = 2;
 
 /** An event read's `agenda_revision`; the event routes declare no response schema. */
 function agendaRevisionOf(row: unknown): number | undefined {
-  const revision = (row as { agenda_revision?: unknown } | null | undefined)
-    ?.agenda_revision;
-  return typeof revision === "number" ? revision : undefined;
+  return readAgendaRevision(
+    (row as { agenda_revision?: unknown } | null | undefined)?.agenda_revision,
+  );
 }
 
 /**
@@ -63,8 +64,9 @@ export const EVENT_LISTS_SAVE_DELAY_MS = 700;
  * coalesced and never overlap: changes made in the delay, or while a save is
  * out, go in the next one, and every save carries the latest whole list, so
  * no save can undo another. A refused save drops every unsaved change, goes
- * back to the server's lists, and calls `onFailed`; nothing retries it,
- * since a stale list sent later would overwrite what was saved since.
+ * back to the server's lists, and calls `onFailed`. Only a stale refusal is
+ * tried again (below), on the agenda as it now stands: any other is not,
+ * since the same list sent later would overwrite what was saved since.
  * Changes still waiting when the editor unmounts are sent then.
  *
  * Another officer may save the same agenda meanwhile (#6483). Each agenda

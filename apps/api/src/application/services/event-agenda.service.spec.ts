@@ -46,6 +46,14 @@ describe('EventService — agenda and attachments', () => {
       ...data,
       id,
     }));
+    mockEventRepo.updateAtAgendaRevision.mockImplementation(
+      async (id, _chapterId, data, revision) => ({
+        ...baseEvent,
+        ...data,
+        agenda_revision: revision + 1,
+        id,
+      }),
+    );
   });
 
   describe('create', () => {
@@ -465,6 +473,95 @@ describe('EventService — agenda and attachments', () => {
     expect(saved.map((item) => item.id)).toEqual(['a1', 'a2', 'n1']);
   });
 
+  /**
+   * Suggested's Add and Add to next meeting's agenda (and its Undo) change
+   * the agenda on the server (#6483): written only at the revision read, and
+   * re-applied on the agenda as it then stands when an editor's save landed
+   * in between, so neither drops the other.
+   */
+  describe("the API's own agenda changes (#6483)", () => {
+    const first = {
+      ...upcoming,
+      agenda_revision: 2,
+      agenda: [{ id: 'a1', text: 'Vote', done: false }],
+    };
+    // An editor's save landed after the read: a1 checked, n1 added.
+    const second = {
+      ...upcoming,
+      agenda_revision: 3,
+      agenda: [
+        { id: 'a1', text: 'Vote', done: true },
+        {
+          id: 'n1',
+          text: 'Formal',
+          done: false,
+          section: 'new_business' as const,
+        },
+      ],
+    };
+
+    it('adds at the revision it read', async () => {
+      mockEventRepo.findById.mockResolvedValue(first);
+      await service.appendAgendaItem('evt-1', 'ch-1', {
+        id: 'a2',
+        text: 'Dues',
+        done: false,
+      });
+      expect(mockEventRepo.updateAtAgendaRevision).toHaveBeenCalledWith(
+        'evt-1',
+        'ch-1',
+        { agenda: [...first.agenda, { id: 'a2', text: 'Dues', done: false }] },
+        2,
+      );
+      expect(mockEventRepo.update).not.toHaveBeenCalled();
+    });
+
+    it("re-applies an Add on an editor's save that landed in between", async () => {
+      mockEventRepo.findById
+        .mockResolvedValueOnce(first)
+        .mockResolvedValueOnce(second);
+      mockEventRepo.updateAtAgendaRevision.mockResolvedValueOnce(null);
+      const saved = await service.appendAgendaItem('evt-1', 'ch-1', {
+        id: 'a2',
+        text: 'Dues',
+        done: false,
+      });
+      expect(saved).toEqual([
+        { id: 'a1', text: 'Vote', done: true },
+        { id: 'a2', text: 'Dues', done: false },
+        { id: 'n1', text: 'Formal', done: false, section: 'new_business' },
+      ]);
+      expect(mockEventRepo.updateAtAgendaRevision).toHaveBeenLastCalledWith(
+        'evt-1',
+        'ch-1',
+        { agenda: saved },
+        3,
+      );
+    });
+
+    it('re-applies an Undo the same way', async () => {
+      const withA2 = (event: typeof first) => ({
+        ...event,
+        agenda: [...event.agenda, { id: 'a2', text: 'Dues', done: false }],
+      });
+      mockEventRepo.findById
+        .mockResolvedValueOnce(withA2(first))
+        .mockResolvedValueOnce(withA2(second));
+      mockEventRepo.updateAtAgendaRevision.mockResolvedValueOnce(null);
+      const saved = await service.removeAgendaItem('evt-1', 'ch-1', 'a2');
+      expect(saved).toEqual(second.agenda);
+    });
+
+    it('gives up with a 409 when the agenda keeps moving', async () => {
+      mockEventRepo.findById.mockResolvedValue(first);
+      mockEventRepo.updateAtAgendaRevision.mockResolvedValue(null);
+      await expect(
+        service.removeAgendaItem('evt-1', 'ch-1', 'a1'),
+      ).rejects.toMatchObject({ response: { code: 'event.agenda_stale' } });
+      expect(mockEventRepo.updateAtAgendaRevision).toHaveBeenCalledTimes(3);
+    });
+  });
+
   describe('update', () => {
     it('writes an instance edit with the rest of the patch', async () => {
       await service.update('evt-1', 'ch-1', {
@@ -735,6 +832,41 @@ describe('EventService — agenda and attachments', () => {
         expect(mockEventRepo.updateAtAgendaRevision).not.toHaveBeenCalled();
       });
 
+      it('answers a 404, not a stale agenda, for an event deleted mid-save', async () => {
+        mockEventRepo.findById
+          .mockResolvedValueOnce(stored)
+          .mockResolvedValueOnce(null);
+        mockEventRepo.updateAtAgendaRevision.mockResolvedValue(null);
+        await expect(
+          service.update('evt-1', 'ch-1', {
+            agenda: mine,
+            agenda_outline: true,
+            agenda_revision: 4,
+          }),
+        ).rejects.toMatchObject({ status: 404 });
+      });
+
+      it("writes a series save's agenda at its revision", async () => {
+        mockEventRepo.findById.mockResolvedValue({
+          ...stored,
+          id: 'child-1',
+          parent_event_id: 'head-1',
+        });
+        await service.update(
+          'child-1',
+          'ch-1',
+          { agenda: mine, agenda_outline: true, agenda_revision: 4 },
+          'series',
+        );
+        expect(mockEventRepo.updateAtAgendaRevision).toHaveBeenCalledWith(
+          'child-1',
+          'ch-1',
+          { agenda: mine },
+          4,
+        );
+        expect(mockEventRepo.update).not.toHaveBeenCalled();
+      });
+
       it("holds a series save's agenda write to it too", async () => {
         mockEventRepo.findById.mockResolvedValue({
           ...stored,
@@ -829,7 +961,11 @@ describe('EventService — agenda and attachments', () => {
             'ch-1',
             { agenda: [{ id: 'a1', text: 'New item', done: false }] },
           ],
-          ['child-1', 'ch-1', { agenda: stored }],
+        ]);
+        // Put back only while it is still the agenda written (#6483): a
+        // save landing in between stands.
+        expect(mockEventRepo.updateAtAgendaRevision.mock.calls).toEqual([
+          ['child-1', 'ch-1', { agenda: stored }, 0],
         ]);
       });
 

@@ -740,6 +740,36 @@ describe("The agenda's outline (#6478)", () => {
     expect(screen.getByText("0 of 3 done · 1 tabled")).toBeInTheDocument();
   });
 
+  it("sets a mark or a check rather than flipping it, so a replay never undoes the same one (#6483)", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(
+      <EventAgendaSection
+        agenda={outline}
+        canEdit
+        checkOffOpen
+        itemsLocked
+        onChange={onChange}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: 'More for "Budget"' }));
+    await user.click(screen.getByRole("menuitem", { name: "Mark tabled" }));
+    await user.click(screen.getByRole("checkbox", { name: "Rush recap" }));
+    // Replayed on an agenda where another officer did the same meanwhile.
+    const theirs = outline.map((entry) =>
+      entry.id === "a1"
+        ? { ...entry, tabled: true, done: false }
+        : { ...entry, done: true },
+    );
+    const [tabled = [], checked = []] = applied(onChange, theirs);
+    expect(at([tabled], 0).find((entry) => entry.id === "a1")).toMatchObject({
+      tabled: true,
+    });
+    expect(at([checked], 0).find((entry) => entry.id === "a3")).toMatchObject({
+      done: true,
+    });
+  });
+
   it("keeps New business open once started, and the agenda's own part shut", async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();

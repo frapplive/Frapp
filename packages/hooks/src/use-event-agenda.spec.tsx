@@ -7,6 +7,7 @@ import {
   useEventListsEditor,
   type EventLists,
 } from "./use-event-agenda";
+import { toggleAgendaTabled } from "@repo/validation";
 import { createHookWrapper } from "./test-utils";
 
 /**
@@ -319,6 +320,88 @@ describe("useEventListsEditor, a stale save (#6483)", () => {
         (item: { id: string }) => item.id === "b",
       ),
     ).toMatchObject({ done: true });
+  });
+
+  it("replays only what isn't saved yet, so an item added earlier isn't added twice", async () => {
+    let answer!: (value: unknown) => void;
+    const PATCH = vi
+      .fn()
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            answer = resolve;
+          }),
+      )
+      .mockResolvedValueOnce(STALE)
+      .mockResolvedValue({ data: { agenda_revision: 10 }, error: undefined });
+    // The agenda now holds this officer's saved X and the other's B check.
+    const GET = vi.fn().mockResolvedValue({
+      data: {
+        ...THEIRS,
+        agenda: [...THEIRS.agenda, { id: "x", text: "X", done: false }],
+        agenda_revision: 9,
+      },
+      error: undefined,
+    });
+    const { result } = setupAt(PATCH, GET);
+    act(() =>
+      result.current.change("agenda", (items) => [
+        ...items,
+        { id: "x", text: "X", done: false },
+      ]),
+    );
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(EVENT_LISTS_SAVE_DELAY_MS);
+    });
+    // A is checked while X's save is out.
+    act(() => result.current.change("agenda", check("a")));
+    await act(async () => {
+      answer({ data: { agenda_revision: 8 }, error: undefined });
+      await vi.runAllTimersAsync();
+    });
+    // X's save, A's stale one at 8, and A's again at 9.
+    expect(PATCH).toHaveBeenCalledTimes(3);
+    expect(PATCH.mock.calls[1]?.[1].body.agenda_revision).toBe(8);
+    const last = PATCH.mock.calls[2]?.[1].body;
+    expect(last.agenda_revision).toBe(9);
+    expect(
+      last.agenda.filter((item: { id: string }) => item.id === "x"),
+    ).toHaveLength(1);
+    expect(
+      last.agenda.find((item: { id: string }) => item.id === "a"),
+    ).toMatchObject({
+      done: true,
+    });
+  });
+
+  it("re-applies a Tabled mark on the other officer's agenda", async () => {
+    const PATCH = vi
+      .fn()
+      .mockResolvedValueOnce(STALE)
+      .mockResolvedValue({ data: { agenda_revision: 9 }, error: undefined });
+    const GET = vi.fn().mockResolvedValue({ data: THEIRS, error: undefined });
+    const { result } = setupAt(PATCH, GET);
+    act(() =>
+      result.current.change("agenda", (items) =>
+        toggleAgendaTabled(items, "a", true),
+      ),
+    );
+    await act(async () => {
+      await vi.runAllTimersAsync();
+    });
+    const saved = PATCH.mock.calls[1]?.[1].body.agenda;
+    expect(saved.find((item: { id: string }) => item.id === "a")).toMatchObject(
+      {
+        tabled: true,
+      },
+    );
+    // The other officer's New business item and check-off stay.
+    expect(saved.find((item: { id: string }) => item.id === "n")).toBeDefined();
+    expect(saved.find((item: { id: string }) => item.id === "b")).toMatchObject(
+      {
+        done: true,
+      },
+    );
   });
 
   it("gives up as for any refusal once the retries are spent", async () => {

@@ -109,6 +109,17 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /**
+ * An event read's `agenda_revision` (#6483), which an agenda save sends back
+ * so one made from a stale copy is refused; `undefined` when the read has
+ * none (an API from before it), and the save then goes without it.
+ */
+export function readAgendaRevision(value: unknown): number | undefined {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0
+    ? value
+    : undefined;
+}
+
+/**
  * An event read's agenda, as both apps draw it: the read has no response
  * schema, so a missing or malformed list reads as empty, and an entry that
  * isn't an item is skipped rather than drawn broken.
@@ -335,9 +346,12 @@ export function toggleAgendaTabled(
     items.map((item) => {
       if (item.id !== id) return item;
       const outline = agendaOutlineOf(item);
+      const next = tabled ?? !outline.tabled;
+      // Marking clears the check; taking the mark off leaves it, so a
+      // replayed un-mark (#6483) keeps a check-off made since.
       return withAgendaOutline(
-        { ...item, done: false },
-        { ...outline, tabled: tabled ?? !outline.tabled },
+        { ...item, done: next ? false : item.done },
+        { ...outline, tabled: next },
       );
     }),
   );

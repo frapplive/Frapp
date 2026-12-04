@@ -221,6 +221,10 @@ describe("the agenda's outline (#6478)", () => {
     expect(toggleAgendaTabled(tabled, "a")).toEqual([item("a")]);
     // Given a value, it sets the mark rather than flipping it (#6483).
     expect(toggleAgendaTabled(tabled, "a", true)).toEqual(tabled);
+    // Taking the mark off keeps a check-off made since (#6483).
+    expect(
+      toggleAgendaTabled([item("a", { tabled: true, done: true })], "a", false),
+    ).toEqual([item("a", { done: true })]);
   });
 
   it("adds to the end of either part", () => {

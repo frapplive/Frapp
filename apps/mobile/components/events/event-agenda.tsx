@@ -39,6 +39,7 @@ import {
 import {
   AGENDA_CHECK_OFF_LOCKED_COPY,
   AGENDA_LOCKED_COPY,
+  AGENDA_STALE_COPY,
   AGENDA_SUGGESTION_COPY,
   agendaFromMinutesLabel,
   agendaTabledFromLabel,
@@ -159,11 +160,22 @@ export function EventMeetingLists({
   // keeps minutes, and shown wherever it holds items.
   const meetingsOn = useMeetingsOn();
   // A refusal says what happened: a meeting that started meanwhile has
-  // locked its agenda, which no retry gets past.
-  const [failed, setFailed] = useState<"locked" | "other" | null>(null);
+  // locked its agenda, which no retry gets past, and another officer's
+  // saves kept changing it past the editor's own retries (#6483).
+  const [failed, setFailed] = useState<"locked" | "stale" | "other" | null>(
+    null,
+  );
   const editor = useEventListsEditor(eventId, lists, {
-    onFailed: (error) =>
-      setFailed(codeOf(error) === "event.agenda_locked" ? "locked" : "other"),
+    onFailed: (error) => {
+      const code = codeOf(error);
+      setFailed(
+        code === "event.agenda_locked"
+          ? "locked"
+          : code === "event.agenda_stale"
+            ? "stale"
+            : "other",
+      );
+    },
   });
   const change: typeof editor.change = (field, update) => {
     setFailed(null);
@@ -203,7 +215,9 @@ export function EventMeetingLists({
         <Text accessibilityRole="alert" style={styles.error}>
           {failed === "locked"
             ? AGENDA_LOCKED_COPY
-            : "Couldn't save the agenda or attachments. Your last change was undone, so try it again in a moment."}
+            : failed === "stale"
+              ? AGENDA_STALE_COPY
+              : "Couldn't save the agenda or attachments. Your last change was undone, so try it again in a moment."}
         </Text>
       ) : null}
     </>
