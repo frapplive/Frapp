@@ -267,7 +267,10 @@ A screen that is a search draws its `SearchField` in the title's place, beside t
 ### GlassTabBar
 
 The four tabs and the plus, on glass at the foot of the screen.
-The current tab takes the chapter's colour.
+Every tab keeps its word under its symbol, and Profile shows your own face over its word.
+The current tab sits on a lens of the solid held grey that fills its slot, an even margin inside the bar, so the chapter's colour on it keeps AA whatever the glass is over, and its symbol and word take the chapter's colour; nothing else on the bar does (Paul's picks of 2026-12-03, [#6707](https://github.com/frapplive/Frapp/issues/6707)).
+The plus is its own glass circle beside the bar.
+Web's sidebar marks its current place the same way: the row on the same lens, its symbol and word in the chapter's colour.
 It stays where it is from tab to tab (P4.4).
 
 ### ActionBar

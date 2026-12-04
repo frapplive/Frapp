@@ -13,7 +13,15 @@ vi.mock("@/frapp/root/frapp-root", () => ({ FrappRoot: wrap("root") }));
 vi.mock("@/frapp/preview-gate", () => ({ PreviewGate: wrap("preview-gate") }));
 vi.mock("@/frapp/gate/app-gate", () => ({ AppGate: wrap("app-gate") }));
 vi.mock("@/frapp/shell/frapp-shell", () => ({ FrappShell: wrap("shell") }));
+const runtime = vi.hoisted(() => ({ linkFor: undefined as unknown }));
+vi.mock("@/lib/desktop/desktop-runtime", () => ({
+  DesktopRuntime: ({ linkFor }: { linkFor?: unknown }) => {
+    runtime.linkFor = linkFor;
+    return <span data-testid="desktop-runtime" />;
+  },
+}));
 
+import { entryAddress } from "@/frapp/shell/bell";
 import NewFrappLayout from "./layout";
 
 /**
@@ -37,5 +45,18 @@ describe("the new Frapp's layout", () => {
           .contains(screen.getByTestId(chain[i]!)),
       ).toBe(true);
     }
+  });
+
+  it("runs the desktop app's runtime beside the app gate, so a Terms page or a chapter switch never stops it (#6723)", () => {
+    render(
+      <NewFrappLayout>
+        <p data-testid="page" />
+      </NewFrappLayout>,
+    );
+    const desktop = screen.getByTestId("desktop-runtime");
+    expect(screen.getByTestId("preview-gate").contains(desktop)).toBe(true);
+    expect(screen.getByTestId("app-gate").contains(desktop)).toBe(false);
+    // A click opens what the new bell's entry opens, not today's address.
+    expect(runtime.linkFor).toBe(entryAddress);
   });
 });

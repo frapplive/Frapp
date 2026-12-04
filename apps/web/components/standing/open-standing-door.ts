@@ -1,6 +1,6 @@
 import type { MouseEvent } from "react";
 import { pushAddress } from "@/lib/address/address";
-import { STANDING_PARAM, type StandingDoor } from "./standing-doors";
+import { STANDING_PARAM, type StandingDoor } from "@/lib/standing/standing-doors";
 
 /**
  * A standing door's click on the profile itself (#6048, spec § Addresses):

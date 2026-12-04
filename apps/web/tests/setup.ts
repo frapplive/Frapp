@@ -36,6 +36,10 @@ if (typeof window !== "undefined") {
   if (!Element.prototype.scrollIntoView) {
     Element.prototype.scrollIntoView = function scrollIntoView() {};
   }
+  // The new tree scrolls a row within its own list (frapp/ui/scroll-within).
+  if (!Element.prototype.scrollTo) {
+    Element.prototype.scrollTo = function scrollTo() {};
+  }
   if (!HTMLElement.prototype.hasPointerCapture) {
     HTMLElement.prototype.hasPointerCapture = function hasPointerCapture() {
       return false;

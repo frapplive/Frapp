@@ -17,7 +17,7 @@ import {
 } from "@repo/validation";
 import { DiscordImportRowValue } from "@/components/discord-import/import-row-value";
 import { type SettingsTool } from "@/components/settings/settings-access";
-import { channelSettingsPath } from "@/components/settings/settings-paths";
+import { channelSettingsPath } from "@/lib/settings/settings-paths";
 import { SettingsGroup, SettingsRow } from "@/components/shared/settings-row";
 import { asArray } from "@/lib/utils";
 

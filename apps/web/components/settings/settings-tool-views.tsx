@@ -18,7 +18,7 @@ import { useSearchParams } from "next/navigation";
 import {
   LEDGER_MEMBER_PARAM,
   type SettingsSubpage,
-} from "@/components/settings/settings-paths";
+} from "@/lib/settings/settings-paths";
 import { MarkScreensSeen } from "@/lib/notifications/mark-screens-seen";
 
 /**

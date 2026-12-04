@@ -66,7 +66,7 @@ import { UpdateTheDesktopAppBar } from "@/components/layout/update-the-desktop-a
 import { RolePreviewBanner } from "@/components/roles/role-preview-banner";
 import { useAskEntry, useAskPending } from "@/components/ask/ask-host";
 import { useChatRealtimeBinding } from "@/lib/chat/use-chat-realtime-binding";
-import { DesktopRuntime } from "@/components/layout/desktop-runtime";
+import { DesktopRuntime } from "@/lib/desktop/desktop-runtime";
 import { cn } from "@/lib/utils";
 
 /**

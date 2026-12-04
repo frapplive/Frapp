@@ -14,7 +14,7 @@ import {
   meterTrackClassName,
 } from "@/components/shared/meter";
 import { SettingsGroup, SettingsRow } from "@/components/shared/settings-row";
-import { discordImportPagePath } from "@/components/settings/settings-paths";
+import { discordImportPagePath } from "@/lib/settings/settings-paths";
 import { cn } from "@/lib/utils";
 import {
   importPercent,

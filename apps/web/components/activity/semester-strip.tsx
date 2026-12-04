@@ -14,7 +14,7 @@ import { FOCUS_RING } from "@/components/ui/focus";
 import {
   standingHref,
   type StandingDoor,
-} from "@/components/standing/standing-doors";
+} from "@/lib/standing/standing-doors";
 import { cn } from "@/lib/utils";
 import { openStandingDoor } from "@/components/standing/open-standing-door";
 

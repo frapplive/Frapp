@@ -1,25 +1,28 @@
 /**
  * The Frapp desktop app's main process (ADR-29).
  *
- * A thin shell: one window showing the hosted web app, kept running in the
- * tray (Windows, Linux) or the dock (macOS) when the window is closed, so it
- * can notify like Discord and Slack do. Everything a member sees is the web
+ * A thin shell: one window showing the hosted web app, which can keep running
+ * in the tray (Windows, Linux) or the dock (macOS) when the window is closed,
+ * so it can notify like Discord and Slack do (`shared/close-choice.ts`). Everything a member sees is the web
  * app; this file owns only the window, the menus and what may leave it.
  */
-import { app, BrowserWindow, ipcMain, nativeImage, session, shell, WebContentsView, type WebContents } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, nativeImage, session, shell, WebContentsView, type WebContents } from "electron";
 import path from "node:path";
 import { resolveAppOrigin } from "../shared/app-url";
 import { createAuthLinkGate, findAuthLink } from "../shared/auth-link";
 import { markDescription, markPng, unreadMark } from "../shared/badge-overlay";
 import { parseOpenLink } from "../shared/open-link";
+import { appCommandStep, historyState, parseHistoryStep, stepHistory, STRIP_IPC } from "../shared/history";
 import { IPC, parseBadgeCount, parseExternalUrl, parseUnreadMessages } from "../shared/bridge";
 import { decideNavigation, isPermissionAllowed } from "../shared/navigation";
 import { offlinePageHtml, WINDOW_BACKGROUND } from "../shared/offline-page";
+import { closeAction, closeQuestion } from "../shared/close-choice";
 import { appViewBounds, titleStripHtml, titleStripWindowOptions } from "../shared/title-strip";
 import type { UpdateStatus } from "../shared/update-policy";
 import type { UpdateProblem } from "../shared/update-report";
 import { variantNamed } from "../shared/variant";
 import { awayMode, MIN_SIZE, windowIsAway } from "../shared/window-state";
+import { loadCloseChoice, saveCloseChoice } from "./close-choice-store";
 import { installContextMenu } from "./context-menu";
 import { installLinuxEntry } from "./linux-entry";
 import { installAppMenu, launchedHidden } from "./menu";
@@ -125,6 +128,7 @@ if (!app.requestSingleInstanceLock()) {
       installAppMenu(menus);
       tray?.rebuild();
     };
+    rebuildAllMenus = rebuildMenus;
     const quietRestart = takeQuietRestart();
     const updater = startUpdater({
       onChange: () => rebuildMenus(),
@@ -168,8 +172,15 @@ function createWindow(options: { hidden?: boolean } = {}): BrowserWindow {
     backgroundColor: WINDOW_BACKGROUND,
     autoHideMenuBar: true,
     ...titleStripWindowOptions(process.platform),
-    // The window's own page is the strip: a constant page with no script.
-    webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, webviewTag: false },
+    // The window's own page is the strip: a constant page with no script,
+    // whose preload wires its back and forward arrows.
+    webPreferences: {
+      preload: path.join(__dirname, "../preload/strip.js"),
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+      webviewTag: false,
+    },
   });
   const view = new WebContentsView({
     webPreferences: {
@@ -203,6 +214,7 @@ function createWindow(options: { hidden?: boolean } = {}): BrowserWindow {
   if (state.maximized) pendingMaximize.add(win);
   trackWindowState(win);
   installContextMenu(view.webContents);
+  installHistoryControls(win, view.webContents);
 
   win.once("ready-to-show", () => {
     if (!options.hidden) reveal(win);
@@ -223,8 +235,10 @@ function createWindow(options: { hidden?: boolean } = {}): BrowserWindow {
   win.on("close", (event) => {
     if (quitting) return;
     event.preventDefault();
-    if (awayMode(process.platform) === "minimize") win.minimize();
-    else win.hide();
+    const action = closeAction(loadCloseChoice(), process.platform);
+    if (action === "quit") app.quit();
+    else if (action === "away") putAway(win);
+    else void askOnFirstClose(win);
   });
   view.webContents.on("did-fail-load", (_event, code, _description, url, isMainFrame) => {
     // -3 is ERR_ABORTED: a navigation the page or we cancelled, not a failure.
@@ -235,11 +249,83 @@ function createWindow(options: { hidden?: boolean } = {}): BrowserWindow {
   });
 
   win
-    .loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(titleStripHtml(variant.appName))}`)
+    .loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(titleStripHtml(variant.appName, process.platform))}`)
     .catch(ignoreLoadFailure);
   view.webContents.loadURL(appOrigin).catch(ignoreLoadFailure);
   return win;
 }
+
+/** Takes the window out of sight while Frapp keeps running (`awayMode`). */
+function putAway(win: BrowserWindow): void {
+  if (awayMode(process.platform) === "minimize") win.minimize();
+  else win.hide();
+}
+
+let askingOnClose = false;
+/** Redraws the app menu and the tray menu; set once the app is ready. */
+let rebuildAllMenus: () => void = () => {};
+/**
+ * The first X on Windows and Linux asks whether to keep running or quit, and
+ * keeps the answer (`shared/close-choice.ts`). Esc counts as Keep running,
+ * what the X did before; the menus' switch changes it later.
+ */
+async function askOnFirstClose(win: BrowserWindow): Promise<void> {
+  if (askingOnClose) return;
+  askingOnClose = true;
+  try {
+    const question = closeQuestion(app.getName(), process.platform);
+    const { response } = await dialog.showMessageBox(win, {
+      type: "question",
+      title: app.getName(),
+      ...question,
+      defaultId: 0,
+      cancelId: 0,
+      noLink: true,
+    });
+    if (response === 1) {
+      saveCloseChoice("quit");
+      app.quit();
+      return;
+    }
+    saveCloseChoice("keep");
+    rebuildAllMenus();
+    if (!win.isDestroyed()) putAway(win);
+  } finally {
+    askingOnClose = false;
+  }
+}
+
+/**
+ * Back and forward (`shared/history.ts`): keep the strip's arrows greyed
+ * while there is nowhere to go, and take a mouse's side buttons. The arrows
+ * and the menu's keys step the same history.
+ */
+function installHistoryControls(win: BrowserWindow, contents: WebContents): void {
+  const showState = (): void => {
+    if (win.isDestroyed() || win.webContents.isDestroyed() || contents.isDestroyed()) return;
+    win.webContents.send(STRIP_IPC.state, historyState(contents.navigationHistory));
+  };
+  // A new page, or a step inside the web app (a channel opened by its router).
+  contents.on("did-navigate", showState);
+  contents.on("did-navigate-in-page", showState);
+  // The strip's page loads after the app's may have moved.
+  win.webContents.on("did-finish-load", showState);
+  // A sign-in ends on the app after a run of sign-in pages; Back must not
+  // walk the member into them again.
+  contents.on("did-stop-loading", () => {
+    if (!clearHistoryAfterSignIn.delete(contents)) return;
+    contents.navigationHistory.clear();
+    showState();
+  });
+  // Windows and Linux: a mouse's back and forward buttons.
+  win.on("app-command", (_event, command) => {
+    const step = appCommandStep(command);
+    if (step !== null) stepHistory(contents.navigationHistory, step);
+  });
+}
+
+/** Pages finishing a sign-in, whose history is cleared once it lands. */
+const clearHistoryAfterSignIn = new WeakSet<WebContents>();
 
 /**
  * `loadURL` rejects when the page fails to load. `did-fail-load` already shows
@@ -295,6 +381,15 @@ function installBridge(): void {
     if (!fromApp(event) || unread === null) return;
     unreadMessages = unread;
     showUnreadMark();
+  });
+  // An arrow on a window's strip: only that window's own strip page can ask,
+  // and it steps that window's web app.
+  ipcMain.on(STRIP_IPC.step, (event, value: unknown) => {
+    const step = parseHistoryStep(value);
+    const win = BrowserWindow.fromWebContents(event.sender);
+    if (step === null || !win || win.webContents !== event.sender) return;
+    const contents = appViews.get(win)?.webContents;
+    if (contents && !contents.isDestroyed()) stepHistory(contents.navigationHistory, step);
   });
   // A click on one of the page's notifications: the page can't raise a window
   // hidden in the tray itself. Only the app's own page can ask.
@@ -392,6 +487,7 @@ function openAuthLink(link: string): boolean {
   if (contents === null) return false;
   const target = authLinks.accept(link, appOrigin);
   if (target === null) return false;
+  clearHistoryAfterSignIn.add(contents);
   contents.loadURL(target).catch(ignoreLoadFailure);
   return true;
 }

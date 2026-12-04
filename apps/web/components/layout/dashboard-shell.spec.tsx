@@ -120,7 +120,7 @@ vi.mock("@/components/chat/chat-page", () => ({
 }));
 
 // Desktop-only, with its own spec; here only that the shell mounts it.
-vi.mock("@/components/layout/desktop-runtime", () => ({
+vi.mock("@/lib/desktop/desktop-runtime", () => ({
   DesktopRuntime: () => <span data-testid="desktop-runtime" />,
 }));
 

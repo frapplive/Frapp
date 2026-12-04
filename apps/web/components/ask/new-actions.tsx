@@ -11,7 +11,7 @@ import {
 } from "@repo/validation";
 import { MINUTES_DOCUMENTS_HREF } from "@/components/documents/document-links";
 import { newIntentHref } from "@/components/layout/new-intent";
-import { standingHref } from "@/components/standing/standing-doors";
+import { standingHref } from "@/lib/standing/standing-doors";
 import {
   DirectMessagesGlyph,
   DocumentsGlyph,

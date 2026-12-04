@@ -224,7 +224,10 @@ the gate's baseline can't record one.
   channel last open, and the toast store they report through; added 2026-12-03 with the Messages
   pilot, #6450; and an open thread's replies, read cursor and follow, added later that day with its
   thread pane), and the desktop shell's bridge and its waiting update, for the sidebar's Restart to update
-  (added 2026-12-03). The pilot's third slice opened no module: what its search, pinned list, reminders
+  (added 2026-12-03), and the desktop app's runtime: the icon's count and dot, system notifications,
+  update-failure reports and the install record, with where a notification opens (`deepLinkFor`, moved
+  out of today's bell) and the address helpers it names (moved out of `components/` whole; added
+  2026-12-04, #6723). The pilot's third slice opened no module: what its search, pinned list, reminders
   and jump needed from today's components moved to shared packages instead: the search's date
   filter and the reminder's words and rules to `@repo/hooks`, which both apps now read, and a
   jump's bound and words to `@repo/chat-core/jump`. The jump's decision itself (`nextJumpMove`

@@ -126,7 +126,7 @@ vi.mock("@/lib/auth/use-frapp-user", () => ({
   useFrappUser: () => ({ userId: "u-officer" }),
 }));
 
-const { NotificationsPopover, deepLinkFor, useNotificationsLive } =
+const { NotificationsPopover, useNotificationsLive } =
   await import("./notifications-popover");
 
 function notification(
@@ -795,94 +795,6 @@ describe("NotificationsPopover: what review caught (#4346)", () => {
     renderDrawer();
     const row = screen.getByRole("link", { name: /Task\.\s*Book the venue/ });
     expect(row.textContent).not.toContain("\uFFFC");
-  });
-});
-
-describe("deepLinkFor: task notifications", () => {
-  const task = (target: Record<string, string>) => ({
-    ...notification("n-task", "tasks", "2026-11-13T01:00:00Z"),
-    data: { target: { screen: "tasks", ...target } },
-  });
-
-  it("opens a submitted task's review in Activity", () => {
-    expect(deepLinkFor(task({ taskId: "t 1", view: "review" }))).toBe(
-      "/activity?review=t%201",
-    );
-  });
-
-  it("opens a request for more time's decision in Activity (#6096)", () => {
-    expect(deepLinkFor(task({ taskId: "t1", view: "extension" }))).toBe(
-      "/activity?extension=t1",
-    );
-  });
-
-  it("opens every other task notification's task on Activity (#5948)", () => {
-    expect(deepLinkFor(task({ taskId: "t1" }))).toBe("/activity?task=t1");
-    expect(deepLinkFor(task({ view: "review" }))).toBe("/activity");
-  });
-});
-
-describe("deepLinkFor: recruitment (#5934)", () => {
-  const rush = (target: Record<string, string>) => ({
-    ...notification("n-rush", "rush", "2026-11-24T15:00:00Z"),
-    data: { target: { screen: "rush", ...target } },
-  });
-
-  it("opens the prospect's panel over the pipeline", () => {
-    expect(deepLinkFor(rush({ candidateId: "c 1" }))).toBe(
-      "/rush?prospect=c%201",
-    );
-    expect(deepLinkFor(rush({}))).toBe("/rush");
-  });
-});
-
-describe("deepLinkFor: opening at a message (#4957, #4977)", () => {
-  const chat = (
-    target: Record<string, string>,
-    extra: { reminder?: boolean; chat_message_id?: string | null } = {},
-  ) => ({
-    ...notification("n-chat", "chat", "2026-11-13T01:00:00Z"),
-    data: {
-      target: { screen: "chat", channelId: "c1", ...target },
-      ...(extra.reminder ? { reminder: true } : {}),
-    },
-    chat_message_id: extra.chat_message_id ?? null,
-  });
-
-  it("opens a reminder on the message it was set on", () => {
-    expect(
-      deepLinkFor(chat({}, { reminder: true, chat_message_id: "m1" })),
-    ).toBe("/chat?channel=c1&message=m1");
-  });
-
-  it("opens a reminder on a thread reply at the thread's first message", () => {
-    expect(
-      deepLinkFor(
-        chat(
-          { threadRootId: "root-1" },
-          { reminder: true, chat_message_id: "reply-1" },
-        ),
-      ),
-    ).toBe("/chat?channel=c1&message=root-1");
-  });
-
-  it("opens any chat row tied to a message on that message (#4977)", () => {
-    expect(deepLinkFor(chat({}, { chat_message_id: "m1" }))).toBe(
-      "/chat?channel=c1&message=m1",
-    );
-  });
-
-  it("opens a thread reply's row at the thread's first message (#4977)", () => {
-    expect(
-      deepLinkFor(chat({ threadRootId: "root-1" }, { chat_message_id: "r1" })),
-    ).toBe("/chat?channel=c1&message=root-1");
-  });
-
-  it("opens a bundle, which quotes no one message, on its channel, a thread's included", () => {
-    expect(deepLinkFor(chat({}))).toBe("/chat?channel=c1");
-    expect(deepLinkFor(chat({ threadRootId: "root-1" }))).toBe(
-      "/chat?channel=c1",
-    );
   });
 });
 

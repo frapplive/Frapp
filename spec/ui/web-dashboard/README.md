@@ -161,7 +161,7 @@ The Roles tab opens a little wider than its row did: it also admits `chapter-con
 No officer tool keeps a route of its own (#3837, Paul 2026-11-12: "I want to phase those out"): each opens inside Chapter settings, so the rail stays on screen and chat does not come back beside it.
 A page opened in place of a module page (a channel's settings, Discord import) heads itself with a back arrow to that page, and the lit rail row also goes back to it, as Discord's server settings and iOS Settings do.
 Switching rows drops the params that opened such a page.
-The paths live in `apps/web/components/settings/settings-paths.ts`.
+The paths live in `apps/web/lib/settings/settings-paths.ts`.
 Who gets which tab and tool is owned by [`../../behavior/settings/README.md`](../../behavior/settings/README.md#who-sees-what) § Who sees what, and in code by `apps/web/components/settings/settings-access.ts`; neither list is restated here.
 
 Five structural facts the table alone does not carry:

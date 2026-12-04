@@ -119,6 +119,24 @@ const WEB_PLUMBING_MODULES = [
   "desktop/bridge",
   "desktop/update-ready",
   "desktop/desktop-versions",
+  // The desktop app's runtime (#6723): the icon's unread count and dot, a
+  // system notification per new row, update-failure reports and the install
+  // record, one implementation mounted by both shells; with what it reads:
+  // the shell's platform and its one-time setting (and the dismissal store
+  // that module keeps), the notices it plans, the update problem it reports,
+  // where a notification opens and the addresses that names, and the API's
+  // lists read defensively.
+  "desktop/desktop-runtime",
+  "desktop/use-desktop-runtime",
+  "desktop/get-the-desktop-app",
+  "dismissed-suggestion",
+  "desktop/notices",
+  "desktop/update-problem",
+  "notifications/deep-link",
+  "settings/settings-paths",
+  "standing/standing-doors",
+  "tasks/task-links",
+  "as-array",
 ];
 
 module.exports = { WEB_PLUMBING_MODULES };
