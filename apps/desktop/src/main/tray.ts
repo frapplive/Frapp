@@ -1,6 +1,6 @@
 import { app, Menu, nativeImage, Tray, type MenuItemConstructorOptions } from "electron";
 import { type UnreadMark, withUnreadDot } from "../shared/badge-overlay";
-import { openAtLoginItem } from "./menu";
+import { openAtLoginItem, quitOnCloseItem } from "./menu";
 
 /** The tray picture's pixels: 16 points drawn at twice the size, sharp at 200%. */
 const ICON_PIXELS = 32;
@@ -36,12 +36,14 @@ export function createTray(options: {
   let shown: UnreadMark["kind"] = "none";
   tray.setToolTip(app.getName());
   const rebuild = (): void => {
-    const loginItem = openAtLoginItem(options.onChange);
+    const settings = [openAtLoginItem(options.onChange), quitOnCloseItem(options.onChange)].filter(
+      (item) => item !== null,
+    );
     const updateItems = options.updateItems();
     tray.setContextMenu(
       Menu.buildFromTemplate([
         { label: `Open ${app.getName()}`, click: () => options.showWindow() },
-        ...(loginItem ? [{ type: "separator" } as const, loginItem] : []),
+        ...(settings.length > 0 ? [{ type: "separator" } as const, ...settings] : []),
         ...(updateItems.length > 0 ? [{ type: "separator" } as const, ...updateItems] : []),
         { type: "separator" },
         { role: "quit", label: `Quit ${app.getName()}` },
