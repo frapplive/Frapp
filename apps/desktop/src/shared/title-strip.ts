@@ -33,8 +33,22 @@ export const WINDOW_BUTTON_GLYPH = color.windowButton;
 const TRAFFIC_LIGHT_X = 10;
 /** The three traffic lights and the gaps between them. */
 const TRAFFIC_LIGHTS_WIDTH = 52;
-/** One arrow's square: a pointer target that still fits the strip. */
-const ARROW_BUTTON = size.titleStrip - space[1.5];
+/**
+ * Windows' own caption buttons are 46px wide, the strip's full height, with
+ * square corners and a 1px glyph (Paul, 2026-12-04: "make the arrows bigger
+ * and fit the style of the default OS buttons on the other side"). The
+ * arrows take the same shape on Windows and Linux. A Mac has no square
+ * buttons in its title bar, so there they stay small rounded squares.
+ */
+const CAPTION_BUTTON_WIDTH = 46;
+/** The arrow glyph, drawn with a 1px line like the window buttons' glyphs. */
+const ARROW_GLYPH = 16;
+
+export function arrowButton(platform: NodeJS.Platform): { width: number; height: number; radius: number } {
+  return platform === "darwin"
+    ? { width: size.titleStrip - space[1.5], height: size.titleStrip - space[1.5], radius: radius.mark }
+    : { width: CAPTION_BUTTON_WIDTH, height: TITLE_STRIP_HEIGHT, radius: 0 };
+}
 /** Each arrow is Lucide's `arrow-left` / `arrow-right`, the web app's set. */
 const ARROW_PATHS = {
   back: '<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>',
@@ -43,10 +57,11 @@ const ARROW_PATHS = {
 
 /**
  * How far in from the left the arrows start: past the traffic lights on a
- * Mac, and in line with the sidebar's inset elsewhere.
+ * Mac; elsewhere flush with the window's edge, as the caption buttons are
+ * flush with the other one.
  */
 export function arrowsInset(platform: NodeJS.Platform): number {
-  return platform === "darwin" ? TRAFFIC_LIGHT_X + TRAFFIC_LIGHTS_WIDTH + space[4] : space[3];
+  return platform === "darwin" ? TRAFFIC_LIGHT_X + TRAFFIC_LIGHTS_WIDTH + space[4] : 0;
 }
 
 /**
@@ -97,9 +112,10 @@ export function appViewBounds(content: { width: number; height: number }): {
 export function titleStripHtml(appName: string, platform: NodeJS.Platform): string {
   const name = appName.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
   const keys = platform === "darwin" ? { back: "\u2318[", forward: "\u2318]" } : { back: "Alt+Left", forward: "Alt+Right" };
+  const box = arrowButton(platform);
   const arrow = (step: "back" | "forward", label: string): string =>
     `<button id="${step}" type="button" disabled aria-label="${label}" title="${label} (${keys[step]})">` +
-    `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ARROW_PATHS[step]}</svg>` +
+    `<svg viewBox="0 0 24 24" width="${ARROW_GLYPH}" height="${ARROW_GLYPH}" fill="none" stroke="currentColor" stroke-width="${24 / ARROW_GLYPH}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ARROW_PATHS[step]}</svg>` +
     `</button>`;
   return `<!doctype html>
 <html lang="en">
@@ -109,10 +125,10 @@ export function titleStripHtml(appName: string, platform: NodeJS.Platform): stri
 <title>${name}</title>
 <style>
   html, body { height: 100%; margin: 0; background: ${WINDOW_BACKGROUND}; overflow: hidden; }
-  nav { height: ${TITLE_STRIP_HEIGHT}px; -webkit-app-region: drag; display: flex; align-items: center; gap: ${space[0.5]}px; padding-left: ${arrowsInset(platform)}px; }
-  button { -webkit-app-region: no-drag; width: ${ARROW_BUTTON}px; height: ${ARROW_BUTTON}px; padding: 0; border: 0; border-radius: ${radius.mark}px; background: transparent; color: ${WINDOW_BUTTON_GLYPH}; display: grid; place-items: center; }
-  button:hover:not(:disabled) { background: ${color.fillHover}; color: ${color.text}; }
-  button:active:not(:disabled) { background: ${color.fillActive}; }
+  nav { height: ${TITLE_STRIP_HEIGHT}px; -webkit-app-region: drag; display: flex; align-items: center; padding-left: ${arrowsInset(platform)}px; }
+  button { -webkit-app-region: no-drag; width: ${box.width}px; height: ${box.height}px; padding: 0; border: 0; border-radius: ${box.radius}px; background: transparent; color: ${WINDOW_BUTTON_GLYPH}; display: grid; place-items: center; }
+  button:hover:not(:disabled) { background: ${color.fillActive}; }
+  button:active:not(:disabled) { background: ${color.fillHover}; }
   button:focus-visible { outline: 2px solid ${color.focus}; outline-offset: -2px; }
   button:disabled { color: ${color.textOff}; }
 </style>
