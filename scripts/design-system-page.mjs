@@ -193,7 +193,7 @@ function firstSentence(text) {
  * - `{ own }`: the comment sits directly above the key.
  * - `{ with, text }`: the key follows a commented key with no blank line
  *   between them, so that key's comment is the nearest thing said about it
- *   (`navRowCompact` under `navRow`'s). It is shown as that key's, not as
+ *   (`navRowDense` under `navRow`'s). It is shown as that key's, not as
  *   this one's: the comment was written above the other name.
  * - nothing: the key has no comment near it, and is shown under the group's.
  */

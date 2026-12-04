@@ -366,9 +366,8 @@ export const size = {
   /** The widest a dialog gets on a phone. */
   dialogPhone: 320,
 
-  /** A sidebar row, a channel row, and a channel row when the list is long. */
+  /** A sidebar row, and a row in the channel list (the dense one). */
   navRow: 40,
-  navRowCompact: 36,
   navRowDense: 32,
   /** A list row (a title and one meta line), its compact form, and the phone's. */
   row: 52,
