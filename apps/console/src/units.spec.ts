@@ -1,0 +1,177 @@
+import { describe, expect, it } from "vitest";
+
+import { challengeFor, isVerifier, newVerifier } from "./auth/pkce.js";
+import { isAllowed, parseConfig } from "./config.js";
+import { isLocalDatabase, tlsOptions } from "./db.js";
+import { cookie, parseCookies } from "./http/cookies.js";
+import { escapeHtml, writtenDate } from "./http/pages.js";
+import { migrate, readMigrations } from "./migrate.js";
+import { loadSecrets } from "./secrets.js";
+import { sameToken } from "./sessions.js";
+import { MIGRATIONS, testDatabase } from "./testing/harness.js";
+
+const VALID = {
+  publicUrl: "https://console.example",
+  supabaseUrl: "https://ref.supabase.co",
+  gcpProjectId: "console-project",
+  allowlist: [{ id: 7, login: "someone" }],
+  release: "abc123",
+};
+
+describe("config", () => {
+  it("reads a build's config", () => {
+    expect(parseConfig(VALID)).toEqual({ ...VALID, port: 8080 });
+    expect(parseConfig(VALID, { PORT: "9000" }).port).toBe(9000);
+  });
+
+  it("stops the boot on anything that decides who gets in or what is talked to", () => {
+    expect(() => parseConfig({ ...VALID, allowlist: undefined })).toThrow(/allowlist/);
+    expect(() => parseConfig({ ...VALID, allowlist: [{ login: "no-id" }] })).toThrow(/numeric id/);
+    expect(() => parseConfig({ ...VALID, allowlist: [{ id: "7", login: "text-id" }] })).toThrow(/numeric id/);
+    expect(() => parseConfig({ ...VALID, publicUrl: "http://console.example" })).toThrow(/https/);
+    expect(() => parseConfig({ ...VALID, publicUrl: "https://console.example/path" })).toThrow(/no path/);
+    expect(() => parseConfig({ ...VALID, supabaseUrl: undefined })).toThrow(/supabaseUrl/);
+    expect(() => parseConfig({ ...VALID, gcpProjectId: "" })).toThrow(/gcpProjectId/);
+    expect(() => parseConfig(VALID, { PORT: "0" })).toThrow(/PORT/);
+  });
+
+  it("an empty allowlist lets nobody in", () => {
+    const config = parseConfig({ ...VALID, allowlist: [] });
+    expect(isAllowed(config, 7)).toBe(false);
+    expect(isAllowed(parseConfig(VALID), 7)).toBe(true);
+    expect(isAllowed(parseConfig(VALID), 8)).toBe(false);
+  });
+});
+
+describe("the sign-in proof", () => {
+  it("matches RFC 7636's worked example", () => {
+    expect(challengeFor("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk")).toBe("E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM");
+  });
+
+  it("makes a new verifier each time", () => {
+    const first = newVerifier();
+    expect(isVerifier(first)).toBe(true);
+    expect(newVerifier()).not.toBe(first);
+    expect(isVerifier("short")).toBe(false);
+    expect(isVerifier("has spaces ".repeat(6))).toBe(false);
+  });
+});
+
+describe("cookies and pages", () => {
+  it("parses a cookie header, keeping the first of a repeated name", () => {
+    const cookies = parseCookies("a=1; b=two=2; a=3; broken");
+    expect([...cookies]).toEqual([
+      ["a", "1"],
+      ["b", "two=2"],
+    ]);
+    expect(parseCookies(undefined).size).toBe(0);
+  });
+
+  it("marks a cookie Secure only when the console is served over https", () => {
+    expect(cookie("n", "v", { maxAgeSeconds: 60, secure: true })).toBe("n=v; Path=/; HttpOnly; SameSite=Lax; Max-Age=60; Secure");
+    expect(cookie("n", "v", { maxAgeSeconds: 60, secure: false })).not.toContain("Secure");
+  });
+
+  it("escapes what reaches a page and writes dates out", () => {
+    expect(escapeHtml(`<a href="x">&'`)).toBe("&lt;a href=&quot;x&quot;&gt;&amp;&#39;");
+    expect(writtenDate(new Date("2026-12-04T18:30:00Z"))).toBe("December 4, 2026 at 1:30 PM Eastern");
+  });
+
+  it("compares tokens whole", () => {
+    expect(sameToken("abc", "abc")).toBe(true);
+    expect(sameToken("abc", "abd")).toBe(false);
+    expect(sameToken("abc", "abcd")).toBe(false);
+    expect(sameToken("", "abc")).toBe(false);
+  });
+});
+
+describe("the database connection", () => {
+  it("is verified when a build ships the authority's certificate, and still encrypted when it does not", () => {
+    const remote = "postgresql://postgres.ref:secret@aws-0-us-east-1.pooler.supabase.com:5432/postgres";
+    expect(tlsOptions(remote, "CERT")).toEqual({ ca: "CERT", rejectUnauthorized: true });
+    expect(tlsOptions(remote, null)).toEqual({ rejectUnauthorized: false });
+    expect(tlsOptions("postgresql://postgres:secret@localhost:5432/postgres", null)).toBe(false);
+    expect(isLocalDatabase("postgresql://postgres:secret@127.0.0.1:5432/postgres")).toBe(true);
+    expect(isLocalDatabase(remote)).toBe(false);
+    expect(isLocalDatabase("not a url")).toBe(false);
+  });
+});
+
+describe("migrations", () => {
+  it("apply once, and a second run changes nothing", async () => {
+    const db = await testDatabase();
+    try {
+      const migrations = readMigrations(MIGRATIONS);
+      expect(migrations.length).toBeGreaterThan(0);
+      expect(await migrate(db, migrations)).toEqual([]);
+      const { rows } = await db.query<{ name: string }>("select name from console_meta.migrations order by name");
+      expect(rows.map((row) => row.name)).toEqual(migrations.map((migration) => migration.name));
+    } finally {
+      await db.close();
+    }
+  });
+
+  it("leave every console table with row level security on and nothing granted to everyone", async () => {
+    const db = await testDatabase();
+    try {
+      const { rows } = await db.query<{ name: string; rls: boolean; acl: string | null }>(
+        "select n.nspname || '.' || c.relname as name, c.relrowsecurity as rls, c.relacl::text as acl " +
+          "from pg_class c join pg_namespace n on n.oid = c.relnamespace " +
+          "where n.nspname in ('console', 'console_meta') and c.relkind = 'r' order by 1",
+      );
+      expect(rows.map((row) => row.name)).toEqual(["console.audit_log", "console.sessions", "console_meta.migrations"]);
+      for (const row of rows) {
+        expect([row.name, row.rls]).toEqual([row.name, true]);
+        // A grant to everyone shows in an access list as an entry with no role name before the "=".
+        expect(row.acl ?? "").not.toMatch(/[{,]=/);
+      }
+      const schemas = await db.query<{ acl: string | null }>(
+        "select nspacl::text as acl from pg_namespace where nspname in ('console', 'console_meta')",
+      );
+      for (const schema of schemas.rows) expect(schema.acl ?? "").not.toMatch(/[{,]=/);
+    } finally {
+      await db.close();
+    }
+  });
+});
+
+describe("secrets", () => {
+  it("come from the environment for a developer or a test", async () => {
+    const fetchImpl = (() => Promise.reject(new Error("no network expected"))) as typeof fetch;
+    expect(
+      await loadSecrets({ projectId: "p", env: { DATABASE_URL: "db", SUPABASE_PUBLISHABLE_KEY: "key" }, fetchImpl }),
+    ).toEqual({ databaseUrl: "db", supabasePublishableKey: "key" });
+  });
+
+  it("come from the project's Secret Manager on the machine, with the machine's own identity", async () => {
+    const seen: string[] = [];
+    const fetchImpl = (async (input: string | URL | Request, init?: RequestInit) => {
+      const url = String(input);
+      const headers = new Headers(init?.headers);
+      seen.push(url);
+      if (url.startsWith("http://metadata.google.internal/")) {
+        expect(headers.get("metadata-flavor")).toBe("Google");
+        return Response.json({ access_token: "machine-token" });
+      }
+      expect(headers.get("authorization")).toBe("Bearer machine-token");
+      const name = /secrets\/([A-Z_]+)\//.exec(url)?.[1] ?? "";
+      return Response.json({ payload: { data: Buffer.from(`value-of-${name}\n`).toString("base64") } });
+    }) as typeof fetch;
+    expect(await loadSecrets({ projectId: "console-project", env: {}, fetchImpl })).toEqual({
+      databaseUrl: "value-of-DATABASE_URL",
+      supabasePublishableKey: "value-of-SUPABASE_PUBLISHABLE_KEY",
+    });
+    expect(seen.filter((url) => url.includes("secretmanager"))).toEqual([
+      "https://secretmanager.googleapis.com/v1/projects/console-project/secrets/DATABASE_URL/versions/latest:access",
+      "https://secretmanager.googleapis.com/v1/projects/console-project/secrets/SUPABASE_PUBLISHABLE_KEY/versions/latest:access",
+    ]);
+  });
+
+  it("stop the boot when a secret is missing, without printing a value", async () => {
+    const fetchImpl = (async (input: string | URL | Request) =>
+      String(input).startsWith("http://metadata")
+        ? Response.json({ access_token: "t" })
+        : new Response("{}", { status: 404 })) as typeof fetch;
+    await expect(loadSecrets({ projectId: "p", env: {}, fetchImpl })).rejects.toThrow(/HTTP 404 for (DATABASE_URL|SUPABASE_PUBLISHABLE_KEY) in p/);
+  });
+});

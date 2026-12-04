@@ -1,0 +1,27 @@
+{
+  "name": "frapp-console",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The developer console at console.frapp.live: one Node process on its own Google Cloud machine, with its data in its own Supabase project. Not part of the member app, and imports nothing from apps/web or apps/mobile.",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "lint": "eslint . --max-warnings 0",
+    "check-types": "tsc --noEmit",
+    "test": "vitest run",
+    "test:cov": "vitest run --coverage"
+  },
+  "dependencies": {
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.1",
+    "@repo/eslint-config": "*",
+    "@repo/typescript-config": "*",
+    "@types/node": "^26.6.11",
+    "@types/pg": "^8.15.5",
+    "esbuild": "0.28.2",
+    "typescript": "npm:@typescript/typescript6@6.0.2",
+    "vitest": "^4.1.10"
+  }
+}

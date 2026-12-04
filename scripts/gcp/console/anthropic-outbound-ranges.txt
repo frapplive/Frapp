@@ -1,0 +1,11 @@
+# The addresses Anthropic's services call out from, one range per line.
+# The console's front door serves /agent/* to these and to nobody else
+# (Caddyfile.template); scripts/gcp/console-machine.sh writes them into the
+# machine's Caddyfile.
+#
+# Source:    https://platform.claude.com/docs/en/api/ip-addresses ("Outbound IP addresses")
+# Read on:   2026-12-04
+# The page says these "will not change without notice". When it changes,
+# change this file and its date, merge, and run console-machine.sh again.
+160.79.104.0/21
+153.61.208.0/20

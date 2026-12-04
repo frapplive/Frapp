@@ -481,6 +481,10 @@ Reads the `NEXT_PUBLIC_*` references:
 | `NEXT_PUBLIC_POSTHOG_HOST`              | `lib/posthog/config.ts`                                                                | ❌ — optional Infisical `${POSTHOG_HOST}`; defaults to `https://us.i.posthog.com`.                                                                                                                                                                                                                                                                                          |
 | `SENTRY_AUTH_TOKEN`                     | `next.config.js` (`@repo/observability/next/sentry-build-config.js`)                   | ❌ — optional; when absent, source-map **upload** is skipped but debug IDs are still injected. Upload targets project `frapp-landing`.                                                                                                                                                                                                                                      |
 
+### apps/console (the developer console)
+
+Not in this Infisical project. The console has an Infisical project of its own with two values, `DATABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`, which reach the console's machine through Secret Manager. What they are and how they are read: [the developer console guide § Secrets](../../guides/developer-console.md#secrets).
+
 ### apps/mobile (Expo — EAS)
 
 Reads the `EXPO_PUBLIC_*` names below, plus one build-time secret that is **not**

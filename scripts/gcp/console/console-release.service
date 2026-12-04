@@ -1,0 +1,28 @@
+# One run of the updater: fetch a new release if there is one, switch to it,
+# check its health and switch back if that fails; otherwise check the console
+# is still answering. console-release.timer runs it once a minute.
+# Installed by scripts/gcp/console-machine.sh.
+
+[Unit]
+Description=Frapp console: fetch a new release, or check the running one
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/console/node/bin/node /opt/console/bin/console-release-run.mjs
+# A download, a restart and two health waits, with room to spare.
+TimeoutStartSec=600
+# Root, because it restarts a service and owns /opt/console; held to the one
+# directory it writes.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/opt/console
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes

@@ -238,6 +238,67 @@ export function providerIdsFor(name, { path = CONFIG_PATH, readFile = readFileSy
   return parseProviderIds(text, name, { source: path });
 }
 
+// ── The developer console (#6608) ────────────────────────────────────────────
+// Not an environment: it serves staging and production, so it lives in
+// neither, in a Google Cloud project and a Supabase project of its own. The
+// account, bucket and environment names are the ones
+// `scripts/gcp/console-bootstrap.sh` gives that project.
+
+const CONSOLE_HOST_PATTERN = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/;
+/** The GitHub environment a console deploy runs in; Google admits only that one, and only on `main`. */
+export const CONSOLE_GITHUB_ENVIRONMENT = "console";
+
+/** The console's ids, from the config's text. Throws on anything missing, malformed or shared with the app. */
+export function parseConsoleIds(text, { source = CONFIG_PATH } = {}) {
+  const environments = parseEnvironments(text, { source });
+  const parsed = JSON.parse(text);
+  const block = parsed.console;
+  if (!block || typeof block !== "object") throw new Error(`${source} has no "console" object.`);
+  const check = (value, pattern, what) => {
+    if (typeof value !== "string" || !pattern.test(value)) {
+      throw new Error(`${source}: console.${what} must match ${pattern} (got ${JSON.stringify(value)}).`);
+    }
+    return value;
+  };
+  const projectId = check(block.projectId, GCP_PROJECT_ID_PATTERN, "projectId");
+  const projectNumber = check(block.projectNumber, GCP_PROJECT_NUMBER_PATTERN, "projectNumber");
+  const host = check(block.host, CONSOLE_HOST_PATTERN, "host");
+  const supabaseProjectRef = check(block.supabaseProjectRef, SUPABASE_PROJECT_REF_PATTERN, "supabaseProjectRef");
+  // The console must never sit beside member data: sharing a project or a
+  // database with staging or production is the mistake this refuses.
+  for (const name of ENVIRONMENTS) {
+    if (parsed.environments[name].cloudRun?.projectId === projectId) {
+      throw new Error(`${source}: console.projectId is "${name}"'s Google Cloud project.`);
+    }
+    if (environments[name].supabaseProjectRef === supabaseProjectRef) {
+      throw new Error(`${source}: console.supabaseProjectRef is "${name}"'s Supabase project.`);
+    }
+  }
+  return {
+    consoleProjectId: projectId,
+    consoleProjectNumber: projectNumber,
+    consoleHost: host,
+    consoleSupabaseProjectRef: supabaseProjectRef,
+    consoleSupabaseUrl: `https://${supabaseProjectRef}.supabase.co`,
+    consoleDeployer: `console-deployer@${projectId}.iam.gserviceaccount.com`,
+    consoleReleasesBucket: `${projectId}-releases`,
+    consoleProvider:
+      `projects/${projectNumber}/locations/global/workloadIdentityPools/${WORKLOAD_IDENTITY_POOL}` +
+      `/providers/${WORKLOAD_IDENTITY_PROVIDER}`,
+  };
+}
+
+/** The console's ids from the committed config (or an injected one). */
+export function consoleIds({ path = CONFIG_PATH, readFile = readFileSync } = {}) {
+  let text;
+  try {
+    text = readFile(path, "utf8");
+  } catch (error) {
+    throw new Error(`Could not read ${path}: ${error.message}`);
+  }
+  return parseConsoleIds(text, { source: path });
+}
+
 /**
  * The Supabase Management API token for one environment.
  *

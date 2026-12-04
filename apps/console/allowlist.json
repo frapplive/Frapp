@@ -1,0 +1,4 @@
+{
+  "$comment": "Who may sign in to the developer console. An account is matched by its GitHub numeric id, which never changes; the login is kept for people reading this file and is not what the server trusts, because a login can be renamed and then registered by someone else. Find an id with: gh api users/<login> --jq .id. Changing this file takes effect at the next console deploy.",
+  "accounts": [{ "id": 187889249, "login": "pdcarlson" }]
+}

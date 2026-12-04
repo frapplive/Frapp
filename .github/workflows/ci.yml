@@ -101,6 +101,8 @@ jobs:
       # on a PR the failure fails `changes` instead, and on a push the steps skip
       # and the jobs' push arm runs them anyway.
       pglite: ${{ steps.filter.outputs.pglite == 'true' || steps.filter.outcome == 'failure' }}
+      # The developer console and its machine script (#6610).
+      console: ${{ steps.filter.outputs.console == 'true' || steps.filter.outcome == 'failure' }}
       # The audit runs only when the lockfile, a manifest or the gate itself
       # changed (#6571); past GitHub's 3000-file list it runs anyway.
       deps: ${{ steps.filter.outputs.deps == 'true' || github.event.pull_request.changed_files > 3000 || steps.filter.outcome == 'failure' }}
@@ -181,6 +183,18 @@ jobs:
             # What the dependency audit reads (#6571): a new advisory against an
             # untouched lockfile is not the PR's, and the daily watch
             # (npm-audit-watch.yml) pages on it, so only these run the audit.
+            console:
+              - 'apps/console/**'
+              - 'scripts/gcp/console/**'
+              - 'scripts/gcp/console-machine.sh'
+              - 'scripts/ci/console-machine-check.sh'
+              - 'scripts/ci/console-publish.mjs'
+              - 'scripts/ci/desktop-publish.mjs'
+              - 'scripts/ci/lib/**'
+              - '.github/environments.json'
+              - 'package-lock.json'
+              - '.github/workflows/ci.yml'
+              - '.github/actions/**'
             deps:
               - 'package-lock.json'
               - '**/package.json'
@@ -405,6 +419,11 @@ jobs:
       # The desktop shell's navigation allow-list, bridge checks and window state (ADR-29).
       - name: Desktop shell tests
         run: npm run test -w apps/desktop
+
+      # The developer console (#6610): sign-in, the allowlist on every route,
+      # sessions and the audit log, against an in-process Postgres.
+      - name: Console tests
+        run: npm run test -w frapp-console
 
       # Consumed by API, web and mobile; had no suite until #687.
       - name: Shared validation package tests
@@ -1156,6 +1175,48 @@ jobs:
       - name: Change-ping contract against the applied migrations
         working-directory: apps/web
         run: npx vitest run lib/realtime/change-topics.spec.ts
+
+  # ── The console's machine script, for real (#6610) ──────────────────────
+  # scripts/gcp/console-machine.sh on a clean Ubuntu 24.04, which is what the
+  # console's machine runs: systemd, Caddy and the updater as installed, a
+  # second run that changes nothing, a broken release rolled back by the
+  # machine itself, and the agent door closed to an unlisted address
+  # (scripts/ci/console-machine-check.sh). Pinned to 24.04, not `latest`: the
+  # script is written for that release and refuses another.
+  console-machine:
+    needs: changes
+    if: ${{ needs.changes.outputs.skip_suite != 'true' && (github.event_name == 'push' || needs.changes.outputs.console == 'true') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    # The console's database. The real one is its Supabase project; the server
+    # needs only Postgres.
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup Node and install dependencies
+        uses: ./.github/actions/node-setup
+        with:
+          install: ci
+
+      - name: Blank machine to serving console, twice, with a rollback
+        run: bash scripts/ci/console-machine-check.sh
 
   # ── 375px responsive floor (REQUIRED) ───────────────────────────────────
   # No baseline and no pixels (#1152). No `continue-on-error`. Spec selection and

@@ -1,0 +1,288 @@
+import { createHash } from "node:crypto";
+import type { IncomingMessage, ServerResponse } from "node:http";
+
+import { audit } from "../audit.js";
+import { githubAccount } from "../auth/github.js";
+import { challengeFor, isVerifier, newVerifier } from "../auth/pkce.js";
+import { authorizeUrl, endSupabaseSession, exchangeCode, type SupabaseAuth } from "../auth/supabase.js";
+import { isAllowed, type ConsoleConfig } from "../config.js";
+import type { Db } from "../db.js";
+import type { Secrets } from "../secrets.js";
+import { createSession, endSession, endSessionsOf, findSession, sameToken, SESSION_HOURS, type Session } from "../sessions.js";
+import { cookie, parseCookies } from "./cookies.js";
+import { messagePage, notAvailablePage, sectionPage, SECTIONS, signInPage, type HealthView, type SectionPath } from "./pages.js";
+import { STYLES } from "./styles.js";
+
+export interface AppOptions {
+  config: ConsoleConfig;
+  secrets: Pick<Secrets, "supabasePublishableKey">;
+  db: Db;
+  /** True when the database connection checks the server's certificate. */
+  databaseVerified: boolean;
+  fetchImpl?: typeof fetch;
+  now?: () => Date;
+  log?: (line: string) => void;
+}
+
+/** Sent with every response: nothing here runs a script, loads from elsewhere or sits in a frame. */
+const SECURITY_HEADERS: Record<string, string> = {
+  "Content-Security-Policy":
+    "default-src 'none'; style-src 'self'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "no-referrer",
+  "Cross-Origin-Opener-Policy": "same-origin",
+  "Strict-Transport-Security": "max-age=31536000",
+  "Cache-Control": "no-store",
+};
+
+const PKCE_SECONDS = 600;
+const HEALTH_CACHE_MS = 5_000;
+const MAX_FORM_BYTES = 8_192;
+const STYLES_ETAG = `"${createHash("sha256").update(STYLES).digest("base64url").slice(0, 16)}"`;
+
+class HttpError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+async function readForm(request: IncomingMessage): Promise<URLSearchParams> {
+  if (!(request.headers["content-type"] ?? "").startsWith("application/x-www-form-urlencoded")) {
+    throw new HttpError(415, "That request's format is not supported.");
+  }
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of request) {
+    size += (chunk as Buffer).length;
+    if (size > MAX_FORM_BYTES) throw new HttpError(413, "That request is too large.");
+    chunks.push(chunk as Buffer);
+  }
+  return new URLSearchParams(Buffer.concat(chunks).toString("utf8"));
+}
+
+/**
+ * The console's request handler. One rule decides everything outside sign-in
+ * and the health route: no session for an allowlisted account, no page. The
+ * allowlist is read again on every request, so removing an account in a
+ * deploy ends its access at once, not when its session runs out.
+ */
+export function createApp(options: AppOptions) {
+  const { config, db, databaseVerified } = options;
+  const fetchImpl = options.fetchImpl ?? fetch;
+  const now = options.now ?? (() => new Date());
+  const log = options.log ?? ((line: string) => console.log(line));
+  const secure = config.publicUrl.startsWith("https:");
+  // The `__Host-` prefix makes a browser refuse the cookie unless it is
+  // Secure, has Path=/ and names no Domain, so no sibling site can set it.
+  const SESSION_COOKIE = secure ? "__Host-console_session" : "console_session";
+  const PKCE_COOKIE = secure ? "__Host-console_pkce" : "console_pkce";
+  const supabase: SupabaseAuth = {
+    supabaseUrl: config.supabaseUrl,
+    publishableKey: options.secrets.supabasePublishableKey,
+    fetchImpl,
+  };
+  const callbackUrl = `${config.publicUrl}/auth/callback`;
+
+  let healthAt = 0;
+  let healthy = false;
+  async function databaseReachable(): Promise<boolean> {
+    const at = now().getTime();
+    if (at - healthAt < HEALTH_CACHE_MS) return healthy;
+    let timer: NodeJS.Timeout | undefined;
+    try {
+      await Promise.race([
+        db.query("select 1"),
+        new Promise((_, reject) => {
+          timer = setTimeout(() => reject(new Error("timed out")), 3_000);
+        }),
+      ]);
+      healthy = true;
+    } catch {
+      healthy = false;
+    } finally {
+      clearTimeout(timer);
+    }
+    healthAt = at;
+    return healthy;
+  }
+
+  function send(
+    response: ServerResponse,
+    status: number,
+    body: string,
+    headers: Record<string, string | string[]> = {},
+    type = "text/html; charset=utf-8",
+  ) {
+    response.writeHead(status, { ...SECURITY_HEADERS, "Content-Type": type, ...headers });
+    response.end(response.req.method === "HEAD" ? undefined : body);
+  }
+
+  const redirect = (response: ServerResponse, location: string, cookies: string[] = []) =>
+    send(response, 303, "", { Location: location, ...(cookies.length ? { "Set-Cookie": cookies } : {}) });
+
+  const clear = (name: string) => cookie(name, "", { maxAgeSeconds: 0, secure });
+
+  /** The signed-in, still-allowlisted session for a request, or what to answer instead. */
+  async function sessionFor(request: IncomingMessage): Promise<{ id: string; session: Session } | "none" | "refused"> {
+    const id = parseCookies(request.headers.cookie).get(SESSION_COOKIE);
+    if (!id) return "none";
+    const session = await findSession(db, id, now());
+    if (!session) return "none";
+    if (!isAllowed(config, session.githubId)) {
+      await endSessionsOf(db, session.githubId);
+      await audit(db, "session_ended_not_on_allowlist", session);
+      return "refused";
+    }
+    return { id, session };
+  }
+
+  async function signIn(response: ServerResponse) {
+    const verifier = newVerifier();
+    redirect(response, authorizeUrl(config.supabaseUrl, callbackUrl, challengeFor(verifier)), [
+      cookie(PKCE_COOKIE, verifier, { maxAgeSeconds: PKCE_SECONDS, secure }),
+    ]);
+  }
+
+  async function callback(request: IncomingMessage, response: ServerResponse, url: URL) {
+    const code = url.searchParams.get("code");
+    const verifier = parseCookies(request.headers.cookie).get(PKCE_COOKIE);
+    // GitHub or Supabase sends the person back without a code when the
+    // sign-in was cancelled or failed; a code with no verifier did not start
+    // in this browser.
+    if (!code || !verifier || !isVerifier(verifier)) {
+      return send(response, 400, signInPage("Sign-in did not complete."), { "Set-Cookie": [clear(PKCE_COOKIE)] });
+    }
+    let exchanged;
+    try {
+      exchanged = await exchangeCode(supabase, code, verifier);
+    } catch (error) {
+      log(JSON.stringify({ event: "sign_in_failed", reason: (error as Error).message }));
+      return send(response, 400, signInPage("Sign-in did not complete."), { "Set-Cookie": [clear(PKCE_COOKIE)] });
+    }
+    let account;
+    try {
+      account = await githubAccount(exchanged.providerToken, fetchImpl);
+    } catch (error) {
+      await endSupabaseSession(supabase, exchanged.accessToken);
+      log(JSON.stringify({ event: "sign_in_failed", reason: (error as Error).message }));
+      return send(response, 502, signInPage("GitHub did not confirm the account."), { "Set-Cookie": [clear(PKCE_COOKIE)] });
+    }
+    // The console keeps its own session, so Supabase's is ended either way.
+    await endSupabaseSession(supabase, exchanged.accessToken);
+    if (!isAllowed(config, account.githubId)) {
+      await audit(db, "sign_in_refused", account);
+      return send(response, 403, notAvailablePage(), { "Set-Cookie": [clear(PKCE_COOKIE)] });
+    }
+    const { id } = await createSession(db, account, now());
+    await audit(db, "sign_in", account);
+    redirect(response, "/agents", [
+      cookie(SESSION_COOKIE, id, { maxAgeSeconds: SESSION_HOURS * 3600, secure }),
+      clear(PKCE_COOKIE),
+    ]);
+  }
+
+  /** A write is accepted only from the console's own pages: its origin, and the session's token in the form. */
+  async function requireCsrf(request: IncomingMessage, session: Session): Promise<URLSearchParams> {
+    if (request.headers.origin !== config.publicUrl) throw new HttpError(403, "That request did not come from the console.");
+    const form = await readForm(request);
+    if (!sameToken(form.get("csrf") ?? "", session.csrfToken)) {
+      throw new HttpError(403, "That request did not come from the console.");
+    }
+    return form;
+  }
+
+  async function route(request: IncomingMessage, response: ServerResponse) {
+    const method = request.method ?? "GET";
+    const url = new URL(request.url ?? "/", config.publicUrl);
+    const path = url.pathname;
+    const reading = method === "GET" || method === "HEAD";
+
+    // Is the process answering at all? The machine's updater asks this before
+    // it restarts a hung server; it says nothing about the database.
+    if (path === "/livez" && reading) {
+      return send(response, 200, JSON.stringify({ ok: true, release: config.release }), {}, "application/json");
+    }
+    if (path === "/healthz" && reading) {
+      const reachable = await databaseReachable();
+      return send(
+        response,
+        reachable ? 200 : 503,
+        JSON.stringify({ ok: reachable, release: config.release, database: reachable ? "reachable" : "unreachable" }),
+        {},
+        "application/json",
+      );
+    }
+    // The agent door (a token per person) is built in a later phase. Until
+    // then it answers 404 to whoever the front door lets through.
+    if (path === "/agent" || path.startsWith("/agent/")) return send(response, 404, "", {}, "text/plain");
+    if (path === "/assets/console.css" && reading) {
+      if (request.headers["if-none-match"] === STYLES_ETAG) {
+        return send(response, 304, "", { ETag: STYLES_ETAG, "Cache-Control": "no-cache" });
+      }
+      return send(response, 200, STYLES, { ETag: STYLES_ETAG, "Cache-Control": "no-cache" }, "text/css; charset=utf-8");
+    }
+    if (path === "/favicon.ico" && reading) return send(response, 204, "");
+    if (path === "/auth/login" && reading) return signIn(response);
+    if (path === "/auth/callback" && reading) return callback(request, response, url);
+    if (!reading && method !== "POST") {
+      return send(response, 405, messagePage("Not allowed", "That request is not allowed."), { Allow: "GET, HEAD, POST" });
+    }
+
+    const found = await sessionFor(request);
+    if (found === "refused") return send(response, 403, notAvailablePage(), { "Set-Cookie": [clear(SESSION_COOKIE)] });
+    if (found === "none") {
+      if (path === "/" && reading) return send(response, 200, signInPage());
+      // Nothing about which pages exist is told to someone who is not signed in.
+      if (reading) return redirect(response, "/");
+      return send(response, 401, signInPage("Sign in to continue."));
+    }
+    const { id, session } = found;
+
+    if (method === "POST") {
+      if (path !== "/auth/logout") throw new HttpError(404, "There is no such page.");
+      await requireCsrf(request, session);
+      await endSession(db, id);
+      await audit(db, "sign_out", session);
+      return redirect(response, "/", [clear(SESSION_COOKIE)]);
+    }
+    if (path === "/") return redirect(response, "/agents");
+    const section = SECTIONS.find((candidate) => candidate.path === path);
+    if (!section) throw new HttpError(404, "There is no such page.");
+    const health: HealthView = {
+      release: config.release,
+      databaseReachable: await databaseReachable(),
+      databaseVerified,
+    };
+    return send(response, 200, sectionPage(section.path as SectionPath, session, config, health));
+  }
+
+  return async function handle(request: IncomingMessage, response: ServerResponse) {
+    const started = Date.now();
+    try {
+      await route(request, response);
+    } catch (error) {
+      if (response.headersSent) {
+        response.destroy();
+      } else if (error instanceof HttpError) {
+        send(response, error.status, messagePage(error.status === 404 ? "Not found" : "Not allowed", error.message));
+      } else {
+        // A database outage lands here: say so plainly and keep the detail in the log.
+        log(JSON.stringify({ event: "request_failed", reason: (error as Error).message }));
+        send(response, 503, messagePage("Unavailable", "The console can't reach its database right now."));
+      }
+    }
+    // The path only: a query string can carry a sign-in code.
+    log(
+      JSON.stringify({
+        event: "request",
+        method: request.method,
+        path: (request.url ?? "/").split("?")[0],
+        status: response.statusCode,
+        ms: Date.now() - started,
+      }),
+    );
+  };
+}

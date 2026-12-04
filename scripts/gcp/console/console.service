@@ -1,0 +1,64 @@
+# The console: one Node process, run as its own unprivileged user.
+# Installed by scripts/gcp/console-machine.sh; edit it here, not on the machine.
+#
+# It holds no secret on disk. At boot the server reads its two secrets from
+# the console project's Secret Manager with the machine's own identity
+# (apps/console/src/secrets.ts).
+
+[Unit]
+Description=Frapp developer console
+Documentation=https://github.com/frapplive/Frapp/blob/main/docs/guides/developer-console.md
+After=network-online.target
+Wants=network-online.target
+# Nothing to run until the updater has fetched a first release.
+ConditionPathExists=/opt/console/current/server.mjs
+# A boot that keeps failing (a missing secret, say) is retried for as long as
+# it takes someone to fix it, every few seconds, rather than given up on.
+StartLimitIntervalSec=0
+
+[Service]
+User=console
+Group=console
+WorkingDirectory=/opt/console/current
+ExecStart=/opt/console/node/bin/node /opt/console/current/server.mjs
+Environment=NODE_ENV=production
+Environment=PORT=8080
+Restart=always
+RestartSec=5
+TimeoutStopSec=20
+MemoryMax=1500M
+
+# What the process may not do. It needs the network and nothing on disk but
+# its own release, which it only reads.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RemoveIPC=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged
+# A refused call fails instead of killing the process. Node asks for a few it
+# can live without (raising its own file limit at startup is one).
+SystemCallErrorNumber=EPERM
+# Not set: MemoryDenyWriteExecute. Node's compiler writes and then runs
+# memory, so the server would not start with it.
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

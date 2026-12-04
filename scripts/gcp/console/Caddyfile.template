@@ -1,0 +1,30 @@
+# The console's front door. scripts/gcp/console-machine.sh fills in the three
+# @@ values and installs this as /etc/caddy/Caddyfile; edit it here, not on
+# the machine.
+#
+# Caddy holds port 443 with a certificate it gets and renews by itself, and
+# passes everything to the console, which listens on this machine only.
+
+@@HOST@@ {
+	@@TLS@@
+	encode zstd gzip
+
+	# The agent door. Only Anthropic's published outbound ranges
+	# (anthropic-outbound-ranges.txt) get an answer; every other caller's
+	# connection is closed without one. The address checked is the one the
+	# connection came from, never a header a caller can set.
+	@agent path /agent /agent/*
+	handle @agent {
+		@anthropic remote_ip @@AGENT_RANGES@@
+		handle @anthropic {
+			reverse_proxy 127.0.0.1:8080
+		}
+		handle {
+			abort
+		}
+	}
+
+	handle {
+		reverse_proxy 127.0.0.1:8080
+	}
+}

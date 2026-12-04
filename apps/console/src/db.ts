@@ -1,0 +1,90 @@
+import pg from "pg";
+
+/** The little of a Postgres client the console uses, so a test can stand in an in-process database. */
+export interface Db {
+  query<R = Record<string, unknown>>(text: string, params?: readonly unknown[]): Promise<{ rows: R[] }>;
+  /** Runs a script of several statements, with no parameters. */
+  exec(sql: string): Promise<void>;
+  /** Runs `work` in one transaction on one connection. */
+  transaction<T>(work: (tx: Db) => Promise<T>): Promise<T>;
+  close(): Promise<void>;
+}
+
+function clientDb(client: pg.ClientBase): Db {
+  return {
+    async query<R>(text: string, params?: readonly unknown[]) {
+      const result = await client.query(text, params as unknown[] | undefined);
+      return { rows: result.rows as R[] };
+    },
+    async exec(sql) {
+      await client.query(sql);
+    },
+    transaction() {
+      throw new Error("A transaction is already open on this connection.");
+    },
+    async close() {},
+  };
+}
+
+/**
+ * How the connection is encrypted. Supabase's pooler presents a certificate
+ * from Supabase's own authority, so the connection is verified only when a
+ * build ships that authority's certificate (`supabase-ca.crt`); without it
+ * the connection is still encrypted but the server's identity is not checked,
+ * and the health route says so. A database on this machine needs neither.
+ */
+export function tlsOptions(databaseUrl: string, ca: string | null): pg.PoolConfig["ssl"] {
+  if (isLocalDatabase(databaseUrl)) return false;
+  return ca ? { ca, rejectUnauthorized: true } : { rejectUnauthorized: false };
+}
+
+/** True for a database on this machine, which a developer or a test uses. */
+export function isLocalDatabase(databaseUrl: string): boolean {
+  let host: string;
+  try {
+    host = new URL(databaseUrl).hostname;
+  } catch {
+    return false;
+  }
+  return host === "localhost" || host === "127.0.0.1" || host === "[::1]";
+}
+
+export function connect(databaseUrl: string, { ca = null }: { ca?: string | null } = {}): Db {
+  const pool = new pg.Pool({
+    connectionString: databaseUrl,
+    ssl: tlsOptions(databaseUrl, ca),
+    // One small machine and a free database: a handful of connections is plenty.
+    max: 5,
+    idleTimeoutMillis: 30_000,
+    connectionTimeoutMillis: 5_000,
+    statement_timeout: 15_000,
+  });
+  // An idle connection the pooler drops must not take the process down.
+  pool.on("error", (error) => console.error(`database connection lost: ${error.message}`));
+  return {
+    async query<R>(text: string, params?: readonly unknown[]) {
+      const result = await pool.query(text, params as unknown[] | undefined);
+      return { rows: result.rows as R[] };
+    },
+    async exec(sql) {
+      await pool.query(sql);
+    },
+    async transaction<T>(work: (tx: Db) => Promise<T>) {
+      const client = await pool.connect();
+      try {
+        await client.query("begin");
+        const result = await work(clientDb(client));
+        await client.query("commit");
+        return result;
+      } catch (error) {
+        await client.query("rollback").catch(() => {});
+        throw error;
+      } finally {
+        client.release();
+      }
+    },
+    async close() {
+      await pool.end();
+    },
+  };
+}

@@ -44,6 +44,9 @@
       "entry": ["src/preload/index.ts"],
       "eslint": { "config": ["eslint.config.mjs"] },
     },
+    "apps/console": {
+      "eslint": { "config": ["eslint.config.mjs"] },
+    },
     "apps/mobile": {
       // Metro picks a platform file by suffix, which knip can't follow.
       "entry": ["**/*.{native,web,ios,android}.{ts,tsx}"],

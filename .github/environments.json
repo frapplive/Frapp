@@ -26,6 +26,13 @@
       }
     }
   },
+  "console": {
+    "$comment": "The developer console (#6608) is not a deployed environment of the app: it serves staging and production from a Google Cloud project and a Supabase project of its own, made by scripts/gcp/console-bootstrap.sh. Read through consoleIds() in scripts/ci/lib/environments.mjs.",
+    "projectId": "frapp-console",
+    "projectNumber": "789281457824",
+    "host": "console.frapp.live",
+    "supabaseProjectRef": "coggvoqsseqvwwnushda"
+  },
   "vercel": {
     "teamId": "team_j9XLIANou5EpvALrr4bM9Nee",
     "webProjectId": "prj_xkn32taKrJCgYRZoN6pZRfGfPT9T",
