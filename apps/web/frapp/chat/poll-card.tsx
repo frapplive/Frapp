@@ -21,7 +21,7 @@ import { cn } from "../ui/cn";
 import { EmojiText } from "../ui/emoji";
 import { FOCUS_CLASS } from "../ui/focus";
 import { LinkButton } from "../ui/section-header";
-import { CardLine, CardShell, CardTitle, CardType } from "./card-shell";
+import { CardLine, CardShell, CardTitle, CardType } from "../ui/message-card";
 import type { RowKit } from "./row-kit";
 
 const OPTION_CLASS =

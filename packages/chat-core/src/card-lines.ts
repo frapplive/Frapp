@@ -5,6 +5,8 @@ import {
 } from "@repo/formatting";
 import {
   CHAT_CARD_WORDS,
+  EVENT_PAGE_COPY,
+  EVENT_TENTATIVE_LABEL,
   eventTakesAttendance,
   isEventTiming,
   type TaskProofKind,
@@ -62,12 +64,24 @@ export function cardFacts(
   return facts.filter((fact): fact is string => !!fact).join(" · ");
 }
 
-/** "Event · Brotherhood", or "Event" for an event with no type. */
-export function eventCardType(typeName: string | null | undefined): string {
+/**
+ * "Event · Brotherhood", or "Event" for an event with no type, then
+ * "Tentative" for an event not yet firm and "Required" for one that requires
+ * the viewer, as today's card badges them (#6098, #4132).
+ */
+export function eventCardType(
+  typeName: string | null | undefined,
+  marks: { tentative?: boolean; required?: boolean } = {},
+): string {
   const name = typeName?.trim();
-  return name
-    ? CHAT_CARD_WORDS.typed(CHAT_CARD_WORDS.event, name)
-    : CHAT_CARD_WORDS.event;
+  return [
+    CHAT_CARD_WORDS.event,
+    name || null,
+    marks.tentative ? EVENT_TENTATIVE_LABEL : null,
+    marks.required ? EVENT_PAGE_COPY.required : null,
+  ]
+    .filter((part): part is string => part !== null)
+    .reduce((line, part) => CHAT_CARD_WORDS.typed(line, part));
 }
 
 /** The fields of an event as `GET /v1/events/{id}` serves them, loosely. */
@@ -81,6 +95,7 @@ export type LiveEventFields = {
   start_date?: unknown;
   end_date?: unknown;
   calendar_only?: unknown;
+  is_tentative?: unknown;
 };
 
 /** A day field as the event carries it: a string, or `null` for none. */
@@ -122,12 +137,16 @@ export function liveEventCard(
     ...(typeof live.calendar_only === "boolean"
       ? { calendar_only: live.calendar_only }
       : {}),
+    ...(typeof live.is_tentative === "boolean"
+      ? { is_tentative: live.is_tentative }
+      : {}),
   };
 }
 
 /**
- * "Friday, December 4 at 8:00 PM · Chapter house · 5 points": when, where,
- * and the points for being there, on an event that takes attendance.
+ * "Friday · 8:00 – 10:00 PM · Chapter house · 5 points": when
+ * (`formatEventWhen`), where, and the points for being there, on an event
+ * that takes attendance.
  */
 export function eventCardFacts(event: EventPayload, now: Date): string {
   return cardFacts(

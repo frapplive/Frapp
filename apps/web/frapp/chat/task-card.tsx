@@ -3,6 +3,7 @@
 import { taskCardFacts } from "@repo/chat-core/card-lines";
 import type { TaskPayload } from "@repo/chat-core/cards";
 import {
+  canEditCardTask,
   canReadCardTask,
   cardTaskDue,
   isSentBack,
@@ -40,7 +41,7 @@ import {
   CardShell,
   CardTitle,
   CardType,
-} from "./card-shell";
+} from "../ui/message-card";
 import type { RowKit } from "./row-kit";
 
 /**
@@ -112,13 +113,19 @@ export function TaskCard({
   // is confirmed on the task's page, where the proof is (Open task: the
   // controls then include Send back).
   const confirm = controls.includes("confirm") && live?.proof_kind === "none";
+  // An officer can always reach the task (to edit it, as today's card's
+  // pencil does) until its points are paid; the card itself edits nothing.
   const onPage =
-    controls.includes("reject") || (controls.includes("complete") && !atOnce);
+    controls.includes("reject") ||
+    (controls.includes("complete") && !atOnce) ||
+    (!tasksOff && canEditCardTask({ live, canManage }) && !confirm);
 
   // Task changes are paid, even from chat, which is free (#841). As today's
   // gate (`useSubscriptionGate`), the buttons wait while the chapter loads, so
   // a press on a lapsed chapter is held rather than refused late. A read
-  // that isn't running (no chapter yet) holds nothing, as there.
+  // that isn't running (no chapter yet) holds nothing, as there. The shared
+  // `useSubscriptionWriteState` is behind the fence; one new-tree gate is
+  // #6805.
   const chapterLoading = chapter.isPending && chapter.fetchStatus !== "idle";
   const status = chapterData?.subscription_status;
   const subscription = isSubscriptionStatus(status)
@@ -149,7 +156,8 @@ export function TaskCard({
     subtasks: subtaskProgress(live?.subtasks)?.label ?? null,
     // What marking it done asks for, only while it isn't done yet.
     proofKind: live && !live.completed_at ? live.proof_kind : undefined,
-    points: payload.point_reward ?? 0,
+    // Points as they are now: an officer can change them until paid (#4512).
+    points: live?.point_reward ?? payload.point_reward ?? 0,
   });
   const word = live ? taskStatusLabel(live) : null;
 
@@ -164,7 +172,12 @@ export function TaskCard({
       <div className="fr:mt-1 fr:flex fr:items-center fr:gap-3">
         <CardLine className="fr:min-w-0 fr:flex-1">
           {CHAT_CARD_WORDS.assignedTo(
-            assigneeNow ? null : payload.assignee_name,
+            assigneeNow
+              ? null
+              : live?.assignee_id &&
+                  live.assignee_id !== payload.assignee_user_id
+                ? kit.nameOf(live.assignee_id)
+                : payload.assignee_name,
           )}
           {due ? (
             <>

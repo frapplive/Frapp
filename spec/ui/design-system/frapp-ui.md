@@ -185,6 +185,14 @@ A chip that states something is squared; one the person picked and can remove is
 The chapter's colour marks a chip that is on.
 `EventDot` is the dot in an event type's colour.
 
+### MessageCard
+
+An event, a poll or a task posted in a conversation, drawn inside its message under the sender's line (R6Cards, #6450).
+`CardShell` is the frame: the raised surface with a hairline edge and group corners, no wider than `max-w-card`, with an event type's colour as a stripe down the left (`plain` for a type with none).
+Inside it, in order: `CardType` (the type line, "Event · Brotherhood"), `CardTitle` (the member's own words), `CardLine` (facts or a state, quiet), and `CardLink` (where the card goes for what it doesn't do itself: Open event, Open task).
+It is the one place a box goes around content in a list: a card is a thing someone posted, not a row, so "A row is never wrapped in a card" (§ Row) doesn't reach it.
+Web only so far: the phone gets it with its new chat (#6450 step 4), worded from `@repo/chat-core/card-lines`.
+
 ## Choosing
 
 ### ViewSwitch

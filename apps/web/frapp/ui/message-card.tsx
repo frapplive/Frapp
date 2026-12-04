@@ -1,15 +1,16 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { cn } from "../ui/cn";
-import { EVENT_COLOR_CLASSES, type EventColor } from "../ui/chip";
-import { EmojiText } from "../ui/emoji";
-import { FOCUS_CLASS } from "../ui/focus";
+import { cn } from "./cn";
+import { EVENT_COLOR_CLASSES, type EventColor } from "./chip";
+import { EmojiText } from "./emoji";
+import { FOCUS_CLASS } from "./focus";
 
 /**
  * The frame of a card in a message (R6Cards): a raised surface with a
  * hairline edge, as wide as the board's at most, under the sender's name.
- * Shared by the event, poll and task cards. A card in chat is the board's
- * own design, not a list row, so "Rows, not cards" doesn't apply to it.
+ * Shared by the event, poll and task cards (`frapp-ui.md` § MessageCard). A
+ * card in chat is the board's own design, not a list row, so "Rows, not
+ * cards" doesn't apply to it.
  */
 const CARD_CLASS =
   "fr:relative fr:mt-1.5 fr:w-full fr:max-w-card fr:rounded-group fr:border fr:border-line fr:bg-raised fr:py-3";

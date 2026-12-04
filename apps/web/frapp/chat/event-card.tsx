@@ -12,10 +12,12 @@ import {
   checkedInUserIds,
   useAttendance,
   useEvent,
+  eventCardRequiresViewer,
   useEventTypes,
   useMemberDisplayNames,
   useMyPermissions,
   useNow,
+  useRequiredOfViewer,
 } from "@repo/hooks";
 import {
   ATTENDANCE_READ_PERMISSIONS,
@@ -31,7 +33,7 @@ import {
   CardShell,
   CardTitle,
   CardType,
-} from "./card-shell";
+} from "../ui/message-card";
 import type { RowKit } from "./row-kit";
 
 /** Faces of who checked in, before the count says the rest. */
@@ -47,7 +49,9 @@ const FACES_SHOWN = 3;
  * Who checked in is the roster, which only `events:update` and
  * `events:view_attendance` may read (a member sees no count rather than a
  * wrong one), and there are no sign-ups to count: the API has none.
- * Checking in, and Can't make it, are on the event's page (Open event,
+ * A tentative event, and one that requires the viewer, say so on the type
+ * line, where today's card badges them. Checking in, and Can't make it, are
+ * on the event's page (Open event,
  * today's Events sheet; the new look keeps the address when Calendar is
  * built, #6451).
  *
@@ -64,6 +68,7 @@ export function EventCard({
   kit: RowKit;
 }) {
   const now = useNow();
+  const requiredOf = useRequiredOfViewer();
   const { avatarFor, avatarTintFor } = useMemberDisplayNames();
   const live = useEvent(payload.event_id);
   const gone = statusOf(live.error) === 404;
@@ -84,7 +89,12 @@ export function EventCard({
 
   return (
     <CardShell stripe={eventColorOf(type?.color_key) ?? "plain"}>
-      <CardType>{eventCardType(type?.name)}</CardType>
+      <CardType>
+        {eventCardType(type?.name, {
+          tentative: !!event.is_tentative,
+          required: eventCardRequiresViewer(payload, requiredOf),
+        })}
+      </CardType>
       <CardTitle text={event.name} />
       {facts ? <CardLine>{facts}</CardLine> : null}
       {gone ? (

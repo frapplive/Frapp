@@ -13,6 +13,7 @@ import {
   eventDayNumber,
   eventTiming,
   isModuleEnabled,
+  eventWebHref,
 } from '@repo/validation';
 import { CALENDAR_FEED_REPOSITORY } from '#domain/repositories/calendar-feed.repository.interface';
 import type { ICalendarFeedRepository } from '#domain/repositories/calendar-feed.repository.interface';
@@ -347,11 +348,8 @@ export class CalendarFeedService implements OnApplicationBootstrap {
   }
 
   private eventItem(event: Event, required: boolean): IcsItem {
-    // The web deep-link contract, `eventDeepLink` in
-    // apps/web/lib/events/event-links.ts: the Events page opens the event.
-    const url = `${this.appOrigin}/events?${new URLSearchParams({
-      event: event.id,
-    }).toString()}`;
+    // The web's one event address (`eventWebHref`): the Events page opens it.
+    const url = `${this.appOrigin}${eventWebHref(event.id)}`;
     const when = eventWhen(event);
     const tbd = when.kind === 'day' && eventTiming(event) === 'time_tbd';
     return {

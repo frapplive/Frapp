@@ -1,6 +1,10 @@
 "use client";
 
 import { X } from "lucide-react";
+import {
+  eventTypeColorKeyOrNull,
+  type EventTypeColorKey,
+} from "@repo/validation";
 import type { ReactNode } from "react";
 import { cn } from "./cn";
 import { FOCUS_CLASS } from "./focus";
@@ -117,16 +121,16 @@ export const EVENT_COLOR_CLASSES = {
   lime: "fr:bg-event-lime",
   teal: "fr:bg-event-teal",
   green: "fr:bg-event-green",
-} as const;
+} as const satisfies Record<EventTypeColorKey, string>;
 
-export type EventColor = keyof typeof EVENT_COLOR_CLASSES;
+export type EventColor = EventTypeColorKey;
 
-/** An event type's colour key, or `null` for one this client doesn't know. */
-export function eventColorOf(key: unknown): EventColor | null {
-  return typeof key === "string" && Object.hasOwn(EVENT_COLOR_CLASSES, key)
-    ? (key as EventColor)
-    : null;
-}
+/**
+ * An event type's colour key, or `null` for one this client doesn't know:
+ * the shared guard (`eventTypeColorKeyOrNull`), so a key added there is a
+ * type error here until it has a colour.
+ */
+export const eventColorOf = eventTypeColorKeyOrNull;
 
 /** The dot a chip or a row leads with, in an event type's colour. */
 export function EventDot({

@@ -14,6 +14,7 @@ import { MessageRow, type RowKit } from "./message-row";
  */
 const data = vi.hoisted(() => ({
   now: 0,
+  required: false,
   permissions: [] as string[],
   event: { data: undefined as unknown, error: null as unknown },
   eventTypes: [] as unknown[],
@@ -36,6 +37,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useNow: () => data.now,
   useEvent: () => data.event,
   useEventTypes: () => ({ data: data.eventTypes }),
+  useRequiredOfViewer: () => () => data.required,
   useMemberDisplayNames: () => ({
     avatarFor: (id: string) => (id === "a" ? "/a.png" : null),
     avatarTintFor: () => ({ fill: "rgb(1, 2, 3)", text: "rgb(4, 5, 6)" }),
@@ -99,6 +101,7 @@ beforeEach(() => {
   };
   data.chapterFetch = "idle";
   data.chapterPending = false;
+  data.required = false;
   data.refetchChapter.mockReset();
   data.toast.mockReset();
   data.task = undefined;
@@ -182,6 +185,16 @@ const EVENT_PAYLOAD = {
 };
 
 describe("the event card", () => {
+  it("says an event is tentative, and that it requires you", () => {
+    data.event = {
+      data: { ...EVENT_PAYLOAD, id: "e1", is_tentative: true },
+      error: null,
+    };
+    data.required = true;
+    draw(message({ kind: "event", payload: EVENT_PAYLOAD }));
+    expect(screen.getByText("Event · Tentative · Required")).toBeTruthy();
+  });
+
   it("draws its type, name, when, where and points, and opens the event", () => {
     data.event = {
       data: { ...EVENT_PAYLOAD, id: "e1", event_type_id: "type-1" },
@@ -475,6 +488,71 @@ describe("the task card", () => {
     });
     draw(message({ kind: "task", payload: TASK_PAYLOAD }));
     expect(screen.getByText("For you · 5 points")).toBeTruthy();
+  });
+
+  it("names whom it is for now, and its points now, after an officer's edit", () => {
+    data.permissions = ["tasks:manage"];
+    data.task = liveTask({ assignee_id: "b", point_reward: 10 });
+    draw(message({ kind: "task", payload: TASK_PAYLOAD }));
+    expect(
+      screen.getByText("For Person b · A photo when done · 10 points"),
+    ).toBeTruthy();
+  });
+
+  it("sends your task that needs a photo to its page to mark it done", () => {
+    data.task = liveTask({
+      status: "IN_PROGRESS",
+      stored_status: "IN_PROGRESS",
+    });
+    draw(message({ kind: "task", payload: TASK_PAYLOAD }));
+    expect(screen.queryByRole("button", { name: "Mark done" })).toBeNull();
+    expect(
+      screen.getByRole("link", { name: CHAT_CARD_WORDS.openTask }),
+    ).toHaveProperty("href", expect.stringContaining("task=t1"));
+  });
+
+  it("sends a task that was sent back to its page, where the reason is", () => {
+    data.task = liveTask({
+      status: "IN_PROGRESS",
+      stored_status: "IN_PROGRESS",
+      proof_kind: "none",
+      sent_back_at: "2026-11-30T12:00:00Z",
+      sent_back_reason: "the rags are still dirty",
+    });
+    draw(message({ kind: "task", payload: TASK_PAYLOAD }));
+    expect(screen.queryByRole("button", { name: "Mark done" })).toBeNull();
+    expect(
+      screen.getByRole("link", { name: CHAT_CARD_WORDS.openTask }),
+    ).toBeTruthy();
+  });
+
+  it("lets an officer reach someone else's task until its points are paid", () => {
+    data.permissions = ["tasks:manage"];
+    data.task = liveTask({ assignee_id: "someone" });
+    draw(
+      message({
+        kind: "task",
+        payload: { ...TASK_PAYLOAD, assignee_user_id: "someone" },
+      }),
+    );
+    for (const name of ["Start", "Mark done", "Confirm"]) {
+      expect(screen.queryByRole("button", { name })).toBeNull();
+    }
+    expect(
+      screen.getByRole("link", { name: CHAT_CARD_WORDS.openTask }),
+    ).toBeTruthy();
+    cleanup();
+
+    data.task = liveTask({ assignee_id: "someone", points_awarded: true });
+    draw(
+      message({
+        kind: "task",
+        payload: { ...TASK_PAYLOAD, assignee_user_id: "someone" },
+      }),
+    );
+    expect(
+      screen.queryByRole("link", { name: CHAT_CARD_WORDS.openTask }),
+    ).toBeNull();
   });
 
   it("starts your task with a press", async () => {
