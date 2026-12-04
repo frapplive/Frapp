@@ -41,7 +41,7 @@ Work and Health read this repository from GitHub's public API, in [`apps/console
 - **Work** lists the open issues labelled `in-review`, `in-progress` and `triage`, and the 25 most recently changed `P1` and `P2` issues of the Backlog with a count of the whole Backlog. `routine-state` and `incident` issues are left out. An issue's epic is its parent issue, its pull request is the open one whose body says `Fixes #N`, and "asked by" is the `Asked by:` line of its body, or its author.
 - **Health** shows the console's own state (the release it runs, the database, signed-in sessions), the open `incident` issues, the newest `staging` and `production` deployment with how many commits on `main` production does not have, and the newest CI run on `main`.
 
-Without a token GitHub allows one address 60 requests an hour and 10 searches a minute. A page is about ten requests, so the answer is kept for fifteen minutes in the process's memory, and a failed read is tried again after a minute. When GitHub refuses or is down, the page shows the last answer with the time it was read and says why it is old. A restart forgets the answer. If the limit starts to bite, a read-only token in the console's Infisical project raises it to 5,000 an hour; nothing here needs one yet.
+Without a token GitHub allows one address 60 requests an hour and 10 searches a minute. A page is about ten requests, so the answer is kept for fifteen minutes in the process's memory, and a failed read is tried again after a minute. A page never waits on GitHub while it has an answer under an hour old: it shows that one, and the newer one is read behind it for the next look. The console also reads both pages once when it starts. When GitHub refuses or is down, the page shows the last answer with the time it was read and says why it is old. A restart forgets the answer. If the limit starts to bite, a read-only token in the console's Infisical project raises it to 5,000 an hour; nothing here needs one yet.
 
 The pages are plain HTML from the server with one stylesheet and no script. The typeface is Figtree, copied from [`packages/theme/fonts/`](../../packages/theme/fonts/) into the build and served by the console itself, because its content policy lets a page load nothing from another site.
 
@@ -114,6 +114,8 @@ node apps/console/dist/server.mjs
 
 That serves the sign-in page against the local Supabase database; a real sign-in needs the console's Supabase project, whose redirect list names only `https://console.frapp.live`. `npm run test -w frapp-console` runs the suite against an in-process Postgres, with Supabase and GitHub stood in for.
 
+The console clears ended sessions from its database every hour. That is also what touches the database when nobody is signed in, which matters because Supabase pauses a free project that sees no activity for a week.
+
 ## Not built yet
 
-Tracked on [#6610](https://github.com/frapplive/Frapp/issues/6610) and the epic: the uptime alert, the nightly database dump and its restore test, the write that keeps the free Supabase project awake, the Agents and Hub pages, and the agent door itself.
+Tracked on [#6610](https://github.com/frapplive/Frapp/issues/6610) and the epic: the uptime alert, the nightly database dump and its restore test, the Agents and Hub pages, and the agent door itself.

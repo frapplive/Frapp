@@ -8,12 +8,17 @@
  * page of the console is a handful of narrow requests, the answer is kept for
  * fifteen minutes, and when GitHub refuses or is down the last answer is shown
  * with the time it was read.
+ *
+ * A page never waits on GitHub when there is an answer under an hour old: it
+ * shows that one and the newer one is read behind it, for the next look.
  */
 
 export const REPOSITORY = "frapplive/Frapp";
 const API = "https://api.github.com";
 const FRESH_MS = 15 * 60_000;
 const RETRY_MS = 60_000;
+/** An answer older than this is not shown while a newer one is read: the page waits for it. */
+const SHOWABLE_MS = 60 * 60_000;
 const REQUEST_MS = 8_000;
 /** How many backlog rows the Work page shows; the count beside it is the whole backlog. */
 export const BACKLOG_ROWS = 25;
@@ -70,6 +75,8 @@ export interface Loaded<T> {
 export interface Github {
   work(): Promise<Loaded<WorkData>>;
   health(): Promise<Loaded<RepoHealth>>;
+  /** Reads both once, so the first person to open a page does not wait. Never rejects. */
+  warm(): Promise<void>;
 }
 
 interface ApiIssue {
@@ -237,6 +244,7 @@ export function createGithub({ fetchImpl = fetch, now = () => new Date() }: { fe
       // reloading cannot spend the hour's allowance.
       const wait = state.problem ? RETRY_MS : FRESH_MS;
       if (checkedAt !== null && now().getTime() - checkedAt < wait) return Promise.resolve(state);
+      const shown = state;
       running ??= (async () => {
         try {
           state = { data: await load(), syncedAt: now(), problem: null };
@@ -248,9 +256,20 @@ export function createGithub({ fetchImpl = fetch, now = () => new Date() }: { fe
         }
         return state;
       })();
-      return running;
+      // What is already known is shown at once while it is recent enough to
+      // be worth reading; the read above lands for the next look.
+      const recent = shown.syncedAt !== null && now().getTime() - shown.syncedAt.getTime() < SHOWABLE_MS;
+      return recent ? Promise.resolve(shown) : running;
     };
   }
 
-  return { work: kept(loadWork), health: kept(loadHealth) };
+  const work = kept(loadWork);
+  const health = kept(loadHealth);
+  return {
+    work,
+    health,
+    warm: async () => {
+      await Promise.all([work(), health()]);
+    },
+  };
 }

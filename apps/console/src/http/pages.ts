@@ -33,6 +33,9 @@ export function ago(date: Date, now: Date): string {
   return new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", ...(sameYear ? {} : { year: "numeric" }), timeZone: ZONE }).format(date);
 }
 
+/** `ago` for the middle of a sentence: "Changed yesterday", but still "Changed Monday". */
+const agoInline = (date: Date, now: Date) => ago(date, now).replace(/^(Yesterday|Just now)$/, (text) => text.toLowerCase());
+
 const ICONS = {
   agents: "M12 3v4M6 7h12a2 2 0 012 2v8a2 2 0 01-2 2H6a2 2 0 01-2-2V9a2 2 0 012-2zM9 12.5v1.5M15 12.5v1.5",
   work: "M4 6h10M4 12h10M4 18h6M15 17l2 2 4-4.5",
@@ -227,7 +230,7 @@ function healthBody(health: HealthView, loaded: Loaded<RepoHealth>, now: Date): 
       ? repo.incidents
           .map(
             (item) =>
-              `<a class="r t" href="${escapeHtml(item.url)}" rel="noreferrer">${status("bad", "Open incident")}<div class="bx"><div class="tt el">${escapeHtml(item.title)}</div><div class="mt el">Changed ${escapeHtml(ago(item.changedAt, now))} · <span class="mono">#${item.number}</span></div></div></a>`,
+              `<a class="r t" href="${escapeHtml(item.url)}" rel="noreferrer">${status("bad", "Open incident")}<div class="bx"><div class="tt el">${escapeHtml(item.title)}</div><div class="mt el">Changed ${escapeHtml(agoInline(item.changedAt, now))} · <span class="mono">#${item.number}</span></div></div></a>`,
           )
           .join("")
       : `<div class="r">${status("ok", "None open")}<span class="mu">No open incidents.</span></div>`
