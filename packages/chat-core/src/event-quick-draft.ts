@@ -10,8 +10,9 @@ import type { EventFormPrefill } from "./integrations";
  * The composer's quick Event form (#3983, and the new chat's plus, #6450
  * step 3c): the four things every event needs, its name, its day, when it
  * starts and when it ends, as Google Calendar's quick create asks for. Both
- * web's forms read their draft, its end and its check here, so the two can't
- * drift while the cutover keeps both.
+ * web's forms read their draft and its end here. The check is the new
+ * form's; today's form keeps its own words and its per-field focus until
+ * the cutover deletes it.
  *
  * Location and points come only from a typed `/event`; the form has no field
  * for them, but carries them to the post so nothing typed is dropped.

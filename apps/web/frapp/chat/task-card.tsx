@@ -23,18 +23,12 @@ import {
   type LiveTask,
 } from "@repo/hooks";
 import { errorCopy } from "@repo/hooks/error-copy";
-import {
-  can,
-  CHAT_CARD_WORDS,
-  isModuleEnabled,
-  isSubscriptionStatus,
-  subscriptionWriteState,
-} from "@repo/validation";
+import { can, CHAT_CARD_WORDS, isModuleEnabled } from "@repo/validation";
 import { tasksTaskLink } from "@/lib/tasks/task-links";
-import { useNetwork } from "@/lib/providers/network-provider";
 import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
 import { toast } from "../ui/toast";
+import { usePaidWriteHold } from "./chapter-modules";
 import {
   CardLine,
   CardLink,
@@ -87,14 +81,11 @@ export function TaskCard({
   const chapterData = chapter.data as
     | {
         enabled_modules?: Record<string, boolean>;
-        subscription_status?: unknown;
-        past_due_since?: string | null;
       }
     | undefined;
   const tasksOff =
     chapterData !== undefined &&
     !isModuleEnabled(chapterData.enabled_modules, "tasks");
-  const { isOffline } = useNetwork();
   const updateStatus = useUpdateTaskStatus();
   const confirmTask = useConfirmTask();
 
@@ -125,26 +116,10 @@ export function TaskCard({
       !complete &&
       !confirm);
 
-  // Task changes are paid, even from chat, which is free (#841). As today's
-  // gate (`useSubscriptionGate`), the buttons wait while the chapter loads, so
-  // a press on a lapsed chapter is held rather than refused late. A read
-  // that isn't running (no chapter yet) holds nothing, as there. The shared
-  // `useSubscriptionWriteState` is behind the fence; one new-tree gate is
-  // #6805.
-  const chapterLoading = chapter.isPending && chapter.fetchStatus !== "idle";
-  const status = chapterData?.subscription_status;
-  const subscription = isSubscriptionStatus(status)
-    ? subscriptionWriteState({
-        status,
-        pastDueSince: chapterData?.past_due_since ?? null,
-      })
-    : null;
-  const unmet =
-    subscription && !subscription.allowed
-      ? subscription.reason
-      : isOffline
-        ? CHAT_CARD_WORDS.offline
-        : null;
+  // Task changes are paid, even from chat, which is free (#841): held while
+  // the chapter loads, refused with the reason on a lapsed chapter or
+  // offline (`usePaidWriteHold`, shared with the plus's forms).
+  const { hold: unmet, loading: chapterLoading } = usePaidWriteHold();
   const busy =
     !confirmed ||
     chapterLoading ||

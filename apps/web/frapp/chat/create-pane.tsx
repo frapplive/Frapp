@@ -8,6 +8,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import * as Sentry from "@sentry/nextjs";
 import { X } from "lucide-react";
 import type {
   DispatchResult,
@@ -56,6 +57,7 @@ import { LinkButton } from "../ui/section-header";
 import { Switch } from "../ui/switch";
 import { TimeField } from "../ui/time-field";
 import { toast } from "../ui/toast";
+import { usePaidWriteHold } from "./chapter-modules";
 import { DraftRestored, useUnsavedGuard } from "../ui/unsaved-guard";
 import {
   keepCreateDraft,
@@ -145,8 +147,9 @@ export function CreatePane({
   viewerId: string | null;
   posts: CreatePosts;
   /**
-   * The member could close the poll from its card (`polls:create`): only
-   * then is "Doesn't close" offered, so nobody posts a poll they can't end.
+   * Whether "Doesn't close" is offered: `polls:create`, today's rule on
+   * both clients (`pollCloseChoicesFor`). Its old reason, that only such a
+   * member could close a poll, went with #4046; removing the gate is #4385.
    */
   canCloseEarly: boolean;
   onClose: () => void;
@@ -172,10 +175,10 @@ type FormProps = {
 
 /**
  * A form's draft: the kept one or `blank`, kept on every change, with
- * whether it opened kept and what Discard and a post do with it.
+ * whether it opened kept, what Discard does with it, and its post.
  */
 function useCreateDraft<T>(
-  { viewerId, channelId }: FormProps,
+  { viewerId, channelId, onClose }: FormProps,
   kind: CreateKind,
   blank: () => T,
 ) {
@@ -189,10 +192,46 @@ function useCreateDraft<T>(
     keepCreateDraft(viewerId, channelId, kind, next);
   };
   const drop = () => keepCreateDraft(viewerId, channelId, kind, undefined);
+  const [posting, setPosting] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
+  // Whether this form still holds the pane when its post answers.
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  /**
+   * Posts the draft: `run` answers what refused it, or `null`. The draft is
+   * let go at once, so the form opened again while the post is on its way
+   * starts blank rather than posting it twice, and comes back if the post
+   * is refused. The pane closes only while this form still holds it: a post
+   * answering after the member moved on (a search, another form) leaves
+   * what they opened alone.
+   */
+  const send = async (run: () => Promise<string | null>) => {
+    if (posting) return;
+    setPosting(true);
+    setFailure(null);
+    const sent = draft;
+    drop();
+    const refused = await run();
+    if (refused && keptCreateDraft(viewerId, channelId, kind) === undefined) {
+      keepCreateDraft(viewerId, channelId, kind, sent);
+    }
+    if (!mounted.current) return;
+    setPosting(false);
+    if (refused) setFailure(refused);
+    else onClose();
+  };
   return {
     draft,
     update,
     restored,
+    posting,
+    failure,
+    send,
     /** Whether the X would throw work away. */
     changed: restored || touched,
     discard: () => {
@@ -298,8 +337,6 @@ function PollForm({
   const kept = useCreateDraft<PollDraft>(form, "poll", emptyPollDraft);
   const { draft } = kept;
   const guard = useUnsavedGuard({ changed: kept.changed });
-  const [posting, setPosting] = useState(false);
-  const [failure, setFailure] = useState<string | null>(null);
   const titleRef = useFocusFirst();
   const choices = pollCloseChoicesFor(canCloseEarly);
   // A kept "Doesn't close" from a role that has since lost closing.
@@ -314,28 +351,23 @@ function PollForm({
         ? CREATE_CARD_WORDS.needsOptions
         : CREATE_CARD_WORDS.needsQuestion));
 
-  const submit = async () => {
-    if (!checked.ok || posting) return;
-    setPosting(true);
-    setFailure(null);
-    const result = await post(
-      buildPollMessage({
-        question: checked.question,
-        options: checked.options,
-        closesAt: closesAtFor(closes, new Date()),
-        multiple: draft.multiple,
-      }),
-    );
-    setPosting(false);
-    if (!result.ok) {
-      setFailure(result.error || CREATE_CARD_WORDS.postFailed);
-      return;
-    }
-    // Posted, but this device couldn't finish saving it: said, so nobody
-    // posts it twice.
-    if (result.warning) toast({ line: result.warning });
-    kept.drop();
-    form.onClose();
+  const submit = () => {
+    if (!checked.ok) return;
+    void kept.send(async () => {
+      const result = await post(
+        buildPollMessage({
+          question: checked.question,
+          options: checked.options,
+          closesAt: closesAtFor(closes, new Date()),
+          multiple: draft.multiple,
+        }),
+      );
+      if (!result.ok) return result.error || CREATE_CARD_WORDS.postFailed;
+      // Posted, but this device couldn't finish saving it: said until
+      // closed, so nobody posts it twice.
+      if (result.warning) toast({ line: result.warning, lasting: true });
+      return null;
+    });
   };
 
   return (
@@ -343,8 +375,8 @@ function PollForm({
       heading={CREATE_CARD_WORDS.pollTitle}
       actionLabel={CREATE_CARD_WORDS.createPoll}
       unmet={unmet}
-      pending={posting}
-      onAction={() => void submit()}
+      pending={kept.posting}
+      onAction={submit}
       onClose={() => {
         kept.drop();
         form.onClose();
@@ -352,7 +384,7 @@ function PollForm({
       back={form.back}
       restored={kept.restored}
       onDiscard={kept.discard}
-      failure={failure}
+      failure={kept.failure}
       guard={guard}
       title={
         <input
@@ -438,24 +470,25 @@ function PollForm({
  * request went out, so it reads as unconfirmed, never as failed.
  */
 async function postFromForm(
+  form: "event" | "task",
   post: () => Promise<DispatchResult>,
   unconfirmed: string,
-): Promise<{ done: true } | { done: false; failure: string }> {
+): Promise<string | null> {
   let result: DispatchResult;
   try {
     result = await post();
-  } catch {
+  } catch (error) {
+    Sentry.captureException(error, { tags: { plus_menu_form: form } });
     result = { ok: true, unconfirmed: true };
   }
-  if (!result.ok) {
-    return {
-      done: false,
-      failure: result.error || CREATE_CARD_WORDS.postFailed,
-    };
+  if (!result.ok) return result.error || CREATE_CARD_WORDS.postFailed;
+  // Neither can be pieced together later, so each stays until closed.
+  if (result.unconfirmed) {
+    toast({ line: result.warning ?? unconfirmed, lasting: true });
+  } else if (result.warning) {
+    toast({ line: result.warning, lasting: true });
   }
-  if (result.unconfirmed) toast({ line: result.warning ?? unconfirmed });
-  else if (result.warning) toast({ line: result.warning });
-  return { done: true };
+  return null;
 }
 
 function EventForm({
@@ -467,35 +500,31 @@ function EventForm({
   );
   const { draft } = kept;
   const guard = useUnsavedGuard({ changed: kept.changed });
-  const [posting, setPosting] = useState(false);
-  const [failure, setFailure] = useState<string | null>(null);
   const titleRef = useFocusFirst();
+  const paid = usePaidWriteHold();
   const checked = checkEventQuickDraft(draft);
+  // An event is a paid write (#841): a lapsed chapter or a dropped
+  // connection says so before anything is pressed, as today's form does.
+  const unmet = paid.hold ?? (checked.ok ? null : checked.problem);
 
-  const submit = async () => {
-    if (!checked.ok || posting) return;
-    setPosting(true);
-    setFailure(null);
-    const outcome = await postFromForm(
-      () => post(checked.input),
-      CREATE_CARD_WORDS.eventUnconfirmed,
+  const submit = () => {
+    if (!checked.ok || unmet || paid.loading) return;
+    void kept.send(() =>
+      postFromForm(
+        "event",
+        () => post(checked.input),
+        CREATE_CARD_WORDS.eventUnconfirmed,
+      ),
     );
-    setPosting(false);
-    if (!outcome.done) {
-      setFailure(outcome.failure);
-      return;
-    }
-    kept.drop();
-    form.onClose();
   };
 
   return (
     <CreateFrame
       heading={CREATE_CARD_WORDS.eventTitle}
       actionLabel={CREATE_CARD_WORDS.createEvent}
-      unmet={checked.ok ? null : checked.problem}
-      pending={posting}
-      onAction={() => void submit()}
+      unmet={unmet}
+      pending={kept.posting || paid.loading}
+      onAction={submit}
       onClose={() => {
         kept.drop();
         form.onClose();
@@ -503,7 +532,7 @@ function EventForm({
       back={form.back}
       restored={kept.restored}
       onDiscard={kept.discard}
-      failure={failure}
+      failure={kept.failure}
       guard={guard}
       title={
         <input
@@ -562,8 +591,6 @@ function TaskForm({
   }));
   const { draft } = kept;
   const guard = useUnsavedGuard({ changed: kept.changed });
-  const [posting, setPosting] = useState(false);
-  const [failure, setFailure] = useState<string | null>(null);
   const titleRef = useFocusFirst();
   const names = useMemberDisplayNames();
   const people = useMemo(
@@ -585,34 +612,27 @@ function TaskForm({
         })),
     [names, form.viewerId],
   );
+  const paid = usePaidWriteHold();
   const title = draft.title.trim();
-  const unmet = !title
-    ? CREATE_CARD_WORDS.needsTaskName
-    : !draft.assigneeId
-      ? CREATE_CARD_WORDS.needsAssignee
-      : null;
+  // A task is a paid write (#841), as an event is.
+  const unmet =
+    paid.hold ??
+    (!title
+      ? CREATE_CARD_WORDS.needsTaskName
+      : !draft.assigneeId
+        ? CREATE_CARD_WORDS.needsAssignee
+        : null);
 
-  const submit = async () => {
-    if (unmet || posting || !draft.assigneeId) return;
-    setPosting(true);
-    setFailure(null);
+  const submit = () => {
     const assignee = draft.assigneeId;
-    const outcome = await postFromForm(
-      () =>
-        post({
-          title,
-          assignee_id: assignee,
-          due_date: draft.due,
-        }),
-      CREATE_CARD_WORDS.taskUnconfirmed,
+    if (unmet || paid.loading || !assignee) return;
+    void kept.send(() =>
+      postFromForm(
+        "task",
+        () => post({ title, assignee_id: assignee, due_date: draft.due }),
+        CREATE_CARD_WORDS.taskUnconfirmed,
+      ),
     );
-    setPosting(false);
-    if (!outcome.done) {
-      setFailure(outcome.failure);
-      return;
-    }
-    kept.drop();
-    form.onClose();
   };
 
   return (
@@ -620,8 +640,8 @@ function TaskForm({
       heading={CREATE_CARD_WORDS.taskTitle}
       actionLabel={CREATE_CARD_WORDS.createTask}
       unmet={unmet}
-      pending={posting}
-      onAction={() => void submit()}
+      pending={kept.posting || paid.loading}
+      onAction={submit}
       onClose={() => {
         kept.drop();
         form.onClose();
@@ -629,7 +649,7 @@ function TaskForm({
       back={form.back}
       restored={kept.restored}
       onDiscard={kept.discard}
-      failure={failure}
+      failure={kept.failure}
       guard={guard}
       title={
         <input

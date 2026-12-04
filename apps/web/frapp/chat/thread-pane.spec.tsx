@@ -1,4 +1,8 @@
 import {
+  CLOSE_POLL_CONFIRM_LABEL,
+  CLOSE_POLL_LABEL,
+} from "@repo/chat-core/polls";
+import {
   cleanup,
   render,
   screen,
@@ -395,6 +399,43 @@ describe("the thread pane", () => {
       }),
     );
     expect(remove).toHaveBeenCalledWith("r2", "root");
+  });
+
+  it("offers Close poll on the member's own poll in a reply, asks, and closes it in the thread (#6804)", async () => {
+    const closePoll = vi.fn(async () => undefined);
+    const poll = {
+      kind: "poll",
+      payload: {
+        question: "formal date",
+        options: [
+          { id: "a", label: "april 11" },
+          { id: "b", label: "april 18" },
+        ],
+        closes_at: null,
+      },
+    } as Partial<ChatMessage>;
+    thread.current.messages = [message("r1", "u1", "formal date", poll)];
+    pane({ tools: tools({ closePoll }) });
+    const own = screen
+      .getAllByRole("listitem")
+      .find((item) => item.dataset.messageId === "r1")!;
+    await userEvent.click(
+      within(own).getByRole("button", { name: MESSAGE_MENU_WORDS.menuLabel }),
+    );
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: CONTROL_WORDS.more }),
+    );
+    await userEvent.keyboard("{ArrowRight}");
+    await userEvent.click(
+      await screen.findByRole("menuitem", { name: CLOSE_POLL_LABEL }),
+    );
+    expect(closePoll).not.toHaveBeenCalled();
+    await userEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", {
+        name: CLOSE_POLL_CONFIRM_LABEL,
+      }),
+    );
+    expect(closePoll).toHaveBeenCalledWith("r1", "root");
   });
 
   it("edits the first message as a channel message, not a reply", async () => {

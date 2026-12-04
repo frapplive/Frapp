@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   render,
   screen,
@@ -16,8 +17,19 @@ import { CreatePane, type CreatePosts } from "./create-pane";
  * greyed with its reason until it is ready, keeps its draft while it is
  * away, and asks before its X throws work away.
  */
+const chapter = vi.hoisted(() => ({
+  data: { enabled_modules: {} } as Record<string, unknown>,
+}));
+
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
+  useCurrentChapter: () => ({
+    data: chapter.data,
+    isPending: false,
+    isError: false,
+    fetchStatus: "idle",
+    refetch: vi.fn(),
+  }),
   useMemberDisplayNames: () => ({
     byId: { u1: "Elias Brandt", u2: "Maya Kim" },
     avatarFor: () => null,
@@ -66,6 +78,7 @@ function reasonOf(button: HTMLElement): string | null {
 }
 
 beforeEach(() => {
+  chapter.data = { enabled_modules: {} };
   forgetCreateDrafts();
   toast.mockReset();
 });
@@ -189,9 +202,26 @@ describe("New event", () => {
     );
     await user.click(main(CREATE_CARD_WORDS.createEvent));
     await waitFor(() => expect(props.onClose).toHaveBeenCalled());
+    // It stays until closed: missed, the event gets made twice.
     expect(toast).toHaveBeenCalledWith({
       line: CREATE_CARD_WORDS.eventUnconfirmed,
+      lasting: true,
     });
+  });
+
+  it("is held with the reason while the chapter's subscription doesn't allow it", async () => {
+    const user = userEvent.setup();
+    chapter.data = { enabled_modules: {}, subscription_status: "canceled" };
+    const { props } = pane("event");
+    await user.type(
+      screen.getByRole("textbox", { name: CREATE_CARD_WORDS.eventName }),
+      "Chapter dinner",
+    );
+    const create = main(CREATE_CARD_WORDS.createEvent);
+    expect(create.getAttribute("aria-disabled")).toBe("true");
+    expect(reasonOf(create)).not.toBeNull();
+    await user.click(create);
+    expect(props.posts.event).not.toHaveBeenCalled();
   });
 });
 
@@ -300,5 +330,49 @@ describe("a form's draft (principle 21)", () => {
     await user.click(screen.getByRole("button", { name: /^Close New/ }));
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(props.onClose).toHaveBeenCalled();
+  });
+});
+
+describe("a post on its way (principle 21)", () => {
+  function later() {
+    let answer: (value: { ok: boolean; error?: string }) => void = () =>
+      undefined;
+    const promise = new Promise<{ ok: boolean; error?: string }>((resolve) => {
+      answer = resolve;
+    });
+    return { promise, answer };
+  }
+
+  it("doesn't close what the member opened after leaving the form", async () => {
+    const user = userEvent.setup();
+    const pending = later();
+    const event = vi.fn(() => pending.promise);
+    const { props, view } = pane("event", { posts: { ...posts(), event } });
+    await user.type(
+      screen.getByRole("textbox", { name: CREATE_CARD_WORDS.eventName }),
+      "Chapter dinner",
+    );
+    await user.click(main(CREATE_CARD_WORDS.createEvent));
+    view.unmount();
+    await act(async () => pending.answer({ ok: true }));
+    expect(props.onClose).not.toHaveBeenCalled();
+  });
+
+  it("opens blank meanwhile, so it isn't made twice, and comes back if refused", async () => {
+    const user = userEvent.setup();
+    const pending = later();
+    const event = vi.fn(() => pending.promise);
+    const first = pane("event", { posts: { ...posts(), event } });
+    await user.type(
+      screen.getByRole("textbox", { name: CREATE_CARD_WORDS.eventName }),
+      "Chapter dinner",
+    );
+    await user.click(main(CREATE_CARD_WORDS.createEvent));
+    first.view.unmount();
+    expect(keptCreateDraft("u1", "c1", "event")).toBeUndefined();
+    await act(async () => pending.answer({ ok: false, error: "Paused" }));
+    expect(keptCreateDraft<{ name: string }>("u1", "c1", "event")?.name).toBe(
+      "Chapter dinner",
+    );
   });
 });

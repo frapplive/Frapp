@@ -25,7 +25,9 @@ import {
   MESSAGE_MENU_WORDS,
   SIDE_PANE_WORDS,
 } from "@repo/validation";
+import { closeAddress } from "@/lib/address/address";
 import type { ChatChannel } from "@/lib/chat/chat-channel";
+import { CHAT_THREAD_PARAM } from "@/lib/chat/chat-links";
 import type { MenuEntry } from "../ui/menu";
 import type { ComposerCreate } from "./composer";
 import { Conversation } from "./conversation";
@@ -63,6 +65,7 @@ const page = vi.hoisted(() => ({
   threadTools: null as unknown,
   act: vi.fn(async () => undefined),
   closePoll: vi.fn(async () => undefined),
+  modules: {} as Record<string, boolean>,
   sendPoll: vi.fn(async () => ({ ok: true as const })),
   timeline: null as null | { landing: unknown; jumping: boolean },
 }));
@@ -91,7 +94,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   }),
   useMyPermissions: () => ({ data: { permissions: page.permissions } }),
   useCurrentChapter: () => ({
-    data: { enabled_modules: {} },
+    data: { enabled_modules: page.modules },
     fetchStatus: "idle",
     isError: false,
     refetch: vi.fn(),
@@ -277,6 +280,7 @@ const press = (name: string) =>
 
 beforeEach(() => {
   page.closePoll.mockClear();
+  page.modules = {};
   page.sendPoll.mockClear();
   page.params = new URLSearchParams();
   page.push = vi.fn();
@@ -761,6 +765,14 @@ describe("the plus's forms and Close poll (#6450 step 3c, #6804)", () => {
     );
   });
 
+  it("doesn't offer it while Polls is off for the chapter", () => {
+    page.modules = { polls: false };
+    render(<Conversation channel={CHANNEL} />);
+    expect(labels((page.kit as RowKit).menuOf(poll("u1")))).not.toContain(
+      CLOSE_POLL_LABEL,
+    );
+  });
+
   it("asks first, then closes the poll", async () => {
     const user = userEvent.setup();
     render(<Conversation channel={CHANNEL} />);
@@ -785,6 +797,13 @@ describe("the plus's forms and Close poll (#6450 step 3c, #6804)", () => {
     render(<Conversation channel={CHANNEL} />);
     void (page.threadTools as ThreadTools).closePoll("r1", "m1");
     expect(page.closePoll).toHaveBeenCalledWith("r1", "m1");
+  });
+
+  it("takes the pane from an open thread when a form is picked", () => {
+    page.params = new URLSearchParams({ thread: "m1" });
+    render(<Conversation channel={CHANNEL} />);
+    act(() => (page.composer!.create as ComposerCreate).onOpen("task"));
+    expect(closeAddress).toHaveBeenCalledWith([CHAT_THREAD_PARAM]);
   });
 
   it("opens a form from the plus in the pane beside, and posts there", async () => {

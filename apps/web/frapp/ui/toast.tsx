@@ -2,8 +2,11 @@
 
 import * as RadixToast from "@radix-ui/react-toast";
 import { useSyncExternalStore } from "react";
+import { X } from "lucide-react";
+import { CONTROL_WORDS } from "@repo/validation";
 import { cn } from "./cn";
 import { FOCUS_CLASS } from "./focus";
+import { IconButton } from "./icon-button";
 
 /**
  * A toast: one solid floating line at the bottom of the window, for
@@ -13,13 +16,21 @@ import { FOCUS_CLASS } from "./focus";
  * It is never the only sign of a success the screen itself could show
  * (P4.7), never an error that needs reading (that is the error card, in
  * place), and never a stack: a new one replaces the one showing. It leaves
- * on its own after five seconds and waits while it is hovered or focused.
+ * on its own after five seconds and waits while it is hovered or focused;
+ * a `lasting` one stays until its X is pressed.
  */
 export type ToastMessage = {
   /** What happened, in a few words. No full stop needed for one word. */
   line: string;
   /** The one action it offers, and what pressing it does. */
   action?: { label: string; onAction: () => void };
+  /**
+   * Stays until it is closed with its X, rather than leaving after five
+   * seconds: for an outcome nobody could piece together later ("Couldn't
+   * confirm the event was created"), which, missed, gets the thing made
+   * twice.
+   */
+  lasting?: boolean;
 };
 
 type Shown = ToastMessage & { id: number };
@@ -64,6 +75,7 @@ export function Toaster() {
       {shown ? (
         <RadixToast.Root
           key={shown.id}
+          duration={shown.lasting ? Infinity : undefined}
           onOpenChange={(open) => {
             if (!open && current?.id === shown.id) publish(null);
           }}
@@ -83,6 +95,13 @@ export function Toaster() {
             >
               {shown.action.label}
             </RadixToast.Action>
+          ) : null}
+          {shown.lasting ? (
+            <RadixToast.Close asChild>
+              <IconButton label={CONTROL_WORDS.close} size="small">
+                <X aria-hidden="true" />
+              </IconButton>
+            </RadixToast.Close>
           ) : null}
         </RadixToast.Root>
       ) : null}
