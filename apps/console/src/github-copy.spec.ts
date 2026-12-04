@@ -494,6 +494,18 @@ describe("a delivery", () => {
     expect(namedIn("issues", null)).toEqual({ read: [], gone: [] });
   });
 
+  it("reads a reviewed pull request again, and takes the events it has no use for yet without reading anything", () => {
+    for (const event of ["pull_request_review", "pull_request_review_comment", "pull_request_review_thread"]) {
+      expect(namedIn(event, { action: "submitted", pull_request: { number: 6809 } })).toEqual({ read: [6809], gone: [] });
+    }
+    const nothing = { read: [], gone: [] };
+    expect(namedIn("check_suite", { action: "completed", check_suite: { head_sha: "abc", pull_requests: [{ number: 6809 }] } })).toEqual(nothing);
+    expect(namedIn("workflow_run", { action: "completed", workflow_run: { id: 1, pull_requests: [{ number: 6809 }] } })).toEqual(nothing);
+    expect(namedIn("status", { sha: "abc", state: "success", context: "ci" })).toEqual(nothing);
+    expect(namedIn("deployment_status", { deployment_status: { state: "success" }, deployment: { environment: "staging" } })).toEqual(nothing);
+    expect(namedIn("push", { ref: "refs/heads/main", commits: [] })).toEqual(nothing);
+  });
+
   it("removes an issue GitHub deleted, or no longer answers for", async () => {
     const db = await database();
     const github = fakeGithub([issue(1, minute(1)), issue(2, minute(2)), issue(3, minute(3))]);
