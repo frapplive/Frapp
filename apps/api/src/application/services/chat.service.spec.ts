@@ -6939,17 +6939,17 @@ describe('ChatService', () => {
       });
 
       it("reaches only a role's holders who can read it", async () => {
-        expect((await send('@Officers meeting')).mentions).toEqual([]);
+        expect((await send('@Officers meeting'))?.mentions).toEqual([]);
       });
 
       it('still resolves the name chapter-wide, so @Jan stays ambiguous', async () => {
         // Jane can't read it, but `@jan` must not fall to Janet for that.
-        expect((await send('@jan hi')).mentions).toEqual([]);
+        expect((await send('@jan hi'))?.mentions).toEqual([]);
       });
 
       it('keeps the chapter-wide mentions when the readers read fails', async () => {
         mockRbac.getChapterMemberAccess.mockRejectedValue(new Error('db down'));
-        expect((await send('hey @janedoe')).mentions).toEqual(['user-2']);
+        expect((await send('hey @janedoe'))?.mentions).toEqual(['user-2']);
       });
 
       it('is narrowed on an edit too', async () => {

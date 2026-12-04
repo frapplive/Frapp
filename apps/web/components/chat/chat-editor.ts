@@ -48,7 +48,7 @@ import {
  * every keystroke instead and always sees the latest. Both reads are cached
  * queries, so an editor that mounts per message costs no request.
  */
-export function useMentionSourceRefs(channelId?: string | null): {
+export function useMentionSourceRefs(channelId: string | null): {
   rosterRef: MutableRefObject<MentionRosterEntry[]>;
   rolesRef: MutableRefObject<MentionRoleEntry[]>;
   /**

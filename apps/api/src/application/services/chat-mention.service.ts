@@ -144,8 +144,9 @@ export class ChatMentionService {
   /**
    * `ids` less the members who can't read `channel` (#6783): a mention of
    * one reaches nobody, since the push worker notifies only readers by the
-   * same rule (`readersOf`), so it isn't stored, and the client draws the
-   * name as plain text, since a chip resolves only against `mentions`.
+   * same rule (`readersOf`), so it isn't stored: no badge or highlight, and
+   * on a surface that reads chips against the roster the name draws as plain
+   * text (one with no roster still chips every token, #6794).
    *
    * Narrowed after the chapter-wide resolve, not before it, so `@Jane`
    * still means the same member in every channel and a Jane who can't read
@@ -157,11 +158,15 @@ export class ChatMentionService {
    */
   private async onlyReaders(
     chapterId: string,
-    channel: ChannelAccessFields,
+    channelSource: ChannelSource,
     ids: string[],
   ): Promise<string[]> {
     if (ids.length === 0) return ids;
     try {
+      const channel =
+        typeof channelSource === 'function'
+          ? await channelSource()
+          : channelSource;
       const readers =
         (await this.channelAccess.readersOf(chapterId, [channel])).get(
           channel.id,
@@ -171,7 +176,7 @@ export class ChatMentionService {
       reportCaughtFailure(this.logger, {
         level: 'warning',
         site: 'chat-mention-readers-read',
-        message: `Failed to read who can read channel ${channel.id} for mentions; keeping the chapter-wide mentions`,
+        message: `Failed to read who can read the channel for mentions in chapter ${chapterId}; keeping the chapter-wide mentions`,
         error,
       });
       return ids;
@@ -268,7 +273,7 @@ export class ChatMentionService {
   async resolveForEdit(
     chapterId: string,
     senderId: string,
-    channel: ChannelAccessFields,
+    channel: ChannelSource,
     content: string,
     previousMentions: readonly string[],
     quotedAuthorId: string | null | undefined,
@@ -407,11 +412,13 @@ export class ChatMentionService {
    * reach nobody.
    *
    * With `channelId` (#6765), the picker of that channel: the caller must be
-   * able to read it (403/404 as every channel read), each row holds only the
-   * members who can read it, by the rule the push worker notifies by, less
-   * the caller, so its count is who the mention would notify. A row that
-   * then holds nobody is left out as an empty one is, except `@everyone`,
-   * whose row the clients hang `@here` off (`withHereMention`).
+   * able to read it (403/404 as every channel read), and each row holds only
+   * the members who can read it, by the rule the push worker notifies by, so
+   * in a channel everyone reads the count is the chapter-wide one. The caller
+   * stays in the count as they do chapter-wide (#6765's "in a public channel
+   * the count is unchanged"). A row that then holds nobody is left out as an
+   * empty one is; `@everyone`'s never is, since it holds the caller, who reads
+   * the channel, and the clients hang `@here` off it (`withHereMention`).
    */
   async listMentionRoles(
     chapterId: string,
@@ -442,21 +449,26 @@ export class ChatMentionService {
     // is no role, and the clients add its row after `@everyone`'s
     // (`withHereMention`), which is the switch it follows.
     return mentionRoleViews(roles, candidates, sets)
+      .map((view) =>
+        readers
+          ? {
+              ...view,
+              member_ids: view.member_ids.filter((id) => readers.has(id)),
+            }
+          : view,
+      )
       .filter((view) => view.member_ids.length > 0)
-      .flatMap((view) => {
-        if (!readers) return [view];
-        const reached = view.member_ids.filter(
-          (id) => id !== userId && readers.has(id),
-        );
-        const everyone =
-          view.kind === 'role' && view.name === EVERYONE_MENTION_NAME;
-        return reached.length > 0 || everyone
-          ? [{ ...view, member_ids: reached }]
-          : [];
-      })
       .map((view) => withMentionable(view, officer));
   }
 }
+
+/**
+ * The channel a message is in, or a read of it that runs only when a mention
+ * needs narrowing: an edit has only the channel's id to hand, and most edits
+ * mention nobody.
+ */
+export type ChannelSource =
+  ChannelAccessFields | (() => Promise<ChannelAccessFields>);
 
 /** `ids` with `senderId` last, once. */
 function withSender(ids: string[], senderId: string): string[] {

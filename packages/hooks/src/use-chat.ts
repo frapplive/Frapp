@@ -645,9 +645,13 @@ export function useUpdateChannel() {
     },
     onSuccess: () => {
       invalidateChannelSet(queryClient);
-      // `who_can_see` decides who reads the channel.
+      // `who_can_see` decides who reads the channel, and so who its `@`
+      // picker offers and how many each role row counts (#6765).
       queryClient.invalidateQueries({
         queryKey: ["members", chapterId, "channel"],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ["roles", chapterId, "mention-roles"],
       });
     },
   });

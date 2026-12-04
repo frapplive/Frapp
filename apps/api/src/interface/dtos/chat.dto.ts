@@ -1033,7 +1033,7 @@ export class MentionRoleDto {
   @ApiProperty({
     type: Number,
     description:
-      'How many members hold it (#6744), which its picker row shows ("Officers · 4 people"). Asked with `channel_id` (#6765), only the holders who can read that channel, less the caller: who the mention would notify there. Asked without one (and in `GET /v1/bootstrap`), chapter-wide.',
+      'How many members hold it (#6744), which its picker row shows ("Officers · 4 people"). Asked with `channel_id` (#6765), only the holders who can read that channel (the caller counted, as chapter-wide), so a channel everyone reads shows the chapter-wide count. Asked without one (and in `GET /v1/bootstrap`), chapter-wide.',
   })
   member_count: number;
 }
@@ -1043,7 +1043,7 @@ export class MentionRolesQueryDto {
   @ApiPropertyOptional({
     format: 'uuid',
     description:
-      "The channel whose picker this is (#6765): each row then counts only the holders who can read it, less the caller, and a row that reaches nobody there is left out (`@everyone`'s stays). The caller must be able to read it. Without it, the rows are chapter-wide.",
+      "The channel whose picker this is (#6765): each row then counts only the holders who can read it, and a row that reaches nobody there is left out. The caller must be able to read it. Without it, the rows are chapter-wide.",
   })
   @IsOptional()
   @IsUUID()

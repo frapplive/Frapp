@@ -638,7 +638,7 @@ describe('ChatMentionService.listMentionRoles', () => {
   }
 
   describe('in a channel (#6765)', () => {
-    it('counts only the holders who can read it, less the caller', async () => {
+    it('counts only the holders who can read it', async () => {
       // A private channel Ann (u1, the only officer) isn't in.
       const access = readersStub(['u2', 'u3']);
       const list = service(['members:view'], access)
@@ -647,8 +647,8 @@ describe('ChatMentionService.listMentionRoles', () => {
       expect(await counts(list)).toEqual([
         // Officers reach nobody here, so the row is left out.
         ['Brothers', 1],
-        // `@everyone` stays, for `@here` to follow, counting Cal alone.
-        ['everyone', 1],
+        // Ben (the caller) and Cal.
+        ['everyone', 2],
       ]);
       expect(access.assertChannelAccess).toHaveBeenCalledWith(
         'chan-1',
@@ -658,15 +658,26 @@ describe('ChatMentionService.listMentionRoles', () => {
       );
     });
 
-    it('counts as before in a channel everyone reads, but for the caller', async () => {
+    it('counts as chapter-wide in a channel everyone reads, the caller included', async () => {
       const list = service(['members:view'])
         .listMentionRoles('ch-1', 'u3', 'chan-1')
         .then((views) => views.map(toMentionRoleEntry));
+      const chapterWide = service(['members:view'])
+        .listMentionRoles('ch-1', 'u3')
+        .then((views) => views.map(toMentionRoleEntry));
       expect(await counts(list)).toEqual([
         ['Officers', 1],
-        ['Brothers', 1],
-        ['everyone', 3],
+        ['Brothers', 2],
+        ['everyone', 4],
       ]);
+      expect(await counts(list)).toEqual(await counts(chapterWide));
+    });
+
+    it('keeps @everyone, which @here follows, in a channel only the caller reads', async () => {
+      const list = service(['members:view'], readersStub(['u2']))
+        .listMentionRoles('ch-1', 'u2', 'chan-1')
+        .then((views) => views.map(toMentionRoleEntry));
+      expect(await counts(list)).toEqual([['everyone', 1]]);
     });
 
     it("refuses a channel the caller can't read", async () => {

@@ -1876,8 +1876,8 @@ export class ChatService {
       chapterId,
       senderId,
       // Who can read it now, which the new body's mentions are narrowed to
-      // (#6783). The access check above has just read this row.
-      await this.requireChannelInChapter(message.channel_id, chapterId),
+      // (#6783): read only when the new body mentions someone.
+      () => this.requireChannelInChapter(message.channel_id, chapterId),
       content,
       message.mentions ?? [],
       await this.quotedAuthorId(message.reply_to_id ?? null),

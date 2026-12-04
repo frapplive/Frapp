@@ -262,7 +262,7 @@ export function useClaimPresidency() {
  * is the rule the server applies when the message lands.
  *
  * With `channelId`, the picker of that channel (#6765): each role's
- * `member_count` counts only the holders who can read it, less the caller,
+ * `member_count` counts only the holders who can read it (the caller too),
  * and a role that would reach nobody there isn't listed. Without it, the
  * chapter-wide rows, which a chip or a reader of the text needs.
  *

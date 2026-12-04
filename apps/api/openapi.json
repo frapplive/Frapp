@@ -4746,7 +4746,7 @@
             "name": "channel_id",
             "required": false,
             "in": "query",
-            "description": "The channel whose picker this is (#6765): each row then counts only the holders who can read it, less the caller, and a row that reaches nobody there is left out (`@everyone`'s stays). The caller must be able to read it. Without it, the rows are chapter-wide.",
+            "description": "The channel whose picker this is (#6765): each row then counts only the holders who can read it, and a row that reaches nobody there is left out. The caller must be able to read it. Without it, the rows are chapter-wide.",
             "schema": {
               "format": "uuid",
               "type": "string"
@@ -34274,7 +34274,7 @@
           },
           "member_count": {
             "type": "number",
-            "description": "How many members hold it (#6744), which its picker row shows (\"Officers · 4 people\"). Asked with `channel_id` (#6765), only the holders who can read that channel, less the caller: who the mention would notify there. Asked without one (and in `GET /v1/bootstrap`), chapter-wide."
+            "description": "How many members hold it (#6744), which its picker row shows (\"Officers · 4 people\"). Asked with `channel_id` (#6765), only the holders who can read that channel (the caller counted, as chapter-wide), so a channel everyone reads shows the chapter-wide count. Asked without one (and in `GET /v1/bootstrap`), chapter-wide."
           }
         },
         "required": [
