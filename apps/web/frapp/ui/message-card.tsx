@@ -7,13 +7,14 @@ import { FOCUS_CLASS } from "./focus";
 
 /**
  * The frame of a card in a message (R6Cards): a raised surface with a
- * hairline edge, as wide as the board's at most, under the sender's name.
+ * hairline edge, no wider than a dialog (the board's 430 is off the scale;
+ * the size family is full, #6810), under the sender's name.
  * Shared by the event, poll and task cards (`frapp-ui.md` § MessageCard). A
  * card in chat is the board's own design, not a list row, so "Rows, not
  * cards" doesn't apply to it.
  */
 const CARD_CLASS =
-  "fr:relative fr:mt-1.5 fr:w-full fr:max-w-card fr:rounded-group fr:border fr:border-line fr:bg-raised fr:py-3";
+  "fr:relative fr:mt-1.5 fr:w-full fr:max-w-dialog fr:rounded-group fr:border fr:border-line fr:bg-raised fr:py-3";
 /** Room on the left for an event's stripe. */
 const STRIPED_PAD_CLASS = "fr:pr-3.5 fr:pl-6";
 const PLAIN_PAD_CLASS = "fr:px-3.5";
@@ -39,7 +40,7 @@ export function CardShell({
         <span
           aria-hidden="true"
           className={cn(
-            "fr:absolute fr:inset-y-3 fr:left-2 fr:w-stripe fr:rounded-bar",
+            "fr:absolute fr:inset-y-3 fr:left-2 fr:w-1 fr:rounded-bar",
             stripe === "plain"
               ? PLAIN_STRIPE_CLASS
               : EVENT_COLOR_CLASSES[stripe],

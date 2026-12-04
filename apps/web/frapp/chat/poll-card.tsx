@@ -139,7 +139,7 @@ export function PollCard({
                   {count}
                 </span>
               </span>
-              <span className="fr:block fr:h-meter fr:overflow-hidden fr:rounded-bar fr:bg-fill-active">
+              <span className="fr:block fr:h-1 fr:overflow-hidden fr:rounded-bar fr:bg-fill-active">
                 <span
                   className={cn(
                     "fr:block fr:h-full fr:rounded-bar",
