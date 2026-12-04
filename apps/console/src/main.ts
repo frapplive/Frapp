@@ -6,10 +6,12 @@ import { fileURLToPath } from "node:url";
 import { backUpIfDue, restoreDatabase, storeFor } from "./backup.js";
 import { loadConfig } from "./config.js";
 import { bootHint, connect, isLocalDatabase } from "./db.js";
-import { createGithub } from "./github.js";
+import { createGithubApp } from "./github-app.js";
+import { createGithubCopy, sweepDeliveries, type GithubCopy } from "./github-copy.js";
+import { createGithub, REPOSITORY } from "./github.js";
 import { createApp } from "./http/server.js";
 import { migrate, readMigrations } from "./migrate.js";
-import { loadSecrets } from "./secrets.js";
+import { loadGithubSecrets, loadSecrets } from "./secrets.js";
 import { sweepSessions } from "./sessions.js";
 
 /**
@@ -42,7 +44,11 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
   const fontPath = join(here, "assets", "figtree.woff2");
   const font = existsSync(fontPath) ? readFileSync(fontPath) : null;
   const github = createGithub();
-  const server = createServer(createApp({ config, secrets, db, databaseVerified, font, github, backups: store !== null }));
+  // The console's copy of GitHub, once its App's three secrets are stored.
+  // Until then the console runs without it, and looks again every few
+  // minutes, so storing them needs no restart.
+  let copy: { webhookSecret: string; copy: GithubCopy } | null = null;
+  const server = createServer(createApp({ config, secrets, db, databaseVerified, font, github, backups: store !== null, copy: () => copy }));
   // A slow or silent client must not hold a connection open for long.
   server.requestTimeout = 30_000;
   server.headersTimeout = 15_000;
@@ -58,6 +64,7 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
   const reason = (error: unknown) => (error instanceof Error ? error.message : String(error));
   const hourly = async () => {
     await sweepSessions(db).catch((error: unknown) => console.error(JSON.stringify({ event: "sweep_failed", reason: reason(error) })));
+    await sweepDeliveries(db).catch((error: unknown) => console.error(JSON.stringify({ event: "sweep_failed", reason: reason(error) })));
     if (!store) return;
     try {
       const object = await backUpIfDue(db, store);
@@ -68,6 +75,26 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
   };
   setTimeout(() => void hourly(), 60_000).unref();
   setInterval(() => void hourly(), 3_600_000).unref();
+
+  // Every five minutes: connect to GitHub if that has become possible, then
+  // bring the copy up to date. Deliveries from GitHub do the same within
+  // seconds; this is for the ones that never arrived.
+  const keepCopy = async () => {
+    try {
+      if (!copy) {
+        const found = await loadGithubSecrets({ projectId: config.gcpProjectId, env });
+        if (!found) return;
+        const app = createGithubApp({ secrets: found, repository: REPOSITORY });
+        copy = { webhookSecret: found.webhookSecret, copy: createGithubCopy({ db, app }) };
+        console.log(JSON.stringify({ event: "github_app_configured" }));
+      }
+      await copy.copy.refresh();
+    } catch (error) {
+      console.error(JSON.stringify({ event: "github_copy_waiting", reason: reason(error) }));
+    }
+  };
+  setTimeout(() => void keepCopy(), 5_000).unref();
+  setInterval(() => void keepCopy(), 300_000).unref();
 
   const stop = (signal: string) => {
     console.log(JSON.stringify({ event: "stopping", signal }));

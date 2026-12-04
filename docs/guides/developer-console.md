@@ -91,15 +91,41 @@ The console needs two values, and neither is in the repository or on the machine
 | `DATABASE_URL` | The Supabase database's session pooler connection string. The pooler, because the machine has no IPv6 and the direct host is IPv6-only on Supabase's free plan |
 | `SUPABASE_PUBLISHABLE_KEY` | The Supabase project's publishable key, which its sign-in endpoints ask for. Not the service key |
 
-Both live in the console's own Infisical project, environment Production, and a GCP Secret Manager sync copies them to `frapp-console` (owner's pick, 2026-12-04; set up that day). Change a value in Infisical, never in Secret Manager, as for every other app secret ([`SECRETS_MANAGEMENT.md`](../internal/environment/SECRETS_MANAGEMENT.md)). The console reads a changed value at its next restart. `ANTHROPIC_API_KEY` is never set on this machine.
+Three more are optional, and the console boots and serves without them ([§ The copy of GitHub](#the-copy-of-github)). All three or none: one missing reads as none.
+
+| Name | What it is |
+| ---- | ---------- |
+| `GITHUB_APP_CLIENT_ID` | The console's GitHub App's client ID (`Iv23…`). Not a secret, but kept with the two that are so the three arrive together |
+| `GITHUB_APP_PRIVATE_KEY` | The whole `.pem` file GitHub gave when the App's private key was generated, first line to last |
+| `GITHUB_WEBHOOK_SECRET` | The webhook secret typed into the App's settings |
+
+Both live in the console's own Infisical project, environment Production, and a GCP Secret Manager sync copies them to `frapp-console` (owner's pick, 2026-12-04; set up that day). Change a value in Infisical, never in Secret Manager, as for every other app secret ([`SECRETS_MANAGEMENT.md`](../internal/environment/SECRETS_MANAGEMENT.md)). The console reads a changed value at its next restart; the three GitHub values are the exception the first time they are stored, because the console looks for them every five minutes until it has them. `ANTHROPIC_API_KEY` is never set on this machine.
 
 The connection to the database is encrypted. How is decided in the server alone: a `sslmode` in the stored URL is dropped before it reaches the driver, which would otherwise let it replace the server's setting. It is also verified against Supabase's certificate authority only when a release carries `supabase-ca.crt` beside `server.mjs`; no release does yet, and until one does the server reports the database as not verified.
+
+## The copy of GitHub
+
+The console keeps its own copy of this repository's issues and pull requests in its database ([`src/github-copy.ts`](../../apps/console/src/github-copy.ts), table `console.github_items`), so that its pages can read Postgres and not GitHub ([#6785](https://github.com/frapplive/Frapp/issues/6785)). As of 2026-12-04 the copy is built and nothing reads it yet: Work and Health still read GitHub as [§ What the pages read](#what-the-pages-read) says, and the pages that read the copy are [#6786](https://github.com/frapplive/Frapp/issues/6786). It is also not connected yet: it needs a GitHub App the owner creates, and Health says "Not connected" until the App's three values are stored ([§ Secrets](#secrets)).
+
+The console reads GitHub as a **GitHub App** installed on this one repository, with read access to issues and pull requests and nothing else ([`src/github-app.ts`](../../apps/console/src/github-app.ts)). An App holds no long-lived token: the server signs a ten-minute JWT with the App's private key and trades it for an installation token that lasts an hour, both kept in memory only. An installation is allowed at least 5,000 requests an hour, against 60 without a token.
+
+Three things keep the copy current, each for what the one before can miss:
+
+1. **Deliveries.** GitHub posts to `https://console.frapp.live/hooks/github` when an issue, a pull request, a sub-issue link or a comment changes. It is the one route a caller without a session may post to, and what lets a delivery in is its signature: GitHub's HMAC SHA-256 of the exact bytes, under the webhook secret, compared in constant time. Anything else gets 401 before its body is looked at. A delivery is a hint, not the data: the console reads the named item again from GitHub and stores that answer, so deliveries that arrive twice or out of order cannot leave an older state behind. The route answers before that reading, well inside the ten seconds GitHub allows.
+2. **A catch-up read every five minutes**, and when the console starts, for everything changed since the newest change held. GitHub does not send a failed delivery again by itself, and the console can be down when one is sent.
+3. **A whole copy once a day.** Some changes do not move an item's `updated_at`: adding a sub-issue to an epic leaves the epic untouched (seen on this repository, 2026-12-04). For the same reason an epic's progress is counted from its sub-issues' rows, not read from the epic's own.
+
+The first copy is about 67 requests (some 6,700 issues and pull requests at 100 a page) and carries on from where it had reached if it is cut short.
+
+Health has two lines for it: "GitHub copy", which reads Not connected, First copy under way, a count with when it was last read, Behind (no whole copy for two days) or Failing with the reason; and "Last GitHub delivery". The nightly backup leaves these tables out, because a restored console reads all of it from GitHub again.
+
+**When it is failing or behind.** The reason on Health is the console's own wording of what GitHub answered. `HTTP 401 … as the App` means GitHub does not accept the client ID and private key together: check that `GITHUB_APP_PRIVATE_KEY` holds the whole `.pem` and that the key has not been deleted on the App's page. `HTTP 404 … /installation` means the App is not installed on this repository. `HTTP 403` with the hourly limit spent clears by itself when the hour ends. A delivery GitHub shows as failed can be sent again from the App's settings, **Advanced**, **Recent Deliveries**; the catch-up read makes that optional.
 
 ## Backups
 
 The console's Supabase project is on the free plan, which keeps no backup of its own. So once a day the console copies its own tables to the bucket `frapp-console-backups` ([`src/backup.ts`](../../apps/console/src/backup.ts)), where a copy is kept for 30 days and a deleted one can be brought back for 7 more.
 
-- **What a copy holds:** every row of every table in the `console` schema except `console.sessions`, as gzipped JSON lines. Not the schema, which is the migrations in this repository. Not sessions, so that a copy is never something that could sign anyone in. Not Supabase's own `auth` tables: a person's row there is made again by their next sign-in.
+- **What a copy holds:** every row of every table in the `console` schema except `console.sessions` and the three `github_` tables ([§ The copy of GitHub](#the-copy-of-github)), as gzipped JSON lines. Not the schema, which is the migrations in this repository. Not sessions, so that a copy is never something that could sign anyone in. Not Supabase's own `auth` tables: a person's row there is made again by their next sign-in.
 - **When:** the server looks every hour and makes one if its audit log shows none for the day (UTC). A failed one is tried again the next hour and logged as `backup_failed`. Each backup is a row in `console.audit_log` with the object's name, its size and its row count. The same hourly run clears ended sessions, and it is what touches the database when nobody is signed in, which matters because Supabase pauses a free project that sees no activity for a week.
 - **Named for the moment, never written over:** `database/2026-12-05T00-20-00Z.ndjson.gz`. The upload is refused if the name exists, so a console pointed at a new, empty database adds a small copy beside the old ones and can't replace one.
 - **Where to see it:** the Health page's "Last backup" line, which reads "Late" once the newest is over 36 hours old.
@@ -177,4 +203,4 @@ That serves the sign-in page against the local Supabase database; a real sign-in
 
 ## Not built yet
 
-Tracked on the epic: the console's own look and its real pages (the Work page with tabs, issue pages, search), the Agents and Hub pages, and the agent door itself. Also still open: verifying the database's certificate ([§ Secrets](#secrets)).
+Tracked on the epic: the pages that read the copy of GitHub (Work with its tabs, issue pages, search: [#6786](https://github.com/frapplive/Frapp/issues/6786)), the Agents and Hub pages, and the agent door itself. Also still open: verifying the database's certificate ([§ Secrets](#secrets)).

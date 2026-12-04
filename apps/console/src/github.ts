@@ -94,12 +94,15 @@ interface ApiIssue {
 
 const labelsOf = (issue: ApiIssue) => (issue.labels ?? []).map((label) => (typeof label === "string" ? label : (label.name ?? "")));
 
-/** "Asked by: Paul, 2026-12-04" in an issue's body names who wanted it; the author is the fallback. */
-export function askedBy(body: string | null | undefined, author: string): string {
+/** The name on an issue's "Asked by: Paul, 2026-12-04" line, or null when it has none. */
+export function askedByLine(body: string | null | undefined): string | null {
   const match = /^\s*(?:\*\*)?Asked by:?(?:\*\*)?:?\s*([^,\n(]+)/im.exec(body ?? "");
   const name = match?.[1]?.trim().replace(/[*_`]/g, "") ?? "";
-  return name && name.length <= 40 ? name : author;
+  return name && name.length <= 40 ? name : null;
 }
+
+/** Who wanted an issue: the name on its "Asked by:" line, else its author. */
+export const askedBy = (body: string | null | undefined, author: string) => askedByLine(body) ?? author;
 
 /** The issues a pull request says it closes: "Fixes #12", "closes #3", "Resolves #9". */
 export function closedBy(body: string | null | undefined): number[] {

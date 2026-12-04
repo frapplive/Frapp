@@ -152,7 +152,14 @@ describe("migrations", () => {
           "from pg_class c join pg_namespace n on n.oid = c.relnamespace " +
           "where n.nspname in ('console', 'console_meta') and c.relkind = 'r' order by 1",
       );
-      expect(rows.map((row) => row.name)).toEqual(["console.audit_log", "console.sessions", "console_meta.migrations"]);
+      expect(rows.map((row) => row.name)).toEqual([
+        "console.audit_log",
+        "console.github_deliveries",
+        "console.github_items",
+        "console.github_sync",
+        "console.sessions",
+        "console_meta.migrations",
+      ]);
       for (const row of rows) {
         expect([row.name, row.rls]).toEqual([row.name, true]);
         // A grant to everyone shows in an access list as an entry with no role name before the "=".

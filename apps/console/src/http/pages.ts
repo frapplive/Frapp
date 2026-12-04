@@ -1,5 +1,6 @@
 import type { ConsoleConfig } from "../config.js";
 import { BACKUP_LATE_HOURS } from "../backup.js";
+import { FULL_COPY_HOURS, type CopyState } from "../github-copy.js";
 import { BACKLOG_ROWS, REPOSITORY, type Deploy, type Loaded, type RepoHealth, type WorkData, type WorkItem } from "../github.js";
 import type { Session } from "../sessions.js";
 
@@ -199,6 +200,8 @@ interface HealthView {
   sessions: number;
   /** When the newest backup was made; `off` where this machine keeps none. */
   lastBackup: Date | null | "off";
+  /** Where the console's copy of GitHub stands; null until its App is connected. */
+  copy: CopyState | null;
 }
 
 const shortSha = (sha: string) => (/^[0-9a-f]{40}$/.test(sha) ? sha.slice(0, 7) : sha);
@@ -220,6 +223,28 @@ function backupLine(lastBackup: HealthView["lastBackup"], now: Date): string {
   return line(late ? status("bad", "Late") : status("ok", "Made"), "Last backup", escapeHtml(writtenDate(lastBackup)));
 }
 
+/** The console's copy of GitHub: whether it exists, how current it is, and when GitHub last called. */
+export function copyLines(copy: CopyState | null, now: Date): string {
+  if (!copy) return line(status("idle", "Not connected"), "GitHub copy", "Not connected");
+  const count = `<span class="num">${copy.items.toLocaleString("en-US")}</span> issues and pull requests`;
+  const read = copy.lastReadAt ? `, read ${escapeHtml(agoInline(copy.lastReadAt, now))}` : "";
+  // An error newer than the last good read: the copy is not being kept, and the reason is the console's own wording.
+  const failing = copy.lastError !== null && copy.lastErrorAt !== null && (!copy.lastReadAt || copy.lastErrorAt > copy.lastReadAt);
+  // Twice the daily interval with no whole copy.
+  const overdue = copy.fullCopyAt !== null && now.getTime() - copy.fullCopyAt.getTime() > 2 * FULL_COPY_HOURS * 3_600_000;
+  const state = failing
+    ? line(status("bad", "Failing"), "GitHub copy", `Failing: ${escapeHtml(copy.lastError ?? "")} Holding ${count}${read}`)
+    : !copy.fullCopyAt
+      ? line(status("run", "Copying"), "GitHub copy", `First copy under way, ${count} so far`)
+      : overdue
+        ? line(status("bad", "Behind"), "GitHub copy", `Behind: ${count}${read}`)
+        : line(status("ok", "Current"), "GitHub copy", `${count}${read}`);
+  const delivery = copy.lastDeliveryAt
+    ? line(status("ok", "Received"), "Last GitHub delivery", escapeHtml(writtenDate(copy.lastDeliveryAt)))
+    : line(status("wt", "None yet"), "Last GitHub delivery", "None yet");
+  return state + delivery;
+}
+
 function healthBody(health: HealthView, loaded: Loaded<RepoHealth>, now: Date): string {
   const repo = loaded.data;
   const consoleRows =
@@ -236,6 +261,7 @@ function healthBody(health: HealthView, loaded: Loaded<RepoHealth>, now: Date): 
     ) +
     line(status("ok", "Running"), "Running since", escapeHtml(writtenDate(health.startedAt))) +
     backupLine(health.lastBackup, now) +
+    copyLines(health.copy, now) +
     line(status("idle", "Count"), "Signed-in sessions", `<span class="num">${health.sessions}</span>`);
 
   const incidents = repo

@@ -1,0 +1,547 @@
+import { createHmac, createVerify, generateKeyPairSync } from "node:crypto";
+
+import { afterEach, describe, expect, it } from "vitest";
+
+import type { Db } from "./db.js";
+import { appJwt, createGithubApp, GithubRefused, readPrivateKey, signedByGithub, type GithubApp } from "./github-app.js";
+import { copyState, createGithubCopy, namedIn, PAGE, storeItems, sweepDeliveries, toRow, type GithubIssue } from "./github-copy.js";
+import { loadGithubSecrets } from "./secrets.js";
+import { copyLines } from "./http/pages.js";
+import { OWNER, start, testDatabase, type Running } from "./testing/harness.js";
+
+const { privateKey: PEM, publicKey: PUBLIC } = generateKeyPairSync("rsa", {
+  modulusLength: 2048,
+  privateKeyEncoding: { type: "pkcs1", format: "pem" },
+  publicKeyEncoding: { type: "spki", format: "pem" },
+});
+const NOON = new Date("2026-12-04T17:00:00Z");
+const SECRET = "a webhook secret";
+
+const open: Db[] = [];
+let running: Running | undefined;
+afterEach(async () => {
+  await running?.stop();
+  running = undefined;
+  await Promise.all(open.splice(0).map((db) => db.close()));
+});
+async function database() {
+  const db = await testDatabase();
+  open.push(db);
+  return db;
+}
+
+/** An issue as GitHub lists it. */
+function issue(number: number, updated: string, over: Partial<GithubIssue> = {}): GithubIssue {
+  return {
+    number,
+    title: `Issue ${number}`,
+    state: "open",
+    user: { login: "octo-owner" },
+    assignees: [],
+    labels: [{ name: "P2", color: "ededed" }],
+    comments: 0,
+    body: "The body.",
+    created_at: "2026-11-01T00:00:00Z",
+    updated_at: updated,
+    ...over,
+  };
+}
+
+/** GitHub's issues of one repository, answering the two reads the copy makes, the way GitHub orders and pages them. */
+function fakeGithub(initial: GithubIssue[] = []) {
+  const issues = new Map(initial.map((item) => [item.number, item]));
+  const asked: string[] = [];
+  let failing: (() => Error) | null = null;
+  const app: GithubApp = {
+    get<T>(path: string) {
+      asked.push(path);
+      if (failing) return Promise.reject(failing());
+      const reply = (body: unknown) => Promise.resolve({ status: 200, body: body as T, remaining: 4000, resetAt: null });
+      const one = /^\/issues\/(\d+)$/.exec(path);
+      if (one) {
+        const found = issues.get(Number(one[1]));
+        return found ? reply(found) : Promise.reject(new GithubRefused(404, path));
+      }
+      const query = new URL(`https://x${path}`).searchParams;
+      expect(query.get("state")).toBe("all");
+      expect(query.get("sort")).toBe("updated");
+      expect(query.get("direction")).toBe("asc");
+      const since = query.get("since");
+      const page = Number(query.get("page") ?? 1);
+      const size = Number(query.get("per_page") ?? 30);
+      const listed = [...issues.values()]
+        .filter((item) => !since || new Date(item.updated_at) >= new Date(since))
+        .sort((a, b) => a.updated_at.localeCompare(b.updated_at) || a.number - b.number);
+      return reply(listed.slice((page - 1) * size, page * size));
+    },
+  };
+  return {
+    app,
+    asked,
+    issues,
+    set: (item: GithubIssue) => issues.set(item.number, item),
+    fail: (error: (() => Error) | null) => {
+      failing = error;
+    },
+  };
+}
+
+const minute = (n: number) => new Date(Date.UTC(2026, 10, 1, 0, n)).toISOString().replace(".000", "");
+const numbers = async (db: Db) => (await db.query<{ number: number }>("select number from console.github_items order by number")).rows.map((row) => row.number);
+
+describe("a delivery's signature", () => {
+  it("matches GitHub's published example", () => {
+    // docs.github.com, "Validating webhook deliveries", "Testing the webhook payload validation".
+    const header = "sha256=757107ea0eb2509fc211221cce984b8a37570b6d7586c22c46f4379c8b043e17";
+    expect(signedByGithub("It's a Secret to Everybody", Buffer.from("Hello, World!"), header)).toBe(true);
+  });
+
+  it("refuses another body, another secret, and anything that is not a SHA-256 signature", () => {
+    const body = Buffer.from('{"zen":"Keep it logically awesome."}');
+    const good = `sha256=${createHmac("sha256", SECRET).update(body).digest("hex")}`;
+    expect(signedByGithub(SECRET, body, good)).toBe(true);
+    expect(signedByGithub(SECRET, Buffer.from('{"zen":"changed"}'), good)).toBe(false);
+    expect(signedByGithub("another secret", body, good)).toBe(false);
+    expect(signedByGithub(SECRET, body, undefined)).toBe(false);
+    expect(signedByGithub(SECRET, body, good.replace("sha256=", "sha1="))).toBe(false);
+    expect(signedByGithub(SECRET, body, "sha256=abcd")).toBe(false);
+    expect(signedByGithub(SECRET, body, "sha256=not hex at all")).toBe(false);
+  });
+});
+
+describe("the App's own identity", () => {
+  it("is a JWT GitHub can verify with the App's public key, good for under ten minutes", () => {
+    const jwt = appJwt("Iv23example", readPrivateKey(PEM), NOON);
+    const [header = "", payload = "", signature = ""] = jwt.split(".");
+    expect(JSON.parse(Buffer.from(header, "base64url").toString())).toEqual({ alg: "RS256", typ: "JWT" });
+    const claims = JSON.parse(Buffer.from(payload, "base64url").toString()) as { iat: number; exp: number; iss: string };
+    const seconds = NOON.getTime() / 1000;
+    expect(claims).toEqual({ iat: seconds - 60, exp: seconds + 540, iss: "Iv23example" });
+    expect(claims.exp - claims.iat).toBeLessThanOrEqual(600);
+    expect(createVerify("RSA-SHA256").update(`${header}.${payload}`).verify(PUBLIC, Buffer.from(signature, "base64url"))).toBe(true);
+  });
+
+  it("reads a key whose line breaks a secret store flattened, and says nothing of a key it cannot read", () => {
+    expect(readPrivateKey(PEM.replace(/\n/g, "\\n")).type).toBe("private");
+    expect(() => readPrivateKey("-----BEGIN RSA PRIVATE KEY-----\nsomething secret\n-----END RSA PRIVATE KEY-----")).toThrow(
+      /^GITHUB_APP_PRIVATE_KEY is not a private key Node can read\./,
+    );
+  });
+});
+
+describe("reading GitHub as the App", () => {
+  function github() {
+    const calls: { method: string; url: string; authorization: string }[] = [];
+    let clock = NOON;
+    let tokens = 0;
+    let next: Response | null = null;
+    const fetchImpl = ((input: string | URL | Request, init?: RequestInit) => {
+      const url = String(input);
+      const authorization = new Headers(init?.headers).get("authorization") ?? "";
+      calls.push({ method: init?.method ?? "GET", url, authorization });
+      if (url.endsWith("/repos/acme/app/installation")) return Promise.resolve(Response.json({ id: 77 }));
+      if (url.endsWith("/app/installations/77/access_tokens")) {
+        tokens += 1;
+        return Promise.resolve(Response.json({ token: `token-${tokens}`, expires_at: new Date(clock.getTime() + 3_600_000).toISOString() }, { status: 201 }));
+      }
+      const reply = next ?? Response.json([{ number: 1 }], { headers: { "x-ratelimit-remaining": "4999", "x-ratelimit-reset": "1796410800" } });
+      next = null;
+      return Promise.resolve(reply);
+    }) as typeof fetch;
+    const app = createGithubApp({ secrets: { clientId: "Iv23example", privateKey: PEM }, repository: "acme/app", fetchImpl, now: () => clock });
+    return {
+      app,
+      calls,
+      later: (ms: number) => {
+        clock = new Date(clock.getTime() + ms);
+      },
+      answerNext: (response: Response) => {
+        next = response;
+      },
+    };
+  }
+
+  it("finds its installation, takes an hour's token, and uses that token for the read", async () => {
+    const { app, calls } = github();
+    const reply = await app.get<{ number: number }[]>("/issues?state=all");
+    expect(reply.body).toEqual([{ number: 1 }]);
+    expect(reply.remaining).toBe(4999);
+    expect(calls.map((call) => `${call.method} ${call.url}`)).toEqual([
+      "GET https://api.github.com/repos/acme/app/installation",
+      "POST https://api.github.com/app/installations/77/access_tokens",
+      "GET https://api.github.com/repos/acme/app/issues?state=all",
+    ]);
+    // The first two are signed by the App itself; the read carries the installation's token.
+    expect(calls[0]?.authorization.split(".")).toHaveLength(3);
+    expect(calls[2]?.authorization).toBe("Bearer token-1");
+  });
+
+  it("keeps the token until it is nearly over, then takes a new one", async () => {
+    const { app, calls, later } = github();
+    await app.get("/issues/1");
+    later(50 * 60_000);
+    await app.get("/issues/1");
+    expect(calls.filter((call) => call.url.endsWith("/access_tokens"))).toHaveLength(1);
+    later(6 * 60_000);
+    await app.get("/issues/1");
+    expect(calls.filter((call) => call.url.endsWith("/access_tokens"))).toHaveLength(2);
+    expect(calls.at(-1)?.authorization).toBe("Bearer token-2");
+    // The installation is asked for once.
+    expect(calls.filter((call) => call.url.endsWith("/installation"))).toHaveLength(1);
+  });
+
+  it("drops a token GitHub no longer takes, and says when a spent allowance comes back", async () => {
+    const { app, calls, answerNext } = github();
+    await app.get("/issues/1");
+    answerNext(new Response("{}", { status: 401 }));
+    await expect(app.get("/issues/1")).rejects.toMatchObject({ status: 401, retryAt: null });
+    await app.get("/issues/1");
+    expect(calls.filter((call) => call.url.endsWith("/access_tokens"))).toHaveLength(2);
+
+    answerNext(new Response("{}", { status: 403, headers: { "x-ratelimit-remaining": "0", "x-ratelimit-reset": "1796410800" } }));
+    const refused = await app.get("/issues/1").catch((error: unknown) => error);
+    expect(refused).toBeInstanceOf(GithubRefused);
+    expect((refused as GithubRefused).retryAt).toEqual(new Date(1796410800 * 1000));
+    expect((refused as GithubRefused).message).toBe("GitHub answered HTTP 403 for GET /repos/acme/app/issues/1.");
+  });
+});
+
+describe("what a row holds", () => {
+  it("is an issue or a pull request, with its epic, people and labels", () => {
+    expect(
+      toRow(
+        issue(6785, "2026-12-04T16:59:57Z", {
+          parent_issue_url: "https://api.github.com/repos/frapplive/Frapp/issues/6608",
+          assignees: [{ login: "octo-owner" }, null],
+          labels: [{ name: "P2", color: "ededed" }, "plain", { name: "" }],
+          comments: 3,
+        }),
+      ),
+    ).toMatchObject({ number: 6785, is_pull: false, parent_number: 6608, assignees: ["octo-owner"], labels: [{ name: "P2", color: "ededed" }, { name: "plain", color: "" }], comments: 3, draft: false, merged_at: null });
+    expect(toRow(issue(6784, "2026-12-04T17:00:00Z", { pull_request: { merged_at: "2026-12-04T18:00:00Z" }, draft: true, state: "closed" }))).toMatchObject({
+      is_pull: true,
+      draft: true,
+      state: "closed",
+      merged_at: "2026-12-04T18:00:00Z",
+    });
+    expect(() => toRow({ ...issue(1, minute(1)), title: undefined as unknown as string })).toThrow(/without a number, a title or its dates/);
+  });
+
+  it("keeps who asked for it, and the issues a pull request's body says it closes", () => {
+    expect(toRow(issue(7, minute(1), { body: "Asked by: Paul, 2026-12-04\n\nFixes #3" }))).toMatchObject({ asked_by: "Paul", closes: [] });
+    expect(toRow(issue(8, minute(1), { body: "Fixes #3, closes #3 and resolves #5.", pull_request: {} }))).toMatchObject({ asked_by: null, closes: [3, 5] });
+    expect(toRow(issue(9, minute(1), { body: null }))).toMatchObject({ asked_by: null, closes: [] });
+  });
+
+  it("is never replaced by an older answer, and is by one of the same moment", async () => {
+    const db = await database();
+    expect(await storeItems(db, [issue(1, minute(5), { title: "Newer" })], NOON)).toBe(1);
+    expect(await storeItems(db, [issue(1, minute(4), { title: "Older" })], NOON)).toBe(0);
+    // An epic is not touched when a sub-issue joins it, so the same moment can carry a change.
+    expect(await storeItems(db, [issue(1, minute(5), { title: "Same moment", parent_issue_url: "https://api.github.com/repos/a/b/issues/9" })], NOON)).toBe(1);
+    const { rows } = await db.query("select title, parent_number from console.github_items");
+    expect(rows).toEqual([{ title: "Same moment", parent_number: 9 }]);
+    // Two answers for one number in one page: the later one stays, and the statement does not fail.
+    expect(await storeItems(db, [issue(2, minute(1), { title: "First" }), issue(2, minute(1), { title: "Second" })], NOON)).toBe(1);
+    expect(await storeItems(db, [], NOON)).toBe(0);
+  });
+});
+
+describe("the copy", () => {
+  it("is made whole the first time, a page at a time, and then only reads what changed", async () => {
+    const db = await database();
+    const all = Array.from({ length: 2 * PAGE + 30 }, (_, index) => issue(index + 1, minute(index)));
+    const github = fakeGithub(all);
+    let clock = NOON;
+    const copy = createGithubCopy({ db, app: github.app, now: () => clock, log: () => {} });
+
+    expect(await copy.refresh()).toBe("full");
+    expect(await numbers(db)).toEqual(all.map((item) => item.number));
+    const state = await copyState(db);
+    expect(state).toMatchObject({ items: 230, fullCopyAt: NOON, lastReadAt: NOON, lastError: null });
+    expect(state.caughtUpTo).toEqual(new Date(minute(229)));
+    expect(github.asked).toHaveLength(3);
+
+    // Nothing changed: one request, which finds only the newest item again.
+    github.asked.length = 0;
+    clock = new Date(NOON.getTime() + 300_000);
+    expect(await copy.refresh()).toBe("caught_up");
+    expect(github.asked).toHaveLength(1);
+
+    github.set(issue(7, "2026-12-04T17:03:00Z", { title: "Changed", state: "closed", state_reason: "completed" }));
+    github.set(issue(999, "2026-12-04T17:04:00Z"));
+    expect(await copy.refresh()).toBe("caught_up");
+    const { rows } = await db.query("select title, state, state_reason from console.github_items where number = 7");
+    expect(rows).toEqual([{ title: "Changed", state: "closed", state_reason: "completed" }]);
+    expect((await copyState(db)).caughtUpTo).toEqual(new Date("2026-12-04T17:04:00Z"));
+    expect((await copyState(db)).items).toBe(231);
+  });
+
+  it("gets past more than a page of items changed in the same moment", async () => {
+    const db = await database();
+    // A bulk edit: 250 items carry one timestamp, then a few later ones.
+    const bulk = Array.from({ length: 250 }, (_, index) => issue(index + 1, minute(10)));
+    const later = [issue(900, minute(11)), issue(901, minute(12))];
+    const github = fakeGithub([...bulk, ...later]);
+    const copy = createGithubCopy({ db, app: github.app, now: () => NOON, log: () => {} });
+    await copy.refresh();
+    expect((await copyState(db)).items).toBe(252);
+  });
+
+  it("carries on a first copy that was cut short from where it had reached", async () => {
+    const db = await database();
+    const all = Array.from({ length: 2 * PAGE + 30 }, (_, index) => issue(index + 1, minute(index)));
+    const github = fakeGithub(all);
+    const logs: string[] = [];
+    const copy = createGithubCopy({ db, app: github.app, now: () => NOON, log: (line) => logs.push(line) });
+    // GitHub fails after the first page.
+    const real = github.app.get.bind(github.app);
+    let calls = 0;
+    github.app.get = ((path: string) => (++calls === 2 ? Promise.reject(new GithubRefused(502, "GET /issues")) : real(path))) as GithubApp["get"];
+    await expect(copy.refresh()).rejects.toThrow("GitHub answered HTTP 502");
+    const cut = await copyState(db);
+    expect(cut).toMatchObject({ items: PAGE, fullCopyAt: null });
+    expect(cut.lastError).toBe("the whole copy: GitHub answered HTTP 502 for GET /issues.");
+    expect(logs.some((line) => line.includes("github_copy_failed"))).toBe(true);
+
+    github.asked.length = 0;
+    expect(await copy.refresh()).toBe("full");
+    expect((await copyState(db)).items).toBe(230);
+    expect((await copyState(db)).lastError).toBeNull();
+    // It did not start over: the first question already carries where it had reached.
+    expect(github.asked[0]).toContain("since=");
+    expect(github.asked).toHaveLength(2);
+  });
+
+  it("reads everything again once a day, which is how a change that moves no clock is found", async () => {
+    const db = await database();
+    const github = fakeGithub([issue(1, minute(1)), issue(2, minute(2))]);
+    let clock = NOON;
+    const copy = createGithubCopy({ db, app: github.app, now: () => clock, log: () => {} });
+    await copy.refresh();
+    // A sub-issue joins an epic: GitHub leaves its updated_at as it was.
+    github.set(issue(1, minute(1), { parent_issue_url: "https://api.github.com/repos/a/b/issues/2" }));
+    clock = new Date(NOON.getTime() + 3_600_000);
+    expect(await copy.refresh()).toBe("caught_up");
+    expect((await db.query("select parent_number from console.github_items where number = 1")).rows).toEqual([{ parent_number: null }]);
+    clock = new Date(NOON.getTime() + 25 * 3_600_000);
+    expect(await copy.refresh()).toBe("full");
+    expect((await db.query("select parent_number from console.github_items where number = 1")).rows).toEqual([{ parent_number: 2 }]);
+  });
+
+  it("waits out a spent allowance instead of asking again", async () => {
+    const db = await database();
+    const github = fakeGithub([issue(1, minute(1))]);
+    let clock = NOON;
+    const copy = createGithubCopy({ db, app: github.app, now: () => clock, log: () => {} });
+    const back = new Date(NOON.getTime() + 20 * 60_000);
+    github.fail(() => new GithubRefused(403, "GET /issues", back));
+    await expect(copy.refresh()).rejects.toThrow("HTTP 403");
+    github.fail(null);
+    github.asked.length = 0;
+    expect(await copy.refresh()).toBe("waiting");
+    expect(github.asked).toHaveLength(0);
+    clock = new Date(back.getTime() + 1000);
+    expect(await copy.refresh()).toBe("full");
+  });
+});
+
+describe("a delivery", () => {
+  it("names what changed, and the console reads that again from GitHub", async () => {
+    const db = await database();
+    const github = fakeGithub([issue(5, minute(9), { title: "As GitHub has it now" })]);
+    const logs: string[] = [];
+    const copy = createGithubCopy({ db, app: github.app, now: () => NOON, log: (line) => logs.push(line) });
+    // The payload is older than GitHub's present state; it is only a hint.
+    const first = await copy.deliver({ id: "d-1", event: "issues", payload: { action: "edited", issue: { number: 5, title: "As the payload had it" } } });
+    expect(first.taken).toBe(true);
+    await first.settled;
+    expect((await db.query("select title from console.github_items")).rows).toEqual([{ title: "As GitHub has it now" }]);
+    expect(github.asked).toEqual(["/issues/5"]);
+    expect((await copyState(db)).lastDeliveryAt).toEqual(NOON);
+
+    // The same delivery again changes nothing and asks GitHub nothing.
+    const again = await copy.deliver({ id: "d-1", event: "issues", payload: { issue: { number: 5 } } });
+    expect(again.taken).toBe(false);
+    expect(github.asked).toHaveLength(1);
+
+    const ping = await copy.deliver({ id: "d-2", event: "ping", payload: { zen: "Keep it logically awesome." } });
+    expect(ping.taken).toBe(true);
+    expect(logs).toContain(JSON.stringify({ event: "github_ping", delivery: "d-2" }));
+  });
+
+  it("reads both ends of a sub-issue change, and a pull request by its number", () => {
+    expect(namedIn("sub_issues", { action: "sub_issue_added", sub_issue: { number: 6785 }, parent_issue: { number: 6608 } })).toEqual({ read: [6785, 6608], gone: [] });
+    expect(namedIn("pull_request", { action: "closed", pull_request: { number: 6784 } })).toEqual({ read: [6784], gone: [] });
+    expect(namedIn("issue_comment", { action: "created", issue: { number: 12 }, comment: {} })).toEqual({ read: [12], gone: [] });
+    expect(namedIn("issues", { action: "deleted", issue: { number: 12 } })).toEqual({ read: [], gone: [12] });
+    expect(namedIn("issues", { action: "transferred", issue: { number: 12 } })).toEqual({ read: [], gone: [12] });
+    expect(namedIn("ping", { zen: "x" })).toEqual({ read: [], gone: [] });
+    expect(namedIn("issues", null)).toEqual({ read: [], gone: [] });
+  });
+
+  it("removes an issue GitHub deleted, or no longer answers for", async () => {
+    const db = await database();
+    const github = fakeGithub([issue(1, minute(1)), issue(2, minute(2)), issue(3, minute(3))]);
+    const copy = createGithubCopy({ db, app: github.app, now: () => NOON, log: () => {} });
+    await copy.refresh();
+    await (await copy.deliver({ id: "d-1", event: "issues", payload: { action: "deleted", issue: { number: 1 } } })).settled;
+    github.issues.delete(2);
+    await (await copy.deliver({ id: "d-2", event: "issues", payload: { action: "edited", issue: { number: 2 } } })).settled;
+    expect(await numbers(db)).toEqual([3]);
+  });
+
+  it("that cannot be read leaves an error on record, and the catch-up read clears it", async () => {
+    const db = await database();
+    const github = fakeGithub([issue(1, minute(1))]);
+    const copy = createGithubCopy({ db, app: github.app, now: () => NOON, log: () => {} });
+    await copy.refresh();
+    github.set(issue(1, minute(30), { title: "Changed" }));
+    github.fail(() => new GithubRefused(502, "GET /issues/1"));
+    await (await copy.deliver({ id: "d-1", event: "issues", payload: { issue: { number: 1 } } })).settled;
+    expect((await copyState(db)).lastError).toBe("reading again after a issues delivery: GitHub answered HTTP 502 for GET /issues/1.");
+    github.fail(null);
+    await copy.refresh();
+    expect((await copyState(db)).lastError).toBeNull();
+    expect((await db.query("select title from console.github_items")).rows).toEqual([{ title: "Changed" }]);
+  });
+
+  it("is forgotten after a week", async () => {
+    const db = await database();
+    const copy = createGithubCopy({ db, app: fakeGithub().app, now: () => new Date(NOON.getTime() - 8 * 86_400_000), log: () => {} });
+    await copy.deliver({ id: "old", event: "ping", payload: {} });
+    await createGithubCopy({ db, app: fakeGithub().app, now: () => NOON, log: () => {} }).deliver({ id: "new", event: "ping", payload: {} });
+    expect(await sweepDeliveries(db, NOON)).toBe(1);
+    expect((await db.query("select id from console.github_deliveries")).rows).toEqual([{ id: "new" }]);
+  });
+});
+
+describe("the route GitHub posts to", () => {
+  const sign = (body: string, secret = SECRET) => `sha256=${createHmac("sha256", secret).update(body).digest("hex")}`;
+  const post = (origin: string, body: string, headers: Record<string, string>) =>
+    fetch(`${origin}/hooks/github`, { method: "POST", body, headers: { "Content-Type": "application/json", ...headers } });
+
+  async function connected() {
+    const db = await database();
+    const github = fakeGithub([issue(5, minute(9))]);
+    const copy = createGithubCopy({ db, app: github.app, now: () => NOON, log: () => {} });
+    running = await start({ db, copy: () => ({ webhookSecret: SECRET, copy }) });
+    return { db, github, origin: running.origin, logs: running.logs };
+  }
+
+  it("takes a signed delivery from a caller with no session, and applies it", async () => {
+    const { db, origin } = await connected();
+    const body = JSON.stringify({ action: "opened", issue: { number: 5 } });
+    const response = await post(origin, body, { "X-Hub-Signature-256": sign(body), "X-GitHub-Event": "issues", "X-GitHub-Delivery": "abc-1" });
+    expect(response.status).toBe(202);
+    await expect.poll(() => numbers(db)).toEqual([5]);
+    // GitHub sending it again gets a plain 200 and nothing is read twice.
+    const again = await post(origin, body, { "X-Hub-Signature-256": sign(body), "X-GitHub-Event": "issues", "X-GitHub-Delivery": "abc-1" });
+    expect(again.status).toBe(200);
+  });
+
+  it("refuses an unsigned or wrongly signed delivery before reading what it says", async () => {
+    const { db, origin, logs } = await connected();
+    const body = JSON.stringify({ action: "opened", issue: { number: 5 } });
+    const headers = { "X-GitHub-Event": "issues", "X-GitHub-Delivery": "abc-2" };
+    expect((await post(origin, body, headers)).status).toBe(401);
+    expect((await post(origin, body, { ...headers, "X-Hub-Signature-256": sign(body, "guessed") })).status).toBe(401);
+    expect((await post(origin, `${body} `, { ...headers, "X-Hub-Signature-256": sign(body) })).status).toBe(401);
+    expect(await numbers(db)).toEqual([]);
+    expect((await db.query("select id from console.github_deliveries")).rows).toEqual([]);
+    expect(logs.filter((entry) => entry.includes("hook_refused"))).toHaveLength(3);
+  });
+
+  it("answers 400 to a signed delivery that is not JSON or names no event, 405 to a GET, and 413 past its size", async () => {
+    const { origin } = await connected();
+    const form = "payload=%7B%7D";
+    expect((await post(origin, form, { "X-Hub-Signature-256": sign(form), "X-GitHub-Event": "issues", "X-GitHub-Delivery": "abc-3" })).status).toBe(400);
+    expect((await post(origin, "{}", { "X-Hub-Signature-256": sign("{}") })).status).toBe(400);
+    const get = await fetch(`${origin}/hooks/github`, { redirect: "manual" });
+    expect(get.status).toBe(405);
+    const big = "x".repeat(5 * 1024 * 1024 + 1);
+    expect((await post(origin, big, { "X-Hub-Signature-256": sign(big), "X-GitHub-Event": "issues", "X-GitHub-Delivery": "abc-4" })).status).toBe(413);
+  });
+
+  it("answers 503 until the App's secrets are stored, so GitHub records the delivery as not taken", async () => {
+    running = await start();
+    const body = "{}";
+    const response = await post(running.origin, body, { "X-Hub-Signature-256": sign(body), "X-GitHub-Event": "ping", "X-GitHub-Delivery": "abc-5" });
+    expect(response.status).toBe(503);
+  });
+});
+
+describe("the Health page's GitHub lines", () => {
+  it("say not connected, copying, current, and behind", async () => {
+    running = await start();
+    const browser = running.browser();
+    await browser.signIn(OWNER);
+    expect(await (await browser.get("/health")).text()).toContain('<span class="fx">GitHub copy</span><span class="mu sm">Not connected</span>');
+    await running.stop();
+
+    const db = await database();
+    const github = fakeGithub([issue(1, minute(1)), issue(2, minute(2))]);
+    let clock = NOON;
+    const copy = createGithubCopy({ db, app: github.app, now: () => clock, log: () => {} });
+    running = await start({ db, now: () => clock, copy: () => ({ webhookSecret: SECRET, copy }) });
+    const signedIn = running.browser();
+    await signedIn.signIn(OWNER);
+    const page = async () => (await signedIn.get("/health")).text();
+
+    expect(await page()).toContain("First copy under way");
+    expect(await page()).toContain('<span class="fx">Last GitHub delivery</span><span class="mu sm">None yet</span>');
+    await copy.refresh();
+    await copy.deliver({ id: "d-1", event: "ping", payload: {} });
+    clock = new Date(NOON.getTime() + 12 * 60_000);
+    const current = await page();
+    expect(current).toContain('title="Current"></span><span class="fx">GitHub copy</span><span class="mu sm"><span class="num">2</span> issues and pull requests, read 12m ago</span>');
+    expect(current).toContain('<span class="fx">Last GitHub delivery</span><span class="mu sm">December 4, 2026 at 12:00 PM Eastern</span>');
+
+    github.fail(() => new GithubRefused(502, "GET /issues"));
+    await copy.refresh().catch(() => {});
+    expect(await page()).toContain(
+      'title="Failing"></span><span class="fx">GitHub copy</span><span class="mu sm">Failing: the catch-up read: GitHub answered HTTP 502 for GET /issues. Holding <span class="num">2</span> issues and pull requests, read 12m ago</span>',
+    );
+  });
+
+  it("say behind when no whole copy has finished for two days, and failing before a first copy that cannot start", () => {
+    const base = { items: 10, caughtUpTo: NOON, lastReadAt: NOON, lastDeliveryAt: null, lastError: null, lastErrorAt: null };
+    const twoDaysOn = new Date(NOON.getTime() + 49 * 3_600_000);
+    expect(copyLines({ ...base, fullCopyAt: NOON }, twoDaysOn)).toContain('title="Behind"');
+    expect(copyLines({ ...base, fullCopyAt: NOON }, new Date(NOON.getTime() + 47 * 3_600_000))).toContain('title="Current"');
+    const neverRead = { ...base, items: 0, caughtUpTo: null, lastReadAt: null, fullCopyAt: null, lastError: "the whole copy: GitHub answered HTTP 401 for GET /repos/a/b/installation as the App.", lastErrorAt: NOON };
+    expect(copyLines(neverRead, NOON)).toContain("Failing: the whole copy: GitHub answered HTTP 401");
+  });
+});
+
+describe("the App's secrets", () => {
+  const key = { DATABASE_URL: "db", SUPABASE_PUBLISHABLE_KEY: "key" };
+  const offline = (() => Promise.reject(new Error("no network expected"))) as typeof fetch;
+
+  it("come from the environment on a developer's machine, all three or none", async () => {
+    expect(await loadGithubSecrets({ projectId: "p", env: key, fetchImpl: offline })).toBeNull();
+    expect(await loadGithubSecrets({ projectId: "p", env: { ...key, GITHUB_APP_CLIENT_ID: "1", GITHUB_APP_PRIVATE_KEY: "k" }, fetchImpl: offline })).toBeNull();
+    expect(
+      await loadGithubSecrets({ projectId: "p", env: { ...key, GITHUB_APP_CLIENT_ID: "1", GITHUB_APP_PRIVATE_KEY: "k", GITHUB_WEBHOOK_SECRET: "s" }, fetchImpl: offline }),
+    ).toEqual({ clientId: "1", privateKey: "k", webhookSecret: "s" });
+  });
+
+  it("come from Secret Manager on the machine, and read as not stored when one is missing", async () => {
+    const secretManager = (missing: string | null, broken = false) =>
+      ((input: string | URL | Request) => {
+        const url = String(input);
+        if (url.startsWith("http://metadata")) return Promise.resolve(Response.json({ access_token: "t" }));
+        const name = /secrets\/([A-Z_]+)\//.exec(url)?.[1] ?? "";
+        if (broken) return Promise.resolve(new Response("{}", { status: 500 }));
+        if (name === missing) return Promise.resolve(new Response("{}", { status: 404 }));
+        return Promise.resolve(Response.json({ payload: { data: Buffer.from(`value-of-${name}`).toString("base64") } }));
+      }) as typeof fetch;
+    expect(await loadGithubSecrets({ projectId: "p", env: {}, fetchImpl: secretManager(null) })).toEqual({
+      clientId: "value-of-GITHUB_APP_CLIENT_ID",
+      privateKey: "value-of-GITHUB_APP_PRIVATE_KEY",
+      webhookSecret: "value-of-GITHUB_WEBHOOK_SECRET",
+    });
+    expect(await loadGithubSecrets({ projectId: "p", env: {}, fetchImpl: secretManager("GITHUB_WEBHOOK_SECRET") })).toBeNull();
+    await expect(loadGithubSecrets({ projectId: "p", env: {}, fetchImpl: secretManager(null, true) })).rejects.toThrow("Secret Manager answered HTTP 500");
+  });
+});

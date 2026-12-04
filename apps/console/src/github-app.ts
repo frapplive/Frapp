@@ -1,0 +1,178 @@
+/**
+ * The console as a GitHub App, installed on this one repository.
+ *
+ * An App has no long-lived token. It proves who it is with a JWT signed by
+ * its private key, good for ten minutes at most, and trades that for an
+ * installation token good for an hour, which is what reads the repository.
+ * Both are made here and kept in memory only; the private key and the
+ * webhook secret come from Secret Manager (src/secrets.ts).
+ *
+ * The App reads. Nothing in the console writes to GitHub with it.
+ */
+
+import { createHmac, createPrivateKey, createSign, timingSafeEqual, type KeyObject } from "node:crypto";
+
+const GITHUB_API = "https://api.github.com";
+const API_VERSION = "2022-11-28";
+/** GitHub refuses a JWT that lasts over ten minutes; a minute less leaves room for two clocks to disagree. */
+const JWT_SECONDS = 9 * 60;
+/** A token this close to its end is replaced before it is used. */
+const RENEW_BEFORE_MS = 5 * 60_000;
+
+const base64url = (value: Buffer | string) => Buffer.from(value).toString("base64url");
+
+/**
+ * The key as Node reads it. GitHub hands out a PEM file; a secret store can
+ * turn its line breaks into the two characters `\n`, which are put back.
+ */
+export function readPrivateKey(pem: string): KeyObject {
+  const text = pem.includes("\\n") && !pem.includes("\n") ? pem.replace(/\\n/g, "\n") : pem;
+  try {
+    return createPrivateKey(text);
+  } catch {
+    // Node's own message can quote the input.
+    throw new Error("GITHUB_APP_PRIVATE_KEY is not a private key Node can read. Store the whole .pem file GitHub gave, first line to last.");
+  }
+}
+
+/** The JWT that says "I am this App", signed RS256. `issuer` is the App's client ID (or its numeric id). */
+export function appJwt(issuer: string, key: KeyObject, now: Date): string {
+  const seconds = Math.floor(now.getTime() / 1000);
+  const header = base64url(JSON.stringify({ alg: "RS256", typ: "JWT" }));
+  // Issued a minute ago, for a machine whose clock runs ahead of GitHub's.
+  const payload = base64url(JSON.stringify({ iat: seconds - 60, exp: seconds + JWT_SECONDS, iss: issuer }));
+  const signature = createSign("RSA-SHA256").update(`${header}.${payload}`).sign(key);
+  return `${header}.${payload}.${base64url(signature)}`;
+}
+
+/**
+ * True when `signature` (the `X-Hub-Signature-256` header) is GitHub's HMAC
+ * of exactly these bytes under the webhook secret. Compared in constant time.
+ */
+export function signedByGithub(secret: string, body: Buffer, signature: string | undefined): boolean {
+  if (!signature?.startsWith("sha256=")) return false;
+  const expected = createHmac("sha256", secret).update(body).digest();
+  const given = Buffer.from(signature.slice("sha256=".length), "hex");
+  return given.length === expected.length && timingSafeEqual(given, expected);
+}
+
+export interface GithubAppSecrets {
+  /** The App's client ID (`Iv23…`), which GitHub recommends as the JWT's issuer; its numeric App ID works too. */
+  clientId: string;
+  privateKey: string;
+  webhookSecret: string;
+}
+
+interface GithubReply<T> {
+  status: number;
+  body: T;
+  /** Requests left this hour, and when the hour ends, where GitHub said. */
+  remaining: number | null;
+  resetAt: Date | null;
+}
+
+/** GitHub as the App's installation on one repository sees it. */
+export interface GithubApp {
+  /** A GET under the repository, for example `get("/issues?state=all")`. Throws on anything but 200. */
+  get<T>(path: string): Promise<GithubReply<T>>;
+}
+
+export class GithubRefused extends Error {
+  constructor(
+    readonly status: number,
+    what: string,
+    /** When GitHub's hourly allowance comes back, if that is why it refused. */
+    readonly retryAt: Date | null = null,
+  ) {
+    super(`GitHub answered HTTP ${status} for ${what}.`);
+  }
+}
+
+export function createGithubApp({
+  secrets,
+  repository,
+  fetchImpl = fetch,
+  now = () => new Date(),
+}: {
+  secrets: Pick<GithubAppSecrets, "clientId" | "privateKey">;
+  /** `owner/name`. */
+  repository: string;
+  fetchImpl?: typeof fetch;
+  now?: () => Date;
+}): GithubApp {
+  const key = readPrivateKey(secrets.privateKey);
+  const headers = (authorization: string) => ({
+    Accept: "application/vnd.github+json",
+    Authorization: authorization,
+    "X-GitHub-Api-Version": API_VERSION,
+    "User-Agent": "frapp-console",
+  });
+  let installation: Promise<number> | null = null;
+  let token: { value: string; expiresAt: Date } | null = null;
+  let renewing: Promise<string> | null = null;
+
+  const asApp = async <T>(method: "GET" | "POST", path: string): Promise<T> => {
+    const response = await fetchImpl(GITHUB_API + path, {
+      method,
+      headers: headers(`Bearer ${appJwt(secrets.clientId, key, now())}`),
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!response.ok) throw new GithubRefused(response.status, `${method} ${path} as the App`);
+    return (await response.json()) as T;
+  };
+
+  /** Which installation is this repository's. Asked once; a failure is asked again. */
+  const installationId = () => {
+    installation ??= asApp<{ id?: unknown }>("GET", `/repos/${repository}/installation`).then(
+      (found) => {
+        if (typeof found.id !== "number") throw new Error("GitHub named no installation of the App on this repository.");
+        return found.id;
+      },
+      (error: unknown) => {
+        installation = null;
+        throw error;
+      },
+    );
+    return installation;
+  };
+
+  const renew = async () => {
+    const made = await asApp<{ token?: unknown; expires_at?: unknown }>("POST", `/app/installations/${await installationId()}/access_tokens`);
+    if (typeof made.token !== "string" || typeof made.expires_at !== "string") throw new Error("GitHub returned no installation token.");
+    token = { value: made.token, expiresAt: new Date(made.expires_at) };
+    return made.token;
+  };
+
+  /** The installation token, replaced a few minutes before it ends. Two callers share one renewal. */
+  const installationToken = () => {
+    if (token && token.expiresAt.getTime() - now().getTime() > RENEW_BEFORE_MS) return Promise.resolve(token.value);
+    renewing ??= renew().finally(() => {
+      renewing = null;
+    });
+    return renewing;
+  };
+
+  return {
+    async get<T>(path: string) {
+      const what = `GET /repos/${repository}${path.split("?")[0]}`;
+      const response = await fetchImpl(`${GITHUB_API}/repos/${repository}${path}`, {
+        headers: headers(`Bearer ${await installationToken()}`),
+        signal: AbortSignal.timeout(20_000),
+      });
+      const left = response.headers.get("x-ratelimit-remaining");
+      const reset = response.headers.get("x-ratelimit-reset");
+      const remaining = left === null ? null : Number(left);
+      const resetAt = reset === null ? null : new Date(Number(reset) * 1000);
+      // A token GitHub no longer takes (revoked, or the App re-installed) is dropped, so the next call makes a new one.
+      if (response.status === 401) {
+        token = null;
+        installation = null;
+      }
+      if (!response.ok) {
+        const spent = (response.status === 403 || response.status === 429) && remaining === 0;
+        throw new GithubRefused(response.status, what, spent ? resetAt : null);
+      }
+      return { status: response.status, body: (await response.json()) as T, remaining, resetAt };
+    },
+  };
+}
