@@ -53,6 +53,19 @@ export const PLUS_MENU_ROWS = [
 ] as const satisfies readonly PlusMenuCommand[];
 export type PlusMenuRowCommand = (typeof PLUS_MENU_ROWS)[number];
 
+/**
+ * The new look's rows (R6Composer, #6450 step 3c): Paul's five, "Photo, GIF,
+ * Poll, Event, Task and nothing else" (November 20, kept on the board he
+ * picked November 29), so Find a time stays in today's chat only. Task here
+ * makes a new task: linking one that exists is the composer's `+` (R6Composer,
+ * "+ links an event, task or document", November 22).
+ */
+export const PLUS_MENU_CREATE_ROWS = [
+  "poll",
+  "event",
+  "task",
+] as const satisfies readonly PlusMenuRowCommand[];
+
 /** Each row's label, and the plural the footer names it by. */
 const PLUS_MENU_ROW_COPY: Record<
   PlusMenuCommand,
@@ -154,6 +167,32 @@ export function plusMenuForms(
   }));
 }
 
+/**
+ * The forms the new look's plus offers ({@link PLUS_MENU_CREATE_ROWS}), each
+ * with its role check: Poll and Event as {@link plusMenuForms} checks them,
+ * and Task by {@link TASK_CREATE_PERMISSIONS}, since its row makes a task
+ * rather than linking one.
+ */
+export function plusCreateForms(
+  granted: readonly string[] | undefined,
+  failed: boolean,
+): PlusMenuForm[] {
+  return PLUS_MENU_CREATE_ROWS.map((command) => {
+    const needs =
+      command === "task"
+        ? TASK_CREATE_PERMISSIONS
+        : PLUS_MENU_PERMISSIONS[command];
+    return {
+      command,
+      roleAllows: granted
+        ? canAll(needs, granted)
+        : failed
+          ? "unknown"
+          : "loading",
+    };
+  });
+}
+
 /** Where the chapter's module read stands. */
 export type PlusMenuModuleStatus = "loading" | "offline" | "error" | "ready";
 
@@ -173,6 +212,8 @@ export interface PlusMenuContext {
    * try again.", the phone's "Close this and try again."
    */
   roleRetryHint: string;
+  /** The rows to offer, in order: {@link PLUS_MENU_ROWS} unless given. */
+  rows?: readonly PlusMenuRowCommand[];
 }
 
 interface PlusMenuRow {
@@ -221,7 +262,7 @@ export function plusMenuModel(ctx: PlusMenuContext): PlusMenuModel {
   const roleHidden: string[] = [];
   const roleUnknown: string[] = [];
   const switchedOff: string[] = [];
-  for (const command of PLUS_MENU_ROWS) {
+  for (const command of ctx.rows ?? PLUS_MENU_ROWS) {
     const form = ctx.forms.find((each) => each.command === command);
     if (!form || form.roleAllows === "loading") continue;
     const moduleKey = rowModule(command);

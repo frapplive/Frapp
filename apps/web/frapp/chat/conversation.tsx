@@ -55,7 +55,12 @@ import {
   MESSAGE_MENU_WORDS,
   SIDE_PANE_WORDS,
 } from "@repo/validation";
+import {
+  PLUS_MENU_CREATE_ROWS,
+  plusCreateForms,
+} from "@repo/chat-core/plus-menu";
 import { useChapterPresenceContext } from "@/lib/providers/chapter-presence-provider";
+import { useNetwork } from "@/lib/providers/network-provider";
 import type { ChatChannel } from "@/lib/chat/chat-channel";
 import { closeAddress, pushAddress } from "@/lib/address/address";
 import {
@@ -75,7 +80,16 @@ import { Pane } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { toast } from "../ui/toast";
-import { Composer, ComposerClosed, type ComposerTarget } from "./composer";
+import { useChapterModules } from "./chapter-modules";
+import { ClosePollDialog, closablePoll } from "./close-poll-dialog";
+import {
+  Composer,
+  ComposerClosed,
+  type ComposerCreate,
+  type ComposerTarget,
+} from "./composer";
+import { useKeptCreateKinds } from "./create-drafts";
+import { CreatePane } from "./create-pane";
 import { conversationMenu, LeaveConversationDialog } from "./conversation-menu";
 import { conversationTitle } from "./conversation-title";
 import { DeleteMessageDialog } from "./delete-dialog";
@@ -161,7 +175,8 @@ export function Conversation({
   const mark = useOpenMark(channelId);
 
   // What the member may do here.
-  const permissions = useMyPermissions().data?.permissions as
+  const permissionsRead = useMyPermissions();
+  const permissions = permissionsRead.data?.permissions as
     readonly string[] | undefined;
   const canManage = can("channels:manage", permissions);
   const isAuditLog = channel.is_audit_log === true;
@@ -272,6 +287,9 @@ export function Conversation({
     };
   }, []);
   const [deleting, setDeleting] = useState<ChatMessage | null>(null);
+  const [closingPoll, setClosingPoll] = useState<ChatMessage | null>(null);
+  const modules = useChapterModules();
+  const { pollsGate } = modules;
   const [reporting, setReporting] = useState<string | null>(null);
   const [reminding, setReminding] = useState<string | null>(null);
 
@@ -412,6 +430,10 @@ export function Conversation({
         canCopyLink: !message.thread_root_id,
         canThread: threads && opensThread(message),
         canRemind: !message.is_deleted,
+        canClosePoll: closablePoll(message, viewerId, {
+          pollsGate,
+          canManageChannels: canManage,
+        }),
         on: {
           reply: () => startReply(message),
           thread: () => openThread(message),
@@ -433,10 +455,12 @@ export function Conversation({
           remindPick: () => setReminding(message.id),
           report: () => setReporting(message.id),
           delete: () => setDeleting(message),
+          closePoll: () => setClosingPoll(message),
         },
       });
     },
     [
+      pollsGate,
       remind,
       viewerId,
       isMember,
@@ -457,6 +481,29 @@ export function Conversation({
       setReporting,
     ],
   );
+
+  // The plus's Poll, Event and Task (#6450 step 3c): the board's rows,
+  // greyed and left out by the shared model, each opening its form in the
+  // pane beside. Opening one over a thread takes the pane, as the header's
+  // panes do; its draft waits while anything else holds the pane.
+  const { isOffline } = useNetwork();
+  const keptKinds = useKeptCreateKinds(viewerId, channelId);
+  const create: ComposerCreate = {
+    context: {
+      rows: PLUS_MENU_CREATE_ROWS,
+      forms: plusCreateForms(permissions, permissionsRead.isError),
+      moduleStatus: modules.status,
+      isModuleEnabled: modules.isEnabled,
+      offline: isOffline,
+      // Read only by the footer, which the new plus doesn't draw.
+      roleRetryHint: "",
+    },
+    drafts: keptKinds,
+    onOpen: (kind) => {
+      if (side?.kind === "thread") closeThread();
+      setAsked(kind);
+    },
+  };
 
   const memberCount = members.data ? (members.data as unknown[]).length : null;
   // Who can read it, for a poll's "24 of 47 voted": a channel's readers, a
@@ -530,7 +577,7 @@ export function Conversation({
 
   // What a thread beside the conversation shares with it: the people, the
   // member's rules here, and the channel's own row writes.
-  const { edit: editRow, delete: deleteRow } = chat;
+  const { edit: editRow, delete: deleteRow, closePoll } = chat;
   const threadTools = useMemo<ThreadTools>(
     () => ({
       viewerId,
@@ -555,6 +602,7 @@ export function Conversation({
       report: setReporting,
       act: kit.act ? answer : null,
       memberCount: readers,
+      closePoll: (id, root) => closePoll(id, root),
     }),
     [
       viewerId,
@@ -577,6 +625,7 @@ export function Conversation({
       kit.act,
       answer,
       readers,
+      closePoll,
     ],
   );
 
@@ -648,6 +697,23 @@ export function Conversation({
         onClose={() => setAsked(null)}
         back={backToConversation}
       />
+    ) : side?.kind === "poll" ||
+      side?.kind === "event" ||
+      side?.kind === "task" ? (
+      <CreatePane
+        key={`${channelId}:${side.kind}`}
+        kind={side.kind}
+        channelId={channelId}
+        viewerId={viewerId}
+        canCloseEarly={can("polls:create", permissions)}
+        posts={{
+          poll: (poll) => chat.sendPoll(channelId, poll),
+          event: (input) => chat.postEvent(channelId, input),
+          task: (input) => chat.postTask(channelId, input),
+        }}
+        onClose={() => setAsked(null)}
+        back={backToConversation}
+      />
     ) : side?.kind === "details" ? (
       <DetailsPane
         channel={channel}
@@ -665,6 +731,15 @@ export function Conversation({
         onClose={() => setDeleting(null)}
         onDelete={(message) =>
           void chat.delete(message.id).catch(() => undefined)
+        }
+      />
+      <ClosePollDialog
+        message={closingPoll}
+        onClose={() => setClosingPoll(null)}
+        onConfirm={(message) =>
+          void chat
+            .closePoll(message.id, message.thread_root_id)
+            .catch(() => undefined)
         }
       />
       <ReportDialog messageId={reporting} onClose={() => setReporting(null)} />
@@ -897,6 +972,7 @@ export function Conversation({
                 .catch((error: unknown) => toast({ line: errorCopy(error) }));
             }}
             onSaveEdit={(messageId, text) => chat.edit(messageId, text)}
+            create={create}
           />
         ) : (
           <ComposerClosed

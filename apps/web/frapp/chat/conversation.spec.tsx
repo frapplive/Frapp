@@ -1,6 +1,18 @@
-import { act, cleanup, render, screen, within } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  CLOSE_POLL_CONFIRM_LABEL,
+  CLOSE_POLL_CONFIRM_TITLE,
+  CLOSE_POLL_LABEL,
+} from "@repo/chat-core/polls";
 import { normalizeRow, type ChatMessage } from "@repo/chat-core/types";
 import {
   HIDE_CONVERSATION_FAILED_TITLE,
@@ -9,11 +21,15 @@ import {
 import {
   CONTROL_WORDS,
   CONVERSATION_MENU_WORDS,
+  CREATE_CARD_WORDS,
   MESSAGE_MENU_WORDS,
   SIDE_PANE_WORDS,
 } from "@repo/validation";
+import { closeAddress } from "@/lib/address/address";
 import type { ChatChannel } from "@/lib/chat/chat-channel";
+import { CHAT_THREAD_PARAM } from "@/lib/chat/chat-links";
 import type { MenuEntry } from "../ui/menu";
+import type { ComposerCreate } from "./composer";
 import { Conversation } from "./conversation";
 import { stageFirstMessage } from "./first-message";
 import type { RowKit } from "./message-row";
@@ -48,6 +64,9 @@ const page = vi.hoisted(() => ({
   kit: null as unknown,
   threadTools: null as unknown,
   act: vi.fn(async () => undefined),
+  closePoll: vi.fn(async () => undefined),
+  modules: {} as Record<string, boolean>,
+  sendPoll: vi.fn(async () => ({ ok: true as const })),
   timeline: null as null | { landing: unknown; jumping: boolean },
 }));
 
@@ -74,6 +93,12 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     avatarTintFor: () => null,
   }),
   useMyPermissions: () => ({ data: { permissions: page.permissions } }),
+  useCurrentChapter: () => ({
+    data: { enabled_modules: page.modules },
+    fetchStatus: "idle",
+    isError: false,
+    refetch: vi.fn(),
+  }),
   useChannelNotificationPreferences: () => ({
     data: ["c1", "d1", "g1"].map((channel_id) => ({
       channel_id,
@@ -124,6 +149,10 @@ vi.mock("@/lib/chat/use-chat-channel", () => ({
     discard: vi.fn(),
     setPinned: vi.fn(async () => undefined),
     act: page.act,
+    closePoll: page.closePoll,
+    sendPoll: page.sendPoll,
+    postEvent: vi.fn(async () => ({ ok: true })),
+    postTask: vi.fn(async () => ({ ok: true })),
   }),
 }));
 vi.mock("@/lib/chat/use-thread-block-list", () => ({
@@ -250,6 +279,9 @@ const press = (name: string) =>
   userEvent.click(screen.getByRole("button", { name }));
 
 beforeEach(() => {
+  page.closePoll.mockClear();
+  page.modules = {};
+  page.sendPoll.mockClear();
   page.params = new URLSearchParams();
   page.push = vi.fn();
   page.replace = vi.fn();
@@ -666,5 +698,145 @@ describe("the composer's photos and GIFs (#6450 step 3b)", () => {
     });
     window.dispatchEvent(drop);
     expect(drop.defaultPrevented).toBe(true);
+  });
+});
+
+describe("the plus's forms and Close poll (#6450 step 3c, #6804)", () => {
+  /** An open poll `sender` posted. */
+  function poll(sender: string): ChatMessage {
+    return normalizeRow({
+      id: "p1",
+      channel_id: "c1",
+      sender_id: sender,
+      kind: "poll",
+      content: "wings or pizza",
+      payload: {
+        question: "wings or pizza",
+        options: [
+          { id: "a", label: "wings" },
+          { id: "b", label: "pizza" },
+        ],
+        closes_at: "2099-01-01T00:00:00Z",
+      },
+      created_at: "2026-11-28T19:02:00Z",
+    } as Parameters<typeof normalizeRow>[0]);
+  }
+  const labels = (entries: readonly MenuEntry[]): string[] =>
+    entries.flatMap((entry) =>
+      entry === "separator"
+        ? []
+        : [entry.label, ...labels(entry.submenu ?? [])],
+    );
+  const find = (
+    entries: readonly MenuEntry[],
+    label: string,
+  ): Exclude<MenuEntry, "separator"> | undefined => {
+    for (const entry of entries) {
+      if (entry === "separator") continue;
+      if (entry.label === label) return entry;
+      const inner = find(entry.submenu ?? [], label);
+      if (inner) return inner;
+    }
+    return undefined;
+  };
+
+  it("offers Close poll to the poll's creator and to whoever manages the channel, and nobody else", () => {
+    render(<Conversation channel={CHANNEL} />);
+    const menuOf = (page.kit as RowKit).menuOf;
+    expect(labels(menuOf(poll("u1")))).toContain(CLOSE_POLL_LABEL);
+    expect(labels(menuOf(poll("u2")))).not.toContain(CLOSE_POLL_LABEL);
+    // Not on a message that isn't a poll.
+    expect(labels(menuOf(message("m1")))).not.toContain(CLOSE_POLL_LABEL);
+    cleanup();
+    page.permissions = ["channels:manage"];
+    render(<Conversation channel={CHANNEL} />);
+    expect(labels((page.kit as RowKit).menuOf(poll("u2")))).toContain(
+      CLOSE_POLL_LABEL,
+    );
+  });
+
+  it("doesn't offer it on a poll that has closed", () => {
+    render(<Conversation channel={CHANNEL} />);
+    const closed = poll("u1");
+    (closed.payload as { closes_at: string }).closes_at =
+      "2020-01-01T00:00:00Z";
+    expect(labels((page.kit as RowKit).menuOf(closed))).not.toContain(
+      CLOSE_POLL_LABEL,
+    );
+  });
+
+  it("doesn't offer it while Polls is off for the chapter", () => {
+    page.modules = { polls: false };
+    render(<Conversation channel={CHANNEL} />);
+    expect(labels((page.kit as RowKit).menuOf(poll("u1")))).not.toContain(
+      CLOSE_POLL_LABEL,
+    );
+  });
+
+  it("asks first, then closes the poll", async () => {
+    const user = userEvent.setup();
+    render(<Conversation channel={CHANNEL} />);
+    act(() =>
+      find(
+        (page.kit as RowKit).menuOf(poll("u1")),
+        CLOSE_POLL_LABEL,
+      )!.onSelect(),
+    );
+    const dialog = await screen.findByRole("dialog", {
+      name: CLOSE_POLL_CONFIRM_TITLE,
+    });
+    expect(page.closePoll).not.toHaveBeenCalled();
+    await user.click(
+      within(dialog).getByRole("button", { name: CLOSE_POLL_CONFIRM_LABEL }),
+    );
+    expect(page.closePoll).toHaveBeenCalledWith("p1", null);
+  });
+
+  it("gives a thread the same close", () => {
+    page.params = new URLSearchParams({ thread: "m1" });
+    render(<Conversation channel={CHANNEL} />);
+    void (page.threadTools as ThreadTools).closePoll("r1", "m1");
+    expect(page.closePoll).toHaveBeenCalledWith("r1", "m1");
+  });
+
+  it("takes the pane from an open thread when a form is picked", () => {
+    page.params = new URLSearchParams({ thread: "m1" });
+    render(<Conversation channel={CHANNEL} />);
+    act(() => (page.composer!.create as ComposerCreate).onOpen("task"));
+    expect(closeAddress).toHaveBeenCalledWith([CHAT_THREAD_PARAM]);
+  });
+
+  it("opens a form from the plus in the pane beside, and posts there", async () => {
+    const user = userEvent.setup();
+    render(<Conversation channel={CHANNEL} />);
+    const create = page.composer!.create as ComposerCreate;
+    act(() => create.onOpen("poll"));
+    const form = await screen.findByRole("region", {
+      name: CREATE_CARD_WORDS.pollTitle,
+    });
+    await user.type(
+      within(form).getByRole("textbox", { name: CREATE_CARD_WORDS.question }),
+      "wings or pizza",
+    );
+    await user.type(
+      within(form).getByRole("textbox", { name: CREATE_CARD_WORDS.option(1) }),
+      "wings",
+    );
+    await user.type(
+      within(form).getByRole("textbox", { name: CREATE_CARD_WORDS.option(2) }),
+      "pizza",
+    );
+    await user.click(
+      within(form).getByRole("button", { name: CREATE_CARD_WORDS.createPoll }),
+    );
+    expect(page.sendPoll).toHaveBeenCalledWith(
+      "c1",
+      expect.objectContaining({ content: "wings or pizza" }),
+    );
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("region", { name: CREATE_CARD_WORDS.pollTitle }),
+      ).toBeNull(),
+    );
   });
 });

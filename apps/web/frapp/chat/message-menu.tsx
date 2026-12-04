@@ -6,6 +6,7 @@ import {
   Copy,
   Flag,
   Link,
+  Lock,
   Mail,
   MessageSquare,
   Pencil,
@@ -15,6 +16,7 @@ import {
   Trash2,
 } from "lucide-react";
 import type { MessageActions } from "@repo/chat-core/message-actions";
+import { CLOSE_POLL_LABEL } from "@repo/chat-core/polls";
 import {
   MESSAGE_REMINDER_PRESETS,
   messageReminderPresetTime,
@@ -41,6 +43,8 @@ export type MessageMenuInput = {
   canThread: boolean;
   /** A sent message that is still there: anyone who reads it may be reminded. */
   canRemind: boolean;
+  /** An open poll the viewer may end early (`closablePoll`, #6804). */
+  canClosePoll: boolean;
   on: {
     reply: () => void;
     thread: () => void;
@@ -56,6 +60,8 @@ export type MessageMenuInput = {
     remindPick: () => void;
     report: () => void;
     delete: () => void;
+    /** Asks, then closes the poll. */
+    closePoll: () => void;
   };
 };
 
@@ -68,6 +74,9 @@ export type MessageMenuInput = {
  * Remind me opens today's times beside it (`MESSAGE_REMINDER_PRESETS`, the
  * ones the phone offers), each worked out as it is pressed, and then "Pick a
  * day and time". Only the viewer ever sees their reminders.
+ *
+ * An open poll's creator, and anyone who manages the channel, find Close
+ * poll first in More (#6804); it asks before it ends the voting.
  *
  * Not here yet: Forward, with the cards slice of #6450 (#6524).
  */
@@ -116,6 +125,15 @@ export function messageMenu(input: MessageMenuInput): MenuEntry[] {
   );
 
   const rare: MenuEntry[] = [];
+  // R6Cards draws no control on the card, so closing a poll sits with the
+  // rest in More (R6Menu), first, as the one thing done to the card itself.
+  if (input.canClosePoll) {
+    rare.push({
+      label: CLOSE_POLL_LABEL,
+      icon: <Lock />,
+      onSelect: on.closePoll,
+    });
+  }
   if (input.canPin) {
     rare.push(
       input.pinned

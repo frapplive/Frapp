@@ -2,7 +2,6 @@
 
 import { useId, useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
-import { addMinutesToTime, timeSpanMinutes } from "@repo/formatting";
 import {
   localDateTimeToIso,
   type DispatchResult,
@@ -27,37 +26,18 @@ import {
 
 // The draft lives in its own module so the chat shell can build one without
 // loading this form, which it loads only when the + card opens it (#3716).
-import { eventQuickDraftFrom, type EventQuickDraft } from "./event-quick-draft";
+// It is shared with the new chat's Event form (#6450 step 3c).
+import {
+  eventEndFollowing,
+  eventQuickDraftFrom,
+  minutesLeftInDay,
+  type EventQuickDraft,
+} from "@repo/chat-core/event-quick-draft";
 
 /** `CreateEventDto`'s cap, the one-liner's too. */
 const EVENT_MAX_NAME_LENGTH = 255;
 
 type Problems = { name?: string; date?: string; time?: string };
-
-/** A first start's end: an hour on, as a calendar's quick create fills it. */
-const FIRST_LENGTH_MINUTES = 60;
-
-/** Minutes from `HH:MM` to midnight: the card's event ends the day it starts. */
-function minutesLeftInDay(time: string): number {
-  return 24 * 60 - timeSpanMinutes("00:00", time);
-}
-
-/**
- * The end when the start moves to `startTime`: it keeps the event's length,
- * as Google Calendar's does, and a first start fills an hour, while the end
- * still falls on the same day; otherwise it stays as typed.
- */
-function endFollowing(draft: EventQuickDraft, startTime: string): string {
-  if (!startTime) return draft.endTime;
-  const length =
-    draft.startTime && draft.endTime
-      ? timeSpanMinutes(draft.startTime, draft.endTime)
-      : FIRST_LENGTH_MINUTES;
-  if (length <= 0 || length >= minutesLeftInDay(startTime)) {
-    return draft.endTime;
-  }
-  return addMinutesToTime(startTime, length);
-}
 
 export interface EventQuickFormProps {
   initialDraft?: EventQuickDraft;
@@ -213,7 +193,7 @@ export function EventQuickForm({
             value={draft.startTime}
             aria-invalid={problems.time ? true : undefined}
             onChange={(startTime) => {
-              edit({ startTime, endTime: endFollowing(draft, startTime) });
+              edit({ startTime, endTime: eventEndFollowing(draft, startTime) });
               clear("time");
             }}
             {...gate.controlProps()}

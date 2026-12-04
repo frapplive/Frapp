@@ -250,6 +250,55 @@ export const GIF_PICKER_WORDS = {
   moreFailed: "More didn't load",
 } as const;
 
+/**
+ * The plus's Poll, Event and Task (R6Composer, #6450 step 3c): each opens a
+ * form beside the conversation, a borderless title over property rows, with
+ * its one main button in the header naming the thing (rulebook § 2, § 9).
+ * The menu's rows themselves are `plusMenuModel`'s labels.
+ */
+export const CREATE_CARD_WORDS = {
+  pollTitle: "New poll",
+  eventTitle: "New event",
+  taskTitle: "New task",
+  createPoll: "Create poll",
+  createEvent: "Create event",
+  createTask: "Create task",
+  /** The borderless title line of each form. */
+  question: "Ask a question",
+  eventName: "Event name",
+  taskName: "Task name",
+  /** The property rows. */
+  options: "Options",
+  option: (n: number) => `Option ${n}`,
+  addOption: "Add an option",
+  removeOption: (n: number) => `Remove option ${n}`,
+  closes: "Closes",
+  multiple: "More than one answer",
+  day: "Day",
+  starts: "Starts",
+  ends: "Ends",
+  assignee: "Assigned to",
+  pickAssignee: "Pick someone",
+  due: "Due",
+  addDue: "Add a date",
+  clearDue: "No due date",
+  /** You, among the people a task can be for. */
+  you: (name: string) => `${name} (you)`,
+  /** Main, greyed until the form is ready, says why (principle 13). */
+  needsQuestion: "Ask a question first",
+  needsOptions: "Add two options first",
+  needsTaskName: "Name the task first",
+  needsAssignee: "Pick who it's for first",
+  /** Beside a plus row whose form holds a kept draft. */
+  draft: "Draft",
+  postFailed: "That didn't post. Try again.",
+  /** The answer was lost, so it may or may not have been made. */
+  eventUnconfirmed:
+    "Couldn't confirm the event was created. Check the calendar before you create it again.",
+  taskUnconfirmed:
+    "Couldn't confirm the task was created. Check the task board before you create it again.",
+} as const;
+
 /** The Messages page (R6DMs): direct conversations, newest first. */
 export const MESSAGES_PAGE_WORDS = {
   title: "Messages",
