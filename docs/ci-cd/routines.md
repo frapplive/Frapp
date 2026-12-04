@@ -147,6 +147,10 @@ and keeps only the tracker rules built on these labels. Labels auto-create on fi
   label alone, and promoting it exposes it to ranked `/next`; a named `/next` run won't promote
   one, and asks instead. Whether `human` should become a fourth
   recognised hold form is the owner's call, not a routine's.
+- **Claim:** `claimed:account-a` · `claimed:account-b`, the UI cutover's claim labels (epic #6440):
+  one Claude account has taken the issue and the other never takes it (their descriptions on
+  GitHub, read 2026-12-04). Created in use by the cutover, not by a routine, and no routine sets or
+  clears one. The developer console shows one as who is on an issue.
 - **Parked:** `parked`, off the beta and v1 path on purpose. The 2026-09-23 board recomposition
   put every open issue under the beta epic #2558 or the v1 epic #2523, parked it, or closed it.
   #2523's index comment gives each parked issue's reason: after v1, waiting on a measured trigger,

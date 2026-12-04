@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { backUpIfDue, restoreDatabase, storeFor } from "./backup.js";
 import { loadConfig } from "./config.js";
 import { bootHint, connect, isLocalDatabase } from "./db.js";
-import { createGithubApp } from "./github-app.js";
+import { createGithubApp, type GithubApp } from "./github-app.js";
 import { createGithubCopy, sweepDeliveries, type GithubCopy } from "./github-copy.js";
 import { createGithub, REPOSITORY } from "./github.js";
 import { createApp } from "./http/server.js";
@@ -47,7 +47,7 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
   // The console's copy of GitHub, once its App's three values are stored.
   // Until then the console runs without it, and looks again every few
   // minutes, so storing them needs no restart.
-  let copy: { webhookSecret: string; copy: GithubCopy } | null = null;
+  let copy: { webhookSecret: string; copy: GithubCopy; app: GithubApp } | null = null;
   // Why it could not be started although something is stored for it; Health shows this.
   let copyBlocked: string | null = null;
   const server = createServer(
@@ -58,7 +58,7 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
   server.headersTimeout = 15_000;
   server.listen(config.port, "127.0.0.1", () => {
     console.log(JSON.stringify({ event: "listening", port: config.port, release: config.release }));
-    // Read GitHub once now, so the first person to open Work or Health does not wait for it.
+    // Read GitHub once now, so the first person to open Health does not wait for it.
     void github.warm();
   });
 
@@ -91,7 +91,7 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
         if (!found) return;
         // Throws for a private key Node cannot read.
         const app = createGithubApp({ secrets: found, repository: REPOSITORY });
-        copy = { webhookSecret: found.webhookSecret, copy: createGithubCopy({ db, app }) };
+        copy = { webhookSecret: found.webhookSecret, copy: createGithubCopy({ db, app }), app };
         console.log(JSON.stringify({ event: "github_app_configured" }));
       } catch (error) {
         // The reasons name a secret and what was wrong with it, never a value.

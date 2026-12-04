@@ -16,7 +16,11 @@ describe("signed out", () => {
     const browser = running.browser();
     const home = await browser.get("/");
     expect(home.status).toBe(200);
-    expect(await home.text()).toContain("Sign in with GitHub");
+    const page = await home.text();
+    expect(page).toContain("Continue with GitHub");
+    // The door says what the console is and who it is for, and loads no script.
+    expect(page).toContain("Private to the Frapp team");
+    expect(page).not.toContain("<script");
     for (const path of ["/agents", "/work", "/hub", "/health", "/settings", "/no-such-page"]) {
       const response = await browser.get(path);
       expect([path, response.status, response.headers.get("location")]).toEqual([path, 303, "/"]);
@@ -62,7 +66,7 @@ describe("GitHub sign-in", () => {
     expect(browser.cookies.has("console_pkce")).toBe(false);
     const expected: Record<string, string> = {
       "/agents": "No agents are connected.",
-      "/work": "Nothing is in review.",
+      "/work": "Nothing has been copied from GitHub yet",
       "/hub": "No messages.",
       "/health": "test-release",
       "/settings": "octo-owner",

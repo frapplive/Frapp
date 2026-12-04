@@ -1,0 +1,487 @@
+/**
+ * The Work pages, as drawn on the concept canvas (Work, Roadmap, Pulls and
+ * Pull boards): the Issues, Roadmap and Pull requests tabs, the page for one
+ * issue or pull request, and what Find found. Everything is read from the
+ * console's own copy of GitHub, and every row opens inside the console.
+ */
+
+import { REPOSITORY } from "../github.js";
+import type { Session } from "../sessions.js";
+import {
+  MERGED_DAYS,
+  PULL_WORD,
+  ROWS_ALONE,
+  SECTIONS,
+  STATE_WORD,
+  underWay,
+  type Found,
+  type IssueBoard,
+  type IssueFilter,
+  type IssueRow,
+  type Item,
+  type Linked,
+  type PullBoard,
+  type PullRow,
+  type PullState,
+  type Roadmap,
+  type RoadmapNode,
+  type Section,
+  type WorkState,
+} from "../work.js";
+import { markdown } from "./markdown.js";
+import { ago, agoInline, emptyRow, escapeHtml, face, heading, icon, menu, section, shell, status, writtenDate, type Symbol } from "./pages.js";
+
+const STATE_SYMBOL: Record<WorkState, Symbol> = {
+  in_review: "wt",
+  in_progress: "run",
+  backlog: "idle",
+  triage: "dr",
+  parked: "off",
+  done: "ok",
+  dropped: "off",
+};
+const PULL_SYMBOL: Record<PullState, Symbol> = { open: "wt", draft: "dr", merged: "mg", closed: "off" };
+
+export const symbolOf = (linked: Pick<Linked, "isPull" | "state">): Symbol =>
+  linked.isPull ? PULL_SYMBOL[linked.state as PullState] : STATE_SYMBOL[linked.state as WorkState];
+export const wordOf = (linked: Pick<Linked, "isPull" | "state">) => (linked.isPull ? PULL_WORD[linked.state as PullState] : STATE_WORD[linked.state as WorkState]);
+const stateSymbol = (linked: Pick<Linked, "isPull" | "state">) => status(symbolOf(linked), wordOf(linked));
+
+/** Where an issue or a pull request opens in the console. */
+export const hrefOf = (linked: Pick<Linked, "isPull" | "number">) => `/work/${linked.isPull ? "pulls" : "issues"}/${linked.number}`;
+
+const PRIORITY_WORD: Record<string, string> = { P1: "Urgent", P2: "High", P3: "Normal", P4: "Low" };
+
+const count = (value: number) => value.toLocaleString("en-US");
+
+type Tab = "issues" | "roadmap" | "pulls";
+const TABS: { tab: Tab; href: string; title: string }[] = [
+  { tab: "issues", href: "/work", title: "Issues" },
+  { tab: "roadmap", href: "/work/roadmap", title: "Roadmap" },
+  { tab: "pulls", href: "/work/pulls", title: "Pull requests" },
+];
+
+const tabs = (current: Tab) =>
+  `<span class="seg" role="group" aria-label="Work">` +
+  TABS.map((tab) => `<a${tab.tab === current ? ' class="on" aria-current="page"' : ""} href="${tab.href}">${tab.title}</a>`).join("") +
+  `</span>`;
+
+/** The pane's top row on a Work tab: the name, the tabs, and the round buttons every tab has. */
+function workHeader(current: Tab, buttons: string, readAt: Date | null, now: Date): string {
+  const read = readAt ? `Copied from GitHub ${agoInline(readAt, now)}` : "Not copied from GitHub yet";
+  const more = menu(
+    "More for Work",
+    icon("more", "dots"),
+    `<a class="mi" href="/health"><span class="fx">${escapeHtml(read)}</span><span class="fa sm">Health</span></a>` +
+      `<a class="mi" href="https://github.com/${REPOSITORY}/issues/new/choose" rel="noreferrer">${icon("out")}New issue on GitHub</a>` +
+      `<a class="mi" href="https://github.com/${REPOSITORY}/${current === "pulls" ? "pulls" : "issues"}" rel="noreferrer">${icon("out")}Open the tracker on GitHub</a>`,
+  );
+  return heading("Work", `${tabs(current)}<span class="fx"></span>${buttons}${more}`);
+}
+
+const findButton = (kind: "issues" | "pulls", label: string) =>
+  `<a class="ib" href="/find?kind=${kind}" data-find="${kind}" aria-label="${label}" title="${label}">${icon("find")}</a>`;
+
+const person = (name: string, extra = "") => `<span class="who${extra}">${face(name)}<span class="el">${escapeHtml(name)}</span></span>`;
+
+/** Nothing copied yet: the one thing the page can say, and where to see why. */
+const notCopied = () =>
+  section(
+    "Issues and pull requests",
+    `<div class="r">${status("idle", "Not copied yet")}<span class="fx">Nothing has been copied from GitHub yet</span><a class="btn gh sm" href="/health">Open Health</a></div>`,
+  );
+
+// ── Issues ───────────────────────────────────────────────────────────────────
+
+/** A filter's name in the address. */
+type FilterKey = "priority" | "area" | "epic" | "asked" | "on" | "show";
+
+/** The filter as the address spells it. */
+function filterQuery(filter: IssueFilter): Partial<Record<FilterKey, string>> {
+  return {
+    ...(filter.priority ? { priority: filter.priority } : {}),
+    ...(filter.area ? { area: filter.area } : {}),
+    ...(filter.epic !== undefined ? { epic: String(filter.epic) } : {}),
+    ...(filter.askedBy ? { asked: filter.askedBy } : {}),
+    ...(filter.onIt ? { on: filter.onIt } : {}),
+    ...(filter.show ? { show: filter.show } : {}),
+  };
+}
+
+/** `/work` with the current filter, one part of it changed or dropped. */
+function workHref(filter: IssueFilter, change: Partial<Record<FilterKey, string | null>> = {}): string {
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries({ ...filterQuery(filter), ...change })) if (value) query.set(key, value);
+  const text = query.toString();
+  return escapeHtml(text ? `/work?${text}` : "/work");
+}
+
+/** The filter the address asks for. Anything it does not recognise is dropped, not guessed at. */
+export function parseFilter(query: URLSearchParams): IssueFilter {
+  const text = (key: FilterKey) => (query.get(key) ?? "").trim().slice(0, 60);
+  const epic = /^\d{1,9}$/.test(text("epic")) ? Number(text("epic")) : undefined;
+  const show = text("show");
+  return {
+    ...(/^P[1-4]$/.test(text("priority")) ? { priority: text("priority") } : {}),
+    ...(text("area") ? { area: text("area") } : {}),
+    ...(epic !== undefined ? { epic } : {}),
+    ...(text("asked") ? { askedBy: text("asked") } : {}),
+    ...(text("on") ? { onIt: text("on") } : {}),
+    ...((SECTIONS as readonly string[]).includes(show) ? { show: show as Section } : {}),
+  };
+}
+
+function filterMenu(board: IssueBoard, filter: IssueFilter): string {
+  const choice = (key: FilterKey, value: string, label: string, current: string | undefined) =>
+    `<a class="chip${current === value ? " on" : ""}" href="${workHref(filter, { [key]: current === value ? null : value })}"${current === value ? ' aria-current="true"' : ""}>${escapeHtml(label)}</a>`;
+  const group = (title: string, chips: string) => (chips ? `<div class="fg"><div class="lb">${title}</div><div class="chips">${chips}</div></div>` : "");
+  return menu(
+    "Filter issues",
+    icon("filter"),
+    group(
+      "Priority",
+      Object.entries(PRIORITY_WORD)
+        .map(([value, label]) => choice("priority", value, label, filter.priority))
+        .join(""),
+    ) +
+      group("Area", board.choices.areas.map((area) => choice("area", area, area, filter.area)).join("")) +
+      group(
+        "Epic",
+        board.choices.epics.map((epic) => choice("epic", String(epic.number), epic.title, filter.epic === undefined ? undefined : String(filter.epic))).join(""),
+      ) +
+      group("Asked by", board.choices.askedBy.map((name) => choice("asked", name, name, filter.askedBy)).join("")) +
+      group(
+        "On it",
+        choice("on", "none", "No one yet", filter.onIt) + board.choices.onIt.map((login) => choice("on", login, login, filter.onIt)).join(""),
+      ),
+    { wide: true },
+  );
+}
+
+/** The filters in force, each a chip that takes itself off. */
+function filterChips(board: IssueBoard, filter: IssueFilter): string {
+  const chip = (key: FilterKey, label: string) =>
+    `<a class="chip on" href="${workHref(filter, { [key]: null })}" aria-label="Remove the filter ${escapeHtml(label)}">${escapeHtml(label)}<span aria-hidden="true">&#215;</span></a>`;
+  const chips =
+    (filter.priority ? chip("priority", PRIORITY_WORD[filter.priority] ?? filter.priority) : "") +
+    (filter.area ? chip("area", filter.area) : "") +
+    (filter.epic !== undefined ? chip("epic", board.epicTitle ?? `#${filter.epic}`) : "") +
+    (filter.askedBy ? chip("asked", `Asked by ${filter.askedBy}`) : "") +
+    (filter.onIt ? chip("on", filter.onIt === "none" ? "No one on it" : `On it: ${filter.onIt}`) : "");
+  if (!chips && !filter.show) return "";
+  const back = filter.show ? `<a href="${workHref(filter, { show: null })}">All sections</a>` : "";
+  const clear = chips ? `<a href="${workHref({ ...(filter.show ? { show: filter.show } : {}) })}">Clear filters</a>` : "";
+  return `<div class="mid fl">${chips}<span class="fx"></span>${clear}${back}</div>`;
+}
+
+/** Who is on an issue: the person assigned, else the agent account that claimed it. */
+const account = (name: string, extra = "") => `<span class="who${extra}">${face(name, true, true)}<span class="el">${escapeHtml(name)}</span></span>`;
+
+function onItCell(issue: IssueRow): string {
+  if (issue.assignees[0]) return person(issue.assignees[0], " x-on");
+  return issue.claimedBy ? account(issue.claimedBy, " x-on") : `<span class="fa x-on">No one yet</span>`;
+}
+
+function issueRow(issue: IssueRow, now: Date): string {
+  const chips =
+    (issue.incident ? `<span class="chip bad">Incident</span>` : "") +
+    (issue.priority === "P1" || issue.priority === "P2" ? `<span class="chip">${PRIORITY_WORD[issue.priority]}</span>` : "") +
+    (issue.byHand ? `<span class="chip">By hand</span>` : "") +
+    (issue.isEpic ? `<span class="chip">Epic</span>` : "");
+  return (
+    `<a class="tb" href="/work/issues/${issue.number}">${status(STATE_SYMBOL[issue.state], STATE_WORD[issue.state])}` +
+    `<span class="mono mu">#${issue.number}</span>` +
+    `<span class="ttl"><span class="tt el">${escapeHtml(issue.title)}</span>${chips}</span>` +
+    `<span class="${issue.epic ? "mu" : "fa"} el x-epic">${issue.epic ? escapeHtml(issue.epic.title) : "None"}</span>` +
+    onItCell(issue) +
+    (issue.pull ? `<span class="mono x-pr">#${issue.pull}</span>` : `<span class="fa x-pr">None</span>`) +
+    person(issue.askedBy, " x-ask") +
+    `<span class="fa x-when">${escapeHtml(ago(issue.changedAt, now))}</span></a>`
+  );
+}
+
+const EMPTY: Record<Section, string> = {
+  in_review: "Nothing is in review.",
+  in_progress: "Nothing is in progress.",
+  backlog: "Nothing is waiting in the backlog.",
+  triage: "Nothing is waiting for triage.",
+  parked: "Nothing is parked.",
+};
+
+function issuesBody(board: IssueBoard, filter: IssueFilter, now: Date): string {
+  if (!board.copied) return notCopied();
+  const sections = board.sections
+    .map(({ state, total, rows }) => {
+      const more =
+        total > rows.length && !filter.show
+          ? `<a href="${workHref(filter, { show: state })}">Show all ${count(total)}</a>`
+          : total > rows.length
+            ? `<span class="fa sm tail">The first ${ROWS_ALONE}</span>`
+            : "";
+      const head = `<div class="sec">${STATE_WORD[state]} <span class="n">${count(total)}</span>${more}</div>`;
+      // A section held back to its count (Parked, among the others) is its heading alone.
+      if (rows.length === 0 && total > 0) return `<section class="st">${head}</section>`;
+      return `<section class="st">${head}<div class="grp">${rows.length ? rows.map((row) => issueRow(row, now)).join("") : emptyRow(EMPTY[state])}</div></section>`;
+    })
+    .join("");
+  return (
+    filterChips(board, filter) +
+    `<div class="wk stack">` +
+    `<div class="tb th" aria-hidden="true"><span></span><span></span><span>Issue</span><span class="x-epic">Epic</span><span class="x-on">On it</span><span class="x-pr">Pull request</span><span class="x-ask">Asked by</span><span class="x-when">Changed</span></div>` +
+    sections +
+    `</div>`
+  );
+}
+
+export function issuesPage(session: Session, board: IssueBoard, filter: IssueFilter, now: Date): string {
+  const buttons = findButton("issues", "Search issues") + (board.copied ? filterMenu(board, filter) : "");
+  return shell("/work", session, "Work", workHeader("issues", buttons, board.readAt, now), issuesBody(board, filter, now));
+}
+
+// ── Roadmap ──────────────────────────────────────────────────────────────────
+
+const ZONE = "America/New_York";
+const WEEKS = 8;
+const WEEK_MS = 7 * 86_400_000;
+
+/** The Monday that starts the week `date` is in, in the owner's time zone, as a UTC day. */
+function weekStart(date: Date): number {
+  const [year, month, day] = new Intl.DateTimeFormat("en-CA", { timeZone: ZONE, year: "numeric", month: "2-digit", day: "2-digit" })
+    .format(date)
+    .split("-")
+    .map(Number) as [number, number, number];
+  const utc = Date.UTC(year, month - 1, day);
+  return utc - ((new Date(utc).getUTCDay() + 6) % 7) * 86_400_000;
+}
+
+/** The same moment as a UTC day in the owner's time zone, so it sits on the week it belongs to. */
+function zoned(date: Date): number {
+  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: ZONE, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hourCycle: "h23" })
+    .formatToParts(date)
+    .reduce<Record<string, number>>((all, part) => ({ ...all, [part.type]: Number(part.value) }), {});
+  return Date.UTC(parts.year ?? 0, (parts.month ?? 1) - 1, parts.day ?? 1, parts.hour ?? 0);
+}
+
+/** A whole percentage of the track, which is how the stylesheet places a bar. */
+const percent = (value: number) => Math.max(0, Math.min(100, Math.round(value * 100)));
+
+/**
+ * One row's track: a bar from when the work started to when it ended (or to
+ * today while it is open), filled as far as it is done. GitHub holds no
+ * planned dates, so this is what happened, not a plan.
+ */
+function track(node: RoadmapNode, from: number, now: Date): string {
+  const today = (zoned(now) - from) / (WEEKS * WEEK_MS);
+  const start = (zoned(node.startedAt) - from) / (WEEKS * WEEK_MS);
+  const end = node.endedAt ? (zoned(node.endedAt) - from) / (WEEKS * WEEK_MS) : today;
+  const line = `<i class="today l${percent(today)}"></i>`;
+  // Finished before these weeks began: nothing of it is in view.
+  if (end <= 0) return `<div class="trk" aria-hidden="true">${line}</div>`;
+  const left = percent(start);
+  const width = Math.max(1, percent(end) - left);
+  const done = node.children.length > 0 ? (node.total ? node.done / node.total : 0) : node.state === "done" ? 1 : 0;
+  return `<div class="trk" aria-hidden="true"><span class="bar l${left} w${width}${start < 0 ? " cut" : ""}"><i class="w${percent(done)}"></i></span>${line}</div>`;
+}
+
+/** "12 done, 1 not planned": the closed issues under an epic, said apart because only the first is progress. */
+const closedWords = (done: number, dropped: number) =>
+  [done > 0 ? `${count(done)} done` : "", dropped > 0 ? `${count(dropped)} not planned` : ""].filter(Boolean).join(", ");
+
+const progress = (node: RoadmapNode) => (node.total ? `${count(node.done)} of ${count(node.total)} done` : "Nothing under it yet");
+
+/** How many unfinished issues an epic shows when it opens; the rest are a page away. */
+const ROADMAP_CHILDREN = 15;
+
+function epicRows(epic: RoadmapNode, from: number, now: Date): string {
+  const unfinished = epic.children.filter((child) => child.state !== "done" && child.state !== "dropped");
+  const done = epic.children.filter((child) => child.state === "done").length;
+  const dropped = epic.children.length - unfinished.length - done;
+  const child = (node: RoadmapNode) =>
+    `<a class="tlr sub" href="/work/issues/${node.number}"><div class="nm">${status(STATE_SYMBOL[node.state], STATE_WORD[node.state])}` +
+    `<span class="el">${escapeHtml(node.title)}</span>${node.children.length ? `<span class="fa sm nw">${count(node.done)} of ${count(node.total)}</span>` : ""}</div>${track(node, from, now)}</a>`;
+  const rest = unfinished.length - ROADMAP_CHILDREN;
+  const tail =
+    rest > 0 || done > 0 || dropped > 0
+      ? `<a class="tlr sub more" href="/work/issues/${epic.number}"><div class="nm"><span class="fa">${[rest > 0 ? `${count(rest)} more` : "", closedWords(done, dropped)]
+          .filter(Boolean)
+          .join(", ")}</span></div><div class="trk" aria-hidden="true"></div></a>`
+      : "";
+  return (
+    `<details class="ep"${underWay(epic) && unfinished.length <= ROADMAP_CHILDREN ? " open" : ""}>` +
+    `<summary class="tlr"><div class="nm">${icon("open", "cv")}<div class="bx"><div class="tt el">${escapeHtml(epic.title)}</div>` +
+    `<div class="mt el"><a class="mono" href="/work/issues/${epic.number}">#${epic.number}</a> · ${progress(epic)}</div></div></div>${track(epic, from, now)}</summary>` +
+    unfinished.slice(0, ROADMAP_CHILDREN).map(child).join("") +
+    tail +
+    `</details>`
+  );
+}
+
+function roadmapBody(map: Roadmap, now: Date): string {
+  if (map.epics.length === 0 && map.finished === 0) return notCopied();
+  const thisWeek = weekStart(now);
+  const from = thisWeek - (WEEKS - 1) * WEEK_MS;
+  // "October 12", then "19" and "26": the month is named where it starts, so eight weeks fit a narrow window.
+  const label = (start: number, index: number) => {
+    const day = new Date(start);
+    const named = index === 0 || day.getUTCMonth() !== new Date(start - WEEK_MS).getUTCMonth();
+    return new Intl.DateTimeFormat("en-US", { ...(named ? { month: "long" } : {}), day: "numeric", timeZone: "UTC" }).format(day);
+  };
+  const weeks = Array.from({ length: WEEKS }, (_, index) => from + index * WEEK_MS)
+    .map((start, index) => (start === thisWeek ? `<span class="wh">This week</span>` : `<span>${label(start, index)}</span>`))
+    .join("");
+  return (
+    `<section class="st"><div class="sec">Epics <span class="n">${count(map.epics.length)}</span>` +
+    `${map.finished ? `<span class="fa sm tail">${count(map.finished)} finished</span>` : ""}</div>` +
+    `<div class="grp rm"><div class="tlh"><span class="nm">Epic</span><div class="wks">${weeks}</div></div>` +
+    (map.epics.length ? map.epics.map((epic) => epicRows(epic, from, now)).join("") : emptyRow("No epic is open.")) +
+    `</div></section>`
+  );
+}
+
+export function roadmapPage(session: Session, map: Roadmap, readAt: Date | null, now: Date): string {
+  return shell("/work", session, "Roadmap", workHeader("roadmap", findButton("issues", "Search issues"), readAt, now), roadmapBody(map, now));
+}
+
+// ── Pull requests ────────────────────────────────────────────────────────────
+
+function pullRow(pull: PullRow, now: Date): string {
+  return (
+    `<a class="tb" href="/work/pulls/${pull.number}">${status(PULL_SYMBOL[pull.state], PULL_WORD[pull.state])}` +
+    `<span class="mono mu">#${pull.number}</span>` +
+    `<span class="ttl"><span class="tt el">${escapeHtml(pull.title)}</span></span>` +
+    person(pull.author, " x-on") +
+    (pull.closes.length ? `<span class="mono x-pr el">${pull.closes.map((issue) => `#${issue}`).join(" ")}</span>` : `<span class="fa x-pr">None</span>`) +
+    person(pull.askedBy, " x-ask") +
+    `<span class="fa x-when">${escapeHtml(ago(pull.mergedAt ?? pull.changedAt, now))}</span></a>`
+  );
+}
+
+function pullsBody(board: PullBoard, now: Date): string {
+  if (!board.copied) return notCopied();
+  const group = (title: string, pulls: PullRow[], total: number, empty: string) =>
+    `<section class="st"><div class="sec">${title} <span class="n">${count(total)}</span>${total > pulls.length ? `<span class="fa sm tail">The newest ${pulls.length}</span>` : ""}</div>` +
+    `<div class="grp">${pulls.length ? pulls.map((pull) => pullRow(pull, now)).join("") : emptyRow(empty)}</div></section>`;
+  return (
+    `<div class="pl stack">` +
+    `<div class="tb th" aria-hidden="true"><span></span><span></span><span>Pull request</span><span class="x-on">Opened by</span><span class="x-pr">Closes</span><span class="x-ask">Asked by</span><span class="x-when">Changed</span></div>` +
+    group("Open", board.open, board.open.length, "No pull request is open.") +
+    (board.drafts.length ? group("Drafts", board.drafts, board.drafts.length, "") : "") +
+    group(`Merged in the last ${MERGED_DAYS} days`, board.merged, board.mergedTotal, "Nothing was merged this week.") +
+    `</div>`
+  );
+}
+
+export function pullsPage(session: Session, board: PullBoard, now: Date): string {
+  return shell("/work", session, "Pull requests", workHeader("pulls", findButton("pulls", "Search pull requests"), board.readAt, now), pullsBody(board, now));
+}
+
+// ── One issue or pull request ────────────────────────────────────────────────
+
+export interface Comment {
+  author: string;
+  body: string;
+  at: Date;
+}
+
+/** An item's comments, or why there are none to show. */
+export type Comments = { comments: Comment[]; more: boolean } | { problem: string };
+
+const linkedRow = (linked: Linked) =>
+  `<a class="r d" href="${hrefOf(linked)}">${stateSymbol(linked)}<span class="fx el">${escapeHtml(linked.title)}</span><span class="mono mu">#${linked.number}</span></a>`;
+
+function commentsSection(item: Item, comments: Comments | null, now: Date): string {
+  if (item.comments === 0) return "";
+  const rows =
+    comments === null
+      ? emptyRow("The console is not connected to GitHub, so comments are not shown.")
+      : "problem" in comments
+        ? emptyRow(`Comments could not be read just now: ${comments.problem}`)
+        : comments.comments
+            .map(
+              (comment) =>
+                `<article class="cm">${face(comment.author, false)}<div class="bx"><div class="by"><span class="tt">${escapeHtml(comment.author)}</span>` +
+                `<span class="fa sm" title="${escapeHtml(writtenDate(comment.at))}">${escapeHtml(ago(comment.at, now))}</span></div>` +
+                `<div class="md">${markdown(comment.body)}</div></div></article>`,
+            )
+            .join("") + (comments.more ? emptyRow("Later comments are not shown here.") : "");
+  return section("Comments", rows, { count: item.comments });
+}
+
+function itemBody(item: Item, comments: Comments | null, now: Date): string {
+  const closed = item.closedAt ? `, ${item.state === "merged" ? "merged" : "closed"} ${agoInline(item.closedAt, now)}` : "";
+  const byline =
+    `<div class="mid by1">${face(item.author)}<span class="wh">${escapeHtml(item.author)}</span>` +
+    `<span class="el">opened this${item.askedByAuthor ? "" : ` for ${escapeHtml(item.askedBy)}`}, ${escapeHtml(agoInline(item.createdAt, now))}${escapeHtml(closed)}</span></div>`;
+  const description = `<section class="st"><div class="sec">${item.isPull ? "Summary" : "Description"}</div><div class="grp pad md">${
+    item.body?.trim() ? markdown(item.body) : `<p class="mu">Nothing was written.</p>`
+  }</div></section>`;
+
+  const unfinished = item.children.filter((child) => child.state !== "done" && child.state !== "dropped");
+  const finished = item.children.filter((child) => child.state === "done" || child.state === "dropped");
+  const done = item.children.filter((child) => child.state === "done").length;
+  const planned = item.children.filter((child) => child.state !== "dropped").length;
+  const children = item.children.length
+    ? `<section class="st"><div class="sec">Issues under it <span class="n">${count(done)} of ${count(planned)} done</span></div><div class="grp">` +
+      (unfinished.length ? unfinished.map(linkedRow).join("") : emptyRow("Everything under it is finished.")) +
+      (finished.length ? `<details class="fin"><summary class="r d"><span class="fx mu">${closedWords(done, finished.length - done)}</span>${icon("open", "cv")}</summary>${finished.map(linkedRow).join("")}</details>` : "") +
+      `</div></section>`
+    : "";
+
+  const state =
+    `<div class="r">${stateSymbol(item)}<div class="bx"><div class="tt">${wordOf(item)}</div>` +
+    `<div class="mt">Changed ${escapeHtml(agoInline(item.changedAt, now))}</div></div></div>`;
+  const linked = item.isPull
+    ? section("Closes", item.linked.length ? item.linked.map(linkedRow).join("") : emptyRow("It names no issue."))
+    : section("Pull requests", item.linked.length ? item.linked.map(linkedRow).join("") : emptyRow("None yet."), item.linked.length ? { count: item.linked.length } : {});
+
+  // A state label and a `claimed:` label are already said by the symbol and by "On it".
+  const labels = item.labels.filter((label) => !["triage", "in-progress", "in-review", "parked", "human"].includes(label) && !label.startsWith("claimed:"));
+  const on = item.assignees.length ? item.assignees.map((login) => person(login)).join("") : item.claimedBy ? account(item.claimedBy) : "";
+  const facts =
+    (item.epic ? `<dt>Epic</dt><dd><a class="lk2 el" href="${hrefOf(item.epic)}">${escapeHtml(item.epic.title)}</a></dd>` : "") +
+    (item.priority ? `<dt>Priority</dt><dd>${PRIORITY_WORD[item.priority] ?? item.priority}</dd>` : "") +
+    `<dt>Asked by</dt><dd>${person(item.askedBy)}</dd>` +
+    (item.isPull ? "" : `<dt>On it</dt><dd>${on || `<span class="fa">No one yet</span>`}</dd>`) +
+    `<dt>Opened</dt><dd>${escapeHtml(writtenDate(item.createdAt))}</dd>` +
+    (item.closedAt ? `<dt>${item.state === "merged" ? "Merged" : "Closed"}</dt><dd>${escapeHtml(writtenDate(item.closedAt))}</dd>` : "") +
+    (item.byHand ? `<dt>Done by</dt><dd>A person, by hand</dd>` : "") +
+    (labels.length ? `<dt>Labels</dt><dd class="chips">${labels.map((label) => `<span class="chip">${escapeHtml(label)}</span>`).join("")}</dd>` : "");
+
+  return (
+    // An epic is its issues first; what was written about it comes after.
+    `<div class="g21"><div class="stack">${byline}${children}${description}${commentsSection(item, comments, now)}</div>` +
+    `<div class="stack">${section("State", state)}${linked}` +
+    `<section class="st"><div class="sec">Details</div><div class="grp pad"><dl class="kv">${facts}</dl></div></section></div></div>`
+  );
+}
+
+export function itemPage(session: Session, item: Item, comments: Comments | null, now: Date): string {
+  const back = item.isPull ? { href: "/work/pulls", label: "Back to pull requests" } : { href: "/work", label: "Back to issues" };
+  const more = menu(
+    `More for this ${item.isPull ? "pull request" : "issue"}`,
+    icon("more", "dots"),
+    `<a class="mi" href="https://github.com/${REPOSITORY}/${item.isPull ? "pull" : "issues"}/${item.number}" rel="noreferrer">${icon("out")}Open on GitHub</a>`,
+  );
+  const header =
+    `<a class="ib bk" href="${back.href}" aria-label="${back.label}" title="${back.label}">${icon("back")}</a>` +
+    `<h1 class="two" title="${escapeHtml(item.title)}">${escapeHtml(item.title)}</h1><span class="mono mu no">#${item.number}</span><span class="fx"></span>${more}`;
+  return shell("/work", session, `#${item.number} ${item.title}`, header, itemBody(item, comments, now));
+}
+
+// ── Find, without the script ─────────────────────────────────────────────────
+
+export function findPage(session: Session, text: string, found: readonly Found[], now: Date): string {
+  const rows = found
+    .map(
+      (result) =>
+        `<a class="r" href="${hrefOf(result)}">${stateSymbol(result)}<div class="bx"><div class="tt el">${escapeHtml(result.title)}</div>` +
+        `<div class="mt el"><span class="mono">#${result.number}</span> · ${wordOf(result)} · ${result.isPull ? "Pull request" : "Issue"}</div></div>` +
+        `<span class="fa sm">${escapeHtml(ago(result.changedAt, now))}</span></a>`,
+    )
+    .join("");
+  const form =
+    `<form class="fld big" method="get" action="/find" role="search">${icon("find")}` +
+    `<input name="q" type="search" value="${escapeHtml(text)}" placeholder="Find an issue or a pull request" aria-label="Find" autocomplete="off"></form>`;
+  const results = text.trim() ? section("Found", rows || emptyRow("Nothing matches."), { count: found.length }) : "";
+  return shell("/work", session, "Find", heading("Find"), form + results);
+}
