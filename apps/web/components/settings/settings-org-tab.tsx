@@ -57,7 +57,7 @@ import { SettingsGroup, SettingsRow } from "@/components/shared/settings-row";
 import {
   chapterSettingsHref,
   type ChapterSettingsPage,
-} from "@/components/settings/settings-paths";
+} from "@/lib/settings/settings-paths";
 
 /** Everything the Chapter mark card needs beyond the branding (#2876). */
 type ChapterMarkProps = {

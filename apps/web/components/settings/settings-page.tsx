@@ -105,7 +105,7 @@ import {
   isChapterSettingsPage,
   moduleSettingsHref,
   settingsSubpageFor,
-} from "@/components/settings/settings-paths";
+} from "@/lib/settings/settings-paths";
 import { useSettingJump } from "@/lib/settings/use-setting-jump";
 import { settingEntryById } from "@repo/hooks/settings-search";
 import { rushPipelineAccess } from "@repo/hooks/rush-pipeline";

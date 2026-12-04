@@ -39,7 +39,7 @@ import { amountToneClassName } from "@/components/points/amount-tone";
 import { SearchGlyph } from "@/components/points/points-glyphs";
 import { stateMicrocopy } from "@/lib/state-microcopy";
 import { asArray, cn } from "@/lib/utils";
-import { POINTS_STANDINGS_HREF } from "./standing-doors";
+import { POINTS_STANDINGS_HREF } from "@/lib/standing/standing-doors";
 import { StandingPanelFrame, StandingStat } from "./standing-panel-frame";
 
 type PointTransactionRow = {

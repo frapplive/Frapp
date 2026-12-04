@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 import {
   channelDescriptionPath,
   channelSettingsPath,
-} from "@/components/settings/settings-paths";
+} from "@/lib/settings/settings-paths";
 import { AuditGlyph, DirectMessageGlyph, LockGlyph } from "./chat-glyphs";
 
 /** What the channel mark and the channel start read from a channel. */

@@ -48,9 +48,7 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
-export function asArray<T>(value: unknown): T[] {
-  return Array.isArray(value) ? (value as T[]) : [];
-}
+export { asArray } from "./as-array";
 
 /** Up-to-two-letter avatar fallback for a display name (e.g. "Jane Smith" → "JS"). */
 export function initials(name: string | null | undefined): string {

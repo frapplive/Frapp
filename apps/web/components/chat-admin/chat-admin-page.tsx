@@ -92,7 +92,7 @@ import {
   channelSettingsPath,
   chatSettingsPagePath,
   type ChatSettingsPage,
-} from "@/components/settings/settings-paths";
+} from "@/lib/settings/settings-paths";
 import { SettingsSubpage } from "@/components/settings/settings-subpage";
 import { MarkScreensSeen } from "@/lib/notifications/mark-screens-seen";
 

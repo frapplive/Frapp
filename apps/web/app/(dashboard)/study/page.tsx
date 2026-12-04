@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { standingHref } from "@/components/standing/standing-doors";
+import { standingHref } from "@/lib/standing/standing-doors";
 
 /**
  * Study hours stopped being a page with #5950: a session runs on the phone,

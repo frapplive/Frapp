@@ -14,7 +14,7 @@ import {
 } from "@repo/validation";
 import { cardFilledContainers } from "@/tests/card-surfaces";
 import { networkMock } from "@/tests/network";
-import type { ChannelSettingsPage as Page } from "@/components/settings/settings-paths";
+import type { ChannelSettingsPage as Page } from "@/lib/settings/settings-paths";
 
 /*
  * One channel's own settings (#6031), drawn in place of Chapter settings'

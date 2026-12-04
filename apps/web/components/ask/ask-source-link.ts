@@ -7,7 +7,7 @@ import { chatDeepLink } from "@/lib/chat/chat-links";
 import {
   POINTS_STANDINGS_HREF,
   standingHref,
-} from "@/components/standing/standing-doors";
+} from "@/lib/standing/standing-doors";
 
 /** `/documents?document=<id>` opens that file in the viewer (`documents-page.tsx`). */
 const DOCUMENT_LINK_PARAM = WEB_ADDRESS_PARAMS.documents.document;
