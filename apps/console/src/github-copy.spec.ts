@@ -8,7 +8,7 @@ import { appJwt, createGithubApp, GithubRefused, readPrivateKey, signedByGithub,
 import { askedByLine, closedBy, copyState, createGithubCopy, DROP_AT_MOST, namedIn, PAGE, storeItems, sweepDeliveries, toRow, type GithubIssue } from "./github-copy.js";
 import { loadGithubSecrets } from "./secrets.js";
 import { copyLines } from "./http/pages.js";
-import { OWNER, start, testDatabase, type Running } from "./testing/harness.js";
+import { OWNER, READ_ONLY, type Running, start, testDatabase } from "./testing/harness.js";
 
 const { privateKey: PEM, publicKey: PUBLIC } = generateKeyPairSync("rsa", {
   modulusLength: 2048,
@@ -54,6 +54,7 @@ function fakeGithub(initial: GithubIssue[] = []) {
   const asked: string[] = [];
   let failing: (() => Error) | null = null;
   const app: GithubApp = {
+    ...READ_ONLY,
     get<T>(path: string) {
       asked.push(path);
       if (failing) return Promise.reject(failing());
@@ -132,15 +133,19 @@ describe("the App's own identity", () => {
 
 describe("reading GitHub as the App", () => {
   function github() {
-    const calls: { method: string; url: string; authorization: string }[] = [];
+    const calls: { method: string; url: string; authorization: string; body: string | null }[] = [];
     let clock = NOON;
     let tokens = 0;
     let next: Response | null = null;
+    const installed: { permissions: Record<string, string>; down: boolean; missing: boolean } = { permissions: { issues: "write", metadata: "read" }, down: false, missing: false };
     const fetchImpl = ((input: string | URL | Request, init?: RequestInit) => {
       const url = String(input);
       const authorization = new Headers(init?.headers).get("authorization") ?? "";
-      calls.push({ method: init?.method ?? "GET", url, authorization });
-      if (url.endsWith("/repos/acme/app/installation")) return Promise.resolve(Response.json({ id: 77 }));
+      calls.push({ method: init?.method ?? "GET", url, authorization, body: typeof init?.body === "string" ? init.body : null });
+      if (url.endsWith("/repos/acme/app/installation")) {
+        if (installed.missing) return Promise.resolve(new Response("{}", { status: 404 }));
+        return Promise.resolve(installed.down ? new Response("{}", { status: 503 }) : Response.json({ id: 77, app_slug: "frapp-console", permissions: installed.permissions }));
+      }
       if (url.endsWith("/app/installations/77/access_tokens")) {
         tokens += 1;
         return Promise.resolve(Response.json({ token: `token-${tokens}`, expires_at: new Date(clock.getTime() + 3_600_000).toISOString() }, { status: 201 }));
@@ -153,6 +158,7 @@ describe("reading GitHub as the App", () => {
     return {
       app,
       calls,
+      installed,
       later: (ms: number) => {
         clock = new Date(clock.getTime() + ms);
       },
@@ -175,6 +181,79 @@ describe("reading GitHub as the App", () => {
     // The first two are signed by the App itself; the read carries the installation's token.
     expect(calls[0]?.authorization.split(".")).toHaveLength(3);
     expect(calls[2]?.authorization).toBe("Bearer token-1");
+  });
+
+  it("writes with the installation's token, as JSON, and takes a removal's empty answer", async () => {
+    const { app, calls, answerNext } = github();
+    answerNext(Response.json({ number: 9 }, { status: 201 }));
+    expect(await app.send<{ number: number }>("POST", "/issues", { title: "A title" })).toEqual({ number: 9 });
+    expect(calls.at(-1)).toMatchObject({ method: "POST", url: "https://api.github.com/repos/acme/app/issues", authorization: "Bearer token-1", body: '{"title":"A title"}' });
+    answerNext(new Response(null, { status: 204 }));
+    expect(await app.send("DELETE", "/issues/9/labels/triage")).toBeNull();
+    answerNext(new Response("{}", { status: 403, headers: { "x-ratelimit-remaining": "4000" } }));
+    await expect(app.send("PATCH", "/issues/9", { state: "closed" })).rejects.toMatchObject({ status: 403, retryAt: null });
+  });
+
+  it("says in words that the App is not installed, and finds the installation once it is", async () => {
+    const { app, installed } = github();
+    installed.missing = true;
+    await expect(app.get("/issues")).rejects.toMatchObject({
+      status: 404,
+      message: "The console's GitHub App is not installed on acme/app. Install it there from the App's settings page, under Install App.",
+    });
+    expect(app.login()).toBeNull();
+    // Installed since: the next read finds it, with nothing restarted.
+    installed.missing = false;
+    expect((await app.get("/issues")).status).toBe(200);
+    expect(app.login()).toBe("frapp-console[bot]");
+  });
+
+  it("takes a new token after a refusal that is not the hourly allowance", async () => {
+    const { app, calls, answerNext } = github();
+    const minted = () => calls.filter((call) => call.url.endsWith("/access_tokens")).length;
+    await app.get("/issues");
+    expect(minted()).toBe(1);
+    answerNext(new Response("{}", { status: 403, headers: { "x-ratelimit-remaining": "4000" } }));
+    await expect(app.send("POST", "/issues", { title: "x" })).rejects.toMatchObject({ status: 403 });
+    await app.get("/issues");
+    expect(minted()).toBe(2);
+    // The allowance being spent is not the token's fault, and it is kept.
+    answerNext(new Response("{}", { status: 403, headers: { "x-ratelimit-remaining": "0", "x-ratelimit-reset": "1796410800" } }));
+    await expect(app.get("/issues")).rejects.toMatchObject({ status: 403 });
+    await app.get("/issues");
+    expect(minted()).toBe(2);
+  });
+
+  it("says what the installation was granted, and asks GitHub again only after ten minutes", async () => {
+    const { app, calls, installed, later } = github();
+    const asked = () => calls.filter((call) => call.url.endsWith("/installation")).length;
+    expect(await app.allowed()).toEqual({ issues: "write", metadata: "read" });
+    // The read that needs a token finds the installation already known.
+    await app.get("/issues/1");
+    expect(asked()).toBe(1);
+    installed.permissions = { issues: "read" };
+    later(9 * 60_000);
+    expect(await app.allowed()).toEqual({ issues: "write", metadata: "read" });
+    expect(asked()).toBe(1);
+    later(2 * 60_000);
+    // The old answer is given at once, and the new one is there for whoever asks next.
+    expect(await app.allowed()).toEqual({ issues: "write", metadata: "read" });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(await app.allowed()).toEqual({ issues: "read" });
+    expect(asked()).toBe(2);
+  });
+
+  it("keeps the last answer about what it may do while GitHub cannot be asked, and has none before the first", async () => {
+    const down = github();
+    down.installed.down = true;
+    expect(await down.app.allowed()).toBeNull();
+    const { app, installed, later } = github();
+    expect(await app.allowed()).toEqual({ issues: "write", metadata: "read" });
+    installed.down = true;
+    later(11 * 60_000);
+    await app.allowed();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(await app.allowed()).toEqual({ issues: "write", metadata: "read" });
   });
 
   it("keeps the token until it is nearly over, then takes a new one", async () => {
@@ -704,7 +783,7 @@ describe("the Health page's GitHub lines", () => {
     running = await start();
     const browser = running.browser();
     await browser.signIn(OWNER);
-    expect(await (await browser.get("/health")).text()).toContain('<span class="fx">GitHub copy</span><span class="mu sm">Not connected</span>');
+    expect(await (await browser.get("/health")).text()).toContain('<span class="lb">GitHub copy</span><span class="mu sm va">Not connected</span>');
     await running.stop();
 
     const db = await database();
@@ -717,18 +796,18 @@ describe("the Health page's GitHub lines", () => {
     const page = async () => (await signedIn.get("/health")).text();
 
     expect(await page()).toContain("First copy under way");
-    expect(await page()).toContain('<span class="fx">Last GitHub delivery</span><span class="mu sm">None yet</span>');
+    expect(await page()).toContain('<span class="lb">Last GitHub delivery</span><span class="mu sm va">None yet</span>');
     await copy.refresh();
     await copy.deliver({ id: "d-1", event: "ping", payload: {} });
     clock = new Date(NOON.getTime() + 12 * 60_000);
     const current = await page();
-    expect(current).toContain('title="Current"></span><span class="fx">GitHub copy</span><span class="mu sm"><span class="num">2</span> issues and pull requests, read 12m ago</span>');
-    expect(current).toContain('<span class="fx">Last GitHub delivery</span><span class="mu sm">December 4, 2026 at 12:00 PM Eastern</span>');
+    expect(current).toContain('title="Current"></span><span class="lb">GitHub copy</span><span class="mu sm va"><span class="num">2</span> issues and pull requests, read 12m ago</span>');
+    expect(current).toContain('<span class="lb">Last GitHub delivery</span><span class="mu sm va">December 4, 2026 at 12:00 PM Eastern</span>');
 
     github.fail(() => new GithubRefused(502, "GET /issues"));
     await copy.refresh().catch(() => {});
     expect(await page()).toContain(
-      'title="Failing"></span><span class="fx">GitHub copy</span><span class="mu sm">Failing: the catch-up read: GitHub answered HTTP 502 for GET /issues. Holding <span class="num">2</span> issues and pull requests, read 12m ago</span>',
+      'title="Failing"></span><span class="lb">GitHub copy</span><span class="mu sm va">Failing: the catch-up read: GitHub answered HTTP 502 for GET /issues. Holding <span class="num">2</span> issues and pull requests, read 12m ago</span>',
     );
   });
 
@@ -743,7 +822,7 @@ describe("the Health page's GitHub lines", () => {
 
   it("say why, when the App's values are stored and the console cannot start with them", async () => {
     const reason = "GITHUB_APP_PRIVATE_KEY is not a private key Node can read. Store the whole .pem file GitHub gave, first line to last.";
-    expect(copyLines(null, NOON, reason)).toContain(`title="Can&#39;t connect"></span><span class="fx">GitHub copy</span><span class="mu sm">Can't connect: ${reason}</span>`);
+    expect(copyLines(null, NOON, reason)).toContain(`title="Can&#39;t connect"></span><span class="lb">GitHub copy</span><span class="mu sm va">Can't connect: ${reason}</span>`);
     expect(copyLines(null, NOON, "<b>")).toContain("Can't connect: &lt;b&gt;");
     running = await start({ copyBlocked: () => "Secret Manager answered HTTP 403 for GITHUB_APP_PRIVATE_KEY in console-test." });
     const browser = running.browser();

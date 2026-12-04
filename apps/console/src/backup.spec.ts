@@ -276,11 +276,11 @@ describe("the Health page's backup line", () => {
     await running.db.query("insert into console.audit_log (at, action) values ($1, 'backup')", [new Date("2026-12-04T05:10:00Z")]);
     let html = await page();
     expect(textOf(html)).toContain("Last backup December 4, 2026 at 12:10 AM Eastern");
-    expect(html).toMatch(/aria-label="Made"[^>]*><\/span><span class="fx">Last backup/);
+    expect(html).toMatch(/aria-label="Made"[^>]*><\/span><span class="lb">Last backup/);
 
     clock = new Date("2026-12-06T05:00:00Z");
     await browser.signIn(OWNER);
     html = await page();
-    expect(html).toMatch(/aria-label="Late"[^>]*><\/span><span class="fx">Last backup/);
+    expect(html).toMatch(/aria-label="Late"[^>]*><\/span><span class="lb">Last backup/);
   });
 });

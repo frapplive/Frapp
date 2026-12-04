@@ -142,6 +142,9 @@ async function ownNames(db: Db): Promise<Map<string, string>> {
 /** An account by its own name where one is known, else its login. */
 const nameOf = (login: string | null, own: ReadonlyMap<string, string>) => (login === null ? "Unknown" : (own.get(login) ?? login));
 
+/** The name the tracker knows an account by, where it has one: what the console writes on an "Asked by" line. */
+export const nameFor = async (db: Db, login: string): Promise<string> => nameOf(login, await ownNames(db));
+
 /** Who is on an issue: the people assigned, else the agent account that claimed it. The filter and its choices read this; the column draws the same rule. */
 const onIt = (issue: Pick<IssueRow, "assignees" | "claimedBy">): string[] =>
   issue.assignees.length > 0 ? issue.assignees : issue.claimedBy ? [issue.claimedBy] : [];
@@ -322,6 +325,28 @@ export async function issueBoard(db: Db, filter: IssueFilter = {}): Promise<Issu
     epicTitle,
     readAt: read.readAt,
   };
+}
+
+export interface IssueChoices {
+  /** Every `area:` label the tracker uses, the most used first. */
+  areas: string[];
+  /** The open epics, the ones with the most open work under them first. */
+  epics: { number: number; title: string }[];
+}
+
+/** What a new issue can be given. */
+export async function issueChoices(db: Db): Promise<IssueChoices> {
+  const [{ rows: areas }, { rows: epics }] = await Promise.all([
+    db.query<{ name: string }>(
+      "select l->>'name' as name from console.github_items i, jsonb_array_elements(i.labels) l where not i.is_pull and l->>'name' like 'area:%' " +
+        "group by 1 order by count(*) desc, 1 limit 40",
+    ),
+    db.query<{ number: number; title: string }>(
+      "select i.number, i.title from console.github_items i join console.github_items c on c.parent_number = i.number and not c.is_pull " +
+        "where not i.is_pull and i.state = 'open' group by i.number, i.title order by count(*) filter (where c.state = 'open') desc, i.number limit 60",
+    ),
+  ]);
+  return { areas: areas.map((row) => row.name), epics: epics.map((row) => ({ number: row.number, title: epicName(row.title).replace(HUMAN, "") })) };
 }
 
 // ── Roadmap ──────────────────────────────────────────────────────────────────
@@ -671,4 +696,23 @@ export async function find(db: Db, text: string, kind: FindKind = "all", limit =
     [patterns, number ? Number(number[1]) : -1, kind, limit],
   );
   return rows.map((row) => ({ ...toLinked(row), changedAt: new Date(row.updated_at) }));
+}
+
+/** Words too common in a title to say what it is about. */
+const COMMON = new Set(["about", "after", "again", "also", "back", "does", "from", "have", "into", "more", "most", "need", "needs", "over", "should", "show", "shows", "some", "than", "that", "their", "them", "then", "there", "this", "when", "where", "which", "with", "without"]);
+
+/**
+ * The open issues whose titles share the most words with a title being
+ * typed: what "Looks related" shows under a new issue, so the same thing is
+ * not filed twice. At least two words must match, unless the title has one.
+ */
+export async function related(db: Db, title: string, limit = 3): Promise<Linked[]> {
+  const words = [...new Set(title.toLowerCase().match(/[a-z0-9]{4,}/g) ?? [])].filter((word) => !COMMON.has(word)).slice(0, 8);
+  if (words.length === 0) return [];
+  const { rows } = await db.query<LinkedRecord & { hits: string | number }>(
+    `select ${LINKED_COLUMNS}, (select count(*) from unnest($1::text[]) w where title ilike w) as hits from console.github_items ` +
+      "where not is_pull and state = 'open' and title ilike any($1::text[]) order by hits desc, updated_at desc limit $2",
+    [words.map((word) => `%${word}%`), limit],
+  );
+  return rows.filter((row) => Number(row.hits) >= Math.min(2, words.length)).map(toLinked);
 }

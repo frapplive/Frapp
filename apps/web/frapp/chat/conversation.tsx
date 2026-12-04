@@ -174,8 +174,8 @@ export function Conversation({
   // The connection mark in the sidebar says how this conversation's link is.
   useReportOpenChatTransport(chat.connection);
 
-  const { markRead, markUnread } = useReadCursor(channelId);
-  const mark = useOpenMark(channelId);
+  const { markRead, markUnread, stamped } = useReadCursor(channelId);
+  const mark = useOpenMark(channelId, stamped);
 
   // What the member may do here.
   const permissionsRead = useMyPermissions();

@@ -157,6 +157,18 @@ describe("the pages' frame", () => {
     expect(css).toContain("/assets/figtree.woff2");
   });
 
+  it("gives a browser tab the console's mark, signed in or not", async () => {
+    const { running } = await signedIn();
+    const door = await (await fetch(`${running.origin}/`)).text();
+    expect(door).toContain('<link rel="icon" href="/assets/mark.svg" type="image/svg+xml">');
+    for (const path of ["/assets/mark.svg", "/favicon.ico"]) {
+      const icon = await fetch(`${running.origin}${path}`);
+      expect(icon.status).toBe(200);
+      expect(icon.headers.get("content-type")).toBe("image/svg+xml");
+      expect(await icon.text()).toMatch(/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg"/);
+    }
+  });
+
   it("marks the section a person is on", async () => {
     const { browser } = await signedIn();
     const html = await (await browser.get("/health")).text();
