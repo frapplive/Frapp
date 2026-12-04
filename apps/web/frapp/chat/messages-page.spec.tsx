@@ -26,6 +26,7 @@ const page = vi.hoisted(() => ({
   form: "wide" as "wide" | "narrow",
   channels: [] as unknown[],
   last: null as string | null,
+  latest: [] as unknown[],
   reopen: vi.fn(),
 }));
 
@@ -42,7 +43,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     isError: false,
     refetch: vi.fn(async () => undefined),
   }),
-  useChannelLatestMessages: () => ({ data: [] }),
+  useChannelLatestMessages: () => ({ data: page.latest }),
   useChannelUnreadCounts: () => ({ data: [], isError: false }),
   useSidebarPreferences: () => ({ pinnedIds: new Set<string>() }),
   useActiveChapterId: () => "chapter",
@@ -117,6 +118,7 @@ beforeEach(() => {
   page.form = "wide";
   page.channels = [DM_SAM];
   page.last = null;
+  page.latest = [];
   page.reopen = vi.fn(async () => ({ id: "dm-ravi" }));
   keepNewMessageDraft("me", "chapter", { to: [], text: "" });
 });
@@ -230,5 +232,38 @@ describe("conversations the member hid", () => {
     expect(
       screen.queryByRole("button", { name: HIDDEN_CONVERSATIONS_LABEL }),
     ).toBeNull();
+  });
+});
+
+describe("emoji in Messages' list (#6735)", () => {
+  it("draws a group's name and its last line in Noto, keeping the words", () => {
+    page.channels = [
+      {
+        id: "group-social",
+        name: "Social 🎉",
+        type: "GROUP_DM",
+        member_ids: ["me", "sam", "ravi"],
+      },
+    ];
+    page.latest = [
+      {
+        channel_id: "group-social",
+        message_id: "m1",
+        sender_id: "sam",
+        author_name: null,
+        content: "see you there 👍🏽",
+        kind: "text",
+        payload: null,
+        attachment_count: 0,
+        created_at: "2026-12-04T12:00:00Z",
+      },
+    ];
+    render(<MessagesPage />);
+    const row = screen.getByRole("button", { name: /Social/ });
+    expect(row).toHaveTextContent("Social 🎉");
+    expect(row).toHaveTextContent("see you there 👍🏽");
+    expect(
+      [...row.querySelectorAll("img")].map((img) => img.getAttribute("src")),
+    ).toEqual(["/emoji/16.0.0/1f389.png", "/emoji/16.0.0/1f44d-1f3fd.png"]);
   });
 });

@@ -469,9 +469,11 @@ export function NewMessagePane({
                   />
                   <span className="fr:min-w-0 fr:flex-1">
                     <span className="fr:block fr:truncate fr:text-label">
-                      {option.kind === "person"
-                        ? lit(title, words, true)
-                        : title}
+                      {option.kind === "person" ? (
+                        lit(title, words, true)
+                      ) : (
+                        <EmojiText text={title} />
+                      )}
                     </span>
                     {option.kind === "conversation" ? (
                       <span className="fr:block fr:truncate fr:text-meta fr:text-text-muted">

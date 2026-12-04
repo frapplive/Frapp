@@ -284,7 +284,7 @@ export function MessagesPage() {
                 TITLE_CLASSES[weight],
               )}
             >
-              {title}
+              <EmojiText text={title} />
             </span>
             {kept ? null : (
               <span

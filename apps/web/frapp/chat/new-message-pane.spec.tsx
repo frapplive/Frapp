@@ -87,11 +87,14 @@ const GROUP: ChatChannel = {
 const onOpen = vi.fn();
 const onClose = vi.fn();
 
-function open(conversations: ChatChannel[] = [DM_SAM, GROUP]) {
+function open(
+  conversations: ChatChannel[] = [DM_SAM, GROUP],
+  previewOf = (channel: ChatChannel) => `last line of ${channel.id}`,
+) {
   return render(
     <NewMessagePane
       conversations={conversations}
-      previewOf={(channel) => `last line of ${channel.id}`}
+      previewOf={previewOf}
       onOpen={onOpen}
       onClose={onClose}
     />,
@@ -154,6 +157,16 @@ describe("who a new message is to", () => {
     expect(
       screen.getByRole("group", { name: NEW_MESSAGE_WORDS.people }),
     ).toBeInTheDocument();
+  });
+
+  it("draws emoji in a conversation's last line as Noto's (#6735)", async () => {
+    open([DM_SAM], () => "see you there 🎉");
+    await userEvent.type(to(), "sa");
+    const row = screen.getAllByRole("option")[0]!;
+    expect(row).toHaveTextContent("see you there 🎉");
+    expect(row.querySelector("img")?.getAttribute("src")).toBe(
+      "/emoji/16.0.0/1f389.png",
+    );
   });
 
   it("opens a conversation that is picked, and writes nothing", async () => {

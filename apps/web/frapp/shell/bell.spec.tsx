@@ -100,6 +100,16 @@ describe("the bell", () => {
     ).toHaveTextContent("Unread");
   });
 
+  it("draws emoji in a row's line as Noto's, keeping the words (#6735)", async () => {
+    state.rows = [{ ...row("1", null), body: "Sam: see you there 🎉" }];
+    const { panel } = await openBell("Notifications, 1 unread");
+    const entry = within(panel).getByRole("button", { name: /Reminder 1/ });
+    expect(entry).toHaveTextContent("Sam: see you there 🎉");
+    expect(entry.querySelector("img")?.getAttribute("src")).toBe(
+      "/emoji/16.0.0/1f389.png",
+    );
+  });
+
   it("filters to unread, and offers the way back when nothing is", async () => {
     state.rows = [row("1", now)];
     const { user, panel } = await openBell();

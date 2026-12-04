@@ -7,6 +7,7 @@ const state = vi.hoisted(() => ({
   permissions: ["members:view"] as string[],
   searchedFor: [] as string[],
   lagging: false,
+  channelName: "announcements",
 }));
 
 vi.mock("@repo/hooks", async () => {
@@ -16,8 +17,10 @@ vi.mock("@repo/hooks", async () => {
     ...actual,
     useActiveChapterId: () => "c1",
     useChannelJump: () => ({
-      channels: [announcements],
-      findChannels: [{ ...announcements, category: undefined }],
+      channels: [{ ...announcements, name: state.channelName }],
+      findChannels: [
+        { ...announcements, name: state.channelName, category: undefined },
+      ],
       unread: [],
       recent: [],
       countsKnown: true,
@@ -64,6 +67,7 @@ describe("the search dialog", () => {
     state.permissions = ["members:view"];
     state.searchedFor = [];
     state.lagging = false;
+    state.channelName = "announcements";
   });
 
   it("never calls a miss before the typed words have gone out", async () => {
@@ -92,6 +96,17 @@ describe("the search dialog", () => {
       await screen.findByRole("option", { name: /announcements/ }),
     );
     expect(onOpenChannel).toHaveBeenCalledWith("ch1");
+  });
+
+  it("draws emoji in a result as Noto's, keeping the words (#6735)", async () => {
+    state.channelName = "announcements 📣";
+    const { user, field } = draw();
+    await user.type(field, "annou");
+    const option = await screen.findByRole("option", { name: /announcements/ });
+    expect(option).toHaveTextContent("announcements 📣");
+    expect(option.querySelector("img")?.getAttribute("src")).toBe(
+      "/emoji/16.0.0/1f4e3.png",
+    );
   });
 
   it("repeats the word on a miss, and says where it looked", async () => {
