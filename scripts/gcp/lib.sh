@@ -159,3 +159,50 @@ ensure_github_sign_in() {
   GITHUB_POOL_PRINCIPAL="principalSet://iam.googleapis.com/projects/$PROJECT_NUMBER/locations/global/workloadIdentityPools/$GITHUB_POOL_ID/attribute.environment/$environment"
   GITHUB_IDENTITY_PROVIDER="projects/$PROJECT_NUMBER/locations/global/workloadIdentityPools/$GITHUB_POOL_ID/providers/$GITHUB_PROVIDER_ID"
 }
+
+# Infisical Cloud (US, app.infisical.com) signs in as this account and acts as
+# one of ours. Infisical ties the account it acts as to one Infisical
+# organization by the name suffix; see Infisical's
+# docs/integrations/app-connections/gcp.mdx.
+INFISICAL_PRINCIPAL="infisical-us@infisical-us.iam.gserviceaccount.com"
+# Infisical's Google Workspace customer, which the organization's Domain
+# restricted sharing rule has to admit before a grant can name the account
+# above (docs/ops/deployment/cloud-run.md, found 2026-11-16).
+INFISICAL_CUSTOMER_ID="C03rsjmyl"
+
+# Prints the name Infisical requires for the account its sync acts as: it
+# must end with the first two parts of the Infisical organization's id.
+# Usage: infisical_sa_name <option-name> <infisical-org-uuid>
+infisical_sa_name() {
+  if [[ ! "$2" =~ ^([0-9a-f]{8})-([0-9a-f]{4})-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]]; then
+    echo "$1 must be the organization's UUID, as Infisical shows it." >&2
+    return 2
+  fi
+  echo "infisical-${BASH_REMATCH[1]}-${BASH_REMATCH[2]}"
+}
+
+# Makes the account Infisical's Secret Manager sync acts as in $PROJECT_ID and
+# lets Infisical act as it. Sets INFISICAL_SA. <attempts> is how often the
+# last grant is tried: more than one when the caller has just changed the
+# sharing rule, which takes a couple of minutes to apply.
+# Usage: ensure_infisical_sync_account <account-name> [<attempts>]
+ensure_infisical_sync_account() {
+  local name="$1" attempts="${2:-1}"
+  INFISICAL_SA="$name@$PROJECT_ID.iam.gserviceaccount.com"
+  ensure_sa "$name" "Infisical Secret Manager sync"
+  # Secret Manager Admin, as Infisical's Secret Sync setup asks: the sync
+  # creates, updates and deletes secrets, and imports existing ones. It can
+  # therefore also read this project's values.
+  project_role "serviceAccount:$INFISICAL_SA" roles/secretmanager.admin
+  # Infisical lists a project for a sync only after checking that Secret
+  # Manager is on there, which reads the project's services. Without this the
+  # sync's project list is empty (2026-11-16).
+  project_role "serviceAccount:$INFISICAL_SA" roles/serviceusage.serviceUsageViewer
+  if ! retry_n "$attempts" gc iam service-accounts add-iam-policy-binding "$INFISICAL_SA"     --member="serviceAccount:$INFISICAL_PRINCIPAL" --role=roles/iam.serviceAccountTokenCreator >/dev/null; then
+    echo "Google refused to let Infisical act as $name." >&2
+    echo "If the error says the principal doesn't belong to a permitted customer, the organization's" >&2
+    echo "Domain restricted sharing policy needs Infisical's customer ID ($INFISICAL_CUSTOMER_ID) added first;" >&2
+    echo "see docs/ops/deployment/cloud-run.md, then run this script again." >&2
+    exit 1
+  fi
+}

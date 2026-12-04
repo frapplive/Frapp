@@ -58,10 +58,6 @@ REPOSITORY="frapp"
 RUNTIME_SA_NAME="frapp-api-runtime"
 DRIVE_SA_NAME="frapp-docs"
 DEPLOYER_SA_NAME="frapp-deployer"
-# Infisical Cloud (US, app.infisical.com) signs in as this account and acts as
-# ours. Infisical ties the account it acts as to one Infisical organization by
-# the name suffix; see Infisical's docs/integrations/app-connections/gcp.mdx.
-INFISICAL_PRINCIPAL="infisical-us@infisical-us.iam.gserviceaccount.com"
 
 usage() {
   echo "usage: bash scripts/gcp/bootstrap.sh <staging|production> <project-id> [--staging-project <id>] [--infisical-org-id <uuid>]" >&2
@@ -108,11 +104,7 @@ esac
 
 INFISICAL_SA_NAME=""
 if [[ -n "$INFISICAL_ORG_ID" ]]; then
-  if [[ ! "$INFISICAL_ORG_ID" =~ ^([0-9a-f]{8})-([0-9a-f]{4})-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]]; then
-    echo "--infisical-org-id must be the organization's UUID, as Infisical shows it." >&2
-    exit 2
-  fi
-  INFISICAL_SA_NAME="infisical-${BASH_REMATCH[1]}-${BASH_REMATCH[2]}"
+  INFISICAL_SA_NAME="$(infisical_sa_name --infisical-org-id "$INFISICAL_ORG_ID")" || exit 2
 fi
 
 
@@ -213,25 +205,8 @@ fi
 
 INFISICAL_SA=""
 if [[ -n "$INFISICAL_SA_NAME" ]]; then
-  INFISICAL_SA="$INFISICAL_SA_NAME@$PROJECT_ID.iam.gserviceaccount.com"
   step "Infisical's sync identity ($INFISICAL_SA_NAME)"
-  ensure_sa "$INFISICAL_SA_NAME" "Infisical Secret Manager sync"
-  # Secret Manager Admin, as Infisical's Secret Sync setup asks: the sync
-  # creates, updates and deletes secrets, and imports existing ones. It can
-  # therefore also read this project's values.
-  project_role "serviceAccount:$INFISICAL_SA" roles/secretmanager.admin
-  # Infisical lists a project for a sync only after checking that Secret
-  # Manager is on there, which reads the project's services. Without this the
-  # sync's project list is empty (2026-11-16).
-  project_role "serviceAccount:$INFISICAL_SA" roles/serviceusage.serviceUsageViewer
-  if ! gc iam service-accounts add-iam-policy-binding "$INFISICAL_SA" \
-    --member="serviceAccount:$INFISICAL_PRINCIPAL" --role=roles/iam.serviceAccountTokenCreator >/dev/null; then
-    echo "Google refused to let Infisical act as $INFISICAL_SA_NAME." >&2
-    echo "If the error says the principal doesn't belong to a permitted customer, the organization's" >&2
-    echo "Domain restricted sharing policy needs Infisical's customer ID (C03rsjmyl) added first;" >&2
-    echo "see docs/ops/deployment/cloud-run.md, then run this script again." >&2
-    exit 1
-  fi
+  ensure_infisical_sync_account "$INFISICAL_SA_NAME"
 fi
 
 # Google's request logs (the load balancer's and Cloud Run's) record the full

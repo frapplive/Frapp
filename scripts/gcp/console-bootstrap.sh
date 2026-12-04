@@ -8,8 +8,10 @@
 #   bash scripts/gcp/console-bootstrap.sh
 #
 # Options: --project-id <id> when `frapp-console` is taken (project ids are
-# unique across all of Google Cloud), and --billing-account <id> when the
-# organization's billing account is no longer the one named below.
+# unique across all of Google Cloud), --billing-account <id> when the
+# organization's billing account is no longer the one named below, and
+# --infisical-org-id <uuid> (Infisical > Organization Settings) to set up the
+# identity Infisical's Secret Manager sync acts as.
 #
 # It is safe to run again: every step looks for what it would create first.
 # Nothing here holds a secret, and it creates no service account keys.
@@ -46,6 +48,13 @@
 #   - a workload identity pool that lets GitHub sign in as `console-deployer`
 #     with no stored key, only from frapplive/Frapp, only from a job in the
 #     `console` GitHub environment, and only when that job runs on `main`.
+#   - with --infisical-org-id, `infisical-<org id prefix>`, the identity
+#     Infisical Cloud's sync acts as to copy the console's own Infisical
+#     project into this project's Secret Manager, and a project-level
+#     addition to the organization's sharing rule that admits Infisical's
+#     account here and nowhere else. The console's values live in an
+#     Infisical project of their own, so this sync carries nothing of
+#     staging's or production's.
 #
 # Why this shape, with prices: the epic's 2026-12-04 decisions. The region is
 # us-east1, the cheapest eastern region for this machine type, a few
@@ -80,8 +89,10 @@ BACKUP_RECOVERY="7d"
 # https://cloud.google.com/iap/docs/using-tcp-forwarding (read 2026-12-04).
 IAP_RANGE="35.235.240.0/20"
 
+INFISICAL_ORG_ID=""
+
 usage() {
-  echo "usage: bash scripts/gcp/console-bootstrap.sh [--project-id <id>] [--billing-account <id>]" >&2
+  echo "usage: bash scripts/gcp/console-bootstrap.sh [--project-id <id>] [--billing-account <id>] [--infisical-org-id <uuid>]" >&2
   exit 2
 }
 
@@ -90,10 +101,16 @@ while [[ $# -gt 0 ]]; do
   case "$1" in
     --project-id) PROJECT_ID="$2" ;;
     --billing-account) BILLING_ACCOUNT="$2" ;;
+    --infisical-org-id) INFISICAL_ORG_ID="$2" ;;
     *) usage ;;
   esac
   shift 2
 done
+
+INFISICAL_SA_NAME=""
+if [[ -n "$INFISICAL_ORG_ID" ]]; then
+  INFISICAL_SA_NAME="$(infisical_sa_name --infisical-org-id "$INFISICAL_ORG_ID")" || exit 2
+fi
 
 RELEASES_BUCKET="gs://$PROJECT_ID-releases"
 BACKUPS_BUCKET="gs://$PROJECT_ID-backups"
@@ -258,6 +275,30 @@ ensure_github_sign_in "$GITHUB_ENVIRONMENT" "assertion.ref == 'refs/heads/main'"
 retry gc iam service-accounts add-iam-policy-binding "$DEPLOYER_SA" \
   --member="$GITHUB_POOL_PRINCIPAL" --role=roles/iam.workloadIdentityUser >/dev/null
 
+INFISICAL_SA=""
+if [[ -n "$INFISICAL_SA_NAME" ]]; then
+  step "Infisical's sync identity ($INFISICAL_SA_NAME)"
+  # The organization admits only frapp.live accounts in a grant
+  # (iam.allowedPolicyMemberDomains), so Infisical's own account is refused
+  # until this project adds Infisical's customer to what it inherits. The
+  # addition is this project's alone, as in the two API projects
+  # (docs/ops/deployment/cloud-run.md), and it takes a couple of minutes to
+  # apply, so the grant that needs it retries for three.
+  SHARING_POLICY="$(mktemp)"
+  cat >"$SHARING_POLICY" <<YAML
+name: projects/$PROJECT_ID/policies/iam.allowedPolicyMemberDomains
+spec:
+  inheritFromParent: true
+  rules:
+  - values:
+      allowedValues:
+      - is:$INFISICAL_CUSTOMER_ID
+YAML
+  retry gcloud org-policies set-policy "$SHARING_POLICY" --billing-project="$PROJECT_ID" --quiet >/dev/null
+  rm -f "$SHARING_POLICY"
+  ensure_infisical_sync_account "$INFISICAL_SA_NAME" 18
+fi
+
 step "Checking no console identity is granted anything on the staging or production project"
 # A console identity with a role there could reach member data, which this
 # project exists to prevent, so a hit stops the script. For each API project
@@ -324,5 +365,6 @@ deployerAccount:    $DEPLOYER_SA
 releasesBucket:     $RELEASES_BUCKET
 backupsBucket:      $BACKUPS_BUCKET
 identityProvider:   $GITHUB_IDENTITY_PROVIDER
+infisicalAccount:   ${INFISICAL_SA:-not set up (pass --infisical-org-id)}
 defaultNetwork:     $DEFAULT_NETWORK
 EOF
