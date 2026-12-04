@@ -223,7 +223,11 @@ the gate's baseline can't record one.
   the open channel's messages, the outbox, the draft, the first screenful kept for a fast open, the
   channel last open, and the toast store they report through; added 2026-12-03 with the Messages
   pilot, #6450; and an open thread's replies, read cursor and follow, added later that day with its
-  thread pane). The pilot's third slice opened no module: what its search, pinned list, reminders
+  thread pane), and the desktop shell's bridge and its waiting update, for the sidebar's Restart to update
+  (added 2026-12-03), and the desktop app's runtime: the icon's count and dot, system notifications,
+  update-failure reports and the install record, with where a notification opens (`deepLinkFor`, moved
+  out of today's bell) and the address helpers it names (moved out of `components/` whole; added
+  2026-12-04, #6723). The pilot's third slice opened no module: what its search, pinned list, reminders
   and jump needed from today's components moved to shared packages instead: the search's date
   filter and the reminder's words and rules to `@repo/hooks`, which both apps now read, and a
   jump's bound and words to `@repo/chat-core/jump`. The jump's decision itself (`nextJumpMove`
@@ -466,8 +470,10 @@ Known limits until Stage 1:
   address opens the new page. A parameter a new page has learned leaves that list
   (`LEARNED_ADDRESS_PARAMS`): `channel`, `thread` and `message` on `/chat` and `/messages` since
   2026-12-03 (#6450; `message` with the pilot's third slice, so a copied link, a search hit and a
-  notification that names a message, a thread reply's among them, open the new chat at it). What
-  still stays on today's chat: a new conversation (`new`) and the chapter wizard's return (`setup`). The
+  notification that names a message, a thread reply's among them, open the new chat at it), and
+  `new` on `/messages` (the pilot's step 2c: New message is written in the new Messages, and stays in
+  the address while it is, so Back closes it). What still stays on today's chat: `/chat?new=1` and the
+  chapter wizard's return (`setup`). The
   new shell's bell opens the bare page a thing lives on for the same reason, except a chat notice,
   which since that slice opens its conversation at the message it is about. Its search opened the
   bare page too until 2026-12-03; since then it opens a conversation at its own address. Each screen's stage maps

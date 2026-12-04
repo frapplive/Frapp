@@ -32,6 +32,7 @@ import { Button } from "../ui/button";
 import type { MenuEntry } from "../ui/menu";
 import { Pane } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
+import { scrollWithin } from "../ui/scroll-within";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { toast } from "../ui/toast";
 import { Composer, ComposerClosed, type ComposerTarget } from "./composer";
@@ -214,11 +215,7 @@ export function ThreadPane({
         actions,
         copyText,
         saved: saved.has(message.id),
-        // Pins are a channel's: a group conversation's thread offers none.
-        canPin:
-          first &&
-          !direct &&
-          canChangeMessagePin(message, canManage, isAuditLog),
+        canPin: first && canChangeMessagePin(message, canManage, isAuditLog),
         pinned: message.is_pinned,
         canMarkUnread: false,
         canCopyLink: first,
@@ -249,7 +246,6 @@ export function ThreadPane({
       });
     },
     [
-      direct,
       rootId,
       viewerId,
       isMember,
@@ -293,9 +289,12 @@ export function ThreadPane({
       discard: (message) => discard(message.client_message_id),
       openThread: null,
       jumpTo: (messageId) =>
-        list.current
-          ?.querySelector(`[data-message-id="${CSS.escape(messageId)}"]`)
-          ?.scrollIntoView({ block: "center" }),
+        scrollWithin(
+          list.current?.querySelector(
+            `[data-message-id="${CSS.escape(messageId)}"]`,
+          ),
+          { block: "center", container: list.current },
+        ),
       receiptOf: () => null,
     }),
     [

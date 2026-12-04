@@ -116,8 +116,6 @@ beforeEach(() => {
     discard: vi.fn(),
     emitTyping: vi.fn(),
   };
-  // jsdom has no layout.
-  Element.prototype.scrollIntoView = vi.fn();
 });
 
 afterEach(() => {
@@ -376,6 +374,10 @@ describe("the thread pane", () => {
       tools: tools({ react }),
     });
     const chips = screen.getAllByRole("button", { name: /reacted with/ });
+    // A chip draws its emoji as Noto's image (#6735).
+    expect(chips[0]!.querySelector("img")?.getAttribute("src")).toBe(
+      "/emoji/16.0.0/1f44d.png",
+    );
     await userEvent.click(chips[0]!);
     await userEvent.click(chips[1]!);
     expect(react).toHaveBeenNthCalledWith(1, "root", "\u{1F44D}", null);

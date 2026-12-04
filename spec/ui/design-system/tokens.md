@@ -11,7 +11,7 @@ The legacy UI's tokens are in [`foundations.md`](foundations.md) and bind legacy
 | | |
 | --- | --- |
 | The one source | `packages/theme/src/tokens.ts`, exported as `@repo/theme/tokens` |
-| Web (and the desktop frame from #6447) | `@repo/theme/frapp.css`, a Tailwind 4 `@theme` block generated from the source by `packages/theme/src/frapp-css.ts` |
+| Web (and the desktop frame from #6447) | `@repo/theme/frapp.css`, a Tailwind 4 `@theme` block plus the base layer that styles what the browser would draw on its own ([`frapp-ui.md` § What the browser draws](frapp-ui.md#what-the-browser-draws)), both generated from the source by `packages/theme/src/frapp-css.ts` |
 | The phone | `apps/mobile/frapp/theme.ts`, which re-exports the source and adds a font family per weight, tracking in points and a shadow as a style |
 | What holds them together | `packages/theme/src/tokens.spec.ts`: the committed CSS must equal what the source renders, the theme must compile as a closed set, and every text colour must clear 4.5:1 where it is used |
 
@@ -38,10 +38,11 @@ Neither app has a token file of its own: Stage 0 gave each app one (`apps/web/fr
 - **Event types** take one of eight fixed colours (`event-*`). The keys are stored with the type (`event_types.color_key`) and listed in the API's contract, and `EVENT_TYPE_COLOR_KEYS` in `@repo/validation` is held to them by a test ([`events.md` § Event types](../../behavior/events.md#event-types)): add a key in both places, never rename one.
 - **Glass** (`chrome-glass*`) is for chrome only: the sidebar, bars, headers, the tab bar. Only the Glass primitive draws it. On the phone it has four modes (`apps/mobile/frapp/ui/glass.tsx`): the system's own glass on iOS 26, the recipe's blur on an older iPhone, the near-solid fill on Android until #3545 measures its blur, and an opaque `float` surface whenever Reduce Transparency is on. **The wash** is the field of colour at the top of the window; only the Wash primitive draws it.
 - **Space** is a closed scale on a 2px grid, keyed like Tailwind's (four px to the step). **Sizes** have jobs: the window's inset and gaps, row and control heights, icons, faces, and the width or height one component needs (a menu, a dialog), added with that component (web's in #6445, the phone's in #6446). `tokens.ts` is the list.
-- **Radius**: panes 20, groups 14, controls 12. States are squared and controls are round: a chip is 8, a button is a pill.
+- **Radius**: panes 20, groups 14, controls 12. States are squared and controls are round: a chip is 8, a button is a pill. A button (worded or a symbol, the clear button in a search field included), a picker, a segmented control and a bar of buttons take `button`, and a search field and the composer take `field`; both are a pill today. A text field in a form takes `control`. `full` is kept for what is always round: a face, a count, a dot, a switch, a chip and the cross on it. These values are under trial (2026-12-03, #6720): Paul is trying tighter sets of radii and margins on the preview's corners-and-spacing switch, and his pick replaces the numbers here and in `tokens.ts`.
 - **Type** is eleven roles in Figtree. A role sets size, line height, tracking and a default weight; a component changes only the weight, and only where one line has two states (an unread row is bold). Display titles are light (300).
 - **Shadows**: a pane casts none. It floats by the gap around it, its line and its luminance. Only a layer above the page casts one (`bar`, `float`, `dialog`), as the boards draw it.
 - **Motion** is four classes and nothing outside them: `micro` (120ms), `standard` (220ms), `context` (360ms), `signature` (900ms, once per flow). A bare `fr:transition-*` is the micro class.
+- **What the browser or the system draws** (`scrollbar`, #6721): the scroll bar's width, inset and two thumb colours on web, and the iPhone's scroll indicator. They are not theme variables, so no class can name them: `frapp-css.ts` writes them into the base layer of `frapp.css`, and the phone's `Screen`, `Menu` and `Picker` set the indicator ([`frapp-ui.md` § What the browser draws](frapp-ui.md#what-the-browser-draws)).
 
 ## Where the boards were rounded
 

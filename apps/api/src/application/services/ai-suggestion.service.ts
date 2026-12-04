@@ -45,6 +45,7 @@ import {
   type AiSuggestionDecided,
 } from './ai-suggestion-change-log.service';
 import type { SuggestionChanges } from '#domain/utils/ai-suggestion-changes';
+import { errorCodeOf, errorMessageOf } from '#domain/utils/error-code';
 import { NotificationService } from './notification.service';
 import { AnalyticsService } from './analytics.service';
 import { assertModuleEnabled, type EnabledModules } from './module-gate';
@@ -1343,18 +1344,9 @@ function describeRefusal(error: HttpException): {
   message: string;
 } {
   const response = error.getResponse();
-  const body =
-    typeof response === 'object' && response !== null
-      ? (response as { code?: unknown; message?: unknown })
-      : {};
   return {
     status: error.getStatus(),
-    code: typeof body.code === 'string' ? body.code : 'ai.suggestion.refused',
-    message:
-      typeof body.message === 'string'
-        ? body.message
-        : typeof response === 'string'
-          ? response
-          : error.message,
+    code: errorCodeOf(response) ?? 'ai.suggestion.refused',
+    message: errorMessageOf(response, error.message),
   };
 }

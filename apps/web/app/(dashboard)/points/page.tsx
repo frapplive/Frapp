@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { standingHref } from "@/components/standing/standing-doors";
+import { standingHref } from "@/lib/standing/standing-doors";
 
 /**
  * Points stopped being a page with #5950: a member's own points open from

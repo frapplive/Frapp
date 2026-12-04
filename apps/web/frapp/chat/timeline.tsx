@@ -29,6 +29,7 @@ import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "../ui/focus";
 import type { JumpLanding } from "./message-jump";
+import { scrollWithin } from "../ui/scroll-within";
 import { MessageRow, type RowKit } from "./message-row";
 
 /** How near the top an older page starts loading, in pixels. */
@@ -111,7 +112,7 @@ export function Timeline({
       const node = scroller.current?.querySelector<HTMLElement>(
         `[data-row-index="${index}"]`,
       );
-      node?.scrollIntoView({ block });
+      scrollWithin(node, { block, container: scroller.current });
     },
     [],
   );
@@ -393,7 +394,7 @@ function NewPill({
   return (
     <div
       className={cn(
-        "fr:absolute fr:left-1/2 fr:z-sticky fr:flex fr:-translate-x-1/2 fr:items-center fr:overflow-hidden fr:rounded-full fr:border fr:border-line fr:bg-float fr:shadow-bar",
+        "fr:absolute fr:left-1/2 fr:z-sticky fr:flex fr:-translate-x-1/2 fr:items-center fr:overflow-hidden fr:rounded-button fr:border fr:border-line fr:bg-float fr:shadow-bar",
         direction === "up" ? "fr:top-2" : "fr:bottom-2",
       )}
     >

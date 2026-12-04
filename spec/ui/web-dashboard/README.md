@@ -161,7 +161,7 @@ The Roles tab opens a little wider than its row did: it also admits `chapter-con
 No officer tool keeps a route of its own (#3837, Paul 2026-11-12: "I want to phase those out"): each opens inside Chapter settings, so the rail stays on screen and chat does not come back beside it.
 A page opened in place of a module page (a channel's settings, Discord import) heads itself with a back arrow to that page, and the lit rail row also goes back to it, as Discord's server settings and iOS Settings do.
 Switching rows drops the params that opened such a page.
-The paths live in `apps/web/components/settings/settings-paths.ts`.
+The paths live in `apps/web/lib/settings/settings-paths.ts`.
 Who gets which tab and tool is owned by [`../../behavior/settings/README.md`](../../behavior/settings/README.md#who-sees-what) § Who sees what, and in code by `apps/web/components/settings/settings-access.ts`; neither list is restated here.
 
 Five structural facts the table alone does not carry:
@@ -1277,9 +1277,13 @@ Its strings: [`writing.md` § Get the desktop app (dashboard, computers)](../des
 
 ### Update the desktop app (inside the app)
 
-Inside the desktop app, when the copy a member runs is older than the newest one their kind of computer can download, every dashboard page shows one slim line in the same place as the line above, with a **Download the update** link ([`update-the-desktop-app-bar.tsx`](../../../apps/web/components/layout/update-the-desktop-app-bar.tsx), #6593; Paul, 2026-12-02: "it would be nice to know when features we implement don't actually work"). The app updates itself, so this line is for the copy that didn't: it compares the version the shell reports with the one the downloads route offers, asked again every hour.
+Inside the desktop app, every dashboard page can show one slim line in the same place as the line above ([`update-the-desktop-app-bar.tsx`](../../../apps/web/components/layout/update-the-desktop-app-bar.tsx)). Which line depends on the copy:
 
-Its close button puts it away until the page next loads; it is not remembered, because the copy is still behind. It never shows in a browser, or when either version can't be read. Discord and Slack both show a quiet in-app prompt when a newer version is waiting.
+- **A current copy gets Restart to update, and only once an update is waiting** (Paul, 2026-12-03: "have it update on restart and then always check in the opening process. then our banner can be a simple restart to update prompt"). The app checks at launch and a few times a day, downloads in the background, installs by itself while its window is put away, and otherwise waits for the press or the next restart. The page asks the shell over the bridge (`updateStatus`) on load, every minute, when the window comes to the front and after a press, and the button calls `restartToUpdate` ([`lib/desktop/update-ready.ts`](../../../apps/web/lib/desktop/update-ready.ts)). A current copy that doesn't update itself, or whose last two tries to update failed, gets the download line below instead whenever it is behind. The shell raises no system notification for it any more. Before this, every release put a download line in front of the member before the app's own updater had even looked, then a notification once it had, which read as being nagged to update.
+- **A copy from #6595 up to that change gets nothing**: it updates itself and reports its own failures, and its next update brings the Restart to update line.
+- **An older copy gets the download** (#6593; Paul, 2026-12-02: "it would be nice to know when features we implement don't actually work"), because its own updating may be what failed: when the version the shell reports is older than the one the downloads route offers, asked again every hour, the line says so with a **Download the update** link.
+
+Its close button puts it away until the page next loads; it is not remembered. It never shows in a browser, or when a version can't be read. Discord and Slack both show a quiet in-app prompt when a newer version is waiting. The new Frapp draws the same prompts as a Restart to update (or Download the update) button at the foot of its sidebar, above the account ([`frapp/shell/restart-to-update.tsx`](../../../apps/web/frapp/shell/restart-to-update.tsx)).
 
 Its strings: [`writing.md` § Update the desktop app (inside the app)](../design-system/writing.md#update-the-desktop-app-inside-the-app).
 

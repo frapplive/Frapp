@@ -3,7 +3,7 @@
 import { MyPointsPanel } from "./my-points-panel";
 import { MyServicePanel } from "./my-service-panel";
 import { MyStudyPanel } from "./my-study-panel";
-import type { StandingDoor } from "./standing-doors";
+import type { StandingDoor } from "@/lib/standing/standing-doors";
 
 /**
  * The panel behind the open door, docked in place of the Profile page

@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import {
   CHAT_SETTINGS_PATH,
   settingsRedirectPath,
-} from "@/components/settings/settings-paths";
+} from "@/lib/settings/settings-paths";
 
 /**
  * Chat admin moved inside Chapter settings' Chat page (#3837); this route only

@@ -38,12 +38,9 @@ describe("new Frapp preview routing", () => {
       {
         source: "/messages",
         has: on,
-        // `channel`, `thread` and `message` are the new Messages' own
-        // address (#6450), so they aren't left to today's page.
-        missing: [CURRENT_APP_PARAM, "new"].map((key) => ({
-          type: "query",
-          key,
-        })),
+        // `channel`, `thread`, `message` and `new` are the new Messages'
+        // own address (#6450), so nothing is left to today's page.
+        missing: [{ type: "query", key: CURRENT_APP_PARAM }],
         destination: "/x/messages",
       },
       {
@@ -98,6 +95,9 @@ describe("new Frapp preview routing", () => {
       ["/messages?message=x", "/x/messages"],
       ["/messages?channel=x&message=y", "/x/messages"],
       ["/chat?channel=x&message=y", "/x/chat"],
+      // A new message, which the new Messages writes itself (#6450).
+      ["/messages?new=1", "/x/messages"],
+      ["/messages?channel=x&new=1", "/x/messages"],
       // The shell's placeholders (#6447), at today's addresses.
       ["/chat", "/x/chat"],
       ["/events", "/x/events"],
@@ -113,7 +113,6 @@ describe("new Frapp preview routing", () => {
     });
 
     it.each([
-      "/messages?new=1",
       "/chat?new=1",
       "/messagesx",
       // A link or a notification that names a thing opens today's page.
@@ -182,8 +181,10 @@ describe("new Frapp preview routing", () => {
   });
 
   // A DM link, a notification or "New message" names something only today's
-  // page can open, so it stays there until the new page can (#6443 review).
+  // page could open, so it stayed there until the new page could (#6443
+  // review). Since the pilot's step 2c the new Messages opens all of them.
   it("keeps every address today's Messages owns off the new page, but what it has learned", () => {
+    expect(LEGACY_ADDRESS_PARAMS["/messages"]).toEqual([]);
     expect([...LEGACY_ADDRESS_PARAMS["/messages"]].sort()).toEqual(
       [
         ...Object.values(WEB_ADDRESS_PARAMS.messages),
@@ -196,10 +197,10 @@ describe("new Frapp preview routing", () => {
 
   // The Messages pilot (#6450) opens a conversation by its `channel`, since
   // its second step a thread in it, and since its third a message in it, on
-  // both chat addresses.
+  // both chat addresses. Messages also writes a new message (`new`).
   it("serves a link that names a conversation, its thread or a message from the new chat", () => {
     expect(LEARNED_ADDRESS_PARAMS).toEqual({
-      "/messages": ["channel", "thread", "message"],
+      "/messages": ["channel", "thread", "message", "new"],
       "/chat": ["channel", "thread", "message"],
     });
     expect(WEB_ADDRESS_PARAMS.chat.message).toBe("message");

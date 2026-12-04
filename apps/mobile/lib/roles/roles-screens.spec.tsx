@@ -700,6 +700,8 @@ describe("Roles (#4074)", () => {
     const text = screenText(render(<ChapterRolesScreen />));
     expect(text).toContain("Can do everything");
     expect(text).toContain("Pinged as @everyone");
+    // Every other role says what it adds over Everyone (#6744).
+    expect(text).toContain("No extra permissions");
   });
 
   it("names tiers in the chapter's own word", () => {
@@ -729,7 +731,9 @@ describe("Roles (#4074)", () => {
       (node) =>
         (node.type as unknown) === "Pressable" &&
         node.props.accessibilityLabel === "Rush Chair" &&
-        node.props.accessibilityHint === "Opens what this role can do.",
+        String(node.props.accessibilityHint ?? "").endsWith(
+          "Opens what this role can do.",
+        ),
     );
     act(() => rushRow.props.onPress());
     expect(push).toHaveBeenCalledWith({
@@ -1140,7 +1144,9 @@ describe("Roles' structure on the phone (#6029)", () => {
       (node) =>
         (node.type as unknown) === "Pressable" &&
         node.props.accessibilityLabel === name &&
-        node.props.accessibilityHint === "Opens what this role can do.",
+        String(node.props.accessibilityHint ?? "").endsWith(
+          "Opens what this role can do.",
+        ),
     );
     act(() => row.props.onLongPress());
   };
@@ -1221,7 +1227,9 @@ describe("Roles' structure on the phone (#6029)", () => {
       (node) =>
         (node.type as unknown) === "Pressable" &&
         node.props.accessibilityLabel === "Rush Chair" &&
-        node.props.accessibilityHint === "Opens what this role can do.",
+        String(node.props.accessibilityHint ?? "").endsWith(
+          "Opens what this role can do.",
+        ),
     );
     expect(row.props.onLongPress).toBeUndefined();
     expect(screenText(tree)).not.toContain("Add role");

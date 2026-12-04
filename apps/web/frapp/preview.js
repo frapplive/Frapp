@@ -79,11 +79,12 @@ export const RETURN_ADDRESS_PARAMS = Object.freeze({
  * named by `channel` on `/chat` and `/messages`, since its second step the
  * thread a link names (`thread`), and since its third the message one names
  * (`message`: a copied link, a notification, a search hit), which the
- * conversation goes to as it opens. `preview.spec.ts` holds each list to the
- * route's own parameters less these.
+ * conversation goes to as it opens. Messages also opens a new message
+ * (`new`, step 2c); `/chat?new=1` still goes to today's chat. `preview.spec.ts`
+ * holds each list to the route's own parameters less these.
  */
 export const LEARNED_ADDRESS_PARAMS = Object.freeze({
-  "/messages": Object.freeze(["channel", "thread", "message"]),
+  "/messages": Object.freeze(["channel", "thread", "message", "new"]),
   "/chat": Object.freeze(["channel", "thread", "message"]),
 });
 
@@ -99,7 +100,7 @@ export const LEARNED_ADDRESS_PARAMS = Object.freeze({
  * this file; `preview.spec.ts` keeps them equal.
  */
 export const LEGACY_ADDRESS_PARAMS = Object.freeze({
-  "/messages": Object.freeze(["new"]),
+  "/messages": Object.freeze([]),
   "/chat": Object.freeze(["new", ...RETURN_ADDRESS_PARAMS["/chat"]]),
   "/events": Object.freeze([
     "day",

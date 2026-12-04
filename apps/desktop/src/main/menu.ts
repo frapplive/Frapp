@@ -1,4 +1,6 @@
 import { app, Menu, type MenuItemConstructorOptions, type WebContents } from "electron";
+import { historyAccelerators, stepHistory } from "../shared/history";
+import { loadCloseChoice, saveCloseChoice } from "./close-choice-store";
 
 /**
  * The application menu. macOS needs one for Copy, Paste and Undo to work at
@@ -23,9 +25,21 @@ export function installAppMenu(options: {
   const updateItems = options.updateItems();
   const updates: MenuItemConstructorOptions[] =
     updateItems.length > 0 ? [...updateItems, { type: "separator" }] : [];
-  const loginItem = openAtLoginItem(options.onChange);
-  const login: MenuItemConstructorOptions[] = loginItem ? [loginItem, { type: "separator" }] : [];
+  const settingItems = [openAtLoginItem(options.onChange), quitOnCloseItem(options.onChange)].filter(
+    (item) => item !== null,
+  );
+  const login: MenuItemConstructorOptions[] =
+    settingItems.length > 0 ? [...settingItems, { type: "separator" }] : [];
+  const keys = historyAccelerators(process.platform);
+  const step = (direction: "back" | "forward"): void => {
+    const contents = options.appContents();
+    if (contents !== null) stepHistory(contents.navigationHistory, direction);
+  };
   const view: MenuItemConstructorOptions[] = [
+    // The same steps as the strip's arrows (`shared/history.ts`).
+    { label: "Back", accelerator: keys.back, click: () => step("back") },
+    { label: "Forward", accelerator: keys.forward, click: () => step("forward") },
+    { type: "separator" },
     { label: "Reload", accelerator: "CmdOrCtrl+R", click: () => options.appContents()?.reload() },
     ...(options.isPackaged
       ? []
@@ -68,7 +82,7 @@ export function installAppMenu(options: {
         { role: "minimize" },
         ...(isMac ? [{ role: "zoom" } as const] : []),
         { label: `Show ${app.getName()}`, click: () => options.showWindow() },
-        // Cmd+W / Ctrl+W: the window hides and the app keeps running.
+        // Cmd+W / Ctrl+W: the same as the window's X (`shared/close-choice.ts`).
         { role: "close" },
         ...(isMac ? [{ type: "separator" } as const, { role: "front" } as const] : []),
       ],
@@ -110,6 +124,24 @@ export function openAtLoginItem(onChange: () => void): MenuItemConstructorOption
     checked: app.getLoginItemSettings(LOGIN_ITEM).openAtLogin,
     click: (item) => {
       app.setLoginItemSettings({ openAtLogin: item.checked, ...LOGIN_ITEM });
+      onChange();
+    },
+  };
+}
+
+/**
+ * "Quit when closing the window": the switch behind the first-close question
+ * (`shared/close-choice.ts`), so the answer can be changed later. `null` on
+ * macOS, where closing the window keeps the app in the Dock.
+ */
+export function quitOnCloseItem(onChange: () => void): MenuItemConstructorOptions | null {
+  if (process.platform === "darwin") return null;
+  return {
+    label: "Quit when closing the window",
+    type: "checkbox",
+    checked: loadCloseChoice() === "quit",
+    click: (item) => {
+      saveCloseChoice(item.checked ? "quit" : "keep");
       onChange();
     },
   };

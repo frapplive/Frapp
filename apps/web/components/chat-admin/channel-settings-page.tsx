@@ -106,7 +106,7 @@ import {
   channelSettingsPath,
   FOCUS_DESCRIPTION_PARAM,
   type ChannelSettingsPage,
-} from "@/components/settings/settings-paths";
+} from "@/lib/settings/settings-paths";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { useToast } from "@/lib/hooks/use-toast";
 import { asArray, cn, getErrorMessage } from "@/lib/utils";

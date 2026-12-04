@@ -1,0 +1,384 @@
+import { cleanup, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  DM_SEARCH_CHECKING_BLOCK_LIST,
+  dmSearchNoMatches,
+  NEW_MESSAGE_MEMBERS_FAILED,
+} from "@repo/hooks/dm-search";
+import { COMPOSER_WORDS, NEW_MESSAGE_WORDS } from "@repo/validation";
+import type { ChatChannel } from "@/lib/chat/chat-channel";
+import {
+  keepNewMessageDraft,
+  readNewMessageDraft,
+  takeFirstMessage,
+} from "./first-message";
+import { NewMessagePane } from "./new-message-pane";
+
+/**
+ * A new message (R15Messages, #6450): who it is to, what a name finds, and
+ * what Send does. The rules for who is offered and what matches are
+ * `@repo/hooks/dm-search`'s own spec; here the pane is driven as a member
+ * drives it.
+ */
+const NAMES: Record<string, string> = {
+  me: "Elias Brandt",
+  sam: "Sam Whitlock",
+  devin: "Devin Okafor",
+  ravi: "Ravi Shah",
+  brandon: "Brandon Yee",
+};
+
+const page = vi.hoisted(() => ({
+  roster: { data: undefined as unknown, isError: false, isFetching: false },
+  refetchRoster: vi.fn(),
+  blockStatus: "ready" as "ready" | "pending" | "unavailable",
+  blocked: new Set<string>(),
+  offline: false,
+  startDm: vi.fn(),
+  startGroup: vi.fn(),
+}));
+
+vi.mock("@repo/hooks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks")>()),
+  useViewerUserId: () => "me",
+  useActiveChapterId: () => "chapter",
+  useChapterRoster: () => ({
+    ...page.roster,
+    fetchStatus: "idle",
+    refetch: page.refetchRoster,
+  }),
+  useBlockedUserIds: () => ({
+    ids: page.blocked,
+    status: page.blockStatus,
+    isRetrying: false,
+    isPaused: false,
+    retry: vi.fn(),
+  }),
+  useMemberDisplayNames: () => ({
+    byId: NAMES,
+    avatarFor: () => null,
+    avatarTintFor: () => null,
+  }),
+  useGetOrCreateDm: () => ({ mutateAsync: page.startDm }),
+  useCreateGroupDm: () => ({ mutateAsync: page.startGroup }),
+}));
+vi.mock("@/lib/chat/viewer-id", () => ({ useChatViewerId: () => "me" }));
+vi.mock("@/lib/providers/network-provider", () => ({
+  useNetwork: () => ({ isOffline: page.offline }),
+}));
+vi.mock("./emoji-picker", () => ({ EmojiPicker: () => null }));
+const toasts = vi.hoisted(() => ({ toast: vi.fn() }));
+vi.mock("../ui/toast", () => toasts);
+
+const DM_SAM: ChatChannel = {
+  id: "dm-sam",
+  name: "",
+  type: "DM",
+  member_ids: ["me", "sam"],
+};
+const GROUP: ChatChannel = {
+  id: "group",
+  name: "",
+  type: "GROUP_DM",
+  member_ids: ["me", "sam", "devin", "ravi"],
+};
+
+const onOpen = vi.fn();
+const onClose = vi.fn();
+
+function open(conversations: ChatChannel[] = [DM_SAM, GROUP]) {
+  return render(
+    <NewMessagePane
+      conversations={conversations}
+      previewOf={(channel) => `last line of ${channel.id}`}
+      onOpen={onOpen}
+      onClose={onClose}
+    />,
+  );
+}
+
+const to = () => screen.getByRole("combobox", { name: NEW_MESSAGE_WORDS.to });
+// A row's words, without the initials its face may draw.
+const options = () =>
+  screen
+    .getAllByRole("option")
+    .map((option) => option.lastElementChild?.textContent);
+const box = () => screen.getByRole("textbox");
+
+beforeEach(() => {
+  page.roster = {
+    data: Object.entries(NAMES).map(([user_id, display_name]) => ({
+      user_id,
+      display_name,
+    })),
+    isError: false,
+    isFetching: false,
+  };
+  page.refetchRoster = vi.fn();
+  page.blockStatus = "ready";
+  page.blocked = new Set();
+  page.offline = false;
+  page.startDm = vi.fn(async () => ({ id: "dm-new" }));
+  page.startGroup = vi.fn(async () => ({ id: "group-new" }));
+  onOpen.mockReset();
+  onClose.mockReset();
+  toasts.toast.mockReset();
+  keepNewMessageDraft("me", "chapter", { to: [], text: "" });
+});
+afterEach(cleanup);
+
+describe("who a new message is to", () => {
+  it("opens on the field, with everyone who may be messaged by name", () => {
+    open();
+    expect(to()).toHaveFocus();
+    expect(options()).toEqual([
+      "Brandon Yee",
+      "Devin Okafor",
+      "Ravi Shah",
+      "Sam Whitlock",
+    ]);
+  });
+
+  it("finds the conversation you already have first, then the people", async () => {
+    open();
+    await userEvent.type(to(), "sa");
+    expect(options()).toEqual([
+      "Sam Whitlocklast line of dm-sam",
+      "Sam Whitlock, Devin Okafor, Ravi Shahlast line of group",
+      "Sam Whitlock",
+    ]);
+    expect(
+      screen.getByRole("group", { name: NEW_MESSAGE_WORDS.haveAlready }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("group", { name: NEW_MESSAGE_WORDS.people }),
+    ).toBeInTheDocument();
+  });
+
+  it("opens a conversation that is picked, and writes nothing", async () => {
+    open();
+    await userEvent.type(to(), "sa{Enter}");
+    expect(onOpen).toHaveBeenCalledWith("dm-sam");
+    expect(page.startDm).not.toHaveBeenCalled();
+  });
+
+  it("picks people with the arrows and Enter, and takes the last one back with Backspace", async () => {
+    open([]);
+    await userEvent.type(to(), "ra{Enter}");
+    expect(
+      screen.getByRole("button", {
+        name: NEW_MESSAGE_WORDS.remove("Ravi Shah"),
+      }),
+    ).toBeInTheDocument();
+    expect(to()).toHaveValue("");
+    expect(to()).toHaveFocus();
+    // Someone picked is no longer offered.
+    await userEvent.type(to(), "ra");
+    expect(options()).toEqual(["Brandon Yee"]);
+    await userEvent.clear(to());
+    await userEvent.type(to(), "{Backspace}");
+    expect(
+      screen.queryByRole("button", {
+        name: NEW_MESSAGE_WORDS.remove("Ravi Shah"),
+      }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("says nobody matches in one line", async () => {
+    open();
+    await userEvent.type(to(), "zzz");
+    expect(screen.queryAllByRole("option")).toEqual([]);
+    expect(
+      screen.getAllByText(dmSearchNoMatches("zzz")).length,
+    ).toBeGreaterThan(0);
+  });
+
+  it("Escape clears the name first, then closes", async () => {
+    open();
+    await userEvent.type(to(), "sa{Escape}");
+    expect(to()).toHaveValue("");
+    expect(onClose).not.toHaveBeenCalled();
+    await userEvent.type(to(), "{Escape}");
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it("offers nobody until the block list is read, and says so", () => {
+    page.blockStatus = "pending";
+    open();
+    expect(screen.queryAllByRole("option")).toEqual([]);
+    expect(screen.getByText(DM_SEARCH_CHECKING_BLOCK_LIST)).toBeInTheDocument();
+  });
+
+  it("never offers a member you blocked", () => {
+    page.blocked = new Set(["ravi"]);
+    open();
+    expect(options()).not.toContain("Ravi Shah");
+  });
+
+  it("says the members didn't load, with a way to try again", async () => {
+    page.roster = { data: undefined, isError: true, isFetching: false };
+    open();
+    expect(screen.getByText(NEW_MESSAGE_MEMBERS_FAILED)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(page.refetchRoster).toHaveBeenCalledOnce();
+  });
+});
+
+describe("sending a new message", () => {
+  it("holds Send until someone is picked, and says so on a press", async () => {
+    open();
+    await userEvent.type(box(), "are you around");
+    const send = screen.getByRole("button", { name: COMPOSER_WORDS.send });
+    expect(send).toHaveAttribute("aria-disabled", "true");
+    expect(send).toHaveAccessibleDescription(NEW_MESSAGE_WORDS.needsSomeone);
+    await userEvent.click(send);
+    expect(page.startDm).not.toHaveBeenCalled();
+    expect(
+      screen.getByText(NEW_MESSAGE_WORDS.needsSomeone, { selector: "p" }),
+    ).toBeInTheDocument();
+  });
+
+  it("starts a direct conversation with one person and hands its words over", async () => {
+    open([]);
+    await userEvent.type(to(), "ra{Enter}");
+    expect(box()).toHaveAttribute("placeholder", "Message Ravi Shah");
+    await userEvent.type(box(), "are you around{Enter}");
+    await vi.waitFor(() => expect(onOpen).toHaveBeenCalledWith("dm-new"));
+    expect(page.startDm).toHaveBeenCalledWith({ member_id: "ravi" });
+    // Still the kept draft until the conversation has taken the words, so a
+    // conversation that never opens loses nothing.
+    expect(readNewMessageDraft("me", "chapter")).toEqual({
+      to: ["ravi"],
+      text: "are you around",
+    });
+    expect(takeFirstMessage("dm-new")).toBe("are you around");
+    expect(readNewMessageDraft("me", "chapter")).toEqual({ to: [], text: "" });
+  });
+
+  it("starts a group with several", async () => {
+    open([]);
+    await userEvent.type(to(), "ra{Enter}");
+    await userEvent.type(to(), "bra{Enter}");
+    await userEvent.type(box(), "who can drive{Enter}");
+    await vi.waitFor(() => expect(onOpen).toHaveBeenCalledWith("group-new"));
+    expect(page.startGroup).toHaveBeenCalledWith({
+      member_ids: ["ravi", "brandon"],
+    });
+    expect(takeFirstMessage("group-new")).toBe("who can drive");
+  });
+
+  it("writes into the conversation these people already have, never a second one", async () => {
+    open();
+    for (const name of ["sam", "devin", "ravi"]) {
+      await userEvent.type(to(), name);
+      // The person, under any conversation the name also finds.
+      const people = screen.getByRole("group", {
+        name: NEW_MESSAGE_WORDS.people,
+      });
+      await userEvent.click(within(people).getByRole("option"));
+    }
+    // It is named before anything is sent.
+    expect(options()[0]).toContain("last line of group");
+    await userEvent.type(box(), "leaving at six{Enter}");
+    await vi.waitFor(() => expect(onOpen).toHaveBeenCalledWith("group"));
+    expect(page.startGroup).not.toHaveBeenCalled();
+    expect(takeFirstMessage("group")).toBe("leaving at six");
+  });
+
+  it("holds the box, words and all, while the conversation starts", async () => {
+    let answer: (dm: { id: string }) => void = () => undefined;
+    page.startDm = vi.fn(
+      () => new Promise<{ id: string }>((resolve) => (answer = resolve)),
+    );
+    open([]);
+    await userEvent.type(to(), "ra{Enter}");
+    await userEvent.type(box(), "first{Enter}");
+    expect(box()).toHaveValue("first");
+    expect(box()).toHaveAttribute("readonly");
+    // A second Enter sends nothing more and clears nothing.
+    await userEvent.type(box(), " second{Enter}");
+    expect(box()).toHaveValue("first");
+    expect(page.startDm).toHaveBeenCalledOnce();
+    answer({ id: "dm-new" });
+    await vi.waitFor(() => expect(onOpen).toHaveBeenCalledWith("dm-new"));
+    expect(takeFirstMessage("dm-new")).toBe("first");
+  });
+
+  it("sends nothing and moves nobody when it was closed while starting", async () => {
+    let answer: (dm: { id: string }) => void = () => undefined;
+    page.startDm = vi.fn(
+      () => new Promise<{ id: string }>((resolve) => (answer = resolve)),
+    );
+    const pane = open([]);
+    await userEvent.type(to(), "ra{Enter}");
+    await userEvent.type(box(), "never mind{Enter}");
+    pane.unmount();
+    answer({ id: "dm-new" });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(onOpen).not.toHaveBeenCalled();
+    expect(takeFirstMessage("dm-new")).toBeNull();
+    // What was written is still under the pencil.
+    expect(readNewMessageDraft("me", "chapter")).toEqual({
+      to: ["ravi"],
+      text: "never mind",
+    });
+  });
+
+  it("keeps the words in the box when the conversation couldn't be started", async () => {
+    page.startDm = vi.fn(async () => {
+      throw new Error("no");
+    });
+    open([]);
+    await userEvent.type(to(), "ra{Enter}");
+    await userEvent.type(box(), "are you around{Enter}");
+    await vi.waitFor(() => expect(toasts.toast).toHaveBeenCalledOnce());
+    expect(box()).toHaveValue("are you around");
+    expect(box()).not.toHaveAttribute("readonly");
+    expect(onOpen).not.toHaveBeenCalled();
+  });
+
+  it("can't start one offline, and says why", async () => {
+    page.offline = true;
+    open([]);
+    await userEvent.type(to(), "ra{Enter}");
+    await userEvent.type(box(), "are you around{Enter}");
+    expect(page.startDm).not.toHaveBeenCalled();
+    expect(
+      screen.getByText(NEW_MESSAGE_WORDS.offline, { selector: "p" }),
+    ).toBeInTheDocument();
+  });
+});
+
+describe("a new message left unsent", () => {
+  it("comes back as it was left", async () => {
+    const first = open([]);
+    await userEvent.type(to(), "ra{Enter}");
+    await userEvent.type(box(), "are you");
+    first.unmount();
+    open([]);
+    expect(
+      screen.getByRole("button", {
+        name: NEW_MESSAGE_WORDS.remove("Ravi Shah"),
+      }),
+    ).toBeInTheDocument();
+    expect(box()).toHaveValue("are you");
+  });
+
+  it("drops someone kept who can't be messaged anymore", () => {
+    keepNewMessageDraft("me", "chapter", { to: ["ravi", "sam"], text: "" });
+    page.blocked = new Set(["ravi"]);
+    open([]);
+    expect(
+      screen.queryByRole("button", {
+        name: NEW_MESSAGE_WORDS.remove("Ravi Shah"),
+      }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("button", {
+        name: NEW_MESSAGE_WORDS.remove("Sam Whitlock"),
+      }),
+    ).toBeInTheDocument();
+  });
+});

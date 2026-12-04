@@ -14,7 +14,7 @@ import {
   PG_OPEN_TASK_CONFLICT,
 } from '#domain/constants/postgres-error-codes';
 import { SupabaseQueryError } from '../supabase-query-error';
-import { fetchAllPages } from '../supabase.utils';
+import { fetchCountedPages } from '../supabase.utils';
 
 /** Task ids per lookup: 100 uuids keep the URL near 4 KB. */
 const TASK_ID_BATCH = 100;
@@ -38,11 +38,12 @@ export class SupabaseOpenTaskRepository implements IOpenTaskRepository {
   }
 
   async findOpen(chapterId: string): Promise<OpenTask[]> {
-    return fetchAllPages(
-      (from, to) =>
+    // Counted, so a list that fits one page is one request (#5756).
+    const { rows } = await fetchCountedPages(
+      (from, to, withCount) =>
         this.supabase
           .from('open_tasks')
-          .select('*')
+          .select('*', withCount ? { count: 'exact' } : undefined)
           .eq('chapter_id', chapterId)
           .eq('status', 'open')
           .order('due_date', { ascending: true })
@@ -51,6 +52,7 @@ export class SupabaseOpenTaskRepository implements IOpenTaskRepository {
           .range(from, to),
       { pageSize: 1000 },
     );
+    return rows;
   }
 
   async findClaimedFrom(

@@ -16,6 +16,7 @@ import { describe, expect, it } from "vitest";
 import {
   accentRuntimeVar,
   frappThemeVars,
+  renderFrappBase,
   renderFrappCss,
   tokenName,
 } from "./frapp-css";
@@ -29,6 +30,7 @@ import {
   motion,
   curve,
   radius,
+  scrollbar,
   size,
   space,
   tokens,
@@ -122,6 +124,11 @@ describe("the brief's fixed values (#6444)", () => {
     for (const role of ["displayLarge", "display", "displaySmall"] as const) {
       expect(fontWeight[type[role].weight]).toBe(300);
     }
+  });
+
+  it("sits the phone's tab lens an even step inside the floating bar (#6707)", () => {
+    // The bar pads the lens by space[1] all round, so its height is fixed by the bar's.
+    expect(size.tab).toBe(size.floatingBar - 2 * space[1]);
   });
 
   it("has exactly eight event-type colours", () => {
@@ -457,5 +464,137 @@ describe("the theme compiles, and is closed", () => {
     ];
     const css = await build(strangers);
     expect(strangers.filter((cls) => has(css, cls))).toEqual([]);
+  });
+});
+
+/* -------------------------------------------------------------------------- */
+/* What the browser draws (#6721)                                              */
+/* -------------------------------------------------------------------------- */
+
+/** The declarations of the base layer's rule for exactly this selector. */
+function baseRule(css: string, selector: string): string {
+  const at = css.indexOf(`${selector} {`);
+  expect(at, `no rule for ${selector}`).toBeGreaterThanOrEqual(0);
+  return css.slice(at, css.indexOf("}", at));
+}
+
+describe("what the browser and the system draw is styled from the tokens", () => {
+  it("survives Tailwind's build, in the base layer under the utilities", async () => {
+    const css = await build([]);
+    const base = css.slice(css.indexOf("@layer base"));
+    for (const selector of [
+      ":root",
+      "::selection",
+      "*::-webkit-scrollbar",
+      "*::-webkit-scrollbar-thumb",
+      "*:hover::-webkit-scrollbar-thumb",
+      "input:-webkit-autofill",
+      ":focus-visible",
+      "textarea",
+    ]) {
+      expect(base, selector).toContain(`${selector}`);
+    }
+    expect(css).toContain("@supports not selector(::-webkit-scrollbar)");
+  });
+
+  it("tells the browser the page is dark, so the controls it draws are dark", () => {
+    expect(baseRule(renderFrappBase(), ":root")).toContain(
+      "color-scheme: dark",
+    );
+  });
+
+  it("draws a scroll bar thin and neutral, clear at rest, never in the chapter's colour", () => {
+    const css = renderFrappBase();
+    expect(baseRule(css, "*::-webkit-scrollbar")).toContain(
+      `width: ${scrollbar.width}px`,
+    );
+    const thumb = baseRule(css, "*::-webkit-scrollbar-thumb");
+    expect(thumb).toContain("background-color: transparent");
+    expect(thumb).toContain(`border: ${scrollbar.inset}px solid transparent`);
+    expect(css).toContain(`background-color: ${scrollbar.thumb}`);
+    expect(css).toContain(`background-color: ${scrollbar.thumbHover}`);
+    // Its own rules never read the chapter's palette (principle 25).
+    const bars = css.slice(css.indexOf("/* Scroll bars"));
+    expect(bars).not.toContain("--accent-");
+    expect(scrollbar.width - 2 * scrollbar.inset).toBeGreaterThan(0);
+  });
+
+  it("highlights selected text in the scope's chapter colour, with words that stay legible", () => {
+    const css = renderFrappBase();
+    const rule = baseRule(css, "::selection");
+    // The border step, not the tint a selected row or a mention already
+    // wears: a selection over one would vanish into it.
+    expect(rule).toContain(
+      `background-color: var(${accentRuntimeVar("border")}, ${accent.border})`,
+    );
+    expect(accent.border).not.toBe(accent.subtleBg);
+    expect(rule).toContain(`color: ${color.text}`);
+    expect(ratio(color.text, accent.border)).toBeGreaterThanOrEqual(AA_NORMAL);
+    expect(ratio(accent.border, color.pane)).toBeGreaterThan(
+      ratio(accent.subtleBg, color.pane),
+    );
+    expect(
+      baseRule(css, ":where(input, textarea, [contenteditable])"),
+    ).toContain(
+      `caret-color: var(${accentRuntimeVar("text")}, ${accent.text})`,
+    );
+  });
+
+  it("draws the keyboard's ring the controls draw, outranking the browser's own", () => {
+    // Bare `:focus-visible`, never `:where()`: preflight's `:-moz-focusring`
+    // sits in the same base layer and would win on specificity.
+    const css = renderFrappBase();
+    expect(css).not.toContain(":where(:focus-visible)");
+    const rule = baseRule(css, ":focus-visible");
+    expect(rule).toContain(`outline: 3px solid ${color.focus}`);
+    expect(rule).toContain("outline-offset: 2px");
+  });
+
+  it("hides the native controls: resize handle, spinner and search cross", () => {
+    const css = renderFrappBase();
+    // Bare `textarea`, for the same reason: preflight sets `resize: vertical`.
+    expect(css).not.toContain(":where(textarea)");
+    expect(baseRule(css, "\n  textarea")).toContain("resize: none");
+    expect(baseRule(css, 'input[type="number"]')).toContain(
+      "appearance: textfield",
+    );
+    for (const part of [
+      "::-webkit-inner-spin-button",
+      "::-webkit-outer-spin-button",
+      "::-webkit-search-cancel-button",
+    ]) {
+      expect(css, part).toContain(part);
+    }
+    expect(
+      baseRule(css, 'input[type="search"]::-webkit-search-decoration'),
+    ).toContain("appearance: none");
+  });
+
+  it("keeps autofill's colour off the field without delaying its own transitions", () => {
+    const css = renderFrappBase();
+    const rule = baseRule(
+      css,
+      "input:-webkit-autofill,\n  textarea:-webkit-autofill",
+    );
+    expect(rule).toContain("background-clip: text");
+    expect(rule).toContain(`-webkit-text-fill-color: ${color.text}`);
+    // A delayed `transition` would also hold the field's border changes.
+    expect(rule).not.toContain("transition");
+  });
+
+  it("stops the window bouncing vertically, leaving the sideways swipe back", () => {
+    const rule = baseRule(renderFrappBase(), "html,\n  body");
+    expect(rule).toContain("overscroll-behavior-y: none");
+    expect(rule).not.toMatch(/overscroll-behavior:/);
+  });
+
+  it("keeps a control's words out of a drag-select, and the tap highlight off", () => {
+    const css = renderFrappBase();
+    expect(css).toMatch(
+      /:where\(button,[^{]*\[role="menuitem"\][^{]*\{\s*-webkit-user-select: none;\s*user-select: none;/,
+    );
+    expect(baseRule(css, ":root")).toContain(
+      "-webkit-tap-highlight-color: transparent",
+    );
   });
 });

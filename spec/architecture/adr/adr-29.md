@@ -83,6 +83,9 @@ has no web manifest and no service worker.
    existing settings and mutes, and keeps running in the tray or dock when its window is closed.
    _(2026-12-02, #6603, Paul: on Windows the X minimizes to the taskbar instead, because Windows draws
    the unread mark only on a window with a taskbar button.)_
+   _(2026-12-03, Paul: "Ask once, the first time". On Windows and Linux the first X asks whether to
+   keep running or quit, remembers the answer, and "Quit when closing the window" in the tray and
+   File menus changes it. macOS keeps the Dock convention. `apps/desktop/src/shared/close-choice.ts`.)_
    This is how Discord and Slack behave. Whether an open desktop app holds back the phone push
    under ADR-04's presence rules is decided and recorded with that step ([#4842](https://github.com/pdcarlson/Frapp/issues/4842)).
    *Decided 2026-11-24 ([#4842](https://github.com/pdcarlson/Frapp/issues/4842)):* it holds one

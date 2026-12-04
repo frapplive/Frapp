@@ -12,6 +12,7 @@ import {
   needsBaseRole,
   memberAboutChips,
   memberRoleChips,
+  useIsPermissionHidden,
   usePledgeClasses,
   useUpdateMemberRoles,
   type AssignmentChip,
@@ -78,6 +79,7 @@ export function MemberAssignments({
   editable?: boolean;
 }) {
   const data = useRolesData();
+  const isHidden = useIsPermissionHidden();
   const canManageRoles = data.canManage && editable && !!memberId;
   const pledgeClasses = usePledgeClasses({ enabled: !!about?.pledgeClassId });
 
@@ -226,6 +228,7 @@ export function MemberAssignments({
                   heldRoleIds,
                   userId,
                   query,
+                  isHidden,
                 })
               }
               pending={pending}
@@ -499,11 +502,21 @@ function AddPicker({
                         >
                           {row.name}
                         </span>
+                        {/* Why it can't be given, in full, else what it can
+                            do (#6744) on one line, so roles read apart
+                            before a pick. */}
                         {row.disabledReason ? (
                           <span className="block text-caption text-muted">
                             {row.disabledReason}
                           </span>
-                        ) : null}
+                        ) : (
+                          <span
+                            className="block truncate text-caption text-muted"
+                            data-role-summary
+                          >
+                            {row.summary}
+                          </span>
+                        )}
                       </span>
                     </button>
                   );

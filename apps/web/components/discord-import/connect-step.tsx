@@ -24,7 +24,7 @@ import { StaleReadNotice } from "@/components/shared/stale-read-notice";
 import { useToast } from "@/lib/hooks/use-toast";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { getErrorMessage } from "@/lib/utils";
-import { DISCORD_IMPORT_SETTINGS_PATH } from "@/components/settings/settings-paths";
+import { DISCORD_IMPORT_SETTINGS_PATH } from "@/lib/settings/settings-paths";
 
 /**
  * Where the browser comes back to after Discord.

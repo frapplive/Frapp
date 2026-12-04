@@ -423,6 +423,14 @@ jobs:
       # never enters the image or its metadata (apps/api/Dockerfile). The base
       # comes from Google's Docker Hub mirror, as in ci.yml's api-docker-build:
       # anonymous Docker Hub pulls from runner IPs hit its rate limit.
+      #
+      # The mirror is shared by everyone and answers 429 ("Quota exceeded ...
+      # per minute") at busy minutes. One try failed staging on 2026-12-01 and
+      # three times on 12-03, and the production deploy on 12-03 (run
+      # 47207219371, before anything was applied). Staging hid it because the
+      # next merge redeploys; production runs once. The quota is per minute, so
+      # the pull waits and retries across two minutes, then falls back to Docker
+      # Hub once.
       - name: Build the API image
         id: api-image
         if: (inputs.environment == 'staging' && steps.plan.outputs.deploy == 'true') || (inputs.environment == 'production' && inputs.scope != 'migrations-only')
@@ -444,8 +452,20 @@ jobs:
           TAG="$CLOUD_RUN_IMAGE:$DEPLOY_SHA"
 
           BASE="$(grep -m1 -oP '^FROM \K\S+(?= AS deps$)' apps/api/Dockerfile)"
-          docker pull --quiet "mirror.gcr.io/library/$BASE"
-          docker tag "mirror.gcr.io/library/$BASE" "$BASE"
+          pulled=""
+          for delay in 0 20 40 60; do
+            sleep "$delay"
+            if docker pull --quiet "mirror.gcr.io/library/$BASE"; then
+              docker tag "mirror.gcr.io/library/$BASE" "$BASE"
+              pulled=yes
+              break
+            fi
+            echo "::warning::mirror.gcr.io refused $BASE (waited ${delay}s before this try)."
+          done
+          if [ -z "$pulled" ]; then
+            echo "::warning::mirror.gcr.io refused $BASE four times; pulling it from Docker Hub instead."
+            docker pull --quiet "$BASE"
+          fi
 
           secret=()
           if [ "$DRY_RUN" = true ]; then

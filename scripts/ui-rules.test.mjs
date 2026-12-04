@@ -397,7 +397,7 @@ test("web new tree: a style object, an SVG's paint and a colour keyword", async 
     'export const A = () => <svg><path fill="none" stroke="currentColor" strokeWidth={1.5} /><rect fill="url(#fade)" /></svg>;',
     // The word is only a colour where a colour goes.
     'export const copy = "white"; export const v = { variant: "red", color: "primary", label: "Black" };',
-    'export const A = () => <i title="white" />;',
+    'export const A = () => <i aria-label="white" />;',
   ]);
 });
 
@@ -487,6 +487,24 @@ test("web new tree: only the Glass primitive names the chrome-glass tokens", asy
   );
 });
 
+test("web new tree: no browser tooltip from a title attribute", async () => {
+  const TIP = "No browser tooltip in the new tree";
+  const cases = [
+    'export const A = () => <button title="Mute" />;',
+    "export const A = ({ word }: { word: string }) => <span title={word} />;",
+    'export const A = () => <a href="/x" title="Open">Open</a>;',
+    'import * as Popover from "@radix-ui/react-popover"; export const A = () => <Popover.Trigger title="Filter" />;',
+  ];
+  await expectEach("web", NEW_WEB_FILES, cases.map((code) => [code, TIP]));
+  // A component's own `title` is its heading, not the browser's tooltip.
+  await expectNone("web", NEW_WEB_FILES[0], [
+    'export const A = () => <PaneHeader title="Members" />;',
+    'export const A = () => <Dialog.Title>Delete</Dialog.Title>;',
+  ]);
+  // Legacy keeps its own rules.
+  assert.deepEqual(await uiHits("web", WEB_FILE, cases[0]), []);
+});
+
 test("web new tree: only the menu's own file draws a ⋯, and the message names the new tree's menu", async () => {
   const MORE = "MoreMenu from @/frapp/ui/menu";
   const LEGACY_MORE = "@/components/shared/row-menu";
@@ -509,6 +527,18 @@ test("web new tree: only the menu's own file draws a ⋯, and the message names 
   // A neighbour of the menu is not the menu.
   const neighbour = await fenceHits("web", "frapp/ui/pane-header.tsx", code);
   assert.ok(has(neighbour, MORE), `a neighbour must not be excused\n${neighbour}`);
+});
+
+test("web new tree: a row is scrolled within its own list, never with scrollIntoView", async () => {
+  const SCROLL = "Scroll a row with scrollWithin";
+  await expectEach("web", NEW_WEB_FILES, [
+    ["export const go = (node: Element) => node.scrollIntoView({ block: \"center\" });", SCROLL],
+    ["export const go = (node?: Element) => node?.scrollIntoView();", SCROLL],
+  ]);
+  // Scrolling a list itself stays legal.
+  await expectNone("web", NEW_WEB_FILES[0], [
+    "export const go = (node: HTMLElement) => node.scrollTo({ top: 0 });",
+  ]);
 });
 
 const SIZE = "size tokens only";

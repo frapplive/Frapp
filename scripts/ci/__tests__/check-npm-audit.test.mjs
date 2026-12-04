@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -15,6 +15,8 @@ import {
   AUDIT_BACKOFF_MS,
   AUDIT_TIMEOUT_MS,
   auditWorstCaseMs,
+  AUDIT_DIRS,
+  mergeAdvisories,
   exitCodeFor,
   noVerdictHint,
   throwIfSpawnFailed,
@@ -698,7 +700,8 @@ cliTest("the offline path gives npm a budget measured in seconds, not minutes", 
 test("both jobs that run the gate give it its whole retry budget (#3571)", async () => {
   const { workflowJobs } = await import("./helpers/workflow-yaml.mjs");
   const workflows = join(fileURLToPath(new URL("../../../.github/workflows/", import.meta.url)));
-  const budgetMs = auditWorstCaseMs();
+  // One budget per audited lockfile: the gate audits them one after another (#6512).
+  const budgetMs = auditWorstCaseMs() * AUDIT_DIRS.length;
   for (const [file, jobId] of [
     ["ci.yml", "dependency-audit"],
     ["npm-audit-watch.yml", "audit"],
@@ -728,4 +731,28 @@ test("auditWorstCaseMs matches runAuditWithRetry's own schedule, reusing the las
     onRetry: () => {},
   }).catch(() => {});
   assert.equal(slept.reduce((a, b) => a + b, 0), auditWorstCaseMs({ attempts: 4, attemptMs: 0, backoffMs: [10, 60] }));
+});
+
+test("mergeAdvisories keeps each GHSA once, at its highest severity, naming every lockfile (#6512)", () => {
+  const adv = (ghsa, severity, pkg) => ({ ghsa, severity, package: pkg, title: "t", url: `https://github.com/advisories/${ghsa}` });
+  const merged = mergeAdvisories([
+    { dir: ".", advisories: [adv("GHSA-aaaa-bbbb-cccc", "high", "cross-spawn"), adv("GHSA-dddd-eeee-ffff", "moderate", "x")] },
+    { dir: "tools/desktop-release", advisories: [adv("GHSA-aaaa-bbbb-cccc", "critical", "cross-spawn"), adv("GHSA-gggg-hhhh-jjjj", "high", "tar")] },
+  ]);
+  assert.deepEqual(
+    merged.map(({ ghsa, severity, package: pkg }) => [ghsa, severity, pkg]),
+    [
+      ["GHSA-aaaa-bbbb-cccc", "critical", "cross-spawn, cross-spawn (tools/desktop-release)"],
+      ["GHSA-dddd-eeee-ffff", "moderate", "x"],
+      ["GHSA-gggg-hhhh-jjjj", "high", "tar (tools/desktop-release)"],
+    ],
+  );
+});
+
+test("the gate audits the desktop release tools' own lockfile (#6512)", () => {
+  assert.deepEqual(AUDIT_DIRS, [".", "tools/desktop-release"]);
+  for (const dir of AUDIT_DIRS) {
+    const lock = join(fileURLToPath(new URL("../../../", import.meta.url)), dir, "package-lock.json");
+    assert.ok(existsSync(lock), `${lock} is missing`);
+  }
 });

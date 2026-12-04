@@ -295,10 +295,16 @@ A message thread (#3785) opened from the channel shows the same background behin
   Alumni are offered like anyone else, since they may post in direct conversations ([`alumni.md`](../alumni.md)).
   Matching ignores case and accents and finds the text anywhere in a name; a name that starts with it ranks first, then one with a word that does, then the rest, and at an equal rank a 1:1 DM leads a group, then newest first.
   One implementation, `searchDirectMessages` in `@repo/hooks/dm-search`; where each client draws it: [web](../../ui/web-dashboard/README.md#chat), [mobile](../../ui/mobile/screens.md) (the Messages row).
+  - **New message in the new look** (web, behind the preview, [`spec/ui/cutover.md`](../../ui/cutover.md); 2026-12-03, #6450) has rules of its own beside that one, `searchNewMessage` in the same module, because people are picked into "To" one after another and the message is written in the same pane.
+    It offers everyone who may be messaged and isn't picked yet, a member the viewer already has a 1:1 DM with included, since they can join a group.
+    A conversation the member already has is listed first: with nothing typed, the one with exactly the people picked; with a name typed, every conversation that holds everyone picked and someone else the name matches.
+    A message to exactly the people of a conversation the member already has goes into that conversation, never a second one.
+    Who may be messaged, how a name matches and the order of a result are shared with the search above.
 - **Group DM:** User selects multiple members (up to 10).
   Creates a GROUP_DM-type channel.
   Chapter-scoped.
   The phone starts one from New message on its Messages screen (#6190); web has no way to start one yet.
+  In the new look (behind the preview) web's Messages starts one from its pencil since 2026-12-03 (#6450): "Finding or starting one by name" above has its rules.
 - **Only with members of the chapter** (2026-11-17).
   A new DM or group DM is refused unless everyone in it is a member of the caller's chapter: one 404 for an id that is no one and for someone in another chapter, naming no one.
   `POST /v1/channels/group-dm` takes at most 9 others in `member_ids` (10 people with the creator) and is held to 10 a minute, since each call adds a conversation to every listed member's list.
@@ -315,7 +321,7 @@ A message thread (#3785) opened from the channel shows the same background behin
   Neither client offers Edit or Delete on one (§ Sidebar arrangement, "Row menu").
 - A user can leave a Group DM (`POST /v1/channels/:id/leave`), which removes them from the channel's member list.
   Once membership drops to one remaining member, the Group DM is archived (`chat_channels.archived_at` set) and drops out of the active channel list; it stays directly readable by id, so the last member's history is not deleted.
-  No client offers Leave on a Group DM yet.
+  No client offers Leave on a Group DM yet, except web's new look behind the preview, in the conversation's three-dot menu since 2026-12-03 (#6450); it asks first.
 - **A user can hide a 1-on-1 DM from their own list** (#2303).
   The same route does it: on a `DM` it hides rather than leaves, and on any non-DM channel it is still rejected, since there is no exit from a chapter channel.
   A hide is per member and destroys nothing.
@@ -2232,9 +2238,10 @@ The rules (`ChatMentionService`, `apps/api/src/application/services/chat-mention
 - **The pickers offer roles from `GET /v1/channels/mention-roles`**, which answers each role with whether the caller may ping it (the same rule), and leaves out a role nobody holds.
   Both composers list the matching members first, then at most three matching roles the viewer may ping (`mentionPickerEntries` in `@repo/validation`);
   a role row shows the Roles nav glyph and says "Role" ("Tier" for a tier, from the row's `kind`; for a group, what kind it is, "Pledge class", "Class year" or "Major", from its `group_kind`, or "Class or major" from an API that sends none; it said "Group" until [#6317](https://github.com/frapplive/Frapp/issues/6317), [`members.md` § Groups](../members.md#groups)), except that `@everyone` says "Notifies the whole channel" and `@here` "Notifies who's online", as Slack's and Discord's pickers say who they reach (`mentionRoleHint`).
+  Changed in #6744 by gampheadband, 2026-12-04 (Winston: telling `@Brother`, `@Committee` and `@Secretary` apart at a glance): a role row's glyph wears the row's `hue` (the role's color, else the one the Roles list derives for it, [`rbac.md` § Role Lifecycle](../rbac.md#role-lifecycle); a tier or group takes a hue no role wears), and under its name one muted line says what it is and how many people hold it (`mentionRoleLine`): a role its tier's name ("Officers · 4 people", "Role · 4 people" outside the tiers), a tier "Tier · 30 people", a group its kind ("Pledge class · 6 people"), from the row's `tier` and `member_count`. The count is chapter-wide, so in a channel not everyone can read it can be more than the mention notifies (counting per channel is [#6765](https://github.com/frapplive/Frapp/issues/6765)). `@everyone` and `@here` keep a neutral glyph and the lines above, and the kind moved from the row's end to that line. An API with no `member_count` reads as the kind alone.
   Those two are offered only once a letter is typed and only by the start of their name (`@e`, `@he`), as Slack offers them, and take none of the three role rows, so `@er` still lists the chapter's roles.
   Picking one inserts `@` and the role's name as a member's is inserted (`mentionPickLabel`: "Vice President" as written, a one-word or punctuated name reduced), which resolves through the folded whole-name match.
-  The endpoint sends no membership: the server expands the role when the message lands.
+  The endpoint sends a count, never the members: the server expands the role when the message lands.
 
 ### Mentioning a task
 
@@ -2800,6 +2807,8 @@ The mobile (Expo) chat experience shares web's realtime transport and outbox, so
 Chapter presence is shared too since #3917: both run `@repo/hooks/use-chapter-presence` (§ Online/offline presence).
 Reactions round-trip on both, and both have a full picker over one catalog (`@repo/chat-core/emoji`, emojibase's Emoji 14 and older, bundled rather than fetched): web's popover from the composer and a message's reaction button, mobile's sheet from the long-press menu's add-reaction cell after the four quick reactions (`QUICK_REACTIONS` in `@repo/chat-core/emoji-recent`).
 Each opens on the member's recent emoji on that device, most recent first, then every emoji by group (2026-11-12).
+In the new look the quick reactions and the picker's first section are the member's frequently used emoji instead (Paul, 2026-12-03, #6735, direction A): each use counts half as much every 14 days, so this week's emoji overtake last month's; only adding a reaction or writing an emoji counts, never taking one back; a device with recents starts from them; and the quick row is topped up from `QUICK_REACTIONS` until the member has four of their own (`@repo/chat-core/emoji-frequent`). The skin tone is chosen once per device and the picker shows people and hands in it (`@repo/chat-core/emoji-skin`). How the picker looks: [`frapp-ui.md` § Emoji picker](../../ui/design-system/frapp-ui.md#emoji-picker). Web has it; the phone's comes with its new chat (#6450).
+In the new look every emoji is drawn as Google's Noto image, the same on every device, instead of the system's own (Paul, 2026-12-03, #6735; Windows' looked "really old"). The rules are `@repo/chat-core/emoji-image`: which characters are an emoji (`splitEmoji`; `©`, `™` and arrows stay text unless U+FE0F asks for the emoji) and each one's image name. Frapp serves the images itself, never a third party: web copies them from `emoji-datasource-google` at build into `/emoji/<version>/` (`apps/web/scripts/copy-emoji-images.mjs`, with the Apache 2.0 and MIT notices beside them). The emoji's characters stay under the image, so copying a message copies the real emoji, and an image that can't load leaves the system's glyph. On web it covers the picker, reaction chips and emoji in a message's words (not in code); the phone's new chat draws the same set when it is built (#6450). Today's app keeps the system's emoji.
 Inline rich-message cards are at parity but for two kinds: web has a renderer registry (`apps/web/components/chat/renderers/`, `dues` still a stub), and mobile draws every card kind but `dues` and `loading` through `cardFor` in `apps/mobile/components/chat/thread-message-row.tsx` (#3185, #3383), with those two as their `content` text: web's `dues` card is a placeholder, and `loading` is the stand-in for a heavy write in flight: web's slash commands, and on both surfaces the composer's + forms for Task, Service hours and Event, which mobile draws as plain text ("Creating task …") until the server's card replaces it ([`integrations.md`](integrations.md)).
 Differences that are canonical:
 

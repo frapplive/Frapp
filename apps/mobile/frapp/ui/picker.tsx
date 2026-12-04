@@ -3,7 +3,7 @@ import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 import { optionMatchesSearch } from "@repo/hooks/fuzzy-match";
 import { nothingMatchesLine } from "@repo/validation";
 import { selectionHaptic } from "@/lib/haptics";
-import { color, opacity, radius, size, space, text } from "../theme";
+import { color, opacity, radius, scrollbar, size, space, text } from "../theme";
 import { SearchField } from "./field";
 import { useAccent } from "./provider";
 import { Sheet } from "./sheet";
@@ -197,6 +197,7 @@ export function PickerList<T extends string>({
             data={shown}
             keyExtractor={(option) => option.value}
             keyboardShouldPersistTaps="handled"
+            indicatorStyle={scrollbar.indicatorOnPhone}
             accessibilityRole="radiogroup"
             initialNumToRender={12}
             renderItem={({ item }) => {
@@ -251,7 +252,7 @@ const styles = StyleSheet.create({
     height: size.controlSmall,
     paddingLeft: space[3],
     paddingRight: space[2.5],
-    borderRadius: radius.full,
+    borderRadius: radius.button,
     borderWidth: 1,
     borderColor: color.lineStrong,
     backgroundColor: color.fillField,

@@ -35,7 +35,22 @@ const nextConfig = {
   // from search (#4758); `SEARCH_INDEXING_ENABLED` turns it off. The
   // `Content-Security-Policy` limits what the app may frame (#6410).
   async headers() {
-    return [...searchIndexingHeaders(), ...contentSecurityPolicyHeaders()];
+    return [
+      ...searchIndexingHeaders(),
+      ...contentSecurityPolicyHeaders(),
+      // The Noto emoji images (#6735, `scripts/copy-emoji-images.mjs`) sit in
+      // a folder named by their version, so a file never changes under its
+      // path and a browser can keep it for good.
+      {
+        source: "/emoji/:version/:file*",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "public, max-age=31536000, immutable",
+          },
+        ],
+      },
+    ];
   },
   // The new Frapp preview (#6443, `frapp/preview.js`): with the account's
   // `frapp_new` cookie on, the URLs the new app has are served from its `/x`

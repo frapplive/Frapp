@@ -11,9 +11,9 @@ import { Button } from "@/components/ui/button";
 import { FOCUS_RING } from "@/components/ui/focus";
 import { IconButton } from "@/components/ui/icon-button";
 import { desktopAppName, desktopOpenLink } from "@/lib/desktop/bridge";
+import { desktopDownloadUrl } from "@/lib/desktop/desktop-versions";
 import {
   desktopAppSettingFor,
-  desktopDownloadUrl,
   dismissGetTheDesktopApp,
   useDesktopPlatformInBrowser,
   useGetTheDesktopAppDismissed,

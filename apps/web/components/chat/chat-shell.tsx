@@ -156,7 +156,7 @@ import { useChatViewerId } from "@/lib/chat/viewer-id";
 import { asArray, cn } from "@/lib/utils";
 import { DmSearch } from "./dm-search-dialog";
 import { useRouter } from "next/navigation";
-import { channelSettingsPath } from "@/components/settings/settings-paths";
+import { channelSettingsPath } from "@/lib/settings/settings-paths";
 import {
   CHAT_CHANNEL_PARAM,
   CHAT_MESSAGE_PARAM,

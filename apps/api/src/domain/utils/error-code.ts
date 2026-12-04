@@ -13,23 +13,40 @@ export function errorCodeOf(response: unknown): string | undefined {
 }
 
 /**
- * The words an `HttpException`'s response carries, as one string: the
- * response itself when it is a string, its `message` when that is a string,
- * its messages joined when it is a list (the validation pipe's), and
- * `fallback` otherwise. For a service that reports a refusal as data, such
- * as one member's answer in a bulk save, where the filter never sees it.
+ * The words an `HttpException`'s response carries, as the response gives
+ * them: the response itself when it is a string, its `message` when that is
+ * a string or a list of strings (the validation pipe's), and `undefined`
+ * otherwise. The exception filter sends a list as a list, so a client that
+ * shows each validation message keeps them apart; {@link errorMessageOf}
+ * joins it for a reader that needs one sentence (#6583).
  */
-export function errorMessageOf(response: unknown, fallback: string): string {
+export function errorMessagesOf(
+  response: unknown,
+): string | string[] | undefined {
   if (typeof response === 'string') return response;
-  if (!response || typeof response !== 'object') return fallback;
+  if (!response || typeof response !== 'object') return undefined;
   const { message } = response as { message?: unknown };
   if (typeof message === 'string') return message;
   if (
     Array.isArray(message) &&
-    message.length > 0 &&
     message.every((entry) => typeof entry === 'string')
   ) {
-    return message.join(', ');
+    return message;
   }
-  return fallback;
+  return undefined;
+}
+
+/**
+ * The words an `HttpException`'s response carries, as one string: what
+ * {@link errorMessagesOf} reads, with a list joined by ", ", and `fallback`
+ * when there are none. For a service that reports a refusal as data, such
+ * as one member's answer in a bulk save or one suggestion's in a batch
+ * decision, where the filter never sees it.
+ */
+export function errorMessageOf(response: unknown, fallback: string): string {
+  const messages = errorMessagesOf(response);
+  if (Array.isArray(messages)) {
+    return messages.length > 0 ? messages.join(', ') : fallback;
+  }
+  return messages ?? fallback;
 }

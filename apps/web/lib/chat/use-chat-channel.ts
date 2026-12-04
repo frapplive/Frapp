@@ -152,6 +152,12 @@ export interface UseChatChannelResult {
       attachments?: OutboxAttachment[];
       /** The members the `@` list put in `content` (#3835). */
       mentionPicks?: readonly MentionPick[];
+      /**
+       * The words didn't come from this conversation's composer (a new
+       * message written elsewhere, #6450): its draft, saved or being
+       * written, stays as it is.
+       */
+      keepDraft?: boolean;
     },
   ) => Promise<void>;
   /** A GIF from the picker, as its own message (#4631). */
@@ -652,6 +658,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
         replyToId?: string | null;
         attachments?: OutboxAttachment[];
         mentionPicks?: readonly MentionPick[];
+        keepDraft?: boolean;
       },
     ): Promise<void> => {
       // A message may be nothing but a file. Guarding on empty text alone would
@@ -661,21 +668,23 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
       const hasAttachments = (opts?.attachments?.length ?? 0) > 0;
       if (!channelId) return;
       if (content.trim().length === 0 && !hasAttachments) return;
+      const keepDraft = opts?.keepDraft === true;
       // Cancel any in-flight debounced save before clearing so a stale draft
       // can't be re-persisted after the send.
-      cancelPendingSave();
+      if (!keepDraft) cancelPendingSave();
       const result = await sendMessage(ctx, {
         channelId,
         content: content.trim(),
         replyToId: opts?.replyToId ?? null,
         attachments: opts?.attachments ?? null,
         mentionPicks: opts?.mentionPicks ?? null,
+        keepDraft,
       });
       // A send confirmed live may have a hint for its sender (#6299).
       if (result.sent) void askChatHint(apiClient, result.sent);
       // Clears only the text that was sent: anything typed while the POST
       // was out is the next message and stays in the composer (#4141).
-      await clearAfterSend(content);
+      if (!keepDraft) await clearAfterSend(content);
     },
     [apiClient, cancelPendingSave, clearAfterSend, channelId, ctx],
   );

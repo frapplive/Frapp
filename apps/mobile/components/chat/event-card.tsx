@@ -18,7 +18,8 @@ import {
   useRequiredOfViewer,
 } from "@repo/hooks";
 import {
-  can,
+  ATTENDANCE_READ_PERMISSIONS,
+  canAny,
   EVENT_PAGE_COPY,
   EVENT_TENTATIVE_LABEL,
   eventTakesAttendance,
@@ -87,7 +88,8 @@ import { LocationGlyph } from "./location-glyph";
  * outrank the row that says which).
  *
  * **The checked-in count** is the attendance roster, which only an
- * `events:update` holder can read, so nobody else asks for it or sees a count.
+ * `events:update` or `events:view_attendance` holder can read (#6068), so
+ * nobody else asks for it or sees a count.
  *
  * **Can't make it** (#4660). A member the event requires, by the card's own
  * role fields (`useEventCardExcuse`), gets a quiet underlined Can't make it?
@@ -125,7 +127,7 @@ export function EventCard({
     ).state === "open";
 
   const permissions = usePermissionList();
-  const canViewAttendance = can("events:update", permissions);
+  const canViewAttendance = canAny(ATTENDANCE_READ_PERMISSIONS, permissions);
   const attendance = useAttendance(canViewAttendance ? payload.event_id : "");
   const checkedIn = countCheckedIn(attendance.data);
 

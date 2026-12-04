@@ -170,6 +170,9 @@ export function SearchField({
   autoFocus,
   disabled,
   onLeave,
+  onKeyDown: onKeyDownOuter,
+  activeDescendant,
+  controls,
   className,
 }: {
   value: string;
@@ -182,6 +185,15 @@ export function SearchField({
   disabled?: boolean;
   /** Escape on the empty field: after it lets go of the focus. */
   onLeave?: () => void;
+  /**
+   * Keys for a list the field drives while it keeps the focus (the emoji
+   * picker's arrows and Enter). Runs before the field's own Escape.
+   */
+  onKeyDown?: (event: KeyboardEvent<HTMLInputElement>) => void;
+  /** The id of that list's highlighted option, for a screen reader. */
+  activeDescendant?: string;
+  /** The id of that list. */
+  controls?: string;
   className?: string;
 }) {
   const field = useFieldControl();
@@ -207,6 +219,8 @@ export function SearchField({
       window.removeEventListener("keydown", onEscape, { capture: true });
   }, [value, onChange]);
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    onKeyDownOuter?.(event);
+    if (event.defaultPrevented) return;
     if (event.key !== "Escape" || value) return;
     event.currentTarget.blur();
     onLeave?.();
@@ -214,7 +228,7 @@ export function SearchField({
   return (
     <div
       className={cn(
-        "fr:flex fr:min-w-0 fr:items-center fr:gap-2.5 fr:rounded-full fr:border fr:bg-fill-field fr:pr-1.5 fr:transition-colors fr:focus-within:border-accent-text fr:focus-within:ring-3 fr:focus-within:ring-accent-subtle-bg fr:has-[:disabled]:opacity-disabled",
+        "fr:flex fr:min-w-0 fr:items-center fr:gap-2.5 fr:rounded-field fr:border fr:bg-fill-field fr:pr-1.5 fr:transition-colors fr:focus-within:border-accent-text fr:focus-within:ring-3 fr:focus-within:ring-accent-subtle-bg fr:has-[:disabled]:opacity-disabled",
         value ? "fr:border-control-edge" : "fr:border-line-strong",
         SEARCH_SIZE_CLASSES[size],
         className,
@@ -234,6 +248,8 @@ export function SearchField({
         id={field?.id}
         aria-label={field ? undefined : label}
         aria-describedby={field?.describedBy}
+        aria-activedescendant={activeDescendant}
+        aria-controls={controls}
         autoComplete="off"
         spellCheck={false}
         autoFocus={autoFocus}
@@ -250,7 +266,7 @@ export function SearchField({
           aria-label={CONTROL_WORDS.clearSearch}
           onClick={clear}
           className={cn(
-            "fr:grid fr:shrink-0 fr:cursor-pointer fr:place-items-center fr:rounded-full fr:border-0 fr:bg-transparent fr:p-0 fr:text-text-muted fr:transition-colors fr:hover:bg-fill-hover fr:hover:text-text fr:active:bg-fill-active",
+            "fr:grid fr:shrink-0 fr:cursor-pointer fr:place-items-center fr:rounded-button fr:border-0 fr:bg-transparent fr:p-0 fr:text-text-muted fr:transition-colors fr:hover:bg-fill-hover fr:hover:text-text fr:active:bg-fill-active",
             size === "small" ? "fr:size-7" : "fr:size-control-small",
             FOCUS_CLASS,
           )}

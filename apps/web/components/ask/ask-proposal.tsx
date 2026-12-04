@@ -113,8 +113,8 @@ import {
 } from "@/components/ui/select";
 import { EYEBROW } from "@/components/ui/typography";
 import { eventDeepLink } from "@/lib/events/event-links";
-import { POINTS_SETTINGS_PATH } from "@/components/settings/settings-paths";
-import { POINTS_STANDINGS_HREF } from "@/components/standing/standing-doors";
+import { POINTS_SETTINGS_PATH } from "@/lib/settings/settings-paths";
+import { POINTS_STANDINGS_HREF } from "@/lib/standing/standing-doors";
 import { cn } from "@/lib/utils";
 
 /**

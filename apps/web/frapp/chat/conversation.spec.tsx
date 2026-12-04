@@ -1,15 +1,21 @@
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { normalizeRow, type ChatMessage } from "@repo/chat-core/types";
 import {
+  HIDE_CONVERSATION_FAILED_TITLE,
+  HIDE_CONVERSATION_LABEL,
+} from "@repo/hooks/hide-conversation";
+import {
   CONTROL_WORDS,
+  CONVERSATION_MENU_WORDS,
   MESSAGE_MENU_WORDS,
   SIDE_PANE_WORDS,
 } from "@repo/validation";
 import type { ChatChannel } from "@/lib/chat/chat-channel";
 import type { MenuEntry } from "../ui/menu";
 import { Conversation } from "./conversation";
+import { stageFirstMessage } from "./first-message";
 import type { RowKit } from "./message-row";
 
 /**
@@ -22,6 +28,15 @@ import type { RowKit } from "./message-row";
 const page = vi.hoisted(() => ({
   params: new URLSearchParams(),
   push: vi.fn(),
+  replace: vi.fn(),
+  send: vi.fn<(text: string, opts?: unknown) => Promise<void>>(
+    async () => undefined,
+  ),
+  toast: vi.fn(),
+  leave: vi.fn(),
+  setLevel: vi.fn(),
+  pinToTop: vi.fn(),
+  pinnedIds: new Set<string>(),
   form: "wide" as "wide" | "narrow",
   permissions: [] as string[],
   messages: [] as unknown[],
@@ -30,7 +45,7 @@ const page = vi.hoisted(() => ({
 }));
 
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: page.push, replace: vi.fn() }),
+  useRouter: () => ({ push: page.push, replace: page.replace }),
   useSearchParams: () => page.params,
 }));
 vi.mock("@tanstack/react-query", () => ({
@@ -52,6 +67,18 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     avatarTintFor: () => null,
   }),
   useMyPermissions: () => ({ data: { permissions: page.permissions } }),
+  useChannelNotificationPreferences: () => ({
+    data: ["c1", "d1", "g1"].map((channel_id) => ({
+      channel_id,
+      level: "all",
+      source: "member_default",
+    })),
+  }),
+  useSetChannelNotificationLevel: () => ({ mutate: page.setLevel }),
+  useSidebarPreferences: () => ({ pinnedIds: page.pinnedIds }),
+  useSidebarPinsKnown: () => true,
+  useSetChannelPinned: () => ({ mutate: page.pinToTop }),
+  useLeaveChannel: () => ({ mutate: page.leave }),
   useViewerUserId: () => "u1",
 }));
 vi.mock("@repo/hooks/open-chat-transport", () => ({
@@ -80,7 +107,7 @@ vi.mock("@/lib/chat/use-chat-channel", () => ({
     setDraft: vi.fn(),
     typingUsers: [],
     emitTyping: vi.fn(),
-    send: vi.fn(async () => undefined),
+    send: page.send,
     edit: vi.fn(async () => undefined),
     delete: vi.fn(async () => undefined),
     react: vi.fn(async () => undefined),
@@ -110,6 +137,9 @@ vi.mock("./read-cursor", () => ({
   useReadCursor: () => ({ markRead: vi.fn(), markUnread: vi.fn() }),
   useOpenMark: () => null,
   useReceipt: () => null,
+}));
+vi.mock("../ui/toast", () => ({
+  toast: (said: unknown) => page.toast(said),
 }));
 vi.mock("./report-dialog", () => ({ ReportDialog: () => null }));
 vi.mock("./composer", () => ({
@@ -203,6 +233,15 @@ const press = (name: string) =>
 beforeEach(() => {
   page.params = new URLSearchParams();
   page.push = vi.fn();
+  page.replace = vi.fn();
+  page.send = vi.fn<(text: string, opts?: unknown) => Promise<void>>(
+    async () => undefined,
+  );
+  page.toast = vi.fn();
+  page.leave = vi.fn();
+  page.setLevel = vi.fn();
+  page.pinToTop = vi.fn();
+  page.pinnedIds = new Set();
   page.form = "wide";
   page.permissions = [];
   page.messages = [message("m1"), message("m2")];
@@ -223,15 +262,202 @@ describe("the conversation's header (R6Chat, R6DMs)", () => {
     ]);
   });
 
-  it("gives a one-to-one conversation Search alone, and a group Search and Members", () => {
+  it("gives a direct conversation Search and its own three dots, a menu (R6DMs, R15Messages)", () => {
     render(<Conversation channel={DIRECT} />);
     expect(symbols()).toEqual([SIDE_PANE_WORDS.search]);
+    expect(
+      screen.getByRole("button", { name: CONVERSATION_MENU_WORDS.more }),
+    ).toBeInTheDocument();
     cleanup();
     render(<Conversation channel={GROUP} />);
-    expect(symbols()).toEqual([
-      SIDE_PANE_WORDS.search,
-      SIDE_PANE_WORDS.members,
+    expect(symbols()).toEqual([SIDE_PANE_WORDS.search]);
+  });
+});
+
+describe("a direct conversation's three dots (R15Messages)", () => {
+  const open = async () => {
+    await press(CONVERSATION_MENU_WORDS.more);
+    return screen.getByRole("menu");
+  };
+  const rows = (menu: HTMLElement) =>
+    within(menu)
+      .getAllByRole("menuitem")
+      .map((row) => row.textContent);
+
+  it("lists a group's people, pins, notifications and place in the list, then Leave", async () => {
+    render(<Conversation channel={GROUP} />);
+    const menu = await open();
+    expect(rows(menu)).toEqual([
+      CONVERSATION_MENU_WORDS.people,
+      CONVERSATION_MENU_WORDS.pinnedMessages,
+      // What it is set to now, beside the row.
+      `${SIDE_PANE_WORDS.notifications}Every message`,
+      CONVERSATION_MENU_WORDS.pinToTop,
+      CONVERSATION_MENU_WORDS.leave,
     ]);
+  });
+
+  it("opens the people and the pinned list beside the conversation", async () => {
+    render(<Conversation channel={GROUP} />);
+    expect(pane()).toBeNull();
+    await userEvent.click(
+      within(await open()).getByRole("menuitem", {
+        name: CONVERSATION_MENU_WORDS.people,
+      }),
+    );
+    expect(pane()).toBe("members");
+    await userEvent.click(
+      within(await open()).getByRole("menuitem", {
+        name: CONVERSATION_MENU_WORDS.pinnedMessages,
+      }),
+    );
+    expect(pane()).toContain("pinned");
+  });
+
+  it("pins it to the top of the member's list, and offers to unpin one that is", async () => {
+    render(<Conversation channel={GROUP} />);
+    await userEvent.click(
+      within(await open()).getByRole("menuitem", {
+        name: CONVERSATION_MENU_WORDS.pinToTop,
+      }),
+    );
+    expect(page.pinToTop).toHaveBeenCalledWith({
+      channelId: "g1",
+      pinned: true,
+    });
+    cleanup();
+    page.pinnedIds = new Set(["g1"]);
+    render(<Conversation channel={GROUP} />);
+    expect(rows(await open())).toContain(CONVERSATION_MENU_WORDS.unpinFromTop);
+  });
+
+  it("picks how it notifies from the list beside the row", async () => {
+    const user = userEvent.setup();
+    render(<Conversation channel={GROUP} />);
+    const menu = await open();
+    // A submenu is driven by the keyboard: jsdom's click doesn't select in one.
+    within(menu)
+      .getByRole("menuitem", { name: /Notifications/ })
+      .focus();
+    await user.keyboard("{ArrowRight}");
+    const mute = await screen.findByRole("menuitemcheckbox", { name: "Mute" });
+    expect(
+      screen.getByRole("menuitemcheckbox", { name: /Every message/ }),
+    ).toHaveAttribute("aria-checked", "true");
+    mute.focus();
+    await user.keyboard("{Enter}");
+    expect(page.setLevel).toHaveBeenCalledWith(
+      { channelId: "g1", level: "off" },
+      expect.anything(),
+    );
+  });
+
+  it("asks before leaving a group, then leaves and shows Messages' list", async () => {
+    render(<Conversation channel={GROUP} />);
+    await userEvent.click(
+      within(await open()).getByRole("menuitem", {
+        name: CONVERSATION_MENU_WORDS.leave,
+      }),
+    );
+    expect(page.leave).not.toHaveBeenCalled();
+    const dialog = screen.getByRole("dialog", {
+      name: CONVERSATION_MENU_WORDS.leaveTitle,
+    });
+    await userEvent.click(
+      within(dialog).getByRole("button", {
+        name: CONVERSATION_MENU_WORDS.leave,
+      }),
+    );
+    expect(page.leave).toHaveBeenCalledWith("g1", expect.anything());
+    const done = page.leave.mock.calls[0]![1] as { onSuccess: () => void };
+    done.onSuccess();
+    expect(page.replace).toHaveBeenCalledWith("/messages");
+  });
+
+  it("says in its own words when a group couldn't be left or a one-to-one hidden", async () => {
+    render(<Conversation channel={GROUP} />);
+    await userEvent.click(
+      within(await open()).getByRole("menuitem", {
+        name: CONVERSATION_MENU_WORDS.leave,
+      }),
+    );
+    await userEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", {
+        name: CONVERSATION_MENU_WORDS.leave,
+      }),
+    );
+    const failGroup = page.leave.mock.calls[0]![1] as {
+      onError: (error: unknown) => void;
+    };
+    failGroup.onError(new Error("no"));
+    expect(page.toast).toHaveBeenLastCalledWith({
+      line: CONVERSATION_MENU_WORDS.leaveFailed,
+    });
+    cleanup();
+    page.leave = vi.fn();
+    render(<Conversation channel={DIRECT} />);
+    await userEvent.click(
+      within(await open()).getByRole("menuitem", {
+        name: HIDE_CONVERSATION_LABEL,
+      }),
+    );
+    await userEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", { name: "Hide" }),
+    );
+    const failHide = page.leave.mock.calls[0]![1] as {
+      onError: (error: unknown) => void;
+    };
+    failHide.onError(new Error("no"));
+    expect(page.toast).toHaveBeenLastCalledWith({
+      line: HIDE_CONVERSATION_FAILED_TITLE,
+    });
+  });
+
+  it("hides a one-to-one, which has no people row and can't be left", async () => {
+    render(<Conversation channel={DIRECT} />);
+    const menu = await open();
+    expect(rows(menu)).toEqual([
+      CONVERSATION_MENU_WORDS.pinnedMessages,
+      `${SIDE_PANE_WORDS.notifications}Every message`,
+      CONVERSATION_MENU_WORDS.pinToTop,
+      HIDE_CONVERSATION_LABEL,
+    ]);
+    await userEvent.click(
+      within(menu).getByRole("menuitem", { name: HIDE_CONVERSATION_LABEL }),
+    );
+    await userEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", { name: "Hide" }),
+    );
+    expect(page.leave).toHaveBeenCalledWith("d1", expect.anything());
+  });
+
+  it("doesn't offer to hide a conversation that is already hidden", async () => {
+    render(<Conversation channel={{ ...DIRECT, hidden: true }} />);
+    expect(rows(await open())).not.toContain(HIDE_CONVERSATION_LABEL);
+  });
+});
+
+describe("a conversation New message started", () => {
+  it("sends the words written there as it opens, once", () => {
+    stageFirstMessage("d1", "see you at six");
+    render(<Conversation channel={DIRECT} />);
+    expect(page.send).toHaveBeenCalledTimes(1);
+    // Not written in this composer: a draft waiting in it is left alone.
+    expect(page.send).toHaveBeenCalledWith("see you at six", {
+      keepDraft: true,
+    });
+    cleanup();
+    render(<Conversation channel={DIRECT} />);
+    expect(page.send).toHaveBeenCalledTimes(1);
+  });
+
+  it("sends nothing as any other conversation opens", () => {
+    stageFirstMessage("d1", "see you at six");
+    render(<Conversation channel={GROUP} />);
+    expect(page.send).not.toHaveBeenCalled();
+    cleanup();
+    render(<Conversation channel={DIRECT} />);
+    expect(page.send).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -329,12 +555,17 @@ describe("pins are a channel's", () => {
     );
   const menu = () => labels((page.kit as RowKit).menuOf(message("m1")));
 
-  it("offers Pin to someone who manages channels, in a channel only", () => {
+  it("offers Pin to someone who manages channels, in a direct conversation too", () => {
     page.permissions = ["channels:manage"];
     render(<Conversation channel={CHANNEL} />);
     expect(menu()).toContain(MESSAGE_MENU_WORDS.pin);
     expect(menu()).toContain(MESSAGE_MENU_WORDS.remindMe);
     cleanup();
+    // As today (Paul, 2026-12-03, #6450).
+    render(<Conversation channel={GROUP} />);
+    expect(menu()).toContain(MESSAGE_MENU_WORDS.pin);
+    cleanup();
+    page.permissions = [];
     render(<Conversation channel={GROUP} />);
     expect(menu()).not.toContain(MESSAGE_MENU_WORDS.pin);
     // Anyone may still be reminded of a message there.

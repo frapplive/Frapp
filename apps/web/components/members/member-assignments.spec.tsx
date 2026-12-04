@@ -88,6 +88,7 @@ vi.mock("@repo/hooks", async () => {
     memberRoleChips: actual.memberRoleChips,
     needsBaseRole: actual.needsBaseRole,
     NO_BASE_ROLE_LABEL: actual.NO_BASE_ROLE_LABEL,
+    useIsPermissionHidden: () => () => false,
     usePledgeClasses: () => ({
       data: [{ id: "pc-1", name: "Fall 2025" }],
     }),
@@ -247,6 +248,27 @@ describe("MemberAssignments (Paul, 2026-11-19)", () => {
     expect(
       within(list).getByRole("menuitemcheckbox", { name: /President/ }),
     ).toBeDisabled();
+  });
+
+  it("says under each role it can give what that role can do (#6744)", async () => {
+    const user = userEvent.setup();
+    renderIt();
+    await user.click(screen.getByRole("button", { name: "Add role" }));
+    const list = screen.getByRole("dialog", {
+      name: "Roles for Jimmy Mitchell",
+    });
+    const social = within(list).getByRole("menuitemcheckbox", {
+      name: /Social chair/,
+    });
+    const summary = social.querySelector("[data-role-summary]");
+    expect(summary?.textContent).toMatch(
+      /^(Manages|Sees|No extra permissions|Can do everything)/,
+    );
+    // A role it can't give says why in full, not the summary.
+    const president = within(list).getByRole("menuitemcheckbox", {
+      name: /President/,
+    });
+    expect(president.querySelector("[data-role-summary]")).toBeNull();
   });
 
   // #5752: a tick used to disable every row while it saved, which dropped

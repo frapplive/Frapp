@@ -169,12 +169,21 @@ describe('ChatController', () => {
   });
 
   describe('getMentionRoles', () => {
-    it('answers the picker without the role membership', async () => {
-      await expect(
-        controller.getMentionRoles('chapter-1', 'user-1'),
-      ).resolves.toEqual([
-        { role_id: 'r-1', name: 'Officers', color: null, mentionable: true },
+    it('answers the picker with a count, never the role membership', async () => {
+      const rows = await controller.getMentionRoles('chapter-1', 'user-1');
+      expect(rows).toEqual([
+        {
+          role_id: 'r-1',
+          name: 'Officers',
+          color: null,
+          mentionable: true,
+          // #6744: the row's colour, its tier and how many hold it.
+          hue: null,
+          tier: null,
+          member_count: 1,
+        },
       ]);
+      expect(rows[0]).not.toHaveProperty('member_ids');
       expect(mentions.listMentionRoles).toHaveBeenCalledWith(
         'chapter-1',
         'user-1',

@@ -92,6 +92,11 @@ describe('Chapter agent tools', () => {
     expect(offered(['members:view', 'tasks:manage'], ALL_ON)).toContain(
       'chapter_tasks',
     );
+    // An officer or chair who may see who came (#6068): one event's
+    // attendance, not the chapter-wide summary.
+    const chair = offered(['members:view', 'events:view_attendance'], ALL_ON);
+    expect(chair).toContain('event_attendance');
+    expect(chair).not.toContain('attendance_summary');
     // A module the chapter has off takes its tools with it, whoever asks.
     const eventsOff = offered(['*'], { ...ALL_ON, events: false });
     expect(eventsOff).toEqual(
@@ -163,6 +168,7 @@ describe('Chapter agent tools', () => {
  */
 const READS = new Set([
   'attendance.getAttendance',
+  'attendance.getAttendanceFor',
   'audience.options',
   'audience.memberNames',
   'attendance.getMyAttendance',
@@ -174,6 +180,7 @@ const READS = new Set([
   'events.findByChapter',
   'eventTypes.list',
   'excuses.getMine',
+  'excuses.pendingEventIdsOf',
   'groups.list',
   'invoices.findByUser',
   'members.findByUserAndChapter',

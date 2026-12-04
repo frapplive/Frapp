@@ -95,6 +95,7 @@ const PROFILES: Record<string, ReturnType<typeof profile>> = Object.fromEntries(
 
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
+  useIsPermissionHidden: () => () => false,
   useMemberDisplayNames: () => ({ avatarTintFor: () => null }),
   useMemberPhoneReach: () => ({ reach: state.phoneReach }),
   useMemberByUserId: (id: string) => ({

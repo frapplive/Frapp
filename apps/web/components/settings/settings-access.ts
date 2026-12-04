@@ -13,7 +13,7 @@ import {
   POINTS_SETTINGS_PATH,
   REPORTS_SETTINGS_PATH,
   STUDY_ZONES_SETTINGS_PATH,
-} from "@/components/settings/settings-paths";
+} from "@/lib/settings/settings-paths";
 
 /**
  * Who Settings is for, and what each viewer finds in it.

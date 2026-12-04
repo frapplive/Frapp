@@ -149,8 +149,9 @@ owner's.
 is the canonical statement, and it binds every comment this routine writes: holds, brief
 corrections, Blocked-by notes, and their Pass B equivalents. Before commenting, read the issue's
 comments (`issue_read get_comments`). If a standing comment already says it and is still
-accurate, stay silent and surface the re-handle in the report. The MCP can't edit comments, so
-the only choices are posting again or staying silent.
+accurate, stay silent and surface the re-handle in the report. A comment can be edited, but
+don't rewrite a standing one to restate it ([`routines.md` rule 6](../../../docs/ci-cd/routines.md#shared-ownership-boundary-all-routines)
+says why), so the choices are posting again or staying silent.
 
 The rule is "don't restate what stands", not "don't comment again". A standing correction is
 already in force, because `/next` reads it. Restating it buries the comments that carry real

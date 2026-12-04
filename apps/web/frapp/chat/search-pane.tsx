@@ -343,12 +343,21 @@ export function matchWords(query: string): string[] {
   );
 }
 
+const MARK_TIGHT_CLASS =
+  "fr:rounded-mark fr:bg-accent-subtle-bg fr:text-accent-text";
+const MARK_CLASS = `${MARK_TIGHT_CLASS} fr:px-0.5`;
+
 /**
  * A result's words with each place a searched word appears lit
  * (R15Messages), whatever its case. The text is the member's own, so it is
  * cut and wrapped, never read as markup.
  */
-export function lit(text: string, words: readonly string[]): ReactNode {
+export function lit(
+  text: string,
+  words: readonly string[],
+  /** Inside a name: the lit letters keep their place in the word. */
+  tight = false,
+): ReactNode {
   if (words.length === 0) return text;
   const lower = text.toLowerCase();
   const parts: ReactNode[] = [];
@@ -366,10 +375,7 @@ export function lit(text: string, words: readonly string[]): ReactNode {
     if (next === -1) break;
     if (next > at) parts.push(text.slice(at, next));
     parts.push(
-      <mark
-        key={next}
-        className="fr:rounded-mark fr:bg-accent-subtle-bg fr:px-0.5 fr:text-accent-text"
-      >
+      <mark key={next} className={tight ? MARK_TIGHT_CLASS : MARK_CLASS}>
         {text.slice(next, next + found.length)}
       </mark>,
     );

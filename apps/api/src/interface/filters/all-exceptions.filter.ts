@@ -6,7 +6,7 @@ import {
   HttpStatus,
   Logger,
 } from '@nestjs/common';
-import { errorCodeOf } from '#domain/utils/error-code';
+import { errorCodeOf, errorMessagesOf } from '#domain/utils/error-code';
 import * as Sentry from '@sentry/nestjs';
 import { httpStatusClass, isPseudonymHex } from '@repo/observability';
 import type { ApiErrorResponseDto } from '../dtos/api-error.dto';
@@ -57,29 +57,15 @@ import { readDeployedCommit } from '../../infrastructure/observability/deployed-
  * reaching this filter used to be flattened to the literal string
  * "Bad Request Exception" (fixed in #1312): the field detail was assembled,
  * attached to the exception, and then dropped one line before serialisation.
- * Reading the response object first keeps the array intact.
+ * Reading the response object first keeps the array intact; `errorMessagesOf`
+ * is that read, shared with the services that report a refusal as data (#6583).
  *
  * Structured throws are unaffected: `ForbiddenException({ code, message })`
  * carries a string `message`. Its `code` travels separately, through
  * {@link extractCode}.
  */
 function extractMessage(exception: HttpException): string | string[] {
-  const response = exception.getResponse();
-
-  if (typeof response === 'string') return response;
-
-  if (response && typeof response === 'object' && 'message' in response) {
-    const { message } = response as { message?: unknown };
-    if (typeof message === 'string') return message;
-    if (
-      Array.isArray(message) &&
-      message.every((entry) => typeof entry === 'string')
-    ) {
-      return message;
-    }
-  }
-
-  return exception.message;
+  return errorMessagesOf(exception.getResponse()) ?? exception.message;
 }
 
 /**

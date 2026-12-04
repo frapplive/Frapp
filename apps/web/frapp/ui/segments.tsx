@@ -20,10 +20,10 @@ import { Picker } from "./picker";
  *   (Proof: None, Photo, Link; attendance: Here, Late, Excused).
  */
 const TRACK_CLASS =
-  "fr:rounded-full fr:border fr:border-line fr:bg-fill-hover fr:p-0.5";
+  "fr:rounded-button fr:border fr:border-line fr:bg-fill-hover fr:p-0.5";
 
 const SEGMENT_CLASS =
-  "fr:inline-flex fr:cursor-pointer fr:items-center fr:justify-center fr:gap-1.5 fr:rounded-full fr:border-0 fr:font-semibold fr:whitespace-nowrap fr:transition-colors fr:select-none fr:disabled:cursor-default fr:disabled:text-text-off";
+  "fr:inline-flex fr:cursor-pointer fr:items-center fr:justify-center fr:gap-1.5 fr:rounded-button fr:border-0 fr:font-semibold fr:whitespace-nowrap fr:transition-colors fr:select-none fr:disabled:cursor-default fr:disabled:text-text-off";
 
 /** A segment that is not the held one. `cn` doesn't merge, so held and not held are whole lists. */
 const SEGMENT_REST_CLASS =

@@ -36,7 +36,7 @@ import { StandingStats } from "@/components/standing/standing-stats";
 import {
   STANDING_PARAM,
   standingDoorFrom,
-} from "@/components/standing/standing-doors";
+} from "@/lib/standing/standing-doors";
 import { useIsCouncil } from "@/lib/hooks/use-tenant-kind";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";

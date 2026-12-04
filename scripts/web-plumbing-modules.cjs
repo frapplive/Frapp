@@ -99,7 +99,6 @@ const WEB_PLUMBING_MODULES = [
   "chat/chat-links",
   "chat/use-thread-block-list",
   "chat/recent-emoji",
-  "chat/drawable-emoji",
   // An open thread (#6450 step 2): its replies' own cache, fed by the open
   // channel's realtime and backfilled after a gap, its read cursor, the
   // member's follow, and who is typing in it. One thread cache per browser,
@@ -112,6 +111,31 @@ const WEB_PLUMBING_MODULES = [
   // The toast store those report through. The new tree draws its toasts in
   // its own look (`frapp/root/toast-bridge.tsx`).
   "hooks/use-toast",
+  // The desktop shell's bridge and its waiting update (2026-12-03): the new
+  // sidebar's Restart to update asks the same shell the same way today's
+  // line does, so there is one reading of the bridge, not one per tree; and
+  // the version compare and installer link its download fallback uses.
+  "desktop/bridge",
+  "desktop/update-ready",
+  "desktop/desktop-versions",
+  // The desktop app's runtime (#6723): the icon's unread count and dot, a
+  // system notification per new row, update-failure reports and the install
+  // record, one implementation mounted by both shells; with what it reads:
+  // the shell's platform and its one-time setting (and the dismissal store
+  // that module keeps), the notices it plans, the update problem it reports,
+  // where a notification opens and the addresses that names, and the API's
+  // lists read defensively.
+  "desktop/desktop-runtime",
+  "desktop/use-desktop-runtime",
+  "desktop/get-the-desktop-app",
+  "dismissed-suggestion",
+  "desktop/notices",
+  "desktop/update-problem",
+  "notifications/deep-link",
+  "settings/settings-paths",
+  "standing/standing-doors",
+  "tasks/task-links",
+  "as-array",
 ];
 
 module.exports = { WEB_PLUMBING_MODULES };

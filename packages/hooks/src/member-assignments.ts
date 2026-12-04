@@ -5,7 +5,6 @@ import {
   isEveryoneRole,
   needsBaseRole,
   permissionLabel,
-  roleColorOrNull,
   tierPositionsOf,
   classYearLabel,
 } from "@repo/validation";
@@ -15,6 +14,8 @@ import {
   isWildcardRole,
   memberStanding,
   permissionsNotHeldFor,
+  tieredRoleAbilities,
+  tieredRoleHues,
   type MemberStanding,
   type Reach,
   type TierRow,
@@ -69,8 +70,17 @@ export type AssignmentRow = {
   kind: "role";
   id: string;
   name: string;
-  /** A paintable color (`roleColorOrNull`), or `null` for none. */
+  /**
+   * Its colour: its own, or one derived so no two roles look alike
+   * (`tieredRoleHues`, #6744). `null` only when the role isn't in the list.
+   */
   color: string | null;
+  /**
+   * What it can do beyond what every member can ("Manages members, events
+   * and tasks"; `roleAbilitiesLine`, #6744), the muted line under its name.
+   * Its section heading already names its tier.
+   */
+  summary: string;
   /** Whether the member has it now. */
   held: boolean;
   /**
@@ -103,6 +113,8 @@ export type AssignmentInputs = {
   outsideTitle?: string;
   /** Search text; empty shows everything. */
   query?: string;
+  /** Permissions the chapter can't see (`useIsPermissionHidden`), left unsaid. */
+  isHidden?: (permission: string) => boolean;
 };
 
 function roleReason(
@@ -171,11 +183,13 @@ export function memberAssignmentSections(
   );
   // Where the member stands for the viewer, read once for every row.
   const standing = standingOf(inputs);
+  const hues = tieredRoleHues(inputs.roles, inputs.tiers);
   const roleRow = (role: TieredRole): AssignmentRow => ({
     kind: "role",
     id: role.id,
     name: role.name,
-    color: roleColorOrNull(role.color),
+    color: hues.get(role.id) ?? null,
+    summary: tieredRoleAbilities(role, inputs.roles, inputs.isHidden),
     held: held.has(role.id),
     disabledReason: roleReason(role, inputs, standing),
   });
@@ -339,6 +353,7 @@ export function memberRoleChips(inputs: {
   const positions = tierPositionsOf(inputs.tiers);
   const held = new Set(inputs.heldRoleIds);
   const standing = standingOf(inputs);
+  const hues = tieredRoleHues(inputs.roles, inputs.tiers);
   return inputs.roles
     .filter((role) => held.has(role.id) && !isEveryoneRole(role))
     .sort((a, b) => compareRolesByRank(a, b, positions))
@@ -346,7 +361,7 @@ export function memberRoleChips(inputs: {
       kind: "role",
       id: role.id,
       name: role.name,
-      color: roleColorOrNull(role.color),
+      color: hues.get(role.id) ?? null,
       removable:
         inputs.canManageRoles &&
         inputs.reach.known &&

@@ -50,6 +50,7 @@ const EXEC_BOARD = [
   'chapter-config:view',
   'events:delete',
   'events:update',
+  'events:view_attendance',
   'meetings:record',
   'members:mute',
   'members:timeout',
@@ -108,6 +109,8 @@ describe('DEFAULT_SYSTEM_ROLES permissions', () => {
       'members:mute',
       // Reading recruitment notes (#5924).
       'rush:read_notes',
+      // Who came to an event, read only (#6068).
+      'events:view_attendance',
       'service:approve',
       'tasks:manage',
     ];

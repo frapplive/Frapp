@@ -42,6 +42,23 @@ The legacy UI's components are in [`components.md`](components.md) and bind lega
    Every control can be reached by keyboard and shows its focus.
    A floating layer holds focus while it is open and gives it back when it closes, and Escape closes the top one (P7).
 
+## What the browser draws
+
+What the browser or the operating system would draw on its own is styled once, for the whole new tree, and no screen styles its own (Paul, 2026-12-03, #6721).
+On web it is the base layer of `@repo/theme/frapp.css`, written from the tokens by `frapp-css.ts`; on the phone it is set in the shared components.
+A component that draws its own (a field's placeholder, a control's focus ring) wins over it.
+
+- **Scroll bars.** Thin and neutral, clear at rest, shown while the pointer is over the region or the focus is in it, never in the chapter's colour (`scrollbar` tokens). Chromium, Electron and Safari draw them from the `::-webkit-scrollbar` parts and Firefox from `scrollbar-width` and `scrollbar-color`. On the phone the iPhone's indicator is light (`Screen`, `Menu`, `Picker`); Android's follows the dark system theme.
+- **The page is dark** (`color-scheme: dark`), so whatever the browser still draws (a check, a popup, autofill) is dark.
+- **Selected text and the caret** take the chapter's colour, as the phone's fields do: the highlight is `accent-border`, a step brighter than the tint a selected row or a mention wears, with the words turned white, and the caret `accent-text`. On the phone every field shares one paint (`Field`): the caret and the selection handles in the chapter's colour, and a dark keyboard on iPhone (Android's keyboard follows its own theme). No field adds a bar above the keyboard.
+- **Focus.** Every control draws its own ring (`FOCUS_CLASS`; the gallery's keyboard spec holds it). The base layer draws the same white ring on anything that slips through, in every engine, so the browser's outline never shows.
+- **Autofill** keeps the field's words, with no yellow or blue behind them in Chromium, Electron or Safari (the field's own faint fill also drops while it stays autofilled). Firefox paints its autofill colour with `!important`, which no page can override, so there it shows, drawn dark.
+- **Native controls never show.** No number spinner, search-field cross or resize handle; a check or a radio the browser still draws takes the chapter's colour. Lint rejects a native date, time or `<select>`: `DateField` and `Picker` do those jobs.
+- **No browser tooltip.** Lint rejects a `title` attribute on an element or a primitive's part (`Popover.Trigger`); a component's own `title` is its heading, so one that forwards its props to the DOM (`Button`, `TextField`) is caught in review. A word on hover is `HoverWord`.
+- **The window doesn't bounce or glow** past its top and bottom (sideways, the trackpad still goes back and forward), and a tap on the phone's browser lights nothing.
+- **A control's words aren't selected** by a double click or a drag across the window; what is read still is. A face or the chapter's mark can't be dragged out as a picture.
+- **The right-click menu** is the app's own wherever a thing has actions (`ContextMenu`, § Menu); elsewhere the browser's stays, so a member can still copy and paste.
+
 ## The window
 
 ### Window
@@ -132,6 +149,34 @@ With neither a name nor a picture it draws the bare shape, never a made-up ident
 Status is a symbol, and its word shows under the pointer, on focus or on a tap (principle 7).
 There are five statuses on four symbols: late and waiting share the yellow clock and are told apart by the word.
 Never a text pill for a status, and the same status is the same symbol on both apps (P6.2).
+
+### Emoji
+
+An emoji anyone wrote, drawn as Google's Noto image from Frapp's own server, so it looks the same on every device (#6735).
+It is sized to its text (`size-emoji`, 1.25em), keeps the emoji's characters under the image for copying and screen readers, and falls back to the system's glyph when the image can't load.
+`EmojiText` draws a string with each emoji in it as one. Frapp's own words and controls still carry no emoji (§ 7 of the rulebook); this is for members' emoji only.
+Web only so far: the phone gets it with its new chat (#6450), from the same rules in `@repo/chat-core/emoji-image`.
+
+### Emoji picker
+
+How a member reacts and writes an emoji (#6735; Paul picked direction A, "Quick row first", 2026-12-03, from Slack, WhatsApp, X and Substack).
+A message's hover toolbar starts with four quick reactions: the member's most used emoji, or `QUICK_REACTIONS` until they have their own. Then comes Add reaction, which opens the picker.
+A press on a quick reaction adds it, or takes the member's own back. Only an add counts as a use.
+The picker is a solid popover at the popover's own width, 340px (`w-popover`; #6735 sketched about 310), with eight emoji to a line (`chat/emoji-picker.tsx`; its panel `emoji-grid.tsx` loads on first open, so the catalogue stays out of the thread's chunk, which `emoji-picker.spec.tsx` holds).
+From the top, it holds:
+
+- the search field, with the skin tone at its end: a hand that opens the six tones (default and five), kept per browser;
+- "Frequently used", then every group, eight to a line, under section names that stay on screen while the list scrolls;
+- a footer naming the emoji in hand;
+- a row of section symbols that jump to a section. They are line glyphs, never emoji, and a symbol pressed during a search ends it.
+
+The keys stay in the search field, as in Slack.
+Up and down move the highlight a line, left and right an emoji (they edit the words while a search has some, until up or down moves into the list), Enter picks the highlighted emoji (the first match, straight after typing), and Escape clears the search, then closes.
+A screen reader hears each emoji's name: the field points at the highlighted option.
+Frequent emoji fade as they age (half again every 14 days, `@repo/chat-core/emoji-frequent`), so this week's emoji overtake last month's. A browser with recents from before starts from them.
+A pick is sent in the spelling the message's chips already use (`canonicalEmoji`).
+The skin-tone rule (`@repo/chat-core/emoji-skin`) is held to every toned image Noto draws.
+Web only so far. The phone's press-and-hold row (up to six frequent emoji and +) and its tall sheet come with its new chat (#6450), from the same `@repo/chat-core` modules.
 
 ### Chip
 
@@ -267,7 +312,10 @@ A screen that is a search draws its `SearchField` in the title's place, beside t
 ### GlassTabBar
 
 The four tabs and the plus, on glass at the foot of the screen.
-The current tab takes the chapter's colour.
+Every tab keeps its word under its symbol, and Profile shows your own face over its word.
+The current tab sits on a lens of the solid held grey that fills its slot, an even margin inside the bar, so the chapter's colour on it keeps AA whatever the glass is over, and its symbol and word take the chapter's colour; nothing else on the bar does (Paul's picks of 2026-12-03, [#6707](https://github.com/frapplive/Frapp/issues/6707)).
+The plus is its own glass circle beside the bar.
+Web's sidebar marks its current place the same way: the row on the same lens, its symbol and word in the chapter's colour.
 It stays where it is from tab to tab (P4.4).
 
 ### ActionBar

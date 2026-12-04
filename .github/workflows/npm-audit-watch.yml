@@ -42,8 +42,9 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     # The gate's own worst case is three npm attempts at 330 s each plus 70 s
-    # of backoff, about 18 minutes (check-npm-audit.mjs, "Transport retry").
-    timeout-minutes: 20
+    # of backoff, about 18 minutes per lockfile, for two lockfiles (the root
+    # and tools/desktop-release, #6512; check-npm-audit.mjs, "Transport retry").
+    timeout-minutes: 40
     permissions:
       contents: read
       # The only write scope in this workflow, job-scoped: the alert issues.

@@ -255,6 +255,27 @@ describe("the tier list", () => {
     expect(screen.getByText("Pinged as @everyone")).toBeInTheDocument();
   });
 
+  it("gives every role a dot and says what it can do beyond Everyone (#6744)", () => {
+    overview();
+    const row = (name: RegExp) => screen.getByRole("link", { name });
+    expect(row(/^Treasurer/)).toHaveTextContent(
+      "Manages events and service hours",
+    );
+    expect(row(/^Vice President/)).toHaveTextContent(
+      "Manages chapter settings and service hours",
+    );
+    expect(row(/^Brothers/)).toHaveTextContent("No extra permissions");
+    // No role stores a colour, so each takes a derived one, none shared.
+    const dots = ["President", "Vice President", "Treasurer", "Brothers"].map(
+      (name) =>
+        row(new RegExp(`^${name}`)).querySelector<HTMLElement>(
+          "span[aria-hidden][style]",
+        )?.style.backgroundColor,
+    );
+    expect(dots.every(Boolean)).toBe(true);
+    expect(new Set(dots).size).toBe(dots.length);
+  });
+
   it("leads each tier with its Permissions row, counting what's on", () => {
     overview();
     const permissions = within(group("Officers and chairs")).getByRole("link", {
