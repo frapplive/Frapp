@@ -58,6 +58,15 @@ const ICONS = {
 export const icon = (name: keyof typeof ICONS, extra = "") =>
   `<svg${extra ? ` class="${extra}"` : ""} viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[name]}"/></svg>`;
 
+/**
+ * The mark as a browser tab draws it: the same square and prompt as the
+ * mark beside "Frapp Console", with its colours written in, because a tab
+ * icon reads no stylesheet.
+ */
+export const TAB_ICON =
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="10" fill="#ddb844"/>` +
+  `<path d="${ICONS.mark}" transform="translate(2 2) scale(1.1667)" fill="none" stroke="#0b0a0d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+
 export const SECTIONS = [
   { path: "/agents", title: "Agents", icon: "agents" },
   { path: "/work", title: "Work", icon: "work" },
@@ -86,7 +95,7 @@ function document(title: string, body: string, { script = false, door = false }:
     `<!doctype html><html lang="en"><head><meta charset="utf-8">` +
     `<meta name="viewport" content="width=device-width, initial-scale=1">` +
     `<meta name="robots" content="noindex">` +
-    `<title>${escapeHtml(title)}</title><link rel="stylesheet" href="/assets/console.css">` +
+    `<title>${escapeHtml(title)}</title><link rel="icon" href="/assets/mark.svg" type="image/svg+xml"><link rel="stylesheet" href="/assets/console.css">` +
     (script ? `<script src="/assets/console.js" defer></script>` : "") +
     `</head><body><div class="wash${door ? " all" : ""}" aria-hidden="true"><i></i><i></i><i></i></div>${body}</body></html>`
   );

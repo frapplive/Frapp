@@ -16,7 +16,7 @@ import type { Secrets } from "../secrets.js";
 import { countSessions, createSession, endSession, endSessionsOf, findSession, sameToken, SESSION_HOURS, type Session } from "../sessions.js";
 import { cookie, parseCookies } from "./cookies.js";
 import { copiedAmong, copyRead, find, issueBoard, issueChoices, item as readItem, nameFor, pullBoard, related, roadmap, type FindKind, type Item } from "../work.js";
-import { messagePage, notAvailablePage, sectionPage, SECTIONS, signInPage, type PageData } from "./pages.js";
+import { messagePage, notAvailablePage, sectionPage, SECTIONS, signInPage, TAB_ICON, type PageData } from "./pages.js";
 import { SCRIPT } from "./script.js";
 import { STYLES } from "./styles.js";
 import {
@@ -99,6 +99,7 @@ const etagOf = (text: string) => `"${createHash("sha256").update(text).digest("b
 const ASSETS: Record<string, { body: string; type: string; etag: string }> = {
   "/assets/console.css": { body: STYLES, type: "text/css; charset=utf-8", etag: etagOf(STYLES) },
   "/assets/console.js": { body: SCRIPT, type: "text/javascript; charset=utf-8", etag: etagOf(SCRIPT) },
+  "/assets/mark.svg": { body: TAB_ICON, type: "image/svg+xml", etag: etagOf(TAB_ICON) },
 };
 /** How many comments one page shows, and how long an item's comments are kept before GitHub is asked again. */
 const COMMENT_ROWS = 100;
@@ -366,7 +367,8 @@ export function createApp(options: AppOptions) {
     // then it answers 404 to whoever the front door lets through.
     if (path === "/agent" || path.startsWith("/agent/")) return send(response, 404, "", {}, "text/plain");
     if (path === "/hooks/github") return hook(request, response);
-    const asset = ASSETS[path];
+    // A browser asks for /favicon.ico on its own before it has read a page: it gets the same mark.
+    const asset = ASSETS[path === "/favicon.ico" ? "/assets/mark.svg" : path];
     if (asset && reading) {
       const headers = { ETag: asset.etag, "Cache-Control": "no-cache" };
       if (request.headers["if-none-match"] === asset.etag) return send(response, 304, "", headers);
@@ -376,7 +378,6 @@ export function createApp(options: AppOptions) {
       response.writeHead(200, { ...SECURITY_HEADERS, "Content-Type": "font/woff2", "Cache-Control": "public, max-age=604800" });
       return response.end(request.method === "HEAD" ? undefined : font);
     }
-    if (path === "/favicon.ico" && reading) return send(response, 204, "");
     if (path === "/auth/login" && reading) return signIn(response);
     if (path === "/auth/callback" && reading) return callback(request, response, url);
     if (!reading && method !== "POST") {
