@@ -17,7 +17,6 @@ import { dayStart } from "../day.js";
 import type { IncomingMessage, ServerResponse } from "node:http";
 
 import {
-  agentsSeen,
   approve,
   authorizationServer,
   callerFor,
@@ -49,7 +48,8 @@ import { isAllowed, type ConsoleConfig } from "../config.js";
 import type { Db } from "../db.js";
 import type { Acts } from "../github-act.js";
 import type { Session } from "../sessions.js";
-import { AGENTS_SEEN_HOURS, agentsPage, connectPage, gatewayPage, nextLabel, parseCallFilter } from "./agent-pages.js";
+import { connectPage, gatewayPage, nextLabel, parseCallFilter } from "./agent-pages.js";
+import { createAgentViews } from "./agent-view-http.js";
 import { cookie, parseCookies } from "./cookies.js";
 import { messagePage, signInPage } from "./pages.js";
 import type { Comments, Writing } from "./work-pages.js";
@@ -93,6 +93,7 @@ const CONNECT_TOO_LONG = "That request is longer than the console takes. Start t
 export function createDoor(host: DoorHost) {
   const { config, db, now, log, send } = host;
   const clients = createClients({ fetchImpl: host.fetchImpl, now });
+  const views = createAgentViews(host);
   const NEXT_COOKIE = host.secure ? "__Host-console_next" : "console_next";
   const clearNext = cookie(NEXT_COOKIE, "", { maxAgeSeconds: 0, secure: host.secure });
   const json = (response: ServerResponse, status: number, body: unknown, headers: Record<string, string> = {}) =>
@@ -294,11 +295,8 @@ export function createDoor(host: DoorHost) {
     async signedIn(request: IncomingMessage, response: ServerResponse, url: URL, session: Session): Promise<boolean> {
       const path = url.pathname;
       const posting = request.method === "POST";
-      if (path === "/agents" && !posting) {
-        const since = new Date(now().getTime() - AGENTS_SEEN_HOURS * 3_600_000);
-        send(response, 200, agentsPage(session, await agentsSeen(db, since), now()));
-        return true;
-      }
+      // The Agents page and each agent's own page (agent-view-http.ts).
+      if (await views.signedIn(request, response, url, session)) return true;
       if (path === "/settings/gateway" && !posting) {
         const filter = parseCallFilter(url.searchParams);
         const [open, summary, logged] = await Promise.all([connections(db), doorSummary(db, dayStart(now())), calls(db, filter)]);

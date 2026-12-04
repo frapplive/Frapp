@@ -16,6 +16,7 @@ import { createGithub, type Github } from "../github.js";
 import type { Secrets } from "../secrets.js";
 import { countSessions, createSession, endSession, endSessionsOf, findSession, sameToken, SESSION_HOURS, type Session } from "../sessions.js";
 import { createDoor } from "./agent-http.js";
+import { itemTalk } from "./agent-view-http.js";
 import { cookie, parseCookies } from "./cookies.js";
 import { copiedAmong, copyRead, find, hrefOf, issueBoard, issueChoices, item as readItem, nameFor, pullBoard, related, roadmap, type FindKind, type Item } from "../work.js";
 import { messagePage, notAvailablePage, sectionPage, SECTIONS, signInPage, TAB_ICON, type PageData } from "./pages.js";
@@ -542,7 +543,7 @@ export function createApp(options: AppOptions) {
     send(
       response,
       status,
-      itemPage(session, found, found.comments > 0 ? await commentsOf(found.number, found.comments) : null, now(), await writing(), said),
+      itemPage(session, found, found.comments > 0 ? await commentsOf(found.number, found.comments) : null, now(), await writing(), { ...said, ...(await itemTalk(db, found, now())) }),
     );
 
   /**

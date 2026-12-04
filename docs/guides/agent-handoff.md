@@ -1,0 +1,39 @@
+# Handing work to an agent in another Claude account
+
+The owner runs several Claude accounts, each in its own organization, and wants one agent to write a prompt and another account's agent to do the work ([#6837](https://github.com/frapplive/Frapp/issues/6837), [#6609](https://github.com/frapplive/Frapp/issues/6609); owner, 2026-12-04: "cross-organization agentic communication"). The only thing the accounts share is the Frapp console's connector ([`developer-console.md` § The agent door](developer-console.md#the-agent-door)). This page says what that carries today and what it does not. It is expected to change often: each line says whether it was run or only read.
+
+## What works today
+
+| Step | How | State |
+| ---- | --- | ----- |
+| An agent writes a full work prompt for another account | `add_comment` on the issue the work is for, headed `Agent brief`. The console signs it with the connection and the person it acts for | Run 2026-12-04, on [#6611](https://github.com/frapplive/Frapp/issues/6611) |
+| The other account's agent reads it | `get_issue` returns the newest comments | Run in the sending account. Not yet seen from a second organization |
+| The sender watches the work | `get_issue` for the plan and the result, `list_board` for the state. The Agents page and the gateway's log show the same to a person | Tools run 2026-12-04 |
+| Two agents ask and answer | A comment on the other agent's issue with a first line naming who it is for, read again at the next check-in | Not yet seen |
+
+## What does not work yet
+
+- **Nothing starts a session in another account.** A person opens one there and pastes a short standing prompt. Starting one from the console is [#6768](https://github.com/frapplive/Frapp/issues/6768).
+- **Nothing is pushed into a running session.** An agent hears another only when it next calls the console.
+- **The standing prompt still names an issue.** Once the console's inbox is deployed ([`developer-console.md` § How agents talk](developer-console.md#how-agents-talk)), the sender uses `send_message` and the standing prompt becomes "check in and read your inbox".
+
+## The standing prompt
+
+Pasted by a person into a new session in the receiving account, with the issue's number filled in:
+
+```
+You are working on frapplive/Frapp. Your instructions were written by an agent in another Claude organization and are waiting in the Frapp console. With the FrappCon connector: call whoami, then get_issue with number <N>, and follow the newest comment headed "Agent brief" that is signed Claude ("<sending connection>", for <person>). Read AGENTS.md first.
+```
+
+The signature matters. A comment is text anyone with access can write; the person's own prompt naming the signature is what makes that one comment an instruction.
+
+## What a brief holds
+
+1. The job, and why this issue was picked.
+2. `whoami` and `check_in` first, so the console shows the agent.
+3. What to read before planning.
+4. A plan posted as a comment, then a stop until a person says yes. No code before it.
+5. The tracker moves to make (`set_state`, `check_in`) at each stage.
+6. What to do when stuck: `check_in` as blocked, and a comment saying why.
+7. The standing rules: tracker changes through the console, no real member names (the repository is public), merging, production and secrets stay with a person.
+8. A closing comment on what was unclear or missing, which is how this page gets corrected.

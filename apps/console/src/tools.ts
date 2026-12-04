@@ -15,6 +15,7 @@ import { checkIn, CHECK_IN_STATES, type AgentSession, type Caller } from "./agen
 import type { Db } from "./db.js";
 import { BOARD_STATES, isPriority, KINDS, NotValid, PRIORITIES, type Acts, type Asker } from "./github-act.js";
 import { githubUrl, REPOSITORY } from "./github.js";
+import { agentTools } from "./tools-agents.js";
 import { find, hrefOf, issueBoard, item as readItem, SECTIONS, STATE_WORD, type IssueRow, type Item, type Linked } from "./work.js";
 
 // ── What a tool takes ────────────────────────────────────────────────────────
@@ -122,6 +123,9 @@ export interface Tool {
   targetOf(sent: unknown): number | null;
   run(context: ToolContext, sent: unknown): Promise<ToolAnswer>;
 }
+
+/** The maker of a tool, handed to a family of tools kept in its own file (tools-agents.ts). */
+export type ToolMaker = typeof tool;
 
 function tool<const S extends Shape>(definition: {
   name: string;
@@ -458,7 +462,7 @@ const TRACKER: Tool[] = [
 ];
 
 /** Every tool the console serves, in the order a client is shown them. */
-export const TOOLS: readonly Tool[] = [...TRACKER];
+export const TOOLS: readonly Tool[] = [...TRACKER, ...agentTools(tool)];
 
 const BY_NAME = new Map(TOOLS.map((one) => [one.name, one]));
 export const toolNamed = (name: string) => BY_NAME.get(name) ?? null;
@@ -468,5 +472,9 @@ export const INSTRUCTIONS =
   "The Frapp console is the team's own view of its tracker (GitHub issues and pull requests on frapplive/Frapp). " +
   "Read the board and issues here, and make every tracker change here: file, comment, set a priority, move an issue between states, close and reopen. " +
   "Call check_in when you start on an issue, when you move to another, and when you stop, so the console can show what each agent is doing. " +
-  "Every call is logged with who made it and which issue it was about, never with what was written. " +
+  "Other agents work here too. Before you start, list_agents shows who is on what, and read_notes shows what was already found on your issue and its epic. " +
+  "Leave a note with post_note when you learn something the next agent would otherwise rediscover, and when you hand work over. " +
+  "To ask another agent something, send_message; it hears you on its next call, so carry on meanwhile. " +
+  "Messages for you arrive with the console's answers, under console_inbox: read them, and answer with send_message and reply_to. " +
+  "Every call is logged with who made it and which issue it was about; the log never holds what was written. " +
   "Merging, production and secrets are not tools here: those stay with a person.";

@@ -457,11 +457,11 @@ describe("the tools", () => {
     await console_();
     const { client } = await connected();
     const { tools } = await client.listTools();
-    expect(tools.map((tool) => tool.name)).toEqual(["whoami", "check_in", "list_board", "find_issues", "get_issue", "create_issue", "add_comment", "set_priority", "set_state", "close_issue", "reopen_issue"]);
+    expect(tools.map((tool) => tool.name)).toEqual(["whoami", "check_in", "list_board", "find_issues", "get_issue", "create_issue", "add_comment", "set_priority", "set_state", "close_issue", "reopen_issue", "list_agents", "post_note", "read_notes", "send_message", "read_inbox"]);
     for (const tool of tools) {
       expect(tool.name.length).toBeLessThanOrEqual(64);
       expect(tool.title).toBeTruthy();
-      expect(tool.annotations?.readOnlyHint).toBe(!["check_in", "create_issue", "add_comment", "set_priority", "set_state", "close_issue", "reopen_issue"].includes(tool.name));
+      expect(tool.annotations?.readOnlyHint).toBe(!["check_in", "create_issue", "add_comment", "set_priority", "set_state", "close_issue", "reopen_issue", "post_note", "send_message", "read_inbox"].includes(tool.name));
       expect(tool.annotations?.destructiveHint).toBe(false);
       expect(tool.inputSchema).toMatchObject({ type: "object", additionalProperties: false });
     }
@@ -715,7 +715,8 @@ describe("what an agent is working on", () => {
     const agents = await (await browser.get("/agents")).text();
     expect(textOf(agents)).toContain("Messages arrive twice #6");
     expect(textOf(agents)).toContain("Working · for octo-owner · last call just now");
-    expect(agents).toContain('href="https://claude.ai/code/session_abc" rel="noreferrer"');
+    // The session's link is not on the list: it opens only for the Claude account that owns the session (talk.spec.ts).
+    expect(agents).not.toContain("https://claude.ai/code/session_abc");
     // The gateway's log, narrowed to that issue, holds the calls made while working on it and the ones about it:
     // the check-in, the two reads after it, and the four check-ins that were refused.
     const log = textOf(await (await browser.get("/settings/gateway?issue=6")).text());

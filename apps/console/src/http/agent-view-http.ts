@@ -1,0 +1,83 @@
+/**
+ * The HTTP around the pages in agent-view-pages.ts: the Agents page, one
+ * agent's page, the form a person writes to an agent with, and what an
+ * issue's page is told about the agents and notes on it.
+ */
+
+import type { IncomingMessage, ServerResponse } from "node:http";
+
+import { calls } from "../agent-door.js";
+import { agentById, agentsAtWork, agentsOn, conversation, notes, sendMessage, underEpic } from "../agent-talk.js";
+import { audit } from "../audit.js";
+import type { Db } from "../db.js";
+import { NotValid } from "../github-act.js";
+import type { Session } from "../sessions.js";
+import type { Item } from "../work.js";
+import { agentHref, agentsOnSection, agentsPage, agentViewPage, notesSection } from "./agent-view-pages.js";
+
+/** What these pages need of the server they sit in. */
+interface ViewHost {
+  db: Db;
+  now(): Date;
+  send(response: ServerResponse, status: number, body: string): void;
+  redirect(response: ServerResponse, location: string): void;
+  requireCsrf(request: IncomingMessage, session: Session, limit?: number): Promise<URLSearchParams>;
+}
+
+/** The newest calls shown on an agent's page; the rest are in the log. */
+const CALLS_SHOWN = 15;
+const NOTES_SHOWN = 30;
+/** Room for the longest message in a form, percent-encoded, and the form's token. */
+const MAX_MESSAGE_FORM_BYTES = 64 * 1024;
+
+/** The agents and the notes on an issue, drawn for its page: for an epic, on everything under it. */
+export async function itemTalk(db: Db, found: Item, now: Date): Promise<{ agents: string; notes: string }> {
+  if (found.isPull) return { agents: "", notes: "" };
+  const numbers = found.children.length > 0 ? await underEpic(db, found.number) : [found.number];
+  const [agents, written] = await Promise.all([agentsOn(db, numbers, now), notes(db, { issues: numbers }, NOTES_SHOWN)]);
+  return { agents: agentsOnSection(agents, now), notes: notesSection(written, now, numbers.length > 1) };
+}
+
+export function createAgentViews(host: ViewHost) {
+  const { db, now, send } = host;
+
+  async function view(response: ServerResponse, session: Session, id: string, status: number, said: { problem?: string; draft?: string } = {}): Promise<boolean> {
+    const agent = await agentById(db, id);
+    if (!agent) return false;
+    const [written, messages, called] = await Promise.all([notes(db, { session: agent.id }, NOTES_SHOWN), conversation(db, agent.id), calls(db, { session: agent.id }, CALLS_SHOWN)]);
+    send(response, status, agentViewPage(session, { agent, notes: written, messages, calls: called, now: now(), ...said }));
+    return true;
+  }
+
+  return {
+    /** True when the request was for one of these pages and has been answered. */
+    async signedIn(request: IncomingMessage, response: ServerResponse, url: URL, session: Session): Promise<boolean> {
+      const path = url.pathname;
+      const posting = request.method === "POST";
+      if (path === "/agents" && !posting) {
+        send(response, 200, agentsPage(session, await agentsAtWork(db, now()), now()));
+        return true;
+      }
+      const one = /^\/agents\/([A-Za-z0-9_-]{43})(\/message)?$/.exec(path);
+      if (!one) return false;
+      const id = one[1] as string;
+      if (!one[2]) return !posting && view(response, session, id, 200);
+      if (!posting) return false;
+      const form = await host.requireCsrf(request, session, MAX_MESSAGE_FORM_BYTES);
+      const agent = await agentById(db, id);
+      if (!agent) return false;
+      const text = form.get("text") ?? "";
+      try {
+        // The same act the send_message tool makes, from a person: the agent is handed it with its next call.
+        await sendMessage(db, { login: session.login, connectionId: null, label: null, sessionId: null }, { session: agent.id }, { text, about: agent.workingOn }, now());
+      } catch (error) {
+        if (error instanceof NotValid) return view(response, session, id, 422, { problem: error.message, draft: text.slice(0, 8_000) });
+        throw error;
+      }
+      // Who wrote to which agent, about which issue: never what was written.
+      await audit(db, "agent_message_sent", session, { to: agent.label, ...(agent.workingOn === null ? {} : { issue: agent.workingOn }) });
+      host.redirect(response, `${agentHref(agent)}#talk`);
+      return true;
+    },
+  };
+}
