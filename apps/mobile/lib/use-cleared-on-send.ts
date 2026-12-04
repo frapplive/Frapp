@@ -7,6 +7,7 @@ import {
   type RefObject,
 } from "react";
 import type { TextInput } from "react-native";
+import { useLatestTrack } from "@/lib/use-latest-track";
 
 /**
  * How long after Send the native box's leftover copy of the sent text can
@@ -27,8 +28,9 @@ import type { TextInput } from "react-native";
  * change reached JS first and closed the window before the copy came. The
  * second is fixed (`isStaleEcho` lets an empty change pass without closing
  * it). The first isn't: a minute-long window was tried and turned away real
- * pastes, predictions and the first letters of the next message, so if the
- * report recurs it needs a device trace of when the copy lands.
+ * pastes, predictions and the first letters of the next message. Every copy
+ * that reaches JS within a minute is now reported with how late it came
+ * (`SENT_TEXT_RETURNED_EVENT`), so a recurrence shows which path it took.
  */
 const COPY_WINDOW_MS = 3000;
 /**
@@ -38,6 +40,22 @@ const COPY_WINDOW_MS = 3000;
  * back without telling JS.
  */
 const CLEAR_RETRIES_MS = [100, 300, 700, 1500, COPY_WINDOW_MS] as const;
+/**
+ * How long after Send a copy of the sent text is still reported
+ * (`SENT_TEXT_RETURNED_EVENT`), though only `COPY_WINDOW_MS` of it is turned
+ * away: long enough to see whether the copy that got through on 2026-12-02
+ * came after the window.
+ */
+const REPORT_WINDOW_MS = 60_000;
+/**
+ * Reported when the box hands JS back a copy of the message just sent: how
+ * late it came and whether it was turned away. Content-free, so a
+ * recurrence on a current build says which of the two paths above it took
+ * (`spec/behavior/observability.md` § Composer Telemetry).
+ */
+export const SENT_TEXT_RETURNED_EVENT = "composer-sent-text-returned";
+/** Which box a report comes from. */
+export type ClearedOnSendSurface = "chat" | "ask";
 /** The shortest message, in code points, that gets a copy check at all. */
 const ECHO_MIN = 3;
 
@@ -163,7 +181,9 @@ function isCopyOfSent(next: string, sent: string): boolean {
 export function useClearedOnSend(
   inputRef: RefObject<TextInput | null>,
   value: string,
+  surface: ClearedOnSendSurface,
 ) {
+  const track = useLatestTrack();
   const valueRef = useRef(value);
   // In the layout phase, as RN re-arms `clear()` with the new event count: a
   // retry that fires between the commit and the passive effects would read a
@@ -214,25 +234,37 @@ export function useClearedOnSend(
     // `echoes` starts the retries over after a turned-away copy.
   }, [inputRef, value, echoes]);
 
-  const isStaleEcho = useCallback((next: string) => {
-    const last = sent.current;
-    if (!last || !last.echoOpen) return false;
-    if (next.trim() === "") return false;
-    const draft = valueRef.current;
-    const now = Date.now();
-    const echo =
-      now - last.at <= COPY_WINDOW_MS &&
-      draft !== last.text &&
-      isCopyOfSent(next, last.text) &&
-      !(draft !== "" && (next.startsWith(draft) || draft.startsWith(next)));
-    if (!echo) {
-      last.echoOpen = false;
-    } else {
-      last.retryFrom = now;
-      setEchoes((count) => count + 1);
-    }
-    return echo;
-  }, []);
+  const isStaleEcho = useCallback(
+    (next: string) => {
+      const last = sent.current;
+      if (!last || !last.echoOpen) return false;
+      if (next.trim() === "") return false;
+      const draft = valueRef.current;
+      const now = Date.now();
+      const sinceSend = now - last.at;
+      const copy =
+        sinceSend <= REPORT_WINDOW_MS &&
+        draft !== last.text &&
+        isCopyOfSent(next, last.text) &&
+        !(draft !== "" && (next.startsWith(draft) || draft.startsWith(next)));
+      const echo = copy && sinceSend <= COPY_WINDOW_MS;
+      if (copy) {
+        track(SENT_TEXT_RETURNED_EVENT, {
+          surface,
+          ms_since_send: sinceSend,
+          turned_away: echo,
+        });
+      }
+      if (!echo) {
+        last.echoOpen = false;
+      } else {
+        last.retryFrom = now;
+        setEchoes((count) => count + 1);
+      }
+      return echo;
+    },
+    [surface, track],
+  );
 
   return { markSent, isStaleEcho, endWindow };
 }
