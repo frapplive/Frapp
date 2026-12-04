@@ -399,7 +399,7 @@ export function createApp(options: AppOptions) {
     }
     if (path === "/") {
       const show = parseShow(url.searchParams);
-      return send(response, 200, homePage(session, await waitingOn(db, personFor(config, session.login), now(), show), now(), show));
+      return send(response, 200, homePage(session, await waitingOn(db, personFor(config, session), now(), show), now(), show));
     }
     if (path === "/work" || path.startsWith("/work/") || path === "/find" || path === "/find.json") return work(response, session, url);
     const section = SECTIONS.find((candidate) => candidate.path === path);

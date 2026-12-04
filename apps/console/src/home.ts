@@ -6,18 +6,19 @@
  * already holds:
  *
  * - A pull request that is open and not a draft waits on a merge, and only
- *   the owner merges (the first account on the allowlist).
+ *   the owner merges (the first account on the allowlist, known by its
+ *   GitHub id like every account there).
  * - An agent that checked in as blocked or waiting for review waits on the
  *   person whose connection it called through.
  * - An open incident, an issue done by hand, and an issue in triage with no
- *   priority each wait on whoever is assigned; with nobody assigned, on the
- *   owner.
+ *   priority each wait on whoever is assigned; with nobody assigned and no
+ *   agent account holding it (a `claimed:` label), on the owner.
  * - Nothing else waits on anyone.
  */
 import { agentsSeen, type SeenAgent } from "./agent-door.js";
 import type { ConsoleConfig } from "./config.js";
 import type { Db } from "./db.js";
-import { byPriorityThenChange, copyRead, openIssues, pullBoard, type IssueRow, type PullRow } from "./work.js";
+import { byChange, byPriorityThenChange, copyRead, openIssues, pullBoard, ROWS_ALONE, type IssueRow, type PullRow } from "./work.js";
 
 export const WAITING_KINDS = ["merge", "agents", "incidents", "by_hand", "triage"] as const;
 export type WaitingKind = (typeof WAITING_KINDS)[number];
@@ -33,23 +34,30 @@ export const WAITING_WORD: Record<WaitingKind, string> = {
 
 /** How many rows a kind shows among the others, and alone. */
 export const WAITING_FIRST = 5;
-export const WAITING_ALONE = 200;
+export const WAITING_ALONE = ROWS_ALONE;
 /** An agent's check-in stops counting once its session has been silent this long. */
 const AGENT_WAITS_DAYS = 7;
 
-const AGENT_WAITS = new Set(["blocked", "waiting_for_review"]);
+const AGENT_WAITS = ["blocked", "waiting_for_review"] as const;
+/** More sessions of one person's than could wait at once; the count is of these. */
+const AGENTS_MOST = 500;
 
 /** The person asked about. */
 export interface Person {
+  githubId: number;
   login: string;
   /** The owner merges, and takes what nobody is assigned to. */
   owner: boolean;
 }
 
-/** The owner is the first account on the allowlist (`allowlist.json` says so). */
-export const personFor = (config: Pick<ConsoleConfig, "allowlist">, login: string): Person => ({
-  login,
-  owner: config.allowlist[0]?.login.toLowerCase() === login.toLowerCase(),
+/**
+ * The owner is the first account on the allowlist (`allowlist.json` says so),
+ * matched by its numeric id: a login can be renamed and taken by someone else.
+ */
+export const personFor = (config: Pick<ConsoleConfig, "allowlist">, account: { githubId: number; login: string }): Person => ({
+  githubId: account.githubId,
+  login: account.login,
+  owner: config.allowlist[0]?.id === account.githubId,
 });
 
 interface Group<Row> {
@@ -70,8 +78,6 @@ export interface Waiting {
   total: number;
 }
 
-const byChange = (a: { changedAt: Date }, b: { changedAt: Date }) => b.changedAt.getTime() - a.changedAt.getTime();
-
 /**
  * What waits on `person` now. Each kind holds its first rows and its count;
  * `alone` names one kind to read at length.
@@ -80,20 +86,19 @@ export async function waitingOn(db: Db, person: Person, now: Date, alone?: Waiti
   const [issues, pulls, agents, read] = await Promise.all([
     openIssues(db),
     person.owner ? pullBoard(db, now).then((board) => board.open) : Promise.resolve([] as PullRow[]),
-    agentsSeen(db, new Date(now.getTime() - AGENT_WAITS_DAYS * 86_400_000)),
+    agentsSeen(db, new Date(now.getTime() - AGENT_WAITS_DAYS * 86_400_000), AGENTS_MOST, { githubId: person.githubId, states: AGENT_WAITS }),
     copyRead(db),
   ]);
   const login = person.login.toLowerCase();
-  const theirs = (issue: IssueRow) => (issue.assignees.length > 0 ? issue.assignees.some((assignee) => assignee.toLowerCase() === login) : person.owner);
+  // Assignees are logins, which is all GitHub's list of issues gives. An issue an agent account has claimed is in hand: it waits on nobody.
+  const theirs = (issue: IssueRow) =>
+    issue.assignees.length > 0 ? issue.assignees.some((assignee) => assignee.toLowerCase() === login) : person.owner && issue.claimedBy === null;
   const group = <Row>(kind: WaitingKind, rows: Row[]): Group<Row> => ({ total: rows.length, rows: rows.slice(0, alone === kind ? WAITING_ALONE : WAITING_FIRST) });
 
   const mine = issues.filter(theirs);
   const waiting = {
     merge: group("merge", pulls),
-    agents: group(
-      "agents",
-      agents.filter((agent) => agent.login.toLowerCase() === login && AGENT_WAITS.has(agent.state ?? "")),
-    ),
+    agents: group("agents", agents),
     incidents: group("incidents", mine.filter((issue) => issue.incident).sort(byChange)),
     // A parked issue is held on purpose: it waits on nobody until it is taken off hold.
     by_hand: group("by_hand", mine.filter((issue) => issue.byHand && !issue.incident && issue.state !== "parked").sort(byPriorityThenChange)),

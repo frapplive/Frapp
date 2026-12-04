@@ -196,7 +196,7 @@ export async function copyRead(db: Db): Promise<{ copied: boolean; readAt: Date 
 
 export const byPriorityThenChange = (a: IssueRow, b: IssueRow) =>
   Number(b.incident) - Number(a.incident) || (a.priority ?? "P9").localeCompare(b.priority ?? "P9") || b.changedAt.getTime() - a.changedAt.getTime();
-const byChange = (a: IssueRow, b: IssueRow) => b.changedAt.getTime() - a.changedAt.getTime();
+export const byChange = (a: { changedAt: Date }, b: { changedAt: Date }) => b.changedAt.getTime() - a.changedAt.getTime();
 
 /** Where an issue or a pull request opens in the console. */
 export const hrefOf = (linked: { isPull: boolean; number: number }) => `/work/${linked.isPull ? "pulls" : "issues"}/${linked.number}`;

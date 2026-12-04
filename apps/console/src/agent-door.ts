@@ -629,7 +629,11 @@ export interface SeenAgent extends AgentSession {
   checkedInAt: Date | null;
 }
 
-export async function agentsSeen(db: Db, since: Date, limit = 100): Promise<SeenAgent[]> {
+/**
+ * `of` narrows it in the query to one person's sessions in the given check-in states, so a long
+ * window is not cut short by other people's sessions.
+ */
+export async function agentsSeen(db: Db, since: Date, limit = 100, of?: { githubId: number; states: readonly string[] }): Promise<SeenAgent[]> {
   const { rows } = await db.query<{
     id: string;
     client_name: string | null;
@@ -647,8 +651,9 @@ export async function agentsSeen(db: Db, since: Date, limit = 100): Promise<Seen
       "from console.agent_sessions s join console.agent_connections c on c.id = s.connection_id left join console.github_items i on i.number = s.working_on " +
       // A session that only ever said hello is a client looking at the tool list, not an agent at work.
       "where s.last_seen_at >= $1 and exists (select 1 from console.agent_calls k where k.session_id = s.id and k.method = 'tools/call') " +
+      (of ? "and c.github_id = $3 and s.state = any($4::text[]) " : "") +
       "order by s.last_seen_at desc limit $2",
-    [since, limit],
+    of ? [since, limit, of.githubId, [...of.states]] : [since, limit],
   );
   return rows.map((row) => ({
     id: row.id,

@@ -8,6 +8,7 @@ import type { SeenAgent } from "../agent-door.js";
 import { WAITING_ALONE, WAITING_KINDS, WAITING_WORD, type Waiting, type WaitingKind } from "../home.js";
 import type { Session } from "../sessions.js";
 import { hrefOf, type IssueRow, type PullRow } from "../work.js";
+import { PRIORITY_WORD } from "./work-pages.js";
 import { agoInline, count, emptyRow, escapeHtml, face, heading, shell, status } from "./pages.js";
 
 /** The kind the address asks to read at length; anything else is the whole page. */
@@ -45,7 +46,6 @@ function agentRow(agent: SeenAgent, now: Date): string {
   );
 }
 
-const PRIORITY_WORD: Record<string, string> = { P1: "Urgent", P2: "High" };
 const ISSUE_SYMBOL: Record<Exclude<WaitingKind, "merge" | "agents">, string> = {
   incidents: status("bad", "Open incident"),
   by_hand: status("wt", "Done by hand"),
@@ -57,7 +57,7 @@ const issueRow = (kind: keyof typeof ISSUE_SYMBOL) => (issue: IssueRow, now: Dat
     hrefOf({ isPull: false, number: issue.number }),
     ISSUE_SYMBOL[kind],
     issue.title,
-    issue.priority && PRIORITY_WORD[issue.priority] ? `<span class="chip">${PRIORITY_WORD[issue.priority]}</span>` : "",
+    issue.priority === "P1" || issue.priority === "P2" ? `<span class="chip">${PRIORITY_WORD[issue.priority]}</span>` : "",
     `Issue ${number(issue.number)}${issue.areas[0] ? ` · ${escapeHtml(issue.areas[0])}` : ""} · Asked by ${escapeHtml(issue.askedBy)}`,
     issue.changedAt,
     now,

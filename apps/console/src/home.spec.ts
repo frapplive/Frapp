@@ -10,6 +10,8 @@ import { OWNER, type Running, start, testDatabase, textOf } from "./testing/harn
 const NOON = new Date("2026-12-04T17:00:00Z");
 const OTHER = { id: 4243, login: "octo-other" };
 const PEOPLE = { allowlist: [OWNER, OTHER] };
+const OWNER_IS = { githubId: OWNER.id, login: OWNER.login };
+const OTHER_IS = { githubId: OTHER.id, login: OTHER.login };
 
 const open: Db[] = [];
 let running: Running | undefined;
@@ -31,10 +33,10 @@ async function copied(items: Stored[]) {
 }
 
 /** An agent session of `login`'s that has called a tool and last checked in as `state`. */
-async function agent(db: Db, login: string, id: string, state: string | null, minutesAgo: number, on: number | null = null) {
+async function agent(db: Db, who: { id: number; login: string }, id: string, state: string | null, minutesAgo: number, on: number | null = null) {
   const { rows } = await db.query<{ id: number }>(
-    "insert into console.agent_connections (github_id, github_login, label, client_id) values (1, $1, $2, 'client') returning id",
-    [login, `Account ${id.toUpperCase()}`],
+    "insert into console.agent_connections (github_id, github_login, label, client_id) values ($1, $2, $3, 'client') returning id",
+    [who.id, who.login, `Account ${id.toUpperCase()}`],
   );
   const at = new Date(NOON.getTime() - minutesAgo * 60_000);
   await db.query("insert into console.agent_sessions (id, connection_id, started_at, last_seen_at, working_on, state, checked_in_at) values ($1, $2, $3, $3, $4, $5, $3)", [
@@ -69,7 +71,7 @@ const TRACKER = [
 describe("what waits on a person", () => {
   it("is, for the owner, every open pull request that is not a draft, and whatever nobody is assigned to", async () => {
     const db = await copied(TRACKER);
-    const waiting = await waitingOn(db, personFor(PEOPLE, OWNER.login), NOON);
+    const waiting = await waitingOn(db, personFor(PEOPLE, OWNER_IS), NOON);
     expect(numbers(waiting.merge.rows)).toEqual([10]);
     expect(waiting.merge.rows[0]?.askedBy).toBe("Paul");
     expect(numbers(waiting.incidents.rows)).toEqual([20]);
@@ -83,40 +85,54 @@ describe("what waits on a person", () => {
 
   it("is, for anyone else, only what they are assigned to: nobody else merges", async () => {
     const db = await copied(TRACKER);
-    const waiting = await waitingOn(db, personFor(PEOPLE, OTHER.login), NOON);
+    const waiting = await waitingOn(db, personFor(PEOPLE, OTHER_IS), NOON);
     expect(waiting.merge.total).toBe(0);
     expect(numbers(waiting.by_hand.rows)).toEqual([24]);
     expect(numbers(waiting.triage.rows)).toEqual([32]);
     expect(waiting.total).toBe(2);
   });
 
-  it("knows the owner as the first account on the allowlist, whatever the case of the login", () => {
-    expect(personFor(PEOPLE, "Octo-Owner")).toEqual({ login: "Octo-Owner", owner: true });
-    expect(personFor(PEOPLE, OTHER.login).owner).toBe(false);
-    expect(personFor({ allowlist: [] }, OWNER.login).owner).toBe(false);
+  it("knows the owner as the first account on the allowlist by its id, whatever its login is now", () => {
+    expect(personFor(PEOPLE, { githubId: OWNER.id, login: "renamed-owner" })).toEqual({ githubId: OWNER.id, login: "renamed-owner", owner: true });
+    // Someone who took the owner's old login is not the owner.
+    expect(personFor(PEOPLE, { githubId: OTHER.id, login: OWNER.login }).owner).toBe(false);
+    expect(personFor({ allowlist: [] }, OWNER_IS).owner).toBe(false);
+  });
+
+  it("leaves an issue an agent account has claimed with that agent", async () => {
+    const db = await copied([issue(50, { labelled: ["triage", "claimed:account-b"] }), issue(51, { title: "[human] Claimed", labelled: ["claimed:account-b"] }), issue(52, { labelled: ["triage"] })]);
+    const waiting = await waitingOn(db, personFor(PEOPLE, OWNER_IS), NOON);
+    expect([numbers(waiting.triage.rows), waiting.by_hand.total]).toEqual([[52], 0]);
+  });
+
+  it("finds a waiting agent however many other sessions have called since", async () => {
+    const db = await copied([issue(40)]);
+    await agent(db, OWNER, "old", "blocked", 3 * 24 * 60, 40);
+    for (let index = 0; index < 105; index++) await agent(db, OTHER, `n${index}`, "working", index);
+    expect((await waitingOn(db, personFor(PEOPLE, OWNER_IS), NOON)).agents.rows.map((row) => row.id)).toEqual(["old"]);
   });
 
   it("holds an agent of theirs that is blocked or waiting for review, and no other", async () => {
     const db = await copied([issue(40, { title: "Build the thing" })]);
-    await agent(db, OWNER.login, "a", "blocked", 5, 40);
-    await agent(db, OWNER.login, "b", "waiting_for_review", 60);
-    await agent(db, OWNER.login, "c", "working", 1);
-    await agent(db, OWNER.login, "d", null, 1);
-    await agent(db, OTHER.login, "e", "blocked", 2);
+    await agent(db, OWNER, "a", "blocked", 5, 40);
+    await agent(db, OWNER, "b", "waiting_for_review", 60);
+    await agent(db, OWNER, "c", "working", 1);
+    await agent(db, OWNER, "d", null, 1);
+    await agent(db, OTHER, "e", "blocked", 2);
     // Silent for more than a week: its check-in no longer counts.
-    await agent(db, OWNER.login, "f", "blocked", 8 * 24 * 60);
-    const waiting = await waitingOn(db, personFor(PEOPLE, OWNER.login), NOON);
+    await agent(db, OWNER, "f", "blocked", 8 * 24 * 60);
+    const waiting = await waitingOn(db, personFor(PEOPLE, OWNER_IS), NOON);
     expect(waiting.agents.rows.map((row) => [row.id, row.state, row.title])).toEqual([
       ["a", "blocked", "Build the thing"],
       ["b", "waiting_for_review", null],
     ]);
-    expect((await waitingOn(db, personFor(PEOPLE, OTHER.login), NOON)).agents.rows.map((row) => row.id)).toEqual(["e"]);
+    expect((await waitingOn(db, personFor(PEOPLE, OTHER_IS), NOON)).agents.rows.map((row) => row.id)).toEqual(["e"]);
   });
 
   it("shows a kind's first rows among the others and all of it alone, and counts every one either way", async () => {
     const many = Array.from({ length: WAITING_FIRST + 3 }, (_, index) => issue(100 + index, { labelled: ["triage"], updated_at: `2026-12-04T10:${String(index).padStart(2, "0")}:00Z` }));
     const db = await copied(many);
-    const owner = personFor(PEOPLE, OWNER.login);
+    const owner = personFor(PEOPLE, OWNER_IS);
     const among = await waitingOn(db, owner, NOON);
     expect([among.triage.total, among.triage.rows.length]).toEqual([WAITING_FIRST + 3, WAITING_FIRST]);
     // Newest change first.
@@ -144,7 +160,7 @@ describe("Home", () => {
   it("is where signing in lands, first in the sidebar, with each waiting thing a row that opens it", async () => {
     const { db, page, first } = await signedIn(TRACKER);
     expect(first.headers.get("location")).toBe("/");
-    await agent(db, OWNER.login, "a", "blocked", 5, 33);
+    await agent(db, OWNER, "a", "blocked", 5, 33);
     const home = await page("/");
     expect(home.status).toBe(200);
     expect(home.html).toMatch(/<a class="rw on" href="\/" aria-current="page">/);

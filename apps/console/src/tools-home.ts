@@ -5,7 +5,7 @@
  */
 import { NotValid } from "./github-act.js";
 import { githubUrl } from "./github.js";
-import { personFor, waitingOn, WAITING_KINDS, WAITING_WORD } from "./home.js";
+import { personFor, waitingOn, WAITING_ALONE, WAITING_KINDS, WAITING_WORD } from "./home.js";
 import type { rowOf as RowOf, tool as MakeTool, Tool } from "./tools.js";
 import { hrefOf } from "./work.js";
 
@@ -18,13 +18,14 @@ export const homeTools = (tool: typeof MakeTool, rowOf: typeof RowOf): Tool[] =>
     writes: false,
     input: {
       who: { type: "string", description: "A GitHub login that can sign in to the console, or that person's name. The person this connection acts for when left out.", max: 80, optional: true },
-      kind: { type: "string", description: "Read this one kind at length, up to 200 rows.", enum: WAITING_KINDS, optional: true },
+      kind: { type: "string", description: `Read this one kind at length, up to ${WAITING_ALONE} rows.`, enum: WAITING_KINDS, optional: true },
     },
     async run(context, args) {
       const asked = args.who?.trim().toLowerCase();
-      const found = asked ? context.people.find((one) => one.login.toLowerCase() === asked || one.name?.toLowerCase() === asked) : { login: context.caller.login };
+      const named = asked ? context.people.find((one) => one.login.toLowerCase() === asked || one.name?.toLowerCase() === asked) : null;
+      const found = asked ? named && { githubId: named.id, login: named.login } : context.caller;
       if (!found) throw new NotValid(`Nobody who can sign in to the console is called "${args.who}". They are: ${context.people.map((one) => one.login).join(", ")}.`);
-      const person = personFor({ allowlist: context.people }, found.login);
+      const person = personFor({ allowlist: context.people }, found);
       const waiting = await waitingOn(context.db, person, context.now, args.kind);
       const link = (number: number, isPull: boolean) => ({ url: githubUrl(number, isPull), console_url: `${context.publicUrl}${hrefOf({ number, isPull })}` });
       const rows = {

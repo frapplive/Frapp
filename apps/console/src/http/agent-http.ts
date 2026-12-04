@@ -288,7 +288,7 @@ export function createDoor(host: DoorHost) {
       // Only ever this console's own connect page, which checks all of it again.
       // eslint-disable-next-line no-control-regex
       const safe = query !== "" && !/[\u0000- \u007f]/.test(query);
-      return { location: safe ? `${CONNECT_PATH}?${query}` : "/agents", cookies: [clearNext] };
+      return { location: safe ? `${CONNECT_PATH}?${query}` : "/", cookies: [clearNext] };
     },
 
     /** The pages and forms of a signed-in person. True when the request was one of them and has been answered. */
