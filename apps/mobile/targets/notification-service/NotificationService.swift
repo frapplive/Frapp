@@ -9,9 +9,10 @@ import UserNotifications
 /// The API marks a chat push from a named member `mutable-content` and puts
 /// who it is from in its data as `communication`:
 /// `{ senderId, senderName, senderImageUrl?, groupName? }`. Expo delivers a
-/// push's data as the payload's `body`. A push without it, a photo that fails
-/// to load, or an intent iOS refuses all fall back to showing the push as it
-/// arrived, so the extension can cost a push its photo but never its text.
+/// push's data as the payload's `body`. A sender with no photo, or one whose
+/// photo fails to load, gets their initials. A push without `communication`
+/// or an intent iOS refuses fall back to showing the push as it arrived, so
+/// the extension can cost a push its photo but never its text.
 class NotificationService: UNNotificationServiceExtension {
   /// Seconds the photo download may take. iOS gives the extension about 30
   /// in all; a push that waits longer than this arrives without the photo.
@@ -34,7 +35,11 @@ class NotificationService: UNNotificationServiceExtension {
 
     loadImage(communication.senderImageUrl) { [weak self] image in
       guard let self = self else { return }
-      self.present(request.content, from: communication, image: image)
+      // No photo (none set, or it failed to load): draw their initials, the
+      // same letters as the app's own avatar. iOS draws a group conversation with no
+      // image as the app icon, not as the sender's initials.
+      let avatar = image ?? NotificationService.initialsImage(for: communication.senderName)
+      self.present(request.content, from: communication, image: avatar)
     }
   }
 
@@ -59,8 +64,8 @@ class NotificationService: UNNotificationServiceExtension {
     from communication: Communication,
     image: INImage?
   ) {
-    // Name components as well as the display name, so a sender with no
-    // photo gets their initials rather than a blank silhouette.
+    // Name components as well as the display name, for Siri and for a
+    // sender whose initials couldn't be drawn.
     let sender = INPerson(
       personHandle: INPersonHandle(value: communication.senderId, type: .unknown),
       nameComponents: PersonNameComponentsFormatter().personNameComponents(
@@ -137,6 +142,41 @@ class NotificationService: UNNotificationServiceExtension {
   ) -> String {
     let thread = content.threadIdentifier
     return thread.isEmpty ? communication.senderId : thread
+  }
+
+  /// The sender's initials on a neutral circle, for a sender with no photo.
+  /// The letters follow the apps' own rule (`faceInitials` in
+  /// `packages/validation/src/component-words.ts`): the first character of
+  /// each of the first two words, so a person is the same letters everywhere.
+  /// Nil for a name with nothing to draw.
+  static func initialsImage(for name: String) -> INImage? {
+    let letters = name.split(whereSeparator: { $0.isWhitespace })
+      .prefix(2)
+      .compactMap { $0.first }
+      .map { String($0).uppercased() }
+      .joined()
+    guard !letters.isEmpty else { return nil }
+
+    let side: CGFloat = 120
+    let format = UIGraphicsImageRendererFormat()
+    format.scale = 1
+    let renderer = UIGraphicsImageRenderer(size: CGSize(width: side, height: side), format: format)
+    let png = renderer.pngData { _ in
+      let rect = CGRect(x: 0, y: 0, width: side, height: side)
+      UIColor(red: 0.24, green: 0.26, blue: 0.30, alpha: 1).setFill()
+      UIBezierPath(ovalIn: rect).fill()
+      let attributes: [NSAttributedString.Key: Any] = [
+        .font: UIFont.systemFont(ofSize: side * 0.4, weight: .semibold),
+        .foregroundColor: UIColor.white,
+      ]
+      let text = letters as NSString
+      let size = text.size(withAttributes: attributes)
+      text.draw(
+        at: CGPoint(x: (side - size.width) / 2, y: (side - size.height) / 2),
+        withAttributes: attributes
+      )
+    }
+    return INImage(imageData: png)
   }
 
   private func loadImage(_ url: URL?, completion: @escaping (INImage?) -> Void) {
