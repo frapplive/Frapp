@@ -1,26 +1,37 @@
 /**
- * The tools that answer what Home shows (src/home.ts). They are made with
- * the registry's own `tool`, handed in, so this file and `tools.ts` do not
- * import each other's values.
+ * The tool that answers what Home shows (src/home.ts). It is written as what
+ * the registry's `tool` takes, and `tools.ts` makes the tool from it, so this
+ * file imports nothing from the registry.
  */
+import type { ConsoleConfig } from "./config.js";
+import type { Db } from "./db.js";
 import { NotValid } from "./github-act.js";
 import { githubUrl } from "./github.js";
-import { personFor, waitingOn, WAITING_ALONE, WAITING_KINDS, WAITING_WORD } from "./home.js";
-import type { rowOf as RowOf, tool as MakeTool, Tool } from "./tools.js";
-import { hrefOf } from "./work.js";
+import { personFor, waitingOn, WAITING_ALONE, WAITING_KINDS, WAITING_WORD, type WaitingKind } from "./home.js";
+import { hrefOf, type IssueRow } from "./work.js";
 
-export const homeTools = (tool: typeof MakeTool, rowOf: typeof RowOf): Tool[] => [
-  tool({
+/** What the tool needs of a call's context. */
+interface HomeContext {
+  db: Db;
+  caller: { githubId: number; login: string };
+  now: Date;
+  publicUrl: string;
+  people: ConsoleConfig["allowlist"];
+}
+
+/** `rowOf` is how the registry writes an issue for an agent, so an issue reads the same from every tool. */
+export const waitingOnTool = (rowOf: (issue: IssueRow) => object) =>
+  ({
     name: "waiting_on",
     title: "Read what waits on a person",
     description:
-      "What is waiting on one person now, and nothing else: pull requests to merge (only the owner merges), agents of theirs that checked in as blocked or waiting for review, open incidents, issues done by hand, and issues in triage with no priority. An issue waits on whoever is assigned to it; with nobody assigned, on the owner. Each kind says how many wait in all and lists its first rows. Leave `who` out for the person this connection acts for.",
+      "What is waiting on one person now, and nothing else: pull requests to merge (only the owner merges), agents of theirs that checked in as blocked or waiting for review, open incidents, issues done by hand, and issues in triage with no priority. An issue waits on whoever is assigned to it; with nobody assigned and no agent account holding it, on the owner. Each kind says how many wait in all and lists its first rows. Leave `who` out for the person this connection acts for.",
     writes: false,
     input: {
       who: { type: "string", description: "A GitHub login that can sign in to the console, or that person's name. The person this connection acts for when left out.", max: 80, optional: true },
       kind: { type: "string", description: `Read this one kind at length, up to ${WAITING_ALONE} rows.`, enum: WAITING_KINDS, optional: true },
     },
-    async run(context, args) {
+    async run(context: HomeContext, args: { who?: string; kind?: WaitingKind }) {
       const asked = args.who?.trim().toLowerCase();
       const named = asked ? context.people.find((one) => one.login.toLowerCase() === asked || one.name?.toLowerCase() === asked) : null;
       const found = asked ? named && { githubId: named.id, login: named.login } : context.caller;
@@ -60,5 +71,4 @@ export const homeTools = (tool: typeof MakeTool, rowOf: typeof RowOf): Tool[] =>
         waiting: WAITING_KINDS.filter((kind) => !args.kind || args.kind === kind).map((kind) => ({ kind, name: WAITING_WORD[kind], total: waiting[kind].total, rows: rows[kind] })),
       };
     },
-  }),
-];
+  }) as const;
