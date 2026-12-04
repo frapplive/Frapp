@@ -139,6 +139,9 @@ const GCP_REGION_PATTERN = /^[a-z]+-[a-z]+[0-9]$/;
 /**
  * What `scripts/gcp/bootstrap.sh` names in every project. The deploy derives
  * each one from the project here rather than carrying a second copy of it.
+ * The pool and provider names are also `GITHUB_POOL_ID` and
+ * `GITHUB_PROVIDER_ID` in `scripts/gcp/lib.sh`, which every project's setup
+ * script uses; `gcp-console-bootstrap.test.mjs` holds the two copies equal.
  */
 const CLOUD_RUN_SERVICE = "frapp-api";
 const ARTIFACT_REPOSITORY = "frapp";

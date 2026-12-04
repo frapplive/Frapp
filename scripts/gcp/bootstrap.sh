@@ -58,11 +58,6 @@ REPOSITORY="frapp"
 RUNTIME_SA_NAME="frapp-api-runtime"
 DRIVE_SA_NAME="frapp-docs"
 DEPLOYER_SA_NAME="frapp-deployer"
-POOL_ID="github"
-PROVIDER_ID="frapplive-frapp"
-# frapplive/Frapp and its owner, by numeric id: GET https://api.github.com/repos/frapplive/Frapp
-GITHUB_REPOSITORY_ID="1157424895"
-GITHUB_OWNER_ID="356693519"
 # Infisical Cloud (US, app.infisical.com) signs in as this account and acts as
 # ours. Infisical ties the account it acts as to one Infisical organization by
 # the name suffix; see Infisical's docs/integrations/app-connections/gcp.mdx.
@@ -121,20 +116,6 @@ if [[ -n "$INFISICAL_ORG_ID" ]]; then
 fi
 
 
-# A grant naming a service account or pool made seconds ago can fail while
-# Google's IAM catches up. Retry those for about a minute before giving up.
-retry() {
-  local attempt
-  for attempt in 1 2 3 4 5 6; do
-    if "$@"; then return 0; fi
-    [[ $attempt -lt 6 ]] || break
-    echo "  (retrying in 10 s; a new account or pool can take a minute to appear)" >&2
-    sleep 10
-  done
-  echo "Still failing. Run the script again in a minute; it picks up where it stopped." >&2
-  return 1
-}
-
 step "Checking project $PROJECT_ID"
 PROJECT_NUMBER="$(gcloud projects describe "$PROJECT_ID" --format='value(projectNumber)')"
 PROJECT_NAME="$(gcloud projects describe "$PROJECT_ID" --format='value(name)')"
@@ -182,17 +163,6 @@ gc artifacts repositories set-cleanup-policies "$REPOSITORY" --location="$REGION
   --policy="$CLEANUP_POLICY" >/dev/null
 rm -f "$CLEANUP_POLICY"
 
-ensure_sa() {
-  local name="$1" display="$2"
-  if ! gc iam service-accounts describe "$name@$PROJECT_ID.iam.gserviceaccount.com" >/dev/null 2>&1; then
-    gc iam service-accounts create "$name" --display-name="$display"
-  fi
-}
-
-project_role() {
-  retry gc projects add-iam-policy-binding "$PROJECT_ID" --member="$1" --role="$2" --condition=None >/dev/null
-}
-
 RUNTIME_SA="$RUNTIME_SA_NAME@$PROJECT_ID.iam.gserviceaccount.com"
 DEPLOYER_SA="$DEPLOYER_SA_NAME@$PROJECT_ID.iam.gserviceaccount.com"
 DRIVE_SA="$DRIVE_SA_NAME@$PROJECT_ID.iam.gserviceaccount.com"
@@ -230,35 +200,10 @@ retry gc artifacts repositories add-iam-policy-binding "$REPOSITORY" --location=
 retry gc iam service-accounts add-iam-policy-binding "$RUNTIME_SA" \
   --member="serviceAccount:$DEPLOYER_SA" --role=roles/iam.serviceAccountUser >/dev/null
 
-step "GitHub keyless sign-in (workload identity pool $POOL_ID)"
-POOL_STATE="$(gc iam workload-identity-pools describe "$POOL_ID" --location=global --format='value(state)' 2>/dev/null || true)"
-if [[ -z "$POOL_STATE" ]]; then
-  gc iam workload-identity-pools create "$POOL_ID" --location=global \
-    --display-name="GitHub Actions"
-elif [[ "$POOL_STATE" == "DELETED" ]]; then
-  gc iam workload-identity-pools undelete "$POOL_ID" --location=global
-fi
-PROVIDER_CONDITION="assertion.repository_id == '$GITHUB_REPOSITORY_ID' && assertion.repository_owner_id == '$GITHUB_OWNER_ID' && assertion.environment == '$ENVIRONMENT'"
-PROVIDER_MAPPING="google.subject=assertion.sub,attribute.repository_id=assertion.repository_id,attribute.environment=assertion.environment"
-PROVIDER_STATE="$(gc iam workload-identity-pools providers describe "$PROVIDER_ID" --location=global \
-  --workload-identity-pool="$POOL_ID" --format='value(state)' 2>/dev/null || true)"
-if [[ -z "$PROVIDER_STATE" ]]; then
-  retry gc iam workload-identity-pools providers create-oidc "$PROVIDER_ID" --location=global \
-    --workload-identity-pool="$POOL_ID" --display-name="frapplive/Frapp" \
-    --issuer-uri="https://token.actions.githubusercontent.com" \
-    --attribute-mapping="$PROVIDER_MAPPING" --attribute-condition="$PROVIDER_CONDITION"
-else
-  if [[ "$PROVIDER_STATE" == "DELETED" ]]; then
-    gc iam workload-identity-pools providers undelete "$PROVIDER_ID" --location=global \
-      --workload-identity-pool="$POOL_ID"
-  fi
-  gc iam workload-identity-pools providers update-oidc "$PROVIDER_ID" --location=global \
-    --workload-identity-pool="$POOL_ID" \
-    --attribute-mapping="$PROVIDER_MAPPING" --attribute-condition="$PROVIDER_CONDITION"
-fi
-POOL_PRINCIPAL="principalSet://iam.googleapis.com/projects/$PROJECT_NUMBER/locations/global/workloadIdentityPools/$POOL_ID/attribute.environment/$ENVIRONMENT"
+step "GitHub keyless sign-in (workload identity pool $GITHUB_POOL_ID)"
+ensure_github_sign_in "$ENVIRONMENT"
 retry gc iam service-accounts add-iam-policy-binding "$DEPLOYER_SA" \
-  --member="$POOL_PRINCIPAL" --role=roles/iam.workloadIdentityUser >/dev/null
+  --member="$GITHUB_POOL_PRINCIPAL" --role=roles/iam.workloadIdentityUser >/dev/null
 
 if [[ "$ENVIRONMENT" == "production" ]]; then
   step "Production's deployer may read staging's images ($STAGING_PROJECT_ID)"
@@ -321,5 +266,5 @@ runtimeAccount:     $RUNTIME_SA
 driveAccount:       $DRIVE_SA
 deployerAccount:    $DEPLOYER_SA
 infisicalAccount:   ${INFISICAL_SA:-not set up (pass --infisical-org-id)}
-identityProvider:   projects/$PROJECT_NUMBER/locations/global/workloadIdentityPools/$POOL_ID/providers/$PROVIDER_ID
+identityProvider:   $GITHUB_IDENTITY_PROVIDER
 EOF
