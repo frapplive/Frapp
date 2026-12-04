@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { WINDOW_BACKGROUND } from "./offline-page";
 import {
   appViewBounds,
+  arrowButton,
   arrowsInset,
   TITLE_STRIP_HEIGHT,
   titleStripHtml,
@@ -61,8 +62,17 @@ describe("the window's title strip", () => {
     expect(titleStripHtml("Frapp", "darwin")).toContain('title="Back (\u2318[)"');
   });
 
-  it("starts the arrows past the traffic lights on a Mac", () => {
+  it("starts the arrows past the traffic lights on a Mac, and flush with the edge elsewhere", () => {
     expect(arrowsInset("darwin")).toBeGreaterThan(10 + 52);
-    expect(arrowsInset("win32")).toBeLessThan(arrowsInset("darwin"));
+    expect(arrowsInset("win32")).toBe(0);
+  });
+
+  it("shapes the arrows like Windows' own caption buttons: 46px wide, full height, square", () => {
+    expect(arrowButton("win32")).toEqual({ width: 46, height: TITLE_STRIP_HEIGHT, radius: 0 });
+    expect(arrowButton("linux")).toEqual(arrowButton("win32"));
+    const html = titleStripHtml("Frapp", "win32");
+    expect(html).toContain(`width: 46px; height: ${TITLE_STRIP_HEIGHT}px;`);
+    expect(html).toContain('width="16" height="16"');
+    expect(html).toContain('stroke-width="1.5"');
   });
 });
