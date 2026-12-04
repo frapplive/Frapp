@@ -8,6 +8,8 @@
  * roles post in). Chat lines are the members' own words; these are Frapp's.
  */
 
+import { MAX_GROUP_DM_MEMBERS } from "./chat-message";
+
 /**
  * The menu on a message (R6Menu, R15Messages): five rows, then More for the
  * rest, with Report last. On your own message Edit takes Reply's place and
@@ -146,6 +148,68 @@ export const MESSAGES_PAGE_WORDS = {
   failed: "Your conversations didn't load",
   /** With no conversation chosen, beside the list. */
   pick: "Pick a conversation.",
+} as const;
+
+/**
+ * A new message (R15Messages, "A new message"), from the pencil in Messages'
+ * header: who it is to, then the message, in the conversation's place. One
+ * name starts a direct conversation and several start a group. Its title
+ * (`NEW_MESSAGE_TITLE`) and the lines for a roster or a block list that
+ * didn't load are the search's own, in `@repo/hooks/dm-search`; the rest are
+ * here.
+ */
+export const NEW_MESSAGE_WORDS = {
+  /** Before the people picked, in the field. */
+  to: "To",
+  /** The field's name for a screen reader, and its words while it is empty. */
+  toPlaceholder: "Type a name",
+  /** A picked person's X: "Remove Sam Whitlock". */
+  remove: (name: string) => `Remove ${name}`,
+  /** Over a conversation that already holds these people. */
+  haveAlready: "A conversation you already have",
+  people: "People",
+  loading: "Loading your chapter's members",
+  /** In place of the people once the field holds a full group. */
+  full: `A group holds up to ${MAX_GROUP_DM_MEMBERS} people, you included.`,
+  /** The message box with nobody picked yet, and why Send does nothing. */
+  placeholder: "Write a message",
+  needsSomeone: "Add someone first",
+  /** Starting a conversation needs the connection: nothing waits offline. */
+  offline:
+    "You're offline. You can start a conversation once you're back online.",
+  startFailed: "Couldn't start the conversation. Try again.",
+  /** The pencil while a message started earlier is still kept. */
+  draftKept: "New message, draft kept",
+  /** For a screen reader, as the list under the field changes. */
+  resultCount: (count: number) =>
+    count === 1 ? "1 result" : `${count} results`,
+} as const;
+
+/**
+ * A direct conversation's own three dots (R15Messages, "A group
+ * conversation"; R6DMs draws them on a one-to-one): its people, its pinned
+ * messages, how it notifies you and whether it is pinned to the top of your
+ * list, then the way out. A group is left; a one-to-one is hidden from your
+ * own list, in the words `@repo/hooks/hide-conversation` holds.
+ */
+export const CONVERSATION_MENU_WORDS = {
+  /** Under a group's name in its header: "4 people", you included. */
+  peopleCount: (count: number) =>
+    count === 1 ? "1 person" : `${count} people`,
+  /** The three dots' own name: a group's title is too long to say again. */
+  more: "More for this conversation",
+  people: "People",
+  pinnedMessages: "Pinned messages",
+  /** Your own list of conversations, not the messages pinned in this one. */
+  pinToTop: "Pin to the top of your list",
+  unpinFromTop: "Unpin from the top of your list",
+  leave: "Leave",
+  leaveTitle: "Leave this conversation?",
+  leaveLine:
+    "It leaves your list and you stop getting its messages. Nobody can add you back.",
+  leaveFailed: "Couldn't leave the conversation. Try again.",
+  /** Opening a hidden conversation again brings it back to the list. */
+  reopenFailed: "Couldn't open the conversation. Try again.",
 } as const;
 
 /**

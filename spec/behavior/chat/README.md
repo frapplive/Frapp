@@ -295,10 +295,16 @@ A message thread (#3785) opened from the channel shows the same background behin
   Alumni are offered like anyone else, since they may post in direct conversations ([`alumni.md`](../alumni.md)).
   Matching ignores case and accents and finds the text anywhere in a name; a name that starts with it ranks first, then one with a word that does, then the rest, and at an equal rank a 1:1 DM leads a group, then newest first.
   One implementation, `searchDirectMessages` in `@repo/hooks/dm-search`; where each client draws it: [web](../../ui/web-dashboard/README.md#chat), [mobile](../../ui/mobile/screens.md) (the Messages row).
+  - **New message in the new look** (web, behind the preview, [`spec/ui/cutover.md`](../../ui/cutover.md); 2026-12-03, #6450) has rules of its own beside that one, `searchNewMessage` in the same module, because people are picked into "To" one after another and the message is written in the same pane.
+    It offers everyone who may be messaged and isn't picked yet, a member the viewer already has a 1:1 DM with included, since they can join a group.
+    A conversation the member already has is listed first: with nothing typed, the one with exactly the people picked; with a name typed, every conversation that holds everyone picked and someone else the name matches.
+    A message to exactly the people of a conversation the member already has goes into that conversation, never a second one.
+    Who may be messaged, how a name matches and the order of a result are shared with the search above.
 - **Group DM:** User selects multiple members (up to 10).
   Creates a GROUP_DM-type channel.
   Chapter-scoped.
   The phone starts one from New message on its Messages screen (#6190); web has no way to start one yet.
+  In the new look (behind the preview) web's Messages starts one from its pencil since 2026-12-03 (#6450): "Finding or starting one by name" above has its rules.
 - **Only with members of the chapter** (2026-11-17).
   A new DM or group DM is refused unless everyone in it is a member of the caller's chapter: one 404 for an id that is no one and for someone in another chapter, naming no one.
   `POST /v1/channels/group-dm` takes at most 9 others in `member_ids` (10 people with the creator) and is held to 10 a minute, since each call adds a conversation to every listed member's list.
@@ -315,7 +321,7 @@ A message thread (#3785) opened from the channel shows the same background behin
   Neither client offers Edit or Delete on one (§ Sidebar arrangement, "Row menu").
 - A user can leave a Group DM (`POST /v1/channels/:id/leave`), which removes them from the channel's member list.
   Once membership drops to one remaining member, the Group DM is archived (`chat_channels.archived_at` set) and drops out of the active channel list; it stays directly readable by id, so the last member's history is not deleted.
-  No client offers Leave on a Group DM yet.
+  No client offers Leave on a Group DM yet, except web's new look behind the preview, in the conversation's three-dot menu since 2026-12-03 (#6450); it asks first.
 - **A user can hide a 1-on-1 DM from their own list** (#2303).
   The same route does it: on a `DM` it hides rather than leaves, and on any non-DM channel it is still rejected, since there is no exit from a chapter channel.
   A hide is per member and destroys nothing.

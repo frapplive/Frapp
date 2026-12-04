@@ -470,8 +470,10 @@ Known limits until Stage 1:
   address opens the new page. A parameter a new page has learned leaves that list
   (`LEARNED_ADDRESS_PARAMS`): `channel`, `thread` and `message` on `/chat` and `/messages` since
   2026-12-03 (#6450; `message` with the pilot's third slice, so a copied link, a search hit and a
-  notification that names a message, a thread reply's among them, open the new chat at it). What
-  still stays on today's chat: a new conversation (`new`) and the chapter wizard's return (`setup`). The
+  notification that names a message, a thread reply's among them, open the new chat at it), and
+  `new` on `/messages` (the pilot's step 2c: New message is written in the new Messages, and stays in
+  the address while it is, so Back closes it). What still stays on today's chat: `/chat?new=1` and the
+  chapter wizard's return (`setup`). The
   new shell's bell opens the bare page a thing lives on for the same reason, except a chat notice,
   which since that slice opens its conversation at the message it is about. Its search opened the
   bare page too until 2026-12-03; since then it opens a conversation at its own address. Each screen's stage maps

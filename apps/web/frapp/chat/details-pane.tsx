@@ -7,9 +7,7 @@ import {
   useCategories,
   useChannelAccessOptions,
   useChannelMembers,
-  useChannelNotificationPreferences,
   useMemberDisplayNames,
-  useSetChannelNotificationLevel,
   useSetChannelPinned,
   useSidebarPinsKnown,
   useSidebarPreferences,
@@ -20,25 +18,17 @@ import {
   selectChannelAccessOptions,
   type ChannelAccessQuestion,
 } from "@repo/hooks/channel-access";
-import {
-  CHANNEL_DEFAULT_LEVEL_LABELS,
-  channelLevelSource,
-  CHAT_NOTIFICATION_LEVELS,
-  FOLLOW_MY_SETTING_LABEL,
-  followMySettingDescription,
-  selectedChannelPick,
-  SIDE_PANE_WORDS,
-  type ChannelNotificationPick,
-} from "@repo/validation";
+import { SIDE_PANE_WORDS } from "@repo/validation";
 import type { ChatChannel } from "@/lib/chat/chat-channel";
 import { Face } from "../ui/face";
 import { Pane } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
-import { Picker, type PickerOption } from "../ui/picker";
+import { Picker } from "../ui/picker";
 import { Group } from "../ui/row";
 import { LinkButton } from "../ui/section-header";
 import { Switch } from "../ui/switch";
 import { toast } from "../ui/toast";
+import { useNotificationLevel } from "./notification-level";
 
 /** How many faces stand for the members before "and 41 more". */
 const FACES_SHOWN = 6;
@@ -84,30 +74,7 @@ export function DetailsPane({
   const { byId, avatarFor, avatarTintFor } = useMemberDisplayNames();
 
   // How it notifies you.
-  const preferences = useChannelNotificationPreferences();
-  const preference = preferences.data?.find(
-    (row) => row.channel_id === channelId,
-  );
-  const source = preference ? channelLevelSource(preference) : undefined;
-  const setLevel = useSetChannelNotificationLevel().mutate;
-  const levels = useMemo<PickerOption<ChannelNotificationPick>[]>(() => {
-    const options: PickerOption<ChannelNotificationPick>[] =
-      CHAT_NOTIFICATION_LEVELS.map((level) => ({
-        value: level,
-        label: CHANNEL_DEFAULT_LEVEL_LABELS[level],
-      }));
-    // Offered only where the server says where a level came from.
-    return preference && source !== undefined
-      ? [
-          {
-            value: "follow",
-            label: FOLLOW_MY_SETTING_LABEL,
-            detail: followMySettingDescription(preference.level, source),
-          },
-          ...options,
-        ]
-      : options;
-  }, [preference, source]);
+  const notify = useNotificationLevel(channelId);
 
   // Whether it is pinned to the top of your list.
   const { pinnedIds } = useSidebarPreferences();
@@ -169,23 +136,11 @@ export function DetailsPane({
                 size="small"
                 align="end"
                 label={SIDE_PANE_WORDS.notifications}
-                disabled={!preference}
-                value={
-                  preference
-                    ? selectedChannelPick(preference.level, source)
-                    : null
-                }
+                disabled={!notify.known}
+                value={notify.picked}
                 placeholder={SIDE_PANE_WORDS.notifications}
-                options={levels}
-                onChange={(level) =>
-                  setLevel(
-                    { channelId, level },
-                    {
-                      onError: () =>
-                        toast({ line: SIDE_PANE_WORDS.notificationsFailed }),
-                    },
-                  )
-                }
+                options={notify.levels}
+                onChange={notify.pick}
               />
             </div>
             <div role="listitem" className={SETTING_ROW_CLASS}>

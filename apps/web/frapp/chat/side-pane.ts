@@ -15,8 +15,9 @@ export type SidePane =
 
 /**
  * A pane the member opened from the header, for this visit only: Search,
- * Pinned, or the channel's details behind "...". Not remembered as Members
- * is; a conversation never opens on one.
+ * Pinned (from a direct conversation's menu), or the channel's details
+ * behind "...". Not remembered as Members is; a conversation never opens on
+ * one.
  */
 export type AskedPane = "search" | "pinned" | "details";
 
@@ -41,13 +42,16 @@ export function sidePaneFor(input: {
   membersShown: boolean;
   /** The pane the member opened from the header, if any. */
   asked?: AskedPane | null;
-  /** Pinned and the details are a channel's: a direct conversation has neither. */
+  /**
+   * The details are a channel's. A direct conversation has none: its three
+   * dots are a menu, which is also where its pinned list opens from.
+   */
   channel?: boolean;
 }): SidePane | null {
   if (input.threadId && input.threads) {
     return { kind: "thread", rootId: input.threadId };
   }
-  if (input.asked && (input.asked === "search" || input.channel)) {
+  if (input.asked && (input.asked !== "details" || input.channel)) {
     return { kind: input.asked };
   }
   return input.hasMembers && input.membersShown ? { kind: "members" } : null;

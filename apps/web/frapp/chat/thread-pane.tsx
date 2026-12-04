@@ -215,11 +215,7 @@ export function ThreadPane({
         actions,
         copyText,
         saved: saved.has(message.id),
-        // Pins are a channel's: a group conversation's thread offers none.
-        canPin:
-          first &&
-          !direct &&
-          canChangeMessagePin(message, canManage, isAuditLog),
+        canPin: first && canChangeMessagePin(message, canManage, isAuditLog),
         pinned: message.is_pinned,
         canMarkUnread: false,
         canCopyLink: first,
@@ -250,7 +246,6 @@ export function ThreadPane({
       });
     },
     [
-      direct,
       rootId,
       viewerId,
       isMember,

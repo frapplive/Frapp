@@ -40,10 +40,13 @@ type MemberRow = {
  */
 export function MembersPane({
   channelId,
+  title = SIDE_PANE_WORDS.members,
   onClose,
   back,
 }: {
   channelId: string;
+  /** What the pane is called: a group conversation's menu calls them People. */
+  title?: string;
   onClose: () => void;
   /** In a narrow window, back to the conversation. */
   back?: { to: string; onBack: () => void };
@@ -75,10 +78,10 @@ export function MembersPane({
   const searchable = rows.length > MEMBER_SEARCH_THRESHOLD;
 
   return (
-    <Pane width={back ? "fill" : "side"} aria-label={SIDE_PANE_WORDS.members}>
+    <Pane width={back ? "fill" : "side"} aria-label={title}>
       <PaneHeader
         compact
-        title={SIDE_PANE_WORDS.members}
+        title={title}
         meta={members.data ? String(rows.length) : undefined}
         back={back}
         onClose={back ? undefined : onClose}
