@@ -59,10 +59,11 @@ const MENU_CLASS = cn(
   "fr:w-menu fr:p-1.5",
 );
 
-const MENU_ITEM_CLASS =
+/** A menu row's look, which the composer's `@` list draws its rows in too. */
+export const MENU_ITEM_CLASS =
   "fr:flex fr:min-h-menu-row fr:cursor-pointer fr:items-center fr:gap-2.5 fr:rounded-tile fr:px-2.5 fr:py-1.5 fr:text-label fr:font-medium fr:outline-none fr:select-none fr:data-[highlighted]:bg-fill-active fr:data-[disabled]:cursor-default fr:data-[disabled]:text-text-off";
 
-const MENU_SEPARATOR_CLASS = "fr:mx-1 fr:my-1.5 fr:h-px fr:bg-line";
+export const MENU_SEPARATOR_CLASS = "fr:mx-1 fr:my-1.5 fr:h-px fr:bg-line";
 
 /** What is inside a row, the same in both menus. */
 function EntryBody({ entry }: { entry: Exclude<MenuEntry, "separator"> }) {

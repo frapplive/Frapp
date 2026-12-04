@@ -335,7 +335,7 @@ describe("photos waiting above the field", () => {
         storagePath: "chat/c1/2.png",
         filename: "b.png",
       }),
-    ]);
+    ], []);
     expect(screen.queryByRole("img")).not.toBeInTheDocument();
   });
 
@@ -346,9 +346,11 @@ describe("photos waiting above the field", () => {
     fireEvent.change(fileInput(), { target: { files: [photo()] } });
     await screen.findByRole("img", { name: "beach.png" });
     await user.click(send());
-    expect(onSend).toHaveBeenCalledWith("", [
-      expect.objectContaining({ filename: "beach.png" }),
-    ]);
+    expect(onSend).toHaveBeenCalledWith(
+      "",
+      [expect.objectContaining({ filename: "beach.png" })],
+      [],
+    );
   });
 
   it("takes one off with its own remove", async () => {

@@ -1,0 +1,229 @@
+import { cleanup, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { useState } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { COMPOSER_WORDS } from "@repo/validation";
+import { Composer, type ComposerTarget } from "./composer";
+import type { ComposerMentions } from "./mention-list";
+
+/**
+ * The composer's `@` list, step 3d of #6450 (R6Composer, "Mentioning a
+ * person or a role"): people first, then roles with how many each reaches,
+ * in a new message and an edit alike, and a person picked goes with the
+ * send. Which rows and in what order is `mentionPickerRows`'s, specced in
+ * `@repo/validation`; this is the list around them.
+ */
+vi.mock("@repo/hooks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks")>()),
+  useGifAvailability: () => ({ available: false, provider: "" }),
+  useRequestChatUploadUrl: () => ({ mutateAsync: vi.fn() }),
+  useUploadSignedUrl: () => ({ mutateAsync: vi.fn() }),
+}));
+
+afterEach(cleanup);
+
+const MENTIONS: ComposerMentions = {
+  members: [
+    { user_id: "u1", display_name: "Cole Hartman", avatar_url: null },
+    { user_id: "u2", display_name: "Ben Castillo", avatar_url: null },
+    { user_id: "u3", display_name: "Maya Kim", avatar_url: null },
+  ],
+  roles: [
+    { role_id: "r1", name: "Cabinet", mentionable: true, member_count: 6 },
+    {
+      role_id: "r2",
+      name: "Committee chairs",
+      mentionable: true,
+      member_count: 8,
+    },
+    { role_id: "r3", name: "Alumni", mentionable: false, member_count: 40 },
+  ],
+  spacedNames: ["Committee chairs", "Cole Hartman", "Ben Castillo", "Maya Kim"],
+  titleOf: (id) =>
+    id === "u1" ? "Recruitment Chair" : id === "u2" ? "Stewardship Chair" : null,
+  avatarFor: () => null,
+  avatarTintFor: () => ({ fill: "#333", text: "#eee" }) as never,
+};
+
+function Harness({
+  onSend = vi.fn(),
+  onSaveEdit = vi.fn(async () => undefined),
+  target = null,
+  initialDraft = "",
+}: {
+  onSend?: (...args: unknown[]) => void;
+  onSaveEdit?: (...args: unknown[]) => Promise<void>;
+  target?: ComposerTarget | null;
+  initialDraft?: string;
+}) {
+  const [draft, setDraft] = useState(initialDraft);
+  return (
+    <Composer
+      placeholder="Message # general"
+      draft={draft}
+      onDraftChange={setDraft}
+      target={target}
+      onCancelTarget={() => undefined}
+      onSend={onSend}
+      onSaveEdit={onSaveEdit}
+      onTyping={() => undefined}
+      mentions={MENTIONS}
+    />
+  );
+}
+
+const field = () => screen.getByRole("textbox");
+const list = () =>
+  screen.queryByRole("listbox", { name: COMPOSER_WORDS.mentionList });
+const options = () =>
+  within(list() as HTMLElement)
+    .getAllByRole("option")
+    .map((option) => option.textContent);
+
+describe("the composer's @ list (R6Composer)", () => {
+  it("lists people first with their titles, then the roles that can be pinged with how many each reaches", async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    await user.type(field(), "can @");
+    expect(options()).toEqual([
+      "CHCole HartmanRecruitment Chair",
+      "BCBen CastilloStewardship Chair",
+      "MKMaya Kim",
+      "Cabinet6 people",
+      "Committee chairs8 people",
+    ]);
+    // A line between the people and the roles, and nowhere else.
+    const divider = (name: RegExp) =>
+      screen.getByRole("option", { name }).previousElementSibling;
+    expect(divider(/Cabinet/)).toHaveAttribute("aria-hidden", "true");
+    expect(divider(/Committee chairs/)).toBeNull();
+    expect(divider(/Maya Kim/)).toBeNull();
+    // A role the member may not ping is never offered.
+    expect(screen.queryByText("Alumni")).not.toBeInTheDocument();
+  });
+
+  it("narrows as the name is typed, and isn't drawn when nothing matches", async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    await user.type(field(), "can @c");
+    expect(options()).toEqual([
+      "CHCole HartmanRecruitment Chair",
+      "BCBen CastilloStewardship Chair",
+      "Cabinet6 people",
+      "Committee chairs8 people",
+    ]);
+    await user.type(field(), "zz");
+    expect(list()).not.toBeInTheDocument();
+  });
+
+  it("moves with the arrows, picks with Enter, and sends the person picked beside the words", async () => {
+    const onSend = vi.fn();
+    const user = userEvent.setup();
+    render(<Harness onSend={onSend} />);
+    await user.type(field(), "can @c");
+    expect(field()).toHaveAttribute(
+      "aria-activedescendant",
+      expect.stringContaining("member-u1"),
+    );
+    await user.keyboard("{ArrowDown}");
+    expect(field()).toHaveAttribute(
+      "aria-activedescendant",
+      expect.stringContaining("member-u2"),
+    );
+    await user.keyboard("{Enter}");
+    expect(field()).toHaveValue("can @Ben Castillo ");
+    expect(list()).not.toBeInTheDocument();
+    // Enter picked; it sent nothing.
+    expect(onSend).not.toHaveBeenCalled();
+    await user.type(field(), "has it{Enter}");
+    expect(onSend).toHaveBeenCalledWith(
+      "can @Ben Castillo has it",
+      [],
+      [{ user_id: "u2", label: "Ben Castillo" }],
+    );
+  });
+
+  it("picks a role with a click, which keeps the cursor in the field and sends no person", async () => {
+    const onSend = vi.fn();
+    const user = userEvent.setup();
+    render(<Harness onSend={onSend} />);
+    await user.type(field(), "@cab");
+    await user.click(screen.getByRole("option", { name: /Cabinet/ }));
+    expect(field()).toHaveValue("@Cabinet ");
+    expect(field()).toHaveFocus();
+    await user.keyboard("meet at 7{Enter}");
+    expect(onSend).toHaveBeenCalledWith("@Cabinet meet at 7", [], []);
+  });
+
+  it("drops a pick whose name was taken back out of the words", async () => {
+    const onSend = vi.fn();
+    const user = userEvent.setup();
+    render(<Harness onSend={onSend} />);
+    await user.type(field(), "@maya{Tab}");
+    expect(field()).toHaveValue("@Maya Kim ");
+    await user.clear(field());
+    await user.type(field(), "never mind{Enter}");
+    expect(onSend).toHaveBeenCalledWith("never mind", [], []);
+  });
+
+  it("closes on Escape and stays closed for that @, without stopping a reply", async () => {
+    const onCancelTarget = vi.fn();
+    const user = userEvent.setup();
+    function Replying() {
+      const [draft, setDraft] = useState("");
+      return (
+        <Composer
+          placeholder="Message # general"
+          draft={draft}
+          onDraftChange={setDraft}
+          target={{ kind: "reply", messageId: "m1", name: "Devin", text: "who" }}
+          onCancelTarget={onCancelTarget}
+          onSend={vi.fn()}
+          onSaveEdit={async () => undefined}
+          onTyping={() => undefined}
+          mentions={MENTIONS}
+        />
+      );
+    }
+    render(<Replying />);
+    await user.type(field(), "@co");
+    expect(list()).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    expect(list()).not.toBeInTheDocument();
+    expect(onCancelTarget).not.toHaveBeenCalled();
+    await user.type(field(), "l");
+    expect(list()).not.toBeInTheDocument();
+    // A new @ opens it again; Escape with it shut stops the reply.
+    await user.type(field(), " @b");
+    expect(list()).toBeInTheDocument();
+    await user.keyboard("{Escape}{Escape}");
+    expect(onCancelTarget).toHaveBeenCalledTimes(1);
+  });
+
+  it("doesn't open on an edit's words until the member types, then saves the person picked while editing", async () => {
+    const onSaveEdit = vi.fn(async () => undefined);
+    const user = userEvent.setup();
+    render(
+      <Harness
+        onSaveEdit={onSaveEdit}
+        target={{ kind: "edit", messageId: "m2", text: "ask @co" }}
+      />,
+    );
+    expect(field()).toHaveValue("ask @co");
+    expect(list()).not.toBeInTheDocument();
+    await user.type(field(), "l");
+    await user.keyboard("{Enter}");
+    expect(field()).toHaveValue("ask @Cole Hartman ");
+    await user.keyboard("{Enter}");
+    expect(onSaveEdit).toHaveBeenCalledWith("m2", "ask @Cole Hartman", [
+      { user_id: "u1", label: "Cole Hartman" },
+    ]);
+  });
+
+  it("isn't offered inside an email address", async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    await user.type(field(), "mail cole@co");
+    expect(list()).not.toBeInTheDocument();
+  });
+});

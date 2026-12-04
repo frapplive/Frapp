@@ -180,6 +180,9 @@ vi.mock("../ui/toast", () => ({
   toast: (said: unknown) => page.toast(said),
 }));
 vi.mock("./report-dialog", () => ({ ReportDialog: () => null }));
+vi.mock("./composer-mentions", () => ({
+  useComposerMentions: () => null,
+}));
 vi.mock("./composer", () => ({
   // Kept so a test can play the composer: what the conversation does with
   // a send, a GIF and a drop is its own wiring.
@@ -672,15 +675,21 @@ describe("the composer's photos and GIFs (#6450 step 3b)", () => {
     expect((composer.dropZone as { current: HTMLElement | null }).current).toBe(
       screen.getByRole("region", { name: CHANNEL.name }),
     );
+    const pick = { user_id: "u2", label: "Maya Kim" };
     act(() =>
-      (composer.onSend as (text: string, files: unknown[]) => void)(
-        "work party pics",
-        [photo],
-      ),
+      (
+        composer.onSend as (
+          text: string,
+          files: unknown[],
+          picks: unknown[],
+        ) => void
+      )("work party pics @Maya Kim", [photo], [pick]),
     );
-    expect(page.send).toHaveBeenCalledWith("work party pics", {
+    // A person picked from the `@` list goes with the send (#6450 step 3d).
+    expect(page.send).toHaveBeenCalledWith("work party pics @Maya Kim", {
       replyToId: undefined,
       attachments: [photo],
+      mentionPicks: [pick],
     });
   });
 

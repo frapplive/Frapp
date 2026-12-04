@@ -305,7 +305,7 @@ describe("the composer", () => {
       screen.getByRole("button", { name: COMPOSER_WORDS.send }),
     ).toHaveAttribute("aria-disabled", "false");
     await user.keyboard("{Enter}");
-    expect(onSend).toHaveBeenCalledWith("bring chairs\nand a tent", []);
+    expect(onSend).toHaveBeenCalledWith("bring chairs\nand a tent", [], []);
     expect(box).toHaveValue("");
   });
 
@@ -355,7 +355,7 @@ describe("the composer", () => {
     await user.click(
       screen.getByRole("button", { name: COMPOSER_WORDS.saveEdit }),
     );
-    expect(onSaveEdit).toHaveBeenCalledWith("m2", "works for me too");
+    expect(onSaveEdit).toHaveBeenCalledWith("m2", "works for me too", []);
     await vi.waitFor(() => expect(onCancelTarget).toHaveBeenCalledOnce());
   });
 

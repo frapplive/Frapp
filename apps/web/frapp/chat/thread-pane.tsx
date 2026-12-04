@@ -24,6 +24,7 @@ import {
   MESSAGE_MENU_WORDS,
   MESSAGE_WORDS,
   SIDE_PANE_WORDS,
+  type MentionPick,
 } from "@repo/validation";
 import { useMessageThread } from "@/lib/chat/use-message-thread";
 import { useNetwork } from "@/lib/providers/network-provider";
@@ -39,6 +40,7 @@ import { Composer, ComposerClosed, type ComposerTarget } from "./composer";
 import { useChapterModules } from "./chapter-modules";
 import { ClosePollDialog, closablePoll } from "./close-poll-dialog";
 import { DeleteMessageDialog } from "./delete-dialog";
+import type { ComposerMentions } from "./mention-list";
 import { messageMenu } from "./message-menu";
 import { MessageRow, type RowKit } from "./message-row";
 
@@ -66,7 +68,13 @@ export type ThreadTools = {
    */
   react: (id: string, emoji: string, root: string | null) => Promise<void>;
   unreact: (id: string, emoji: string, root: string | null) => Promise<void>;
-  edit: (id: string, text: string, root: string | null) => Promise<void>;
+  edit: (
+    id: string,
+    text: string,
+    root: string | null,
+    /** People picked from the `@` list while editing. */
+    mentionPicks?: readonly MentionPick[],
+  ) => Promise<void>;
   remove: (id: string, root: string | null) => Promise<void>;
   setPinned: (id: string, pinned: boolean) => Promise<void>;
   copy: (text: string, done: string) => void;
@@ -94,6 +102,8 @@ export type ThreadTools = {
    * message, the thread for a reply. Toasts and rejects on failure.
    */
   closePoll: (id: string, root: string | null) => Promise<void>;
+  /** Who `@` offers in a reply: the conversation's own (#6450 step 3d). */
+  mentions?: ComposerMentions | null;
 };
 
 /**
@@ -219,6 +229,7 @@ export function ThreadPane({
     act,
     memberCount,
     closePoll,
+    mentions,
   } = tools;
   const { pollsGate } = useChapterModules();
   const [closingPoll, setClosingPoll] = useState<ChatMessage | null>(null);
@@ -522,10 +533,11 @@ export function ThreadPane({
           onCancelTarget={() => setTarget(null)}
           onTyping={thread.emitTyping}
           hold={isOffline ? SIDE_PANE_WORDS.offline : null}
-          onSend={(text) => {
+          mentions={mentions}
+          onSend={(text, _attachments, mentionPicks) => {
             setDraft("");
             atEnd.current = true;
-            void sendReply(text).then(({ error }) => {
+            void sendReply(text, undefined, mentionPicks).then(({ error }) => {
               if (!error) return;
               notSent(error);
               // Refused before it became a row (signed out): the words
@@ -540,8 +552,8 @@ export function ThreadPane({
             void thread.sendGif(gif).then(({ error }) => notSent(error));
           }}
           // Rejects on failure, so the composer keeps the edit open.
-          onSaveEdit={(messageId, text) =>
-            edit(messageId, text, rootOf(messageId)).then(() => {
+          onSaveEdit={(messageId, text, mentionPicks) =>
+            edit(messageId, text, rootOf(messageId), mentionPicks).then(() => {
               if (messageId === rootId && !heldRoot) refreshRoot();
             })
           }

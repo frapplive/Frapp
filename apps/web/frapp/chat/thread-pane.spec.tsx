@@ -235,8 +235,36 @@ describe("the thread pane", () => {
     pane();
     const box = screen.getByPlaceholderText(SIDE_PANE_WORDS.threadPlaceholder);
     await userEvent.type(box, "after roll call, yes{Enter}");
-    expect(thread.current.send).toHaveBeenCalledWith("after roll call, yes");
+    expect(thread.current.send).toHaveBeenCalledWith(
+      "after roll call, yes",
+      undefined,
+      [],
+    );
     expect(box).toHaveValue("");
+  });
+
+  it("offers the conversation's @ list in a reply, and sends the person picked into the thread", async () => {
+    pane({
+      tools: tools({
+        mentions: {
+          members: [{ user_id: "u9", display_name: "Maya Kim" }],
+          roles: [],
+          spacedNames: ["Maya Kim"],
+          titleOf: () => null,
+          avatarFor: () => null,
+          avatarTintFor: () => ({ fill: "#333", text: "#eee" }) as never,
+        },
+      }),
+    });
+    const box = screen.getByPlaceholderText(SIDE_PANE_WORDS.threadPlaceholder);
+    await userEvent.type(box, "ask @ma");
+    await userEvent.click(screen.getByRole("option", { name: /Maya Kim/ }));
+    await userEvent.type(box, "{Enter}");
+    expect(thread.current.send).toHaveBeenCalledWith(
+      "ask @Maya Kim",
+      undefined,
+      [{ user_id: "u9", label: "Maya Kim" }],
+    );
   });
 
   it("keeps an unsent reply when the thread closes and opens again", async () => {
@@ -268,7 +296,12 @@ describe("the thread pane", () => {
     const box = screen.getByPlaceholderText(SIDE_PANE_WORDS.threadPlaceholder);
     await userEvent.clear(box);
     await userEvent.type(box, "yes, in the chapter room{Enter}");
-    expect(edit).toHaveBeenCalledWith("r2", "yes, in the chapter room", "root");
+    expect(edit).toHaveBeenCalledWith(
+      "r2",
+      "yes, in the chapter room",
+      "root",
+      [],
+    );
   });
 
   it("offers no Reply or thread rows on a reply, which answers the thread", async () => {
@@ -456,7 +489,7 @@ describe("the thread pane", () => {
     const box = screen.getByPlaceholderText(SIDE_PANE_WORDS.threadPlaceholder);
     await userEvent.clear(box);
     await userEvent.type(box, "chapter is at 7{Enter}");
-    expect(edit).toHaveBeenCalledWith("root", "chapter is at 7", null);
+    expect(edit).toHaveBeenCalledWith("root", "chapter is at 7", null, []);
   });
 
   it("reacts on a reply in the thread, and on the first message in the channel", async () => {
