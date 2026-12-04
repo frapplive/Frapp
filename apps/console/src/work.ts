@@ -194,7 +194,7 @@ export async function copyRead(db: Db): Promise<{ copied: boolean; readAt: Date 
   return { copied: rows[0]?.copied === true, readAt: rows[0]?.last_read_at ? new Date(rows[0].last_read_at) : null };
 }
 
-const byPriorityThenChange = (a: IssueRow, b: IssueRow) =>
+export const byPriorityThenChange = (a: IssueRow, b: IssueRow) =>
   Number(b.incident) - Number(a.incident) || (a.priority ?? "P9").localeCompare(b.priority ?? "P9") || b.changedAt.getTime() - a.changedAt.getTime();
 const byChange = (a: IssueRow, b: IssueRow) => b.changedAt.getTime() - a.changedAt.getTime();
 
@@ -267,15 +267,19 @@ function under(epic: number, parents: readonly { number: number; parent_number: 
   return found;
 }
 
-export async function issueBoard(db: Db, filter: IssueFilter = {}): Promise<IssueBoard> {
-  const [{ rows: records }, pulls, read, own] = await Promise.all([
+/** Every open issue that is work, as a row. The board and Home both start here. */
+export async function openIssues(db: Db): Promise<IssueRow[]> {
+  const [{ rows: records }, pulls, own] = await Promise.all([
     db.query<IssueRecord>(`select ${ISSUE_COLUMNS} from ${ISSUE_FROM} where not i.is_pull and i.state = 'open'`),
     openPullsByIssue(db),
-    copyRead(db),
     ownNames(db),
   ]);
   // The routines' own bookkeeping issues are infrastructure, not work.
-  const all = records.filter((record) => !names(record.labels).includes("routine-state")).map((record) => toIssue(record, pulls, own));
+  return records.filter((record) => !names(record.labels).includes("routine-state")).map((record) => toIssue(record, pulls, own));
+}
+
+export async function issueBoard(db: Db, filter: IssueFilter = {}): Promise<IssueBoard> {
+  const [all, read] = await Promise.all([openIssues(db), copyRead(db)]);
 
   let inEpic: Set<number> | null = null;
   let epicTitle: string | null = null;

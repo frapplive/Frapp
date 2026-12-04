@@ -115,6 +115,7 @@ export function createDoor(host: DoorHost) {
         session,
         now: at,
         publicUrl: config.publicUrl,
+        people: config.allowlist,
         acts: host.acts(),
         writing: host.writing,
         comments,

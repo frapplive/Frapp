@@ -12,9 +12,11 @@
  */
 
 import { checkIn, CHECK_IN_STATES, type AgentSession, type Caller } from "./agent-door.js";
+import type { ConsoleConfig } from "./config.js";
 import type { Db } from "./db.js";
 import { BOARD_STATES, isPriority, KINDS, NotValid, PRIORITIES, type Acts, type Asker } from "./github-act.js";
 import { githubUrl, REPOSITORY } from "./github.js";
+import { homeTools } from "./tools-home.js";
 import { find, hrefOf, issueBoard, item as readItem, SECTIONS, STATE_WORD, type IssueRow, type Item, type Linked } from "./work.js";
 
 // ── What a tool takes ────────────────────────────────────────────────────────
@@ -92,6 +94,8 @@ export interface ToolContext {
   session: AgentSession | null;
   now: Date;
   publicUrl: string;
+  /** Who can sign in to the console, the owner first. */
+  people: ConsoleConfig["allowlist"];
   /** The same acts the console's buttons call; null while the console is not connected to GitHub. */
   acts: Acts | null;
   /** Whether a change can be made now, and if not, why. */
@@ -123,7 +127,7 @@ export interface Tool {
   run(context: ToolContext, sent: unknown): Promise<ToolAnswer>;
 }
 
-function tool<const S extends Shape>(definition: {
+export function tool<const S extends Shape>(definition: {
   name: string;
   title: string;
   description: string;
@@ -161,7 +165,7 @@ const COMMENTS_MOST = 30;
 const consoleUrl = (publicUrl: string, linked: Pick<Linked, "number" | "isPull">) => `${publicUrl}${hrefOf(linked)}`;
 const cut = (text: string, most: number) => (text.length > most ? { text: text.slice(0, most), cut: true } : { text, cut: false });
 
-const rowOf = (issue: IssueRow) => ({
+export const rowOf = (issue: IssueRow) => ({
   number: issue.number,
   title: issue.title,
   state: issue.state,
@@ -458,7 +462,7 @@ const TRACKER: Tool[] = [
 ];
 
 /** Every tool the console serves, in the order a client is shown them. */
-export const TOOLS: readonly Tool[] = [...TRACKER];
+export const TOOLS: readonly Tool[] = [...TRACKER, ...homeTools(tool, rowOf)];
 
 const BY_NAME = new Map(TOOLS.map((one) => [one.name, one]));
 export const toolNamed = (name: string) => BY_NAME.get(name) ?? null;
