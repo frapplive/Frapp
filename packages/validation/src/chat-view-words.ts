@@ -116,6 +116,8 @@ export const CHAT_CARD_WORDS = {
   /** An option for a screen reader: "april 11, 14 votes". */
   option: (label: string, count: number) =>
     `${label}, ${count} ${count === 1 ? "vote" : "votes"}`,
+  /** How far through its subtasks a task is: "2 of 5 subtasks". */
+  subtasks: (progress: string) => `${progress} subtasks`,
   /** What a task asks for when it is marked done. */
   proof: {
     photo: "A photo when done",

@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { statusOf } from "@repo/api-sdk";
 import {
   eventCardFacts,
@@ -14,6 +13,7 @@ import {
   useAttendance,
   useEvent,
   useEventTypes,
+  useMemberDisplayNames,
   useMyPermissions,
   useNow,
 } from "@repo/hooks";
@@ -23,11 +23,15 @@ import {
   CHAT_CARD_WORDS,
   eventWebHref,
 } from "@repo/validation";
-import { cn } from "../ui/cn";
 import { eventColorOf } from "../ui/chip";
 import { Face } from "../ui/face";
-import { FOCUS_CLASS } from "../ui/focus";
-import { CardLine, CardShell, CardTitle, CardType } from "./card-shell";
+import {
+  CardLine,
+  CardLink,
+  CardShell,
+  CardTitle,
+  CardType,
+} from "./card-shell";
 import type { RowKit } from "./row-kit";
 
 /** Faces of who checked in, before the count says the rest. */
@@ -60,6 +64,7 @@ export function EventCard({
   kit: RowKit;
 }) {
   const now = useNow();
+  const { avatarFor, avatarTintFor } = useMemberDisplayNames();
   const live = useEvent(payload.event_id);
   const gone = statusOf(live.error) === 404;
   const current = live.data as
@@ -94,6 +99,8 @@ export function EventCard({
                 <Face
                   key={userId}
                   name={kit.nameOf(userId)}
+                  src={avatarFor(userId)}
+                  tint={avatarTintFor(userId)}
                   size="small"
                   className="fr:-ml-1.5 fr:ring-2 fr:ring-raised fr:first:ml-0"
                 />
@@ -107,15 +114,9 @@ export function EventCard({
           ) : (
             <span className="fr:flex-1" />
           )}
-          <Link
-            href={eventWebHref(payload.event_id)}
-            className={cn(
-              "fr:shrink-0 fr:rounded-chip fr:text-label fr:font-semibold fr:text-accent-text fr:no-underline fr:hover:underline",
-              FOCUS_CLASS,
-            )}
-          >
+          <CardLink href={eventWebHref(payload.event_id)}>
             {CHAT_CARD_WORDS.openEvent}
-          </Link>
+          </CardLink>
         </div>
       )}
     </CardShell>

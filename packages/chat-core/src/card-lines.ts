@@ -169,12 +169,14 @@ export function pollCardFacts(
 }
 
 /**
- * "Due Saturday · A photo when done · 5 points": the due line as the task's
- * status words it (`taskDueLine` in `@repo/hooks`), what marking it done
- * asks for, and its points.
+ * "Due Saturday · 2 of 5 subtasks · A photo when done · 5 points": the due
+ * line as the task's status words it (`taskDueLine` in `@repo/hooks`), how
+ * far through its subtasks, what marking it done asks for, and its points.
  */
 export function taskCardFacts(input: {
   due: string | null | undefined;
+  /** How far through its subtasks: "2 of 5", or `null` for none. */
+  subtasks?: string | null;
   proofKind: TaskProofKind | null | undefined;
   points: number;
 }): string {
@@ -184,6 +186,7 @@ export function taskCardFacts(input: {
       : null;
   return cardFacts(
     input.due,
+    input.subtasks ? CHAT_CARD_WORDS.subtasks(input.subtasks) : null,
     proof,
     input.points > 0 && formatPoints(input.points),
   );

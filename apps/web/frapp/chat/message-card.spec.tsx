@@ -36,6 +36,10 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useNow: () => data.now,
   useEvent: () => data.event,
   useEventTypes: () => ({ data: data.eventTypes }),
+  useMemberDisplayNames: () => ({
+    avatarFor: (id: string) => (id === "a" ? "/a.png" : null),
+    avatarTintFor: () => ({ fill: "rgb(1, 2, 3)", text: "rgb(4, 5, 6)" }),
+  }),
   useMyPermissions: () => ({ data: { permissions: data.permissions } }),
   useAttendance: (id: string) => {
     data.attendanceIds.push(id);
@@ -154,7 +158,7 @@ function draw(entry: ChatMessage, kit: Partial<RowKit> = {}) {
     memberCount: 47,
     ...kit,
   };
-  render(
+  const view = render(
     <VirtuosoMockContext.Provider
       value={{ viewportHeight: 288, itemHeight: 32 }}
     >
@@ -163,7 +167,7 @@ function draw(entry: ChatMessage, kit: Partial<RowKit> = {}) {
       </div>
     </VirtuosoMockContext.Provider>,
   );
-  return { act };
+  return { act, container: view.container };
 }
 
 const EVENT_PAYLOAD = {
@@ -216,8 +220,13 @@ describe("the event card", () => {
     cleanup();
 
     data.permissions = ["events:view_attendance"];
-    draw(message({ kind: "event", payload: EVENT_PAYLOAD }));
+    const { container } = draw(
+      message({ kind: "event", payload: EVENT_PAYLOAD }),
+    );
     expect(screen.getByText(CHAT_CARD_WORDS.checkedIn(2))).toBeTruthy();
+    // Each face as the members pane draws it: initials on the person's own
+    // tint (a photo replaces them once it loads, which jsdom never does).
+    expect(container.innerHTML).toContain("rgb(1, 2, 3)");
   });
 
   it("says an event it can't read isn't available, with nothing to open", () => {
@@ -442,6 +451,30 @@ describe("the task card", () => {
     expect(
       screen.getByText("For you · A photo when done · 5 points"),
     ).toBeTruthy();
+  });
+
+  it("says how far through its subtasks, and drops what done needs once done", () => {
+    data.task = liveTask({
+      subtasks: [
+        { id: "s1", title: "a", done_at: "2026-11-29T17:00:00Z" },
+        { id: "s2", title: "b", done_at: null },
+      ],
+    });
+    draw(message({ kind: "task", payload: TASK_PAYLOAD }));
+    expect(
+      screen.getByText(
+        "For you · 1 of 2 subtasks · A photo when done · 5 points",
+      ),
+    ).toBeTruthy();
+    cleanup();
+
+    data.task = liveTask({
+      status: "COMPLETED",
+      stored_status: "COMPLETED",
+      completed_at: "2026-11-29T18:00:00Z",
+    });
+    draw(message({ kind: "task", payload: TASK_PAYLOAD }));
+    expect(screen.getByText("For you · 5 points")).toBeTruthy();
   });
 
   it("starts your task with a press", async () => {

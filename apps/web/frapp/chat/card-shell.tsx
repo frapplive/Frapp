@@ -1,7 +1,9 @@
+import Link from "next/link";
 import type { ReactNode } from "react";
 import { cn } from "../ui/cn";
 import { EVENT_COLOR_CLASSES, type EventColor } from "../ui/chip";
 import { EmojiText } from "../ui/emoji";
+import { FOCUS_CLASS } from "../ui/focus";
 
 /**
  * The frame of a card in a message (R6Cards): a raised surface with a
@@ -84,5 +86,26 @@ export function CardLine({
     <p className={cn("fr:m-0 fr:text-meta fr:text-text-muted", className)}>
       {children}
     </p>
+  );
+}
+
+/** Where a card goes for what it doesn't do itself: Open event, Open task. */
+export function CardLink({
+  href,
+  children,
+}: {
+  href: string;
+  children: ReactNode;
+}) {
+  return (
+    <Link
+      href={href}
+      className={cn(
+        "fr:shrink-0 fr:rounded-chip fr:text-label fr:font-semibold fr:text-accent-text fr:no-underline fr:hover:underline",
+        FOCUS_CLASS,
+      )}
+    >
+      {children}
+    </Link>
   );
 }

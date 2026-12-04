@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { taskCardFacts } from "@repo/chat-core/card-lines";
 import type { TaskPayload } from "@repo/chat-core/cards";
 import {
@@ -19,6 +18,7 @@ import {
   useTask,
   useUpdateTaskStatus,
   viewerIsCardAssignee,
+  subtaskProgress,
   type LiveTask,
 } from "@repo/hooks";
 import { errorCopy } from "@repo/hooks/error-copy";
@@ -33,9 +33,14 @@ import { tasksTaskLink } from "@/lib/tasks/task-links";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
-import { FOCUS_CLASS } from "../ui/focus";
 import { toast } from "../ui/toast";
-import { CardLine, CardShell, CardTitle, CardType } from "./card-shell";
+import {
+  CardLine,
+  CardLink,
+  CardShell,
+  CardTitle,
+  CardType,
+} from "./card-shell";
 import type { RowKit } from "./row-kit";
 
 /**
@@ -141,7 +146,9 @@ export function TaskCard({
   );
   const rest = taskCardFacts({
     due: null,
-    proofKind: live?.proof_kind,
+    subtasks: subtaskProgress(live?.subtasks)?.label ?? null,
+    // What marking it done asks for, only while it isn't done yet.
+    proofKind: live && !live.completed_at ? live.proof_kind : undefined,
     points: payload.point_reward ?? 0,
   });
   const word = live ? taskStatusLabel(live) : null;
@@ -227,15 +234,9 @@ export function TaskCard({
           </Button>
         ) : null}
         {onPage ? (
-          <Link
-            href={tasksTaskLink(payload.task_id)}
-            className={cn(
-              "fr:shrink-0 fr:rounded-chip fr:text-label fr:font-semibold fr:text-accent-text fr:no-underline fr:hover:underline",
-              FOCUS_CLASS,
-            )}
-          >
+          <CardLink href={tasksTaskLink(payload.task_id)}>
             {CHAT_CARD_WORDS.openTask}
-          </Link>
+          </CardLink>
         ) : null}
       </div>
     </CardShell>
