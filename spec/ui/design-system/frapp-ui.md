@@ -41,6 +41,8 @@ The legacy UI's components are in [`components.md`](components.md) and bind lega
 7. **Everything is reachable.**
    Every control can be reached by keyboard and shows its focus.
    A floating layer holds focus while it is open and gives it back when it closes, and Escape closes the top one (P7).
+   Holding focus means Tab and Shift+Tab go round its controls and never leave it; where it has none, Tab does nothing (#6673).
+   A click outside a popover is the one close that leaves focus where the click put it.
 
 ## What the browser draws
 
@@ -232,6 +234,7 @@ A filter names itself on its pill while its list reads the plain choices (`says`
 
 A solid panel under the button that opened it, for a quick list or a filter.
 Escape or a click outside closes it.
+Tab goes round inside it (rule 7); Escape, and a pick in a picker, put the focus back on its button.
 It is not a place for a record or a form.
 A popover a menu row opens floats from what it is about instead of a button of its own (`anchor`): the composer's GIF picker floats over the field, opened from the plus's GIF row. That menu keeps the focus off its button as it closes (`Menu`'s `onCloseAutoFocus`), so the focus stays in the popover rather than closing it. With no button of its own, a popover says where the focus goes when it closes (the GIF picker puts it back in the field), and a control inside its anchor that toggles it is not a press outside.
 

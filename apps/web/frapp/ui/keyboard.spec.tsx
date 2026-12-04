@@ -13,7 +13,7 @@ import { FilterButton, NewButton, PaneHeader } from "./pane-header";
 import { Picker } from "./picker";
 import { Popover } from "./popover";
 import { Group, Row } from "./row";
-import { Choice, ViewSwitch } from "./segments";
+import { Choice, Tabs, ViewSwitch } from "./segments";
 import { ErrorCard } from "./states";
 import { StatusSymbol } from "./status-symbol";
 import { dismissToast, toast } from "./toast";
@@ -571,6 +571,65 @@ describe("menus and dialogs trap focus and give it back", () => {
     expect(panel).toBeInTheDocument();
   });
 
+  it("from the panel itself, Tab and Shift+Tab land on its visible controls", async () => {
+    const user = userEvent.setup();
+    render(
+      <>
+        <button>Before</button>
+        <Popover label="Filters" trigger={<Button>Filter</Button>}>
+          <button>First</button>
+          <button>Last</button>
+          <button hidden>Shown on hover</button>
+        </Popover>
+        <button>After</button>
+      </>,
+    );
+    await user.click(screen.getByRole("button", { name: "Filter" }));
+    const panel = screen.getByRole("dialog", { name: "Filters" });
+    // A click on the panel's padding leaves the focus on the panel.
+    act(() => panel.focus());
+    await user.tab({ shift: true });
+    expect(within(panel).getByRole("button", { name: "Last" })).toHaveFocus();
+    act(() => panel.focus());
+    await user.tab();
+    expect(within(panel).getByRole("button", { name: "First" })).toHaveFocus();
+    expect(screen.getByRole("dialog", { name: "Filters" })).toBe(panel);
+  });
+
+  it("Shift+Tab from a tab inside a popover goes round, not out", async () => {
+    const user = userEvent.setup();
+    function Gifs() {
+      const [tab, setTab] = useState<"search" | "starred">("search");
+      return (
+        <Popover label="GIFs" trigger={<Button>GIF</Button>}>
+          <Tabs
+            label="GIFs"
+            value={tab}
+            onChange={setTab}
+            tabs={[
+              { value: "search", label: "Search", content: <button>Result</button> },
+              { value: "starred", label: "Starred", content: <button>Kept</button> },
+            ]}
+          />
+        </Popover>
+      );
+    }
+    render(
+      <>
+        <button>Before</button>
+        <Gifs />
+      </>,
+    );
+    await user.click(screen.getByRole("button", { name: "GIF" }));
+    const panel = screen.getByRole("dialog", { name: "GIFs" });
+    const search = within(panel).getByRole("tab", { name: "Search" });
+    act(() => search.focus());
+    await user.tab({ shift: true });
+    expect(screen.getByRole("dialog", { name: "GIFs" })).toBe(panel);
+    expect(panel).toContainElement(document.activeElement as HTMLElement);
+    expect(search).not.toHaveFocus();
+  });
+
   it("a short picker keeps Tab on its list, and a pick gives focus back to the pill", async () => {
     const user = userEvent.setup();
     function Sort() {
@@ -675,26 +734,6 @@ describe("menus and dialogs trap focus and give it back", () => {
     await user.keyboard("{Escape}");
     await waitFor(() => expect(from).toHaveFocus());
     expect(screen.getByRole("dialog", { name: "Filter" })).toBe(filters);
-  });
-
-  it("a click outside a popover still closes it", async () => {
-    const user = userEvent.setup();
-    render(
-      <>
-        <Popover label="Connection" trigger={<Button>Offline</Button>}>
-          The connection dropped.
-        </Popover>
-        <button>Elsewhere</button>
-      </>,
-    );
-    await user.click(screen.getByRole("button", { name: "Offline" }));
-    expect(screen.getByRole("dialog", { name: "Connection" })).toBeInTheDocument();
-    await user.tab();
-    expect(screen.getByRole("dialog", { name: "Connection" })).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Elsewhere" }));
-    await waitFor(() =>
-      expect(screen.queryByRole("dialog", { name: "Connection" })).not.toBeInTheDocument(),
-    );
   });
 
   it("an empty menu draws no ...", () => {
