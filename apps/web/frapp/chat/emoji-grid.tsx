@@ -208,6 +208,7 @@ export function EmojiGrid({
   const move = (to: number) => {
     const next = Math.max(0, Math.min(total - 1, to));
     setActive(next);
+    // eslint-disable-next-line no-restricted-syntax -- Virtuoso's own scrollIntoView, not the DOM's: it scrolls only the list's scroller, to a line by index, so nothing around the picker moves.
     list.current?.scrollIntoView({
       index: lineOf(lines, next),
       calculateViewLocation: belowSectionName,
