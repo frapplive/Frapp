@@ -1,13 +1,114 @@
 /**
  * The console's one script, served from its own address and nowhere else.
  * It adds what a page cannot do by itself: the Find menu over any page, its
- * keys, and closing an open menu on a click elsewhere. Every page works
- * without it (Find is also a page, `/find`, and menus are `details`).
+ * keys, closing an open menu on a click elsewhere, sending a form that
+ * writes only once, and the related issues under a new issue's title. Every
+ * page works without it (Find is also a page, `/find`, menus are `details`,
+ * and the server itself files no second copy of an issue just filed, or
+ * still being filed).
  *
  * Results are put into the page as text, never as markup.
  */
 export const SCRIPT = `(() => {
   "use strict";
+  // A form that writes is sent once: a second press while GitHub answers would file a second issue.
+  document.addEventListener("submit", (event) => {
+    const form = event.target instanceof HTMLFormElement && event.target.hasAttribute("data-once") ? event.target : null;
+    if (!form) return;
+    if (form.dataset.sent) return event.preventDefault();
+    form.dataset.sent = "1";
+    // What is being sent no longer needs keeping; a refusal comes back from the server with it.
+    if (form.querySelector("input[data-related]")) {
+      try {
+        window.sessionStorage.removeItem("new-issue");
+      } catch (error) {
+        // Nothing was kept.
+      }
+    }
+    for (const button of form.querySelectorAll("button[type=submit]")) button.classList.add("off");
+  });
+  // A dialog that is a page of its own closes on Escape by going where its close button goes.
+  const leave = document.querySelector("a[data-esc]");
+  if (leave) {
+    document.addEventListener("keydown", (event) => {
+      const find = document.getElementById("find");
+      if (event.key === "Escape" && !(find && find.open)) window.location.assign(leave.href);
+    });
+  }
+  // New issue: the open issues whose titles look like the one being typed.
+  const title = document.querySelector("input[data-related]");
+  const related = document.getElementById("related");
+  if (title && related) {
+    // A half-written issue is kept in this tab, so closing the form loses nothing and there is nothing to ask.
+    const text = title.form.querySelector("textarea[name=text]");
+    // The backlog expects a priority, so Create waits for one. The server refuses the pair too.
+    const where = title.form.querySelector("select[name=where]");
+    const priority = title.form.querySelector("select[name=priority]");
+    const create = title.form.querySelector("button[type=submit]");
+    const ready = () => {
+      const waits = where.value === "backlog" && !priority.value;
+      create.disabled = waits;
+      create.classList.toggle("off", waits);
+      create.title = waits ? "Give it a priority first" : "";
+    };
+    where.addEventListener("change", ready);
+    priority.addEventListener("change", ready);
+    ready();
+    const kept = (() => {
+      try {
+        return JSON.parse(window.sessionStorage.getItem("new-issue") || "null");
+      } catch (error) {
+        return null;
+      }
+    })();
+    if (kept && !title.value && !text.value) {
+      title.value = typeof kept.title === "string" ? kept.title : "";
+      text.value = typeof kept.text === "string" ? kept.text : "";
+    }
+    const keep = () => {
+      try {
+        if (title.value || text.value) window.sessionStorage.setItem("new-issue", JSON.stringify({ title: title.value, text: text.value }));
+        else window.sessionStorage.removeItem("new-issue");
+      } catch (error) {
+        // A browser that keeps nothing: the form still works.
+      }
+    };
+    title.addEventListener("input", keep);
+    text.addEventListener("input", keep);
+    const holder = related.querySelector(".stack2");
+    let wait = 0;
+    let turn = 0;
+    const show = (results) => {
+      holder.replaceChildren();
+      for (const item of results) {
+        const a = document.createElement("a");
+        a.className = "el";
+        a.href = item.href;
+        a.target = "_blank";
+        a.rel = "noopener";
+        a.textContent = "#" + item.number + " " + item.title;
+        holder.append(a);
+      }
+      related.hidden = holder.childElementCount === 0;
+    };
+    title.addEventListener("input", () => {
+      window.clearTimeout(wait);
+      const text = title.value.trim();
+      const mine = ++turn;
+      if (text.length < 4) return show([]);
+      wait = window.setTimeout(async () => {
+        let results = [];
+        try {
+          const response = await fetch("/work/related.json?title=" + encodeURIComponent(text), { headers: { Accept: "application/json" }, credentials: "same-origin" });
+          if (response.ok) results = (await response.json()).results || [];
+        } catch (error) {
+          results = [];
+        }
+        if (mine === turn) show(results);
+      }, 250);
+    });
+  }
+
   const dialog = document.getElementById("find");
   if (!dialog || typeof dialog.showModal !== "function") return;
   const input = dialog.querySelector("input[name=q]");

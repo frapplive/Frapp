@@ -39,6 +39,14 @@ describe("config", () => {
     expect(() => parseConfig(VALID, { PORT: "0" })).toThrow(/PORT/);
   });
 
+  it("keeps the name an allowlist entry gives, and refuses one that could not sit in a signature", () => {
+    expect(parseConfig({ ...VALID, allowlist: [{ id: 7, login: "someone", name: " Sam " }] }).allowlist).toEqual([{ id: 7, login: "someone", name: "Sam" }]);
+    expect(parseConfig(VALID).allowlist).toEqual([{ id: 7, login: "someone" }]);
+    for (const name of ["", "Two\nlines", "under_score", "x".repeat(61), 7]) {
+      expect(() => parseConfig({ ...VALID, allowlist: [{ id: 7, login: "someone", name }] })).toThrow(/name/);
+    }
+  });
+
   it("an empty allowlist lets nobody in", () => {
     const config = parseConfig({ ...VALID, allowlist: [] });
     expect(isAllowed(config, 7)).toBe(false);

@@ -187,7 +187,7 @@ revision from starting.
 | `gcp-api-staging` | Staging | `/` | Secret Manager in `cs-project-6vw9f5xp` (nonprod) |
 | `gcp-api-production` | Production | `/` | Secret Manager in `cs-project-nyit2x59` (prod) |
 
-The developer console is a third sync of the same kind, from a different Infisical project: the console's own project ("Frapp Console", environment Production, path `/`) into Secret Manager in `frapp-console`, set up on 2026-12-04 ([the developer console guide § Secrets](../../guides/developer-console.md#secrets)). It carries the console's own values (two, and three more once its GitHub App exists) and none of the app's. Its connection and sync were asked to be named `gcp-console`; the names were not read back.
+The developer console is a third sync of the same kind, from a different Infisical project: the console's own project ("Frapp Console", environment Production, path `/`) into Secret Manager in `frapp-console`, set up on 2026-12-04 ([the developer console guide § Secrets](../../guides/developer-console.md#secrets)). It carries the console's own values (two, and three more for its GitHub App, which the owner created that day) and none of the app's. Its connection and sync were asked to be named `gcp-console`; the names were not read back.
 
 A change in Infisical still reaches the API at its next deploy; how the deploy pins versions, and
 which names it skips, is [`cloud-run.md` § Secrets](../../ops/deployment/cloud-run.md#secrets). Each

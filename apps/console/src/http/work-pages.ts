@@ -5,6 +5,8 @@
  * console's own copy of GitHub, and every row opens inside the console.
  */
 
+import { dayIn, ZONE } from "../day.js";
+import { KINDS, PRIORITIES, TEXT_MAX, TITLE_MAX } from "../github-act.js";
 import { REPOSITORY } from "../github.js";
 import type { Session } from "../sessions.js";
 import {
@@ -16,6 +18,7 @@ import {
   underWay,
   type Found,
   type IssueBoard,
+  type IssueChoices,
   type IssueFilter,
   type IssueRow,
   type Item,
@@ -65,6 +68,29 @@ const tabs = (current: Tab) =>
   `<span class="seg" role="group" aria-label="Work">` +
   TABS.map((tab) => `<a${tab.tab === current ? ' class="on" aria-current="page"' : ""} href="${tab.href}">${tab.title}</a>`).join("") +
   `</span>`;
+
+/**
+ * Whether the signed-in person can change GitHub from the console, and why
+ * not when they cannot. The server reads it from what GitHub granted the App.
+ */
+export interface Writing {
+  can: boolean;
+  why: string;
+}
+
+/** A form that changes something: the session's token rides in it, and the server takes it from nowhere else. */
+const post = (session: Session, action: string, inner: string, attributes = "") =>
+  `<form method="post" action="${action}"${attributes}><input type="hidden" name="csrf" value="${escapeHtml(session.csrfToken)}">${inner}</form>`;
+
+/** What went wrong with the last thing asked, said once at the top of what it was asked on. */
+const problemRow = (problem: string) =>
+  problem ? `<div class="grp"><div class="r" role="alert">${status("bad", "Not done")}<span class="fx">${escapeHtml(problem)}</span></div></div>` : "";
+
+/** The one way into a new issue. Greyed, with the reason, while the console cannot write. */
+const newIssueButton = (write: Writing) =>
+  write.can
+    ? `<a class="btn gh sm" href="/work/new">${icon("plus")}New issue</a>`
+    : `<span class="btn gh sm off" aria-disabled="true" title="${escapeHtml(write.why)}">${icon("plus")}New issue</span>`;
 
 /** The pane's top row on a Work tab: the name, the tabs, and the round buttons every tab has. */
 function workHeader(current: Tab, buttons: string, readAt: Date | null, now: Date): string {
@@ -233,23 +259,90 @@ function issuesBody(board: IssueBoard, filter: IssueFilter, now: Date): string {
   );
 }
 
-export function issuesPage(session: Session, board: IssueBoard, filter: IssueFilter, now: Date): string {
-  const buttons = findButton("issues", "Search issues") + (board.copied ? filterMenu(board, filter) : "");
-  return shell("/work", session, "Work", workHeader("issues", buttons, board.readAt, now), issuesBody(board, filter, now));
+export function issuesPage(session: Session, board: IssueBoard, filter: IssueFilter, now: Date, write: Writing, over = ""): string {
+  const buttons = newIssueButton(write) + findButton("issues", "Search issues") + (board.copied ? filterMenu(board, filter) : "");
+  return shell("/work", session, over ? "New issue" : "Work", workHeader("issues", buttons, board.readAt, now), issuesBody(board, filter, now), over);
+}
+
+// ── A new issue ──────────────────────────────────────────────────────────────
+
+/** What the New issue form holds, as typed: kept so a refusal loses nothing. */
+export interface IssueForm {
+  title: string;
+  text: string;
+  where: string;
+  priority: string;
+  area: string;
+  kind: string;
+  epic: string;
+}
+
+/** A new issue waits in triage unless it is sent on: the backlog expects a priority, and triage is where one is given. */
+export const EMPTY_FORM: IssueForm = { title: "", text: "", where: "triage", priority: "", area: "", kind: "", epic: "" };
+
+const KIND_WORD: Record<string, string> = { bug: "Bug", enhancement: "Enhancement" };
+
+/** One of the form's choices, drawn as a chip that opens the browser's own list. */
+const pick = (name: string, label: string, current: string, options: readonly (readonly [string, string])[]) =>
+  `<select class="chip pk" name="${name}" aria-label="${label}">` +
+  options.map(([value, text]) => `<option value="${escapeHtml(value)}"${value === current ? " selected" : ""}>${escapeHtml(text)}</option>`).join("") +
+  `</select>`;
+
+/**
+ * New issue, drawn over the issues it will join (the IssueNew board). It is
+ * a page of its own, `/work/new`, so it works without the script and a
+ * refusal comes back with everything that was typed.
+ */
+export function newIssuePage(
+  session: Session,
+  board: IssueBoard,
+  now: Date,
+  write: Writing,
+  choices: IssueChoices,
+  asker: string,
+  form: IssueForm = EMPTY_FORM,
+  problem = "",
+): string {
+  const picks =
+    pick("where", "Where it goes", form.where, [
+      ["triage", "Triage"],
+      ["backlog", "Backlog"],
+    ]) +
+    pick("priority", "Priority", form.priority, [["", "No priority"], ...PRIORITIES.map((value) => [value, PRIORITY_WORD[value] ?? value] as const)]) +
+    pick("epic", "Epic", form.epic, [["", "No epic"], ...choices.epics.map((epic) => [String(epic.number), epic.title] as const)]) +
+    pick("area", "Area", form.area, [["", "No area"], ...choices.areas.map((area) => [area, area.replace(/^area:/, "")] as const)]) +
+    pick("kind", "Kind", form.kind, [["", "No kind"], ...KINDS.map((kind) => [kind, KIND_WORD[kind] ?? kind] as const)]);
+  const dialog =
+    `<div class="scrim" aria-hidden="true"></div>` +
+    `<div class="dlg new" role="dialog" aria-modal="true" aria-labelledby="new-issue">` +
+    post(
+      session,
+      "/work/new",
+      `<div class="hd"><h2 id="new-issue">New issue</h2><span class="fx"></span>` +
+        `<a class="ib" href="/work" aria-label="Close" title="Close" data-esc>${icon("close")}</a></div>` +
+        `<div class="dbd">${problemRow(problem)}` +
+        `<input class="ti" name="title" type="text" required maxlength="${TITLE_MAX}" value="${escapeHtml(form.title)}" placeholder="Title" aria-label="Title" autocomplete="off" autofocus data-related>` +
+        `<textarea class="ta" name="text" rows="7" maxlength="${TEXT_MAX}" placeholder="Description" aria-label="Description">${escapeHtml(form.text)}</textarea>` +
+        `<div class="picks">${picks}</div>` +
+        `<div class="grp"><div class="r"><span class="mu k">Asked by</span>${person(asker, " fx")}</div>` +
+        `<div class="r" id="related" hidden><span class="mu k">Looks related</span><span class="fx stack2"></span></div></div>` +
+        `</div>` +
+        `<div class="ft"><span class="fx sm fa">Filed on GitHub by the console</span><a class="btn gh" href="/work">Cancel</a>` +
+        `<button class="btn" type="submit">Create issue</button></div>`,
+      " data-once",
+    ) +
+    `</div>`;
+  return issuesPage(session, board, {}, now, write, dialog);
 }
 
 // ── Roadmap ──────────────────────────────────────────────────────────────────
 
-const ZONE = "America/New_York";
 const WEEKS = 8;
 const WEEK_MS = 7 * 86_400_000;
 
 /** The Monday that starts the week `date` is in, in the owner's time zone, as a UTC day. */
 function weekStart(date: Date): number {
-  const [year, month, day] = new Intl.DateTimeFormat("en-CA", { timeZone: ZONE, year: "numeric", month: "2-digit", day: "2-digit" })
-    .format(date)
-    .split("-")
-    .map(Number) as [number, number, number];
+  const [year, month, day] = dayIn(date).split("-").map(Number) as [number, number, number];
   const utc = Date.UTC(year, month - 1, day);
   return utc - ((new Date(utc).getUTCDay() + 6) % 7) * 86_400_000;
 }
@@ -389,8 +482,25 @@ export type Comments = { comments: Comment[]; more: boolean } | { problem: strin
 const linkedRow = (linked: Linked) =>
   `<a class="r d" href="${hrefOf(linked)}">${stateSymbol(linked)}<span class="fx el">${escapeHtml(linked.title)}</span><span class="mono mu">#${linked.number}</span></a>`;
 
-function commentsSection(item: Item, comments: Comments | null, now: Date): string {
-  if (item.comments === 0) return "";
+/** What the item page is told about writing: who may, what went wrong last, and a comment typed but not posted. */
+interface ItemActs {
+  session: Session;
+  write: Writing;
+  problem?: string;
+  draft?: string;
+}
+
+function commentsSection(item: Item, comments: Comments | null, now: Date, acts: ItemActs): string {
+  const form = acts.write.can
+    ? post(
+        acts.session,
+        `${hrefOf(item)}/comment`,
+        `<textarea class="ta" name="text" rows="3" required maxlength="${TEXT_MAX}" placeholder="Comment" aria-label="Comment">${escapeHtml(acts.draft ?? "")}</textarea>` +
+          `<div class="mid"><span class="fx"></span><button class="btn sm" type="submit">Comment</button></div>`,
+        ' class="cmf" data-once',
+      )
+    : "";
+  if (item.comments === 0) return form ? `<section class="st" id="comments"><div class="sec">Comments</div><div class="grp">${form}</div></section>` : "";
   const rows =
     comments === null
       ? emptyRow("The console is not connected to GitHub, so comments are not shown.")
@@ -404,10 +514,27 @@ function commentsSection(item: Item, comments: Comments | null, now: Date): stri
                 `<div class="md">${markdown(comment.body)}</div></div></article>`,
             )
             .join("") + (comments.more ? emptyRow("Later comments are not shown here.") : "");
-  return section("Comments", rows, { count: item.comments });
+  return `<section class="st" id="comments"><div class="sec">Comments <span class="n">${item.comments}</span></div><div class="grp">${rows}${form}</div></section>`;
 }
 
-function itemBody(item: Item, comments: Comments | null, now: Date): string {
+/** The states an issue can be changed in: the open ones, which are the board's sections. */
+const isOpen = (state: Item["state"]): boolean => (SECTIONS as readonly string[]).includes(state);
+
+/** An issue's priority as a chip that opens the four it can have. */
+function priorityMenu(item: Item, session: Session): string {
+  const choice = (value: string, word: string) =>
+    `<button class="mi${(item.priority ?? "none") === value ? " on" : ""}" type="submit" name="priority" value="${value}">${word}</button>`;
+  return (
+    `<details class="menu pkm"><summary class="chip" aria-label="Priority: ${item.priority ? (PRIORITY_WORD[item.priority] ?? item.priority) : "none"}. Change it">` +
+    `${item.priority ? (PRIORITY_WORD[item.priority] ?? item.priority) : "None"}${icon("open", "cv")}</summary><div class="pop">` +
+    post(session, `${hrefOf(item)}/priority`, // Only an issue still in triage can go without one.
+      PRIORITIES.map((value) => choice(value, PRIORITY_WORD[value] ?? value)).join("") + (item.state === "triage" ? choice("none", "None") : "")) +
+    `</div></details>`
+  );
+}
+
+function itemBody(item: Item, comments: Comments | null, now: Date, acts: ItemActs): string {
+  const editable = acts.write.can && !item.isPull && isOpen(item.state);
   const closed = item.closedAt ? `, ${item.state === "merged" ? "merged" : "closed"} ${agoInline(item.closedAt, now)}` : "";
   const byline =
     `<div class="mid by1">${face(item.author)}<span class="wh">${escapeHtml(item.author)}</span>` +
@@ -427,9 +554,16 @@ function itemBody(item: Item, comments: Comments | null, now: Date): string {
       `</div></section>`
     : "";
 
+  // Out of triage is the one move an issue waiting there is waiting for. The backlog expects a priority, so it is greyed until there is one.
+  const toBacklog =
+    editable && item.state === "triage"
+      ? item.priority
+        ? post(acts.session, `${hrefOf(item)}/backlog`, `<button class="btn gh sm" type="submit">Move to Backlog</button>`)
+        : `<span class="btn gh sm off" aria-disabled="true" title="Give it a priority first">Move to Backlog</span>`
+      : "";
   const state =
     `<div class="r">${stateSymbol(item)}<div class="bx"><div class="tt">${wordOf(item)}</div>` +
-    `<div class="mt">Changed ${escapeHtml(agoInline(item.changedAt, now))}</div></div></div>`;
+    `<div class="mt">Changed ${escapeHtml(agoInline(item.changedAt, now))}</div></div>${toBacklog}</div>`;
   const linked = item.isPull
     ? section("Closes", item.linked.length ? item.linked.map(linkedRow).join("") : emptyRow("It names no issue."))
     : section("Pull requests", item.linked.length ? item.linked.map(linkedRow).join("") : emptyRow("None yet."), item.linked.length ? { count: item.linked.length } : {});
@@ -439,7 +573,11 @@ function itemBody(item: Item, comments: Comments | null, now: Date): string {
   const on = item.assignees.length ? item.assignees.map((login) => person(login)).join("") : item.claimedBy ? account(item.claimedBy) : "";
   const facts =
     (item.epic ? `<dt>Epic</dt><dd><a class="lk2 el" href="${hrefOf(item.epic)}">${escapeHtml(item.epic.title)}</a></dd>` : "") +
-    (item.priority ? `<dt>Priority</dt><dd>${PRIORITY_WORD[item.priority] ?? item.priority}</dd>` : "") +
+    (editable
+      ? `<dt>Priority</dt><dd>${priorityMenu(item, acts.session)}</dd>`
+      : item.priority
+        ? `<dt>Priority</dt><dd>${PRIORITY_WORD[item.priority] ?? item.priority}</dd>`
+        : "") +
     `<dt>Asked by</dt><dd>${person(item.askedBy)}</dd>` +
     (item.isPull ? "" : `<dt>On it</dt><dd>${on || `<span class="fa">No one yet</span>`}</dd>`) +
     `<dt>Opened</dt><dd>${escapeHtml(writtenDate(item.createdAt))}</dd>` +
@@ -449,23 +587,36 @@ function itemBody(item: Item, comments: Comments | null, now: Date): string {
 
   return (
     // An epic is its issues first; what was written about it comes after.
-    `<div class="g21"><div class="stack">${byline}${children}${description}${commentsSection(item, comments, now)}</div>` +
+    `<div class="g21"><div class="stack">${problemRow(acts.problem ?? "")}${byline}${children}${description}${commentsSection(item, comments, now, acts)}</div>` +
     `<div class="stack">${section("State", state)}${linked}` +
     `<section class="st"><div class="sec">Details</div><div class="grp pad"><dl class="kv">${facts}</dl></div></section></div></div>`
   );
 }
 
-export function itemPage(session: Session, item: Item, comments: Comments | null, now: Date): string {
+export function itemPage(session: Session, item: Item, comments: Comments | null, now: Date, write: Writing, said: { problem?: string; draft?: string } = {}): string {
+  const acts: ItemActs = { session, write, ...said };
   const back = item.isPull ? { href: "/work/pulls", label: "Back to pull requests" } : { href: "/work", label: "Back to issues" };
+  // Closing is rare, so it lives in the menu and not on the page.
+  const ending =
+    !write.can || item.isPull
+      ? ""
+      : isOpen(item.state)
+        ? post(
+            session,
+            `${hrefOf(item)}/close`,
+            `<button class="mi" type="submit" name="reason" value="completed">Close as done</button>` +
+              `<button class="mi" type="submit" name="reason" value="not_planned">Close as not planned</button>`,
+          )
+        : post(session, `${hrefOf(item)}/reopen`, `<button class="mi" type="submit">Open it again</button>`);
   const more = menu(
     `More for this ${item.isPull ? "pull request" : "issue"}`,
     icon("more", "dots"),
-    `<a class="mi" href="https://github.com/${REPOSITORY}/${item.isPull ? "pull" : "issues"}/${item.number}" rel="noreferrer">${icon("out")}Open on GitHub</a>`,
+    ending + `<a class="mi" href="https://github.com/${REPOSITORY}/${item.isPull ? "pull" : "issues"}/${item.number}" rel="noreferrer">${icon("out")}Open on GitHub</a>`,
   );
   const header =
     `<a class="ib bk" href="${back.href}" aria-label="${back.label}" title="${back.label}">${icon("back")}</a>` +
     `<h1 class="two" title="${escapeHtml(item.title)}">${escapeHtml(item.title)}</h1><span class="mono mu no">#${item.number}</span><span class="fx"></span>${more}`;
-  return shell("/work", session, `#${item.number} ${item.title}`, header, itemBody(item, comments, now));
+  return shell("/work", session, `#${item.number} ${item.title}`, header, itemBody(item, comments, now, acts));
 }
 
 // ── Find, without the script ─────────────────────────────────────────────────

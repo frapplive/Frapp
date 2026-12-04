@@ -43,7 +43,7 @@ export function buildConfig({ ids, allowlist, release }) {
     // Only a release has one: a `dev` build runs on a developer's machine,
     // which has no business writing there and no identity to do it with.
     backupsBucket: release === "dev" ? null : `${ids.consoleProjectId}-backups`,
-    allowlist: allowlist.accounts.map(({ id, login }) => ({ id, login })),
+    allowlist: allowlist.accounts.map(({ id, login, name }) => ({ id, login, ...(name ? { name } : {}) })),
     release,
   };
 }

@@ -7,8 +7,16 @@ import { PGlite, type Transaction } from "@electric-sql/pglite";
 import type { ConsoleConfig } from "../config.js";
 import type { Db } from "../db.js";
 import { challengeFor } from "../auth/pkce.js";
+import type { GithubApp } from "../github-app.js";
 import { createApp, type AppOptions } from "../http/server.js";
 import { migrate, readMigrations } from "../migrate.js";
+
+/** What a test's App is beyond its reads, when the test is not about writing: granted read alone, and refusing every write. */
+export const READ_ONLY: Pick<GithubApp, "send" | "allowed" | "login"> = {
+  send: () => Promise.reject(new Error("This test's App does not write.")),
+  allowed: () => Promise.resolve({ issues: "read" }),
+  login: () => "frapp-console[bot]",
+};
 
 export const MIGRATIONS = fileURLToPath(new URL("../../migrations", import.meta.url));
 

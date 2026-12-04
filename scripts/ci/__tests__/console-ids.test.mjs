@@ -83,9 +83,20 @@ describe("what a build ships", () => {
       supabaseUrl: ids.consoleSupabaseUrl,
       gcpProjectId: ids.consoleProjectId,
       backupsBucket: `${ids.consoleProjectId}-backups`,
-      allowlist: allowlist.accounts.map(({ id, login }) => ({ id, login })),
+      allowlist: allowlist.accounts.map(({ id, login, name }) => ({ id, login, ...(name ? { name } : {}) })),
       release,
     });
+  });
+
+  it("ships an account's name where the allowlist gives one, and nothing else about it", () => {
+    const accounts = [
+      { id: 1, login: "named", name: "Sam", note: "not shipped" },
+      { id: 2, login: "plain" },
+    ];
+    assert.deepEqual(buildConfig({ ids, allowlist: { accounts }, release: "dev" }).allowlist, [
+      { id: 1, login: "named", name: "Sam" },
+      { id: 2, login: "plain" },
+    ]);
   });
 
   it("sends backups to the bucket the setup script makes for them", () => {
