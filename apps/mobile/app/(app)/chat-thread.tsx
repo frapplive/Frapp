@@ -75,6 +75,7 @@ import {
   isChannelGoneError,
   useChannel,
   useChapterRoster,
+  useMentionPickerSources,
   useMentionRoles,
   useChannelNotificationPreferences,
   useChannelUnreadCounts,
@@ -1479,12 +1480,17 @@ function ChannelThreadScreen() {
     () => jumpToLatest({ animated: false }),
     [jumpToLatest],
   );
-  // Who the composer's `@` offers. The same roster read `useMemberDisplayNames`
-  // makes (one query key), so it costs no second request.
+  // The chapter's names, which the timeline's `@` chips are read against.
+  // The same roster read `useMemberDisplayNames` makes (one query key), so it
+  // costs no second request.
   const mentionRoster = useChapterRoster();
-  // The roles it offers after the members, each saying whether this member
-  // may ping it (the server's rule, so a pick never lands on nobody).
+  // The chapter's roles, each saying whether this member may ping it (the
+  // server's rule, so a pick never lands on nobody).
   const mentionRoles = useMentionRoles();
+  // What the `@` list itself offers (#6783, #6765): only this channel's
+  // readers, and the roles as it counts them. The chips above stay
+  // chapter-wide, since a message's names are resolved chapter-wide.
+  const mentionPicker = useMentionPickerSources(channelId);
   const mentionChipTargets = useMemo(
     () => ({
       members: mentionRoster.data,
@@ -2780,10 +2786,10 @@ function ChannelThreadScreen() {
               onSend={handleSend}
               canSend={canSend && canPostNow && !staging.isSavingEdit}
               context={staging.context}
-              mentionCandidates={mentionRoster.data}
+              mentionCandidates={mentionPicker.members}
               avatarFor={memberAvatarFor}
               avatarTintFor={avatarTintFor}
-              mentionRoles={mentionRoles.data}
+              mentionRoles={mentionPicker.roles}
               onPickMember={addMentionPick}
               taskMentions={taskMentions}
               onPickTask={staging.addTaskPick}

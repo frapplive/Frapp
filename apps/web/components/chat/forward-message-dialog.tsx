@@ -263,6 +263,8 @@ export function ForwardMessageDialog({
           <InlineMessageEditor
             ref={editorRef}
             value=""
+            // Who the comment's `@` offers: the picked conversation's readers.
+            channelId={destination}
             ariaLabel={FORWARD_COMMENT_PLACEHOLDER}
             placeholder={FORWARD_COMMENT_PLACEHOLDER}
             // The dialog opens on its search; the message is the last step.

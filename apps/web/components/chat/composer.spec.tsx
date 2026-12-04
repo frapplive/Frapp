@@ -97,6 +97,7 @@ vi.mock("@repo/hooks", () => ({
   useUploadSignedUrl: () => ({ mutateAsync: mockUploadSignedUrl }),
   useChapterRoster: () => ({ data: [] }),
   useMentionRoles: () => ({ data: [] }),
+  useMentionPickerSources: () => ({ members: [], roles: [] }),
   // The schedule chevron (#4956): one preset, tomorrow at 9.
   schedulePresets: (now: Date) => {
     const at = new Date(now);

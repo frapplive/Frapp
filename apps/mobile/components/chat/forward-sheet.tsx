@@ -27,10 +27,9 @@ import {
 } from "@repo/chat-core/types";
 import {
   useChannels,
-  useChapterRoster,
   useForwardMessage,
   useMemberDisplayNames,
-  useMentionRoles,
+  useMentionPickerSources,
 } from "@repo/hooks";
 import {
   CHAT_MESSAGE_CONTENT_MAX_LENGTH,
@@ -191,13 +190,12 @@ function ForwardSheetBody({
   const { writeBlockedReason } = useConnection();
   const channelsQuery = useChannels();
   const { byId: names, avatarFor, avatarTintFor } = useMemberDisplayNames();
-  // Who the comment's `@` offers: the roster read the names above come from
-  // (one query key) and the roles this member may ping, as the composer's.
-  const mentionRoster = useChapterRoster().data;
-  const mentionRoles = useMentionRoles().data;
-
   const [query, setQuery] = useState("");
   const [destination, setDestination] = useState<string | null>(null);
+  // Who the comment's `@` offers: the picked conversation's readers and the
+  // roles as it counts them (#6783, #6765), as the composer's.
+  const { members: mentionRoster, roles: mentionRoles } =
+    useMentionPickerSources(destination);
   const [comment, setComment] = useState("");
   /** The draft's idempotency key; a new destination or comment is a new draft. */
   const draftKey = useRef<string | null>(null);

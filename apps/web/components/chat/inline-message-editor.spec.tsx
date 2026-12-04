@@ -45,6 +45,7 @@ vi.mock("@tiptap/react", async () => {
 vi.mock("@repo/hooks", () => ({
   useChapterRoster: () => ({ data: [] }),
   useMentionRoles: () => ({ data: [] }),
+  useMentionPickerSources: () => ({ members: [], roles: [] }),
 }));
 
 import {

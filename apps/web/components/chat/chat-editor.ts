@@ -7,7 +7,11 @@ import { Fragment, Slice } from "@tiptap/pm/model";
 import { Selection, type PluginKey } from "@tiptap/pm/state";
 import { exitSuggestion } from "@tiptap/suggestion";
 import type { EditorView } from "@tiptap/pm/view";
-import { useChapterRoster, useMentionRoles } from "@repo/hooks";
+import {
+  useChapterRoster,
+  useMentionPickerSources,
+  useMentionRoles,
+} from "@repo/hooks";
 import {
   titleToggleEdit,
   findMentionSpans,
@@ -35,13 +39,16 @@ import {
  */
 
 /**
- * The roster and roles the `@` list offers, held in refs. `useEditor` builds
+ * The roster and roles the `@` list offers, held in refs. In a channel, only
+ * its readers and the roles as it counts them (`useMentionPickerSources`,
+ * #6783, #6765); the spaced names stay chapter-wide, since the text is read
+ * chapter-wide. `useEditor` builds
  * its extensions once, so a plain closure would keep whichever roster had
  * loaded at first render (usually none); the suggestion reads the refs on
  * every keystroke instead and always sees the latest. Both reads are cached
  * queries, so an editor that mounts per message costs no request.
  */
-export function useMentionSourceRefs(): {
+export function useMentionSourceRefs(channelId?: string | null): {
   rosterRef: MutableRefObject<MentionRosterEntry[]>;
   rolesRef: MutableRefObject<MentionRoleEntry[]>;
   /**
@@ -53,15 +60,16 @@ export function useMentionSourceRefs(): {
   spacedNames: readonly string[];
 } {
   const chapterRoster = useChapterRoster();
+  const mentionRoles = useMentionRoles();
+  const picker = useMentionPickerSources(channelId);
   const rosterRef = useRef<MentionRosterEntry[]>([]);
   useEffect(() => {
-    rosterRef.current = chapterRoster.data ?? [];
-  }, [chapterRoster.data]);
-  const mentionRoles = useMentionRoles();
+    rosterRef.current = picker.members ?? [];
+  }, [picker.members]);
   const rolesRef = useRef<MentionRoleEntry[]>([]);
   useEffect(() => {
-    rolesRef.current = mentionRoles.data ?? [];
-  }, [mentionRoles.data]);
+    rolesRef.current = picker.roles ?? [];
+  }, [picker.roles]);
   const spacedNames = useMemo(
     () =>
       spacedMentionNames(

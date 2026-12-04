@@ -62,6 +62,10 @@ vi.mock("@repo/hooks", async () => {
       data: [{ user_id: ALICE, display_name: "Alice Chen" }],
     }),
     useMentionRoles: () => ({ data: [] }),
+    useMentionPickerSources: () => ({
+      members: [{ user_id: ALICE, display_name: "Alice Chen" }],
+      roles: [],
+    }),
   };
 });
 

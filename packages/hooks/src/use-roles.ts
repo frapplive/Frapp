@@ -261,18 +261,29 @@ export function useClaimPresidency() {
  * role, so the API leaves it out, and it follows `@everyone`'s switch, which
  * is the rule the server applies when the message lands.
  *
+ * With `channelId`, the picker of that channel (#6765): each role's
+ * `member_count` counts only the holders who can read it, less the caller,
+ * and a role that would reach nobody there isn't listed. Without it, the
+ * chapter-wide rows, which a chip or a reader of the text needs.
+ *
  * Keyed under `["roles", chapterId, …]` so the role mutations, which
  * invalidate `["roles", chapterId]`, refresh it. A member's role changing
  * elsewhere is caught by the minute's staleness, as the roster is.
  */
-export function useMentionRoles() {
+export function useMentionRoles(channelId?: string | null) {
   const client = useFrappClient();
   const chapterId = useActiveChapterId();
   return useQuery({
-    queryKey: ["roles", chapterId, "mention-roles"],
+    // A channel's picker is its own entry (#6765), still under
+    // `["roles", chapterId]`; without one, the chapter-wide rows the chips
+    // and the bootstrap read.
+    queryKey: channelId
+      ? ["roles", chapterId, "mention-roles", channelId]
+      : ["roles", chapterId, "mention-roles"],
     queryFn: async ({ signal }) => {
       const { data, error } = await client.GET("/v1/channels/mention-roles", {
         signal,
+        ...(channelId ? { params: { query: { channel_id: channelId } } } : {}),
       });
       if (error) throw error;
       return withHereMention(data);
