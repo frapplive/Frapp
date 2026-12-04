@@ -1,19 +1,13 @@
-import { useCallback, useMemo } from "react";
+import { useMemo } from "react";
 import { StyleSheet, Text } from "react-native";
 import { router } from "expo-router";
-import { useQueryClient, type QueryClient } from "@tanstack/react-query";
+import type { QueryClient } from "@tanstack/react-query";
 import {
-  taskMentionFacts,
-  useActiveChapterId,
   taskMentionKeys,
+  taskMentionShown,
   useTaskMention,
   type TaskMention,
 } from "@repo/hooks";
-import {
-  remindedTimesLabel,
-  TASK_MENTION_HIDDEN_LABEL,
-  taskPickLabel,
-} from "@repo/validation";
 import { SignetTokens } from "@repo/theme/signet";
 import { queryClient as appQueryClient } from "@/lib/query-client";
 import { typeRole, useFrappTheme } from "@/lib/theme";
@@ -90,52 +84,6 @@ export function TaskMentionChip({
   );
 }
 
-/** What the chip says for one read of its task. Exported for the spec. */
-export interface TaskMentionShown {
-  title: string;
-  facts: { text: string; overdue: boolean }[];
-  /** Hidden, removed or still loading: muted, with no facts. */
-  muted: boolean;
-  done: boolean;
-  /** Only a task the reader may see opens. */
-  opens: boolean;
-}
-
-/** The chip's words for a read: `undefined` while it is out, `null` when the API had no row. */
-export function taskMentionShown(
-  mention: TaskMention | null | undefined,
-  now: Date,
-): TaskMentionShown {
-  if (mention === undefined) {
-    return { title: "Task", facts: [], muted: true, done: false, opens: false };
-  }
-  if (mention === null || mention.state === "removed") {
-    return {
-      title: "Removed task",
-      facts: [],
-      muted: true,
-      done: false,
-      opens: false,
-    };
-  }
-  if (mention.state !== "ok" || !mention.title) {
-    return {
-      title: TASK_MENTION_HIDDEN_LABEL,
-      facts: [],
-      muted: true,
-      done: false,
-      opens: false,
-    };
-  }
-  const done = mention.done === true;
-  // The row's facts (`taskMentionFacts`), so a chip and the `+` list's row
-  // turn red on the same day on both clients.
-  const facts: TaskMentionShown["facts"] = taskMentionFacts(mention, now);
-  const reminded = remindedTimesLabel(mention.reminder_count);
-  if (reminded) facts.push({ text: reminded, overdue: false });
-  return { title: mention.title, facts, muted: false, done, opens: true };
-}
-
 /**
  * Whether a chip for this task opens it now: the read this reader already has
  * (`taskMentionKeys.one`) says it may see the task. A screen reader's "Open
@@ -160,30 +108,6 @@ export function taskMentionOpens(
     },
   });
   return reads.some(([, read]) => taskMentionShown(read, new Date()).opens);
-}
-
-/**
- * The label an edit shows in place of a task's token (#6509): the `+` pick's
- * label of what this reader's chip says, read from the chip's cache, so the
- * box says "+Book the venue" where the message showed that chip. A task this
- * reader can't see reads "+a task", and one not read yet "+Task"; each still
- * saves as its own token.
- */
-export function useTaskMentionLabelFor(): (taskId: string) => string {
-  const queryClient = useQueryClient();
-  const chapterId = useActiveChapterId();
-  return useCallback(
-    (taskId: string) =>
-      taskPickLabel(
-        taskMentionShown(
-          queryClient.getQueryData<TaskMention | null>(
-            taskMentionKeys.one(chapterId, taskId),
-          ),
-          new Date(),
-        ).title,
-      ),
-    [queryClient, chapterId],
-  );
 }
 
 /** Opens a mentioned task's screen, as a task push does. */

@@ -18,6 +18,7 @@ import {
 } from "@repo/chat-core/markdown";
 import { cn } from "../ui/cn";
 import { Emoji } from "../ui/emoji";
+import { TaskPill } from "./task-pill";
 
 /**
  * A message's words, as today's chat draws them (#6450): the same parse, the
@@ -26,8 +27,8 @@ import { Emoji } from "../ui/emoji";
  * look. The rules all live in `@repo/chat-core/markdown`, which today's web
  * and the phone read too, so a message reads the same everywhere.
  *
- * A task chip (#6485) draws as its words here; opening the task from chat
- * comes with the cards (#6450, the third slice).
+ * A task a message mentions (#6485) draws as a pill that opens it
+ * (`TaskPill`, #6450 step 3e).
  */
 
 const ALLOWED = new Set(MESSAGE_RENDER_ELEMENTS);
@@ -123,6 +124,13 @@ export const MessageBody = memo(function MessageBody({
       unwrapDisallowed
       components={{
         p: ({ children }) => <p className="fr:m-0 fr:inline">{children}</p>,
+        // Only `remarkTaskMentions` makes a `data`: a task's pill.
+        data: ({ value, children }) =>
+          typeof value === "string" && value ? (
+            <TaskPill taskId={value} />
+          ) : (
+            <>{children}</>
+          ),
         h1: ({ children }) => (
           <h1 className={cn(TITLE_CLASS, "fr:text-heading")}>{children}</h1>
         ),
@@ -157,7 +165,6 @@ export const MessageBody = memo(function MessageBody({
         mark: ({ className, children }) => (
           <mark className={className}>{children}</mark>
         ),
-        data: ({ children }) => <>{children}</>,
         span: ({ node, children }) => {
           const emoji = node?.properties?.dataEmoji;
           return typeof emoji === "string" ? (

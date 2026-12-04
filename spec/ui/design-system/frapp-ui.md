@@ -235,7 +235,7 @@ Escape or a click outside closes it.
 It is not a place for a record or a form.
 A popover a menu row opens floats from what it is about instead of a button of its own (`anchor`): the composer's GIF picker floats over the field, opened from the plus's GIF row. That menu keeps the focus off its button as it closes (`Menu`'s `onCloseAutoFocus`), so the focus stays in the popover rather than closing it. With no button of its own, a popover says where the focus goes when it closes (the GIF picker puts it back in the field), and a control inside its anchor that toggles it is not a press outside.
 
-A list a field opens as it is typed (the composer's `@` list, `chat/mention-list.tsx`) floats over the field at its width, with the menu's rows, and never takes the focus: the arrows move through it, Enter or Tab picks (Shift+Tab still leaves), Escape closes the list and nothing else, and a click picks without leaving the field. It opens only on what the member typed, never on words put in the field for them (an edit, a draft coming back), and with nothing to offer it isn't drawn.
+A list a field opens as it is typed (the composer's `@` and `+` lists, `chat/mention-list.tsx`; only one at a time) floats over the field at its width, with the menu's rows, and never takes the focus: the arrows move through it, Enter or Tab picks (Shift+Tab still leaves), Escape closes the list and nothing else, and a click picks without leaving the field. It opens only on what the member typed, never on words put in the field for them (an edit, a draft coming back), and with nothing to offer it isn't drawn.
 
 ### Dialog
 

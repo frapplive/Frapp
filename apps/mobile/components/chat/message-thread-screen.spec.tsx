@@ -240,6 +240,9 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useCleanDictation: () => async () => null,
   // Whether `+` mentions a task (#6485): the chapter, not read here.
   useCurrentChapter: () => ({ data: undefined }),
+  // Tasks unread, so `+` offers none, and an edit's task tokens read "+Task".
+  useTaskMentionsOn: () => false,
+  useTaskMentionLabelFor: () => () => "+Task",
   // The roster catch-up has its own spec in `@repo/hooks`.
   useRosterCatchUp: rosterCatchUp,
   useGifAvailability: () => gifs,
