@@ -100,12 +100,19 @@ describe("MentionList", () => {
     expect(role).toHaveTextContent("Exec board · 1 person");
     const glyph = role.querySelector<HTMLElement>("[data-mention-role-glyph]");
     expect(glyph?.style.color).toBe("rgb(92, 200, 240)");
+    // The glyph inherits that colour: it must not carry the muted class.
+    expect(glyph?.querySelector("svg")).not.toHaveClass(
+      "text-muted-foreground",
+    );
     const everyone = screen.getByRole("option", { name: /everyone/ });
     expect(everyone).toHaveTextContent("Notifies the whole channel");
     expect(
       everyone.querySelector<HTMLElement>("[data-mention-role-glyph]")?.style
         .color,
     ).toBe("");
+    expect(everyone.querySelector("[data-mention-role-glyph] svg")).toHaveClass(
+      "text-muted-foreground",
+    );
   });
 
   it("draws a role row with the group glyph and says it is a role", () => {

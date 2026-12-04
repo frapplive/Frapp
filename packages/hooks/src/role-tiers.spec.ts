@@ -59,7 +59,7 @@ describe("tieredRoleHues and tieredRoleAbilities (#6744)", () => {
   ]);
 
   it("derives a hue for every role but Everyone, none shared", () => {
-    const hues = tieredRoleHues(roles);
+    const hues = tieredRoleHues(roles, []);
     expect(hues.has("e")).toBe(false);
     expect(hues.get("b")).toBe("#F2994A");
     expect(hues.get("a")).toBe("#5CC8F0");

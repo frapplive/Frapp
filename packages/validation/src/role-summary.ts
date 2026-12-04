@@ -1,3 +1,4 @@
+import { joinNamesCapped } from "./ai-copy";
 import { mentionRoleHint, reservedMentionName } from "./everyone-role";
 import {
   PERMISSION_MODULES,
@@ -12,8 +13,8 @@ import { WILDCARD_PERMISSION } from "./permissions";
  * 2026-12-03: "different ability with different roles makes it tough to see
  * and differentiate them quickly"), as Slack's and Linear's role pickers
  * put a description under each role. Shared by both apps' Roles lists and
- * role pickers so they say the same; `spec/behavior/rbac.md` § Roles owns the
- * wording.
+ * role pickers so they say the same; `spec/behavior/rbac.md` § Role Lifecycle
+ * owns the wording.
  */
 
 /** A role's line when it can do everything (the President). */
@@ -26,41 +27,23 @@ export const ROLE_ABILITIES_SHOWN = 3;
 
 /**
  * What an area is called inside a sentence ("manages members, events and
- * tasks"): the module's label in lower case, except Chapter, which on its own
+ * tasks"): its catalog label in lower case, except Chapter, which on its own
  * would read as managing the chapter itself.
  */
-function areaWord(module: PermissionModuleKey): string {
-  if (module === "chapter") return "chapter settings";
-  const label =
-    PERMISSION_MODULES.find((entry) => entry.key === module)?.label ?? module;
-  return label.toLowerCase();
+function areaWord(entry: (typeof PERMISSION_MODULES)[number]): string {
+  return entry.key === "chapter"
+    ? "chapter settings"
+    : entry.label.toLowerCase();
 }
 
 /**
- * Seeing is not managing: these grant a read, so a role holding only them
- * "sees" an area rather than "manages" it.
+ * Seeing is not managing: a permission whose action is a read ("view",
+ * "view_all", council's "recruitment_view" and "pnm_group_view", "read_notes")
+ * makes a role "see" an area rather than "manage" it.
  */
-const READ_ONLY_ACTIONS = new Set([
-  "view",
-  "view_all",
-  "view_attendance",
-  "view_results",
-  "read_notes",
-]);
-
 function isReadOnly(permission: string): boolean {
   const action = permission.split(":")[1] ?? "";
-  return READ_ONLY_ACTIONS.has(action);
-}
-
-/** "a", "a and b", "a, b and c", "a, b, c and 2 more". */
-function listOf(items: readonly string[]): string {
-  if (items.length <= ROLE_ABILITIES_SHOWN) {
-    if (items.length <= 1) return items.join("");
-    return `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
-  }
-  const shown = items.slice(0, ROLE_ABILITIES_SHOWN).join(", ");
-  return `${shown} and ${items.length - ROLE_ABILITIES_SHOWN} more`;
+  return /(^|_)view($|_)/.test(action) || action === "read_notes";
 }
 
 /**
@@ -96,11 +79,12 @@ export function roleAbilitiesLine(
     (isReadOnly(permission) ? sees : manages).add(definition.module);
   }
   const inOrder = (set: ReadonlySet<PermissionModuleKey>) =>
-    PERMISSION_MODULES.filter((entry) => set.has(entry.key)).map((entry) =>
-      areaWord(entry.key),
+    joinNamesCapped(
+      PERMISSION_MODULES.filter((entry) => set.has(entry.key)).map(areaWord),
+      ROLE_ABILITIES_SHOWN,
     );
-  if (manages.size > 0) return `Manages ${listOf(inOrder(manages))}`;
-  if (sees.size > 0) return `Sees ${listOf(inOrder(sees))}`;
+  if (manages.size > 0) return `Manages ${inOrder(manages)}`;
+  if (sees.size > 0) return `Sees ${inOrder(sees)}`;
   return ROLE_ABILITIES_NONE;
 }
 

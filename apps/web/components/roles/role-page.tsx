@@ -388,7 +388,7 @@ function RoleBody({
       backHref={backHref}
       backLabel={PEOPLE_SETTINGS_COPY.pageTitle}
       title={role.name}
-      titleLeading={<ColorDot color={data.hues.get(role.id)} />}
+      titleLeading={<ColorDot color={role.color} />}
       actions={
         <>
           {/*

@@ -270,8 +270,9 @@ export function WhoCanPermissionPage({
                 <ListRow
                   key={role.id}
                   label={role.name}
-                  // The role's own color, drawn as Roles draws it.
-                  leading={<ColorDot color={role.color} />}
+                  // The role's color, its own or derived, drawn as Roles
+                  // draws it (#6744).
+                  leading={<ColorDot color={data.hues.get(role.id)} />}
                   description={failed}
                   descriptionTone="destructive"
                   trailing={

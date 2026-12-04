@@ -357,9 +357,12 @@ export const MemberRolesSheet = forwardRef<
                 >
                   {row.name}
                 </Text>
-                {/* Why it can't be given, else what it can do (#6744),
-                    as web's list says under each name. */}
-                <Text style={styles.caption} numberOfLines={1}>
+                {/* Why it can't be given, in full, else what it can do
+                    (#6744) on one line, as web's list says under each name. */}
+                <Text
+                  style={styles.caption}
+                  numberOfLines={row.disabledReason ? undefined : 1}
+                >
                   {row.disabledReason ?? row.summary}
                 </Text>
               </View>

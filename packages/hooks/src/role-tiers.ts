@@ -3,9 +3,8 @@ import {
   PERMISSION_REGISTRY,
   permissionLabel,
   permissionsNotGivable,
+  chapterRoleHues,
   roleAbilitiesLine,
-  roleHues,
-  rolesInHueOrder,
 } from "@repo/validation";
 
 /*
@@ -122,19 +121,14 @@ export function previewPermissions(
 
 /**
  * Each role's colour on the Roles list and in role pickers (#6744): its own,
- * else the one `roleHues` derives, so no two roles look alike. Display only.
- * The Everyone role is the whole chapter, not one role, so it takes no
- * derived hue (its `@everyone` row is neutral too) and leaves one more for
- * the rest; the API's mention list derives the same way (`paintRows`).
+ * else the one `chapterRoleHues` derives in the Roles list's order, the rule
+ * the API's `@` list uses too. Display only.
  */
 export function tieredRoleHues(
   roles: readonly TieredRole[],
+  tiers: readonly TierRow[],
 ): Map<string, string> {
-  return roleHues(
-    rolesInHueOrder(roles).filter(
-      (role) => !isEveryoneRole(role) || role.color !== null,
-    ),
-  );
+  return chapterRoleHues(roles, tiers);
 }
 
 /**

@@ -284,8 +284,8 @@ export function MentionPicker({
         ) : (
           // A role has no face: the Roles nav glyph, as web's row and the
           // web sidebar draw it, in the role's colour so roles read apart
-          // (#6744, Winston 2026-12-03; was neutral, components.md § Mention
-          // picker). Never the accent.
+          // (#6744, Winston 2026-12-03; was neutral, components.md § A row that
+          // mentions you). Never the accent.
           <View style={styles.mentionAvatar} testID="mention-role-glyph">
             <NavGlyph
               paths={NAV_GLYPHS.roles}

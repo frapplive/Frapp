@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { ROLE_COLOR_PALETTE, roleColor } from "./role-colors";
-import { ROLE_HUE_ORDER, roleHues, rolesInHueOrder } from "./role-hues";
+import {
+  chapterRoleHues,
+  huesAfterRoles,
+  ROLE_HUE_ORDER,
+  roleHues,
+  rolesInHueOrder,
+} from "./role-hues";
 
 const rows = (count: number, colors: Record<number, string> = {}) =>
   Array.from({ length: count }, (_, index) => ({
@@ -87,12 +93,129 @@ describe("roleHues", () => {
 });
 
 describe("rolesInHueOrder", () => {
-  it("sorts by list order, then name", () => {
-    const sorted = rolesInHueOrder([
-      { id: "b", name: "Beta", display_order: 2 },
-      { id: "z", name: "Zeta", display_order: 1 },
-      { id: "a", name: "Alpha", display_order: 2 },
+  const tiers = [
+    { id: "low", position: 2 },
+    { id: "top", position: 1 },
+  ];
+
+  it("takes the Roles list's order: tiers, then outside, then Non-chapter business", () => {
+    const sorted = rolesInHueOrder(
+      [
+        {
+          id: "pick",
+          name: "Intramurals",
+          display_order: 1,
+          self_assignable: true,
+        },
+        { id: "out", name: "Advisor", display_order: 1, tier_id: null },
+        { id: "low1", name: "Chair", display_order: 2, tier_id: "low" },
+        { id: "top2", name: "VP", display_order: 9, tier_id: "top" },
+        { id: "top1", name: "President", display_order: 3, tier_id: "top" },
+        { id: "gone", name: "Orphan", display_order: 0, tier_id: "missing" },
+      ],
+      tiers,
+    );
+    expect(sorted.map((role) => role.id)).toEqual([
+      "top1",
+      "top2",
+      "low1",
+      "gone",
+      "out",
+      "pick",
     ]);
-    expect(sorted.map((role) => role.id)).toEqual(["z", "a", "b"]);
+  });
+
+  it("breaks a tie by code point, not by the reader's locale", () => {
+    const sorted = rolesInHueOrder(
+      [
+        { id: "z", name: "Zeta", display_order: 0 },
+        { id: "a", name: "\u00c4b", display_order: 0 },
+        { id: "b", name: "Beta", display_order: 0 },
+      ],
+      [],
+    );
+    // "Ä" (U+00C4) sorts after "Z" by code point, whatever the locale.
+    expect(sorted.map((role) => role.id)).toEqual(["b", "z", "a"]);
+  });
+});
+
+describe("chapterRoleHues", () => {
+  const tiers = [
+    { id: "t1", position: 1 },
+    { id: "t2", position: 2 },
+  ];
+  const role = (
+    id: string,
+    tier_id: string | null,
+    display_order: number,
+    extra: Record<string, unknown> = {},
+  ) => ({ id, name: id, tier_id, display_order, color: null, ...extra });
+
+  it("keeps neighbours in one tier apart even when display_order interleaves tiers", () => {
+    // Created over time across tiers, so their orders interleave.
+    const roles = [
+      role("a", "t1", 1),
+      role("x", "t2", 2),
+      role("y", "t2", 3),
+      role("b", "t1", 4),
+    ];
+    const hues = chapterRoleHues(roles, tiers);
+    // On screen tier t1 lists a then b, and they take the first two hues.
+    expect(hues.get("a")).toBe(roleColor("orange"));
+    expect(hues.get("b")).toBe(roleColor("sky"));
+  });
+
+  it("never gives two roles side by side in a list one hue, past the palette", () => {
+    const roles = Array.from({ length: 23 }, (_, index) =>
+      role(`r${index}`, index % 2 === 0 ? "t1" : "t2", index),
+    );
+    const hues = chapterRoleHues(roles, tiers);
+    for (const tier of ["t1", "t2"]) {
+      const shown = roles.filter((r) => r.tier_id === tier);
+      for (let index = 1; index < shown.length; index += 1) {
+        expect(hues.get(shown[index]!.id)).not.toBe(
+          hues.get(shown[index - 1]!.id),
+        );
+      }
+    }
+  });
+
+  it("gives the Everyone role no derived hue, even with a stored one that doesn't paint", () => {
+    for (const color of [null, "", "#FF0000", "blue"]) {
+      const hues = chapterRoleHues(
+        [
+          role("everyone", "t1", 0, { system_key: "EVERYONE", color }),
+          role("a", "t1", 1),
+        ],
+        tiers,
+      );
+      expect(hues.has("everyone")).toBe(false);
+      expect(hues.get("a")).toBe(roleColor("orange"));
+    }
+  });
+
+  it("keeps an Everyone colour that paints", () => {
+    const hues = chapterRoleHues(
+      [role("everyone", "t1", 0, { system_key: "EVERYONE", color: "#5CC8F0" })],
+      tiers,
+    );
+    expect(hues.get("everyone")).toBe("#5CC8F0");
+  });
+});
+
+describe("huesAfterRoles", () => {
+  it("gives tiers and groups hues no role wears, without moving a role's", () => {
+    const roleMap = new Map([
+      ["r1", roleColor("orange")],
+      ["r2", roleColor("sky")],
+    ]);
+    const rows = huesAfterRoles(roleMap, [
+      { id: "g1", color: roleColor("orange") },
+      { id: "t1", color: null },
+    ]);
+    // A group's stored colour is kept, even when a role wears it too.
+    expect(rows.get("g1")).toBe(roleColor("orange"));
+    expect(rows.get("t1")).toBe(roleColor("violet"));
+    expect(rows.has("r1")).toBe(false);
   });
 });

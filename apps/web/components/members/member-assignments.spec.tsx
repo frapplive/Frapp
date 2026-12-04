@@ -250,6 +250,27 @@ describe("MemberAssignments (Paul, 2026-11-19)", () => {
     ).toBeDisabled();
   });
 
+  it("says under each role it can give what that role can do (#6744)", async () => {
+    const user = userEvent.setup();
+    renderIt();
+    await user.click(screen.getByRole("button", { name: "Add role" }));
+    const list = screen.getByRole("dialog", {
+      name: "Roles for Jimmy Mitchell",
+    });
+    const social = within(list).getByRole("menuitemcheckbox", {
+      name: /Social chair/,
+    });
+    const summary = social.querySelector("[data-role-summary]");
+    expect(summary?.textContent).toMatch(
+      /^(Manages|Sees|No extra permissions|Can do everything)/,
+    );
+    // A role it can't give says why in full, not the summary.
+    const president = within(list).getByRole("menuitemcheckbox", {
+      name: /President/,
+    });
+    expect(president.querySelector("[data-role-summary]")).toBeNull();
+  });
+
   // #5752: a tick used to disable every row while it saved, which dropped
   // focus to the page; the profile panel took it back, and that closed the
   // list after each pick. Now the ticked row shows its new state at once and

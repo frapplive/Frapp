@@ -174,7 +174,7 @@ export const MentionList = forwardRef<MentionListHandle, MentionListProps>(
               // (the same silhouette as the sidebar's Roles and mobile's row)
               // on the fill an initials avatar takes, drawn in the role's
               // colour so roles read apart at a glance (#6744, Winston
-              // 2026-12-03; was neutral, components.md § Mention picker).
+              // 2026-12-03; was neutral, components.md § A row that mentions you).
               // Never the accent. `@everyone` and `@here` stay neutral.
               <span
                 className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-popover"

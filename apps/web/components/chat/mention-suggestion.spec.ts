@@ -210,7 +210,8 @@ describe("createMentionSuggestion — roles", () => {
     const items = suggestion.items!({
       query: "e",
       editor: {} as never,
-    }) as Array<Record<string, unknown>>;
+      signal: new AbortController().signal,
+    }) as unknown as Array<Record<string, unknown>>;
     const row = (id: string) => items.find((item) => item.id === id);
     expect(row("r9")).toMatchObject({
       hue: "#5CC8F0",

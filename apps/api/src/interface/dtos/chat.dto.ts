@@ -1016,7 +1016,7 @@ export class MentionRoleDto {
     type: String,
     nullable: true,
     description:
-      'The color its picker row wears (#6744): `color`, else one derived for display (`roleHues` in `@repo/validation`: the first palette hue no role, tier or group of the chapter wears yet, neighbours kept apart), so every row reads apart. Never stored. Null for `@everyone`.',
+      'The color its picker row wears (#6744): `color` when clients paint it (`roleColorOrNull`, normalized to uppercase), else one derived for display (`chapterRoleHues` in `@repo/validation` for a role, the rule the Roles list uses; a tier or group takes a hue no role wears). Never stored, so it can differ from `color` for an unpaintable stored value. Null for `@everyone`.',
   })
   hue: string | null;
 
@@ -1031,7 +1031,7 @@ export class MentionRoleDto {
   @ApiProperty({
     type: Number,
     description:
-      'How many members a mention of it reaches in the chapter (#6744), which its picker row says. `@everyone` counts the whole chapter.',
+      'How many members of the chapter hold it (#6744), which its picker row shows ("Officers · 4 people"). Chapter-wide: in a channel not everyone can read, a mention notifies only the holders who can read it, so fewer than this.',
   })
   member_count: number;
 }

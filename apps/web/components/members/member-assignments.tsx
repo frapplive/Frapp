@@ -502,11 +502,21 @@ function AddPicker({
                         >
                           {row.name}
                         </span>
-                        {/* Why it can't be given, else what it can do
-                            (#6744), so roles read apart before a pick. */}
-                        <span className="block truncate text-caption text-muted">
-                          {row.disabledReason ?? row.summary}
-                        </span>
+                        {/* Why it can't be given, in full, else what it can
+                            do (#6744) on one line, so roles read apart
+                            before a pick. */}
+                        {row.disabledReason ? (
+                          <span className="block text-caption text-muted">
+                            {row.disabledReason}
+                          </span>
+                        ) : (
+                          <span
+                            className="block truncate text-caption text-muted"
+                            data-role-summary
+                          >
+                            {row.summary}
+                          </span>
+                        )}
                       </span>
                     </button>
                   );

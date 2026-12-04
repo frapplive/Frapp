@@ -49,6 +49,15 @@ describe("roleAbilitiesLine", () => {
     ).toBe("Sees points and billing");
   });
 
+  it("says sees for council's view-only recruitment permissions", () => {
+    expect(
+      roleAbilitiesLine(
+        ["council:pnm_group_view", "council:recruitment_view"],
+        EVERYONE,
+      ),
+    ).toBe("Sees council recruitment");
+  });
+
   it("leaves out AI switches, retired, hidden and unknown permissions", () => {
     expect(
       roleAbilitiesLine(

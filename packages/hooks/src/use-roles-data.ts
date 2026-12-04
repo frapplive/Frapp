@@ -50,7 +50,7 @@ export function useRolesDataFrom({
     [tiersQuery.data],
   );
   // Each role's colour, its own or a derived one (#6744).
-  const hues = useMemo(() => tieredRoleHues(roles), [roles]);
+  const hues = useMemo(() => tieredRoleHues(roles, tiers), [roles, tiers]);
 
   // `null` until the members read lands, so a row shows no count rather than
   // "0 members" for a role that may well have some.

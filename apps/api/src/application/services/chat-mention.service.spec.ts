@@ -114,7 +114,7 @@ describe('mentionRoleViews', () => {
     });
   });
 
-  it("paints each row with its hue, names a role's tier and counts who it reaches (#6744)", () => {
+  it("paints each row with its hue, names a role's tier and counts its holders (#6744)", () => {
     const tiered = roles.map((r) =>
       r.id === 'brothers' ? { ...r, tier_id: 't1' } : r,
     );
@@ -133,23 +133,51 @@ describe('mentionRoleViews', () => {
     });
     const entry = (name: string) =>
       toMentionRoleEntry(views.find((view) => view.name === name)!);
-    // Officers stores no paintable colour ('blue'), so all three roles take
-    // the first unused hues in list order: Officers, Rush Chair, Brothers.
-    expect(entry('Officers')).toMatchObject({
-      hue: '#F2994A',
-      tier: null,
-      member_count: 1,
-    });
-    expect(entry('Rush Chair').hue).toBe('#5CC8F0');
+    // Officers stores no paintable colour ('blue'). Hues follow the Roles
+    // list's order: Brothers' tier first, then the roles outside the tiers.
     expect(entry('Brothers')).toMatchObject({
-      hue: '#B392F0',
+      hue: '#F2994A',
       tier: 'Actives',
       member_count: 2,
     });
-    // The tier continues after the roles; Everyone takes no derived hue.
+    expect(entry('Officers')).toMatchObject({
+      hue: '#5CC8F0',
+      tier: null,
+      member_count: 1,
+    });
+    expect(entry('Rush Chair').hue).toBe('#B392F0');
     expect(entry('Actives').tier).toBeNull();
     expect(entry('Actives').hue).toMatch(/^#/);
     expect(entry('everyone')).toMatchObject({ hue: null, member_count: 4 });
+  });
+
+  it("keeps a role's hue whatever colours the chapter's groups store (#6744)", () => {
+    const plain = mentionRoleViews(roles, members);
+    const withGroup = mentionRoleViews(roles, members, {
+      groups: [
+        {
+          id: 'g1',
+          chapter_id: 'ch-1',
+          name: 'Alpha',
+          kind: 'pledge_class',
+          color: '#F2994A',
+          mentionable: true,
+        } as never,
+      ],
+      memberships: [
+        {
+          chapter_id: 'ch-1',
+          group_id: 'g1',
+          user_id: 'u3',
+          kind: 'pledge_class',
+        } as never,
+      ],
+    });
+    const hueOf = (views: typeof plain, name: string) =>
+      views.find((view) => view.name === name)?.hue;
+    for (const name of ['Officers', 'Rush Chair', 'Brothers']) {
+      expect(hueOf(withGroup, name)).toBe(hueOf(plain, name));
+    }
   });
 
   it('adds an empty @here on the Everyone switch', () => {

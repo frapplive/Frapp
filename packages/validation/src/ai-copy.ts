@@ -216,6 +216,17 @@ export function joinNames(names: readonly string[]): string {
 }
 
 /**
+ * {@link joinNames}, naming at most `max` and folding the rest:
+ * `"A, B, C and 2 more"`. Ask's post warning and a role's abilities line
+ * (#6744) both say a long list this way.
+ */
+export function joinNamesCapped(names: readonly string[], max: number): string {
+  const more = names.length - max;
+  if (more > 0) return `${names.slice(0, max).join(", ")} and ${more} more`;
+  return joinNames(names);
+}
+
+/**
  * A stored timestamp as the day it fell on where the reader is, written out
  * (`November 12, 2026`), per the product's date rule: no "Nov 12", no
  * "Yesterday".

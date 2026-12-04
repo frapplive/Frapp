@@ -183,7 +183,7 @@ export function memberAssignmentSections(
   );
   // Where the member stands for the viewer, read once for every row.
   const standing = standingOf(inputs);
-  const hues = tieredRoleHues(inputs.roles);
+  const hues = tieredRoleHues(inputs.roles, inputs.tiers);
   const roleRow = (role: TieredRole): AssignmentRow => ({
     kind: "role",
     id: role.id,
@@ -353,7 +353,7 @@ export function memberRoleChips(inputs: {
   const positions = tierPositionsOf(inputs.tiers);
   const held = new Set(inputs.heldRoleIds);
   const standing = standingOf(inputs);
-  const hues = tieredRoleHues(inputs.roles);
+  const hues = tieredRoleHues(inputs.roles, inputs.tiers);
   return inputs.roles
     .filter((role) => held.has(role.id) && !isEveryoneRole(role))
     .sort((a, b) => compareRolesByRank(a, b, positions))

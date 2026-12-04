@@ -10,8 +10,8 @@ import {
   isEveryoneRole,
   reservedMentionName,
   resolveMentions,
-  roleHues,
-  rolesInHueOrder,
+  chapterRoleHues,
+  huesAfterRoles,
   sendMentionReading,
   type MentionPick,
   type MentionRole,
@@ -550,33 +550,34 @@ export function mentionRoleViews(
 }
 
 /**
- * Each row's `hue` and a role row's `tier` (#6744). Hues are derived over
- * every role of the chapter in list order, then the tiers and groups as the
- * picker lists them, so a role wears the hue the Roles list gives it
- * (`rolesInHueOrder`, `roleHues`, `tieredRoleHues`). `@everyone` stays
- * neutral: it is the whole chapter, not one role.
+ * Each row's `hue` and a role row's `tier` (#6744). A role's hue is
+ * `chapterRoleHues`, the rule the Roles list paints with, so a role wears one
+ * colour on both. Tiers and groups then take hues the roles don't wear
+ * (`huesAfterRoles`), without moving any role's. `@everyone` stays neutral:
+ * it is the whole chapter, not one role.
  */
 function paintRows(
   views: MentionRoleView[],
   roles: readonly Role[],
   tiers: readonly RoleTier[],
 ): void {
-  const hues = roleHues([
-    // Everyone takes no derived hue, as on the Roles list
-    // (`tieredRoleHues`), so the two agree on every other role's.
-    ...rolesInHueOrder(roles)
-      .filter((role) => !isEveryoneRole(role) || role.color)
-      .map((role) => ({ id: role.id, color: role.color })),
-    ...views
+  const roleHueMap = chapterRoleHues(roles, tiers);
+  const otherHues = huesAfterRoles(
+    roleHueMap,
+    views
       .filter((view) => view.kind !== 'role')
       .map((view) => ({ id: view.role_id, color: view.color })),
-  ]);
+  );
   const tierNames = new Map(tiers.map((tier) => [tier.id, tier.name]));
   const tierOf = new Map(roles.map((role) => [role.id, role.tier_id]));
   for (const view of views) {
     const everyone =
       view.kind === 'role' && view.name === EVERYONE_MENTION_NAME;
-    view.hue = everyone ? null : (hues.get(view.role_id) ?? null);
+    view.hue = everyone
+      ? null
+      : ((view.kind === 'role'
+          ? roleHueMap.get(view.role_id)
+          : otherHues.get(view.role_id)) ?? null);
     const tierId = view.kind === 'role' ? tierOf.get(view.role_id) : null;
     view.tier = tierId ? (tierNames.get(tierId) ?? null) : null;
   }
