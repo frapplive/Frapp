@@ -5,12 +5,16 @@ import { Figtree_500Medium } from "@expo-google-fonts/figtree/500Medium";
 import { Figtree_600SemiBold } from "@expo-google-fonts/figtree/600SemiBold";
 import { Figtree_700Bold } from "@expo-google-fonts/figtree/700Bold";
 import {
+  radius as tokenRadius,
   shadow,
+  shapeOverrides,
+  size as tokenSize,
   type as typeRoles,
   type FontWeightToken,
   type ShadowToken,
   type TypeRoleName,
 } from "@repo/theme/tokens";
+import { SHAPE_IN_FORCE } from "./shape-preview";
 
 /**
  * The new Frapp's tokens on the phone (UI cutover, #6440; `spec/ui/cutover.md`).
@@ -35,12 +39,29 @@ export {
   layer,
   motion,
   opacity,
-  radius,
   scrollbar,
-  size,
   space,
   wash,
 } from "@repo/theme/tokens";
+
+/**
+ * The radii and sizes, with the preview's corners-and-spacing pick written
+ * over them (#6720). Read once, here, before any component builds its
+ * styles; today's tokens unless Paul has picked another set. When he has
+ * picked for good, his set is the tokens and these go back to being plain
+ * re-exports.
+ */
+const shape = shapeOverrides(SHAPE_IN_FORCE);
+
+export const radius: { readonly [K in keyof typeof tokenRadius]: number } = {
+  ...tokenRadius,
+  ...shape.radius,
+};
+
+export const size: { readonly [K in keyof typeof tokenSize]: number } = {
+  ...tokenSize,
+  ...shape.size,
+};
 
 /**
  * The Figtree faces the new tree draws with, keyed by the family name a style

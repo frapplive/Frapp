@@ -23,7 +23,8 @@ import { cn } from "@/lib/utils";
 import type { ChatMessage } from "@repo/chat-core/types";
 import { readEventPayload } from "@repo/chat-core/cards";
 import {
-  can,
+  ATTENDANCE_READ_PERMISSIONS,
+  canAny,
   CHECK_IN_MODULE_OFF_LINE,
   EVENT_PAGE_COPY,
   EVENT_TENTATIVE_LABEL,
@@ -95,13 +96,17 @@ export function EventCard({ message, isConfirmed }: EventCardProps) {
   // Above the malformed-payload early return below, like the other hooks here.
   const gate = useSubscriptionGate();
 
-  // The checked-in count comes from the attendance roster, which is admin-gated
-  // (`events:update`). Members can still self-check-in (that endpoint is
-  // member-open), but they can't read the roster — so only fetch and show the
-  // count for viewers who can view attendance. Otherwise the request 403s and
-  // the card would show a misleading "0 checked in" to everyone else.
+  // The checked-in count comes from the attendance roster, which only an
+  // `events:update` or `events:view_attendance` holder reads (#6068). Members
+  // can still self-check-in (that endpoint is member-open), but they can't
+  // read the roster — so only fetch and show the count for viewers who can
+  // view attendance. Otherwise the request 403s and the card would show a
+  // misleading "0 checked in" to everyone else.
   const { data: permData } = useMyPermissions();
-  const canViewAttendance = can("events:update", permData?.permissions ?? []);
+  const canViewAttendance = canAny(
+    ATTENDANCE_READ_PERMISSIONS,
+    permData?.permissions ?? [],
+  );
 
   // Hooks must run before any early return; `useAttendance` no-ops on an empty
   // id, so a viewer without attendance access never fires the (403-ing) request.

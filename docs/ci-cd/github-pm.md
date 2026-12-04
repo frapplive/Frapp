@@ -192,9 +192,9 @@ document wins** and `next.md` is the bug — fix the command, don't fork policy 
 - **The claim is a comment; the label is a projection of it.** GitHub has no compare-and-swap —
   `issue_write` is last-write-wins. Issue comments are append-only and server-timestamped
   (`created_at`), so the `AGENT-CLAIM` / `AGENT-HEARTBEAT` / `AGENT-RELEASE` protocol carries over
-  from the Linear era unchanged in design. One GitHub-specific delta: the MCP **cannot edit
-  comments**, so leases renew by posting a fresh `AGENT-HEARTBEAT` comment (same `claim_id`);
-  liveness is judged on the newest heartbeat's server timestamp.
+  from the Linear era unchanged in design. Leases renew by posting a fresh `AGENT-HEARTBEAT`
+  comment (same `claim_id`), never by editing one: liveness is judged on the newest heartbeat's
+  server `created_at`, which an edit leaves where it was.
 - **Claim first, verify second.** Selection and claim happen before expensive verification.
 - **Assignees tell you nothing.** The only evidence of live work is a live claim comment, a branch
   named in one, or a linked PR.

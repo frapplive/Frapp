@@ -4,7 +4,10 @@ import { AttendanceController } from './attendance.controller';
 import { AttendanceService } from '../../application/services/attendance.service';
 import { AttendanceMarkService } from '../../application/services/attendance-mark.service';
 import { CheckInDto, UpdateAttendanceDto } from '../dtos/attendance.dto';
-import { PERMISSIONS_KEY } from '../decorators/permissions.decorator';
+import {
+  PERMISSIONS_ANY_KEY,
+  PERMISSIONS_KEY,
+} from '../decorators/permissions.decorator';
 import { SystemPermissions } from '#domain/constants/permissions';
 
 describe('AttendanceController', () => {
@@ -13,7 +16,7 @@ describe('AttendanceController', () => {
     Pick<
       AttendanceService,
       | 'checkIn'
-      | 'getAttendance'
+      | 'getAttendanceFor'
       | 'updateStatus'
       | 'markAutoAbsent'
       | 'mintCheckInToken'
@@ -33,7 +36,7 @@ describe('AttendanceController', () => {
     };
     attendanceService = {
       checkIn: jest.fn(),
-      getAttendance: jest.fn(),
+      getAttendanceFor: jest.fn(),
       updateStatus: jest.fn(),
       markAutoAbsent: jest.fn(),
       mintCheckInToken: jest.fn(),
@@ -187,20 +190,45 @@ describe('AttendanceController', () => {
   });
 
   describe('list', () => {
-    it('should call attendanceService.getAttendance with correct parameters', async () => {
+    it('reads the attendance as the caller may see it', async () => {
       const eventId = 'event-1';
       const chapterId = 'chapter-1';
       const expectedResult = [{ id: 'attendance-1' }];
 
-      attendanceService.getAttendance.mockResolvedValue(expectedResult as any);
+      attendanceService.getAttendanceFor.mockResolvedValue(
+        expectedResult as any,
+      );
 
-      const result = await controller.list(eventId, chapterId);
+      const result = await controller.list(eventId, chapterId, 'user-1');
 
-      expect(attendanceService.getAttendance).toHaveBeenCalledWith(
+      expect(attendanceService.getAttendanceFor).toHaveBeenCalledWith(
         eventId,
         chapterId,
+        'user-1',
       );
       expect(result).toEqual(expectedResult);
+    });
+
+    // Who came (#6068): the read takes either permission, and every write on
+    // the controller that changed a mark by `events:update` still does.
+    it('reads for events:update or events:view_attendance, and writes for events:update only', () => {
+      const proto = AttendanceController.prototype;
+      expect(Reflect.getMetadata(PERMISSIONS_ANY_KEY, proto.list)).toEqual([
+        SystemPermissions.EVENTS_UPDATE,
+        SystemPermissions.EVENTS_VIEW_ATTENDANCE,
+      ]);
+      for (const write of [
+        proto.updateStatus,
+        proto.markByHand,
+        proto.rollCallCheckIn,
+        proto.undoRollCallCheckIn,
+        proto.markAutoAbsent,
+      ]) {
+        expect(Reflect.getMetadata(PERMISSIONS_KEY, write)).toEqual([
+          SystemPermissions.EVENTS_UPDATE,
+        ]);
+        expect(Reflect.getMetadata(PERMISSIONS_ANY_KEY, write)).toBeUndefined();
+      }
     });
   });
 

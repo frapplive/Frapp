@@ -285,7 +285,7 @@ const styles = StyleSheet.create({
     height: size.controlLarge,
     paddingLeft: space[4],
     paddingRight: space[2],
-    borderRadius: radius.full,
+    borderRadius: radius.field,
     borderWidth: 1,
     borderColor: color.lineStrong,
     backgroundColor: color.fillField,
@@ -303,7 +303,7 @@ const styles = StyleSheet.create({
   clear: {
     width: space[7],
     height: space[7],
-    borderRadius: radius.full,
+    borderRadius: radius.button,
     alignItems: "center",
     justifyContent: "center",
   },

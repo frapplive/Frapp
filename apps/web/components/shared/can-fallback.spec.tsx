@@ -538,7 +538,8 @@ const SURFACE_GATES: readonly { file: string; match: string }[] = [
   },
   {
     file: "components/events/event-detail-sheet.tsx",
-    match: 'permission="events:update"',
+    // The roster's read: `events:update` or `events:view_attendance` (#6068).
+    match: "anyOf={ATTENDANCE_READ_PERMISSIONS}",
   },
   {
     file: "components/members/directory-page.tsx",

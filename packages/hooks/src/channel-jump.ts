@@ -108,20 +108,22 @@ export function rankChannelMatches<C extends JumpChannel>(
  * The channels whose row reads unread (`countsLookUnread`): a muted channel's
  * plain unread is left out, its mention isn't. None while the counts are
  * unknown, so nothing is called unread on missing data.
+ *
+ * `quiets` says whether a channel's plain unread draws quiet, the rule the
+ * caller's rows read (`quietsPlainUnread` over `unreadStylingMutedIds`), so a
+ * channel never reads unread here while its row reads read, or the other way
+ * round (#6649).
  */
 export function channelsThatLookUnread(
   channels: readonly JumpChannel[],
   unreadByChannelId: ReadonlyMap<string, SidebarUnreadCounts> | undefined,
-  mutedChannelIds: ReadonlySet<string> | undefined,
+  quiets: (channelId: string) => boolean,
 ): Set<string> {
   const ids = new Set<string>();
   if (!unreadByChannelId) return ids;
   for (const channel of channels) {
     const counts = unreadByChannelId.get(channel.id);
-    if (
-      counts &&
-      countsLookUnread(false, counts, mutedChannelIds?.has(channel.id) ?? false)
-    ) {
+    if (counts && countsLookUnread(false, counts, quiets(channel.id))) {
       ids.add(channel.id);
     }
   }
@@ -133,8 +135,11 @@ export interface ChannelJumpListsInput<C extends JumpChannel> {
   channels: readonly C[];
   /** The server's counts; `undefined` (unknown) lists nothing as unread. */
   unreadByChannelId: ReadonlyMap<string, SidebarUnreadCounts> | undefined;
-  /** Muted channels; a muted channel's plain unread doesn't count. */
-  mutedChannelIds: ReadonlySet<string> | undefined;
+  /**
+   * Whether a channel's plain unread draws quiet (`channelsThatLookUnread`):
+   * a muted channel's plain unread doesn't count, its mention does.
+   */
+  quiets: (channelId: string) => boolean;
   /** This device's recently opened channels, newest first. */
   recentIds: readonly string[];
   unreadLimit?: number;
@@ -153,15 +158,14 @@ export interface ChannelJumpListsInput<C extends JumpChannel> {
 export function channelJumpLists<C extends JumpChannel>({
   channels,
   unreadByChannelId,
-  mutedChannelIds,
+  quiets,
   recentIds,
   unreadLimit = JUMP_UNREAD_LIMIT,
   recentLimit = JUMP_RECENT_LIMIT,
   unreadIds,
 }: ChannelJumpListsInput<C>): { unread: C[]; recent: C[] } {
   const reads =
-    unreadIds ??
-    channelsThatLookUnread(channels, unreadByChannelId, mutedChannelIds);
+    unreadIds ?? channelsThatLookUnread(channels, unreadByChannelId, quiets);
   const mentioned: C[] = [];
   const plain: C[] = [];
   for (const channel of channels) {

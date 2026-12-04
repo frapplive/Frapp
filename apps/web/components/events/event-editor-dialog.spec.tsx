@@ -87,7 +87,11 @@ vi.mock("@/lib/hooks/use-toast", () => ({
   useToast: () => ({ toast: mockToast }),
 }));
 
-import { EVENT_FORM_ROWS, EVENT_FORM_ROW_LABELS } from "@repo/validation";
+import {
+  EVENT_FORM_ROWS,
+  EVENT_FORM_ROW_LABELS,
+  SERIES_SCOPE_COPY,
+} from "@repo/validation";
 import { EventEditorDialog } from "./event-editor-dialog";
 import { chapterSubscription } from "@/tests/chapter-subscription";
 import {
@@ -656,6 +660,35 @@ describe("EventEditorDialog form shape and attendance by role", () => {
           await screen.findByRole("button", { name: "All upcoming events" }),
         );
         await waitFor(() => expect(onLeftEvent).toHaveBeenCalledTimes(1));
+      });
+
+      it("says which to save first for calendar only and All day together, sending nothing (#6145)", async () => {
+        withParent();
+        renderEdit(occurrence);
+        openRow("Who's coming");
+        fireEvent.click(
+          within(
+            screen.getByRole("radiogroup", {
+              name: "Attendance for everyone else",
+            }),
+          ).getByRole("radio", { name: "On the calendar only" }),
+        );
+        fireEvent.click(
+          within(screen.getByRole("radiogroup", { name: "Timing" })).getByRole(
+            "radio",
+            { name: "All day" },
+          ),
+        );
+        fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+        await waitFor(() =>
+          expect(mockToast).toHaveBeenCalledWith(
+            expect.objectContaining({
+              description: SERIES_SCOPE_COPY.calendarOnlyWithDatedTiming,
+              variant: "destructive",
+            }),
+          ),
+        );
+        expect(updateMutate).not.toHaveBeenCalled();
       });
 
       it("stays on the meeting after a rename of just this one", async () => {

@@ -17,7 +17,7 @@ import { HoverWord } from "./hover-word";
  * a press does nothing, and the focus stays where it was.
  */
 const ICON_BUTTON_CLASS =
-  "fr:grid fr:shrink-0 fr:cursor-pointer fr:place-items-center fr:rounded-full fr:bg-transparent fr:p-0 fr:transition-colors fr:hover:bg-fill-hover fr:active:bg-fill-active fr:disabled:cursor-default fr:disabled:text-text-off fr:disabled:hover:bg-transparent fr:aria-disabled:cursor-default fr:aria-disabled:text-text-off fr:aria-disabled:hover:bg-transparent fr:aria-disabled:hover:text-text-off fr:aria-disabled:active:bg-transparent fr:data-[state=open]:bg-fill-active fr:data-[state=open]:text-text fr:aria-pressed:bg-fill-active fr:aria-pressed:text-text";
+  "fr:grid fr:shrink-0 fr:cursor-pointer fr:place-items-center fr:rounded-button fr:bg-transparent fr:p-0 fr:transition-colors fr:hover:bg-fill-hover fr:active:bg-fill-active fr:disabled:cursor-default fr:disabled:text-text-off fr:disabled:hover:bg-transparent fr:aria-disabled:cursor-default fr:aria-disabled:text-text-off fr:aria-disabled:hover:bg-transparent fr:aria-disabled:hover:text-text-off fr:aria-disabled:active:bg-transparent fr:data-[state=open]:bg-fill-active fr:data-[state=open]:text-text fr:aria-pressed:bg-fill-active fr:aria-pressed:text-text";
 
 const ICON_BUTTON_TONE_CLASSES = {
   plain: "fr:text-text-muted fr:hover:text-text",
