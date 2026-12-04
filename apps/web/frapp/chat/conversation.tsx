@@ -107,6 +107,7 @@ import { useOpenMark, useReadCursor, useReceipt } from "./read-cursor";
 import { SearchPane, type SearchHit } from "./search-pane";
 import { sidePaneFor, useMembersShown, type AskedPane } from "./side-pane";
 import { ThreadPane, type ThreadTools } from "./thread-pane";
+import { useComposerMentions } from "./composer-mentions";
 import { Timeline } from "./timeline";
 
 /**
@@ -157,6 +158,8 @@ export function Conversation({
     : channel.name;
   // A channel's header counts who reads it; a group counts its own people.
   const members = useChannelMembers(channelId, { enabled: !direct });
+  // Who `@` offers here and in a thread's reply (#6450 step 3d).
+  const mentions = useComposerMentions(channelId);
   const other = channel.type === "DM" ? otherMemberId(channel, viewerId) : null;
   // The hook's own callbacks are stable; the object around them is not, so
   // the rows' kit depends on these and not on it.
@@ -592,7 +595,7 @@ export function Conversation({
       toggleSaved,
       react,
       unreact,
-      edit: (id, text, root) => editRow(id, text, root),
+      edit: (id, text, root, picks) => editRow(id, text, root, picks),
       remove: (id, root) => deleteRow(id, root),
       setPinned: (id, pinned) => setPinned(id, pinned),
       copy,
@@ -603,6 +606,7 @@ export function Conversation({
       act: kit.act ? answer : null,
       memberCount: readers,
       closePoll: (id, root) => closePoll(id, root),
+      mentions,
     }),
     [
       viewerId,
@@ -626,6 +630,7 @@ export function Conversation({
       answer,
       readers,
       closePoll,
+      mentions,
     ],
   );
 
@@ -952,12 +957,12 @@ export function Conversation({
             target={target}
             onCancelTarget={() => setTarget(null)}
             onTyping={chat.emitTyping}
-            onSend={(text, attachments) => {
+            onSend={(text, attachments, mentionPicks) => {
               const replyToId =
                 target?.kind === "reply" ? target.messageId : undefined;
               setTarget(null);
               void chat
-                .send(text, { replyToId, attachments })
+                .send(text, { replyToId, attachments, mentionPicks })
                 .catch((error: unknown) => toast({ line: errorCopy(error) }));
             }}
             uploadTo={channelId}
@@ -971,8 +976,11 @@ export function Conversation({
                 .sendGif(gif, { replyToId })
                 .catch((error: unknown) => toast({ line: errorCopy(error) }));
             }}
-            onSaveEdit={(messageId, text) => chat.edit(messageId, text)}
+            onSaveEdit={(messageId, text, mentionPicks) =>
+              chat.edit(messageId, text, null, mentionPicks)
+            }
             create={create}
+            mentions={mentions}
           />
         ) : (
           <ComposerClosed

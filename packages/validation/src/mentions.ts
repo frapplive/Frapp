@@ -1094,6 +1094,28 @@ export function activeMentionQuery(
 }
 
 /**
+ * The draft after a pick from the `@` list: the whole handle being typed
+ * (`active`, from {@link activeMentionQuery}) replaced by `@` and `label`,
+ * the part after the caret too, so a caret dropped into a finished
+ * `@JaneDoe` doesn't leave `@JaneDoe Doe`. One space follows, reusing one
+ * already there, and `caret` lands after it. Both composers' lists write
+ * through this, so a pick on either sends the same body.
+ */
+export function draftWithMentionPick(
+  text: string,
+  active: ActiveMentionQuery,
+  label: string,
+): { text: string; caret: number } {
+  const after = text.slice(active.end);
+  const spaced = after.startsWith(" ");
+  const inserted = `@${label}${spaced ? "" : " "}`;
+  return {
+    text: text.slice(0, active.start) + inserted + after,
+    caret: active.start + inserted.length + (spaced ? 1 : 0),
+  };
+}
+
+/**
  * What a reader knows about who a message could have addressed: the chapter
  * roster and the names of its roles. Either half may still be loading.
  */

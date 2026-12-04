@@ -226,6 +226,11 @@ export const COMPOSER_WORDS = {
   wrongType: "Chat takes photos, PDFs, Office files, text and CSV",
   /** More picked than a message holds: the first ones are kept. */
   tooMany: (limit: number) => `A message holds up to ${limit} photos and files`,
+  /**
+   * The list `@` opens over the field (R6Composer, #6450 step 3d): people
+   * first, then roles with how many each reaches.
+   */
+  mentionList: "People and roles to mention",
 } as const;
 
 /**

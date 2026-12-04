@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   draftWithMention,
   activeMentionQuery,
+  draftWithMentionPick,
   extractMentionTokens,
   findMentionSpans,
   matchMentionCandidate,
@@ -1580,6 +1581,26 @@ describe("@Frapp, the assistant's handle (#4713)", () => {
       expect(askMentionQuestion("@Frapp what does @Jane owe")).toBe(
         "what does @Jane owe",
       );
+    });
+  });
+});
+
+describe("draftWithMentionPick", () => {
+  it("replaces the handle with the label and a space, the caret after it", () => {
+    const text = "can @co";
+    const active = activeMentionQuery(text, text.length)!;
+    expect(draftWithMentionPick(text, active, "Cole Hartman")).toEqual({
+      text: "can @Cole Hartman ",
+      caret: 18,
+    });
+  });
+
+  it("takes the rest of the handle after the caret, and reuses the space already there", () => {
+    const text = "@Jane hi";
+    const active = activeMentionQuery(text, 3)!;
+    expect(draftWithMentionPick(text, active, "Jane")).toEqual({
+      text: "@Jane hi",
+      caret: 6,
     });
   });
 });

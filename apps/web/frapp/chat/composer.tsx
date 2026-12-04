@@ -31,6 +31,7 @@ import {
   askMentionQuestion,
   COMPOSER_WORDS,
   CREATE_CARD_WORDS,
+  type MentionPick,
 } from "@repo/validation";
 import { filesFromClipboard } from "@/lib/chat/clipboard-files";
 import { cn } from "../ui/cn";
@@ -42,6 +43,13 @@ import { Menu, type MenuEntry } from "../ui/menu";
 import type { CreateKind } from "./create-drafts";
 import { EmojiPicker } from "./emoji-picker";
 import { GifPicker, GifSymbol } from "./gif-picker";
+import {
+  DRAFT_SCOPE,
+  MentionList,
+  mentionOptionId,
+  useMentionList,
+  type ComposerMentions,
+} from "./mention-list";
 import { useStagedFiles, type StagedFile } from "./staged-files";
 
 /**
@@ -68,9 +76,14 @@ import { useStagedFiles, type StagedFile } from "./staged-files";
  * reply or photos waiting) is greyed with its reason. A form holding a kept
  * draft says Draft beside its row.
  *
- * Not here yet, each with its slice of #6450: the `@` list, and links with
- * `+`. A slash command or a question for Frapp is held with a line saying
- * so, never posted as words.
+ * Typing `@` (#6450 step 3d) lists people, then roles with how many each
+ * reaches, over the field (`mention-list.tsx`), wherever `mentions` is
+ * given: a conversation's message, a thread's reply, and an edit in either.
+ * The New message pane has none yet: it has no channel to count readers in. A person picked goes with the send as a pick, so the
+ * mention reaches the one picked.
+ *
+ * Not here yet, with its slice of #6450: links with `+`. A slash command or
+ * a question for Frapp is held with a line saying so, never posted as words.
  */
 
 /** The symbol on each of the plus's form rows (R6Composer). */
@@ -115,6 +128,7 @@ export function Composer({
   onSendGif,
   dropZone,
   create,
+  mentions,
 }: {
   placeholder: string;
   draft: string;
@@ -126,9 +140,22 @@ export function Composer({
    * waiting above the field. Answering `false` says they weren't taken, and
    * the box keeps them.
    */
-  onSend: (text: string, attachments: OutboxAttachment[]) => void | false;
-  /** Saves the change to `target`'s message. Rejects to keep editing. */
-  onSaveEdit: (messageId: string, text: string) => Promise<void>;
+  onSend: (
+    text: string,
+    attachments: OutboxAttachment[],
+    /** The people picked from the `@` list that the words still name. */
+    mentionPicks: MentionPick[],
+  ) => void | false;
+  /**
+   * Saves the change to `target`'s message, with the people picked while
+   * editing (the server keeps the ones it was sent with). Rejects to keep
+   * editing.
+   */
+  onSaveEdit: (
+    messageId: string,
+    text: string,
+    mentionPicks: MentionPick[],
+  ) => Promise<void>;
   onTyping: () => void;
   /** Its inset: the conversation's, or a thread's narrower one (R6Thread). */
   className?: string;
@@ -169,11 +196,14 @@ export function Composer({
    * which has no conversation yet.
    */
   create?: ComposerCreate;
+  /** Who `@` offers here: set, typing `@` opens the list. */
+  mentions?: ComposerMentions | null;
 }) {
   const field = useRef<HTMLTextAreaElement | null>(null);
   const root = useRef<HTMLDivElement | null>(null);
   const filePicker = useRef<HTMLInputElement | null>(null);
   const reasonId = useId();
+  const mentionListId = useId();
   const [picking, setPicking] = useState(false);
   const [adding, setAdding] = useState(false);
   const [pickingGif, setPickingGif] = useState(false);
@@ -254,6 +284,14 @@ export function Composer({
     }
   };
 
+  const mention = useMentionList({
+    field,
+    text,
+    write,
+    mentions,
+    scope: editing ? `edit:${editing.messageId}` : DRAFT_SCOPE,
+  });
+
   const submit = () => {
     // A press with nothing written says why nothing happened (#6678): the
     // word under the pointer alone never shows for a quick click.
@@ -274,8 +312,12 @@ export function Composer({
     if (saving) return;
     if (editing) {
       setSaving(true);
-      void onSaveEdit(editing.messageId, editText.trim())
-        .then(() => onCancelTarget())
+      const saved = editText.trim();
+      void onSaveEdit(editing.messageId, saved, mention.picksFor(saved))
+        .then(() => {
+          mention.clearPicks();
+          onCancelTarget();
+        })
         .catch(() => undefined)
         .finally(() => setSaving(false));
       return;
@@ -285,9 +327,11 @@ export function Composer({
       setHeld(why);
       return;
     }
-    if (onSend(text.trim(), staged.ready) !== false) {
+    const sent = text.trim();
+    if (onSend(sent, staged.ready, mention.picksFor(sent)) !== false) {
       onDraftChange("");
       staged.clear();
+      mention.clearPicks();
     }
   };
 
@@ -313,6 +357,8 @@ export function Composer({
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    // The `@` list, while open, has the arrows, Enter, Tab and Escape.
+    if (mention.onKeyDown(event)) return;
     if (
       event.key === "Enter" &&
       !event.shiftKey &&
@@ -486,11 +532,20 @@ export function Composer({
   const box = (
     <div
       className={cn(
-        "fr:flex fr:min-h-composer fr:items-end fr:gap-2.5 fr:rounded-field fr:border fr:bg-fill-field fr:py-1.5 fr:pr-1.5 fr:focus-within:border-control-edge",
+        "fr:relative fr:flex fr:min-h-composer fr:items-end fr:gap-2.5 fr:rounded-field fr:border fr:bg-fill-field fr:py-1.5 fr:pr-1.5 fr:focus-within:border-control-edge",
         plus ? "fr:pl-1.5" : "fr:pl-5",
         dragging ? "fr:border-control-edge" : "fr:border-line-strong",
       )}
     >
+      {mention.open && mentions ? (
+        <MentionList
+          id={mentionListId}
+          rows={mention.rows}
+          current={mention.current}
+          mentions={mentions}
+          onPick={mention.pick}
+        />
+      ) : null}
       {plus}
       {takesPhotos ? (
         <input
@@ -516,8 +571,17 @@ export function Composer({
         aria-busy={busy || undefined}
         aria-label={placeholder}
         placeholder={placeholder}
-        onChange={(event: ChangeEvent<HTMLTextAreaElement>) =>
-          write(event.target.value)
+        onChange={(event: ChangeEvent<HTMLTextAreaElement>) => {
+          mention.typed(event.target.value, event.target.selectionEnd);
+          write(event.target.value);
+        }}
+        {...mention.fieldProps}
+        aria-autocomplete={mentions ? "list" : undefined}
+        aria-controls={mention.open ? mentionListId : undefined}
+        aria-activedescendant={
+          mention.activeRow
+            ? mentionOptionId(mentionListId, mention.activeRow)
+            : undefined
         }
         onKeyDown={onKeyDown}
         onPaste={onPaste}
