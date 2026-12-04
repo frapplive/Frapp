@@ -8,6 +8,7 @@ import { PaneHeader } from "../ui/pane-header";
 import { SectionHeader } from "../ui/section-header";
 import { ViewSwitch } from "../ui/segments";
 import { EmptyLine } from "../ui/states";
+import { GALLERY_DEFAULT_SECTIONS } from "./gallery-defaults";
 import { GALLERY_FIELD_SECTIONS } from "./gallery-fields";
 import { PEOPLE } from "./gallery-kit";
 import { GALLERY_SECTIONS } from "./gallery-sections";
@@ -27,6 +28,7 @@ const SECTIONS = [
   ...GALLERY_SECTIONS.slice(0, 10),
   ...GALLERY_FIELD_SECTIONS,
   ...GALLERY_SECTIONS.slice(10),
+  ...GALLERY_DEFAULT_SECTIONS,
 ];
 
 type Width = "full" | "beside";
