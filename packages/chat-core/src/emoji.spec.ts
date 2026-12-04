@@ -6,6 +6,7 @@ import {
   emojiKey,
   emojiLabel,
   emojiPickerRows,
+  emojiPickerSections,
 } from "./emoji";
 import {
   RECENT_EMOJI_LIMIT,
@@ -92,7 +93,42 @@ describe("emojiPickerRows", () => {
   });
 });
 
+describe("emojiPickerSections", () => {
+  it("lists the frequent emoji, then every group", () => {
+    const sections = emojiPickerSections("", { frequent: ["\u{1F389}"] });
+    expect(sections.map((s) => s.name)).toEqual([
+      "Frequently used",
+      ...EMOJI_GROUPS.map((g) => g.name),
+    ]);
+    expect(sections[0]!.emojis).toEqual(["\u{1F389}"]);
+    expect(emojiPickerSections("")[0]!.name).toBe(EMOJI_GROUPS[0]!.name);
+  });
+
+  it("shows every emoji that takes a tone in the member's tone", () => {
+    const people = emojiPickerSections("", { tone: 5 }).find(
+      (s) => s.name === "People & body",
+    )!;
+    expect(people.emojis).toContain("\u{1F44D}\u{1F3FF}");
+    expect(people.emojis).not.toContain("\u{1F44D}\uFE0F");
+    // Their frequent ones stay as they were used.
+    const mine = emojiPickerSections("", { tone: 5, frequent: ["\u{1F44D}"] });
+    expect(mine[0]!.emojis).toEqual(["\u{1F44D}"]);
+  });
+
+  it("puts a search's matches in one unnamed section, best first", () => {
+    const [found, ...rest] = emojiPickerSections("thumbs up", { tone: 3 });
+    expect(rest).toEqual([]);
+    expect(found!.name).toBe("");
+    expect(found!.emojis[0]).toBe("\u{1F44D}\u{1F3FD}");
+    expect(emojiPickerSections("zzqx")).toEqual([]);
+  });
+});
+
 describe("emojiLabel", () => {
+  it("names a toned emoji by its untoned name", () => {
+    expect(emojiLabel("\u{1F44D}\u{1F3FD}")).toBe("thumbs up");
+  });
+
   it("names an emoji in either spelling", () => {
     expect(emojiLabel("😂")).toBe("face with tears of joy");
     expect(emojiLabel("👍")).toBe(emojiLabel("👍\uFE0F"));

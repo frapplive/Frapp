@@ -99,7 +99,6 @@ const WEB_PLUMBING_MODULES = [
   "chat/chat-links",
   "chat/use-thread-block-list",
   "chat/recent-emoji",
-  "chat/drawable-emoji",
   // An open thread (#6450 step 2): its replies' own cache, fed by the open
   // channel's realtime and backfilled after a gap, its read cursor, the
   // member's follow, and who is typing in it. One thread cache per browser,

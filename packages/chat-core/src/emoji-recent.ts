@@ -8,6 +8,10 @@
  * one its members ask to reset, because an emoji used a lot last month holds
  * its slot long after they've moved on. Kept per device (localStorage on web,
  * AsyncStorage on mobile), like the system keyboards' own recents.
+ *
+ * The current look's pickers. The new look ranks by fading frequency
+ * instead (`./emoji-frequent`, Paul's pick for #6735, 2026-12-03), which
+ * answers the same complaint by letting old uses fade.
  */
 
 /**

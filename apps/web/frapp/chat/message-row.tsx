@@ -15,18 +15,29 @@ import {
   TOMBSTONE_TEXT,
 } from "@repo/chat-core/block-copy";
 import { FORWARDED_LABEL } from "@repo/chat-core/forwarded";
-import { emojiFromActionType, type ChatMessage } from "@repo/chat-core/types";
+import { canonicalEmoji, QUICK_REACTIONS } from "@repo/chat-core/emoji-recent";
+import {
+  emojiFromActionType,
+  reactionActionType,
+  type ChatMessage,
+} from "@repo/chat-core/types";
 import { formatClockShort, formatTimestampFull } from "@repo/formatting";
 import { size } from "@repo/theme/tokens";
 import { useMentionChips } from "@repo/hooks/mention-chips";
-import { MESSAGE_MENU_WORDS, MESSAGE_WORDS } from "@repo/validation";
+import {
+  CHAT_PICKER_WORDS,
+  MESSAGE_MENU_WORDS,
+  MESSAGE_WORDS,
+} from "@repo/validation";
 import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
+import { Emoji, EmojiText } from "../ui/emoji";
 import { Face } from "../ui/face";
 import { FOCUS_CLASS } from "../ui/focus";
 import { HoverWord } from "../ui/hover-word";
 import { IconButton } from "../ui/icon-button";
 import { ContextMenu, MoreMenu, type MenuEntry } from "../ui/menu";
+import { recordEmojiUse, useQuickReactions } from "./emoji-choices";
 import { EmojiPicker } from "./emoji-picker";
 import { MessageBody } from "./message-body";
 import { MessageFiles } from "./message-files";
@@ -208,7 +219,9 @@ function SentMessage({
             <span className="fr:shrink-0 fr:font-semibold fr:text-text">
               {quote.name}
             </span>
-            <span className="fr:truncate">{quote.text}</span>
+            <span className="fr:truncate">
+              <EmojiText text={quote.text} />
+            </span>
           </button>
         ) : message.reply_to_id ? (
           <p className="fr:m-0 fr:border-l-2 fr:border-line-strong fr:pl-2 fr:text-meta fr:text-text-faint">
@@ -294,11 +307,15 @@ function SentMessage({
           )}
         >
           {kit.canReact ? (
+            <QuickReactions message={message} kit={kit} />
+          ) : null}
+          {kit.canReact ? (
             <EmojiPicker
               open={picking}
               onOpenChange={setPicking}
               side="bottom"
-              onPick={(emoji) => kit.toggleReaction(message, emoji)}
+              countsPick={false}
+              onPick={(emoji) => reactWith(kit, message, emoji)}
               trigger={
                 <IconButton label={MESSAGE_MENU_WORDS.react} size="small">
                   <SmilePlus aria-hidden="true" />
@@ -359,7 +376,9 @@ export function Words({
   }
   if (isCardMessage(message)) {
     return (
-      <span className="fr:text-text-muted">{replyPreviewText(message)}</span>
+      <span className="fr:text-text-muted">
+        <EmojiText text={replyPreviewText(message)} />
+      </span>
     );
   }
   const copy = message.forwarded_from;
@@ -409,6 +428,79 @@ const CHIP_ON_CLASS =
 const CHIP_OFF_CLASS =
   "fr:border-line fr:bg-fill-hover fr:text-text fr:hover:bg-fill-active";
 
+/**
+ * `emoji` in the spelling the message's chips and the quick row already use:
+ * the catalogue spells thumbs up `👍️` and the chips `👍`, and reactions are
+ * keyed by the exact string, so a pick must join the chip already there.
+ */
+function spellingFor(message: ChatMessage, emoji: string): string {
+  const inUse = Object.keys(message.reactions).flatMap((action) => {
+    const used = emojiFromActionType(action);
+    return used ? [used] : [];
+  });
+  return canonicalEmoji(emoji, [...inUse, ...QUICK_REACTIONS]);
+}
+
+/**
+ * Reacts with `emoji`, or takes the member's own back. Only an add counts
+ * toward the member's frequent emoji: toggling one off and on again
+ * mustn't climb it up their quick row.
+ */
+function reactWith(kit: RowKit, message: ChatMessage, emoji: string) {
+  const spelled = spellingFor(message, emoji);
+  const reactors = message.reactions[reactionActionType(spelled)] ?? [];
+  if (!kit.viewerId || !reactors.includes(kit.viewerId)) {
+    recordEmojiUse(spelled);
+  }
+  kit.toggleReaction(message, spelled);
+}
+
+/**
+ * The toolbar's quick reactions (#6735, direction A): the member's four most
+ * used emoji, or the four defaults until they have their own, one press
+ * each, as Slack's hover bar offers. Named by the emoji
+ * itself, which a screen reader reads by its name: the catalogue of names
+ * stays in the picker's chunk.
+ */
+function QuickReactions({
+  message,
+  kit,
+}: {
+  message: ChatMessage;
+  kit: RowKit;
+}) {
+  const ranked = useQuickReactions();
+  // A press re-ranks the row; the buttons hold still until the pointer or
+  // the focus leaves them, so a quick second click lands where the first
+  // did rather than on the emoji that slid under it.
+  const [held, setHeld] = useState<readonly string[] | null>(null);
+  const quick = held ?? ranked;
+  return (
+    <span
+      className="fr:flex fr:items-center fr:gap-0.5"
+      onPointerLeave={() => setHeld(null)}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setHeld(null);
+      }}
+    >
+      {quick.map((emoji) => (
+        <IconButton
+          key={emoji}
+          size="small"
+          label={CHAT_PICKER_WORDS.reactWith(emoji)}
+          onClick={() => {
+            setHeld(quick);
+            reactWith(kit, message, emoji);
+          }}
+          className="fr:text-body"
+        >
+          <Emoji emoji={emoji} />
+        </IconButton>
+      ))}
+    </span>
+  );
+}
+
 /** The reactions under a message (R6Chat): tap one to add yours or take it back. */
 function Reactions({
   message,
@@ -450,7 +542,9 @@ function Reactions({
                 FOCUS_CLASS,
               )}
             >
-              <span aria-hidden="true">{emoji}</span>
+              <span aria-hidden="true">
+                <Emoji emoji={emoji} />
+              </span>
               {users.length}
             </button>
           </HoverWord>
@@ -462,7 +556,8 @@ function Reactions({
           onOpenChange={onPickingChange}
           side="bottom"
           align="start"
-          onPick={(emoji) => kit.toggleReaction(message, emoji)}
+          countsPick={false}
+              onPick={(emoji) => reactWith(kit, message, emoji)}
           trigger={
             <IconButton label={MESSAGE_MENU_WORDS.react} size="small">
               <SmilePlus aria-hidden="true" />

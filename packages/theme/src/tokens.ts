@@ -424,6 +424,16 @@ export const size = {
 export type SizeToken = keyof typeof size;
 
 /**
+ * An emoji drawn in running text, in em: a share of the text's own size, so
+ * one rule draws it at its text's size in a message, a title or a chip
+ * (#6735). Noto's images sit a little larger than the letters, as Slack's
+ * and Discord's do.
+ */
+export const emoji = {
+  inText: 1.25,
+} as const;
+
+/**
  * Corner radii. Panes are 20, groups 14, controls 12; `full` is a pill or a
  * circle. States are squared and controls are round: a chip is 8, a button
  * is a pill.

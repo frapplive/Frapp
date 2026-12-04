@@ -1,5 +1,6 @@
 import { EMOJI_GROUPS, type EmojiGroup } from "./emoji-data";
 import { emojiKey } from "./emoji-recent";
+import { type SkinTone, withSkinTone, withoutSkinTone } from "./emoji-skin";
 
 export { canonicalEmoji, emojiKey } from "./emoji-recent";
 
@@ -67,7 +68,68 @@ export function emojiLabel(emoji: string): string | undefined {
       }
     }
   }
-  return labels.get(emojiKey(emoji));
+  // A toned emoji goes by its untoned name, as Slack's picker footer names it.
+  return labels.get(emojiKey(withoutSkinTone(emoji)));
+}
+
+/**
+ * One section of the new look's picker (#6735): "Frequently used", a group,
+ * or a search's matches (`name` empty). The picker lays the emoji out in
+ * lines itself, so its section names can stay on screen while it scrolls.
+ */
+export interface EmojiPickerSection {
+  key: string;
+  name: string;
+  emojis: string[];
+}
+
+/** The section of the member's own emoji, Slack's and WhatsApp's first. */
+export const FREQUENT_EMOJI_HEADING = "Frequently used";
+
+/**
+ * The new look's picker, by section. Empty search: the member's frequent
+ * emoji (when there are any) under "Frequently used", then every group in
+ * emojibase order. Otherwise one unnamed section of the matches, ranked as
+ * `emojiPickerRows` ranks them. Every emoji that takes a skin tone is shown
+ * in `tone`; the frequent ones are shown as they were used.
+ */
+export function emojiPickerSections(
+  search: string,
+  {
+    groups = EMOJI_GROUPS,
+    frequent = [],
+    tone = 0,
+  }: {
+    groups?: readonly EmojiGroup[];
+    /** Most used first (`@repo/chat-core/emoji-frequent`). */
+    frequent?: readonly string[];
+    tone?: SkinTone;
+  } = {},
+): EmojiPickerSection[] {
+  const toned = (emoji: string) => withSkinTone(emoji, tone);
+  if (search.trim()) {
+    const matches = emojiPickerRows(search, { groups, columns: Infinity });
+    const emojis = matches.flatMap((row) =>
+      row.kind === "emoji" ? row.emojis.map(toned) : [],
+    );
+    return emojis.length > 0 ? [{ key: "search", name: "", emojis }] : [];
+  }
+  return [
+    ...(frequent.length > 0
+      ? [
+          {
+            key: "frequent",
+            name: FREQUENT_EMOJI_HEADING,
+            emojis: [...frequent],
+          },
+        ]
+      : []),
+    ...groups.map((group) => ({
+      key: group.name,
+      name: group.name,
+      emojis: group.entries.map((entry) => toned(emojiOf(entry))),
+    })),
+  ];
 }
 
 /**

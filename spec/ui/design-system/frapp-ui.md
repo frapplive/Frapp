@@ -150,6 +150,34 @@ Status is a symbol, and its word shows under the pointer, on focus or on a tap (
 There are five statuses on four symbols: late and waiting share the yellow clock and are told apart by the word.
 Never a text pill for a status, and the same status is the same symbol on both apps (P6.2).
 
+### Emoji
+
+An emoji anyone wrote, drawn as Google's Noto image from Frapp's own server, so it looks the same on every device (#6735).
+It is sized to its text (`size-emoji`, 1.25em), keeps the emoji's characters under the image for copying and screen readers, and falls back to the system's glyph when the image can't load.
+`EmojiText` draws a string with each emoji in it as one. Frapp's own words and controls still carry no emoji (§ 7 of the rulebook); this is for members' emoji only.
+Web only so far: the phone gets it with its new chat (#6450), from the same rules in `@repo/chat-core/emoji-image`.
+
+### Emoji picker
+
+How a member reacts and writes an emoji (#6735; Paul picked direction A, "Quick row first", 2026-12-03, from Slack, WhatsApp, X and Substack).
+A message's hover toolbar starts with four quick reactions: the member's most used emoji, or `QUICK_REACTIONS` until they have their own. Then comes Add reaction, which opens the picker.
+A press on a quick reaction adds it, or takes the member's own back. Only an add counts as a use.
+The picker is a solid popover at the popover's own width, 340px (`w-popover`; #6735 sketched about 310), with eight emoji to a line (`chat/emoji-picker.tsx`; its panel `emoji-grid.tsx` loads on first open, so the catalogue stays out of the thread's chunk, which `emoji-picker.spec.tsx` holds).
+From the top, it holds:
+
+- the search field, with the skin tone at its end: a hand that opens the six tones (default and five), kept per browser;
+- "Frequently used", then every group, eight to a line, under section names that stay on screen while the list scrolls;
+- a footer naming the emoji in hand;
+- a row of section symbols that jump to a section. They are line glyphs, never emoji, and a symbol pressed during a search ends it.
+
+The keys stay in the search field, as in Slack.
+Up and down move the highlight a line, left and right an emoji (they edit the words while a search has some, until up or down moves into the list), Enter picks the highlighted emoji (the first match, straight after typing), and Escape clears the search, then closes.
+A screen reader hears each emoji's name: the field points at the highlighted option.
+Frequent emoji fade as they age (half again every 14 days, `@repo/chat-core/emoji-frequent`), so this week's emoji overtake last month's. A browser with recents from before starts from them.
+A pick is sent in the spelling the message's chips already use (`canonicalEmoji`).
+The skin-tone rule (`@repo/chat-core/emoji-skin`) is held to every toned image Noto draws.
+Web only so far. The phone's press-and-hold row (up to six frequent emoji and +) and its tall sheet come with its new chat (#6450), from the same `@repo/chat-core` modules.
+
 ### Chip
 
 A small labelled fact.
