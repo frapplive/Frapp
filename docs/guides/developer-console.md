@@ -1,6 +1,6 @@
 # The developer console
 
-The console at `https://console.frapp.live` is where the people who build Frapp will see and steer the work: agents, issues and pull requests, the hub and its health ([epic #6608](https://github.com/frapplive/Frapp/issues/6608)). This page says what exists today, who can sign in, how a change reaches the machine and how the machine is rebuilt. As of 2026-12-04 the console is the frame only: sign-in, the allowlist, and five empty pages (Agents, Work, Hub, Health, Settings). [#6610](https://github.com/frapplive/Frapp/issues/6610) is the issue this page was written for.
+The console at `https://console.frapp.live` is where the people who build Frapp will see and steer the work: agents, issues and pull requests, the hub and its health ([epic #6608](https://github.com/frapplive/Frapp/issues/6608)). This page says what exists today, who can sign in, how a change reaches the machine and how the machine is rebuilt. As of 2026-12-04 it has sign-in, the allowlist, and two pages with content: Work and Health ([§ What the pages read](#what-the-pages-read)). Agents and Hub are still empty, and Settings shows who is signed in. [#6610](https://github.com/frapplive/Frapp/issues/6610) is the issue this page was written for.
 
 The console is not part of the member app. It has its own Google Cloud project, its own Supabase project in its own Supabase organization, and its own Infisical project. Nothing of a chapter's is stored in it, and no identity of the console's holds a role on staging or production (the setup script checks, and stops if one does).
 
@@ -33,6 +33,17 @@ How sign-in works, in order:
 The allowlist is checked again on every request, so removing an account ends its access at the next deploy even if it holds a session. Every sign-in, refusal and sign-out is a row in `console.audit_log`. Each form post carries the session's CSRF token and is refused from another origin.
 
 Both tables have row level security on and no grants, and the project's Data API is off, so a signed-in GitHub account that is not on the allowlist can read nothing through Supabase either. Only the server, which connects as the database's owner, reads them.
+
+## What the pages read
+
+Work and Health read this repository from GitHub's public API, in [`apps/console/src/github.ts`](../../apps/console/src/github.ts). The repository is public, so the console holds no GitHub token and can change nothing on GitHub: every row is a link to the issue or pull request, and "+ New issue" opens GitHub's own form.
+
+- **Work** lists the open issues labelled `in-review`, `in-progress` and `triage`, and the 25 most recently changed `P1` and `P2` issues of the Backlog with a count of the whole Backlog. `routine-state` and `incident` issues are left out. An issue's epic is its parent issue, its pull request is the open one whose body says `Fixes #N`, and "asked by" is the `Asked by:` line of its body, or its author.
+- **Health** shows the console's own state (the release it runs, the database, signed-in sessions), the open `incident` issues, the newest `staging` and `production` deployment with how many commits on `main` production does not have, and the newest CI run on `main`.
+
+Without a token GitHub allows one address 60 requests an hour and 10 searches a minute. A page is about ten requests, so the answer is kept for fifteen minutes in the process's memory, and a failed read is tried again after a minute. When GitHub refuses or is down, the page shows the last answer with the time it was read and says why it is old. A restart forgets the answer. If the limit starts to bite, a read-only token in the console's Infisical project raises it to 5,000 an hour; nothing here needs one yet.
+
+The pages are plain HTML from the server with one stylesheet and no script. The typeface is Figtree, copied from [`packages/theme/fonts/`](../../packages/theme/fonts/) into the build and served by the console itself, because its content policy lets a page load nothing from another site.
 
 ## The agent door
 
@@ -105,4 +116,4 @@ That serves the sign-in page against the local Supabase database; a real sign-in
 
 ## Not built yet
 
-Tracked on [#6610](https://github.com/frapplive/Frapp/issues/6610) and the epic: the uptime alert, the nightly database dump and its restore test, the write that keeps the free Supabase project awake, the pages' content and look, and the agent door itself.
+Tracked on [#6610](https://github.com/frapplive/Frapp/issues/6610) and the epic: the uptime alert, the nightly database dump and its restore test, the write that keeps the free Supabase project awake, the Agents and Hub pages, and the agent door itself.

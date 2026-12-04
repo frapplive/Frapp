@@ -26,7 +26,9 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
   console.log(JSON.stringify({ event: "migrated", applied }));
 
   const databaseVerified = ca !== null || isLocalDatabase(secrets.databaseUrl);
-  const server = createServer(createApp({ config, secrets, db, databaseVerified }));
+  const fontPath = join(here, "assets", "figtree.woff2");
+  const font = existsSync(fontPath) ? readFileSync(fontPath) : null;
+  const server = createServer(createApp({ config, secrets, db, databaseVerified, font }));
   // A slow or silent client must not hold a connection open for long.
   server.requestTimeout = 30_000;
   server.headersTimeout = 15_000;

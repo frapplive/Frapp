@@ -57,6 +57,12 @@ export async function endSession(db: Db, id: string): Promise<void> {
   await db.query("delete from console.sessions where id_hash = $1", [hash(id)]);
 }
 
+/** How many sessions are signed in right now. */
+export async function countSessions(db: Db, now = new Date()): Promise<number> {
+  const { rows } = await db.query<{ n: string | number }>("select count(*) as n from console.sessions where expires_at > $1", [now]);
+  return Number(rows[0]?.n ?? 0);
+}
+
 /** Ends every session of one account, for when it leaves the allowlist. */
 export async function endSessionsOf(db: Db, githubId: number): Promise<void> {
   await db.query("delete from console.sessions where github_id = $1", [githubId]);

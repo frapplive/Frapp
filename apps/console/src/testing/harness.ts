@@ -59,6 +59,78 @@ interface FakeProviders {
   codeFor(account: { id: number; login: string }, codeChallenge: string): string;
   signedOutOfSupabase: string[];
   githubDown: boolean;
+  /** The repository as GitHub's public API would describe it; a test fills in what it needs. */
+  repository: FakeRepository;
+  /** Every request made to GitHub's repository and search endpoints, as path and query. */
+  repositoryRequests: string[];
+}
+
+interface FakeIssue {
+  number: number;
+  title: string;
+  labels?: string[];
+  body?: string;
+  author?: string;
+  assignees?: string[];
+  parent?: number;
+  updatedAt?: string;
+  pullRequest?: boolean;
+}
+
+interface FakeRepository {
+  issues: FakeIssue[];
+  pulls: { number: number; body: string }[];
+  deployments: Record<string, { sha: string; created_at: string }[]>;
+  aheadBy: number;
+  runs: { head_sha: string; status: string; conclusion: string | null; updated_at: string }[];
+  /** Answers every repository request with this status instead, as when the hourly limit is used up. */
+  failWith: number | null;
+}
+
+const REPO = "/repos/frapplive/Frapp";
+const STATE_LABELS = ["triage", "in-progress", "in-review", "routine-state", "incident"];
+
+function apiIssue(issue: FakeIssue) {
+  return {
+    number: issue.number,
+    title: issue.title,
+    html_url: `https://github.com/frapplive/Frapp/issues/${issue.number}`,
+    body: issue.body ?? "",
+    updated_at: issue.updatedAt ?? "2026-12-04T11:00:00Z",
+    user: { login: issue.author ?? "octo-owner" },
+    assignees: (issue.assignees ?? []).map((login) => ({ login })),
+    labels: (issue.labels ?? []).map((name) => ({ name })),
+    parent_issue_url: issue.parent ? `https://api.github.com/repos/frapplive/Frapp/issues/${issue.parent}` : null,
+    ...(issue.pullRequest ? { pull_request: {} } : {}),
+  };
+}
+
+/** GitHub's answer for one repository or search request, or null when the path is not one the console reads. */
+function repositoryAnswer(repository: FakeRepository, url: URL): unknown {
+  const path = url.pathname;
+  const query = url.searchParams;
+  if (path === `${REPO}/issues`) {
+    return repository.issues.filter((issue) => (issue.labels ?? []).includes(query.get("labels") ?? "")).map(apiIssue);
+  }
+  if (path === "/search/issues") {
+    const q = query.get("q") ?? "";
+    const backlog = repository.issues.filter(
+      (issue) => !issue.pullRequest && !(issue.labels ?? []).some((label) => STATE_LABELS.includes(label)),
+    );
+    const matching = q.includes("label:P1,P2")
+      ? backlog.filter((issue) => (issue.labels ?? []).some((label) => label === "P1" || label === "P2"))
+      : backlog;
+    return { total_count: matching.length, items: matching.slice(0, Number(query.get("per_page") ?? 30)).map(apiIssue) };
+  }
+  if (path.startsWith(`${REPO}/issues/`)) {
+    const issue = repository.issues.find((candidate) => String(candidate.number) === path.slice(`${REPO}/issues/`.length));
+    return issue ? apiIssue(issue) : null;
+  }
+  if (path === `${REPO}/pulls`) return repository.pulls;
+  if (path === `${REPO}/deployments`) return (repository.deployments[query.get("environment") ?? ""] ?? []).slice(0, 1);
+  if (path.startsWith(`${REPO}/compare/`)) return { ahead_by: repository.aheadBy };
+  if (path === `${REPO}/actions/workflows/ci.yml/runs`) return { workflow_runs: repository.runs.slice(0, 1) };
+  return null;
 }
 
 /** Supabase Auth's two endpoints and GitHub's `/user`, as the console sees them. */
@@ -69,6 +141,8 @@ function fakeProviders(): FakeProviders {
   const providers: FakeProviders = {
     signedOutOfSupabase: [],
     githubDown: false,
+    repository: { issues: [], pulls: [], deployments: {}, aheadBy: 0, runs: [], failWith: null },
+    repositoryRequests: [],
     codeFor(account, codeChallenge) {
       const code = `code-${++counter}`;
       codes.set(code, { account, challenge: codeChallenge });
@@ -100,6 +174,12 @@ function fakeProviders(): FakeProviders {
         if (providers.githubDown) return json(503, {});
         const account = tokens.get((headers.get("authorization") ?? "").replace("Bearer ", ""));
         return account ? json(200, account) : json(401, { message: "Bad credentials" });
+      }
+      if (url.origin === "https://api.github.com") {
+        providers.repositoryRequests.push(`${url.pathname}${url.search}`);
+        if (providers.repository.failWith) return json(providers.repository.failWith, { message: "refused" });
+        const answer = repositoryAnswer(providers.repository, url);
+        return answer === null ? json(404, { message: "Not Found" }) : json(200, answer);
       }
       throw new Error(`unexpected request to ${url.href}`);
     }) as typeof fetch,
@@ -151,6 +231,7 @@ export async function start(overrides: Partial<ConsoleConfig> & { db?: Db; now?:
       db,
       databaseVerified: true,
       fetchImpl: providers.fetchImpl,
+      font: Buffer.from("a font"),
       now,
       log: (line) => logs.push(line),
     }),

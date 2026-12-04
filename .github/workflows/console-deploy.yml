@@ -26,6 +26,8 @@ on:
     branches: [main]
     paths:
       - "apps/console/**"
+      # The interface font the build copies in.
+      - "packages/theme/fonts/**"
       - ".github/environments.json"
       - "scripts/ci/console-publish.mjs"
       - "scripts/ci/desktop-publish.mjs"

@@ -62,7 +62,7 @@ describe("GitHub sign-in", () => {
     expect(browser.cookies.has("console_pkce")).toBe(false);
     const expected: Record<string, string> = {
       "/agents": "No agents are connected.",
-      "/work": "No work is loaded.",
+      "/work": "Nothing is in review.",
       "/hub": "No messages.",
       "/health": "test-release",
       "/settings": "octo-owner",

@@ -184,6 +184,7 @@ jobs:
             # files and the publishing code it builds releases with.
             console:
               - 'apps/console/**'
+              - 'packages/theme/fonts/**'
               - 'scripts/gcp/console/**'
               - 'scripts/gcp/console-machine.sh'
               - 'scripts/ci/console-machine-check.sh'

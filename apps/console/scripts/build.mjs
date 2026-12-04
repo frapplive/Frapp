@@ -72,6 +72,13 @@ async function main() {
     logLevel: "warning",
   });
   cpSync(join(root, "migrations"), join(dist, "migrations"), { recursive: true });
+  // The interface font is Frapp's own (Figtree, under the Open Font License,
+  // whose text travels with it). Copied as a file: the console imports no
+  // code from the theme package.
+  const fonts = join(root, "../../packages/theme/fonts");
+  mkdirSync(join(dist, "assets"), { recursive: true });
+  cpSync(join(fonts, "FigtreeVF.woff2"), join(dist, "assets", "figtree.woff2"));
+  cpSync(join(fonts, "OFL-Figtree.txt"), join(dist, "assets", "OFL-Figtree.txt"));
   writeFileSync(join(dist, "config.json"), `${JSON.stringify(config, null, 2)}\n`);
   console.log(`Built the console at ${release} into ${dist}`);
 }

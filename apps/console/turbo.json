@@ -6,6 +6,7 @@
       "env": ["CONSOLE_RELEASE"],
       "inputs": [
         "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/packages/theme/fonts/**",
         "$TURBO_ROOT$/.github/environments.json",
         "$TURBO_ROOT$/scripts/ci/lib/environments.mjs",
         "$TURBO_ROOT$/scripts/ci/lib/invoked-directly.mjs"

@@ -7,10 +7,11 @@ import { challengeFor, isVerifier, newVerifier } from "../auth/pkce.js";
 import { authorizeUrl, endSupabaseSession, exchangeCode, type SupabaseAuth } from "../auth/supabase.js";
 import { isAllowed, type ConsoleConfig } from "../config.js";
 import type { Db } from "../db.js";
+import { createGithub, type Github } from "../github.js";
 import type { Secrets } from "../secrets.js";
-import { createSession, endSession, endSessionsOf, findSession, sameToken, SESSION_HOURS, type Session } from "../sessions.js";
+import { countSessions, createSession, endSession, endSessionsOf, findSession, sameToken, SESSION_HOURS, type Session } from "../sessions.js";
 import { cookie, parseCookies } from "./cookies.js";
-import { messagePage, notAvailablePage, sectionPage, SECTIONS, signInPage, type HealthView, type SectionPath } from "./pages.js";
+import { messagePage, notAvailablePage, sectionPage, SECTIONS, signInPage, type PageData, type SectionPath } from "./pages.js";
 import { STYLES } from "./styles.js";
 
 export interface AppOptions {
@@ -22,12 +23,16 @@ export interface AppOptions {
   fetchImpl?: typeof fetch;
   now?: () => Date;
   log?: (line: string) => void;
+  /** What the Work and Health pages read from GitHub; made from `fetchImpl` when not given. */
+  github?: Github;
+  /** The interface font's bytes (Figtree, from packages/theme); without them pages fall back to the system's. */
+  font?: Buffer | null;
 }
 
 /** Sent with every response: nothing here runs a script, loads from elsewhere or sits in a frame. */
 const SECURITY_HEADERS: Record<string, string> = {
   "Content-Security-Policy":
-    "default-src 'none'; style-src 'self'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+    "default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
   "X-Content-Type-Options": "nosniff",
   // Not `no-referrer`: under that policy a browser sends `Origin: null` with
   // the console's own form posts, which the write check below must refuse.
@@ -88,6 +93,9 @@ export function createApp(options: AppOptions) {
     fetchImpl,
   };
   const callbackUrl = `${config.publicUrl}/auth/callback`;
+  const github = options.github ?? createGithub({ fetchImpl, now });
+  const startedAt = now();
+  const font = options.font ?? null;
 
   let healthAt = 0;
   let healthy = false;
@@ -227,6 +235,10 @@ export function createApp(options: AppOptions) {
       }
       return send(response, 200, STYLES, { ETag: STYLES_ETAG, "Cache-Control": "no-cache" }, "text/css; charset=utf-8");
     }
+    if (path === "/assets/figtree.woff2" && reading && font) {
+      response.writeHead(200, { ...SECURITY_HEADERS, "Content-Type": "font/woff2", "Cache-Control": "public, max-age=604800" });
+      return response.end(request.method === "HEAD" ? undefined : font);
+    }
     if (path === "/favicon.ico" && reading) return send(response, 204, "");
     if (path === "/auth/login" && reading) return signIn(response);
     if (path === "/auth/callback" && reading) return callback(request, response, url);
@@ -254,12 +266,21 @@ export function createApp(options: AppOptions) {
     if (path === "/") return redirect(response, "/agents");
     const section = SECTIONS.find((candidate) => candidate.path === path);
     if (!section) throw new HttpError(404, "There is no such page.");
-    const health: HealthView = {
-      release: config.release,
-      databaseReachable: await databaseReachable(),
-      databaseVerified,
+    const data: PageData = {
+      now: now(),
+      health: {
+        release: config.release,
+        databaseReachable: await databaseReachable(),
+        databaseVerified,
+        startedAt,
+        sessions: await countSessions(db, now()),
+      },
     };
-    return send(response, 200, sectionPage(section.path as SectionPath, session, config, health));
+    // GitHub is read only for the page that shows it, and a slow or failing
+    // GitHub shows the last answer instead of holding the page.
+    if (section.path === "/work") data.work = await github.work();
+    if (section.path === "/health") data.repo = await github.health();
+    return send(response, 200, sectionPage(section.path as SectionPath, session, config, data));
   }
 
   return async function handle(request: IncomingMessage, response: ServerResponse) {

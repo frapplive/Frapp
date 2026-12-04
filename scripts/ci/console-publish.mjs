@@ -3,7 +3,7 @@
 // Publishes one build of the console to the releases bucket, where the
 // console's machine looks for it (#6610).
 //
-//   releases/<commit sha>.tar.gz   the build: server.mjs, config.json, migrations/
+//   releases/<commit sha>.tar.gz   the build: server.mjs, config.json, migrations/, assets/
 //   current.json                   { sha, sha256, publishedAt }: the release to run
 //
 // The machine's updater (scripts/gcp/console/console-release.mjs) reads
