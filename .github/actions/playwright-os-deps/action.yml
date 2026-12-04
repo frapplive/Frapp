@@ -57,12 +57,13 @@ runs:
           # package that no longer fits this image fails here cleanly instead
           # of leaving dpkg half-configured. Empty sources keep it offline: apt
           # then knows only what is installed plus these files, so a missing
-          # dependency fails the plan instead of reaching a mirror. Not
+          # dependency fails the plan instead of reaching a mirror, and
+          # --no-remove fails one that would uninstall an image package. Not
           # --no-download: apt 3 (Ubuntu 26.04) refuses local .debs under it
           # ("Unable to fetch some archives"), which sent every run to the
           # mirrors, and a slow mirror on 2026-12-04 timed the step out.
           offline="$(mktemp -d)" && touch "$offline/sources.list"
-          sudo apt-get install -y --no-install-recommends \
+          sudo apt-get install -y --no-install-recommends --no-remove \
             -o Dir::Etc::SourceList="$offline/sources.list" \
             -o Dir::Etc::SourceParts="$offline" \
             "${todo[@]}" \
