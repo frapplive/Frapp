@@ -35,8 +35,8 @@ class NotificationService: UNNotificationServiceExtension {
 
     loadImage(communication.senderImageUrl) { [weak self] image in
       guard let self = self else { return }
-      // No photo (none set, or it failed to load): draw their initials, as
-      // the app's own avatar does. iOS draws a group conversation with no
+      // No photo (none set, or it failed to load): draw their initials, the
+      // same letters as the app's own avatar. iOS draws a group conversation with no
       // image as the app icon, not as the sender's initials.
       let avatar = image ?? NotificationService.initialsImage(for: communication.senderName)
       self.present(request.content, from: communication, image: avatar)
@@ -144,13 +144,15 @@ class NotificationService: UNNotificationServiceExtension {
     return thread.isEmpty ? communication.senderId : thread
   }
 
-  /// The sender's initials on a neutral circle, for a sender with no photo:
-  /// the first letter of their first and last names (`JM`), or of their only
-  /// name. Nil when the name has no letter to draw.
+  /// The sender's initials on a neutral circle, for a sender with no photo.
+  /// The letters follow the apps' own rule (`faceInitials` in
+  /// `packages/validation/src/component-words.ts`): the first character of
+  /// each of the first two words, so a person is the same letters everywhere.
+  /// Nil for a name with nothing to draw.
   static func initialsImage(for name: String) -> INImage? {
-    let words = name.split(whereSeparator: { $0.isWhitespace })
-    let letters = [words.first, words.count > 1 ? words.last : nil]
-      .compactMap { $0?.first(where: { $0.isLetter || $0.isNumber }) }
+    let letters = name.split(whereSeparator: { $0.isWhitespace })
+      .prefix(2)
+      .compactMap { $0.first }
       .map { String($0).uppercased() }
       .joined()
     guard !letters.isEmpty else { return nil }

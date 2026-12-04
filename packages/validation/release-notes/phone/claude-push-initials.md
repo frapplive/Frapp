@@ -1,1 +1,1 @@
-On iPhone, a push from someone with no profile photo shows their initials instead of the Frapp logo.
+On iPhone, a channel push from someone with no profile photo shows their initials, not the Frapp logo.
