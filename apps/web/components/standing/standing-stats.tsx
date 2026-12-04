@@ -9,7 +9,7 @@ import { FOCUS_RING } from "@/components/ui/focus";
 import { useChapterModuleGateState } from "@/lib/hooks/use-chapter-module-gate";
 import { cn } from "@/lib/utils";
 import { useMyStudySessions } from "./my-study-panel";
-import { standingHref, type StandingDoor } from "./standing-doors";
+import { standingHref, type StandingDoor } from "@/lib/standing/standing-doors";
 import { openStandingDoor } from "./open-standing-door";
 
 type Cell = {

@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import {
   DISCORD_IMPORT_SETTINGS_PATH,
   settingsRedirectPath,
-} from "@/components/settings/settings-paths";
+} from "@/lib/settings/settings-paths";
 
 /**
  * Discord import moved inside Chapter settings' Chat page (#3837); this route

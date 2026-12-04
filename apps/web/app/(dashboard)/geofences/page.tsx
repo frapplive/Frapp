@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import {
   STUDY_ZONES_SETTINGS_PATH,
   settingsRedirectPath,
-} from "@/components/settings/settings-paths";
+} from "@/lib/settings/settings-paths";
 
 /**
  * Study zones moved inside Chapter settings' Study zones page, which lists

@@ -49,7 +49,7 @@ import {
   DiscordImportFrame,
   DiscordImportNotice,
 } from "./discord-import-frame";
-import type { DiscordImportPage as DiscordImportSubpage } from "@/components/settings/settings-paths";
+import type { DiscordImportPage as DiscordImportSubpage } from "@/lib/settings/settings-paths";
 import { useBotUsable } from "./use-bot-usable";
 import { DiscordImportSkeleton } from "./discord-import-skeleton";
 

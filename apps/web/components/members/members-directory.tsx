@@ -52,7 +52,7 @@ import { type FilterRow } from "@repo/hooks/filter-rows";
 import { directoryFilterRows } from "@repo/hooks/directory-filter-rows";
 import { ActiveFilterChips, FilterMenu } from "@/components/shared/filter-menu";
 import { Badge } from "@/components/ui/badge";
-import { STANDINGS_SORT_PARAM } from "@/components/standing/standing-doors";
+import { STANDINGS_SORT_PARAM } from "@/lib/standing/standing-doors";
 import { useChapterModuleGateState } from "@/lib/hooks/use-chapter-module-gate";
 import { useTenantKind } from "@/lib/hooks/use-tenant-kind";
 import { anyReadUncached } from "@/components/shared/async-states";

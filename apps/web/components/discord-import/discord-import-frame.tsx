@@ -6,7 +6,7 @@ import { SettingsSubpage } from "@/components/settings/settings-subpage";
 import {
   CHAT_MODULE_SETTINGS_PATH,
   DISCORD_IMPORT_SETTINGS_PATH,
-} from "@/components/settings/settings-paths";
+} from "@/lib/settings/settings-paths";
 
 /**
  * A line the page's states share, drawn first under the header: the stale

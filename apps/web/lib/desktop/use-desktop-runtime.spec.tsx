@@ -38,7 +38,7 @@ vi.mock("@tanstack/react-query", () => ({
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: state.push }),
 }));
-vi.mock("@/components/layout/notifications-popover", () => ({
+vi.mock("@/lib/notifications/deep-link", () => ({
   deepLinkFor: (row: { id: string }) => `/opened/${row.id}`,
 }));
 

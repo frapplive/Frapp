@@ -24,7 +24,8 @@ import {
 } from "@repo/hooks";
 import { unreadNonChatNotificationCount } from "@repo/hooks/notification-rows";
 import { isDirectChannel } from "@repo/validation";
-import { deepLinkFor } from "@/components/layout/notifications-popover";
+import { deepLinkFor } from "@/lib/notifications/deep-link";
+import { asArray } from "@/lib/as-array";
 import { desktopBridge } from "@/lib/desktop/bridge";
 import {
   desktopAppSettingForShell,
@@ -40,7 +41,6 @@ import {
   parseDesktopUpdateProblem,
   reportDesktopUpdateProblem,
 } from "@/lib/desktop/update-problem";
-import { asArray } from "@/lib/utils";
 
 type UnreadRow = {
   channel_id: string;

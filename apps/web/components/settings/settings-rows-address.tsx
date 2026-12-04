@@ -8,7 +8,7 @@ import {
   replaceAddress,
 } from "@/lib/address/address";
 import { scrollToolPageToTop } from "@/lib/address/address-links";
-import { SETTINGS_SUBPAGE_PARAMS } from "@/components/settings/settings-paths";
+import { SETTINGS_SUBPAGE_PARAMS } from "@/lib/settings/settings-paths";
 
 /**
  * The rail's address on Chapter settings and on council settings (#6049;
