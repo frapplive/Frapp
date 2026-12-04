@@ -135,7 +135,7 @@ describe("shareDocumentFile", () => {
       { url: "file:///cache/documents/doc-1/bylaws_2026.pdf" },
       expect.objectContaining({
         excludedActivityTypes: expect.arrayContaining([
-          "com.apple.UIKit.activity.SaveToCameraRoll",
+          "com.apple.UIKit.activity.AssignToContact",
         ]),
       }),
     );

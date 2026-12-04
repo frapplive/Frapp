@@ -17,7 +17,9 @@ import {
 } from "@/components/photo-pager";
 import { CameraGlyph } from "@/components/service-hours/camera-glyph";
 import type { PickedImage } from "@/lib/chat/attachment-upload";
+import { SavePhotoButton, SavePhotoNote } from "@/components/photo-save";
 import { openMessageLink } from "@/lib/chat/open-link";
+import { useSavePhotos } from "@/lib/use-save-photos";
 import { tint, typeRole, useFrappTheme } from "@/lib/theme";
 
 /**
@@ -66,6 +68,30 @@ function StoredTaskPhoto({
 }
 
 /**
+ * The pager's Save for a task photo (`lib/save-photos.ts`): its link is read
+ * per photo, so the button waits for it rather than saving nothing.
+ */
+function SaveTaskPhoto({
+  taskId,
+  photoId,
+  saver,
+}: {
+  taskId: string;
+  photoId: string;
+  saver: ReturnType<typeof useSavePhotos>;
+}) {
+  const url = useTaskPhotoUrl(taskId, photoId);
+  if (!url.data) return null;
+  const link = url.data;
+  return (
+    <SavePhotoButton
+      saving={saver.stateFor(photoId)?.status === "saving"}
+      onPress={() => void saver.save(photoId, [{ id: photoId, url: link }])}
+    />
+  );
+}
+
+/**
  * A row of a task's photos as thumbnails under a caption, each opening the
  * viewer on itself. Nothing when there are none.
  */
@@ -81,6 +107,7 @@ function TaskPhotoStrip({
   const { tokens } = useFrappTheme();
   const styles = createStyles(tokens);
   const pager = usePhotoPager(photos.length);
+  const saver = useSavePhotos();
   if (photos.length === 0) return null;
   return (
     <View style={styles.strip}>
@@ -114,6 +141,12 @@ function TaskPhotoStrip({
             contain
           />
         )}
+        actions={(photo) =>
+          saver.available ? (
+            <SaveTaskPhoto taskId={taskId} photoId={photo.id} saver={saver} />
+          ) : null
+        }
+        note={(photo) => <SavePhotoNote state={saver.stateFor(photo.id)} />}
       />
     </View>
   );

@@ -3,7 +3,7 @@ import { Platform, ScrollView, StyleSheet, View } from "react-native";
 import { BlurTargetView } from "expo-blur";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { KeyboardAvoidingArea } from "@/lib/keyboard";
-import { color, scrollbar, size, space } from "../theme";
+import { color, size, space } from "../theme";
 import { ANDROID_GLASS_BLURS, GlassBackdrop } from "./glass";
 import { useFloatingBarRoom } from "./glass-tab-bar";
 import { Wash } from "./wash";
@@ -53,8 +53,6 @@ export function Screen({
         },
       ]}
       keyboardShouldPersistTaps="handled"
-      // The iPhone draws a black indicator for a light page (#6721).
-      indicatorStyle={scrollbar.indicatorOnPhone}
       // A field under the keyboard scrolls into view (P7.2): the scroll
       // view insets itself on an iPhone, and the area around it lifts on
       // Android.

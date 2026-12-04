@@ -78,9 +78,6 @@ export function Face({
         <Avatar.Image
           src={src}
           alt=""
-          // A face is a person, not a file: dragging it lifts a ghost of
-          // the picture out of the row (#6721).
-          draggable={false}
           className="fr:absolute fr:inset-0 fr:size-full fr:object-cover"
         />
       ) : null}

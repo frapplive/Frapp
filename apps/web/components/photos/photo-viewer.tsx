@@ -4,6 +4,7 @@ import { useRef, type PointerEvent } from "react";
 import {
   MediaViewer,
   VIEWER_BACKDROP_ATTRIBUTE,
+  ViewerDownloadLink,
 } from "@/components/shared/media-viewer";
 import type { TilePhoto } from "./photo-tile";
 
@@ -30,7 +31,8 @@ export function swipeStep(
  * An album's photos full screen (`spec/behavior/photos.md` § Screens, "A
  * photo opens full screen and swipes to the next"): the shared
  * `MediaViewer` chat and Documents open in, bare and full size (rulebook § 2),
- * with its arrows and arrow keys stepping and wrapping, plus a swipe. The
+ * with its arrows and arrow keys stepping and wrapping, plus a swipe, and
+ * Download beside the close. The
  * swipe surface fills the window under the viewer's own controls and counts
  * as its backdrop, so a tap beside the photo still closes it and a drag that
  * started there never does.
@@ -79,6 +81,9 @@ export function PhotoViewer({
           ? undefined
           : { index, total, onStep: step, noun: "photo" }
       }
+      // Download beside the close, as chat's viewer has it: the photo's
+      // signed URL forces the save.
+      actions={photo ? <ViewerDownloadLink href={photo.url} /> : null}
     >
       {photo ? (
         <div

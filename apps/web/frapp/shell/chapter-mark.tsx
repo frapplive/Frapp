@@ -46,8 +46,6 @@ export function ChapterMark({
         <img
           src={mark.logoUrl}
           alt=""
-          // The mark is chrome, not a picture to drag out (#6721).
-          draggable={false}
           className="fr:size-full fr:object-cover"
         />
       ) : (

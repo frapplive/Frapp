@@ -6,7 +6,6 @@ import {
   useState,
 } from "react";
 import {
-  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -80,31 +79,6 @@ export type TextFieldProps = Omit<
 };
 
 /**
- * What the system draws in and around a field, set once for every text
- * control (#6721): a dark keyboard on iPhone (`keyboardAppearance` is
- * iOS-only; Android's keyboard follows its own theme, and the new tree adds no
- * accessory bar above it), the caret and the selection handles in
- * the chapter's colour, as web's caret is, and the placeholder. iOS takes one
- * tint for the caret and the handles and lightens it for the highlight.
- * Android paints the highlight in `selectionColor` as given, behind the
- * words, so there it is the chapter's tint (white words stay legible on it)
- * and the caret and the handles take the colour.
- */
-function entryPaint(accent: ReturnType<typeof useAccent>) {
-  return {
-    keyboardAppearance: "dark",
-    placeholderTextColor: color.textFaint,
-    ...(Platform.OS === "android"
-      ? {
-          selectionColor: accent.subtleBg,
-          cursorColor: accent.text,
-          selectionHandleColor: accent.text,
-        }
-      : { selectionColor: accent.text }),
-  } as const satisfies Partial<TextInputProps>;
-}
-
-/**
  * The three things every text control shares: the focus edge in the
  * chapter's colour, the error edge from its `Field`, and its name for a
  * screen reader.
@@ -145,7 +119,8 @@ export function TextField({
       accessibilityLabelledBy={control.field?.labelId}
       {...props}
       editable={!disabled}
-      {...entryPaint(control.accent)}
+      placeholderTextColor={color.textFaint}
+      selectionColor={control.accent.text}
       onFocus={control.onFocus}
       onBlur={control.onBlur}
       style={[
@@ -172,7 +147,8 @@ export function TextArea({
       multiline
       textAlignVertical="top"
       editable={!disabled}
-      {...entryPaint(control.accent)}
+      placeholderTextColor={color.textFaint}
+      selectionColor={control.accent.text}
       onFocus={control.onFocus}
       onBlur={control.onBlur}
       style={[
@@ -226,7 +202,8 @@ export function SearchField({
         value={value}
         onChangeText={onChange}
         placeholder={placeholder}
-        {...entryPaint(accent)}
+        placeholderTextColor={color.textFaint}
+        selectionColor={accent.text}
         autoFocus={autoFocus}
         autoCorrect={false}
         autoCapitalize="none"

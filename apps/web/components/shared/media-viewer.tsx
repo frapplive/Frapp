@@ -2,7 +2,7 @@
 
 import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import { ChevronLeft, ChevronRight, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Download, X } from "lucide-react";
 import { FOCUS_RING } from "@/components/ui/focus";
 import { cn } from "@/lib/utils";
 
@@ -20,6 +20,38 @@ export const VIEWER_CONTROL = cn(
 
 /** The corner controls' size: 36px under a mouse, 44px under a finger. */
 export const VIEWER_CONTROL_SIZE = "size-9 pointer-coarse:size-11";
+
+/**
+ * The viewer's Download for a member's photo (a chat image, an album photo):
+ * the same `<a download>` a chat file row is. The signed URL carries
+ * `Content-Disposition: attachment`, so following it saves the file rather
+ * than showing it, which is also what keeps an upload declared as an image
+ * from ever running as a page (`spec/behavior/chat/README.md` § File and image
+ * uploads); the `download` attribute is UX only. The desktop app hands a link
+ * that leaves the app to the system browser, which saves it the same way.
+ */
+export function ViewerDownloadLink({
+  href,
+  filename,
+}: {
+  href: string;
+  /** The name the saved file takes where the browser honours it. */
+  filename?: string;
+}) {
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noreferrer"
+      download={filename ?? true}
+      aria-label="Download"
+      title="Download"
+      className={cn(VIEWER_CONTROL, VIEWER_CONTROL_SIZE)}
+    >
+      <Download aria-hidden="true" className="size-[18px]" />
+    </a>
+  );
+}
 
 /**
  * Marks an element inside the viewer that a press closes it from, as a press
@@ -103,7 +135,10 @@ export function MediaViewer({
   }) {
     if (event.target === event.currentTarget) return true;
     const el = event.target;
-    if (!(el instanceof HTMLElement) || !el.hasAttribute(VIEWER_BACKDROP_ATTRIBUTE)) {
+    if (
+      !(el instanceof HTMLElement) ||
+      !el.hasAttribute(VIEWER_BACKDROP_ATTRIBUTE)
+    ) {
       return false;
     }
     // Not its scrollbar: a press there targets the scrolling element too, and
@@ -165,7 +200,8 @@ export function MediaViewer({
               // tap on the backdrop.
               const moved =
                 start !== null &&
-                Math.hypot(event.clientX - start.x, event.clientY - start.y) > 4;
+                Math.hypot(event.clientX - start.x, event.clientY - start.y) >
+                  4;
               if (start && !moved && isBackdrop(event)) onClose();
             }}
             onKeyDown={handleKeyDown}
@@ -180,7 +216,9 @@ export function MediaViewer({
             }}
             onCloseAutoFocus={onCloseAutoFocus}
           >
-            <DialogPrimitive.Title className="sr-only">{label}</DialogPrimitive.Title>
+            <DialogPrimitive.Title className="sr-only">
+              {label}
+            </DialogPrimitive.Title>
             <DialogPrimitive.Description className="sr-only">
               {many
                 ? [
@@ -201,7 +239,11 @@ export function MediaViewer({
               since the dialog's own name and description cover the open.
             */}
             <StepAnnouncer
-              text={many ? `${label}. ${capitalize(step.noun)} ${step.index + 1} of ${step.total}.` : ""}
+              text={
+                many
+                  ? `${label}. ${capitalize(step.noun)} ${step.index + 1} of ${step.total}.`
+                  : ""
+              }
             />
 
             {/*

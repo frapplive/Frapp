@@ -29,6 +29,10 @@ vi.mock("expo-file-system/legacy", () => ({
   // Saving or sharing a chat image downloads it into the cache first
   // (`lib/chat/share-attachment.ts`).
   makeDirectoryAsync: vi.fn().mockResolvedValue(undefined),
+  // Save to Photos names an album photo by the type the server sent, then
+  // drops the cached copy (`lib/save-photos.ts`).
+  moveAsync: vi.fn().mockResolvedValue(undefined),
+  deleteAsync: vi.fn().mockResolvedValue(undefined),
   downloadAsync: vi.fn(async (_url: string, fileUri: string) => ({
     uri: fileUri,
     status: 200,
