@@ -42,9 +42,13 @@ const SCHEMA = "console";
  * Tables a copy leaves out. `sessions` for the reason in the header. The
  * three `github_` tables are the console's copy of GitHub (src/github-copy.ts):
  * all of it is read from GitHub again by a restored console, and it would be
- * most of every backup.
+ * most of every backup. Of the agent door's tables (src/agent-door.ts) only
+ * the connections are copied: a token is not something a copy should hold,
+ * a restored connection gets new ones when its person connects again, and
+ * the call log and its sessions are too large to build in memory (keeping
+ * them longer, and outside the database, is #6820).
  */
-const LEFT_OUT: ReadonlySet<string> = new Set(["sessions", "github_items", "github_sync", "github_deliveries"]);
+const LEFT_OUT: ReadonlySet<string> = new Set(["sessions", "github_items", "github_sync", "github_deliveries", "agent_tokens", "agent_sessions", "agent_calls"]);
 const FORMAT = 1;
 /** The most the backed-up tables may take on disk (rows, indexes and all) for a copy to be built in memory. */
 const MAX_TABLE_BYTES = 100 * 1024 * 1024;

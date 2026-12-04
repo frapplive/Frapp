@@ -16,6 +16,10 @@
  * GitHub shows these writes as made by the App, not by the person, so each
  * carries the person's name in the words the tracker already uses: an
  * issue's "Asked by:" line, and a signature under a comment.
+ *
+ * The same six acts, and `setState`, are what an agent reaches through the
+ * console's tools (tools.ts). An agent acts for the person who connected it,
+ * under the name that person gave the connection, and both are written.
  */
 
 import { audit, type Actor } from "./audit.js";
@@ -38,10 +42,21 @@ export const TEXT_MAX = 60_000;
 
 type CloseReason = "completed" | "not_planned";
 
+/** Where an open issue stands on the board. The Backlog is the one without a label. */
+export const BOARD_STATES = ["triage", "backlog", "in_progress", "in_review", "parked"] as const;
+type BoardState = (typeof BOARD_STATES)[number];
+const STATE_LABEL: Record<BoardState, string | null> = { triage: "triage", backlog: null, in_progress: "in-progress", in_review: "in-review", parked: "parked" };
+const STATE_LABELS = new Set(Object.values(STATE_LABEL).filter((label): label is string => label !== null));
+
 /** Who is acting: the signed-in account, and the name the tracker knows it by. */
 export interface Asker extends Actor {
   name: string;
+  /** Set when an agent acts for the person: the name they gave its connection ("Account A"). */
+  agent?: string;
 }
+
+/** How a comment is signed: the person, or the agent and who it acts for. */
+const signedAs = (asker: Asker) => (asker.agent ? `Claude ("${asker.agent}", for ${asker.name})` : asker.name);
 
 /** A new issue as it was asked for. Everything here is checked by `createIssue`, so a caller hands over what it was given. */
 interface NewIssue {
@@ -57,10 +72,25 @@ interface NewIssue {
   kind: string | null;
   /** The epic it goes under, or null. */
   epic: number | null;
+  /** Who asked for it, when that is not the one filing it: an agent names the person, or itself and what it follows from. */
+  askedBy?: string | null;
 }
 
 /** What was typed cannot be sent. The message is written for the page. */
 export class NotValid extends Error {}
+
+/** Why GitHub did not make a change, in words for a page or for an agent. */
+export function refusalWords(error: unknown): string {
+  if (error instanceof GithubRefused) {
+    if (error.retryAt) return "GitHub's hourly allowance is used up. Nothing was changed.";
+    if (error.status === 403) return "GitHub refused: the console's App is not allowed to do that. Nothing was changed.";
+    if (error.status === 404) return "GitHub found nothing there to change: it is gone, or the console's App may not touch it. Nothing was changed.";
+    if (error.status === 410) return "GitHub says issues are turned off for this repository. Nothing was changed.";
+    if (error.status === 422) return "GitHub would not take that as written. Nothing was changed.";
+    return `GitHub answered HTTP ${error.status}. It may not have made the change.`;
+  }
+  return "GitHub did not answer. It may not have made the change.";
+}
 
 export interface Acts {
   /**
@@ -74,6 +104,8 @@ export interface Acts {
   setPriority(asker: Asker, number: number, priority: Priority | null): Promise<void>;
   /** Takes an issue out of triage, which puts it in the backlog. It needs a priority first. */
   toBacklog(asker: Asker, number: number): Promise<void>;
+  /** Puts an open issue where it now stands on the board. The backlog expects a priority first. */
+  setState(asker: Asker, number: number, state: BoardState): Promise<void>;
   close(asker: Asker, number: number, reason: CloseReason): Promise<void>;
   reopen(asker: Asker, number: number): Promise<void>;
 }
@@ -105,7 +137,8 @@ export function createActs({ db, app, now = () => new Date(), log = () => {} }: 
   const edit = async (number: number, change: Record<string, unknown>) => keep(await app.send<GithubIssue>("PATCH", `/issues/${number}`, change));
   /** The audit row for a change GitHub has already made. The change stands whether or not the row could be written, so a failure is logged, not thrown. */
   const noted = async (action: string, asker: Asker, detail: Record<string, string | number | boolean | null>) => {
-    await audit(db, action, asker, detail).catch((error: unknown) => log(JSON.stringify({ event: "audit_failed", action, reason: (error as Error).message })));
+    // The agent that acted for the person, where one did.
+    await audit(db, action, asker, { ...detail, ...(asker.agent ? { agent: asker.agent } : {}) }).catch((error: unknown) => log(JSON.stringify({ event: "audit_failed", action, reason: (error as Error).message })));
   };
 
   /** An issue as GitHub holds it now, not as the copy last saw it, with its labels. */
@@ -148,8 +181,10 @@ export function createActs({ db, app, now = () => new Date(), log = () => {} }: 
       if (rows.length === 0) throw new NotValid("That epic is not an open issue.");
     }
     const labels = [...(issue.triage ? ["triage"] : []), ...(issue.priority ? [issue.priority] : []), ...(issue.area ? [issue.area] : []), ...(issue.kind ? [issue.kind] : [])];
-    const body =
-      `Asked by: ${asker.name} (from the Frapp console), ${dayIn(now())}\n` + (issue.epic !== null ? `Epic: #${issue.epic}\n` : "") + (text ? `\n${text}\n` : "");
+    // One line, and nothing the copy's reading of an "Asked by" line would stop at.
+    const askedBy = issue.askedBy == null ? asker.name : checked(issue.askedBy, "Who asked", 80).replace(/\s*\n\s*/g, " ");
+    const through = asker.agent ? `filed by Claude, "${asker.agent}", through the Frapp console` : "from the Frapp console";
+    const body = `Asked by: ${askedBy} (${through}), ${dayIn(now())}\n` + (issue.epic !== null ? `Epic: #${issue.epic}\n` : "") + (text ? `\n${text}\n` : "");
     const made = await app.send<GithubIssue & { id?: number }>("POST", "/issues", { title, body, labels });
     if (typeof made?.number !== "number") throw new Error("GitHub filed the issue without saying its number.");
     // From here the issue exists. It is remembered before anything else can fail, so a second press finds it.
@@ -185,7 +220,7 @@ export function createActs({ db, app, now = () => new Date(), log = () => {} }: 
 
     async comment(asker, number, text) {
       const words = checked(text, "The comment", TEXT_MAX);
-      await app.send("POST", `/issues/${number}/comments`, { body: `${words}\n\n_${asker.name}, from the Frapp console_` });
+      await app.send("POST", `/issues/${number}/comments`, { body: `${words}\n\n_${signedAs(asker)}, from the Frapp console_` });
       await noted("comment_added", asker, { number });
       // The copy holds how many comments an item has.
       await keepAgain(number);
@@ -205,6 +240,17 @@ export function createActs({ db, app, now = () => new Date(), log = () => {} }: 
       if (!labels.some(isPriority)) throw new NotValid("The backlog expects a priority. Give it one first.");
       await removeLabel(number, "triage");
       await noted("moved_to_backlog", asker, { number });
+      await keepAgain(number);
+    },
+
+    async setState(asker, number, state) {
+      const { issue, labels } = await issueNow(number);
+      if (issue.state !== "open") throw new NotValid("That issue is closed. Open it again first.");
+      if (state === "backlog" && !labels.some(isPriority)) throw new NotValid("The backlog expects a priority. Give it one first.");
+      const label = STATE_LABEL[state];
+      for (const name of labels) if (STATE_LABELS.has(name) && name !== label) await removeLabel(number, name);
+      if (label && !labels.includes(label)) await addLabel(number, label);
+      await noted("state_set", asker, { number, state });
       await keepAgain(number);
     },
 

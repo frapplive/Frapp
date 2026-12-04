@@ -1,4 +1,5 @@
 {
   "0001_sessions_and_audit.sql": "06f29da2f8531f9a35c3e30aa467b454e74668c861786c72a6f311ea69b70506",
-  "0002_github_copy.sql": "a55b539564e4f3ff31a3ba80dbc04a81215da4a4c2c636c86a1ed0bbaaccefe2"
+  "0002_github_copy.sql": "a55b539564e4f3ff31a3ba80dbc04a81215da4a4c2c636c86a1ed0bbaaccefe2",
+  "0003_agent_door.sql": "3209c43a7a089efab6db2e944ed520fed10d53a4e61ca325af9840eab5fedea1"
 }

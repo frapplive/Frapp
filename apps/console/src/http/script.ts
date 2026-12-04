@@ -2,7 +2,7 @@
  * The console's one script, served from its own address and nowhere else.
  * It adds what a page cannot do by itself: the Find menu over any page, its
  * keys, closing an open menu on a click elsewhere, sending a form that
- * writes only once, and the related issues under a new issue's title. Every
+ * writes only once, a copy button, and the related issues under a new issue's title. Every
  * page works without it (Find is also a page, `/find`, menus are `details`,
  * and the server itself files no second copy of an issue just filed, or
  * still being filed).
@@ -26,6 +26,22 @@ export const SCRIPT = `(() => {
       }
     }
     for (const button of form.querySelectorAll("button[type=submit]")) button.classList.add("off");
+  });
+  // A copy button puts its text on the clipboard and says so for a moment, in its own title.
+  document.addEventListener("click", (event) => {
+    const button = event.target instanceof Element ? event.target.closest("button[data-copy]") : null;
+    if (!button || !navigator.clipboard) return;
+    const said = button.getAttribute("title");
+    navigator.clipboard.writeText(button.getAttribute("data-copy")).then(() => {
+      button.classList.add("done");
+      button.setAttribute("title", "Copied");
+      button.setAttribute("aria-label", "Copied");
+      window.setTimeout(() => {
+        button.classList.remove("done");
+        button.setAttribute("title", said);
+        button.setAttribute("aria-label", said);
+      }, 1600);
+    }, () => {});
   });
   // A dialog that is a page of its own closes on Escape by going where its close button goes.
   const leave = document.querySelector("a[data-esc]");

@@ -66,7 +66,7 @@ describe("GitHub sign-in", () => {
     expect([signedIn.status, signedIn.headers.get("location")]).toEqual([303, "/agents"]);
     expect(browser.cookies.has("console_pkce")).toBe(false);
     const expected: Record<string, string> = {
-      "/agents": "No agents are connected.",
+      "/agents": "No agent has called in the last day.",
       "/work": "Nothing has been copied from GitHub yet",
       "/hub": "No messages.",
       "/health": "test-release",
@@ -253,7 +253,7 @@ describe("the health route and the agent door", () => {
     await db.close();
   });
 
-  it("answers 404 on the agent door until it is built, signed in or not", async () => {
+  it("answers 404 on the agent door for an address it does not have, signed in or not", async () => {
     running = await start();
     expect((await fetch(`${running.origin}/agent/anything`, { redirect: "manual" })).status).toBe(404);
     const browser = running.browser();
