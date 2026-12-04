@@ -131,6 +131,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "In a channel, @ mentions offer only members who can read it, and role counts show who it reaches.",
       "Your profile can now show your pronouns under your name.",
       "The agenda keeps every officer's changes when two of you edit it at the same time.",
+      "You can add a GIF someone posted in chat to your favorites from the message menu.",
     ],
     web: [
       "An album photo opened full size has Download beside the close, as chat photos do.",
