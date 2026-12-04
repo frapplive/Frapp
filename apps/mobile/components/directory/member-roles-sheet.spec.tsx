@@ -36,6 +36,7 @@ const { RAW_ROLES } = vi.hoisted(() => ({
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useCurrentChapter: () => ({ data: undefined }),
+  useIsPermissionHidden: () => () => false,
   useRoles: () => ({ refetch: state.refetchRoles }),
   useUpdateMemberRoles: () => ({
     mutateAsync: state.mutateAsync,
@@ -149,6 +150,23 @@ describe("MemberRolesSheet", () => {
     ]);
     expect(row(tree, "r-brothers").props.accessibilityState.checked).toBe(true);
     expect(row(tree, "r-cabinet").props.accessibilityState.checked).toBe(false);
+    // Each role says what it can do under its name (#6744).
+    const caption = (id: string) => {
+      let drawn!: ReactTestRenderer;
+      act(() => {
+        drawn = create(
+          <FrappThemeProvider>{row(tree, id)}</FrappThemeProvider>,
+        );
+      });
+      const text = drawn.root
+        .findAll((node) => (node.type as unknown) === "Text")
+        .flatMap((node) => [node.props.children].flat())
+        .join(" ");
+      act(() => drawn.unmount());
+      return text;
+    };
+    expect(caption("r-member")).toContain("Sees members");
+    expect(caption("r-cabinet")).toContain("No extra permissions");
     act(() => tree.unmount());
   });
 

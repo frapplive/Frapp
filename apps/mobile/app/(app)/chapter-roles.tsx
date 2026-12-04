@@ -12,7 +12,7 @@ import { matchesWordStarts, normalizeWords } from "@repo/hooks/fuzzy-match";
 import {
   addsTiers,
   byDisplayOrder,
-  isWildcardRole,
+  tieredRoleAbilities,
   reachesOutside,
   shownPermissionCount,
   type TieredRole,
@@ -103,6 +103,7 @@ export default function ChapterRolesScreen() {
     tiersQuery,
     roles,
     tiers,
+    hues,
     memberCounts,
     words,
     canManage,
@@ -165,17 +166,18 @@ export default function ChapterRolesScreen() {
       <ListRow
         key={role.id}
         label={role.name}
-        leading={<ColorDot color={role.color} />}
-        // The same notes web's list puts beside a name.
+        leading={<ColorDot color={hues.get(role.id)} />}
+        // The same line web's list puts under a name: what it can do
+        // beyond every member (#6744); its section names its tier.
         description={
           failed ??
-          (isWildcardRole(role)
-            ? "Can do everything"
-            : isEveryoneRole(role)
-              ? "Pinged as @everyone"
-              : null)
+          (isEveryoneRole(role)
+            ? "Pinged as @everyone"
+            : tieredRoleAbilities(role, roles, isHidden))
         }
         descriptionTone={failed ? "destructive" : "default"}
+        // One line, as web's row: a long list of areas ends in an ellipsis.
+        descriptionLines={failed ? undefined : 1}
         value={count === null ? null : memberCountLabel(count)}
         accessibilityHint="Opens what this role can do."
         onPress={() => openRole(role.id)}

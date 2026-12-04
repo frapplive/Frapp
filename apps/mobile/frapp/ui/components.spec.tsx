@@ -1,6 +1,12 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { AccessibilityInfo, Keyboard, Platform, Text } from "react-native";
+import {
+  AccessibilityInfo,
+  FlatList,
+  Keyboard,
+  Platform,
+  Text,
+} from "react-native";
 import * as Haptics from "expo-haptics";
 import { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
 
@@ -25,7 +31,7 @@ import {
   UNSAVED_CHANGES_WORDS,
 } from "@repo/validation";
 import { errorCopy } from "@repo/hooks/error-copy";
-import { accent, color, faceTint, size } from "@/frapp/theme";
+import { accent, color, faceTint, scrollbar, size } from "@/frapp/theme";
 import { Button, IconButton, NewButton } from "@/frapp/ui/button";
 import { Chip } from "@/frapp/ui/chip";
 import { DateField, formatTimeLabel, TimeField } from "@/frapp/ui/date-field";
@@ -622,6 +628,12 @@ describe("a picker", () => {
       <Picker label="Role" value={null} onChange={vi.fn()} options={roles} />,
     );
     act(() => pressable("Role, ").props.onPress());
+    // Its list scrolls under a light indicator on the dark sheet (#6721).
+    const lists = tree!.root.findAllByType(FlatList);
+    expect(lists.length).toBeGreaterThan(0);
+    for (const list of lists) {
+      expect(list.props.indicatorStyle).toBe(scrollbar.indicatorOnPhone);
+    }
     const search = tree!.root.findByProps({
       accessibilityLabel: CONTROL_WORDS.search,
     });
@@ -677,6 +689,27 @@ describe("a field", () => {
     act(() => input().props.onBlur({}));
     expect(flat(input().props.style).borderColor).toBe(color.lineStrong);
     expect(onBlur).toHaveBeenCalledTimes(1);
+  });
+
+  it("paints what the system draws in it: placeholder, caret, handles, a dark iPhone keyboard (#6721)", async () => {
+    await draw(
+      <TextField value="" onChangeText={vi.fn()} placeholder="Major" />,
+    );
+    const input = () => tree!.root.findByType("TextInput" as never);
+    expect(input().props.keyboardAppearance).toBe("dark");
+    expect(input().props.placeholderTextColor).toBe(color.textFaint);
+    // iOS takes one tint for the caret and the handles.
+    expect(input().props.selectionColor).toBe(accent.text);
+    act(() => tree?.unmount());
+    tree = undefined;
+    Platform.OS = "android";
+    await draw(
+      <TextField value="" onChangeText={vi.fn()} placeholder="Major" />,
+    );
+    // Android paints the highlight as given, behind the words: the tint.
+    expect(input().props.selectionColor).toBe(accent.subtleBg);
+    expect(input().props.cursorColor).toBe(accent.text);
+    expect(input().props.selectionHandleColor).toBe(accent.text);
   });
 
   it("search clears from its X, which is only there once it holds text", async () => {

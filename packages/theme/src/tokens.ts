@@ -622,6 +622,39 @@ export const curve = {
 export type CurveToken = keyof typeof curve;
 
 /* -------------------------------------------------------------------------- */
+/* What the browser or the system draws                                       */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * The scroll bar, which the browser and the operating system draw unless told
+ * otherwise (Paul, 2026-12-03, #6721: the new look showed the system's wide,
+ * light bars with arrow buttons). A thin neutral thumb on a clear track, shown
+ * while the pointer is over the region that scrolls and hidden at rest, as
+ * macOS, Slack and Linear draw it. Never the chapter's colour: a scroll bar is
+ * chrome that should blend in, not something selected (principle 25).
+ *
+ * Web writes it once for every region, in `frapp.css`'s base layer
+ * (`frapp-css.ts`); the phone sets `indicatorOnPhone` on the new tree's shared
+ * scrolling surfaces (`Screen`, `Menu` and `Picker`), and a screen that scrolls
+ * its own list sets it too.
+ */
+export const scrollbar = {
+  /** The gutter a bar takes on web: the thumb sits `inset` clear inside it. */
+  width: 10,
+  /** Clear space around the thumb, so the visible bar is `width - 2 × inset`. */
+  inset: 2,
+  /** The thumb while its region is under the pointer or holds the focus. */
+  thumb: "rgba(255, 255, 255, 0.18)",
+  /** The thumb itself under the pointer, or dragged. */
+  thumbHover: "rgba(255, 255, 255, 0.32)",
+  /**
+   * The iPhone's own scroll indicator (`indicatorStyle`). Its default is a
+   * black bar, drawn for a light page; the new look is dark only.
+   */
+  indicatorOnPhone: "white",
+} as const;
+
+/* -------------------------------------------------------------------------- */
 /* Everything, as one value                                                    */
 /* -------------------------------------------------------------------------- */
 
@@ -644,6 +677,7 @@ export const tokens = {
   opacity,
   motion,
   curve,
+  scrollbar,
 } as const;
 
 export type Tokens = typeof tokens;

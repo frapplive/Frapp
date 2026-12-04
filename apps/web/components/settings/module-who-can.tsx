@@ -217,7 +217,7 @@ export function WhoCanPermissionPage({
               key={role.id}
               label={
                 <span className="inline-flex items-center gap-2">
-                  <RoleDot color={role.color} />
+                  <RoleDot color={data.hues.get(role.id) ?? null} />
                   {role.name}
                 </span>
               }
@@ -265,7 +265,7 @@ export function WhoCanPermissionPage({
                 itemClassName="min-h-control-row gap-2 text-sm pointer-coarse:min-h-11 pointer-coarse:text-base"
                 renderItem={(role) => (
                   <>
-                    <RoleDot color={role.color} />
+                    <RoleDot color={data.hues.get(role.id) ?? null} />
                     <span className="min-w-0 flex-1 break-words">
                       {role.name}
                     </span>

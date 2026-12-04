@@ -3,6 +3,8 @@ import {
   PERMISSION_REGISTRY,
   permissionLabel,
   permissionsNotGivable,
+  chapterRoleHues,
+  roleAbilitiesLine,
 } from "@repo/validation";
 
 /*
@@ -115,6 +117,36 @@ export function previewPermissions(
 ): string[] {
   const everyone = roles.find((candidate) => isEveryoneRole(candidate));
   return [...new Set([...role.permissions, ...(everyone?.permissions ?? [])])];
+}
+
+/**
+ * Each role's colour on the Roles list and in role pickers (#6744): its own,
+ * else the one `chapterRoleHues` derives in the Roles list's order, the rule
+ * the API's `@` list uses too. Display only.
+ */
+export function tieredRoleHues(
+  roles: readonly TieredRole[],
+  tiers: readonly TierRow[],
+): Map<string, string> {
+  return chapterRoleHues(roles, tiers);
+}
+
+/**
+ * The muted line under a role's name (#6744): what it can do beyond what
+ * every member can (`roleAbilitiesLine`), judged against the chapter's
+ * Everyone role.
+ */
+export function tieredRoleAbilities(
+  role: Pick<TieredRole, "permissions">,
+  roles: readonly TieredRole[],
+  hidden?: (permission: string) => boolean,
+): string {
+  const everyone = roles.find((candidate) => isEveryoneRole(candidate));
+  return roleAbilitiesLine(
+    role.permissions,
+    everyone?.permissions ?? [],
+    hidden,
+  );
 }
 
 export function isWildcardRole(role: Pick<TieredRole, "permissions">): boolean {

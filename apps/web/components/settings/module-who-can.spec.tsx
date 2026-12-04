@@ -39,6 +39,11 @@ vi.mock("@/components/roles/use-roles-data", () => ({
       role("r-new", "New Member", null, 2),
     ],
     tiers: [tier("t-exec", "Exec board", 1), tier("t-chairs", "Chairs", 2)],
+    // Each role's dot colour (#6744): its own, or a derived one.
+    hues: new Map([
+      ["r-social", "#ff0000"],
+      ["r-new", "#5CC8F0"],
+    ]),
     reach: { wildcard: true, known: true, rank: 0, held: new Set<string>() },
     words: {
       Singular: "Board",
@@ -200,7 +205,7 @@ describe("a permission's Who can page", () => {
         "          <span aria-hidden="true" class="h-2 w-2 shrink-0 rounded-full bg-muted-foreground" style="background-color: rgb(255, 0, 0);">",
         "          <span class="min-w-0 flex-1 break-words">Social Chair",
         "        <div aria-disabled="false" aria-selected="false" class="relative flex cursor-default select-none items-center rounded-xs px-2 py-1 outline-none transition-colors data-[disabled=true]:pointer-events-none data-[selected=true]:bg-card-hover data-[selected=true]:text-foreground data-[disabled=true]:text-disabled [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 min-h-control-row gap-2 text-sm pointer-coarse:min-h-11 pointer-coarse:text-base" cmdk-item="" data-disabled="false" data-selected="false" data-value="r-new" role="option">",
-        "          <span aria-hidden="true" class="h-2 w-2 shrink-0 rounded-full bg-muted-foreground">",
+        "          <span aria-hidden="true" class="h-2 w-2 shrink-0 rounded-full bg-muted-foreground" style="background-color: rgb(92, 200, 240);">",
         "          <span class="min-w-0 flex-1 break-words">New Member",
       ]
     `);

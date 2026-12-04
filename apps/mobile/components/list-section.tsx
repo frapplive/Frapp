@@ -447,6 +447,12 @@ export type ListRowProps = {
   /** A second line under the label. */
   description?: string | null;
   /**
+   * Hold the second line to this many lines, ending in an ellipsis (a
+   * summary that must read as one line, #6744). The whole text still reaches
+   * VoiceOver through the row's hint. Unset, it wraps.
+   */
+  descriptionLines?: number;
+  /**
    * `destructive` draws the second line in the destructive hue, for a row
    * whose state is a failure (an upload that didn't go through). The label
    * keeps its colour, so the row reads as the same thing, now stuck.
@@ -525,6 +531,7 @@ export function ListRow({
   leading,
   value,
   description,
+  descriptionLines,
   descriptionTone = "default",
   trailing,
   onPress,
@@ -564,6 +571,7 @@ export function ListRow({
         </Text>
         {description ? (
           <Text
+            numberOfLines={descriptionLines}
             style={[
               styles.rowDescription,
               descriptionTone === "destructive"
