@@ -116,7 +116,7 @@ The console reads GitHub as a **GitHub App** installed on this one repository, w
 
 | Setting | Value |
 | ------- | ----- |
-| Repository permissions | **Issues: Read-only** and **Pull requests: Read-only**, which the copy reads today. **Checks: Read-only** and **Commit statuses: Read-only** as well: nothing reads them yet, pull request details will ([#6801](https://github.com/frapplive/Frapp/issues/6801)), and a permission added later has to be approved again by the owner |
+| Repository permissions | **Issues: Read and write** and **Pull requests: Read-only**. The copy only reads both today; the owner chose on 2026-12-04 to grant write on issues up front, so that the console can later file, label and comment on an issue without a second approval. Nothing in the console writes to GitHub yet, and it is given no permission that could merge or push. **Checks: Read-only** and **Commit statuses: Read-only** as well: nothing reads them yet, pull request details will ([#6801](https://github.com/frapplive/Frapp/issues/6801)), and a permission added later has to be approved again by the owner |
 | Webhook | Active, URL `https://console.frapp.live/hooks/github`, and the secret stored as `GITHUB_WEBHOOK_SECRET`. The console reads a delivery sent as JSON or as a form |
 | Subscribe to events | **Issues**, **Sub issues**, **Pull request** and **Issue comment**. With none ticked GitHub sends only its first ping, and the copy is kept by the catch-up read alone |
 | Where it can be installed | Only on this account, and installed on this repository only |
