@@ -13,6 +13,7 @@ import { createGithub, REPOSITORY } from "./github.js";
 import { createApp } from "./http/server.js";
 import { migrate, readMigrations } from "./migrate.js";
 import { loadGithubSecrets, loadSecrets } from "./secrets.js";
+import { sealKey, sweepStarts } from "./starts.js";
 import { sweepSessions } from "./sessions.js";
 
 /**
@@ -51,8 +52,10 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
   let copy: { webhookSecret: string; copy: GithubCopy; app: GithubApp } | null = null;
   // Why it could not be started although something is stored for it; Health shows this.
   let copyBlocked: string | null = null;
+  // The key start tokens are sealed with (starts.ts), made from the App's private key once that is stored.
+  let startKey: Buffer | null = null;
   const server = createServer(
-    createApp({ config, secrets, db, databaseVerified, font, github, backups: store !== null, copy: () => copy, copyBlocked: () => copyBlocked }),
+    createApp({ config, secrets, db, databaseVerified, font, github, backups: store !== null, copy: () => copy, copyBlocked: () => copyBlocked, startKey: () => startKey }),
   );
   // A slow or silent client must not hold a connection open for long.
   server.requestTimeout = 30_000;
@@ -71,6 +74,7 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
     await sweepSessions(db).catch((error: unknown) => console.error(JSON.stringify({ event: "sweep_failed", reason: reason(error) })));
     await sweepDeliveries(db).catch((error: unknown) => console.error(JSON.stringify({ event: "sweep_failed", reason: reason(error) })));
     await sweepDoor(db).catch((error: unknown) => console.error(JSON.stringify({ event: "sweep_failed", reason: reason(error) })));
+    await sweepStarts(db).catch((error: unknown) => console.error(JSON.stringify({ event: "sweep_failed", reason: reason(error) })));
     if (!store) return;
     try {
       const object = await backUpIfDue(db, store);
@@ -94,6 +98,7 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
         // Throws for a private key Node cannot read.
         const app = createGithubApp({ secrets: found, repository: REPOSITORY });
         copy = { webhookSecret: found.webhookSecret, copy: createGithubCopy({ db, app }), app };
+        startKey = sealKey(found.privateKey);
         console.log(JSON.stringify({ event: "github_app_configured" }));
       } catch (error) {
         // The reasons name a secret and what was wrong with it, never a value.

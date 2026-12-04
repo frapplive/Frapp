@@ -89,6 +89,7 @@ const REASON_WORD: Record<string, string> = {
   read_only: "the console can't write to GitHub",
   not_valid: "",
   not_allowed: "not an agent's to do",
+  not_started: "no agent was started",
   not_post: "not a POST",
   not_read: "did not arrive whole",
   reused: "a spent refresh token came back, so its tokens were ended",

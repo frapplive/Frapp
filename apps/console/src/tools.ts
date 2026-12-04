@@ -15,6 +15,8 @@ import { checkIn, CHECK_IN_STATES, type AgentSession, type Caller } from "./agen
 import type { Db } from "./db.js";
 import { BOARD_STATES, isPriority, KINDS, NotValid, PRIORITIES, type Acts, type Asker } from "./github-act.js";
 import { githubUrl, REPOSITORY } from "./github.js";
+import type { Starts } from "./starts.js";
+import { agentTools } from "./tools-agents.js";
 import { find, hrefOf, issueBoard, item as readItem, SECTIONS, STATE_WORD, type IssueRow, type Item, type Linked } from "./work.js";
 
 // ── What a tool takes ────────────────────────────────────────────────────────
@@ -100,6 +102,8 @@ export interface ToolContext {
   comments(number: number, total: number): Promise<{ comments: ToolComment[]; more: boolean } | null>;
   /** Called after a comment is added, so the next read shows it. */
   commented(number: number): void;
+  /** Starting agents in the connected Claude accounts (starts.ts); null where this console does not. */
+  starts: Starts | null;
 }
 
 /** A change cannot be made: the console may not write. The message is the reason, for the agent. */
@@ -150,6 +154,9 @@ function tool<const S extends Shape>(definition: {
     },
   };
 }
+
+/** The helper above, for a family of tools kept in a file of its own. */
+export type ToolMaker = typeof tool;
 
 // ── The tracker ──────────────────────────────────────────────────────────────
 
@@ -458,7 +465,7 @@ const TRACKER: Tool[] = [
 ];
 
 /** Every tool the console serves, in the order a client is shown them. */
-export const TOOLS: readonly Tool[] = [...TRACKER];
+export const TOOLS: readonly Tool[] = [...TRACKER, ...agentTools({ tool, target: (context, number) => target(context, number), writer })];
 
 const BY_NAME = new Map(TOOLS.map((one) => [one.name, one]));
 export const toolNamed = (name: string) => BY_NAME.get(name) ?? null;
@@ -469,4 +476,5 @@ export const INSTRUCTIONS =
   "Read the board and issues here, and make every tracker change here: file, comment, set a priority, move an issue between states, close and reopen. " +
   "Call check_in when you start on an issue, when you move to another, and when you stop, so the console can show what each agent is doing. " +
   "Every call is logged with who made it and which issue it was about, never with what was written. " +
+  "Agents can be started in the connected Claude accounts with start_agent: a plan first, and a build only once a person has said yes to that plan. " +
   "Merging, production and secrets are not tools here: those stay with a person.";

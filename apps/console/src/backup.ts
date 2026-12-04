@@ -46,9 +46,12 @@ const SCHEMA = "console";
  * the connections are copied: a token is not something a copy should hold,
  * a restored connection gets new ones when its person connects again, and
  * the call log and its sessions are too large to build in memory (keeping
- * them longer, and outside the database, is #6820).
+ * them longer, and outside the database, is #6820). Of starting agents'
+ * tables (src/starts.ts) the starts and the plans are copied, and the start
+ * addresses are not: each holds a token, sealed, and its person stores it
+ * again in a restored console.
  */
-const LEFT_OUT: ReadonlySet<string> = new Set(["sessions", "github_items", "github_sync", "github_deliveries", "agent_tokens", "agent_sessions", "agent_calls"]);
+const LEFT_OUT: ReadonlySet<string> = new Set(["sessions", "github_items", "github_sync", "github_deliveries", "agent_tokens", "agent_sessions", "agent_calls", "agent_start_addresses"]);
 const FORMAT = 1;
 /** The most the backed-up tables may take on disk (rows, indexes and all) for a copy to be built in memory. */
 const MAX_TABLE_BYTES = 100 * 1024 * 1024;

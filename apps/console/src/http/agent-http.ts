@@ -52,6 +52,7 @@ import { isAllowed, type ConsoleConfig } from "../config.js";
 import type { Db } from "../db.js";
 import type { Acts } from "../github-act.js";
 import type { Session } from "../sessions.js";
+import type { Starts } from "../starts.js";
 import { AGENTS_SEEN_HOURS, agentsPage, connectPage, connectedPage, gatewayPage, nextLabel, parseCallFilter } from "./agent-pages.js";
 import { cookie, parseCookies } from "./cookies.js";
 import { messagePage, signInPage } from "./pages.js";
@@ -81,6 +82,8 @@ export interface DoorHost {
   acts(): Acts | null;
   /** The name written on what an account files or says. */
   askerName(account: { githubId: number; login: string }): Promise<string>;
+  /** Starting agents (starts.ts), for the tools that do. */
+  starts: Starts;
 }
 
 /** The most a client may send in one message: an issue's body and room around it. */
@@ -126,6 +129,7 @@ export function createDoor(host: DoorHost) {
         writing: host.writing,
         comments,
         commented: host.commented,
+        starts: host.starts,
       };
     },
   };

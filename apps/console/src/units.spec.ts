@@ -192,7 +192,10 @@ describe("migrations", () => {
       expect(rows.map((row) => row.name)).toEqual([
         "console.agent_calls",
         "console.agent_connections",
+        "console.agent_plans",
         "console.agent_sessions",
+        "console.agent_start_addresses",
+        "console.agent_starts",
         "console.agent_tokens",
         "console.audit_log",
         "console.github_deliveries",
