@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { color, eventTypeColor, radius, size, space, text } from "../theme";
 import { useAccent } from "./provider";
 import { Symbol } from "./symbol";
+import { touchReach } from "./touch";
 
 export type ChipTone = "plain" | "on" | "ok";
 
@@ -72,7 +73,7 @@ export function Chip({
         accessibilityRole="button"
         accessibilityLabel={label}
         accessibilityState={{ selected: pressed }}
-        hitSlop={space[2]}
+        hitSlop={touchReach(size.chip)}
         onPress={onPress}
         style={({ pressed: down }) => [
           styles.chip,
@@ -91,7 +92,7 @@ export function Chip({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={removeLabel}
-          hitSlop={space[3]}
+          hitSlop={touchReach(REMOVE_SIZE, REMOVE_SIZE)}
           onPress={onRemove}
           style={({ pressed: down }) => [styles.remove, down && styles.down]}
         >
@@ -117,6 +118,9 @@ export function EventDot({
     />
   );
 }
+
+/** A chip's remove symbol, drawn small inside the chip; it reaches 44. */
+const REMOVE_SIZE = space[5];
 
 const styles = StyleSheet.create({
   chip: {
@@ -144,8 +148,8 @@ const styles = StyleSheet.create({
   down: { backgroundColor: color.fillActive },
   label: { ...text("meta", "semibold") },
   remove: {
-    width: space[5],
-    height: space[5],
+    width: REMOVE_SIZE,
+    height: REMOVE_SIZE,
     borderRadius: radius.full,
     alignItems: "center",
     justifyContent: "center",

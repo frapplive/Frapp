@@ -97,7 +97,10 @@ export function Chip({
           aria-label={removeLabel}
           onClick={onRemove}
           className={cn(
-            "fr:grid fr:size-5 fr:cursor-pointer fr:place-items-center fr:rounded-full fr:text-text-muted fr:transition-colors fr:hover:bg-fill-active fr:hover:text-text",
+            // Drawn at 20, it answers a pointer across 32 (control-small, the
+            // smallest control): the reach is a box around it, 6 out on each
+            // side, that draws nothing (#6674).
+            "fr:relative fr:grid fr:size-5 fr:cursor-pointer fr:place-items-center fr:rounded-full fr:text-text-muted fr:transition-colors fr:before:absolute fr:before:-inset-1.5 fr:hover:bg-fill-active fr:hover:text-text",
             FOCUS_CLASS,
           )}
         >

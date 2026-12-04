@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { color, opacity, size, space, text } from "../theme";
 import { useAccent } from "./provider";
 import { Symbol } from "./symbol";
+import { touchReach } from "./touch";
 
 type SectionHeaderProps = {
   /** Sentence case, never bold capitals. */
@@ -37,11 +38,13 @@ export function SectionHeader({
   return (
     <View style={styles.header}>
       {onFoldedChange ? (
+        // A fold is a button that says whether it is open; the section's
+        // name is still its label, so it is read as the heading's words.
         <Pressable
-          accessibilityRole="header"
+          accessibilityRole="button"
           accessibilityLabel={title}
           accessibilityState={{ expanded: !folded }}
-          hitSlop={space[2]}
+          hitSlop={touchReach(FOLD_LINE)}
           onPress={() => onFoldedChange(!folded)}
           style={styles.fold}
         >
@@ -97,7 +100,9 @@ export function LinkButton({
       accessibilityLabel={label}
       accessibilityState={{ disabled }}
       disabled={disabled}
-      hitSlop={space[3]}
+      hitSlop={touchReach(
+        (role === "label" ? styles.link : styles.linkMeta).lineHeight ?? 0,
+      )}
       onPress={onPress}
       style={({ pressed }) => pressed && styles.linkPressed}
     >
@@ -113,6 +118,9 @@ export function LinkButton({
     </Pressable>
   );
 }
+
+/** The fold's drawn height: its title's one line. */
+const FOLD_LINE = text("label").lineHeight ?? 0;
 
 const styles = StyleSheet.create({
   header: {

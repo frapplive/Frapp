@@ -12,6 +12,7 @@ import { Glass } from "./glass";
 import { useHoverWord } from "./hover-word";
 import { useAccent } from "./provider";
 import { Symbol, type SymbolName } from "./symbol";
+import { touchReach } from "./touch";
 
 type ButtonVariant = "main" | "quiet" | "danger" | "quietOn" | "quietDanger";
 
@@ -118,6 +119,7 @@ export function Button({
         accessibilityLabel={accessibilityLabel ?? label}
         accessibilityHint={unmet ?? undefined}
         accessibilityState={{ disabled: held, busy: pending }}
+        hitSlop={step === "small" ? touchReach(size.control) : undefined}
         onPress={press}
         style={({ pressed }) => [
           styles.button,
@@ -228,7 +230,9 @@ export function IconButton({
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ expanded: held || undefined }}
-      hitSlop={step === "small" ? space[1] : undefined}
+      hitSlop={
+        step === "small" ? touchReach(size.control, size.control) : undefined
+      }
       onPress={onPress}
       style={({ pressed }) => [
         shape,

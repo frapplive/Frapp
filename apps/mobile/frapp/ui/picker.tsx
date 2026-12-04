@@ -9,6 +9,7 @@ import { useAccent } from "./provider";
 import { Sheet } from "./sheet";
 import { EmptyLine } from "./states";
 import { Symbol } from "./symbol";
+import { touchReach } from "./touch";
 
 export type PickerSize = "base" | "small";
 
@@ -52,7 +53,7 @@ export function PickerPill({
       accessibilityLabel={label ? `${label}, ${words}` : words}
       accessibilityState={{ expanded: held, disabled }}
       disabled={disabled}
-      hitSlop={space[1.5]}
+      hitSlop={touchReach(step === "small" ? size.chip : size.controlSmall)}
       onPress={onPress}
       style={({ pressed }) => [
         styles.pill,
