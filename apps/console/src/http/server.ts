@@ -7,6 +7,7 @@ import { challengeFor, isVerifier, newVerifier } from "../auth/pkce.js";
 import { authorizeUrl, endSupabaseSession, exchangeCode, type SupabaseAuth } from "../auth/supabase.js";
 import { isAllowed, type ConsoleConfig } from "../config.js";
 import type { Db } from "../db.js";
+import { lastBackupAt } from "../backup.js";
 import { createGithub, type Github } from "../github.js";
 import type { Secrets } from "../secrets.js";
 import { countSessions, createSession, endSession, endSessionsOf, findSession, sameToken, SESSION_HOURS, type Session } from "../sessions.js";
@@ -25,6 +26,8 @@ export interface AppOptions {
   log?: (line: string) => void;
   /** What the Work and Health pages read from GitHub; made from `fetchImpl` when not given. */
   github?: Github;
+  /** True where this machine keeps nightly backups, so the Health page shows the newest. */
+  backups?: boolean;
   /** The interface font's bytes (Figtree, from packages/theme); without them pages fall back to the system's. */
   font?: Buffer | null;
 }
@@ -274,12 +277,16 @@ export function createApp(options: AppOptions) {
         databaseVerified,
         startedAt,
         sessions: await countSessions(db, now()),
+        lastBackup: "off",
       },
     };
     // GitHub is read only for the page that shows it, and a slow or failing
     // GitHub shows the last answer instead of holding the page.
     if (section.path === "/work") data.work = await github.work();
-    if (section.path === "/health") data.repo = await github.health();
+    if (section.path === "/health") {
+      data.repo = await github.health();
+      if (options.backups) data.health.lastBackup = await lastBackupAt(db);
+    }
     return send(response, 200, sectionPage(section.path as SectionPath, session, config, data));
   }
 

@@ -15,7 +15,8 @@ export interface Secrets {
 const METADATA_TOKEN_URL =
   "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token";
 
-async function metadataToken(fetchImpl: typeof fetch): Promise<string> {
+/** A short-lived token for the machine's own identity, from Google's metadata server. */
+export async function metadataToken(fetchImpl: typeof fetch): Promise<string> {
   const response = await fetchImpl(METADATA_TOKEN_URL, {
     headers: { "Metadata-Flavor": "Google" },
     signal: AbortSignal.timeout(5_000),

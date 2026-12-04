@@ -74,41 +74,11 @@ step "Turning on Cloud Monitoring"
 gc services enable monitoring.googleapis.com logging.googleapis.com
 
 step "Email channel \"$CHANNEL_NAME\""
-CHANNEL="$(gc beta monitoring channels list --filter="displayName=\"$CHANNEL_NAME\"" --format='value(name)' | head -n 1)"
-if [[ -z "$CHANNEL" ]]; then
-  CHANNEL="$(gc beta monitoring channels create --display-name="$CHANNEL_NAME" --type=email \
-    --description="Every Frapp API alert in this project (scripts/gcp/observability.sh)" \
-    --channel-labels="email_address=$ALERT_EMAIL" --format='value(name)')"
-else
-  gc beta monitoring channels update "$CHANNEL" --update-channel-labels="email_address=$ALERT_EMAIL" >/dev/null
-fi
-echo "$CHANNEL"
+ensure_email_channel "$CHANNEL_NAME" "Every Frapp API alert in this project (scripts/gcp/observability.sh)" "$ALERT_EMAIL"
 
-step "Uptime check on https://$HOST/health/ready"
 UPTIME_NAME="Frapp API ($LABEL) /health/ready"
-UPTIME_PERIOD=1   # minutes
-UPTIME_TIMEOUT=10 # seconds
-UPTIME="$(gc monitoring uptime list-configs --filter="displayName=\"$UPTIME_NAME\"" --format='value(name)' | head -n 1)"
-# A check's host can't be changed in place, so one watching another host is
-# replaced.
-if [[ -n "$UPTIME" ]]; then
-  CHECKED_HOST="$(gc monitoring uptime describe "${UPTIME##*/}" --format='value(monitoredResource.labels.host)')"
-  if [[ "$CHECKED_HOST" != "$HOST" ]]; then
-    echo "The check watches $CHECKED_HOST; replacing it."
-    gc monitoring uptime delete "${UPTIME##*/}" >/dev/null
-    UPTIME=""
-  fi
-fi
-if [[ -z "$UPTIME" ]]; then
-  UPTIME="$(gc monitoring uptime create "$UPTIME_NAME" --resource-type=uptime-url \
-    --resource-labels="host=$HOST,project_id=$PROJECT_ID" --protocol=https --port=443 --path=/health/ready \
-    --validate-ssl=true --status-classes=2xx --period="$UPTIME_PERIOD" --timeout="$UPTIME_TIMEOUT" --format='value(name)')"
-else
-  gc monitoring uptime update "${UPTIME##*/}" --port=443 --path=/health/ready \
-    --validate-ssl=true --set-status-classes=2xx --period="$UPTIME_PERIOD" --timeout="$UPTIME_TIMEOUT" >/dev/null
-fi
-CHECK_ID="${UPTIME##*/}"
-echo "$UPTIME"
+step "Uptime check on https://$HOST/health/ready"
+ensure_uptime_check "$UPTIME_NAME" "$HOST" /health/ready
 
 step "Log-based metric $ERROR_METRIC (the API's lines at ERROR or above)"
 # The API's own output only, without its 5xx report (AllExceptionsFilter logs
@@ -123,42 +93,20 @@ else
   gc logging metrics create "$ERROR_METRIC" --description="Frapp API log lines at ERROR or above" --log-filter="$ERROR_FILTER"
 fi
 
-# Creates the policy in $WORK/<file>.json, or updates the policy of the same
-# display name. A log-based metric made a moment ago can take a minute to be
-# accepted, so a create refused over that metric is retried; any other refusal
-# stops the script with Google's message.
-apply_policy() {
-  local file="$1" display existing tries=0
-  display="$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["displayName"])' "$WORK/$file")"
-  existing="$(gc monitoring policies list --filter="displayName=\"$display\"" --format='value(name)' | head -n 1)"
-  if [[ -n "$existing" ]]; then
-    gc monitoring policies update "$existing" --policy-from-file="$WORK/$file" >/dev/null
-    echo "updated: $display"
-    return
-  fi
-  until gc monitoring policies create --policy-from-file="$WORK/$file" >/dev/null 2>"$WORK/create.err"; do
-    cat "$WORK/create.err" >&2
-    if ! grep -q "logging.googleapis.com/user/" "$WORK/create.err"; then
-      exit 1
-    fi
-    tries=$((tries + 1))
-    if [[ $tries -ge 5 ]]; then
-      echo "Google still doesn't know the new log metric after 5 tries. Run this script again in a few minutes." >&2
-      exit 1
-    fi
-    echo "Google refused \"$display\"; retrying in 30 seconds."
-    sleep 30
-  done
-  echo "created: $display"
-}
-
 step "Alert policies"
 # Written by Python so the filters need no shell quoting. Every policy emails
 # the channel and says what to look at. An open incident closes when its
 # condition is no longer met; one left open by a log match, or by a metric
 # that stopped reporting, closes itself after a day (autoClose).
-LABEL="$LABEL" HOST="$HOST" SERVICE="$SERVICE" REGION="$REGION" PROJECT_ID="$PROJECT_ID" \
-  CHANNEL="$CHANNEL" CHECK_ID="$CHECK_ID" ERROR_METRIC="$ERROR_METRIC" RUNBOOK="$RUNBOOK" \
+# What every policy's text ends with: where to look.
+DOC_FOOTER="Project $PROJECT_ID, service $SERVICE in $REGION. Logs: Logging, Logs Explorer, resource Cloud Run Revision. Runbook: $RUNBOOK"
+# Down means more than one checker region failing the check (lib.sh owns the condition).
+write_uptime_policy uptime.json "Frapp API ($LABEL): not answering" "/health/ready failing" \
+  "https://$HOST/health/ready has failed from more than one of Google's checker regions. The API is down, or not ready because something it needs (the database) isn't answering.
+
+$DOC_FOOTER"
+LABEL="$LABEL" SERVICE="$SERVICE" PROJECT_ID="$PROJECT_ID" \
+  CHANNEL="$CHANNEL" ERROR_METRIC="$ERROR_METRIC" DOC_FOOTER="$DOC_FOOTER" \
   MEMORY_THRESHOLD="$MEMORY_THRESHOLD" FIVE_XX_THRESHOLD="$FIVE_XX_THRESHOLD" \
   ERROR_LOG_THRESHOLD="$ERROR_LOG_THRESHOLD" python3 - "$WORK" <<'PY'
 import json, os, sys
@@ -200,8 +148,7 @@ def policy(file, display, doc, condition, strategy=None):
         "notificationChannels": [e["CHANNEL"]],
         "documentation": {
             "mimeType": "text/markdown",
-            "content": f"{doc}\n\nProject {project}, service {service} in {e['REGION']}. "
-            f"Logs: Logging, Logs Explorer, resource Cloud Run Revision. Runbook: {e['RUNBOOK']}",
+            "content": f"{doc}\n\n{e['DOC_FOOTER']}",
         },
         "alertStrategy": {"autoClose": "86400s", **(strategy or {})},
         "conditions": [condition],
@@ -209,19 +156,6 @@ def policy(file, display, doc, condition, strategy=None):
     with open(os.path.join(work, file), "w") as f:
         json.dump(body, f, indent=2)
 
-
-policy(
-    "uptime.json",
-    "not answering",
-    f"https://{e['HOST']}/health/ready has failed from more than one of Google's checker regions. "
-    "The API is down, or not ready because something it needs (the database) isn't answering.",
-    threshold(
-        "/health/ready failing",
-        'metric.type="monitoring.googleapis.com/uptime_check/check_passed" AND resource.type="uptime_url" '
-        f'AND metric.label.check_id="{e["CHECK_ID"]}"',
-        "ALIGN_NEXT_OLDER", "REDUCE_COUNT_FALSE", 1, "60s", period="1200s", group_by=["resource.label.*"],
-    ),
-)
 
 five_xx = int(e["FIVE_XX_THRESHOLD"])
 policy(

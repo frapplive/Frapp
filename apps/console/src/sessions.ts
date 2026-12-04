@@ -19,8 +19,6 @@ export async function createSession(db: Db, actor: Actor, now = new Date()): Pro
   const id = token();
   const csrfToken = token();
   const expiresAt = new Date(now.getTime() + SESSION_HOURS * 3_600_000);
-  // Sign-in is rare, so it is also when ended sessions are swept out.
-  await db.query("delete from console.sessions where expires_at <= $1", [now]);
   await db.query(
     "insert into console.sessions (id_hash, github_id, github_login, csrf_token, created_at, last_seen_at, expires_at) " +
       "values ($1, $2, $3, $4, $5, $5, $6)",
@@ -55,6 +53,15 @@ export async function findSession(db: Db, id: string, now = new Date()): Promise
 
 export async function endSession(db: Db, id: string): Promise<void> {
   await db.query("delete from console.sessions where id_hash = $1", [hash(id)]);
+}
+
+/** Removes sessions that have ended. Returns how many went. */
+export async function sweepSessions(db: Db, now = new Date()): Promise<number> {
+  const { rows } = await db.query<{ n: string | number }>(
+    "with gone as (delete from console.sessions where expires_at <= $1 returning 1) select count(*) as n from gone",
+    [now],
+  );
+  return Number(rows[0]?.n ?? 0);
 }
 
 /** How many sessions are signed in right now. */

@@ -1,4 +1,5 @@
 import type { ConsoleConfig } from "../config.js";
+import { BACKUP_LATE_HOURS } from "../backup.js";
 import { BACKLOG_ROWS, REPOSITORY, type Deploy, type Loaded, type RepoHealth, type WorkData, type WorkItem } from "../github.js";
 import type { Session } from "../sessions.js";
 
@@ -32,6 +33,9 @@ export function ago(date: Date, now: Date): string {
   const sameYear = date.getUTCFullYear() === now.getUTCFullYear();
   return new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", ...(sameYear ? {} : { year: "numeric" }), timeZone: ZONE }).format(date);
 }
+
+/** `ago` for the middle of a sentence: "Changed yesterday", but still "Changed Monday". */
+const agoInline = (date: Date, now: Date) => ago(date, now).replace(/^(Yesterday|Just now)$/, (text) => text.toLowerCase());
 
 const ICONS = {
   agents: "M12 3v4M6 7h12a2 2 0 012 2v8a2 2 0 01-2 2H6a2 2 0 01-2-2V9a2 2 0 012-2zM9 12.5v1.5M15 12.5v1.5",
@@ -193,6 +197,8 @@ interface HealthView {
   databaseVerified: boolean;
   startedAt: Date;
   sessions: number;
+  /** When the newest backup was made; `off` where this machine keeps none. */
+  lastBackup: Date | null | "off";
 }
 
 const shortSha = (sha: string) => (/^[0-9a-f]{40}$/.test(sha) ? sha.slice(0, 7) : sha);
@@ -203,10 +209,19 @@ function deployRow(name: string, deploy: Deploy | null, now: Date): string {
     : `<div class="r t">${status("idle", "No deploy found")}<div class="bx"><div class="tt">${name}</div><div class="mt">No deploy found</div></div></div>`;
 }
 
+const line = (symbol: string, label: string, value: string) =>
+  `<div class="r d">${symbol}<span class="fx">${label}</span><span class="mu sm">${value}</span></div>`;
+
+/** The newest backup, late when it is older than a day and a half. */
+function backupLine(lastBackup: HealthView["lastBackup"], now: Date): string {
+  if (lastBackup === "off") return line(status("idle", "Off"), "Last backup", "Off on this machine");
+  if (!lastBackup) return line(status("wt", "None yet"), "Last backup", "None yet");
+  const late = now.getTime() - lastBackup.getTime() > BACKUP_LATE_HOURS * 3_600_000;
+  return line(late ? status("bad", "Late") : status("ok", "Made"), "Last backup", escapeHtml(writtenDate(lastBackup)));
+}
+
 function healthBody(health: HealthView, loaded: Loaded<RepoHealth>, now: Date): string {
   const repo = loaded.data;
-  const line = (symbol: string, label: string, value: string) =>
-    `<div class="r d">${symbol}<span class="fx">${label}</span><span class="mu sm">${value}</span></div>`;
   const consoleRows =
     line(status("ok", "Running"), "Release", `<span class="mono">${escapeHtml(shortSha(health.release))}</span>`) +
     line(
@@ -220,6 +235,7 @@ function healthBody(health: HealthView, loaded: Loaded<RepoHealth>, now: Date): 
       health.databaseVerified ? "Encrypted, server verified" : "Encrypted, server not verified",
     ) +
     line(status("ok", "Running"), "Running since", escapeHtml(writtenDate(health.startedAt))) +
+    backupLine(health.lastBackup, now) +
     line(status("idle", "Count"), "Signed-in sessions", `<span class="num">${health.sessions}</span>`);
 
   const incidents = repo
@@ -227,7 +243,7 @@ function healthBody(health: HealthView, loaded: Loaded<RepoHealth>, now: Date): 
       ? repo.incidents
           .map(
             (item) =>
-              `<a class="r t" href="${escapeHtml(item.url)}" rel="noreferrer">${status("bad", "Open incident")}<div class="bx"><div class="tt el">${escapeHtml(item.title)}</div><div class="mt el">Changed ${escapeHtml(ago(item.changedAt, now))} · <span class="mono">#${item.number}</span></div></div></a>`,
+              `<a class="r t" href="${escapeHtml(item.url)}" rel="noreferrer">${status("bad", "Open incident")}<div class="bx"><div class="tt el">${escapeHtml(item.title)}</div><div class="mt el">Changed ${escapeHtml(agoInline(item.changedAt, now))} · <span class="mono">#${item.number}</span></div></div></a>`,
           )
           .join("")
       : `<div class="r">${status("ok", "None open")}<span class="mu">No open incidents.</span></div>`

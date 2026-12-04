@@ -1,7 +1,8 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { askedBy, closedBy } from "./github.js";
 import { ago } from "./http/pages.js";
+import { sweepSessions } from "./sessions.js";
 import { OWNER, start, type Running } from "./testing/harness.js";
 
 let running: Running | undefined;
@@ -78,7 +79,33 @@ describe("the Work page", () => {
     expect(running.providers.repositoryRequests.length).toBe(first);
     clock = new Date(NOON.getTime() + 16 * 60_000);
     await browser.get("/work");
-    expect(running.providers.repositoryRequests.length).toBe(first * 2);
+    await vi.waitFor(() => expect(running.providers.repositoryRequests.length).toBe(first * 2));
+  });
+
+  it("shows what it has at once when that is under an hour old, and reads the newer answer behind it", async () => {
+    let clock = NOON;
+    const { running, browser } = await signedIn(() => clock);
+    running.providers.repository.issues = [{ number: 11, title: "Sign-in page", labels: ["in-review"] }];
+    await browser.get("/work");
+    const first = running.providers.repositoryRequests.length;
+
+    running.providers.repository.issues = [{ number: 12, title: "Health page", labels: ["in-review"] }];
+    clock = new Date(NOON.getTime() + 16 * 60_000);
+    expect(textOf(await (await browser.get("/work")).text())).toContain("Sign-in page");
+    await vi.waitFor(() => expect(running.providers.repositoryRequests.length).toBeGreaterThan(first));
+    await vi.waitFor(async () => expect(textOf(await (await browser.get("/work")).text())).toContain("Health page"));
+  });
+
+  it("waits for a new answer when the one it has is over an hour old", async () => {
+    let clock = NOON;
+    const { running, browser } = await signedIn(() => clock);
+    running.providers.repository.issues = [{ number: 11, title: "Sign-in page", labels: ["in-review"] }];
+    await browser.get("/work");
+    running.providers.repository.issues = [{ number: 12, title: "Health page", labels: ["in-review"] }];
+    clock = new Date(NOON.getTime() + 61 * 60_000);
+    const text = textOf(await (await browser.get("/work")).text());
+    expect(text).toContain("Health page");
+    expect(text).not.toContain("Sign-in page");
   });
 
   it("shows the last answer, and says so, when GitHub refuses", async () => {
@@ -88,9 +115,12 @@ describe("the Work page", () => {
     await browser.get("/work");
     running.providers.repository.failWith = 403;
     clock = new Date(NOON.getTime() + 16 * 60_000);
-    const text = textOf(await (await browser.get("/work")).text());
-    expect(text).toContain("Sign-in page");
-    expect(text).toContain("Last synced December 4, 2026 at 12:00 PM Eastern. GitHub could not be read just now: GitHub's hourly limit for this machine is used up.");
+    await browser.get("/work");
+    await vi.waitFor(async () => {
+      const text = textOf(await (await browser.get("/work")).text());
+      expect(text).toContain("Sign-in page");
+      expect(text).toContain("Last synced December 4, 2026 at 12:00 PM Eastern. GitHub could not be read just now: GitHub's hourly limit for this machine is used up.");
+    });
   });
 
   it("says nothing is loaded when GitHub has never answered", async () => {
@@ -141,6 +171,18 @@ describe("the Health page", () => {
     expect(text).toContain("Checks on main ccccccc · 10m ago");
     expect(html).toContain('aria-label="Failing"');
     expect(html).not.toMatch(/\sstyle=/);
+  });
+
+  it("says how long ago in the middle of a sentence without a capital", async () => {
+    const { running, browser } = await signedIn();
+    running.providers.repository.issues = [{ number: 13, title: "Push is failing", labels: ["incident"], updatedAt: "2026-12-03T15:00:00Z" }];
+    expect(textOf(await (await browser.get("/health")).text())).toContain("Push is failing Changed yesterday · #13");
+  });
+
+  it("clears ended sessions and leaves the signed-in ones", async () => {
+    const { running } = await signedIn();
+    expect(await sweepSessions(running.db, NOON)).toBe(0);
+    expect(await sweepSessions(running.db, new Date(NOON.getTime() + 13 * 3_600_000))).toBe(1);
   });
 
   it("still shows the console's own state when GitHub cannot be read", async () => {

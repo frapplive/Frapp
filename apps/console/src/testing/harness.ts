@@ -206,8 +206,8 @@ interface Browser {
   signIn(account: { id: number; login: string }): Promise<Response>;
 }
 
-export async function start(overrides: Partial<ConsoleConfig> & { db?: Db; now?: () => Date } = {}): Promise<Running> {
-  const { db: givenDb, now, ...configOverrides } = overrides;
+export async function start(overrides: Partial<ConsoleConfig> & { db?: Db; now?: () => Date; backups?: boolean } = {}): Promise<Running> {
+  const { db: givenDb, now, backups = false, ...configOverrides } = overrides;
   const db = givenDb ?? (await testDatabase());
   const providers = fakeProviders();
   const logs: string[] = [];
@@ -219,6 +219,7 @@ export async function start(overrides: Partial<ConsoleConfig> & { db?: Db; now?:
     supabaseUrl: SUPABASE_URL,
     gcpProjectId: "console-test",
     allowlist: [OWNER],
+    backupsBucket: null,
     release: "test-release",
     port: 0,
     ...configOverrides,
@@ -232,6 +233,7 @@ export async function start(overrides: Partial<ConsoleConfig> & { db?: Db; now?:
       databaseVerified: true,
       fetchImpl: providers.fetchImpl,
       font: Buffer.from("a font"),
+      backups,
       now,
       log: (line) => logs.push(line),
     }),
