@@ -32,6 +32,7 @@ import { Button } from "../ui/button";
 import type { MenuEntry } from "../ui/menu";
 import { Pane } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
+import { scrollWithin } from "../ui/scroll-within";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { toast } from "../ui/toast";
 import { Composer, ComposerClosed, type ComposerTarget } from "./composer";
@@ -288,9 +289,12 @@ export function ThreadPane({
       discard: (message) => discard(message.client_message_id),
       openThread: null,
       jumpTo: (messageId) =>
-        list.current
-          ?.querySelector(`[data-message-id="${CSS.escape(messageId)}"]`)
-          ?.scrollIntoView({ block: "center" }),
+        scrollWithin(
+          list.current?.querySelector(
+            `[data-message-id="${CSS.escape(messageId)}"]`,
+          ),
+          { block: "center", container: list.current },
+        ),
       receiptOf: () => null,
     }),
     [

@@ -8,6 +8,7 @@
  * could be compromised.
  */
 
+import type { UpdateStatus } from "./update-policy";
 import type { UpdateProblem } from "./update-report";
 
 /**
@@ -20,6 +21,8 @@ export const IPC = {
   openExternal: "frapp-desktop:open-external",
   showWindow: "frapp-desktop:show-window",
   takeUpdateProblem: "frapp-desktop:take-update-problem",
+  updateStatus: "frapp-desktop:update-status",
+  restartToUpdate: "frapp-desktop:restart-to-update",
 } as const;
 
 export type FrappDesktopBridge = {
@@ -52,6 +55,16 @@ export type FrappDesktopBridge = {
    * update itself.
    */
   takeUpdateProblem(): Promise<UpdateProblem | null>;
+  /**
+   * This copy's updating (Paul, 2026-12-03; `UpdateStatus`): the version
+   * downloaded and waiting to install, for which the page shows one Restart
+   * to update control (the shell raises no notification of its own); and
+   * whether the page should offer the download instead, because the copy
+   * doesn't update itself or its updating keeps failing.
+   */
+  updateStatus(): Promise<UpdateStatus>;
+  /** Install the waiting update now: the app quits, installs and reopens. */
+  restartToUpdate(): void;
 };
 
 /** The badge stops counting where the dock does: macOS shows up to 99999. */

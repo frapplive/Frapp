@@ -255,7 +255,7 @@ const styles = StyleSheet.create({
     gap: space[1.5],
     height: size.controlLarge,
     paddingHorizontal: space[5],
-    borderRadius: radius.full,
+    borderRadius: radius.button,
   },
   small: { height: size.control, paddingHorizontal: space[3.5] },
   main: { backgroundColor: color.mainButton },
@@ -269,11 +269,11 @@ const styles = StyleSheet.create({
   label: { ...text("body", "bold") },
   labelSmall: { ...text("label", "bold") },
   count: { fontVariant: ["tabular-nums"] },
-  icon: { width: size.touch, height: size.touch, borderRadius: radius.full },
+  icon: { width: size.touch, height: size.touch, borderRadius: radius.button },
   iconSmall: {
     width: size.control,
     height: size.control,
-    borderRadius: radius.full,
+    borderRadius: radius.button,
   },
   iconBar: {
     width: size.floatingBar,

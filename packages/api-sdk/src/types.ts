@@ -3095,7 +3095,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List attendance for an event */
+        /**
+         * List attendance for an event
+         * @description Each member's row for the event. For an `events:update` holder, or a holder of `events:view_attendance`, which reads any event they can see (404 for one they can't) with every `excuse_reason` null.
+         */
         get: operations["AttendanceController_list_v1"];
         put?: never;
         post?: never;

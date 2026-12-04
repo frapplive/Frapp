@@ -44,6 +44,7 @@ import { CHANNEL_LIST_WORDS, ChannelList } from "./channel-list";
 import { ChapterButton } from "./chapter-button";
 import { ConnectionMark } from "./connection-mark";
 import { Count } from "./count";
+import { RestartToUpdate } from "./restart-to-update";
 import { PLACE_PATHS, type ShellRowId } from "./pages";
 
 /** A place's symbol and address. Its name is `SHELL_PLACE_NAMES`. */
@@ -65,9 +66,16 @@ const MORE_PLACES = ["directory", "recruitment"] as const;
 const NAV_ROW_BASE_CLASS =
   "fr:flex fr:h-nav-row fr:w-full fr:shrink-0 fr:cursor-pointer fr:items-center fr:gap-3 fr:rounded-control fr:border-0 fr:px-3 fr:text-left fr:text-body fr:font-semibold";
 
-/** A whole list per state: `cn` joins and never merges. */
+/**
+ * A whole list per state: `cn` joins and never merges. The current place is
+ * on a neutral lens with its symbol and word in the chapter's colour, as the
+ * phone's tab bar marks its tab (Paul's pick, 2026-12-03, #6707). The lens is
+ * the solid held grey, so the chapter's colour on it keeps AA over any wash
+ * (the engine measures accent text on `--popover`, the held grey's twin),
+ * and it never matches an open menu's `fill-active`.
+ */
 const NAV_ROW_CLASSES = {
-  current: "fr:bg-accent-subtle-bg fr:text-accent-text",
+  current: "fr:bg-held fr:text-accent-text",
   rest: "fr:bg-transparent fr:text-text-muted fr:hover:bg-fill-hover fr:hover:text-text fr:data-[state=open]:bg-fill-active",
 } as const;
 
@@ -353,6 +361,7 @@ export function Sidebar({
         </>
       )}
 
+      <RestartToUpdate form={form} />
       <div className={rail ? "fr:pb-0.5" : "fr:shrink-0 fr:pt-1"}>
         <AccountMenu form={form} onOpen={onNavigate} />
       </div>

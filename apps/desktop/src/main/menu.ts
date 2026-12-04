@@ -1,4 +1,5 @@
 import { app, Menu, type MenuItemConstructorOptions, type WebContents } from "electron";
+import { historyAccelerators, stepHistory } from "../shared/history";
 
 /**
  * The application menu. macOS needs one for Copy, Paste and Undo to work at
@@ -25,7 +26,16 @@ export function installAppMenu(options: {
     updateItems.length > 0 ? [...updateItems, { type: "separator" }] : [];
   const loginItem = openAtLoginItem(options.onChange);
   const login: MenuItemConstructorOptions[] = loginItem ? [loginItem, { type: "separator" }] : [];
+  const keys = historyAccelerators(process.platform);
+  const step = (direction: "back" | "forward"): void => {
+    const contents = options.appContents();
+    if (contents !== null) stepHistory(contents.navigationHistory, direction);
+  };
   const view: MenuItemConstructorOptions[] = [
+    // The same steps as the strip's arrows (`shared/history.ts`).
+    { label: "Back", accelerator: keys.back, click: () => step("back") },
+    { label: "Forward", accelerator: keys.forward, click: () => step("forward") },
+    { type: "separator" },
     { label: "Reload", accelerator: "CmdOrCtrl+R", click: () => options.appContents()?.reload() },
     ...(options.isPackaged
       ? []

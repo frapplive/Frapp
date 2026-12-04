@@ -228,7 +228,7 @@ export function Composer({
           </IconButton>
         </div>
       ) : null}
-      <div className="fr:flex fr:min-h-composer fr:items-end fr:gap-2.5 fr:rounded-full fr:border fr:border-line-strong fr:bg-fill-field fr:py-1.5 fr:pr-1.5 fr:pl-5 fr:focus-within:border-control-edge">
+      <div className="fr:flex fr:min-h-composer fr:items-end fr:gap-2.5 fr:rounded-field fr:border fr:border-line-strong fr:bg-fill-field fr:py-1.5 fr:pr-1.5 fr:pl-5 fr:focus-within:border-control-edge">
         <textarea
           ref={field}
           rows={1}
@@ -261,7 +261,7 @@ export function Composer({
             aria-describedby={reason ? reasonId : undefined}
             onClick={submit}
             className={cn(
-              "fr:grid fr:size-control fr:shrink-0 fr:place-items-center fr:rounded-full fr:border-0 fr:p-0",
+              "fr:grid fr:size-control fr:shrink-0 fr:place-items-center fr:rounded-button fr:border-0 fr:p-0",
               blocked
                 ? "fr:cursor-default fr:bg-fill-active fr:text-text-off"
                 : "fr:cursor-pointer fr:bg-main-button fr:text-on-main-button fr:hover:bg-main-button-hover",

@@ -1,9 +1,20 @@
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
+import {
+  MAX_CHECK_IN_OPENS_MINUTES,
+  eventTakesAttendance,
+} from '@repo/validation';
 import { SystemPermissions } from '#domain/constants/permissions';
+import type { Event } from '#domain/entities/event.entity';
 import { AttendanceService } from '../../../attendance.service';
+import { EventExcuseService } from '../../../event-excuse.service';
 import { EventService } from '../../../event.service';
 import { memberAttendance } from '../../../event-role-targeting';
+import {
+  requiredEventMark,
+  tallyRequiredEvents,
+  type RequiredEventMark,
+} from '../../../required-events';
 import { MemberService } from '../../../member.service';
 import { RbacService } from '../../../rbac.service';
 import type {
@@ -44,14 +55,19 @@ type Args = z.infer<typeof input>;
 /**
  * What the asker attended: their own calendar (`GET /v1/events`) with their
  * own row for each event (`GET /v1/events/:id/attendance/me`, read for all
- * of them at once). Only events that have ended, so nothing still open for
- * check-in counts against them.
+ * of them at once), over any window they ask about.
+ *
+ * Required events are marked by the standing's own rule
+ * (`required-events.ts`, #6578): one that takes no attendance or began
+ * before they joined isn't counted, and one still open for check-in or
+ * waiting on their excuse isn't held against them yet. So over the semester
+ * its counts are the standing's. Optional events are those that have ended.
  */
 @Injectable()
 export class MyAttendanceAgentTool implements AgentReadTool<Args> {
   readonly name = 'my_attendance';
   readonly description =
-    "The asking member's own attendance: for each event that has ended in a range of days, whether they were present, late, absent or excused, with how many required events they attended and their attendance rate. Defaults to about the last four months.";
+    "The asking member's own attendance: for each event that has ended in a range of days, whether they were present, late, absent or excused, with how many required events they attended and their attendance rate, counted as their standing counts them. A required event under way or about to start is listed too once it already counts (they checked in or were excused). Defaults to about the last four months.";
   readonly permission = SystemPermissions.MEMBERS_VIEW;
   readonly module = 'events';
   readonly effect = 'read' as const;
@@ -63,6 +79,7 @@ export class MyAttendanceAgentTool implements AgentReadTool<Args> {
     private readonly attendance: AttendanceService,
     private readonly members: MemberService,
     private readonly rbac: RbacService,
+    private readonly excuses: EventExcuseService,
   ) {}
 
   async run(args: Args, context: AgentToolContext): Promise<AgentToolResult> {
@@ -72,16 +89,29 @@ export class MyAttendanceAgentTool implements AgentReadTool<Args> {
       aheadDays: 0,
       maxDays: MAX_DAYS,
     });
+    // As the standing does, read as far ahead as a check-in can already be
+    // open, so one made before a required event starts counts at once.
+    const horizon = new Date(
+      now.getTime() + MAX_CHECK_IN_OPENS_MINUTES * 60 * 1000,
+    );
+    const readUntil =
+      window.end.getTime() >= now.getTime() ? horizon : window.end;
     const [calendar, member, alumniRoleId] = await Promise.all([
       this.events.findByChapter(chapterId, userId, {
         endsAfter: window.start.toISOString(),
-        startsBefore: window.end.toISOString(),
+        startsBefore: readUntil.toISOString(),
       }),
       this.members.findByUserAndChapter(userId, chapterId),
       this.rbac.getAlumniRoleId(chapterId),
     ]);
     const nowIso = now.toISOString();
-    const ended = calendar
+    const joined = member.created_at ?? null;
+    // A required event counts the way the standing counts it: never one
+    // nobody can attend (#6098) or one from before they joined.
+    const counts = (event: Event) =>
+      eventTakesAttendance(event) &&
+      (joined === null || event.start_time > joined);
+    const invited = calendar
       .map((event) => ({
         event,
         asked: memberAttendance(
@@ -91,15 +121,23 @@ export class MyAttendanceAgentTool implements AgentReadTool<Args> {
           userId,
         ),
       }))
+      .filter(({ asked }) => asked !== 'not_invited');
+    // Every event in the window that has ended, plus a required one not
+    // over yet, listed below only once it already counts: a check-in (or an
+    // excuse decided) before it ends counts at once, as on the standing.
+    const read = invited
       .filter(
         ({ event, asked }) =>
-          event.end_time < nowIso && asked !== 'not_invited',
+          event.end_time < nowIso ||
+          (asked === 'required' &&
+            counts(event) &&
+            event.start_time < horizon.toISOString()),
       )
       .sort((a, b) => b.event.start_time.localeCompare(a.event.start_time));
     const notes = window.shortened
       ? [`A read covers at most ${MAX_DAYS} days, so the range was shortened.`]
       : [];
-    if (ended.length === 0) {
+    if (read.length === 0) {
       return nothing(
         context,
         [
@@ -111,31 +149,103 @@ export class MyAttendanceAgentTool implements AgentReadTool<Args> {
     const rows = await this.attendance.getMyAttendanceForEvents(
       userId,
       chapterId,
-      ended.map(({ event }) => event),
+      read.map(({ event }) => event),
     );
     const rowOf = new Map(rows.map((row) => [row.event_id, row]));
+    const settled = (status: string | undefined) =>
+      status === 'PRESENT' || status === 'LATE' || status === 'EXCUSED';
+    const pending = new Set(
+      await this.excuses.pendingEventIdsOf(
+        chapterId,
+        userId,
+        read
+          .filter(
+            ({ event, asked }) =>
+              asked === 'required' &&
+              counts(event) &&
+              !settled(rowOf.get(event.id)?.status),
+          )
+          .map(({ event }) => event.id),
+      ),
+    );
 
-    let required = 0;
-    let attendedRequired = 0;
-    let excused = 0;
+    const marks: { status: RequiredEventMark }[] = [];
+    let excusedOptional = 0;
     let attendedOptional = 0;
-    const lines = ended.map(({ event, asked }) => {
+    const lines = read.flatMap(({ event, asked }) => {
       const row = rowOf.get(event.id);
+      const ended = event.end_time < nowIso;
+      if (asked === 'required' && counts(event)) {
+        const { status } = requiredEventMark(
+          event,
+          row,
+          now,
+          pending.has(event.id),
+        );
+        // One not over yet is listed only once it already counts.
+        if (!ended && status === null) return [];
+        marks.push({ status });
+        return [requiredLine(event, status, row, pending.has(event.id), ended)];
+      }
+      if (!ended) return [];
       const came = row?.status === 'PRESENT' || row?.status === 'LATE';
-      if (row?.status === 'EXCUSED') excused += 1;
-      else if (asked === 'required') {
-        required += 1;
-        if (came) attendedRequired += 1;
-      } else if (came) attendedOptional += 1;
-      const status = row
+      // A required event that isn't counted is still not an optional one.
+      if (asked !== 'required') {
+        if (row?.status === 'EXCUSED') excusedOptional += 1;
+        else if (came) attendedOptional += 1;
+      }
+      const why =
+        asked !== 'required'
+          ? 'optional'
+          : eventTakesAttendance(event)
+            ? 'required, from before you joined, so not counted'
+            : 'required, but it takes no attendance, so not counted';
+      return [
+        `${quoted(event.name)} on ${longDay(event.start_time, timeZone)}: ${why}, ${statusWords(row)}.`,
+      ];
+    });
+    if (lines.length === 0) {
+      return nothing(
+        context,
+        [
+          'No event this member was invited to has ended in that range.',
+          ...notes,
+        ].join(' '),
+      );
+    }
+    const tally = tallyRequiredEvents(marks);
+    const required = tally.required;
+    const attendedRequired = tally.attended;
+    const excused = tally.excused + excusedOptional;
+    const ended = read.filter(({ event }) => event.end_time < nowIso).length;
+
+    function statusWords(row: (typeof rows)[number] | undefined): string {
+      const came = row?.status === 'PRESENT' || row?.status === 'LATE';
+      return row
         ? `you were ${ATTENDANCE_WORDS[row.status]}${came && row.check_in_time ? `, checked in at ${clockTime(row.check_in_time, timeZone)}` : ''}`
         : 'nothing was recorded for you';
-      return `${quoted(event.name)} on ${longDay(event.start_time, timeZone)}: ${asked === 'required' ? 'required' : 'optional'}, ${status}.`;
-    });
+    }
+    function requiredLine(
+      event: Event,
+      status: RequiredEventMark,
+      row: (typeof rows)[number] | undefined,
+      excusePending: boolean,
+      ended: boolean,
+    ): string {
+      const head = `${quoted(event.name)} on ${longDay(event.start_time, timeZone)}: required${ended ? '' : ' (not over yet)'}`;
+      if (status !== null) {
+        return row?.status === status
+          ? `${head}, ${statusWords(row)}.`
+          : `${head}, you were ${ATTENDANCE_WORDS[status]}.`;
+      }
+      return excusePending
+        ? `${head}, your excuse is waiting on a decision, so it isn't counted yet.`
+        : `${head}, check-in is still open, so it isn't counted yet.`;
+    }
     const rate = percent(attendedRequired, required);
     const summary = [
       todayLine(context),
-      `Events you were invited to that ended ${windowWords(window, timeZone)}: ${ended.length}.`,
+      `Events you were invited to that ended ${windowWords(window, timeZone)}: ${ended}.`,
       `Required events, leaving out the ones you were excused from: ${required}.`,
       `Required events you attended (present or late): ${attendedRequired}.`,
       ...(rate ? [`Your attendance rate at required events: ${rate}.`] : []),

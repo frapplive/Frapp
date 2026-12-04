@@ -504,8 +504,9 @@ describe('ActivityService reads per load (#5746)', () => {
     expect(view.made_by_you.task_items).toEqual([]);
   });
 
-  // Before #5746: 8 requests for this member's Archive tasks.
-  it('the Archive draws a finished task for everyone with its group, in 5 requests', async () => {
+  // Before #5746: 8 requests for this member's Archive tasks; 5 before the
+  // group copy-state read stopped asking for an empty last page (#5756).
+  it('the Archive draws a finished task for everyone with its group, in 4 requests', async () => {
     const page = load([SystemPermissions.MEMBERS_VIEW]);
 
     const archive = await page.harness.expectTenantScoped(CHAPTER_A, () =>
@@ -520,7 +521,7 @@ describe('ActivityService reads per load (#5746)', () => {
       ['Everyone, done early', 3],
       ['Old', null],
     ]);
-    // Their finished tasks, then the kept ones' groups (3).
-    expect(page.taskRequests).toBe(5);
+    // Their finished tasks, then the kept ones' groups (2).
+    expect(page.taskRequests).toBe(4);
   });
 });

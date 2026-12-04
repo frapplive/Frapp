@@ -51,6 +51,7 @@ import { tint, useFrappTheme } from "@/lib/theme";
 import { createSearchStyles } from "@/components/search/search-styles";
 import { ChannelJumpList } from "@/components/search/channel-jump-list";
 import { readRecentChannels } from "@/lib/chat/last-channel";
+import { useShownMuteLevels } from "@/lib/chat/unread-first-paint";
 
 /**
  * Search, the phone's own (#5139; Paul's pick of 2026-11-16, option A of
@@ -196,7 +197,9 @@ export function SearchScreen() {
       };
     }, [viewerId, chapterId]),
   );
-  const jump = useChannelJump(recentChannelIds);
+  // The unread order and the mute mark read the levels as Chat's rows do
+  // (#6649), saved levels and the tray's pushes included.
+  const jump = useChannelJump(recentChannelIds, useShownMuteLevels());
   const { mode: jumpMode, letters: jumpLetters } = jumpModeOf(
     query,
     SEARCH_MIN_QUERY_LENGTH,

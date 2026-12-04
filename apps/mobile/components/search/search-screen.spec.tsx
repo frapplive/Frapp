@@ -8,6 +8,7 @@ import { useRouter } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import { FrappThemeProvider } from "@/lib/theme";
 import { drawnText } from "@/test/screen-text";
+import { useShownMuteLevels } from "@/lib/chat/unread-first-paint";
 
 /**
  * The phone's Search screen (#5139): every member has it, it lists web's
@@ -31,7 +32,14 @@ const hooks = vi.hoisted(() => ({
   jumpUnread: [] as { id: string; name: string; type: string }[],
   jumpRecent: [] as { id: string; name: string; type: string }[],
   countsKnown: true,
+  // The levels the screen hands the jump (#6649).
+  jumpStyling: undefined as unknown,
 }));
+// Chat's rows' levels (#6649): the jump reads the same ones.
+vi.mock("@/lib/chat/unread-first-paint", () => {
+  const shown = { mutedIds: new Set(["c-muted"]), quiets: () => false };
+  return { useShownMuteLevels: () => shown };
+});
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useSearch: () => ({
@@ -49,7 +57,8 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useChannels: () => ({ data: hooks.channels }),
   // Jump to a channel (#6053): its lists are covered by its own specs; here
   // it holds the channels, with nothing unread or recently opened.
-  useChannelJump: () => {
+  useChannelJump: (_recent: readonly string[], styling?: unknown) => {
+    hooks.jumpStyling = styling;
     const channels = (
       (hooks.channels ?? []) as {
         id: string;
@@ -171,6 +180,11 @@ beforeEach(() => {
 });
 
 describe("SearchScreen", () => {
+  it("hands the jump the levels Chat's rows read, so its unread order matches them (#6649)", async () => {
+    await render();
+    expect(hooks.jumpStyling).toBe(useShownMuteLevels());
+  });
+
   it("lists channels, members, messages and events, never DMs or backwork", async () => {
     const tree = await render();
     await type(tree, "rush");

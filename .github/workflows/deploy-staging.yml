@@ -97,7 +97,9 @@ jobs:
   # only if they changed, #2865), or was SUPERSEDED (plan `stale`, or a successful `forward`
   # deploy of a commit that isn't main's tip), and upserts or closes one P1
   # tracking issue, so "alert issue open" means "the staging deploy path is
-  # broken right now" (owner decision on #2803: P1, as Deploy API was).
+  # broken right now" (owner decision on #2803: P1, as Deploy API was). A step
+  # that failed twice in 7 days counts as broken even between its failures, so
+  # it holds the issue open past a green run (#6734, Paul 2026-12-03).
   deploy-outcome:
     needs: [deploy]
     # `always()` alone is NOT enough: a skipped dependency does not stop a job
@@ -128,6 +130,9 @@ jobs:
       # The ONLY job here with any write scope, kept job-scoped so the
       # workflow-level `contents: read` stays as narrow as it is.
       issues: write
+      # Reads which steps of this attempt failed, which the alert records so
+      # a step that keeps failing holds it open (#6734).
+      actions: read
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -144,6 +149,8 @@ jobs:
           ALERT_CONFIG: deploy-staging
           DEPLOY_NEEDS: ${{ toJSON(needs) }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
           HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
         run: node scripts/ci/deploy-alert.mjs

@@ -118,7 +118,7 @@ const styles = StyleSheet.create({
     gap: space[2.5],
     minHeight: size.controlLarge,
     paddingHorizontal: space[4],
-    borderRadius: radius.full,
+    borderRadius: radius.field,
     borderWidth: 1,
     borderColor: color.controlEdge,
     backgroundColor: color.fillField,

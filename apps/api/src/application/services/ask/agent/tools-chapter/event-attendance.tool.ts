@@ -48,17 +48,22 @@ const input = z.object({
 type Args = z.infer<typeof input>;
 
 /**
- * Who came to one event, for a member who runs events: `GET
- * /v1/events/:id/attendance`. The reason a member gave for an excuse is on
- * that page and is not read here: it is theirs, and "who came" does not
- * need it.
+ * Who came to one event: `GET /v1/events/:id/attendance`, for a member who
+ * runs events (`events:update`) or one who may see who came
+ * (`events:view_attendance`, the officers and chairs, #6068). It reads
+ * through `AttendanceService.getAttendanceFor`, so a view-only holder gets
+ * exactly what that route gives them. The reason a member gave for an excuse
+ * is not read here: it is theirs, and "who came" does not need it.
  */
 @Injectable()
 export class EventAttendanceAgentTool implements AgentReadTool<Args> {
   readonly name = 'event_attendance';
   readonly description =
-    'Who came to one event, for a member who runs events: each member marked present, late, absent or excused, with the counts and the attendance rate. Find the event by its name, its day or both; with a name alone it is the most recent one.';
+    'Who came to one event: each member marked present, late, absent or excused, with the counts and the attendance rate. Find the event by its name, its day or both; with a name alone it is the most recent one.';
   readonly permission = SystemPermissions.EVENTS_UPDATE;
+  readonly alsoPermittedBy = [
+    SystemPermissions.EVENTS_VIEW_ATTENDANCE,
+  ] as const;
   readonly module = 'events';
   readonly effect = 'read' as const;
   readonly input = input;
@@ -72,9 +77,12 @@ export class EventAttendanceAgentTool implements AgentReadTool<Args> {
 
   async run(args: Args, context: AgentToolContext): Promise<AgentToolResult> {
     const { chapterId, timeZone } = context;
-    // Offered only to an `events:update` holder; checked again here so the
+    // Offered only to a holder of one of the two; checked again here so the
     // whole-event read can never run for anyone else.
-    if (!holds(context, SystemPermissions.EVENTS_UPDATE)) {
+    if (
+      !holds(context, SystemPermissions.EVENTS_UPDATE) &&
+      !holds(context, SystemPermissions.EVENTS_VIEW_ATTENDANCE)
+    ) {
       return nothing(context, 'This member cannot see who came to an event.');
     }
     if (!args.event && !args.on) {
@@ -90,7 +98,7 @@ export class EventAttendanceAgentTool implements AgentReadTool<Args> {
       );
     }
     const [rows, roster] = await Promise.all([
-      this.attendance.getAttendance(event.id, chapterId),
+      this.attendance.getAttendanceFor(event.id, chapterId, context.userId),
       this.members.findRosterByChapter(chapterId),
     ]);
     if (rows.length === 0) {
