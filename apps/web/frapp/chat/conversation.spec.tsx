@@ -17,6 +17,7 @@ import type { MenuEntry } from "../ui/menu";
 import { Conversation } from "./conversation";
 import { stageFirstMessage } from "./first-message";
 import type { RowKit } from "./message-row";
+import type { ThreadTools } from "./thread-pane";
 
 /**
  * The conversation's own wiring (#6450): which symbols its header draws and
@@ -41,6 +42,8 @@ const page = vi.hoisted(() => ({
   permissions: [] as string[],
   messages: [] as unknown[],
   kit: null as unknown,
+  threadTools: null as unknown,
+  act: vi.fn(async () => undefined),
   timeline: null as null | { landing: unknown; jumping: boolean },
 }));
 
@@ -115,6 +118,7 @@ vi.mock("@/lib/chat/use-chat-channel", () => ({
     retry: vi.fn(),
     discard: vi.fn(),
     setPinned: vi.fn(async () => undefined),
+    act: page.act,
   }),
 }));
 vi.mock("@/lib/chat/use-thread-block-list", () => ({
@@ -156,7 +160,12 @@ vi.mock("./timeline", () => ({
 vi.mock("./members-pane", () => ({
   MembersPane: () => <div data-testid="pane">members</div>,
 }));
-vi.mock("./thread-pane", () => ({ ThreadPane: () => null }));
+vi.mock("./thread-pane", () => ({
+  ThreadPane: (props: { tools: unknown }) => {
+    page.threadTools = props.tools;
+    return null;
+  },
+}));
 vi.mock("./details-pane", () => ({
   DetailsPane: ({ onSeeMembers }: { onSeeMembers: () => void }) => (
     <div data-testid="pane">
@@ -246,6 +255,8 @@ beforeEach(() => {
   page.permissions = [];
   page.messages = [message("m1"), message("m2")];
   page.kit = null;
+  page.threadTools = null;
+  page.act = vi.fn(async () => undefined);
   page.timeline = null;
   document.cookie = "frapp_chat_members_hidden=0; Path=/";
 });
@@ -570,5 +581,24 @@ describe("pins are a channel's", () => {
     expect(menu()).not.toContain(MESSAGE_MENU_WORDS.pin);
     // Anyone may still be reminded of a message there.
     expect(menu()).toContain(MESSAGE_MENU_WORDS.remindMe);
+  });
+});
+
+describe("answering a card", () => {
+  it("sends a vote in the conversation as its own row, and gives the thread the same write", () => {
+    page.params = new URLSearchParams({ thread: "m1" });
+    render(<Conversation channel={CHANNEL} />);
+    const kit = page.kit as RowKit;
+    kit.act?.(message("m2"), "vote", { option_id: "a" });
+    expect(page.act).toHaveBeenCalledWith("m2", "vote", { option_id: "a" });
+    expect(kit.memberCount).toBe(2);
+    expect((page.threadTools as ThreadTools).act).toBe(page.act);
+  });
+
+  it("answers nothing in the audit log, which has no threads either", () => {
+    page.params = new URLSearchParams({ thread: "m1" });
+    render(<Conversation channel={{ ...CHANNEL, is_audit_log: true }} />);
+    expect((page.kit as RowKit).act).toBeNull();
+    expect(page.threadTools).toBeNull();
   });
 });

@@ -384,6 +384,15 @@ export const DOCUMENT_LINK_PARAM = "document";
 /** `/events?event=<id>` opens that event's sheet on the web. */
 export const EVENT_LINK_PATH = "/events";
 export const EVENT_LINK_PARAM = "event";
+
+/**
+ * An event's page on the web: `/events?event=<id>` opens its sheet on the
+ * Events page. The one builder: a Frapp link to an event, the legacy
+ * dashboard's `eventDeepLink` and the new look's chat event card read it.
+ */
+export function eventWebHref(eventId: string): string {
+  return `${EVENT_LINK_PATH}?${EVENT_LINK_PARAM}=${encodeURIComponent(eventId)}`;
+}
 /** `/meetings/<id>` is that meeting's minutes on the web. */
 export const MINUTES_LINK_PATH_PREFIX = "/meetings/";
 
@@ -400,7 +409,7 @@ export function frappLinkWebHref(link: FrappLink): string {
     case "minutes":
       return `${MINUTES_LINK_PATH_PREFIX}${encodeURIComponent(link.meeting_id)}`;
     case "event":
-      return `${EVENT_LINK_PATH}?${EVENT_LINK_PARAM}=${encodeURIComponent(link.event_id)}`;
+      return eventWebHref(link.event_id);
     case "message":
       return (
         `${CHAT_LINK_PATH}?${CHAT_LINK_CHANNEL_PARAM}=${encodeURIComponent(link.channel_id)}` +

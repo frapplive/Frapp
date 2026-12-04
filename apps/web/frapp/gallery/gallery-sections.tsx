@@ -25,6 +25,7 @@ import { Chip, EventDot } from "../ui/chip";
 import { Emoji, EmojiText } from "../ui/emoji";
 import { Dialog } from "../ui/dialog";
 import { Face } from "../ui/face";
+import { CardLine, CardLink, CardShell, CardTitle, CardType } from "../ui/message-card";
 import { Glass } from "../ui/glass";
 import { IconButton } from "../ui/icon-button";
 import { ContextMenu, Menu, MoreMenu, type MenuEntry } from "../ui/menu";
@@ -190,6 +191,34 @@ function Emojis() {
         <span className="fr:text-body">
           <Emoji emoji={TOO_NEW} />
         </span>
+      </Sample>
+    </Samples>
+  );
+}
+
+function MessageCards() {
+  return (
+    <Samples>
+      <Sample label="an event: its type's stripe">
+        <CardShell stripe="sky">
+          <CardType>Event · Brotherhood</CardType>
+          <CardTitle text="Power Point Night" />
+          <CardLine>Friday · 8:00 – 10:00 PM · Chapter house · 5 points</CardLine>
+          <div className="fr:mt-2.5 fr:flex fr:justify-end">
+            <CardLink href="#">Open event</CardLink>
+          </div>
+        </CardShell>
+      </Sample>
+      <Sample label="a type with no colour, and no stripe at all">
+        <CardShell stripe="plain">
+          <CardType>Event</CardType>
+          <CardTitle text="Chapter meeting" />
+        </CardShell>
+        <CardShell>
+          <CardType>Task · To do</CardType>
+          <CardTitle text={`Wash the kitchen rags ${PARTY}`} />
+          <CardLine>For you · Due Saturday · 5 points</CardLine>
+        </CardShell>
       </Sample>
     </Samples>
   );
@@ -921,6 +950,7 @@ export const GALLERY_SECTIONS: readonly GallerySection[] = [
   { name: "Switch", body: <OnOffSwitches /> },
   { name: "Chip", body: <Chips /> },
   { name: "Emoji", body: <Emojis /> },
+  { name: "Message card", body: <MessageCards /> },
   { name: "Status symbol", body: <StatusSymbols /> },
   { name: "Face", body: <Faces /> },
   { name: "Empty line, Error card and Skeleton", body: <States /> },

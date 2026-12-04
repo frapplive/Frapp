@@ -1,0 +1,206 @@
+import { describe, expect, it } from "vitest";
+import {
+  cardFacts,
+  eventCardFacts,
+  eventCardType,
+  liveEventCard,
+  pollCardFacts,
+  readDrawnCard,
+  taskCardFacts,
+} from "./card-lines";
+import type { ChatMessage } from "./types";
+import type { EventPayload } from "./integrations/payloads";
+import type { PollPayload, PollTally } from "./polls";
+
+const NOW = new Date(2026, 11, 1, 12, 0); // Tuesday, December 1
+
+function event(overrides: Partial<EventPayload> = {}): EventPayload {
+  return {
+    event_id: "e1",
+    name: "Power Point Night",
+    start_time: new Date(2026, 11, 4, 20, 0).toISOString(),
+    end_time: new Date(2026, 11, 4, 22, 0).toISOString(),
+    location: "Chapter house",
+    point_value: 5,
+    is_mandatory: false,
+    check_in_opens_minutes: 15,
+    created_at: "",
+    ...overrides,
+  };
+}
+
+const POLL: PollPayload = {
+  question: "formal date",
+  options: [
+    { id: "a", label: "april 11" },
+    { id: "b", label: "april 18" },
+  ],
+  closes_at: new Date(2026, 11, 7, 21, 0).toISOString(),
+};
+
+function tally(voters: number): PollTally {
+  return { byOption: {}, total: voters, voters, myVotes: [] };
+}
+
+describe("cardFacts", () => {
+  it("joins the facts there are with a middle dot", () => {
+    expect(cardFacts("a", null, "", false, undefined, "b")).toBe("a · b");
+  });
+});
+
+describe("the event card's lines", () => {
+  it("names the type when there is one", () => {
+    expect(eventCardType("Brotherhood")).toBe("Event · Brotherhood");
+    expect(eventCardType(null)).toBe("Event");
+    expect(eventCardType("  ")).toBe("Event");
+  });
+
+  it("says when, where and the points", () => {
+    expect(eventCardFacts(event(), NOW)).toBe(
+      "Friday · 8:00 – 10:00 PM · Chapter house · 5 points",
+    );
+  });
+
+  it("leaves out a place and points it doesn't have", () => {
+    expect(eventCardFacts(event({ location: null, point_value: 0 }), NOW)).toBe(
+      "Friday · 8:00 – 10:00 PM",
+    );
+  });
+
+  it("takes the event's edits over the snapshot", () => {
+    const card = liveEventCard(event(), {
+      name: "Points Night",
+      location: "",
+      point_value: 10,
+    });
+    expect(card.name).toBe("Points Night");
+    expect(card.location).toBeNull();
+    expect(card.point_value).toBe(10);
+    expect(liveEventCard(event(), null).name).toBe("Power Point Night");
+  });
+
+  it("draws an event edited to all day by its days, not its midnights", () => {
+    const card = liveEventCard(event(), {
+      timing: "all_day",
+      start_time: new Date(2026, 11, 4).toISOString(),
+      end_time: new Date(2026, 11, 5).toISOString(),
+      start_date: "2026-12-04",
+      end_date: null,
+    });
+    expect(card.timing).toBe("all_day");
+    const facts = eventCardFacts(card, NOW);
+    expect(facts).toMatch(/^Friday · All day · Chapter house/);
+    expect(facts).not.toMatch(/12:00 AM/);
+  });
+
+  it("drops the points of an event edited to calendar only", () => {
+    const card = liveEventCard(event(), { calendar_only: true });
+    expect(card.calendar_only).toBe(true);
+    expect(eventCardFacts(card, NOW)).toBe(
+      "Friday · 8:00 – 10:00 PM · Chapter house",
+    );
+  });
+
+  it("drops the points of an event edited to time TBD", () => {
+    const card = liveEventCard(event(), {
+      timing: "time_tbd",
+      start_date: "2026-12-04",
+      end_date: null,
+    });
+    expect(eventCardFacts(card, NOW)).not.toMatch(/points/);
+  });
+
+  it("ignores a shape it can't read", () => {
+    const card = liveEventCard(event(), {
+      timing: "someday",
+      start_date: 4,
+      calendar_only: "yes",
+    });
+    expect(card.timing).toBeUndefined();
+    expect(card.start_date).toBeUndefined();
+    expect(card.calendar_only).toBeUndefined();
+  });
+});
+
+describe("the poll card's line", () => {
+  it("counts who voted of the members, and when it closes", () => {
+    expect(pollCardFacts(POLL, tally(24), 47, NOW.getTime())).toMatch(
+      /^24 of 47 voted · Closes .+$/,
+    );
+  });
+
+  it("drops a member count lower than the voters", () => {
+    expect(pollCardFacts(POLL, tally(3), 2, NOW.getTime())).toMatch(
+      /^3 voted · /,
+    );
+  });
+
+  it("says when nobody voted, when it is closed and when it has no end", () => {
+    expect(
+      pollCardFacts(
+        { ...POLL, closed_at: NOW.toISOString(), closed_by: null },
+        tally(0),
+        null,
+        NOW.getTime(),
+      ),
+    ).toBe("No votes yet · Closed");
+    expect(
+      pollCardFacts({ ...POLL, closes_at: null }, tally(1), 5, NOW.getTime()),
+    ).toBe("1 of 5 voted · No end date");
+  });
+
+  it("leads a multi-choice poll with its hint", () => {
+    expect(
+      pollCardFacts(
+        { ...POLL, choice_mode: "multi", closes_at: null },
+        tally(2),
+        null,
+        NOW.getTime(),
+      ),
+    ).toBe("Select one or more · 2 voted · No end date");
+  });
+});
+
+describe("the task card's line", () => {
+  it("says the due line, the proof and the points", () => {
+    expect(
+      taskCardFacts({ due: "Due Saturday", proofKind: "photo", points: 5 }),
+    ).toBe("Due Saturday · A photo when done · 5 points");
+    expect(taskCardFacts({ due: null, proofKind: "none", points: 0 })).toBe("");
+  });
+});
+
+describe("readDrawnCard", () => {
+  const row = (kind: string, payload: unknown, is_deleted = false) =>
+    ({ kind, payload, is_deleted, content: "line" }) as unknown as ChatMessage;
+
+  it("reads an event, a poll and a task", () => {
+    expect(readDrawnCard(row("event", event()))?.kind).toBe("event");
+    expect(readDrawnCard(row("poll", POLL))?.kind).toBe("poll");
+    expect(
+      readDrawnCard(
+        row("task", {
+          task_id: "t1",
+          title: "Wash the kitchen rags",
+          assigner_user_id: "u1",
+          assigner_name: "Ben",
+          assignee_user_id: "u2",
+          assignee_name: "Devin",
+          due_date: null,
+          status: "TODO",
+          point_reward: 5,
+          created_at: "",
+        }),
+      )?.kind,
+    ).toBe("task");
+  });
+
+  it("leaves every other message to its one line", () => {
+    expect(readDrawnCard(row("text", null))).toBeNull();
+    expect(readDrawnCard(row("signup", { slots: [] }))).toBeNull();
+    expect(
+      readDrawnCard(row("poll", { question: "q", options: [] })),
+    ).toBeNull();
+    expect(readDrawnCard(row("event", event(), true))).toBeNull();
+  });
+});

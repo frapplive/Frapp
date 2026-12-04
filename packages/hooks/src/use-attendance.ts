@@ -140,12 +140,29 @@ export function selectOwnAttendance(data: unknown): OwnAttendanceRow | null {
  * through here.
  */
 export function countCheckedIn(data: unknown): number | null {
+  return checkedInRows(data)?.length ?? null;
+}
+
+/**
+ * Who of a roster is there (`PRESENT` or `LATE`), by member id in the
+ * roster's order, by the rule {@link countCheckedIn} counts. `null` when the
+ * data isn't a roster. The new chat's event card shows the first few faces.
+ */
+export function checkedInUserIds(data: unknown): string[] | null {
+  return (
+    checkedInRows(data)?.flatMap((row) =>
+      typeof row.user_id === "string" ? [row.user_id] : [],
+    ) ?? null
+  );
+}
+
+function checkedInRows(data: unknown): Record<string, unknown>[] | null {
   if (!Array.isArray(data)) return null;
-  return data.reduce((count: number, row: unknown) => {
-    if (!row || typeof row !== "object") return count;
+  return data.filter((row: unknown): row is Record<string, unknown> => {
+    if (!row || typeof row !== "object") return false;
     const status = (row as Record<string, unknown>).status;
-    return status === "PRESENT" || status === "LATE" ? count + 1 : count;
-  }, 0);
+    return status === "PRESENT" || status === "LATE";
+  });
 }
 
 export interface CheckInVariables {

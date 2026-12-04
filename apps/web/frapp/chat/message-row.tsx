@@ -3,7 +3,7 @@
 import { memo, useState, type ReactNode } from "react";
 import { MessageSquare, Reply, SmilePlus } from "lucide-react";
 import { readSystemAuditPayload, auditLineText } from "@repo/chat-core/cards";
-import type { ConversationReadStatus } from "@repo/chat-core/channel-preview";
+import { readDrawnCard } from "@repo/chat-core/card-lines";
 import {
   isCardMessage,
   messageCanStartThread,
@@ -36,57 +36,24 @@ import { Face } from "../ui/face";
 import { FOCUS_CLASS } from "../ui/focus";
 import { HoverWord } from "../ui/hover-word";
 import { IconButton } from "../ui/icon-button";
-import { ContextMenu, MoreMenu, type MenuEntry } from "../ui/menu";
+import { ContextMenu, MoreMenu } from "../ui/menu";
 import { recordEmojiUse, useQuickReactions } from "./emoji-choices";
 import { EmojiPicker } from "./emoji-picker";
 import { MessageBody } from "./message-body";
+import { MessageCard } from "./message-card";
 import { MessageFiles } from "./message-files";
 import { ReadLine } from "./read-check";
+import type { RowKit } from "./row-kit";
 
 /**
  * One message in a conversation (R6Chat, R6Menu, R15Messages): the sender's
- * face and name where a run of their messages starts, the words, the files,
- * the reactions and the reply count, and on hover a short toolbar whose
+ * face and name where a run of their messages starts, the words (or an
+ * event, poll or task's card, R6Cards), the files, the reactions and the
+ * reply count, and on hover a short toolbar whose
  * "..." opens the same menu a right click does.
  */
 
-/** What every row of one conversation shares, made once by the pane. */
-export type RowKit = {
-  viewerId: string | null;
-  /** The sender's name, picture and initials' colour. */
-  authorOf: (message: ChatMessage) => {
-    name: string;
-    src: string | null;
-    tint: { fill: string; text: string } | null;
-  };
-  /** A person's name, for a reaction's list and a quote. */
-  nameOf: (userId: string) => string;
-  /** The message a reply answers, where it is loaded. */
-  quoteOf: (message: ChatMessage) => { name: string; text: string } | null;
-  /** The message's menu: the five rows and More (`messageMenu`). */
-  menuOf: (message: ChatMessage) => readonly MenuEntry[];
-  /** Reply, where the member can. */
-  canReply: boolean;
-  startReply: (message: ChatMessage) => void;
-  /** Adds the viewer's reaction, or takes it back. */
-  toggleReaction: (message: ChatMessage, emoji: string) => void;
-  /** Can react: a member of a channel they can read, on a sent message. */
-  canReact: boolean;
-  retry: (message: ChatMessage) => void;
-  discard: (message: ChatMessage) => void;
-  /**
-   * Opens a message's thread beside the conversation (R6Thread), where the
-   * conversation has threads; `null` inside a thread, which holds none.
-   */
-  openThread: ((message: ChatMessage) => void) | null;
-  /** Goes to a message of this conversation: a reply's quote. */
-  jumpTo: (messageId: string) => void;
-  /**
-   * Under your last message in a one-to-one conversation, whether it was
-   * read (R6DMs); `null` on every other message.
-   */
-  receiptOf: (message: ChatMessage) => ConversationReadStatus | null;
-};
+export type { RowKit } from "./row-kit";
 
 const ROW_CLASS =
   "fr:group fr:relative fr:-mx-2.5 fr:flex fr:gap-3.5 fr:rounded-control fr:px-2.5";
@@ -176,6 +143,7 @@ function SentMessage({
   const showToolbar = confirmed && !message.is_deleted;
   const wordsState: keyof typeof WORDS_STATE_CLASSES =
     confirmed || failed ? "settled" : "sending";
+  const card = readDrawnCard(message);
 
   const row = (
     <div
@@ -243,22 +211,29 @@ function SentMessage({
             </HoverWord>
           </div>
         ) : null}
-        <div
-          className={cn(
-            "fr:text-body fr:break-words fr:whitespace-pre-wrap",
-            WORDS_STATE_CLASSES[wordsState],
-          )}
-        >
-          <Words message={message} chips={chips} />
-          {showsEditedMarker(message) ? (
-            <span className="fr:ml-1.5 fr:text-small fr:text-text-faint">
-              {MESSAGE_WORDS.edited}
-            </span>
-          ) : null}
-          {message._status === "pending" ? (
-            <span className="fr:sr-only">{MESSAGE_WORDS.sending}</span>
-          ) : null}
-        </div>
+        {card ? (
+          <MessageCard message={message} card={card} kit={kit} />
+        ) : (
+          <div
+            className={cn(
+              "fr:text-body fr:break-words fr:whitespace-pre-wrap",
+              WORDS_STATE_CLASSES[wordsState],
+            )}
+          >
+            <Words message={message} chips={chips} />
+            {showsEditedMarker(message) ? (
+              <span className="fr:ml-1.5 fr:text-small fr:text-text-faint">
+                {MESSAGE_WORDS.edited}
+              </span>
+            ) : null}
+            {message._status === "pending" ? (
+              <span className="fr:sr-only">{MESSAGE_WORDS.sending}</span>
+            ) : null}
+          </div>
+        )}
+        {card && message._status === "pending" ? (
+          <span className="fr:sr-only">{MESSAGE_WORDS.sending}</span>
+        ) : null}
         {message.attachment_count > 0 ? (
           <MessageFiles message={message} confirmed={confirmed} />
         ) : null}
@@ -306,9 +281,7 @@ function SentMessage({
             held ? TOOLBAR_SHOWN_CLASS : TOOLBAR_HIDDEN_CLASS,
           )}
         >
-          {kit.canReact ? (
-            <QuickReactions message={message} kit={kit} />
-          ) : null}
+          {kit.canReact ? <QuickReactions message={message} kit={kit} /> : null}
           {kit.canReact ? (
             <EmojiPicker
               open={picking}
@@ -362,7 +335,10 @@ function SentMessage({
 
 /**
  * The words of a message: its text, a card's one line, or "Deleted". A
- * pinned message is drawn whole with these too (R15Messages).
+ * pinned message is drawn whole with these too (R15Messages), where an
+ * event, poll or task keeps its one line: the pinned list is a list of
+ * raised rows, and a card inside one wouldn't stand apart from it. Open it
+ * from there to see the card in the conversation.
  */
 export function Words({
   message,
@@ -557,7 +533,7 @@ function Reactions({
           side="bottom"
           align="start"
           countsPick={false}
-              onPick={(emoji) => reactWith(kit, message, emoji)}
+          onPick={(emoji) => reactWith(kit, message, emoji)}
           trigger={
             <IconButton label={MESSAGE_MENU_WORDS.react} size="small">
               <SmilePlus aria-hidden="true" />

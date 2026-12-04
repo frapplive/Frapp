@@ -87,6 +87,57 @@ export const MESSAGE_WORDS = {
       : `${count} messages from members you blocked are hidden.`,
 } as const;
 
+/**
+ * The cards in a conversation (R6Cards): an event, a poll and a task, each
+ * led by its type line. `@repo/chat-core/card-lines` puts their lines
+ * together from these, for web and the phone.
+ */
+export const CHAT_CARD_WORDS = {
+  event: "Event",
+  poll: "Poll",
+  task: "Task",
+  /** The type line with what kind of it: "Event · Brotherhood". */
+  typed: (kind: string, detail: string) => `${kind} · ${detail}`,
+  openEvent: "Open event",
+  /**
+   * An event card the API answers 404 for: deleted since, or aimed at roles
+   * the viewer isn't in, which the API won't tell apart.
+   */
+  eventUnavailable: "This event isn't available.",
+  /** Who checked in, for an officer who can see the roster. */
+  checkedIn: (count: number) => `${count} checked in`,
+  /** "24 of 47 voted", or "24 voted" while the count of members is unknown. */
+  voted: (count: number, of: number | null) =>
+    of === null ? `${count} voted` : `${count} of ${of} voted`,
+  noVotes: "No votes yet",
+  closed: "Closed",
+  /** A poll that closes only when its maker closes it. */
+  noEndDate: "No end date",
+  /** An option for a screen reader: "april 11, 14 votes". */
+  option: (label: string, count: number) =>
+    `${label}, ${count} ${count === 1 ? "vote" : "votes"}`,
+  /** How far through its subtasks a task is: "2 of 5 subtasks". */
+  subtasks: (progress: string) => `${progress} subtasks`,
+  /** What a task asks for when it is marked done. */
+  proof: {
+    photo: "A photo when done",
+    link: "A link when done",
+  },
+  /** Whose task it is: "For Devin Okafor", or "For you" (`null`). */
+  assignedTo: (name: string | null) =>
+    name === null ? "For you" : `For ${name}`,
+  /** The task's page, for what the card doesn't do itself. */
+  openTask: "Open task",
+  /** A card's button while there is no connection. */
+  offline: "You're offline.",
+  /** A task's press the server refused, when it says nothing better. */
+  startFailed: "Couldn't start the task.",
+  doneFailed: "Couldn't mark the task done.",
+  confirmFailed: "Couldn't confirm the task.",
+  /** Reads the Polls check again after it failed. */
+  retry: "Try again",
+} as const;
+
 /** The emoji picker, for a reaction or the composer. */
 export const CHAT_PICKER_WORDS = {
   emoji: "Emoji",

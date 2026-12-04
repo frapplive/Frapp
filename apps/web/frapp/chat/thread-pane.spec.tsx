@@ -41,6 +41,16 @@ vi.mock("../ui/toast", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../ui/toast")>()),
   toast: (message: { line: string }) => toasts.lines.push(message.line),
 }));
+// A poll card reads whether Polls is on; the thread's chapter has it on.
+vi.mock("@repo/hooks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks")>()),
+  useCurrentChapter: () => ({
+    data: { enabled_modules: {} },
+    isPending: false,
+    fetchStatus: "idle",
+    refetch: vi.fn(),
+  }),
+}));
 vi.mock("@repo/chat-core/blocks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/chat-core/blocks")>()),
   visibleTypingUsers: (ids: readonly string[]) => ids,
@@ -92,6 +102,8 @@ function tools(overrides: Partial<ThreadTools> = {}): ThreadTools {
     remind: vi.fn(),
     remindPick: vi.fn(),
     report: vi.fn(),
+    act: vi.fn(async () => undefined),
+    memberCount: null,
     ...overrides,
   };
 }
@@ -382,6 +394,67 @@ describe("the thread pane", () => {
     await userEvent.click(chips[1]!);
     expect(react).toHaveBeenNthCalledWith(1, "root", "\u{1F44D}", null);
     expect(react).toHaveBeenNthCalledWith(2, "r1", "\u{1F44D}", "root");
+  });
+
+  it("votes on a poll in a reply in the thread, and on the first message in the channel", async () => {
+    const poll = {
+      kind: "poll",
+      payload: {
+        question: "formal date",
+        options: [
+          { id: "a", label: "april 11" },
+          { id: "b", label: "april 18" },
+        ],
+        closes_at: null,
+      },
+    } as Partial<ChatMessage>;
+    const act = vi.fn(async () => undefined);
+    thread.current.messages = [message("r1", "u3", "formal date", poll)];
+    pane({
+      heldRoot: message("root", "u2", "formal date", poll),
+      tools: tools({ act }),
+    });
+    const [first, reply] = screen.getAllByRole("group", {
+      name: "formal date",
+    });
+    await userEvent.click(
+      within(first!).getByRole("button", { name: /^april 11, / }),
+    );
+    await userEvent.click(
+      within(reply!).getByRole("button", { name: /^april 18, / }),
+    );
+    expect(act).toHaveBeenNthCalledWith(
+      1,
+      "root",
+      "vote",
+      { option_id: "a" },
+      null,
+    );
+    expect(act).toHaveBeenNthCalledWith(
+      2,
+      "r1",
+      "vote",
+      { option_id: "b" },
+      "root",
+    );
+  });
+
+  it("takes no vote in the thread where nothing may be answered", async () => {
+    thread.current.messages = [
+      message("r1", "u3", "formal date", {
+        kind: "poll",
+        payload: {
+          question: "formal date",
+          options: [
+            { id: "a", label: "april 11" },
+            { id: "b", label: "april 18" },
+          ],
+          closes_at: null,
+        },
+      } as Partial<ChatMessage>),
+    ];
+    pane({ tools: tools({ act: null }) });
+    expect(screen.getByRole("button", { name: /^april 11, / })).toBeDisabled();
   });
 
   it("says why a reply didn't send, and keeps it as a row to retry", async () => {

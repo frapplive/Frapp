@@ -440,6 +440,12 @@ export function Conversation({
     ],
   );
 
+  const memberCount = members.data ? (members.data as unknown[]).length : null;
+  // Who can read it, for a poll's "24 of 47 voted": a channel's readers, a
+  // direct conversation's own people.
+  const readers = direct ? (channel.member_ids?.length ?? null) : memberCount;
+  const { act: answer } = chat;
+
   const kit = useMemo<RowKit>(
     () => ({
       viewerId,
@@ -473,6 +479,12 @@ export function Conversation({
       jumpTo,
       receiptOf: (message) =>
         message.id === receipt?.messageId ? receipt.status : null,
+      // Nothing in the audit log is answered (the server refuses it too).
+      act: isAuditLog
+        ? null
+        : (message, actionType, payload) =>
+            void answer(message.id, actionType, payload),
+      memberCount: readers,
     }),
     [
       viewerId,
@@ -492,6 +504,9 @@ export function Conversation({
       openThread,
       jumpTo,
       receipt,
+      isAuditLog,
+      answer,
+      readers,
     ],
   );
 
@@ -520,6 +535,8 @@ export function Conversation({
       remind,
       remindPick: setReminding,
       report: setReporting,
+      act: kit.act ? answer : null,
+      memberCount: readers,
     }),
     [
       viewerId,
@@ -539,11 +556,13 @@ export function Conversation({
       setPinned,
       channelId,
       remind,
+      kit.act,
+      answer,
+      readers,
     ],
   );
 
   const typing = typingLabel(chat.typingUsers, (id) => names.nameFor(id));
-  const memberCount = members.data ? (members.data as unknown[]).length : null;
   const otherLine = other ? presence.lineOf(other) : null;
 
   // In a narrow window the pane beside takes the conversation's place, and
