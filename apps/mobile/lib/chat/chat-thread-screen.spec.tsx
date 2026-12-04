@@ -473,7 +473,20 @@ const setNotificationLevel = {
   isError: false,
   variables: undefined,
 };
-const markRead = { mutate: vi.fn() };
+/**
+ * The read stamp. The open's stamp goes through `mutateAsync` asking for
+ * `previous` (#6081); it is recorded as a stamp in `mutate` too, so a test
+ * counts stamps the same way whichever path sent one. `answer` is what it
+ * answers.
+ */
+const markRead = {
+  mutate: vi.fn(),
+  answer: undefined as unknown,
+  mutateAsync: vi.fn(async (variables: string | { id: string }) => {
+    markRead.mutate(typeof variables === "string" ? variables : variables.id);
+    return markRead.answer;
+  }),
+};
 /** Which channel the important strip was asked to read (#5936). */
 const importantReadFor = vi.fn();
 const markUnread = {
@@ -4595,6 +4608,81 @@ describe("chat thread New messages divider and pill (#6052)", () => {
       }),
     );
   }
+
+  describe("opened without fresh counts (#6081)", () => {
+    afterEach(() => {
+      markRead.answer = undefined;
+    });
+    const answerWith = (unread: number, lastReadAt: string) => {
+      markRead.answer = {
+        id: "rr-1",
+        previous: {
+          channel_id: CHANNEL,
+          unread_count: unread,
+          mention_count: 0,
+          last_read_at: lastReadAt,
+          first_unread_at: null,
+        },
+      };
+    };
+    /** Lets the open's stamp answer. */
+    const settle = async () => {
+      await act(async () => {
+        await Promise.resolve();
+      });
+    };
+
+    it("asks the open's stamp what it replaced", () => {
+      withRows();
+      markRead.mutateAsync.mockClear();
+      const tree = renderList();
+      expect(markRead.mutateAsync).toHaveBeenCalledWith({
+        id: CHANNEL,
+        previous: true,
+      });
+      act(() => tree.unmount());
+    });
+
+    it("draws the divider from the stamp's answer on a cold open with no counts", async () => {
+      withRows();
+      queryClient.removeQueries({ queryKey: CHANNEL_UNREAD_COUNTS_KEY });
+      answerWith(2, at(1, 30));
+      const scrollToIndex = vi.fn();
+      const tree = renderList(scrollToIndex);
+      await settle();
+
+      expect(dividedRows(tree)).toEqual(["m3"]);
+      expect(scrollToIndex).toHaveBeenCalledWith({
+        index: 1,
+        animated: true,
+        viewPosition: 1,
+      });
+      act(() => tree.unmount());
+    });
+
+    it("draws it on a warm resume whose cached counts said nothing new", async () => {
+      withRows();
+      arriveWith(0, at(0, 30));
+      answerWith(1, at(2, 30));
+      const tree = renderList();
+      expect(dividedRows(tree)).toEqual([]);
+      await settle();
+
+      expect(dividedRows(tree)).toEqual(["m4"]);
+      act(() => tree.unmount());
+    });
+
+    it("keeps the counts it opened on when they mark something", async () => {
+      withRows();
+      arriveWith(2, at(1, 30));
+      answerWith(3, at(0, 30));
+      const tree = renderList();
+      await settle();
+
+      expect(dividedRows(tree)).toEqual(["m3"]);
+      act(() => tree.unmount());
+    });
+  });
 
   it("draws the divider above the first message after the cursor, and opens on it", () => {
     withRows();

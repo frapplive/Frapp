@@ -671,6 +671,12 @@ export interface ChannelUnreadCount {
    * divider; the counts are what say how much is unread.
    */
   last_read_at: string | null;
+  /**
+   * When the first message the count counts was sent, `null` when nothing is
+   * unread (#6660). A thread that holds that message knows it is the first
+   * unread one without paging back to `last_read_at` through imported history.
+   */
+  first_unread_at: string | null;
 }
 
 /**

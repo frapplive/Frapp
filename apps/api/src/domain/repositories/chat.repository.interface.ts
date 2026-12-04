@@ -505,6 +505,15 @@ export interface IChannelReadReceiptRepository {
     userId: string,
   ): Promise<ChannelUnreadCount[]>;
   /**
+   * The same tallies for one channel (#6081), `null` when the chapter has no
+   * such channel. Checks no access either: the caller has already.
+   */
+  getUnreadCount(
+    chapterId: string,
+    userId: string,
+    channelId: string,
+  ): Promise<ChannelUnreadCount | null>;
+  /**
    * Hide a 1:1 DM from one member's own list (#2303) and mark it read, through
    * the `hide_direct_message` RPC. Returns `null` when nothing matched: the
    * channel is gone, in another chapter, or not a `DM`.

@@ -13,17 +13,23 @@
  * (`spec/behavior/chat/README.md` § Read Receipts), and so does every message
  * that lands while the member looks at it. A divider read from the live
  * cursor would therefore vanish the moment the channel opened, and move down
- * under the member as they read. So the thread takes the cursor and the count
- * once, from what the unread counts said as the channel opened
- * (`GET /v1/channels/unread`, which the app already holds for the channel
- * list), and keeps them for the visit: a later stamp moves neither the
+ * under the member as they read. So the thread takes the cursor, the count
+ * and when the first unread was sent once, from what the unread counts said
+ * as the channel opened (`GET /v1/channels/unread`, which the app already
+ * holds for the channel list), and keeps them for the visit: a later stamp moves neither the
  * divider nor the pill's count.
  *
  * The count is the server's (`unread_count`), never re-counted here: it
- * excludes the cases a client can't see (§ Read Receipts). The cursor only
- * places the divider. A thread opened before the counts first answer, or on a
- * stale copy of them (a phone resumed from a push), has no mark or an old one
- * until #6081.
+ * excludes the cases a client can't see (§ Read Receipts). It never places
+ * the divider: the cursor does, with the time of the first unread message
+ * (`first_unread_at`, taken with them) settling it without paging back to the
+ * cursor through history the count leaves out (#6660).
+ *
+ * A thread opened before the counts first answer, or on a stale copy of them
+ * (a phone launched or resumed from a push, a web reload), would have no mark.
+ * So the stamp that opens the channel answers with the cursor and counts it
+ * replaced (`previous`, #6081), and a visit whose counts mark nothing takes
+ * that answer instead ({@link adoptStampArrival}).
  */
 
 /** What the counts said for one channel as it opened. */
@@ -32,6 +38,11 @@ export interface UnreadArrival {
   unread: number;
   /** `last_read_at`: the member's read cursor, `null` if never opened. */
   lastReadAt: string | null;
+  /**
+   * `first_unread_at`: when the first message the count counts was sent,
+   * `null` when nothing is unread. Absent from an API older than #6660.
+   */
+  firstUnreadAt?: string | null;
 }
 
 /**
@@ -51,21 +62,62 @@ export function readArrival(
       channel_id?: unknown;
       unread_count?: unknown;
       last_read_at?: unknown;
+      first_unread_at?: unknown;
     };
     if (entry.channel_id !== channelId) continue;
     const unread = entry.unread_count;
     if (typeof unread !== "number" || unread < 0) return null;
     const lastReadAt =
       typeof entry.last_read_at === "string" ? entry.last_read_at : null;
-    return { unread, lastReadAt };
+    const firstUnreadAt =
+      typeof entry.first_unread_at === "string" ? entry.first_unread_at : null;
+    return { unread, lastReadAt, firstUnreadAt };
   }
   return null;
+}
+
+/**
+ * What the stamp that opened a channel replaced (#6081): its answer's
+ * `previous`, read by the same rules as {@link readArrival}. `null` when the
+ * answer has none (an older API, a channel gone, a read that failed).
+ */
+export function readStampArrival(
+  answer: unknown,
+  channelId: string | null,
+): UnreadArrival | null {
+  if (!answer || typeof answer !== "object") return null;
+  const previous = (answer as { previous?: unknown }).previous;
+  return previous ? readArrival([previous], channelId) : null;
+}
+
+/**
+ * Which arrival a visit keeps once its opening stamp answers (#6081). The
+ * counts the thread took as it opened win when they mark something: they are
+ * what the member saw on the channel list, and a visit already on its way
+ * must not restart. The stamp's answer wins when they mark nothing, which is
+ * when they were missing or stale: a phone launched or resumed from a push,
+ * or a web reload whose first counts answered after the stamp and already
+ * count the channel read. Returns `held` itself when it stands, so it can be
+ * stored without a render loop.
+ */
+export function adoptStampArrival(
+  held: UnreadArrival | null,
+  stamped: UnreadArrival | null,
+): UnreadArrival | null {
+  if (stamped === null || newMessagesMark(held) !== null) return held;
+  return stamped;
 }
 
 /** What an open keeps for its visit: where reading stopped, and how much is new. */
 export interface NewMessagesMark {
   lastReadAt: string;
   count: number;
+  /**
+   * When the first unread message was sent, from the same counts (#6660).
+   * Lets the divider land on a loaded row without paging back to the cursor
+   * through imported history. Absent or `null` when the counts didn't say.
+   */
+  firstUnreadAt?: string | null;
 }
 
 /**
@@ -82,7 +134,13 @@ export function newMessagesMark(
     return null;
   }
   if (Number.isNaN(Date.parse(arrival.lastReadAt))) return null;
-  return { lastReadAt: arrival.lastReadAt, count: arrival.unread };
+  const first = arrival.firstUnreadAt ?? null;
+  return {
+    lastReadAt: arrival.lastReadAt,
+    count: arrival.unread,
+    firstUnreadAt:
+      first !== null && !Number.isNaN(Date.parse(first)) ? first : null,
+  };
 }
 
 /** One row of the thread, oldest first. */
@@ -134,6 +192,15 @@ export function uncountedMessage(message: {
  *   them are, so the first new one is in history still to load.
  * - `null`: no divider. No mark, or nothing new among rows that reach back to
  *   the cursor (the count was ahead of what is left: a message deleted since).
+ *
+ * Rows that don't reach the cursor can still settle it (#6660): the mark's
+ * `firstUnreadAt` is when the first counted message after the cursor was
+ * sent, so a loaded counted row at or before that time is the first one, and
+ * nothing older needs loading. This holds for a stale mark too (a phone
+ * resumed from a push): messages that arrived since are later, never earlier.
+ * A first unread deleted since leaves every loaded row later than the time,
+ * and the thread pages back as before. The count is never used for this: a
+ * stale count is met by newer rows and would put the line too late.
  */
 export type DividerPlace = { at: "row"; id: string } | { at: "older" } | null;
 
@@ -144,6 +211,7 @@ export function placeNewMessagesDivider(
 ): DividerPlace {
   if (!mark || rows.length === 0) return null;
   const cursor = Date.parse(mark.lastReadAt);
+  const first = mark.firstUnreadAt ? Date.parse(mark.firstUnreadAt) : null;
   // Without older history the loaded rows are the channel's whole history,
   // so they reach the cursor whether or not one of them is older than it.
   let reachesCursor = !hasOlder;
@@ -154,7 +222,10 @@ export function placeNewMessagesDivider(
       continue;
     }
     if (row.own || row.silent || row.uncounted) continue;
-    return reachesCursor ? { at: "row", id: row.id } : { at: "older" };
+    if (reachesCursor || (first !== null && at <= first)) {
+      return { at: "row", id: row.id };
+    }
+    return { at: "older" };
   }
   return reachesCursor ? null : { at: "older" };
 }

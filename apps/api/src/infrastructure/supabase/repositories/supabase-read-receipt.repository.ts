@@ -56,16 +56,21 @@ export class SupabaseReadReceiptRepository implements IChannelReadReceiptReposit
           .range(from, to),
       { pageSize: 1000 },
     );
-    // `bigint` crosses PostgREST as a JSON number for these magnitudes, but the
-    // counts are the whole point of the call, so coerce rather than trust the
-    // wire type — a string here would silently render as "12" + "3" concatenated
-    // in any arithmetic downstream.
-    return (data ?? []).map((row) => ({
-      channel_id: row.channel_id,
-      unread_count: Number(row.unread_count),
-      mention_count: Number(row.mention_count),
-      last_read_at: row.last_read_at ?? null,
-    }));
+    return (data ?? []).map(toUnreadCount);
+  }
+
+  async getUnreadCount(
+    chapterId: string,
+    userId: string,
+    channelId: string,
+  ): Promise<ChannelUnreadCount | null> {
+    const { data, error } = await this.supabase.rpc(
+      'get_channel_unread_counts',
+      { p_chapter_id: chapterId, p_user_id: userId, p_channel_id: channelId },
+    );
+    if (error) throw new SupabaseQueryError(error);
+    const row = data?.[0];
+    return row ? toUnreadCount(row) : null;
   }
 
   async hideDirectMessage(
@@ -115,4 +120,28 @@ export class SupabaseReadReceiptRepository implements IChannelReadReceiptReposit
     if (error) throw new SupabaseQueryError(error);
     return (data ?? []).map((row) => row.channel_id);
   }
+}
+
+type UnreadCountRow = {
+  channel_id: string;
+  unread_count: number | string;
+  mention_count: number | string;
+  last_read_at?: string | null;
+  first_unread_at?: string | null;
+};
+
+/**
+ * `bigint` crosses PostgREST as a JSON number for these magnitudes, but the
+ * counts are the whole point of the call, so coerce rather than trust the wire
+ * type: a string here would silently render as "12" + "3" concatenated in any
+ * arithmetic downstream.
+ */
+function toUnreadCount(row: UnreadCountRow): ChannelUnreadCount {
+  return {
+    channel_id: row.channel_id,
+    unread_count: Number(row.unread_count),
+    mention_count: Number(row.mention_count),
+    last_read_at: row.last_read_at ?? null,
+    first_unread_at: row.first_unread_at ?? null,
+  };
 }

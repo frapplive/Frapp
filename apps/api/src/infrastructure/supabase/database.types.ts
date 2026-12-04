@@ -1156,13 +1156,20 @@ export interface Database {
        * `p_user_id` is `users.id`, not `supabase_auth_id`.
        */
       get_channel_unread_counts: {
-        Args: { p_chapter_id: string; p_user_id: string };
+        /** `p_channel_id` (`20261204054340`, #6081): one channel; omitted, all. */
+        Args: {
+          p_chapter_id: string;
+          p_user_id: string;
+          p_channel_id?: string;
+        };
         Returns: {
           channel_id: string;
           unread_count: number;
           mention_count: number;
           /** `20261126001026` (#6052): the cursor counted from; null if never opened. */
           last_read_at: string | null;
+          /** `20261204054340` (#6660): the first counted message's time; null if none. */
+          first_unread_at: string | null;
         }[];
       };
       /**

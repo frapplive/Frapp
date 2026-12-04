@@ -76,6 +76,8 @@ import {
   RequestChatUploadUrlDto,
   ChatUploadUrlResponseDto,
   ChannelUnreadCountDto,
+  ChannelReadStampDto,
+  MarkChannelReadQueryDto,
   ChannelLatestMessageDto,
   MentionRoleDto,
   ChannelAccessOptionDto,
@@ -102,6 +104,7 @@ import type {
   ChatMessage,
 } from '#domain/entities/chat.entity';
 import { VerifySessionLocally } from '../decorators/session-check.decorator';
+import { parseBooleanQueryParam } from '../utils/query-boolean';
 
 /** What `POST :id/messages` answers with. */
 type SentMessage = Awaited<ReturnType<ChatService['sendMessage']>>;
@@ -1237,12 +1240,16 @@ export class ChatController {
 
   @Post(':id/read')
   @ApiOperation({ summary: 'Mark channel as read' })
+  @ApiCreatedResponse({ type: ChannelReadStampDto })
   async markRead(
     @Param('id', ParseUUIDPipe) channelId: string,
     @CurrentChapterId() chapterId: string,
     @CurrentUser('id') userId: string,
-  ) {
-    return this.chatService.markChannelRead(channelId, chapterId, userId);
+    @Query() query: MarkChannelReadQueryDto,
+  ): Promise<ChannelReadStampDto> {
+    return this.chatService.markChannelRead(channelId, chapterId, userId, {
+      previous: parseBooleanQueryParam(query.previous) === true,
+    });
   }
 
   /**

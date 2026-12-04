@@ -69,6 +69,7 @@ import type {
   ChatMessage,
   ChatMessageKind,
   ChannelType,
+  ChannelReadReceipt,
   ChannelUnreadCount,
   ChannelLatestMessage,
 } from '#domain/entities/chat.entity';
@@ -2402,9 +2403,34 @@ export class ChatService {
    * Stamp the caller's read receipt, then clear the chat notifications the
    * read covers (#3788): the inbox row for a message is "viewed" once its
    * channel is, however the member got there.
+   *
+   * `previous` (#6081): also answer with the cursor and counts the stamp
+   * replaced, read just before it, by the unread counts' own rules. The stamp
+   * that opens a channel asks, so a thread opened without fresh counts (a
+   * phone launched from a push, a web reload) can still draw its "New
+   * messages" line. Only that stamp asks: the re-stamps as messages arrive
+   * pay nothing. A failed read answers `null` and never stops the stamp.
    */
-  async markChannelRead(channelId: string, chapterId: string, userId: string) {
+  async markChannelRead(
+    channelId: string,
+    chapterId: string,
+    userId: string,
+    options: { previous?: boolean } = {},
+  ): Promise<ChannelReadReceipt & { previous?: ChannelUnreadCount | null }> {
     await this.assertChannelAccess(channelId, chapterId, userId);
+    const previous = options.previous
+      ? await this.readReceiptRepo
+          .getUnreadCount(chapterId, userId, channelId)
+          .catch((error: unknown) => {
+            logThrowable(
+              this.logger,
+              'warn',
+              `Read before stamp failed for channel ${channelId}`,
+              error,
+            );
+            return null;
+          })
+      : undefined;
     const readAt = new Date().toISOString();
     const receipt = await this.readReceiptRepo.upsert(
       channelId,
@@ -2412,7 +2438,7 @@ export class ChatService {
       readAt,
     );
     await this.clearChannelNotifications(channelId, chapterId, userId, readAt);
-    return receipt;
+    return previous === undefined ? receipt : { ...receipt, previous };
   }
 
   /**

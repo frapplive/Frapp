@@ -17,6 +17,8 @@ import {
   ArrayNotEmpty,
 } from 'class-validator';
 import { IsStrictBoolean } from '../decorators/is-strict-boolean.decorator';
+import { IsBooleanQueryString } from '../decorators/is-boolean-query-string.decorator';
+import type { BooleanStringQueryValue } from '../utils/query-boolean';
 import { MaxJsonLength } from '../decorators/max-json-length.decorator';
 import { Transform, Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
@@ -1113,6 +1115,56 @@ export class ChannelUnreadCountDto {
       'The caller’s read cursor the counts were taken from; null for a channel they never opened. Places the thread’s “New messages” divider; never re-count from it.',
   })
   last_read_at: string | null;
+
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    description:
+      'When the first message unread_count counts was sent; null when nothing is unread. Tells a thread that the first counted message it holds is the first unread one without loading back to the read cursor.',
+  })
+  first_unread_at: string | null;
+}
+
+/** `POST /v1/channels/:id/read`'s query. */
+export class MarkChannelReadQueryDto {
+  @ApiPropertyOptional({
+    description:
+      'Also answer with the cursor and counts this stamp replaced (`previous`), read before it lands (#6081). For the stamp that opens a channel, so a thread opened without fresh unread counts can still draw its “New messages” line. Boolean string: `true`, `false`, `1`, or `0`.',
+    enum: ['true', 'false', '1', '0'],
+  })
+  @IsOptional()
+  @IsBooleanQueryString()
+  previous?: BooleanStringQueryValue;
+}
+
+/** `POST /v1/channels/:id/read`: the caller's read receipt, as stamped. */
+export class ChannelReadStampDto {
+  @ApiProperty({ format: 'uuid' })
+  id: string;
+
+  @ApiProperty({ format: 'uuid' })
+  channel_id: string;
+
+  @ApiProperty({ format: 'uuid' })
+  user_id: string;
+
+  @ApiProperty({ type: String, format: 'date-time' })
+  last_read_at: string;
+
+  @ApiProperty({ type: String, format: 'date-time', nullable: true })
+  hidden_at: string | null;
+
+  @ApiProperty({ type: String, format: 'date-time' })
+  updated_at: string;
+
+  @ApiPropertyOptional({
+    type: () => ChannelUnreadCountDto,
+    nullable: true,
+    description:
+      'Only with `previous=true`: the unread counts as they stood before this stamp, by `GET /v1/channels/unread`’s rules. Null when they could not be read; the stamp still landed.',
+  })
+  previous?: ChannelUnreadCountDto | null;
 }
 
 /**

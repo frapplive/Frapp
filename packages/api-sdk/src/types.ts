@@ -10680,6 +10680,11 @@ export interface components {
              * @description The caller’s read cursor the counts were taken from; null for a channel they never opened. Places the thread’s “New messages” divider; never re-count from it.
              */
             last_read_at: string | null;
+            /**
+             * Format: date-time
+             * @description When the first message unread_count counts was sent; null when nothing is unread. Tells a thread that the first counted message it holds is the first unread one without loading back to the read cursor.
+             */
+            first_unread_at: string | null;
         };
         ForwardedGifDto: {
             provider: string;
@@ -11258,6 +11263,22 @@ export interface components {
             preview_upload_url?: string;
             /** @description Only with preview_upload_url: send back as the attachment preview_storage_path. */
             preview_storage_path?: string;
+        };
+        ChannelReadStampDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            channel_id: string;
+            /** Format: uuid */
+            user_id: string;
+            /** Format: date-time */
+            last_read_at: string;
+            /** Format: date-time */
+            hidden_at: string | null;
+            /** Format: date-time */
+            updated_at: string;
+            /** @description Only with `previous=true`: the unread counts as they stood before this stamp, by `GET /v1/channels/unread`’s rules. Null when they could not be read; the stamp still landed. */
+            previous?: components["schemas"]["ChannelUnreadCountDto"] | null;
         };
         SetChannelNotificationLevelDto: {
             /**
@@ -22653,7 +22674,10 @@ export interface operations {
     };
     ChatController_markRead_v1: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Also answer with the cursor and counts this stamp replaced (`previous`), read before it lands (#6081). For the stamp that opens a channel, so a thread opened without fresh unread counts can still draw its “New messages” line. Boolean string: `true`, `false`, `1`, or `0`. */
+                previous?: "true" | "false" | "1" | "0";
+            };
             header?: never;
             path: {
                 id: string;
@@ -22666,7 +22690,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ChannelReadStampDto"];
+                };
             };
             /** @description Error */
             default: {

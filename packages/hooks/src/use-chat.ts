@@ -80,6 +80,12 @@ export interface ChannelUnreadCount {
    * a row the phone lays over the counts before they answer.
    */
   last_read_at?: string | null;
+  /**
+   * When the first message the count counts was sent, null when nothing is
+   * unread (#6660). Settles where the "New messages" divider goes without
+   * paging back to the cursor. Absent from an API before it.
+   */
+  first_unread_at?: string | null;
 }
 
 /**
@@ -855,6 +861,18 @@ export function useUnpinMessage() {
  */
 export const markChannelReadMutationKey = ["channels", "read"] as const;
 
+/**
+ * What `useMarkChannelRead` stamps: a channel's id, or, for the stamp that
+ * opens a channel, `{ id, previous: true }`, which also answers with the
+ * cursor and counts it replaced (#6081, `readStampArrival`). Only that stamp
+ * asks; the others pay nothing for it.
+ */
+export type MarkChannelReadVariables = string | { id: string; previous: true };
+
+function stampedChannelId(variables: MarkChannelReadVariables): string {
+  return typeof variables === "string" ? variables : variables.id;
+}
+
 export function useMarkChannelRead() {
   const client = useFrappClient();
   const queryClient = useQueryClient();
@@ -862,12 +880,19 @@ export function useMarkChannelRead() {
     mutationKey: markChannelReadMutationKey,
     // Ordered with Mark unread (#3723), which must land after it.
     scope: READ_CURSOR_SCOPE,
-    mutationFn: async (id: string) => {
+    mutationFn: async (variables: MarkChannelReadVariables) => {
+      const id = stampedChannelId(variables);
       // A channel seen to go gets no stamp (#5936): every caller stamps on the
       // way out, a delete's included, and it would only answer 404.
       if (isChannelGone(id)) return undefined;
       const result = await client.POST("/v1/channels/{id}/read", {
-        params: { path: { id } },
+        params: {
+          path: { id },
+          // The stamp that opens a channel asks what it replaced (#6081).
+          ...(typeof variables === "string"
+            ? {}
+            : { query: { previous: "true" as const } }),
+        },
       });
       // On the status, not `error` (see `throwUnlessOk`): an empty-bodied 5xx
       // has no `error` and would read as a stamp that landed, and a non-JSON
@@ -876,7 +901,8 @@ export function useMarkChannelRead() {
       throwUnlessOk(result);
       return result.data;
     },
-    onSuccess: (_data, id) => {
+    onSuccess: (_data, variables) => {
+      const id = stampedChannelId(variables);
       // The read moves the badges and previews. Opening a channel is also
       // the routine moment the rail catches up with channels other members
       // created, renamed or locked, so the list, its categories and the
