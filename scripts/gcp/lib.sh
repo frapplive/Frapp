@@ -256,6 +256,51 @@ ensure_uptime_check() {
   echo "$UPTIME"
 }
 
+# Writes $WORK/<file>: the alert policy that emails $CHANNEL when the uptime
+# check $CHECK_ID has failed from more than one of Google's checker regions
+# for a minute. An open incident closes when the check passes again, or by
+# itself after a day. The one definition of "not answering" for every Frapp
+# service; the caller sets WORK, CHANNEL and CHECK_ID.
+# Usage: write_uptime_policy <file> <policy-name> <condition-name> <documentation>
+write_uptime_policy() {
+  CHANNEL="$CHANNEL" CHECK_ID="$CHECK_ID" python3 - "$WORK/$1" "$2" "$3" "$4" <<'PY'
+import json, os, sys
+
+path, name, condition, documentation = sys.argv[1:5]
+body = {
+    "displayName": name,
+    "combiner": "OR",
+    "enabled": True,
+    "notificationChannels": [os.environ["CHANNEL"]],
+    "documentation": {"mimeType": "text/markdown", "content": documentation},
+    "alertStrategy": {"autoClose": "86400s"},
+    "conditions": [
+        {
+            "displayName": condition,
+            "conditionThreshold": {
+                "filter": 'metric.type="monitoring.googleapis.com/uptime_check/check_passed" AND resource.type="uptime_url" '
+                f'AND metric.label.check_id="{os.environ["CHECK_ID"]}"',
+                "aggregations": [
+                    {
+                        "alignmentPeriod": "1200s",
+                        "perSeriesAligner": "ALIGN_NEXT_OLDER",
+                        "crossSeriesReducer": "REDUCE_COUNT_FALSE",
+                        "groupByFields": ["resource.label.*"],
+                    }
+                ],
+                "comparison": "COMPARISON_GT",
+                "thresholdValue": 1,
+                "duration": "60s",
+                "trigger": {"count": 1},
+            },
+        }
+    ],
+}
+with open(path, "w") as f:
+    json.dump(body, f, indent=2)
+PY
+}
+
 # Creates the policy in $WORK/<file>, or updates the policy of the same
 # display name. A log-based metric made a moment ago can take a minute to be
 # accepted, so a create refused over that metric is retried; any other refusal

@@ -23,8 +23,10 @@
  * change (backup.spec.ts) instead of on a calendar.
  *
  * The copy is built in memory. That is right for the tens of megabytes a
- * free project can hold of the console's own rows; a table that outgrows it
- * needs a streamed copy, and MAX_ARCHIVE_BYTES makes that failure loud.
+ * free project can hold of the console's own rows; tables that outgrow it
+ * need a streamed copy, and MAX_TABLE_BYTES makes that failure loud: the
+ * tables' size is asked of Postgres first, so nothing is read when they are
+ * past it.
  */
 
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -39,7 +41,8 @@ const SCHEMA = "console";
 /** Tables a copy leaves out, each for the reason in the header. */
 const LEFT_OUT: ReadonlySet<string> = new Set(["sessions"]);
 const FORMAT = 1;
-const MAX_ARCHIVE_BYTES = 200 * 1024 * 1024;
+/** The most the backed-up tables may take on disk (rows, indexes and all) for a copy to be built in memory. */
+export const MAX_TABLE_BYTES = 100 * 1024 * 1024;
 /** A backup older than this is shown as late on the Health page. */
 export const BACKUP_LATE_HOURS = 36;
 
@@ -67,11 +70,21 @@ export interface Archive {
 }
 
 /** Copies every backed-up table as it stood at one moment. */
-export async function exportDatabase(db: Db, now = new Date()): Promise<Archive> {
+export async function exportDatabase(db: Db, now = new Date(), maxTableBytes = MAX_TABLE_BYTES): Promise<Archive> {
   return db.transaction(async (tx) => {
     // One snapshot for the whole copy, so two tables cannot disagree.
     await tx.exec("set transaction isolation level repeatable read read only");
     const tables = await tablesBackedUp(tx);
+    // Asked before a row is read: a process that ran out of memory building
+    // the copy would be restarted and try again, and say nothing.
+    let bytes = 0;
+    for (const table of tables) {
+      const size = await tx.query<{ n: string | number }>("select pg_total_relation_size($1::regclass) as n", [tableRef(table)]);
+      bytes += Number(size.rows[0]?.n ?? 0);
+    }
+    if (bytes > maxTableBytes) {
+      throw new Error(`The console's tables take ${bytes} bytes, more than a copy built in memory allows (${maxTableBytes}). The backup needs a streamed copy.`);
+    }
     const lines = [JSON.stringify({ format: FORMAT, schema: SCHEMA, at: now.toISOString(), tables })];
     let rows = 0;
     for (const table of tables) {
@@ -80,7 +93,6 @@ export async function exportDatabase(db: Db, now = new Date()): Promise<Archive>
       rows += result.rows.length;
     }
     const body = gzipSync(Buffer.from(lines.join("\n") + "\n", "utf8"));
-    if (body.length > MAX_ARCHIVE_BYTES) throw new Error("The console's tables have outgrown a copy built in memory.");
     return { body, tables: tables.length, rows };
   });
 }
@@ -104,13 +116,29 @@ export async function restoreDatabase(db: Db, body: Buffer): Promise<{ tables: n
       const { rows } = await tx.query<{ n: string | number }>(`select count(*) as n from ${tableRef(table)}`);
       if (Number(rows[0]?.n ?? 0) > 0) throw new Error(`${SCHEMA}.${table} already holds rows. A restore only fills an empty database.`);
     }
+    // The columns a row may fill: those the table has today, less any
+    // Postgres computes itself.
+    const { rows: columns } = await tx.query<{ table_name: string; column_name: string }>(
+      "select table_name, column_name from information_schema.columns where table_schema = $1 and is_generated = 'NEVER'",
+      [SCHEMA],
+    );
+    const fillable = new Map<string, Set<string>>();
+    for (const { table_name: table, column_name: column } of columns) {
+      fillable.set(table, (fillable.get(table) ?? new Set()).add(column));
+    }
     let count = 0;
     for (const line of rest) {
-      const { table, row } = JSON.parse(line) as { table: string; row: unknown };
+      const { table, row } = JSON.parse(line) as { table: string; row: Record<string, unknown> | null };
       if (!named.includes(table)) throw new Error(`The backup has a row for ${table}, which its own header does not list.`);
+      // Only the columns the copy has are named, so a column a later
+      // migration added takes its default instead of a null, and one it
+      // dropped is left behind.
+      const names = Object.keys(row ?? {}).filter((column) => fillable.get(table)?.has(column));
+      if (names.length === 0) throw new Error(`A row of ${table} in the backup has no column this version of the console has.`);
+      const list = names.map(quoted).join(", ");
       // A copied id is kept as it was, also where the column numbers itself.
       await tx.query(
-        `insert into ${tableRef(table)} overriding system value select * from json_populate_record(null::${tableRef(table)}, $1::json)`,
+        `insert into ${tableRef(table)} (${list}) overriding system value select ${list} from json_populate_record(null::${tableRef(table)}, $1::json)`,
         [JSON.stringify(row)],
       );
       count += 1;

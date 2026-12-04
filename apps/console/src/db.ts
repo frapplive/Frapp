@@ -38,6 +38,17 @@ export function tlsOptions(databaseUrl: string, ca: string | null): pg.PoolConfi
   return ca ? { ca, rejectUnauthorized: true } : { rejectUnauthorized: false };
 }
 
+/**
+ * What to do about a boot that failed for a reason seen before, or null.
+ * The one so far is the first install's: this machine has no IPv6, and
+ * Supabase's direct database host has nothing else on the free plan.
+ */
+export function bootHint(reason: string): string | null {
+  return /ENETUNREACH [0-9a-f:]*:[0-9a-f:]+:\d+/i.test(reason)
+    ? "DATABASE_URL names an IPv6-only host. Store Supabase's session pooler connection string instead (docs/guides/developer-console.md, Secrets)."
+    : null;
+}
+
 /** True for a database on this machine, which a developer or a test uses. */
 export function isLocalDatabase(databaseUrl: string): boolean {
   let host: string;

@@ -91,7 +91,11 @@ describe("what a build ships", () => {
   it("sends backups to the bucket the setup script makes for them", () => {
     // console-bootstrap.sh names the bucket; the server only learns the name from its build.
     assert.match(read("scripts/gcp/console-bootstrap.sh"), /^BACKUPS_BUCKET="gs:\/\/\$PROJECT_ID-backups"$/m);
-    assert.equal(buildConfig({ ids, allowlist, release: "dev" }).backupsBucket, `${ids.consoleProjectId}-backups`);
+    assert.equal(buildConfig({ ids, allowlist, release: "b".repeat(40) }).backupsBucket, `${ids.consoleProjectId}-backups`);
+  });
+
+  it("gives a developer's build no bucket, so a local run keeps no backups and never calls Google", () => {
+    assert.equal(buildConfig({ ids, allowlist, release: "dev" }).backupsBucket, null);
   });
 
   it("refuses an empty allowlist and a release that is not a commit", () => {

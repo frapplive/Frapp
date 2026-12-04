@@ -326,52 +326,10 @@ if [[ -n "$ALERT_EMAIL" ]]; then
   # console is up but cannot reach its database.
   ensure_uptime_check "$UPTIME_NAME" "$CONSOLE_HOST" /healthz
   WORK="$(mktemp -d)"
-  # The same condition as the API's uptime policy (scripts/gcp/observability.sh):
-  # the check failing from more than one checker region for a minute. An open
-  # incident closes when the check passes again, or by itself after a day.
-  CHANNEL="$CHANNEL" CHECK_ID="$CHECK_ID" CONSOLE_HOST="$CONSOLE_HOST" PROJECT_ID="$PROJECT_ID" ZONE="$ZONE" MACHINE="$MACHINE" \
-    python3 - "$WORK/uptime.json" <<'PY'
-import json, os, sys
+  write_uptime_policy uptime.json "Frapp console: not answering" "/healthz failing" \
+    "https://$CONSOLE_HOST/healthz has failed from more than one of Google's checker regions. The machine is down, the console is not running, or it cannot reach its database.
 
-e = os.environ
-body = {
-    "displayName": "Frapp console: not answering",
-    "combiner": "OR",
-    "enabled": True,
-    "notificationChannels": [e["CHANNEL"]],
-    "documentation": {
-        "mimeType": "text/markdown",
-        "content": f"https://{e['CONSOLE_HOST']}/healthz has failed from more than one of Google's checker regions. "
-        "The machine is down, the console is not running, or it cannot reach its database.\n\n"
-        f"Project {e['PROJECT_ID']}, machine {e['MACHINE']} in {e['ZONE']}. "
-        "Runbook: https://github.com/frapplive/Frapp/blob/main/docs/guides/developer-console.md#when-the-console-is-down",
-    },
-    "alertStrategy": {"autoClose": "86400s"},
-    "conditions": [
-        {
-            "displayName": "/healthz failing",
-            "conditionThreshold": {
-                "filter": 'metric.type="monitoring.googleapis.com/uptime_check/check_passed" AND resource.type="uptime_url" '
-                f'AND metric.label.check_id="{e["CHECK_ID"]}"',
-                "aggregations": [
-                    {
-                        "alignmentPeriod": "1200s",
-                        "perSeriesAligner": "ALIGN_NEXT_OLDER",
-                        "crossSeriesReducer": "REDUCE_COUNT_FALSE",
-                        "groupByFields": ["resource.label.*"],
-                    }
-                ],
-                "comparison": "COMPARISON_GT",
-                "thresholdValue": 1,
-                "duration": "60s",
-                "trigger": {"count": 1},
-            },
-        }
-    ],
-}
-with open(sys.argv[1], "w") as f:
-    json.dump(body, f, indent=2)
-PY
+Project $PROJECT_ID, machine $MACHINE in $ZONE. Runbook: https://github.com/frapplive/Frapp/blob/main/docs/guides/developer-console.md#when-the-console-is-down"
   apply_policy uptime.json
   rm -rf "$WORK"
   # The address is left out: this block is pasted into chats and issues.

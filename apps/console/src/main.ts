@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 
 import { backUpIfDue, restoreDatabase, storeFor } from "./backup.js";
 import { loadConfig } from "./config.js";
-import { connect, isLocalDatabase } from "./db.js";
+import { bootHint, connect, isLocalDatabase } from "./db.js";
 import { createGithub } from "./github.js";
 import { createApp } from "./http/server.js";
 import { migrate, readMigrations } from "./migrate.js";
@@ -84,11 +84,7 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
 main().catch((error: unknown) => {
   // The message only: a connection error can carry the connection string.
   const reason = error instanceof Error ? error.message : String(error);
-  // The one failure of the first install: this machine has no IPv6, and
-  // Supabase's direct database host has nothing else on the free plan.
-  const hint = /ENETUNREACH [0-9a-f:]*:[0-9a-f:]+:\d+/i.test(reason)
-    ? { hint: "DATABASE_URL names an IPv6-only host. Store Supabase's session pooler connection string instead (docs/guides/developer-console.md, Secrets)." }
-    : {};
-  console.error(JSON.stringify({ event: "boot_failed", reason, ...hint }));
+  const hint = bootHint(reason);
+  console.error(JSON.stringify({ event: "boot_failed", reason, ...(hint ? { hint } : {}) }));
   process.exit(1);
 });

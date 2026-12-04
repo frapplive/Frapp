@@ -40,7 +40,9 @@ export function buildConfig({ ids, allowlist, release }) {
     supabaseUrl: ids.consoleSupabaseUrl,
     gcpProjectId: ids.consoleProjectId,
     // The name console-bootstrap.sh gives the bucket it makes for backups.
-    backupsBucket: `${ids.consoleProjectId}-backups`,
+    // Only a release has one: a `dev` build runs on a developer's machine,
+    // which has no business writing there and no identity to do it with.
+    backupsBucket: release === "dev" ? null : `${ids.consoleProjectId}-backups`,
     allowlist: allowlist.accounts.map(({ id, login }) => ({ id, login })),
     release,
   };

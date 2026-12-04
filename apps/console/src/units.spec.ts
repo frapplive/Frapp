@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import { challengeFor, isVerifier, newVerifier } from "./auth/pkce.js";
 import { isAllowed, parseConfig } from "./config.js";
-import { isLocalDatabase, tlsOptions, withoutTlsSettings } from "./db.js";
+import { bootHint, isLocalDatabase, tlsOptions, withoutTlsSettings } from "./db.js";
 import { cookie, parseCookies } from "./http/cookies.js";
 import { escapeHtml, writtenDate } from "./http/pages.js";
 import { migrate, readMigrations } from "./migrate.js";
@@ -101,6 +101,12 @@ describe("the database connection", () => {
     expect(isLocalDatabase("postgresql://postgres:secret@127.0.0.1:5432/postgres")).toBe(true);
     expect(isLocalDatabase(remote)).toBe(false);
     expect(isLocalDatabase("not a url")).toBe(false);
+  });
+
+  it("says which connection string to store when a boot fails on an IPv6-only host", () => {
+    expect(bootHint("connect ENETUNREACH 2001:db8:85a3::8a2e:370:7334:5432 - Local (:::0)")).toContain("session pooler");
+    expect(bootHint("connect ENETUNREACH 192.0.2.10:5432")).toBeNull();
+    expect(bootHint("password authentication failed for user \"postgres\"")).toBeNull();
   });
 });
 

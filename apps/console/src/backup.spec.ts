@@ -52,6 +52,35 @@ describe("a backup", () => {
     expect(ids).toEqual([1, 2, 3, 4]);
   });
 
+  it("restores an older copy after a migration added a column: the new column takes its default", async () => {
+    const from = await database();
+    await audit(from, "sign_in", null);
+    const archive = await exportDatabase(from);
+
+    // The release that restores is newer than the one that made the copy.
+    const into = await database();
+    await into.exec("alter table console.audit_log add column source text not null default 'web'");
+    await into.exec("alter table console.audit_log add column action_upper text generated always as (upper(action)) stored");
+    expect(await restoreDatabase(into, archive.body)).toEqual({ tables: 1, rows: 1 });
+    const { rows } = await into.query("select action, source, action_upper from console.audit_log");
+    expect(rows).toEqual([{ action: "sign_in", source: "web", action_upper: "SIGN_IN" }]);
+  });
+
+  it("restores a newer copy's rows without a column this release no longer has", async () => {
+    const from = await database();
+    await from.exec("alter table console.audit_log add column gone text");
+    await audit(from, "sign_in", null);
+    const archive = await exportDatabase(from);
+    const into = await database();
+    expect(await restoreDatabase(into, archive.body)).toEqual({ tables: 1, rows: 1 });
+  });
+
+  it("refuses to build a copy of tables too large for memory, before reading a row", async () => {
+    const db = await database();
+    await audit(db, "sign_in", null);
+    await expect(exportDatabase(db, new Date(), 1)).rejects.toThrow("more than a copy built in memory allows");
+  });
+
   it("restores a backup with no rows, and the first row after it is numbered 1", async () => {
     const into = await database();
     await restoreDatabase(into, (await exportDatabase(await database())).body);

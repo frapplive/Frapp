@@ -1,6 +1,6 @@
 # The developer console
 
-The console at `https://console.frapp.live` is where the people who build Frapp will see and steer the work: agents, issues and pull requests, the hub and its health ([epic #6608](https://github.com/frapplive/Frapp/issues/6608)). This page says what exists today, who can sign in, how a change reaches the machine and how the machine is rebuilt. As of 2026-12-04 it has sign-in, the allowlist, two pages with content, Work and Health ([§ What the pages read](#what-the-pages-read)), a nightly backup of its own database ([§ Backups](#backups)) and an email when it stops answering ([§ When the console is down](#when-the-console-is-down)). Agents and Hub are still empty, and Settings shows who is signed in. [#6610](https://github.com/frapplive/Frapp/issues/6610) is the issue this page was written for.
+The console at `https://console.frapp.live` is where the people who build Frapp will see and steer the work: agents, issues and pull requests, the hub and its health ([epic #6608](https://github.com/frapplive/Frapp/issues/6608)). This page says what exists today, who can sign in, how a change reaches the machine and how the machine is rebuilt. As of 2026-12-04 it has sign-in, the allowlist, two pages with content, Work and Health ([§ What the pages read](#what-the-pages-read)), and a nightly backup of its own database ([§ Backups](#backups)). The email when it stops answering is written and not yet turned on ([§ When the console is down](#when-the-console-is-down)). Agents and Hub are still empty, and Settings shows who is signed in. [#6610](https://github.com/frapplive/Frapp/issues/6610) is the issue this page was written for.
 
 The console is not part of the member app. It has its own Google Cloud project, its own Supabase project in its own Supabase organization, and its own Infisical project. Nothing of a chapter's is stored in it, and no identity of the console's holds a role on staging or production (the setup script checks, and stops if one does).
 
@@ -41,7 +41,7 @@ Work and Health read this repository from GitHub's public API, in [`apps/console
 - **Work** lists the open issues labelled `in-review`, `in-progress` and `triage`, and the 25 most recently changed `P1` and `P2` issues of the Backlog with a count of the whole Backlog. `routine-state` and `incident` issues are left out. An issue's epic is its parent issue, its pull request is the open one whose body says `Fixes #N`, and "asked by" is the `Asked by:` line of its body, or its author.
 - **Health** shows the console's own state (the release it runs, the database, when it was last backed up, signed-in sessions), the open `incident` issues, the newest `staging` and `production` deployment with how many commits on `main` production does not have, and the newest CI run on `main`.
 
-Without a token GitHub allows one address 60 requests an hour and 10 searches a minute. A page is about ten requests, so the answer is kept for fifteen minutes in the process's memory, and a failed read is tried again after a minute. A page never waits on GitHub while it has an answer under an hour old: it shows that one, and the newer one is read behind it for the next look. The console also reads both pages once when it starts. When GitHub refuses or is down, the page shows the last answer with the time it was read and says why it is old. A restart forgets the answer. If the limit starts to bite, a read-only token in the console's Infisical project raises it to 5,000 an hour; nothing here needs one yet.
+Without a token GitHub allows one address 60 requests an hour and 10 searches a minute. A page is about ten requests, so the answer is kept for fifteen minutes in the process's memory, and a failed read is tried again after a minute. A page never waits on GitHub while it has an answer under an hour old: it shows that one, and the newer one is read behind it for the next look. The console also reads both pages once when it starts, which costs each restart ten to twenty of the hour's 60 requests; several deploys in one hour can use the hour up. When GitHub refuses or is down, the page shows the last answer with the time it was read and says why it is old. A restart forgets the answer. If the limit starts to bite, a read-only token in the console's Infisical project raises it to 5,000 an hour; nothing here needs one yet.
 
 The pages are plain HTML from the server with one stylesheet and no script. The typeface is Figtree, copied from [`packages/theme/fonts/`](../../packages/theme/fonts/) into the build and served by the console itself, because its content policy lets a page load nothing from another site.
 
@@ -100,13 +100,13 @@ The connection to the database is encrypted. How is decided in the server alone:
 The console's Supabase project is on the free plan, which keeps no backup of its own. So once a day the console copies its own tables to the bucket `frapp-console-backups` ([`src/backup.ts`](../../apps/console/src/backup.ts)), where a copy is kept for 30 days and a deleted one can be brought back for 7 more.
 
 - **What a copy holds:** every row of every table in the `console` schema except `console.sessions`, as gzipped JSON lines. Not the schema, which is the migrations in this repository. Not sessions, so that a copy is never something that could sign anyone in. Not Supabase's own `auth` tables: a person's row there is made again by their next sign-in.
-- **When:** the server looks every hour and makes one if its audit log shows none for the day (UTC). A failed one is tried again the next hour and logged as `backup_failed`. Each backup is a row in `console.audit_log` with the object's name, its size and its row count.
+- **When:** the server looks every hour and makes one if its audit log shows none for the day (UTC). A failed one is tried again the next hour and logged as `backup_failed`. Each backup is a row in `console.audit_log` with the object's name, its size and its row count. The same hourly run clears ended sessions, and it is what touches the database when nobody is signed in, which matters because Supabase pauses a free project that sees no activity for a week.
 - **Named for the moment, never written over:** `database/2026-12-05T00-20-00Z.ndjson.gz`. The upload is refused if the name exists, so a console pointed at a new, empty database adds a small copy beside the old ones and can't replace one.
 - **Where to see it:** the Health page's "Last backup" line, which reads "Late" once the newest is over 36 hours old.
 
 ### Restoring
 
-A restore fills an empty database from one copy, all or nothing, and refuses a table that already holds rows. It is the same server run once with `CONSOLE_RESTORE` set: it applies the migrations, puts the rows back, logs `restored` and stops without serving. `backup.spec.ts` runs a backup and a restore on every change, and on 2026-12-04 the built server restored one real Postgres database into another. The lines below have not been run on the machine itself.
+A restore fills an empty database from one copy, all or nothing, and refuses a table that already holds rows. It is the same server run once with `CONSOLE_RESTORE` set: it applies the migrations, puts the rows back, logs `restored` and stops without serving. A copy made by an older release restores into a newer one: a column added since takes its default, and one dropped since is left out. `backup.spec.ts` runs a backup and a restore on every change, and on 2026-12-04 the built server restored one real Postgres database into another. The lines below have not been run on the machine itself.
 
 The order matters, because a running console writes to whatever database it is pointed at within a minute:
 
@@ -126,18 +126,20 @@ The order matters, because a running console writes to whatever database it is p
 4. Restore, with the name from step 1 after `database/`, then start everything again:
 
    ```bash
-   gcloud compute ssh console --project=frapp-console --zone=us-east1-b --tunnel-through-iap --quiet --command='sudo -u console env NODE_ENV=production CONSOLE_RESTORE=database/<name> /opt/console/node/bin/node /opt/console/current/server.mjs; sudo systemctl start console console-release.timer'
+   gcloud compute ssh console --project=frapp-console --zone=us-east1-b --tunnel-through-iap --quiet --command='sudo -u console env NODE_ENV=production CONSOLE_RESTORE=database/<name> /opt/console/node/bin/node /opt/console/current/server.mjs && sudo systemctl start console console-release.timer'
    ```
 
-   It worked when the output has a line `{"event":"restored",...}` with the number of rows. `already holds rows` means the console ran against that database first: it holds only what was written since, and those tables have to be emptied before a restore will fill them.
+   It worked when the output has a line `{"event":"restored",...}` with the number of rows. When the restore fails, the line says why in `boot_failed` and the console stays stopped, so nothing writes to the database before the next try; start it by hand with `sudo systemctl start console console-release.timer` once it has worked. `already holds rows` means the console ran against that database first: it holds only what was written since, and those tables have to be emptied before a restore will fill them.
 
 A new Supabase project also needs `console.supabaseProjectRef` in `.github/environments.json`, its publishable key in Infisical, and GitHub sign-in set up on it; a restore does none of that.
 
-On a developer's machine, `CONSOLE_BACKUP_DIR=<directory>` keeps copies in a directory instead of the bucket, and without it a local run keeps none.
+Only a release build names the bucket. On a developer's machine, `CONSOLE_BACKUP_DIR=<directory>` keeps copies in a directory, and without it a local run keeps none and Health says so.
 
 ## When the console is down
 
-Google's uptime check asks `https://console.frapp.live/healthz` every minute from several regions. When it fails from more than one of them for a minute, the alert policy "Frapp console: not answering" emails the address given to `console-bootstrap.sh --alert-email`. Email is the pager here as everywhere ([`alert-routing.md`](../ops/alert-routing.md)). The check, the channel and the policy are in the console's own project; none of it is the member app's monitoring.
+**Not turned on yet, as of 2026-12-04:** the check and the alert below are made by `console-bootstrap.sh --alert-email <address>`, which has not been run with that option for the live project. Until it has, nothing emails anyone.
+
+Once it has, Google's uptime check asks `https://console.frapp.live/healthz` every minute from several regions. When it fails from more than one of them for a minute, the alert policy "Frapp console: not answering" emails the address given to the script. Email is the pager here as everywhere ([`alert-routing.md`](../ops/alert-routing.md)). The check, the channel and the policy are in the console's own project; none of it is the member app's monitoring.
 
 `/healthz` fails when the machine is off, when the console is not running, or when the console can't reach its database. This line, from Cloud Shell, tells them apart:
 
@@ -150,7 +152,7 @@ gcloud compute ssh console --project=frapp-console --zone=us-east1-b --tunnel-th
 | The SSH itself fails | The machine is stopped or gone | `gcloud compute instances start console --project=frapp-console --zone=us-east1-b`, or [§ Rebuilding the machine](#rebuilding-the-machine) |
 | `activating`, and `boot_failed` lines with `ENETUNREACH` and an IPv6 address | `DATABASE_URL` names Supabase's direct host, which is IPv6-only on the free plan | Store the session pooler string in Infisical ([§ Secrets](#secrets)). The console picks it up by itself, because it retries every five seconds |
 | `activating`, and `boot_failed` with another reason | A secret is missing or wrong, or a migration was edited | The reason names it |
-| `active`, and `"database":"unreachable"` | The process is fine and the database is not answering. A free Supabase project is paused after a week with no activity, which the hourly sweep is there to prevent | Open the console's project in the Supabase dashboard and restore it if it is paused |
+| `active`, and `"database":"unreachable"` | The process is fine and the database is not answering. A free Supabase project is paused after a week with no activity, which the hourly run ([§ Backups](#backups)) is there to prevent | Open the console's project in the Supabase dashboard and restore it if it is paused |
 | `active`, and `"ok":true` | The console is serving on the machine, so the trouble is in front of it | `sudo journalctl -u caddy -n 30 --no-pager` on the machine, and the DNS record for `console.frapp.live` |
 
 ## Choices recorded here
@@ -159,7 +161,7 @@ gcloud compute ssh console --project=frapp-console --zone=us-east1-b --tunnel-th
 - **Live updates will be the server's own WebSocket stream**, not Supabase Realtime, when the first live panel is built. The allowlist is enforced in one place, the server, and Realtime would add a second door (Supabase's API, with its own row level security to keep right) for the same data.
 - **A pinned Node from nodejs.org, not a distribution package.** The machine runs the exact version the script names, checked against its published SHA-256, and CI installs the same one.
 - **One machine, a free Supabase project** (owner, 2026-12-04; costs and the options ruled out are on the epic).
-- **The backup is made by the server, not by `pg_dump` on the machine.** `pg_dump` has to be at least the database's version, so the machine would carry a second Postgres client to keep in step with Supabase, and a second place that reads the connection string. The server already holds the connection, Postgres converts each row to JSON and back (`row_to_json`, `json_populate_record`), and the restore runs in the test suite on every change. The price is that a copy is built in memory, which suits the little the console stores; the export refuses loudly at 200 MB rather than fail quietly.
+- **The backup is made by the server, not by `pg_dump` on the machine.** `pg_dump` has to be at least the database's version, so the machine would carry a second Postgres client to keep in step with Supabase, and a second place that reads the connection string. The server already holds the connection, Postgres converts each row to JSON and back (`row_to_json`, `json_populate_record`), and the restore runs in the test suite on every change. The price is that a copy is built in memory, which suits the little the console stores. Before reading a row the export asks Postgres how much the tables take on disk and refuses past 100 MB, logged as `backup_failed`, at which point the backup needs a streamed copy.
 
 ## Running it locally
 
@@ -172,8 +174,6 @@ node apps/console/dist/server.mjs
 ```
 
 That serves the sign-in page against the local Supabase database; a real sign-in needs the console's Supabase project, whose redirect list names only `https://console.frapp.live`. `npm run test -w frapp-console` runs the suite against an in-process Postgres, with Supabase and GitHub stood in for.
-
-The console clears ended sessions from its database every hour. That is also what touches the database when nobody is signed in, which matters because Supabase pauses a free project that sees no activity for a week.
 
 ## Not built yet
 

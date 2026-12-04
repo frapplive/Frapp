@@ -98,8 +98,15 @@ step "Alert policies"
 # the channel and says what to look at. An open incident closes when its
 # condition is no longer met; one left open by a log match, or by a metric
 # that stopped reporting, closes itself after a day (autoClose).
-LABEL="$LABEL" HOST="$HOST" SERVICE="$SERVICE" REGION="$REGION" PROJECT_ID="$PROJECT_ID" \
-  CHANNEL="$CHANNEL" CHECK_ID="$CHECK_ID" ERROR_METRIC="$ERROR_METRIC" RUNBOOK="$RUNBOOK" \
+# What every policy's text ends with: where to look.
+DOC_FOOTER="Project $PROJECT_ID, service $SERVICE in $REGION. Logs: Logging, Logs Explorer, resource Cloud Run Revision. Runbook: $RUNBOOK"
+# Down means more than one checker region failing the check (lib.sh owns the condition).
+write_uptime_policy uptime.json "Frapp API ($LABEL): not answering" "/health/ready failing" \
+  "https://$HOST/health/ready has failed from more than one of Google's checker regions. The API is down, or not ready because something it needs (the database) isn't answering.
+
+$DOC_FOOTER"
+LABEL="$LABEL" SERVICE="$SERVICE" PROJECT_ID="$PROJECT_ID" \
+  CHANNEL="$CHANNEL" ERROR_METRIC="$ERROR_METRIC" DOC_FOOTER="$DOC_FOOTER" \
   MEMORY_THRESHOLD="$MEMORY_THRESHOLD" FIVE_XX_THRESHOLD="$FIVE_XX_THRESHOLD" \
   ERROR_LOG_THRESHOLD="$ERROR_LOG_THRESHOLD" python3 - "$WORK" <<'PY'
 import json, os, sys
@@ -141,8 +148,7 @@ def policy(file, display, doc, condition, strategy=None):
         "notificationChannels": [e["CHANNEL"]],
         "documentation": {
             "mimeType": "text/markdown",
-            "content": f"{doc}\n\nProject {project}, service {service} in {e['REGION']}. "
-            f"Logs: Logging, Logs Explorer, resource Cloud Run Revision. Runbook: {e['RUNBOOK']}",
+            "content": f"{doc}\n\n{e['DOC_FOOTER']}",
         },
         "alertStrategy": {"autoClose": "86400s", **(strategy or {})},
         "conditions": [condition],
@@ -150,19 +156,6 @@ def policy(file, display, doc, condition, strategy=None):
     with open(os.path.join(work, file), "w") as f:
         json.dump(body, f, indent=2)
 
-
-policy(
-    "uptime.json",
-    "not answering",
-    f"https://{e['HOST']}/health/ready has failed from more than one of Google's checker regions. "
-    "The API is down, or not ready because something it needs (the database) isn't answering.",
-    threshold(
-        "/health/ready failing",
-        'metric.type="monitoring.googleapis.com/uptime_check/check_passed" AND resource.type="uptime_url" '
-        f'AND metric.label.check_id="{e["CHECK_ID"]}"',
-        "ALIGN_NEXT_OLDER", "REDUCE_COUNT_FALSE", 1, "60s", period="1200s", group_by=["resource.label.*"],
-    ),
-)
 
 five_xx = int(e["FIVE_XX_THRESHOLD"])
 policy(
