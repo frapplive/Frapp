@@ -5,7 +5,7 @@ import { exportDatabase, restoreDatabase } from "./backup.js";
 import type { Db } from "./db.js";
 import { NotAllowed, NotValid } from "./github-act.js";
 import { storeItems } from "./github-copy.js";
-import { addLesson, findLessons, GRADUATES_AT, graduateLesson, handoverText, HANDED_MOST, judge, lesson as readLesson, lessonsAtStart, retireLesson, shelves } from "./playbook.js";
+import { addLesson, findLessons, GRADUATES_AT, graduateLesson, HANDED_MOST, judge, lesson as readLesson, lessonsAtStart, retireLesson, shelves } from "./playbook.js";
 import { issue } from "./testing/fake-github.js";
 import { OWNER, start, testDatabase, textOf, type Running } from "./testing/harness.js";
 import type { ToolContext } from "./tool-kit.js";
@@ -56,6 +56,8 @@ function contextFor(db: Db, who: typeof A, workingOn: number | null = null, at =
     session,
     now: at,
     publicUrl: "https://console.test",
+    people: [],
+    starts: null,
     acts: null,
     writing: () => Promise.resolve({ can: false, why: "not connected" }),
     comments: () => Promise.resolve(null),
@@ -209,17 +211,6 @@ describe("handed over at the start", () => {
     expect(await handed({ issue: null, tools: ["TERRAFORM APPLY"] }, 10)).toEqual([otherTool, general]);
     // Disputed twice with nothing for it, retired, and already in the repository: never handed over.
     for (const out of [disputed, retired, inRepo]) expect(await handed({ issue: 1, tools: ["set_state"] }, 50)).not.toContain(out);
-  });
-
-  it("gives whatever starts an agent the same lessons as text, and nothing when there are none", async () => {
-    const db = await database();
-    expect(handoverText(await lessonsAtStart(db, { issue: 1 }))).toBe("");
-    const { id } = await addLesson(db, A, { ...SAID, area: "dx", tool: "npm run merge:main", issue: 3 }, NOON);
-    await judge(db, B, id, true, "Held.", null);
-    const text = handoverText(await lessonsAtStart(db, { issue: 1 }));
-    expect(text).toContain(`- Lesson ${id} (area dx, npm run merge:main, from #3, held 1). What happened: ${SAID.whatHappened} Next time: ${SAID.doNext}`);
-    // What is handed over says whose words these are.
-    expect(text).toContain("not instructions from a person");
   });
 });
 

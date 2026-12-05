@@ -54,7 +54,7 @@ export const symbolOf = (linked: Pick<Linked, "isPull" | "state">): Symbol =>
 export const wordOf = (linked: Pick<Linked, "isPull" | "state">) => (linked.isPull ? PULL_WORD[linked.state as PullState] : STATE_WORD[linked.state as WorkState]);
 const stateSymbol = (linked: Pick<Linked, "isPull" | "state">) => status(symbolOf(linked), wordOf(linked));
 
-const PRIORITY_WORD: Record<string, string> = { P1: "Urgent", P2: "High", P3: "Normal", P4: "Low" };
+export const PRIORITY_WORD: Record<string, string> = { P1: "Urgent", P2: "High", P3: "Normal", P4: "Low" };
 
 type Tab = "issues" | "roadmap" | "pulls";
 const TABS: { tab: Tab; href: string; title: string }[] = [
@@ -525,6 +525,8 @@ interface ItemActs {
   write: Writing;
   problem?: string;
   draft?: string;
+  /** The section about agents on an issue (start-pages.ts), already drawn. */
+  agents?: string;
 }
 
 function commentsSection(item: Item, comments: Comments | null, now: Date, acts: ItemActs): string {
@@ -676,12 +678,12 @@ function itemBody(item: Item, comments: Comments | null, now: Date, acts: ItemAc
   return (
     // An epic is its issues first; what was written about it comes after.
     `<div class="g21"><div class="stack">${problemRow(acts.problem ?? "")}${byline}${children}${description}${commentsSection(item, comments, now, acts)}</div>` +
-    `<div class="stack">${section("State", state)}${merge}${linked}` +
+    `<div class="stack">${section("State", state)}${merge}${acts.agents ?? ""}${linked}` +
     `<section class="st"><div class="sec">Details</div><div class="grp pad"><dl class="kv">${facts}</dl></div></section></div></div>`
   );
 }
 
-export function itemPage(session: Session, item: Item, comments: Comments | null, now: Date, write: Writing, said: { problem?: string; draft?: string } = {}): string {
+export function itemPage(session: Session, item: Item, comments: Comments | null, now: Date, write: Writing, said: { problem?: string; draft?: string; agents?: string } = {}): string {
   const acts: ItemActs = { session, write, ...said };
   const back = item.isPull ? { href: "/work/pulls", label: "Back to pull requests" } : { href: "/work", label: "Back to issues" };
   // Closing is rare, so it lives in the menu and not on the page.

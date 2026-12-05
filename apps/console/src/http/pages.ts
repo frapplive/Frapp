@@ -45,6 +45,7 @@ export function ago(date: Date, now: Date): string {
 export const agoInline = (date: Date, now: Date) => ago(date, now).replace(/^(Yesterday|Just now)$/, (text) => text.toLowerCase());
 
 const ICONS = {
+  home: "M4 11l8-7 8 7v8a1 1 0 01-1 1h-4v-6h-6v6H5a1 1 0 01-1-1z",
   agents: "M12 3v4M6 7h12a2 2 0 012 2v8a2 2 0 01-2 2H6a2 2 0 01-2-2V9a2 2 0 012-2zM9 12.5v1.5M15 12.5v1.5",
   work: "M4 6h10M4 12h10M4 18h6M15 17l2 2 4-4.5",
   hub: "M5 5h14a1 1 0 011 1v9a1 1 0 01-1 1h-7l-4 3.5V16H5a1 1 0 01-1-1V6a1 1 0 011-1z",
@@ -78,6 +79,7 @@ export const TAB_ICON =
   `<path d="${ICONS.mark}" transform="translate(2 2) scale(1.1667)" fill="none" stroke="#0b0a0d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
 export const SECTIONS = [
+  { path: "/", title: "Home", icon: "home" },
   { path: "/agents", title: "Agents", icon: "agents" },
   { path: "/work", title: "Work", icon: "work" },
   { path: "/hub", title: "Hub", icon: "hub" },
@@ -310,6 +312,9 @@ const incidentRow = (incident: Incident, now: Date, copied: boolean) =>
   `<a class="r t" ${copied ? `href="/work/issues/${incident.number}"` : `href="${githubUrl(incident.number)}" rel="noreferrer"`}>${status("bad", "Open incident")}<div class="bx"><div class="tt el">${escapeHtml(incident.title)}</div>` +
   `<div class="mt el">Changed ${escapeHtml(agoInline(incident.changedAt, now))} · <span class="mono">#${incident.number}</span></div></div></a>`;
 
+/** How the checks on main are drawn, on Health and on Home. */
+export const CHECK_SYMBOL = { passing: status("ok", "Passing"), failing: status("bad", "Failing"), running: status("run", "Running") } as const;
+
 function healthBody(health: HealthView, loaded: Loaded<RepoHealth>, now: Date): string {
   const repo = loaded.data;
   const consoleRows =
@@ -342,9 +347,8 @@ function healthBody(health: HealthView, loaded: Loaded<RepoHealth>, now: Date): 
       : "";
   const deploys = repo ? deployRow("Staging", repo.staging, now) + deployRow("Production", repo.production, now) + waiting : emptyRow("Not loaded.");
 
-  const checkSymbol = { passing: status("ok", "Passing"), failing: status("bad", "Failing"), running: status("run", "Running") } as const;
   const builds = repo?.checks
-    ? line(checkSymbol[repo.checks.state], "Checks on main", `<span class="mono">${escapeHtml(shortSha(repo.checks.sha))}</span> · ${escapeHtml(ago(repo.checks.at, now))}`)
+    ? line(CHECK_SYMBOL[repo.checks.state], "Checks on main", `<span class="mono">${escapeHtml(shortSha(repo.checks.sha))}</span> · ${escapeHtml(ago(repo.checks.at, now))}`)
     : emptyRow(repo ? "No run found." : "Not loaded.");
 
   return (
@@ -361,7 +365,7 @@ function healthBody(health: HealthView, loaded: Loaded<RepoHealth>, now: Date): 
 
 // ── Settings and the pages not built yet ─────────────────────────────────────
 
-function settingsBody(session: Session, config: ConsoleConfig, connections: number): string {
+function settingsBody(session: Session, config: ConsoleConfig, connections: number, startable: number): string {
   return (
     `<div class="g21"><div class="stack">` +
     `<section class="st"><div class="sec">Session</div><div class="grp pad"><dl class="kv">` +
@@ -378,7 +382,9 @@ function settingsBody(session: Session, config: ConsoleConfig, connections: numb
     section(
       "Agents",
       `<a class="r t" href="/settings/gateway">${icon("agents")}<div class="bx"><div class="tt">The gateway</div>` +
-        `<div class="mt el">${connections === 1 ? "1 Claude account connected" : `${connections} Claude accounts connected`}</div></div>${icon("open")}</a>`,
+        `<div class="mt el">${connections === 1 ? "1 Claude account connected" : `${connections} Claude accounts connected`}</div></div>${icon("open")}</a>` +
+        `<a class="r t" href="/settings/accounts">${icon("agents")}<div class="bx"><div class="tt">Starting agents</div>` +
+        `<div class="mt el">${startable === 1 ? "1 Claude account can be started" : `${startable} Claude accounts can be started`}</div></div>${icon("open")}</a>`,
     ) +
     `</div></div>`
   );
@@ -388,17 +394,19 @@ export interface PageData {
   now: Date;
   health: HealthView;
   repo?: Loaded<RepoHealth>;
+  /** How many Claude accounts an agent can be started in, for Settings. */
+  startable?: number;
   /** How many Claude accounts are connected, for Settings. */
   connections?: number;
 }
 
 const NEVER: Loaded<never> = { data: null, syncedAt: null, problem: null };
 
-/** The three sections that are one page each here. Work is several, in `work-pages.ts`; Agents is in `agent-pages.ts`; the playbook is in `playbook-pages.ts`. */
-export function sectionPage(path: Exclude<SectionPath, "/work" | "/agents" | "/playbook">, session: Session, config: ConsoleConfig, data: PageData): string {
+/** The three sections that are one page each here. Home is in `home-pages.ts`; Work is several, in `work-pages.ts`; Agents is in `agent-pages.ts`; the playbook is in `playbook-pages.ts`. */
+export function sectionPage(path: Exclude<SectionPath, "/" | "/work" | "/agents" | "/playbook">, session: Session, config: ConsoleConfig, data: PageData): string {
   const title = SECTIONS.find((candidate) => candidate.path === path)?.title ?? "Console";
   const page = (body: string) => shell(path, session, title, heading(title), body);
   if (path === "/health") return page(healthBody(data.health, data.repo ?? NEVER, data.now));
-  if (path === "/settings") return page(settingsBody(session, config, data.connections ?? 0));
+  if (path === "/settings") return page(settingsBody(session, config, data.connections ?? 0, data.startable ?? 0));
   return page(section("Messages", emptyRow("No messages.")));
 }

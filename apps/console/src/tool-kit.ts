@@ -1,14 +1,16 @@
 /**
  * What a tool is made of: the shape of what it takes, how that is checked,
  * what it runs with, and `tool`, which makes one. tools.ts is the list;
- * each family of tools (tools.ts's own tracker tools, tools-calls.ts) is
- * built with this, which is why it is a file of its own: a family imports
- * it, and the list imports the family.
+ * each family of tools (tools.ts's own tracker tools, tools-calls.ts,
+ * tools-agents.ts) is built with this, which is why it is a file of its
+ * own: a family imports it, and the list imports the family.
  */
 
+import type { ConsoleConfig } from "./config.js";
 import type { AgentSession, Caller } from "./agent-door.js";
 import type { Db } from "./db.js";
 import { NotValid, type Acts, type Asker } from "./github-act.js";
+import type { Starts } from "./starts.js";
 
 // ── What a tool takes ────────────────────────────────────────────────────────
 
@@ -85,6 +87,8 @@ export interface ToolContext {
   session: AgentSession | null;
   now: Date;
   publicUrl: string;
+  /** Who can sign in to the console, the owner first. */
+  people: ConsoleConfig["allowlist"];
   /** The same acts the console's buttons call; null while the console is not connected to GitHub. */
   acts: Acts | null;
   /** Whether a change can be made now, and if not, why. */
@@ -93,6 +97,8 @@ export interface ToolContext {
   comments(number: number, total: number): Promise<{ comments: ToolComment[]; more: boolean } | null>;
   /** Called after a comment is added, so the next read shows it. */
   commented(number: number): void;
+  /** Starting agents in the connected Claude accounts (starts.ts); null where this console does not. */
+  starts: Starts | null;
 }
 
 /** A change cannot be made: the console may not write. The message is the reason, for the agent. */

@@ -46,6 +46,7 @@ import { isAllowed, type ConsoleConfig } from "../config.js";
 import type { Db } from "../db.js";
 import type { Acts } from "../github-act.js";
 import type { Session } from "../sessions.js";
+import type { Starts } from "../starts.js";
 import { AGENTS_SEEN_HOURS, agentsPage, connectPage, connectedPage, nextLabel } from "./agent-pages.js";
 import { createCallLog } from "./call-http.js";
 import { cookie, parseCookies } from "./cookies.js";
@@ -76,6 +77,8 @@ export interface DoorHost {
   acts(): Acts | null;
   /** The name written on what an account files or says. */
   askerName(account: { githubId: number; login: string }): Promise<string>;
+  /** Starting agents (starts.ts), for the tools that do. */
+  starts: Starts;
   /** The stream open pages listen to. */
   live: Live;
 }
@@ -119,10 +122,12 @@ export function createDoor(host: DoorHost) {
         session,
         now: at,
         publicUrl: config.publicUrl,
+        people: config.allowlist,
         acts: host.acts(),
         writing: host.writing,
         comments,
         commented: host.commented,
+        starts: host.starts,
       };
     },
   };
@@ -344,7 +349,7 @@ export function createDoor(host: DoorHost) {
       // Only ever this console's own connect page, which checks all of it again.
       // eslint-disable-next-line no-control-regex
       const safe = query !== "" && !/[\u0000- \u007f]/.test(query);
-      return { location: safe ? `${CONNECT_PATH}?${query}` : "/agents", cookies: [clearNext] };
+      return { location: safe ? `${CONNECT_PATH}?${query}` : "/", cookies: [clearNext] };
     },
 
     /** The pages and forms of a signed-in person. True when the request was one of them and has been answered. */

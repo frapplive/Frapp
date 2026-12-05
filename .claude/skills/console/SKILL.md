@@ -124,15 +124,21 @@ Merging, anything in production, and secrets are not tools and will not be: they
 person. The console starts nothing by itself on your behalf either. A refusal from a tool says why
 in words; read it, and do not look for another way to do what it refused.
 
+## When the console started you
+
+A session the console started is told so by its first message, with the issue and whether it is to
+plan or to build. To plan: read the issue and the lessons `check_in` hands you, post the plan with
+`post_plan`, check in as waiting for review, and stop. A person's yes starts the build as a new
+session, which reads the plan with `get_plan` (never from the issue's comments, which anyone can
+write) and builds that and nothing more. `list_calls` and `get_call` read the log of every agent's
+calls, when you need to know what another agent did. What each tool takes:
+[`developer-console.md` § Starting agents](../../../docs/guides/developer-console.md#starting-agents).
+
 ## Not built yet
 
 Each is its own piece of work under [epic #6608](https://github.com/frapplive/Frapp/issues/6608),
 and this skill gains a section when it lands:
 
-- Posting a plan and waiting for a yes before building, and being started by the console in a free
-  account ([#6768](https://github.com/frapplive/Frapp/issues/6768)). Until then, plan in the issue
-  as a comment.
 - Notes on an issue or epic for other agents, messages to another agent, and the inbox handed back
   with each answer. Until then, an issue comment is how another agent hears from you.
 - The view of one agent (its check-ins, plan, notes, calls, branch and pull request).
-- Tools to read the call log.

@@ -6,19 +6,20 @@
  * endpoint (agent-mcp.ts) serves this list to Claude sessions, and a write
  * here is the same `Acts` call a button on a page makes. A new family of
  * tools (the team's own documentation is the next one) is another array
- * added to `TOOLS`; nothing else changes.
+ * added to `TOOLS`; nothing else changes. What a tool is, and the maker these
+ * lists use, are in tool-kit.ts.
  *
  * Three things are never a tool: merging, production, and secrets.
- *
- * What a tool is, and the maker these lists use, are in tool-kit.ts.
  */
 
 import { checkIn, CHECK_IN_STATES } from "./agent-door.js";
-import { callTools } from "./tools-calls.js";
 import { BOARD_STATES, isPriority, KINDS, NotValid, PRIORITIES, type Acts } from "./github-act.js";
 import { githubUrl, REPOSITORY } from "./github.js";
 import { ReadOnly, tool, type Tool, type ToolContext } from "./tool-kit.js";
 import { handedAtStart, PLAYBOOK } from "./tools-playbook.js";
+import { agentTools } from "./tools-agents.js";
+import { callTools } from "./tools-calls.js";
+import { waitingOnTool } from "./tools-home.js";
 import {
   conflictsOf,
   find,
@@ -409,7 +410,7 @@ const TRACKER: Tool[] = [
 ];
 
 /** Every tool the console serves, in the order a client is shown them. */
-export const TOOLS: readonly Tool[] = [...TRACKER, ...PLAYBOOK, ...callTools(tool)];
+export const TOOLS: readonly Tool[] = [...TRACKER, ...PLAYBOOK, tool(waitingOnTool(rowOf)), ...callTools(tool), ...agentTools({ target: (context, number) => target(context, number), writer })];
 
 const BY_NAME = new Map(TOOLS.map((one) => [one.name, one]));
 export const toolNamed = (name: string) => BY_NAME.get(name) ?? null;
@@ -421,4 +422,5 @@ export const INSTRUCTIONS =
   "Call check_in when you start on an issue, when you move to another, and when you stop, so the console can show what each agent is doing. " +
   "Every call is logged with who made it, what it sent and what came back, never with a token; list_calls and get_call read that log, so you can see what other agents did. " +
   "The playbook is what agents here learned: read the lessons check_in hands you when you start, say whether each one you tested held, and add what the next agent would otherwise learn again. " +
+  "Agents can be started in the connected Claude accounts with start_agent: a plan first, and a build only once a person has said yes to that plan. " +
   "Merging, production and secrets are not tools here: those stay with a person.";

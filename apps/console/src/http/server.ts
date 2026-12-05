@@ -12,12 +12,16 @@ import { connections } from "../agent-door.js";
 import { createActs, isPriority, NotValid, refusalWords, type Acts, type Asker } from "../github-act.js";
 import { signedByGithub, type GithubApp, type Granted } from "../github-app.js";
 import { copyState, type GithubCopy } from "../github-copy.js";
-import { createGithub, type Github } from "../github.js";
+import { createGithub, type Github, type Loaded, type RepoHealth } from "../github.js";
 import { createLive, type Live } from "../live.js";
 import type { Secrets } from "../secrets.js";
 import { countSessions, createSession, endSession, endSessionsOf, findSession, sameToken, SESSION_HOURS, type Session } from "../sessions.js";
+import { createFire, createStarts, type Fire } from "../starts.js";
 import { MARK_ICO, MARK_PNG, MARK_TOUCH_PNG } from "../mark-raster.js";
+import { agentsNow, personFor, waitingOn } from "../home.js";
+import { AGENTS_SEEN_HOURS } from "./agent-pages.js";
 import { createDoor } from "./agent-http.js";
+import { homePage, parseShow } from "./home-pages.js";
 import { createPlaybook } from "./playbook-http.js";
 import { cookie, parseCookies } from "./cookies.js";
 import { copiedAmong, copyRead, find, hrefOf, issueBoard, issueChoices, item as readItem, nameFor, pullBoard, related, roadmap, type FindKind, type Item } from "../work.js";
@@ -40,6 +44,7 @@ import {
   type IssueForm,
   type Writing,
 } from "./work-pages.js";
+import { createStartRoutes } from "./start-http.js";
 
 export interface AppOptions {
   config: ConsoleConfig;
@@ -66,6 +71,10 @@ export interface AppOptions {
   font?: Buffer | null;
   /** The stream open pages listen to. The process makes one and ends it when it stops; a test may leave it out. */
   live?: Live;
+  /** Starts a session in a Claude account (starts.ts); made from `fetchImpl` when not given. */
+  fire?: Fire;
+  /** The key start tokens are sealed with, or null while the console holds no secret to make it from. */
+  startKey?: () => Buffer | null;
 }
 
 /**
@@ -95,6 +104,8 @@ const MAX_WRITE_BYTES = 1024 * 1024;
 const GRANTED_RETRY_MS = 30_000;
 /** The longest a page waits to learn what the App may do. */
 const GRANTED_WAIT_MS = 1_500;
+/** How long Home waits for a read of Health that is on its way, before it shows the tiles as not loaded. */
+const HEALTH_WAIT_MS = 1_500;
 /** GitHub caps a delivery at 25 MB; what the console subscribes to is a few hundred KB at most. A larger one is refused, and the catch-up read finds its change. */
 const MAX_HOOK_BYTES = 2 * 1024 * 1024;
 /** Deliveries whose bodies are being read at one moment. The signature can only be checked once the body is in memory, so this bounds what a stranger can make the console hold. */
@@ -265,7 +276,7 @@ export function createApp(options: AppOptions) {
     await audit(db, "sign_in", account);
     // Someone who came to connect a Claude account goes back to that page.
     const next = door.afterSignIn(request);
-    redirect(response, next?.location ?? "/agents", [
+    redirect(response, next?.location ?? "/", [
       cookie(SESSION_COOKIE, id, { maxAgeSeconds: SESSION_HOURS * 3600, secure }),
       clear(PKCE_COOKIE),
       ...(next?.cookies ?? []),
@@ -399,6 +410,7 @@ export function createApp(options: AppOptions) {
 
     if (await door.signedIn(request, response, url, session)) return;
     if (await playbook.signedIn(request, response, url, session)) return;
+    if (await startRoutes.signedIn(request, response, url, session)) return;
     if (method === "POST") {
       if (path !== "/auth/logout") return act(request, response, session, path);
       await requireCsrf(request, session);
@@ -406,10 +418,19 @@ export function createApp(options: AppOptions) {
       await audit(db, "sign_out", session);
       return redirect(response, "/", [clear(SESSION_COOKIE)]);
     }
-    if (path === "/") return redirect(response, "/agents");
+    if (path === "/") {
+      const show = parseShow(url.searchParams);
+      // One kind at length is only that kind; the whole page also looks at Health and the agents.
+      const person = personFor(config, session);
+      const [waiting, beside] = await Promise.all([
+        waitingOn(db, person, now(), show),
+        show ? undefined : Promise.all([healthSoon(), agentsNow(db, new Date(now().getTime() - AGENTS_SEEN_HOURS * 3_600_000), person)]).then(([repo, agents]) => ({ repo, agents })),
+      ]);
+      return send(response, 200, homePage(session, waiting, now(), show, beside));
+    }
     if (path === "/work" || path.startsWith("/work/") || path === "/find" || path === "/find.json") return work(response, session, url);
     const section = SECTIONS.find((candidate) => candidate.path === path);
-    if (!section || section.path === "/work" || section.path === "/agents" || section.path === "/playbook") throw new HttpError(404, "There is no such page.");
+    if (!section || section.path === "/" || section.path === "/work" || section.path === "/agents" || section.path === "/playbook") throw new HttpError(404, "There is no such page.");
     const data: PageData = {
       now: now(),
       health: {
@@ -425,7 +446,10 @@ export function createApp(options: AppOptions) {
         granted: null,
       },
     };
-    if (section.path === "/settings") data.connections = (await connections(db)).length;
+    if (section.path === "/settings") {
+      data.connections = (await connections(db)).length;
+      data.startable = await starts.readyCount();
+    }
     // GitHub is read only for the page that shows it, and a slow or failing
     // GitHub shows the last answer instead of holding the page.
     if (section.path === "/health") {
@@ -490,6 +514,21 @@ export function createApp(options: AppOptions) {
    * at once that it is not known, while the question stays asked behind them.
    */
   let grantedWaitedAt = -Infinity;
+  /**
+   * Health for Home, which is where signing in lands and otherwise reads only
+   * the database: it takes the kept answer, and waits at most `HEALTH_WAIT_MS`
+   * for a read that is on its way. Past that the tiles say they are not loaded,
+   * and the read lands for the next look.
+   */
+  async function healthSoon(): Promise<Loaded<RepoHealth>> {
+    let timer: NodeJS.Timeout | undefined;
+    return Promise.race([
+      github.health(),
+      new Promise<Loaded<RepoHealth>>((resolve) => {
+        timer = setTimeout(() => resolve({ data: null, syncedAt: null, problem: null }), HEALTH_WAIT_MS);
+      }),
+    ]).finally(() => clearTimeout(timer));
+  }
   async function grantedSoon(app: GithubApp): Promise<Granted | null> {
     const wait = now().getTime() - grantedWaitedAt >= GRANTED_RETRY_MS ? GRANTED_WAIT_MS : 0;
     let timer: NodeJS.Timeout | undefined;
@@ -522,6 +561,8 @@ export function createApp(options: AppOptions) {
     return acts;
   };
 
+  const starts = createStarts({ db, fire: options.fire ?? createFire({ fetchImpl }), key: options.startKey ?? (() => null), now });
+
   const door = createDoor({
     config,
     db,
@@ -543,6 +584,7 @@ export function createApp(options: AppOptions) {
       return connected ? actsOf(connected.app) : null;
     },
     askerName,
+    starts,
   });
 
   const playbook = createPlaybook({ db, now, send, redirect, requireCsrf });
@@ -556,8 +598,21 @@ export function createApp(options: AppOptions) {
     send(
       response,
       status,
-      itemPage(session, found, found.comments > 0 ? await commentsOf(found.number, found.comments) : null, now(), await writing(), said),
+      itemPage(session, found, found.comments > 0 ? await commentsOf(found.number, found.comments) : null, now(), await writing(), {
+        ...said,
+        agents: found.isPull ? "" : await startRoutes.forIssue(session, found),
+      }),
     );
+
+  const startRoutes = createStartRoutes({
+    db,
+    starts,
+    now,
+    send,
+    redirect,
+    requireCsrf,
+    showIssue: (response, session, status, found, problem) => showItem(response, session, status, found, { problem }),
+  });
 
   /**
    * Every change a person makes from the console. The form's token and
