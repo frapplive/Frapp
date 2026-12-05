@@ -6,7 +6,7 @@ import { NOT_RECORDED } from "./secret-shapes.js";
 import { answeringAccount, NO_ACCOUNT } from "./http/hub-http.js";
 import { asksClaude, message, postMessage, readChannel, readThread } from "./hub.js";
 import { createStarts, NotStarted, sealKey, START_STEPS, startText, STARTS_AN_HOUR, TASK_PROMPT, type Account, type Fire, type Fired } from "./starts.js";
-import { OWNER, start, STRANGER, testDatabase, textOf, type Running } from "./testing/harness.js";
+import { csrfOf, OWNER, type Running, start, STRANGER, testDatabase, textOf } from "./testing/harness.js";
 import type { ToolContext } from "./tool-kit.js";
 import { toolNamed } from "./tools.js";
 
@@ -276,7 +276,6 @@ describe("the call log", () => {
 });
 
 describe("the #dev page", () => {
-  const csrfOf = (html: string) => /name="csrf" value="([^"]+)"/.exec(html)?.[1] ?? "";
 
   it("posts a message, starts an @Claude in the writer's own account, and shows the reply with how long it took", async () => {
     const db = await testDatabase();

@@ -393,7 +393,7 @@ async function console(items: Stored[], { clientSecret = SECRET as string | null
     const html = await response.text();
     return { status: response.status, html, text: textOf(html), location: response.headers.get("location") };
   };
-  const csrf = /name="csrf" value="([^"]+)"/.exec((await page("/issues")).html)?.[1] ?? "";
+  const csrf = await browser.csrf();
   const post = async (path: string) => {
     const response = await browser.post(path, { csrf });
     return { status: response.status, location: response.headers.get("location"), text: textOf(await response.text()) };

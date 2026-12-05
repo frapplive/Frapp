@@ -6,7 +6,7 @@ import { createActs } from "./github-act.js";
 import { storeItems } from "./github-copy.js";
 import { createStarts, NotStarted, sealKey, type Fire } from "./starts.js";
 import { fakeGithub, issue } from "./testing/fake-github.js";
-import { OWNER, start, STRANGER, testDatabase, textOf, type Running } from "./testing/harness.js";
+import { csrfOf, OWNER, type Running, start, STRANGER, testDatabase, textOf } from "./testing/harness.js";
 import type { ToolContext } from "./tool-kit.js";
 import { toolNamed } from "./tools.js";
 import { limitControl, limitLine } from "./http/usage-pages.js";
@@ -270,7 +270,6 @@ describe("an account at its usage limit", () => {
 });
 
 describe("the usage on the pages", () => {
-  const csrfOf = (html: string) => /name="csrf" value="([^"]+)"/.exec(html)?.[1] ?? "";
 
   it("shows each account's usage on the Agents page and Starting agents, and lets a person mark only their own account at its limit", async () => {
     const db = await database();
