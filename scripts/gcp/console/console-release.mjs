@@ -19,8 +19,10 @@
 // `settleSeconds` ago (two minutes unless release.json says otherwise) waits
 // for a later run. A merge that lands right after another replaces the
 // pointer within that time, so the two cost the console one restart, not
-// two (#6886). A first release does not wait, and neither does a pointer
-// with no `publishedAt`.
+// two (#6886). The two minutes count from the first pointer still waiting
+// (`waitingSince` in state.json), so merges that keep coming cannot hold a
+// deploy back for longer. A first release does not wait, nor one replacing
+// a running release known to be bad, nor a pointer with no `publishedAt`.
 //
 // A release is `releases/<commit sha>.tar.gz` in the bucket, holding what
 // `npm run build -w frapp-console` writes: server.mjs, config.json and
@@ -89,7 +91,7 @@ export function parsePointer(text) {
 export function readState(root) {
   try {
     const state = JSON.parse(readFileSync(join(root, "state.json"), "utf8"));
-    return { bad: state.bad ?? {}, silentRuns: Number(state.silentRuns) || 0 };
+    return { bad: state.bad ?? {}, silentRuns: Number(state.silentRuns) || 0, ...(typeof state.waitingSince === "string" ? { waitingSince: state.waitingSince } : {}) };
   } catch {
     return { bad: {}, silentRuns: 0 };
   }
@@ -216,12 +218,19 @@ export async function tick({
     // could not bring back) is exactly what the new release is for, so the
     // deploy goes ahead. And a console that has stopped answering is still
     // restarted while the release waits.
-    // See the header: a pointer published moments ago may be replaced by the next merge's.
-    const age = pointer.publishedAt ? (now().getTime() - pointer.publishedAt.getTime()) / 1000 : Infinity;
-    if (active && age < settleSeconds) {
-      log({ event: "settling", release: pointer.sha, running: active, seconds_left: Math.ceil(settleSeconds - age) });
-      return (await watchdog({ root, state, service, log })) === "restarted" ? "restarted" : "settling";
+    // See the header: a pointer published moments ago may be replaced by the next merge's. The wait
+    // counts from the first pointer still waiting, so a run of merges cannot hold deploys back for
+    // ever, and a running release known to be bad is replaced at once.
+    if (active && !state.bad[active] && pointer.publishedAt) {
+      const since = state.waitingSince ? Math.min(Date.parse(state.waitingSince), pointer.publishedAt.getTime()) : pointer.publishedAt.getTime();
+      const age = (now().getTime() - since) / 1000;
+      if (age < settleSeconds) {
+        if (!state.waitingSince) writeState(root, { ...state, waitingSince: new Date(since).toISOString() });
+        log({ event: "settling", release: pointer.sha, running: active, seconds_left: Math.ceil(settleSeconds - age) });
+        return (await watchdog({ root, state: readState(root), service, log })) === "restarted" ? "restarted" : "settling";
+      }
     }
+    delete state.waitingSince;
     if (active && !state.bad[active] && !(await service.health()).ok) {
       log({ event: "waiting_for_health", release: pointer.sha, running: active });
       return (await watchdog({ root, state, service, log })) === "restarted" ? "restarted" : "waiting_for_health";
@@ -251,6 +260,11 @@ export async function tick({
     return "rolled_back";
   }
 
+  // Nothing waits any more (the pointer went back to what runs, or names a release known bad).
+  if (state.waitingSince) {
+    delete state.waitingSince;
+    writeState(root, state);
+  }
   if (!active) return "idle";
   return watchdog({ root, state, service, log });
 }

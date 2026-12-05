@@ -148,12 +148,29 @@ describe("a deploy", () => {
     assert.deepEqual(log, [{ event: "settling", release: B, running: A, seconds_left: 90 }]);
     // The next merge replaces B before it was deployed.
     source.publish(C, { publishedAt: at(150) });
-    assert.equal(await runAt(210), "settling");
-    assert.equal(await runAt(270), "deployed");
+    assert.equal(await runAt(170), "settling");
+    // Two minutes from B, the first pointer that waited, not from C: merges that keep coming cannot hold a deploy back.
+    assert.equal(await runAt(181), "deployed");
     assert.equal(activeRelease(root), C);
     // A was deployed once and C once: B never cost a restart.
     assert.equal(svc.state.restarts, 2);
     assert.ok(!existsSync(join(root, "releases", B)));
+    assert.equal(readState(root).waitingSince, undefined);
+    // The next pointer waits its own two minutes.
+    source.publish(A, { publishedAt: at(300) });
+    assert.equal(await runAt(310), "settling");
+  });
+
+  it("replaces a running release known to be bad at once, without settling", async () => {
+    const root = temp();
+    const source = bucket();
+    const svc = service(root, { broken: [A] });
+    const now = new Date("2026-12-05T05:30:00Z");
+    source.publish(A, { publishedAt: now });
+    assert.equal(await tick({ root, source: directorySource(source.dir), service: svc, sleep: async () => {}, now: () => now }), "first_release_unhealthy");
+    source.publish(B, { publishedAt: now });
+    assert.equal(await tick({ root, source: directorySource(source.dir), service: svc, sleep: async () => {}, now: () => now }), "deployed");
+    assert.equal(activeRelease(root), B);
   });
 
   it("still restarts a silent console while a pointer settles, and deploys at once with settleSeconds 0", async () => {

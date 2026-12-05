@@ -10,8 +10,8 @@ import type { ConsoleConfig } from "./config.js";
 import type { AgentSession, Caller } from "./agent-door.js";
 import type { Cards } from "./cards.js";
 import type { Db } from "./db.js";
-import { NotValid, type Acts, type Asker } from "./github-act.js";
-import type { Starts } from "./starts.js";
+import { NotAllowed, NotValid, type Acts, type Asker } from "./github-act.js";
+import { NotStarted, type Starts } from "./starts.js";
 import { KEY_ADVICE, KEY_FIELD, onceForKey } from "./tool-keys.js";
 
 // ── What a tool takes ────────────────────────────────────────────────────────
@@ -152,12 +152,29 @@ export class ReadOnly extends Error {}
 /** A change cannot be made yet: the console has just started and is still connecting to GitHub. Sending it again in a few seconds works. */
 export class NotReady extends Error {}
 
+const NOT_READY_WORDS = `The console is not ready to write yet: it has just started, or GitHub has not answered. Nothing was changed: send this again in 5 seconds (with the same key, if you gave one).`;
+
 /** Throws the reason a change cannot be made now, when it cannot. */
 export function mustWrite(write: { can: boolean; why: string; starting?: boolean }): void {
   if (write.can) return;
-  if (write.starting) throw new NotReady("The console has just started and is still connecting to GitHub. Nothing was changed: send this again in 5 seconds, with the same key.");
+  if (write.starting) throw new NotReady(NOT_READY_WORDS);
   throw new ReadOnly(`${write.why || "The console is not connected to GitHub"}. Nothing was changed.`);
 }
+
+/** For a write that needs the console connected to GitHub but not GitHub's permission to write (starting an agent): refuses it only while the console is starting. */
+export function notWhileStarting(write: { starting?: boolean }): void {
+  if (write.starting) throw new NotReady(NOT_READY_WORDS);
+}
+
+/**
+ * The refusals a keyed tool raises before its first write: checks of what
+ * was sent, of who may, of whether the console can write now, and a start
+ * refused before Anthropic was asked. Anything else (GitHub refusing or
+ * timing out, the database failing) can come after a write has been made,
+ * so it leaves the key's outcome unknown (tool-keys.ts).
+ */
+const refusedBeforeWriting = (error: unknown) =>
+  error instanceof NotValid || error instanceof NotAllowed || error instanceof ReadOnly || error instanceof NotReady || (error instanceof NotStarted && !error.failed);
 
 interface ToolAnswer {
   result: unknown;
@@ -212,7 +229,7 @@ export function tool<const S extends Shape>(definition: {
       const parsed = parseArguments(input, sent);
       const { key, ...args } = parsed as Parsed<S> & { key?: string };
       if (!keyed || key === undefined) return answer(context, sent, parsed);
-      return onceForKey(context.db, { connectionId: context.caller.connectionId, tool: definition.name, key, args, now: context.now }, () => answer(context, sent, args as Parsed<S>));
+      return onceForKey(context.db, { connectionId: context.caller.connectionId, tool: definition.name, key, args, now: context.now, beforeAnyWrite: refusedBeforeWriting }, () => answer(context, sent, args as Parsed<S>));
     },
   };
 }

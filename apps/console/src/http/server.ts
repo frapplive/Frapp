@@ -619,7 +619,8 @@ export function createApp(options: AppOptions) {
     if (!connected && githubState() === "connecting") return { can: false, why: "The console is starting and is not connected to GitHub yet", starting: true };
     if (!connected) return { can: false, why: "The console is not connected to GitHub" };
     const granted = await grantedSoon(connected.app);
-    if (granted === null) return { can: false, why: "GitHub has not said what the console may do" };
+    // GitHub not answering yet (first thing after a restart, or a slow moment) is a wait, not a refusal: the agent is told to send it again.
+    if (granted === null) return { can: false, why: "GitHub has not said what the console may do", starting: true };
     return granted.issues === "write" ? { can: true, why: "" } : { can: false, why: "The console's GitHub App can read issues but not write them" };
   }
 

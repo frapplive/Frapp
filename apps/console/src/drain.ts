@@ -1,4 +1,5 @@
-import type { Server, ServerResponse } from "node:http";
+import type { IncomingMessage, Server, ServerResponse } from "node:http";
+import type { Socket } from "node:net";
 
 /** How long a stopping process gives the calls in flight. Under systemd's TimeoutStopSec (20 s, console.service). */
 export const DRAIN_MS = 8_000;
@@ -26,19 +27,24 @@ export interface Drainable {
  * it is closed at once; one with a request in flight is answered with
  * `Connection: close` and then closed, so Caddy sends nothing more down a
  * connection this process is about to drop. Whatever is still open after
- * `limitMs` is cut off: no request is allowed more than 30 seconds anyway.
+ * `limitMs` is cut off, answered or not: Caddy then answers that caller 502,
+ * and a keyed write it was making is left `unknown` (tool-keys.ts). Calls
+ * take well under a second when GitHub is well; one waiting on a slow
+ * GitHub is the case this does not save.
  */
 export function drainable(server: Server): Drainable {
-  const inFlight = new Set<ServerResponse>();
+  const inFlight = new Map<ServerResponse, Socket>();
   let draining = false;
-  const lastOne = (response: ServerResponse) => {
+  const lastOne = (response: ServerResponse, socket: Socket) => {
     if (!response.headersSent) response.shouldKeepAlive = false;
-    // Already streaming (a page's live stream): close the connection once it ends.
-    else response.once("finish", () => response.socket?.end());
+    // Already streaming (a page's live stream): close the connection once it ends. Node has let go of
+    // `response.socket` by the time "finish" fires, so the socket is the one kept when the request came.
+    else response.once("finish", () => socket.end());
   };
-  server.on("request", (_request, response: ServerResponse) => {
-    if (draining) lastOne(response);
-    inFlight.add(response);
+  server.on("request", (request: IncomingMessage, response: ServerResponse) => {
+    const socket = request.socket;
+    if (draining) lastOne(response, socket);
+    inFlight.set(response, socket);
     response.once("close", () => inFlight.delete(response));
   });
   return {
@@ -50,7 +56,7 @@ export function drainable(server: Server): Drainable {
           .catch(() => {})
           .finally(() => options.exit(0));
       });
-      for (const response of inFlight) lastOne(response);
+      for (const [response, socket] of inFlight) lastOne(response, socket);
       server.closeIdleConnections();
       setTimeout(() => options.exit(0), options.limitMs ?? DRAIN_MS).unref();
     },

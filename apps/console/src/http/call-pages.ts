@@ -32,6 +32,7 @@ const REASON_WORD: Record<string, string> = {
   read_only: "the console can't write to GitHub",
   not_ready: "the console was still starting",
   key_busy: "the first call with that key was still running",
+  key_unknown: "the first call with that key stopped partway",
   not_valid: "",
   not_allowed: "not an agent's to do",
   not_started: "no agent was started",

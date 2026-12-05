@@ -12,7 +12,7 @@ import { fixPlace, GAP_KINDS, gapSentence, NEEDED_FOR_MOST, readKnown, reportGap
 import type { Acts } from "./github-act.js";
 import { NotValid } from "./github-act.js";
 import { NotStarted, notStartable, START_KINDS, STARTS_AN_HOUR, type Account, type Plan, type StartRow, type Starts } from "./starts.js";
-import { tool, type Tool, type ToolContext } from "./tool-kit.js";
+import { notWhileStarting, tool, type Tool, type ToolContext } from "./tool-kit.js";
 import type { Item } from "./work.js";
 
 /** What this family borrows from the tracker's tools, handed over so this file does not import the list it is part of. */
@@ -111,6 +111,8 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
       const found = await target(context, args.issue);
       const refusal = notStartable(found);
       if (refusal) throw new NotStarted(refusal);
+      // A start needs the App's key to open its stored token: while the console is starting, the agent is told to come back.
+      notWhileStarting(await context.writing());
       if (args.kind === "build" && !args.plan) {
         const waiting = await desk.planFor(args.issue);
         if (!waiting) throw new NotStarted(`No plan is waiting on #${args.issue}. Start with a plan.`);
