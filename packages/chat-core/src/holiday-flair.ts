@@ -7,10 +7,10 @@
  * react-native-svg (`apps/mobile/components/chat/holiday-flair.tsx`, and
  * the new chat's `apps/mobile/frapp/chat/flair.tsx`).
  *
- * Here and not in `@repo/theme` since #6851: that package is the legacy
- * look, fenced from the new tree (`spec/ui/cutover.md` § The fence), and
- * these are a season's shapes with their own fixed paints, which both
- * looks draw.
+ * Here and not in `@repo/theme` since #6851: all of that package but its
+ * token modules is fenced from the new tree (`spec/ui/cutover.md` § The
+ * fence), and these are a season's shapes with their own fixed paints,
+ * which both looks draw.
  *
  * It shows from Dec 1 to 26, and during Hanukkah, while the chapter's season
  * switch is on (`holidayFlairOn` in `@repo/validation`), whatever background a

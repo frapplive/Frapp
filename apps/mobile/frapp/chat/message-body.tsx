@@ -28,7 +28,7 @@ import {
   textOf,
   type HastNode,
 } from "@repo/chat-core/markdown";
-import { MESSAGE_WORDS, hasTaskMention } from "@repo/validation";
+import { MESSAGE_WORDS } from "@repo/validation";
 import { color, font, italicFont, monoFont, text } from "../theme";
 import { useAccent } from "../ui/provider";
 import { openBodyLink } from "./open-link";
@@ -60,6 +60,11 @@ export type ParsedBody = {
   links: BodyLink[];
   /** The body draws no words at all (`---`, a lone `#`): the row draws no line. */
   empty: boolean;
+  /**
+   * The words as they are drawn, without their marks, for the row's
+   * screen-reader label: a task reads as "a task", never as its address.
+   */
+  spoken: string;
   /** What trails the words takes a line of its own (after a code block). */
   trailingOnOwnLine: boolean;
 };
@@ -106,7 +111,8 @@ function rehypeTextFlow({ flow, source }: { flow: Flow; source: string }) {
     flow.trailingOnOwnLine = layout.endsOnOwnLine;
     root.children = layout.children;
     flow.links = collectLinks(root);
-    flow.empty = textOf(root).trim() === "";
+    flow.spoken = textOf(root).replace(/\s+/g, " ").trim();
+    flow.empty = flow.spoken === "";
   };
 }
 
@@ -123,7 +129,12 @@ export function parseMessageBody(
 ): ParsedBody {
   // Decided from the source, before remark sees it (`skipsMarkdownParse`).
   const flatten = skipsMarkdownParse(content);
-  const flow: Flow = { links: [], empty: false, trailingOnOwnLine: false };
+  const flow: Flow = {
+    links: [],
+    empty: false,
+    spoken: "",
+    trailingOnOwnLine: false,
+  };
   const body = Markdown({
     children: flatten ? "" : content,
     remarkPlugins: [
@@ -131,9 +142,9 @@ export function parseMessageBody(
       [remarkDepthCap, { content, flatten }],
       [remarkMessageTitles, { content }],
       // A task's address is a URL too, so its pill is lifted out before bare
-      // URLs are linked. Only on a body holding one: the pass rebuilds text
-      // nodes without the source positions the passes after it measure by.
-      ...(hasTaskMention(content) ? [remarkTaskMentions] : []),
+      // URLs are linked. On every body, as web's new chat runs it, so the
+      // two draw a pill for the same words.
+      remarkTaskMentions,
       [remarkBareUrls, { content }],
       remarkBreaks,
       [remarkMentionChips, { content, chips }],
@@ -216,13 +227,17 @@ function Title({
   );
 }
 
+/**
+ * An `@` word that pinged someone: the chapter's colour, semibold as web's
+ * chip, and never lighter than a bold run it sits in.
+ */
 function Mention({ children }: { children?: ReactNode }) {
   const accent = useAccent();
-  const { italic } = useContext(EmphasisContext);
+  const { bold, italic } = useContext(EmphasisContext);
   return (
     <Text
       style={{
-        fontFamily: italic ? italicFont.bold : font.semibold,
+        fontFamily: italic ? italicFont.bold : bold ? font.bold : font.semibold,
         color: accent.text,
       }}
     >

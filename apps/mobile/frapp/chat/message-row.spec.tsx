@@ -28,7 +28,11 @@ vi.mock("@repo/hooks", async () => {
 });
 
 import { MentionChipTargetsContext } from "@repo/hooks/mention-chips";
-import { MESSAGE_WORDS, taskMentionToken } from "@repo/validation";
+import {
+  MESSAGE_WORDS,
+  TASK_MENTION_HIDDEN_LABEL,
+  taskMentionToken,
+} from "@repo/validation";
 import { accent, color, font, italicFont, monoFont } from "@/frapp/theme";
 import { screenText } from "@/test/screen-text";
 import { MessageRow, type RowKit } from "./message-row";
@@ -148,6 +152,47 @@ describe("a message on the phone, in the new look", () => {
     expect(screenText(drawn)).not.toContain("#");
   });
 
+  it("keeps a line underlined with dashes as words: only a typed # is a title", () => {
+    const drawn = draw(message("Score\n---\nnext"));
+    const semibold = drawn.root.findAll(
+      (node) =>
+        (node.type as unknown) === "Text" &&
+        [node.props.style]
+          .flat(Infinity)
+          .some((style) => style?.fontFamily === font.semibold),
+    );
+    // The sender's name is the only semibold on the row.
+    expect(semibold).toHaveLength(1);
+    expect(screenText(drawn)).toContain("Score");
+  });
+
+  it("draws a body nested too deep to parse safely as the words typed", () => {
+    const deep = `${"> ".repeat(200)}**still here**`;
+    const drawn = draw(message(deep));
+    expect(screenText(drawn)).toContain("**still here**");
+    expect(
+      drawn.root.findAll(
+        (node) =>
+          (node.type as unknown) === "Text" &&
+          node.children.length === 1 &&
+          node.children[0] === "still here",
+      ),
+    ).toEqual([]);
+  });
+
+  it("reads the words to a screen reader as they are drawn, without their marks", () => {
+    const drawn = draw(
+      message(`**Dues** due _Friday_, see ${taskMentionToken(TASK_ID)}`),
+    );
+    const label = drawn.root.findAllByProps({ accessible: true })[0]!.props
+      .accessibilityLabel as string;
+    expect(label).toContain(
+      `Dues due Friday, see ${TASK_MENTION_HIDDEN_LABEL}`,
+    );
+    expect(label).not.toContain("*");
+    expect(label).not.toContain("http");
+  });
+
   it("links a bare address and a named one, in the chapter's colour", () => {
     const drawn = draw(
       message(
@@ -232,7 +277,7 @@ describe("a message on the phone, in the new look", () => {
 
     state.task = { id: TASK_ID, state: "hidden" };
     expect(screenText(draw(message(taskMentionToken(TASK_ID))))).toContain(
-      "a\u00a0task",
+      TASK_MENTION_HIDDEN_LABEL.replace(/ /g, "\u00a0"),
     );
   });
 
@@ -244,7 +289,24 @@ describe("a message on the phone, in the new look", () => {
     act(() => tree?.unmount());
 
     const nothing = draw(message("---"), {}, false);
-    expect(screenText(nothing).trim()).toBe("");
+    expect(
+      nothing.root.findAll((node) => (node.type as unknown) === "Text"),
+    ).toEqual([]);
+  });
+
+  it("puts Edited on a line of its own under a message that ends in a code block", () => {
+    const drawn = draw(
+      message("```\nnpm test\n```", { edited_at: "2026-12-04T18:02:00Z" }),
+    );
+    const [mark] = drawn.root.findAll(
+      (node) =>
+        (node.type as unknown) === "Text" &&
+        node.children.length === 1 &&
+        node.children[0] === ` ${MESSAGE_WORDS.edited}`,
+    );
+    const body = mark!.parent!;
+    const at = body.children.indexOf(mark!);
+    expect(body.children[at - 1]).toBe("\n");
   });
 
   it("keeps a deleted message's place as plain quiet words", () => {

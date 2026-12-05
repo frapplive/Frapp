@@ -103,7 +103,8 @@ export const MessageRow = memo(function MessageRow({
       accessibilityLabel={[
         author.name,
         time,
-        words,
+        // What is drawn, not what was typed: no marks, no task's address.
+        parsed ? parsed.spoken : words,
         edited ? MESSAGE_WORDS.edited : null,
         sending ? MESSAGE_WORDS.sending : null,
         failed ? MESSAGE_WORDS.notSent : null,

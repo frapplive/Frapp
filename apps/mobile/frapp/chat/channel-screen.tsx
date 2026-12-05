@@ -156,8 +156,13 @@ function Conversation({ channel }: { channel: ScreenChannel }) {
   const focused = useIsFocused();
   const chat = useChatChannel(channel.id);
   const viewerId = chat.viewerId;
-  const { nameFor, avatarFor, avatarTintFor, roleColorFor } =
-    useMemberDisplayNames();
+  const {
+    nameFor,
+    avatarFor,
+    avatarTintFor,
+    roleColorFor,
+    isPending: namesPending,
+  } = useMemberDisplayNames();
   const { retry, discard } = chat;
 
   // The app-wide pill says how this conversation's link is, while it is
@@ -178,8 +183,10 @@ function Conversation({ channel }: { channel: ScreenChannel }) {
   const { thread } = useThreadBlockList(chat.messages, viewerId);
   const rows = useMemo(() => decorateThread(thread.rows), [thread.rows]);
 
-  // The Holiday season's flair (#6149), read once here for every row.
-  const flairOn = useHolidayFlair();
+  // The Holiday season's flair (#6149), read once here for every row. Not
+  // until the chapter's names have loaded, as in today's chat: a hat beside
+  // a name that is about to change belongs to nobody.
+  const flairOn = useHolidayFlair() && !namesPending;
   const candles = useHanukkahCandles();
 
   const kit = useMemo<RowKit>(
