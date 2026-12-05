@@ -25,7 +25,7 @@ export const waitingOnTool = (rowOf: (issue: IssueRow) => object) =>
     name: "waiting_on",
     title: "Read what waits on a person",
     description:
-      "What is waiting on one person now, and nothing else: pull requests to merge (only the owner merges), agents of theirs that checked in as blocked or waiting for review, open incidents, issues done by hand, and issues in triage with no priority. An issue waits on whoever is assigned to it; with nobody assigned and no agent account holding it, on the owner. Each kind says how many wait in all and lists its first rows. Leave `who` out for the person this connection acts for.",
+      "What is waiting on one person now, and nothing else: pull requests to merge (only the owner merges), agents of theirs whose work waits on them (blocked, a plan waiting for a yes, or saying it is done with no pull request found), open incidents, issues done by hand, and issues in triage with no priority. An issue waits on whoever is assigned to it; with nobody assigned and no agent account holding it, on the owner. Each kind says how many wait in all and lists its first rows. Leave `who` out for the person this connection acts for.",
     writes: false,
     input: {
       who: { type: "string", description: "A GitHub login that can sign in to the console, or that person's name. The person this connection acts for when left out.", max: 80, optional: true },
@@ -51,6 +51,7 @@ export const waitingOnTool = (rowOf: (issue: IssueRow) => object) =>
         agents: waiting.agents.rows.map((agent) => ({
           connection: agent.label,
           state: agent.state,
+          summary: agent.summary.words,
           working_on: agent.workingOn,
           title: agent.title,
           branch: agent.branch,

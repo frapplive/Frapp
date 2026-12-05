@@ -1,0 +1,154 @@
+/**
+ * What is true of an agent's work, as one sentence, made in one place
+ * (#6875). Every page and tool that shows an agent's state asks here: the
+ * Agents page and the sidebar, an issue's Agents section, the agent's own
+ * page, the rows under what waits on a person, and `list_agents`.
+ *
+ * The agent's own check-in word ("waiting for review") says what it last
+ * told the console, which is often no longer true: its pull request may have
+ * merged since, or never been opened. So the sentence is drawn from what the
+ * console's copy of GitHub holds about the pull request for its work, and
+ * says who acts next. The check and conflict facts come only from
+ * `readinessOf` and `conflictsOf` (work.ts), so they are never read a second
+ * way. No HTML here: a page draws the symbol and the words.
+ */
+
+import type { Symbol } from "./http/pages.js";
+import { conflictsOf, readinessOf, type PullAt, type PullState, type WorkState } from "./work.js";
+
+/**
+ * How long a session may go without a call before it is no longer counted
+ * at work: it is "stuck" while a pull request of its issue is open and
+ * nothing waits on a person, and finished when none is. A placeholder until
+ * the stalled-claim rule (#6884) replaces it.
+ */
+export const QUIET_HOURS = 6;
+
+/** Who acts next: the agent, the person it acts for or who answers its plan, the owner (a merge), or nobody. */
+export type Who = "agent" | "person" | "owner" | null;
+
+/** Where an agent's row belongs on the Agents page, in the page's order. */
+export const GROUPS = ["needs_you", "working", "stuck", "finished"] as const;
+export type Group = (typeof GROUPS)[number];
+
+export interface StateSentence {
+  words: string;
+  symbol: Symbol;
+  tone: "plain" | "good" | "warn" | "bad";
+  who: Who;
+  finished: boolean;
+  group: Group;
+}
+
+/** What the sentence is made from. */
+export interface StateFacts {
+  /** The agent's own check-in word, or null when it never checked in. */
+  state: string | null;
+  /** The one line it gave with its check-in. */
+  note: string | null;
+  lastSeenAt: Date;
+  /** Where the issue it is on stands, as the copy holds it; null when the copy has no such issue. */
+  issueState: WorkState | PullState | null;
+  /** The pull request for its work (`pullOf`). */
+  pull: PullAt | null;
+  /** A plan on its issue that waits for a yes. */
+  planWaiting: { id: number } | null;
+  /** The newest plan this session posted, whatever became of it. */
+  ownPlan: { id: number; state: "waiting" | "built" | "replaced" } | null;
+  /** What the console started it for, when it was started from the console. */
+  kind: "plan" | "build" | "test" | null;
+}
+
+/**
+ * The pull request an agent's state is read from. In order: one made from
+ * the branch the session checked in with (which ties a session to its pull
+ * request even when the body never names the issue), then one whose body
+ * says it closes the issue. Of several, the open one, else the newest.
+ */
+export function pullOf(pulls: readonly PullAt[], on: { branch: string | null; issue: number | null }): PullAt | null {
+  const best = (found: readonly PullAt[]) => found.find((pull) => pull.state === "open" || pull.state === "draft") ?? [...found].sort((a, b) => b.number - a.number)[0] ?? null;
+  const byBranch = on.branch ? pulls.filter((pull) => pull.headRef === on.branch) : [];
+  if (byBranch.length) return best(byBranch);
+  const issue = on.issue;
+  return issue === null ? null : best(pulls.filter((pull) => pull.closes.includes(issue)));
+}
+
+const isOpenPull = (pull: PullAt | null) => pull?.state === "open" || pull?.state === "draft";
+const firstLine = (text: string) => text.split("\n")[0]?.trim() ?? "";
+
+/** What one pull request's checks say, in a few words: "checks passing", "checks failed: lint, test". */
+export function checksWords(pull: PullAt): string {
+  const checks = pull.facts?.checks;
+  if (!pull.facts) return "not read yet";
+  if (!checks) return "checks not read";
+  if (checks.failed > 0) return `checks failed: ${checks.failedNames.join(", ") || `${checks.failed} of ${checks.total}`}${checks.failed > checks.failedNames.length && checks.failedNames.length ? " and more" : ""}`;
+  if (checks.running > 0) return "checks running";
+  if (checks.total === 0) return "checks not started";
+  return "checks passing";
+}
+
+/** One open pull request's state: what an issue's top row and an agent's sentence both say. */
+export function openPullState(pull: PullAt): { words: string; symbol: Symbol; tone: StateSentence["tone"]; who: Who } {
+  const facts = pull.facts;
+  const ready = readinessOf(facts);
+  const base = facts?.baseRef ?? "main";
+  if (ready.state === "queued") return { words: `#${pull.number} in the merge queue`, symbol: "run", tone: "plain", who: null };
+  if (facts && conflictsOf(facts)) return { words: `#${pull.number} conflicts with ${base}`, symbol: "bad", tone: "bad", who: "agent" };
+  if (facts?.checks && facts.checks.failed > 0) return { words: `#${pull.number} ${checksWords(pull)}`, symbol: "bad", tone: "bad", who: "agent" };
+  if (facts?.review === "changes_requested") return { words: `#${pull.number}: changes asked for`, symbol: "bad", tone: "bad", who: "agent" };
+  if (pull.state === "draft") return { words: `Draft pull request #${pull.number}, ${checksWords(pull)}`, symbol: "dr", tone: "plain", who: "agent" };
+  if (ready.state === "ready") return { words: `Waiting on the owner's merge of #${pull.number}`, symbol: "wt", tone: "plain", who: "owner" };
+  if (!facts || !facts.checks || facts.checks.running > 0 || facts.checks.total === 0) return { words: `Pull request #${pull.number} open, checks running`, symbol: "run", tone: "plain", who: null };
+  return { words: `Pull request #${pull.number} open: ${(ready.reasons[0] ?? "not ready").replace(/^./, (letter) => letter.toLowerCase())}`, symbol: "wt", tone: "plain", who: null };
+}
+
+const sentence = (words: string, symbol: Symbol, tone: StateSentence["tone"], who: Who, finished: boolean, quiet: boolean): StateSentence => ({
+  words,
+  symbol,
+  tone,
+  who,
+  finished,
+  group: finished ? "finished" : who === "person" || who === "owner" ? "needs_you" : quiet ? "stuck" : "working",
+});
+
+/** True when the session has made no call for `QUIET_HOURS`. */
+export const isQuiet = (lastSeenAt: Date, now: Date) => now.getTime() - lastSeenAt.getTime() >= QUIET_HOURS * 3_600_000;
+
+/**
+ * Whether nothing more is expected of the agent: its pull request merged or
+ * closed, its issue closed, it checked in as done, it was a plan session
+ * whose plan was built or replaced, or it has been quiet for `QUIET_HOURS`
+ * with no open pull request. A row that waits on a person (a plan waiting
+ * for a yes, a green pull request waiting on the merge, a blocked agent)
+ * never counts as finished, however long it has been quiet.
+ */
+export function isFinished(facts: StateFacts, now: Date): boolean {
+  return stateSentence(facts, now).finished;
+}
+
+/** The one sentence for an agent's state. */
+export function stateSentence(facts: StateFacts, now: Date): StateSentence {
+  const { pull } = facts;
+  const quiet = isQuiet(facts.lastSeenAt, now);
+  if (pull?.state === "merged") return sentence(`#${pull.number} merged`, "mg", "good", null, true, quiet);
+  if (pull?.state === "closed") return sentence(`#${pull.number} closed without merging`, "off", "plain", null, true, quiet);
+  if (facts.issueState === "done" || facts.issueState === "dropped") return sentence(facts.issueState === "done" ? "Issue closed as done" : "Issue closed, not planned", "off", "plain", null, true, quiet);
+  if (facts.state === "blocked") {
+    const note = facts.note ? firstLine(facts.note) : "";
+    return sentence(note ? `Blocked: ${note}` : "Blocked", "wt", "warn", "person", false, quiet);
+  }
+  if (facts.planWaiting) return sentence(`Plan ${facts.planWaiting.id} waits for a yes`, "wt", "plain", "person", false, quiet);
+  if (pull && isOpenPull(pull)) {
+    const open = openPullState(pull);
+    return sentence(open.words, open.symbol, open.tone, open.who, false, quiet);
+  }
+  if (facts.state === "done") return sentence("Done", "ok", "good", null, true, quiet);
+  // A plan session is finished once its plan was built or replaced: the build is its own session.
+  if (facts.ownPlan && facts.ownPlan.state !== "waiting") return sentence(`Plan ${facts.ownPlan.id} ${facts.ownPlan.state === "built" ? "built" : "replaced"}`, "ok", "good", null, true, quiet);
+  // From here no pull request of its work is open, so a quiet session is finished.
+  if (facts.state === "waiting_for_review") return sentence("Says it is done; no pull request found", "wt", "warn", quiet ? null : "person", quiet, quiet);
+  if (quiet) return sentence(facts.state ? "Stopped calling" : "Has not checked in", "idle", "plain", null, true, quiet);
+  if (facts.state === "working") return sentence(facts.kind === "plan" ? "Writing the plan" : facts.kind === "build" ? "Building" : "Working", "run", "plain", "agent", false, quiet);
+  if (facts.state === "starting") return sentence("Starting", "run", "plain", "agent", false, quiet);
+  return sentence("Has not checked in", "idle", "plain", null, false, quiet);
+}

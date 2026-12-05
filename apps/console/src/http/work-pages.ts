@@ -26,6 +26,7 @@ import {
   type Linked,
   type PullBoard,
   conflictsOf,
+  type PullAt,
   type PullFacts,
   type PullRow,
   type PullState,
@@ -35,8 +36,9 @@ import {
   type Section,
   type WorkState,
 } from "../work.js";
+import { checksWords as checksSaid, openPullState } from "../agent-state.js";
 import { markdown } from "./markdown.js";
-import { ago, agoInline, count, emptyRow, escapeHtml, face, heading, icon, menu, post, section, shell, status, writtenDate, type Symbol } from "./pages.js";
+import { ago, agoInline, count, emptyRow, escapeHtml, face, heading, icon, kindMark, menu, post, section, shell, status, writtenDate, type Symbol } from "./pages.js";
 
 const STATE_SYMBOL: Record<WorkState, Symbol> = {
   in_review: "wt",
@@ -517,7 +519,7 @@ interface ItemActs {
   write: Writing;
   problem?: string;
   draft?: string;
-  /** Sections about agents on an issue, already drawn: starting one (start-pages.ts) and those on it (agent-view-pages.ts). */
+  /** The issue's one Agents section, already drawn (start-pages.ts `issueAgents`). */
   agents?: string;
   /** The notes agents left on it (agent-view-pages.ts), already drawn. */
   notes?: string;
@@ -612,6 +614,53 @@ function mergeSection(item: Item, now: Date): string {
   return section(title, checksRow + reviewRow + baseRow + queueRow + read);
 }
 
+/** One pull request's state as the facts, in a few words: "#6871 · open · checks passing · in the merge queue". */
+function pullFactsWords(pull: PullAt, now: Date): string {
+  if (pull.state === "merged") return `#${pull.number} · merged${pull.mergedAt ? `, ${agoInline(pull.mergedAt, now)}` : ""}`;
+  if (pull.state === "closed") return `#${pull.number} · closed without merging`;
+  const facts = pull.facts;
+  const parts = [`#${pull.number}`, pull.state === "draft" ? "draft" : "open", checksSaid(pull)];
+  if (facts && conflictsOf(facts)) parts.push(`conflicts with ${facts.baseRef ?? "main"}`);
+  if (facts?.review === "changes_requested") parts.push("changes asked for");
+  if (facts?.inQueue) parts.push("in the merge queue");
+  else if (pull.state === "open" && openPullState(pull).who === "owner") parts.push("ready to merge");
+  return parts.join(" · ");
+}
+
+/**
+ * An issue's pull requests, at the top of its page (#6875 item 2): one row
+ * each, one state symbol and the facts, opening the pull request on GitHub.
+ * Without one, an issue in review says so as a warning, and one in progress
+ * says there is none yet. A merged pull request that did not close its
+ * issue says so, with a way to close it.
+ */
+function pullStrip(item: Item, now: Date, acts: ItemActs): string {
+  if (item.isPull) return "";
+  const open = isOpen(item.state);
+  const rows = item.pulls.map((pull) => {
+    const href = githubUrl(pull.number, true);
+    if (pull.state === "merged" && open) {
+      const close =
+        acts.write.can && item.pulls.length === 1
+          ? post(acts.session, `${hrefOf(item)}/close`, `<button class="btn gh sm" type="submit" name="reason" value="completed">Close issue</button>`)
+          : "";
+      return (
+        `<div class="r">${status("wt", "Merged, issue still open")}<a class="fx el" href="${href}" rel="noreferrer">#${pull.number} merged, issue still open</a>` +
+        `${close}</div>`
+      );
+    }
+    const symbol: Symbol = pull.state === "merged" ? "mg" : pull.state === "closed" ? "off" : openPullState(pull).symbol;
+    const words = pullFactsWords(pull, now);
+    return `<a class="r" href="${href}" rel="noreferrer">${status(symbol, words)}<span class="fx">${escapeHtml(words)}</span>${icon("out", "cv")}</a>`;
+  });
+  if (rows.length === 0) {
+    if (item.state === "in_review") rows.push(`<div class="r">${status("wt", "In review, no pull request linked")}<span class="fx">In review, no pull request linked</span></div>`);
+    else if (item.state === "in_progress") rows.push(`<div class="r">${status("idle", "No pull request yet")}<span class="fx mu">No pull request yet</span></div>`);
+    else return "";
+  }
+  return section(item.pulls.length > 1 ? "Pull requests" : "Pull request", rows.join(""), item.pulls.length > 1 ? { count: item.pulls.length } : {});
+}
+
 function itemBody(item: Item, comments: Comments | null, now: Date, acts: ItemActs): string {
   const editable = acts.write.can && !item.isPull && isOpen(item.state);
   const closed = item.closedAt ? `, ${item.state === "merged" ? "merged" : "closed"} ${agoInline(item.closedAt, now)}` : "";
@@ -671,7 +720,7 @@ function itemBody(item: Item, comments: Comments | null, now: Date, acts: ItemAc
 
   return (
     // An epic is its issues first; what was written about it comes after.
-    `<div class="g21"><div class="stack">${problemRow(acts.problem ?? "")}${byline}${children}${description}${acts.notes ?? ""}${commentsSection(item, comments, now, acts)}</div>` +
+    `<div class="g21"><div class="stack">${problemRow(acts.problem ?? "")}${pullStrip(item, now, acts)}${byline}${children}${description}${acts.notes ?? ""}${commentsSection(item, comments, now, acts)}</div>` +
     `<div class="stack">${section("State", state)}${merge}${acts.agents ?? ""}${linked}` +
     `<section class="st"><div class="sec">Details</div><div class="grp pad"><dl class="kv">${facts}</dl></div></section></div></div>`
   );
@@ -699,7 +748,9 @@ export function itemPage(session: Session, item: Item, comments: Comments | null
   );
   const header =
     `<a class="ib bk" href="${back.href}" aria-label="${back.label}" title="${back.label}">${icon("back")}</a>` +
-    `<h1 class="two" title="${escapeHtml(item.title)}">${escapeHtml(item.title)}</h1><span class="mono mu no">#${item.number}</span><span class="fx"></span>${more}`;
+    // What the page is, first: one kind mark, with its number.
+    (item.isPull ? kindMark("pulls", "Pull request", item.number) : item.children.length ? kindMark("roadmap", "Epic", item.number) : kindMark("issues", "Issue", item.number)) +
+    `<h1 class="two" title="${escapeHtml(item.title)}">${escapeHtml(item.title)}</h1><span class="fx"></span>${more}`;
   return shell(item.isPull ? "/pulls" : "/issues", session, `#${item.number} ${item.title}`, header, itemBody(item, comments, now, acts));
 }
 

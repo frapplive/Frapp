@@ -7,12 +7,12 @@
  * The Hub becomes a team chat in #6866, and this list is rebuilt there.
  */
 
-import type { SeenAgent } from "../agent-door.js";
+import type { WorkingAgent } from "../agent-talk.js";
 import type { Loaded, RepoHealth } from "../github.js";
 import { WAITING_ALONE, WAITING_KINDS, WAITING_WORD, type AgentsNow, type Waiting, type WaitingKind } from "../home.js";
 import { hrefOf, type IssueRow, type PullRow } from "../work.js";
 import { PRIORITY_WORD } from "./work-pages.js";
-import { agoInline, CHECK_SYMBOL, count, emptyRow, escapeHtml, face, heading, section, shell, STATE_SYMBOL, STATE_WORD, status, type Viewer } from "./pages.js";
+import { agoInline, CHECK_SYMBOL, count, emptyRow, escapeHtml, face, heading, section, shell, status, type Viewer } from "./pages.js";
 
 /** The kind the address asks to read at length; anything else is the whole page. */
 export const parseShow = (query: URLSearchParams): WaitingKind | undefined => WAITING_KINDS.find((kind) => kind === query.get("show"));
@@ -35,12 +35,12 @@ const pullRow = (pull: PullRow, now: Date) =>
   );
 
 /** The row opens what the agent is on. A session's own link opens only for the Claude account that owns it, so it is not offered. */
-function agentRow(agent: SeenAgent, now: Date): string {
-  const word = agent.state ? (STATE_WORD[agent.state] ?? "Calling") : "Has not checked in";
+function agentRow(agent: WorkingAgent, now: Date): string {
+  const word = agent.summary.words;
   return (
-    `<a class="r t" href="${agent.workingOn === null ? "/agents" : hrefOf({ isPull: false, number: agent.workingOn })}">${status(agent.state ? (STATE_SYMBOL[agent.state] ?? "idle") : "idle", word)}` +
+    `<a class="r t" href="${agent.workingOn === null ? "/agents" : hrefOf({ isPull: false, number: agent.workingOn })}">${status(agent.summary.symbol, word)}` +
     `<div class="bx"><div class="ttl"><span class="tt el${agent.workingOn === null ? " mu" : ""}">${escapeHtml(agent.workingOn === null ? "No issue named" : (agent.title ?? `Issue ${agent.workingOn}`))}</span></div>` +
-    `<div class="mt mid gap"><span class="who">${face(agent.label, true, true)}</span><span class="el">${escapeHtml(agent.label)} · ${word}` +
+    `<div class="mt mid gap"><span class="who">${face(agent.label, true, true)}</span><span class="el">${escapeHtml(agent.label)} · ${escapeHtml(word)}` +
     (agent.workingOn === null ? "" : ` · ${number(agent.workingOn)}`) +
     `</span></div></div>${when(agent.checkedInAt ?? agent.lastSeenAt, now)}</a>`
   );

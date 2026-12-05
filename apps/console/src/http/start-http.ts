@@ -7,6 +7,8 @@
 
 import type { IncomingMessage, ServerResponse } from "node:http";
 
+import type { WorkingAgent } from "../agent-talk.js";
+
 import { audit } from "../audit.js";
 import type { Db } from "../db.js";
 import type { Session } from "../sessions.js";
@@ -59,9 +61,9 @@ export function createStartRoutes(host: StartHost) {
 
   return {
     /** The part of an issue's page about agents. */
-    async forIssue(session: Session, found: Item): Promise<string> {
+    async forIssue(session: Session, found: Item, agents: readonly WorkingAgent[] = []): Promise<string> {
       const [accounts, made, plan] = await Promise.all([starts.accounts(), starts.forIssue(found.number), starts.planFor(found.number)]);
-      return issueAgents(session, found.number, { refusal: notStartable(found), accounts, starts: made, plan }, now());
+      return issueAgents(session, found.number, { refusal: notStartable(found), accounts, starts: made, plan, agents }, now());
     },
 
     async signedIn(request: IncomingMessage, response: ServerResponse, url: URL, session: Session): Promise<boolean> {

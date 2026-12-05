@@ -119,8 +119,10 @@ export interface SidebarAgent {
   label: string;
   /** One line of what it is on. */
   on: string;
-  state: string | null;
-  /** Blocked, or a plan of its start waits for a yes. */
+  /** What is true of its work, as one sentence, and its symbol (agent-state.ts). */
+  words: string;
+  symbol: Symbol;
+  /** Something waits on a person this viewer can act for: a plan for a yes, a blocked agent's question, a merge. */
   needsPerson: boolean;
 }
 
@@ -132,17 +134,14 @@ export interface Sidebar {
   hub: number;
   /** Open pull requests ready to merge. */
   pulls: number;
+  /** The agents that need a person or are working (agent-state.ts groups), the first few of them. */
   agents: readonly SidebarAgent[];
-  /** Running agents past the ones listed. */
+  /** Those agents past the ones listed. */
   moreAgents: number;
 }
 
 /** A signed-in person's session, with the sidebar the server read for this page. A page made without it draws the sidebar without its counts or agents. */
 export type Viewer = Session & { sidebar?: Sidebar };
-
-/** What an agent's check-in state is called, and its symbol. */
-export const STATE_WORD: Record<string, string> = { starting: "Starting", working: "Working", blocked: "Blocked", waiting_for_review: "Waiting for review", done: "Done" };
-export const STATE_SYMBOL: Record<string, Symbol> = { starting: "run", working: "run", blocked: "wt", waiting_for_review: "dr", done: "ok" };
 
 /**
  * The same face colour for the same name, every time. A circle is a person,
@@ -248,10 +247,9 @@ const placeRow = (title: string, path: string, iconName: keyof typeof ICONS, cur
   `</a>`;
 
 function agentRow(agent: SidebarAgent, current: Where): string {
-  const word = agent.state ? (STATE_WORD[agent.state] ?? "Calling") : "Has not checked in";
   const href = `/agents/${agent.id}`;
   return (
-    `<a class="sbr" href="${href}"${href === current ? ' aria-current="page"' : ""}>${status(agent.state ? (STATE_SYMBOL[agent.state] ?? "idle") : "idle", word)}` +
+    `<a class="sbr" href="${href}"${href === current ? ' aria-current="page"' : ""}>${status(agent.symbol, agent.words)}` +
     `<span class="bx"><span class="tt el">${escapeHtml(agent.label)}</span><span class="mt el">${escapeHtml(agent.on)}</span></span>` +
     (agent.needsPerson ? `<span class="sbd" role="img" aria-label="Needs you" title="Needs you"></span>` : "") +
     `</a>`
@@ -313,6 +311,13 @@ export function shell(current: Where, session: Viewer, pageTitle: string, header
     { script: true },
   );
 }
+
+/**
+ * What a detail page is, as the first thing in its top row: the sidebar's
+ * icon for the kind and its word, then its number. One per page header.
+ */
+export const kindMark = (iconName: keyof typeof ICONS, word: string, number?: number) =>
+  `<span class="kd">${icon(iconName)}<span>${escapeHtml(word)}</span>${number === undefined ? "" : `<span class="mono">#${number}</span>`}</span>`;
 
 /** A pane's top row for one of the five sections: its name, then whatever the page adds. */
 export const heading = (title: string, rest = "") => `<h1>${escapeHtml(title)}</h1>${rest || `<span class="fx"></span>`}`;

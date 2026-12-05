@@ -328,7 +328,7 @@ describe("who is on what", () => {
 });
 
 describe("the pages", () => {
-  it("groups the Agents page by epic, and opens each agent to a page of its own in place of a link into Claude", async () => {
+  it("groups the Agents page by what needs to happen and, as its second view, by epic, and opens each agent to a page of its own in place of a link into Claude", async () => {
     const { db } = await console_();
     const a = await agent(db, "Account A");
     const b = await agent(db, "Account B", OTHER);
@@ -340,9 +340,13 @@ describe("the pages", () => {
     await call(b.client, "send_message", { to_issue: 11, text: "Which migration number?" });
 
     const browser = await signedIn();
-    const list = await (await browser.get("/agents")).text();
+    // First, what needs to happen: the blocked agent needs a person, the one on #11 is working.
+    const grouped = textOf(await (await browser.get("/agents")).text());
+    expect(grouped.indexOf("Needs you 1")).toBeGreaterThan(-1);
+    expect(grouped.indexOf("Needs you 1")).toBeLessThan(grouped.indexOf("Working 2"));
+    const list = await (await browser.get("/agents?view=epic")).text();
     const text = textOf(list);
-    // The epic's group first, then what is under no epic, then what names no issue.
+    // By epic: the epic's group first, then what is under no epic, then what names no issue.
     expect(text.indexOf("The console talks 1")).toBeGreaterThan(-1);
     expect(text.indexOf("The console talks 1")).toBeLessThan(text.indexOf("Not under an epic 1"));
     expect(text.indexOf("Not under an epic 1")).toBeLessThan(text.indexOf("No issue named 1"));
@@ -354,7 +358,9 @@ describe("the pages", () => {
     const view = await (await browser.get(`/agents/${a.id}`)).text();
     const seen = textOf(view);
     expect(seen).toContain("Notes on an issue #11");
-    expect(seen).toContain("Working Last call just now");
+    // What is true of its work, not the word it checked in with: its pull request is open and its checks were not read yet.
+    expect(seen).toContain("Pull request #40 open, checks running Last call just now");
+    expect(seen).toContain("Agent in Account A");
     // Its issue, the epic above it and its pull request, each a link to its page.
     for (const href of ["/issues/11", "/issues/10", "/pulls/40"]) expect(view).toContain(`<a class="r d" href="${href}">`);
     expect(seen).toContain("Branch claude/notes");
@@ -423,15 +429,17 @@ describe("the pages", () => {
     const browser = await signedIn();
     for (const number of [11, 10]) {
       const page = await (await browser.get(`/issues/${number}`)).text();
-      expect(textOf(page)).toContain("Agents on it 1");
+      // One Agents section, with one count: the agent that checked in by itself is a row in it.
+      expect(page).toMatch(/<div class="sec">Agents <span class="n">1<\/span>/);
+      expect(page.match(/<div class="sec">Agents/g) ?? []).toHaveLength(1);
       expect(page).toContain(`href="/agents/${a.id}"`);
       expect(textOf(page)).toContain("Notes from agents 1");
       expect(textOf(page)).toContain("Halfway.");
     }
     // The epic's notes say which issue each is on.
     expect(await (await browser.get("/issues/10")).text()).toContain('<a class="mono mu" href="/issues/11">#11</a>');
-    const quiet = textOf(await (await browser.get("/issues/20")).text());
-    expect(quiet).not.toContain("Agents on it");
-    expect(quiet).not.toContain("Notes from agents");
+    const quiet = await (await browser.get("/issues/20")).text();
+    expect(quiet).not.toContain('class="r t ag"');
+    expect(textOf(quiet)).not.toContain("Notes from agents");
   });
 });

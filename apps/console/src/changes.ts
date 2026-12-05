@@ -74,7 +74,8 @@ export const areasForCopy = (items: boolean): readonly Area[] => (items ? ["issu
 const BY_PAGE: Record<string, readonly Area[]> = {
   "/hub": AREAS,
   "/needs-you": ["cards", "plans", "agents", "issues"],
-  "/agents": ["agents", "plans", "talk", "issues"],
+  // A pull request going green or merging changes what an agent's row says (agent-state.ts).
+  "/agents": ["agents", "plans", "talk", "issues", "pulls"],
   "/issues": ["issues", "pulls", "plans", "talk", "agents"],
   "/roadmap": ["issues", "pulls"],
   "/pulls": ["issues", "pulls", "agents"],

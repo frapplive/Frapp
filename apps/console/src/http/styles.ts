@@ -108,6 +108,9 @@ svg.dots{stroke-width:3}
 .hd:has(.bk){padding-left:12px}
 .hd h1.two{min-width:0;white-space:normal;font-size:21px;font-weight:400;line-height:26px;letter-spacing:-.01em;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .hd .no{font-size:14px;margin-left:6px;flex:none}
+.hd .kd{display:inline-flex;align-items:center;gap:6px;flex:none;font-size:13.5px;font-weight:600;color:var(--mut);white-space:nowrap}
+.hd .kd svg{width:16px;height:16px}
+.hd .kd .mono{color:var(--mut2);font-weight:400}
 .col{padding:2px 28px 24px;display:flex;flex-direction:column;gap:18px;flex:1;min-width:0}
 .g21{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16px;align-items:start}
 .stack{display:flex;flex-direction:column;gap:18px;min-width:0}

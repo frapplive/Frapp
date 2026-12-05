@@ -6,10 +6,13 @@
  * agent on it.
  */
 
+import { rowsOf, type WorkingAgent } from "../agent-talk.js";
+import { isQuiet } from "../agent-state.js";
 import { REPOSITORY } from "../github.js";
 import type { Session } from "../sessions.js";
 import { failureWords, STARTS_AN_HOUR, TASK_PROMPT, type Account, type Plan, type StartRow } from "../starts.js";
 import { hrefOf } from "../work.js";
+import { agentRow } from "./agent-view-pages.js";
 import { agoInline, emptyRow, escapeHtml, face, heading, icon, menu, post, section, shell, status } from "./pages.js";
 
 export const ACCOUNTS_PATH = "/settings/accounts";
@@ -28,7 +31,20 @@ const setupLink = (label: string, step?: SetupStep) => escapeHtml(setupHref(labe
 
 const KIND_WORD: Record<StartRow["kind"], string> = { test: "Test", plan: "Plan", build: "Build" };
 
-/** One start, as a row: what it was for, where, who asked, and whether Anthropic started it. */
+/**
+ * A start's mark follows the work, not the call (#6875 item 11): Anthropic
+ * taking the start is not the plan being done. A start whose session has not
+ * checked in is "Starting"; one that never did is said so once it is quiet.
+ * Once its session checks in, its issue's page shows that session's own row
+ * instead. A test start is done when it is started.
+ */
+function startMark(start: StartRow, now: Date): string {
+  if (start.outcome === "failed") return status("bad", "Not started");
+  if (start.outcome === "asked" || start.kind === "test") return start.outcome === "asked" ? status("run", "Starting") : status("ok", "Started");
+  return isQuiet(start.at, now) ? status("idle", "Never checked in") : status("run", "Starting");
+}
+
+/** One start, as a row: what it was for, where, who asked, and how far it got. */
 function startRow(session: Session, start: StartRow, now: Date, { withIssue = true }: { withIssue?: boolean } = {}): string {
   const what =
     withIssue && start.issue !== null
@@ -43,7 +59,7 @@ function startRow(session: Session, start: StartRow, now: Date, { withIssue = tr
       ? `<a class="btn gh sm op" href="${escapeHtml(start.sessionUrl)}" rel="noreferrer" title="Open session">${icon("out")}<span class="x-lbl">Open session</span></a>`
       : "";
   return (
-    `<div class="r t sr">${start.outcome === "started" ? status("ok", "Started") : start.outcome === "asked" ? status("wt", "Starting") : status("bad", "Not started")}` +
+    `<div class="r t sr">${startMark(start, now)}` +
     `<div class="bx"><div class="ttl">${what}</div>` +
     // What Anthropic answered is read whole, so a failed start's line is not cut short.
     `<div class="mt${failed ? "" : " el"}">${lead}${escapeHtml(start.account)} · by ${escapeHtml(by)} · ${escapeHtml(agoInline(start.at, now))}${escapeHtml(failed)}</div></div>${open}</div>`
@@ -222,11 +238,27 @@ export interface IssueAgents {
   starts: readonly StartRow[];
   /** The plan waiting for a yes, if there is one. */
   plan: Plan | null;
+  /** The sessions at work on it (on an epic, on anything under it), started from the console or checked in by themselves. */
+  agents: readonly WorkingAgent[];
 }
 
-/** An issue's page: what was started on it, the plan that waits, and the way to start the next agent. */
+/**
+ * Whether a start made this session: by the link Anthropic answered with,
+ * else by its account and issue for a session that checked in on it after
+ * the start was made.
+ */
+const madeBy = (start: StartRow, agent: WorkingAgent) =>
+  start.sessionUrl && agent.sessionLink ? start.sessionUrl === agent.sessionLink : agent.label === start.account && agent.workingOn === start.issue && (agent.startedAt ?? agent.lastSeenAt) >= start.at;
+
+/**
+ * An issue's one Agents section (#6875 item 3): a row for each agent on it,
+ * whether the console started it or it checked in by itself, one row per
+ * account (agent-talk.ts `rowsOf`), each saying what is true of its work.
+ * A start whose session has not checked in yet is its own row. "Start an
+ * agent" sits in the section's header.
+ */
 export function issueAgents(session: Session, number: number, data: IssueAgents, now: Date): string {
-  if (data.refusal && !data.starts.length) return "";
+  if (data.refusal && !data.starts.length && !data.agents.length) return "";
   const kind = data.plan ? "build" : "plan";
   const ready = data.accounts.filter((account) => account.ready);
   const action = `/issues/${number}/start`;
@@ -251,10 +283,16 @@ export function issueAgents(session: Session, number: number, data: IssueAgents,
         (kind === "build" ? post(session, action, `<input type="hidden" name="kind" value="plan">${choice("", "Plan it again", ready.every((account) => !account.room))}`, " data-once") : "") +
         `</div></details>`
       : `<a class="btn gh sm off" href="${ACCOUNTS_PATH}" title="No Claude account can be started yet">Start an agent</a>`;
-  const plan = data.plan
-    ? `<div class="r t">${status("wt", "Waiting for a yes")}<div class="bx"><div class="tt">Plan posted</div>` +
-      `<div class="mt el">${escapeHtml(data.plan.byLabel)} · ${escapeHtml(agoInline(data.plan.postedAt, now))}</div></div></div>`
-    : "";
-  const rows = plan + data.starts.map((start) => startRow(session, start, now, { withIssue: false })).join("");
-  return `<section class="st"><div class="sec">Agents<span class="tail mid">${control}</span></div><div class="grp">${rows || emptyRow("None started.")}</div></section>`;
+  const agents = rowsOf(data.agents);
+  const sessions = agents.flatMap((row) => [row, ...row.earlier]);
+  const loose = data.starts.filter((start) => !sessions.some((agent) => madeBy(start, agent)));
+  // The plan that waits is said by its agent's row while that session is on the page; otherwise it has a row of its own.
+  const plan =
+    data.plan && !agents.some((agent) => agent.planWaiting?.id === data.plan?.id)
+      ? `<div class="r t">${status("wt", `Plan ${data.plan.id} waits for a yes`)}<div class="bx"><div class="tt">Plan ${data.plan.id} waits for a yes</div>` +
+        `<div class="mt el">${escapeHtml(data.plan.byLabel)} · ${escapeHtml(agoInline(data.plan.postedAt, now))}</div></div></div>`
+      : "";
+  const total = agents.length + loose.length + (plan ? 1 : 0);
+  const rows = plan + agents.map((agent) => agentRow(agent, now, true)).join("") + loose.map((start) => startRow(session, start, now, { withIssue: false })).join("");
+  return `<section class="st"><div class="sec">Agents${total ? ` <span class="n">${total}</span>` : ""}<span class="tail mid">${control}</span></div><div class="grp">${rows || emptyRow("None started.")}</div></section>`;
 }

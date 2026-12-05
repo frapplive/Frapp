@@ -119,7 +119,16 @@ export interface Acts {
   setState(asker: Asker, number: number, state: BoardState): Promise<void>;
   close(asker: Asker, number: number, reason: CloseReason): Promise<void>;
   reopen(asker: Asker, number: number): Promise<void>;
+  /**
+   * Closes an issue as done because pull request `pull` merged (close-on-merge.ts), with a comment
+   * naming it. Reads the issue from GitHub first and closes only one still open and in review that
+   * is neither an incident nor parked, so it closes nothing twice. True when it closed it.
+   */
+  closeForMerge(number: number, pull: number): Promise<boolean>;
 }
+
+/** Who the audit log names for what the console does by itself. Id 0 is no GitHub account. */
+export const CONSOLE_ACTOR: Asker = { githubId: 0, login: "frapp-console", name: "Frapp console" };
 
 /** How long the same title from the same person is taken for a second press, not a second issue. */
 const SAME_ISSUE_MS = 60_000;
@@ -280,6 +289,19 @@ export function createActs({ db, app, now = () => new Date(), log = () => {} }: 
     async reopen(asker, number) {
       await edit(number, { state: "open" });
       await noted("issue_reopened", asker, { number });
+    },
+
+    async closeForMerge(number, pull) {
+      const { issue, labels } = await issueNow(number);
+      if (issue.state !== "open" || !labels.includes("in-review") || labels.includes(INCIDENT) || labels.includes(PARKED)) {
+        // The copy was behind: what GitHub says now goes into it, so the next pass does not ask again.
+        await keep(issue);
+        return false;
+      }
+      await app.send("POST", `/issues/${number}/comments`, { body: `Pull request #${pull} merged, so this issue is closed as done.\n\n_The Frapp console, by itself_` });
+      await edit(number, { state: "closed", state_reason: "completed" });
+      await noted("issue_closed_on_merge", CONSOLE_ACTOR, { number, pull });
+      return true;
     },
   };
 }

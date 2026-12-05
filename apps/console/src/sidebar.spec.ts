@@ -90,7 +90,7 @@ describe("the sidebar", () => {
     expect(textOf(await (await browser.get("/settings/gateway")).text())).toContain("MCP gateway");
   });
 
-  it("lists the agents at work, with a dot on the ones that need a person, and leaves out the done and the silent", async () => {
+  it("lists what needs a person and then what is working, with a dot on the ones that need a person, and leaves out the done and the silent", async () => {
     const { db, browser } = await signedIn();
     await agent(db, "Burner Account", sessionId("a"), "working", 5, 6861);
     await agent(db, "Paul Personal", sessionId("b"), "blocked", 10);
@@ -105,10 +105,11 @@ describe("the sidebar", () => {
     ]);
     const side = sidebarOf(await (await browser.get("/hub")).text());
     const rows = [...side.matchAll(/<a class="sbr" href="\/agents\/(\w+)"[\s\S]*?<\/a>/g)].map((match) => ({ id: match[1]?.[0], text: textOf(match[0]).trim(), dot: match[0].includes('class="sbd"') }));
+    // What needs a person comes first, then what is working (agent-state.ts groups).
     expect(rows).toEqual([
-      { id: "a", text: "Burner Account #6861", dot: false },
       { id: "b", text: "Paul Personal No issue named", dot: true },
       { id: "c", text: "Frapp Devs Admin #6875", dot: true },
+      { id: "a", text: "Burner Account #6861", dot: false },
     ]);
     expect(textOf(side)).toContain("Agents 3");
     // On an agent's own page, its row is the one marked.

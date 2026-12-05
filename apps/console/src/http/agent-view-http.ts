@@ -7,13 +7,13 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 
 import { calls } from "../call-log.js";
-import { agentById, agentsAtWork, agentsOn, conversation, notes, sendMessage } from "../agent-talk.js";
+import { agentById, agentsAtWork, agentsOn, conversation, notes, sameWork, sendMessage, type WorkingAgent } from "../agent-talk.js";
 import { audit } from "../audit.js";
 import type { Db } from "../db.js";
 import { NotValid } from "../github-act.js";
 import type { Session } from "../sessions.js";
 import { underEpic, type Item } from "../work.js";
-import { agentHref, agentsOnSection, agentsPage, agentViewPage, notesSection } from "./agent-view-pages.js";
+import { agentHref, agentsPage, agentViewPage, notesSection } from "./agent-view-pages.js";
 
 /** What these pages need of the server they sit in. */
 interface ViewHost {
@@ -30,22 +30,32 @@ const NOTES_SHOWN = 30;
 /** Room for the longest message in a form, percent-encoded, and the form's token. */
 const MAX_MESSAGE_FORM_BYTES = 64 * 1024;
 
-/** The agents and the notes on an issue, drawn for its page: for an epic, on everything under it. */
-export async function itemTalk(db: Db, found: Item, now: Date): Promise<{ agents: string; notes: string }> {
-  if (found.isPull) return { agents: "", notes: "" };
+/**
+ * The agents and the notes on an issue, for its page: for an epic, on
+ * everything under it. The agents are handed over as they are, for the
+ * issue's one Agents section (start-pages.ts `issueAgents`), which also
+ * holds what was started on it; the notes are drawn.
+ */
+export async function itemTalk(db: Db, found: Item, now: Date): Promise<{ agents: WorkingAgent[]; notes: string }> {
+  if (found.isPull) return { agents: [], notes: "" };
   const numbers = found.children.length > 0 ? await underEpic(db, found.number) : [found.number];
   const [agents, written] = await Promise.all([agentsOn(db, numbers, now), notes(db, { issues: numbers }, NOTES_SHOWN)]);
-  return { agents: agentsOnSection(agents, now), notes: notesSection(written, now, numbers.length > 1) };
+  return { agents, notes: notesSection(written, now, numbers.length > 1) };
 }
 
 export function createAgentViews(host: ViewHost) {
   const { db, now, send } = host;
 
   async function view(response: ServerResponse, session: Session, id: string, status: number, said: { problem?: string; draft?: string } = {}): Promise<boolean> {
-    const agent = await agentById(db, id);
+    const agent = await agentById(db, id, now());
     if (!agent) return false;
-    const [written, messages, called] = await Promise.all([notes(db, { session: agent.id }, NOTES_SHOWN), conversation(db, agent.id), calls(db, { session: agent.id }, { limit: CALLS_SHOWN })]);
-    send(response, status, agentViewPage(session, { agent, notes: written, messages, calls: called, now: now(), ...said }));
+    const [written, messages, called, earlier] = await Promise.all([
+      notes(db, { session: agent.id }, NOTES_SHOWN),
+      conversation(db, agent.id),
+      calls(db, { session: agent.id }, { limit: CALLS_SHOWN }),
+      sameWork(db, agent, now()),
+    ]);
+    send(response, status, agentViewPage(session, { agent, notes: written, messages, calls: called, earlier, now: now(), ...said }));
     return true;
   }
 
@@ -55,7 +65,7 @@ export function createAgentViews(host: ViewHost) {
       const path = url.pathname;
       const posting = request.method === "POST";
       if (path === "/agents" && !posting) {
-        send(response, 200, agentsPage(session, await agentsAtWork(db, now()), now()));
+        send(response, 200, agentsPage(session, await agentsAtWork(db, now()), now(), url.searchParams.get("view") === "epic" ? "epic" : "groups"));
         return true;
       }
       const one = /^\/agents\/([A-Za-z0-9_-]{43})(\/message)?$/.exec(path);
@@ -64,7 +74,7 @@ export function createAgentViews(host: ViewHost) {
       if (!one[2]) return !posting && view(response, session, id, 200);
       if (!posting) return false;
       const form = await host.requireCsrf(request, session, MAX_MESSAGE_FORM_BYTES);
-      const agent = await agentById(db, id);
+      const agent = await agentById(db, id, now());
       if (!agent) return false;
       const text = form.get("text") ?? "";
       try {

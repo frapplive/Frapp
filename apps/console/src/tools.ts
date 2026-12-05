@@ -14,9 +14,10 @@
  * What a tool is, and the maker these lists use, are in tool-kit.ts.
  */
 
-import { checkIn, CHECK_IN_STATES } from "./agent-door.js";
+import { checkIn, CHECK_IN_STATES, NOTE_MOST } from "./agent-door.js";
 import { BOARD_STATES, isPriority, KINDS, NotValid, PRIORITIES, type Acts } from "./github-act.js";
 import { githubUrl, REPOSITORY } from "./github.js";
+import { withoutSecretShapes } from "./secret-shapes.js";
 import { ReadOnly, tool, type Tool, type ToolContext } from "./tool-kit.js";
 import { handedAtStart, PLAYBOOK } from "./tools-playbook.js";
 import { agentTools } from "./tools-agents.js";
@@ -143,14 +144,22 @@ const TRACKER: Tool[] = [
       state: { type: "string", description: "How far along the work is.", enum: CHECK_IN_STATES },
       branch: { type: "string", description: "The git branch the work is on.", max: 200, optional: true },
       session_link: { type: "string", description: "A link to this Claude session, starting https://claude.ai/, so a person can open it.", max: 300, optional: true },
+      note: {
+        type: "string",
+        description: `One line a person reads on your row, after "Blocked" when you are blocked: what you are waiting for. At most ${NOTE_MOST} characters. Anything shaped like a token or a key is blanked.`,
+        max: NOTE_MOST,
+        optional: true,
+      },
     },
     about: "issue",
     async run(context, args) {
       if (!context.session) throw new NotValid("This call carries no session. Start the connection again, then check in.");
+      // One line, shown on pages: anything shaped like a token or a key is blanked, as the call log blanks it.
+      const note = args.note === undefined ? null : withoutSecretShapes(args.note.replace(/\s+/g, " ").trim(), "[hidden]").slice(0, NOTE_MOST) || null;
       if (args.issue !== undefined && !(await readItem(context.db, args.issue))) throw new NotValid(`The console's copy of GitHub has no #${args.issue}.`);
       if (args.session_link !== undefined && !/^https:\/\/claude\.ai\/[\w\-./?=&%#:]*$/.test(args.session_link)) throw new NotValid('"session_link" is not a link to claude.ai.');
       if (args.branch !== undefined && !/^[\w\-./]+$/.test(args.branch)) throw new NotValid('"branch" is not a branch name.');
-      await checkIn(context.db, context.session.id, { issue: args.issue ?? null, branch: args.branch ?? null, sessionLink: args.session_link ?? null, state: args.state }, context.now);
+      await checkIn(context.db, context.session.id, { issue: args.issue ?? null, branch: args.branch ?? null, sessionLink: args.session_link ?? null, state: args.state, note }, context.now);
       // An agent that is starting is handed what the agents before it learned (playbook.ts).
       // The check-in is saved by now, so a failure to read lessons must not make it look as if it was not.
       const handed =

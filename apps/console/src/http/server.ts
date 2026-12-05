@@ -603,7 +603,7 @@ export function createApp(options: AppOptions) {
 
   const starts = createStarts({ db, fire: options.fire ?? createFire({ fetchImpl }), key: options.startKey ?? (() => null), now });
   const cards = createCards({ db, starts, now });
-  const sidebar = (session: Session) => readSidebar({ db, cards, starts }, personFor(config, session), now());
+  const sidebar = (session: Session) => readSidebar({ db, cards }, personFor(config, session), now());
 
   /** Home: what waits on the person, their decision cards first. One kind at length is only that kind; the whole page also looks at Health and the agents. */
   async function showHome(response: ServerResponse, session: Session, status: number, show?: WaitingKind, problem?: { card: number; words: string }) {
@@ -612,7 +612,7 @@ export function createApp(options: AppOptions) {
     const [waiting, beside] = await Promise.all([
       // One kind read at length shows no cards, so nothing is left out of it for them.
       waitingOn(db, person, now(), show, show ? undefined : asked.issues),
-      show ? undefined : Promise.all([healthSoon(), agentsNow(db, new Date(now().getTime() - AGENTS_SEEN_HOURS * 3_600_000), person)]).then(([repo, agents]) => ({ repo, agents })),
+      show ? undefined : Promise.all([healthSoon(), agentsNow(db, new Date(now().getTime() - AGENTS_SEEN_HOURS * 3_600_000), person, now())]).then(([repo, agents]) => ({ repo, agents })),
     ]);
     return send(response, status, forYouPage(session, waiting, now(), show, beside, asked));
   }
@@ -659,9 +659,9 @@ export function createApp(options: AppOptions) {
       status,
       itemPage(session, found, found.comments > 0 ? await commentsOf(found.number, found.comments) : null, now(), await writing(), {
         ...said,
-        ...talk,
-        // Starting an agent on the issue (start-pages.ts), then the agents already on it (agent-view-pages.ts).
-        agents: (found.isPull ? "" : await startRoutes.forIssue(session, found)) + (talk.agents ?? ""),
+        notes: talk.notes,
+        // One Agents section: what was started on the issue and the agents at work on it, with the way to start the next (start-pages.ts).
+        agents: found.isPull ? "" : await startRoutes.forIssue(session, found, talk.agents),
       }),
     );
   };

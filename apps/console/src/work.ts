@@ -724,6 +724,8 @@ export interface Item {
   children: Linked[];
   /** For an issue, the pull requests that say they close it; for a pull request, the issues it says it closes. */
   linked: Linked[];
+  /** For an issue, the same pull requests with their way to a merge, newest first; empty for a pull request. */
+  pulls: PullAt[];
   /** A pull request's way to a merge, as last read; null for an issue, and for a pull request never read. */
   facts: PullFacts | null;
   /** For an open pull request that is not a draft. */
@@ -787,6 +789,7 @@ export async function item(db: Db, number: number): Promise<Item | null> {
           JSON.stringify([number]),
         ]),
   ]);
+  const pulls = row.is_pull ? [] : await pullsFor(db, { issues: [number] });
   const labels = names(row.labels);
   const authorName = nameOf(row.author_login, await ownNames(db));
   const asked = row.is_pull ? ((await pullAskers(db, [row])).get(row.number) ?? authorName) : (row.asked_by ?? authorName);
@@ -812,6 +815,7 @@ export async function item(db: Db, number: number): Promise<Item | null> {
     epic: parent.rows[0] ? toLinked(parent.rows[0]) : null,
     children: children.rows.map(toLinked).sort((a, b) => linkedOrder(a) - linkedOrder(b) || a.number - b.number),
     linked: linked.rows.map(toLinked),
+    pulls,
     facts,
     ready: row.is_pull && pullStateOf(row) === "open" ? readinessOf(facts) : null,
   };
@@ -857,6 +861,49 @@ export async function workOn(db: Db, numbers: readonly number[]): Promise<Map<nu
     });
   }
   return found;
+}
+
+/** A pull request as an agent's state and an issue's top row read it: where it stands and its way to a merge. */
+export interface PullAt {
+  number: number;
+  title: string;
+  state: PullState;
+  /** The issues its body says it closes. */
+  closes: number[];
+  /** Its body says it does only part of these: "Part of #12". */
+  partOf: number[];
+  mergedAt: Date | null;
+  /** The branch it is made from, when its details were ever read. */
+  headRef: string | null;
+  facts: PullFacts | null;
+}
+
+/** "Part of #12": the issues a pull request's body says it does only some of. */
+export const partOfIn = (body: string | null | undefined): number[] => [...(body ?? "").matchAll(/\bpart of\s+#(\d+)/gi)].map((match) => Number(match[1]));
+
+/**
+ * The pull requests made from any of these branches or saying they close any
+ * of these issues, newest first, in one query however many are asked for.
+ */
+export async function pullsFor(db: Db, { issues = [], branches = [] }: { issues?: readonly number[]; branches?: readonly string[] }): Promise<PullAt[]> {
+  if (issues.length === 0 && branches.length === 0) return [];
+  const { rows } = await db.query<PullRecord & { body: string | null }>(
+    `select i.number, i.title, i.state, i.draft, i.merged_at, i.author_login, i.asked_by, i.closes, i.updated_at, i.body, ${FACT_COLUMNS} ` +
+      "from console.github_items i left join console.github_pulls p on p.number = i.number where i.is_pull and (" +
+      "(p.head_ref is not null and p.head_ref = any($2::text[])) or " +
+      "(i.closes <> '[]'::jsonb and exists (select 1 from jsonb_array_elements_text(i.closes) c where c::int = any($1::int[])))) order by i.number desc",
+    [[...issues], [...branches]],
+  );
+  return rows.map((row) => ({
+    number: row.number,
+    title: row.title,
+    state: pullStateOf(row),
+    closes: row.closes,
+    partOf: partOfIn(row.body),
+    mergedAt: row.merged_at ? new Date(row.merged_at) : null,
+    headRef: row.head_ref,
+    facts: factsOf(row),
+  }));
 }
 
 // ── Find ─────────────────────────────────────────────────────────────────────

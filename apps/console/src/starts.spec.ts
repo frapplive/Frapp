@@ -704,7 +704,9 @@ describe("the pages for starting agents", () => {
     await session(db, a, "p".repeat(43), 1, "waiting_for_review");
     await starts.planPosted(1, "The plan.", { ...owner, label: "Account A", session: "p".repeat(43) });
     const waiting = await read("/issues/1");
-    expect(waiting.text).toContain("Plan posted Account A");
+    expect(waiting.text).toMatch(/Plan \d+ waits for a yes/);
+    // Anthropic taking the start is not the plan being done: no start on the page wears the check.
+    expect(waiting.html).not.toContain('aria-label="Started"');
     expect(waiting.text).toContain("Build the plan, any free account");
     expect(waiting.text).toContain("Plan it again");
     // The press is a yes to the plan the page showed: one posted since is not built by it.
@@ -717,7 +719,7 @@ describe("the pages for starting agents", () => {
     expect(built.status).toBe(303);
     expect(JSON.parse(fired[1]?.text ?? "{}")).toMatchObject({ kind: "build", issue: 1, plan: newer });
     const done = await read("/issues/1");
-    expect(done.text).not.toContain("Plan posted");
+    expect(done.text).not.toMatch(/waits for a yes/);
     expect(done.text).toContain("Build Account A · by octo-owner");
 
     // What Anthropic refuses comes back on the issue's page as a sentence.
