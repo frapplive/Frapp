@@ -49,7 +49,7 @@ const SCHEMA = "console";
  * the call log and its sessions are too large to build in memory (keeping
  * them longer, and outside the database, is #6820).
  */
-const LEFT_OUT: ReadonlySet<string> = new Set(["sessions", "github_items", "github_pulls", "github_sync", "github_deliveries", "agent_tokens", "agent_sessions", "agent_calls"]);
+const LEFT_OUT: ReadonlySet<string> = new Set(["sessions", "github_items", "github_pulls", "github_sync", "github_deliveries", "agent_tokens", "agent_sessions", "agent_calls", "agent_call_details"]);
 const FORMAT = 1;
 /** The most the backed-up tables may take on disk (rows, indexes and all) for a copy to be built in memory. */
 const MAX_TABLE_BYTES = 100 * 1024 * 1024;

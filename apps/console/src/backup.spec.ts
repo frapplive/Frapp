@@ -96,7 +96,7 @@ describe("a backup", () => {
     const all = rows.map((row) => row.table_name).sort();
     expect(all).toContain("sessions");
     // A table added later is backed up unless it is named here, with its reason, in backup.ts.
-    const leftOut = ["sessions", "github_items", "github_pulls", "github_sync", "github_deliveries", "agent_tokens", "agent_sessions", "agent_calls"];
+    const leftOut = ["sessions", "github_items", "github_pulls", "github_sync", "github_deliveries", "agent_tokens", "agent_sessions", "agent_calls", "agent_call_details"];
     for (const table of leftOut) expect(all).toContain(table);
     expect(await tablesBackedUp(db)).toEqual(all.filter((table) => !leftOut.includes(table)));
   });

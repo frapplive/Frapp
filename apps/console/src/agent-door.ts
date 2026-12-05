@@ -1,6 +1,6 @@
 /**
- * The agent door: who a Claude session is when it calls the console, and a
- * row for every call.
+ * The agent door: who a Claude session is when it calls the console. The row
+ * written for every call is call-log.ts.
  *
  * A Claude account is let in by a person. They add the console to Claude as
  * a connector; Claude sends them to `/connect`, which is the console's own
@@ -27,6 +27,7 @@ import { createHash, randomBytes } from "node:crypto";
 
 import type { Actor } from "./audit.js";
 import { challengeFor } from "./auth/pkce.js";
+import { CALLS_KEPT_DAYS, sweepCalls } from "./call-log.js";
 import type { Db } from "./db.js";
 
 export const MCP_PATH = "/agent/mcp";
@@ -47,8 +48,6 @@ const REFRESH_DAYS = 60;
 const REFRESH_GRACE_SECONDS = 120;
 const CLIENT_FRESH_MS = 3_600_000;
 const CLIENT_BYTES = 64 * 1024;
-/** Calls and sessions older than this are removed: the console's database is a small one. */
-export const CALLS_KEPT_DAYS = 180;
 
 const hash = (token: string) => createHash("sha256").update(token).digest();
 const fresh = () => randomBytes(32).toString("base64url");
@@ -398,6 +397,9 @@ type CheckInState = (typeof CHECK_IN_STATES)[number];
 export interface AgentSession {
   id: string;
   clientName: string | null;
+  clientVersion: string | null;
+  /** The protocol version the session agreed. */
+  protocol: string | null;
   workingOn: number | null;
   branch: string | null;
   sessionLink: string | null;
@@ -421,12 +423,12 @@ export async function openSession(
 /** The session a call names, when it is this connection's. One a client made up, or another connection's, is no session. */
 export async function sessionFor(db: Db, caller: Caller, id: string | undefined, now = new Date()): Promise<AgentSession | null> {
   if (!id || !isToken(id)) return null;
-  const { rows } = await db.query<{ id: string; client_name: string | null; working_on: number | null; branch: string | null; session_link: string | null; state: string | null }>(
-    "update console.agent_sessions set last_seen_at = $3 where id = $1 and connection_id = $2 returning id, client_name, working_on, branch, session_link, state",
+  const { rows } = await db.query<{ id: string; client_name: string | null; client_version: string | null; protocol_version: string | null; working_on: number | null; branch: string | null; session_link: string | null; state: string | null }>(
+    "update console.agent_sessions set last_seen_at = $3 where id = $1 and connection_id = $2 returning id, client_name, client_version, protocol_version, working_on, branch, session_link, state",
     [id, caller.connectionId, now],
   );
   const row = rows[0];
-  return row ? { id: row.id, clientName: row.client_name, workingOn: row.working_on, branch: row.branch, sessionLink: row.session_link, state: row.state } : null;
+  return row ? { id: row.id, clientName: row.client_name, clientVersion: row.client_version, protocol: row.protocol_version, workingOn: row.working_on, branch: row.branch, sessionLink: row.session_link, state: row.state } : null;
 }
 
 export interface CheckIn {
@@ -447,177 +449,7 @@ export async function checkIn(db: Db, sessionId: string, said: CheckIn, now = ne
   ]);
 }
 
-// ── The call log ─────────────────────────────────────────────────────────────
-
-export type Outcome = "ok" | "refused" | "invalid" | "failed";
-
-export interface CallRecord {
-  caller: Caller | null;
-  session: AgentSession | null;
-  method: string;
-  tool?: string | null;
-  target?: number | null;
-  outcome: Outcome;
-  reason?: string | null;
-  ms: number;
-  source: string | null;
-}
-
-/** Writes one row of the log. Names, numbers and an outcome: nothing that was written, and no token. */
-export async function record(db: Db, call: CallRecord, now = new Date()): Promise<void> {
-  await db.query(
-    "insert into console.agent_calls (at, connection_id, github_login, label, session_id, client_name, working_on, method, tool, target, outcome, reason, ms, source) " +
-      "values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)",
-    [
-      now,
-      call.caller?.connectionId ?? null,
-      call.caller?.login ?? null,
-      call.caller?.label ?? null,
-      call.session?.id ?? null,
-      call.session?.clientName ?? null,
-      call.session?.workingOn ?? null,
-      call.method.slice(0, 60),
-      call.tool?.slice(0, 64) ?? null,
-      call.target ?? null,
-      call.outcome,
-      call.reason?.slice(0, 60) ?? null,
-      Math.max(0, Math.round(call.ms)),
-      call.source?.slice(0, 60) ?? null,
-    ],
-  );
-}
-
-export interface Call {
-  id: number;
-  at: Date;
-  connectionId: number | null;
-  login: string | null;
-  label: string | null;
-  sessionId: string | null;
-  clientName: string | null;
-  workingOn: number | null;
-  method: string;
-  tool: string | null;
-  target: number | null;
-  outcome: Outcome;
-  reason: string | null;
-  ms: number;
-  source: string | null;
-}
-
-export interface CallFilter {
-  person?: string;
-  connection?: number;
-  session?: string;
-  /** The issue or pull request: one the call was about, or one the agent was working on. */
-  issue?: number;
-  tool?: string;
-  outcome?: Outcome;
-  /** With this, every request is shown; without, the calls of tools only. */
-  everything?: boolean;
-}
-
-interface CallRow {
-  id: string | number;
-  at: Date | string;
-  connection_id: string | number | null;
-  github_login: string | null;
-  label: string | null;
-  session_id: string | null;
-  client_name: string | null;
-  working_on: number | null;
-  method: string;
-  tool: string | null;
-  target: number | null;
-  outcome: Outcome;
-  reason: string | null;
-  ms: number;
-  source: string | null;
-}
-
-const CALL_ROWS = 200;
-/** The most calls a filter's total is counted to. A total above it means "this many or more". */
-export const CALLS_COUNTED = 10_000;
-
-/** The newest calls that pass a filter, and how many pass it in all. */
-export async function calls(db: Db, filter: CallFilter = {}, limit = CALL_ROWS): Promise<{ total: number; rows: Call[] }> {
-  const where: string[] = [];
-  const values: unknown[] = [];
-  const add = (sql: string, value: unknown) => {
-    values.push(value);
-    where.push(sql.replaceAll("?", `$${values.length}`));
-  };
-  if (!filter.everything) where.push("method = 'tools/call'");
-  if (filter.person) add("github_login = ?", filter.person);
-  if (filter.connection !== undefined) add("connection_id = ?", filter.connection);
-  if (filter.session) add("session_id = ?", filter.session);
-  if (filter.issue !== undefined) add("(target = ? or working_on = ?)", filter.issue);
-  if (filter.tool) add("tool = ?", filter.tool);
-  if (filter.outcome) add("outcome = ?", filter.outcome);
-  const condition = where.length ? `where ${where.join(" and ")}` : "";
-  const [{ rows }, { rows: counted }] = await Promise.all([
-    db.query<CallRow>(`select * from console.agent_calls ${condition} order by id desc limit ${Math.max(1, Math.min(limit, 1000))}`, values),
-    // Counted up to a ceiling: past it the page says "or more", and the log is never read to its end for a number.
-    db.query<{ n: string | number }>(`select count(*) as n from (select 1 from console.agent_calls ${condition} limit ${CALLS_COUNTED + 1}) counted`, values),
-  ]);
-  return {
-    total: Number(counted[0]?.n ?? 0),
-    rows: rows.map((row) => ({
-      id: Number(row.id),
-      at: new Date(row.at),
-      connectionId: row.connection_id === null ? null : Number(row.connection_id),
-      login: row.github_login,
-      label: row.label,
-      sessionId: row.session_id,
-      clientName: row.client_name,
-      workingOn: row.working_on,
-      method: row.method,
-      tool: row.tool,
-      target: row.target,
-      outcome: row.outcome,
-      reason: row.reason,
-      ms: Number(row.ms),
-      source: row.source,
-    })),
-  };
-}
-
-export interface DoorSummary {
-  /** Since midnight in the owner's time zone. */
-  callsToday: number;
-  refusedToday: number;
-  connectionsToday: number;
-  /** How many times each tool was called today. */
-  byTool: Map<string, number>;
-  /** What the filter offers: the people who have connected, and their connections, ended ones included. */
-  people: string[];
-  labels: { id: number; label: string }[];
-}
-
-export async function doorSummary(db: Db, since: Date): Promise<DoorSummary> {
-  const [{ rows: today }, { rows: tools }, { rows: who }] = await Promise.all([
-    db.query<{ calls: string | number; refused: string | number; connections: string | number }>(
-      "select count(*) filter (where method = 'tools/call') as calls, " +
-        // A client's first request carries no token by design: that one is not a refusal worth counting.
-        // Nor is its asking for a stream, or trying a method, the console does not offer: that is how a client finds out what a server speaks.
-        "count(*) filter (where outcome <> 'ok' and coalesce(reason, '') not in ('no_token', 'not_post', 'unknown_method')) as refused, " +
-        "count(distinct connection_id) filter (where connection_id is not null) as connections from console.agent_calls where at >= $1",
-      [since],
-    ),
-    // Today's rows only, which the index on `at` finds: the 180 days behind them are not read to draw this page.
-    db.query<{ tool: string; today: string | number }>("select tool, count(*) as today from console.agent_calls where at >= $1 and tool is not null group by tool", [since]),
-    // Who the log can hold is who has connected: a short table, read whole.
-    db.query<{ id: string | number; github_login: string; label: string }>("select id, github_login, label from console.agent_connections order by label, id"),
-  ]);
-  return {
-    callsToday: Number(today[0]?.calls ?? 0),
-    refusedToday: Number(today[0]?.refused ?? 0),
-    connectionsToday: Number(today[0]?.connections ?? 0),
-    byTool: new Map(tools.map((row) => [row.tool, Number(row.today)])),
-    people: [...new Set(who.map((row) => row.github_login))].sort(),
-    labels: who.map((row) => ({ id: Number(row.id), label: row.label })),
-  };
-}
+// ── Who is at work ───────────────────────────────────────────────────────────
 
 /** An agent as the Agents page shows it: a session that has called lately. */
 export interface SeenAgent extends AgentSession {
@@ -633,6 +465,8 @@ export async function agentsSeen(db: Db, since: Date, limit = 100): Promise<Seen
   const { rows } = await db.query<{
     id: string;
     client_name: string | null;
+    client_version: string | null;
+    protocol_version: string | null;
     working_on: number | null;
     branch: string | null;
     session_link: string | null;
@@ -643,7 +477,7 @@ export async function agentsSeen(db: Db, since: Date, limit = 100): Promise<Seen
     label: string;
     title: string | null;
   }>(
-    "select s.id, s.client_name, s.working_on, s.branch, s.session_link, s.state, s.last_seen_at, s.checked_in_at, c.github_login, c.label, i.title " +
+    "select s.id, s.client_name, s.client_version, s.protocol_version, s.working_on, s.branch, s.session_link, s.state, s.last_seen_at, s.checked_in_at, c.github_login, c.label, i.title " +
       "from console.agent_sessions s join console.agent_connections c on c.id = s.connection_id left join console.github_items i on i.number = s.working_on " +
       // A session that only ever said hello is a client looking at the tool list, not an agent at work.
       "where s.last_seen_at >= $1 and exists (select 1 from console.agent_calls k where k.session_id = s.id and k.method = 'tools/call') " +
@@ -653,6 +487,8 @@ export async function agentsSeen(db: Db, since: Date, limit = 100): Promise<Seen
   return rows.map((row) => ({
     id: row.id,
     clientName: row.client_name,
+    clientVersion: row.client_version,
+    protocol: row.protocol_version,
     workingOn: row.working_on,
     branch: row.branch,
     sessionLink: row.session_link,
@@ -673,6 +509,6 @@ export async function sweepDoor(db: Db, now = new Date()): Promise<void> {
     "delete from console.agent_connections c where c.last_used_at is null and c.created_at < $1 and not exists (select 1 from console.agent_tokens t where t.connection_id = c.id)",
     [new Date(now.getTime() - 86_400_000)],
   );
-  await db.query("delete from console.agent_calls where at < $1", [old]);
+  await sweepCalls(db, now);
   await db.query("delete from console.agent_sessions where last_seen_at < $1", [old]);
 }
