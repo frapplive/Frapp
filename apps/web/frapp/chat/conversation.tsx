@@ -14,6 +14,7 @@ import {
   messageActionsFor,
   rosterMembership,
 } from "@repo/chat-core/message-actions";
+import type { PhotoBurst } from "@repo/chat-core/photo-burst";
 import { replyPreviewText } from "@repo/chat-core/reply-preview";
 import { typingLabel } from "@repo/chat-core/typing-label";
 import {
@@ -34,6 +35,7 @@ import {
   useLeaveChannel,
   useMemberDisplayNames,
   useMyPermissions,
+  useSetChannelAlbum,
   useSetChannelPinned,
   useSetMessageReminder,
   useSidebarPinsKnown,
@@ -45,14 +47,22 @@ import { errorCopy } from "@repo/hooks/error-copy";
 import { HIDE_CONVERSATION_FAILED_TITLE } from "@repo/hooks/hide-conversation";
 import { useReportOpenChatTransport } from "@repo/hooks/open-chat-transport";
 import {
+  retirePhotoBurstOffer,
+  usePhotoBurstOffer,
+} from "@repo/hooks/use-photo-burst-offer";
+import {
+  ALBUM_OFFER_WORDS,
+  albumMadeLine,
   backLabel,
   can,
+  channelAlbumLine,
   isDirectChannel,
   CHANNEL_VIEW_WORDS,
   COMPOSER_WORDS,
   CONTROL_WORDS,
   CONVERSATION_MENU_WORDS,
   MESSAGE_MENU_WORDS,
+  photosFailure,
   SIDE_PANE_WORDS,
 } from "@repo/validation";
 import {
@@ -80,6 +90,7 @@ import { Pane } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { toast } from "../ui/toast";
+import { MakeAlbumDialog } from "./album-offer";
 import { useChapterModules } from "./chapter-modules";
 import { ClosePollDialog, closablePoll } from "./close-poll-dialog";
 import {
@@ -508,6 +519,61 @@ export function Conversation({
     },
   };
 
+  // The album offer under a burst of the member's own photos (#6462): a
+  // channel's own conversation only, never a thread, a pin or a search hit.
+  const burstMessages = useMemo(
+    () => thread.rows.map((row) => row.message),
+    [thread.rows],
+  );
+  const burst = usePhotoBurstOffer({
+    channelId,
+    messages: burstMessages,
+    viewerId,
+    enabled: !direct && !isAuditLog,
+  });
+  const [albumFrom, setAlbumFrom] = useState<PhotoBurst | null>(null);
+  const keepAlbum = useSetChannelAlbum();
+  const { mutate: setChannelAlbum, isPending: keepingAlbum } = keepAlbum;
+  const albumOffer = useMemo(
+    () =>
+      burst
+        ? {
+            anchorId: burst.anchorId,
+            kit: {
+              onMake: () => setAlbumFrom(burst),
+              onKeep: canManage
+                ? () =>
+                    setChannelAlbum(
+                      { channelId, following: true },
+                      {
+                        // The offer leaves with the switch: the channel
+                        // keeps an album now.
+                        onSuccess: (kept) => {
+                          const line = channelAlbumLine({
+                            following: kept.following,
+                            open: kept.open,
+                            albumTitle: kept.album?.title ?? null,
+                          });
+                          if (line) toast({ line });
+                        },
+                        onError: (error) =>
+                          toast({
+                            line: photosFailure(
+                              ALBUM_OFFER_WORDS.keepFailed,
+                              errorCopy(error),
+                            ),
+                          }),
+                      },
+                    )
+                : null,
+              keeping: keepingAlbum,
+              onDismiss: () => retirePhotoBurstOffer(burst.key),
+            },
+          }
+        : null,
+    [burst, canManage, channelId, setChannelAlbum, keepingAlbum],
+  );
+
   const memberCount = members.data ? (members.data as unknown[]).length : null;
   // Who can read it, for a poll's "24 of 47 voted": a channel's readers, a
   // direct conversation's own people.
@@ -553,8 +619,11 @@ export function Conversation({
         : (message, actionType, payload) =>
             void answer(message.id, actionType, payload),
       memberCount: readers,
+      albumOfferOf: (message) =>
+        message.id === albumOffer?.anchorId ? albumOffer.kit : null,
     }),
     [
+      albumOffer,
       viewerId,
       authorName,
       avatarFor,
@@ -754,6 +823,23 @@ export function Conversation({
         name={title}
         onClose={() => setLeaving(false)}
         onConfirm={leaveNow}
+      />
+      <MakeAlbumDialog
+        channelId={channelId}
+        burst={albumFrom}
+        onClose={() => setAlbumFrom(null)}
+        onMade={(album) => {
+          if (albumFrom) retirePhotoBurstOffer(albumFrom.key);
+          setAlbumFrom(null);
+          toast({
+            line: albumMadeLine(album.title),
+            action: {
+              label: ALBUM_OFFER_WORDS.openAlbum,
+              // Photos is still today's page: its address, not an import.
+              onAction: () => router.push(albumAddress(album.id)),
+            },
+          });
+        }}
       />
       <RemindDialog
         open={reminding !== null}
@@ -997,6 +1083,11 @@ export function Conversation({
       {dialogs}
     </>
   );
+}
+
+/** An album's address on Photos (`spec/behavior/photos.md` § Addresses). */
+function albumAddress(albumId: string): string {
+  return `/photos?album=${encodeURIComponent(albumId)}`;
 }
 
 /** How many faces stand before a group conversation's name (R15Messages). */

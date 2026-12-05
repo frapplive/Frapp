@@ -37,6 +37,7 @@ import { FOCUS_CLASS } from "../ui/focus";
 import { HoverWord } from "../ui/hover-word";
 import { IconButton } from "../ui/icon-button";
 import { ContextMenu, MoreMenu } from "../ui/menu";
+import { AlbumOfferLine } from "./album-offer";
 import { recordEmojiUse, useQuickReactions } from "./emoji-choices";
 import { EmojiPicker } from "./emoji-picker";
 import { MessageBody } from "./message-body";
@@ -133,6 +134,7 @@ function SentMessage({
   const confirmed = message._status === "confirmed";
   const failed = message._status === "failed";
   const receipt = kit.receiptOf(message);
+  const albumOffer = kit.albumOfferOf(message);
   const mentionsViewer =
     !!kit.viewerId &&
     !message.is_deleted &&
@@ -237,6 +239,7 @@ function SentMessage({
         {message.attachment_count > 0 ? (
           <MessageFiles message={message} confirmed={confirmed} />
         ) : null}
+        {albumOffer ? <AlbumOfferLine offer={albumOffer} /> : null}
         {message.gif ? <Gif gif={message.gif} /> : null}
         <Reactions
           message={message}
