@@ -8,9 +8,10 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   RELEASE_NOTES,
+  type ReleaseNote,
+  formatReleaseNoteDate,
   releaseNoteGroups,
   releaseNoteVersion,
-  whatsNewPreview,
 } from "@repo/validation";
 import { useRouter } from "expo-router";
 import { FrappThemeProvider } from "@/lib/theme";
@@ -21,6 +22,7 @@ import {
   resetWhatsNewBootReadForTests,
   resetWhatsNewQuietForTests,
 } from "@/lib/whats-new";
+import { SectionHeader } from "@/components/list-section";
 import { ReleaseNoteChangeCard } from "./release-note-change-card";
 import { WHATS_NEW_OPEN_DELAY_MS, WhatsNewHost } from "./whats-new-host";
 
@@ -29,6 +31,50 @@ vi.mock("@/lib/chapter-branding", () => ({
 }));
 
 const USER = "11111111-1111-4111-8111-111111111111";
+
+// Notes of this spec's own, so no test depends on how many lines the real
+// list's newest entry happens to hold (#6904: the fold PR #6890 left it one
+// line, and the glance test broke). The newest entry has ONE line, so the
+// glance has to fill from older unseen entries, and the entry before it has a
+// line in every place, so the phone's own lines rank ahead of web-only ones.
+const notes = vi.hoisted(() => [
+  {
+    date: "2026-12-03",
+    title: "Newest",
+    changes: ["Chat: a deleted message now disappears when you come back."],
+  },
+  {
+    date: "2026-12-02",
+    title: "Before it",
+    changes: ["Calendar: events now show who is going."],
+    web: ["Members: the roster now sorts by last name."],
+    phone: ["Chat: long press a message to copy it."],
+  },
+  {
+    date: "2026-12-01",
+    title: "Oldest",
+    changes: ["Settings: your theme now follows the system."],
+  },
+]);
+
+vi.mock("@repo/validation", async () => {
+  const actual =
+    await vi.importActual<typeof import("@repo/validation")>(
+      "@repo/validation",
+    );
+  return { ...actual, RELEASE_NOTES: Object.freeze(notes) };
+});
+
+// The lines this update brought. Empty unless a test says otherwise, so
+// ranking is by place alone.
+const fresh = vi.hoisted(() => ({ lines: [] as readonly string[] }));
+
+vi.mock("@/lib/whats-new-fresh", async () => {
+  const actual = await vi.importActual<typeof import("@/lib/whats-new-fresh")>(
+    "@/lib/whats-new-fresh",
+  );
+  return { ...actual, useFreshReleaseLines: () => fresh.lines };
+});
 
 const account = vi.hoisted(() => ({
   state: { settled: true, seen: null } as {
@@ -62,10 +108,13 @@ beforeEach(() => {
   resetWhatsNewQuietForTests();
   account.state = { settled: true, seen: null };
   account.record.mockReset();
+  fresh.lines = [];
   values = new Map();
   bootKeys = [];
   present = vi.fn();
-  storage.getItem.mockImplementation(async (key: string) => values.get(key) ?? null);
+  storage.getItem.mockImplementation(
+    async (key: string) => values.get(key) ?? null,
+  );
   storage.setItem.mockImplementation(async (key: string, value: string) => {
     values.set(key, value);
   });
@@ -76,7 +125,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const NEWEST = RELEASE_NOTES[0]!;
+const NEWEST: ReleaseNote = RELEASE_NOTES[0]!;
 const NEWEST_ID = releaseNoteVersion(NEWEST);
 
 async function mount({ sheet = true } = {}): Promise<ReactTestRenderer> {
@@ -136,21 +185,42 @@ describe("WhatsNewHost", () => {
     values.set(WHATS_NEW_SEEN_STORAGE_KEY, "2000-01-01#1");
     vi.mocked(vi.mocked(useRouter)().push).mockClear();
     const tree = await mount();
-    // The phone's own changes before web-only ones, each card naming where
-    // it is when that's only one app.
+    // The first three changes across every entry this phone hasn't shown
+    // (spec/ui/mobile/screens.md, What's new): the newest entry's one line,
+    // then the older entry's, the phone's own before the web-only one, which
+    // is ranked out. Each card names where it is when that's only one app.
     expect(
       tree.root.findAllByType(ReleaseNoteChangeCard).map((card) => ({
         line: card.props.line,
         place: card.props.place,
         showPlace: card.props.showPlace,
       })),
-    ).toEqual(
-      whatsNewPreview([NEWEST], "phone").changes.map((change) => ({
-        line: change.line,
-        place: change.place,
+    ).toEqual([
+      {
+        line: "Chat: a deleted message now disappears when you come back.",
+        place: "everywhere",
         showPlace: true,
-      })),
-    );
+      },
+      {
+        line: "Calendar: events now show who is going.",
+        place: "everywhere",
+        showPlace: true,
+      },
+      {
+        line: "Chat: long press a message to copy it.",
+        place: "phone",
+        showPlace: true,
+      },
+    ]);
+    // Under their two dates.
+    expect(
+      tree.root
+        .findAllByType(SectionHeader)
+        .map((header) => header.props.children),
+    ).toEqual([
+      formatReleaseNoteDate("2026-12-03"),
+      formatReleaseNoteDate("2026-12-02"),
+    ]);
     const link = tree.root.find(
       (node) =>
         node.props.accessibilityRole === "link" &&
@@ -158,6 +228,24 @@ describe("WhatsNewHost", () => {
     );
     act(() => link.props.onPress());
     expect(vi.mocked(useRouter)().push).toHaveBeenCalledWith("/whats-new");
+  });
+
+  it("glances at the lines this update brought first, even web-only ones", async () => {
+    values.set(WHATS_NEW_SEEN_STORAGE_KEY, "2000-01-01#1");
+    // Part of an entry: a fresh mark on every line of one marks none.
+    fresh.lines = ["Members: the roster now sorts by last name."];
+    const tree = await mount();
+    // The fresh web-only line outranks the phone's own and pushes the
+    // phone-only line out; the cards then sit under their dates, newest first.
+    expect(
+      tree.root
+        .findAllByType(ReleaseNoteChangeCard)
+        .map((card) => card.props.line as string),
+    ).toEqual([
+      "Chat: a deleted message now disappears when you come back.",
+      "Members: the roster now sorts by last name.",
+      "Calendar: events now show who is going.",
+    ]);
   });
 
   it("stays shut once the newest entry is recorded", async () => {
