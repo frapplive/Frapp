@@ -33,7 +33,9 @@ whole inbox, whoever filed it, but destroys only what agents own.
 - **Destroy (`suggestion`-labeled only):** close as `not_planned`, mark `duplicate` with
   `duplicate_of`, or edit the body (including adding an Agent brief). Check `issue_read
   get_labels` for `suggestion` before each such write; if it's absent, skip and log. A
-  human-filed item that looks wrong stays in triage with a comment for the human. One that only
+  human-filed item that looks wrong stays in triage with a comment for the human. An epic's body
+  is the exception: you may edit it, but never close a human-filed epic
+  ([`github-pm.md` → Epics are open to routines](../../../docs/ci-cd/github-pm.md#epics-are-open-to-routines)). One that only
   lacks an Agent brief isn't held: an absent brief reads as `depth:deep`.
 - Label writes are read-modify-write ([`AGENTS.md` § Work tracking](../../../AGENTS.md#work-tracking)).
 - Leave `in-progress` and `in-review` issues alone (claims and sweeps belong to `/next`), and
@@ -85,7 +87,9 @@ List every open issue labeled `triage`. For each:
    commented blocker doesn't stop the issue ranking as claimable.
    - On a body you may edit (one you authored this run, or a `suggestion`-owned body under step
      3's probe condition), write the line.
-   - On a human-filed body, the ownership boundary bars the rewrite. Comment anyway, since a
+   - On a human-filed epic's body, write the line: epics are open to routines
+     ([`github-pm.md`](../../../docs/ci-cd/github-pm.md#epics-are-open-to-routines)).
+   - On any other human-filed body, the ownership boundary bars the rewrite. Comment anyway, since a
      `/next` session reads it during verification, but list the issue in the report as needing
      an owner body edit. The comment doesn't fix it.
 5. **Epic attach.** Attach it as a sub-issue when it clearly belongs to an open epic; otherwise
@@ -131,17 +135,19 @@ owner's.
   with the same calibration as Pass A step 2.
 - **Agent briefs:** backfill and correct them on `suggestion`-owned issues, under the same rules
   as Pass A step 3 (probe before a body-edit backfill, comment once).
-- **Epics:** attach a suggestion only when it unambiguously belongs to the epic's scope. Most
-  suggestions stay standalone, and that's correct: general, cross-cutting, infra, or speculative
-  work doesn't belong under an epic, and force-bucketing to clear the pile hides it. You may
-  detach a `suggestion`-owned issue from an epic it doesn't fit.
+- **Epics:** attach an issue, whoever filed it, only when it unambiguously belongs to the epic's
+  scope. Most issues stay standalone, and that's correct: general, cross-cutting, infra, or
+  speculative work doesn't belong under an epic, and force-bucketing to clear the pile hides it.
+  You may detach or re-parent any issue that sits under an epic it doesn't fit
+  ([`github-pm.md` → Epics are open to routines](../../../docs/ci-cd/github-pm.md#epics-are-open-to-routines)).
 - **Estimate:** an optional `Estimate:` line when scope is clear.
 - **Stale and duplicates:** add `stale` to obviously aging suggestions the curator missed. Close
   or dedup only `suggestion`-owned issues, and only with proof. Never mark a `scope:production`
   issue `stale` or raise its priority for age; those are held by owner decision (the roster's
   `scope:production` entry in routines.md). Unlike `parked` issues, they are still groomed.
 - **Ownership:** on human and planning issues in the Backlog, only fill an absent priority. Don't
-  re-bucket, re-prioritize, close, or re-body them, and don't restructure epics.
+  re-prioritize, close, or re-body them. Epic structure and an epic's body are the exception
+  (the Epics bullet above), and a human-filed epic is still never closed by this routine.
 
 ## Comment once, not once per run
 
