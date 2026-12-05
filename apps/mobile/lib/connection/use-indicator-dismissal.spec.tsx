@@ -56,6 +56,20 @@ describe("useIndicatorDismissal", () => {
     expect(seen.dismissed).toBe(false);
   });
 
+  it("is spent once the pill says anything else, so a return shows at once", () => {
+    draw("You're offline.");
+    act(() => seen.dismiss());
+    // Recovered, then offline again a moment later.
+    draw(null);
+    draw("You're offline.");
+    expect(seen.dismissed).toBe(false);
+    // And offline, slow, offline again.
+    act(() => seen.dismiss());
+    draw("Slow connection.");
+    draw("You're offline.");
+    expect(seen.dismissed).toBe(false);
+  });
+
   it("has nothing to dismiss while there is nothing to say", () => {
     draw(null);
     act(() => seen.dismiss());

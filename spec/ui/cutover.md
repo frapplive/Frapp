@@ -450,9 +450,8 @@ header, and the Messages tab is a placeholder the pilot replaces. Where each thi
 The phone's shell carries the app-wide pieces as pills at the top of the window, in the new tokens
 (`frapp/shell/status-pills.tsx`): the connection, on today's rule (`connectionIndicator`), whose
 whole sentence a press opens; and the recording, on today's rule (`recordingBarView`), for as long
-as the phone records a meeting. Both stay drawn, and reachable by a screen reader, over an open
-sheet, menu or dialog (the layer host's `over` slot), and the connection pill can be dismissed on
-today's rule (#6700). Today's two pills step aside under `/x`. A press on the recording
+as the phone records a meeting. Both stay over an open sheet, menu or dialog, and the connection
+pill can be dismissed: [`connection-state.md` § One indicator](resilience/connection-state.md#one-indicator). Today's two pills step aside under `/x`. A press on the recording
 opens that meeting's minutes, which is today's screen until meetings are rebuilt in Stage 3: the one
 screen of today's app the new tree opens. Counts and the bell's dot read on load and on refetch, as
 web's do, until Stage 2. Not on the phone yet: What's new opening by itself (the row in the Profile

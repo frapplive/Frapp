@@ -294,19 +294,22 @@ Indicator behavior:
   the recording pill; today's pill steps aside under `/x`. It is drawn in the new tree's
   layer host's `over` slot (`frapp/ui/layer.tsx`), after every sheet, menu and dialog and
   never hidden from a screen reader, which is the new tree's form of "mounted after the
-  sheet provider" (#6700). A press on its label opens the sentence in place, and it has a
-  Dismiss control on the same rule as today's pill, below.
-- 200ms slide-down animation. **Mobile ships the 200ms as an opacity transition, not a
-  translate** — the duration is the spec's, the motion is not. Opacity alone runs on the
-  native driver (it shared the JS driver with a height collapse until the pill stopped
+  sheet provider" (#6700). While a sheet, menu or dialog is open it is read but takes no
+  touches, so it can't steal the layer's taps. A press on its label opens the sentence in
+  place, and it has a Dismiss control on the same rule as today's pill, below.
+- 200ms slide-down animation (today's mobile pill; the new Frapp's has none yet).
+  **Mobile ships the 200ms as an opacity transition, not a translate** — the duration is
+  the spec's, the motion is not. Opacity alone runs on the native driver (it shared the JS driver with a height collapse until the pill stopped
   taking layout, 2026-11-06). Recorded as drift rather than smuggled: nothing about the
   placement forces a fade, so a later pass may make it a real slide.
 - Auto-dismisses when state improves
 - On mobile the member can dismiss it (it reappears if what it says hasn't changed after
-  30s, and at once when it says something new). Today's pill and the new Frapp's read the
-  rule from one place, `apps/mobile/lib/connection/use-indicator-dismissal.ts`. A dismissed pill fades out and
-  unmounts, and it took no layout space to begin with. Web dropped its dismiss control
-  with the move into the top bar (2026-11-06).
+  30s, and at once when it says something new, nothing included: a recovery spends the
+  dismissal). Today's pill and the new Frapp's read the rule from one place,
+  `apps/mobile/lib/connection/use-indicator-dismissal.ts`. Today's pill fades out (above)
+  and unmounts; the new Frapp's has no transition yet and unmounts at once. Neither took
+  layout space to begin with. Web dropped its dismiss control with the move into the top
+  bar (2026-11-06).
 - Announced, not merely drawn: `accessibilityRole="alert"` +
   `accessibilityLiveRegion="polite"` on mobile, `role="alert"` + `aria-live="polite"`
   on web. A member using a screen reader needs to know a write is about to fail as

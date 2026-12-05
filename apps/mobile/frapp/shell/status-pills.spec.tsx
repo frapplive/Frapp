@@ -213,6 +213,9 @@ describe("the new Frapp's status pills", () => {
       const screen = tree!.root.findByProps({ testID: "layer-host-screen" });
       expect(screen.props.accessibilityElementsHidden).toBe(true);
       const over = tree!.root.findByProps({ testID: "over" });
+      // Seen and heard, but not pressed: the layer's own controls keep their
+      // taps, and nothing opens over a layer still open underneath.
+      expect(over.props.pointerEvents).toBe("none");
       const inOver = over.findAll(
         (node) => (node.type as unknown) === "Pressable",
       );
@@ -224,6 +227,13 @@ describe("the new Frapp's status pills", () => {
       const order = drawn().map((node) => node.props.testID);
       expect(order).toEqual(["layer-host-screen", "layer", "over"]);
     };
+
+    it("takes touches again once no layer is up", () => {
+      drawIn(null);
+      expect(
+        tree!.root.findByProps({ testID: "over" }).props.pointerEvents,
+      ).toBe("box-none");
+    });
 
     it("stays drawn and reachable over a sheet", () => {
       drawIn(

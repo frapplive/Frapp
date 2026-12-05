@@ -38,7 +38,10 @@ const LayerContext = createContext<Layers | null>(null);
  * included: the connection and recording pills. It is drawn after every
  * layer and never hidden from a screen reader, so a member with a sheet open
  * still sees, and still hears, that the phone is offline or recording. It
- * takes no touches outside what it draws.
+ * takes no touches outside what it draws, and none at all while a layer
+ * takes the screen: a pill over a menu's top rows would steal their taps,
+ * and the recording pill would open the minutes over a sheet still open
+ * underneath, whose back handler then answers Android's back there.
  */
 export function LayerHost({
   children,
@@ -107,7 +110,11 @@ export function LayerHost({
           );
         })}
         {over ? (
-          <View style={styles.layer} pointerEvents="box-none" testID="over">
+          <View
+            style={styles.layer}
+            pointerEvents={taken ? "none" : "box-none"}
+            testID="over"
+          >
             {over}
           </View>
         ) : null}
