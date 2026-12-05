@@ -277,6 +277,7 @@ Its buttons are compact and on the right, and it opens on the first thing to do,
 
 `Field` gives a control its label and its error; `TextField`, `TextArea`, `SearchField`, `DateField` and `TimeField` are the controls.
 - An error shows on leaving the field or on submit, never while typing (P4.5).
+- A screen reader hears an error once, when it appears, and again with the control when it lands there, on web and on both phones ([#6682](https://github.com/frapplive/Frapp/issues/6682)).
 - No helper line under a control whose label already says it (P1.2).
 - A date or a time is picked, never typed into a native input, and reads in full words (P7.6, principle 9).
 

@@ -670,9 +670,73 @@ describe("a field", () => {
       </Field>,
     );
     const input = tree!.root.findByType("TextInput" as never);
-    expect(input.props.accessibilityLabel).toBe("Major");
+    expect(input.props.accessibilityLabel).toContain("Major");
+    expect(input.props.accessibilityLabelledBy).toBeTruthy();
     expect(flat(input.props.style).borderColor).toBe(color.bad);
     expect(inkOf("Add your major")).toBe(color.bad);
+  });
+
+  it("announces an error once as it appears or changes, on both phone systems (#6682)", async () => {
+    const field = (error?: string) => (
+      <Field label="Major" error={error}>
+        <TextField value="" onChangeText={vi.fn()} />
+      </Field>
+    );
+    const announce = vi.mocked(AccessibilityInfo.announceForAccessibility);
+    await draw(field());
+    expect(announce).not.toHaveBeenCalled();
+    await draw(field("Add your major"));
+    expect(announce.mock.calls).toEqual([["Add your major"]]);
+    // The same error drawn again is not said again.
+    await draw(field("Add your major"));
+    expect(announce).toHaveBeenCalledTimes(1);
+    await draw(field("Use 40 letters or fewer"));
+    expect(announce.mock.calls).toEqual([
+      ["Add your major"],
+      ["Use 40 letters or fewer"],
+    ]);
+    // Clearing says nothing; the error coming back is a new one.
+    await draw(field());
+    expect(announce).toHaveBeenCalledTimes(2);
+    await draw(field("Add your major"));
+    expect(announce).toHaveBeenCalledTimes(3);
+    // Announced by hand, so Android's live region would say it twice.
+    expect(
+      tree!.root.findAll((node) => node.props.accessibilityLiveRegion != null),
+    ).toHaveLength(0);
+  });
+
+  it("doesn't read out an error the screen opens with", async () => {
+    await draw(
+      <Field label="Major" error="Add your major">
+        <TextField value="" onChangeText={vi.fn()} />
+      </Field>,
+    );
+    expect(AccessibilityInfo.announceForAccessibility).not.toHaveBeenCalled();
+  });
+
+  it("says its error with its name while one stands, so landing on it reads it", async () => {
+    const field = (error?: string) => (
+      <Field label="Major" error={error}>
+        <TextField value="" onChangeText={vi.fn()} />
+      </Field>
+    );
+    const input = () => tree!.root.findByType("TextInput" as never);
+    await draw(field("Add your major"));
+    expect(input().props.accessibilityLabel).toBe("Major, Add your major");
+    await draw(field());
+    expect(input().props.accessibilityLabel).toBe("Major");
+    // A name the screen passes itself still wins.
+    await draw(
+      <Field label="Major" error="Add your major">
+        <TextField
+          value=""
+          onChangeText={vi.fn()}
+          accessibilityLabel="Your major"
+        />
+      </Field>,
+    );
+    expect(input().props.accessibilityLabel).toBe("Your major");
   });
 
   it("takes the chapter's colour on its edge while it is typed in", async () => {
