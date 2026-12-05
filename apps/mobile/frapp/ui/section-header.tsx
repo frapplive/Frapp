@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { color, opacity, size, space, text } from "../theme";
+import { SECTION_HEADER_INK } from "./on-wash";
 import { useAccent } from "./provider";
 import { Symbol } from "./symbol";
 import { SMALL_SYMBOL_REACH, touchReach } from "./touch";
@@ -162,8 +163,8 @@ const styles = StyleSheet.create({
     gap: space[1],
     flexShrink: 1,
   },
-  title: { ...TITLE, color: color.textMuted },
-  count: { ...text("label"), color: color.textFaint, flexShrink: 1 },
+  title: { ...TITLE, color: SECTION_HEADER_INK.title },
+  count: { ...text("label"), color: SECTION_HEADER_INK.count, flexShrink: 1 },
   action: { marginLeft: "auto" },
   link: LINK.label,
   linkMeta: LINK.meta,

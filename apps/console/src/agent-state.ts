@@ -162,6 +162,8 @@ export function stateSentence(facts: StateFacts, now: Date): StateSentence {
   if (facts.state === "done") return sentence("Done", "ok", "good", null, true, quiet);
   // A plan session is finished once its plan was built or replaced: the build is its own session.
   if (facts.ownPlan && facts.ownPlan.state !== "waiting") return sentence(`Plan ${facts.ownPlan.id} ${facts.ownPlan.state === "built" ? "built" : "replaced"}`, "ok", "good", null, true, quiet);
+  // Its account ran out of room, with no plan waiting, no pull request open and no plan of its own built or replaced: nothing more comes of this session, and a person picks the work up in another account or after the reset.
+  if (facts.state === "limit_hit") return sentence("Stopped at its account's usage limit", "wt", "warn", "person", false, quiet);
   // It says it is done and nothing shows it: a person has to look, however long it has been quiet.
   if (facts.state === "waiting_for_review") return sentence("Says it is done; no pull request found", "wt", "warn", "person", false, quiet);
   // From here no pull request of its work is open and nothing waits on a person, so a quiet session is finished.
