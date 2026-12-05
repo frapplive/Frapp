@@ -34,8 +34,8 @@
 
 import type { Db } from "./db.js";
 import { CONSOLE_ACTOR, type Acts, type Asker } from "./github-act.js";
-import { stallSettings, type StallSettings } from "./settings.js";
-import { pullsFor, readinessOf, type PullAt } from "./work.js";
+import { noteRuleArrived, stallSettings, type StallSettings } from "./settings.js";
+import { isByHand, pullsFor, readinessOf, type PullAt } from "./work.js";
 
 /** How long after the rule arrives an issue that was already quiet is flagged only. */
 export const GRACE_DAYS = 7;
@@ -69,15 +69,17 @@ export type StallVerdict = { kind: "none" } | { kind: "flag" | "release"; since:
 /**
  * The rule, on one issue: nothing, flagged since when, or due for release.
  * Flagged at the flag time and released at the release time, both counted
- * from its last activity; one already quiet when the rule arrived is not
- * released until the rule's first `GRACE_DAYS` are over.
+ * from its last activity; one already stalled (quiet past the flag time)
+ * when the rule arrived is not released until the rule's first `GRACE_DAYS`
+ * are over.
  */
 export function stallVerdict(candidate: Pick<StallCandidate, "claimed" | "excluded" | "waitsOn" | "lastActivityAt">, settings: StallSettings, now: Date): StallVerdict {
   if (!candidate.claimed || candidate.excluded || candidate.waitsOn !== null) return { kind: "none" };
   const last = candidate.lastActivityAt.getTime();
   const since = new Date(last + settings.flagHours * HOUR);
   if (now.getTime() < since.getTime()) return { kind: "none" };
-  const graceOver = candidate.lastActivityAt < settings.ruleSince ? settings.ruleSince.getTime() + GRACE_DAYS * 24 * HOUR : 0;
+  // Already stalled when the rule arrived: only flagged, for the rule's first week.
+  const graceOver = since.getTime() <= settings.ruleSince.getTime() ? settings.ruleSince.getTime() + GRACE_DAYS * 24 * HOUR : 0;
   const releaseAt = Math.max(last + settings.releaseHours * HOUR, graceOver);
   return { kind: now.getTime() >= releaseAt ? "release" : "flag", since };
 }
@@ -152,13 +154,14 @@ export async function stallCandidates(db: Db): Promise<StallCandidate[]> {
     return {
       number: issue.number,
       claimed: own.length > 0 || started.length > 0 || names.some((name) => name.startsWith("claimed:")),
-      excluded: names.includes("incident") || names.includes("parked") || names.includes("human") || /\[human\]/i.test(issue.title),
+      excluded: names.includes("incident") || names.includes("parked") || isByHand(issue.title, names),
       waitsOn,
       lastActivityAt: latest(new Date(issue.updated_at), seenAt, startedAt, ...its.map((pull) => pullChanged.get(pull.number))),
       lastBy: by ? by.label : (newestStart?.account_label ?? null),
       lastGithubId: by ? Number(by.github_id) : newestStart ? Number(newestStart.account_github_id) : null,
       branches: branchesOf,
-      pull: (open[0] ?? its[0])?.number ?? null,
+      // Only an open one is named: a closed attempt is nothing to pick up from.
+      pull: open[0]?.number ?? null,
     };
   });
 }
@@ -223,6 +226,10 @@ const toStall = (row: StallRecord, settings: StallSettings): Stall => ({
   pull: row.pull,
 });
 
+/** A release is said only until the issue is taken up again: then it is somebody's work, not one to pick up. */
+const NOT_HELD_AGAIN =
+  "and not (i.number is not null and i.state = 'open' and (i.labels @> '[{\"name\": \"in-progress\"}]'::jsonb or i.labels @> '[{\"name\": \"in-review\"}]'::jsonb))";
+
 const STALL_COLUMNS = "s.number, i.title, s.flagged_at, s.released_at, s.last_activity_at, s.last_by, s.last_github_id, s.branch, s.pull";
 
 /**
@@ -249,7 +256,7 @@ export async function stallOf(db: Db, number: number, settings?: StallSettings):
   const flagged = (await stalledNow(db, read)).find((stall) => stall.number === number);
   if (flagged) return flagged;
   const { rows } = await db.query<StallRecord>(
-    `select ${STALL_COLUMNS} from console.stalls s left join console.github_items i on i.number = s.number where s.number = $1 and s.released_at is not null`,
+    `select ${STALL_COLUMNS} from console.stalls s left join console.github_items i on i.number = s.number where s.number = $1 and s.released_at is not null ${NOT_HELD_AGAIN}`,
     [number],
   );
   return rows[0] ? toStall(rows[0], read) : null;
@@ -262,7 +269,7 @@ export async function stallsOf(db: Db, numbers: readonly number[], settings?: St
   const wanted = new Set(numbers);
   const found = new Map((await stalledNow(db, read)).filter((stall) => wanted.has(stall.number)).map((stall) => [stall.number, stall]));
   const { rows } = await db.query<StallRecord>(
-    `select ${STALL_COLUMNS} from console.stalls s left join console.github_items i on i.number = s.number where s.number = any($1::int[]) and s.released_at is not null`,
+    `select ${STALL_COLUMNS} from console.stalls s left join console.github_items i on i.number = s.number where s.number = any($1::int[]) and s.released_at is not null ${NOT_HELD_AGAIN}`,
     [[...wanted]],
   );
   for (const row of rows) if (!found.has(row.number)) found.set(row.number, toStall(row, read));
@@ -298,6 +305,8 @@ export async function sweepStalls({
   pushedAt?: PushedAt | null;
   log?: (line: string) => void;
 }): Promise<StallPass> {
+  // The first pass is when the rule arrived: what was already quiet then is only flagged, for its first week.
+  await noteRuleArrived(db, now);
   const settings = await stallSettings(db);
   const candidates = await withPushes(await stallCandidates(db), settings, now, pushedAt);
   const { rows } = await db.query<{ number: number; flagged_at: Date | string; released_at: Date | string | null }>("select number, flagged_at, released_at from console.stalls");
@@ -328,7 +337,8 @@ export async function sweepStalls({
     if (verdict.kind !== "release" || !acts || releases >= RELEASE_MOST) continue;
     releases += 1;
     try {
-      if (await releaseOne(db, acts, CONSOLE_ACTOR, candidate.number, now)) pass.released.push(candidate.number);
+      // The rule was read just above, with the branches GitHub holds.
+      if (await releaseOne(db, acts, CONSOLE_ACTOR, candidate.number, now, false)) pass.released.push(candidate.number);
     } catch (error) {
       log(JSON.stringify({ event: "stall_release_failed", issue: candidate.number, reason: error instanceof Error ? error.message : String(error) }));
     }
@@ -342,18 +352,34 @@ export async function sweepStalls({
 
 /**
  * Releases one flagged issue now, as the hourly pass does or for a person's
- * "Release it". Only an issue the console holds as stalled (and not yet
- * released) is released. True when GitHub took it.
+ * "Release it". The rule is read again first, so a flag that no longer
+ * holds (its agent called, its pull request moved or was set to merge, a
+ * plan or card now waits) releases nothing, however old the page that
+ * asked. The row is taken before GitHub is asked, so the hourly pass and a
+ * press at the same moment release it once. True when GitHub took it.
  */
-export async function releaseOne(db: Db, acts: Pick<Acts, "release">, asker: Asker, number: number, now: Date): Promise<boolean> {
+export async function releaseOne(db: Db, acts: Pick<Acts, "release">, asker: Asker, number: number, now: Date, recheck = true): Promise<boolean> {
+  if (recheck) {
+    const settings = await stallSettings(db);
+    const candidate = (await stallCandidates(db)).find((one) => one.number === number);
+    if (!candidate || stallVerdict(candidate, settings, now).kind === "none") {
+      await db.query("delete from console.stalls where number = $1 and released_at is null", [number]);
+      return false;
+    }
+  }
   const { rows } = await db.query<{ last_activity_at: Date | string; last_by: string | null; branch: string | null; pull: number | null }>(
-    "select last_activity_at, last_by, branch, pull from console.stalls where number = $1 and released_at is null",
-    [number],
+    "update console.stalls set released_at = $2, released_by_login = $3 where number = $1 and released_at is null returning last_activity_at, last_by, branch, pull",
+    [number, now, asker.login],
   );
   const row = rows[0];
   if (!row) return false;
-  const released = await acts.release(asker, number, { lastActivityAt: new Date(row.last_activity_at), lastBy: row.last_by, branch: row.branch, pull: row.pull });
-  if (released) await db.query("update console.stalls set released_at = $2, released_by_login = $3 where number = $1", [number, now, asker.login]);
-  else await db.query("delete from console.stalls where number = $1 and released_at is null", [number]);
+  let released = false;
+  try {
+    released = await acts.release(asker, number, { lastActivityAt: new Date(row.last_activity_at), lastBy: row.last_by, branch: row.branch, pull: row.pull });
+  } finally {
+    // Not released after all: the flag goes, or comes back for the next pass to try again when GitHub refused.
+    if (!released) await db.query("update console.stalls set released_at = null, released_by_login = null where number = $1", [number]);
+  }
+  if (!released) await db.query("delete from console.stalls where number = $1 and released_at is null", [number]);
   return released;
 }

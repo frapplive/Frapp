@@ -57,7 +57,11 @@ const epicName = (title: string) => title.replace(/^\s*(?:\[epic\]|epic:)\s*/i, 
 const HUMAN = /^\s*(?:\[[^\]]*\]\s*)*\[human\]\s*/i;
 
 /** A `[human]` issue is done by a person, by hand; the tag is shown as a chip, not in the title. */
-const byHand = (title: string, labels: readonly Label[]) => HUMAN.test(title) || names(labels).includes("human");
+const byHand = (title: string, labels: readonly Label[]) => isByHand(title, names(labels));
+/** The same test on label names, for code that reads GitHub's labels as names (stalls.ts, github-act.ts). */
+export function isByHand(title: string, labels: readonly string[]): boolean {
+  return HUMAN.test(title) || labels.includes("human");
+}
 
 /** "Account B" for a `claimed:account-b` label: which agent account has taken the issue. */
 function claimedBy(labels: readonly string[]): string | null {

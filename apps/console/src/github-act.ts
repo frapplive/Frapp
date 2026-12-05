@@ -30,6 +30,7 @@ import { dayIn } from "./day.js";
 import type { Db } from "./db.js";
 import { GithubRefused, type GithubApp } from "./github-app.js";
 import { storeItems, type GithubIssue } from "./github-copy.js";
+import { isByHand } from "./work.js";
 
 /** The tracker's priority labels, most urgent first. */
 export const PRIORITIES = ["P1", "P2", "P3", "P4"] as const;
@@ -339,17 +340,29 @@ export function createActs({ db, app, now = () => new Date(), log = () => {} }: 
     async release(asker, number, facts) {
       const { issue, labels } = await issueNow(number);
       const held = labels.includes("in-progress") || labels.includes("in-review");
-      if (issue.state !== "open" || !held || labels.includes(INCIDENT) || labels.includes(PARKED) || labels.includes("human") || /\[human\]/i.test(issue.title)) {
+      if (issue.state !== "open" || !held || labels.includes(INCIDENT) || labels.includes(PARKED) || isByHand(issue.title, labels)) {
         // The copy was behind: what GitHub says now goes into it, so the next pass does not ask again.
         await keep(issue);
         return false;
       }
-      for (const name of labels) if (name === "in-progress" || name === "in-review" || name.startsWith("claimed:")) await removeLabel(number, name);
-      // The backlog expects a priority; one without goes to triage, where somebody gives it one.
+      // The backlog expects a priority; one without goes to triage, where somebody gives it one. Added first, so a failure
+      // after it leaves the state label on and the next pass tries again.
       if (!labels.some(isPriority) && !labels.includes("triage")) await addLabel(number, "triage");
+      // The state label goes last: while it is on, the issue is still held and a failed release is tried again.
+      const state = labels.filter((name) => name === "in-progress" || name === "in-review");
+      for (const name of labels) if (name.startsWith("claimed:")) await removeLabel(number, name);
+      for (const name of state) await removeLabel(number, name);
       const signed = asker.githubId === CONSOLE_ACTOR.githubId ? "The Frapp console, by itself" : `${signedAs(asker)}, from the Frapp console`;
-      await app.send("POST", `/issues/${number}/comments`, { body: `${releaseWords(facts, now())}\n\n_${signed}_` });
-      await noted("issue_released", asker, { number, pull: facts.pull, branch: facts.branch });
+      // The labels are off, so it is released whatever follows: a comment GitHub refuses is logged and audited, never thrown,
+      // or the release would look undone and the claim would go quietly.
+      let commented = true;
+      try {
+        await app.send("POST", `/issues/${number}/comments`, { body: `${releaseWords(facts, now())}\n\n_${signed}_` });
+      } catch (error) {
+        commented = false;
+        log(JSON.stringify({ event: "release_comment_failed", number, reason: (error as Error).message.slice(0, 200) }));
+      }
+      await noted("issue_released", asker, { number, pull: facts.pull, branch: facts.branch, commented });
       await keepAgain(number);
       return true;
     },

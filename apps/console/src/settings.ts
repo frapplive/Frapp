@@ -45,6 +45,15 @@ export async function stallSettings(db: Db): Promise<StallSettings> {
   };
 }
 
+/**
+ * Records when the stalled-claim rule arrived, the first time it runs; a
+ * later call leaves the first time as it is. No migration seeds it, because
+ * a restore only fills empty tables (backup.ts).
+ */
+export async function noteRuleArrived(db: Db, now: Date): Promise<void> {
+  await db.query("insert into console.settings (key, value, set_at) values ($1, to_jsonb($2::text), $3) on conflict (key) do nothing", [KEYS.ruleSince, now.toISOString(), now]);
+}
+
 /** Reads one number of hours from a form field, or says why it cannot be taken. */
 export function parseHours(text: string, what: string): number {
   const value = Number(text.trim());

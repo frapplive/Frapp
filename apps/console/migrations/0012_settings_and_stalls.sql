@@ -9,7 +9,8 @@
 --                        it is only flagged, never released, for its first
 --                        week (src/stalls.ts GRACE_DAYS)
 -- A key that is missing reads as its default in src/settings.ts, so a row
--- is never required.
+-- is never required, and none is made here: a restore (src/backup.ts) only
+-- fills an empty table. The first hourly pass records stall_rule_since.
 create table console.settings (
   key text primary key check (key ~ '^[a-z_]{1,60}$'),
   value jsonb not null,
@@ -18,11 +19,6 @@ create table console.settings (
 );
 alter table console.settings enable row level security;
 revoke all on console.settings from public;
-
-insert into console.settings (key, value, set_by_login) values
-  ('stall_flag_hours', '3'::jsonb, null),
-  ('stall_release_hours', '12'::jsonb, null),
-  ('stall_rule_since', to_jsonb(now()), null);
 
 -- One row per issue the hourly pass found stalled. flagged_at is when it was
 -- first seen stalled this time; released_at, when the console (or a person's

@@ -51,9 +51,24 @@ const SCHEMA = "console";
  * tables (src/starts.ts) the starts and the plans are copied, and the start
  * addresses are not: each holds a token, sealed, and its person stores it
  * again in a restored console. Decision cards (src/cards.ts) are copied
- * with the plans they ask about.
+ * with the plans they ask about. The console's settings (src/settings.ts)
+ * are copied; its stalled claims (src/stalls.ts) are not, since they are
+ * worked out again from the copy of GitHub and the sessions by the next
+ * hourly pass.
  */
-const LEFT_OUT: ReadonlySet<string> = new Set(["sessions", "github_items", "github_pulls", "github_sync", "github_deliveries", "agent_tokens", "agent_sessions", "agent_calls", "agent_call_details", "agent_start_addresses"]);
+const LEFT_OUT: ReadonlySet<string> = new Set([
+  "sessions",
+  "github_items",
+  "github_pulls",
+  "github_sync",
+  "github_deliveries",
+  "agent_tokens",
+  "agent_sessions",
+  "agent_calls",
+  "agent_call_details",
+  "agent_start_addresses",
+  "stalls",
+]);
 const FORMAT = 1;
 /** The most the backed-up tables may take on disk (rows, indexes and all) for a copy to be built in memory. */
 const MAX_TABLE_BYTES = 100 * 1024 * 1024;
