@@ -68,8 +68,10 @@ export type MessageMenuInput = {
 /**
  * The menu on a message (R6Menu, R15Messages): the rows used most, then More
  * with the rare ones, Report last. On the viewer's own message Edit takes
- * Reply's place and Delete takes Report's, in red. Only what the member may
- * do is listed.
+ * Reply's place and Delete takes Report's, in red. Delete is always drawn
+ * last under a line of its own (`menuOrder`, the same on the phone), so a
+ * moderator who may do both sees Report, a line, then Delete. Only what the
+ * member may do is listed.
  *
  * Remind me opens today's times beside it (`MESSAGE_REMINDER_PRESETS`, the
  * ones the phone offers), each worked out as it is pressed, and then "Pick a

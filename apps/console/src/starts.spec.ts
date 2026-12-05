@@ -527,15 +527,13 @@ describe("the tools for starting agents", () => {
 });
 
 describe("the pages for starting agents", () => {
-  const csrfOf = (html: string) => /name="csrf" value="([^"]+)"/.exec(html)?.[1] ?? "";
-
   async function app(items: Stored[] = [issue(1), issue(2, { state: "closed", state_reason: "completed" })], answer?: () => Fired) {
     const db = await database(items);
     const fake = fakeFire(answer);
     running = await start({ db, now: () => clock, allowlist: [OWNER, STRANGER], fire: fake.fire, startKey: () => KEY });
     const browser = running.browser();
     await browser.signIn(OWNER);
-    const csrf = csrfOf(await (await browser.get("/settings")).text());
+    const csrf = await browser.csrf();
     const post = (path: string, form: Record<string, string>) => browser.post(path, { csrf, ...form });
     const read = async (path: string) => {
       const response = await browser.get(path);

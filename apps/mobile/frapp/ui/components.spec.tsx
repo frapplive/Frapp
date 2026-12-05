@@ -31,7 +31,15 @@ import {
   UNSAVED_CHANGES_WORDS,
 } from "@repo/validation";
 import { errorCopy } from "@repo/hooks/error-copy";
-import { accent, color, faceTint, opacity, scrollbar } from "@/frapp/theme";
+import {
+  accent,
+  color,
+  faceTint,
+  opacity,
+  scrollbar,
+  size,
+  text,
+} from "@/frapp/theme";
 import { Button, IconButton, NewButton } from "@/frapp/ui/button";
 import { Chip } from "@/frapp/ui/chip";
 import { DateField, formatTimeLabel, TimeField } from "@/frapp/ui/date-field";
@@ -326,8 +334,55 @@ describe("a row", () => {
     expect(vi.mocked(Haptics.impactAsync).mock.calls).toEqual([
       [Haptics.ImpactFeedbackStyle.Medium],
     ]);
+    // A row's symbol is muted, as on web (R4Menus; #6681).
+    expect(
+      pressable("Message").findByType("Feather" as never).props.color,
+    ).toBe(color.textMuted);
     act(() => pressable("Message").props.onPress());
     expect(message).toHaveBeenCalledTimes(1);
+  });
+
+  it("its menu draws destructive rows last under a line, and checks the chosen row small in the row's ink, as web does", async () => {
+    await draw(
+      <Row
+        title="Maya Kim"
+        onOpen={vi.fn()}
+        menu={[
+          { label: "Remove", icon: "delete", danger: true, onSelect: vi.fn() },
+          { label: "Officer", icon: "people", checked: true, onSelect: vi.fn() },
+          { label: "Message", icon: "message", onSelect: vi.fn() },
+        ]}
+      />,
+    );
+    act(() =>
+      pressable("Maya Kim").props.onLongPress({
+        nativeEvent: { pageX: 100, pageY: 200 },
+      }),
+    );
+    // One list, one order on both apps (#6446, #6681).
+    const menu = tree!.root.find(
+      (node) => node.props.accessibilityRole === "menu",
+    );
+    const drawn = menu
+      .findAll(
+        (node) =>
+          (node.type as unknown) === "Pressable" ||
+          ((node.type as unknown) === "View" &&
+            node.props.style !== undefined &&
+            flat(node.props.style).height !== undefined &&
+            node.children.length === 0),
+      )
+      .map((node) =>
+        (node.type as unknown) === "Pressable"
+          ? node.props.accessibilityLabel
+          : "line",
+      );
+    expect(drawn).toEqual(["Officer", "Message", "line", "Remove"]);
+    const check = pressable("Officer")
+      .findAllByType("Feather" as never)
+      .find((node) => node.props.name === "check")!;
+    expect(check.props.color).toBe(color.text);
+    expect(check.props.size).toBe(size.iconSmall);
   });
 
   it("as a sheet, its menu is headed by the row itself", async () => {
@@ -639,9 +694,27 @@ describe("a picker", () => {
         options={sorts}
       />,
     );
-    expect(drawnStyle(pressable("Role, Add a role")).borderStyle).toBe(
-      "dashed",
+    const pill = pressable("Role, Add a role");
+    expect(drawnStyle(pill).borderStyle).toBe("dashed");
+    // It keeps its chevron, as the boards' `.chip.pk.mty` and web's do.
+    expect(pill.findByType("Feather" as never).props.name).toBe("chevron-down");
+  });
+
+  it("checks the picked option small, in the text's colour, as web does", async () => {
+    await draw(
+      <Picker
+        label="Sort by"
+        value="class"
+        onChange={vi.fn()}
+        options={sorts}
+      />,
     );
+    act(() => pressable("Sort by, Pledge class").props.onPress());
+    const check = pressable("Pledge class")
+      .findAllByType("Feather" as never)
+      .find((node) => node.props.name === "check")!;
+    expect(check.props.color).toBe(color.text);
+    expect(check.props.size).toBe(size.iconSmall);
   });
 
   it("gets a search line past eight options, and says so when nothing matches", async () => {
@@ -701,8 +774,14 @@ describe("a field", () => {
     const input = tree!.root.findByType("TextInput" as never);
     expect(input.props.accessibilityLabel).toContain("Major");
     expect(input.props.accessibilityLabelledBy).toBeTruthy();
-    expect(flat(input.props.style).borderColor).toBe(color.bad);
+    // The softer edge, as on web; the red line under it carries the alarm.
+    expect(flat(input.props.style).borderColor).toBe(color.badEdge);
     expect(inkOf("Add your major")).toBe(color.bad);
+    // The label is `meta`, as on web and the boards' `.pfl` (#6681).
+    const label = tree!.root
+      .findAllByType(Text)
+      .find((node) => node.props.children === "Major")!;
+    expect(flat(label.props.style).fontSize).toBe(text("meta").fontSize);
   });
 
   it("announces an error once as it appears or changes, on both phone systems (#6682)", async () => {
@@ -960,7 +1039,12 @@ describe("the Filter button", () => {
       </FilterButton>,
     );
     const button = pressable(CONTROL_WORDS.filter);
-    expect(button.findByType("Feather" as never).props.color).toBe(color.text);
+    // The boards' three shortening lines, web's `list-filter`, not a
+    // Feather glyph (#6681).
+    const lines = button.findByType("Path" as never);
+    expect(lines.props.d).toBe("M4 7h16M7 12h10M10 17h4");
+    expect(lines.props.stroke).toBe(color.text);
+    expect(button.findAllByType("Feather" as never)).toHaveLength(0);
   });
 });
 

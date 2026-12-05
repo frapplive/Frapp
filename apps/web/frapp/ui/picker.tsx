@@ -18,9 +18,10 @@ import { Popover } from "./popover";
 
 /**
  * The pill a picked value sits in (the boards' `.chip.pk`): the value in
- * words and a chevron, on the field's fill. With nothing picked it is dashed
- * and says what could be added ("Add a time"), as R15Calendar's Due row
- * draws it. The `Picker`, the `DateField` and the `TimeField` all open from
+ * words and a chevron, on the field's fill. With nothing picked it is the
+ * same pill, dashed, and says in muted words what could be added ("Add a
+ * date", "Add someone"), as the boards' `.chip.pk.mty` draws it and the
+ * phone's pill does (#6681). The `Picker`, the `DateField` and the `TimeField` all open from
  * it, so a value that is picked looks the same whatever it is.
  *
  * Inside a `Field` it takes the field's label; outside one, `label` names it
@@ -76,9 +77,8 @@ export function PickerPill({
       className={cn(
         PILL_CLASS,
         PILL_SIZE_CLASSES[size],
-        empty
-          ? "fr:border-dashed fr:border-field-edge fr:bg-transparent fr:text-text-muted"
-          : "fr:border-field-edge fr:bg-fill-field fr:text-text",
+        "fr:border-field-edge fr:bg-fill-field",
+        empty ? "fr:border-dashed fr:text-text-muted" : "fr:text-text",
         FOCUS_CLASS,
         className,
       )}
@@ -91,12 +91,10 @@ export function PickerPill({
       >
         {words}
       </span>
-      {empty ? null : (
-        <ChevronDown
-          aria-hidden="true"
-          className="fr:size-icon-small fr:shrink-0 fr:text-text-muted"
-        />
-      )}
+      <ChevronDown
+        aria-hidden="true"
+        className="fr:size-icon-small fr:shrink-0 fr:text-text-muted"
+      />
     </button>
   );
 }

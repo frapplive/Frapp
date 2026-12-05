@@ -22,6 +22,14 @@ import { color, opacity, radius, size, space, text } from "../theme";
 import { SEARCH_FLOOR_ON_WASH } from "./on-wash";
 import { useAccent } from "./provider";
 import { Symbol } from "./symbol";
+import { touchReach } from "./touch";
+
+/**
+ * The search line's clear button is drawn 28 across. A touch answers across
+ * 44 and no further, so a press on what is typed stays in the text.
+ */
+const CLEAR = space[7];
+const CLEAR_REACH = touchReach(CLEAR, { width: CLEAR });
 
 type FieldControl = {
   /** Ties the control to its label for a screen reader (Android). */
@@ -284,7 +292,7 @@ export function SearchField({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={CONTROL_WORDS.clearSearch}
-          hitSlop={space[3]}
+          hitSlop={CLEAR_REACH}
           onPress={() => onChange("")}
           style={({ pressed }) => [styles.clear, pressed && styles.clearHeld]}
         >
@@ -297,7 +305,8 @@ export function SearchField({
 
 const styles = StyleSheet.create({
   field: { gap: space[1.5] },
-  fieldLabel: { ...text("small"), color: color.textMuted },
+  // `meta`, muted, as the boards' `.pfl` and web draw it (#6681).
+  fieldLabel: { ...text("meta"), color: color.textMuted },
   fieldError: { ...text("meta"), color: color.bad },
   input: {
     height: size.controlLarge,
@@ -316,7 +325,9 @@ const styles = StyleSheet.create({
     minHeight: size.fieldArea,
     paddingVertical: space[3],
   },
-  invalid: { borderColor: color.bad },
+  // The softer edge, as on web: the red line under the field carries the
+  // alarm (#6681).
+  invalid: { borderColor: color.badEdge },
   disabled: { opacity: opacity.disabled },
   search: {
     flexDirection: "row",
@@ -346,8 +357,8 @@ const styles = StyleSheet.create({
   },
   searchSmallText: { ...text("label") },
   clear: {
-    width: space[7],
-    height: space[7],
+    width: CLEAR,
+    height: CLEAR,
     borderRadius: radius.button,
     alignItems: "center",
     justifyContent: "center",

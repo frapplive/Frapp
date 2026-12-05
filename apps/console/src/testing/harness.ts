@@ -57,6 +57,9 @@ export async function testDatabase(): Promise<Db> {
   return db;
 }
 
+/** The session's token in the first form on a page that has one. */
+export const csrfOf = (html: string) => /name="csrf" value="([^"]+)"/.exec(html)?.[1] ?? "";
+
 /** The text of a page with its tags taken out, so a test reads what a person would. */
 export const textOf = (html: string) =>
   html
@@ -192,6 +195,8 @@ interface Browser {
   cookies: Map<string, string>;
   /** Walks the whole sign-in for an account, as GitHub and Supabase would. */
   signIn(account: { id: number; login: string }): Promise<Response>;
+  /** The signed-in session's token, read from Settings, which every person can open and which always holds Sign out. */
+  csrf(): Promise<string>;
 }
 
 export async function start(
@@ -272,6 +277,9 @@ export async function start(
         const authorize = new URL(started.headers.get("location") ?? "");
         const code = providers.codeFor(account, authorize.searchParams.get("code_challenge") ?? "");
         return self.get(`/auth/callback?code=${code}`);
+      },
+      async csrf() {
+        return csrfOf(await (await self.get("/settings")).text());
       },
     };
     return self;

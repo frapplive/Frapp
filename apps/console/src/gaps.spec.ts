@@ -12,7 +12,7 @@ import { personFor, waitingOn } from "./home.js";
 import { createStarts, sealKey, TASK_PROMPT } from "./starts.js";
 import { INSTRUCTIONS } from "./tools.js";
 import { issue, type Stored } from "./testing/fake-github.js";
-import { OWNER, start, testDatabase, textOf, type Running } from "./testing/harness.js";
+import { csrfOf, OWNER, start, testDatabase, textOf, type Running } from "./testing/harness.js";
 
 /**
  * What an agent could not reach (#6884), end to end with the official MCP
@@ -88,7 +88,6 @@ const signedIn = async (who = OWNER) => {
   await browser.signIn(who);
   return browser;
 };
-const csrfOf = (html: string) => /name="csrf" value="([^"]+)"/.exec(html)?.[1] ?? "";
 
 describe("report_gap", () => {
   it("shows one flag for its account's person at once: in For you, on Needs you, and in the sidebar's count", async () => {
@@ -203,7 +202,7 @@ describe("report_gap", () => {
     const person = await signedIn(OTHER);
     const page = await (await person.get("/needs-you")).text();
     expect(page).not.toContain('action="/needs-you/gaps/1/granted"');
-    expect((await person.post("/needs-you/gaps/1/granted", { csrf: csrfOf(page) })).status).toBe(403);
+    expect((await person.post("/needs-you/gaps/1/granted", { csrf: await person.csrf() })).status).toBe(403);
     const owner = await signedIn(OWNER);
     const ownerPage = await (await owner.get("/needs-you")).text();
     expect(ownerPage).toMatch(/href="\/needs-you"[^>]*>.*?<span class="ct" title="1">1<\/span>/s);
@@ -301,7 +300,7 @@ describe("Granted", () => {
     const browser = await signedIn(third);
     const page = await (await browser.get("/needs-you")).text();
     expect(page).not.toContain('action="/needs-you/gaps/1/granted"');
-    expect((await browser.post("/needs-you/gaps/1/granted", { csrf: csrfOf(page) })).status).toBe(403);
+    expect((await browser.post("/needs-you/gaps/1/granted", { csrf: await browser.csrf() })).status).toBe(403);
     expect(await openGaps(db)).toHaveLength(1);
   });
 });

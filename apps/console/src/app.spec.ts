@@ -193,8 +193,7 @@ describe("a session", () => {
     running = await start();
     const browser = running.browser();
     await browser.signIn(OWNER);
-    const page = await (await browser.get("/settings")).text();
-    const csrf = /name="csrf" value="([^"]+)"/.exec(page)?.[1] ?? "";
+    const csrf = await browser.csrf();
     expect(csrf).toMatch(/^[A-Za-z0-9_-]{43}$/);
 
     expect((await browser.post("/auth/logout", { csrf }, { Origin: "https://elsewhere.example" })).status).toBe(403);

@@ -33,7 +33,7 @@ async function signedIn(items: Stored[], granted?: Granted | null, connected = t
     const html = await response.text();
     return { status: response.status, html, text: textOf(html), location: response.headers.get("location") };
   };
-  const csrf = /name="csrf" value="([^"]+)"/.exec((await page("/issues")).html)?.[1] ?? "";
+  const csrf = await browser.csrf();
   const post = async (path: string, form: Record<string, string>, headers?: Record<string, string>) => {
     const response = await browser.post(path, { csrf, ...form }, headers);
     const html = await response.text();
