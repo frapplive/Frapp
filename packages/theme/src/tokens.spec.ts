@@ -340,6 +340,55 @@ describe("contrast: every text colour clears 4.5:1 where it is used", () => {
   });
 });
 
+/** Rgb written as the `#rrggbb` that `over` and `ratio` take. */
+function hex({ r, g, b }: Rgb): string {
+  return `#${[r, g, b].map((n) => n.toString(16).padStart(2, "0")).join("")}`;
+}
+
+/**
+ * WCAG 1.4.11: the edge that shows where a control is clears 3:1 against what
+ * sits next to it (#6684, and foundations.md § A control's edge clears 3:1).
+ * A field's fill paints under its border, so the edge is measured as it lands
+ * on the filled field: against the ground outside it and the fill inside it.
+ */
+const NON_TEXT = 3;
+
+describe("contrast: a control's edge clears 3:1 where it sits", () => {
+  const grounds = [
+    ["ground", color.ground],
+    ["pane", color.pane],
+    ["raised", color.raised],
+    ["float", color.float],
+  ] as const;
+
+  it.each(grounds)(
+    "a text field's resting edge, over its fill, on %s",
+    (_name, surface) => {
+      const filled = hex(over(color.fillField, surface));
+      const edge = over(color.fieldEdge, filled);
+      // Outside: the field's edge against the surface it sits on.
+      expect(contrastRatio(edge, parse(surface).rgb)).toBeGreaterThanOrEqual(
+        NON_TEXT,
+      );
+      // Inside: the edge against the field's own fill.
+      expect(contrastRatio(edge, parse(filled).rgb)).toBeGreaterThanOrEqual(
+        NON_TEXT,
+      );
+    },
+  );
+
+  it.each(grounds)(
+    "a field under the pointer, and an empty check's ring, on %s",
+    (_name, surface) => {
+      const filled = hex(over(color.fillField, surface));
+      expect(ratio(color.controlMark, filled)).toBeGreaterThanOrEqual(NON_TEXT);
+      expect(ratio(color.controlMark, surface)).toBeGreaterThanOrEqual(
+        NON_TEXT,
+      );
+    },
+  );
+});
+
 /* -------------------------------------------------------------------------- */
 /* The theme is closed                                                         */
 /* -------------------------------------------------------------------------- */

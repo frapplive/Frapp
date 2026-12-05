@@ -54,8 +54,14 @@ export const color = {
 
   /** The edge of a pane or group, and the rule between rows. */
   line: "rgba(255, 255, 255, 0.09)",
-  /** The edge of a floating layer, a field or a picture. */
+  /** The edge of a floating layer or a picture. */
   lineStrong: "rgba(255, 255, 255, 0.16)",
+  /**
+   * The resting edge of a text field, a search field, a picker or the
+   * composer. Brighter than the boards' `.fld` (white at .18) so a field at
+   * rest clears 3:1 against every surface it sits on (#6684).
+   */
+  fieldEdge: "rgba(255, 255, 255, 0.36)",
   /** The outline of a quiet button or a chip. */
   controlEdge: "rgba(255, 255, 255, 0.26)",
   /** The ring of an empty check or radio. */

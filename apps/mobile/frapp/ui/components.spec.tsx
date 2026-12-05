@@ -683,11 +683,11 @@ describe("a field", () => {
       </Field>,
     );
     const input = () => tree!.root.findByType("TextInput" as never);
-    expect(flat(input().props.style).borderColor).toBe(color.lineStrong);
+    expect(flat(input().props.style).borderColor).toBe(color.fieldEdge);
     act(() => input().props.onFocus({}));
     expect(flat(input().props.style).borderColor).toBe(accent.text);
     act(() => input().props.onBlur({}));
-    expect(flat(input().props.style).borderColor).toBe(color.lineStrong);
+    expect(flat(input().props.style).borderColor).toBe(color.fieldEdge);
     expect(onBlur).toHaveBeenCalledTimes(1);
   });
 
