@@ -449,11 +449,10 @@ export function createApp(options: AppOptions) {
     // Every page draws the sidebar, with its counts and the agents at work, a form's answer too.
     // A redirect, a stream and a piece of a page draw no sidebar either, so they do not read it.
     const drawsNoSidebar = path === "/" || path === "/auth/logout" || path.endsWith(".json") || path.endsWith("/stream") || url.searchParams.has("part");
-    // What draws a page, or a piece of one, also draws accounts' marks: the connected accounts' names are read for it (marks.ts).
-    const [read] = await Promise.all([
-      drawsNoSidebar ? undefined : sidebar(found.session),
-      drawsNoSidebar && !url.searchParams.has("part") ? undefined : accountNames(db).then(setAccountMarks),
-    ]);
+    // What draws a page, a piece of one, or a stream's rows also draws accounts' marks: the connected accounts' names are
+    // read for it (marks.ts). A stream is in this so that the call log, reconnecting after a restart, draws the right ones.
+    const drawsNoMarks = path === "/" || path === "/auth/logout" || path.endsWith(".json");
+    const [read] = await Promise.all([drawsNoSidebar ? undefined : sidebar(found.session), drawsNoMarks ? undefined : accountNames(db).then(setAccountMarks)]);
     const session: Viewer = read ? { ...found.session, sidebar: read } : found.session;
     // A person's change from any page reaches the other pages that are open, theirs and everyone's, from this one
     // place, once it has been answered. What it changed is not worked out per form: an extra refresh costs little.

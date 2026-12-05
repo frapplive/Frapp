@@ -375,12 +375,13 @@ export async function connections(db: Db): Promise<Connection[]> {
 }
 
 /**
- * The names of the connected accounts, oldest connection first: the order
- * their marks are handed out in (http/marks.ts), so an account keeps its
- * mark when a newer one connects.
+ * The names of the connected accounts, in the order their marks are handed
+ * out (http/marks.ts): by the first connection each name ever had, ended or
+ * not. So an account keeps its mark when a newer one connects, and when its
+ * own oldest connection is ended while another of its is still open.
  */
 export async function accountNames(db: Db): Promise<string[]> {
-  const { rows } = await db.query<{ label: string }>("select label from console.agent_connections where revoked_at is null group by label order by min(id)");
+  const { rows } = await db.query<{ label: string }>("select label from console.agent_connections group by label having bool_or(revoked_at is null) order by min(id)");
   return rows.map((row) => row.label);
 }
 

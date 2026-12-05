@@ -148,16 +148,17 @@ export type Viewer = Session & { sidebar?: Sidebar };
 /**
  * The same face colour for the same name, every time. A circle is a person,
  * with the first letter of their name. A rounded square is an agent's
- * account, with two letters from its name that no other connected account
- * has (marks.ts): "Burner Account" is BA and "Frapp Devs Admin" is FD. The
- * square carries the account's full name as its title and its spoken name,
- * for the rows that have no room to write it beside the mark.
+ * account, with two letters from its name that tell it from the other
+ * connected accounts (marks.ts): "Burner Account" is BA and "Frapp Devs
+ * Admin" is FD. The square carries the account's full name as its title.
+ * `alone` is for a square with no name written beside it: the name is then
+ * also what a screen reader says, where otherwise it would be said twice.
  */
-export function face(name: string, small = true, square = false): string {
+export function face(name: string, small = true, square = false, alone = false): string {
   let sum = 0;
   for (const character of name) sum = (sum + character.charCodeAt(0)) % 6;
   const classes = `av${small ? " s2" : ""}${square ? " sq" : ""} c${sum + 1}`;
-  if (square) return `<span class="${classes}" role="img" aria-label="${escapeHtml(name)}" title="${escapeHtml(name)}">${escapeHtml(markOf(name))}</span>`;
+  if (square) return `<span class="${classes}" ${alone ? `role="img" aria-label="${escapeHtml(name)}"` : 'aria-hidden="true"'} title="${escapeHtml(name)}">${escapeHtml(markOf(name))}</span>`;
   return `<span class="${classes}" aria-hidden="true">${escapeHtml([...name].slice(0, 1).join("").toUpperCase())}</span>`;
 }
 

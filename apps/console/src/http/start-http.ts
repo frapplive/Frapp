@@ -54,10 +54,11 @@ export function createStartRoutes(host: StartHost) {
     const account = setup ? accounts.find((one) => one.githubId === session.githubId && one.label === setup.label) : undefined;
     // An account that is not this person's opens no setup. What was refused there is still said, on the page.
     if (setup && !account && !setup.problem) return redirect(response, ACCOUNTS_PATH);
-    const problem = shown.problem ?? (account ? undefined : setup?.problem);
     // Only an account of this person's own that has an address has one to replace or remove.
     const stored = address ? accounts.find((one) => one.githubId === session.githubId && one.label === address.label && one.ready) : undefined;
-    if (address && !stored) return redirect(response, ACCOUNTS_PATH);
+    const problem = shown.problem ?? (account ? undefined : setup?.problem) ?? (stored ? undefined : address?.problem);
+    // What was refused there is still said, on the page, as it is for the setup.
+    if (address && !stored && !address.problem) return redirect(response, ACCOUNTS_PATH);
     const dialog = address && stored ? { label: stored.label, setAt: stored.setAt, canStore, now: now(), ...(address.typedUrl ? { typedUrl: address.typedUrl } : {}), ...(address.problem ? { problem: address.problem } : {}) } : null;
     const over = dialog
       ? address?.doing === "remove"

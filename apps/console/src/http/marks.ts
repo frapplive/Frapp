@@ -1,12 +1,15 @@
 /**
  * The letters in an account's mark, the rounded square beside an agent
- * (pages.ts `face`). Two letters taken from the account's name, and never
- * the same two for two connected accounts with different names (#6880).
+ * (pages.ts `face`). Two letters taken from the account's name, and not
+ * the same two for two connected accounts with different names while the
+ * later one's name has a letter, or a digit from 2 to 9, left to take (#6880).
  *
  * The rule is pure. The one thing kept here is the set of connected
  * accounts' marks, which the server reads once for each page it draws and
  * hands over with `setAccountMarks`, so that `face()` and its callers go on
- * taking only a name. The set is the same for every viewer.
+ * taking only a name. The set is the same for every viewer. A name that is
+ * no longer connected (on an old note, call or lesson) gets its plain mark,
+ * which can be the same as a connected account's.
  */
 
 const LETTERS = /[^\p{L}\p{N}]+/gu;
@@ -22,7 +25,7 @@ const wordsOf = (name: string) =>
 /**
  * The mark a name gets by itself: the initials of its first two words
  * ("Burner Account" is BA, "Frapp Devs Admin" is FD), or the first two
- * letters of a one-word name ("Shawn" is SH).
+ * letters of a one-word name ("Laptop" is LA).
  */
 export function plainMark(name: string): string {
   const [first, second] = wordsOf(name);
@@ -37,7 +40,8 @@ export function plainMark(name: string): string {
  * and takes the next letter of its name that gives a free mark ("Burner
  * Account" is BA, then "Beta Access" is BE). So a mark already on the page
  * does not change when another account connects. A name whose every letter
- * is taken gets its first letter and a digit.
+ * is taken gets its first letter and a digit, and past nine of those its
+ * plain mark, shared.
  */
 export function accountMarks(names: readonly string[]): Map<string, string> {
   const marks = new Map<string, string>();

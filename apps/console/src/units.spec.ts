@@ -97,8 +97,9 @@ describe("cookies and pages", () => {
     // An account's mark is the initials of its name's first two words (marks.spec.ts has the whole rule).
     expect(["Account A", "Account B", "Burner Account", "Frapp Devs Admin", " laptop  "].map((name) => letter(face(name, true, true)))).toEqual(["AA", "AB", "BA", "FD", "LA"]);
     expect(face("Account A", true, true)).toContain('class="av s2 sq ');
-    // The square says whose it is, for a row with no room to write the name beside it.
-    expect(face(`Account "A"`, true, true)).toContain('role="img" aria-label="Account &quot;A&quot;" title="Account &quot;A&quot;"');
+    // The square's title says whose it is. Beside its written name it is not said again; standing alone, the name is what is said.
+    expect(face(`Account "A"`, true, true)).toContain('aria-hidden="true" title="Account &quot;A&quot;"');
+    expect(face(`Account "A"`, true, true, true)).toContain('role="img" aria-label="Account &quot;A&quot;" title="Account &quot;A&quot;"');
     expect(letter(face("", true, true))).toBe("?");
     // The colour is the name's, the same on every page.
     expect(/ c\d/.exec(face("Burner Account", true, true))?.[0]).toBe(/ c\d/.exec(face("Burner Account", false, true))?.[0]);

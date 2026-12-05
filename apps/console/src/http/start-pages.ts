@@ -15,7 +15,7 @@ import type { Session } from "../sessions.js";
 import { failureWords, STARTS_AN_HOUR, TASK_PROMPT, type Account, type Plan, type StartRow } from "../starts.js";
 import { hrefOf } from "../work.js";
 import { agentRow } from "./agent-view-pages.js";
-import { agoInline, emptyRow, escapeHtml, face, heading, icon, menu, post, section, shell, status } from "./pages.js";
+import { agoInline, emptyRow, escapeHtml, face, heading, icon, menu, post, section, shell, startLead, status } from "./pages.js";
 
 export const ACCOUNTS_PATH = "/settings/accounts";
 export const ADDRESS_PATH = `${ACCOUNTS_PATH}/address`;
@@ -69,7 +69,7 @@ function startRow(session: Session, start: StartRow, now: Date, { withIssue = tr
     `<div class="r t sr">${startMark(start, now)}` +
     `<div class="bx"><div class="ttl">${what}</div>` +
     // What Anthropic answered is read whole, so a failed start's line is not cut short.
-    `<div class="mt${failed ? "" : " el"}">start ${start.id} · ${lead}${escapeHtml(start.account)} · by ${escapeHtml(by)} · ${escapeHtml(agoInline(start.at, now))}${escapeHtml(failed)}</div></div>${open}</div>`
+    `<div class="mt${failed ? "" : " el"}">${startLead({ start: start.id })}${lead}${escapeHtml(start.account)} · by ${escapeHtml(by)} · ${escapeHtml(agoInline(start.at, now))}${escapeHtml(failed)}</div></div>${open}</div>`
   );
 }
 
@@ -283,7 +283,7 @@ export function setupDialog(session: Session, data: SetupData): string {
     `</ol>`;
   const back = step > 1 ? `<a class="btn gh" href="${setupLink(label, (step - 1) as SetupStep)}">Back</a>` : "";
   const next = `<a class="btn" href="${setupLink(label, (step + 1) as SetupStep)}">Next</a>`;
-  const problem = data.problem ? `<p class="say" role="alert">${status("bad", "Not done")}<span>${escapeHtml(data.problem)}</span></p>` : "";
+  const problem = refusal(data.problem);
   const fact = (name: string, value: string, more = "") => `<dt>${name}</dt><dd><span>${value}</span>${more ? `<span class="fa">${more}</span>` : ""}</dd>`;
   const hidden = `<input type="hidden" name="label" value="${escapeHtml(label)}">`;
 
@@ -390,7 +390,10 @@ export function issueAgents(session: Session, number: number, data: IssueAgents,
         (kind === "build" ? post(session, action, `<input type="hidden" name="kind" value="plan">${choice("", "Plan it again", ready.every((account) => !account.room))}`, " data-once") : "") +
         `</div></details>`
       : `<a class="btn gh sm off" href="${ACCOUNTS_PATH}" title="No Claude account can be started yet">Start an agent</a>`;
-  const agents = rowsOf(data.agents);
+  // A session tied to its start only by its account and issue (it checked in with no link, or Anthropic answered with none)
+  // takes that start's number here, where its row stands in for the start's own.
+  const numbered = <Agent extends WorkingAgent>(agent: Agent): Agent => (agent.start === null ? { ...agent, start: data.starts.find((start) => madeBy(start, agent))?.id ?? null } : agent);
+  const agents = rowsOf(data.agents).map((row) => ({ ...numbered(row), earlier: row.earlier.map(numbered) }));
   const sessions = agents.flatMap((row) => [row, ...row.earlier]);
   const loose = data.starts.filter((start) => !sessions.some((agent) => madeBy(start, agent)));
   // The plan that waits is said by its agent's row while that session is on the page; otherwise it has a row of its own.
