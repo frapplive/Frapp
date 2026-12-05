@@ -170,6 +170,7 @@ export * from "./use-message-reminders";
 export * from "./use-minutes-file";
 export * from "./use-minutes-request";
 export * from "./use-new-messages";
+export * from "./conversation-read-cursor";
 export * from "./use-notifications";
 export * from "./use-now";
 export * from "./use-open-tasks";

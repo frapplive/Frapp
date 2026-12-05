@@ -182,6 +182,26 @@ export const CHANNEL_VIEW_WORDS = {
   conversation: (name: string) => `Messages in ${name}`,
 } as const;
 
+/** A chapter's channel list: web's sidebar and the phone's Chat tab (R6Side). */
+export const CHANNEL_LIST_WORDS = {
+  /** The heading over channels in no category (R6Side, day one). */
+  channels: "Channels",
+  list: "Channels",
+  failed: "The channels didn't load",
+  loading: "Loading the channels",
+  none: "No channels yet.",
+} as const;
+
+/** "1 more unread", "3 more unread": what is unread further down the list. */
+export function moreUnreadLabel(count: number): string {
+  return `${count} more unread`;
+}
+
+/** "Show all 61": back from Unread only to the whole list. */
+export function showAllLabel(count: number): string {
+  return `Show all ${count}`;
+}
+
 /** The composer (R6Composer, R15Messages). */
 export const COMPOSER_WORDS = {
   /** The field's placeholder in a channel: "Message # Brothers". */

@@ -1,5 +1,6 @@
 import type { NotificationPlace } from "@repo/hooks/notification-rows";
 import {
+  CHAT_LINK_CHANNEL_PARAM,
   NEW_ACTION_LABELS,
   SHELL_PLACE_NAMES,
   SHELL_WORDS,
@@ -78,6 +79,8 @@ export const PLACE_SYMBOLS: Record<ShellPlace, SymbolName> = {
 export const SHELL_PATHS = {
   chapter: "/x/chapter",
   search: "/x/search",
+  /** One channel, pushed over Chat (#6851): `channelPath` names which. */
+  channel: "/x/channel",
   notifications: "/x/notifications",
   ask: "/x/ask",
   settings: "/x/settings",
@@ -87,6 +90,14 @@ export const SHELL_PATHS = {
   gallery: "/x/gallery",
   glassTest: "/x/glass-test",
 } as const;
+
+/**
+ * The path of one channel's conversation, `/x/channel?channel=<id>`: the
+ * same parameter a chat link carries, so a link and a row open it alike.
+ */
+export function channelPath(channelId: string): string {
+  return `${SHELL_PATHS.channel}?${CHAT_LINK_CHANNEL_PARAM}=${encodeURIComponent(channelId)}`;
+}
 
 /** Where a notification leads, by the place the shared rule names. */
 export const NOTIFICATION_PATHS: Record<NotificationPlace, string> = {
