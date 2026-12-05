@@ -96,6 +96,19 @@ export const ERROR_CARD_WORDS = {
 export const TOAST_UNDO_WORD = "Undo";
 
 /**
+ * What a screen reader hears when a toast appears: its line, then that its
+ * action is there, so nobody has to go looking to learn that Undo is on
+ * offer: "Deleted. Undo available." A toast with no action is its line.
+ */
+export function toastSpokenLine(line: string, actionLabel?: string): string {
+  const said = line.trim();
+  const action = actionLabel?.trim();
+  if (!action) return said;
+  const sentence = /[.!?]$/.test(said) ? said : `${said}.`;
+  return `${sentence} ${action} available.`;
+}
+
+/**
  * The letters a face shows when it has no picture: the first letter of each
  * of the first two words of the name, so "Elias Brandt" is "EB" and "Mary
  * Ann Smith" is "MA", the rule both apps already drew a member by. A one-word

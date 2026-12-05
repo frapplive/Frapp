@@ -327,6 +327,15 @@ It is still, with no shimmer, and nothing jumps when the content lands.
 For something that has left the screen ("Deleted"), with at most one action, usually Undo.
 A change that can show where it happened shows there, not in a toast (P4.7).
 
+It leaves by itself after five seconds.
+On web it waits while it is under the pointer or focused, and a `lasting` one stays until its Close is pressed: for an outcome nobody could piece together later.
+
+On the phone a screen reader is told its line and that its action is there: "Deleted. Undo available."
+Web's announcement is its toast library's own, the line and then the action's name.
+On the phone, with VoiceOver or TalkBack on, a toast that has an action does not leave by itself: it stays until its action is pressed, it is dismissed, or a new toast replaces it, and it carries a Dismiss control (and answers VoiceOver's two-finger scrub) for that.
+It stays through a move to another screen too, so a screen that offers an action in a toast makes sure the action still makes sense from anywhere, or takes its toast down when it leaves.
+Without a screen reader the phone shows no Dismiss; on Android a toast with an action stays as long as the person's "Time to take action" setting asks, and never less than five seconds.
+
 ## On the phone
 
 The phone has every component above, under the same name.
@@ -335,7 +344,7 @@ These are the ones only it has.
 ### FrappUi
 
 The provider every new phone screen sits inside.
-It hands a screen the tokens and the chapter's colour by role, and knows whether the person asked their device for less transparency or less motion.
+It hands a screen the tokens and the chapter's colour by role, and knows whether the person asked their device for less transparency or less motion, and whether a screen reader is on.
 A screen reads the chapter's colour from it, never from the chapter's record.
 
 ### Screen
