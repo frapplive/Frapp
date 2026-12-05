@@ -173,7 +173,7 @@ describe("NetworkBanner dismissal and the opened sentence", () => {
     act(() => dismiss(tree));
     expect(tree.toJSON()).toBeNull();
     // Recovered, then offline again: the same element, so no remount.
-    const again = (state: typeof connection.state) => {
+    const again = (state: "ONLINE" | "DEGRADED" | "OFFLINE") => {
       connection.state = state;
       act(() =>
         tree.update(
