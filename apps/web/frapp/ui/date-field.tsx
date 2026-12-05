@@ -236,7 +236,9 @@ function Month({
               const picked = day === value;
               const isToday = day === today;
               const can = allowed(day);
-              const quiet = !can || at.getMonth() !== month;
+              // A day outside the month can still be picked, so it is
+              // quieter but readable; only a day that can't be picked is off.
+              const outside = at.getMonth() !== month;
               const pickedToday = isToday && picked;
               const plain = can && !isToday && !picked;
               return (
@@ -259,9 +261,11 @@ function Month({
                       ? "fr:bg-accent-primary fr:text-accent-on-primary"
                       : picked
                         ? "fr:bg-held fr:text-text"
-                        : quiet
+                        : !can
                           ? "fr:bg-transparent fr:text-text-off"
-                          : "fr:bg-transparent fr:text-text",
+                          : outside
+                            ? "fr:bg-transparent fr:text-text-faint"
+                            : "fr:bg-transparent fr:text-text",
                     pickedToday && "fr:ring-2 fr:ring-text",
                     plain && "fr:hover:bg-fill-hover",
                     FOCUS_CLASS,
