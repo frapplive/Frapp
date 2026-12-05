@@ -7,12 +7,12 @@
 
 import type { SeenAgent } from "../agent-door.js";
 import type { Loaded, RepoHealth } from "../github.js";
-import { WAITING_ALONE, WAITING_KINDS, WAITING_WORD, type Group, type Waiting, type WaitingKind } from "../home.js";
+import { WAITING_ALONE, WAITING_KINDS, WAITING_WORD, type AgentsNow, type Waiting, type WaitingKind } from "../home.js";
 import type { Session } from "../sessions.js";
 import { hrefOf, type IssueRow, type PullRow } from "../work.js";
 import { STATE_SYMBOL, STATE_WORD } from "./agent-pages.js";
 import { PRIORITY_WORD } from "./work-pages.js";
-import { agoInline, count, emptyRow, escapeHtml, face, heading, section, shell, status } from "./pages.js";
+import { agoInline, CHECK_SYMBOL, count, emptyRow, escapeHtml, face, heading, section, shell, status } from "./pages.js";
 
 /** The kind the address asks to read at length; anything else is the whole page. */
 export const parseShow = (query: URLSearchParams): WaitingKind | undefined => WAITING_KINDS.find((kind) => kind === query.get("show"));
@@ -81,17 +81,12 @@ function kindSection<Row>(kind: WaitingKind, group: { total: number; rows: Row[]
 const tile = (symbol: string, name: string, about: string) =>
   `<div class="tile"><div class="mid gap">${symbol}<span class="tt">${name}</span></div><div class="mt el">${escapeHtml(about)}</div></div>`;
 
-const CHECKS = {
-  passing: status("ok", "Passing"),
-  failing: status("bad", "Failing"),
-  running: status("run", "Running"),
-} as const;
-
 /** Health in three tiles: the two deploys and the checks on main. The Health page holds the rest. */
 function healthTiles(loaded: Loaded<RepoHealth>, now: Date): string {
   const link = `<a href="/health">All of Health</a>`;
   const repo = loaded.data;
-  if (!repo) return `<section class="st"><div class="sec">Health${link}</div><div class="grp">${emptyRow("GitHub has not been read yet.")}</div></section>`;
+  // Nothing to show: no read has worked yet, or the first one is still on its way (Home does not hold the page for it).
+  if (!repo) return `<section class="st"><div class="sec">Health${link}</div><div class="grp">${emptyRow(loaded.problem ? "GitHub could not be read just now." : "Not loaded yet.")}</div></section>`;
   const deployed = (at: Date) => `Deployed ${agoInline(at, now)}`;
   const behind = repo.waiting === null ? null : repo.waiting === 0 ? "Has all of main" : `${count(repo.waiting)} ${repo.waiting === 1 ? "commit" : "commits"} behind main`;
   const none = status("idle", "No deploy found");
@@ -101,14 +96,14 @@ function healthTiles(loaded: Loaded<RepoHealth>, now: Date): string {
     `<section class="st"><div class="sec">Health${link}</div><div class="tiles stk">` +
     (repo.staging ? tile(status("ok", "Live"), "Staging", deployed(repo.staging.at)) : tile(none, "Staging", "No deploy found")) +
     (repo.production ? tile(status("ok", "Live"), "Production", behind ?? deployed(repo.production.at)) : tile(none, "Production", "No deploy found")) +
-    (repo.checks ? tile(CHECKS[repo.checks.state], "Main", `Checks ${repo.checks.state}`) : tile(status("idle", "No run found"), "Main", "No run found")) +
+    (repo.checks ? tile(CHECK_SYMBOL[repo.checks.state], "Main", `Checks ${repo.checks.state}`) : tile(status("idle", "No run found"), "Main", "No run found")) +
     `</div>${stale}</section>`
   );
 }
 
-/** `others` when the reader's own waiting agents are rows above, so the empty line does not deny them. */
-const agentsNow = (agents: Group<SeenAgent>, now: Date, others: boolean) =>
-  section("Agents now", agents.rows.length ? agents.rows.map((agent) => agentRow(agent, now)).join("") : emptyRow(`No ${others ? "other " : ""}agent has called in the last day.`), {
+/** When some of the reader's own are rows above, the empty line does not deny them. */
+const agentsNow = (agents: AgentsNow, now: Date) =>
+  section("Agents now", agents.rows.length ? agents.rows.map((agent) => agentRow(agent, now)).join("") : emptyRow(`No ${agents.above > 0 ? "other " : ""}agent has called in the last day.`), {
     count: agents.total,
     link: `<a href="/agents">All agents</a>`,
   });
@@ -116,7 +111,7 @@ const agentsNow = (agents: Group<SeenAgent>, now: Date, others: boolean) =>
 /** What Home shows under the waiting rows. */
 export interface HomeBeside {
   repo: Loaded<RepoHealth>;
-  agents: Group<SeenAgent>;
+  agents: AgentsNow;
 }
 
 export function homePage(session: Session, waiting: Waiting, now: Date, show?: WaitingKind, beside?: HomeBeside): string {
@@ -133,5 +128,5 @@ export function homePage(session: Session, waiting: Waiting, now: Date, show?: W
     : `<div class="grp">${emptyRow("Nothing has been copied from GitHub yet.")}</div>`;
   const back = show ? `<div class="mid fl"><span class="fx"></span><a href="/">All of Home</a></div>` : "";
   const title = `Waiting on you${waiting.total > 0 ? ` <span class="n">${count(waiting.total)}</span>` : ""}`;
-  return shell("/", session, "Home", heading("Home"), back + `<div class="sec lead">${title}</div>` + `<div class="stack">${sections || nothing}${show || !beside ? "" : healthTiles(beside.repo, now) + agentsNow(beside.agents, now, waiting.agents.total > 0)}</div>`);
+  return shell("/", session, "Home", heading("Home"), back + `<div class="sec lead">${title}</div>` + `<div class="stack">${sections || nothing}${show || !beside ? "" : healthTiles(beside.repo, now) + agentsNow(beside.agents, now)}</div>`);
 }

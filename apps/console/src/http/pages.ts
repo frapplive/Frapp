@@ -310,6 +310,9 @@ const incidentRow = (incident: Incident, now: Date, copied: boolean) =>
   `<a class="r t" ${copied ? `href="/work/issues/${incident.number}"` : `href="${githubUrl(incident.number)}" rel="noreferrer"`}>${status("bad", "Open incident")}<div class="bx"><div class="tt el">${escapeHtml(incident.title)}</div>` +
   `<div class="mt el">Changed ${escapeHtml(agoInline(incident.changedAt, now))} · <span class="mono">#${incident.number}</span></div></div></a>`;
 
+/** How the checks on main are drawn, on Health and on Home. */
+export const CHECK_SYMBOL = { passing: status("ok", "Passing"), failing: status("bad", "Failing"), running: status("run", "Running") } as const;
+
 function healthBody(health: HealthView, loaded: Loaded<RepoHealth>, now: Date): string {
   const repo = loaded.data;
   const consoleRows =
@@ -342,9 +345,8 @@ function healthBody(health: HealthView, loaded: Loaded<RepoHealth>, now: Date): 
       : "";
   const deploys = repo ? deployRow("Staging", repo.staging, now) + deployRow("Production", repo.production, now) + waiting : emptyRow("Not loaded.");
 
-  const checkSymbol = { passing: status("ok", "Passing"), failing: status("bad", "Failing"), running: status("run", "Running") } as const;
   const builds = repo?.checks
-    ? line(checkSymbol[repo.checks.state], "Checks on main", `<span class="mono">${escapeHtml(shortSha(repo.checks.sha))}</span> · ${escapeHtml(ago(repo.checks.at, now))}`)
+    ? line(CHECK_SYMBOL[repo.checks.state], "Checks on main", `<span class="mono">${escapeHtml(shortSha(repo.checks.sha))}</span> · ${escapeHtml(ago(repo.checks.at, now))}`)
     : emptyRow(repo ? "No run found." : "Not loaded.");
 
   return (

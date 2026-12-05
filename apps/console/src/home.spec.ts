@@ -253,6 +253,34 @@ describe("Home", () => {
     for (const absent of ["All of Health", "Agents now"]) expect(alone.text).not.toContain(absent);
   });
 
+  it("keeps the last Health it read when GitHub cannot be read, and says how old it is", async () => {
+    const db = await copied(TRACKER);
+    let clock = NOON;
+    running = await start({ db, now: () => clock, allowlist: [OWNER, OTHER] });
+    running.providers.repository.deployments = { staging: [{ sha: "a".repeat(40), created_at: "2026-12-04T16:38:00Z" }] };
+    const browser = running.browser();
+    await browser.signIn(OWNER);
+    const read = async () => textOf(await (await browser.get("/")).text());
+    expect(await read()).toContain("Staging Deployed 22m ago");
+    // Two hours on, the kept answer is too old to show unasked, and GitHub now refuses.
+    running.providers.repository.failWith = 503;
+    clock = new Date(NOON.getTime() + 2 * 3_600_000);
+    const later = await read();
+    expect(later).toContain("Staging Deployed 2h ago");
+    expect(later).toContain("GitHub could not be read just now. Read 2h ago.");
+  });
+
+  it("says GitHub could not be read when no read has ever worked", async () => {
+    const db = await copied(TRACKER);
+    running = await start({ db, now: () => NOON, allowlist: [OWNER, OTHER] });
+    running.providers.repository.failWith = 503;
+    const browser = running.browser();
+    await browser.signIn(OWNER);
+    const home = textOf(await (await browser.get("/")).text());
+    expect(home).toContain("Health All of Health GitHub could not be read just now.");
+    expect(home).toContain("Waiting on you");
+  });
+
   it("says so where there is no deploy, no run and no agent", async () => {
     const { page } = await signedIn(TRACKER);
     const home = await page("/");
