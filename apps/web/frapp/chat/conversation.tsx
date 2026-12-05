@@ -521,13 +521,10 @@ export function Conversation({
 
   // The album offer under a burst of the member's own photos (#6462): a
   // channel's own conversation only, never a thread, a pin or a search hit.
-  const burstMessages = useMemo(
-    () => thread.rows.map((row) => row.message),
-    [thread.rows],
-  );
   const burst = usePhotoBurstOffer({
     channelId,
-    messages: burstMessages,
+    // Every message, a held one too: someone else's still ends a burst.
+    messages: chat.messages,
     viewerId,
     enabled: !direct && !isAuditLog,
   });
@@ -549,6 +546,7 @@ export function Conversation({
                         // The offer leaves with the switch: the channel
                         // keeps an album now.
                         onSuccess: (kept) => {
+                          retirePhotoBurstOffer(burst);
                           const line = channelAlbumLine({
                             following: kept.following,
                             open: kept.open,
@@ -567,7 +565,7 @@ export function Conversation({
                     )
                 : null,
               keeping: keepingAlbum,
-              onDismiss: () => retirePhotoBurstOffer(burst.key),
+              onDismiss: () => retirePhotoBurstOffer(burst),
             },
           }
         : null,
@@ -829,7 +827,7 @@ export function Conversation({
         burst={albumFrom}
         onClose={() => setAlbumFrom(null)}
         onMade={(album) => {
-          if (albumFrom) retirePhotoBurstOffer(albumFrom.key);
+          if (albumFrom) retirePhotoBurstOffer(albumFrom);
           setAlbumFrom(null);
           toast({
             line: albumMadeLine(album.title),
@@ -1085,7 +1083,7 @@ export function Conversation({
   );
 }
 
-/** An album's address on Photos (`spec/behavior/photos.md` § Addresses). */
+/** An album's address on Photos (`spec/ui/web-dashboard/README.md` § Addresses). */
 function albumAddress(albumId: string): string {
   return `/photos?album=${encodeURIComponent(albumId)}`;
 }

@@ -99,6 +99,21 @@ describe("findPhotoBursts (#6462)", () => {
     expect(findPhotoBursts(rows.slice(0, 3), ME)).toEqual([]);
   });
 
+  it("leaves a thread's replies out: they aren't in the conversation", () => {
+    const reply = { thread_root_id: "root" };
+    expect(
+      findPhotoBursts(
+        [
+          sent("a", 0, 2),
+          sent("x", 1, 0, { sender_id: "them", ...reply }),
+          sent("mine", 1, 4, reply),
+          sent("b", 2, 2),
+        ],
+        ME,
+      ),
+    ).toMatchObject([{ messageIds: ["a", "b"], photoCount: 4 }]);
+  });
+
   it("counts a message only once it is sent", () => {
     const pending = sent("b", 1, 2, { _status: "pending" });
     expect(findPhotoBursts([sent("a", 0, 2), pending], ME)).toEqual([]);

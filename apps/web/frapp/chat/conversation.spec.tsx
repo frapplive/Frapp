@@ -963,6 +963,11 @@ describe("the album offer after a burst of your own photos (#6462)", () => {
     ["isn't open to the whole chapter", { ...OPEN, open: false }],
     ["can't keep an album", { ...OPEN, can_keep: false }],
     ["hasn't answered yet", undefined],
+    // The row kept from the channel left, while this one's is read.
+    [
+      "is still showing another channel's answer",
+      { ...OPEN, channel_id: "c9" },
+    ],
   ])("offers nothing in a channel that %s", (_why, album) => {
     const last = photos(4);
     page.messages = [last];
@@ -1005,6 +1010,31 @@ describe("the album offer after a burst of your own photos (#6462)", () => {
     expect(offerOf(last)).toBeNull();
   });
 
+  it("stays dismissed when the burst's first message is deleted, or it grows", () => {
+    const first = photos(2);
+    const second = photos(2, soon(2));
+    const third = photos(2, soon(3));
+    page.messages = [first, second, third];
+    page.album = OPEN;
+    const view = render(<Conversation channel={CHANNEL} />);
+    act(() => offerOf(third)?.onDismiss());
+    const fourth = photos(2, soon(4));
+    page.messages = [{ ...first, is_deleted: true }, second, third, fourth];
+    view.rerender(<Conversation channel={CHANNEL} />);
+    expect(offerOf(third)).toBeNull();
+    expect(offerOf(fourth)).toBeNull();
+  });
+
+  it("is ended by a message the block list holds back", () => {
+    const first = photos(2);
+    const last = photos(2, soon(3));
+    // Never drawn, and still someone else's message between the two.
+    page.messages = [first, photos(0, soon(2), "u2"), last];
+    page.album = OPEN;
+    render(<Conversation channel={CHANNEL} />);
+    expect(offerOf(last)).toBeNull();
+  });
+
   it("keeps an album of the channel for someone who manages channels, and says where photos go", () => {
     page.permissions = ["channels:manage"];
     const last = photos(4);
@@ -1020,14 +1050,18 @@ describe("the album offer after a burst of your own photos (#6462)", () => {
       onSuccess: (kept: unknown) => void;
       onError: (error: unknown) => void;
     };
-    said.onSuccess({
-      ...OPEN,
-      following: true,
-      album: { id: "a1", title: "general" },
-    });
+    act(() =>
+      said.onSuccess({
+        ...OPEN,
+        following: true,
+        album: { id: "a1", title: "general" },
+      }),
+    );
     expect(page.toast).toHaveBeenLastCalledWith({
       line: "Photos posted here go to “general”.",
     });
+    // Retired with the press: turning the switch off again offers nothing.
+    expect(offerOf(last)).toBeNull();
     said.onError(new Error("down"));
     expect(page.toast.mock.lastCall?.[0].line).toContain(
       ALBUM_OFFER_WORDS.keepFailed,

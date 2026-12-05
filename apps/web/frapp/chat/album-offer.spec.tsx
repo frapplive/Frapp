@@ -124,7 +124,7 @@ describe("Make an album from these", () => {
     open();
     expect(api.asked).toEqual(["c1", ["m1", "m2"], true]);
     expect(
-      screen.getByRole("dialog", { name: ALBUM_OFFER_WORDS.dialogTitle }),
+      screen.getByRole("dialog", { name: PHOTOS_COPY.newAlbum }),
     ).toBeInTheDocument();
     expect(screen.getByRole("list", { name: "4 photos" })).toBeInTheDocument();
     expect(screen.getAllByRole("listitem")).toHaveLength(4);
@@ -132,9 +132,9 @@ describe("Make an album from these", () => {
 
   it("makes nothing until it has a title", async () => {
     open();
-    await userEvent.click(button(ALBUM_OFFER_WORDS.makeAlbum));
+    await userEvent.click(button(PHOTOS_COPY.createAlbum));
     expect(api.create).not.toHaveBeenCalled();
-    expect(button(ALBUM_OFFER_WORDS.makeAlbum)).toHaveAttribute(
+    expect(button(PHOTOS_COPY.createAlbum)).toHaveAttribute(
       "aria-disabled",
       "true",
     );
@@ -146,7 +146,7 @@ describe("Make an album from these", () => {
       screen.getByLabelText(PHOTOS_COPY.albumTitle),
       " Spring formal ",
     );
-    await userEvent.click(button(ALBUM_OFFER_WORDS.makeAlbum));
+    await userEvent.click(button(PHOTOS_COPY.createAlbum));
     await waitFor(() =>
       expect(onMade).toHaveBeenCalledWith({
         id: "album-1",
@@ -167,12 +167,12 @@ describe("Make an album from these", () => {
       .mockImplementation(async (title: string) => ({ id: "album-1", title }));
     const { onMade } = open();
     await userEvent.type(screen.getByLabelText(PHOTOS_COPY.albumTitle), "Rush");
-    await userEvent.click(button(ALBUM_OFFER_WORDS.makeAlbum));
+    await userEvent.click(button(PHOTOS_COPY.createAlbum));
     expect(await screen.findByRole("alert")).toHaveTextContent(
       PHOTOS_WRITE_FAILED.create,
     );
     expect(api.add).not.toHaveBeenCalled();
-    await userEvent.click(button(ALBUM_OFFER_WORDS.makeAlbum));
+    await userEvent.click(button(PHOTOS_COPY.createAlbum));
     await waitFor(() => expect(onMade).toHaveBeenCalled());
     expect(api.create).toHaveBeenCalledTimes(2);
   });
@@ -184,7 +184,7 @@ describe("Make an album from these", () => {
       .mockResolvedValue({ id: "album-1" });
     const { onMade } = open();
     await userEvent.type(screen.getByLabelText(PHOTOS_COPY.albumTitle), "Rush");
-    await userEvent.click(button(ALBUM_OFFER_WORDS.makeAlbum));
+    await userEvent.click(button(PHOTOS_COPY.createAlbum));
     expect(await screen.findByRole("alert")).toHaveTextContent(
       ALBUM_OFFER_WORDS.addFailed,
     );
@@ -196,6 +196,26 @@ describe("Make an album from these", () => {
     expect(api.add).toHaveBeenLastCalledWith(
       expect.objectContaining({ albumId: "album-1" }),
     );
+  });
+
+  it("adds to the album already made when the dialog was closed after a failed add", async () => {
+    api.add = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("down"))
+      .mockResolvedValue({ id: "album-1" });
+    open();
+    await userEvent.type(screen.getByLabelText(PHOTOS_COPY.albumTitle), "Rush");
+    await userEvent.click(button(PHOTOS_COPY.createAlbum));
+    await screen.findByRole("alert");
+    cleanup();
+    // Opened again from the offer, which is still under the burst.
+    const { onMade } = open();
+    expect(screen.getByLabelText(PHOTOS_COPY.albumTitle)).toHaveValue("Rush");
+    await userEvent.click(button(ALBUM_OFFER_WORDS.tryAgain));
+    await waitFor(() =>
+      expect(onMade).toHaveBeenCalledWith({ id: "album-1", title: "Rush" }),
+    );
+    expect(api.create).toHaveBeenCalledOnce();
   });
 
   it("sends the first photos of a burst over one add's limit, and says so", async () => {
@@ -211,7 +231,7 @@ describe("Make an album from these", () => {
     expect(screen.getAllByRole("listitem")).toHaveLength(10);
     expect(screen.getByText(`+${ALBUM_ADD_MAX + 3 - 9}`)).toBeInTheDocument();
     await userEvent.type(screen.getByLabelText(PHOTOS_COPY.albumTitle), "Rush");
-    await userEvent.click(button(ALBUM_OFFER_WORDS.makeAlbum));
+    await userEvent.click(button(PHOTOS_COPY.createAlbum));
     await waitFor(() => expect(api.add).toHaveBeenCalled());
     expect(api.add.mock.calls[0]?.[0].chat_attachment_ids).toHaveLength(
       ALBUM_ADD_MAX,
@@ -243,7 +263,7 @@ describe("Make an album from these", () => {
       screen.getByText(ALBUM_OFFER_WORDS.photosLoadFailed, { selector: "p" }),
     ).toBeInTheDocument();
     await userEvent.type(screen.getByLabelText(PHOTOS_COPY.albumTitle), "Rush");
-    await userEvent.click(button(ALBUM_OFFER_WORDS.makeAlbum));
+    await userEvent.click(button(PHOTOS_COPY.createAlbum));
     expect(api.create).not.toHaveBeenCalled();
   });
 

@@ -74,11 +74,18 @@ export function AlbumOfferLine({ offer }: { offer: AlbumOfferKit }) {
   );
 }
 
+/**
+ * The album already made for a burst whose photos haven't joined it yet,
+ * by the burst's key. Kept outside the dialog, so closing it after a failed
+ * add and opening it again adds to that album and never makes a second.
+ */
+const madeFor = new Map<string, { id: string; title: string }>();
+
 /** The most photos the dialog draws before it counts the rest. */
 const TILES_SHOWN = 10;
 
 /**
- * Make an album from a burst: the photos, one title, Make album. Today's New
+ * Make an album from a burst: the photos, one title, Create album. Today's New
  * album and Add photos are legacy screens the new tree can't open, so this
  * asks the same two things of the API they do: make the album, then add the
  * chat photos to it by their attachment ids.
@@ -99,7 +106,7 @@ export function MakeAlbumDialog({
     <Dialog
       open={burst !== null}
       onOpenChange={(open) => (open ? undefined : onClose())}
-      title={ALBUM_OFFER_WORDS.dialogTitle}
+      title={PHOTOS_COPY.newAlbum}
     >
       {/* Mounted while open, so each opening starts with an empty title. */}
       {burst ? (
@@ -131,10 +138,10 @@ function MakeAlbumForm({
   );
   const create = useCreatePhotoAlbum();
   const add = useAddAlbumPhotos();
-  const [title, setTitle] = useState("");
   // The album once it is made: a failed add tries again into this one,
   // never into a second album.
-  const [made, setMade] = useState<{ id: string; title: string } | null>(null);
+  const [made, setMade] = useState(() => madeFor.get(burst.key) ?? null);
+  const [title, setTitle] = useState(made?.title ?? "");
   const [problem, setProblem] = useState<string | null>(null);
   const busy = create.isPending || add.isPending;
   const name = title.trim();
@@ -149,6 +156,7 @@ function MakeAlbumForm({
       try {
         const created = await create.mutateAsync(name);
         album = { id: created.id, title: created.title };
+        madeFor.set(burst.key, album);
         setMade(album);
       } catch (error) {
         setProblem(photosFailure(PHOTOS_WRITE_FAILED.create, errorCopy(error)));
@@ -164,6 +172,7 @@ function MakeAlbumForm({
       setProblem(photosFailure(ALBUM_OFFER_WORDS.addFailed, errorCopy(error)));
       return;
     }
+    madeFor.delete(burst.key);
     onMade(album);
   };
 
@@ -218,7 +227,7 @@ function MakeAlbumForm({
           unmet={unmet}
           pending={busy || (!photos && !files.isError)}
         >
-          {made ? ALBUM_OFFER_WORDS.tryAgain : ALBUM_OFFER_WORDS.makeAlbum}
+          {made ? ALBUM_OFFER_WORDS.tryAgain : PHOTOS_COPY.createAlbum}
         </Button>
       </div>
     </form>

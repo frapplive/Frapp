@@ -128,9 +128,7 @@ export const ALBUM_OFFER_WORDS = {
   make: "Make an album from these",
   keep: "Keep an album of this channel",
   dismiss: "Dismiss",
-  /** The dialog: its title, its one field and its button. */
-  dialogTitle: "New album",
-  makeAlbum: "Make album",
+  /** The dialog is Photos' New album, in its words (`PHOTOS_COPY`). */
   needsTitle: "Add a title first",
   tryAgain: "Try again",
   openAlbum: "Open album",

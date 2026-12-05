@@ -26,13 +26,15 @@ export type PhotoBurstMessage = Pick<
   | "created_at"
   | "is_deleted"
   | "attachment_photos"
+  | "thread_root_id"
   | "_status"
 >;
 
 export interface PhotoBurst {
   /**
    * The id of the burst's first message with photos. It stays the same as
-   * the burst grows, so a burst dismissed once stays dismissed.
+   * the burst grows, but not when that message is deleted: remember a
+   * burst as dismissed by its `messageIds`, not by this.
    */
   key: string;
   /** The messages of the burst that carry photos, oldest first. */
@@ -58,6 +60,7 @@ interface Run {
  * first.
  *
  * A deleted message drops out: it neither counts nor breaks a run. So does
+ * a reply inside a thread, which isn't in the conversation, and
  * one of the viewer's own that isn't sent yet (pending or failed), which
  * counts once the server has it. A message with no readable time ends the
  * run, since nothing can be inside a window of it.
@@ -82,7 +85,7 @@ export function findPhotoBursts(
     run = null;
   };
   for (const message of messages) {
-    if (message.is_deleted) continue;
+    if (message.is_deleted || message.thread_root_id) continue;
     if (message.sender_id !== viewerId) {
       close();
       continue;

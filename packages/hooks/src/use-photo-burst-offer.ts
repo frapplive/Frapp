@@ -36,10 +36,13 @@ function subscribe(listener: () => void) {
   };
 }
 
-/** Takes a burst's offer down for good: dismissed, or acted on. */
-export function retirePhotoBurstOffer(key: string): void {
-  if (retired.has(key)) return;
-  retired.add(key);
+/**
+ * Takes a burst's offer down for good: dismissed, or acted on. Remembered
+ * by every message of the burst, so it stays down when the burst grows or
+ * one of its messages is deleted.
+ */
+export function retirePhotoBurstOffer(burst: PhotoBurst): void {
+  for (const id of burst.messageIds) retired.add(id);
   version += 1;
   for (const listener of listeners) listener();
 }
@@ -51,7 +54,10 @@ export function usePhotoBurstOffer({
   enabled,
 }: {
   channelId: string;
-  /** The conversation's messages, oldest first. */
+  /**
+   * The conversation's messages, oldest first: all of them, a blocked
+   * member's held ones too, so one of those still ends a run.
+   */
   messages: readonly PhotoBurstMessage[];
   viewerId: string | null;
   /** False where no album is ever offered: a direct conversation. */
@@ -67,7 +73,13 @@ export function usePhotoBurstOffer({
     void seen;
     if (!enabled) return null;
     const newest = findPhotoBursts(messages, viewerId).at(-1);
-    if (!newest || newest.lastAt < OPENED_AT || retired.has(newest.key)) {
+    if (
+      !newest ||
+      // The server's time against this device's clock: one that runs fast
+      // misses a burst sent in its first moments, and nothing corrects it.
+      newest.lastAt < OPENED_AT ||
+      newest.messageIds.some((id) => retired.has(id))
+    ) {
       return null;
     }
     return newest;
