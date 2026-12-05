@@ -3,6 +3,7 @@ import {
   mobileUiSyntaxExcept,
   NEW_TREE_FILES,
   newTreeMobileSyntax,
+  newTreeMobileSyntaxExcept,
   TEST_FILES,
 } from "@repo/eslint-config/ui-rules";
 
@@ -170,6 +171,26 @@ export default [
       ],
     },
   },
+  // New-tree files excused from one of #6685's rules, each with its reason.
+  // Every other rule still applies, and the token rules are never excused.
+  ...[
+    // A measurement harness: its timings are what it measures, not the look.
+    { files: ["frapp/dev/glass-test.tsx"], except: ["numberConstant"] },
+    // #6911 (after #6899): the toast's life moves to `timing.toast`.
+    { files: ["frapp/ui/toast.tsx"], except: ["numberConstant"] },
+    // #6911 (after #6908): the field's target moves to a size token.
+    { files: ["frapp/ui/field.tsx"], except: ["sizeStep"] },
+  ].map(({ files, except }) => ({
+    files,
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...mobileUiSyntaxExcept([]),
+        ...newTreeMobileSyntaxExcept(except),
+        nativeModuleImport,
+      ],
+    },
+  })),
   {
     // Specs use emoji as members' own content (a reaction, a message body);
     // they keep the native-module guard. A later object replaces the rule's

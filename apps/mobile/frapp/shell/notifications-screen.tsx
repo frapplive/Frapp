@@ -273,10 +273,10 @@ export function NotificationsScreen() {
 const styles = StyleSheet.create({
   groups: { gap: space[4] },
   lead: { flexDirection: "row", alignItems: "center", gap: space[2] },
-  dotSlot: { width: size.unreadDot, alignItems: "center" },
+  dotSlot: { width: size.dot, alignItems: "center" },
   dot: {
-    width: size.unreadDot,
-    height: size.unreadDot,
+    width: size.dot,
+    height: size.dot,
     borderRadius: radius.full,
     backgroundColor: color.mainButton,
   },

@@ -36,21 +36,30 @@ import { createKeyedRateLimiter } from "./rate-limit";
  *   only when it is a path of screen-shaped segments (no query, no id);
  * - `auth_error_code`: GoTrue's `error_code` or the app's own `authError`
  *   code, kept only when it is a short snake_case identifier;
- * - `auth_failure_kind`: `refusal`, `server`, `network` or `unknown`;
+ * - `auth_failure_kind`: `refusal`, `server`, `network`, `native` (a native
+ *   sign-in SDK's own failure: a native code and no status, whether or not
+ *   the caller names it with a code such as `native_sheet_failed`) or
+ *   `unknown` (a throw with no code of any sort);
  * - `http.status_code`, when the SDK had one;
  * - `auth_expected`: `true` or `false`;
  * - `auth_provider`: `apple` or `google`, when the caller names one;
  * - `auth_native_code`: a native SDK's own error code (`ERR_REQUEST_UNKNOWN`,
  *   Google's `"10"`) that `auth_error_code` drops for not being GoTrue's
- *   snake_case. Without it every failed native sheet reads as `unknown`.
+ *   snake_case. Since #6881 it is part of a `native` failure's label
+ *   (`oauth_start failed (native_sheet_failed, ERR_REQUEST_UNKNOWN)`, or
+ *   `failed (7)` when the caller named no code): before that every failed
+ *   native sheet read `failed (unknown)`.
  * The platform and build are the event's own `release`, `environment` and
  * the project it lands in (`frapp-web`, `frapp-mobile`). No email, password,
  * token, OTP or URL is ever read from the input, so none can be sent.
  *
- * **Grouping.** `['signed-out-auth', <flow>, <code or kind>]`, plus the
- * provider when there is one (Apple and Google fail for different reasons and
- * are fixed in different consoles): one issue per flow and failure, so a day's count of `email_not_confirmed` on password
- * sign-in is that issue's event count for the day.
+ * **Grouping.** `['signed-out-auth', <flow>, <label>]`, plus the provider
+ * when there is one (Apple and Google fail for different reasons and are
+ * fixed in different consoles). The label is the code, else the kind; a
+ * `native` failure's label also carries its native code, so an iPhone's `-1`
+ * and an Android phone's `8` are two issues. One issue per flow and failure, so a day's count
+ * of `email_not_confirmed` on password sign-in is that issue's event count
+ * for the day.
  *
  * **Rate limit.** One report per fingerprint per
  * {@link AUTH_FAILURE_REPORT_INTERVAL_MS} for each reporter, so a double
@@ -143,7 +152,7 @@ const EXPECTED_AUTH_ERROR_CODES: ReadonlySet<string> = new Set([
   "user_not_found",
 ]);
 
-type AuthFailureKind = "refusal" | "server" | "network" | "unknown";
+type AuthFailureKind = "refusal" | "server" | "network" | "native" | "unknown";
 
 export interface AuthFailureInput {
   readonly flow: AuthFailureFlow;
@@ -247,14 +256,25 @@ export function buildAuthFailureReport(
     input.error,
   );
   const status = statusOf(input.error);
-  const kind = kindOf(input.error, code, status);
-  // Nothing answered (a dead request, or a native SDK that gave out with no
-  // code) while the device reads offline: the member's network, not a fault.
-  if ((kind === "network" || kind === "unknown") && !online) return null;
+  const nativeCode = nativeCodeOf(input.error);
+  const kind = kindOf(input.error, code, status, nativeCode);
+  // Nothing answered (a dead request, or a native SDK that gave out, whatever
+  // code the caller reports it under) while the device reads offline: the
+  // member's network, not a fault.
+  const nothingAnswered =
+    kind === "network" ||
+    kind === "unknown" ||
+    (nativeCode !== undefined && status === undefined);
+  if (nothingAnswered && !online) return null;
   const expected = code !== undefined && EXPECTED_AUTH_ERROR_CODES.has(code) && kind === "refusal";
   const flow = input.flow;
   const screen = screenOf(input.screen);
-  const label = code ?? kind;
+  const label =
+    kind === "native" && nativeCode !== undefined
+      ? code
+        ? `${code}, ${nativeCode}`
+        : nativeCode
+      : (code ?? kind);
   const provider =
     input.provider === "apple" || input.provider === "google" ? input.provider : undefined;
   const tags: Record<string, string> = {
@@ -266,7 +286,6 @@ export function buildAuthFailureReport(
   if (code) tags.auth_error_code = code;
   if (status !== undefined) tags["http.status_code"] = String(status);
   if (provider) tags.auth_provider = provider;
-  const nativeCode = nativeCodeOf(input.error);
   if (nativeCode !== undefined) tags.auth_native_code = nativeCode;
   const error = new Error(
     expected
@@ -288,6 +307,7 @@ function kindOf(
   error: unknown,
   code: string | undefined,
   status: number | undefined,
+  nativeCode: string | undefined,
 ): AuthFailureKind {
   if (status !== undefined && status >= 500) return "server";
   if (status !== undefined && status >= 400) return "refusal";
@@ -295,6 +315,10 @@ function kindOf(
   if (status === 0 || (typeof name === "string" && NETWORK_ERROR_NAMES.has(name) && !code)) {
     return "network";
   }
+  // A native SDK's own failure: no status, and a native code that says which
+  // failure it was. Checked before the code, because the app names a sheet
+  // failure itself (`native_sheet_failed`) and that is no refusal.
+  if (nativeCode !== undefined) return "native";
   if (code) return "refusal";
   return "unknown";
 }

@@ -24,3 +24,12 @@ export function isProviderConfigRejection(
  * the caller reports it, because only a dashboard change fixes it.
  */
 export type OnProviderRejected = (error: unknown) => void;
+
+/**
+ * What a native sign-in calls when the OS or SDK sheet gave out without a
+ * reason the member could act on (Apple's `ERR_REQUEST_UNKNOWN`, Google's
+ * `-1` or `8`) and it is falling back to the browser (#6881). The caller
+ * reports it with the SDK's own code, so the failure is named in Sentry even
+ * when the browser flow then signs the member in.
+ */
+export type OnNativeSheetFailed = (error: unknown) => void;

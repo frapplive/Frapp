@@ -4,8 +4,9 @@ import { usePathname } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SignetTokens } from "@repo/theme/signet";
 import { useOpenChatTransport } from "@repo/hooks/open-chat-transport";
-import { connectionIndicator } from "@repo/validation";
+import { CONNECTION_DISMISS_HINT, connectionIndicator } from "@repo/validation";
 import { useConnection } from "@/lib/connection/use-connection";
+import { useIndicatorDismissal } from "@/lib/connection/use-indicator-dismissal";
 import { typeRole, useFrappTheme } from "@/lib/theme";
 import { CloseGlyph } from "@/components/control-glyphs";
 import { IconButton } from "@/components/icon-button";
@@ -54,14 +55,6 @@ import { isNewFrappPath } from "@/components/new-frapp-row";
 /** UI Indicators: "200ms slide-down animation". */
 const SLIDE_MS = 200;
 
-/**
- * UI Indicators: "User can manually dismiss (it reappears if state hasn't changed after
- * 30s)". The reappearance is the point — dismissing acknowledges the message,
- * it does not fix the network, and a member who then loses a write deserves to
- * have been told again.
- */
-const REAPPEAR_AFTER_MS = 30_000;
-
 export function NetworkBanner() {
   const { tokens } = useFrappTheme();
   const insets = useSafeAreaInsets();
@@ -76,20 +69,11 @@ export function NetworkBanner() {
   // thing to say shows again at once, closed.
   const said = indicator?.description ?? null;
 
-  const [dismissedFor, setDismissedFor] = useState<string | null>(null);
-  const dismissed = said !== null && dismissedFor === said;
+  // Dismissing, and the 30s return, are one rule both phone pills read.
+  const { dismissed, dismiss: onDismiss } = useIndicatorDismissal(said);
   const [openFor, setOpenFor] = useState<string | null>(null);
   const open = said !== null && openFor === said;
   const [slide] = useState(() => new Animated.Value(0));
-
-  useEffect(() => {
-    if (!dismissed) return;
-    const timer = setTimeout(
-      () => setDismissedFor(null),
-      REAPPEAR_AFTER_MS,
-    );
-    return () => clearTimeout(timer);
-  }, [dismissed]);
 
   const visible = indicator !== null && !dismissed;
 
@@ -118,7 +102,6 @@ export function NetworkBanner() {
     });
   }, [visible, slide]);
 
-  const onDismiss = useCallback(() => setDismissedFor(said), [said]);
   const onToggle = useCallback(
     () => setOpenFor((current) => (current === said ? null : said)),
     [said],
@@ -129,7 +112,7 @@ export function NetworkBanner() {
   const severity =
     indicator.tone === "danger"
       ? tokens.color.semantic.destructive
-    : tokens.color.semantic.warning;
+      : tokens.color.semantic.warning;
 
   return (
     <View
@@ -165,7 +148,7 @@ export function NetworkBanner() {
         </Pressable>
         <IconButton
           label="Dismiss"
-          hint="Hides this message. It returns if the connection has not recovered."
+          hint={CONNECTION_DISMISS_HINT}
           onPress={onDismiss}
         >
           <CloseGlyph color={tokens.color.text.mutedForeground} />

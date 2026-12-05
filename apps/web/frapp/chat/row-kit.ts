@@ -1,6 +1,7 @@
 import type { ConversationReadStatus } from "@repo/chat-core/channel-preview";
 import type { ChatMessage } from "@repo/chat-core/types";
 import type { MenuEntry } from "../ui/menu";
+import type { AlbumOfferKit } from "./album-offer";
 
 /** What every row of one conversation shares, made once by the pane. */
 export type RowKit = {
@@ -54,4 +55,10 @@ export type RowKit = {
    * `null` while that isn't known.
    */
   memberCount: number | null;
+  /**
+   * The album offer under the last message of a burst of your own photos
+   * (#6462); `null` on every other message, and everywhere but a channel's
+   * own conversation.
+   */
+  albumOfferOf: (message: ChatMessage) => AlbumOfferKit | null;
 };

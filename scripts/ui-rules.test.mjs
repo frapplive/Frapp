@@ -541,6 +541,162 @@ test("web new tree: a row is scrolled within its own list, never with scrollInto
   ]);
 });
 
+// #6685: a number written as a prop or into a time-or-distance constant,
+// and a spacing step used as a glyph's, a target's or a control's size.
+const NUMBER_PROP = "No number written as a prop";
+const NUMBER_CONSTANT = "No time or distance written into a constant";
+const WEB_SIZE_STEP = "No spacing step as a glyph's";
+const PHONE_SIZE_STEP = "No spacing step as a size";
+
+test("new tree: no number written as a prop, on either app", async () => {
+  const cases = [
+    ["export const A = () => <Menu sideOffset={6} />;", NUMBER_PROP],
+    ["export const A = () => <Toast duration={5000} />;", NUMBER_PROP],
+    ["export const A = () => <Pop offset={-4} />;", NUMBER_PROP],
+    ["export const A = () => <Pop offset={0.5} />;", NUMBER_PROP],
+    ["export const A = () => <Pop offset={6 as const} />;", NUMBER_PROP],
+    ["export const A = (on: boolean) => <Face delayMs={on ? 300 : 0} />;", NUMBER_PROP],
+    ["export const A = (n?: number) => <Glyph size={n ?? 22} />;", NUMBER_PROP],
+  ];
+  await expectEach("web", NEW_WEB_FILES, cases);
+  await expectEach("mobile", NEW_MOBILE_FILES, cases);
+  const legal = [
+    "export const A = () => <Menu sideOffset={0} />;",
+    "export const A = () => <Menu sideOffset={float.offset} />;",
+    "export const A = () => <Text numberOfLines={2} />;",
+    "export const A = () => <textarea rows={1} />;",
+    "export const A = () => <span tabIndex={-1} />;",
+    "export const A = () => <Filter count={3} />;",
+    "export const A = () => <svg strokeWidth={1.7} />;",
+    "export const A = () => <Stop offset=\"1\" stopOpacity={1} />;",
+    "export const A = () => <Pick disabled={true} label=\"5\" />;",
+    "export const A = (a: number) => <Bar shown={a > 3} />;",
+    // A number deeper in than the prop's own value is its own rules' business.
+    "export const A = (p: boolean) => <V onPress={() => go(p ? 2 : 1)} />;",
+    // How a touch behaves, and a glyph's own drawing.
+    "export const A = () => <S scrollEventThrottle={16} delayLongPress={300} />;",
+    "export const A = () => <Circle r={4} cx={10} cy={10} />;",
+  ];
+  await expectNone("web", NEW_WEB_FILES[0], legal);
+  await expectNone("mobile", NEW_MOBILE_FILES[0], [
+    ...legal,
+    // On the phone an opacity in a style is not a size key (web's style rule
+    // reads it there instead).
+    "export const A = (p: boolean) => <V style={{ opacity: p ? 0.5 : 1 }} />;",
+  ]);
+  // Legacy keeps its own rules.
+  await expectNone("web", WEB_FILE, [cases[0][0]], uiHits);
+  await expectNone("mobile", MOBILE_FILE, [cases[0][0]], uiHits);
+});
+
+test("new tree: no time or distance written into a module constant", async () => {
+  const cases = [
+    ["const TOAST_DURATION_MS = 5000;\nexport const t = TOAST_DURATION_MS;", NUMBER_CONSTANT],
+    ["export const WORD_MILLISECONDS = 2400;", NUMBER_CONSTANT],
+    ["export const hoverDelay = 400;", NUMBER_CONSTANT],
+    ["export const SIDE_OFFSET = 6;", NUMBER_CONSTANT],
+    ["export const ROW_PX = 32;", NUMBER_CONSTANT],
+    ["export const LIFE_MS = 5 * 1000;", NUMBER_CONSTANT],
+    ["export const TOAST_DURATION_MS = 5000 as const;", NUMBER_CONSTANT],
+    ["export const SIDE_OFFSET = 6 as const satisfies number;", NUMBER_CONSTANT],
+    ["export const PULL_OFFSET = -12;", NUMBER_CONSTANT],
+    ["export const LIFE_MS = 5 * 60 * 1000;", NUMBER_CONSTANT],
+  ];
+  await expectEach("web", NEW_WEB_FILES, cases);
+  await expectEach("mobile", NEW_MOBILE_FILES, cases);
+  const legal = [
+    // A count, by its name.
+    "export const FACES_SHOWN = 3;",
+    // How the app behaves, not how it looks.
+    "export const RECHECK_MS = 60 * 60 * 1000;",
+    "export const POLL_INTERVAL_MS = 2000;",
+    "export const DECIDE_TIMEOUT_MS = 4000;",
+    // Read from a token, or worked out from them.
+    "export const LIFE_MS = timing.toast;",
+    "export const ROW_PX = space[2] + space[1];",
+    // Not a module constant: a function's own working.
+    "export function f() { const waitMs = 30; return waitMs; }",
+  ];
+  await expectNone("web", NEW_WEB_FILES[0], legal);
+  await expectNone("mobile", NEW_MOBILE_FILES[0], legal);
+  await expectNone("web", WEB_FILE, [cases[1][0]], uiHits);
+  await expectNone("mobile", MOBILE_FILE, [cases[1][0]], uiHits);
+});
+
+test("web new tree: no spacing step as a glyph's, a target's or a control's size", async () => {
+  await expectEach("web", NEW_WEB_FILES, [
+    [div("fr:size-4.5"), WEB_SIZE_STEP],
+    [div("fr:size-5 fr:grid"), WEB_SIZE_STEP],
+    [div("fr:size-0.5"), WEB_SIZE_STEP],
+    [div("fr:size-6"), WEB_SIZE_STEP],
+    [div("fr:grid fr:h-5 fr:w-5"), WEB_SIZE_STEP],
+    [div("fr:w-4 fr:shrink-0 fr:h-4"), WEB_SIZE_STEP],
+    [div("fr:grid fr:[&>svg]:size-3.5"), WEB_SIZE_STEP],
+    [div("fr:hover:size-2"), WEB_SIZE_STEP],
+    [div("fr:h-8"), WEB_SIZE_STEP],
+    [div("fr:min-h-8 fr:flex"), WEB_SIZE_STEP],
+  ]);
+  await expectNone("web", NEW_WEB_FILES[0], [
+    div("fr:size-icon"),
+    div("fr:size-icon-small"),
+    div("fr:size-dot"),
+    // A tile larger than any symbol: review's call.
+    div("fr:size-16"),
+    div("fr:h-5 fr:w-10"),
+    div("fr:size-full"),
+    div("fr:size-0"),
+    div("fr:size-1/2"),
+    div("fr:min-h-0 fr:min-w-0"),
+    div("fr:h-control-small"),
+    // One side only: a hairline's length, a bar's width. Review's call.
+    div("fr:h-4 fr:w-px"),
+    div("fr:w-1"),
+  ]);
+  await expectNone("web", WEB_FILE, [div("size-4 h-8")], uiHits);
+});
+
+test("mobile new tree: no spacing step as a box's size", async () => {
+  await expectEach("mobile", NEW_MOBILE_FILES, [
+    ["export const s = { width: space[5], height: space[5] };", PHONE_SIZE_STEP],
+    ["export const s = { height: space[2], gap: space[1], width: space[2] };", PHONE_SIZE_STEP],
+    ["export const s = { minHeight: space[8] };", PHONE_SIZE_STEP],
+    ["export const s = { height: space[8] };", PHONE_SIZE_STEP],
+  ]);
+  await expectNone("mobile", NEW_MOBILE_FILES[0], [
+    "export const s = { width: size.icon, height: size.icon };",
+    "export const s = { width: space[16], height: space[16] };",
+    "export const s = { minHeight: size.controlSmall };",
+    // One side only: a skeleton bar, a hairline.
+    "export const s = { height: space[2] };",
+    "export const s = { height: space[4], width: StyleSheet.hairlineWidth };",
+    "export const s = { padding: space[2], gap: space[2] };",
+  ]);
+  await expectNone(
+    "mobile",
+    MOBILE_FILE,
+    ["export const s = { width: space[5], height: space[5] };"],
+    uiHits,
+  );
+});
+
+test("new tree: a file held back for #6911 is excused from its one rule only", async () => {
+  // Each excused file keeps every other new-tree rule, the token rules first.
+  const RAW = 'export const s = { color: "#0b0a0d" };';
+  for (const file of ["frapp/ui/face.tsx", "frapp/ui/field.tsx", "frapp/ui/date-field.tsx"]) {
+    assert.ok(has(await fenceHits("web", file, RAW), COLOUR), `web ${file} lost the token rules`);
+  }
+  assert.ok(has(await fenceHits("web", "frapp/ui/field.tsx", "export const A = () => <M sideOffset={6} />;"), NUMBER_PROP));
+  assert.ok(has(await fenceHits("web", "frapp/ui/face.tsx", div("fr:size-4.5")), WEB_SIZE_STEP));
+  await expectNone("web", "frapp/ui/face.tsx", ["export const A = (s?: string) => <F delayMs={s ? 300 : 0} />;"]);
+  await expectNone("web", "frapp/ui/field.tsx", [div("fr:size-4.5")]);
+  for (const file of ["frapp/ui/toast.tsx", "frapp/ui/field.tsx", "frapp/dev/glass-test.tsx"]) {
+    assert.ok(has(await fenceHits("mobile", file, RAW), COLOUR), `mobile ${file} lost the token rules`);
+  }
+  assert.ok(has(await fenceHits("mobile", "frapp/ui/toast.tsx", "export const s = { width: space[5], height: space[5] };"), PHONE_SIZE_STEP));
+  await expectNone("mobile", "frapp/ui/toast.tsx", ["export const TOAST_MILLISECONDS = 5000;"]);
+  await expectNone("mobile", "frapp/ui/field.tsx", ["export const s = { width: space[5], height: space[5] };"]);
+});
+
 const SIZE = "size tokens only";
 const TYPE = "Set type with the theme's text()";
 

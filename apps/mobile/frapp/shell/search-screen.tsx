@@ -29,7 +29,7 @@ import {
 } from "@repo/validation";
 import { useAuthSession } from "@/lib/auth-session";
 import { readRecentChannels } from "@/lib/chat/last-channel";
-import { color, size, space, text } from "../theme";
+import { color, size, space, text, timing } from "../theme";
 import { Chip } from "../ui/chip";
 import { SearchField } from "../ui/field";
 import { Header } from "../ui/header";
@@ -41,9 +41,6 @@ import { Symbol, type SymbolName } from "../ui/symbol";
 import { PLACE_PATHS, SHELL_PATHS, TABS } from "./places";
 import { useShellAccess } from "./use-shell-access";
 import { useShellNav } from "./use-shell-nav";
-
-/** How long typing rests before the search goes out. Web's, too. */
-const SEARCH_DEBOUNCE_MS = 200;
 
 /** The kinds search finds, in the order its chips and its results show. */
 const KINDS: readonly {
@@ -105,7 +102,7 @@ export function SearchScreen() {
   const jump = useChannelJump(recentIds);
 
   const { mode, letters } = jumpModeOf(typed, SEARCH_MIN_QUERY_LENGTH);
-  const query = useDebouncedValue(letters, SEARCH_DEBOUNCE_MS);
+  const query = useDebouncedValue(letters, timing.searchDebounce);
   // The search endpoint is a chapter route that reads the roster: without
   // the grant, or in a council's space, only channels are found.
   const searches = !council && can("members:view", permissions);
@@ -184,6 +181,7 @@ export function SearchScreen() {
           field={
             <SearchField
               autoFocus
+              onWash
               value={typed}
               onChange={setTyped}
               placeholder={searchPlaceholder(chapter?.name)}

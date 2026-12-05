@@ -1,9 +1,12 @@
 import { useEffect, useSyncExternalStore } from "react";
-import { AccessibilityInfo, StyleSheet, Text } from "react-native";
+import { AccessibilityInfo, Platform, StyleSheet, Text } from "react-native";
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
+import { CONTROL_WORDS, toastSpokenLine } from "@repo/validation";
 import { color, elevation, motion, radius, size, space, text } from "../theme";
+import { IconButton } from "./button";
 import { useFloatingBarRoom } from "./glass-tab-bar";
 import { Layer } from "./layer";
+import { useUi } from "./provider";
 import { LinkButton } from "./section-header";
 
 /**
@@ -13,8 +16,19 @@ import { LinkButton } from "./section-header";
  *
  * It is never the only sign of a success the screen itself could show
  * (P4.7), never an error that needs reading (that is the error card, in
- * place), and never a stack: a new one replaces the one showing. It leaves
- * by itself after five seconds.
+ * place), and never a stack: a new one replaces the one showing.
+ *
+ * It leaves by itself after five seconds, and a screen reader is told its
+ * line and that its action is there. Five seconds is not long enough to find
+ * and reach an Undo with VoiceOver or TalkBack, so with a screen reader on a
+ * toast that has an action stays until it is acted on or dismissed, and
+ * carries a Dismiss for that (and VoiceOver's two-finger scrub). On Android
+ * with no screen reader, a toast with an action stays as long as the
+ * person's "Time to take action" setting asks.
+ *
+ * A toast that waits follows the person to the next screen, since the one
+ * `Toaster` sits over all of them: a caller whose action only makes sense
+ * on its own screen takes its toast down (`dismissToast`) when it leaves.
  */
 export type ToastMessage = {
   /** What happened, in a few words. */
@@ -64,16 +78,44 @@ export function Toaster() {
     () => null,
   );
   const bottom = useFloatingBarRoom();
+  const { screenReader } = useUi();
+  // Said once per toast, not again when a screen reader comes on under it.
   useEffect(() => {
     if (!shown) return;
-    AccessibilityInfo.announceForAccessibility(shown.line);
-    const timer = setTimeout(() => {
-      if (current?.id === shown.id) publish(null);
-    }, TOAST_MILLISECONDS);
-    return () => clearTimeout(timer);
+    AccessibilityInfo.announceForAccessibility(
+      toastSpokenLine(shown.line, shown.action?.label),
+    );
   }, [shown]);
-  // A toast is about the screen it was shown on: when the new Frapp goes
-  // away it goes too, and never comes back with a stale Undo.
+  const waits = Boolean(shown?.action) && screenReader;
+  useEffect(() => {
+    if (!shown || waits) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let over = false;
+    const leaveAfter = (milliseconds: number) => {
+      if (over) return;
+      timer = setTimeout(() => {
+        if (current?.id === shown.id) publish(null);
+      }, milliseconds);
+    };
+    // Only Android has a setting for how long something with an action
+    // stays; anywhere else the call answers what it was given.
+    if (shown.action && Platform.OS === "android") {
+      void AccessibilityInfo.getRecommendedTimeoutMillis(
+        TOAST_MILLISECONDS,
+      ).then(
+        (asked) => leaveAfter(Math.max(asked, TOAST_MILLISECONDS)),
+        () => leaveAfter(TOAST_MILLISECONDS),
+      );
+    } else {
+      leaveAfter(TOAST_MILLISECONDS);
+    }
+    return () => {
+      over = true;
+      clearTimeout(timer);
+    };
+  }, [shown, waits]);
+  // When the new Frapp goes away the toast goes too, and never comes back
+  // with a stale Undo.
   useEffect(() => () => publish(null), []);
   if (!shown) return null;
   return (
@@ -83,8 +125,9 @@ export function Toaster() {
       <Animated.View
         entering={FadeIn.duration(motion.standard.duration)}
         exiting={FadeOut.duration(motion.standard.duration)}
-        style={[styles.toast, { bottom }]}
+        style={[styles.toast, waits && styles.dismissable, { bottom }]}
         testID="toast"
+        onAccessibilityEscape={waits ? dismissToast : undefined}
       >
         <Text style={styles.line} numberOfLines={2}>
           {shown.line}
@@ -97,6 +140,14 @@ export function Toaster() {
               publish(null);
               onAction();
             }}
+          />
+        ) : null}
+        {waits ? (
+          <IconButton
+            symbol="close"
+            label={CONTROL_WORDS.dismiss}
+            size="small"
+            onPress={dismissToast}
           />
         ) : null}
       </Animated.View>
@@ -122,5 +173,7 @@ const styles = StyleSheet.create({
     backgroundColor: color.float,
     ...elevation("float"),
   },
+  // The Dismiss is a round control with its own room around its symbol.
+  dismissable: { paddingRight: space[2] },
   line: { flexShrink: 1, ...text("label", "semibold"), color: color.text },
 });

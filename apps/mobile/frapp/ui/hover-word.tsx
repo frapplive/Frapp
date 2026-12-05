@@ -15,19 +15,16 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   color,
   elevation,
+  float,
   motion,
   opacity,
   radius,
   size,
   space,
   text,
+  timing,
 } from "../theme";
 import { Layer } from "./layer";
-
-/** How long a word stays up after the tap that asked for it. */
-const WORD_MILLISECONDS = 2400;
-/** With a second line to read, longer. */
-const DETAIL_MILLISECONDS = 4000;
 
 type Box = { x: number; y: number; width: number; height: number };
 type Shown = { word: string; detail?: string; at: Box };
@@ -62,7 +59,7 @@ function Bubble({ shown }: { shown: Shown }) {
     ? wordPosition(shown.at, box, frame, {
         top: insets.top + space[2],
         side: size.screenInset,
-        gap: space[2],
+        gap: float.offset,
       })
     : null;
   return (
@@ -106,7 +103,7 @@ export function useHoverWord(): {
     if (!shown) return;
     const timer = setTimeout(
       () => setShown(null),
-      shown.detail ? DETAIL_MILLISECONDS : WORD_MILLISECONDS,
+      shown.detail ? timing.hoverWordDetailShown : timing.hoverWordShown,
     );
     return () => clearTimeout(timer);
   }, [shown]);

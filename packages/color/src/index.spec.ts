@@ -8,6 +8,10 @@ import {
   hsvToHex,
   oklchToHex,
   contrastRatio,
+  flattenPaints,
+  pairRatio,
+  paintOver,
+  parsePaint,
   meetsContrast,
   mixHex,
   normalizeHex,
@@ -238,5 +242,65 @@ describe("HSV", () => {
     expect(hsvToHex({ h: 360, s: 2, v: -1 })).toBe("#000000");
     expect(hsvToHex({ h: -120, s: 1, v: 1 })).toBe("#0000FF");
     expect(hsvToHex({ h: Number.NaN, s: 1, v: 1 })).toBe("#FF0000");
+  });
+});
+
+describe("layers (#6679)", () => {
+  it("reads the paints the tokens write", () => {
+    expect(parsePaint("#0b0a0d")).toEqual({
+      rgb: { r: 11, g: 10, b: 13 },
+      alpha: 1,
+    });
+    expect(parsePaint("rgba(255, 255, 255, 0.52)")).toEqual({
+      rgb: { r: 255, g: 255, b: 255 },
+      alpha: 0.52,
+    });
+    expect(parsePaint({ paint: "#ffffff", alpha: 0.3 }).alpha).toBe(0.3);
+    // An rgba paint drawn at an extra alpha keeps its own: 0.5 × 0.4.
+    expect(
+      parsePaint({ paint: "rgba(255, 255, 255, 0.5)", alpha: 0.4 }).alpha,
+    ).toBeCloseTo(0.2);
+    expect(() => parsePaint("white")).toThrow();
+  });
+
+  it("composites a stack bottom first", () => {
+    expect(flattenPaints(["#000000", "rgba(255, 255, 255, 0.5)"])).toEqual({
+      r: 127.5,
+      g: 127.5,
+      b: 127.5,
+    });
+    expect(
+      paintOver({ paint: "#ffffff", alpha: 0 }, { r: 1, g: 2, b: 3 }),
+    ).toEqual({
+      r: 1,
+      g: 2,
+      b: 3,
+    });
+  });
+
+  it("measures a pair as its flattened text on its flattened surface", () => {
+    const pair = {
+      what: "",
+      textToken: "t",
+      on: "",
+      text: "#ffffff",
+      stack: ["#000000"],
+    };
+    expect(pairRatio(pair)).toBeCloseTo(21, 5);
+  });
+
+  it("composites the text's own alpha onto the surface", () => {
+    const half = {
+      what: "",
+      textToken: "t",
+      on: "",
+      text: "rgba(255, 255, 255, 0.5)",
+      stack: ["#000000"],
+    };
+    expect(pairRatio(half)).toBeCloseTo(
+      contrastRatio({ r: 127.5, g: 127.5, b: 127.5 }, { r: 0, g: 0, b: 0 }),
+      5,
+    );
+    expect(pairRatio(half)).toBeLessThan(6);
   });
 });

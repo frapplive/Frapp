@@ -181,6 +181,8 @@ type IconButtonProps = {
   symbol: SymbolName;
   /** What it does, for a screen reader: "Back to Calendar", "More for this event". */
   label: string;
+  /** What follows the press, when the label alone doesn't say: Dismiss's "It returns…". */
+  hint?: string;
   /** Takes the press, so a More button can open its menu where it was pressed. */
   onPress: (event: GestureResponderEvent) => void;
   /**
@@ -204,6 +206,7 @@ type IconButtonProps = {
 export function IconButton({
   symbol,
   label,
+  hint,
   onPress,
   surface = "plain",
   tone = "plain",
@@ -227,6 +230,7 @@ export function IconButton({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
+      accessibilityHint={hint}
       accessibilityState={{ expanded: held || undefined }}
       hitSlop={step === "small" ? space[1] : undefined}
       onPress={onPress}

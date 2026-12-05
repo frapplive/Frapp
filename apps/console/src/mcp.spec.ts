@@ -851,7 +851,7 @@ describe("what an agent is working on", () => {
     ]);
     for (const [args, says] of [
       [{ issue: 99, state: "working" }, "The console's copy of GitHub has no #99."],
-      [{ state: "napping" }, '"state" is not one of: starting, working, blocked, waiting_for_review, done.'],
+      [{ state: "napping" }, '"state" is not one of: starting, working, blocked, waiting_for_review, done, limit_hit.'],
       [{ state: "working", session_link: "https://evil.example/x" }, '"session_link" is not a link to claude.ai.'],
       [{ state: "working", branch: "a b; rm" }, '"branch" is not a branch name.'],
     ] as const) {

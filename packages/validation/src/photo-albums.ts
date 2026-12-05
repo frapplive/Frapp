@@ -118,3 +118,29 @@ export function removeAlbumPhotoConfirm(fromChat: boolean): {
     action: "Remove",
   };
 }
+
+/**
+ * The offer under a burst of your own photos in a channel (#6462,
+ * `spec/behavior/photos.md` § The offer after a burst), the same on web and
+ * the phone.
+ */
+export const ALBUM_OFFER_WORDS = {
+  make: "Make an album from these",
+  keep: "Keep an album of this channel",
+  dismiss: "Dismiss",
+  /** The dialog is Photos' New album, in its words (`PHOTOS_COPY`). */
+  needsTitle: "Add a title first",
+  tryAgain: "Try again",
+  openAlbum: "Open album",
+  photosLoadFailed: "Couldn't load these photos.",
+  /** The album exists, and its photos didn't join it. */
+  addFailed: "The album was made, but the photos weren't added.",
+  keepFailed: "Couldn't keep an album of this channel.",
+  /** A burst over one add's limit takes the first ones. */
+  firstOnly: `The first ${ALBUM_ADD_MAX} are added.`,
+} as const;
+
+/** The toast once the album is made: "Made “Spring formal”". */
+export function albumMadeLine(title: string): string {
+  return `Made “${title}”`;
+}

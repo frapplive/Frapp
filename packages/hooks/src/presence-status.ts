@@ -120,6 +120,37 @@ export function presenceLabel(status: PresenceStatus): string {
 }
 
 /**
+ * The word a face says when its person is not around, or `null` when they
+ * are (#6680). Online is not away, and neither is a status not yet known:
+ * pass `null` until presence has loaded, so nobody reads as Offline while
+ * it connects. Every other status is away, and its word is the shared one
+ * (Idle, Do Not Disturb, Invisible, Offline): the face dims and says it.
+ */
+export function awayWordFor(
+  status: PresenceStatus | null | undefined,
+): string | null {
+  if (status === null || status === undefined || status === "online") {
+    return null;
+  }
+  return presenceLabel(status);
+}
+
+/**
+ * `awayWordFor` a member of the chapter's presence, with the loading rule
+ * built in: nobody is away until presence has loaded, so a face never says
+ * Offline while the topic connects (the provider answers "offline" then).
+ */
+export function awayWordOf(
+  presence: {
+    isReady: boolean;
+    statusOf: (userId: string) => PresenceStatus;
+  },
+  userId: string,
+): string | null {
+  return awayWordFor(presence.isReady ? presence.statusOf(userId) : null);
+}
+
+/**
  * The shape `RealtimePresenceState` gives us: topic key → list of tracked
  * payloads. Typed structurally rather than imported so this module stays
  * dependency-free and unit-testable.

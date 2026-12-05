@@ -42,8 +42,10 @@ export {
   layer,
   motion,
   opacity,
+  float,
   scrollbar,
   space,
+  timing,
   wash,
 } from "@repo/theme/tokens";
 

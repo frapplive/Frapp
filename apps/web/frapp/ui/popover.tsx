@@ -2,6 +2,7 @@
 
 import * as RadixPopover from "@radix-ui/react-popover";
 import type { KeyboardEvent, ReactNode } from "react";
+import { float } from "@repo/theme/tokens";
 import { cn } from "./cn";
 import { useLayerHost } from "./layer-host";
 
@@ -147,8 +148,8 @@ export function Popover({
         <RadixPopover.Content
           align={align}
           side={side}
-          sideOffset={6}
-          collisionPadding={12}
+          sideOffset={float.offset}
+          collisionPadding={float.edge}
           aria-label={label}
           onInteractOutside={onInteractOutside}
           onCloseAutoFocus={onCloseAutoFocus}

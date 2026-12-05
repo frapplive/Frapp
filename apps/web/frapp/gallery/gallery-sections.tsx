@@ -264,8 +264,10 @@ function Faces() {
         <Face name="Bylaws" shape="thing" size="medium"><FileText aria-hidden="true" /></Face>
         <Face name="announcements" shape="thing" size="medium"><Hash aria-hidden="true" /></Face>
       </Sample>
-      <Sample label="away">
-        <Face name="Maya Kim" size="medium" tint={PEOPLE[5].tint} away />
+      <Sample label="away: the fill fades, the letters stay readable, the word is read out">
+        <Face name="Maya Kim" size="medium" tint={PEOPLE[5].tint} away="Idle" />
+        <Face name="Tess Vaughn" size="medium" tint={PEOPLE[1].tint} away="Offline" />
+        <Face name="Elias Brandt" size="medium" away="Do Not Disturb" />
       </Sample>
       <Sample label="not loaded yet">
         <Face name={null} size="medium" />
