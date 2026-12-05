@@ -108,7 +108,8 @@ const RENDERED = [...MESSAGE_RENDER_ELEMENTS, MESSAGE_EMOJI_ELEMENT];
 
 /**
  * Shapes the parsed tree for one `Text` with the layout web shares
- * (`layOutMessageBody`), and reads off what the row needs. It runs last.
+ * (`layOutMessageBody`), and reads off what the row needs. Only
+ * `rehypeEmojiImages` runs after it, which changes no words.
  */
 function rehypeTextFlow({ flow, source }: { flow: Flow; source: string }) {
   return (root: HastNode): void => {

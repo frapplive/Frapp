@@ -97,6 +97,9 @@ export function Row({
       {lead ? <View style={styles.lead}>{lead}</View> : null}
       <View style={styles.words}>
         <Text
+          // An emoji in the title is an image, so the words name themselves
+          // where no row around them does (the head of a sheet).
+          accessibilityLabel={title}
           numberOfLines={1}
           style={[
             styles.title,

@@ -2,13 +2,25 @@ import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Text } from "react-native";
 
+const state = vi.hoisted(() => ({ fontScale: 1 }));
+
+vi.mock("react-native", async () => {
+  const { reactNativeStub } = await import("@/test/react-native-stub");
+  return {
+    ...reactNativeStub,
+    useWindowDimensions: () => ({
+      ...reactNativeStub.useWindowDimensions(),
+      fontScale: state.fontScale,
+    }),
+  };
+});
 vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
 vi.mock("@repo/hooks", () => ({ useChapterAccent: () => null }));
 
 import { PRODUCTION_APP_ORIGIN } from "@repo/validation";
 import { type as typeRoles } from "@repo/theme/tokens";
-import { emoji as emojiSize } from "@/frapp/theme";
-import { Emoji, EmojiText, emojiImageUrl } from "@/frapp/ui/emoji";
+import { emoji as emojiSize, text } from "@/frapp/theme";
+import { Emoji, emojiImageUrl, emojiText } from "@/frapp/ui/emoji";
 import { Header } from "@/frapp/ui/header";
 import { Row } from "@/frapp/ui/row";
 import { screenText } from "@/test/screen-text";
@@ -32,6 +44,7 @@ describe("Emoji on the phone", () => {
     act(() => tree?.unmount());
     tree = undefined;
     vi.unstubAllEnvs();
+    state.fontScale = 1;
   });
 
   it("asks Frapp's own web address for the image web draws", () => {
@@ -60,6 +73,19 @@ describe("Emoji on the phone", () => {
     expect(style).toMatchObject({ width: side, height: side });
   });
 
+  it("grows with the system's text size, as the words around it do", () => {
+    state.fontScale = 1.5;
+    const [image] = images(
+      draw(
+        <Text>
+          <Emoji emoji="🎉" />
+        </Text>,
+      ),
+    );
+    const style = Object.assign({}, ...[image!.props.style].flat());
+    expect(style.width).toBe(typeRoles.body.size * 1.5 * emojiSize.inText);
+  });
+
   it("leaves the system's glyph when the image can't load, and tries the next emoji afresh", () => {
     const drawn = draw(
       <Text>
@@ -81,20 +107,12 @@ describe("Emoji on the phone", () => {
   });
 
   it("draws each emoji in a text as its image, and leaves plain text alone", () => {
-    const drawn = draw(
-      <Text>
-        <EmojiText text="go team 🎉 ©" />
-      </Text>,
-    );
+    const drawn = draw(<Text>{emojiText("go team 🎉 ©")}</Text>);
     expect(images(drawn).map((image) => image.props.source)).toEqual([
       emojiImageUrl("🎉"),
     ]);
     expect(screenText(drawn)).toBe("go team  ©");
-    const plain = draw(
-      <Text>
-        <EmojiText text="go team" />
-      </Text>,
-    );
+    const plain = draw(<Text>{emojiText("go team")}</Text>);
     expect(images(plain)).toHaveLength(0);
     expect(screenText(plain)).toBe("go team");
   });
@@ -111,13 +129,32 @@ describe("Emoji on the phone", () => {
   });
 
   it("draws an emoji in a screen's title at the title's size, read out with the characters", () => {
-    const drawn = draw(<Header lead="back" title="🏈 game day" />);
-    const [image] = images(drawn);
-    const style = Object.assign({}, ...[image!.props.style].flat());
-    expect(style.width).toBe(typeRoles.display.size * emojiSize.inText);
+    const sizes = [
+      ["none", "displayLarge"],
+      ["back", "display"],
+      ["close", "displaySmall"],
+    ] as const;
+    for (const [lead, role] of sizes) {
+      const drawn = draw(<Header lead={lead} title="🏈 game day" />);
+      const [image] = images(drawn);
+      const style = Object.assign({}, ...[image!.props.style].flat());
+      expect(style.width).toBe(typeRoles[role].size * emojiSize.inText);
+      const title = drawn.root.findByProps({ accessibilityRole: "header" });
+      expect(title.props.accessibilityLabel).toBe("🏈 game day");
+      expect(Object.assign({}, ...[title.props.style].flat())).toMatchObject(
+        text(role),
+      );
+      act(() => drawn.unmount());
+    }
+    tree = undefined;
+  });
+
+  it("names a title that opens something with the characters too", () => {
+    const drawn = draw(<Header title="🏈 Alpha" onTitle={vi.fn()} />);
+    expect(images(drawn)).toHaveLength(1);
     expect(
       drawn.root.findByProps({ accessibilityRole: "header" }).props
         .accessibilityLabel,
-    ).toBe("🏈 game day");
+    ).toBe("🏈 Alpha");
   });
 });

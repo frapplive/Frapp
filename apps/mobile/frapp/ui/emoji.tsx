@@ -41,6 +41,9 @@ export function Emoji({
   role?: TypeRoleName;
 }) {
   // The text around it grows with the system's text size; so does this.
+  // Android 14 and later grow large type by less than this one multiplier,
+  // so at the largest text sizes an emoji in a big title can outgrow its
+  // letters there: not seen on a device yet (#6735's pull request asks).
   const { fontScale } = useWindowDimensions();
   // Which emoji failed, not whether: a row that is reused for another emoji
   // (an edited message) tries that one's image afresh.
@@ -90,17 +93,6 @@ export function emojiText(words: string, role?: TypeRoleName): ReactNode {
       <Emoji key={index} emoji={part.emoji} role={role} />
     ),
   );
-}
-
-/** `emojiText` as a component, as web's `EmojiText`. */
-export function EmojiText({
-  text: words,
-  role,
-}: {
-  text: string;
-  role?: TypeRoleName;
-}) {
-  return <>{emojiText(words, role)}</>;
 }
 
 const styles = StyleSheet.create({
