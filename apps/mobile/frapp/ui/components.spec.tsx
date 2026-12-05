@@ -627,6 +627,7 @@ describe("a picker", () => {
     await draw(
       <Picker label="Role" value={null} onChange={vi.fn()} options={roles} />,
     );
+    expect(drawnStyle(pressable("Role, ")).borderColor).toBe(color.fieldEdge);
     act(() => pressable("Role, ").props.onPress());
     // Its list scrolls under a light indicator on the dark sheet (#6721).
     const lists = tree!.root.findAllByType(FlatList);
@@ -718,9 +719,19 @@ describe("a field", () => {
       <SearchField value="" onChange={onChange} placeholder="Find a name" />,
     );
     expect(pressables(CONTROL_WORDS.clearSearch)).toHaveLength(0);
+    // The bordered box the search input sits in.
+    const box = () => {
+      let node = tree!.root.findByType("TextInput" as never).parent;
+      while (node && flat(node.props.style).borderWidth === undefined) {
+        node = node.parent;
+      }
+      return node!;
+    };
+    expect(flat(box().props.style).borderColor).toBe(color.fieldEdge);
     await draw(
       <SearchField value="mar" onChange={onChange} placeholder="Find a name" />,
     );
+    expect(flat(box().props.style).borderColor).toBe(color.controlMark);
     act(() => pressable(CONTROL_WORDS.clearSearch).props.onPress());
     expect(onChange).toHaveBeenCalledWith("");
   });

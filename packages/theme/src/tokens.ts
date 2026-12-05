@@ -64,7 +64,10 @@ export const color = {
   fieldEdge: "rgba(255, 255, 255, 0.36)",
   /** The outline of a quiet button or a chip. */
   controlEdge: "rgba(255, 255, 255, 0.26)",
-  /** The ring of an empty check or radio. */
+  /**
+   * The ring of an empty check or radio, and a field's edge under the
+   * pointer, or a search or the composer that holds a value or focus.
+   */
   controlMark: "rgba(255, 255, 255, 0.46)",
 
   /** The fill of a text field, a search field or the composer. */

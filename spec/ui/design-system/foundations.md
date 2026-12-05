@@ -103,7 +103,7 @@ Measured on the 2026-11-19 ladder at `.40`. On the 2026-11-12 ladder at `.42` th
 
 Rejected: keeping `.14` on controls and relying on the label and placeholder, as GitHub's and Linear's dark themes draw quiet edges (from memory of their published themes, not sampled from the live apps). That fails 1.4.11 as this pass reads it, and it is the dimness the owner asked to remove. Also rejected: a stronger edge only on focus and on error, which leaves a resting field hard to find. The comparable that draws a resting edge at this strength is Material 3's outlined text field: its `outline` role, `#938F99` on the dark baseline surface `#1C1B1F`, is about 5.4:1. `apps/web/components/shared/input-edge-contrast.spec.ts` holds the floor and the list of control sites.
 
-The new tree holds the same floor (2026-12-05, #6684): a field, search field, picker and composer edge with `field-edge` (white at .36, 3.19:1 at worst, on `float` against the field's own fill), above the boards' `.fld` value. `packages/theme/src/tokens.spec.ts` ("a control's edge clears 3:1 where it sits") measures it.
+The new tree holds the same floor for fields (2026-12-05, #6684): a text field, search field, picker, composer and the New message "To" field edge with `field-edge` (white at .36, 3.19:1 at worst, on `float` against the field's own fill), above the boards' `.fld` value. `packages/theme/src/tokens.spec.ts` ("a field's edge clears 3:1 where it sits") measures it.
 
 ---
 

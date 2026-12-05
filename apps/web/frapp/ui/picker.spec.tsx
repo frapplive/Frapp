@@ -52,6 +52,22 @@ describe("Picker", () => {
     ).toBeInTheDocument();
   });
 
+  it("edges its pill with field-edge, picked or empty (#6684)", () => {
+    render(
+      <>
+        <Sort />
+        <Picker label="Role" value={null} options={SORTS} onChange={vi.fn()} />
+      </>,
+    );
+    expect(screen.getByRole("button", { name: /Sorted by/ })).toHaveClass(
+      "fr:border-field-edge",
+    );
+    expect(screen.getByRole("button", { name: /Role/ })).toHaveClass(
+      "fr:border-field-edge",
+      "fr:border-dashed",
+    );
+  });
+
   it("opens a list with a check on the current one and no search for a short list", async () => {
     const user = userEvent.setup();
     render(<Sort />);

@@ -353,7 +353,7 @@ function hex({ r, g, b }: Rgb): string {
  */
 const NON_TEXT = 3;
 
-describe("contrast: a control's edge clears 3:1 where it sits", () => {
+describe("contrast: a field's edge clears 3:1 where it sits", () => {
   const grounds = [
     ["ground", color.ground],
     ["pane", color.pane],
