@@ -2200,14 +2200,21 @@ describe("ChatRealtimeManager — an edit or delete made while the client was aw
   const newestPageReads = () =>
     backfill.mock.calls.filter(([, query]) => !query.since);
 
-  /** The thread holds m1–m3, read up to m3, and its channel is live. */
-  async function liveHoldingThree(): Promise<void> {
+  function holdThree(): void {
     queryClient.setQueryData(
       chatMessagesKey("c1"),
       mergeServerRows(emptyCache(), [at(3), at(2), at(1)]),
     );
     kv.set("chat:lastSeen:c1", "m3");
+  }
+
+  /**
+   * A thread opened cold: it subscribes, its first read lands m1–m3 (read up
+   * to m3), and then its channel joins.
+   */
+  async function liveHoldingThree(): Promise<void> {
     chatRealtime.subscribe("c1");
+    holdThree();
     await vi.advanceTimersByTimeAsync(0);
     channel().trigger("SUBSCRIBED");
     await vi.advanceTimersByTimeAsync(0);
@@ -2342,11 +2349,120 @@ describe("ChatRealtimeManager — an edit or delete made while the client was aw
     expect(cache().byId.m3!.reactions).toEqual({ "👍": ["u2"] });
   });
 
-  test("the first join reads only after the cursor: its thread was just read", async () => {
+  test("a thread opened cold reads only after the cursor on its first join: its first read is that page", async () => {
     await liveHoldingThree();
 
     expect(backfill).toHaveBeenCalledTimes(1);
     expect(newestPageReads()).toHaveLength(0);
+  });
+
+  test("a thread left and opened again onto the rows it held catches up on its join", async () => {
+    await liveHoldingThree();
+    chatRealtime.unsubscribe("c1");
+    await vi.advanceTimersByTimeAsync(0);
+    server = [at(3), deleted(2), at(1)];
+
+    chatRealtime.subscribe("c1");
+    await vi.advanceTimersByTimeAsync(0);
+    channel().trigger("SUBSCRIBED");
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(cache().byId.m2).toMatchObject({ is_deleted: true });
+  });
+
+  test("a thread whose first join never landed still catches up when it does", async () => {
+    chatRealtime.subscribe("c1");
+    holdThree();
+    await vi.advanceTimersByTimeAsync(0);
+    channel().trigger("TIMED_OUT");
+    server = [at(3), deleted(2), at(1)];
+
+    chatRealtime.resume();
+    await vi.advanceTimersByTimeAsync(0);
+    channel().trigger("SUBSCRIBED");
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(cache().byId.m2).toMatchObject({ is_deleted: true });
+  });
+
+  test("with the socket known to be down, the rejoin makes the read, not resume() as well", async () => {
+    await liveHoldingThree();
+    backfill.mockClear();
+    (supabase as unknown as { realtime: unknown }).realtime = {
+      isConnected: () => false,
+      connect: vi.fn(),
+    };
+
+    chatRealtime.resume();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(newestPageReads()).toHaveLength(0);
+
+    channel().trigger("SUBSCRIBED");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(newestPageReads()).toHaveLength(1);
+  });
+
+  test("a read behind a live pin or reply count leaves the held row alone", async () => {
+    await liveHoldingThree();
+    let answer: (rows: RawChatMessage[]) => void = () => {};
+    backfill.mockImplementation(
+      async (_id: string, query: { since?: string }) =>
+        query.since
+          ? []
+          : new Promise<RawChatMessage[]>((resolve) => {
+              answer = resolve;
+            }),
+    );
+    chatRealtime.resume();
+    await vi.advanceTimersByTimeAsync(0);
+    channel().emitPostgresChange({
+      eventType: "UPDATE",
+      new: at(3, { is_pinned: true }),
+    });
+
+    answer([at(3), at(2), at(1)]);
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(cache().byId.m3).toMatchObject({ is_pinned: true });
+  });
+
+  test("a read carrying an older edit doesn't replace a newer one", async () => {
+    await liveHoldingThree();
+    const first = new Date(Date.UTC(2026, 11, 6)).toISOString();
+    const second = new Date(Date.UTC(2026, 11, 7)).toISOString();
+    channel().emitPostgresChange({
+      eventType: "UPDATE",
+      new: at(2, { content: "second", edited_at: second }),
+    });
+    server = [at(3), at(2, { content: "first", edited_at: first }), at(1)];
+
+    chatRealtime.resume();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(cache().byId.m2).toMatchObject({ content: "second" });
+  });
+
+  test("a backfill that read the newest page keeps a held delete and a later edit too", async () => {
+    await liveHoldingThree();
+    const first = new Date(Date.UTC(2026, 11, 6)).toISOString();
+    const second = new Date(Date.UTC(2026, 11, 7)).toISOString();
+    channel().emitPostgresChange({ eventType: "UPDATE", new: deleted(2) });
+    channel().emitPostgresChange({
+      eventType: "UPDATE",
+      new: at(1, { content: "second", edited_at: second }),
+    });
+    backfill.mockImplementation(
+      async (_id: string, query: { since?: string }) => {
+        if (query.since) throw new SinceCursorNotFoundError("c1", query.since);
+        return [at(3), at(2), at(1, { content: "first", edited_at: first })];
+      },
+    );
+
+    chatRealtime.resume();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(cache().byId.m2).toMatchObject({ is_deleted: true });
+    expect(cache().byId.m1).toMatchObject({ content: "second" });
   });
 
   test("a poll tick never reads the held rows again", async () => {
@@ -2376,14 +2492,16 @@ describe("ChatRealtimeManager — an edit or delete made while the client was aw
     expect(newestPageReads()).toHaveLength(1);
   });
 
-  test("a thread that holds nothing isn't read", async () => {
+  test("a thread that holds nothing isn't read, whether its read found none or hasn't landed", async () => {
     chatRealtime.subscribe("c1");
     await vi.advanceTimersByTimeAsync(0);
     kv.set("chat:lastSeen:c1", "m3");
     channel().trigger("SUBSCRIBED");
     await vi.advanceTimersByTimeAsync(0);
-    backfill.mockClear();
 
+    chatRealtime.resume();
+    await vi.advanceTimersByTimeAsync(0);
+    queryClient.setQueryData(chatMessagesKey("c1"), emptyCache());
     chatRealtime.resume();
     await vi.advanceTimersByTimeAsync(0);
 

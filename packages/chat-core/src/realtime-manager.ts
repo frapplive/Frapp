@@ -329,11 +329,13 @@ interface PerChannelState {
    */
   status: "joining" | "live" | "reconnecting" | "unavailable";
   /**
-   * This channel has been live before, so its next join is a rejoin: an edit
-   * or delete made in between reached no one here, and the join's backfill
-   * reads the held rows again too (#6862, `refreshHeld`).
+   * The thread may hold rows changed while nothing here was listening, so the
+   * next join's backfill reads the held rows again too (#6862, `refreshHeld`).
+   * True from the first join on, since every later one is a rejoin; and from
+   * the start when the thread's cache outlived its last subscription (a
+   * thread left and opened again), which is no fresh read either.
    */
-  wasLive: boolean;
+  heldUnseen: boolean;
   backoffStep: number;
   retryTimer: ReturnType<typeof setTimeout> | null;
   typingUsers: Map<string, number>; // userId → expires-at ms
@@ -648,7 +650,7 @@ class ChatRealtimeManager {
       typingLastEmit: 0,
       threadTyping: new Map(),
       attachSeq: 0,
-      wasLive: false,
+      heldUnseen: this.holdsRows(channelId),
       firstRefusedAt: null,
       listedAbsent: false,
     };
@@ -695,9 +697,10 @@ class ChatRealtimeManager {
    *   backfill a reconnect runs, so a row that also arrives live collapses to
    *   one), and any channel that isn't live is reopened, which backfills when
    *   it lands.
-   *   Either way the rows the thread already holds are read again too, since an
-   *   edit or delete made while the app was away is not after the cursor
-   *   (`refreshHeld`, #6862).
+   *   The rows the thread already holds are read again too, since an edit or
+   *   delete made while the app was away is not after the cursor
+   *   (`refreshHeld`, #6862): now for a live channel on a socket that reads
+   *   open, otherwise by the rejoin.
    * - The channel summaries are read again, and the thread being looked at
    *   re-stamped: by a `resync` reported now when the inbox is live, otherwise
    *   by the one its rejoin reports.
@@ -708,6 +711,9 @@ class ChatRealtimeManager {
   resume(): void {
     if (!this.ctx || this.offline) return;
     const realtime = this.ctx.supabase.realtime;
+    // A socket known to be down rejoins every channel, and each rejoin reads
+    // its held rows; reading them here too would be the same read twice.
+    const held = !realtime || this.socketUp(realtime);
     try {
       if (realtime && !realtime.isConnected()) realtime.connect();
       else if (realtime) this.probeSocket(realtime);
@@ -716,10 +722,14 @@ class ChatRealtimeManager {
     }
     for (const state of this.channels.values()) {
       if (state.status === "live") {
-        void this.runBackfill(state.channelId, { held: true });
+        void this.runBackfill(state.channelId, { held });
       }
       // A refused join isn't something coming back to the app fixes (#5765).
-      else if (state.status !== "unavailable") this.reopenChannel(state);
+      else if (state.status !== "unavailable") {
+        // The app was away, whether or not this channel ever joined.
+        state.heldUnseen = true;
+        this.reopenChannel(state);
+      }
     }
     // A rejoin reports its own resync, so reporting one here too would read the
     // summaries twice. It must owe one, though: an inbox whose first join never
@@ -1235,10 +1245,11 @@ class ChatRealtimeManager {
         }
         this.trackViewer(channel);
         // Single gate for backfill — runs on both the initial join's first
-        // SUBSCRIBED and every subsequent SUBSCRIBED after reconnect. Only a
-        // rejoin has held rows that may have changed unseen.
-        const held = state.wasLive;
-        state.wasLive = true;
+        // SUBSCRIBED and every subsequent SUBSCRIBED after reconnect. A
+        // rejoin, or a thread opened onto rows it already held, also reads
+        // those rows again.
+        const held = state.heldUnseen;
+        state.heldUnseen = true;
         void this.runBackfill(state.channelId, { held });
         this.emitStatus();
       } else if (
@@ -1861,7 +1872,8 @@ class ChatRealtimeManager {
     options: { held?: boolean } = {},
   ): Promise<void> {
     const newestRead = await this.mergeBackfill(channelId);
-    // A backfill that read the newest page merged every row of it already.
+    // A backfill that read the newest page merged every row of it already
+    // (`mergeSincePage`, which keeps a newer held row the same way).
     if (options.held && !newestRead) await this.refreshHeld(channelId);
   }
 
@@ -1870,16 +1882,15 @@ class ChatRealtimeManager {
    * echo is gone, and the backfill reads only rows newer than the cursor. So
    * the thread stayed as it was, a deleted message still in it, until it was
    * read from scratch (#6862). This reads the newest page and folds it into
-   * the rows the thread holds (`mergeHeldPage`): no row is added, the cursor
-   * doesn't move, and a thread that holds nothing isn't read. A held message
-   * older than that page keeps its old state until its own page is read.
+   * the rows the thread holds (`mergeHeldPage`): only a row now deleted or
+   * edited since changes, no row is added, the cursor doesn't move, and a
+   * thread that holds nothing isn't read. A held message older than that page
+   * keeps its old state until its own page is read.
    */
   private async refreshHeld(channelId: string): Promise<void> {
     const ctx = this.ctx;
-    if (!ctx) return;
+    if (!ctx || !this.holdsRows(channelId)) return;
     const key = chatMessagesKey(channelId);
-    const held = ctx.queryClient.getQueryData<ChannelCache>(key);
-    if (!held || held.order.length === 0) return;
     try {
       const rows = await ctx.backfill(channelId, { limit: FIRST_PAGE_LIMIT });
       if (this.ctx !== ctx || rows.length === 0) return;
@@ -1888,6 +1899,22 @@ class ChatRealtimeManager {
       );
     } catch {
       // Non-fatal, like the backfill: the next return or rejoin reads again.
+    }
+  }
+
+  /** Whether the thread's cache holds any row. False before `configure`. */
+  private holdsRows(channelId: string): boolean {
+    const cache = this.ctx?.queryClient.getQueryData<ChannelCache>(
+      chatMessagesKey(channelId),
+    );
+    return !!cache && cache.order.length > 0;
+  }
+
+  private socketUp(realtime: SupabaseClient["realtime"]): boolean {
+    try {
+      return realtime.isConnected();
+    } catch {
+      return true;
     }
   }
 
