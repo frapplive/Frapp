@@ -1,5 +1,6 @@
 import { createHmac } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { request } from "node:http";
 
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -66,7 +67,7 @@ function apiIssue(id: string, over: Record<string, unknown> = {}) {
   };
 }
 
-/** Sentry's API, in memory: the list, one issue, and its environment tag. `hold` keeps every answer waiting until it resolves. */
+/** Sentry's API, in memory: the list, one issue, and its environment tag (staging unless a test says otherwise). `hold` keeps every answer waiting until it resolves. */
 function fakeSentry() {
   const issues = new Map<string, ReturnType<typeof apiIssue>>();
   const environments = new Map<string, string[]>();
@@ -84,7 +85,7 @@ function fakeSentry() {
       return json(200, listed.flatMap((id) => (issues.get(id) && issues.get(id)?.status === "unresolved" ? [issues.get(id)] : [])));
     }
     const tag = new RegExp(`^${base}(\\d+)/tags/environment/$`).exec(url.pathname);
-    if (tag) return json(200, { key: "environment", topValues: (environments.get(tag[1] as string) ?? []).map((value) => ({ value, name: value, count: 1 })) });
+    if (tag) return json(200, { key: "environment", topValues: (environments.get(tag[1] as string) ?? ["staging"]).map((value) => ({ value, name: value, count: 1 })) });
     const one = new RegExp(`^${base}(\\d+)/$`).exec(url.pathname);
     const found = one ? issues.get(one[1] as string) : undefined;
     return found ? json(200, found) : json(404, { detail: "The requested resource does not exist" });
@@ -218,6 +219,35 @@ describe("reading Sentry", () => {
     expect(back.rows.map((error) => [error.shortId, error.seenNewAt.toISOString()])).toEqual([["FRAPP-API-20", at.toISOString()]]);
   });
 
+  it("brings an error back when Sentry calls it regressed, though the console never saw it resolved", async () => {
+    const db = await database();
+    const sentry = fakeSentry();
+    sentry.issues.set("7000000021", apiIssue("7000000021", { firstSeen: "2026-12-03T12:00:00Z", substatus: "ongoing" }));
+    let at = NOON;
+    const { reader: read } = reader(db, sentry, { at: () => at });
+    await read.refresh();
+    const firstNew = (await newErrors(db, at)).rows[0]?.seenNewAt;
+    expect(firstNew?.toISOString()).toBe("2026-12-03T12:00:00.000Z");
+    sentry.issues.set("7000000021", apiIssue("7000000021", { firstSeen: "2026-12-03T12:00:00Z", substatus: "regressed" }));
+    at = new Date(NOON.getTime() + 60_000);
+    await read.refresh();
+    expect((await newErrors(db, at)).rows[0]?.seenNewAt).toEqual(at);
+  });
+
+  it("keeps nothing from a delivery for an error seen only outside production and staging", async () => {
+    const db = await database();
+    const sentry = fakeSentry();
+    sentry.issues.set("7000000001", apiIssue("7000000001", { shortId: "FRAPP-API-1A" }));
+    sentry.environments.set("7000000001", ["test-lab", "development"]);
+    const { reader: read } = reader(db, sentry, { clientSecret: SECRET });
+    expect(read.deliver("issue", JSON.parse(DELIVERY.toString("utf8")) as unknown)).toEqual({ taken: true });
+    await read.settled();
+    expect((await newErrors(db, NOON)).total).toBe(0);
+    // Its counts are asked for the members' environments only, as the list's are.
+    const one = sentry.state.asked.find((asked) => /issues\/7000000001\/\?/.test(asked)) ?? "";
+    expect(new URL(one, "https://sentry.io").searchParams.getAll("environment")).toEqual(["production", "staging"]);
+  });
+
   it("drops a row Sentry deleted", async () => {
     const db = await database();
     const sentry = fakeSentry();
@@ -284,6 +314,40 @@ describe("reading Sentry", () => {
   });
 });
 
+describe("an issue that holds an error", () => {
+  it("is found by the timed read when Beta Watch filed one, so the error waits on nobody", async () => {
+    const db = await database();
+    await storeItems(db, [issue(5, { title: "[beta] Things do not load", body: "`agent-suggestion: v1 fp=beta-watch/sentry/FRAPP-API-1A`" })], NOON);
+    const sentry = fakeSentry();
+    sentry.issues.set("7000000001", apiIssue("7000000001", { shortId: "FRAPP-API-1A", firstSeen: "2026-12-04T15:00:00Z" }));
+    const { reader: read } = reader(db, sentry);
+    await read.refresh();
+    expect((await newErrors(db, NOON)).rows[0]?.githubIssue).toBe(5);
+    expect(await newTodayUnfiled(db, NOON)).toEqual([]);
+  });
+
+  it("no longer holds it once closed and the error comes back, and an issue closed before is not linked again", async () => {
+    const db = await database();
+    await storeItems(db, [issue(5, { title: "Sentry FRAPP-API-1A: Error", state: "closed", closed_at: "2026-12-04T16:30:00Z" })], NOON);
+    const sentry = fakeSentry();
+    sentry.issues.set("7000000001", apiIssue("7000000001", { shortId: "FRAPP-API-1A", firstSeen: "2026-12-04T15:00:00Z" }));
+    let at = NOON;
+    const { reader: read } = reader(db, sentry, { at: () => at });
+    await read.refresh();
+    // Closed after the error was new: it answered this time.
+    expect((await newErrors(db, at)).rows[0]?.githubIssue).toBe(5);
+    sentry.issues.set("7000000001", apiIssue("7000000001", { shortId: "FRAPP-API-1A", firstSeen: "2026-12-04T15:00:00Z", status: "resolved", substatus: null }));
+    at = new Date(NOON.getTime() + 16 * 60_000);
+    await read.refresh();
+    sentry.issues.set("7000000001", apiIssue("7000000001", { shortId: "FRAPP-API-1A", firstSeen: "2026-12-04T15:00:00Z", substatus: "regressed" }));
+    at = new Date(NOON.getTime() + 20 * 60_000);
+    await read.refresh();
+    const back = (await newErrors(db, at)).rows[0];
+    expect([back?.seenNewAt, back?.githubIssue]).toEqual([at, null]);
+    expect((await newTodayUnfiled(db, at)).map((error) => error.shortId)).toEqual(["FRAPP-API-1A"]);
+  });
+});
+
 describe("what is filed", () => {
   it("scrubs what could be a member's from the title, and carries the brief and Beta Watch's marker", () => {
     expect(scrubbed("Failed for someone@example.com on 0f8fad5b-d9cb-469f-a165-70867728950e after 12345678 tries")).toBe("Failed for [email] on [id] after [number] tries");
@@ -340,6 +404,20 @@ async function console(items: Stored[], { clientSecret = SECRET as string | null
   return { db, page, post, hook, sentry, read: made.reader, github, logs: running.logs, disconnect: () => (sentryNow = null) };
 }
 
+/** A post that states a body over the cap and sends none of it: the answer comes before any byte is read. */
+function statedTooLong(signature: string): Promise<number> {
+  const { port } = new URL(running?.origin ?? "");
+  return new Promise((resolve, reject) => {
+    const asked = request({ host: "127.0.0.1", port, path: "/hooks/sentry", method: "POST", headers: { "Content-Type": "application/json", "Content-Length": String(3 * 1024 * 1024), "Sentry-Hook-Signature": signature } }, (answer) => {
+      answer.resume();
+      resolve(answer.statusCode ?? 0);
+      asked.destroy();
+    });
+    asked.on("error", reject);
+    asked.flushHeaders();
+  });
+}
+
 describe("the webhook route", () => {
   it("refuses until Sentry is connected with a client secret", async () => {
     const off = await console([], { connected: false });
@@ -354,7 +432,7 @@ describe("the webhook route", () => {
     const { hook, logs } = await console([]);
     expect((await hook(DELIVERY)).status).toBe(401);
     expect((await hook(DELIVERY, { "Sentry-Hook-Signature": sign(DELIVERY, "wrong") })).status).toBe(401);
-    expect((await hook(DELIVERY, { "Sentry-Hook-Signature": sign(DELIVERY), "Content-Length": String(3 * 1024 * 1024) }).catch(() => ({ status: 413 }))).status).toBe(413);
+    expect(await statedTooLong(sign(DELIVERY))).toBe(413);
     expect((await fetch(`${running?.origin}/hooks/sentry`)).status).toBe(405);
     expect(logs.join("\n")).not.toContain("Cannot read properties");
   });
@@ -396,6 +474,19 @@ describe("File and plan it", () => {
     expect(second.location).toBe("/issues/2");
     expect(github.sent.filter((sent) => sent.method === "POST" && sent.path === "/issues")).toHaveLength(1);
     expect((await db.query<{ github_issue: number }>("select github_issue from console.sentry_errors")).rows[0]?.github_issue).toBe(2);
+  });
+
+  it("files one issue for two presses at once", async () => {
+    const { post, sentry, read, github } = await console([issue(1, { labelled: ["area:api"] })]);
+    sentry.issues.set("7000000001", apiIssue("7000000001", { shortId: "FRAPP-API-1A" }));
+    await read.refresh();
+    let release = () => {};
+    github.state.hold = new Promise<void>((resolve) => (release = resolve));
+    const both = Promise.all([post("/errors/7000000001/file"), post("/errors/7000000001/file")]);
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    release();
+    expect((await both).map((answer) => answer.location)).toEqual(["/issues/2", "/issues/2"]);
+    expect(github.sent.filter((sent) => sent.method === "POST" && sent.path === "/issues")).toHaveLength(1);
   });
 
   it("links an issue the copy already holds that names the short id, and files nothing", async () => {
@@ -444,7 +535,7 @@ describe("where a new error waits", () => {
     const context = { db, now: NOON, publicUrl: "https://console.frapp.live" } as unknown as ToolContext;
     const all = (await listErrors?.run(context, {}))?.result as { total: number; errors: { short_id: string; sentry_url: string; file_it_at?: string }[] };
     expect(all.total).toBe(2);
-    expect(all.errors[0]).toMatchObject({ short_id: "FRAPP-API-50", sentry_url: "https://frapp-live.sentry.io/issues/7000000050/", file_it_at: "https://console.frapp.live/health#error-7000000050" });
+    expect(all.errors[0]).toMatchObject({ short_id: "FRAPP-API-50", sentry_url: "https://frapp-live.sentry.io/issues/7000000050/", file_it_at: "https://console.frapp.live/health?errors=all#error-7000000050" });
     const today = (await listErrors?.run(context, { new_today: true }))?.result as { total: number };
     expect(today.total).toBe(1);
   });

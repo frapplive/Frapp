@@ -12,7 +12,7 @@ import { fixPlace, type Gap } from "../gaps.js";
 import type { Loaded, RepoHealth } from "../github.js";
 import type { SentryError } from "../sentry.js";
 import type { Stall } from "../stalls.js";
-import { errorFacts } from "./error-pages.js";
+import { errorFacts, errorHref, symbolOf } from "./error-pages.js";
 import { WAITING_ALONE, WAITING_KINDS, WAITING_WORD, type AgentsNow, type Waiting, type WaitingKind } from "../home.js";
 import { hrefOf, type IssueRow, type PullRow } from "../work.js";
 import { PRIORITY_WORD } from "./work-pages.js";
@@ -75,8 +75,10 @@ const stalledRow = (stall: Stall, now: Date) =>
   );
 
 /** A new error opens on Health, where it is filed as an issue or opened in Sentry. */
-const errorRow = (error: SentryError, now: Date) =>
-  row(`/health#error-${error.sentryId}`, status(error.level === "warning" ? "wt" : "bad", "New error"), error.title, "", errorFacts(error, now), error.seenNewAt, now);
+const errorRow = (error: SentryError, now: Date) => {
+  const [symbol, word] = symbolOf(error);
+  return row(errorHref(error.sentryId), status(symbol, word), error.title, "", errorFacts(error, now), error.seenNewAt, now);
+};
 
 /** "No activity for 4 hours, last was Account A": what a stalled row says. */
 export const stallWords = (stall: Pick<Stall, "lastActivityAt" | "lastBy">, now: Date) =>

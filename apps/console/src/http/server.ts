@@ -54,7 +54,7 @@ import { createCardRoutes } from "./card-http.js";
 import { stallOf, stalledNow } from "../stalls.js";
 import { createLiveRoute } from "./live-http.js";
 import { fileError, NoSuchError, newErrors, sentryState, SENTRY_SIGNATURE, signedBySentry, type Sentry } from "../sentry.js";
-import { FILE_ERROR_PATH } from "./error-pages.js";
+import { ERRORS_ALL, ERRORS_FIRST, errorsSection, FILE_ERROR_PATH, sentryLines } from "./error-pages.js";
 
 export interface AppOptions {
   config: ConsoleConfig;
@@ -345,25 +345,33 @@ export function createApp(options: AppOptions) {
    * the cap, no read; and only a few bodies are read at one moment.
    */
   let hooksBeingRead = 0;
-  async function hook(request: IncomingMessage, response: ServerResponse) {
+  /**
+   * What GitHub's and Sentry's deliveries share: the method, whether the console can take one, and
+   * the bounds above, then the body once its signature checks. Answers a refusal itself and returns
+   * null; otherwise the body, a way to read a header, and the plain answer to send.
+   */
+  async function signedDelivery(
+    request: IncomingMessage,
+    response: ServerResponse,
+    door: { ready: boolean; signature: string; shape: RegExp; verify: (body: Buffer, signature: string | undefined) => boolean; refused: string },
+  ) {
     // `Connection: close` on a refusal: its body was never read, so the connection cannot carry another request.
     const plain = (status: number, headers: Record<string, string> = {}) => send(response, status, "", headers, "text/plain");
     const unread = (status: number) => plain(status, { Connection: "close" });
-    if (request.method !== "POST") return send(response, 405, "", { Allow: "POST", Connection: "close" }, "text/plain");
-    const connected = options.copy?.() ?? null;
-    // Not connected yet: GitHub records the delivery as failed, and it can be sent again from the App's page.
-    if (!connected) return unread(503);
+    if (request.method !== "POST") return void send(response, 405, "", { Allow: "POST", Connection: "close" }, "text/plain");
+    // Not connected yet: the sender records the delivery as failed, and it can be sent again from its settings.
+    if (!door.ready) return void unread(503);
     const header = (name: string) => {
       const value = request.headers[name];
       return typeof value === "string" ? value : undefined;
     };
-    if (!HOOK_SIGNATURE.test(header("x-hub-signature-256") ?? "")) {
-      log(JSON.stringify({ event: "hook_refused", reason: "no signature" }));
-      return unread(401);
+    if (!door.shape.test(header(door.signature) ?? "")) {
+      log(JSON.stringify({ event: door.refused, reason: "no signature" }));
+      return void unread(401);
     }
-    if (Number(header("content-length") ?? 0) > MAX_HOOK_BYTES) return unread(413);
-    // GitHub records this one as failed, and the catch-up read finds its change.
-    if (hooksBeingRead >= HOOKS_AT_ONCE) return unread(503);
+    if (Number(header("content-length") ?? 0) > MAX_HOOK_BYTES) return void unread(413);
+    // The sender records this one as failed, and the catch-up read finds its change.
+    if (hooksBeingRead >= HOOKS_AT_ONCE) return void unread(503);
     let body: Buffer;
     hooksBeingRead += 1;
     try {
@@ -371,10 +379,24 @@ export function createApp(options: AppOptions) {
     } finally {
       hooksBeingRead -= 1;
     }
-    if (!signedByGithub(connected.webhookSecret, body, header("x-hub-signature-256"))) {
-      log(JSON.stringify({ event: "hook_refused", reason: "signature" }));
-      return plain(401);
+    if (!door.verify(body, header(door.signature))) {
+      log(JSON.stringify({ event: door.refused, reason: "signature" }));
+      return void plain(401);
     }
+    return { body, header, plain };
+  }
+
+  async function hook(request: IncomingMessage, response: ServerResponse) {
+    const connected = options.copy?.() ?? null;
+    const signed = await signedDelivery(request, response, {
+      ready: connected !== null,
+      signature: "x-hub-signature-256",
+      shape: HOOK_SIGNATURE,
+      verify: (body, signature) => connected !== null && signedByGithub(connected.webhookSecret, body, signature),
+      refused: "hook_refused",
+    });
+    if (!signed || !connected) return;
+    const { body, header, plain } = signed;
     const id = header("x-github-delivery");
     const event = header("x-github-event");
     // GitHub sends a delivery as JSON, or as a form whose `payload` field is that JSON, by a setting of the webhook. Either is read.
@@ -395,42 +417,23 @@ export function createApp(options: AppOptions) {
   }
 
   /**
-   * A delivery from Sentry's internal integration (sentry.ts). Let in by its
-   * signature alone, under the same bounds as GitHub's: no signature of the
-   * right shape or a stated length over the cap, no read; a few bodies at
-   * once. It answers before any reading of Sentry, inside Sentry's one
-   * second: the delivery only names an issue for the queue to read. The log
-   * names the request and the action, never the body.
+   * A delivery from Sentry's internal integration (sentry.ts), let in by its signature alone under
+   * the same bounds as GitHub's (`signedDelivery`). It answers before any reading of Sentry, inside
+   * Sentry's one second: the delivery only names an issue for the queue to read. The log names the
+   * request and the action, never the body.
    */
   async function sentryHook(request: IncomingMessage, response: ServerResponse) {
-    const plain = (status: number, headers: Record<string, string> = {}) => send(response, status, "", headers, "text/plain");
-    const unread = (status: number) => plain(status, { Connection: "close" });
-    if (request.method !== "POST") return send(response, 405, "", { Allow: "POST", Connection: "close" }, "text/plain");
     const sentry = options.sentry?.() ?? null;
     const secret = sentry?.clientSecret ?? null;
-    if (!sentry || !secret) return unread(503);
-    const header = (name: string) => {
-      const value = request.headers[name];
-      return typeof value === "string" ? value : undefined;
-    };
-    const signature = header("sentry-hook-signature");
-    if (!SENTRY_SIGNATURE.test(signature ?? "")) {
-      log(JSON.stringify({ event: "sentry_hook_refused", reason: "no signature" }));
-      return unread(401);
-    }
-    if (Number(header("content-length") ?? 0) > MAX_HOOK_BYTES) return unread(413);
-    if (hooksBeingRead >= HOOKS_AT_ONCE) return unread(503);
-    let body: Buffer;
-    hooksBeingRead += 1;
-    try {
-      body = await readBody(request, MAX_HOOK_BYTES);
-    } finally {
-      hooksBeingRead -= 1;
-    }
-    if (!signedBySentry(secret, body, signature)) {
-      log(JSON.stringify({ event: "sentry_hook_refused", reason: "signature" }));
-      return plain(401);
-    }
+    const signed = await signedDelivery(request, response, {
+      ready: secret !== null,
+      signature: "sentry-hook-signature",
+      shape: SENTRY_SIGNATURE,
+      verify: (body, signature) => secret !== null && signedBySentry(secret, body, signature),
+      refused: "sentry_hook_refused",
+    });
+    if (!signed || !sentry) return;
+    const { body, header, plain } = signed;
     let payload: { action?: unknown } | undefined;
     try {
       payload = JSON.parse(body.toString("utf8")) as { action?: unknown };
@@ -586,9 +589,10 @@ export function createApp(options: AppOptions) {
         data.health.granted = await grantedSoon(connected.app);
       } else data.health.copyBlocked = options.copyBlocked?.() ?? null;
       const sentry = options.sentry?.() ?? null;
-      data.health.sentry = { state: sentry ? await sentryState(db) : null, blocked: sentry ? null : (options.sentryBlocked?.() ?? null), webhook: Boolean(sentry?.clientSecret) };
+      const state = sentry ? await sentryState(db) : null;
+      data.health.sentry = sentryLines(state, sentry ? null : (options.sentryBlocked?.() ?? null), Boolean(sentry?.clientSecret), now());
       const all = url.searchParams.get("errors") === "all";
-      data.health.errors = { ...(await newErrors(db, now(), all ? 100 : 5)), all, write: await writing() };
+      data.health.errors = errorsSection(session, await newErrors(db, now(), all ? ERRORS_ALL : ERRORS_FIRST), await writing(), now(), all, state !== null);
     }
     return send(response, 200, sectionPage(section.path, session, config, data));
   }

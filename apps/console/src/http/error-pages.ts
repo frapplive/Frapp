@@ -11,10 +11,15 @@ import type { Session } from "../sessions.js";
 
 /** Where a press files an error: `/errors/<Sentry's id>/file`. */
 export const FILE_ERROR_PATH = /^\/errors\/([0-9]{1,20})\/file$/;
-/** How many rows "New errors" shows before "Show all". */
+/** How many rows "New errors" shows before "Show all", and the most "Show all" lists. */
 export const ERRORS_FIRST = 5;
+export const ERRORS_ALL = 100;
 
-const symbolOf = (error: Pick<SentryError, "level">): [Symbol, string] =>
+/** Where an error's row is on Health: on the page that lists them all, so the row is there whatever its place. */
+export const errorHref = (sentryId: string) => `/health?errors=all#error-${sentryId}`;
+
+/** An error's symbol and word by its level, the same on Health and on the Hub. */
+export const symbolOf = (error: Pick<SentryError, "level">): [Symbol, string] =>
   error.level === "fatal" || error.level === "error" ? ["bad", error.level === "fatal" ? "Fatal" : "Error"] : error.level === "warning" ? ["wt", "Warning"] : ["idle", "Info"];
 
 const people = (n: number) => `${count(n)} ${n === 1 ? "person" : "people"}`;
@@ -53,7 +58,12 @@ export const errorRow = (session: Session, error: SentryError, write: { can: boo
 /** Health's "New errors": unresolved errors new or back in the last week, newest first. */
 export function errorsSection(session: Session, errors: { total: number; rows: SentryError[] }, write: { can: boolean; why: string }, now: Date, all: boolean, connected: boolean): string {
   const rows = all ? errors.rows : errors.rows.slice(0, ERRORS_FIRST);
-  const more = !all && errors.total > rows.length ? `<a href="/health?errors=all#errors">Show all ${count(errors.total)}</a>` : "";
+  const more =
+    errors.total > rows.length
+      ? all
+        ? `<span class="fa sm tail">The newest ${count(rows.length)}</span>`
+        : `<a href="/health?errors=all#errors">Show all ${count(errors.total)}</a>`
+      : "";
   const body = rows.length
     ? rows.map((error) => errorRow(session, error, write, now)).join("")
     : emptyRow(connected ? `No new errors in the last ${NEW_DAYS} days.` : "Sentry is not connected.");

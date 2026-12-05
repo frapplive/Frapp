@@ -5,6 +5,7 @@
  */
 
 import { newErrors, newTodayUnfiled, NEW_DAYS, type SentryError } from "./sentry.js";
+import { errorHref } from "./http/error-pages.js";
 import { tool, type Tool } from "./tool-kit.js";
 
 /** One error as a tool gives it: the facts, the link to Sentry, and the issue that holds it. */
@@ -22,7 +23,7 @@ export const errorOf = (error: SentryError, publicUrl: string) => ({
   people: error.users,
   sentry_url: error.webUrl,
   issue: error.githubIssue,
-  ...(error.githubIssue !== null ? { console_url: `${publicUrl}/issues/${error.githubIssue}` } : { file_it_at: `${publicUrl}/health#error-${error.sentryId}` }),
+  ...(error.githubIssue !== null ? { console_url: `${publicUrl}/issues/${error.githubIssue}` } : { file_it_at: `${publicUrl}${errorHref(error.sentryId)}` }),
 });
 
 export const ERROR_TOOLS: Tool[] = [

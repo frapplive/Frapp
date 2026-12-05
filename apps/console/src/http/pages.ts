@@ -6,9 +6,7 @@ import type { Granted } from "../github-app.js";
 import { FULL_COPY_HOURS, type CopyState } from "../github-copy.js";
 import { githubUrl, type Deploy, type Incident, type Loaded, type RepoHealth } from "../github.js";
 import { MARK_PNG_SIZE } from "../mark-raster.js";
-import type { SentryError, SentryState } from "../sentry.js";
 import type { Session } from "../sessions.js";
-import { errorsSection, sentryLines } from "./error-pages.js";
 import { HOURS_LEAST, HOURS_MOST, type StallSettings } from "../settings.js";
 
 const ESCAPES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
@@ -239,7 +237,7 @@ const LIVE_STATE =
 /** The sidebar's own part of what a page listens to: its counts and its agents change on every page. */
 // Plans are announced with "cards" and "agents" too. A pull request's checks ("pulls" alone) are left out on purpose:
 // they land many times an hour while CI runs, so the ready count catches up on the next page instead.
-const SIDEBAR_AREAS = ["agents", "cards", "gaps", "stalls"] as const;
+const SIDEBAR_AREAS = ["agents", "cards", "gaps", "stalls", "errors"] as const;
 
 /** How many agents the sidebar lists before it says how many more. */
 export const SIDEBAR_AGENTS = 8;
@@ -354,10 +352,9 @@ interface HealthView {
   incidentsCopied: ReadonlySet<number>;
   /** What GitHub granted the console's App; null when it is not connected or GitHub has not said. */
   granted: Granted | null;
-  /** Sentry (sentry.ts): where its reading stands, null until its token is stored; why it could not start; whether it sends a webhook. */
-  sentry?: { state: SentryState | null; blocked: string | null; webhook: boolean };
-  /** "New errors": the rows, whether all of them were asked for, and whether one can be filed from here. */
-  errors?: { total: number; rows: SentryError[]; all: boolean; write: { can: boolean; why: string } };
+  /** Sentry's lines under This console, and the "New errors" group, already drawn (error-pages.ts). */
+  sentry?: string;
+  errors?: string;
 }
 
 const shortSha = (sha: string) => (/^[0-9a-f]{40}$/.test(sha) ? sha.slice(0, 7) : sha);
@@ -435,7 +432,7 @@ const incidentRow = (incident: Incident, now: Date, copied: boolean) =>
 /** How the checks on main are drawn, on Health and on Home. */
 export const CHECK_SYMBOL = { passing: status("ok", "Passing"), failing: status("bad", "Failing"), running: status("run", "Running") } as const;
 
-function healthBody(session: Session, health: HealthView, loaded: Loaded<RepoHealth>, now: Date): string {
+function healthBody(health: HealthView, loaded: Loaded<RepoHealth>, now: Date): string {
   const repo = loaded.data;
   const consoleRows =
     line(status("ok", "Running"), "Release", `<span class="mono">${escapeHtml(shortSha(health.release))}</span>`) +
@@ -453,7 +450,7 @@ function healthBody(session: Session, health: HealthView, loaded: Loaded<RepoHea
     backupLine(health.lastBackup, now) +
     copyLines(health.copy, now, health.copyBlocked) +
     (health.copy ? grantedLine(health.granted) : "") +
-    (health.sentry ? sentryLines(health.sentry.state, health.sentry.blocked, health.sentry.webhook, now) : "") +
+    (health.sentry ?? "") +
     line(status("idle", "Count"), "Signed-in sessions", `<span class="num">${health.sessions}</span>`);
 
   const incidents = repo
@@ -475,7 +472,7 @@ function healthBody(session: Session, health: HealthView, loaded: Loaded<RepoHea
   return (
     `<div class="g21"><div class="stack">` +
     section("Incidents", incidents, repo ? { count: repo.incidents.length } : {}) +
-    (health.errors ? errorsSection(session, health.errors, health.errors.write, now, health.errors.all, health.sentry?.state != null) : "") +
+    (health.errors ?? "") +
     section("This console", consoleRows) +
     `</div><div class="stack">` +
     section("Deploys", deploys) +
@@ -552,7 +549,7 @@ const NEVER: Loaded<never> = { data: null, syncedAt: null, problem: null };
 
 /** Health and Settings, which are one page each. The Hub is in `home-pages.ts`; Issues, Roadmap and Pull requests in `work-pages.ts`; Agents in `agent-view-pages.ts`; the playbook in `playbook-pages.ts`. */
 export function sectionPage(path: "/health" | "/settings", session: Viewer, config: ConsoleConfig, data: PageData): string {
-  if (path === "/health") return shell(path, session, "Health", heading("Health"), healthBody(session, data.health, data.repo ?? NEVER, data.now));
+  if (path === "/health") return shell(path, session, "Health", heading("Health"), healthBody(data.health, data.repo ?? NEVER, data.now));
   const stalls = data.stalls ? stallSettingsSection(session, data.stalls.settings, data.stalls.owner, data.stalls.problem ?? "") : "";
   return shell(path, session, "Settings", heading("Settings"), settingsBody(session, config, data.connections ?? 0, data.startable ?? 0, stalls));
 }

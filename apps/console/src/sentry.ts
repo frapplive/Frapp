@@ -21,11 +21,10 @@
  * Nothing here writes to Sentry: no resolving, assigning or alert rules.
  */
 
-import { createHmac, timingSafeEqual } from "node:crypto";
-
 import type { Db } from "./db.js";
 import { dayIn } from "./day.js";
 import type { Acts, Asker } from "./github-act.js";
+import { signedByGithub } from "./github-app.js";
 
 /** Sentry's organization, and the projects whose issues reach the console, each with the tracker's area. */
 export const SENTRY_ORG = "frapp-live";
@@ -40,8 +39,12 @@ export const READ_EVERY_MS = { webhook: 300_000, timer: 60_000 } as const;
 export const NEW_DAYS = 7;
 /** Rows read again by themselves in one pass: to learn a stored row was resolved, or its environments. Bounds the requests a pass makes. */
 const ONE_BY_ONE_MOST = 10;
-/** A stored row the list no longer names is read again by itself at most this often, to learn whether it was resolved. */
-const RECHECK_MS = 15 * 60_000;
+/**
+ * A stored unresolved row the list no longer names is read again by itself, to learn whether it
+ * was resolved: one "New errors" shows at most every 15 minutes, an older one every six hours, so
+ * its stored state is never so stale that coming back again would not count as back.
+ */
+const RECHECK_MS = { shown: 15 * 60_000, older: 6 * 3_600_000 } as const;
 /** Issues named by deliveries waiting to be read. More than this are left to the next timed read. */
 const WAITING_MOST = 50;
 const TITLE_MOST = 300;
@@ -52,10 +55,8 @@ export const SENTRY_SIGNATURE = /^[0-9a-f]{64}$/;
 
 /** Sentry's `Sentry-Hook-Signature`: the hex HMAC-SHA256 of the exact body bytes under the integration's client secret, compared in constant time. */
 export function signedBySentry(secret: string, body: Buffer, signature: string | undefined): boolean {
-  if (!signature || !SENTRY_SIGNATURE.test(signature)) return false;
-  const expected = createHmac("sha256", secret).update(body).digest();
-  const given = Buffer.from(signature, "hex");
-  return given.length === expected.length && timingSafeEqual(given, expected);
+  // The same HMAC and constant-time compare as GitHub's, which writes it with a `sha256=` before it.
+  return signature !== undefined && SENTRY_SIGNATURE.test(signature) && signedByGithub(secret, body, `sha256=${signature}`);
 }
 
 /** What the console holds to reach Sentry. The token reads; the client secret, where there is a webhook, checks its deliveries. */
@@ -141,6 +142,10 @@ export class SentryRefused extends Error {
   }
 }
 
+/** When a stored row is back: unresolved again after resolved or ignored, or newly regressed or escalating. */
+const CAME_BACK = `((e.status <> 'unresolved' and excluded.status = 'unresolved')
+  or (excluded.substatus in ('regressed', 'escalating') and e.substatus is distinct from excluded.substatus))`;
+
 /**
  * Stores what the API said of one issue. A row is new (`seen_new_at`) when
  * it is first stored, from Sentry's own first-seen time so an old issue the
@@ -149,7 +154,7 @@ export class SentryRefused extends Error {
  * calls regressed. True when the row is new or changed.
  */
 export async function storeFacts(db: Db, facts: Facts, now: Date): Promise<boolean> {
-  const regressed = facts.substatus === "regressed";
+  const regressed = facts.substatus === "regressed" || facts.substatus === "escalating";
   const { rows } = await db.query<{ sentry_id: string }>(
     `insert into console.sentry_errors as e
        (sentry_id, short_id, title, project, level, status, substatus, first_seen, last_seen, events, users, web_url, seen_new_at, updated_at)
@@ -158,10 +163,11 @@ export async function storeFacts(db: Db, facts: Facts, now: Date): Promise<boole
        short_id = excluded.short_id, title = excluded.title, project = excluded.project, level = excluded.level,
        status = excluded.status, substatus = excluded.substatus, first_seen = excluded.first_seen, last_seen = excluded.last_seen,
        events = excluded.events, users = excluded.users, updated_at = excluded.updated_at,
-       seen_new_at = case
-         when e.status <> 'unresolved' and excluded.status = 'unresolved' then $14
-         when excluded.substatus = 'regressed' and e.substatus is distinct from 'regressed' then $14
-         else e.seen_new_at end
+       seen_new_at = case when ${CAME_BACK} then $14 else e.seen_new_at end,
+       -- Back again, an issue that was closed no longer holds it: it waits on a person, and filing it files anew.
+       github_issue = case
+         when ${CAME_BACK} and exists (select 1 from console.github_items g where g.number = e.github_issue and g.state = 'closed') then null
+         else e.github_issue end
      where (e.short_id, e.title, e.level, e.status, e.substatus, e.first_seen, e.last_seen, e.events, e.users)
        is distinct from (excluded.short_id, excluded.title, excluded.level, excluded.status, excluded.substatus, excluded.first_seen, excluded.last_seen, excluded.events, excluded.users)
      returning sentry_id`,
@@ -326,25 +332,33 @@ export function createSentry({
   };
 
   /** Reads one issue from the API and stores it. A 404 is an issue deleted in Sentry: its row goes. */
+  const forget = async (sentryId: string) => (await db.query("delete from console.sentry_errors where sentry_id = $1 returning 1", [sentryId])).rows.length > 0;
+  /**
+   * Reads one issue from the API and stores it, its counts scoped to the members' environments as
+   * the list's are. One seen in neither (Test Lab's robots, a local run) is not kept, which is what
+   * keeps a webhook from letting in what the list leaves out. A 404 is an issue deleted in Sentry.
+   */
   const readOne = async (sentryId: string): Promise<boolean> => {
     let raw: unknown;
+    let environment: string | null;
     try {
-      raw = await get<unknown>(issuePath(sentryId));
+      const scope = new URLSearchParams();
+      for (const name of SENTRY_ENVIRONMENTS) scope.append("environment", name);
+      raw = await get<unknown>(`${issuePath(sentryId)}?${scope.toString()}`);
+      environment = await environmentsOf(sentryId);
     } catch (error) {
-      if (error instanceof SentryRefused && error.status === 404) {
-        const { rows } = await db.query("delete from console.sentry_errors where sentry_id = $1 returning 1", [sentryId]);
-        return rows.length > 0;
-      }
+      if (error instanceof SentryRefused && error.status === 404) return forget(sentryId);
       throw error;
     }
     const facts = factsOf(raw);
     if (!facts) return false;
+    if (environment === null) return forget(sentryId);
     let stored = await storeFacts(db, facts, now());
     // Read now, changed or not: the timed read leaves it alone for a while.
     if (!stored) await db.query("update console.sentry_errors set updated_at = $2 where sentry_id = $1", [sentryId, now()]);
-    const { rows } = await db.query<{ environment: string | null }>("select environment from console.sentry_errors where sentry_id = $1", [sentryId]);
-    if (rows[0] && rows[0].environment === null) stored = (await storeEnvironments(sentryId)) || stored;
-    return stored;
+    const { rows } = await db.query("update console.sentry_errors set environment = $2 where sentry_id = $1 and environment is distinct from $2 returning 1", [sentryId, environment]);
+    stored = rows.length > 0 || stored;
+    return (await linkNamed(db, sentryId)) || stored;
   };
 
   const noted = async (error: unknown) => {
@@ -360,31 +374,40 @@ export function createSentry({
     const listed = await get<unknown[]>(`/organizations/${SENTRY_ORG}/issues/?${query.toString()}`);
     if (!Array.isArray(listed)) throw new Error("Sentry's list of issues was not a list.");
     let stored = false;
-    const named = new Set<string>();
-    for (const raw of listed) {
-      const facts = factsOf(raw);
-      if (!facts) continue;
-      named.add(facts.sentryId);
-      stored = (await storeFacts(db, facts, now())) || stored;
-    }
+    const facts = listed.flatMap((raw) => factsOf(raw) ?? []);
+    const named = new Set(facts.map((one) => one.sentryId));
+    // One read of what is already stored, so an unchanged issue costs no write: most minutes, nothing changed.
+    const { rows: kept } = await db.query<{ key: string }>(
+      "select concat_ws('|', sentry_id, short_id, title, level, status, substatus, extract(epoch from first_seen)::bigint, extract(epoch from last_seen)::bigint, events, users) as key from console.sentry_errors where sentry_id = any($1::text[])",
+      [[...named]],
+    );
+    const same = new Set(kept.map((row) => row.key));
+    const keyOf = (one: Facts) =>
+      [one.sentryId, one.shortId, one.title, one.level, one.status, one.substatus ?? undefined, Math.floor(one.firstSeen.getTime() / 1000), Math.floor(one.lastSeen.getTime() / 1000), one.events, one.users]
+        .filter((part) => part !== undefined)
+        .join("|");
+    for (const one of facts) if (!same.has(keyOf(one))) stored = (await storeFacts(db, one, now())) || stored;
     // A row the list no longer names may have been resolved or ignored; a row with no environment has not been asked yet.
-    const since = new Date(now().getTime() - NEW_DAYS * 86_400_000);
-    // Only the rows "New errors" shows: an older one matters again only when the list names it again.
-    const { rows } = await db.query<{ sentry_id: string; environment: string | null; updated_at: Date | string }>(
-      "select sentry_id, environment, updated_at from console.sentry_errors where status = 'unresolved' and seen_new_at >= $1 order by seen_new_at desc limit 200",
-      [since],
+    const since = new Date(now().getTime() - NEW_DAYS * 86_400_000).getTime();
+    const { rows } = await db.query<{ sentry_id: string; environment: string | null; updated_at: Date | string; seen_new_at: Date | string; github_issue: number | null }>(
+      "select sentry_id, environment, updated_at, seen_new_at, github_issue from console.sentry_errors where status = 'unresolved' order by updated_at asc limit 500",
     );
     let asked = 0;
     for (const row of rows) {
-      if (asked >= ONE_BY_ONE_MOST) break;
+      const shown = new Date(row.seen_new_at).getTime() >= since;
       if (!named.has(row.sentry_id)) {
-        if (now().getTime() - new Date(row.updated_at).getTime() < RECHECK_MS) continue;
+        if (asked >= ONE_BY_ONE_MOST) continue;
+        if (now().getTime() - new Date(row.updated_at).getTime() < (shown ? RECHECK_MS.shown : RECHECK_MS.older)) continue;
         asked += 1;
         stored = (await readOne(row.sentry_id)) || stored;
-      } else if (row.environment === null) {
+        continue;
+      }
+      if (row.environment === null && asked < ONE_BY_ONE_MOST) {
         asked += 1;
         stored = (await storeEnvironments(row.sentry_id)) || stored;
       }
+      // Filed by Beta Watch or by hand since: the row says so, and waits on nobody.
+      if (shown && row.github_issue === null) stored = (await linkNamed(db, row.sentry_id)) || stored;
     }
     await db.query("update console.sentry_sync set last_read_at = $1, last_error = null, last_error_at = null", [now()]);
     return stored;
@@ -499,15 +522,29 @@ export function briefOf(error: SentryError): { title: string; text: string } {
   return { title, text };
 }
 
-/** An issue the GitHub copy holds whose title or body names `shortId` as a whole word, open ones first. */
-export async function issueNaming(db: Db, shortId: string): Promise<number | null> {
+/**
+ * An issue the GitHub copy holds whose title or body names `shortId` as a whole word: an open one
+ * first, else one closed since the error was last new (it already answered this time). One closed
+ * before the error came back does not hold it: that error is filed anew.
+ */
+export async function issueNaming(db: Db, shortId: string, newAt: Date): Promise<number | null> {
   if (!/^[A-Za-z0-9-]{1,60}$/.test(shortId)) return null;
   const word = `(^|[^A-Za-z0-9-])${shortId}($|[^A-Za-z0-9-])`;
   const { rows } = await db.query<{ number: number }>(
-    "select number from console.github_items where not is_pull and (title ~* $1 or coalesce(body, '') ~* $1) order by (state = 'open') desc, number desc limit 1",
-    [word],
+    "select number from console.github_items where not is_pull and (title ~* $1 or coalesce(body, '') ~* $1) and (state = 'open' or closed_at >= $2) order by (state = 'open') desc, number desc limit 1",
+    [word, newAt],
   );
   return rows[0]?.number ?? null;
+}
+
+/** Records the issue that names an unlinked error, when the copy holds one. True when it did. */
+export async function linkNamed(db: Db, sentryId: string): Promise<boolean> {
+  const error = await errorOf(db, sentryId);
+  if (!error || error.githubIssue !== null) return false;
+  const named = await issueNaming(db, error.shortId, error.seenNewAt);
+  if (named === null) return false;
+  const { rows } = await db.query("update console.sentry_errors set github_issue = $2 where sentry_id = $1 and github_issue is null returning 1", [sentryId, named]);
+  return rows.length > 0;
 }
 
 /** Thrown when a press names no error the console holds. */
@@ -529,7 +566,7 @@ export function fileError(db: Db, acts: Acts, asker: Asker, sentryId: string): P
     const error = await errorOf(db, sentryId);
     if (!error) throw new NoSuchError("The console holds no such error.");
     if (error.githubIssue !== null) return { number: error.githubIssue, filed: false };
-    const named = await issueNaming(db, error.shortId);
+    const named = await issueNaming(db, error.shortId, error.seenNewAt);
     if (named !== null) {
       await db.query("update console.sentry_errors set github_issue = $2 where sentry_id = $1 and github_issue is null", [sentryId, named]);
       return { number: named, filed: false };

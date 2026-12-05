@@ -18,7 +18,7 @@ import { announce, areasForCopy } from "./changes.js";
 import { createLive } from "./live.js";
 import { migrate, readMigrations } from "./migrate.js";
 import { loadGithubSecrets, loadSecrets, loadSentrySecrets } from "./secrets.js";
-import { createSentry, type Sentry } from "./sentry.js";
+import { createSentry, type Sentry, type SentrySecrets } from "./sentry.js";
 import { sealKey, sweepStarts } from "./starts.js";
 import { sweepSessions } from "./sessions.js";
 import { sweepStalls } from "./stalls.js";
@@ -193,13 +193,18 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
   // Sentry: look for its token every five minutes until it is stored, so storing it needs no restart; once
   // connected, read every minute (every five where it sends a webhook, which is checked here every minute too).
   let sentryLookedAt = -Infinity;
+  let sentrySecrets: SentrySecrets | null = null;
   const keepSentry = async () => {
-    if (!sentry && Date.now() - sentryLookedAt >= 300_000) {
+    // Looked for again every five minutes even once connected, so a client secret stored after the token, or a
+    // rotated value, is taken without a restart.
+    if (Date.now() - sentryLookedAt >= 300_000) {
       sentryLookedAt = Date.now();
       try {
         const found = await loadSentrySecrets({ projectId: config.gcpProjectId, env });
         sentryBlocked = null;
-        if (found) {
+        const same = found && sentrySecrets && found.apiToken === sentrySecrets.apiToken && found.clientSecret === sentrySecrets.clientSecret;
+        if (found && !same) {
+          sentrySecrets = found;
           sentry = createSentry({ db, secrets: found, changed: () => announce(live, ["errors", "health"]), log: (line) => console.error(line) });
           console.log(JSON.stringify({ event: "sentry_configured", webhook: found.clientSecret !== null }));
         }
