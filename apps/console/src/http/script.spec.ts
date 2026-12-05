@@ -60,6 +60,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
   doc.body.innerHTML = "";
 });
 
@@ -186,6 +187,10 @@ describe("a page that updates by itself", () => {
     expect(list.textContent).toBe("B");
     expect(list.scrollTop).toBe(120);
     expect(list.classList.contains("more")).toBe(true);
+    // The same sidebar again is left alone, fade and all.
+    source.emit("changed", { areas: ["agents"] });
+    await settle();
+    expect(doc.querySelector(".sbl")).toBe(list);
     // At the foot, no fade.
     list.scrollTop = 200;
     list.dispatchEvent(new Event("scroll"));

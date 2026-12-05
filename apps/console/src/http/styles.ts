@@ -66,7 +66,7 @@ a.fld:hover{color:#f5f5f5;border-color:rgba(255,255,255,.3)}
 .rw.phone{display:none}
 .sba{display:flex;flex-direction:column;flex:1;min-height:0;margin:10px 0 8px;padding-top:10px;border-top:1px solid rgba(255,255,255,.1)}
 /* The agents are the sidebar's one scroller, with no bar: the fade at its foot (script.ts) says when more is below. */
-.sbl{display:flex;flex-direction:column;gap:2px;flex:1;min-height:92px;overflow-y:auto;scrollbar-width:none}
+.sbl{display:flex;flex-direction:column;gap:2px;flex:1;min-height:0;overflow-y:auto;scrollbar-width:none}
 .sbl::-webkit-scrollbar{display:none}
 .sbl.more{-webkit-mask-image:linear-gradient(#000 calc(100% - 28px),transparent);mask-image:linear-gradient(#000 calc(100% - 28px),transparent)}
 .sbh{flex:none;display:flex;align-items:center;gap:6px;height:32px;padding:0 12px;font-size:13px;font-weight:600;color:rgba(255,255,255,.62)}
@@ -386,6 +386,13 @@ select.chip.pk:focus-visible{outline:3px solid rgba(255,255,255,.7);outline-offs
   .lg .x-ms{display:none}
   .cdg{grid-template-columns:minmax(0,1fr)}
   .nbs{--cols:104px minmax(0,1fr) 16px}
+}
+/* A window too short for the places and the account row: the whole sidebar scrolls again, with no bar. */
+@media (max-height:520px) and (min-width:821px){
+  .sd{overflow-y:auto;scrollbar-width:none}
+  .sd::-webkit-scrollbar{display:none}
+  .nv,.sba{flex:none}
+  .sbl{overflow:visible}
 }
 @media (max-width:820px){
   .sd{position:static;width:auto;margin:12px 12px 0;flex-direction:row;flex-wrap:wrap;align-items:center;gap:4px}

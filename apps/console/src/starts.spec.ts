@@ -7,7 +7,7 @@ import { storeItems } from "./github-copy.js";
 import { setupDialog } from "./http/start-pages.js";
 import { createFire, createStarts, isStartToken, isStartUrl, NotStarted, notStartable, sealKey, startText, STARTS_AN_HOUR, sweepStarts, TASK_PROMPT, type Fire, type Fired } from "./starts.js";
 import { fakeGithub, issue, type Stored } from "./testing/fake-github.js";
-import { csrfOf, OWNER, start, STRANGER, testDatabase, textOf, type Running } from "./testing/harness.js";
+import { OWNER, start, STRANGER, testDatabase, textOf, type Running } from "./testing/harness.js";
 import type { ToolContext } from "./tool-kit.js";
 import { toolNamed } from "./tools.js";
 
@@ -529,7 +529,7 @@ describe("the pages for starting agents", () => {
     running = await start({ db, now: () => clock, allowlist: [OWNER, STRANGER], fire: fake.fire, startKey: () => KEY });
     const browser = running.browser();
     await browser.signIn(OWNER);
-    const csrf = csrfOf(await (await browser.get("/settings")).text());
+    const csrf = await browser.csrf();
     const post = (path: string, form: Record<string, string>) => browser.post(path, { csrf, ...form });
     const read = async (path: string) => {
       const response = await browser.get(path);

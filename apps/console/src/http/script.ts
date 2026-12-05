@@ -336,6 +336,10 @@ export const SCRIPT = `(() => {
       // The sidebar's counts and agents (pages.ts) are swapped whole, apart from the pane, unless the keys are in it.
       const side = document.querySelector("nav.sd [data-sidebar]");
       const nextSide = next.querySelector("nav.sd [data-sidebar]");
+      // The fade is this page's own: the fetched list takes it before the two are compared, or they never match.
+      const shownList = side ? side.querySelector(".sbl") : null;
+      const fetchedList = nextSide ? nextSide.querySelector(".sbl") : null;
+      if (shownList && fetchedList) fetchedList.classList.toggle("more", shownList.classList.contains("more"));
       if (side && nextSide && !side.contains(document.activeElement) && !side.isEqualNode(nextSide)) {
         // On a phone the places are a row scrolled sideways: it stays where the person left it.
         // The agents list stays where it was scrolled to, as well.

@@ -202,7 +202,7 @@ describe("report_gap", () => {
     const person = await signedIn(OTHER);
     const page = await (await person.get("/needs-you")).text();
     expect(page).not.toContain('action="/needs-you/gaps/1/granted"');
-    expect((await person.post("/needs-you/gaps/1/granted", { csrf: csrfOf(page) })).status).toBe(403);
+    expect((await person.post("/needs-you/gaps/1/granted", { csrf: await person.csrf() })).status).toBe(403);
     const owner = await signedIn(OWNER);
     const ownerPage = await (await owner.get("/needs-you")).text();
     expect(ownerPage).toMatch(/href="\/needs-you"[^>]*>.*?<span class="ct" title="1">1<\/span>/s);
@@ -300,7 +300,7 @@ describe("Granted", () => {
     const browser = await signedIn(third);
     const page = await (await browser.get("/needs-you")).text();
     expect(page).not.toContain('action="/needs-you/gaps/1/granted"');
-    expect((await browser.post("/needs-you/gaps/1/granted", { csrf: csrfOf(page) })).status).toBe(403);
+    expect((await browser.post("/needs-you/gaps/1/granted", { csrf: await browser.csrf() })).status).toBe(403);
     expect(await openGaps(db)).toHaveLength(1);
   });
 });

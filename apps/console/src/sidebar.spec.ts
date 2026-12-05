@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import type { Db } from "./db.js";
 import { movedFrom } from "./http/server.js";
+import { icon } from "./http/pages.js";
 import { STYLES } from "./http/styles.js";
 import { OWNER, start, STRANGER, testDatabase, textOf, type Running } from "./testing/harness.js";
 
@@ -62,6 +63,9 @@ describe("the sidebar", () => {
       ["/settings/gateway", true, "MCP gateway"],
       ["/playbook", true, "Playbook"],
     ]);
+    expect(menu).toContain(`href="/settings">${icon("settings")}Settings<`);
+    expect(menu).toContain(`href="/settings/gateway">${icon("gateway")}MCP gateway<`);
+    expect(menu).toContain(`href="/playbook">${icon("playbook")}Playbook<`);
     expect(menu).not.toContain("Sign out");
     expect(menu).not.toContain("/auth/logout");
     // Settings has one way in: the menu.
@@ -74,7 +78,9 @@ describe("the sidebar", () => {
     const pane = /<main[\s\S]*<\/main>/.exec(html)?.[0] ?? "";
     const form = /<form method="post" action="\/auth\/logout">[\s\S]*?<\/form>/.exec(pane)?.[0] ?? "";
     expect(form).toMatch(/<input type="hidden" name="csrf" value="[^"]+">/);
-    expect(textOf(form)).toContain("Sign out");
+    expect(form).toContain(`${icon("signout")}<span class="bx tt">Sign out</span>`);
+    // The gateway has one symbol, in the menu and on Settings alike.
+    expect(pane).toContain(`<a class="r t" href="/settings/gateway">${icon("gateway")}`);
     expect(textOf(form)).toContain(OWNER.login);
     // Last on the page.
     expect(pane.lastIndexOf("</section>")).toBeGreaterThan(pane.indexOf(form));
@@ -98,6 +104,12 @@ describe("the sidebar", () => {
     expect(rule(".sbl")).toContain("overflow-y:auto");
     expect(rule(".sbl")).toContain("scrollbar-width:none");
     expect(rule(".pop.wide,.dbd,.cg")).toContain("scrollbar-width:thin");
+    // Between the places and the account row, the list takes the room left and shrinks into it.
+    expect(rule(".nv")).toContain("flex:1 1 auto;min-height:0");
+    expect(rule(".sba")).toContain("flex:1;min-height:0");
+    expect(rule(".sbp")).toContain("flex:none");
+    // On a phone the account row is at the top, so its menu opens down, onto the screen.
+    expect(STYLES).toContain(".me .menu.up .pop{top:calc(100% + 6px);bottom:auto}");
   });
 
   it("marks the place a page belongs to", async () => {
