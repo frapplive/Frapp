@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import type { Db } from "./db.js";
 import { movedFrom } from "./http/server.js";
-import { OWNER, start, testDatabase, textOf, type Running } from "./testing/harness.js";
+import { OWNER, start, STRANGER, testDatabase, textOf, type Running } from "./testing/harness.js";
 
 let running: Running | undefined;
 const open: Db[] = [];
@@ -17,7 +17,7 @@ const NOON = new Date("2026-12-04T17:00:00Z");
 async function signedIn() {
   const db = await testDatabase();
   open.push(db);
-  running = await start({ db, now: () => NOON });
+  running = await start({ db, now: () => NOON, allowlist: [OWNER, STRANGER] });
   const browser = running.browser();
   await browser.signIn(OWNER);
   return { db, browser };
@@ -64,6 +64,14 @@ describe("the sidebar", () => {
     expect(placesOf(html)).not.toContain("/settings");
   });
 
+  it("marks the place a page belongs to", async () => {
+    const { browser } = await signedIn();
+    for (const path of ["/hub", "/issues", "/roadmap", "/pulls", "/needs-you"]) {
+      const html = await (await browser.get(path)).text();
+      expect([...sidebarOf(html).matchAll(/<a class="rw on" href="([^"]+)" aria-current="page">/g)].map((match) => match[1]), path).toEqual([path]);
+    }
+  });
+
   it("marks a menu page in the menu, and no place", async () => {
     const { browser } = await signedIn();
     for (const path of ["/settings", "/settings/gateway", "/playbook"]) {
@@ -103,6 +111,20 @@ describe("the sidebar", () => {
       { id: "c", text: "Frapp Devs Admin #6875", dot: true },
     ]);
     expect(textOf(side)).toContain("Agents 3");
+    // On an agent's own page, its row is the one marked.
+    const own = sidebarOf(await (await browser.get(`/agents/${sessionId("b")}`)).text());
+    expect(own).toContain(`<a class="sbr" href="/agents/${sessionId("b")}" aria-current="page">`);
+    expect(own).not.toContain('class="rw on"');
+  });
+
+  it("shows the dot only to someone who can act on it: the owner, or the account's own person", async () => {
+    const { db } = await signedIn();
+    await agent(db, "Burner Account", sessionId("a"), "blocked", 5);
+    const teammate = (running as Running).browser();
+    await teammate.signIn(STRANGER);
+    const side = sidebarOf(await (await teammate.get("/hub")).text());
+    expect(side).toContain("Burner Account");
+    expect(side).not.toContain('class="sbd"');
   });
 
   it("says so when no agent is running", async () => {
@@ -116,6 +138,8 @@ describe("the addresses", () => {
     const { browser } = await signedIn();
     const home = await browser.get("/");
     expect([home.status, home.headers.get("location")]).toEqual([303, "/hub"]);
+    // Home's old "Show all" links keep what they asked for.
+    expect((await browser.get("/?show=triage")).headers.get("location")).toBe("/hub?show=triage");
     const hub = await browser.get("/hub");
     expect(hub.status).toBe(200);
     expect(textOf(await hub.text())).toContain("For you");

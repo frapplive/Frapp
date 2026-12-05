@@ -414,7 +414,7 @@ function roadmapBody(map: Roadmap, now: Date): string {
 }
 
 export function roadmapPage(session: Session, map: Roadmap, readAt: Date | null, now: Date): string {
-  return shell("/issues", session, "Roadmap", workHeader("roadmap", findButton("issues", "Search issues"), readAt, now), roadmapBody(map, now));
+  return shell("/roadmap", session, "Roadmap", workHeader("roadmap", findButton("issues", "Search issues"), readAt, now), roadmapBody(map, now));
 }
 
 // ── Pull requests ────────────────────────────────────────────────────────────
@@ -494,7 +494,7 @@ function pullsBody(board: PullBoard, now: Date): string {
 }
 
 export function pullsPage(session: Session, board: PullBoard, now: Date): string {
-  return shell("/issues", session, "Pull requests", workHeader("pulls", findButton("pulls", "Search pull requests"), board.readAt, now), pullsBody(board, now));
+  return shell("/pulls", session, "Pull requests", workHeader("pulls", findButton("pulls", "Search pull requests"), board.readAt, now), pullsBody(board, now));
 }
 
 // ── One issue or pull request ────────────────────────────────────────────────
@@ -700,7 +700,7 @@ export function itemPage(session: Session, item: Item, comments: Comments | null
   const header =
     `<a class="ib bk" href="${back.href}" aria-label="${back.label}" title="${back.label}">${icon("back")}</a>` +
     `<h1 class="two" title="${escapeHtml(item.title)}">${escapeHtml(item.title)}</h1><span class="mono mu no">#${item.number}</span><span class="fx"></span>${more}`;
-  return shell("/issues", session, `#${item.number} ${item.title}`, header, itemBody(item, comments, now, acts));
+  return shell(item.isPull ? "/pulls" : "/issues", session, `#${item.number} ${item.title}`, header, itemBody(item, comments, now, acts));
 }
 
 // ── Find, without the script ─────────────────────────────────────────────────

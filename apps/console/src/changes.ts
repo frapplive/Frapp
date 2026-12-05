@@ -1,7 +1,8 @@
 /**
  * Word that something a page shows has changed, so an open page fetches
  * itself again instead of waiting for a reload. This is the one place a
- * change is announced and the one place that says which pages care.
+ * change is announced, and it says which pages care; every page also
+ * listens for the sidebar's own areas (`SIDEBAR_AREAS`, http/pages.ts).
  *
  * What is sent is small on purpose: the kinds of thing that changed, never
  * the thing itself. A page that hears its kind asks the server for its own
@@ -72,7 +73,7 @@ export const areasForCopy = (items: boolean): readonly Area[] => (items ? ["issu
 /** What each place's pages show. The Hub's "For you" gathers a little of everything. Every page also listens for the sidebar's own counts and agents (pages.ts). */
 const BY_PAGE: Record<string, readonly Area[]> = {
   "/hub": AREAS,
-  "/needs-you": ["cards", "plans", "agents"],
+  "/needs-you": ["cards", "plans", "agents", "issues"],
   "/agents": ["agents", "plans", "talk", "issues"],
   "/issues": ["issues", "pulls", "plans", "talk", "agents"],
   "/roadmap": ["issues", "pulls"],
@@ -81,6 +82,7 @@ const BY_PAGE: Record<string, readonly Area[]> = {
   "/health": ["health", "issues", "pulls"],
   "/settings": ["agents", "plans"],
   "/settings/gateway": ["agents"],
+  "/find": ["issues", "pulls"],
 };
 
 /** The areas a page in a section listens to. A section this does not know listens to everything. */

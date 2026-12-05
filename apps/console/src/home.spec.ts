@@ -182,6 +182,9 @@ describe("Home", () => {
     expect(home.html.indexOf('href="/hub"')).toBeLessThan(home.html.indexOf('href="/issues"'));
     expect(home.text).toContain("For you 6");
     expect(home.text).toContain("Pull requests to merge 1");
+    // The sidebar counts what "For you" counts, and the pull requests ready to merge.
+    expect(home.html).toContain('<span class="el">Hub</span><span class="ct" title="6">6</span>');
+    expect(home.html).toContain('<span class="el">Pull requests</span><span class="ct" title="1">1</span>');
     expect(home.text).toContain("Pull request #10 · Ready to merge · Asked by Paul");
     expect(home.html).toContain('<a class="r t" href="/pulls/10">');
     expect(home.text).toContain("Account A · Blocked · #33");

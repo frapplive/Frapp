@@ -26,7 +26,7 @@ export interface CardHost {
 }
 
 /** More cards than could wait on one person at once; Home counts these. */
-const HOME_MOST = 500;
+export const HOME_MOST = 500;
 
 export function createCardRoutes(host: CardHost) {
   const { config, cards, now, send, redirect } = host;

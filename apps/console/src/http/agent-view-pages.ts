@@ -195,5 +195,5 @@ export function agentViewPage(session: Session, data: AgentViewData): string {
     `<div class="g21"><div class="stack">${talk}${calls}</div>` +
     `<div class="stack">${section("State", state)}${section("Working on", work)}` +
     `<section class="st"><div class="sec">Details</div><div class="grp pad"><dl class="kv">${facts}</dl></div></section></div></div>`;
-  return shell("/agents", session, `${agent.label} · ${workTitle(agent)}`, header, body);
+  return shell(`/agents/${agent.id}`, session, `${agent.label} · ${workTitle(agent)}`, header, body);
 }

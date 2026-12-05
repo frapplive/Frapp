@@ -121,7 +121,8 @@ export function createStartRoutes(host: StartHost) {
         return true;
       }
 
-      const starting = /^\/issues\/(\d{1,9})\/start$/.exec(path);
+      // A page opened before the addresses moved (#6861) still sends to the old one.
+      const starting = /^(?:\/work)?\/issues\/(\d{1,9})\/start$/.exec(path);
       if (!starting || !posting) return false;
       const form = await host.requireCsrf(request, session);
       const found = await readItem(db, Number(starting[1]));

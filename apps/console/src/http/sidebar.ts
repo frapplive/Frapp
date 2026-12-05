@@ -9,14 +9,12 @@
 import { agentsSeen } from "../agent-door.js";
 import { AGENTS_SEEN_HOURS } from "../agent-talk.js";
 import type { Cards } from "../cards.js";
+import { HOME_MOST } from "./card-http.js";
 import type { Db } from "../db.js";
 import { waitingOn, type Person } from "../home.js";
 import type { Starts } from "../starts.js";
 import { pullBoard } from "../work.js";
 import { SIDEBAR_AGENTS, type Sidebar, type SidebarAgent } from "./pages.js";
-
-/** More cards than could wait on one person at once; the count is of these. */
-const CARDS_MOST = 500;
 
 export interface SidebarSource {
   db: Db;
@@ -28,11 +26,11 @@ export interface SidebarSource {
  * The sidebar for `person` at `now`. An agent is running when it called in
  * the last `AGENTS_SEEN_HOURS` and its last check-in was not "done", the
  * same window the Agents page uses. It needs a person when it is blocked or
- * a plan it posted waits for a yes.
+ * a plan it posted waits for a yes, and the dot shows only to whoever can act on it.
  */
 export async function readSidebar({ db, cards, starts }: SidebarSource, person: Person, now: Date): Promise<Sidebar> {
   const [open, seen, plans] = await Promise.all([
-    cards.open(CARDS_MOST, person),
+    cards.open(HOME_MOST, person),
     agentsSeen(db, new Date(now.getTime() - AGENTS_SEEN_HOURS * 3_600_000)),
     starts.plansWaiting(),
   ]);
@@ -48,7 +46,8 @@ export async function readSidebar({ db, cards, starts }: SidebarSource, person: 
       label: agent.label,
       on: agent.workingOn === null ? "No issue named" : `#${agent.workingOn}${agent.title ? ` ${agent.title}` : ""}`,
       state: agent.state,
-      needsPerson: agent.state === "blocked" || planned.has(agent.id),
+      // Only someone who can act on it is told: the owner answers anyone's, everyone else their own accounts' (cards.ts `mayAnswer`).
+      needsPerson: (agent.state === "blocked" || planned.has(agent.id)) && (person.owner || agent.githubId === person.githubId),
     }));
   return {
     needsYou: open.length,

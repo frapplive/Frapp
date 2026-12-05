@@ -443,8 +443,10 @@ export function createApp(options: AppOptions) {
     // An address from before the sidebar was laid out again (#6861) lands where its page is now, with its query.
     const moved = reading ? movedFrom(path) : null;
     if (moved) return send(response, 301, "", { Location: moved + url.search });
-    // Every page draws the sidebar, with its counts and the agents at work; a question a script asks draws none.
-    const session: Viewer = reading && !path.endsWith(".json") ? { ...found.session, sidebar: await sidebar(found.session) } : found.session;
+    // Every page draws the sidebar, with its counts and the agents at work, a form's answer too.
+    // A redirect, a stream and a piece of a page draw no sidebar either, so they do not read it.
+    const drawsNoSidebar = path === "/" || path === "/auth/logout" || path.endsWith(".json") || path.endsWith("/stream") || url.searchParams.has("part");
+    const session: Viewer = drawsNoSidebar ? found.session : { ...found.session, sidebar: await sidebar(found.session) };
     // A person's change from any page reaches the other pages that are open, theirs and everyone's, from this one
     // place, once it has been answered. What it changed is not worked out per form: an extra refresh costs little.
     if (method === "POST" && path !== "/auth/logout") {
@@ -463,7 +465,8 @@ export function createApp(options: AppOptions) {
       await audit(db, "sign_out", session);
       return redirect(response, "/", [clear(SESSION_COOKIE)]);
     }
-    if (path === "/") return redirect(response, "/hub");
+    // Home's old "Show all" links (`/?show=triage`) keep what they asked for.
+    if (path === "/") return redirect(response, `/hub${url.search}`);
     if (path === "/hub") return showHome(response, session, 200, parseShow(url.searchParams));
     if (WORK_PATH.test(path)) return work(response, session, url);
     if (path !== "/health" && path !== "/settings") throw new HttpError(404, "There is no such page.");

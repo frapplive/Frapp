@@ -107,10 +107,10 @@ const MENU = [
 
 /**
  * Where a page belongs: one of the places, the "Needs you" inbox, the
- * Agents pages, or a page from the user's menu. It decides what the sidebar
+ * Agents page or one agent's, Find, or a page from the user's menu. It decides what the sidebar
  * marks as current and what the page listens to (changes.ts).
  */
-export type Where = SectionPath | "/needs-you" | "/agents" | "/find" | (typeof MENU)[number]["path"];
+export type Where = SectionPath | "/needs-you" | "/agents" | `/agents/${string}` | "/find" | (typeof MENU)[number]["path"];
 
 /** One running agent, as the sidebar lists it. */
 export interface SidebarAgent {
@@ -235,7 +235,9 @@ const LIVE_STATE =
   `<span class="lv mid" data-page-live hidden title="This page is not updating by itself. It catches up when the connection is back, or reload it."><span class="dot" aria-hidden="true"></span><span></span></span>`;
 
 /** The sidebar's own part of what a page listens to: its counts and its agents change on every page. */
-const SIDEBAR_AREAS = ["agents", "plans", "cards", "pulls"] as const;
+// Plans are announced with "cards" and "agents" too. A pull request's checks ("pulls" alone) are left out on purpose:
+// they land many times an hour while CI runs, so the ready count catches up on the next page instead.
+const SIDEBAR_AREAS = ["agents", "cards"] as const;
 
 /** How many agents the sidebar lists before it says how many more. */
 export const SIDEBAR_AGENTS = 8;
@@ -269,7 +271,7 @@ function sidebarNav(current: Where, sidebar: Sidebar | undefined): string {
     placeRow("Agents", "/agents", "agents", current, sidebar ? sidebar.agents.length + sidebar.moreAgents : undefined, " phone");
   const agents = sidebar?.agents ?? [];
   const listed =
-    `<div class="sba"><a class="sbh${current === "/agents" ? " on" : ""}" href="/agents"${current === "/agents" ? ' aria-current="page"' : ""}>Agents` +
+    `<div class="sba"><a class="sbh${current.startsWith("/agents") ? " on" : ""}" href="/agents"${current === "/agents" ? ' aria-current="page"' : ""}>Agents` +
     (sidebar ? ` <span class="n">${agents.length + sidebar.moreAgents}</span>` : "") +
     `</a>` +
     agents.map((agent) => agentRow(agent, current)).join("") +
@@ -291,7 +293,8 @@ export function shell(current: Where, session: Viewer, pageTitle: string, header
   const signOut = post(session, "/auth/logout", `<button class="mi" type="submit">Sign out</button>`);
   // The pane fetches itself again when something it shows changes (changes.ts, script.ts). Not under a dialog,
   // which is a form being filled in.
-  const live = over ? "" : ` data-live-areas="${[...new Set([...areasForPage(current), ...SIDEBAR_AREAS])].join(",")}"`;
+  const place = current.startsWith("/agents/") ? "/agents" : current;
+  const live = over ? "" : ` data-live-areas="${[...new Set([...areasForPage(place), ...SIDEBAR_AREAS])].join(",")}"`;
   const mine = MENU.map(
     (item) => `<a class="mi" href="${item.path}"${item.path === current ? ' aria-current="page"' : ""}>${item.title}</a>`,
   ).join("");

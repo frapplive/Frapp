@@ -324,7 +324,14 @@ export const SCRIPT = `(() => {
       // The sidebar's counts and agents (pages.ts) are swapped whole, apart from the pane, unless the keys are in it.
       const side = document.querySelector("nav.sd [data-sidebar]");
       const nextSide = next.querySelector("nav.sd [data-sidebar]");
-      if (side && nextSide && !side.contains(document.activeElement) && !side.isEqualNode(nextSide)) side.replaceWith(nextSide);
+      if (side && nextSide && !side.contains(document.activeElement) && !side.isEqualNode(nextSide)) {
+        // On a phone the places are a row scrolled sideways: it stays where the person left it.
+        const row = side.querySelector(".sbp");
+        const left = row ? row.scrollLeft : 0;
+        side.replaceWith(nextSide);
+        const nextRow = nextSide.querySelector(".sbp");
+        if (nextRow) nextRow.scrollLeft = left;
+      }
       if (!changed) return;
       const after = pane.querySelector(".col");
       if (after) after.scrollTop = top;
