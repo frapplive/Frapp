@@ -209,6 +209,7 @@ describe("migrations", () => {
         "console.github_items",
         "console.github_pulls",
         "console.github_sync",
+        "console.hub_messages",
         "console.lesson_verdicts",
         "console.lessons",
         "console.sessions",

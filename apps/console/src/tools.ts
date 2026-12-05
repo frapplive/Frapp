@@ -26,6 +26,7 @@ import { agentTools } from "./tools-agents.js";
 import { callTools } from "./tools-calls.js";
 import { CARD_TOOLS } from "./tools-cards.js";
 import { waitingOnTool } from "./tools-home.js";
+import { HUB_TOOLS } from "./tools-hub.js";
 import { TALK_TOOLS } from "./tools-talk.js";
 import {
   conflictsOf,
@@ -470,7 +471,7 @@ const TRACKER: Tool[] = [
 ];
 
 /** Every tool the console serves, in the order a client is shown them. */
-export const TOOLS: readonly Tool[] = [...TRACKER, ...PLAYBOOK, tool(waitingOnTool(rowOf)), ...TALK_TOOLS, ...callTools(tool), ...agentTools({ target: (context, number) => target(context, number), writer }), ...CARD_TOOLS];
+export const TOOLS: readonly Tool[] = [...TRACKER, ...PLAYBOOK, tool(waitingOnTool(rowOf)), ...TALK_TOOLS, ...HUB_TOOLS, ...callTools(tool), ...agentTools({ target: (context, number) => target(context, number), writer }), ...CARD_TOOLS];
 
 const BY_NAME = new Map(TOOLS.map((one) => [one.name, one]));
 export const toolNamed = (name: string) => BY_NAME.get(name) ?? null;

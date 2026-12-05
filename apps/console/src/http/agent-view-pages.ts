@@ -226,7 +226,7 @@ export function agentViewPage(session: Session, data: AgentViewData): string {
   const state =
     `<div class="r">${stateSymbol(agent)}<div class="bx"><div class="tt">${escapeHtml(stateWord(agent))}</div>` +
     `<div class="mt">Last call ${escapeHtml(agoInline(agent.lastSeenAt, now))}</div></div></div>`;
-  const KIND_WORD = { plan: "Plan session", build: "Build session", test: "Test session" } as const;
+  const KIND_WORD = { plan: "Plan session", build: "Build session", test: "Test session", answer: "Answer session" } as const;
   const earlier = data.earlier?.length
     ? section(
         "Before it on this work",

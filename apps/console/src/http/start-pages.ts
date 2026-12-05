@@ -30,7 +30,7 @@ export const setupHref = (label: string, step?: SetupStep) => `${SETUP_PATH}?${n
 /** The same address, as it is written into a page. */
 const setupLink = (label: string, step?: SetupStep) => escapeHtml(setupHref(label, step));
 
-const KIND_WORD: Record<StartRow["kind"], string> = { test: "Test", plan: "Plan", build: "Build" };
+const KIND_WORD: Record<StartRow["kind"], string> = { test: "Test", plan: "Plan", build: "Build", answer: "Answer" };
 
 /**
  * A start's mark follows the work, not the call (#6875 item 11): Anthropic
@@ -103,6 +103,15 @@ function reachLines(account: Account, data: AccountsData): string {
   return can + cannot;
 }
 
+/**
+ * Whether the account's task runs the current prompt, which a test start
+ * proves (its agent calls get_start). The Hub's answers start only in one that does.
+ */
+const promptLine = (account: Account) =>
+  account.promptSeenAt
+    ? `<div class="mt">Runs the current prompt</div>`
+    : `<div class="mt">Store the new prompt, then run a test</div>`;
+
 /** `over` is the setup, when it is open: it is drawn over this page, which then takes no click. */
 export function accountsPage(session: Session, data: AccountsData, over = ""): string {
   const header = `<a class="ib bk" href="/settings" aria-label="Back to settings" title="Back to settings">${icon("back")}</a>` + heading("Starting agents");
@@ -123,7 +132,7 @@ export function accountsPage(session: Session, data: AccountsData, over = ""): s
           : "";
       return (
         `<div class="r t">${face(account.label, false, true)}<div class="bx"><div class="tt el">${escapeHtml(account.label)}</div>` +
-        `<div class="mt el">${escapeHtml(account.login)} · ${escapeHtml(state)}</div>${reachLines(account, data)}</div>` +
+        `<div class="mt el">${escapeHtml(account.login)} · ${escapeHtml(state)}</div>${account.ready ? promptLine(account) : ""}${reachLines(account, data)}</div>` +
         status(account.ready ? "ok" : "off", account.ready ? "Can be started" : "No start address") +
         setUp +
         (items ? menu(`More for ${account.label}`, icon("more", "dots"), items) : "") +
