@@ -61,7 +61,7 @@ export const personFor = (config: Pick<ConsoleConfig, "allowlist">, account: { g
   owner: config.allowlist[0]?.id === account.githubId,
 });
 
-interface Group<Row> {
+export interface Group<Row> {
   total: number;
   rows: Row[];
 }
@@ -111,4 +111,17 @@ export async function waitingOn(db: Db, person: Person, now: Date, alone?: Waiti
     ...waiting,
     total: WAITING_KINDS.reduce((sum, kind) => sum + waiting[kind].total, 0),
   };
+}
+
+/**
+ * The agents that have called since `since`, newest call first: Home's
+ * "Agents now". It is everyone's agents, as on the Agents page, less the
+ * reader's own that are blocked or waiting for review: those are already
+ * rows under what waits on them, and a thing is on the page once.
+ */
+export async function agentsNow(db: Db, since: Date, person: Person): Promise<Group<SeenAgent>> {
+  const login = person.login.toLowerCase();
+  const waits = (agent: SeenAgent) => agent.login.toLowerCase() === login && AGENT_WAITS.some((state) => state === agent.state);
+  const agents = (await agentsSeen(db, since)).filter((agent) => !waits(agent));
+  return { total: agents.length, rows: agents.slice(0, WAITING_FIRST) };
 }

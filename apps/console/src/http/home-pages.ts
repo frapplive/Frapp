@@ -1,15 +1,18 @@
 /**
- * Home: the console's first page. It holds only what waits on the person
+ * Home: the console's first page. It leads with what waits on the person
  * signed in (src/home.ts), each a row that opens the thing, and one line
- * when nothing does.
+ * when nothing does. Under that, two short looks at pages of their own:
+ * Health as three tiles, and the agents that have called in the last day.
  */
 
 import type { SeenAgent } from "../agent-door.js";
-import { WAITING_ALONE, WAITING_KINDS, WAITING_WORD, type Waiting, type WaitingKind } from "../home.js";
+import type { Loaded, RepoHealth } from "../github.js";
+import { WAITING_ALONE, WAITING_KINDS, WAITING_WORD, type Group, type Waiting, type WaitingKind } from "../home.js";
 import type { Session } from "../sessions.js";
 import { hrefOf, type IssueRow, type PullRow } from "../work.js";
+import { STATE_SYMBOL, STATE_WORD } from "./agent-pages.js";
 import { PRIORITY_WORD } from "./work-pages.js";
-import { agoInline, count, emptyRow, escapeHtml, face, heading, shell, status } from "./pages.js";
+import { agoInline, count, emptyRow, escapeHtml, face, heading, section, shell, status } from "./pages.js";
 
 /** The kind the address asks to read at length; anything else is the whole page. */
 export const parseShow = (query: URLSearchParams): WaitingKind | undefined => WAITING_KINDS.find((kind) => kind === query.get("show"));
@@ -31,13 +34,11 @@ const pullRow = (pull: PullRow, now: Date) =>
     now,
   );
 
-const AGENT_WORD: Record<string, string> = { blocked: "Blocked", waiting_for_review: "Waiting for review" };
-
 /** The row opens what the agent is on. A session's own link opens only for the Claude account that owns it, so it is not offered. */
 function agentRow(agent: SeenAgent, now: Date): string {
-  const word = AGENT_WORD[agent.state ?? ""] ?? "Waiting";
+  const word = agent.state ? (STATE_WORD[agent.state] ?? "Calling") : "Has not checked in";
   return (
-    `<a class="r t" href="${agent.workingOn === null ? "/agents" : hrefOf({ isPull: false, number: agent.workingOn })}">${status(agent.state === "blocked" ? "wt" : "dr", word)}` +
+    `<a class="r t" href="${agent.workingOn === null ? "/agents" : hrefOf({ isPull: false, number: agent.workingOn })}">${status(agent.state ? (STATE_SYMBOL[agent.state] ?? "idle") : "idle", word)}` +
     `<div class="bx"><div class="ttl"><span class="tt el${agent.workingOn === null ? " mu" : ""}">${escapeHtml(agent.workingOn === null ? "No issue named" : (agent.title ?? `Issue ${agent.workingOn}`))}</span></div>` +
     `<div class="mt mid gap"><span class="who">${face(agent.label, true, true)}</span><span class="el">${escapeHtml(agent.label)} · ${word}` +
     (agent.workingOn === null ? "" : ` · ${number(agent.workingOn)}`) +
@@ -77,7 +78,48 @@ function kindSection<Row>(kind: WaitingKind, group: { total: number; rows: Row[]
   );
 }
 
-export function homePage(session: Session, waiting: Waiting, now: Date, show?: WaitingKind): string {
+const tile = (symbol: string, name: string, about: string) =>
+  `<div class="tile"><div class="mid gap">${symbol}<span class="tt">${name}</span></div><div class="mt el">${escapeHtml(about)}</div></div>`;
+
+const CHECKS = {
+  passing: status("ok", "Passing"),
+  failing: status("bad", "Failing"),
+  running: status("run", "Running"),
+} as const;
+
+/** Health in three tiles: the two deploys and the checks on main. The Health page holds the rest. */
+function healthTiles(loaded: Loaded<RepoHealth>, now: Date): string {
+  const link = `<a href="/health">All of Health</a>`;
+  const repo = loaded.data;
+  if (!repo) return `<section class="st"><div class="sec">Health${link}</div><div class="grp">${emptyRow("GitHub has not been read yet.")}</div></section>`;
+  const deployed = (at: Date) => `Deployed ${agoInline(at, now)}`;
+  const behind = repo.waiting === null ? null : repo.waiting === 0 ? "Has all of main" : `${count(repo.waiting)} ${repo.waiting === 1 ? "commit" : "commits"} behind main`;
+  const none = status("idle", "No deploy found");
+  // A read that failed leaves the answer before it on the page, so the page says how old that answer is.
+  const stale = loaded.problem && loaded.syncedAt ? `<p class="note">GitHub could not be read just now. Read ${escapeHtml(agoInline(loaded.syncedAt, now))}.</p>` : "";
+  return (
+    `<section class="st"><div class="sec">Health${link}</div><div class="tiles stk">` +
+    (repo.staging ? tile(status("ok", "Live"), "Staging", deployed(repo.staging.at)) : tile(none, "Staging", "No deploy found")) +
+    (repo.production ? tile(status("ok", "Live"), "Production", behind ?? deployed(repo.production.at)) : tile(none, "Production", "No deploy found")) +
+    (repo.checks ? tile(CHECKS[repo.checks.state], "Main", `Checks ${repo.checks.state}`) : tile(status("idle", "No run found"), "Main", "No run found")) +
+    `</div>${stale}</section>`
+  );
+}
+
+/** `others` when the reader's own waiting agents are rows above, so the empty line does not deny them. */
+const agentsNow = (agents: Group<SeenAgent>, now: Date, others: boolean) =>
+  section("Agents now", agents.rows.length ? agents.rows.map((agent) => agentRow(agent, now)).join("") : emptyRow(`No ${others ? "other " : ""}agent has called in the last day.`), {
+    count: agents.total,
+    link: `<a href="/agents">All agents</a>`,
+  });
+
+/** What Home shows under the waiting rows. */
+export interface HomeBeside {
+  repo: Loaded<RepoHealth>;
+  agents: Group<SeenAgent>;
+}
+
+export function homePage(session: Session, waiting: Waiting, now: Date, show?: WaitingKind, beside?: HomeBeside): string {
   const one = (kind: WaitingKind) => !show || show === kind;
   const sections =
     (one("merge") ? kindSection("merge", waiting.merge, pullRow, now, show === "merge") : "") +
@@ -91,5 +133,5 @@ export function homePage(session: Session, waiting: Waiting, now: Date, show?: W
     : `<div class="grp">${emptyRow("Nothing has been copied from GitHub yet.")}</div>`;
   const back = show ? `<div class="mid fl"><span class="fx"></span><a href="/">All of Home</a></div>` : "";
   const title = `Waiting on you${waiting.total > 0 ? ` <span class="n">${count(waiting.total)}</span>` : ""}`;
-  return shell("/", session, "Home", heading("Home"), back + `<div class="sec lead">${title}</div>` + `<div class="stack">${sections || nothing}</div>`);
+  return shell("/", session, "Home", heading("Home"), back + `<div class="sec lead">${title}</div>` + `<div class="stack">${sections || nothing}${show || !beside ? "" : healthTiles(beside.repo, now) + agentsNow(beside.agents, now, waiting.agents.total > 0)}</div>`);
 }

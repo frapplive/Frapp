@@ -150,8 +150,8 @@ export function gatewayPage(session: Session, data: GatewayData): string {
 
 // ── Agents ───────────────────────────────────────────────────────────────────
 
-const STATE_WORD: Record<string, string> = { starting: "Starting", working: "Working", blocked: "Blocked", waiting_for_review: "Waiting for review", done: "Done" };
-const STATE_SYMBOL: Record<string, Symbol> = { starting: "run", working: "run", blocked: "wt", waiting_for_review: "dr", done: "ok" };
+export const STATE_WORD: Record<string, string> = { starting: "Starting", working: "Working", blocked: "Blocked", waiting_for_review: "Waiting for review", done: "Done" };
+export const STATE_SYMBOL: Record<string, Symbol> = { starting: "run", working: "run", blocked: "wt", waiting_for_review: "dr", done: "ok" };
 
 /** How long a session stays on the Agents page after its last call. */
 export const AGENTS_SEEN_HOURS = 24;

@@ -36,13 +36,15 @@ Both tables have row level security on and no grants, and the project's Data API
 
 ## What the pages read
 
-**Home** (`/`, where signing in lands) holds only what waits on the person signed in, each a row that opens the thing, and one line when nothing does ([#6835](https://github.com/frapplive/Frapp/issues/6835); [`src/home.ts`](../../apps/console/src/home.ts)). It reads the copy and the agents' check-ins, never GitHub. Five kinds can wait:
+**Home** (`/`, where signing in lands) holds only what waits on the person signed in, each a row that opens the thing, and one line when nothing does ([#6835](https://github.com/frapplive/Frapp/issues/6835); [`src/home.ts`](../../apps/console/src/home.ts)). What waits is read from the copy and the agents' check-ins, never GitHub. Five kinds can wait:
 
 - **Pull requests to merge**: the pull requests the Pull requests tab calls Ready to merge (`readinessOf`, below), for the owner alone, because only the owner merges. One that is not ready, in the merge queue already, or not yet read from GitHub waits on nobody here. The owner is the first account in `allowlist.json`, known by its id like every account there.
 - **Agents**: sessions that called through one of this person's connections and last checked in as blocked or waiting for review, for seven days after their last call.
 - **Incidents**, **By hand** (`[human]` issues, parked ones left out) and **Triage, no priority**: each waits on whoever is assigned to it, and on the owner when nobody is and no agent account has claimed it (a `claimed:` label means it is in hand). An issue is listed under one kind only, in that order.
 
 A kind shows its first five rows with its whole count, and "Show all" opens it alone (`/?show=by_hand`, 200 rows at most). A kind with nothing waiting is not drawn.
+
+Under the waiting rows, the whole page (not one kind opened alone) takes a short look at two pages of their own ([#6849](https://github.com/frapplive/Frapp/issues/6849)). **Health** is three tiles: when staging was deployed, how many commits production is behind `main`, and the checks on `main`. They come from the answer the Health page keeps, so Home asks GitHub no more often than Health does, and a read that failed leaves the answer before it with how old it is. **Agents now** is the first five sessions that called in the last day, everyone's, less the reader's own blocked or waiting ones, which are already rows above.
 
 **Work** reads the console's own copy of GitHub ([§ The copy of GitHub](#the-copy-of-github)) and not GitHub, so what it lists is the same whether or not GitHub is reachable. Two things on a Work page do ask GitHub: an item's comments, and whether the App may write, which decides if New issue and an issue's actions are offered. That answer is kept ten minutes. While GitHub has never given it, one view waits up to 1.5 seconds for it, and for the next 30 seconds the views after it do not wait at all and show the actions greyed (`grantedSoon` in [`src/http/server.ts`](../../apps/console/src/http/server.ts)); Health shows the same answer under the same limit ([`src/work.ts`](../../apps/console/src/work.ts), [`src/http/work-pages.ts`](../../apps/console/src/http/work-pages.ts), [#6786](https://github.com/frapplive/Frapp/issues/6786)). Every row opens inside the console; GitHub is one item in a page's "..." menu.
 

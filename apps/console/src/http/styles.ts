@@ -375,6 +375,9 @@ select.chip.pk:focus-visible{outline:3px solid rgba(255,255,255,.7);outline-offs
   .tl{--cols:minmax(0,1fr) 60px 40px}
   .tl .x-what{display:none}
   .tile{padding:10px 12px 12px}
+  .tiles.stk{grid-template-columns:minmax(0,1fr)}
+  .tiles.stk .tile{border-left:0;border-top:1px solid var(--line)}
+  .tiles.stk .tile:first-child{border-top:0}
   .big{font-size:22px;line-height:28px}
   .adr{order:3;margin-left:0}
 }

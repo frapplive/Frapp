@@ -17,7 +17,8 @@ import { createLive, type Live } from "../live.js";
 import type { Secrets } from "../secrets.js";
 import { countSessions, createSession, endSession, endSessionsOf, findSession, sameToken, SESSION_HOURS, type Session } from "../sessions.js";
 import { MARK_ICO, MARK_PNG, MARK_TOUCH_PNG } from "../mark-raster.js";
-import { personFor, waitingOn } from "../home.js";
+import { agentsNow, personFor, waitingOn } from "../home.js";
+import { AGENTS_SEEN_HOURS } from "./agent-pages.js";
 import { createDoor } from "./agent-http.js";
 import { homePage, parseShow } from "./home-pages.js";
 import { cookie, parseCookies } from "./cookies.js";
@@ -408,7 +409,13 @@ export function createApp(options: AppOptions) {
     }
     if (path === "/") {
       const show = parseShow(url.searchParams);
-      return send(response, 200, homePage(session, await waitingOn(db, personFor(config, session), now(), show), now(), show));
+      // One kind at length is only that kind; the whole page also looks at Health and the agents.
+      const person = personFor(config, session);
+      const [waiting, beside] = await Promise.all([
+        waitingOn(db, person, now(), show),
+        show ? undefined : Promise.all([github.health(), agentsNow(db, new Date(now().getTime() - AGENTS_SEEN_HOURS * 3_600_000), person)]).then(([repo, agents]) => ({ repo, agents })),
+      ]);
+      return send(response, 200, homePage(session, waiting, now(), show, beside));
     }
     if (path === "/work" || path.startsWith("/work/") || path === "/find" || path === "/find.json") return work(response, session, url);
     const section = SECTIONS.find((candidate) => candidate.path === path);
