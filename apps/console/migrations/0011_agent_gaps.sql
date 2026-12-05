@@ -6,6 +6,10 @@
 -- An account is a person's connection by its name (github_id and label), as
 -- in agent_starts: a connection that is approved again keeps its name.
 --
+-- Who it waits on, and who may mark it granted, is src/gaps.ts `waitsOn`:
+-- the account's person for a connector, a host or a tool, the owner for a
+-- secret, a repository or a permission.
+--
 -- As in 0001: row level security on, no policy and no grant, so only the
 -- console server, which connects as the owner, reads or writes a row.
 create table console.access_gaps (
@@ -23,8 +27,6 @@ create table console.access_gaps (
   needed_for text not null check (char_length(needed_for) <= 200),
   issue integer,
   could_go_on boolean not null,
-  -- The session of the newest report, for check_in's hint.
-  last_session text,
   reports integer not null default 1 check (reports >= 1),
   first_at timestamptz not null,
   last_at timestamptz not null,
@@ -40,8 +42,9 @@ alter table console.access_gaps enable row level security;
 revoke all on console.access_gaps from public;
 
 -- What each account can reach: the connector names its newest session sent
--- with check_in, names only. Shown on the account's row, and read by a start
--- to warn before it spends an account's usage on an issue it cannot do.
+-- with check_in, names only. Shown on the account's row. An issue's page
+-- reads it to warn before a start; start_agent answers the same warnings
+-- after one. Neither refuses.
 create table console.account_reach (
   github_id bigint not null,
   label text not null,

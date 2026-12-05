@@ -15,8 +15,10 @@
  *   priority each wait on whoever is assigned; with nobody assigned and no
  *   agent account holding it (a `claimed:` label), on the owner.
  * - A gap an agent reported (gaps.ts: a connector, a permission, a host it
- *   could not reach) waits on the person whose account it is, who alone
- *   can grant it. One row per account and thing, with how many reports.
+ *   could not reach) waits on whoever can grant it (`waitsOn`): the
+ *   account's person for what is in the account's own settings, the owner
+ *   for a secret, a repository or a permission. One row per account and
+ *   thing, with how many reports.
  * - A decision card (cards.ts) waits on whoever may answer it; Home draws
  *   those itself, above these, and names their issues here so an agent
  *   waiting on the same answer is not counted a second time.
@@ -26,7 +28,7 @@ import { agentsSeen } from "./agent-door.js";
 import { rowsOf, withWork, type WorkingAgent } from "./agent-talk.js";
 import type { ConsoleConfig } from "./config.js";
 import type { Db } from "./db.js";
-import { openGaps, type Gap } from "./gaps.js";
+import { openGaps, waitsOnPerson, type Gap } from "./gaps.js";
 import { byChange, byPriorityThenChange, copyRead, openIssues, pullBoard, ROWS_ALONE, type IssueRow, type PullRow } from "./work.js";
 
 export const WAITING_KINDS = ["merge", "agents", "gaps", "incidents", "by_hand", "triage"] as const;
@@ -99,7 +101,7 @@ export async function waitingOn(db: Db, person: Person, now: Date, alone?: Waiti
     person.owner ? pullBoard(db, now).then((board) => board.open.filter((pull) => pull.ready?.state === "ready")) : Promise.resolve([] as PullRow[]),
     agentsSeen(db, new Date(now.getTime() - AGENT_WAITS_DAYS * 86_400_000), AGENTS_MOST, { githubId: person.githubId, states: AGENT_WAITS }).then((seen) => withWork(db, seen, now)),
     copyRead(db),
-    openGaps(db, { githubId: person.githubId }),
+    openGaps(db).then((all) => all.filter((one) => waitsOnPerson(one, person))),
   ]);
   const login = person.login.toLowerCase();
   // Assignees are logins, which is all GitHub's list of issues gives. An issue an agent account has claimed is in hand: it waits on nobody.

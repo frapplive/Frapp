@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { MCP_PATH } from "./agent-door.js";
 import type { Db } from "./db.js";
-import { cleanConnectors, gapSentence, keyOf, openGaps, recordReach, reportGap, startWarnings } from "./gaps.js";
+import { cleanConnectors, gapSentence, keyOf, openGaps, readKnown, recordReach, reportGap, startWarnings } from "./gaps.js";
 import { storeItems } from "./github-copy.js";
 import { personFor, waitingOn } from "./home.js";
 import { createStarts, sealKey, TASK_PROMPT } from "./starts.js";
@@ -169,6 +169,56 @@ describe("report_gap", () => {
     expect((await call(agent, "check_in", { issue: 11, state: "blocked" })).value?.hint).toBeTruthy();
   });
 
+  it("is reminded only when that session itself reported nothing, whatever other sessions reported", async () => {
+    const { db } = await console_();
+    const token = await account(db, "Account A");
+    const first = await session(token);
+    const second = await session(token);
+    await call(first, "report_gap", SENTRY);
+    clock = new Date(NOON.getTime() + 60_000);
+    await call(second, "report_gap", SENTRY);
+    expect((await call(first, "check_in", { issue: 11, state: "blocked" })).value).not.toHaveProperty("hint");
+    const third = await session(token);
+    expect((await call(third, "check_in", { issue: 11, state: "blocked" })).value?.hint).toBeTruthy();
+  });
+
+  it("refuses an issue the copy does not hold, and leaves nothing behind", async () => {
+    const { db } = await console_();
+    const agent = await session(await account(db, "Account A"));
+    const refused = await call(agent, "report_gap", { ...SENTRY, issue: 68840 });
+    expect(refused.isError).toBe(true);
+    expect(refused.text).toContain("no #68840");
+    expect(await openGaps(db)).toHaveLength(0);
+  });
+
+  it("waits on the owner alone for a secret, a repository or a permission, and only the owner grants it", async () => {
+    const { db } = await console_();
+    const agent = await session(await account(db, "Account B", OTHER));
+    const said = await call(agent, "report_gap", { kind: "secret", what: "SENTRY_AUTH_TOKEN", needed_for: "Reading errors.", could_go_on: true, issue: 11 });
+    expect(said.value).toMatchObject({ waits_on: "the owner" });
+    expect(said.value?.next).toContain("[human] issue");
+    const people = { allowlist: [OWNER, OTHER] };
+    expect((await waitingOn(db, personFor(people, { githubId: OWNER.id, login: OWNER.login }), clock)).gaps.total).toBe(1);
+    expect((await waitingOn(db, personFor(people, { githubId: OTHER.id, login: OTHER.login }), clock)).gaps.total).toBe(0);
+    const person = await signedIn(OTHER);
+    const page = await (await person.get("/needs-you")).text();
+    expect(page).not.toContain('action="/needs-you/gaps/1/granted"');
+    expect((await person.post("/needs-you/gaps/1/granted", { csrf: csrfOf(page) })).status).toBe(403);
+    const owner = await signedIn(OWNER);
+    const ownerPage = await (await owner.get("/needs-you")).text();
+    expect(ownerPage).toMatch(/href="\/needs-you"[^>]*>.*?<span class="ct" title="1">1<\/span>/s);
+    expect((await owner.post("/needs-you/gaps/1/granted", { csrf: csrfOf(ownerPage) })).status).toBe(303);
+    expect(await openGaps(db)).toHaveLength(0);
+  });
+
+  it("is no longer shown once its connection has been ended", async () => {
+    const { db } = await console_();
+    await call(await session(await account(db, "Account A")), "report_gap", SENTRY);
+    expect(await openGaps(db)).toHaveLength(1);
+    await db.query("update console.agent_connections set revoked_at = $1", [clock]);
+    expect(await openGaps(db)).toHaveLength(0);
+  });
+
   it("is said to every session at connect and in the task's prompt", () => {
     expect(INSTRUCTIONS).toContain("report_gap");
     expect(TASK_PROMPT).toContain("report_gap");
@@ -195,8 +245,20 @@ describe("the connector list", () => {
     expect(page).not.toContain(KEY);
     expect(page).toContain("Cannot reach sentry · host");
 
-    const refused = await call(later, "check_in", { issue: 11, state: "working", connectors: ["x".repeat(61)] });
-    expect(refused.isError).toBe(true);
+    // A long list or a long name is cut, never a reason to refuse the check-in.
+    const long = await call(later, "check_in", { issue: 11, state: "working", connectors: ["x".repeat(70), ...Array.from({ length: 50 }, (_, index) => `Connector ${index}`)] });
+    expect(long.value).toMatchObject({ checked_in: true, connectors_kept: true });
+    const { rows } = await db.query<{ connectors: string[] }>("select connectors from console.account_reach");
+    expect(rows[0]?.connectors).toHaveLength(40);
+    expect(rows[0]?.connectors[0]).toBe("x".repeat(60));
+  });
+
+  it("clears only its own account's gaps", async () => {
+    const { db } = await console_();
+    await call(await session(await account(db, "Account A")), "report_gap", SENTRY);
+    const b = await session(await account(db, "Account B"));
+    await call(b, "check_in", { issue: 11, state: "starting", connectors: ["Sentry"] });
+    expect((await openGaps(db)).map((gap) => gap.label)).toEqual(["Account A"]);
   });
 
   it("is cleaned: names only, one line, no repeats, nothing shaped like a key", () => {
@@ -261,16 +323,19 @@ describe("start warnings", () => {
     open.push(db);
     const a = { githubId: OWNER.id, login: OWNER.login, label: "Account A" };
     const b = { githubId: OTHER.id, login: OTHER.login, label: "Account B" };
-    await reportGap(db, a, { kind: "connector", what: "Sentry", neededFor: "errors", couldGoOn: false, issue: 11, session: null }, NOON);
-    expect(await startWarnings(db, a, 11, "Read the new errors from Sentry")).toEqual(["#11 needs Sentry; Account A has reported that it cannot reach it."]);
-    // A word inside another word is not the connector.
-    expect(await startWarnings(db, a, 11, "sentryish things")).toEqual([]);
+    // A gap is shown while its connection lives.
+    for (const one of [a, b]) await db.query("insert into console.agent_connections (github_id, github_login, label, client_id) values ($1, $2, $3, 'c')", [one.githubId, one.login, one.label]);
+    await reportGap(db, a, { kind: "connector", what: "Sentry", neededFor: "errors", couldGoOn: false, issue: 11 }, NOON);
+    expect(startWarnings(await readKnown(db), a, 11, "Read the new errors from Sentry")).toEqual(["#11 needs Sentry; Account A has reported that it cannot reach it."]);
+    // A word inside another word is not the connector, and neither is the same word spelled as an everyday word.
+    expect(startWarnings(await readKnown(db), a, 11, "Sentryish things")).toEqual([]);
+    expect(startWarnings(await readKnown(db), a, 11, "a sentry at the gate")).toEqual([]);
     // Not listed: only once the account has sent its list, and only for what another account has.
-    expect(await startWarnings(db, b, 11, "Check the deploy on Vercel")).toEqual([]);
+    expect(startWarnings(await readKnown(db), b, 11, "Check the deploy on Vercel")).toEqual([]);
     await recordReach(db, a, ["Vercel", "Supabase"], NOON);
     await recordReach(db, b, ["Supabase"], NOON);
-    expect(await startWarnings(db, b, 11, "Check the deploy on Vercel and the Supabase logs")).toEqual(["#11 needs Vercel; Account B has not reported it."]);
-    expect(await startWarnings(db, a, 12, "Something with no connector in it")).toEqual([]);
+    expect(startWarnings(await readKnown(db), b, 11, "Check the deploy on Vercel and the Supabase logs")).toEqual(["#11 needs Vercel; Account B has not reported it."]);
+    expect(startWarnings(await readKnown(db), a, 12, "Something with no connector in it")).toEqual([]);
   });
 
   it("are shown on the issue's page before a press, for an account that could be started", async () => {
@@ -289,10 +354,33 @@ describe("start warnings", () => {
     );
     const browser = await signedIn();
     expect(textOf(await (await browser.get("/issues/11")).text())).not.toContain("needs Sentry");
-    await reportGap(db, { githubId: OWNER.id, login: OWNER.login, label: "Account A" }, { kind: "connector", what: "Sentry", neededFor: "errors", couldGoOn: false, issue: 11, session: null }, NOON);
+    await reportGap(db, { githubId: OWNER.id, login: OWNER.login, label: "Account A" }, { kind: "connector", what: "Sentry", neededFor: "errors", couldGoOn: false, issue: 11 }, NOON);
     expect(textOf(await (await browser.get("/issues/11")).text())).toContain("#11 needs Sentry; Account A has reported that it cannot reach it.");
     // An issue whose words name no connector it lacks says nothing.
     expect(textOf(await (await browser.get("/issues/12")).text())).not.toContain("needs Sentry");
+  });
+
+  it("are answered by start_agent, from the plan's words too, and a start is never refused for them", async () => {
+    const db = await testDatabase();
+    open.push(db);
+    await storeItems(db, ITEMS, NOON);
+    await db.query("update console.github_sync set last_read_at = $1", [NOON]);
+    const key = sealKey("a secret only the machine holds");
+    const fire = async () => ({ ok: true as const, sessionId: null, sessionUrl: null });
+    running = await start({ db, now: () => clock, allowlist: [OWNER, OTHER], startKey: () => key, fire });
+    const token = await account(db, "Account A");
+    const desk = createStarts({ db, fire, key: () => key, now: () => clock });
+    await desk.setAddress({ githubId: OWNER.id, login: OWNER.login }, "Account A", "https://api.anthropic.com/v1/claude_code/routines/trig_01ABCDEFGHJKLMNOPQRSTUVW/fire", "sk-ant-oat01-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
+    await reportGap(db, { githubId: OWNER.id, login: OWNER.login, label: "Account A" }, { kind: "connector", what: "Sentry", neededFor: "errors", couldGoOn: false, issue: 11 }, NOON);
+    const agent = await session(token);
+    const started = await call(agent, "start_agent", { issue: 11, kind: "plan", account: "Account A" });
+    expect(started.value?.warnings).toEqual(["#11 needs Sentry; Account A has reported that it cannot reach it."]);
+    // #12's words name nothing it lacks; the plan waiting on it does.
+    clock = new Date(NOON.getTime() + 3_600_000);
+    const plan = await desk.planPosted(12, "Read the errors in Sentry first.", { githubId: OWNER.id, login: OWNER.login, label: "Account A", session: null });
+    const built = await call(agent, "start_agent", { issue: 12, kind: "build", plan, account: "Account A" });
+    expect(built.isError).toBe(false);
+    expect(built.value?.warnings).toEqual(["#12 needs Sentry; Account A has reported that it cannot reach it."]);
   });
 
   it("read as one sentence a person can act on", () => {

@@ -8,7 +8,7 @@
  */
 
 import { answerOf, planCard, startedTheBuild, type Card } from "./cards.js";
-import { fixPlace, GAP_KINDS, gapSentence, NEEDED_FOR_MOST, reportGap, startWarnings, WHAT_MOST } from "./gaps.js";
+import { fixPlace, GAP_KINDS, gapSentence, NEEDED_FOR_MOST, readKnown, reportGap, startWarnings, startWords, waitsOn, WHAT_MOST } from "./gaps.js";
 import type { Acts } from "./github-act.js";
 import { NotValid } from "./github-act.js";
 import { NotStarted, notStartable, START_KINDS, STARTS_AN_HOUR, type Account, type Plan, type StartRow, type Starts } from "./starts.js";
@@ -124,9 +124,12 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
         by: { githubId: context.caller.githubId, login: context.caller.login },
         agent: { connectionId: context.caller.connectionId, label: context.caller.label, session: context.session?.id ?? null },
       });
-      // A warning, never a refusal: what the issue's words say it needs that the account has said it cannot reach (gaps.ts).
-      const words = `${found.title}\n${found.body ?? ""}\n${args.kind === "build" && args.plan ? ((await desk.plan(args.plan))?.body ?? "") : ""}`;
-      const warnings = await startWarnings(context.db, { githubId: started.accountGithubId, label: started.account }, started.issue ?? args.issue, words).catch(() => []);
+      // A warning, never a refusal: what the issue's or plan's words say it needs that the account lacks (gaps.ts).
+      // The start has been made by now, so nothing read for the warning may turn it into a failed call.
+      const warnings = await (async () => {
+        const plan = args.kind === "build" && args.plan ? await desk.plan(args.plan) : await desk.planFor(args.issue).then((waiting) => (waiting ? desk.plan(waiting.id) : null));
+        return startWarnings(await readKnown(context.db), { githubId: started.accountGithubId, label: started.account }, started.issue ?? args.issue, startWords(found, plan?.body ?? null));
+      })().catch(() => [] as string[]);
       return {
         start: started.id,
         kind: started.kind,
@@ -220,18 +223,20 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
     writes: true,
     input: {
       kind: { type: "string", description: "What is missing: a connector, a permission, a network host, a tool or command, a secret, or a repository.", enum: GAP_KINDS },
-      what: { type: "string", description: 'Its short name: "Sentry", "api.example.com", "gh", "INFISICAL_SERVICE_TOKEN", "frapplive/other-repo". Never a token or a value.', max: WHAT_MOST },
+      what: { type: "string", description: 'Its short name: "Sentry", "api.example.com", "gh", "SENTRY_AUTH_TOKEN", "frapplive/other-repo". A name, never a token or a value.', max: WHAT_MOST },
       needed_for: { type: "string", description: "One line on what you needed it for.", max: NEEDED_FOR_MOST },
       could_go_on: { type: "boolean", description: "True when you can carry on without it (more slowly, or with less proof); false when it stops you." },
       issue: { type: "integer", description: "The issue it was needed for. Left out, the issue this session checked in on.", min: 1, optional: true },
     },
     about: "issue",
     async run(context, args) {
+      // An issue the copy does not hold would be a dead link on every page that shows the gap.
+      if (args.issue !== undefined) await target(context, args.issue);
       const issue = args.issue ?? context.session?.workingOn ?? null;
       const { gap, already } = await reportGap(
         context.db,
         { githubId: context.caller.githubId, login: context.caller.login, label: context.caller.label },
-        { kind: args.kind, what: args.what, neededFor: args.needed_for, couldGoOn: args.could_go_on, issue, session: context.session?.id ?? null },
+        { kind: args.kind, what: args.what, neededFor: args.needed_for, couldGoOn: args.could_go_on, issue },
         context.now,
       );
       return {
@@ -241,9 +246,12 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
         already_flagged: already,
         person_sees: gapSentence(gap),
         fixed_in: fixPlace(gap.kind),
-        next: args.could_go_on
-          ? "Carry on without it, and say in your pull request or report what you could not check because of it."
-          : 'Check in as "blocked" with a note naming it, and stop: a person grants it, and the next session can go on.',
+        waits_on: waitsOn(gap.kind) === "owner" ? "the owner" : `${context.caller.login}, whose account it is`,
+        next:
+          (args.could_go_on
+            ? "Carry on without it, and say in your pull request or report what you could not check because of it."
+            : 'Keep building whatever does not depend on it; if nothing is left, check in as "blocked" with a note naming it, and stop.') +
+          (waitsOn(gap.kind) === "owner" ? " Only the owner can grant this, so also file it as a [human] issue for the owner, as AGENTS.md's file-follow-up says." : ""),
       };
     },
   }),
