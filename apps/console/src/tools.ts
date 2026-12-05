@@ -37,8 +37,6 @@ import {
   type Readiness,
 } from "./work.js";
 
-export { parseArguments, ReadOnly, type Tool, type ToolContext } from "./tool-kit.js";
-
 // ── The tracker ──────────────────────────────────────────────────────────────
 
 const NUMBER = { type: "integer", description: "The issue's number.", min: 1 } as const;
