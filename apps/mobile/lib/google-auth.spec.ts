@@ -263,6 +263,47 @@ describe("native Google sign-in", () => {
     expect(signInWithIdToken).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["ios", "iOS kGIDSignInErrorCodeUnknown", "-1"],
+    ["android", "Android INTERNAL_ERROR", "8"],
+  ] as const)(
+    "falls back to the browser, and says so, when the SDK gives out on %s: %s",
+    async (os, _label, code) => {
+      vi.spyOn(Platform, "OS", "get").mockReturnValue(os);
+      setGoogleSignInLoaderForTests(() => fakeGoogle(rejectWith(code)));
+      const { client, signInWithIdToken } = fakeSupabase();
+      const onProviderRejected = vi.fn();
+      const onSheetFailed = vi.fn();
+      await expect(
+        signInWithNativeGoogle(client, onProviderRejected, onSheetFailed),
+      ).resolves.toBe("unavailable");
+      expect(onSheetFailed).toHaveBeenCalledTimes(1);
+      expect(onSheetFailed).toHaveBeenCalledWith(
+        expect.objectContaining({ code }),
+      );
+      expect(onProviderRejected).not.toHaveBeenCalled();
+      expect(signInWithIdToken).not.toHaveBeenCalled();
+    },
+  );
+
+  it("reports no sheet failure for a cancel, a second tap or a setup error", async () => {
+    vi.spyOn(Platform, "OS", "get").mockReturnValue("android");
+    const onSheetFailed = vi.fn();
+    for (const signIn of [
+      async () => ({ type: "cancelled", data: null }) as const,
+      rejectWith("IN_PROGRESS"),
+      rejectWith("10"),
+    ]) {
+      setGoogleSignInLoaderForTests(() => fakeGoogle(signIn));
+      await signInWithNativeGoogle(
+        fakeSupabase().client,
+        undefined,
+        onSheetFailed,
+      );
+    }
+    expect(onSheetFailed).not.toHaveBeenCalled();
+  });
+
   it("turns any other SDK error into member copy, keeping the cause", async () => {
     vi.spyOn(Platform, "OS", "get").mockReturnValue("android");
     setGoogleSignInLoaderForTests(() =>
