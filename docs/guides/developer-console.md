@@ -235,6 +235,16 @@ An issue an agent holds and nobody works on any more is flagged, then given back
 - **When the rule arrived:** the first hourly pass records `stall_rule_since`. An issue already stalled then (quiet past the flag time) is only flagged, for the rule's first seven days, so long-running work a person is steering is listed before anything is released. No migration seeds a setting, because a restore only fills empty tables; `console.stalls` is not backed up, since the next pass works it out again.
 - **The times are settings:** Settings › Stalled claims, which only the owner may change (the release time must be longer than the flag time); every change is in the audit log.
 
+## The manager
+
+The manager is meant to read the board when something changes and suggest what to do next, on the console's own Anthropic key, under a hard **$40 a calendar month** the console enforces ([#6877](https://github.com/frapplive/Frapp/issues/6877); owner, 2026-12-05: "I'd put like … $40 a month or something into managing this"). Step 1 is built: the cap, its record and the off state. It makes no model call yet; the first suggestion is step 2, and more kinds are step 3. It only ever suggests (owner's decision, 2026-12-05): it never merges, deploys, touches a secret, changes a priority, closes an issue or starts any agent, a plan included.
+
+- **The cap** ([`src/manager/spend.ts`](../../apps/console/src/manager/spend.ts)). Every call is reserved before it is made at its worst-case cost (the prompt's UTF-8 length as its input tokens, plus its output limit), under a lock, against the month's settled costs and open reservations, and one that would pass $40 is refused with nothing written and no call made. A call that got no answer keeps its worst case, since Anthropic may still bill it; one that provably never left costs nothing. The month is UTC.
+- **The record** is `console.manager_calls`: one row per call, with its model, tokens, cost, the dated price table and a short reason code. It has no column for a prompt, an answer or a key. The nightly backup keeps it, so a restored console does not start the month at $0.
+- **Prices** are a dated table in [`src/manager/prices.ts`](../../apps/console/src/manager/prices.ts), read from Anthropic's price list (2026-12-05: Claude Haiku 5.5 and Claude Sonnet 5.5). A model with no row cannot be called. Change a price only from that page, with its date.
+- **Off** while `MANAGER_ANTHROPIC_API_KEY` is not stored ([§ Secrets](#secrets)). Health's "Manager" line reads "Off (no key stored)", "Off:" with the reason when Secret Manager refused the read, or "$X of $40 this month · N calls", marked "At the cap" once the month is spent.
+- **Anthropic's side.** The same limit is to be set on Anthropic's side as well, so a bug here cannot overspend. How (a workspace for the manager with its own monthly limit, and the key made in it) is settled with the owner when step 2 asks for the key.
+
 ## How a change reaches the machine
 
 Nobody logs in to the machine to deploy, and nothing in GitHub can.
@@ -285,7 +295,9 @@ Three more are optional, read from the same Secret Manager, and the console boot
 | `GITHUB_APP_PRIVATE_KEY` | The whole `.pem` file GitHub gave when the App's private key was generated, first line to last |
 | `GITHUB_WEBHOOK_SECRET` | The webhook secret typed into the App's settings |
 
-All five live in the console's own Infisical project, environment Production, and a GCP Secret Manager sync copies them to `frapp-console` (owner's pick, 2026-12-04; set up that day with the first two). Add or change a value in Infisical, never in Secret Manager, as for every other app secret ([`SECRETS_MANAGEMENT.md`](../internal/environment/SECRETS_MANAGEMENT.md)). The console reads a changed value at its next restart; the three GitHub values are the exception the first time they are stored, because the console looks for them every five minutes until it has them. `ANTHROPIC_API_KEY` is never set on this machine.
+One more is optional and stands alone: `MANAGER_ANTHROPIC_API_KEY`, the Anthropic key the manager uses ([§ The manager](#the-manager)). Without it the manager is off and Health says so; nothing else changes. The console looks for it every five minutes, so storing or removing it needs no restart.
+
+All six live in the console's own Infisical project, environment Production, and a GCP Secret Manager sync copies them to `frapp-console` (owner's pick, 2026-12-04; set up that day with the first two). Add or change a value in Infisical, never in Secret Manager, as for every other app secret ([`SECRETS_MANAGEMENT.md`](../internal/environment/SECRETS_MANAGEMENT.md)). The console reads a changed value at its next restart; the three GitHub values are the exception the first time they are stored, because the console looks for them every five minutes until it has them. The member API's `ANTHROPIC_API_KEY` is never set on this machine; the only Anthropic key here is `MANAGER_ANTHROPIC_API_KEY`, for the manager.
 
 The connection to the database is encrypted. How is decided in the server alone: a `sslmode` in the stored URL is dropped before it reaches the driver, which would otherwise let it replace the server's setting. It is also verified against Supabase's certificate authority only when a release carries `supabase-ca.crt` beside `server.mjs`; no release does yet, and until one does the server reports the database as not verified.
 
@@ -404,4 +416,4 @@ That serves the sign-in page against the local Supabase database; a real sign-in
 
 ## Not built yet
 
-Tracked on the epic: the Hub as a team chat ([#6866](https://github.com/frapplive/Frapp/issues/6866)). Also not built: assigning an issue, editing its title, description or other labels, and moving it under another epic, which are still done on GitHub. Also still open: verifying the database's certificate ([§ Secrets](#secrets)).
+Tracked on the epic: the Hub as a team chat ([#6866](https://github.com/frapplive/Frapp/issues/6866)). The manager's suggestions, steps 2 and 3 of [#6877](https://github.com/frapplive/Frapp/issues/6877) ([§ The manager](#the-manager)). Also not built: assigning an issue, editing its title, description or other labels, and moving it under another epic, which are still done on GitHub. Also still open: verifying the database's certificate ([§ Secrets](#secrets)).

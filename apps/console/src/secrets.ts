@@ -107,3 +107,29 @@ export async function loadGithubSecrets({
     throw error;
   }
 }
+
+/**
+ * The manager's Anthropic key (#6877), or null while none is stored: the
+ * manager is then off and Health says so, and nothing else changes. A key
+ * made for this use only, with the month's limit set on Anthropic's side
+ * too. Named apart from the member API's `ANTHROPIC_API_KEY` on purpose.
+ * A missing secret reads as null; any other failure throws.
+ */
+export async function loadManagerKey({
+  projectId,
+  env = process.env,
+  fetchImpl = fetch,
+}: {
+  projectId: string;
+  env?: NodeJS.ProcessEnv;
+  fetchImpl?: typeof fetch;
+}): Promise<string | null> {
+  if (env.DATABASE_URL && env.SUPABASE_PUBLISHABLE_KEY) return env.MANAGER_ANTHROPIC_API_KEY || null;
+  const token = await metadataToken(fetchImpl);
+  try {
+    return await accessSecret(projectId, "MANAGER_ANTHROPIC_API_KEY", token, fetchImpl);
+  } catch (error) {
+    if (error instanceof SecretMissing) return null;
+    throw error;
+  }
+}

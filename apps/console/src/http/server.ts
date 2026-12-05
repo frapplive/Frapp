@@ -52,6 +52,7 @@ import {
 import { createStartRoutes } from "./start-http.js";
 import { createCardRoutes } from "./card-http.js";
 import { stallOf, stalledNow } from "../stalls.js";
+import { monthSpend } from "../manager/spend.js";
 import { createLiveRoute } from "./live-http.js";
 
 export interface AppOptions {
@@ -83,6 +84,8 @@ export interface AppOptions {
   fire?: Fire;
   /** The key start tokens are sealed with, or null while the console holds no secret to make it from. */
   startKey?: () => Buffer | null;
+  /** Whether the manager's Anthropic key is stored, and why it could not be read when it is not (#6877). Asked on each use. Never the key. */
+  manager?: () => { on: boolean; blocked: string | null };
 }
 
 /**
@@ -487,6 +490,7 @@ export function createApp(options: AppOptions) {
         copyBlocked: null,
         incidentsCopied: new Set(),
         granted: null,
+        manager: null,
       },
     };
     if (section.path === "/settings") {
@@ -505,6 +509,8 @@ export function createApp(options: AppOptions) {
         data.health.copy = await copyState(db);
         data.health.granted = await grantedSoon(connected.app);
       } else data.health.copyBlocked = options.copyBlocked?.() ?? null;
+      const manager = options.manager?.() ?? { on: false, blocked: null };
+      data.health.manager = manager.on ? { on: true, ...(await monthSpend(db, now())) } : { on: false, blocked: manager.blocked };
     }
     return send(response, 200, sectionPage(section.path, session, config, data));
   }
@@ -521,7 +527,7 @@ export function createApp(options: AppOptions) {
       if (!(error instanceof NotValid || error instanceof NotAllowed)) throw error;
       const data: PageData = {
         now: now(),
-        health: { release: config.release, databaseReachable: true, databaseVerified, startedAt, sessions: 0, lastBackup: "off", copy: null, copyBlocked: null, incidentsCopied: new Set(), granted: null },
+        health: { release: config.release, databaseReachable: true, databaseVerified, startedAt, sessions: 0, lastBackup: "off", copy: null, copyBlocked: null, incidentsCopied: new Set(), granted: null, manager: null },
         connections: (await connections(db)).length,
         startable: await starts.readyCount(),
         stalls: { settings: await stallSettings(db), owner: person.owner, problem: error.message },
