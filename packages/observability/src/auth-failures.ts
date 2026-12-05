@@ -37,25 +37,27 @@ import { createKeyedRateLimiter } from "./rate-limit";
  * - `auth_error_code`: GoTrue's `error_code` or the app's own `authError`
  *   code, kept only when it is a short snake_case identifier;
  * - `auth_failure_kind`: `refusal`, `server`, `network`, `native` (a native
- *   sign-in SDK's own failure, which has no GoTrue code and no status) or
+ *   sign-in SDK's own failure: a native code and no status, whether or not
+ *   the caller names it with a code such as `native_sheet_failed`) or
  *   `unknown` (a throw with no code of any sort);
  * - `http.status_code`, when the SDK had one;
  * - `auth_expected`: `true` or `false`;
  * - `auth_provider`: `apple` or `google`, when the caller names one;
  * - `auth_native_code`: a native SDK's own error code (`ERR_REQUEST_UNKNOWN`,
  *   Google's `"10"`) that `auth_error_code` drops for not being GoTrue's
- *   snake_case. When it is all the failure has, it is also the event's label
- *   (`oauth_start failed (ERR_REQUEST_UNKNOWN)`), since #6881: before that
- *   every failed native sheet read `failed (unknown)`.
+ *   snake_case. Since #6881 it is part of a `native` failure's label
+ *   (`oauth_start failed (native_sheet_failed, ERR_REQUEST_UNKNOWN)`, or
+ *   `failed (7)` when the caller named no code): before that every failed
+ *   native sheet read `failed (unknown)`.
  * The platform and build are the event's own `release`, `environment` and
  * the project it lands in (`frapp-web`, `frapp-mobile`). No email, password,
  * token, OTP or URL is ever read from the input, so none can be sent.
  *
  * **Grouping.** `['signed-out-auth', <flow>, <label>]`, plus the provider
  * when there is one (Apple and Google fail for different reasons and are
- * fixed in different consoles). The label is the code; else, for a `native`
- * failure, the native code, so an iPhone's `-1` and an Android phone's `8` are
- * two issues; else the kind. One issue per flow and failure, so a day's count
+ * fixed in different consoles). The label is the code, else the kind; a
+ * `native` failure's label also carries its native code, so an iPhone's `-1`
+ * and an Android phone's `8` are two issues. One issue per flow and failure, so a day's count
  * of `email_not_confirmed` on password sign-in is that issue's event count
  * for the day.
  *
@@ -267,7 +269,12 @@ export function buildAuthFailureReport(
   const expected = code !== undefined && EXPECTED_AUTH_ERROR_CODES.has(code) && kind === "refusal";
   const flow = input.flow;
   const screen = screenOf(input.screen);
-  const label = code ?? (kind === "native" ? nativeCode : undefined) ?? kind;
+  const label =
+    kind === "native" && nativeCode !== undefined
+      ? code
+        ? `${code}, ${nativeCode}`
+        : nativeCode
+      : (code ?? kind);
   const provider =
     input.provider === "apple" || input.provider === "google" ? input.provider : undefined;
   const tags: Record<string, string> = {
@@ -308,10 +315,11 @@ function kindOf(
   if (status === 0 || (typeof name === "string" && NETWORK_ERROR_NAMES.has(name) && !code)) {
     return "network";
   }
-  if (code) return "refusal";
-  // A native SDK's own failure: no GoTrue code and no status, but a code that
-  // says which failure it was.
+  // A native SDK's own failure: no status, and a native code that says which
+  // failure it was. Checked before the code, because the app names a sheet
+  // failure itself (`native_sheet_failed`) and that is no refusal.
   if (nativeCode !== undefined) return "native";
+  if (code) return "refusal";
   return "unknown";
 }
 

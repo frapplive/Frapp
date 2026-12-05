@@ -230,8 +230,8 @@ function isConfigurationError(
  *
  * - `"-1"`: iOS `kGIDSignInErrorCodeUnknown` (`RNGoogleSignin.mm`
  *   `rejectWithSigninError`, "Unknown error in google sign in.").
- * - `"8"`: Android `CommonStatusCodes.INTERNAL_ERROR`, which the module also
- *   uses for a failure that carried no `ApiException` (`Utils.java`).
+ * - `"8"`: Android `CommonStatusCodes.INTERNAL_ERROR`, the `ApiException`
+ *   status the module passes through (`ErrorDto.kt`).
  *
  * A network error (Android `"7"`) is not here: the browser needs the network
  * too, so it keeps the retry copy below.

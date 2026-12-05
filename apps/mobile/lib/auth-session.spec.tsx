@@ -1589,6 +1589,40 @@ describe("AuthSessionProvider — OAuth", () => {
     },
   );
 
+  it("keeps the retry copy, and opens no browser, when the sheet gives out on an offline phone", async () => {
+    const { onlineManager } = await import("@tanstack/react-query");
+    onlineManager.setOnline(false);
+    try {
+      mockAppleAuth.signInWithNativeApple.mockImplementationOnce((async (
+        _supabase: unknown,
+        _onProviderRejected?: (error: unknown) => void,
+        onSheetFailed?: (error: unknown) => void,
+      ) => {
+        onSheetFailed?.(
+          Object.assign(new Error("native"), { code: "ERR_REQUEST_FAILED" }),
+        );
+        return "unavailable";
+      }) as never);
+      const { result } = renderHook(() => useAuthSession(), { wrapper });
+      await waitFor(() =>
+        expect(result.current.status).toBe("unauthenticated"),
+      );
+
+      let thrown: unknown;
+      await act(async () => {
+        thrown = await result.current
+          .signInWithOAuthProvider("apple")
+          .catch((error: unknown) => error);
+      });
+      expect(thrown).toMatchObject({
+        message: "Unable to finish sign-in. Retry in a moment.",
+      });
+      expect(mockState.signInWithOAuthCalls).toHaveLength(0);
+    } finally {
+      onlineManager.setOnline(true);
+    }
+  });
+
   it("reports a browser return that didn't become a session once, as auth_callback, not again as oauth_start", async () => {
     reportAuthFailure.mockClear();
     mockState.authSessionResult = {

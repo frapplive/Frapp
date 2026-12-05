@@ -100,49 +100,44 @@ export async function signInWithNativeApple(
     throw error;
   }
 
-  try {
-    if (!credential.identityToken) return "unavailable";
+  if (!credential.identityToken) return "unavailable";
 
-    const { error } = await supabase.auth.signInWithIdToken({
-      provider: "apple",
-      token: credential.identityToken,
-      nonce: rawNonce,
-    });
-    if (error) {
-      // A build whose bundle ID is missing from the Apple provider's Client
-      // IDs: the browser flow signs in with the Services ID instead.
-      if (isProviderConfigRejection("apple", error)) {
-        onProviderRejected?.(error);
-        return "unavailable";
-      }
-      throw error;
+  const { error } = await supabase.auth.signInWithIdToken({
+    provider: "apple",
+    token: credential.identityToken,
+    nonce: rawNonce,
+  });
+  if (error) {
+    // A build whose bundle ID is missing from the Apple provider's Client
+    // IDs: the browser flow signs in with the Services ID instead.
+    if (isProviderConfigRejection("apple", error)) {
+      onProviderRejected?.(error);
+      return "unavailable";
     }
+    throw error;
+  }
 
-    const fullName = formatAppleFullName(credential.fullName);
-    if (fullName) {
-      try {
-        const { error: metaError } = await supabase.auth.updateUser({
-          data: { full_name: fullName },
-        });
-        if (metaError) {
-          console.warn(
-            "Signed in with Apple but could not store the display name.",
-            metaError,
-          );
-        }
-      } catch (metaError) {
-        // Session is already established; AuthSync will fall back to email.
+  const fullName = formatAppleFullName(credential.fullName);
+  if (fullName) {
+    try {
+      const { error: metaError } = await supabase.auth.updateUser({
+        data: { full_name: fullName },
+      });
+      if (metaError) {
         console.warn(
           "Signed in with Apple but could not store the display name.",
           metaError,
         );
       }
+    } catch (metaError) {
+      // Session is already established; AuthSync will fall back to email.
+      console.warn(
+        "Signed in with Apple but could not store the display name.",
+        metaError,
+      );
     }
-    return "completed";
-  } catch (error) {
-    if (isAppleCancel(error)) return "cancelled";
-    throw error;
   }
+  return "completed";
 }
 
 function isAppleCancel(error: unknown): boolean {

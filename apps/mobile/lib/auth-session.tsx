@@ -19,6 +19,7 @@ import {
 import { AppState } from "react-native";
 import { signInWithNativeApple } from "./apple-auth";
 import { signInWithNativeGoogle } from "./google-auth";
+import { onlineManager } from "@tanstack/react-query";
 import { MemberFacingError } from "@repo/hooks/error-copy";
 import { describeEmailCodeError } from "@repo/hooks/auth-error-copy";
 import {
@@ -736,7 +737,9 @@ export function AuthSessionProvider({
       // the browser flow (#6881). Reported under the app's own code, with the
       // SDK's code on `auth_native_code`, so it is counted even when the
       // browser then signs them in.
+      let nativeSheetFailed = false;
       const nativeFailed = (error: unknown) => {
+        nativeSheetFailed = true;
         reportAuthFailure({
           flow: "oauth_start",
           screen: "/sign-in",
@@ -769,6 +772,12 @@ export function AuthSessionProvider({
       if (native === "cancelled") return;
       if (native === "completed") {
         return;
+      }
+      // An offline phone's sheet can give out the same way, and the browser
+      // would only open on a dead page: keep the retry copy. The reporter
+      // drops the report above for the same reason.
+      if (nativeSheetFailed && !onlineManager.isOnline()) {
+        throw new MemberFacingError(FINISH_FAILED_COPY);
       }
 
       const redirectTo = appRedirectTo();

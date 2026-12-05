@@ -262,9 +262,10 @@ describe("native sign-in failures", () => {
           cause: Object.assign(new Error("native"), { code }),
         }),
       })!;
-    expect(report("-1").fingerprint).toEqual(["signed-out-auth", "oauth_start", "-1", "google"]);
-    expect(report("8").fingerprint).toEqual(["signed-out-auth", "oauth_start", "8", "google"]);
-    expect(report("8").error.message).toBe("oauth_start failed (8)");
+    // Codes that still throw: Android's network error and a cancelled-by-OS one.
+    expect(report("7").fingerprint).toEqual(["signed-out-auth", "oauth_start", "7", "google"]);
+    expect(report("12501").fingerprint).toEqual(["signed-out-auth", "oauth_start", "12501", "google"]);
+    expect(report("7").error.message).toBe("oauth_start failed (7)");
   });
 
   it("reports a native sheet that gave out under the caller's code, with the SDK's code as a tag", () => {
@@ -278,15 +279,36 @@ describe("native sign-in failures", () => {
       }),
     });
     expect(r!.level).toBe("error");
-    expect(r!.error.message).toBe("oauth_start failed (native_sheet_failed)");
+    expect(r!.error.message).toBe(
+      "oauth_start failed (native_sheet_failed, ERR_REQUEST_UNKNOWN)",
+    );
+    expect(r!.tags.auth_failure_kind).toBe("native");
     expect(r!.tags.auth_error_code).toBe("native_sheet_failed");
     expect(r!.tags.auth_native_code).toBe("ERR_REQUEST_UNKNOWN");
     expect(r!.fingerprint).toEqual([
       "signed-out-auth",
       "oauth_start",
-      "native_sheet_failed",
+      "native_sheet_failed, ERR_REQUEST_UNKNOWN",
       "apple",
     ]);
+  });
+
+  it("keeps an iPhone's and an Android phone's Google sheet failures apart, as the app reports them", () => {
+    const fingerprint = (code: string) =>
+      buildAuthFailureReport({
+        flow: "oauth_start",
+        screen: "/sign-in",
+        provider: "google",
+        code: "native_sheet_failed",
+        error: Object.assign(new Error("native"), { code }),
+      })!.fingerprint;
+    expect(fingerprint("-1")).toEqual([
+      "signed-out-auth",
+      "oauth_start",
+      "native_sheet_failed, -1",
+      "google",
+    ]);
+    expect(fingerprint("8")).not.toEqual(fingerprint("-1"));
   });
 
   it("reports no native failure while offline, under either name", () => {
