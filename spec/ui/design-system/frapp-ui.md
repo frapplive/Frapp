@@ -111,7 +111,8 @@ One per window, and no other component draws it.
 
 ### PaneHeader
 
-A page's header, in one order: back or the title, the views, search, filter, the "..." menu, the one main action, close.
+A page's header, in one order: back or the title, the views, search, filter, the one main action, the "..." menu, close.
+*Corrected 2026-12-05 ([#6681](https://github.com/frapplive/Frapp/issues/6681)): the "..." menu comes after the main action, as the boards draw it and both apps build it (the [#6445](https://github.com/frapplive/Frapp/issues/6445) contract); this line had them the other way round.*
 A page's actions live here and never on a row of their own under it (P8.1).
 In a narrow pane the title keeps its room and the actions fold first, search and filter to symbols before anything else gives way.
 

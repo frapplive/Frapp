@@ -5,7 +5,6 @@ import { nothingMatchesLine } from "@repo/validation";
 import { selectionHaptic } from "@/lib/haptics";
 import { color, opacity, radius, scrollbar, size, space, text } from "../theme";
 import { SearchField } from "./field";
-import { useAccent } from "./provider";
 import { Sheet } from "./sheet";
 import { EmptyLine } from "./states";
 import { Symbol } from "./symbol";
@@ -30,9 +29,10 @@ type PickerPillProps = {
 };
 
 /**
- * The pill every picker shows its value on: the value and a chevron, or a
- * dashed pill with its placeholder while nothing is picked (the boards'
- * `.chip.pk`; R9bPhones' status, "Online").
+ * The pill every picker shows its value on: the value and a chevron. While
+ * nothing is picked it is the same pill, dashed, with its placeholder in
+ * muted words and the chevron kept (the boards' `.chip.pk` and
+ * `.chip.pk.mty`; R9bPhones' status, "Online"), as on web (#6681).
  */
 export function PickerPill({
   shown,
@@ -171,7 +171,6 @@ export function PickerList<T extends string>({
   options: readonly PickerOption<T>[];
   onPick: (value: T) => void;
 }) {
-  const accent = useAccent();
   const [query, setQuery] = useState("");
   const searches = options.length > PICKER_SEARCH_PAST;
   const shown = useMemo(
@@ -232,7 +231,9 @@ export function PickerList<T extends string>({
                       </Text>
                     ) : null}
                   </View>
-                  {picked ? <Symbol name="check" tint={accent.text} /> : null}
+                  {picked ? (
+                    <Symbol name="check" size="small" tint={color.text} />
+                  ) : null}
                 </Pressable>
               );
             }}

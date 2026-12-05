@@ -14,7 +14,7 @@ import {
 } from "react-native";
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { CONTROL_WORDS } from "@repo/validation";
+import { CONTROL_WORDS, menuOrder } from "@repo/validation";
 import { pressHaptic } from "@/lib/haptics";
 import {
   color,
@@ -28,7 +28,6 @@ import {
 } from "../theme";
 import { IconButton } from "./button";
 import { Layer } from "./layer";
-import { useAccent } from "./provider";
 import { Sheet } from "./sheet";
 import { Symbol, type SymbolName } from "./symbol";
 
@@ -67,32 +66,6 @@ type MenuAction = Exclude<MenuEntry, "separator">;
 export type MenuPoint = { x: number; y: number };
 
 /**
- * The entries in drawing order: destructive rows last under a line,
- * whatever order they came in, and no line that divides nothing (first,
- * last, or two in a row).
- */
-export function menuOrder(entries: readonly MenuEntry[]): MenuEntry[] {
-  const safe = entries.filter(
-    (entry) => entry === "separator" || !entry.danger,
-  );
-  const danger = entries.filter(
-    (entry): entry is MenuAction => entry !== "separator" && !!entry.danger,
-  );
-  const ordered: MenuEntry[] = [];
-  for (const entry of danger.length > 0
-    ? [...safe, "separator" as const, ...danger]
-    : safe) {
-    const last = ordered[ordered.length - 1];
-    if (entry === "separator" && (last === undefined || last === "separator")) {
-      continue;
-    }
-    ordered.push(entry);
-  }
-  if (ordered[ordered.length - 1] === "separator") ordered.pop();
-  return ordered;
-}
-
-/**
  * Where the menu's top left corner goes: at the press, pulled back inside
  * the window's insets so no row is cut off.
  */
@@ -124,7 +97,6 @@ function Rows({
   /** In a sheet the rows are a step taller and wider apart (R6Phones). */
   roomy?: boolean;
 }) {
-  const accent = useAccent();
   const rows = useMemo(() => menuOrder(entries), [entries]);
   return (
     <>
@@ -159,11 +131,11 @@ function Rows({
               pressed && !entry.disabled && styles.rowHeld,
             ]}
           >
+            {/* Muted unless the row is red or off, in a menu or a sheet,
+                as on web (R4Menus; #6681). */}
             <Symbol
               name={entry.icon}
-              tint={
-                entry.disabled || entry.danger || !roomy ? ink : color.textMuted
-              }
+              tint={entry.disabled || entry.danger ? ink : color.textMuted}
             />
             <View style={styles.words}>
               <Text style={[styles.label, { color: ink }]} numberOfLines={1}>
@@ -176,7 +148,10 @@ function Rows({
               ) : null}
             </View>
             {entry.checked ? (
-              <Symbol name="check" tint={accent.text} />
+              // The chosen row's check is small, in the row's own ink (the
+              // text's colour on a plain row), as on web (R15Directory's
+              // role menu; #6681).
+              <Symbol name="check" size="small" tint={ink} />
             ) : entry.opens ? (
               <Symbol name="opens" size="small" tint={color.textMuted} />
             ) : null}

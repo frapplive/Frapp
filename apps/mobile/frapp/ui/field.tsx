@@ -297,7 +297,8 @@ export function SearchField({
 
 const styles = StyleSheet.create({
   field: { gap: space[1.5] },
-  fieldLabel: { ...text("small"), color: color.textMuted },
+  // `meta`, muted, as the boards' `.pfl` and web draw it (#6681).
+  fieldLabel: { ...text("meta"), color: color.textMuted },
   fieldError: { ...text("meta"), color: color.bad },
   input: {
     height: size.controlLarge,
@@ -316,7 +317,9 @@ const styles = StyleSheet.create({
     minHeight: size.fieldArea,
     paddingVertical: space[3],
   },
-  invalid: { borderColor: color.bad },
+  // The softer edge, as on web: the red line under the field carries the
+  // alarm (#6681).
+  invalid: { borderColor: color.badEdge },
   disabled: { opacity: opacity.disabled },
   search: {
     flexDirection: "row",

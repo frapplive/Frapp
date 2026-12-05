@@ -1,5 +1,6 @@
 import type { ComponentProps } from "react";
 import { Feather } from "@expo/vector-icons";
+import Svg, { Path } from "react-native-svg";
 import { color, size } from "../theme";
 
 /**
@@ -9,6 +10,11 @@ import { color, size } from "../theme";
  * The glyphs are Feather's, the line set already in the phone's
  * dependencies. Web's new tree draws Lucide, which grew out of Feather, so
  * the two apps draw the same shapes under these names (P6.2).
+ *
+ * One exception, `filter`: every board draws it as three lines, each shorter
+ * than the last (web's Lucide `list-filter`), and Feather has no such glyph
+ * (its `filter` is a funnel, `sliders` another shape). So the phone draws
+ * the board's own lines, below, and the meaning keeps one glyph (#6681).
  */
 const GLYPH = {
   back: "chevron-left",
@@ -16,7 +22,6 @@ const GLYPH = {
   more: "more-horizontal",
   plus: "plus",
   search: "search",
-  filter: "sliders",
   notifications: "bell",
   open: "chevron-right",
   expand: "chevron-down",
@@ -76,7 +81,10 @@ const GLYPH = {
   problem: "alert-circle",
 } as const satisfies Record<string, ComponentProps<typeof Feather>["name"]>;
 
-export type SymbolName = keyof typeof GLYPH;
+/** The boards' Filter: three lines on a 24 grid, each shorter than the last. */
+const FILTER_PATH = "M4 7h16M7 12h10M10 17h4";
+
+export type SymbolName = keyof typeof GLYPH | "filter";
 
 const SIZE = {
   small: size.iconSmall,
@@ -98,6 +106,26 @@ export function Symbol({
   /** A colour token; the text colour when not given. */
   tint?: string;
 }) {
+  if (name === "filter") {
+    return (
+      <Svg
+        width={SIZE[step]}
+        height={SIZE[step]}
+        viewBox="0 0 24 24"
+        fill="none"
+        accessibilityElementsHidden
+        importantForAccessibility="no"
+      >
+        <Path
+          d={FILTER_PATH}
+          stroke={tint}
+          strokeWidth={2}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </Svg>
+    );
+  }
   return (
     <Feather
       name={GLYPH[name]}
