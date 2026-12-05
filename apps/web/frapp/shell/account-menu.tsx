@@ -27,7 +27,7 @@ import {
 } from "@repo/hooks/member-status";
 import { SHAPE_SET_ORDER, shapeSets } from "@repo/theme/tokens";
 import {
-  SHAPE_SWITCH_WORDS,
+  SHAPE_WORDS,
   SHELL_WORDS,
   shapeSetDetail,
   TERMS_PROMPT_COPY,
@@ -37,7 +37,7 @@ import { signOutCurrentSession } from "@/lib/auth/session";
 import { useWhatsNewUnread } from "@/lib/whats-new";
 import { currentAppPathFor, writeNewFrappCookie } from "../preview.js";
 import { SIGN_IN_PATH } from "../routes";
-import { useShapeChoice } from "../shape-preview";
+import { useShape } from "../shape";
 import { cn } from "../ui/cn";
 import { Face } from "../ui/face";
 import { FOCUS_CLASS } from "../ui/focus";
@@ -102,7 +102,7 @@ export function AccountMenu({
   const paint = useMemberAvatarPaint();
   const preview = useNewFrappPreview();
   const setPreview = useSetNewFrappPreview();
-  const [shape, setShape] = useShapeChoice();
+  const [shape, setShape] = useShape();
 
   const name = user?.display_name ?? "";
   const status = own?.status ?? null;
@@ -191,34 +191,23 @@ export function AccountMenu({
     ...(preview.data?.on
       ? [
           "separator" as const,
-          // Preview only, until Paul picks a set (#6720).
+          // The member's own setting (#6720). Here until Settings has
+          // its Appearance page.
           {
-            label: SHAPE_SWITCH_WORDS.title,
-            detail: SHAPE_SWITCH_WORDS.sets[shape.set],
+            label: SHAPE_WORDS.title,
+            detail: SHAPE_WORDS.sets[shape],
             icon: <SquareRoundCorner aria-hidden="true" />,
             onSelect: () => undefined,
-            submenu: [
-              ...SHAPE_SET_ORDER.map((set) => ({
-                label: SHAPE_SWITCH_WORDS.sets[set],
-                detail: shapeSetDetail(
-                  shapeSets[set].radius.pane,
-                  shapeSets[set].radius.control,
-                ),
-                icon: <SquareRoundCorner aria-hidden="true" />,
-                checked: shape.set === set,
-                onSelect: () => setShape({ ...shape, set }),
-              })),
-              "separator" as const,
-              ...([true, false] as const).map((round) => ({
-                label: round
-                  ? SHAPE_SWITCH_WORDS.round
-                  : SHAPE_SWITCH_WORDS.cornered,
-                detail: SHAPE_SWITCH_WORDS.controls,
-                icon: <SquareRoundCorner aria-hidden="true" />,
-                checked: shape.roundControls === round,
-                onSelect: () => setShape({ ...shape, roundControls: round }),
-              })),
-            ],
+            submenu: SHAPE_SET_ORDER.map((set) => ({
+              label: SHAPE_WORDS.sets[set],
+              detail: shapeSetDetail(
+                shapeSets[set].radius.pane,
+                shapeSets[set].radius.control,
+              ),
+              icon: <SquareRoundCorner aria-hidden="true" />,
+              checked: shape === set,
+              onSelect: () => setShape(set),
+            })),
           } satisfies MenuEntry,
           {
             label: ACCOUNT_MENU_WORDS.leavePreview,

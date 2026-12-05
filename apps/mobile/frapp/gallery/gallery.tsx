@@ -27,7 +27,7 @@ export function Gallery() {
   const [said, setSaid] = useState("Nothing pressed yet");
   const shape = useShapeSwitch();
   const more: MenuEntry[] = [
-    // Preview only, until Paul picks a set (#6720).
+    // The member's own setting (#6720), here to try on every component.
     shape.entry,
     {
       label: linked ? "Remove the link" : "Add the link",

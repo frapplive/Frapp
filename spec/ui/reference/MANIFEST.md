@@ -39,6 +39,7 @@ Paul's later decisions, each never to be re-asked. Where one disagrees with a bo
 - Unsaved changes: leaving keeps the draft and marks it; Cancel or the X asks first, only when work would be lost (Paul, 2026-11-30, 11:01 AM).
 - A rare action never gets a loud button: Edit profile lives in the "..." menu (Paul, 2026-11-30).
 - A thing has one page, and every action on it lives there (Paul, 2026-11-28).
+- Corners and spacing have no app-wide pick: each member chooses their own set, and the boards' look (panes 20, controls 12, round buttons) is the default, named Soft (Paul, 2026-12-04, 12:03 PM, [#6720](https://github.com/frapplive/Frapp/issues/6720#issuecomment-7418374163): "can we close #6762 and let users just change their own settings as they choose", "maybe we make it a more official setup for toggling around"). The sets: [`tokens.md`](../design-system/tokens.md).
 
 **The shell**
 

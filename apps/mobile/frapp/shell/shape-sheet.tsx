@@ -1,93 +1,64 @@
 import { type ReactElement, useState } from "react";
+import { useUpdateUserSettings, useUserSettings } from "@repo/hooks";
 import {
   SHAPE_SET_ORDER,
   shapeSets,
-  type ShapeChoice,
+  type ShapeSetName,
 } from "@repo/theme/tokens";
-import { SHAPE_SWITCH_WORDS, shapeSetDetail } from "@repo/validation";
-import { chooseShape, readShapeChoice, SHAPE_IN_FORCE } from "../shape-preview";
+import { SHAPE_WORDS, shapeSetDetail } from "@repo/validation";
+import { chooseShape, readShape, SHAPE_IN_FORCE } from "../shape";
 import type { MenuEntry } from "../ui/menu";
 import { PickerList } from "../ui/picker";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
 
-type Controls = "round" | "cornered";
-
-const same = (a: ShapeChoice, b: ShapeChoice) =>
-  a.set === b.set && a.roundControls === b.roundControls;
-
 /**
- * The preview's corners-and-spacing switch on the phone (#6720): the row in
- * a "..." menu and the sheet it opens, with web's account-menu rows in the
- * same order and words: the four sets, then round or cornered buttons and
- * fields. A pick starts the app again (`../shape-preview`). Temporary: goes
- * with the switch once Paul picks a set.
+ * Corners and spacing on the phone (#6720): the row in a "..." menu and the
+ * sheet it opens, with web's account-menu rows in the same order and words.
+ * The pick is the member's own, saved on their account; picking one here
+ * saves it and starts the app again to draw it (`../shape`).
  */
 export function useShapeSwitch(): { entry: MenuEntry; sheet: ReactElement } {
   const [open, setOpen] = useState(false);
-  // The pick as kept. It is the pick in force, unless the app couldn't
-  // start itself again after the last one.
-  const [kept, setKept] = useState(readShapeChoice);
+  const settings = useUserSettings();
+  const { mutateAsync } = useUpdateUserSettings();
+  // What the account holds; until the read answers, this phone's copy.
+  const [kept] = useState(readShape);
+  const picked: ShapeSetName = settings.data?.shape ?? kept;
 
-  const choose = (next: ShapeChoice) => {
+  const choose = (next: ShapeSetName) => {
     setOpen(false);
-    // Nothing to do only when it is both kept and drawn; a kept pick the
-    // app never restarted for is tried again.
-    if (same(next, kept) && same(next, SHAPE_IN_FORCE)) return;
-    void chooseShape(next).then((outcome) => {
-      if (outcome === "notKept") {
-        toast({ line: SHAPE_SWITCH_WORDS.notKept });
-        return;
-      }
-      setKept(next);
-      if (outcome === "kept") {
-        toast({ line: SHAPE_SWITCH_WORDS.restartYourself });
-      }
-    });
+    // Nothing to do only when it is both the account's and drawn; a pick
+    // made elsewhere, or one the app never restarted for, is drawn now.
+    if (next === picked && next === SHAPE_IN_FORCE) return;
+    void chooseShape(next, (shape) => mutateAsync({ shape })).then(
+      (outcome) => {
+        if (outcome === "notSaved") toast({ line: SHAPE_WORDS.notSaved });
+        if (outcome === "saved") toast({ line: SHAPE_WORDS.restartYourself });
+      },
+    );
   };
 
   const entry: MenuEntry = {
-    label: SHAPE_SWITCH_WORDS.title,
-    detail: SHAPE_SWITCH_WORDS.sets[kept.set],
+    label: SHAPE_WORDS.title,
+    detail: SHAPE_WORDS.sets[picked],
     icon: "edit",
     onSelect: () => setOpen(true),
   };
 
   const sheet = (
-    <Sheet
-      open={open}
-      onClose={() => setOpen(false)}
-      title={SHAPE_SWITCH_WORDS.title}
-    >
+    <Sheet open={open} onClose={() => setOpen(false)} title={SHAPE_WORDS.title}>
       <PickerList
-        value={kept.set}
+        value={picked}
         options={SHAPE_SET_ORDER.map((set) => ({
           value: set,
-          label: SHAPE_SWITCH_WORDS.sets[set],
+          label: SHAPE_WORDS.sets[set],
           detail: shapeSetDetail(
             shapeSets[set].radius.pane,
             shapeSets[set].radius.control,
           ),
         }))}
-        onPick={(set) => choose({ ...kept, set })}
-      />
-      <PickerList<Controls>
-        value={kept.roundControls ? "round" : "cornered"}
-        options={[
-          {
-            value: "round",
-            label: SHAPE_SWITCH_WORDS.round,
-            detail: SHAPE_SWITCH_WORDS.controls,
-          },
-          {
-            value: "cornered",
-            label: SHAPE_SWITCH_WORDS.cornered,
-            detail: SHAPE_SWITCH_WORDS.controls,
-          },
-        ]}
-        onPick={(value) =>
-          choose({ ...kept, roundControls: value === "round" })
-        }
+        onPick={choose}
       />
     </Sheet>
   );

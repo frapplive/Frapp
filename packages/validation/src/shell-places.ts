@@ -241,25 +241,20 @@ export const PREVIEW_WORDS = {
 } as const;
 
 /**
- * The preview's corners-and-spacing switch (#6720), the same words on web,
- * the desktop app and the phone. Temporary: deleted with the switch once
- * Paul picks a set.
+ * Corners and spacing, a member's own setting (#6720), the same words on
+ * web, the desktop app and the phone.
  */
-export const SHAPE_SWITCH_WORDS = {
+export const SHAPE_WORDS = {
   title: "Corners and spacing",
   sets: {
-    today: "Today",
-    tighter: "Tighter",
-    tightest: "Tightest",
-    flat: "Flat",
+    soft: "Soft",
+    balanced: "Balanced",
+    crisp: "Crisp",
   },
-  controls: "Buttons and fields",
-  round: "Round ends",
-  cornered: "Same corners as the set",
-  /** The phone kept the pick but couldn't start itself again. */
-  restartYourself: "Kept. Close Frapp and open it again to see it.",
-  /** The phone couldn't keep the pick. */
-  notKept: "That didn't save. Try again.",
+  /** The phone saved the pick but couldn't start itself again. */
+  restartYourself: "Saved. Close Frapp and open it again to see it.",
+  /** The pick didn't reach the account. */
+  notSaved: "That didn't save. Try again.",
 } as const;
 
 /** A set's line under its name: its corners, from the set. */

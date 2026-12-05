@@ -34,6 +34,8 @@ vi.mock("@repo/hooks", () => ({
     data: { id: "u1", display_name: "Jordan Ellis", avatar_url: null },
   }),
   useOwnAvatarTint: () => null,
+  useUserSettings: () => ({ data: { shape: "soft" } }),
+  useUpdateUserSettings: () => ({ mutateAsync: vi.fn() }),
 }));
 vi.mock("@/lib/auth-session", () => ({
   useAuthSession: () => ({
@@ -479,8 +481,8 @@ describe("the phone's shell", () => {
         "What's new",
         "Gallery",
         "Glass test",
-        // Preview only, until Paul picks a set (#6720).
-        "Corners and spacing. Today",
+        // The member's own setting (#6720).
+        "Corners and spacing. Soft",
         PREVIEW_WORDS.leave,
         "Sign out",
       ]);

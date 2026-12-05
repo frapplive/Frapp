@@ -32535,6 +32535,15 @@
             "type": "boolean",
             "description": "Play GIFs automatically. `true` until the member turns it off; off, GIFs hold their first frame until hovered, focused or tapped."
           },
+          "shape": {
+            "type": "string",
+            "description": "The member's corners-and-spacing set in the new look (#6720). `soft` until the member picks another.",
+            "enum": [
+              "soft",
+              "balanced",
+              "crisp"
+            ]
+          },
           "desktop_app_windows": {
             "type": "boolean",
             "description": "The member has run the Windows desktop app signed in. `false` until the app says so. The web \"Get the desktop app\" bar offers Open in place of Download when it is set."
@@ -32555,6 +32564,7 @@
           "custom_status_expires_at",
           "read_receipts",
           "autoplay_gifs",
+          "shape",
           "desktop_app_windows",
           "desktop_app_mac"
         ]
@@ -32623,6 +32633,15 @@
           "autoplay_gifs": {
             "type": "boolean",
             "description": "Play GIFs automatically. On, GIFs loop in chat and the GIF picker whatever the device's reduced-motion setting; off, each holds its first frame until hovered, focused or tapped. Null or absent leaves it as it is."
+          },
+          "shape": {
+            "type": "string",
+            "description": "The member's corners-and-spacing set in the new look (#6720): each is a step tighter than the last, and `soft` is the look as drawn. Kept on the account, so it follows the member to every device. Null or absent leaves it as it is.",
+            "enum": [
+              "soft",
+              "balanced",
+              "crisp"
+            ]
           },
           "desktop_app_windows": {
             "type": "boolean",

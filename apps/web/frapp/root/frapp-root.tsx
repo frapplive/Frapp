@@ -7,7 +7,7 @@ import { NetworkProvider } from "@/lib/providers/network-provider";
 import { ObservabilityIdentityProvider } from "@/lib/providers/observability-identity-provider";
 import { QueryProvider } from "@/lib/providers/query-provider";
 import { FacePaint } from "../face-paint";
-import { ShapePreview } from "../shape-preview";
+import { ShapeStyle } from "../shape";
 
 /**
  * The new Frapp's own root (#6447): everything a page under it reads from
@@ -20,8 +20,9 @@ import { ShapePreview } from "../shape-preview";
  * tester who moves between the two, so they are one implementation, opened
  * to the new tree by name in the fence (`WEB_PLUMBING` in
  * `scripts/dependency-cruiser.cjs`). Everything that is drawn is the new
- * tree's own: the face paint here, the toaster and the layer host in the
- * `Window`, the connection line in the shell.
+ * tree's own: the face paint and the member's corners-and-spacing set here,
+ * the toaster and the layer host in the `Window`, the connection line in
+ * the shell.
  *
  * The order is the current root's, for the same reasons: the session
  * provider needs the query client, reporting needs the session's client,
@@ -36,8 +37,8 @@ export function FrappRoot({ children }: { children: ReactNode }) {
           <AnalyticsProvider>
             <NetworkProvider>
               <FacePaint>{children}</FacePaint>
-              {/* Preview only, until Paul picks a set (#6720). */}
-              <ShapePreview />
+              {/* The member's corners-and-spacing set (#6720). */}
+              <ShapeStyle />
             </NetworkProvider>
           </AnalyticsProvider>
         </ObservabilityIdentityProvider>
