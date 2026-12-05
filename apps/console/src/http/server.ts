@@ -16,6 +16,7 @@ import { createGithub, type Github } from "../github.js";
 import { createLive, type Live } from "../live.js";
 import type { Secrets } from "../secrets.js";
 import { countSessions, createSession, endSession, endSessionsOf, findSession, sameToken, SESSION_HOURS, type Session } from "../sessions.js";
+import { createFire, createStarts, type Fire } from "../starts.js";
 import { MARK_ICO, MARK_PNG, MARK_TOUCH_PNG } from "../mark-raster.js";
 import { personFor, waitingOn } from "../home.js";
 import { createDoor } from "./agent-http.js";
@@ -41,6 +42,7 @@ import {
   type IssueForm,
   type Writing,
 } from "./work-pages.js";
+import { createStartRoutes } from "./start-http.js";
 
 export interface AppOptions {
   config: ConsoleConfig;
@@ -67,6 +69,10 @@ export interface AppOptions {
   font?: Buffer | null;
   /** The stream open pages listen to. The process makes one and ends it when it stops; a test may leave it out. */
   live?: Live;
+  /** Starts a session in a Claude account (starts.ts); made from `fetchImpl` when not given. */
+  fire?: Fire;
+  /** The key start tokens are sealed with, or null while the console holds no secret to make it from. */
+  startKey?: () => Buffer | null;
 }
 
 /**
@@ -399,6 +405,7 @@ export function createApp(options: AppOptions) {
     const { id, session } = found;
 
     if (await door.signedIn(request, response, url, session)) return;
+    if (await startRoutes.signedIn(request, response, url, session)) return;
     if (method === "POST") {
       if (path !== "/auth/logout") return act(request, response, session, path);
       await requireCsrf(request, session);
@@ -428,7 +435,10 @@ export function createApp(options: AppOptions) {
         granted: null,
       },
     };
-    if (section.path === "/settings") data.connections = (await connections(db)).length;
+    if (section.path === "/settings") {
+      data.connections = (await connections(db)).length;
+      data.startable = await starts.readyCount();
+    }
     // GitHub is read only for the page that shows it, and a slow or failing
     // GitHub shows the last answer instead of holding the page.
     if (section.path === "/health") {
@@ -525,6 +535,8 @@ export function createApp(options: AppOptions) {
     return acts;
   };
 
+  const starts = createStarts({ db, fire: options.fire ?? createFire({ fetchImpl }), key: options.startKey ?? (() => null), now });
+
   const door = createDoor({
     config,
     db,
@@ -546,6 +558,7 @@ export function createApp(options: AppOptions) {
       return connected ? actsOf(connected.app) : null;
     },
     askerName,
+    starts,
   });
 
   const newIssue = async (response: ServerResponse, session: Session, status: number, form: IssueForm = EMPTY_FORM, problem = "") => {
@@ -557,8 +570,21 @@ export function createApp(options: AppOptions) {
     send(
       response,
       status,
-      itemPage(session, found, found.comments > 0 ? await commentsOf(found.number, found.comments) : null, now(), await writing(), said),
+      itemPage(session, found, found.comments > 0 ? await commentsOf(found.number, found.comments) : null, now(), await writing(), {
+        ...said,
+        agents: found.isPull ? "" : await startRoutes.forIssue(session, found),
+      }),
     );
+
+  const startRoutes = createStartRoutes({
+    db,
+    starts,
+    now,
+    send,
+    redirect,
+    requireCsrf,
+    showIssue: (response, session, status, found, problem) => showItem(response, session, status, found, { problem }),
+  });
 
   /**
    * Every change a person makes from the console. The form's token and

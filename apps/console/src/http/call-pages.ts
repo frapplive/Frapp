@@ -32,6 +32,11 @@ const REASON_WORD: Record<string, string> = {
   read_only: "the console can't write to GitHub",
   not_valid: "",
   not_allowed: "not an agent's to do",
+  not_started: "no agent was started",
+  // A start Anthropic did not make (src/starts.ts).
+  no_answer: "Anthropic did not answer",
+  token_unreadable: "the stored token can't be read",
+  bad_address: "the stored address is not a start address",
   not_post: "not a POST",
   not_read: "did not arrive whole",
   reused: "a spent refresh token came back, so its tokens were ended",
@@ -53,7 +58,7 @@ const REASON_WORD: Record<string, string> = {
   unreadable: "unreadable",
   error: "the console failed",
 };
-const reasonWord = (reason: string | null) => (reason === null ? "" : (REASON_WORD[reason] ?? reason.replace(/^github_(\d+)$/, "GitHub answered $1")));
+const reasonWord = (reason: string | null) => (reason === null ? "" : (REASON_WORD[reason] ?? reason.replace(/^github_(\d+)$/, "GitHub answered $1").replace(/^http_(\d+)$/, "Anthropic answered $1")));
 const outcomeWords = (call: Pick<Call, "outcome" | "reason">) => {
   const reason = reasonWord(call.reason);
   return OUTCOME_WORD[call.outcome] + (reason ? `: ${reason}` : "");

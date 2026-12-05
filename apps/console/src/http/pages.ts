@@ -361,7 +361,7 @@ function healthBody(health: HealthView, loaded: Loaded<RepoHealth>, now: Date): 
 
 // ── Settings and the pages not built yet ─────────────────────────────────────
 
-function settingsBody(session: Session, config: ConsoleConfig, connections: number): string {
+function settingsBody(session: Session, config: ConsoleConfig, connections: number, startable: number): string {
   return (
     `<div class="g21"><div class="stack">` +
     `<section class="st"><div class="sec">Session</div><div class="grp pad"><dl class="kv">` +
@@ -378,7 +378,9 @@ function settingsBody(session: Session, config: ConsoleConfig, connections: numb
     section(
       "Agents",
       `<a class="r t" href="/settings/gateway">${icon("agents")}<div class="bx"><div class="tt">The gateway</div>` +
-        `<div class="mt el">${connections === 1 ? "1 Claude account connected" : `${connections} Claude accounts connected`}</div></div>${icon("open")}</a>`,
+        `<div class="mt el">${connections === 1 ? "1 Claude account connected" : `${connections} Claude accounts connected`}</div></div>${icon("open")}</a>` +
+        `<a class="r t" href="/settings/accounts">${icon("agents")}<div class="bx"><div class="tt">Starting agents</div>` +
+        `<div class="mt el">${startable === 1 ? "1 Claude account can be started" : `${startable} Claude accounts can be started`}</div></div>${icon("open")}</a>`,
     ) +
     `</div></div>`
   );
@@ -388,6 +390,8 @@ export interface PageData {
   now: Date;
   health: HealthView;
   repo?: Loaded<RepoHealth>;
+  /** How many Claude accounts an agent can be started in, for Settings. */
+  startable?: number;
   /** How many Claude accounts are connected, for Settings. */
   connections?: number;
 }
@@ -399,6 +403,6 @@ export function sectionPage(path: Exclude<SectionPath, "/" | "/work" | "/agents"
   const title = SECTIONS.find((candidate) => candidate.path === path)?.title ?? "Console";
   const page = (body: string) => shell(path, session, title, heading(title), body);
   if (path === "/health") return page(healthBody(data.health, data.repo ?? NEVER, data.now));
-  if (path === "/settings") return page(settingsBody(session, config, data.connections ?? 0));
+  if (path === "/settings") return page(settingsBody(session, config, data.connections ?? 0, data.startable ?? 0));
   return page(section("Messages", emptyRow("No messages.")));
 }
