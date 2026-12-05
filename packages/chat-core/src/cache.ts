@@ -221,6 +221,35 @@ export function holdsServerRow(
   return held(row.id) || held(row.client_message_id);
 }
 
+/**
+ * Folds a fresh read of the newest page into the rows the cache already holds,
+ * and nothing else (#6862): what a client that wasn't live for an edit or a
+ * delete reads to catch up on it, since a `since=` read brings only rows newer
+ * than the cursor. A row the cache doesn't hold stays out, for the reason
+ * `mergeHeldServerRow` gives, so this never widens the window.
+ *
+ * A read can also come back behind a live echo that landed while it was in
+ * flight. So a row the cache holds as deleted is left alone by one that isn't,
+ * and an edit the cache holds by a row with an older edit or none: neither is
+ * ever undone, so the held row is the newer one.
+ */
+export function mergeHeldPage(
+  cache: ChannelCache,
+  rows: readonly RawChatMessage[],
+): ChannelCache {
+  return rows.reduce((acc, row) => {
+    const held = acc.byId[row.id];
+    if (held && isBehind(row, held)) return acc;
+    return mergeHeldServerRow(acc, row);
+  }, cache);
+}
+
+function isBehind(row: RawChatMessage, held: ChatMessage): boolean {
+  if (held.is_deleted) return !row.is_deleted;
+  if (row.is_deleted || !held.edited_at) return false;
+  return !row.edited_at || row.edited_at < held.edited_at;
+}
+
 /** Merges many rows (backfill / initial load). */
 export function mergeServerRows(
   cache: ChannelCache,

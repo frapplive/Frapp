@@ -261,6 +261,18 @@ that page shows are gone (a purge whose deletes were missed) go with it. The cur
 memory for the session, so a browser that refuses site storage still reads after one rather than
 trimming on every poll.
 
+**Edits and deletes made while the client wasn't live** (#6862). The read above brings only messages
+newer than the cursor, so an edit or a delete of a message the thread already holds, made while its
+echo could reach no one (the app in the background, a dropped channel), would otherwise stay unseen
+until the thread was read from scratch: a deleted message still on screen. So on `resume()` and on a
+rejoin after a drop, the client also reads the newest page and folds it into the rows the thread
+already holds (`mergeHeldPage` in `packages/chat-core/src/cache.ts`). It adds no row and moves no
+cursor, for the reason an update to a message outside the loaded window isn't merged
+([chat § Messages](../../behavior/chat/README.md#messages), "Edit and delete"); it never undoes a delete
+or a newer edit a live echo delivered while the read was out; a thread that holds nothing isn't read;
+and a poll tick doesn't make it. A first join doesn't either: its thread was just read. A held
+message older than the newest page keeps its old state until its own page is read again.
+
 Polling reuses that same gap-recovery fetch on a timer rather than a second
 code path, so a message delivered by both a poll and the reconnect backfill
 merges to one entry. Implementation: `packages/chat-core/src/realtime-manager.ts`

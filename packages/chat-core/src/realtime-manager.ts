@@ -70,6 +70,7 @@ import {
   dropUnreadThrough,
   emptyCache,
   holdsServerRow,
+  mergeHeldPage,
   mergeServerRow,
   mergeSincePage,
   removeMessage,
@@ -327,6 +328,12 @@ interface PerChannelState {
    * thread is opened again.
    */
   status: "joining" | "live" | "reconnecting" | "unavailable";
+  /**
+   * This channel has been live before, so its next join is a rejoin: an edit
+   * or delete made in between reached no one here, and the join's backfill
+   * reads the held rows again too (#6862, `refreshHeld`).
+   */
+  wasLive: boolean;
   backoffStep: number;
   retryTimer: ReturnType<typeof setTimeout> | null;
   typingUsers: Map<string, number>; // userId → expires-at ms
@@ -641,6 +648,7 @@ class ChatRealtimeManager {
       typingLastEmit: 0,
       threadTyping: new Map(),
       attachSeq: 0,
+      wasLive: false,
       firstRefusedAt: null,
       listedAbsent: false,
     };
@@ -687,6 +695,9 @@ class ChatRealtimeManager {
    *   backfill a reconnect runs, so a row that also arrives live collapses to
    *   one), and any channel that isn't live is reopened, which backfills when
    *   it lands.
+   *   Either way the rows the thread already holds are read again too, since an
+   *   edit or delete made while the app was away is not after the cursor
+   *   (`refreshHeld`, #6862).
    * - The channel summaries are read again, and the thread being looked at
    *   re-stamped: by a `resync` reported now when the inbox is live, otherwise
    *   by the one its rejoin reports.
@@ -704,7 +715,9 @@ class ChatRealtimeManager {
       // A socket that won't come back is the backoff's and polling's to cover.
     }
     for (const state of this.channels.values()) {
-      if (state.status === "live") void this.runBackfill(state.channelId);
+      if (state.status === "live") {
+        void this.runBackfill(state.channelId, { held: true });
+      }
       // A refused join isn't something coming back to the app fixes (#5765).
       else if (state.status !== "unavailable") this.reopenChannel(state);
     }
@@ -1222,8 +1235,11 @@ class ChatRealtimeManager {
         }
         this.trackViewer(channel);
         // Single gate for backfill — runs on both the initial join's first
-        // SUBSCRIBED and every subsequent SUBSCRIBED after reconnect.
-        void this.runBackfill(state.channelId);
+        // SUBSCRIBED and every subsequent SUBSCRIBED after reconnect. Only a
+        // rejoin has held rows that may have changed unseen.
+        const held = state.wasLive;
+        state.wasLive = true;
+        void this.runBackfill(state.channelId, { held });
         this.emitStatus();
       } else if (
         subscribeStatus === "CHANNEL_ERROR" &&
@@ -1835,15 +1851,60 @@ class ChatRealtimeManager {
     }
   }
 
-  private async runBackfill(channelId: string): Promise<void> {
-    if (!this.ctx) return;
+  /**
+   * `held` also reads the rows the thread already holds again (`refreshHeld`):
+   * for a client that may not have been live (`resume()`, a rejoin), never for
+   * a poll tick.
+   */
+  private async runBackfill(
+    channelId: string,
+    options: { held?: boolean } = {},
+  ): Promise<void> {
+    const newestRead = await this.mergeBackfill(channelId);
+    // A backfill that read the newest page merged every row of it already.
+    if (options.held && !newestRead) await this.refreshHeld(channelId);
+  }
+
+  /**
+   * An edit or a delete made while this client wasn't live never arrives: its
+   * echo is gone, and the backfill reads only rows newer than the cursor. So
+   * the thread stayed as it was, a deleted message still in it, until it was
+   * read from scratch (#6862). This reads the newest page and folds it into
+   * the rows the thread holds (`mergeHeldPage`): no row is added, the cursor
+   * doesn't move, and a thread that holds nothing isn't read. A held message
+   * older than that page keeps its old state until its own page is read.
+   */
+  private async refreshHeld(channelId: string): Promise<void> {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const key = chatMessagesKey(channelId);
+    const held = ctx.queryClient.getQueryData<ChannelCache>(key);
+    if (!held || held.order.length === 0) return;
     try {
-      const { rows, limit, gone } = await this.readBackfill(
-        this.ctx.backfill,
-        channelId,
+      const rows = await ctx.backfill(channelId, { limit: FIRST_PAGE_LIMIT });
+      if (this.ctx !== ctx || rows.length === 0) return;
+      ctx.queryClient.setQueryData<ChannelCache>(key, (cache) =>
+        cache ? mergeHeldPage(cache, rows) : cache,
       );
+    } catch {
+      // Non-fatal, like the backfill: the next return or rejoin reads again.
+    }
+  }
+
+  /** Whether the read was the newest page, not one after a cursor. */
+  private async mergeBackfill(channelId: string): Promise<boolean> {
+    if (!this.ctx) return false;
+    let newestRead = false;
+    try {
+      const {
+        rows,
+        limit,
+        gone,
+        newest: wasNewest,
+      } = await this.readBackfill(this.ctx.backfill, channelId);
+      newestRead = wasNewest;
       if (gone) this.dropPurged(channelId, gone, rows);
-      if (rows.length === 0) return;
+      if (rows.length === 0) return newestRead;
       // The page is the newest rows after the cursor, so a full one may not
       // reach back to it. Merged as is, the rows in between would draw as
       // silence; `mergeSincePage` drops what it can't vouch for instead, and
@@ -1864,6 +1925,7 @@ class ChatRealtimeManager {
     } catch {
       // A backfill failure is non-fatal; live subscription will catch up.
     }
+    return newestRead;
   }
 
   /**
@@ -1906,16 +1968,26 @@ class ChatRealtimeManager {
   private async readBackfill(
     backfill: BackfillFetcher,
     channelId: string,
-  ): Promise<{ rows: RawChatMessage[]; limit: number; gone?: string }> {
+  ): Promise<{
+    rows: RawChatMessage[];
+    limit: number;
+    newest: boolean;
+    gone?: string;
+  }> {
     const newestPage = async () => ({
       rows: await backfill(channelId, { limit: FIRST_PAGE_LIMIT }),
       limit: FIRST_PAGE_LIMIT,
+      newest: true,
     });
     const since = this.readLastSeen(channelId);
     if (!since) return newestPage();
     try {
       const limit = BACKFILL_PAGE_LIMIT;
-      return { rows: await backfill(channelId, { since, limit }), limit };
+      return {
+        rows: await backfill(channelId, { since, limit }),
+        limit,
+        newest: false,
+      };
     } catch (error) {
       if (!(error instanceof SinceCursorNotFoundError)) throw error;
       if (this.readLastSeen(channelId) === since) {

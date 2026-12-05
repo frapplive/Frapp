@@ -2164,6 +2164,249 @@ describe("ChatRealtimeManager — a backfill that missed more than a page (#2807
   });
 });
 
+describe("ChatRealtimeManager — an edit or delete made while the client was away (#6862)", () => {
+  let backfill: ReturnType<typeof vi.fn> & BackfillFetcher;
+  let queryClient: QueryClient;
+  let channels: Map<string, FakeChannel>;
+  let supabase: SupabaseClient;
+  let kv: KeyValueStore;
+  /** What the server holds now, newest first; a read after a cursor finds nothing new. */
+  let server: RawChatMessage[];
+
+  /** Row `n` was sent `n` seconds into the day, so a higher number is newer. */
+  function at(n: number, extra: Partial<RawChatMessage> = {}): RawChatMessage {
+    return {
+      id: `m${n}`,
+      channel_id: "c1",
+      sender_id: "u1",
+      author_name: null,
+      author_avatar_path: null,
+      author_external_id: null,
+      content: `message ${n}`,
+      created_at: new Date(Date.UTC(2026, 11, 5) + n * 1000).toISOString(),
+      client_message_id: `cm${n}`,
+      ...extra,
+    };
+  }
+
+  const deleted = (n: number) =>
+    at(n, { content: "[message deleted]", is_deleted: true });
+
+  function cache(): ChannelCache {
+    return queryClient.getQueryData<ChannelCache>(chatMessagesKey("c1"))!;
+  }
+
+  const channel = () => channels.get("chat:channel:c1")!;
+  const newestPageReads = () =>
+    backfill.mock.calls.filter(([, query]) => !query.since);
+
+  /** The thread holds m1–m3, read up to m3, and its channel is live. */
+  async function liveHoldingThree(): Promise<void> {
+    queryClient.setQueryData(
+      chatMessagesKey("c1"),
+      mergeServerRows(emptyCache(), [at(3), at(2), at(1)]),
+    );
+    kv.set("chat:lastSeen:c1", "m3");
+    chatRealtime.subscribe("c1");
+    await vi.advanceTimersByTimeAsync(0);
+    channel().trigger("SUBSCRIBED");
+    await vi.advanceTimersByTimeAsync(0);
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    server = [at(3), at(2), at(1)];
+    backfill = vi.fn(async (_channelId: string, query: { since?: string }) =>
+      query.since ? [] : server,
+    ) as ReturnType<typeof vi.fn> & BackfillFetcher;
+    queryClient = new QueryClient();
+    ({ supabase, channels } = makeFakeSupabase());
+    kv = memoryStore();
+    chatRealtime.configure({ queryClient, supabase, backfill, kv });
+  });
+
+  afterEach(() => {
+    chatRealtime.destroy();
+    queryClient.clear();
+    vi.useRealTimers();
+  });
+
+  test("a message deleted while the app was in the background is deleted after resume()", async () => {
+    await liveHoldingThree();
+    server = [at(3), deleted(2), at(1)];
+
+    chatRealtime.resume();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(cache().byId.m2).toMatchObject({ is_deleted: true });
+    expect(cache().byId.m2!.content).not.toContain("message 2");
+    expect(cache().byId.m1).toMatchObject({ is_deleted: false });
+  });
+
+  test("an edit made while away lands the same way", async () => {
+    await liveHoldingThree();
+    const edited_at = new Date(Date.UTC(2026, 11, 6)).toISOString();
+    server = [at(3), at(2, { content: "fixed", edited_at }), at(1)];
+
+    chatRealtime.resume();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(cache().byId.m2).toMatchObject({ content: "fixed", edited_at });
+  });
+
+  test("a message deleted during a drop is deleted after the rejoin", async () => {
+    await liveHoldingThree();
+    const before = channel();
+    before.trigger("CHANNEL_ERROR");
+    server = [at(3), deleted(2), at(1)];
+
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(channel()).not.toBe(before);
+    channel().trigger("SUBSCRIBED");
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(cache().byId.m2).toMatchObject({ is_deleted: true });
+  });
+
+  test("a row the thread doesn't hold stays out, and the cursor doesn't move", async () => {
+    await liveHoldingThree();
+    server = [at(5), at(4), at(3), deleted(2), at(1), at(0)];
+
+    chatRealtime.resume();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(Object.keys(cache().byId).sort()).toEqual(["m1", "m2", "m3"]);
+    expect(kv.get("chat:lastSeen:c1")).toBe("m3");
+  });
+
+  test("a row still settling under its client id is held, and lands", async () => {
+    await liveHoldingThree();
+    queryClient.setQueryData(
+      chatMessagesKey("c1"),
+      upsertOptimistic(cache(), {
+        ...normalizeRow(at(4)),
+        id: "cm4",
+        _status: "pending",
+      }),
+    );
+    server = [at(4), at(3), at(2), at(1)];
+
+    chatRealtime.resume();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(cache().byId.m4).toBeDefined();
+    expect(cache().byId.cm4).toBeUndefined();
+  });
+
+  test("a read that comes back behind a live echo undoes neither a delete nor an edit", async () => {
+    await liveHoldingThree();
+    const edited_at = new Date(Date.UTC(2026, 11, 6)).toISOString();
+    // The read left before both writes; their echoes land while it is out.
+    let answer: (rows: RawChatMessage[]) => void = () => {};
+    backfill.mockImplementation(
+      async (_id: string, query: { since?: string }) =>
+        query.since
+          ? []
+          : new Promise<RawChatMessage[]>((resolve) => {
+              answer = resolve;
+            }),
+    );
+    chatRealtime.resume();
+    await vi.advanceTimersByTimeAsync(0);
+    channel().emitPostgresChange({ eventType: "UPDATE", new: deleted(2) });
+    channel().emitPostgresChange({
+      eventType: "UPDATE",
+      new: at(1, { content: "fixed", edited_at }),
+    });
+
+    answer([at(3), at(2), at(1)]);
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(cache().byId.m2).toMatchObject({ is_deleted: true });
+    expect(cache().byId.m1).toMatchObject({ content: "fixed", edited_at });
+  });
+
+  test("a held row keeps its reactions through the read", async () => {
+    await liveHoldingThree();
+    queryClient.setQueryData(chatMessagesKey("c1"), {
+      ...cache(),
+      byId: {
+        ...cache().byId,
+        m3: { ...cache().byId.m3!, reactions: { "👍": ["u2"] } },
+      },
+    });
+
+    chatRealtime.resume();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(cache().byId.m3!.reactions).toEqual({ "👍": ["u2"] });
+  });
+
+  test("the first join reads only after the cursor: its thread was just read", async () => {
+    await liveHoldingThree();
+
+    expect(backfill).toHaveBeenCalledTimes(1);
+    expect(newestPageReads()).toHaveLength(0);
+  });
+
+  test("a poll tick never reads the held rows again", async () => {
+    await liveHoldingThree();
+    channel().trigger("CHANNEL_ERROR");
+    backfill.mockClear();
+    // Keep the channel down so the fallback runs: every rejoin fails.
+    await vi.advanceTimersByTimeAsync(POLL_DEGRADE_AFTER_MS + POLL_INTERVAL_MS);
+
+    expect(backfill).toHaveBeenCalled();
+    expect(newestPageReads()).toHaveLength(0);
+  });
+
+  test("a backfill that fell back to the newest page is that read already, made once", async () => {
+    await liveHoldingThree();
+    backfill.mockClear();
+    backfill.mockImplementation(
+      async (_id: string, query: { since?: string }) => {
+        if (query.since) throw new SinceCursorNotFoundError("c1", query.since);
+        return server;
+      },
+    );
+
+    chatRealtime.resume();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(newestPageReads()).toHaveLength(1);
+  });
+
+  test("a thread that holds nothing isn't read", async () => {
+    chatRealtime.subscribe("c1");
+    await vi.advanceTimersByTimeAsync(0);
+    kv.set("chat:lastSeen:c1", "m3");
+    channel().trigger("SUBSCRIBED");
+    await vi.advanceTimersByTimeAsync(0);
+    backfill.mockClear();
+
+    chatRealtime.resume();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(newestPageReads()).toHaveLength(0);
+  });
+
+  test("a failed read leaves the thread as it was", async () => {
+    await liveHoldingThree();
+    const before = cache();
+    backfill.mockImplementation(
+      async (_id: string, query: { since?: string }) => {
+        if (query.since) return [];
+        throw new Error("offline");
+      },
+    );
+
+    chatRealtime.resume();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(cache()).toBe(before);
+  });
+});
+
 describe("ChatRealtimeManager — inbox and resume keep every channel live (#3698)", () => {
   const VIEWER = "11111111-1111-4111-8111-111111111111";
   const OTHER = "44444444-4444-4444-8444-444444444444";
