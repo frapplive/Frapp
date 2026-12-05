@@ -208,7 +208,8 @@ document wins** and `next.md` is the bug — fix the command, don't fork policy 
   `incident` issue is never reclaimed or stale-flagged: a sweep that finds `in-progress` on one
   changes nothing and names it in the run report (`/next` §0.7).
 - **Closing:** on merge, `Fixes #N` closes each named issue as `completed` natively — no tool call
-  needed. Leftover-issue wording that does not trigger a closer lives in
+  needed. Where GitHub left such an issue open in review, the Frapp console closes it itself
+  ([`developer-console.md`](../guides/developer-console.md#what-the-console-changes-on-github)). Leftover-issue wording that does not trigger a closer lives in
   [The model](#the-model). Direct closes use
   `issue_write` with `state: closed` + the right `state_reason` (`completed` / `not_planned` /
   `duplicate` + `duplicate_of`).

@@ -12,6 +12,7 @@ import { Glass } from "./glass";
 import { useHoverWord } from "./hover-word";
 import { useAccent } from "./provider";
 import { Symbol, type SymbolName } from "./symbol";
+import { touchReach } from "./touch";
 
 type ButtonVariant = "main" | "quiet" | "danger" | "quietOn" | "quietDanger";
 
@@ -31,7 +32,10 @@ export type ButtonProps = {
    *   work away beside the one that keeps it (Discard, R9bPhones).
    */
   variant?: ButtonVariant;
-  /** `base` is 44 tall, `small` 36: a header, a dialog, a row. */
+  /**
+   * `base` is 44 tall, `small` 36: a header, a dialog, a row. The small one
+   * still answers a touch across 44.
+   */
   size?: "base" | "small";
   symbol?: SymbolName;
   /** Shown after the words: how many filters are on. */
@@ -47,6 +51,10 @@ export type ButtonProps = {
   /** A request is in flight: dimmed in place, and a press does nothing. */
   pending?: boolean;
 };
+
+/** A small control is drawn 36 and answers a touch across 44. */
+const SMALL_REACH = touchReach(size.control);
+const SMALL_ICON_REACH = touchReach(size.control, { width: size.control });
 
 const FILLED: Record<ButtonVariant, boolean> = {
   main: true,
@@ -118,6 +126,7 @@ export function Button({
         accessibilityLabel={accessibilityLabel ?? label}
         accessibilityHint={unmet ?? undefined}
         accessibilityState={{ disabled: held, busy: pending }}
+        hitSlop={step === "small" ? SMALL_REACH : undefined}
         onPress={press}
         style={({ pressed }) => [
           styles.button,
@@ -181,6 +190,8 @@ type IconButtonProps = {
   symbol: SymbolName;
   /** What it does, for a screen reader: "Back to Calendar", "More for this event". */
   label: string;
+  /** What follows the press, when the label alone doesn't say: Dismiss's "It returns…". */
+  hint?: string;
   /** Takes the press, so a More button can open its menu where it was pressed. */
   onPress: (event: GestureResponderEvent) => void;
   /**
@@ -204,6 +215,7 @@ type IconButtonProps = {
 export function IconButton({
   symbol,
   label,
+  hint,
   onPress,
   surface = "plain",
   tone = "plain",
@@ -227,8 +239,9 @@ export function IconButton({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
+      accessibilityHint={hint}
       accessibilityState={{ expanded: held || undefined }}
-      hitSlop={step === "small" ? space[1] : undefined}
+      hitSlop={step === "small" ? SMALL_ICON_REACH : undefined}
       onPress={onPress}
       style={({ pressed }) => [
         shape,

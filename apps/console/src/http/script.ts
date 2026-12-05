@@ -2,16 +2,17 @@
  * The console's one script, served from its own address and nowhere else.
  * It adds what a page cannot do by itself: the Find menu over any page, its
  * keys, closing an open menu on a click elsewhere, sending a form that
- * writes only once, a copy button, the related issues under a new issue's title, and the
- * call log's rows that open and arrive as calls are made. Every
+ * writes only once, a copy button, the related issues under a new issue's title, the
+ * call log's rows that open and arrive as calls are made, and every other
+ * page fetching itself again when what it shows changes. Every
  * page works without it (Find is also a page, `/find`, menus are `details`,
  * and the server itself files no second copy of an issue just filed, or
  * still being filed).
  *
- * Results are put into the page as text, never as markup. The one
- * exception is the call log: a row and what it opens to are the server's
- * own pages' markup, fetched from the console's own address and parsed
- * without running anything.
+ * Results are put into the page as text, never as markup. The exceptions
+ * are the call log and a page fetching itself again: a row, what it opens
+ * to and a page's pane are the server's own pages' markup, fetched from the
+ * console's own address and parsed without running anything.
  */
 export const SCRIPT = `(() => {
   "use strict";
@@ -132,7 +133,7 @@ export const SCRIPT = `(() => {
       wait = window.setTimeout(async () => {
         let results = [];
         try {
-          const response = await fetch("/work/related.json?title=" + encodeURIComponent(text), { headers: { Accept: "application/json" }, credentials: "same-origin" });
+          const response = await fetch("/issues/related.json?title=" + encodeURIComponent(text), { headers: { Accept: "application/json" }, credentials: "same-origin" });
           if (response.ok) results = (await response.json()).results || [];
         } catch (error) {
           results = [];
@@ -161,6 +162,44 @@ export const SCRIPT = `(() => {
         delete row.dataset.got;
       });
   }, true);
+  // A stream from the console (live.ts). A browser comes back by itself from a dropped connection; from a refusal
+  // (the console full, or restarting) it does not, so that is tried again here, further apart each time and
+  // never given up: after five it says "Not live" and carries on trying once a minute. \`address\` is asked each
+  // time, so a stream can come back from where it had reached. \`state\` hears Live, Reconnecting and Not live.
+  const liveSource = (address, events, state) => {
+    let source = null;
+    let failures = 0;
+    let again = 0;
+    const stop = () => {
+      window.clearTimeout(again);
+      if (source) source.close();
+      source = null;
+    };
+    const begin = () => {
+      stop();
+      const mine = (source = new EventSource(address()));
+      mine.addEventListener("open", () => {
+        failures = 0;
+        state("Live", true);
+      });
+      mine.addEventListener("error", () => {
+        if (source !== mine) return;
+        if (mine.readyState === 2) {
+          failures += 1;
+          again = window.setTimeout(begin, Math.min(5000 * failures, 60000));
+          if (failures > 5) return state("Not live", false);
+        }
+        state("Reconnecting", false);
+      });
+      for (const name of Object.keys(events)) mine.addEventListener(name, events[name]);
+    };
+    // Started by hand (a first start, a resume, a wake), the tries are counted afresh.
+    const start = () => {
+      failures = 0;
+      begin();
+    };
+    return { start, stop, live: () => source !== null && source.readyState === 1 };
+  };
   // The log is live: a call made while the page is open is put at its top, and today's counts go up.
   const live = document.querySelector("[data-live]");
   if (live && typeof window.EventSource === "function") {
@@ -171,10 +210,7 @@ export const SCRIPT = `(() => {
     let last = Number(live.dataset.liveLast) || 0;
     // A call can be sent twice (caught up on, and published as the stream opened); it is counted and drawn once.
     const seen = new Set();
-    let source = null;
     let paused = false;
-    let failures = 0;
-    let again = 0;
     const say = (word, on) => {
       state.hidden = false;
       state.classList.toggle("on", on);
@@ -185,31 +221,10 @@ export const SCRIPT = `(() => {
       if (!node || /[^0-9,]/.test(node.textContent)) return;
       node.textContent = (Number(node.textContent.replace(/,/g, "")) + 1).toLocaleString("en-US");
     };
-    const stop = () => {
-      window.clearTimeout(again);
-      if (source) source.close();
-      source = null;
-    };
-    const start = () => {
-      stop();
-      source = new EventSource(live.dataset.live + (live.dataset.live.includes("?") ? "&" : "?") + "after=" + last);
-      source.addEventListener("open", () => {
-        failures = 0;
-        say("Live", true);
-      });
-      source.addEventListener("error", () => {
-        if (paused) return;
-        // A browser comes back by itself from a dropped connection. From a refusal it does not, so that is tried again here, a few times.
-        if (source && source.readyState === 2) {
-          failures += 1;
-          if (failures > 5) return say("Not live", false);
-          again = window.setTimeout(start, 5000 * failures);
-        }
-        say("Reconnecting", false);
-      });
+    const stream = liveSource(() => live.dataset.live + (live.dataset.live.includes("?") ? "&" : "?") + "after=" + last, {
       // More was missed than is sent one by one.
-      source.addEventListener("reload", () => window.location.reload());
-      source.addEventListener("call", (event) => {
+      reload: () => window.location.reload(),
+      call: (event) => {
         const call = JSON.parse(event.data);
         if (!(call.id > 0) || seen.has(call.id) || document.getElementById("call-" + call.id)) return;
         seen.add(call.id);
@@ -228,21 +243,203 @@ export const SCRIPT = `(() => {
         // The page holds a bounded number of rows; an open one is left where it is.
         const rows = list.querySelectorAll("details.cl");
         for (let at = rows.length - 1; at >= ROWS_MOST && !rows[at].open; at -= 1) rows[at].remove();
-      });
-    };
+      },
+    }, (word, on) => {
+      if (!paused) say(word, on);
+    });
     pause.hidden = false;
     pause.addEventListener("click", () => {
       paused = !paused;
       pause.textContent = paused ? "Resume" : "Pause";
       if (paused) {
-        stop();
+        stream.stop();
         say("Paused", false);
       } else {
-        failures = 0;
-        start();
+        stream.start();
       }
     });
-    start();
+    stream.start();
+  }
+
+  // The sidebar's agents scroll with no bar (styles.ts): a fade at the list's foot says more is below, and only then.
+  const fade = () => {
+    const list = document.querySelector("nav.sd .sbl");
+    if (list) list.classList.toggle("more", list.scrollTop + list.clientHeight < list.scrollHeight - 1);
+  };
+  document.addEventListener("scroll", (event) => {
+    if (event.target instanceof Element && event.target.matches("nav.sd .sbl")) fade();
+  }, true);
+  const sideNav = document.querySelector("nav.sd");
+  if (sideNav && typeof window.ResizeObserver === "function") new ResizeObserver(fade).observe(sideNav);
+  fade();
+
+  // Every other page is live too: when something it shows changes (changes.ts), it fetches itself again and
+  // swaps its pane for the new one, keeping which sections are open, where the person had scrolled, where the
+  // keys are, and what they are typing. A page under a dialog, and one that answered a form, carry no areas and
+  // stay as they are.
+  const pane = document.querySelector("main.pane[data-live-areas]");
+  if (pane && !live && typeof window.EventSource === "function") {
+    const shown = pane.querySelector("[data-page-live]");
+    const FOCUSABLE = "a[href], button, summary, input, select, textarea, [tabindex]";
+    let wait = 0;
+    let loading = false;
+    let more = false;
+    let held = null;
+    // The page could not be fetched as itself (signed out, or gone) while the person was busy: it loads whole once they are not.
+    let gone = false;
+    // Something the person is in the middle of: a menu or dialog open, a field in the pane in use or typed in, or a form sent and not yet answered.
+    const busy = () => {
+      if (document.querySelector("dialog[open], details.menu[open]") || pane.querySelector("form[data-sent]")) return true;
+      const at = document.activeElement;
+      if (at && pane.contains(at) && (at.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(at.tagName)) && at.type !== "submit") return true;
+      for (const field of pane.querySelectorAll("textarea, input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=submit])")) {
+        if (field.value !== field.defaultValue) return true;
+      }
+      return false;
+    };
+    // A section is known by its id, or else by its class and its summary's words; the same twice is told apart by its turn.
+    const sections = (root) => {
+      const seen = new Map();
+      return [...root.querySelectorAll("details:not(.menu)")].map((node) => {
+        const summary = node.querySelector("summary");
+        const base = node.id || node.className + "|" + (summary ? summary.textContent.trim() : "");
+        const turn = (seen.get(base) || 0) + 1;
+        seen.set(base, turn);
+        return { key: base + "#" + turn, node };
+      });
+    };
+    const swap = (next) => {
+      const nextPane = next.querySelector("main.pane");
+      if (!nextPane) return;
+      // Open and closed both: a section open by default that the person closed stays closed.
+      const open = new Map(sections(pane).map((one) => [one.key, one.node.open]));
+      const scroller = pane.querySelector(".col");
+      const top = scroller ? scroller.scrollTop : 0;
+      const at = document.activeElement && pane.contains(document.activeElement) ? document.activeElement : null;
+      const focusId = at ? at.id : "";
+      const focusTurn = at ? [...pane.querySelectorAll(FOCUSABLE)].indexOf(at) : -1;
+      let changed = false;
+      for (const part of [".hd", ".col"]) {
+        const now = pane.querySelector(":scope > " + part);
+        const then = nextPane.querySelector(":scope > " + part);
+        if (!now || !then) continue;
+        // The live state is this page's own, not the fetched one's: a copy to compare, then the real one.
+        const mark = then.querySelector("[data-page-live]");
+        if (mark && shown) mark.replaceWith(shown.cloneNode(true));
+        for (const one of sections(then)) if (open.has(one.key)) one.node.open = open.get(one.key);
+        if (now.isEqualNode(then)) continue;
+        const copy = then.querySelector("[data-page-live]");
+        if (copy && shown) copy.replaceWith(shown);
+        now.replaceChildren(...then.childNodes);
+        changed = true;
+      }
+      // The sidebar's counts and agents (pages.ts) are swapped whole, apart from the pane, unless the keys are in it.
+      const side = document.querySelector("nav.sd [data-sidebar]");
+      const nextSide = next.querySelector("nav.sd [data-sidebar]");
+      // The fade is this page's own: the fetched list takes it before the two are compared, or they never match.
+      const shownList = side ? side.querySelector(".sbl") : null;
+      const fetchedList = nextSide ? nextSide.querySelector(".sbl") : null;
+      if (shownList && fetchedList) fetchedList.classList.toggle("more", shownList.classList.contains("more"));
+      if (side && nextSide && !side.contains(document.activeElement) && !side.isEqualNode(nextSide)) {
+        // On a phone the places are a row scrolled sideways: it stays where the person left it.
+        // The agents list stays where it was scrolled to, as well.
+        const row = side.querySelector(".sbp");
+        const left = row ? row.scrollLeft : 0;
+        const list = side.querySelector(".sbl");
+        const down = list ? list.scrollTop : 0;
+        side.replaceWith(nextSide);
+        const nextRow = nextSide.querySelector(".sbp");
+        if (nextRow) nextRow.scrollLeft = left;
+        const nextList = nextSide.querySelector(".sbl");
+        if (nextList) nextList.scrollTop = down;
+        fade();
+      }
+      if (!changed) return;
+      const after = pane.querySelector(".col");
+      if (after) after.scrollTop = top;
+      if (at && !pane.contains(at)) {
+        const node = (focusId && document.getElementById(focusId)) || (focusTurn >= 0 ? pane.querySelectorAll(FOCUSABLE)[focusTurn] : null);
+        if (node) node.focus({ preventScroll: true });
+      }
+      document.title = next.title || document.title;
+    };
+    const settle = () => {
+      if (busy()) return;
+      if (gone) return window.location.reload();
+      if (!held) return;
+      const next = held;
+      held = null;
+      swap(next);
+    };
+    const load = async () => {
+      if (loading) {
+        more = true;
+        return;
+      }
+      loading = true;
+      try {
+        const response = await fetch(window.location.href, { headers: { Accept: "text/html" }, credentials: "same-origin", cache: "no-store" });
+        // A blip on the console's side: the next change, or the stream coming back, asks again.
+        if (response.status >= 500) return;
+        // Signed out, or the page has gone: a whole load shows which, once nothing the person is doing would be lost.
+        if (response.redirected || !response.ok) {
+          gone = true;
+          return settle();
+        }
+        held = new DOMParser().parseFromString(await response.text(), "text/html");
+        settle();
+      } catch (error) {
+        // The connection dropped; the stream coming back refreshes again.
+      } finally {
+        loading = false;
+        if (more) {
+          more = false;
+          refresh();
+        }
+      }
+    };
+    // A burst of changes is one fetch.
+    const refresh = () => {
+      window.clearTimeout(wait);
+      wait = window.setTimeout(load, 250);
+    };
+    // What was held for the person is put in once they are done with it.
+    for (const name of ["focusout", "input", "toggle", "close", "click", "keyup"]) document.addEventListener(name, () => window.setTimeout(settle, 0), true);
+    // Quiet while live. The stream is ended every few minutes and comes straight back, so a drop is said only once
+    // it has lasted: "Reconnecting" after a few seconds, "Not live" after half a minute or once the browser is refused.
+    let quiet = [];
+    const say = (word) => {
+      if (!shown) return;
+      shown.hidden = !word;
+      shown.lastElementChild.textContent = word;
+    };
+    const stream = liveSource(() => "/live?areas=" + encodeURIComponent(pane.dataset.liveAreas), { changed: refresh }, (word, on) => {
+      if (on) {
+        quiet.forEach((timer) => window.clearTimeout(timer));
+        quiet = [];
+        say("");
+        // Nothing is replayed, so what changed since the page was drawn, or while the stream was down, is read now.
+        return refresh();
+      }
+      if (word === "Not live") return say("Not live");
+      if (quiet.length) return;
+      quiet = [window.setTimeout(() => say("Reconnecting\u2026"), 3000), window.setTimeout(() => say("Not live"), 30000)];
+    });
+    stream.start();
+    // Back from a sleep, another tab, or the network: a stream that is not live is started again, and a page away
+    // for a while reads itself once. A quick look at another tab costs nothing.
+    let hiddenAt = 0;
+    const wake = () => {
+      if (document.visibilityState !== "visible") {
+        hiddenAt = Date.now();
+        return;
+      }
+      if (!stream.live()) stream.start();
+      else if (hiddenAt && Date.now() - hiddenAt > 30000) refresh();
+      hiddenAt = 0;
+    };
+    document.addEventListener("visibilitychange", wake);
+    window.addEventListener("online", wake);
   }
 
   const dialog = document.getElementById("find");
@@ -250,7 +447,7 @@ export const SCRIPT = `(() => {
   const input = dialog.querySelector("input[name=q]");
   const list = dialog.querySelector("#find-list");
   const kinds = [...dialog.querySelectorAll("[data-kind]")];
-  const pages = [...document.querySelectorAll("nav.sd a.rw")].map((a) => ({ title: a.textContent.trim(), href: a.getAttribute("href") }));
+  const pages = [...document.querySelectorAll("nav.sd a.rw, nav.sd .me a.mi")].map((a) => ({ title: (a.querySelector(".el") || a).textContent.trim(), href: a.getAttribute("href") }));
   let kind = "all";
   let asked = 0;
   let timer = 0;

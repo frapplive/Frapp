@@ -31,6 +31,8 @@ import {
   HIDE_CONVERSATION_LABEL,
 } from "@repo/hooks/hide-conversation";
 import {
+  ALBUM_OFFER_WORDS,
+  albumMadeLine,
   CONTROL_WORDS,
   COMPOSER_WORDS,
   CONVERSATION_MENU_WORDS,
@@ -55,6 +57,10 @@ import type { ThreadTools } from "./thread-pane";
  * its own spec's; here they are stand-ins that say they are open and hand
  * back what the conversation gave them.
  */
+const presence = vi.hoisted(() => ({
+  isReady: true,
+  status: "online" as "online" | "idle" | "offline",
+}));
 const page = vi.hoisted(() => ({
   params: new URLSearchParams(),
   push: vi.fn(),
@@ -89,6 +95,14 @@ const page = vi.hoisted(() => ({
   ),
   offline: false,
   setQueryData: vi.fn(),
+  /** What the channel's album read answers, and whether it was asked. */
+  album: undefined as unknown,
+  albumAsked: [] as boolean[],
+  keepAlbum: vi.fn(),
+  albumDialog: null as null | {
+    burst: { key: string; messageIds: string[] } | null;
+    onMade: (album: { id: string; title: string }) => void;
+  },
 }));
 
 vi.mock("next/navigation", () => ({
@@ -177,13 +191,27 @@ vi.mock("./forward-picker", () => ({
       </div>
     ) : null,
 }));
+vi.mock("@repo/hooks/use-photo-albums", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-photo-albums")>()),
+  useChannelAlbum: (_channelId: string, options?: { enabled?: boolean }) => {
+    page.albumAsked.push(options?.enabled !== false);
+    return { data: options?.enabled === false ? undefined : page.album };
+  },
+  useSetChannelAlbum: () => ({ mutate: page.keepAlbum, isPending: false }),
+}));
+vi.mock("./album-offer", () => ({
+  MakeAlbumDialog: (props: NonNullable<typeof page.albumDialog>) => {
+    page.albumDialog = props;
+    return null;
+  },
+}));
 vi.mock("@repo/hooks/open-chat-transport", () => ({
   useReportOpenChatTransport: () => undefined,
 }));
 vi.mock("@/lib/providers/chapter-presence-provider", () => ({
   useChapterPresenceContext: () => ({
-    isReady: true,
-    statusOf: () => "online",
+    isReady: presence.isReady,
+    statusOf: () => presence.status,
     lineOf: () => null,
   }),
 }));
@@ -352,6 +380,10 @@ const press = (name: string) =>
   userEvent.click(screen.getByRole("button", { name }));
 
 beforeEach(() => {
+  page.album = undefined;
+  page.albumAsked = [];
+  page.keepAlbum = vi.fn();
+  page.albumDialog = null;
   page.closePoll.mockClear();
   page.modules = {};
   page.sendPoll.mockClear();
@@ -380,6 +412,8 @@ beforeEach(() => {
   // Nothing waits from the spec before.
   takeStagedForward("none");
   document.cookie = "frapp_chat_members_hidden=0; Path=/";
+  presence.isReady = true;
+  presence.status = "online";
 });
 afterEach(cleanup);
 
@@ -392,6 +426,19 @@ describe("the conversation's header (R6Chat, R6DMs)", () => {
       SIDE_PANE_WORDS.members,
       SIDE_PANE_WORDS.detailsOf("# general"),
     ]);
+  });
+
+  it("dims the other person's face in a direct conversation and says the word, never while presence loads (#6680)", () => {
+    presence.status = "offline";
+    presence.isReady = false;
+    render(<Conversation channel={DIRECT} />);
+    expect(screen.getByRole("img", { name: "Maya Kim" })).toBeInTheDocument();
+    cleanup();
+    presence.isReady = true;
+    render(<Conversation channel={DIRECT} />);
+    expect(
+      screen.getByRole("img", { name: "Maya Kim, Offline" }),
+    ).toBeInTheDocument();
   });
 
   it("gives a direct conversation Search and its own three dots, a menu (R6DMs, R15Messages)", () => {
@@ -1168,5 +1215,195 @@ describe("Forward is pick, then go (#6524)", () => {
     await userEvent.click(screen.getByRole("button", { name: "to here" }));
     expect(closeAddress).toHaveBeenCalledWith([CHAT_THREAD_PARAM]);
     expect(target()).toMatchObject({ kind: "forward", messageId: "m2" });
+  });
+});
+
+describe("the album offer after a burst of your own photos (#6462)", () => {
+  // Sent after this tab opened: an older burst is never offered.
+  const soon = (minutes: number) =>
+    new Date(Date.now() + minutes * 60_000).toISOString();
+  let made = 0;
+  /** A message of the viewer's carrying `count` photos, with its own id. */
+  function photos(count: number, at = soon(1), sender = "u1"): ChatMessage {
+    made += 1;
+    return normalizeRow({
+      id: `burst-${made}`,
+      channel_id: "c1",
+      sender_id: sender,
+      content: "",
+      created_at: at,
+      metadata: {
+        attachment_count: count,
+        attachment_photos: Array.from({ length: count }, () => ({
+          width: 800,
+          height: 600,
+          thumbhash: null,
+        })),
+      },
+    } as Parameters<typeof normalizeRow>[0]);
+  }
+  const OPEN = {
+    channel_id: "c1",
+    open: true,
+    can_keep: true,
+    following: false,
+    album: null,
+  };
+  const offerOf = (message: ChatMessage) =>
+    (page.kit as RowKit).albumOfferOf(message);
+
+  it("is offered under the last message of the burst, in an open channel that keeps no album", () => {
+    const first = photos(2);
+    const last = photos(2, soon(2));
+    page.messages = [message("m1"), first, last];
+    page.album = OPEN;
+    render(<Conversation channel={CHANNEL} />);
+    expect(offerOf(last)).not.toBeNull();
+    expect(offerOf(first)).toBeNull();
+    expect(offerOf(message("m1"))).toBeNull();
+    // Without `channels:manage` there is no second button.
+    expect(offerOf(last)?.onKeep).toBeNull();
+  });
+
+  it("reads the channel's album only once there is a burst", () => {
+    page.messages = [message("m1"), photos(3)];
+    page.album = OPEN;
+    render(<Conversation channel={CHANNEL} />);
+    expect(page.albumAsked.every((asked) => !asked)).toBe(true);
+  });
+
+  it.each([
+    ["already keeps an album", { ...OPEN, following: true }],
+    ["isn't open to the whole chapter", { ...OPEN, open: false }],
+    ["can't keep an album", { ...OPEN, can_keep: false }],
+    ["hasn't answered yet", undefined],
+    // The row kept from the channel left, while this one's is read.
+    [
+      "is still showing another channel's answer",
+      { ...OPEN, channel_id: "c9" },
+    ],
+  ])("offers nothing in a channel that %s", (_why, album) => {
+    const last = photos(4);
+    page.messages = [last];
+    page.album = album;
+    render(<Conversation channel={CHANNEL} />);
+    expect(offerOf(last)).toBeNull();
+  });
+
+  it("offers nothing in a direct conversation, and never asks", () => {
+    const last = photos(4);
+    page.messages = [last];
+    page.album = { ...OPEN, channel_id: "d1" };
+    render(<Conversation channel={DIRECT} />);
+    expect(offerOf(last)).toBeNull();
+    expect(page.albumAsked.every((asked) => !asked)).toBe(true);
+  });
+
+  it("offers nothing on someone else's burst, or one from before the app was opened", () => {
+    const theirs = photos(4, soon(1), "u2");
+    page.messages = [theirs];
+    page.album = OPEN;
+    render(<Conversation channel={CHANNEL} />);
+    expect(offerOf(theirs)).toBeNull();
+    cleanup();
+    const old = photos(4, "2026-11-28T19:02:00Z");
+    page.messages = [old];
+    render(<Conversation channel={CHANNEL} />);
+    expect(offerOf(old)).toBeNull();
+  });
+
+  it("stays dismissed after leaving the conversation and coming back", () => {
+    const last = photos(4);
+    page.messages = [last];
+    page.album = OPEN;
+    render(<Conversation channel={CHANNEL} />);
+    act(() => offerOf(last)?.onDismiss());
+    expect(offerOf(last)).toBeNull();
+    cleanup();
+    render(<Conversation channel={CHANNEL} />);
+    expect(offerOf(last)).toBeNull();
+  });
+
+  it("stays dismissed when the burst's first message is deleted, or it grows", () => {
+    const first = photos(2);
+    const second = photos(2, soon(2));
+    const third = photos(2, soon(3));
+    page.messages = [first, second, third];
+    page.album = OPEN;
+    const view = render(<Conversation channel={CHANNEL} />);
+    act(() => offerOf(third)?.onDismiss());
+    const fourth = photos(2, soon(4));
+    page.messages = [{ ...first, is_deleted: true }, second, third, fourth];
+    view.rerender(<Conversation channel={CHANNEL} />);
+    expect(offerOf(third)).toBeNull();
+    expect(offerOf(fourth)).toBeNull();
+  });
+
+  it("is ended by a message the block list holds back", () => {
+    const first = photos(2);
+    const last = photos(2, soon(3));
+    // Never drawn, and still someone else's message between the two.
+    page.messages = [first, photos(0, soon(2), "u2"), last];
+    page.album = OPEN;
+    render(<Conversation channel={CHANNEL} />);
+    expect(offerOf(last)).toBeNull();
+  });
+
+  it("keeps an album of the channel for someone who manages channels, and says where photos go", () => {
+    page.permissions = ["channels:manage"];
+    const last = photos(4);
+    page.messages = [last];
+    page.album = OPEN;
+    render(<Conversation channel={CHANNEL} />);
+    offerOf(last)?.onKeep?.();
+    expect(page.keepAlbum).toHaveBeenCalledWith(
+      { channelId: "c1", following: true },
+      expect.anything(),
+    );
+    const said = page.keepAlbum.mock.calls[0]?.[1] as {
+      onSuccess: (kept: unknown) => void;
+      onError: (error: unknown) => void;
+    };
+    act(() =>
+      said.onSuccess({
+        ...OPEN,
+        following: true,
+        album: { id: "a1", title: "general" },
+      }),
+    );
+    expect(page.toast).toHaveBeenLastCalledWith({
+      line: "Photos posted here go to “general”.",
+    });
+    // Retired with the press: turning the switch off again offers nothing.
+    expect(offerOf(last)).toBeNull();
+    said.onError(new Error("down"));
+    expect(page.toast.mock.lastCall?.[0].line).toContain(
+      ALBUM_OFFER_WORDS.keepFailed,
+    );
+  });
+
+  it("opens the dialog with the burst, and once the album is made retires the offer and links to it", () => {
+    const first = photos(2);
+    const last = photos(2, soon(2));
+    page.messages = [first, last];
+    page.album = OPEN;
+    render(<Conversation channel={CHANNEL} />);
+    expect(page.albumDialog?.burst).toBeNull();
+    act(() => offerOf(last)?.onMake());
+    expect(page.albumDialog?.burst).toMatchObject({
+      key: first.id,
+      messageIds: [first.id, last.id],
+    });
+    act(() => page.albumDialog?.onMade({ id: "a 1", title: "Spring formal" }));
+    expect(page.albumDialog?.burst).toBeNull();
+    expect(offerOf(last)).toBeNull();
+    const said = page.toast.mock.lastCall?.[0] as {
+      line: string;
+      action: { label: string; onAction: () => void };
+    };
+    expect(said.line).toBe(albumMadeLine("Spring formal"));
+    expect(said.action.label).toBe(ALBUM_OFFER_WORDS.openAlbum);
+    said.action.onAction();
+    expect(page.push).toHaveBeenCalledWith("/photos?album=a%201");
   });
 });

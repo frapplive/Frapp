@@ -58,6 +58,7 @@ function contextFor(db: Db, who: typeof A, workingOn: number | null = null, at =
     publicUrl: "https://console.test",
     people: [],
     starts: null,
+    cards: null,
     acts: null,
     writing: () => Promise.resolve({ can: false, why: "not connected" }),
     comments: () => Promise.resolve(null),
@@ -271,21 +272,19 @@ describe("the playbook's tools", () => {
 });
 
 describe("the playbook's pages", () => {
-  const csrfOf = (html: string) => /name="csrf" value="([^"]+)"/.exec(html)?.[1] ?? "";
-
   async function signedIn() {
     const db = await database();
     running = await start({ db, now: () => later(60) });
     const browser = running.browser();
     await browser.signIn(OWNER);
-    const csrf = csrfOf(await (await browser.get("/playbook")).text());
+    const csrf = await browser.csrf();
     return { db, browser, csrf };
   }
 
   it("is in the sidebar, and says so when it holds nothing", async () => {
     const { browser } = await signedIn();
     const html = await (await browser.get("/playbook")).text();
-    expect(html).toContain('<a class="rw on" href="/playbook" aria-current="page">');
+    expect(html).toContain('<a class="mi" href="/playbook" aria-current="page">');
     expect(textOf(html)).toContain("In use 0");
     expect(textOf(html)).toContain("No agent has left a lesson yet.");
     // Signed out, nothing says the page exists.
@@ -392,11 +391,17 @@ describe("the playbook's pages", () => {
     expect(before).toContain(`href="/playbook/${id}?move=1"`);
     expect(await (await browser.get(`/playbook/${id}?move=1`)).text()).toContain('name="where"');
     for (const who of [B, C, D]) await judge(db, who, id, true, "Held.", null);
-    expect(await (await browser.get(`/playbook/${id}`)).text()).toContain('name="where"');
+    const ready = await (await browser.get(`/playbook/${id}`)).text();
+    expect(ready).toContain('name="where"');
+    // The page fetched by address updates by itself (changes.ts); the same page answering a form is not asked for again.
+    expect(ready).toMatch(/data-live-areas="playbook[a-z,]*"/);
 
     const empty = await browser.post(`/playbook/${id}/moved`, { csrf, where: " " });
     expect(empty.status).toBe(422);
-    expect(textOf(await empty.text())).toContain("Where it is in the repo is empty.");
+    const refused = await empty.text();
+    expect(textOf(refused)).toContain("Where it is in the repo is empty.");
+    expect(refused).toContain('<main class="pane">');
+    expect(refused).not.toContain("data-live-areas");
     await browser.post(`/playbook/${id}/moved`, { csrf, where: "AGENTS.md, Gotchas (#7000)" });
     expect(await readLesson(db, id)).toMatchObject({ standing: "in_repo", graduatedTo: "AGENTS.md, Gotchas (#7000)" });
     const after = textOf(await (await browser.get(`/playbook/${id}`)).text());

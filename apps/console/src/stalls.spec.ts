@@ -1,0 +1,476 @@
+import { afterEach, describe, expect, it } from "vitest";
+
+import { isQuiet, stateSentence } from "./agent-state.js";
+import type { Db } from "./db.js";
+import { createActs } from "./github-act.js";
+import { createGithubCopy, storeItems } from "./github-copy.js";
+import { personFor, waitingOn } from "./home.js";
+import { noteRuleArrived, setStallHours, stallSettings, type StallSettings } from "./settings.js";
+import { withWork } from "./agent-talk.js";
+import { agentsSeen } from "./agent-door.js";
+import { GRACE_DAYS, releaseOne, stallCandidates, stalledNow, stallOf, stallVerdict, sweepStalls } from "./stalls.js";
+import { fakeGithub, issue, labelsOf, type Stored } from "./testing/fake-github.js";
+import { csrfOf, OWNER, start, STRANGER, testDatabase, textOf, type Running } from "./testing/harness.js";
+import { TOOLS } from "./tools.js";
+
+/**
+ * A claim nobody works on any more (#6884): flagged at the flag time,
+ * released at the release time, and never either while it waits on a
+ * person. The rule as a pure function at both boundaries, then the hourly
+ * pass against the database and GitHub in memory.
+ */
+
+const HOUR = 3_600_000;
+/** The moment every issue below last had activity. */
+const QUIET = new Date("2026-12-01T00:00:00Z");
+const after = (hours: number, minutes = 0) => new Date(QUIET.getTime() + hours * HOUR + minutes * 60_000);
+const RULE: StallSettings = { flagHours: 3, releaseHours: 12, ruleSince: new Date("2026-11-01T00:00:00Z") };
+const claimed = { claimed: true, excluded: false, waitsOn: null, lastActivityAt: QUIET };
+
+describe("the rule", () => {
+  it("flags at the flag time and releases at the release time, not a minute before", () => {
+    expect(stallVerdict(claimed, RULE, after(2, 59)).kind).toBe("none");
+    expect(stallVerdict(claimed, RULE, after(3, 1))).toEqual({ kind: "flag", since: after(3) });
+    expect(stallVerdict(claimed, RULE, after(11, 59)).kind).toBe("flag");
+    expect(stallVerdict(claimed, RULE, after(12, 1)).kind).toBe("release");
+  });
+
+  it("never stalls what nobody claimed, what belongs to a person, or what waits on one", () => {
+    const late = after(13);
+    expect(stallVerdict({ ...claimed, claimed: false }, RULE, late).kind).toBe("none");
+    expect(stallVerdict({ ...claimed, excluded: true }, RULE, late).kind).toBe("none");
+    expect(stallVerdict({ ...claimed, waitsOn: "the owner's merge of #20" }, RULE, late).kind).toBe("none");
+  });
+
+  it("only flags an issue that was already stalled when the rule arrived, for the rule's first week", () => {
+    // Quiet for 5 hours when the rule arrived: past the flag time already.
+    const since = after(5);
+    const rule = { ...RULE, ruleSince: since };
+    expect(stallVerdict(claimed, rule, after(13)).kind).toBe("flag");
+    expect(stallVerdict(claimed, rule, new Date(since.getTime() + GRACE_DAYS * 24 * HOUR - 60_000)).kind).toBe("flag");
+    expect(stallVerdict(claimed, rule, new Date(since.getTime() + GRACE_DAYS * 24 * HOUR)).kind).toBe("release");
+  });
+
+  it("gives no grace to an issue that was still active when the rule arrived", () => {
+    // Quiet for an hour when the rule arrived, under the flag time: released at 12 hours like any other.
+    const rule = { ...RULE, ruleSince: after(1) };
+    expect(stallVerdict(claimed, rule, after(12, 1)).kind).toBe("release");
+  });
+
+  it("moves its boundaries with the settings", () => {
+    const tight = { ...RULE, flagHours: 1, releaseHours: 2 };
+    expect(stallVerdict(claimed, tight, after(1, 1)).kind).toBe("flag");
+    expect(stallVerdict(claimed, tight, after(2, 1)).kind).toBe("release");
+  });
+
+  it("calls a session stuck after the same flag time", () => {
+    expect(isQuiet(QUIET, after(2, 59), RULE.flagHours)).toBe(false);
+    expect(isQuiet(QUIET, after(3, 1), RULE.flagHours)).toBe(true);
+    expect(isQuiet(QUIET, after(1, 1), 1)).toBe(true);
+  });
+});
+
+// ── Against the database ─────────────────────────────────────────────────────
+
+const open: Db[] = [];
+let running: Running | undefined;
+afterEach(async () => {
+  await running?.stop();
+  running = undefined;
+  await Promise.all(open.splice(0).map((db) => db.close()));
+});
+
+const quietIssue = (number: number, labels: string[], over: Parameters<typeof issue>[1] = {}) =>
+  issue(number, { labelled: labels, updated_at: QUIET.toISOString(), ...over });
+const pull = (number: number, body: string) => issue(number, { title: `Pull ${number}`, body, pull_request: { merged_at: null }, updated_at: QUIET.toISOString() });
+
+async function copied(items: Stored[], ruleSince = RULE.ruleSince) {
+  const db = await testDatabase();
+  open.push(db);
+  await storeItems(db, items, QUIET);
+  await noteRuleArrived(db, ruleSince);
+  return db;
+}
+
+let connections = 0;
+/** A session of an account, on an issue, last seen at `at`. */
+async function session(db: Db, label: string, on: number, at: Date, state = "working", branch: string | null = null) {
+  connections += 1;
+  const { rows } = await db.query<{ id: number }>("insert into console.agent_connections (github_id, github_login, label, client_id) values ($1, $2, $3, 'client') returning id", [
+    OWNER.id,
+    OWNER.login,
+    label,
+  ]);
+  await db.query("insert into console.agent_sessions (id, connection_id, started_at, last_seen_at, working_on, state, checked_in_at, branch) values ($1, $2, $3, $3, $4, $5, $3, $6)", [
+    `s${connections}`.padEnd(43, "x"),
+    rows[0]?.id,
+    at,
+    on,
+    state,
+    branch,
+  ]);
+}
+
+/** What the copy holds of a pull request: green, clean, and so waiting on the owner's merge unless told. */
+const held = (db: Db, number: number, branch: string, { failed = 0, autoMerge = false } = {}) =>
+  db.query(
+    "insert into console.github_pulls (number, head_sha, head_ref, base_ref, additions, deletions, changed_files, mergeable, mergeable_state, auto_merge, " +
+      "checks_total, checks_passed, checks_failed, checks_running, failed_checks, review, in_queue, item_updated_at, read_at) " +
+      "values ($1, $2, $3, 'main', 1, 1, 1, true, $4, $5, 30, $6, $7, 0, $8::jsonb, 'none', false, $9, $9)",
+    [number, "a".repeat(40), branch, failed ? "unstable" : "clean", autoMerge, 30 - failed, failed, JSON.stringify(failed ? ["lint"] : []), QUIET],
+  );
+
+describe("the hourly pass", () => {
+  it("flags at 3 hours, releases at 12 with one comment naming the branch and pull request, and does nothing twice", async () => {
+    const items = [quietIssue(1, ["in-progress", "P2", "claimed:account-a"]), pull(20, "Fixes #1")];
+    const db = await copied(items);
+    await session(db, "Account A", 1, QUIET, "working", "claude/one");
+    await held(db, 20, "claude/one", { failed: 1 });
+    const fake = fakeGithub(items);
+    const acts = createActs({ db, app: fake.app, now: () => after(12, 1) });
+
+    expect(await sweepStalls({ db, acts, now: after(2, 59) })).toEqual({ flagged: [], released: [] });
+    expect(await sweepStalls({ db, acts, now: after(3, 1) })).toEqual({ flagged: [1], released: [] });
+    const [flagged] = await stalledNow(db);
+    expect(flagged).toMatchObject({ number: 1, lastBy: "Account A", branch: "claude/one", pull: 20, stalledSince: after(3) });
+    expect(await sweepStalls({ db, acts, now: after(11, 59) })).toEqual({ flagged: [], released: [] });
+    expect(fake.sent).toHaveLength(0);
+
+    expect(await sweepStalls({ db, acts, now: after(12, 1) })).toEqual({ flagged: [], released: [1] });
+    expect(labelsOf(fake.issues.get(1))).toEqual(["P2"]);
+    const said = fake.comments.get(1) ?? [];
+    expect(said).toHaveLength(1);
+    expect(said[0]?.body).toContain("Branch: `claude/one`.");
+    expect(said[0]?.body).toContain("Pull request: #20 (left open).");
+    expect(said[0]?.body).toContain("by Account A");
+    expect(said[0]?.body).toContain("Pick up from that branch or PR rather than starting over.");
+    // The pull request is left as it is: nothing was sent to it, and no branch was touched.
+    expect(fake.sent.some((write) => write.path.includes("/20") || write.path.includes("/pulls") || write.path.includes("/git/"))).toBe(false);
+    expect((await stallOf(db, 1))?.releasedAt).toEqual(after(12, 1));
+
+    // A second pass over the same facts: no second comment.
+    expect(await sweepStalls({ db, acts, now: after(13) })).toEqual({ flagged: [], released: [] });
+    expect(fake.comments.get(1)).toHaveLength(1);
+  });
+
+  it("sends a released issue with no priority to triage", async () => {
+    const items = [quietIssue(2, ["in-review"])];
+    const db = await copied(items);
+    await session(db, "Account A", 2, QUIET);
+    const fake = fakeGithub(items);
+    const acts = createActs({ db, app: fake.app, now: () => after(13) });
+    expect((await sweepStalls({ db, acts, now: after(13) })).released).toEqual([2]);
+    expect(labelsOf(fake.issues.get(2))).toEqual(["triage"]);
+    expect(fake.comments.get(2)?.[0]?.body).toContain("No branch or pull request was found.");
+  });
+
+  it("never flags or releases what waits on a person, at 13 hours", async () => {
+    const items = [
+      quietIssue(1, ["in-review", "P2"]),
+      quietIssue(2, ["in-review", "P2"]),
+      quietIssue(3, ["in-progress", "P2"]),
+      quietIssue(4, ["in-progress", "P2"]),
+      quietIssue(5, ["in-progress", "P2"]),
+      quietIssue(6, ["in-review", "P2"]),
+      pull(21, "Fixes #1"),
+      pull(22, "Fixes #2"),
+      pull(26, "Fixes #6"),
+    ];
+    const db = await copied(items);
+    // 1: its pull request is green and waits on the owner's merge.
+    await session(db, "Account A", 1, QUIET, "working", "claude/one");
+    await held(db, 21, "claude/one");
+    // 2: its pull request has a failed check, but is set to merge by itself.
+    await session(db, "Account A", 2, QUIET);
+    await held(db, 22, "claude/two", { failed: 1, autoMerge: true });
+    // 3: a plan waits for a yes.
+    await session(db, "Account A", 3, QUIET);
+    await db.query("insert into console.agent_plans (issue, body, by_github_id, by_login, by_label, posted_at) values (3, 'A plan', $1, $2, 'Account A', $3)", [OWNER.id, OWNER.login, QUIET]);
+    // 4: a decision card waits for an answer.
+    await session(db, "Account A", 4, QUIET);
+    await db.query(
+      "insert into console.agent_cards (issue, by_github_id, by_login, by_label, question, options, reason, created_at) values (4, $1, $2, 'Account A', 'Which?', $3::jsonb, 'Because', $4)",
+      [OWNER.id, OWNER.login, JSON.stringify([{ label: "One" }, { label: "Two" }]), QUIET],
+    );
+    // 5: its agent is blocked.
+    await session(db, "Account A", 5, QUIET, "blocked");
+    // 6: its agent waits for review with a pull request open.
+    await session(db, "Account A", 6, QUIET, "waiting_for_review");
+    await held(db, 26, "claude/six", { failed: 1 });
+
+    const fake = fakeGithub(items);
+    const acts = createActs({ db, app: fake.app, now: () => after(13) });
+    expect(await sweepStalls({ db, acts, now: after(13) })).toEqual({ flagged: [], released: [] });
+    expect(fake.sent).toHaveLength(0);
+    const waits = Object.fromEntries((await stallCandidates(db)).map((one) => [one.number, one.waitsOn]));
+    expect(waits).toEqual({
+      1: "the owner's merge of #21",
+      2: "the owner's merge of #22",
+      3: expect.stringMatching(/^plan \d+, which waits for a yes$/) as unknown,
+      4: "a decision card that waits for an answer",
+      5: "a person: its agent is blocked",
+      6: "review of #26",
+    });
+  });
+
+  it("never stalls an incident, a parked issue, one done by hand, or one nobody claimed", async () => {
+    const items = [
+      quietIssue(1, ["in-progress", "P1", "incident"]),
+      quietIssue(2, ["in-progress", "P2", "parked"]),
+      quietIssue(3, ["in-progress", "P2", "human"]),
+      quietIssue(4, ["in-progress", "P2"], { title: "[human] Turn on the setting" }),
+      quietIssue(5, ["in-progress", "P2"]),
+    ];
+    const db = await copied(items);
+    for (const number of [1, 2, 3, 4]) await session(db, "Account A", number, QUIET);
+    const fake = fakeGithub(items);
+    const acts = createActs({ db, app: fake.app, now: () => after(13) });
+    expect(await sweepStalls({ db, acts, now: after(13) })).toEqual({ flagged: [], released: [] });
+    expect(fake.sent).toHaveLength(0);
+  });
+
+  it("only flags an issue that was quiet before the rule arrived, until its first week is over", async () => {
+    const items = [quietIssue(1, ["in-progress", "P2", "claimed:account-a"])];
+    const since = after(24);
+    const db = await copied(items, since);
+    const fake = fakeGithub(items);
+    const acts = createActs({ db, app: fake.app, now: () => after(30) });
+    expect(await sweepStalls({ db, acts, now: after(30) })).toEqual({ flagged: [1], released: [] });
+    expect((await sweepStalls({ db, acts, now: new Date(since.getTime() + (GRACE_DAYS * 24 - 1) * HOUR) })).released).toEqual([]);
+    expect((await sweepStalls({ db, acts, now: new Date(since.getTime() + GRACE_DAYS * 24 * HOUR) })).released).toEqual([1]);
+  });
+
+  it("counts a push to a branch with no pull request as activity, read only past the flag time", async () => {
+    const items = [quietIssue(1, ["in-progress", "P2"])];
+    const db = await copied(items);
+    await session(db, "Account A", 1, QUIET, "working", "claude/one");
+    const read: string[] = [];
+    const pushedAt = (branch: string) => {
+      read.push(branch);
+      return Promise.resolve(after(2));
+    };
+    await sweepStalls({ db, acts: null, now: after(2, 30), pushedAt });
+    expect(read).toEqual([]);
+    expect((await sweepStalls({ db, acts: null, now: after(4), pushedAt })).flagged).toEqual([]);
+    expect(read).toEqual(["claude/one"]);
+    expect((await sweepStalls({ db, acts: null, now: after(5, 1), pushedAt })).flagged).toEqual([1]);
+  });
+
+  it("takes a flag back once a session on the issue calls again", async () => {
+    const items = [quietIssue(1, ["in-progress", "P2"])];
+    const db = await copied(items);
+    await session(db, "Account A", 1, QUIET);
+    await sweepStalls({ db, acts: null, now: after(4) });
+    expect(await stalledNow(db)).toHaveLength(1);
+    await db.query("update console.agent_sessions set last_seen_at = $1", [after(4, 30)]);
+    // Gone from the pages at once, before the next pass.
+    expect(await stalledNow(db)).toHaveLength(0);
+    await sweepStalls({ db, acts: null, now: after(5) });
+    expect((await db.query("select 1 from console.stalls")).rows).toHaveLength(0);
+  });
+
+  it("follows the settings the owner saves, and refuses them from anyone else", async () => {
+    const items = [quietIssue(1, ["in-progress", "P2"])];
+    const db = await copied(items);
+    await session(db, "Account A", 1, QUIET);
+    await expect(setStallHours(db, { githubId: 9, login: "octo-other", owner: false }, { flagHours: 1, releaseHours: 2 }, after(0))).rejects.toThrow("Only the owner");
+    await expect(setStallHours(db, { githubId: OWNER.id, login: OWNER.login, owner: true }, { flagHours: 5, releaseHours: 4 }, after(0))).rejects.toThrow("longer than the flag time");
+    expect(await sweepStalls({ db, acts: null, now: after(1, 30) })).toEqual({ flagged: [], released: [] });
+    await setStallHours(db, { githubId: OWNER.id, login: OWNER.login, owner: true }, { flagHours: 1, releaseHours: 2 }, after(0));
+    expect(await stallSettings(db)).toMatchObject({ flagHours: 1, releaseHours: 2 });
+    expect((await sweepStalls({ db, acts: null, now: after(1, 30) })).flagged).toEqual([1]);
+  });
+});
+
+describe("what counts as activity, and as waiting", () => {
+  it("counts a change to the pull request, and an agent started for it", async () => {
+    const items = [quietIssue(1, ["in-progress", "P2"]), quietIssue(2, ["in-progress", "P2"]), pull(20, "Fixes #1")];
+    const db = await copied(items);
+    await session(db, "Account A", 1, QUIET, "working", "claude/one");
+    await held(db, 20, "claude/one", { failed: 1 });
+    await db.query("update console.github_items set updated_at = $1 where number = 20", [after(2)]);
+    await db.query(
+      "insert into console.agent_starts (account_github_id, account_label, account_login, kind, issue, by_github_id, by_login, outcome, created_at) values ($1, 'Account B', $2, 'build', 2, $1, $2, 'started', $3)",
+      [OWNER.id, OWNER.login, after(2)],
+    );
+    expect((await sweepStalls({ db, acts: null, now: after(4) })).flagged).toEqual([]);
+    expect((await sweepStalls({ db, acts: null, now: after(5, 1) })).flagged).toEqual([1, 2]);
+    expect((await stalledNow(db)).find((stall) => stall.number === 2)?.lastBy).toBe("Account B");
+  });
+
+  it("does not take a session waiting for review as waiting on a person when it opened no pull request", async () => {
+    const items = [quietIssue(1, ["in-review", "P2"])];
+    const db = await copied(items);
+    await session(db, "Account A", 1, QUIET, "waiting_for_review");
+    expect((await sweepStalls({ db, acts: null, now: after(4) })).flagged).toEqual([1]);
+  });
+
+  it("comments once even when the copy still shows the issue held after its release", async () => {
+    const items = [quietIssue(1, ["in-progress", "P2"])];
+    const db = await copied(items);
+    await session(db, "Account A", 1, QUIET);
+    const fake = fakeGithub(items);
+    const acts = createActs({ db, app: fake.app, now: () => after(13) });
+    expect((await sweepStalls({ db, acts, now: after(13) })).released).toEqual([1]);
+    // A late delivery puts the old labels back in the copy.
+    await storeItems(db, [quietIssue(1, ["in-progress", "P2"])], after(13));
+    expect(await sweepStalls({ db, acts, now: after(14) })).toEqual({ flagged: [], released: [] });
+    expect(fake.comments.get(1)).toHaveLength(1);
+    expect((await db.query<{ released_at: Date }>("select released_at from console.stalls")).rows[0]?.released_at).toEqual(after(13));
+  });
+
+  it("releases nothing on a press once the flag no longer holds", async () => {
+    const items = [quietIssue(1, ["in-progress", "P2"]), pull(20, "Fixes #1")];
+    const db = await copied(items);
+    await session(db, "Account A", 1, QUIET, "working", "claude/one");
+    await held(db, 20, "claude/one", { failed: 1 });
+    await sweepStalls({ db, acts: null, now: after(4) });
+    // Its pull request moved after the flag: no session called, so the row is still there until the next pass.
+    await db.query("update console.github_items set updated_at = $1 where number = 20", [after(4, 10)]);
+    const fake = fakeGithub(items);
+    const acts = createActs({ db, app: fake.app, now: () => after(4, 20) });
+    expect(await releaseOne(db, acts, { githubId: OWNER.id, login: OWNER.login, name: "Owner" }, 1, after(4, 20))).toBe(false);
+    expect(fake.sent).toHaveLength(0);
+    expect(await stalledNow(db)).toHaveLength(0);
+  });
+});
+
+describe("what a stall shows", () => {
+  it("waits on the person whose account last held it, and the Agents page calls its session stuck by the same number", async () => {
+    const items = [quietIssue(1, ["in-progress", "P2"], { title: "Quiet work" }), pull(20, "Fixes #1")];
+    const db = await copied(items);
+    await session(db, "Account A", 1, QUIET, "working", "claude/one");
+    await held(db, 20, "claude/one", { failed: 1 });
+    await sweepStalls({ db, acts: null, now: after(4) });
+
+    const owner = personFor({ allowlist: [OWNER] }, { githubId: OWNER.id, login: OWNER.login });
+    const waiting = await waitingOn(db, owner, after(4));
+    expect(waiting.stalled.rows.map((stall) => [stall.number, stall.title, stall.lastBy])).toEqual([[1, "Quiet work", "Account A"]]);
+    const someone = await waitingOn(db, { githubId: 9, login: "octo-other", owner: false }, after(4));
+    expect(someone.stalled.total).toBe(0);
+
+    // The same seeded issue: stalled on the board, and its session "Stuck" on the Agents page.
+    const settings = await stallSettings(db);
+    const sentence = stateSentence(
+      {
+        state: "working",
+        note: null,
+        lastSeenAt: QUIET,
+        issueState: "in_progress",
+        pull: { number: 20, title: "Pull 20", state: "open", closes: [1], mergedAt: null, headRef: "claude/one", facts: null },
+        planWaiting: null,
+        ownPlan: null,
+        kind: "build",
+        quietHours: settings.flagHours,
+      },
+      after(4),
+    );
+    expect(sentence.group).toBe("stuck");
+  });
+
+  it("is said by get_issue and list_board", async () => {
+    const items = [quietIssue(1, ["in-progress", "P2"]), quietIssue(2, ["in-progress", "P2"])];
+    const db = await copied(items);
+    await session(db, "Account A", 1, QUIET);
+    await db.query("update console.github_items set updated_at = $1 where number = 2", [after(3, 30)]);
+    await sweepStalls({ db, acts: null, now: after(4) });
+    const context = { db, now: after(4), publicUrl: "https://console.test", comments: () => Promise.resolve(null) } as never;
+    const getIssue = TOOLS.find((one) => one.name === "get_issue");
+    const listBoard = TOOLS.find((one) => one.name === "list_board");
+    const one = ((await getIssue?.run(context, { number: 1, comments: false })) as { result: Record<string, unknown> }).result;
+    expect(one.stalled_since).toBe(after(3).toISOString());
+    expect(one.stalled_last_by).toBe("Account A");
+    const board = ((await listBoard?.run(context, {})) as { result: { sections: { issues: Record<string, unknown>[] }[] } }).result;
+    const rows = board.sections.flatMap((section) => section.issues);
+    expect(rows.find((row) => row.number === 1)?.stalled_since).toBe(after(3).toISOString());
+    expect(rows.find((row) => row.number === 2)).not.toHaveProperty("stalled_since");
+
+    // Released: both tools say when, until the issue is taken up again.
+    const fake = fakeGithub(items);
+    await sweepStalls({ db, acts: createActs({ db, app: fake.app, now: () => after(13) }), now: after(13) });
+    const released = ((await getIssue?.run(context, { number: 1, comments: false })) as { result: Record<string, unknown> }).result;
+    expect(released.released_at).toBe(after(13).toISOString());
+    expect(released).not.toHaveProperty("stalled_since");
+    const later = ((await listBoard?.run(context, {})) as { result: { sections: { issues: Record<string, unknown>[] }[] } }).result;
+    expect(later.sections.flatMap((section) => section.issues).find((row) => row.number === 1)?.released_at).toBe(after(13).toISOString());
+    // Taken up again: the copy holds it in progress, newer than the release.
+    await storeItems(db, [quietIssue(1, ["in-progress", "P2"], { updated_at: "2026-12-06T00:00:00Z" })], after(14));
+    expect(((await getIssue?.run(context, { number: 1, comments: false })) as { result: Record<string, unknown> }).result).not.toHaveProperty("released_at");
+  });
+
+  it("puts the Agents page's Stuck on the flag time the owner set", async () => {
+    const items = [quietIssue(1, ["in-progress", "P2"]), pull(20, "Fixes #1")];
+    const db = await copied(items);
+    await session(db, "Account A", 1, after(0), "working", "claude/one");
+    await db.query("insert into console.agent_calls (at, session_id, method, tool, outcome) select $1, id, 'tools/call', 'check_in', 'ok' from console.agent_sessions", [after(0)]);
+    await held(db, 20, "claude/one", { failed: 1 });
+    const group = async () => (await withWork(db, await agentsSeen(db, new Date(0)), after(4)))[0]?.summary.group;
+    expect(await group()).toBe("stuck");
+    await setStallHours(db, { githubId: OWNER.id, login: OWNER.login, owner: true }, { flagHours: 6, releaseHours: 12 }, after(0));
+    expect(await group()).not.toBe("stuck");
+  });
+});
+
+describe("when the rule arrived", () => {
+  it("is recorded by the first pass and kept by every later one", async () => {
+    const db = await testDatabase();
+    open.push(db);
+    expect((await stallSettings(db)).ruleSince).toEqual(new Date(0));
+    await sweepStalls({ db, acts: null, now: after(1) });
+    await sweepStalls({ db, acts: null, now: after(5) });
+    expect((await stallSettings(db)).ruleSince).toEqual(after(1));
+  });
+});
+
+describe("the pages", () => {
+  async function signedIn(items: Stored[], account = OWNER) {
+    const db = await copied(items);
+    await session(db, "Account A", 1, QUIET, "working", "claude/one");
+    await sweepStalls({ db, acts: null, now: after(4) });
+    const github = fakeGithub(items);
+    const copy = createGithubCopy({ db, app: github.app, now: () => after(4), log: () => {} });
+    running = await start({ db, now: () => after(4), allowlist: [OWNER, STRANGER], copy: () => ({ webhookSecret: "secret", copy, app: github.app }) });
+    const browser = running.browser();
+    await browser.signIn(account);
+    return { db, github, browser };
+  }
+
+  it("lists a stalled claim on Needs you, and anyone signed in releases it with one press", async () => {
+    const { db, github, browser } = await signedIn([quietIssue(1, ["in-progress", "P2"], { title: "Quiet work" })], STRANGER);
+    const html = await (await browser.get("/needs-you")).text();
+    const text = textOf(html);
+    expect(text).toContain("Stalled 1");
+    expect(text).toContain("Stalled: No activity for 4 hours, last was Account A");
+    expect(html).toContain('action="/needs-you/stalls/1/release"');
+    expect(html).toContain('action="/issues/1/start"');
+    expect(textOf(await (await browser.get("/issues/1")).text())).toContain("Stalled since");
+    expect(await (await browser.get("/issues")).text()).toContain('<span class="chip">Stalled</span>');
+
+    const pressed = await browser.post("/needs-you/stalls/1/release", { csrf: csrfOf(html) });
+    expect(pressed.status).toBe(303);
+    expect(labelsOf(github.issues.get(1))).toEqual(["P2"]);
+    expect(github.comments.get(1)?.[0]?.body).toContain(`${STRANGER.login}, from the Frapp console`);
+    expect((await stallOf(db, 1))?.releasedAt).toEqual(after(4));
+    expect(textOf(await (await browser.get("/needs-you")).text())).not.toContain("Stalled 1");
+  });
+
+  it("lets the owner set the two times on Settings, and shows them to anyone else without a form", async () => {
+    const { db, browser } = await signedIn([quietIssue(1, ["in-progress", "P2"])]);
+    const html = await (await browser.get("/settings")).text();
+    expect(textOf(html)).toContain("Stalled claims");
+    expect(html).toContain('name="flag_hours"');
+    const refused = await browser.post("/settings/stalls", { csrf: csrfOf(html), flag_hours: "6", release_hours: "4" });
+    expect(refused.status).toBe(400);
+    expect(textOf(await refused.text())).toContain("longer than the flag time");
+    const saved = await browser.post("/settings/stalls", { csrf: csrfOf(html), flag_hours: "2", release_hours: "24" });
+    expect(saved.status).toBe(303);
+    expect(await stallSettings(db)).toMatchObject({ flagHours: 2, releaseHours: 24 });
+
+    const teammate = running?.browser();
+    await teammate?.signIn(STRANGER);
+    const theirs = (await (await teammate?.get("/settings"))?.text()) ?? "";
+    expect(theirs).toContain("Only the owner changes these.");
+    expect((await teammate?.post("/settings/stalls", { csrf: csrfOf(theirs), flag_hours: "1", release_hours: "2" }))?.status).toBe(403);
+    expect(await stallSettings(db)).toMatchObject({ flagHours: 2, releaseHours: 24 });
+  });
+});

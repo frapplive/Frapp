@@ -1,0 +1,334 @@
+/**
+ * What an agent could not reach (#6884): a connector, a permission, a host,
+ * a tool, a secret or a repository it needed and did not have. An agent
+ * says so with `report_gap` (tools-agents.ts) the moment it finds out, so
+ * the gap reaches a person instead of going quiet in a session nobody reads.
+ *
+ * A person sees one flag per account and thing, however many sessions
+ * report it: "Account A cannot reach Sentry: needed for #6881. Connect it in
+ * that account's claude.ai connector settings." It waits on whoever can
+ * grant it (`waitsOn`): a connector, a host or a tool is in the account's own
+ * settings, so on the account's person; a secret, a repository or a
+ * permission is a credential or a GitHub setting, which only the owner
+ * gives (AGENTS.md), so on the owner. It shows in "For you" and on "Needs
+ * you" (home.ts, http/card-pages.ts).
+ *
+ * A gap clears when one who can grant it presses "Granted", or by itself
+ * when a later session of the same account lists the connector in its
+ * check-in. That is the one case the console can prove; a host, a
+ * permission or a tool clears only by hand. A new report opens a cleared gap
+ * again. A gap of a connection that has been ended is no longer shown.
+ *
+ * What each account can reach is the connector list its newest session sent
+ * with check_in (names only), kept in `account_reach`. The issue page reads
+ * it to warn before a start, and `start_agent` answers the same warnings
+ * after one; neither ever refuses.
+ *
+ * Nothing secret is kept: a `what` shaped like a secret is refused, a
+ * `needed_for` is blanked as the call log is (secret-shapes.ts), and a
+ * connector name shaped like one is dropped.
+ */
+
+import type { Db } from "./db.js";
+import { clean, NotValid } from "./github-act.js";
+import { holdsSecret, withoutSecretShapes } from "./secret-shapes.js";
+
+export const GAP_KINDS = ["connector", "permission", "host", "tool", "secret", "repository"] as const;
+export type GapKind = (typeof GAP_KINDS)[number];
+
+export const WHAT_MOST = 80;
+export const NEEDED_FOR_MOST = 200;
+/** The most connector names kept from a check-in, and the longest name kept. More, or longer, are cut, never refused. */
+export const CONNECTORS_MOST = 40;
+export const CONNECTOR_NAME_MOST = 60;
+/** What a check-in may send before it is cut: room for a long list, so the check-in itself is never refused for it. */
+export const CONNECTORS_SENT_MOST = 200;
+export const CONNECTOR_NAME_SENT_MOST = 200;
+/** A blocked check-in gets a hint unless its session reported a gap this recently. */
+export const HINT_MINUTES = 10;
+
+/** A Claude account: a person's connection, by its name. */
+export interface GapAccount {
+  githubId: number;
+  login: string;
+  label: string;
+}
+
+export interface Gap {
+  id: number;
+  githubId: number;
+  login: string;
+  label: string;
+  kind: GapKind;
+  what: string;
+  neededFor: string;
+  issue: number | null;
+  couldGoOn: boolean;
+  reports: number;
+  firstAt: Date;
+  lastAt: Date;
+  clearedAt: Date | null;
+  clearedBy: "person" | "seen" | null;
+}
+
+/** Where each kind of gap is put right. */
+const FIX_PLACE: Record<GapKind, string> = {
+  connector: "Connect it in that account's claude.ai connector settings.",
+  host: "Allow the host in that account's environment network settings.",
+  tool: "Install it in that account's environment setup script.",
+  permission: "The owner grants it, in the repository's or the provider's settings.",
+  repository: "The owner gives that account the repository, in the GitHub app's settings.",
+  secret: "The owner sets it where it is read: the account's environment variables for a session's credential, Infisical by name for an app's secret. Never in a chat or an issue.",
+};
+
+export const fixPlace = (kind: GapKind) => FIX_PLACE[kind];
+
+/** Who can grant a kind of gap: the account's own person, or only the owner. */
+const OWNER_GRANTS: ReadonlySet<GapKind> = new Set(["permission", "repository", "secret"]);
+export const waitsOn = (kind: GapKind): "person" | "owner" => (OWNER_GRANTS.has(kind) ? "owner" : "person");
+
+/** Whether a person may press "Granted": the owner, or the account's own person for what is in the account's own settings. */
+export const mayGrant = (found: Pick<Gap, "githubId" | "kind">, person: { githubId: number; owner: boolean }) =>
+  person.owner || (waitsOn(found.kind) === "person" && found.githubId === person.githubId);
+
+/** Whether a gap waits on this person: what they can grant, of their own accounts, and for the owner every gap only the owner grants. */
+export const waitsOnPerson = (found: Pick<Gap, "githubId" | "kind">, person: { githubId: number; owner: boolean }) =>
+  waitsOn(found.kind) === "owner" ? person.owner : found.githubId === person.githubId;
+
+/** What a person reads: who cannot reach what, for which issue, and where it is put right. */
+export const gapSentence = (gap: Pick<Gap, "label" | "kind" | "what" | "neededFor" | "issue">) =>
+  `${gap.label} cannot reach ${gap.what}: needed for ${gap.issue !== null ? `#${gap.issue}` : gap.neededFor}. ${fixPlace(gap.kind)}`;
+
+/** The same thing however it is spelled: lowercased, spaces folded, a trailing "connector" or "mcp" dropped. */
+export const keyOf = (what: string) =>
+  what
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/\s+(connector|mcp|mcp server)$/, "");
+
+/** One line, with the control characters Postgres would refuse or a page would show dropped (github-act.ts `clean`). */
+const oneLine = (text: string) => clean(text).replace(/\s+/g, " ").trim();
+
+type Stamp = Date | string;
+interface GapRecord {
+  id: string | number;
+  github_id: string | number;
+  github_login: string;
+  label: string;
+  kind: GapKind;
+  what: string;
+  needed_for: string;
+  issue: number | null;
+  could_go_on: boolean;
+  reports: number;
+  first_at: Stamp;
+  last_at: Stamp;
+  cleared_at: Stamp | null;
+  cleared_by: "person" | "seen" | null;
+}
+const COLUMNS = "id, github_id, github_login, label, kind, what, needed_for, issue, could_go_on, reports, first_at, last_at, cleared_at, cleared_by";
+const toGap = (row: GapRecord): Gap => ({
+  id: Number(row.id),
+  githubId: Number(row.github_id),
+  login: row.github_login,
+  label: row.label,
+  kind: row.kind,
+  what: row.what,
+  neededFor: row.needed_for,
+  issue: row.issue,
+  couldGoOn: row.could_go_on,
+  reports: row.reports,
+  firstAt: new Date(row.first_at),
+  lastAt: new Date(row.last_at),
+  clearedAt: row.cleared_at ? new Date(row.cleared_at) : null,
+  clearedBy: row.cleared_by,
+});
+
+export interface GapReport {
+  kind: GapKind;
+  what: string;
+  neededFor: string;
+  couldGoOn: boolean;
+  issue: number | null;
+}
+
+/**
+ * Records a report: a new gap, one more report of an open one, or a cleared
+ * one opened again. Answers the gap as it now stands, and whether it was
+ * open already.
+ */
+export async function reportGap(db: Db, account: GapAccount, report: GapReport, now: Date): Promise<{ gap: Gap; already: boolean }> {
+  const what = oneLine(report.what).slice(0, WHAT_MOST);
+  if (!what) throw new NotValid('"what" is empty.');
+  // A name that is itself a key would put the key on a page; the reason is blanked instead, as the call log does.
+  if (holdsSecret(what)) throw new NotValid('"what" looks like a token or a key. Name the thing ("Sentry connector", "host api.example.com"), never its secret.');
+  const neededFor = withoutSecretShapes(oneLine(report.neededFor), "[hidden]").slice(0, NEEDED_FOR_MOST);
+  if (!neededFor) throw new NotValid('"needed_for" is empty.');
+  const key = keyOf(what);
+  const { rows: before } = await db.query<{ cleared_at: Stamp | null }>(
+    "select cleared_at from console.access_gaps where github_id = $1 and label = $2 and kind = $3 and what_key = $4",
+    [account.githubId, account.label, report.kind, key],
+  );
+  const { rows } = await db.query<GapRecord>(
+    "insert into console.access_gaps (github_id, github_login, label, kind, what, what_key, needed_for, issue, could_go_on, first_at, last_at) " +
+      "values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10) " +
+      "on conflict (github_id, label, kind, what_key) do update set github_login = excluded.github_login, what = excluded.what, needed_for = excluded.needed_for, " +
+      "issue = excluded.issue, could_go_on = excluded.could_go_on, last_at = excluded.last_at, " +
+      // A report on a cleared gap opens it again, counted afresh from this report.
+      "reports = case when console.access_gaps.cleared_at is null then console.access_gaps.reports + 1 else 1 end, " +
+      "first_at = case when console.access_gaps.cleared_at is null then console.access_gaps.first_at else excluded.first_at end, " +
+      "cleared_at = null, cleared_by = null, cleared_by_login = null " +
+      `returning ${COLUMNS}`,
+    [account.githubId, account.login, account.label, report.kind, what, key, neededFor, report.issue, report.couldGoOn, now],
+  );
+  const row = rows[0];
+  if (!row) throw new Error("The gap was not written.");
+  return { gap: toGap(row), already: before.length > 0 && before[0]?.cleared_at === null };
+}
+
+/** A gap of a connection that has been ended can never be cleared by a check-in, so it is not shown. */
+const LIVE = "exists (select 1 from console.agent_connections c where c.github_id = g.github_id and c.label = g.label and c.revoked_at is null)";
+
+/** The open gaps, newest report first: every account's, one account's, or one person's accounts'. */
+export async function openGaps(db: Db, of: { githubId: number; label?: string } | null = null, limit = 500): Promise<Gap[]> {
+  const where = ["g.cleared_at is null", LIVE];
+  const params: unknown[] = [];
+  if (of) {
+    params.push(of.githubId);
+    where.push(`g.github_id = $${params.length}`);
+    if (of.label !== undefined) {
+      params.push(of.label);
+      where.push(`g.label = $${params.length}`);
+    }
+  }
+  params.push(limit);
+  const columns = COLUMNS.split(", ").map((column) => `g.${column}`).join(", ");
+  const { rows } = await db.query<GapRecord>(`select ${columns} from console.access_gaps g where ${where.join(" and ")} order by g.last_at desc, g.id desc limit $${params.length}`, params);
+  return rows.map(toGap);
+}
+
+export async function gap(db: Db, id: number): Promise<Gap | null> {
+  const { rows } = await db.query<GapRecord>(`select ${COLUMNS} from console.access_gaps where id = $1`, [id]);
+  return rows[0] ? toGap(rows[0]) : null;
+}
+
+/** One who may grant it says it is granted. Answers false when it was not open (already granted, or seen). */
+export async function grantGap(db: Db, id: number, by: { login: string }, now: Date): Promise<boolean> {
+  const { rows } = await db.query("update console.access_gaps set cleared_at = $2, cleared_by = 'person', cleared_by_login = $3 where id = $1 and cleared_at is null returning id", [id, now, by.login]);
+  return rows.length > 0;
+}
+
+/**
+ * Whether this session reported a gap in the last few minutes, so a blocked
+ * check-in needs no hint. Read from the call log, which keeps every session's
+ * own calls: the gap's row keeps only its newest report.
+ */
+export async function reportedLately(db: Db, session: string, now: Date): Promise<boolean> {
+  const { rows } = await db.query("select 1 from console.agent_calls where session_id = $1 and tool = 'report_gap' and outcome = 'ok' and at >= $2 limit 1", [
+    session,
+    new Date(now.getTime() - HINT_MINUTES * 60_000),
+  ]);
+  return rows.length > 0;
+}
+
+/** A check-in's connector names, cleaned: names only, one line each, nothing shaped like a secret, no repeats, cut to the most kept. */
+export function cleanConnectors(names: readonly string[]): string[] {
+  const kept = new Map<string, string>();
+  for (const name of names) {
+    if (kept.size >= CONNECTORS_MOST) break;
+    const one = oneLine(name).slice(0, CONNECTOR_NAME_MOST).trim();
+    if (!one || holdsSecret(one)) continue;
+    if (!kept.has(keyOf(one))) kept.set(keyOf(one), one);
+  }
+  return [...kept.values()];
+}
+
+/**
+ * Stores what an account's session says it can reach, and clears the open
+ * connector gaps of that account that the list now proves are granted.
+ * Answers the gaps it cleared.
+ */
+export async function recordReach(db: Db, account: GapAccount, connectors: readonly string[], now: Date): Promise<Gap[]> {
+  const names = cleanConnectors(connectors);
+  await db.query(
+    "insert into console.account_reach (github_id, label, connectors, sent_at) values ($1, $2, $3::jsonb, $4) on conflict (github_id, label) do update set connectors = excluded.connectors, sent_at = excluded.sent_at",
+    [account.githubId, account.label, JSON.stringify(names), now],
+  );
+  if (!names.length) return [];
+  const { rows } = await db.query<GapRecord>(
+    "update console.access_gaps set cleared_at = $4, cleared_by = 'seen' where github_id = $1 and label = $2 and kind = 'connector' and cleared_at is null and what_key = any($3::text[]) " + `returning ${COLUMNS}`,
+    [account.githubId, account.label, names.map(keyOf), now],
+  );
+  return rows.map(toGap);
+}
+
+export interface Reach {
+  githubId: number;
+  label: string;
+  connectors: string[];
+  sentAt: Date;
+}
+
+/** What every account last said it can reach. */
+export async function reachOf(db: Db): Promise<Reach[]> {
+  const { rows } = await db.query<{ github_id: string | number; label: string; connectors: unknown; sent_at: Stamp }>("select github_id, label, connectors, sent_at from console.account_reach order by label");
+  return rows.map((row) => ({
+    githubId: Number(row.github_id),
+    label: row.label,
+    connectors: Array.isArray(row.connectors) ? row.connectors.filter((one): one is string => typeof one === "string") : [],
+    sentAt: new Date(row.sent_at),
+  }));
+}
+
+/**
+ * Whether a text names a connector as a word of its own and as it is
+ * spelled: "Render" in "deploy on Render", not in "render the screen", and
+ * "Sentry" not in "sentryish". A guess either way, which is why it only warns.
+ */
+const names = (text: string, name: string) => {
+  const escaped = name.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return escaped !== "" && new RegExp(`(^|[^A-Za-z0-9])${escaped}($|[^A-Za-z0-9])`).test(text);
+};
+
+/** The words a start is warned from: the issue's title and body, and the plan's when there is one. One rule for the page and the tool. */
+export const startWords = (item: { title: string; body: string | null }, planBody: string | null) => `${item.title}\n${item.body ?? ""}\n${planBody ?? ""}`;
+
+/** What every account is known to lack and to reach, read once for any number of accounts. */
+export interface Known {
+  gaps: readonly Gap[];
+  reach: readonly Reach[];
+}
+export const readKnown = async (db: Db): Promise<Known> => {
+  const [gaps, reach] = await Promise.all([openGaps(db), reachOf(db)]);
+  return { gaps, reach };
+};
+
+/**
+ * The warnings a start carries, never a refusal (#6884): the connectors the
+ * issue's or plan's words name that the account has an open gap for, or
+ * that other accounts have and this one has not listed.
+ */
+export function startWarnings(known: Known, account: { githubId: number; label: string }, issue: number, words: string): string[] {
+  const own = known.reach.find((one) => one.githubId === account.githubId && one.label === account.label) ?? null;
+  const ownKeys = new Set((own?.connectors ?? []).map(keyOf));
+  const warnings: string[] = [];
+  const said = new Set<string>();
+  for (const one of known.gaps) {
+    if (one.githubId !== account.githubId || one.label !== account.label || one.kind !== "connector" || said.has(keyOf(one.what))) continue;
+    if (!names(words, one.what)) continue;
+    said.add(keyOf(one.what));
+    warnings.push(`#${issue} needs ${one.what}; ${account.label} has reported that it cannot reach it.`);
+  }
+  // Only an account that has sent its list can be said to lack something on it.
+  if (own) {
+    const known_ = new Map<string, string>();
+    for (const other of known.reach) for (const name of other.connectors) if (!known_.has(keyOf(name))) known_.set(keyOf(name), name);
+    for (const [key, name] of known_) {
+      if (ownKeys.has(key) || said.has(key) || !names(words, name)) continue;
+      said.add(key);
+      warnings.push(`#${issue} needs ${name}; ${account.label} has not reported it.`);
+    }
+  }
+  return warnings;
+}

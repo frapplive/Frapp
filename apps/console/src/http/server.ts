@@ -9,24 +9,28 @@ import { isAllowed, type ConsoleConfig } from "../config.js";
 import type { Db } from "../db.js";
 import { lastBackupAt } from "../backup.js";
 import { connections } from "../agent-door.js";
-import { createActs, isPriority, NotValid, refusalWords, type Acts, type Asker } from "../github-act.js";
+import { createActs, isPriority, NotAllowed, NotValid, refusalWords, type Acts, type Asker } from "../github-act.js";
 import { signedByGithub, type GithubApp, type Granted } from "../github-app.js";
 import { copyState, type GithubCopy } from "../github-copy.js";
 import { createGithub, type Github, type Loaded, type RepoHealth } from "../github.js";
+import { announce, AREAS } from "../changes.js";
 import { createLive, type Live } from "../live.js";
 import type { Secrets } from "../secrets.js";
 import { countSessions, createSession, endSession, endSessionsOf, findSession, sameToken, SESSION_HOURS, type Session } from "../sessions.js";
 import { createFire, createStarts, type Fire } from "../starts.js";
+import { createCards } from "../cards.js";
 import { MARK_ICO, MARK_PNG, MARK_TOUCH_PNG } from "../mark-raster.js";
-import { agentsNow, personFor, waitingOn } from "../home.js";
+import { agentsNow, personFor, waitingOn, type WaitingKind } from "../home.js";
 import { AGENTS_SEEN_HOURS } from "../agent-talk.js";
 import { createDoor } from "./agent-http.js";
-import { homePage, parseShow } from "./home-pages.js";
+import { forYouPage, parseShow } from "./home-pages.js";
 import { itemTalk } from "./agent-view-http.js";
 import { createPlaybook } from "./playbook-http.js";
 import { cookie, parseCookies } from "./cookies.js";
 import { copiedAmong, copyRead, find, hrefOf, issueBoard, issueChoices, item as readItem, nameFor, pullBoard, related, roadmap, type FindKind, type Item } from "../work.js";
-import { messagePage, notAvailablePage, sectionPage, SECTIONS, signInPage, TAB_ICON, type PageData } from "./pages.js";
+import { messagePage, notAvailablePage, sectionPage, signInPage, STALL_SETTINGS_PATH, TAB_ICON, type PageData, type Viewer } from "./pages.js";
+import { parseHours, setStallHours, stallSettings } from "../settings.js";
+import { readSidebar } from "./sidebar.js";
 import { SCRIPT } from "./script.js";
 import { STYLES } from "./styles.js";
 import {
@@ -46,6 +50,9 @@ import {
   type Writing,
 } from "./work-pages.js";
 import { createStartRoutes } from "./start-http.js";
+import { createCardRoutes } from "./card-http.js";
+import { stallOf, stalledNow } from "../stalls.js";
+import { createLiveRoute } from "./live-http.js";
 
 export interface AppOptions {
   config: ConsoleConfig;
@@ -95,6 +102,27 @@ const SECURITY_HEADERS: Record<string, string> = {
   "Strict-Transport-Security": "max-age=31536000",
   "Cache-Control": "no-store",
 };
+
+/** The addresses `work()` answers: Issues, Roadmap, Pull requests, one issue or pull request, and Find. */
+const WORK_PATH = /^\/(?:issues|roadmap|pulls|find|find\.json)$|^\/issues\/(?:new|related\.json)$|^\/(?:issues|pulls)\/\d{1,9}$/;
+
+/**
+ * Where an address from before the sidebar was laid out again (#6861) is
+ * now: Work's tabs became places of their own. Links to them sit in GitHub
+ * comments, notes and old tool answers, so they keep landing.
+ */
+export function movedFrom(path: string): string | null {
+  if (path === "/work") return "/issues";
+  if (path === "/work/roadmap") return "/roadmap";
+  if (path === "/work/pulls") return "/pulls";
+  if (path === "/work/new") return "/issues/new";
+  if (path === "/work/related.json") return "/issues/related.json";
+  const one = /^\/work\/(issues|pulls)\/(\d{1,9})$/.exec(path);
+  return one ? `/${one[1]}/${one[2]}` : null;
+}
+
+/** What `shell` marks a page that fetches itself again with (pages.ts), taken off a page that answers a form. */
+const LIVE_ATTRIBUTE = / data-live-areas="[a-z,]*"/;
 
 const PKCE_SECONDS = 600;
 const HEALTH_CACHE_MS = 5_000;
@@ -179,7 +207,8 @@ export function createApp(options: AppOptions) {
     fetchImpl,
   };
   const callbackUrl = `${config.publicUrl}/auth/callback`;
-  const github = options.github ?? createGithub({ fetchImpl, now });
+  // `live` is made below, and is there by the time a read lands.
+  const github = options.github ?? createGithub({ fetchImpl, now, loaded: () => announce(live, ["health"]) });
   const startedAt = now();
   const font = options.font ?? null;
 
@@ -214,7 +243,10 @@ export function createApp(options: AppOptions) {
     type = "text/html; charset=utf-8",
   ) {
     response.writeHead(status, { ...SECURITY_HEADERS, "Content-Type": type, ...headers });
-    response.end(response.req.method === "HEAD" ? undefined : body);
+    // Only a page that was asked for by address fetches itself again when something changes (script.ts): one
+    // that answers a form would be asked for again with a GET its address may not answer, or answer differently.
+    const fetchable = response.req.method === "GET" || typeof body !== "string" ? body : body.replace(LIVE_ATTRIBUTE, "");
+    response.end(response.req.method === "HEAD" ? undefined : fetchable);
   }
 
   const redirect = (response: ServerResponse, location: string, cookies: string[] = []) =>
@@ -407,11 +439,28 @@ export function createApp(options: AppOptions) {
       if (reading) return redirect(response, "/");
       return send(response, 401, signInPage("Sign in to continue."));
     }
-    const { id, session } = found;
+    const { id } = found;
 
+    if (liveRoute.signedIn(request, response, url, found.session)) return;
+    // An address from before the sidebar was laid out again (#6861) lands where its page is now, with its query.
+    const moved = reading ? movedFrom(path) : null;
+    if (moved) return send(response, 301, "", { Location: moved + url.search });
+    // Every page draws the sidebar, with its counts and the agents at work, a form's answer too.
+    // A redirect, a stream and a piece of a page draw no sidebar either, so they do not read it.
+    const drawsNoSidebar = path === "/" || path === "/auth/logout" || path.endsWith(".json") || path.endsWith("/stream") || url.searchParams.has("part");
+    const session: Viewer = drawsNoSidebar ? found.session : { ...found.session, sidebar: await sidebar(found.session) };
+    // A person's change from any page reaches the other pages that are open, theirs and everyone's, from this one
+    // place, once it has been answered. What it changed is not worked out per form: an extra refresh costs little.
+    if (method === "POST" && path !== "/auth/logout") {
+      response.once("finish", () => {
+        if (response.statusCode < 400) announce(live, AREAS);
+      });
+    }
     if (await door.signedIn(request, response, url, session)) return;
     if (await playbook.signedIn(request, response, url, session)) return;
     if (await startRoutes.signedIn(request, response, url, session)) return;
+    if (await cardRoutes.signedIn(request, response, url, session)) return;
+    if (path === STALL_SETTINGS_PATH && method === "POST") return saveStallSettings(request, response, session);
     if (method === "POST") {
       if (path !== "/auth/logout") return act(request, response, session, path);
       await requireCsrf(request, session);
@@ -419,19 +468,12 @@ export function createApp(options: AppOptions) {
       await audit(db, "sign_out", session);
       return redirect(response, "/", [clear(SESSION_COOKIE)]);
     }
-    if (path === "/") {
-      const show = parseShow(url.searchParams);
-      // One kind at length is only that kind; the whole page also looks at Health and the agents.
-      const person = personFor(config, session);
-      const [waiting, beside] = await Promise.all([
-        waitingOn(db, person, now(), show),
-        show ? undefined : Promise.all([healthSoon(), agentsNow(db, new Date(now().getTime() - AGENTS_SEEN_HOURS * 3_600_000), person)]).then(([repo, agents]) => ({ repo, agents })),
-      ]);
-      return send(response, 200, homePage(session, waiting, now(), show, beside));
-    }
-    if (path === "/work" || path.startsWith("/work/") || path === "/find" || path === "/find.json") return work(response, session, url);
-    const section = SECTIONS.find((candidate) => candidate.path === path);
-    if (!section || section.path === "/" || section.path === "/work" || section.path === "/agents" || section.path === "/playbook") throw new HttpError(404, "There is no such page.");
+    // Home's old "Show all" links (`/?show=triage`) keep what they asked for.
+    if (path === "/") return redirect(response, `/hub${url.search}`);
+    if (path === "/hub") return showHome(response, session, 200, parseShow(url.searchParams));
+    if (WORK_PATH.test(path)) return work(response, session, url);
+    if (path !== "/health" && path !== "/settings") throw new HttpError(404, "There is no such page.");
+    const section = { path } as const;
     const data: PageData = {
       now: now(),
       health: {
@@ -450,6 +492,7 @@ export function createApp(options: AppOptions) {
     if (section.path === "/settings") {
       data.connections = (await connections(db)).length;
       data.startable = await starts.readyCount();
+      data.stalls = { settings: await stallSettings(db), owner: personFor(config, session).owner };
     }
     // GitHub is read only for the page that shows it, and a slow or failing
     // GitHub shows the last answer instead of holding the page.
@@ -464,6 +507,28 @@ export function createApp(options: AppOptions) {
       } else data.health.copyBlocked = options.copyBlocked?.() ?? null;
     }
     return send(response, 200, sectionPage(section.path, session, config, data));
+  }
+
+  /** The owner sets the stalled-claim rule's two times (settings.ts); a refusal comes back on Settings with what was stored. */
+  async function saveStallSettings(request: IncomingMessage, response: ServerResponse, session: Viewer) {
+    const form = await requireCsrf(request, session);
+    const person = personFor(config, session);
+    try {
+      const flagHours = parseHours(form.get("flag_hours") ?? "", "The flag time");
+      const releaseHours = parseHours(form.get("release_hours") ?? "", "The release time");
+      await setStallHours(db, { githubId: session.githubId, login: session.login, owner: person.owner }, { flagHours, releaseHours }, now());
+    } catch (error) {
+      if (!(error instanceof NotValid || error instanceof NotAllowed)) throw error;
+      const data: PageData = {
+        now: now(),
+        health: { release: config.release, databaseReachable: true, databaseVerified, startedAt, sessions: 0, lastBackup: "off", copy: null, copyBlocked: null, incidentsCopied: new Set(), granted: null },
+        connections: (await connections(db)).length,
+        startable: await starts.readyCount(),
+        stalls: { settings: await stallSettings(db), owner: person.owner, problem: error.message },
+      };
+      return send(response, error instanceof NotAllowed ? 403 : 400, sectionPage("/settings", session, config, data));
+    }
+    return redirect(response, "/settings#stalls");
   }
 
   /**
@@ -563,6 +628,23 @@ export function createApp(options: AppOptions) {
   };
 
   const starts = createStarts({ db, fire: options.fire ?? createFire({ fetchImpl }), key: options.startKey ?? (() => null), now });
+  const cards = createCards({ db, starts, now });
+  const sidebar = (session: Session) => readSidebar({ db, cards }, personFor(config, session), now());
+
+  /** Home: what waits on the person, their decision cards first. One kind at length is only that kind; the whole page also looks at Health and the agents. */
+  async function showHome(response: ServerResponse, session: Session, status: number, show?: WaitingKind, problem?: { card: number; words: string }) {
+    const person = personFor(config, session);
+    const asked = await cardRoutes.forHome(session, problem);
+    const [waiting, beside] = await Promise.all([
+      // One kind read at length shows no cards, so nothing is left out of it for them.
+      waitingOn(db, person, now(), show, show ? undefined : asked.issues),
+      show ? undefined : Promise.all([healthSoon(), agentsNow(db, new Date(now().getTime() - AGENTS_SEEN_HOURS * 3_600_000), person, now())]).then(([repo, agents]) => ({ repo, agents })),
+    ]);
+    return send(response, status, forYouPage(session, waiting, now(), show, beside, asked));
+  }
+
+  const live = options.live ?? createLive({ log });
+  const liveRoute = createLiveRoute({ config, live, contentSecurityPolicy: SECURITY_HEADERS["Content-Security-Policy"] ?? "", send });
 
   const door = createDoor({
     config,
@@ -572,7 +654,7 @@ export function createApp(options: AppOptions) {
     fetchImpl,
     secure,
     contentSecurityPolicy: SECURITY_HEADERS["Content-Security-Policy"] ?? "",
-    live: options.live ?? createLive({ log }),
+    live,
     send,
     redirect,
     readBody,
@@ -586,6 +668,7 @@ export function createApp(options: AppOptions) {
     },
     askerName,
     starts,
+    cards,
   });
 
   const playbook = createPlaybook({ db, now, send, redirect, requireCsrf });
@@ -602,9 +685,10 @@ export function createApp(options: AppOptions) {
       status,
       itemPage(session, found, found.comments > 0 ? await commentsOf(found.number, found.comments) : null, now(), await writing(), {
         ...said,
-        ...talk,
-        // Starting an agent on the issue (start-pages.ts), then the agents already on it (agent-view-pages.ts).
-        agents: (found.isPull ? "" : await startRoutes.forIssue(session, found)) + (talk.agents ?? ""),
+        notes: talk.notes,
+        // One Agents section: what was started on the issue and the agents at work on it, with the way to start the next (start-pages.ts).
+        agents: found.isPull ? "" : await startRoutes.forIssue(session, found, talk.agents),
+        stall: found.isPull ? null : await stallOf(db, found.number),
       }),
     );
   };
@@ -619,6 +703,22 @@ export function createApp(options: AppOptions) {
     showIssue: (response, session, status, found, problem) => showItem(response, session, status, found, { problem }),
   });
 
+  const cardRoutes = createCardRoutes({
+    config,
+    db,
+    cards,
+    now,
+    acts: () => {
+      const connected = options.copy?.() ?? null;
+      return connected ? actsOf(connected.app) : null;
+    },
+    askerName,
+    send,
+    redirect,
+    requireCsrf,
+    showHome: (response, session, status, problem) => showHome(response, session, status, undefined, problem),
+  });
+
   /**
    * Every change a person makes from the console. The form's token and
    * origin are checked before anything else is read from it; GitHub makes
@@ -626,8 +726,10 @@ export function createApp(options: AppOptions) {
    * comes back on the same page, with what was typed still there.
    */
   async function act(request: IncomingMessage, response: ServerResponse, session: Session, path: string) {
-    const one = /^\/work\/(issues|pulls)\/(\d{1,9})\/(comment|priority|backlog|close|reopen)$/.exec(path);
-    if (path !== "/work/new" && !one) throw new HttpError(404, "There is no such page.");
+    // A page opened before the addresses moved (#6861) still sends to the old ones, so both are taken.
+    const one = /^(?:\/work)?\/(issues|pulls)\/(\d{1,9})\/(comment|priority|backlog|close|reopen)$/.exec(path);
+    const filing = path === "/issues/new" || path === "/work/new";
+    if (!filing && !one) throw new HttpError(404, "There is no such page.");
     const form = await requireCsrf(request, session, MAX_WRITE_BYTES);
     const connected = options.copy?.() ?? null;
     if (!connected) throw new HttpError(403, "The console is not connected to GitHub, so nothing can be changed from here.");
@@ -657,7 +759,7 @@ export function createApp(options: AppOptions) {
           // Not a number reads as no such epic.
           epic: typed.epic ? Number(typed.epic) : null,
         });
-        return redirect(response, `/work/issues/${number}`);
+        return redirect(response, hrefOf({ isPull: false, number }));
       } catch (error) {
         if (error instanceof NotValid) return newIssue(response, session, 422, typed, error.message);
         log(JSON.stringify({ event: "write_failed", what: "issue_created", reason: (error as Error).message }));
@@ -696,28 +798,29 @@ export function createApp(options: AppOptions) {
     }
   }
 
-  /** The Work pages and Find, all read from the console's own copy of GitHub. */
+  /** Issues, Roadmap, Pull requests and Find, all read from the console's own copy of GitHub. */
   async function work(response: ServerResponse, session: Session, url: URL) {
     const path = url.pathname;
     const moment = now();
-    if (path === "/work") {
+    if (path === "/issues") {
       const filter = parseFilter(url.searchParams);
-      return send(response, 200, issuesPage(session, await issueBoard(db, filter), filter, moment, await writing()));
+      const [board, write, stalled] = await Promise.all([issueBoard(db, filter), writing(), stalledNow(db)]);
+      return send(response, 200, issuesPage(session, board, filter, moment, write, "", new Set(stalled.map((stall) => stall.number))));
     }
-    if (path === "/work/related.json") {
+    if (path === "/issues/related.json") {
       const results = (await related(db, (url.searchParams.get("title") ?? "").slice(0, 300))).map((one) => ({ number: one.number, title: one.title, href: hrefOf(one) }));
       return send(response, 200, JSON.stringify({ results }), {}, "application/json");
     }
-    if (path === "/work/new") {
+    if (path === "/issues/new") {
       // Without the means to file one, the board says why on its greyed button.
-      if (!(await writing()).can) return redirect(response, "/work");
+      if (!(await writing()).can) return redirect(response, "/issues");
       return newIssue(response, session, 200);
     }
-    if (path === "/work/roadmap") {
+    if (path === "/roadmap") {
       const [map, read] = await Promise.all([roadmap(db), copyRead(db)]);
       return send(response, 200, roadmapPage(session, map, read.readAt, moment));
     }
-    if (path === "/work/pulls") return send(response, 200, pullsPage(session, await pullBoard(db, moment), moment));
+    if (path === "/pulls") return send(response, 200, pullsPage(session, await pullBoard(db, moment), moment));
     if (path === "/find" || path === "/find.json") {
       const text = (url.searchParams.get("q") ?? "").slice(0, 120);
       const asked = url.searchParams.get("kind");
@@ -734,7 +837,7 @@ export function createApp(options: AppOptions) {
       }));
       return send(response, 200, JSON.stringify({ results }), {}, "application/json");
     }
-    const one = /^\/work\/(issues|pulls)\/(\d{1,9})$/.exec(path);
+    const one = /^\/(issues|pulls)\/(\d{1,9})$/.exec(path);
     if (!one) throw new HttpError(404, "There is no such page.");
     const found = await readItem(db, Number(one[2]));
     if (!found) throw new HttpError(404, "The console's copy of GitHub has no such issue or pull request.");

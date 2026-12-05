@@ -13,7 +13,7 @@ import type { Db } from "./db.js";
 import type { Granted } from "./github-app.js";
 import { createGithubCopy, storeItems } from "./github-copy.js";
 import { fakeGithub, issue, labelsOf, type Stored } from "./testing/fake-github.js";
-import { OWNER, start, STRANGER, testDatabase, textOf, type Running } from "./testing/harness.js";
+import { csrfOf, listen, OWNER, start, STRANGER, testDatabase, textOf, type Running } from "./testing/harness.js";
 
 /**
  * The agent door, end to end, with the official MCP client: it finds the
@@ -107,7 +107,6 @@ async function console_(items: Stored[] = [issue(1)], granted: Granted | null = 
   return { ...github, db, running };
 }
 
-const csrfOf = (html: string) => /name="csrf" value="([^"]+)"/.exec(html)?.[1] ?? "";
 const hiddenOf = (html: string) => Object.fromEntries([...html.matchAll(/<input type="hidden" name="([^"]+)" value="([^"]*)">/g)].map((match) => [match[1] as string, (match[2] as string).replace(/&amp;/g, "&")]));
 
 /** A person, signed in to the console, answers the page Claude sent them to. Returns where their browser is sent next. */
@@ -514,11 +513,11 @@ describe("the tools", () => {
     await console_();
     const { client } = await connected();
     const { tools } = await client.listTools();
-    expect(tools.map((tool) => tool.name)).toEqual(["whoami", "check_in", "list_board", "list_pulls", "find_issues", "get_issue", "create_issue", "add_comment", "set_priority", "set_state", "close_issue", "reopen_issue", "find_lessons", "add_lesson", "confirm_lesson", "dispute_lesson", "list_graduates", "waiting_on", "list_agents", "post_note", "read_notes", "send_message", "read_inbox", "list_calls", "get_call", "list_accounts", "start_agent", "post_plan", "get_plan", "list_starts"]);
+    expect(tools.map((tool) => tool.name)).toEqual(["whoami", "check_in", "list_board", "list_pulls", "find_issues", "get_issue", "create_issue", "add_comment", "set_priority", "set_state", "close_issue", "reopen_issue", "find_lessons", "add_lesson", "confirm_lesson", "dispute_lesson", "list_graduates", "waiting_on", "list_agents", "post_note", "read_notes", "send_message", "read_inbox", "list_calls", "get_call", "list_accounts", "start_agent", "post_plan", "get_plan", "report_gap", "list_starts", "list_cards", "answer_card"]);
     for (const tool of tools) {
       expect(tool.name.length).toBeLessThanOrEqual(64);
       expect(tool.title).toBeTruthy();
-      expect(tool.annotations?.readOnlyHint).toBe(!["check_in", "create_issue", "add_comment", "set_priority", "set_state", "close_issue", "reopen_issue", "add_lesson", "confirm_lesson", "dispute_lesson", "post_note", "send_message", "read_inbox", "start_agent", "post_plan"].includes(tool.name));
+      expect(tool.annotations?.readOnlyHint).toBe(!["check_in", "create_issue", "add_comment", "set_priority", "set_state", "close_issue", "reopen_issue", "add_lesson", "confirm_lesson", "dispute_lesson", "post_note", "send_message", "read_inbox", "start_agent", "post_plan", "report_gap", "answer_card"].includes(tool.name));
       expect(tool.annotations?.destructiveHint).toBe(false);
       expect(tool.inputSchema).toMatchObject({ type: "object", additionalProperties: false });
     }
@@ -550,8 +549,8 @@ describe("the tools", () => {
     type Answer = { who: string; merges: boolean; total: number; waiting: { kind: string; total: number; rows: Record<string, unknown>[] }[] };
     const mine = (await call(client, "waiting_on")).value as Answer;
     expect([mine.who, mine.merges, mine.total]).toEqual([OWNER.login, true, 4]);
-    expect(mine.waiting.map((kind) => [kind.kind, kind.total])).toEqual([["merge", 1], ["agents", 1], ["incidents", 1], ["by_hand", 1], ["triage", 0]]);
-    expect(mine.waiting[0]?.rows[0]).toMatchObject({ number: 5, console_url: `${(running as Running).origin}/work/pulls/5` });
+    expect(mine.waiting.map((kind) => [kind.kind, kind.total])).toEqual([["merge", 1], ["agents", 1], ["gaps", 0], ["stalled", 0], ["incidents", 1], ["by_hand", 1], ["triage", 0]]);
+    expect(mine.waiting[0]?.rows[0]).toMatchObject({ number: 5, console_url: `${(running as Running).origin}/pulls/5` });
     expect(mine.waiting[1]?.rows[0]).toMatchObject({ connection: "Account A", state: "blocked", working_on: 7 });
     // By name or by login, and one kind alone.
     const theirs = (await call(client, "waiting_on", { who: "other", kind: "triage" })).value as Answer;
@@ -598,7 +597,7 @@ describe("the tools", () => {
         { by: 'Claude ("Account A", for Paul)', text: "Found it." },
       ],
       url: "https://github.com/frapplive/Frapp/issues/6",
-      console_url: `${running?.origin}/work/issues/6`,
+      console_url: `${running?.origin}/issues/6`,
     });
     expect((await call(client, "get_issue", { number: 6, comments: false })).value).not.toHaveProperty("comments");
     const missing = await call(client, "get_issue", { number: 999 });
@@ -636,7 +635,7 @@ describe("the tools", () => {
         closes: [11],
         merging: { state: "ready", why_not: [], checks: { passed: 30, failed: 0, running: 0, of: 30 }, review: "none", conflicts: false, in_merge_queue: false, branch: "claude/branch-40", into: "main", additions: 212, deletions: 38, files: 9 },
         url: "https://github.com/frapplive/Frapp/pull/40",
-        console_url: `${running?.origin}/work/pulls/40`,
+        console_url: `${running?.origin}/pulls/40`,
       },
     ]);
     expect(pulls.in_merge_queue).toEqual([]);
@@ -702,7 +701,7 @@ describe("the tools", () => {
     // The page a person opens shows what the agent did, at once.
     const browser = running.browser();
     await browser.signIn(OWNER);
-    expect(textOf(await (await browser.get("/work/issues/7")).text())).toContain("Send button is cut off");
+    expect(textOf(await (await browser.get("/issues/7")).text())).toContain("Send button is cut off");
 
     // The audit log names the person and the connection, and never what was written.
     const { rows: audits } = await db.query<{ action: string; actor_login: string; detail: Record<string, unknown> }>(
@@ -851,7 +850,7 @@ describe("what an agent is working on", () => {
     ]);
     for (const [args, says] of [
       [{ issue: 99, state: "working" }, "The console's copy of GitHub has no #99."],
-      [{ state: "napping" }, '"state" is not one of: starting, working, blocked, waiting_for_review, done.'],
+      [{ state: "napping" }, '"state" is not one of: starting, working, blocked, waiting_for_review, done, limit_hit.'],
       [{ state: "working", session_link: "https://evil.example/x" }, '"session_link" is not a link to claude.ai.'],
       [{ state: "working", branch: "a b; rm" }, '"branch" is not a branch name.'],
     ] as const) {
@@ -1408,5 +1407,83 @@ describe("the call log", () => {
     expect(await count("agent_call_details")).toBe(DETAILS_KEPT_MOST);
     const oldest = (await db.query<{ id: number; lowest: number }>("select (select min(call_id) from console.agent_call_details) as id, (select min(id) from console.agent_calls where at = $1) as lowest", [later])).rows[0];
     expect(Number(oldest?.id)).toBe(Number(oldest?.lowest) + 40);
+  });
+});
+
+describe("pages that update by themselves", () => {
+  const stream = async (areas: string, account = OWNER) => {
+    const browser = (running as Running).browser();
+    await browser.signIn(account);
+    return { browser, live: await listen((running as Running).origin, browser, `/live?areas=${areas}`) };
+  };
+
+  it("tells an open Agents page of a check-in within two seconds, and nothing of a read or a refused call", async () => {
+    await console_([issue(6)]);
+    const { client } = await connected();
+    const { live } = await stream("agents");
+    expect(live.response.headers.get("content-type")).toBe("text/event-stream; charset=utf-8");
+    const other = await stream("pulls");
+    // What signing in took, as forms, is not this test's.
+    await live.drop();
+    await other.live.drop();
+    await call(client, "get_issue", { number: 6, comments: false });
+    // Refused: no such priority.
+    expect((await call(client, "set_priority", { number: 6, priority: "P9" })).isError).toBe(true);
+    const asked = performance.now();
+    await call(client, "check_in", { issue: 6, state: "working" });
+    const heard = await live.next("changed");
+    // The first word the page hears is the check-in's: the read and the refusal said nothing.
+    expect(heard?.data).toEqual({ areas: ["agents"], issue: 6 });
+    expect((heard?.at ?? Infinity) - asked).toBeLessThan(2_000);
+    // A page that shows only pull requests is not told.
+    expect(await other.live.next("changed", 300)).toBeNull();
+    await live.close();
+    await other.live.close();
+  });
+
+  it("tells a page of a person's change made from another tab, and of a new agent session", async () => {
+    await console_([issue(6)]);
+    const { live } = await stream("agents");
+    await connected();
+    // Connecting is a person's yes in the browser, then the client's `initialize`: a new session on the Agents page.
+    expect((await live.next("changed"))?.data).toMatchObject({ areas: ["agents"] });
+    expect((await live.next("changed"))?.data).toEqual({ areas: ["agents"] });
+    await live.drop();
+    const browser = (running as Running).browser();
+    await browser.signIn(OWNER);
+    const page = await (await browser.get("/settings/gateway")).text();
+    expect((await browser.post("/settings/connections/1/end", { csrf: csrfOf(page) })).status).toBe(303);
+    expect((await live.next("changed"))?.data).toMatchObject({ areas: ["agents"] });
+    // A form the console refuses changed nothing.
+    expect((await browser.post("/settings/connections/1/end", { csrf: "wrong" })).status).toBe(403);
+    expect(await live.next("changed", 300)).toBeNull();
+    await live.close();
+  });
+
+  it("is for a signed-in person on the allowlist only, read again for every word sent", async () => {
+    const second = { id: 5151, login: "octo-second" };
+    const allowlist = [OWNER, second];
+    await console_([issue(6)], undefined, allowlist);
+    // The other person's agent keeps calling after the one watching leaves the allowlist.
+    const { client } = await connected("Account B", "registered", second);
+    const signedOut = await fetch(`${running?.origin}/live?areas=agents`, { redirect: "manual" });
+    expect(signedOut.status).toBe(303);
+    const { live } = await stream("agents");
+    await call(client, "check_in", { issue: 6, state: "working" });
+    expect(await live.next("changed")).not.toBeNull();
+    allowlist.splice(0, 1);
+    expect((await call(client, "check_in", { issue: 6, state: "done" })).isError).toBe(false);
+    expect(await live.next("changed", 300)).toBeNull();
+    await live.close();
+  });
+
+  it("marks a page fetched by address as live, and not one that sits under a dialog", async () => {
+    await console_([issue(6)]);
+    const browser = (running as Running).browser();
+    await browser.signIn(OWNER);
+    expect(await (await browser.get("/agents")).text()).toContain('<main class="pane" data-live-areas="agents,gaps,plans,talk,issues,pulls,cards,stalls">');
+    expect(await (await browser.get("/hub")).text()).toContain('data-live-areas="agents,plans,cards,gaps,stalls,talk,issues,pulls,health,playbook"');
+    // Under a dialog, a form is being filled in. (A form's answer is in playbook.spec.ts.)
+    expect(await (await browser.get("/issues/new")).text()).not.toContain("data-live-areas");
   });
 });

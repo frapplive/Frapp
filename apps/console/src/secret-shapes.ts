@@ -78,6 +78,9 @@ const BARE_TOKEN = /(?<![A-Za-z0-9_-])[A-Za-z0-9_-]{43}(?![A-Za-z0-9_-])/;
 /** Such a word with capitals, small letters and digits in it, which a word a person wrote rarely has. */
 const mixed = (word: string) => /[a-z]/.test(word) && /[A-Z]/.test(word) && /[0-9]/.test(word);
 
+/** What is put where something shaped like a secret was, in everything the console keeps. */
+export const NOT_RECORDED = "[not recorded]";
+
 const all = (shape: RegExp) => new RegExp(shape.source, shape.flags.includes("g") ? shape.flags : `${shape.flags}g`);
 
 /** True when a text holds something shaped like a secret. For what is refused before it is stored. */

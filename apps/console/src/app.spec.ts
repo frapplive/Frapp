@@ -22,7 +22,7 @@ describe("signed out", () => {
     expect(page).toContain("<h1>Frapp Console</h1>");
     expect(page).not.toMatch(/<p[ >]/);
     expect(page).not.toContain("<script");
-    for (const path of ["/agents", "/work", "/hub", "/health", "/settings", "/no-such-page"]) {
+    for (const path of ["/agents", "/issues", "/hub", "/health", "/settings", "/no-such-page"]) {
       const response = await browser.get(path);
       expect([path, response.status, response.headers.get("location")]).toEqual([path, 303, "/"]);
     }
@@ -66,10 +66,11 @@ describe("GitHub sign-in", () => {
     expect([signedIn.status, signedIn.headers.get("location")]).toEqual([303, "/"]);
     expect(browser.cookies.has("console_pkce")).toBe(false);
     const expected: Record<string, string> = {
-      "/": "Nothing has been copied from GitHub yet.",
-      "/agents": "No agent has called in the last day.",
-      "/work": "Nothing has been copied from GitHub yet",
-      "/hub": "No messages.",
+      "/hub": "Nothing has been copied from GitHub yet.",
+      "/agents": "Nothing waits on a person.",
+      "/issues": "Nothing has been copied from GitHub yet",
+      "/roadmap": "Nothing has been copied from GitHub yet",
+      "/pulls": "Nothing has been copied from GitHub yet",
       "/health": "test-release",
       "/settings": "octo-owner",
     };
@@ -192,8 +193,7 @@ describe("a session", () => {
     running = await start();
     const browser = running.browser();
     await browser.signIn(OWNER);
-    const page = await (await browser.get("/settings")).text();
-    const csrf = /name="csrf" value="([^"]+)"/.exec(page)?.[1] ?? "";
+    const csrf = await browser.csrf();
     expect(csrf).toMatch(/^[A-Za-z0-9_-]{43}$/);
 
     expect((await browser.post("/auth/logout", { csrf }, { Origin: "https://elsewhere.example" })).status).toBe(403);

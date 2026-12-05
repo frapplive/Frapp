@@ -8,25 +8,49 @@
 
 import type { ConsoleConfig } from "./config.js";
 import type { AgentSession, Caller } from "./agent-door.js";
+import type { Cards } from "./cards.js";
 import type { Db } from "./db.js";
 import { NotValid, type Acts, type Asker } from "./github-act.js";
 import type { Starts } from "./starts.js";
 
 // ── What a tool takes ────────────────────────────────────────────────────────
 
-type Field =
+type Plain =
   | { type: "string"; description: string; max?: number; enum?: readonly string[]; optional?: true }
   | { type: "integer"; description: string; min?: number; max?: number; optional?: true }
   | { type: "boolean"; description: string; optional?: true };
+/** A list of objects, each of plain fields. `most` bounds how many are read. */
+type Listed = { type: "list"; description: string; of: Record<string, Plain>; most: number; optional?: true };
+/** A list of short texts. `most` bounds how many, `max` each one's length. */
+type Strings = { type: "strings"; description: string; most: number; max: number; optional?: true };
+type Field = Plain | Listed | Strings;
 type Shape = Record<string, Field>;
 
-type ValueOf<F> = F extends { type: "string"; enum: readonly (infer E)[] } ? E : F extends { type: "string" } ? string : F extends { type: "integer" } ? number : boolean;
+type ValueOf<F> = F extends { type: "list"; of: infer O extends Record<string, Plain> }
+  ? Parsed<O>[]
+  : F extends { type: "strings" }
+    ? string[]
+    : F extends { type: "string"; enum: readonly (infer E)[] }
+    ? E
+    : F extends { type: "string" }
+      ? string
+      : F extends { type: "integer" }
+        ? number
+        : boolean;
 type Parsed<S extends Shape> = { [K in keyof S]: S[K] extends { optional: true } ? ValueOf<S[K]> | undefined : ValueOf<S[K]> };
 
 /** The shape as the JSON Schema a client is shown. */
-function schemaOf(shape: Shape) {
+function schemaOf(shape: Shape): { type: "object"; properties: Record<string, Record<string, unknown>>; required: string[]; additionalProperties: false } {
   const properties: Record<string, Record<string, unknown>> = {};
   for (const [name, field] of Object.entries(shape)) {
+    if (field.type === "list") {
+      properties[name] = { type: "array", description: field.description, items: schemaOf(field.of), maxItems: field.most };
+      continue;
+    }
+    if (field.type === "strings") {
+      properties[name] = { type: "array", description: field.description, items: { type: "string", maxLength: field.max }, maxItems: field.most };
+      continue;
+    }
     properties[name] = {
       type: field.type,
       description: field.description,
@@ -44,16 +68,34 @@ function schemaOf(shape: Shape) {
   };
 }
 
-/** Reads what a client sent against a shape, or says what is wrong with it. Nothing the shape does not name is let through. */
-export function parseArguments<S extends Shape>(shape: S, sent: unknown): Parsed<S> {
-  if (sent !== undefined && (typeof sent !== "object" || sent === null || Array.isArray(sent))) throw new NotValid("The arguments are not an object.");
+/** Reads what a client sent against a shape, or says what is wrong with it. Nothing the shape does not name is let through. `within` names the list entry being read. */
+export function parseArguments<S extends Shape>(shape: S, sent: unknown, within = ""): Parsed<S> {
+  if (sent !== undefined && (typeof sent !== "object" || sent === null || Array.isArray(sent))) throw new NotValid(within ? `"${within}" is not an object.` : "The arguments are not an object.");
   const given = (sent ?? {}) as Record<string, unknown>;
-  for (const name of Object.keys(given)) if (!Object.hasOwn(shape, name)) throw new NotValid(`There is no argument named "${name.slice(0, 40)}".`);
-  const parsed: Record<string, string | number | boolean | undefined> = {};
-  for (const [name, field] of Object.entries(shape)) {
-    const value = given[name];
+  for (const name of Object.keys(given)) if (!Object.hasOwn(shape, name)) throw new NotValid(within ? `"${within}" has nothing named "${name.slice(0, 40)}".` : `There is no argument named "${name.slice(0, 40)}".`);
+  const parsed: Record<string, unknown> = {};
+  for (const [bare, field] of Object.entries(shape)) {
+    const value = given[bare];
+    // Inside a list, a field is named with where it is: "options 2 label".
+    const name = within ? `${within} ${bare}` : bare;
     if (value === undefined || value === null) {
       if (!field.optional) throw new NotValid(`"${name}" is missing.`);
+      continue;
+    }
+    if (field.type === "list") {
+      if (!Array.isArray(value)) throw new NotValid(`"${name}" is not a list.`);
+      if (value.length > field.most) throw new NotValid(`"${name}" is too long: the most is ${field.most}.`);
+      parsed[bare] = value.map((one, index) => parseArguments(field.of, one, `${name} ${index + 1}`));
+      continue;
+    }
+    if (field.type === "strings") {
+      if (!Array.isArray(value)) throw new NotValid(`"${name}" is not a list.`);
+      if (value.length > field.most) throw new NotValid(`"${name}" is too long: the most is ${field.most}.`);
+      for (const [index, one] of value.entries()) {
+        if (typeof one !== "string") throw new NotValid(`"${name} ${index + 1}" is not text.`);
+        if (one.length > field.max) throw new NotValid(`"${name} ${index + 1}" is too long: the most is ${field.max} characters.`);
+      }
+      parsed[bare] = value;
       continue;
     }
     if (field.type === "string") {
@@ -64,7 +106,7 @@ export function parseArguments<S extends Shape>(shape: S, sent: unknown): Parsed
       if (typeof value !== "number" || !Number.isSafeInteger(value)) throw new NotValid(`"${name}" is not a whole number.`);
       if (value < (field.min ?? 1) || value > (field.max ?? 999_999_999)) throw new NotValid(`"${name}" is out of range.`);
     } else if (typeof value !== "boolean") throw new NotValid(`"${name}" is not true or false.`);
-    parsed[name] = value;
+    parsed[bare] = value;
   }
   return parsed as Parsed<S>;
 }
@@ -99,6 +141,8 @@ export interface ToolContext {
   commented(number: number): void;
   /** Starting agents in the connected Claude accounts (starts.ts); null where this console does not. */
   starts: Starts | null;
+  /** Decision cards (cards.ts); null where this console starts no agents. */
+  cards: Cards | null;
 }
 
 /** A change cannot be made: the console may not write. The message is the reason, for the agent. */

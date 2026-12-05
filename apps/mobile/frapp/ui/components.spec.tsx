@@ -31,13 +31,21 @@ import {
   UNSAVED_CHANGES_WORDS,
 } from "@repo/validation";
 import { errorCopy } from "@repo/hooks/error-copy";
-import { accent, color, faceTint, scrollbar } from "@/frapp/theme";
+import {
+  accent,
+  color,
+  faceTint,
+  opacity,
+  scrollbar,
+  size,
+  text,
+} from "@/frapp/theme";
 import { Button, IconButton, NewButton } from "@/frapp/ui/button";
 import { Chip } from "@/frapp/ui/chip";
 import { DateField, formatTimeLabel, TimeField } from "@/frapp/ui/date-field";
 import { Dialog } from "@/frapp/ui/dialog";
 import { Face } from "@/frapp/ui/face";
-import { Field, SearchField, TextField } from "@/frapp/ui/field";
+import { Field, SearchField, TextArea, TextField } from "@/frapp/ui/field";
 import { FilterButton } from "@/frapp/ui/filter-button";
 import { Header } from "@/frapp/ui/header";
 import { wordPosition } from "@/frapp/ui/hover-word";
@@ -105,6 +113,7 @@ beforeEach(() => {
   vi.mocked(Haptics.impactAsync).mockClear();
   vi.mocked(Haptics.selectionAsync).mockClear();
   vi.mocked(AccessibilityInfo.announceForAccessibility).mockClear();
+  vi.mocked(AccessibilityInfo.getRecommendedTimeoutMillis).mockClear();
   dismissToast();
 });
 afterEach(() => {
@@ -112,6 +121,7 @@ afterEach(() => {
   tree = undefined;
   vi.useRealTimers();
   Platform.OS = "ios";
+  vi.mocked(AccessibilityInfo.isScreenReaderEnabled).mockResolvedValue(false);
 });
 
 describe("a status symbol", () => {
@@ -239,6 +249,32 @@ describe("a face", () => {
     expect(flat(thing.props.style).backgroundColor).toBe(color.fillActive);
     expect(thing.findByType("Feather" as never).props.name).toBe("hash");
   });
+
+  it("away fades the fill, never the letters, and says the word (#6680)", async () => {
+    await draw(<Face name="Elias Brandt" tint={faceTint[2]} away="Idle" />);
+    const face = tree!.root.findByProps({
+      accessibilityLabel: "Elias Brandt, Idle",
+    });
+    expect(flat(face.props.style).opacity).toBeUndefined();
+    expect(flat(face.props.style).backgroundColor).toBeUndefined();
+    const fill = tree!.root.findByProps({ testID: "face-fill" });
+    expect(flat(fill.props.style)).toMatchObject({
+      backgroundColor: faceTint[2].fill,
+      opacity: opacity.away,
+    });
+    expect(inkOf("EB")).toBe(faceTint[2].text);
+    // Drawn first, so the letters sit on top of the fade.
+    const children = face.findByType("View" as never).props.children as unknown[];
+    const drawn = children.flat().filter(Boolean) as { props: { testID?: string } }[];
+    expect(drawn[0]?.props.testID).toBe("face-fill");
+    expect(drawn.length).toBeGreaterThan(1);
+  });
+
+  it("is not away with no word", async () => {
+    await draw(<Face name="Elias Brandt" tint={faceTint[2]} away={null} />);
+    tree!.root.findByProps({ accessibilityLabel: "Elias Brandt" });
+    expect(tree!.root.findAllByProps({ testID: "face-fill" })).toEqual([]);
+  });
 });
 
 describe("a row", () => {
@@ -298,8 +334,55 @@ describe("a row", () => {
     expect(vi.mocked(Haptics.impactAsync).mock.calls).toEqual([
       [Haptics.ImpactFeedbackStyle.Medium],
     ]);
+    // A row's symbol is muted, as on web (R4Menus; #6681).
+    expect(
+      pressable("Message").findByType("Feather" as never).props.color,
+    ).toBe(color.textMuted);
     act(() => pressable("Message").props.onPress());
     expect(message).toHaveBeenCalledTimes(1);
+  });
+
+  it("its menu draws destructive rows last under a line, and checks the chosen row small in the row's ink, as web does", async () => {
+    await draw(
+      <Row
+        title="Maya Kim"
+        onOpen={vi.fn()}
+        menu={[
+          { label: "Remove", icon: "delete", danger: true, onSelect: vi.fn() },
+          { label: "Officer", icon: "people", checked: true, onSelect: vi.fn() },
+          { label: "Message", icon: "message", onSelect: vi.fn() },
+        ]}
+      />,
+    );
+    act(() =>
+      pressable("Maya Kim").props.onLongPress({
+        nativeEvent: { pageX: 100, pageY: 200 },
+      }),
+    );
+    // One list, one order on both apps (#6446, #6681).
+    const menu = tree!.root.find(
+      (node) => node.props.accessibilityRole === "menu",
+    );
+    const drawn = menu
+      .findAll(
+        (node) =>
+          (node.type as unknown) === "Pressable" ||
+          ((node.type as unknown) === "View" &&
+            node.props.style !== undefined &&
+            flat(node.props.style).height !== undefined &&
+            node.children.length === 0),
+      )
+      .map((node) =>
+        (node.type as unknown) === "Pressable"
+          ? node.props.accessibilityLabel
+          : "line",
+      );
+    expect(drawn).toEqual(["Officer", "Message", "line", "Remove"]);
+    const check = pressable("Officer")
+      .findAllByType("Feather" as never)
+      .find((node) => node.props.name === "check")!;
+    expect(check.props.color).toBe(color.text);
+    expect(check.props.size).toBe(size.iconSmall);
   });
 
   it("as a sheet, its menu is headed by the row itself", async () => {
@@ -611,9 +694,27 @@ describe("a picker", () => {
         options={sorts}
       />,
     );
-    expect(drawnStyle(pressable("Role, Add a role")).borderStyle).toBe(
-      "dashed",
+    const pill = pressable("Role, Add a role");
+    expect(drawnStyle(pill).borderStyle).toBe("dashed");
+    // It keeps its chevron, as the boards' `.chip.pk.mty` and web's do.
+    expect(pill.findByType("Feather" as never).props.name).toBe("chevron-down");
+  });
+
+  it("checks the picked option small, in the text's colour, as web does", async () => {
+    await draw(
+      <Picker
+        label="Sort by"
+        value="class"
+        onChange={vi.fn()}
+        options={sorts}
+      />,
     );
+    act(() => pressable("Sort by, Pledge class").props.onPress());
+    const check = pressable("Pledge class")
+      .findAllByType("Feather" as never)
+      .find((node) => node.props.name === "check")!;
+    expect(check.props.color).toBe(color.text);
+    expect(check.props.size).toBe(size.iconSmall);
   });
 
   it("gets a search line past eight options, and says so when nothing matches", async () => {
@@ -627,6 +728,7 @@ describe("a picker", () => {
     await draw(
       <Picker label="Role" value={null} onChange={vi.fn()} options={roles} />,
     );
+    expect(drawnStyle(pressable("Role, ")).borderColor).toBe(color.fieldEdge);
     act(() => pressable("Role, ").props.onPress());
     // Its list scrolls under a light indicator on the dark sheet (#6721).
     const lists = tree!.root.findAllByType(FlatList);
@@ -670,9 +772,117 @@ describe("a field", () => {
       </Field>,
     );
     const input = tree!.root.findByType("TextInput" as never);
-    expect(input.props.accessibilityLabel).toBe("Major");
-    expect(flat(input.props.style).borderColor).toBe(color.bad);
+    expect(input.props.accessibilityLabel).toContain("Major");
+    expect(input.props.accessibilityLabelledBy).toBeTruthy();
+    // The softer edge, as on web; the red line under it carries the alarm.
+    expect(flat(input.props.style).borderColor).toBe(color.badEdge);
     expect(inkOf("Add your major")).toBe(color.bad);
+    // The label is `meta`, as on web and the boards' `.pfl` (#6681).
+    const label = tree!.root
+      .findAllByType(Text)
+      .find((node) => node.props.children === "Major")!;
+    expect(flat(label.props.style).fontSize).toBe(text("meta").fontSize);
+  });
+
+  it("announces an error once as it appears or changes, on both phone systems (#6682)", async () => {
+    const field = (error?: string) => (
+      <Field label="Major" error={error}>
+        <TextField value="" onChangeText={vi.fn()} />
+      </Field>
+    );
+    const announce = vi.mocked(
+      AccessibilityInfo.announceForAccessibilityWithOptions,
+    );
+    announce.mockClear();
+    // Queued: the errors one submit shows don't cut each other off on iPhone.
+    const queued = { queue: true };
+    await draw(field());
+    expect(announce).not.toHaveBeenCalled();
+    await draw(field("Add your major"));
+    expect(announce.mock.calls).toEqual([["Add your major", queued]]);
+    // The same error drawn again is not said again.
+    await draw(field("Add your major"));
+    expect(announce).toHaveBeenCalledTimes(1);
+    await draw(field("Use 40 letters or fewer"));
+    expect(announce.mock.calls).toEqual([
+      ["Add your major", queued],
+      ["Use 40 letters or fewer", queued],
+    ]);
+    // Clearing says nothing; the error coming back is a new one.
+    await draw(field());
+    expect(announce).toHaveBeenCalledTimes(2);
+    await draw(field("Add your major"));
+    expect(announce).toHaveBeenCalledTimes(3);
+    expect(AccessibilityInfo.announceForAccessibility).not.toHaveBeenCalled();
+    // Announced by hand, so Android's live region would say it twice.
+    expect(
+      tree!.root.findAll((node) => node.props.accessibilityLiveRegion != null),
+    ).toHaveLength(0);
+  });
+
+  it("doesn't read out an error the screen opens with", async () => {
+    const announce = vi.mocked(
+      AccessibilityInfo.announceForAccessibilityWithOptions,
+    );
+    announce.mockClear();
+    await draw(
+      <Field label="Major" error="Add your major">
+        <TextField value="" onChangeText={vi.fn()} />
+      </Field>,
+    );
+    expect(announce).not.toHaveBeenCalled();
+  });
+
+  it("says its error with its name while one stands, so landing on it reads it", async () => {
+    const field = (error?: string) => (
+      <Field label="Major" error={error}>
+        <TextField value="" onChangeText={vi.fn()} />
+      </Field>
+    );
+    const input = () => tree!.root.findByType("TextInput" as never);
+    await draw(field("Add your major"));
+    expect(input().props.accessibilityLabel).toBe("Major, Add your major");
+    await draw(field());
+    expect(input().props.accessibilityLabel).toBe("Major");
+    // A name the screen passes itself replaces the label's, and keeps the error.
+    await draw(
+      <Field label="Major" error="Add your major">
+        <TextField
+          value=""
+          onChangeText={vi.fn()}
+          accessibilityLabel="Your major"
+        />
+      </Field>,
+    );
+    expect(input().props.accessibilityLabel).toBe("Your major, Add your major");
+    await draw(
+      <Field label="Major">
+        <TextField
+          value=""
+          onChangeText={vi.fn()}
+          accessibilityLabel="Your major"
+        />
+      </Field>,
+    );
+    expect(input().props.accessibilityLabel).toBe("Your major");
+  });
+
+  it("a text area says its error with its name too", async () => {
+    const input = () => tree!.root.findByType("TextInput" as never);
+    await draw(
+      <Field label="Bio" error="Keep it under 300 letters">
+        <TextArea value="" onChangeText={vi.fn()} />
+      </Field>,
+    );
+    expect(input().props.accessibilityLabel).toBe(
+      "Bio, Keep it under 300 letters",
+    );
+    await draw(
+      <Field label="Bio">
+        <TextArea value="" onChangeText={vi.fn()} />
+      </Field>,
+    );
+    expect(input().props.accessibilityLabel).toBe("Bio");
   });
 
   it("takes the chapter's colour on its edge while it is typed in", async () => {
@@ -683,11 +893,11 @@ describe("a field", () => {
       </Field>,
     );
     const input = () => tree!.root.findByType("TextInput" as never);
-    expect(flat(input().props.style).borderColor).toBe(color.lineStrong);
+    expect(flat(input().props.style).borderColor).toBe(color.fieldEdge);
     act(() => input().props.onFocus({}));
     expect(flat(input().props.style).borderColor).toBe(accent.text);
     act(() => input().props.onBlur({}));
-    expect(flat(input().props.style).borderColor).toBe(color.lineStrong);
+    expect(flat(input().props.style).borderColor).toBe(color.fieldEdge);
     expect(onBlur).toHaveBeenCalledTimes(1);
   });
 
@@ -718,9 +928,19 @@ describe("a field", () => {
       <SearchField value="" onChange={onChange} placeholder="Find a name" />,
     );
     expect(pressables(CONTROL_WORDS.clearSearch)).toHaveLength(0);
+    // The bordered box the search input sits in.
+    const box = () => {
+      let node = tree!.root.findByType("TextInput" as never).parent;
+      while (node && flat(node.props.style).borderWidth === undefined) {
+        node = node.parent;
+      }
+      return node!;
+    };
+    expect(flat(box().props.style).borderColor).toBe(color.fieldEdge);
     await draw(
       <SearchField value="mar" onChange={onChange} placeholder="Find a name" />,
     );
+    expect(flat(box().props.style).borderColor).toBe(color.controlMark);
     act(() => pressable(CONTROL_WORDS.clearSearch).props.onPress());
     expect(onChange).toHaveBeenCalledWith("");
   });
@@ -819,7 +1039,12 @@ describe("the Filter button", () => {
       </FilterButton>,
     );
     const button = pressable(CONTROL_WORDS.filter);
-    expect(button.findByType("Feather" as never).props.color).toBe(color.text);
+    // The boards' three shortening lines, web's `list-filter`, not a
+    // Feather glyph (#6681).
+    const lines = button.findByType("Path" as never);
+    expect(lines.props.d).toBe("M4 7h16M7 12h10M10 17h4");
+    expect(lines.props.stroke).toBe(color.text);
+    expect(button.findAllByType("Feather" as never)).toHaveLength(0);
   });
 });
 
@@ -912,11 +1137,17 @@ describe("a toast", () => {
       toast({ line: "Deleted", action: { label: "Undo", onAction: undo } }),
     );
     expect(texts()).toEqual(["The screen", "Deleted", "Undo"]);
-    expect(AccessibilityInfo.announceForAccessibility).toHaveBeenCalledWith(
-      "Deleted",
+    // A screen reader is told the action is there, not only the line.
+    expect(AccessibilityInfo.announceForAccessibility).toHaveBeenLastCalledWith(
+      "Deleted. Undo available.",
     );
     act(() => toast({ line: "Moved to Minutes" }));
     expect(texts()).toEqual(["The screen", "Moved to Minutes"]);
+    expect(AccessibilityInfo.announceForAccessibility).toHaveBeenLastCalledWith(
+      "Moved to Minutes",
+    );
+    // Nobody without a screen reader is given a second control to read.
+    expect(pressables(CONTROL_WORDS.dismiss)).toHaveLength(0);
     // It takes nothing over: the screen under it is still reachable.
     expect(
       tree!.root.findByProps({ testID: "layer-host-screen" }).props
@@ -948,6 +1179,170 @@ describe("a toast", () => {
       vi.advanceTimersByTime(200);
     });
     expect(texts()).toEqual(["The screen"]);
+  });
+
+  describe("with a screen reader on", () => {
+    const deleted = (undo = vi.fn()) => ({
+      line: "Deleted",
+      action: { label: "Undo", onAction: undo },
+    });
+    const withScreenReader = async () => {
+      vi.mocked(AccessibilityInfo.isScreenReaderEnabled).mockResolvedValue(
+        true,
+      );
+      vi.useFakeTimers();
+      await draw(<Toaster />);
+    };
+
+    it("one with an action stays until its action is pressed", async () => {
+      await withScreenReader();
+      const undo = vi.fn();
+      act(() => toast(deleted(undo)));
+      act(() => {
+        vi.advanceTimersByTime(30_000);
+      });
+      expect(texts()).toEqual(["Deleted", "Undo"]);
+      act(() => pressable("Undo").props.onPress());
+      expect(undo).toHaveBeenCalledTimes(1);
+      expect(texts()).toEqual([]);
+    });
+
+    it("and goes on its Dismiss, or on VoiceOver's two-finger scrub", async () => {
+      await withScreenReader();
+      const undo = vi.fn();
+      act(() => toast(deleted(undo)));
+      act(() => pressable(CONTROL_WORDS.dismiss).props.onPress());
+      expect(texts()).toEqual([]);
+      act(() => toast(deleted(undo)));
+      act(() =>
+        tree!.root
+          .findByProps({ testID: "toast" })
+          .props.onAccessibilityEscape(),
+      );
+      expect(texts()).toEqual([]);
+      expect(undo).not.toHaveBeenCalled();
+    });
+
+    it("TalkBack is a screen reader too: Android's own timeout does not take it down", async () => {
+      Platform.OS = "android";
+      await withScreenReader();
+      await act(async () => toast(deleted()));
+      act(() => {
+        vi.advanceTimersByTime(30_000);
+      });
+      expect(texts()).toEqual(["Deleted", "Undo"]);
+      expect(pressables(CONTROL_WORDS.dismiss)).toHaveLength(1);
+      expect(
+        AccessibilityInfo.getRecommendedTimeoutMillis,
+      ).not.toHaveBeenCalled();
+    });
+
+    it("one with no action still leaves after five seconds, with no Dismiss", async () => {
+      await withScreenReader();
+      act(() => toast({ line: "Moved to Minutes" }));
+      expect(pressables(CONTROL_WORDS.dismiss)).toHaveLength(0);
+      act(() => {
+        vi.advanceTimersByTime(5100);
+      });
+      expect(texts()).toEqual([]);
+    });
+  });
+
+  it("a screen reader switched on under a toast with an action keeps it, and says nothing twice", async () => {
+    vi.useFakeTimers();
+    await draw(<Toaster />);
+    act(() =>
+      toast({ line: "Deleted", action: { label: "Undo", onAction: vi.fn() } }),
+    );
+    act(() => {
+      vi.advanceTimersByTime(3000);
+    });
+    const heard = vi
+      .mocked(AccessibilityInfo.addEventListener)
+      .mock.calls.findLast(
+        ([event]) => (event as string) === "screenReaderChanged",
+      )![1] as unknown as (on: boolean) => void;
+    act(() => heard(true));
+    act(() => {
+      vi.advanceTimersByTime(30_000);
+    });
+    expect(texts()).toEqual(["Deleted", "Undo"]);
+    expect(pressables(CONTROL_WORDS.dismiss)).toHaveLength(1);
+    expect(AccessibilityInfo.announceForAccessibility).toHaveBeenCalledTimes(1);
+    // Switched off again, it is an ordinary toast: five seconds from now.
+    act(() => heard(false));
+    act(() => {
+      vi.advanceTimersByTime(5100);
+    });
+    expect(texts()).toEqual([]);
+  });
+
+  it("on Android, one with an action stays as long as the phone's own setting asks", async () => {
+    Platform.OS = "android";
+    vi.mocked(
+      AccessibilityInfo.getRecommendedTimeoutMillis,
+    ).mockResolvedValueOnce(30_000);
+    vi.useFakeTimers();
+    await draw(<Toaster />);
+    await act(async () =>
+      toast({ line: "Deleted", action: { label: "Undo", onAction: vi.fn() } }),
+    );
+    expect(
+      AccessibilityInfo.getRecommendedTimeoutMillis,
+    ).toHaveBeenLastCalledWith(5000);
+    act(() => {
+      vi.advanceTimersByTime(29_000);
+    });
+    expect(texts()).toEqual(["Deleted", "Undo"]);
+    act(() => {
+      vi.advanceTimersByTime(1100);
+    });
+    expect(texts()).toEqual([]);
+  });
+
+  it("on Android, a setting that can't be read is five seconds, not a toast that never leaves", async () => {
+    Platform.OS = "android";
+    vi.mocked(
+      AccessibilityInfo.getRecommendedTimeoutMillis,
+    ).mockRejectedValueOnce(new Error("no accessibility service"));
+    vi.useFakeTimers();
+    await draw(<Toaster />);
+    await act(async () =>
+      toast({ line: "Deleted", action: { label: "Undo", onAction: vi.fn() } }),
+    );
+    expect(texts()).toEqual(["Deleted", "Undo"]);
+    act(() => {
+      vi.advanceTimersByTime(5100);
+    });
+    expect(texts()).toEqual([]);
+  });
+
+  it("on Android, a timeout answered after TalkBack came on takes nothing down", async () => {
+    Platform.OS = "android";
+    let answer: (milliseconds: number) => void = () => undefined;
+    vi.mocked(
+      AccessibilityInfo.getRecommendedTimeoutMillis,
+    ).mockReturnValueOnce(
+      new Promise<number>((resolve) => {
+        answer = resolve;
+      }),
+    );
+    vi.useFakeTimers();
+    await draw(<Toaster />);
+    await act(async () =>
+      toast({ line: "Deleted", action: { label: "Undo", onAction: vi.fn() } }),
+    );
+    const heard = vi
+      .mocked(AccessibilityInfo.addEventListener)
+      .mock.calls.findLast(
+        ([event]) => (event as string) === "screenReaderChanged",
+      )![1] as unknown as (on: boolean) => void;
+    act(() => heard(true));
+    await act(async () => answer(5000));
+    act(() => {
+      vi.advanceTimersByTime(30_000);
+    });
+    expect(texts()).toEqual(["Deleted", "Undo"]);
   });
 });
 

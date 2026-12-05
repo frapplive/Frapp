@@ -345,6 +345,7 @@ export function ThreadPane({
           { block: "center", container: list.current },
         ),
       receiptOf: () => null,
+      albumOfferOf: () => null,
       act: act
         ? (message, actionType, payload) =>
             void settle(

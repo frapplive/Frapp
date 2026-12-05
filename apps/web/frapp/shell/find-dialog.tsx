@@ -13,6 +13,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useMemo, useState } from "react";
+import { timing } from "@repo/theme/tokens";
 import {
   JUMP_RECENT_LIMIT,
   JUMP_UNREAD_LIMIT,
@@ -50,9 +51,6 @@ import { useLayerHost } from "../ui/layer-host";
 import { OPTION_ROW_CLASS } from "../ui/picker";
 import { FLOAT_ENTER_CLASS } from "../ui/popover";
 import { ErrorCard } from "../ui/states";
-
-/** How long typing rests before the search goes out. */
-const SEARCH_DEBOUNCE_MS = 200;
 
 /** The kinds search finds, in the order its chips and its results show. */
 const KINDS: readonly { group: FindGroup; label: string; icon: LucideIcon }[] =
@@ -186,7 +184,7 @@ export function FindDialog({
   const jump = useChannelJump(recentIds);
 
   const { mode, letters } = jumpModeOf(typed, SEARCH_MIN_QUERY_LENGTH);
-  const query = useDebouncedValue(letters, SEARCH_DEBOUNCE_MS);
+  const query = useDebouncedValue(letters, timing.searchDebounce);
   const access = {
     permissions,
     enabledModules: chapter?.enabled_modules,

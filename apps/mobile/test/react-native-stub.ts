@@ -41,6 +41,8 @@ export const reactNativeStub = {
   // asserting on it clears it itself (`clearMocks` is off, see the config).
   AccessibilityInfo: {
     announceForAccessibility: vi.fn(),
+    // The queued form: a field's error, which can arrive with others.
+    announceForAccessibilityWithOptions: vi.fn(),
     // An overlay moves a screen reader's focus onto itself as it appears
     // (spec/ui/mobile/patterns.md § Overlays).
     sendAccessibilityEvent: vi.fn(),
@@ -53,6 +55,14 @@ export const reactNativeStub = {
     // Glass falls back to solid under Reduce Transparency
     // (`components/glass-surface.tsx`). Off by default.
     isReduceTransparencyEnabled: vi.fn().mockResolvedValue(false),
+    // A toast that offers an action waits for a screen reader's user
+    // (`frapp/ui/toast.tsx`). Off by default.
+    isScreenReaderEnabled: vi.fn().mockResolvedValue(false),
+    // Android's "Time to take action" setting. Answers what it was given,
+    // as iOS does and as Android does with the setting untouched.
+    getRecommendedTimeoutMillis: vi.fn((asked: number) =>
+      Promise.resolve(asked),
+    ),
     addEventListener: vi.fn(() => ({ remove: vi.fn() })),
   },
   // Enough of the styling/layout surface for Signet token factories and

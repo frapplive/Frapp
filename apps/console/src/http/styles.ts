@@ -1,3 +1,5 @@
+import { CARD_STYLES } from "./card-styles.js";
+import { USAGE_STYLES } from "./usage-pages.js";
 import { PLAYBOOK_STYLES } from "./playbook-styles.js";
 
 /**
@@ -40,7 +42,7 @@ svg{flex:none;width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:
 .wash.all{height:100%;-webkit-mask-image:linear-gradient(#000 20%,rgba(0,0,0,.28));mask-image:linear-gradient(#000 20%,rgba(0,0,0,.28))}
 .glass{background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,0) 46%),rgba(21,20,25,.56);-webkit-backdrop-filter:blur(26px);backdrop-filter:blur(26px);border:1px solid rgba(255,255,255,.10)}
 
-.sd{position:fixed;left:12px;top:12px;bottom:12px;width:268px;border-radius:20px;display:flex;flex-direction:column;padding:10px;overflow:auto}
+.sd{position:fixed;left:12px;top:12px;bottom:12px;width:268px;border-radius:20px;display:flex;flex-direction:column;padding:10px}
 .sd .top{height:48px;padding:0 4px 0 8px;gap:10px;font-size:15px;font-weight:700;color:#f5f5f5;flex:none}
 .sd .acts{padding:8px 4px 10px;flex:none}
 .sd .acts .fld{flex:1;min-width:0}
@@ -58,6 +60,27 @@ a.fld:hover{color:#f5f5f5;border-color:rgba(255,255,255,.3)}
 .rw svg{width:20px;height:20px}
 .rw.on{background:var(--acc-bg);color:var(--acc)}
 .me{gap:10px;padding:8px 4px 2px 8px;border-top:1px solid rgba(255,255,255,.1);flex:none}
+.nv{display:flex;flex-direction:column;flex:1 1 auto;min-height:0}
+.sbp{display:flex;flex-direction:column;flex:none}
+.rw .ct{margin-left:auto;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:rgba(255,255,255,.1);font-size:12px;font-weight:600;display:grid;place-items:center;color:rgba(255,255,255,.82)}
+.rw.on .ct{background:var(--acc-bg);color:var(--acc)}
+.rw.phone{display:none}
+.sba{display:flex;flex-direction:column;flex:1;min-height:0;margin:10px 0 8px;padding-top:10px;border-top:1px solid rgba(255,255,255,.1)}
+/* The agents are the sidebar's one scroller, with no bar: the fade at its foot (script.ts) says when more is below. */
+.sbl{display:flex;flex-direction:column;gap:2px;flex:1;min-height:0;overflow-y:auto;scrollbar-width:none}
+.sbl::-webkit-scrollbar{display:none}
+.sbl.more{-webkit-mask-image:linear-gradient(#000 calc(100% - 28px),transparent);mask-image:linear-gradient(#000 calc(100% - 28px),transparent)}
+.sbh{flex:none;display:flex;align-items:center;gap:6px;height:32px;padding:0 12px;font-size:13px;font-weight:600;color:rgba(255,255,255,.62)}
+.sbh:hover,.sbh.on{color:#f5f5f5}
+.sbh .n{color:rgba(255,255,255,.5);font-weight:500}
+.sbr{display:flex;align-items:center;gap:10px;min-height:44px;padding:4px 12px;border-radius:12px;color:rgba(255,255,255,.82);font-weight:500}
+a.sbr:hover{background:rgba(255,255,255,.05)}
+.sbr[aria-current]{background:var(--acc-bg)}
+.sbr .bx{display:flex;flex-direction:column;min-width:0;flex:1}
+.sbr .tt{font-size:13.5px;font-weight:600;color:#f5f5f5}
+.sbr .mt{font-size:12.5px;color:var(--mut2)}
+.sbr.more,.sbr.mu{min-height:32px;font-size:13px}
+.sbd{width:8px;height:8px;border-radius:50%;background:var(--acc-solid);flex:none}
 
 .ib{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;flex:none;color:rgba(255,255,255,.82);border:0;background:transparent;padding:0}
 .ib:hover{background:rgba(255,255,255,.08);color:#f5f5f5}
@@ -78,6 +101,8 @@ svg.dots{stroke-width:3}
 .mi{display:flex;align-items:center;gap:10px;height:36px;padding:0 10px;border-radius:10px;font-size:14px;font-weight:400;color:inherit;width:100%;border:0;background:none;text-align:left;white-space:nowrap}
 .mi:hover,.mi.on{background:rgba(255,255,255,.08);color:inherit}
 .mi svg{width:16px;height:16px;color:var(--mut)}
+/* A scroller in floating chrome keeps a bar, thin and quiet: a dialog has no other cue that more is below. */
+.pop.wide,.dbd,.cg{scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.22) transparent}
 .lb{font-size:12.5px;font-weight:600;color:var(--mut);margin-bottom:6px}
 .chips{display:flex;flex-wrap:wrap;gap:6px;min-width:0}
 .chips .chip{display:inline-block;line-height:20px;max-width:100%;overflow:hidden;text-overflow:ellipsis}
@@ -90,6 +115,9 @@ svg.dots{stroke-width:3}
 .hd:has(.bk){padding-left:12px}
 .hd h1.two{min-width:0;white-space:normal;font-size:21px;font-weight:400;line-height:26px;letter-spacing:-.01em;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .hd .no{font-size:14px;margin-left:6px;flex:none}
+.hd .kd{display:inline-flex;align-items:center;gap:6px;flex:none;font-size:13.5px;font-weight:600;color:var(--mut);white-space:nowrap}
+.hd .kd svg{width:16px;height:16px}
+.hd .kd .mono{color:var(--mut2);font-weight:400}
 .col{padding:2px 28px 24px;display:flex;flex-direction:column;gap:18px;flex:1;min-width:0}
 .g21{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16px;align-items:start}
 .stack{display:flex;flex-direction:column;gap:18px;min-width:0}
@@ -117,6 +145,9 @@ svg.dots{stroke-width:3}
 .tb>*{min-width:0}
 a.tb,a.r{font-weight:400;color:inherit}
 a.tb:hover,a.r:hover{background:var(--held);color:inherit}
+.so{width:100%;border:0;background:none;text-align:left;font-weight:400}
+.so:hover{background:var(--held)}
+.so svg{color:var(--mut)}
 .wk{--cols:16px 52px minmax(0,1fr) 150px 120px 86px 110px 96px}
 .pl{--cols:16px 52px minmax(0,1fr) 120px 128px 132px 112px 120px 76px}
 .why{display:none}
@@ -357,6 +388,13 @@ select.chip.pk:focus-visible{outline:3px solid rgba(255,255,255,.7);outline-offs
   .cdg{grid-template-columns:minmax(0,1fr)}
   .nbs{--cols:104px minmax(0,1fr) 16px}
 }
+/* A window too short for the places and the account row: the whole sidebar scrolls again, with no bar. */
+@media (max-height:520px) and (min-width:821px){
+  .sd{overflow-y:auto;scrollbar-width:none}
+  .sd::-webkit-scrollbar{display:none}
+  .nv,.sba{flex:none}
+  .sbl{overflow:visible}
+}
 @media (max-width:820px){
   .sd{position:static;width:auto;margin:12px 12px 0;flex-direction:row;flex-wrap:wrap;align-items:center;gap:4px}
   .sd .top{padding:0 8px 0 4px}
@@ -364,8 +402,17 @@ select.chip.pk:focus-visible{outline:3px solid rgba(255,255,255,.7);outline-offs
   .sd .fx{display:none}
   .rw{height:36px;padding:0 10px;font-size:14px}
   .rw svg{display:none}
+  .nv{flex:1 1 100%;order:2;min-width:0}
+  .sbp{flex-direction:row;gap:4px;overflow-x:auto;scrollbar-width:none}
+  .sbp::-webkit-scrollbar{display:none}
+  .rw{white-space:nowrap}
+  .rw.phone{display:flex}
+  .rw .ct{margin-left:6px}
+  .sba{display:none}
   .me{border-top:0;padding:0 0 0 4px;margin-left:auto}
   .me .bx{display:none}
+  /* The account row is at the top on a phone, so its menu opens down. */
+  .me .menu.up .pop{top:calc(100% + 6px);bottom:auto}
   .pane{margin:12px;min-height:0}
   .hd{padding:0 16px}
   .dlg.new .ft{flex-wrap:wrap;justify-content:flex-end}
@@ -415,4 +462,4 @@ select.chip.pk:focus-visible{outline:3px solid rgba(255,255,255,.7);outline-offs
 /** `.l37{left:37%}` and `.w37{width:37%}` for every whole percent: where a roadmap bar starts and how long it is. */
 const PLACES = Array.from({ length: 101 }, (_, percent) => `.l${percent}{left:${percent}%}.w${percent}{width:${percent}%}`).join("");
 
-export const STYLES = BASE + PLACES + PLAYBOOK_STYLES + "\n";
+export const STYLES = BASE + PLACES + PLAYBOOK_STYLES + CARD_STYLES + USAGE_STYLES + "\n";

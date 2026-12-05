@@ -57,6 +57,9 @@ export async function testDatabase(): Promise<Db> {
   return db;
 }
 
+/** The session's token in the first form on a page that has one. */
+export const csrfOf = (html: string) => /name="csrf" value="([^"]+)"/.exec(html)?.[1] ?? "";
+
 /** The text of a page with its tags taken out, so a test reads what a person would. */
 export const textOf = (html: string) =>
   html
@@ -192,12 +195,14 @@ interface Browser {
   cookies: Map<string, string>;
   /** Walks the whole sign-in for an account, as GitHub and Supabase would. */
   signIn(account: { id: number; login: string }): Promise<Response>;
+  /** The signed-in session's token, read from Settings, which every person can open and which always holds Sign out. */
+  csrf(): Promise<string>;
 }
 
 export async function start(
-  overrides: Partial<ConsoleConfig> & { db?: Db; now?: () => Date; backups?: boolean; copy?: AppOptions["copy"]; copyBlocked?: AppOptions["copyBlocked"]; fire?: AppOptions["fire"]; startKey?: AppOptions["startKey"] } = {},
+  overrides: Partial<ConsoleConfig> & { db?: Db; now?: () => Date; backups?: boolean; copy?: AppOptions["copy"]; copyBlocked?: AppOptions["copyBlocked"]; fire?: AppOptions["fire"]; startKey?: AppOptions["startKey"]; live?: AppOptions["live"] } = {},
 ): Promise<Running> {
-  const { db: givenDb, now, backups = false, copy, copyBlocked, fire, startKey, ...configOverrides } = overrides;
+  const { db: givenDb, now, backups = false, copy, copyBlocked, fire, startKey, live, ...configOverrides } = overrides;
   const db = givenDb ?? (await testDatabase());
   const providers = fakeProviders();
   const logs: string[] = [];
@@ -228,6 +233,7 @@ export async function start(
       ...(copyBlocked ? { copyBlocked } : {}),
       ...(fire ? { fire } : {}),
       ...(startKey ? { startKey } : {}),
+      ...(live ? { live } : {}),
       now,
       log: (line) => logs.push(line),
     }),
@@ -268,6 +274,9 @@ export async function start(
         const code = providers.codeFor(account, authorize.searchParams.get("code_challenge") ?? "");
         return self.get(`/auth/callback?code=${code}`);
       },
+      async csrf() {
+        return csrfOf(await (await self.get("/settings")).text());
+      },
     };
     return self;
   };
@@ -280,8 +289,71 @@ export async function start(
     logs,
     browser,
     async stop() {
+      // A stream a failed test left open would hold the server's close for ever.
+      server.closeAllConnections();
       await new Promise<void>((resolve) => server.close(() => resolve()));
       if (!givenDb) await db.close();
     },
+  };
+}
+
+/** One event a stream sent. */
+export interface Heard {
+  event: string;
+  data: unknown;
+  at: number;
+}
+
+/**
+ * Listens to one of the console's event streams as a signed-in browser
+ * would. `next` waits for the next event of a name, and gives up after
+ * `ms` with null, which is how a test says that nothing was sent.
+ */
+export async function listen(origin: string, browser: Browser, path: string) {
+  const response = await fetch(origin + path, { redirect: "manual", headers: { Cookie: [...browser.cookies].map(([name, value]) => `${name}=${value}`).join("; ") } });
+  const reader = response.body?.getReader();
+  const heard: Heard[] = [];
+  let text = "";
+  let reading: Promise<void> | null = null;
+  const pump = () =>
+    (reading ??= (async () => {
+      if (!reader) return;
+      const { value, done } = await reader.read();
+      reading = null;
+      if (done) throw new Error("the stream ended");
+      text += new TextDecoder().decode(value);
+      let end: number;
+      while ((end = text.indexOf("\n\n")) >= 0) {
+        const frame = text.slice(0, end);
+        text = text.slice(end + 2);
+        const event = /^event: (.*)$/m.exec(frame)?.[1];
+        const data = /^data: (.*)$/m.exec(frame)?.[1];
+        if (event && data !== undefined) heard.push({ event, data: JSON.parse(data) as unknown, at: performance.now() });
+      }
+    })());
+  return {
+    response,
+    /** The next event called `event`, or null when none came within `ms`. */
+    async next(event: string, ms = 2_000): Promise<Heard | null> {
+      const until = performance.now() + ms;
+      for (;;) {
+        const index = heard.findIndex((one) => one.event === event);
+        if (index >= 0) return heard.splice(index, 1)[0] ?? null;
+        const left = until - performance.now();
+        if (left <= 0) return null;
+        let timer: NodeJS.Timeout | undefined;
+        await Promise.race([pump(), new Promise((resolve) => (timer = setTimeout(resolve, left)))]).finally(() => clearTimeout(timer));
+      }
+    },
+    /** Forgets whatever was sent until the stream has been quiet for `ms`. */
+    async drop(ms = 300) {
+      for (;;) {
+        heard.splice(0);
+        let timer: NodeJS.Timeout | undefined;
+        const quiet = await Promise.race([pump().then(() => false), new Promise<boolean>((resolve) => (timer = setTimeout(() => resolve(true), ms)))]).finally(() => clearTimeout(timer));
+        if (quiet && heard.length === 0) return;
+      }
+    },
+    close: () => reader?.cancel().catch(() => {}),
   };
 }

@@ -25,37 +25,54 @@ import { LayerHost } from "./layer";
  * - `reduceTransparency`, `reduceMotion`: what the member asked their phone
  *   for. Glass goes solid under the first; movement becomes a fade or a cut
  *   under the second.
+ * - `screenReader`: VoiceOver or TalkBack is on. Something that would leave
+ *   by itself while offering an action (a toast's Undo) waits instead.
  */
 export type Ui = {
   accent: ChapterAccentRoles;
   reduceTransparency: boolean;
   reduceMotion: boolean;
+  screenReader: boolean;
 };
 
 const UiContext = createContext<Ui>({
   accent: houseAccent,
   reduceTransparency: false,
   reduceMotion: false,
+  screenReader: false,
 });
 
+/** The two settings the provider follows itself, each with the event that reports its changes. */
+const SETTINGS = {
+  reduceTransparency: {
+    changed: "reduceTransparencyChanged",
+    read: () => AccessibilityInfo.isReduceTransparencyEnabled?.(),
+  },
+  screenReader: {
+    changed: "screenReaderChanged",
+    read: () => AccessibilityInfo.isScreenReaderEnabled?.(),
+  },
+} as const;
+
 /**
- * Reduce Transparency, as it is now: read when the provider mounts, then
- * followed live. A change heard before the first read answers is newer than
- * that read, as in `useReduceMotion`.
+ * Reduce Transparency, or whether a screen reader is on, as it is now: read
+ * when the provider mounts, then followed live. A change heard before the
+ * first read answers is newer than that read, as in `useReduceMotion`.
  */
-function useReduceTransparency(): boolean {
+function useAccessibilitySetting(setting: keyof typeof SETTINGS): boolean {
   const [on, setOn] = useState(false);
   useEffect(() => {
+    const { changed, read } = SETTINGS[setting];
     let heard = false;
     const subscription = AccessibilityInfo.addEventListener?.(
-      "reduceTransparencyChanged",
+      changed,
       (value: boolean) => {
         heard = true;
         setOn(value);
       },
     );
-    void AccessibilityInfo.isReduceTransparencyEnabled?.()
-      .then((value) => {
+    void read()
+      ?.then((value) => {
         if (!heard) setOn(value);
       })
       .catch(() => undefined);
@@ -63,7 +80,7 @@ function useReduceTransparency(): boolean {
       heard = true;
       subscription?.remove();
     };
-  }, []);
+  }, [setting]);
   return on;
 }
 
@@ -74,32 +91,43 @@ function useReduceTransparency(): boolean {
  * tree's own face paint (#6515), and holds the layer every sheet, menu,
  * dialog and toast draws in.
  *
+ * `over` is drawn over every screen and every layer (`LayerHost`'s `over`):
+ * the shell's status pills.
+ *
  * The chapter's palette comes through `useChapterAccent` in `@repo/hooks`,
  * so the phone parses nothing itself and needs no dependency of its own on
  * the accent engine's package.
  */
-export function FrappUi({ children }: { children: ReactNode }) {
+export function FrappUi({
+  children,
+  over,
+}: {
+  children: ReactNode;
+  over?: ReactNode;
+}) {
   const stored = useChapterAccent();
-  const reduceTransparency = useReduceTransparency();
+  const reduceTransparency = useAccessibilitySetting("reduceTransparency");
+  const screenReader = useAccessibilitySetting("screenReader");
   const reduceMotion = useReduceMotion();
   const ui = useMemo<Ui>(
     () => ({
       accent: stored ?? houseAccent,
       reduceTransparency,
       reduceMotion,
+      screenReader,
     }),
-    [stored, reduceTransparency, reduceMotion],
+    [stored, reduceTransparency, reduceMotion, screenReader],
   );
   return (
     <UiContext value={ui}>
       <FacePaint>
-        <LayerHost>{children}</LayerHost>
+        <LayerHost over={over}>{children}</LayerHost>
       </FacePaint>
     </UiContext>
   );
 }
 
-/** The provider's values. Outside a provider: the house gold, nothing reduced. */
+/** The provider's values. Outside a provider: the house gold, nothing reduced, no screen reader. */
 export function useUi(): Ui {
   return useContext(UiContext);
 }

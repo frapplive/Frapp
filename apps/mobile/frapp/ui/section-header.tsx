@@ -1,8 +1,27 @@
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { color, opacity, size, space, text } from "../theme";
+import { SECTION_HEADER_INK } from "./on-wash";
 import { useAccent } from "./provider";
 import { Symbol } from "./symbol";
+import { SMALL_SYMBOL_REACH, touchReach } from "./touch";
+
+const TITLE = text("label", "semibold");
+const LINK = {
+  label: text("label", "semibold"),
+  meta: text("meta", "semibold"),
+};
+
+/**
+ * A fold and a link are a line of words, 20 or 19 points tall. A touch
+ * answers across 44 up and down, and a little to each side, for a title or
+ * a link of one short word ("Done").
+ */
+const FOLD_REACH = touchReach(TITLE.lineHeight ?? 0, { sideways: space[2] });
+const LINK_REACH = {
+  label: touchReach(LINK.label.lineHeight ?? 0, { sideways: space[3] }),
+  meta: touchReach(LINK.meta.lineHeight ?? 0, { sideways: space[3] }),
+} as const;
 
 type SectionHeaderProps = {
   /** Sentence case, never bold capitals. */
@@ -13,7 +32,11 @@ type SectionHeaderProps = {
   action?: ReactNode;
   /** With `onFoldedChange`: whether the section is folded away. */
   folded?: boolean;
-  /** Makes the title a button that folds the section, chevron after the name. */
+  /**
+   * Makes the title fold the section, chevron after the name. The whole
+   * line takes the finger; a screen reader still hears a heading, then the
+   * fold as a button named for the section, open or folded.
+   */
   onFoldedChange?: (folded: boolean) => void;
 };
 
@@ -29,32 +52,44 @@ export function SectionHeader({
   folded = false,
   onFoldedChange,
 }: SectionHeaderProps) {
-  const name = (
-    <Text style={styles.title} numberOfLines={1}>
-      {title}
-    </Text>
-  );
   return (
     <View style={styles.header}>
       {onFoldedChange ? (
+        // As the page header's title door is built (`header.tsx`): one
+        // press for a finger, two things for a screen reader, so a section
+        // that folds keeps its heading.
         <Pressable
-          accessibilityRole="header"
-          accessibilityLabel={title}
-          accessibilityState={{ expanded: !folded }}
-          hitSlop={space[2]}
+          accessible={false}
+          hitSlop={FOLD_REACH}
           onPress={() => onFoldedChange(!folded)}
           style={styles.fold}
         >
-          {name}
-          <Symbol
-            name={folded ? "open" : "expand"}
-            size="small"
-            tint={color.textMuted}
-          />
+          <Text
+            accessibilityRole="header"
+            style={styles.title}
+            numberOfLines={1}
+          >
+            {title}
+          </Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={title}
+            accessibilityState={{ expanded: !folded }}
+            hitSlop={SMALL_SYMBOL_REACH}
+            onPress={() => onFoldedChange(!folded)}
+          >
+            <Symbol
+              name={folded ? "open" : "expand"}
+              size="small"
+              tint={color.textMuted}
+            />
+          </Pressable>
         </Pressable>
       ) : (
         <View accessibilityRole="header" style={styles.fold}>
-          {name}
+          <Text style={styles.title} numberOfLines={1}>
+            {title}
+          </Text>
         </View>
       )}
       {count === undefined ? null : (
@@ -97,7 +132,7 @@ export function LinkButton({
       accessibilityLabel={label}
       accessibilityState={{ disabled }}
       disabled={disabled}
-      hitSlop={space[3]}
+      hitSlop={LINK_REACH[role]}
       onPress={onPress}
       style={({ pressed }) => pressed && styles.linkPressed}
     >
@@ -119,7 +154,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: space[2],
-    minHeight: space[7],
+    minHeight: size.controlSmall,
     paddingHorizontal: size.screenInset,
   },
   fold: {
@@ -128,10 +163,10 @@ const styles = StyleSheet.create({
     gap: space[1],
     flexShrink: 1,
   },
-  title: { ...text("label", "semibold"), color: color.textMuted },
-  count: { ...text("label"), color: color.textFaint, flexShrink: 1 },
+  title: { ...TITLE, color: SECTION_HEADER_INK.title },
+  count: { ...text("label"), color: SECTION_HEADER_INK.count, flexShrink: 1 },
   action: { marginLeft: "auto" },
-  link: { ...text("label", "semibold") },
-  linkMeta: { ...text("meta", "semibold") },
+  link: LINK.label,
+  linkMeta: LINK.meta,
   linkPressed: { opacity: opacity.pressed },
 });

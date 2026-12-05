@@ -340,11 +340,19 @@ export function createGithubCopy({
   app,
   now = () => new Date(),
   log = (line: string) => console.log(line),
+  changed = () => {},
 }: {
   db: Db;
   app: GithubApp;
   now?: () => Date;
   log?: (line: string) => void;
+  /**
+   * Called once what a delivery or a refresh read has been stored, so the
+   * pages that show it fetch themselves again and find it (changes.ts).
+   * `items` is true when issues or pull requests themselves were read, and
+   * false when only pull requests' checks, reviews or the queue were.
+   */
+  changed?: (what: { items: boolean }) => void;
 }): GithubCopy {
   /** Reads never overlap: each waits for the one before, whatever its end. */
   let line: Promise<unknown> = Promise.resolve();
@@ -363,6 +371,14 @@ export function createGithubCopy({
   const owed = new Set<number>();
   const skipped = (number: unknown, reason: string) => log(JSON.stringify({ event: "github_copy_item_skipped", number, reason }));
   const details = createPullDetails({ db, app, now, log });
+  /** Word to the pages; whatever becomes of it, the copy carries on. */
+  const tell = (what: { items: boolean }) => {
+    try {
+      changed(what);
+    } catch (error) {
+      log(JSON.stringify({ event: "github_copy_not_told", reason: error instanceof Error ? error.message : String(error) }));
+    }
+  };
   /** What reading pull request details is told to wait for is what every read waits for: one hourly allowance. */
   const allowanceBack = (at: Date | null) => {
     if (at && (!waitUntil || at > waitUntil)) waitUntil = at;
@@ -522,6 +538,9 @@ export function createGithubCopy({
         failure = error;
       }
       if (!(failure instanceof GithubRefused && failure.retryAt)) allowanceBack(await details.pass());
+      // A catch-up read stores what changed since the last, and pull requests' details besides; whether anything
+      // differs is not worked out, since a page that reads itself again and finds the same shows the same.
+      tell({ items: read !== null });
       if (read === null) throw failure;
       return read;
     });
@@ -545,10 +564,18 @@ export function createGithubCopy({
         for (const number of left) if (owed.size < OWED_AT_MOST) owed.add(number);
         await failed(`reading again after a ${event} delivery`, error);
         await db.query("delete from console.github_deliveries where id = $1", [id]).catch(() => {});
+        // What was stored before the failure, and the failure itself on Health, are news too.
+        tell({ items: true });
         return;
       }
+      const items = read.length + gone.length > 0;
+      // Told as soon as the item is stored, so a page does not wait on its details to show it.
+      if (items) tell({ items: true });
       // The item first: details are stored only for a pull request the copy holds as open.
-      if (pulls.length + shas.length > 0 || queue) allowanceBack(await details.readNamed(pulls, shas, queue));
+      if (pulls.length + shas.length > 0 || queue) {
+        allowanceBack(await details.readNamed(pulls, shas, queue));
+        tell({ items: false });
+      }
     });
 
   return {

@@ -6,17 +6,21 @@ import { fileURLToPath } from "node:url";
 import { sweepDoor } from "./agent-door.js";
 import { sweepTalk } from "./agent-talk.js";
 import { backUpIfDue, restoreDatabase, storeFor } from "./backup.js";
+import { closeOnMerge } from "./close-on-merge.js";
 import { loadConfig } from "./config.js";
 import { bootHint, connect, isLocalDatabase } from "./db.js";
+import { createActs, type Acts } from "./github-act.js";
 import { createGithubApp, type GithubApp } from "./github-app.js";
 import { createGithubCopy, sweepDeliveries, type GithubCopy } from "./github-copy.js";
 import { createGithub, REPOSITORY } from "./github.js";
 import { createApp } from "./http/server.js";
+import { announce, areasForCopy } from "./changes.js";
 import { createLive } from "./live.js";
 import { migrate, readMigrations } from "./migrate.js";
 import { loadGithubSecrets, loadSecrets } from "./secrets.js";
 import { sealKey, sweepStarts } from "./starts.js";
 import { sweepSessions } from "./sessions.js";
+import { sweepStalls } from "./stalls.js";
 
 /**
  * Boot: read the build's config, fetch the two secrets it cannot run without, bring the database
@@ -47,16 +51,55 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
   const databaseVerified = ca !== null || isLocalDatabase(secrets.databaseUrl);
   const fontPath = join(here, "assets", "figtree.woff2");
   const font = existsSync(fontPath) ? readFileSync(fontPath) : null;
-  const github = createGithub();
+  const live = createLive({ log: (line) => console.error(line) });
+  // A read of Health lands behind the page that was shown the one before it, so the page is told.
+  const github = createGithub({ loaded: () => announce(live, ["health"]) });
   // The console's copy of GitHub, once its App's three values are stored.
   // Until then the console runs without it, and looks again every few
   // minutes, so storing them needs no restart.
   let copy: { webhookSecret: string; copy: GithubCopy; app: GithubApp } | null = null;
+  // What the console does to GitHub by itself: closing an issue its merged pull request did not (close-on-merge.ts).
+  let acts: Acts | null = null;
+  let closing = false;
+  const closeMerged = async () => {
+    if (!acts || closing) return;
+    closing = true;
+    try {
+      const closed = await closeOnMerge({ db, acts, now: new Date(), log: (line) => console.error(line) });
+      if (closed.length) {
+        console.log(JSON.stringify({ event: "closed_on_merge", issues: closed }));
+        announce(live, ["issues", "agents", "pulls"]);
+      }
+    } catch (error) {
+      console.error(JSON.stringify({ event: "close_on_merge_failed", reason: error instanceof Error ? error.message : String(error) }));
+    } finally {
+      closing = false;
+    }
+  };
+  // Claims nobody works on any more are flagged, then given back to the board (stalls.ts). Without GitHub it only flags.
+  const stalls = async () => {
+    try {
+      const app = copy?.app ?? null;
+      const pushedAt = app
+        ? async (branch: string) => {
+            const { body } = await app.get<{ commit?: { commit?: { committer?: { date?: string } } } }>(`/branches/${encodeURIComponent(branch)}`);
+            const date = body.commit?.commit?.committer?.date;
+            return date ? new Date(date) : null;
+          }
+        : null;
+      const pass = await sweepStalls({ db, acts, now: new Date(), pushedAt, log: (line) => console.error(line) });
+      if (pass.flagged.length || pass.released.length) {
+        console.log(JSON.stringify({ event: "stalls_swept", flagged: pass.flagged, released: pass.released }));
+        announce(live, ["stalls", "issues", "agents"]);
+      }
+    } catch (error) {
+      console.error(JSON.stringify({ event: "stall_sweep_failed", reason: error instanceof Error ? error.message : String(error) }));
+    }
+  };
   // Why it could not be started although something is stored for it; Health shows this.
   let copyBlocked: string | null = null;
   // The key start tokens are sealed with (starts.ts), made from the App's private key once that is stored.
   let startKey: Buffer | null = null;
-  const live = createLive({ log: (line) => console.error(line) });
   const server = createServer(
     createApp({ config, secrets, db, databaseVerified, font, github, backups: store !== null, copy: () => copy, copyBlocked: () => copyBlocked, startKey: () => startKey, live }),
   );
@@ -79,6 +122,7 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
     await sweepDoor(db).catch((error: unknown) => console.error(JSON.stringify({ event: "sweep_failed", reason: reason(error) })));
     await sweepStarts(db).catch((error: unknown) => console.error(JSON.stringify({ event: "sweep_failed", reason: reason(error) })));
     await sweepTalk(db).catch((error: unknown) => console.error(JSON.stringify({ event: "sweep_failed", reason: reason(error) })));
+    await stalls();
     if (!store) return;
     try {
       const object = await backUpIfDue(db, store);
@@ -101,7 +145,14 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
         if (!found) return;
         // Throws for a private key Node cannot read.
         const app = createGithubApp({ secrets: found, repository: REPOSITORY });
-        copy = { webhookSecret: found.webhookSecret, copy: createGithubCopy({ db, app }), app };
+        // What the copy stores reaches the open pages that show it (changes.ts).
+        const changed = ({ items }: { items: boolean }) => {
+          announce(live, areasForCopy(items));
+          // A pull request that merged may have left its issue open.
+          if (items) void closeMerged();
+        };
+        copy = { webhookSecret: found.webhookSecret, copy: createGithubCopy({ db, app, changed }), app };
+        acts = createActs({ db, app, log: (line) => console.error(line) });
         startKey = sealKey(found.privateKey);
         console.log(JSON.stringify({ event: "github_app_configured" }));
       } catch (error) {

@@ -9,7 +9,7 @@ import { conversation, readText, sendMessage, sweepTalk } from "./agent-talk.js"
 import type { Db } from "./db.js";
 import { storeItems } from "./github-copy.js";
 import { issue, type Stored } from "./testing/fake-github.js";
-import { OWNER, start, testDatabase, textOf, type Running } from "./testing/harness.js";
+import { csrfOf, OWNER, start, testDatabase, textOf, type Running } from "./testing/harness.js";
 
 /**
  * How agents talk through the console, end to end with the official MCP
@@ -101,7 +101,6 @@ const signedIn = async (account = OWNER) => {
   await browser.signIn(account);
   return browser;
 };
-const csrfOf = (html: string) => /name="csrf" value="([^"]+)"/.exec(html)?.[1] ?? "";
 
 describe("notes", () => {
   it("are left on an issue and read back by another agent, by issue, by epic, by kind and since a time", async () => {
@@ -109,7 +108,7 @@ describe("notes", () => {
     const a = await agent(db, "Account A");
     const b = await agent(db, "Account B", OTHER);
     const noted = await call(a.client, "post_note", { issue: 11, kind: "finding", text: "The copy holds parent_number; no GitHub call is needed." });
-    expect(noted.value).toMatchObject({ noted: true, issue: 11, console_url: `${running?.origin}/work/issues/11` });
+    expect(noted.value).toMatchObject({ noted: true, issue: 11, console_url: `${running?.origin}/issues/11` });
     clock = new Date(NOON.getTime() + 60_000);
     await call(b.client, "post_note", { issue: 12, kind: "question", text: "Who owns the inbox hook?" });
     await call(b.client, "post_note", { issue: 20, kind: "progress", text: "Unrelated." });
@@ -328,7 +327,7 @@ describe("who is on what", () => {
 });
 
 describe("the pages", () => {
-  it("groups the Agents page by epic, and opens each agent to a page of its own in place of a link into Claude", async () => {
+  it("groups the Agents page by what needs to happen and, as its second view, by epic, and opens each agent to a page of its own in place of a link into Claude", async () => {
     const { db } = await console_();
     const a = await agent(db, "Account A");
     const b = await agent(db, "Account B", OTHER);
@@ -340,13 +339,17 @@ describe("the pages", () => {
     await call(b.client, "send_message", { to_issue: 11, text: "Which migration number?" });
 
     const browser = await signedIn();
-    const list = await (await browser.get("/agents")).text();
+    // First, what needs to happen: the blocked agent needs a person, the one on #11 is working.
+    const grouped = textOf(await (await browser.get("/agents")).text());
+    expect(grouped.indexOf("Needs you 1")).toBeGreaterThan(-1);
+    expect(grouped.indexOf("Needs you 1")).toBeLessThan(grouped.indexOf("Working 2"));
+    const list = await (await browser.get("/agents?view=epic")).text();
     const text = textOf(list);
-    // The epic's group first, then what is under no epic, then what names no issue.
+    // By epic: the epic's group first, then what is under no epic, then what names no issue.
     expect(text.indexOf("The console talks 1")).toBeGreaterThan(-1);
     expect(text.indexOf("The console talks 1")).toBeLessThan(text.indexOf("Not under an epic 1"));
     expect(text.indexOf("Not under an epic 1")).toBeLessThan(text.indexOf("No issue named 1"));
-    expect(list).toContain('<a href="/work/issues/10">Open the epic</a>');
+    expect(list).toContain('<a href="/issues/10">Open the epic</a>');
     expect(list).toContain(`<a class="r t ag" href="/agents/${a.id}">`);
     expect(text).not.toContain("Open session");
     expect(list).not.toContain("claude.ai/code");
@@ -354,9 +357,11 @@ describe("the pages", () => {
     const view = await (await browser.get(`/agents/${a.id}`)).text();
     const seen = textOf(view);
     expect(seen).toContain("Notes on an issue #11");
-    expect(seen).toContain("Working Last call just now");
+    // What is true of its work, not the word it checked in with: its pull request is open and its checks were not read yet.
+    expect(seen).toContain("Pull request #40 open, checks running Last call just now");
+    expect(seen).toContain("Agent in Account A");
     // Its issue, the epic above it and its pull request, each a link to its page.
-    for (const href of ["/work/issues/11", "/work/issues/10", "/work/pulls/40"]) expect(view).toContain(`<a class="r d" href="${href}">`);
+    for (const href of ["/issues/11", "/issues/10", "/pulls/40"]) expect(view).toContain(`<a class="r d" href="${href}">`);
     expect(seen).toContain("Branch claude/notes");
     // Its note, drawn as Markdown, and the message waiting for it.
     expect(view).toContain("the page is <strong>not</strong> started.");
@@ -422,16 +427,18 @@ describe("the pages", () => {
     await call(a.client, "post_note", { issue: 11, kind: "progress", text: "Halfway." });
     const browser = await signedIn();
     for (const number of [11, 10]) {
-      const page = await (await browser.get(`/work/issues/${number}`)).text();
-      expect(textOf(page)).toContain("Agents on it 1");
+      const page = await (await browser.get(`/issues/${number}`)).text();
+      // One Agents section, with one count: the agent that checked in by itself is a row in it.
+      expect(page).toMatch(/<div class="sec">Agents <span class="n">1<\/span>/);
+      expect(page.match(/<div class="sec">Agents/g) ?? []).toHaveLength(1);
       expect(page).toContain(`href="/agents/${a.id}"`);
       expect(textOf(page)).toContain("Notes from agents 1");
       expect(textOf(page)).toContain("Halfway.");
     }
     // The epic's notes say which issue each is on.
-    expect(await (await browser.get("/work/issues/10")).text()).toContain('<a class="mono mu" href="/work/issues/11">#11</a>');
-    const quiet = textOf(await (await browser.get("/work/issues/20")).text());
-    expect(quiet).not.toContain("Agents on it");
-    expect(quiet).not.toContain("Notes from agents");
+    expect(await (await browser.get("/issues/10")).text()).toContain('<a class="mono mu" href="/issues/11">#11</a>');
+    const quiet = await (await browser.get("/issues/20")).text();
+    expect(quiet).not.toContain('class="r t ag"');
+    expect(textOf(quiet)).not.toContain("Notes from agents");
   });
 });
