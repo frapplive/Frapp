@@ -35,7 +35,7 @@ async function held(context: ToolContext, number: number) {
   return found;
 }
 
-export const AGENT_TOOLS: Tool[] = [
+export const TALK_TOOLS: Tool[] = [
   tool({
     name: "list_agents",
     title: "See who is working on what",
