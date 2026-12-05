@@ -5,6 +5,8 @@ import type { OAuthClientInformationMixed, OAuthClientMetadata, OAuthTokens } fr
 import { afterEach, describe, expect, it } from "vitest";
 
 import { MCP_PATH, REGISTERED_CLIENT, sweepDoor } from "./agent-door.js";
+import { DETAILS_KEPT_MOST, isQuiet, record, sweepCalls, withoutSecrets, withoutSecretText } from "./call-log.js";
+import { createLive } from "./live.js";
 import { parseArguments } from "./tool-kit.js";
 import { TOOLS } from "./tools.js";
 import type { Db } from "./db.js";
@@ -512,7 +514,7 @@ describe("the tools", () => {
     await console_();
     const { client } = await connected();
     const { tools } = await client.listTools();
-    expect(tools.map((tool) => tool.name)).toEqual(["whoami", "check_in", "list_board", "list_pulls", "find_issues", "get_issue", "create_issue", "add_comment", "set_priority", "set_state", "close_issue", "reopen_issue", "find_lessons", "add_lesson", "confirm_lesson", "dispute_lesson", "list_graduates"]);
+    expect(tools.map((tool) => tool.name)).toEqual(["whoami", "check_in", "list_board", "list_pulls", "find_issues", "get_issue", "create_issue", "add_comment", "set_priority", "set_state", "close_issue", "reopen_issue", "find_lessons", "add_lesson", "confirm_lesson", "dispute_lesson", "list_graduates", "list_calls", "get_call"]);
     for (const tool of tools) {
       expect(tool.name.length).toBeLessThanOrEqual(64);
       expect(tool.title).toBeTruthy();
@@ -988,5 +990,385 @@ describe("a request that is not the protocol", () => {
     for (const bad of [{ number: 0 }, { number: 1.5 }, { number: 1e12 }, { number: 4, note: "too long" }, { number: 4, sure: "yes" }, { number: 4, __proto__: { x: 1 }, extra: 1 }, "text", [1]]) {
       expect(() => parseArguments(shape, bad)).toThrow();
     }
+  });
+});
+
+describe("the call log", () => {
+  /** Everything kept about the calls of one tool, oldest first. */
+  const kept = async (db: Db, where: string) =>
+    (
+      await db.query<{
+        id: number;
+        method: string;
+        quiet: boolean;
+        rpc_id: string | null;
+        http_status: number | null;
+        client_version: string | null;
+        protocol_version: string | null;
+        request_bytes: number | null;
+        response_bytes: number | null;
+        arguments: string | null;
+        result: string | null;
+        result_bytes: number | null;
+        error: string | null;
+        user_agent: string | null;
+        parts: Record<string, number> | null;
+      }>(
+        "select c.id, c.method, c.quiet, c.rpc_id, c.http_status, c.client_version, c.protocol_version, c.request_bytes, c.response_bytes, d.arguments, d.result, d.result_bytes, d.error, d.user_agent, d.parts " +
+          `from console.agent_calls c left join console.agent_call_details d on d.call_id = c.id where ${where} order by c.id`,
+      )
+    ).rows;
+
+  it("records what a call sent and what it was answered, with the client, the sizes and the time each part took", async () => {
+    const { db } = await console_([issue(6, { title: "Messages arrive twice" })]);
+    const { client } = await connected();
+    await call(client, "get_issue", { number: 6, comments: false });
+    await call(client, "set_priority", { number: 6, priority: "P9" });
+    const [read, refused] = await kept(db, "c.method = 'tools/call'");
+    expect(JSON.parse(read?.arguments ?? "")).toEqual({ number: 6, comments: false });
+    expect(JSON.parse(read?.result ?? "")).toMatchObject({ number: 6, title: "Messages arrive twice" });
+    expect(read).toMatchObject({ quiet: false, http_status: 200, client_version: "1.0.0", protocol_version: "2025-11-25", error: null });
+    expect(read?.rpc_id).toMatch(/^\d+$/);
+    expect(read?.request_bytes).toBeGreaterThan(50);
+    expect(read?.response_bytes).toBeGreaterThan(read?.result_bytes ?? Infinity - 1);
+    expect(read?.user_agent).toBeTruthy();
+    expect(Object.keys(read?.parts ?? {}).sort()).toEqual(["caller", "read", "tool"]);
+    // A call the tool turned away keeps the words it was answered with.
+    expect(refused?.result).toContain('"priority" is not one of');
+    // The handshake is kept too, and marked as what it is.
+    const quiet = await kept(db, "c.quiet");
+    expect(quiet.map((row) => row.method)).toEqual(expect.arrayContaining(["request", "token", "initialize", "notifications/initialized"]));
+    expect(JSON.parse(quiet.find((row) => row.method === "initialize")?.result ?? "")).toEqual({ protocolVersion: "2025-11-25", serverInfo: expect.objectContaining({ name: "frapp-console" }) });
+  });
+
+  it("never records a token, a code or an Authorization header, whatever a client sends", async () => {
+    const { db } = await console_();
+    const { client, keeps, back } = await connected();
+    const tokens = keeps.kept as OAuthTokens;
+    await client.callTool({ name: "whoami", arguments: { authorization: `Bearer ${tokens.access_token}`, note: `my token is Bearer ${tokens.access_token}`, nested: { refresh_token: tokens.refresh_token, cookie: "a=b" } } });
+    // The refresh token is traded, so the token endpoint has seen a code and both kinds of token.
+    const traded = await fetch(running?.origin + "/agent/token", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ grant_type: "refresh_token", refresh_token: tokens.refresh_token ?? "", client_id: REGISTERED_CLIENT }) });
+    const pair = (await traded.json()) as OAuthTokens;
+    const all = JSON.stringify((await db.query("select c.*, d.* from console.agent_calls c left join console.agent_call_details d on d.call_id = c.id")).rows);
+    for (const secret of [tokens.access_token, tokens.refresh_token, pair.access_token, pair.refresh_token, back.searchParams.get("code"), keeps.verifier]) {
+      expect(secret).toBeTruthy();
+      expect(all).not.toContain(secret);
+    }
+    const [sent] = await kept(db, "c.tool = 'whoami'");
+    expect(JSON.parse(sent?.arguments ?? "")).toEqual({ authorization: "[not recorded]", note: "my token is Bearer [not recorded]", nested: { refresh_token: "[not recorded]", cookie: "[not recorded]" } });
+    const grants = await kept(db, "c.method = 'token'");
+    expect(grants.map((row) => row.arguments)).toEqual(['{"grant_type":"authorization_code"}', '{"grant_type":"refresh_token"}']);
+    expect(grants.map((row) => row.result)).toEqual(Array(2).fill('{"token_type":"Bearer","expires_in":3600,"scope":"console"}'));
+    expect(withoutSecrets({ code: "x", codes: ["kept"], deep: [{ client_secret: "y" }] })).toEqual({ code: "[not recorded]", codes: ["kept"], deep: [{ client_secret: "[not recorded]" }] });
+  });
+
+  it("takes what is shaped like a secret out of words a client wrote, and out of what it was answered", async () => {
+    const { db } = await console_([issue(6)]);
+    const { client, keeps } = await connected();
+    const tokens = keeps.kept as OAuthTokens;
+    const browser = (running as Running).browser();
+    await browser.signIn(OWNER);
+    const cookie = [...browser.cookies].map(([name, value]) => `${name}=${value}`).join("; ");
+    const cookieValues = [...browser.cookies.values()];
+    // A comment that is refused (the issue is not in the copy) reaches nothing but the log.
+    const body = [
+      `curl -H "authorization: bearer ${tokens.access_token}" https://example.test`,
+      `a bare token ${tokens.access_token} in a sentence`,
+      `Cookie: ${cookie}`,
+      `https://example.test/back?code=abc123&state=kept&refresh_token=${tokens.refresh_token}`,
+    ].join("\n");
+    await call(client, "add_comment", { number: 404, body });
+    await call(client, "add_comment", { number: 6, body });
+    const all = JSON.stringify((await db.query("select c.*, d.* from console.agent_calls c left join console.agent_call_details d on d.call_id = c.id")).rows);
+    for (const secret of [tokens.access_token, tokens.refresh_token, ...cookieValues, "abc123"]) {
+      expect(secret).toBeTruthy();
+      expect(all).not.toContain(secret);
+    }
+    expect(all).toContain("state=kept");
+    // The shapes, one by one; ordinary words and ids are left as they are.
+    expect(withoutSecretText("BEARER abcdefgh12345678 and bearer of news")).toBe("Bearer [not recorded] and bearer of news");
+    expect(withoutSecretText("Set-Cookie: sid=1; Path=/\nnext line")).toBe("Set-Cookie: [not recorded]\nnext line");
+    expect(withoutSecretText("see ?access_token=x.y-z&page=2")).toBe("see ?access_token=[not recorded]&page=2");
+    expect(withoutSecretText(`gho_${"a".repeat(36)} github_pat_${"b".repeat(30)}`)).toBe("[not recorded] [not recorded]");
+    expect(withoutSecretText(`eyJ${"a".repeat(10)}.${"b".repeat(10)}.${"c".repeat(10)}`)).toBe("[not recorded]");
+    expect(withoutSecretText(`${"a".repeat(43)} ${"a".repeat(42)} ${"a".repeat(44)}`)).toBe(`[not recorded] ${"a".repeat(42)} ${"a".repeat(44)}`);
+    expect(withoutSecretText("commit 0e96d3099f5c8b48161309f017ae64b75d38a2a1 closes #6836, error code 5")).toBe("commit 0e96d3099f5c8b48161309f017ae64b75d38a2a1 closes #6836, error code 5");
+    expect(withoutSecrets({ result: [{ text: "authorization: Basic abc" }] })).toEqual({ result: [{ text: "authorization: [not recorded]" }] });
+  });
+
+  it("keeps a client's handshake out of the first view and out of the count of what went wrong", async () => {
+    await console_();
+    const { client, keeps } = await connected();
+    const bearer = { Authorization: `Bearer ${(keeps.kept as OAuthTokens).access_token}` };
+    // What Claude does as a matter of course: probes a method the console does not have, and asks for a stream.
+    await post(MCP_PATH, { jsonrpc: "2.0", id: 1, method: "server/discover" }, bearer);
+    await fetch(running?.origin + MCP_PATH, { headers: bearer });
+    await call(client, "whoami");
+    await call(client, "set_priority", { number: 1, priority: "P9" });
+    await post(MCP_PATH, "{not json", bearer);
+    const browser = (running as Running).browser();
+    await browser.signIn(OWNER);
+    const page = textOf(await (await browser.get("/settings/gateway")).text());
+    // Two tool calls and the request that was not JSON; of those, two did not end well.
+    expect(page).toContain("Calls 3");
+    expect(page).toContain("Calls today 2 Refused or failed today 2");
+    for (const hidden of ["initialize", "server/discover", "no such method", "no token", "not a POST"]) expect(page).not.toContain(hidden);
+    const everything = textOf(await (await browser.get("/settings/gateway?all=1")).text());
+    for (const shown of ["initialize", "server/discover", "Not valid: no such method", "Refused: no token", "Refused: not a POST", "token"]) expect(everything).toContain(shown);
+    expect(isQuiet({ method: "tools/call", outcome: "ok" })).toBe(false);
+    expect(isQuiet({ method: "request", outcome: "refused", reason: "bad_token" })).toBe(false);
+  });
+
+  it("opens a row to everything recorded: under the row, and on a page of its own", async () => {
+    const { db } = await console_([issue(6, { title: "Messages arrive twice" }), issue(7)]);
+    const { client } = await connected("Paging Account");
+    await call(client, "check_in", { issue: 7, state: "working" });
+    await call(client, "get_issue", { number: 6, comments: false });
+    await call(client, "whoami");
+    const id = Number((await db.query<{ id: number }>("select id from console.agent_calls where tool = 'get_issue'")).rows[0]?.id);
+    const browser = (running as Running).browser();
+    // Signed out, a call's address tells nothing.
+    expect((await browser.get(`/settings/gateway/calls/${id}?part=1`)).status).toBe(303);
+    await browser.signIn(OWNER);
+    const list = await (await browser.get("/settings/gateway")).text();
+    expect(list).toContain(`<details class="cl" id="call-${id}" data-call="${id}">`);
+    expect(list).toContain(`data-live="/settings/gateway/stream" data-live-last="${id + 1}"`);
+    const part = await browser.get(`/settings/gateway/calls/${id}?part=1`);
+    const html = await part.text();
+    expect(html.startsWith("<div")).toBe(true);
+    const text = textOf(html);
+    expect(text).toContain("December 4, 2026 at 12:00:00 PM Eastern");
+    expect(text).toContain("Paging Account for octo-owner Its calls");
+    expect(text).toContain("claude-test 1.0.0 MCP 2025-11-25");
+    expect(text).toContain("tools/call get_issue request id");
+    expect(text).toContain("#6 while working on #7");
+    expect(text).toContain("Done HTTP 200");
+    expect(text).toMatch(/Took \d+ ms finding the caller \d+ ms reading the request \d+ ms the tool \d+ ms/);
+    expect(text).toMatch(/Size [\d,]+ bytes sent [\d,]+ bytes answered/);
+    // What was sent and answered, set out as JSON.
+    expect(html).toContain("{\n  &quot;number&quot;: 6,\n  &quot;comments&quot;: false\n}");
+    expect(html).toContain("&quot;title&quot;: &quot;Messages arrive twice&quot;");
+    // The calls on either side of it in its session, each a link to its own page.
+    expect(text).toMatch(/Around it in this session .* check_in .* get_issue .* whoami/);
+    expect(html).toContain(`href="/settings/gateway/calls/${id - 1}"`);
+    expect(html).toContain(`href="/settings/gateway/calls/${id + 1}"`);
+    const own = await browser.get(`/settings/gateway/calls/${id}`);
+    expect(own.status).toBe(200);
+    expect(textOf(await own.text())).toContain("get_issue");
+    expect((await browser.get("/settings/gateway/calls/999999")).status).toBe(404);
+    expect((await browser.get("/settings/gateway/calls/999999?part=1")).status).toBe(404);
+  });
+
+  it("pages by a cursor, newest first, and keeps the filter on the way to older calls", async () => {
+    const { db } = await console_();
+    const { caller, session } = { caller: { connectionId: 1, githubId: OWNER.id, login: OWNER.login, label: "Account A" }, session: null };
+    await db.query("insert into console.agent_connections (github_id, github_login, label, client_id) values ($1, $2, 'Account A', 'frapp-console')", [OWNER.id, OWNER.login]);
+    for (let n = 0; n < 230; n += 1) await record(db, { caller, session, method: "tools/call", tool: n % 2 ? "whoami" : "list_board", outcome: "ok", ms: n, source: null }, new Date(NOON.getTime() + n * 1000));
+    const browser = (running as Running).browser();
+    await browser.signIn(OWNER);
+    const rowsOf = (html: string) => [...html.matchAll(/data-call="(\d+)"/g)].map((match) => Number(match[1]));
+    const first = await (await browser.get("/settings/gateway?tool=whoami")).text();
+    expect(textOf(first)).toContain("Calls 115 The newest 100 of 115");
+    expect(rowsOf(first)).toHaveLength(100);
+    expect(rowsOf(first)[0]).toBe(230);
+    const older = /href="([^"]+before=(\d+)[^"]*)">Older/.exec(first);
+    expect(older?.[1]).toBe("/settings/gateway?tool=whoami&amp;before=32#calls");
+    const second = await (await browser.get("/settings/gateway?tool=whoami&before=32")).text();
+    expect(rowsOf(second)).toEqual([30, 28, 26, 24, 22, 20, 18, 16, 14, 12, 10, 8, 6, 4, 2]);
+    // An older page is not live, and offers the way back to the newest.
+    expect(second).not.toContain("data-live=");
+    expect(second).toContain('href="/settings/gateway?tool=whoami#calls">Newest');
+    expect(second).not.toContain(">Older<");
+  });
+
+  it("lets an agent read the log: a page of calls by filter, and one call in full", async () => {
+    await console_([issue(6), issue(7)]);
+    const a = await connected("Account A");
+    const b = await connected("Account B");
+    await call(a.client, "get_issue", { number: 6, comments: false });
+    await call(a.client, "set_priority", { number: 6, priority: "P9" });
+    await call(b.client, "get_issue", { number: 7, comments: false });
+    type Listed = { calls: { id: number; tool: string | null; method: string; connection: string; issue: number | null; outcome: string; console_url: string }[]; next_before: number | null };
+    const list = async (args: Record<string, unknown>) => (await call(b.client, "list_calls", args)).value as unknown as Listed;
+    const all = await list({});
+    // Newest first; the handshake is not in it, and the reading of the log is.
+    expect(all.calls.map((one) => [one.connection, one.tool])).toEqual([
+      ["Account B", "get_issue"],
+      ["Account A", "set_priority"],
+      ["Account A", "get_issue"],
+    ]);
+    expect((await list({ connection: "Account A" })).calls.map((one) => one.tool)).toEqual(["set_priority", "get_issue"]);
+    expect((await list({ issue: 7 })).calls.map((one) => one.connection)).toEqual(["Account B"]);
+    expect((await list({ outcome: "invalid" })).calls.map((one) => one.tool)).toEqual(["set_priority"]);
+    expect((await list({ tool: "get_issue", person: "octo-owner", session: a.transport.sessionId })).calls).toHaveLength(1);
+    expect((await list({ since: new Date(NOON.getTime() + 60_000).toISOString() })).calls).toEqual([]);
+    expect((await list({ everything: true })).calls.some((one) => one.method === "initialize")).toBe(true);
+    const page = await list({ tool: "get_issue", limit: 1 });
+    expect(page.calls.map((one) => one.issue)).toEqual([7]);
+    expect((await list({ tool: "get_issue", limit: 1, before: page.next_before })).calls.map((one) => one.issue)).toEqual([6]);
+    expect((await call(b.client, "list_calls", { since: "last tuesday" })).text).toBe('"since" is not a date and time.');
+
+    const read = all.calls[2];
+    expect(read?.console_url).toBe(`${running?.origin}/settings/gateway/calls/${read?.id}`);
+    const one = (await call(b.client, "get_call", { id: read?.id })).value as { arguments: { value: unknown; cut: boolean }; result: { value: { number: number } }; after: { tool: string }[]; ms_by_part: Record<string, number>; detail_kept: boolean };
+    expect(one).toMatchObject({ tool: "get_issue", issue: 6, outcome: "ok", connection: "Account A", detail_kept: true });
+    expect(one.arguments).toMatchObject({ value: { number: 6, comments: false }, cut: false });
+    expect(one.result.value.number).toBe(6);
+    expect(one.after.map((next) => next.tool)).toEqual(["set_priority"]);
+    expect(one.ms_by_part).toHaveProperty("tool");
+    expect((await call(b.client, "get_call", { id: 999_999 })).text).toBe("The log has no call 999999.");
+  });
+
+  it("tells an open page of a call as it is made, and of the ones it missed while away", async () => {
+    const { db } = await console_([issue(6)]);
+    const { client } = await connected();
+    await call(client, "whoami");
+    const browser = (running as Running).browser();
+    // Signed out, there is no stream.
+    expect((await browser.get("/settings/gateway/stream")).status).toBe(303);
+    await browser.signIn(OWNER);
+    const listen = async (query: string, headers: Record<string, string> = {}) => {
+      const response = await fetch(`${running?.origin}/settings/gateway/stream${query}`, { headers: { Cookie: [...browser.cookies].map(([name, value]) => `${name}=${value}`).join("; "), ...headers } });
+      const reader = (response.body as ReadableStream<Uint8Array>).getReader();
+      let text = "";
+      return {
+        response,
+        /** Reads until the stream has sent this many calls, and returns them. */
+        async calls(n: number) {
+          const found = () => [...text.matchAll(/id: (\d+)\nevent: call\ndata: (.*)\n\n/g)].map((match) => ({ eventId: Number(match[1]), ...(JSON.parse(match[2] as string) as { id: number; tool: string | null; refused: boolean; html: string | null }) }));
+          while (found().length < n) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            text += new TextDecoder().decode(value);
+          }
+          return found();
+        },
+        close: () => reader.cancel(),
+      };
+    };
+    const all = await listen("");
+    expect(all.response.headers.get("content-type")).toBe("text/event-stream; charset=utf-8");
+    expect(all.response.headers.get("content-security-policy")).toContain("default-src 'none'");
+    const narrowed = await listen("?tool=get_issue");
+    await call(client, "get_issue", { number: 6, comments: false });
+    await call(client, "set_priority", { number: 6, priority: "P9" });
+    const [read, refused] = await all.calls(2);
+    const id = Number((await db.query<{ id: number }>("select id from console.agent_calls where tool = 'get_issue'")).rows[0]?.id);
+    expect(read).toMatchObject({ eventId: id, id, tool: "get_issue", refused: false });
+    expect(read?.html).toContain(`<details class="cl" id="call-${id}" data-call="${id}">`);
+    expect(refused).toMatchObject({ tool: "set_priority", refused: true });
+    // A page with a filter is sent every call's numbers, and the row only of a call that passes its filter.
+    expect((await narrowed.calls(2)).map((one) => one.html !== null)).toEqual([true, false]);
+    await all.close();
+    await narrowed.close();
+    // A browser that comes back says the last call it saw, and is sent what came after it.
+    const back = await listen("?after=0", { "Last-Event-ID": String(id) });
+    expect((await back.calls(1)).map((one) => one.tool)).toEqual(["set_priority"]);
+    await back.close();
+    // A page that starts says the newest call there was when it was read.
+    const started = await listen(`?after=${id - 1}`);
+    expect((await started.calls(2)).map((one) => one.tool)).toEqual(["get_issue", "set_priority"]);
+    await started.close();
+  });
+
+  it("starts a page's stream after the newest call of all, so a filter far back neither reloads the page nor counts a call twice", async () => {
+    const { db } = await console_();
+    const caller = { connectionId: 1, githubId: OWNER.id, login: OWNER.login, label: "Account A" };
+    await db.query("insert into console.agent_connections (github_id, github_login, label, client_id) values ($1, $2, 'Account A', 'frapp-console')", [OWNER.id, OWNER.login]);
+    const make = (tool: string, n: number) => record(db, { caller, session: null, method: "tools/call", tool, outcome: "ok", ms: 1, source: null }, new Date(NOON.getTime() + n * 1000));
+    await make("get_issue", 0);
+    for (let n = 1; n <= 230; n += 1) await make("whoami", n);
+    const browser = (running as Running).browser();
+    await browser.signIn(OWNER);
+    // The newest row each of these shows is 230 calls back, or there is none; the stream still starts at the newest call.
+    for (const filter of ["?tool=get_issue", "?tool=close_issue", "?outcome=failed"]) {
+      const page = await (await browser.get(`/settings/gateway${filter}`)).text();
+      expect(page).toContain('data-live-last="231"');
+    }
+    const cookies = { Cookie: [...browser.cookies].map(([name, value]) => `${name}=${value}`).join("; ") };
+    const read = async (after: number) => {
+      const response = await fetch(`${running?.origin}/settings/gateway/stream?tool=get_issue&after=${after}`, { headers: cookies });
+      const reader = (response.body as ReadableStream<Uint8Array>).getReader();
+      let text = "";
+      // The retry line comes first; what was missed comes in the next write.
+      while (!/event: /.test(text)) {
+        const turn = await Promise.race([reader.read(), new Promise<null>((done) => setTimeout(() => done(null), 300))]);
+        if (turn === null || turn.done) break;
+        text += new TextDecoder().decode(turn.value);
+      }
+      await reader.cancel();
+      return text;
+    };
+    // From the newest call there is nothing to catch up on: no reload, and no call sent to be counted again.
+    expect(await read(231)).not.toMatch(/event: /);
+    // Only a page that really was away for more than is sent one by one is told to load again, and it then starts from the newest.
+    expect(await read(1)).toContain("event: reload");
+  });
+
+  it("sends what a page missed ahead of what is published while that is read, and writes rows in the order of their ids", async () => {
+    const live = createLive();
+    const written: string[] = [];
+    const response = { writableLength: 0, writeHead() {}, write: (text: string) => written.push(text), end() {}, on() {} };
+    let caughtUp: (events: { event: string; data: unknown; id: number }[]) => void = () => {};
+    live.stream<number>({ on() {} } as never, response as never, {
+      topic: "t",
+      headers: {},
+      render: (id) => [{ event: "call", data: { id }, id }],
+      first: () => new Promise((done) => (caughtUp = done)),
+    });
+    // Published before the catch-up has been read: held, not lost, and sent after it.
+    live.publish("t", 3);
+    expect(written.join("")).not.toContain("event:");
+    caughtUp([{ event: "call", data: { id: 2 }, id: 2 }, { event: "call", data: { id: 3 }, id: 3 }]);
+    await new Promise((done) => setImmediate(done));
+    live.publish("t", 4);
+    expect([...written.join("").matchAll(/id: (\d+)/g)].map((match) => match[1])).toEqual(["2", "3", "3", "4"]);
+    live.close();
+    // Calls recorded at the same moment are told to the pages in the order of their ids.
+    const { db } = await console_();
+    const browser = (running as Running).browser();
+    await browser.signIn(OWNER);
+    const stream = await fetch(`${running?.origin}/settings/gateway/stream?all=1`, { headers: { Cookie: [...browser.cookies].map(([name, value]) => `${name}=${value}`).join("; ") } });
+    const reader = (stream.body as ReadableStream<Uint8Array>).getReader();
+    await Promise.all(Array.from({ length: 12 }, () => fetch(running?.origin + MCP_PATH, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })));
+    let text = "";
+    while ([...text.matchAll(/event: call/g)].length < 12) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      text += new TextDecoder().decode(value);
+    }
+    await reader.cancel();
+    const ids = [...text.matchAll(/id: (\d+)/g)].map((match) => Number(match[1]));
+    expect(ids).toHaveLength(12);
+    expect(ids).toEqual([...ids].sort((a, b) => a - b));
+    expect(Number((await db.query<{ n: number }>("select count(*)::int as n from console.agent_calls")).rows[0]?.n)).toBe(12);
+  });
+
+  it("removes what a call sent and was answered at the end of its keep, and the row at the end of its own", async () => {
+    const { db } = await console_();
+    const { client } = await connected();
+    await call(client, "whoami");
+    const count = async (table: string) => Number((await db.query<{ n: string }>(`select count(*) as n from console.${table}`)).rows[0]?.n);
+    const rows = await count("agent_calls");
+    expect(await count("agent_call_details")).toBeGreaterThan(0);
+    await sweepCalls(db, new Date(NOON.getTime() + 29 * 86_400_000));
+    expect(await count("agent_call_details")).toBeGreaterThan(0);
+    await sweepCalls(db, new Date(NOON.getTime() + 31 * 86_400_000));
+    expect(await count("agent_call_details")).toBe(0);
+    expect(await count("agent_calls")).toBe(rows);
+    // The opened row then says why there is nothing more, and the tool says the same.
+    const id = Number((await db.query<{ id: number }>("select id from console.agent_calls where tool = 'whoami'")).rows[0]?.id);
+    const browser = (running as Running).browser();
+    await browser.signIn(OWNER);
+    expect(textOf(await (await browser.get(`/settings/gateway/calls/${id}?part=1`)).text())).toContain("What a call sent and was answered is kept 30 days.");
+    expect((await call(client, "get_call", { id })).value).toMatchObject({ detail_kept: false, arguments: { value: null } });
+    // Never more than the newest so many, however fast they come.
+    const later = new Date(NOON.getTime() + 32 * 86_400_000);
+    await db.query("insert into console.agent_calls (at, method, outcome) select $1, 'tools/call', 'ok' from generate_series(1, $2::int)", [later, DETAILS_KEPT_MOST + 40]);
+    await db.query("insert into console.agent_call_details (call_id, at, arguments) select id, at, '{}' from console.agent_calls where at = $1", [later]);
+    await sweepCalls(db, later);
+    expect(await count("agent_call_details")).toBe(DETAILS_KEPT_MOST);
+    const oldest = (await db.query<{ id: number; lowest: number }>("select (select min(call_id) from console.agent_call_details) as id, (select min(id) from console.agent_calls where at = $1) as lowest", [later])).rows[0];
+    expect(Number(oldest?.id)).toBe(Number(oldest?.lowest) + 40);
   });
 });

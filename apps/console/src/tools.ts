@@ -14,6 +14,7 @@
  */
 
 import { checkIn, CHECK_IN_STATES } from "./agent-door.js";
+import { callTools } from "./tools-calls.js";
 import { BOARD_STATES, isPriority, KINDS, NotValid, PRIORITIES, type Acts } from "./github-act.js";
 import { githubUrl, REPOSITORY } from "./github.js";
 import { ReadOnly, tool, type Tool, type ToolContext } from "./tool-kit.js";
@@ -35,6 +36,8 @@ import {
   type PullRow,
   type Readiness,
 } from "./work.js";
+
+export { parseArguments, ReadOnly, type Tool, type ToolContext } from "./tool-kit.js";
 
 // ── The tracker ──────────────────────────────────────────────────────────────
 
@@ -408,7 +411,7 @@ const TRACKER: Tool[] = [
 ];
 
 /** Every tool the console serves, in the order a client is shown them. */
-export const TOOLS: readonly Tool[] = [...TRACKER, ...PLAYBOOK];
+export const TOOLS: readonly Tool[] = [...TRACKER, ...PLAYBOOK, ...callTools(tool)];
 
 const BY_NAME = new Map(TOOLS.map((one) => [one.name, one]));
 export const toolNamed = (name: string) => BY_NAME.get(name) ?? null;
@@ -418,6 +421,6 @@ export const INSTRUCTIONS =
   "The Frapp console is the team's own view of its tracker (GitHub issues and pull requests on frapplive/Frapp). " +
   "Read the board and issues here, and make every tracker change here: file, comment, set a priority, move an issue between states, close and reopen. " +
   "Call check_in when you start on an issue, when you move to another, and when you stop, so the console can show what each agent is doing. " +
-  "Every call is logged with who made it and which issue it was about, never with what was written. " +
+  "Every call is logged with who made it, what it sent and what came back, never with a token; list_calls and get_call read that log, so you can see what other agents did. " +
   "The playbook is what agents here learned: read the lessons check_in hands you when you start, say whether each one you tested held, and add what the next agent would otherwise learn again. " +
   "Merging, production and secrets are not tools here: those stay with a person.";

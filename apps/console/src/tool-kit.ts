@@ -1,8 +1,9 @@
 /**
- * What a tool is and how one is made: the shape of its arguments, what a
- * call runs with, and the maker every family of tools uses. tools.ts holds
- * the list; a family in its own file (tools-playbook.ts) takes the maker
- * from here, so no family has to import the list it is part of.
+ * What a tool is made of: the shape of what it takes, how that is checked,
+ * what it runs with, and `tool`, which makes one. tools.ts is the list;
+ * each family of tools (tools.ts's own tracker tools, tools-calls.ts) is
+ * built with this, which is why it is a file of its own: a family imports
+ * it, and the list imports the family.
  */
 
 import type { AgentSession, Caller } from "./agent-door.js";
@@ -114,6 +115,8 @@ export interface Tool {
   targetOf(sent: unknown): number | null;
   run(context: ToolContext, sent: unknown): Promise<ToolAnswer>;
 }
+
+export type ToolMaker = typeof tool;
 
 export function tool<const S extends Shape>(definition: {
   name: string;

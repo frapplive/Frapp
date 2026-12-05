@@ -48,7 +48,7 @@ const SAID = { whatHappened: "The merge left openapi.json conflicted.", doNext: 
 /** What a tool runs with, for one agent, without the door in front of it. */
 function contextFor(db: Db, who: typeof A, workingOn: number | null = null, at = NOON): ToolContext {
   const caller: Caller = { githubId: who.githubId, login: who.login, connectionId: who.connectionId, label: who.label };
-  const session: AgentSession = { id: who.sessionId, clientName: "claude-test", workingOn, branch: null, sessionLink: null, state: null };
+  const session: AgentSession = { id: who.sessionId, clientName: "claude-test", clientVersion: null, protocol: null, workingOn, branch: null, sessionLink: null, state: null };
   return {
     db,
     caller,

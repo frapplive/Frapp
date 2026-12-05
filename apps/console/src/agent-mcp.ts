@@ -14,7 +14,8 @@
  * known, from the token the HTTP layer checked.
  */
 
-import { openSession, sessionFor, type AgentSession, type Caller, type Outcome } from "./agent-door.js";
+import { openSession, sessionFor, type AgentSession, type Caller } from "./agent-door.js";
+import type { Outcome } from "./call-log.js";
 import type { Db } from "./db.js";
 import { NotAllowed, NotValid, refusalWords } from "./github-act.js";
 import { GithubRefused } from "./github-app.js";
@@ -39,8 +40,18 @@ interface McpLogged {
   tool: string | null;
   target: number | null;
   outcome: Outcome;
-  /** A short code, never a sentence: the log holds nothing that was written. */
+  /** A short code for why, where it did not end well. */
   reason: string | null;
+  /** The id the client gave the request. */
+  rpcId?: string | number | null;
+  /** What the request carried: a tool's arguments, or the method's parameters. */
+  sent?: unknown;
+  /** What it was answered: a tool's text, a result, or the protocol's error. The tool list is the same every time and is not kept. */
+  answered?: unknown;
+  /** The error as the console had it. */
+  error?: string | null;
+  /** Milliseconds spent inside the tool. */
+  toolMs?: number;
 }
 
 export interface McpAnswer {
@@ -94,7 +105,7 @@ export const broken = (message: unknown): McpAnswer => {
     status: 500,
     body: failure(isId(sent.id) ? sent.id : null, INTERNAL_ERROR, "The console could not answer just now. If this was a change, it may not have been made."),
     session: null,
-    logged: { method: typeof sent.method === "string" ? sent.method.slice(0, 60) : "request", tool: null, target: null, outcome: "failed", reason: "error" },
+    logged: { method: typeof sent.method === "string" ? sent.method.slice(0, 60) : "request", tool: null, target: null, outcome: "failed", reason: "error", rpcId: isId(sent.id) ? sent.id : null },
   };
 };
 
@@ -112,7 +123,7 @@ export async function answerMcp(host: McpHost, caller: Caller, sessionHeader: st
     status,
     body: failure(id, code, words),
     session,
-    logged,
+    logged: { ...logged, answered: { error: { code, message: words } } },
   });
   if (typeof message !== "object" || message === null || Array.isArray(message)) {
     // A batch is an array; the protocol dropped batches in 2025-06-18, and one message at a time is all a client needs.
@@ -124,7 +135,15 @@ export async function answerMcp(host: McpHost, caller: Caller, sessionHeader: st
   }
   const id = sentId as Id | undefined;
   const named = typeof method === "string" ? method.slice(0, 60) : "response";
-  const plain = (outcome: Outcome = "ok", reason: string | null = null): McpLogged => ({ method: named, tool: null, target: null, outcome, reason });
+  const plain = (outcome: Outcome = "ok", reason: string | null = null): McpLogged => ({
+    method: named,
+    tool: null,
+    target: null,
+    outcome,
+    reason,
+    rpcId: id ?? null,
+    ...(params === undefined ? {} : { sent: params }),
+  });
 
   // A session that is gone, or another connection's, is said to be gone: the client starts a new one.
   let session: AgentSession | null = null;
@@ -143,47 +162,64 @@ export async function answerMcp(host: McpHost, caller: Caller, sessionHeader: st
     const client = typeof params_.clientInfo === "object" && params_.clientInfo !== null ? (params_.clientInfo as { name?: unknown; version?: unknown }) : {};
     const text = (value: unknown) => (typeof value === "string" && value ? value.slice(0, 80) : null);
     const sessionId = await openSession(host.db, caller, { name: text(client.name), version: text(client.version), protocol: version }, now);
+    const serverInfo = {
+      name: "frapp-console",
+      title: "Frapp Console",
+      version: host.release,
+      websiteUrl: host.publicUrl,
+      // What a client may show beside the server's name. PNG first: every client that shows icons draws one.
+      icons: [
+        { src: `${host.publicUrl}/assets/mark.png`, mimeType: "image/png", sizes: [`${MARK_PNG_SIZE}x${MARK_PNG_SIZE}`] },
+        { src: `${host.publicUrl}/assets/mark.svg`, mimeType: "image/svg+xml", sizes: ["any"] },
+      ],
+    };
     return {
       status: 200,
       body: result(id, {
         protocolVersion: version,
         capabilities: { tools: { listChanged: false } },
-        serverInfo: {
-          name: "frapp-console",
-          title: "Frapp Console",
-          version: host.release,
-          websiteUrl: host.publicUrl,
-          // What a client may show beside the server's name. PNG first: every client that shows icons draws one.
-          icons: [
-            { src: `${host.publicUrl}/assets/mark.png`, mimeType: "image/png", sizes: [`${MARK_PNG_SIZE}x${MARK_PNG_SIZE}`] },
-            { src: `${host.publicUrl}/assets/mark.svg`, mimeType: "image/svg+xml", sizes: ["any"] },
-          ],
-        },
+        serverInfo,
         instructions: INSTRUCTIONS,
       }),
       sessionId,
-      session: { id: sessionId, clientName: text(client.name), workingOn: null, branch: null, sessionLink: null, state: null },
-      logged: plain(),
+      session: { id: sessionId, clientName: text(client.name), clientVersion: text(client.version), protocol: version, workingOn: null, branch: null, sessionLink: null, state: null },
+      // The instructions are the same for every client, so the log keeps what differs.
+      logged: { ...plain(), answered: { protocolVersion: version, serverInfo: { name: serverInfo.name, title: serverInfo.title, version: serverInfo.version } } },
     };
   }
-  if (method === "ping") return { status: 200, body: result(id, {}), session, logged: plain() };
+  if (method === "ping") return { status: 200, body: result(id, {}), session, logged: { ...plain(), answered: {} } };
   if (method === "tools/list") return { status: 200, body: result(id, { tools: listed }), session, logged: plain() };
   if (method !== "tools/call") return refuse(200, id, METHOD_NOT_FOUND, "The console does not answer that method.", plain("invalid", "unknown_method"), session);
 
   const name = typeof params_.name === "string" ? params_.name : "";
   const tool = toolNamed(name);
   if (!tool) return refuse(200, id, INVALID_PARAMS, "The console has no tool by that name.", { ...plain("invalid", "unknown_tool"), tool: name.slice(0, 64) || null }, session);
-  const about = { method: named, tool: tool.name, target: tool.targetOf(params_.arguments) };
+  const about = { method: named, tool: tool.name, target: tool.targetOf(params_.arguments), rpcId: id, sent: params_.arguments ?? {} };
+  const began = performance.now();
   try {
     const answer = await tool.run(await host.context(caller, session, now), params_.arguments);
-    return { status: 200, body: result(id, said(JSON.stringify(answer.result))), session, logged: { ...about, target: answer.target ?? about.target, outcome: "ok", reason: null } };
+    const text = JSON.stringify(answer.result);
+    return {
+      status: 200,
+      body: result(id, said(text)),
+      session,
+      logged: { ...about, target: answer.target ?? about.target, outcome: "ok", reason: null, answered: text, toolMs: performance.now() - began },
+    };
   } catch (error) {
     // Each of these is the tool's answer, which the agent reads and can act on: not a fault of the protocol.
-    const answer = (words: string, outcome: Outcome, reason: string): McpAnswer => ({ status: 200, body: result(id, said(words, true)), session, logged: { ...about, outcome, reason } });
+    const toolMs = performance.now() - began;
+    const reasonOf = (error as Error).message;
+    const answer = (words: string, outcome: Outcome, reason: string): McpAnswer => ({
+      status: 200,
+      body: result(id, said(words, true)),
+      session,
+      // A refusal's words are the answer itself; a failure's cause is kept beside what the agent was told.
+      logged: { ...about, outcome, reason, answered: words, error: outcome === "failed" ? reasonOf : null, toolMs },
+    });
     if (error instanceof NotValid) return answer(error.message, "invalid", "not_valid");
     if (error instanceof NotAllowed) return answer(error.message, "refused", "not_allowed");
     if (error instanceof ReadOnly) return answer(error.message, "refused", "read_only");
-    host.log(JSON.stringify({ event: "tool_failed", tool: tool.name, number: about.target, reason: (error as Error).message }));
+    host.log(JSON.stringify({ event: "tool_failed", tool: tool.name, number: about.target, reason: reasonOf }));
     if (error instanceof GithubRefused) return answer(refusalWords(error), "failed", `github_${error.status}`);
     return answer("The console could not do that just now. It may not have made the change.", "failed", "error");
   }

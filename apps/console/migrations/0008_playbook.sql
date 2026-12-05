@@ -4,9 +4,8 @@
 -- starting is handed the few that fit its issue. A lesson that keeps holding
 -- is moved into the repository by a pull request, and marked so here.
 --
--- A lesson is words an agent or a person wrote, so unlike the call log these
--- tables do hold text. They never hold a token or a key: the code refuses a
--- lesson that looks like one.
+-- A lesson is words an agent or a person wrote. These tables never hold a
+-- token or a key: the code refuses a lesson that looks like one.
 --
 -- As in 0001: row level security on, no policy and no grant, so only the
 -- console server, which connects as the owner, reads or writes a row.
