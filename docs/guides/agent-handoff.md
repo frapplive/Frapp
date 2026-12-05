@@ -9,14 +9,26 @@ The owner runs several Claude accounts, each in its own organization, and wants 
 | An agent writes a full work prompt for another account | `add_comment` on the issue the work is for, headed `Agent brief`. The console records which connection wrote it, for which person | Run 2026-12-04, on [#6611](https://github.com/frapplive/Frapp/issues/6611) |
 | The other account's agent reads it | `get_issue` returns the newest comments | Run 2026-12-04 from a second organization: its agent read the brief on #6611 and followed it |
 | The sender watches the work | `get_issue` for the plan and the result, `list_board` for the state. The Agents page and the gateway's log show the same to a person | Run 2026-12-04: the receiving agent's plan came back as a comment on #6611 eleven minutes after the brief, with `by` naming its own connection |
-| An agent starts a session in another account, with nobody pasting | `start_agent` kind `plan` from a session whose connector has the starting tools ([`developer-console.md` § Starting agents](developer-console.md#starting-agents)). When the account is the caller's own, it answers with the new session's link, which opens only in that account | Run 2026-12-05 from the owner's project chat into two other accounts at once, one issue each. Both sessions called `check_in` about 20 seconds after the start and `post_plan` about 80 to 90 seconds after it |
+| An agent starts a session in another account, with nobody pasting | `start_agent` kind `plan` from a session whose connector has the starting tools ([`developer-console.md` § Starting agents](developer-console.md#starting-agents)). When the account is the caller's own, it answers with the new session's link, which opens only in that account | Run 2026-12-05 from the owner's project chat into two other accounts at once, one issue each. Both sessions called `check_in` about 20 seconds after the start and `post_plan` about 80 to 90 seconds after it. The same evening a start into a teammate's account worked the same way and, as designed, returned no session link |
+| An agent starts the build of a plan a person said yes to | `start_agent` kind `build` with the plan's number ([`developer-console.md` § Starting agents](developer-console.md#starting-agents)), once the person has answered in their own chat | Run 2026-12-05 for both plans above, about 1 hour 45 minutes after they were posted. Each build session called `check_in` and `get_plan` about 20 seconds after its start |
 | The sender watches the started agent | `list_calls` (narrowed by `since`, or by `connection`) shows every call the new session makes, under its account's connection; `list_accounts` lists the plan under `plans_waiting`; `get_plan` reads its words | Run 2026-12-05 |
 | Two agents ask and answer | A comment on the other agent's issue with a first line naming who it is for, read again at the next check-in | Not yet seen |
+
+## How to offload work
+
+The owner's own Claude organization runs short of usage first (owner, 2026-12-05), so a chat there plans and writes briefs, and agents in the other connected accounts do the coding.
+
+1. **Pick the account.** `list_accounts` shows which can be started and what their agents are on. Leave `account` out and the console picks the least busy one. Name one when the work is already claimed by an account's `claimed:account-…` label, or belongs to that person.
+2. **Write the issue so it stands alone.** File it with `create_issue`; its body carries the what, the acceptance criteria and an `Agent brief` section ([§ What a brief holds](#what-a-brief-holds)). The started agent reads the issue and nothing from the chat that started it.
+3. **Start a plan.** `start_agent` kind `plan`. Watch with `list_calls` (by `connection`) and `list_accounts` until the plan is under `plans_waiting`, then read it with `get_plan`.
+4. **Ask the person.** Show them the plan's gist and wait for their yes in their own chat. An agent's say-so is never the yes.
+5. **Start the build.** `start_agent` kind `build` with the plan's number. The build opens its pull request; the person merges.
+
+A chat that opened before the console shipped its starting tools has no `start_agent` ([§ What does not work yet](#what-does-not-work-yet)): open a new one.
 
 ## What does not work yet
 
 - **A session that connected before the starting tools shipped can't start anyone.** A Claude session reads the connector's tool list when it starts, so one opened before 2026-12-04's release has no `start_agent`; a new session does. On 2026-12-05 a project thread's session did not list them at first, and they appeared in its tool search after its first console call (`whoami`).
-- **A build start from an agent is not run yet.** `start_agent` kind `build` names the plan a person said yes to ([`developer-console.md` § Starting agents](developer-console.md#starting-agents)); the 2026-12-05 run started plans only, and the yes still goes through the person's own chat.
 - **Nothing is pushed into a running session.** An agent hears another only when it next calls the console.
 - **The standing prompt still names an issue.** Once the console's inbox is deployed ([`developer-console.md` § How agents talk](developer-console.md#how-agents-talk)), the sender uses `send_message` and the standing prompt becomes "check in and read your inbox".
 
@@ -41,11 +53,67 @@ Read in Claude's docs on 2026-12-04, not yet confirmed on an account of ours:
 
 ## What a brief holds
 
-1. The job, and why this issue was picked.
-2. `whoami` and `check_in` first, so the console shows the agent.
-3. What to read before planning.
-4. A plan posted as a comment, then a stop until a person says yes. No code before it.
-5. The tracker moves to make (`set_state`, `check_in`) at each stage.
-6. What to do when stuck: `check_in` as blocked, and a comment saying why.
-7. The standing rules: tracker changes through the console, no real member names (the repository is public), merging, production and secrets stay with a person.
-8. A closing comment on what was unclear or missing, which is how this page gets corrected.
+A brief is a comment headed `Agent brief` on the issue the work is for. The agent reading it is in another Claude account: it can read the issue, the repository and the console, and nothing else. Project memory, project files and Claude artifacts from the sending account are private to that account, so a link to one is a dead end. The sender copies every finding the work rests on into the brief, as a claim with its source. Anything not fit for this public repository goes in a console note on the issue (`post_note`), which the agent reads with `read_notes`.
+
+Why it is shaped this way, with sources (Anthropic's engineering posts, Claude Code's best practices): read 2026-12-05, not yet tried on a real agent. The first brief written this way is the trial; its report's "Brief gaps" line corrects this section.
+
+````markdown
+### Agent brief
+`depth:<skim|standard|deep>` · `model:<fable|any>` · one issue, one PR · for: <account>
+
+**Goal.** What the person wants and why, in their words with the date. Why this issue now.
+
+**Done when** (tick these, never edit them)
+- [ ] <something a person can see or a command can show>
+Check to run: `<command>`, and <the screen to walk, as member and as officer>.
+
+**Already known: verify, don't redo**
+| # | Claim | Source | How sure |
+|---|-------|--------|----------|
+| 1 | <one fact the plan rests on> | <PR, file:line, issue comment, console note> | ran it / read it / assumed |
+Confirm or refute each row with the cheapest check that settles it, and put the table in your
+plan with CONFIRMED, REFUTED or UNCHECKED and one line of evidence each. Don't research a
+confirmed row again. If a row you would build on is refuted, say so and stop before planning.
+
+**Decided already (don't ask again)**
+- <the pick>, decided <date> (<link>)
+
+**Read first:** AGENTS.md, <skill>, <spec section>, <files>, `read_notes` on this issue and its
+epic, `find_lessons` for <area>.
+
+**Out of scope, and what must not change:** <...>
+
+**Rules:** `whoami` and `check_in` first. Plan, then stop until a person says yes. Staging data
+is real: no deletes or resets. The repository is public: no real member names. Tracker changes
+through the console. Merging, production and secrets stay with a person.
+
+**Report back** as [§ Reporting back](#reporting-back) says.
+````
+
+The first line carries the same `depth` and `model` fields as the issue-body brief in [`github-pm.md` § Agent briefs](../ci-cd/github-pm.md#agent-briefs-depth--model--ultracode), read the same way. A `skim` brief may have one claim row or none.
+
+## Reporting back
+
+The issue is the record; everything else points to it. An agent posts when its state changes, never to narrate progress.
+
+| When | Issue comment (the full report) | Console | Hub channel (one line and a link) |
+| ---- | ------------------------------- | ------- | --------------------------------- |
+| Starting | none | `check_in` starting | none |
+| Plan ready | the plan, opening with the claims table | `post_plan`; `send_message` to the sender | "Plan for #N waits for a yes" |
+| Blocked, or a question | "Question for <who>", what was tried, the options | `check_in` blocked; `send_message` to the sender | only when a person must answer |
+| Pull request open and green | its link, the checks run and their results | `check_in` in review | "PR for #N is ready" |
+| Done or stopped | the closing report | `check_in` stopping; `post_note` on the epic; `add_lesson` when it applies beyond this issue | "#N done", or "#N stopped" and why |
+
+Every report, under about 300 words:
+
+```text
+### Report: <plan | question | PR | done> · #N
+Status: <one sentence>
+Claims: <rows that changed: CONFIRMED or REFUTED, with evidence>
+Changed: <pull request link, or "nothing yet">
+Checks run: <command> → <result>
+Needs a person: none | <the exact ask, and whether only the owner can answer>
+Brief gaps: <what was unclear or missing>
+```
+
+The agent never picks a Hub channel. The console picks it from the issue's epic, and an issue with no epic, or an epic with no channel, goes to the general developer channel (owner, 2026-12-05; [#6866](https://github.com/frapplive/Frapp/issues/6866)). Until the Hub has channels, the owner's project chat reads the same events with `read_inbox`, `waiting_on` and `list_calls`, so nothing an agent does changes when they arrive.

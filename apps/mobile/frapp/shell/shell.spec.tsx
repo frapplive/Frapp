@@ -54,6 +54,8 @@ vi.mock("@/frapp/shell/use-leave-preview", () => ({
   useLeavePreview: () => ({ leave: state.leave, leaving: false }),
 }));
 vi.mock("@/frapp/ui/toast", () => ({ toast: state.toast }));
+// The channel list has its own spec (`frapp/chat/channel-list.spec.tsx`).
+vi.mock("@/frapp/chat/channel-list", () => ({ ChannelList: () => null }));
 
 import {
   NEW_ACTION_LABELS,

@@ -1,16 +1,12 @@
 import { useListChapters } from "@repo/hooks";
-import {
-  PLACEHOLDER_LINE,
-  SHELL_WORDS,
-  chapterPageLabel,
-} from "@repo/validation";
+import { SHELL_WORDS, chapterPageLabel } from "@repo/validation";
+import { ChannelList } from "../chat/channel-list";
 import { IconButton } from "../ui/button";
 import { Header } from "../ui/header";
 import { Screen } from "../ui/screen";
-import { EmptyLine } from "../ui/states";
 import { BellButton } from "./bell-button";
 import { chapterPageHasRows } from "./chapter-page";
-import { SHELL_PATHS } from "./places";
+import { SHELL_PATHS, channelPath } from "./places";
 import { useShellAccess } from "./use-shell-access";
 import { useShellNav } from "./use-shell-nav";
 
@@ -24,8 +20,8 @@ import { useShellNav } from "./use-shell-nav";
  * something on it; for a member with nothing behind it the name is a plain
  * title (R15Shell, "A member in one chapter").
  *
- * The channel list is chat's own screen, so it comes with Stage 2 (#6450);
- * until then the tab holds the shell and the placeholder line.
+ * Under it, the chapter's channels (#6851); a channel opens pushed over the
+ * tab, with the way back to the list.
  */
 export function ChatTab() {
   const open = useShellNav();
@@ -57,7 +53,7 @@ export function ChatTab() {
         />
       }
     >
-      <EmptyLine line={PLACEHOLDER_LINE} />
+      <ChannelList onOpen={(channelId) => open(channelPath(channelId))} />
     </Screen>
   );
 }

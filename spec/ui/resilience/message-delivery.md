@@ -261,6 +261,26 @@ that page shows are gone (a purge whose deletes were missed) go with it. The cur
 memory for the session, so a browser that refuses site storage still reads after one rather than
 trimming on every poll.
 
+**Edits and deletes made while the client wasn't listening** (#6862). The read above brings only
+messages newer than the cursor, so an edit or a delete of a message the thread already holds, made
+while its echo could reach no one, would otherwise stay unseen until the thread was read from
+scratch: a deleted message still on screen. That is the app in the background, a dropped channel,
+and a thread the member left and opened again while its cached messages were still held (30 minutes
+on the phone, 10 on web). So on `resume()`, on a rejoin after a drop, and on the join of a thread
+that already held messages when it was opened, the client also reads the newest page and folds it
+into the rows the thread already holds (`mergeHeldPage` in `packages/chat-core/src/cache.ts`):
+
+- Only a row that is now deleted, or edited since, changes. Any other held row stays as it is, so a
+  read that comes back behind a live echo undoes nothing the echo brought.
+- It adds no row and moves no cursor, for the reason an update to a message outside the loaded
+  window isn't merged ([chat § Messages](../../behavior/chat/README.md#messages), "Edit and delete").
+- A thread that holds nothing isn't read, and neither is one opened cold, whose first read is this
+  page. A poll tick doesn't make the read. On `resume()` with the socket known to be down, the
+  rejoin makes it, not `resume()` as well.
+- A held message older than the newest page keeps its old state until its own page is read again.
+
+The gap-recovery read keeps a row the thread holds deleted, or with a later edit, the same way.
+
 Polling reuses that same gap-recovery fetch on a timer rather than a second
 code path, so a message delivered by both a poll and the reconnect backfill
 merges to one entry. Implementation: `packages/chat-core/src/realtime-manager.ts`

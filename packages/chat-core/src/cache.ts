@@ -221,6 +221,50 @@ export function holdsServerRow(
   return held(row.id) || held(row.client_message_id);
 }
 
+/**
+ * Folds a fresh read of the newest page into the rows the cache already holds,
+ * and only where the read is ahead of them: a row now deleted, or edited
+ * since (#6862). It is what a client that wasn't live for an edit or a delete
+ * reads to catch up on it, since a `since=` read brings only rows newer than
+ * the cursor.
+ *
+ * A row the cache doesn't hold stays out, for the reason `mergeHeldServerRow`
+ * gives, so this never widens the window. A row that is neither is left as the
+ * cache has it: the read can come back behind a live echo that landed while
+ * it was out, and merged anyway it would undo that echo's pin, reply count,
+ * edit or delete. A row still settling under its `client_message_id` has no
+ * server state to be behind, so it lands.
+ */
+export function mergeHeldPage(
+  cache: ChannelCache,
+  rows: readonly RawChatMessage[],
+): ChannelCache {
+  return rows.reduce((acc, row) => {
+    const held = acc.byId[row.id];
+    if (held && !isAhead(row, held)) return acc;
+    return mergeHeldServerRow(acc, row);
+  }, cache);
+}
+
+/**
+ * Whether `row` carries a delete or an edit the held copy doesn't. Neither is
+ * ever undone, so the copy with the delete, or the later edit, is the newer.
+ */
+function isAhead(row: RawChatMessage, held: ChatMessage): boolean {
+  if (held.is_deleted) return false;
+  if (row.is_deleted || row.deleted_at != null) return true;
+  if (!row.edited_at) return false;
+  return !held.edited_at || row.edited_at > held.edited_at;
+}
+
+/** The reverse: the held copy carries a delete or an edit `row` doesn't. */
+function isBehind(row: RawChatMessage, held: ChatMessage): boolean {
+  if (row.is_deleted || row.deleted_at != null) return false;
+  if (held.is_deleted) return true;
+  if (!held.edited_at) return false;
+  return !row.edited_at || row.edited_at < held.edited_at;
+}
+
 /** Merges many rows (backfill / initial load). */
 export function mergeServerRows(
   cache: ChannelCache,
@@ -714,14 +758,20 @@ function dropConfirmed(
  * for the reasons `reconcileNewestPage` keeps them.
  *
  * Rows merge through `mergeServerRow`, so a row the cache holds keeps its
- * reactions: a `since=` page carries none.
+ * reactions: a `since=` page carries none. A row the cache holds deleted, or
+ * with a later edit, is kept as it is.
  */
 export function mergeSincePage(
   cache: ChannelCache,
   rows: readonly RawChatMessage[],
   limit: number,
 ): ChannelCache {
-  const merged = mergeServerRows(cache, rows);
+  // A read can come back behind a live echo that landed while it was out;
+  // the row it holds deleted, or edited later, is the newer one (#6862).
+  const merged = rows.reduce((acc, row) => {
+    const held = acc.byId[row.id];
+    return held && isBehind(row, held) ? acc : mergeServerRow(acc, row);
+  }, cache);
   if (rows.length < limit) return merged;
   const oldest = Math.min(...rows.map((row) => Date.parse(row.created_at)));
   return Number.isNaN(oldest) ? merged : trimOlderThan(merged, oldest);

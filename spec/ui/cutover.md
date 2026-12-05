@@ -441,11 +441,11 @@ the switch shows the whole shell there too, and no tab opens today's app. The ne
 stack that opens on a tab navigator (`app/(app)/(frapp)/x/(tabs)/`): Chat at `/x/chat`, where the
 new Frapp opens, then Calendar, Messages and Profile, on the glass tab bar with the plus. What each
 holds, and who sees it, is the same section of `surfaces.md`. The shell's own pushed screens are
-the chapter's page, Search and Notifications; every other page (the four places behind the
-chapter's page, your Settings, What's new, Frapp Intelligence, and whatever a tile of the plus
-starts) is a placeholder with a way back that says "Not built yet." The Chat tab is the shell's
-header over that line until Stage 2 builds the channel list, and the Messages tab is a placeholder
-the pilot replaces. Where each thing opens is one table, `apps/mobile/frapp/shell/places.ts`.
+the chapter's page, Search and Notifications, and the pilot adds a channel's conversation
+(`/x/channel`, #6851); every other page (the four places behind the chapter's page, your Settings,
+What's new, Frapp Intelligence, and whatever a tile of the plus starts) is a placeholder with a way
+back that says "Not built yet." The Chat tab holds the chapter's channel list under the shell's
+header, and the Messages tab is a placeholder the pilot replaces. Where each thing opens is one table, `apps/mobile/frapp/shell/places.ts`.
 
 The phone's shell carries the app-wide pieces as pills at the top of the window, in the new tokens
 (`frapp/shell/status-pills.tsx`): the connection, on today's rule (`connectionIndicator`), whose
