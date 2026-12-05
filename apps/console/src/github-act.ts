@@ -127,6 +127,14 @@ export interface Acts {
    */
   closeForMerge(number: number, pull: number): Promise<boolean>;
   /**
+   * Closes open pull request `open` because pull request `merged` merged and its head holds every
+   * commit of `open`'s (close-included.ts), with one comment naming it. Reads `open` from GitHub
+   * first and closes it only while it is still open with its head at `expectedHead`, so it closes
+   * nothing twice and nothing pushed to since the compare. Never deletes a branch or touches an
+   * issue. True when it closed it.
+   */
+  closeIncluded(open: number, merged: number, expectedHead: string, base: string): Promise<boolean>;
+  /**
    * Releases a stalled claim (stalls.ts): takes `in-progress`, `in-review`
    * and every `claimed:` label off, sends an issue with no priority to
    * triage, and says in one comment what was quiet and what branch or pull
@@ -334,6 +342,24 @@ export function createActs({ db, app, now = () => new Date(), log = () => {} }: 
       await edit(number, { state: "closed", state_reason: "completed" });
       await app.send("POST", `/issues/${number}/comments`, { body: `Pull request #${pull} merged, so this issue is closed as done.\n\n_The Frapp console, by itself_` });
       await noted("issue_closed_on_merge", CONSOLE_ACTOR, { number, pull });
+      return true;
+    },
+
+    async closeIncluded(open, merged, expectedHead, base) {
+      const { body: pull } = await app.get<{ state?: string | null; head?: { sha?: string | null } | null }>(`/pulls/${open}`);
+      if (pull.state !== "open" || pull.head?.sha !== expectedHead) {
+        // The copy was behind, or a push came after the compare: what GitHub says now goes into it.
+        await keepAgain(open);
+        return false;
+      }
+      // Through the issues address, which the App may write; it may only read pull requests.
+      // Closed first: a close that fails leaves no comment behind, so the next pass cannot say it twice.
+      await edit(open, { state: "closed" });
+      await app.send("POST", `/issues/${open}/comments`, {
+        body: `Included in #${merged}, which merged: every commit here is already on \`${base}\`, so this pull request is closed.\n\n_The Frapp console, by itself_`,
+      });
+      await noted("pull_closed_included", CONSOLE_ACTOR, { number: open, merged });
+      await keepAgain(open);
       return true;
     },
 

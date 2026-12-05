@@ -35,12 +35,35 @@ export function fakeGithub(items: Stored[], granted: Granted | null = { issues: 
   const issues = new Map(items.map((item) => [item.number, structuredClone(item)]));
   const comments = new Map<number, { user: { login: string }; body: string; created_at: string }[]>();
   const sent: { method: string; path: string; body: unknown }[] = [];
-  /** `refuse` answers every write with that status; `hold` keeps New issue waiting until it is called, the way a slow GitHub would. */
-  const state: { refuse: number | null; hold: Promise<void> | null } = { refuse: null, hold: null };
+  /** Every read, by path. */
+  const read: string[] = [];
+  /** What `GET /pulls/{n}` adds to a pull request's issue: its head and base. Its state and merge are the issue's. */
+  const pulls = new Map<number, { head: string; base: string }>();
+  /** What `GET /compare/{a}...{b}` answers, by "a...b". One not here is a 404. */
+  const compares = new Map<string, { status: string; ahead_by: number; behind_by: number }>();
+  /**
+   * `refuse` answers every write with that status; `refuseCompare` every compare;
+   * `hold` keeps New issue waiting until it is called, the way a slow GitHub would.
+   */
+  const state: { refuse: number | null; refuseCompare: number | null; hold: Promise<void> | null } = { refuse: null, refuseCompare: null, hold: null };
   const stamp = "2026-12-04T17:00:01Z";
   const app: GithubApp = {
     get<T>(path: string) {
       const reply = (body: unknown) => Promise.resolve({ status: 200, body: body as T, remaining: 4000, resetAt: null });
+      read.push(path);
+      const pull = /^\/pulls\/(\d+)$/.exec(path);
+      if (pull) {
+        const found = issues.get(Number(pull[1]));
+        const extra = pulls.get(Number(pull[1]));
+        if (!found?.pull_request || !extra) return Promise.reject(new GithubRefused(404, `GET ${path}`));
+        return reply({ number: found.number, state: found.state, merged_at: found.pull_request.merged_at ?? null, head: { sha: extra.head }, base: { ref: extra.base } });
+      }
+      const compare = /^\/compare\/([0-9a-f]+)\.\.\.([0-9a-f]+)\?per_page=1$/.exec(path);
+      if (compare) {
+        if (state.refuseCompare) return Promise.reject(new GithubRefused(state.refuseCompare, `GET ${path}`));
+        const found = compares.get(`${compare[1]}...${compare[2]}`);
+        return found ? reply(structuredClone(found)) : Promise.reject(new GithubRefused(404, `GET ${path}`));
+      }
       const list = /^\/issues\/(\d+)\/comments/.exec(path);
       if (list) return reply(comments.get(Number(list[1])) ?? []);
       const one = /^\/issues\/(\d+)$/.exec(path);
@@ -100,7 +123,7 @@ export function fakeGithub(items: Stored[], granted: Granted | null = { issues: 
     allowed: () => Promise.resolve(granted),
     login: () => "frapp-console[bot]",
   };
-  return { app, issues, comments, sent, state };
+  return { app, issues, comments, sent, read, pulls, compares, state };
 }
 
 /** A pull request as `GET /pulls/{n}` answers, with the check runs on its head commit and its reviews. */
