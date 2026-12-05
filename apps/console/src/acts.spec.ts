@@ -33,7 +33,7 @@ async function signedIn(items: Stored[], granted?: Granted | null, connected = t
     const html = await response.text();
     return { status: response.status, html, text: textOf(html), location: response.headers.get("location") };
   };
-  const csrf = /name="csrf" value="([^"]+)"/.exec((await page("/work")).html)?.[1] ?? "";
+  const csrf = /name="csrf" value="([^"]+)"/.exec((await page("/issues")).html)?.[1] ?? "";
   const post = async (path: string, form: Record<string, string>, headers?: Record<string, string>) => {
     const response = await browser.post(path, { csrf, ...form }, headers);
     const html = await response.text();
@@ -49,8 +49,8 @@ const NEW = { title: "Long channel names push the header buttons off screen", te
 describe("whether the console may write", () => {
   it("offers New issue when GitHub granted the App write on issues", async () => {
     const { page } = await signedIn([issue(1)]);
-    expect((await page("/work")).html).toContain('<a class="btn gh sm" href="/work/new">');
-    const form = await page("/work/new");
+    expect((await page("/issues")).html).toContain('<a class="btn gh sm" href="/issues/new">');
+    const form = await page("/issues/new");
     expect(form.status).toBe(200);
     expect(form.html).toContain('role="dialog"');
     // What is behind the dialog takes no click and no key.
@@ -59,11 +59,11 @@ describe("whether the console may write", () => {
 
   it("greys New issue and says why when the App only reads, and has no form to post", async () => {
     const { page, sent } = await signedIn([issue(1, { labelled: ["triage"] })], { issues: "read" });
-    const work = await page("/work");
+    const work = await page("/issues");
     expect(work.html).toContain('aria-disabled="true" title="The console&#39;s GitHub App can read issues but not write them"');
-    expect(work.html).not.toContain('href="/work/new"');
-    expect((await page("/work/new")).location).toBe("/work");
-    const one = await page("/work/issues/1");
+    expect(work.html).not.toContain('href="/issues/new"');
+    expect((await page("/issues/new")).location).toBe("/issues");
+    const one = await page("/issues/1");
     expect(one.html).not.toContain("<textarea");
     expect(one.html).not.toContain("Move to Backlog");
     expect(sent).toHaveLength(0);
@@ -71,8 +71,8 @@ describe("whether the console may write", () => {
 
   it("says the same when the console is not connected, and refuses a write outright", async () => {
     const { page, post } = await signedIn([issue(1)], undefined, false);
-    expect((await page("/work")).html).toContain('title="The console is not connected to GitHub"');
-    const refused = await post("/work/new", NEW);
+    expect((await page("/issues")).html).toContain('title="The console is not connected to GitHub"');
+    const refused = await post("/issues/new", NEW);
     expect(refused.status).toBe(403);
     expect(refused.text).toContain("not connected to GitHub");
   });
@@ -83,9 +83,9 @@ describe("whether the console may write", () => {
     app.allowed = () => new Promise(() => {});
     expect((await page("/health")).text).toContain("GitHub App");
     const started = Date.now();
-    const work = await page("/work");
+    const work = await page("/issues");
     expect(work.html).toContain('title="GitHub has not said what the console may do"');
-    expect((await page("/work/issues/1")).status).toBe(200);
+    expect((await page("/issues/1")).status).toBe(200);
     expect((await page("/health")).status).toBe(200);
     // The first view waited its second and a half; these three did not wait at all.
     expect(Date.now() - started).toBeLessThan(1_000);
@@ -103,9 +103,9 @@ describe("whether the console may write", () => {
 describe("a new issue", () => {
   it("is filed with its labels and its asker, put under its epic, and is in the copy at once", async () => {
     const { post, page, sent, issues, audited } = await signedIn([issue(5, { title: "[Epic] Chat" }), issue(6, { parent: 5, labelled: ["area:chat"] })]);
-    const filed = await post("/work/new", { ...NEW, area: "area:chat", epic: "5" });
+    const filed = await post("/issues/new", { ...NEW, area: "area:chat", epic: "5" });
     expect(filed.status).toBe(303);
-    expect(filed.location).toBe("/work/issues/7");
+    expect(filed.location).toBe("/issues/7");
     expect(sent[0]).toEqual({
       method: "POST",
       path: "/issues",
@@ -117,7 +117,7 @@ describe("a new issue", () => {
     });
     expect(sent[1]).toEqual({ method: "POST", path: "/issues/5/sub_issues", body: { sub_issue_id: issues.get(7)?.id } });
     // No delivery and no catch-up read has happened: the page reads the copy, and the copy already has it.
-    const made = await page("/work/issues/7");
+    const made = await page("/issues/7");
     expect(made.status).toBe(200);
     expect(made.text).toContain(NEW.title);
     expect(made.text).toContain("Epic Chat");
@@ -128,7 +128,7 @@ describe("a new issue", () => {
 
   it("goes to triage when asked to, with nothing but its title", async () => {
     const { post, sent } = await signedIn([issue(1)]);
-    await post("/work/new", { title: "  Something is off  ", text: "", where: "triage", priority: "", area: "", kind: "", epic: "" });
+    await post("/issues/new", { title: "  Something is off  ", text: "", where: "triage", priority: "", area: "", kind: "", epic: "" });
     expect(sent).toEqual([{ method: "POST", path: "/issues", body: { title: "Something is off", body: "Asked by: octo-owner (from the Frapp console), 2026-12-04\n", labels: ["triage"] } }]);
   });
 
@@ -138,7 +138,7 @@ describe("a new issue", () => {
       issue(2, { state: "closed", state_reason: "completed", closed_at: "2026-12-01T12:00:00Z" }),
       issue(3, { pull_request: {}, title: "Pull 3" }),
     ]);
-    const empty = await post("/work/new", { ...NEW, title: "   " });
+    const empty = await post("/issues/new", { ...NEW, title: "   " });
     expect(empty.status).toBe(422);
     expect(empty.text).toContain("The title is empty.");
     expect(empty.html).toContain("On a narrow phone the buttons leave the screen.</textarea>");
@@ -158,7 +158,7 @@ describe("a new issue", () => {
       [{ epic: "3" }, "That epic is not an open issue."],
       [{ title: "x".repeat(257) }, "The title is too long"],
     ] as const) {
-      const refused = await post("/work/new", { ...NEW, ...change });
+      const refused = await post("/issues/new", { ...NEW, ...change });
       expect(refused.status).toBe(422);
       expect(refused.text).toContain(says);
     }
@@ -168,8 +168,8 @@ describe("a new issue", () => {
 
   it("is filed once when the button is pressed twice", async () => {
     const { post, sent } = await signedIn([issue(1)]);
-    const first = await post("/work/new", NEW);
-    const second = await post("/work/new", NEW);
+    const first = await post("/issues/new", NEW);
+    const second = await post("/issues/new", NEW);
     expect(second.location).toBe(first.location);
     expect(sent.filter((call) => call.path === "/issues")).toHaveLength(1);
   });
@@ -180,14 +180,14 @@ describe("a new issue", () => {
     state.hold = new Promise<void>((resolve) => {
       answer = resolve;
     });
-    const first = post("/work/new", NEW);
+    const first = post("/issues/new", NEW);
     // The first press is with GitHub and has no number yet.
     await expect.poll(() => sent.length).toBe(1);
-    const second = post("/work/new", NEW);
+    const second = post("/issues/new", NEW);
     await new Promise((resolve) => setTimeout(resolve, 50));
     answer();
-    expect((await first).location).toBe("/work/issues/2");
-    expect((await second).location).toBe("/work/issues/2");
+    expect((await first).location).toBe("/issues/2");
+    expect((await second).location).toBe("/issues/2");
     expect(sent.filter((call) => call.path === "/issues")).toHaveLength(1);
   });
 
@@ -195,31 +195,31 @@ describe("a new issue", () => {
     const { post, db, issues, logs } = await signedIn([issue(1)]);
     // The audit log cannot be written: the issue is on GitHub all the same, and saying "it may not have worked" would get it filed twice.
     await db.query("alter table console.audit_log rename to audit_log_away");
-    const filed = await post("/work/new", NEW);
-    expect(filed.location).toBe("/work/issues/2");
+    const filed = await post("/issues/new", NEW);
+    expect(filed.location).toBe("/issues/2");
     expect(issues.has(2)).toBe(true);
     expect(logs.some((line) => line.includes('"event":"audit_failed"') && line.includes("issue_created"))).toBe(true);
-    expect((await post("/work/new", NEW)).location).toBe("/work/issues/2");
+    expect((await post("/issues/new", NEW)).location).toBe("/issues/2");
     expect(issues.size).toBe(2);
   });
 
   it("is asked by the name the allowlist gives the account", async () => {
     const { post, page, sent } = await signedIn([issue(1)], undefined, true, "Pat");
-    expect((await page("/work/new")).text).toContain("Asked by P Pat");
-    await post("/work/new", NEW);
+    expect((await page("/issues/new")).text).toContain("Asked by P Pat");
+    await post("/issues/new", NEW);
     expect((sent[0]?.body as { body: string }).body).toMatch(/^Asked by: Pat \(from the Frapp console\), 2026-12-04\n/);
-    await post("/work/issues/1/comment", { text: "Seen." });
+    await post("/issues/1/comment", { text: "Seen." });
     expect((sent.at(-1)?.body as { body: string }).body).toBe("Seen.\n\n_Pat, from the Frapp console_");
   });
 
   it("says GitHub refused, keeps what was typed and records nothing as done", async () => {
     const { post, state, audited, logs } = await signedIn([issue(1)]);
     state.refuse = 403;
-    const refused = await post("/work/new", NEW);
+    const refused = await post("/issues/new", NEW);
     expect(refused.status).toBe(502);
     expect(refused.text).toContain("GitHub refused: the console's App is not allowed to do that. Nothing was changed.");
     state.refuse = 404;
-    expect((await post("/work/new", NEW)).text).toContain("GitHub found nothing there to change");
+    expect((await post("/issues/new", NEW)).text).toContain("GitHub found nothing there to change");
     expect(refused.html).toContain(`value="${NEW.title}"`);
     expect(await audited()).toEqual([]);
     expect(logs.some((line) => line.includes('"event":"write_failed"'))).toBe(true);
@@ -229,16 +229,16 @@ describe("a new issue", () => {
     const { post, issues, audited, app } = await signedIn([issue(5, { title: "[Epic] Chat" }), issue(6, { parent: 5 })]);
     const send = app.send.bind(app);
     app.send = (method, path, body) => (path.endsWith("/sub_issues") ? Promise.reject(new GithubRefused(422, "POST sub_issues")) : send(method, path, body));
-    const filed = await post("/work/new", { ...NEW, epic: "5" });
-    expect(filed.location).toBe("/work/issues/7");
+    const filed = await post("/issues/new", { ...NEW, epic: "5" });
+    expect(filed.location).toBe("/issues/7");
     expect(issues.get(7)?.body).toContain("Epic: #5");
     expect((await audited()).map((row) => row.action)).toEqual(["issue_created", "issue_not_put_under_epic"]);
   });
 
   it("is refused from another site, and without the session's token", async () => {
     const { post, sent, origin } = await signedIn([issue(1)]);
-    expect((await post("/work/new", NEW, { Origin: "https://elsewhere.example" })).status).toBe(403);
-    expect((await post("/work/new", { ...NEW, csrf: "guessed" }, { Origin: origin })).status).toBe(403);
+    expect((await post("/issues/new", NEW, { Origin: "https://elsewhere.example" })).status).toBe(403);
+    expect((await post("/issues/new", { ...NEW, csrf: "guessed" }, { Origin: origin })).status).toBe(403);
     expect(sent).toHaveLength(0);
   });
 });
@@ -246,10 +246,10 @@ describe("a new issue", () => {
 describe("what can be done to an issue", () => {
   it("takes a comment, signs it, and shows it as the person's", async () => {
     const { post, page, sent, audited } = await signedIn([issue(3)]);
-    const said = await post("/work/issues/3/comment", { text: "Also in the member list.\r\nSecond line." });
-    expect(said.location).toBe("/work/issues/3#comments");
+    const said = await post("/issues/3/comment", { text: "Also in the member list.\r\nSecond line." });
+    expect(said.location).toBe("/issues/3#comments");
     expect(sent).toEqual([{ method: "POST", path: "/issues/3/comments", body: { body: "Also in the member list.\nSecond line.\n\n_octo-owner, from the Frapp console_" } }]);
-    const shown = await page("/work/issues/3");
+    const shown = await page("/issues/3");
     expect(shown.text).toContain("Comments 1");
     expect(shown.text).toContain("octo-owner Just now Also in the member list.");
     expect(shown.text).not.toContain("frapp-console[bot]");
@@ -260,16 +260,16 @@ describe("what can be done to an issue", () => {
   it("leaves another bot's comment as that bot's, whatever it ends with", async () => {
     const { page, comments } = await signedIn([issue(3, { comments: 1 })]);
     comments.set(3, [{ user: { login: "other-app[bot]" }, body: "Deployed.\n\n_Paul, from the Frapp console_", created_at: "2026-12-04T16:00:00Z" }]);
-    const shown = await page("/work/issues/3");
+    const shown = await page("/issues/3");
     expect(shown.text).toContain("other-app[bot]");
     expect(shown.text).toContain("from the Frapp console");
   });
 
   it("keeps a comment that could not be posted in the box", async () => {
     const { post, state } = await signedIn([issue(3)]);
-    expect((await post("/work/issues/3/comment", { text: "  " })).text).toContain("The comment is empty.");
+    expect((await post("/issues/3/comment", { text: "  " })).text).toContain("The comment is empty.");
     state.refuse = 500;
-    const failed = await post("/work/issues/3/comment", { text: "Half written" });
+    const failed = await post("/issues/3/comment", { text: "Half written" });
     expect(failed.status).toBe(502);
     expect(failed.text).toContain("GitHub answered HTTP 500. It may not have made the change.");
     expect(failed.html).toContain(">Half written</textarea>");
@@ -277,37 +277,37 @@ describe("what can be done to an issue", () => {
 
   it("takes a comment on a pull request, and nothing else there", async () => {
     const { post, sent } = await signedIn([issue(8, { pull_request: {}, title: "Pull 8" })]);
-    expect((await post("/work/pulls/8/comment", { text: "Looks right." })).location).toBe("/work/pulls/8#comments");
-    expect((await post("/work/pulls/8/close", { reason: "completed" })).status).toBe(404);
-    expect((await post("/work/issues/8/close", { reason: "completed" })).status).toBe(404);
+    expect((await post("/pulls/8/comment", { text: "Looks right." })).location).toBe("/pulls/8#comments");
+    expect((await post("/pulls/8/close", { reason: "completed" })).status).toBe(404);
+    expect((await post("/issues/8/close", { reason: "completed" })).status).toBe(404);
     expect(sent.map((call) => call.path)).toEqual(["/issues/8/comments"]);
   });
 
   it("sets the one priority an issue has and leaves its other labels alone", async () => {
     const { post, page, issues, sent, audited } = await signedIn([issue(4, { labelled: ["P3", "area:chat", "bug"] })]);
-    await post("/work/issues/4/priority", { priority: "P1" });
+    await post("/issues/4/priority", { priority: "P1" });
     // The old one off and the new one on, each by itself: the whole set is never written back.
     expect(sent).toEqual([
       { method: "DELETE", path: "/issues/4/labels/P3", body: undefined },
       { method: "POST", path: "/issues/4/labels", body: { labels: ["P1"] } },
     ]);
     expect(labelsOf(issues.get(4))).toEqual(["P1", "area:chat", "bug"]);
-    const shown = await page("/work/issues/4");
+    const shown = await page("/issues/4");
     expect(shown.html).toContain('aria-label="Priority: Urgent. Change it"');
-    expect((await post("/work/issues/4/priority", { priority: "P0" })).status).toBe(422);
+    expect((await post("/issues/4/priority", { priority: "P0" })).status).toBe(422);
     expect(await audited()).toEqual([{ action: "priority_set", detail: { number: 4, priority: "P1" } }]);
   });
 
   it("takes a priority away only from an issue still in triage", async () => {
     const { post, page, issues, sent, audited } = await signedIn([issue(4, { labelled: ["P3", "area:chat"] }), issue(5, { labelled: ["triage", "P2"] })]);
     // In the backlog the menu does not offer it, and the server refuses it.
-    expect((await page("/work/issues/4")).html).not.toContain('name="priority" value="none"');
-    const refused = await post("/work/issues/4/priority", { priority: "none" });
+    expect((await page("/issues/4")).html).not.toContain('name="priority" value="none"');
+    const refused = await post("/issues/4/priority", { priority: "none" });
     expect(refused.status).toBe(422);
     expect(refused.text).toContain("Only an issue in triage can go without a priority.");
     expect(sent).toHaveLength(0);
-    expect((await page("/work/issues/5")).html).toContain('name="priority" value="none"');
-    await post("/work/issues/5/priority", { priority: "none" });
+    expect((await page("/issues/5")).html).toContain('name="priority" value="none"');
+    await post("/issues/5/priority", { priority: "none" });
     expect(labelsOf(issues.get(5))).toEqual(["triage"]);
     expect(await audited()).toEqual([{ action: "priority_set", detail: { number: 5, priority: null } }]);
   });
@@ -325,19 +325,19 @@ describe("what can be done to an issue", () => {
       claimed = true;
       return answer;
     };
-    await post("/work/issues/4/priority", { priority: "P2" });
+    await post("/issues/4/priority", { priority: "P2" });
     expect(labelsOf(issues.get(4))).toEqual(["P2", "area:web", "in-progress"]);
   });
 
   it("moves an issue out of triage once it has a priority", async () => {
     const { post, page, issues, audited } = await signedIn([issue(9, { labelled: ["triage", "area:web"] })]);
-    const waiting = await page("/work/issues/9");
+    const waiting = await page("/issues/9");
     expect(waiting.html).toContain('aria-disabled="true" title="Give it a priority first">Move to Backlog');
-    await post("/work/issues/9/priority", { priority: "P3" });
-    expect((await page("/work/issues/9")).html).toContain('action="/work/issues/9/backlog"');
-    await post("/work/issues/9/backlog", {});
+    await post("/issues/9/priority", { priority: "P3" });
+    expect((await page("/issues/9")).html).toContain('action="/issues/9/backlog"');
+    await post("/issues/9/backlog", {});
     expect(labelsOf(issues.get(9))).toEqual(["P3", "area:web"]);
-    const moved = await page("/work/issues/9");
+    const moved = await page("/issues/9");
     expect(moved.text).toContain("Backlog");
     expect(moved.html).not.toContain("Move to Backlog");
     expect((await audited()).at(-1)).toEqual({ action: "moved_to_backlog", detail: { number: 9 } });
@@ -345,7 +345,7 @@ describe("what can be done to an issue", () => {
 
   it("refuses the backlog to an issue with no priority, whatever the page offered", async () => {
     const { post, issues, sent, audited } = await signedIn([issue(9, { labelled: ["triage"] })]);
-    const refused = await post("/work/issues/9/backlog", {});
+    const refused = await post("/issues/9/backlog", {});
     expect(refused.status).toBe(422);
     expect(refused.text).toContain("The backlog expects a priority. Give it one first.");
     expect(labelsOf(issues.get(9))).toEqual(["triage"]);
@@ -357,11 +357,11 @@ describe("what can be done to an issue", () => {
     const { post, state, audited, issues } = await signedIn([issue(9, { labelled: ["triage", "P3"] }), issue(10, { state: "closed", state_reason: "completed" })]);
     state.refuse = 403;
     for (const [path, form] of [
-      ["/work/issues/9/comment", { text: "Hello" }],
-      ["/work/issues/9/priority", { priority: "P1" }],
-      ["/work/issues/9/backlog", {}],
-      ["/work/issues/9/close", { reason: "completed" }],
-      ["/work/issues/10/reopen", {}],
+      ["/issues/9/comment", { text: "Hello" }],
+      ["/issues/9/priority", { priority: "P1" }],
+      ["/issues/9/backlog", {}],
+      ["/issues/9/close", { reason: "completed" }],
+      ["/issues/10/reopen", {}],
     ] as const) {
       const refused = await post(path, form);
       expect(refused.status, path).toBe(502);
@@ -374,26 +374,26 @@ describe("what can be done to an issue", () => {
 
   it("closes an issue as done or as not planned, and opens it again", async () => {
     const { post, page, issues, sent, audited } = await signedIn([issue(10), issue(11)]);
-    expect((await page("/work/issues/10")).html).toContain('name="reason" value="not_planned">Close as not planned');
-    await post("/work/issues/10/close", { reason: "completed" });
-    await post("/work/issues/11/close", { reason: "not_planned" });
+    expect((await page("/issues/10")).html).toContain('name="reason" value="not_planned">Close as not planned');
+    await post("/issues/10/close", { reason: "completed" });
+    await post("/issues/11/close", { reason: "not_planned" });
     expect(sent[0]).toEqual({ method: "PATCH", path: "/issues/10", body: { state: "closed", state_reason: "completed" } });
-    expect((await post("/work/issues/10/close", { reason: "because" })).status).toBe(422);
-    const done = await page("/work/issues/10");
+    expect((await post("/issues/10/close", { reason: "because" })).status).toBe(422);
+    const done = await page("/issues/10");
     expect(done.text).toContain("Done");
-    expect(done.html).toContain('action="/work/issues/10/reopen"');
+    expect(done.html).toContain('action="/issues/10/reopen"');
     expect(done.html).not.toContain("Close as done");
-    expect((await page("/work/issues/11")).text).toContain("Not planned");
-    await post("/work/issues/10/reopen", {});
+    expect((await page("/issues/11")).text).toContain("Not planned");
+    await post("/issues/10/reopen", {});
     expect(issues.get(10)?.state).toBe("open");
-    expect((await page("/work/issues/10")).text).toContain("Backlog");
+    expect((await page("/issues/10")).text).toContain("Backlog");
     expect((await audited()).map((row) => row.action)).toEqual(["issue_closed", "issue_closed", "issue_reopened"]);
   });
 
   it("answers Not found for an issue the copy does not hold, and for a route that is not one", async () => {
     const { post, sent } = await signedIn([issue(1)]);
-    expect((await post("/work/issues/77/comment", { text: "Hello" })).status).toBe(404);
-    expect((await post("/work/issues/1/merge", {})).status).toBe(404);
+    expect((await post("/issues/77/comment", { text: "Hello" })).status).toBe(404);
+    expect((await post("/issues/1/merge", {})).status).toBe(404);
     expect(sent).toHaveLength(0);
   });
 });

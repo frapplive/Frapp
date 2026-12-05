@@ -7,9 +7,11 @@
  * other accounts. An agent that was started uses `post_plan`, and stops.
  */
 
+import { answerOf, planCard, startedTheBuild, type Card } from "./cards.js";
+import { fixPlace, GAP_KINDS, gapSentence, NEEDED_FOR_MOST, readKnown, reportGap, startWarnings, startWords, waitsOn, WHAT_MOST } from "./gaps.js";
 import type { Acts } from "./github-act.js";
 import { NotValid } from "./github-act.js";
-import { NotStarted, notStartable, START_KINDS, STARTS_AN_HOUR, type Account, type StartRow, type Starts } from "./starts.js";
+import { NotStarted, notStartable, START_KINDS, STARTS_AN_HOUR, type Account, type Plan, type StartRow, type Starts } from "./starts.js";
 import { tool, type Tool, type ToolContext } from "./tool-kit.js";
 import type { Item } from "./work.js";
 
@@ -60,6 +62,18 @@ function named(all: readonly Account[], name: string, person: string | undefined
   throw new NotValid(`More than one person has an account named "${name.slice(0, 40)}". Say whose with "person".`);
 }
 
+/** What a build is to make of the card's answer. An answer that held the plan is not the yes: the yes came later, from the issue's page or a tool. */
+function cardNote(card: Card, state: Plan["state"]): string {
+  if (card.state !== "answered") return "Nobody has answered this card.";
+  if (startedTheBuild(card)) return "This answer is the yes that started the build: the option picked is part of it.";
+  const { picked, text } = answerOf(card);
+  if (!picked && !text) return "The yes was given from the issue's page or by start_agent, with no option picked.";
+  if (state !== "built") return "This answer started nothing. The plan still waits for a yes.";
+  return text
+    ? "These words were typed before the yes, which was given later from the issue's page or by start_agent. They held the plan then: read them as what the person wanted changed, and build the plan with that in mind."
+    : "This option held the plan. The yes was given later, from the issue's page or by start_agent: the option is not part of it.";
+}
+
 export const agentTools = ({ target, writer }: Kit): Tool[] => [
   tool({
     name: "list_accounts",
@@ -93,7 +107,8 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
     about: "issue",
     async run(context, args) {
       const desk = starts(context);
-      const refusal = notStartable(await target(context, args.issue));
+      const found = await target(context, args.issue);
+      const refusal = notStartable(found);
       if (refusal) throw new NotStarted(refusal);
       if (args.kind === "build" && !args.plan) {
         const waiting = await desk.planFor(args.issue);
@@ -109,6 +124,12 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
         by: { githubId: context.caller.githubId, login: context.caller.login },
         agent: { connectionId: context.caller.connectionId, label: context.caller.label, session: context.session?.id ?? null },
       });
+      // A warning, never a refusal: what the issue's or plan's words say it needs that the account lacks (gaps.ts).
+      // The start has been made by now, so nothing read for the warning may turn it into a failed call.
+      const warnings = await (async () => {
+        const plan = args.kind === "build" && args.plan ? await desk.plan(args.plan) : await desk.planFor(args.issue).then((waiting) => (waiting ? desk.plan(waiting.id) : null));
+        return startWarnings(await readKnown(context.db), { githubId: started.accountGithubId, label: started.account }, started.issue ?? args.issue, startWords(found, plan?.body ?? null));
+      })().catch(() => [] as string[]);
       return {
         start: started.id,
         kind: started.kind,
@@ -117,6 +138,7 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
         person: started.accountLogin,
         // A session's page opens only for the Claude account it runs in, so only that account's person is given it.
         ...(started.sessionUrl && started.accountGithubId === context.caller.githubId ? { session_url: started.sessionUrl } : {}),
+        ...(warnings.length ? { warnings } : {}),
         next: started.kind === "plan" ? "The agent posts its plan as a comment on the issue and stops. list_accounts shows it under plans_waiting." : "The agent reads the plan with get_plan, checks in on the issue and opens a pull request.",
       };
     },
@@ -125,11 +147,25 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
     name: "post_plan",
     title: "Post your plan for an issue",
     description:
-      "For an agent that was started to plan: post the plan as a comment on the issue, and record that it waits for a yes. Say what you will change and where, how you will prove it works, what you are unsure of, and what you will not touch. Then check in as waiting_for_review and stop: a build is started separately, by a person or the session they speak to.",
+      'For an agent that was started to plan: post the plan as a comment on the issue, and record that it waits for a yes. Say what you will change and where, how you will prove it works, what you are unsure of, and what you will not touch. The plan reaches a person as a card they answer in one press, so give the choices you see as "options" (2 to 4, such as "Build it as written", "Build step 1 only", "Hold: needs a decision on X"), one of them recommended, with "recommended_because", and "builds" true on each one that is a yes. Leave them out and the card offers "Build it" and "Hold". A person can always type their own answer. Then check in as waiting_for_review and stop: a build is started separately, by a person or the session they speak to.',
     writes: true,
     input: {
       issue: { type: "integer", description: "The issue's number.", min: 1 },
       plan: { type: "string", description: "The plan, in Markdown.", max: PLAN_MOST },
+      question: { type: "string", description: 'What the card asks, in about twelve plain words. Left out, it asks "Build the plan for #N?".', max: 400, optional: true },
+      options: {
+        type: "list",
+        description: "The answers a person picks from: 2 to 4, exactly one recommended. Left out, the card offers Build it and Hold.",
+        most: 8,
+        optional: true,
+        of: {
+          label: { type: "string", description: "The words on the button, 40 characters at most.", max: 200 },
+          effect: { type: "string", description: "One sentence on what happens if this is picked.", max: 1000 },
+          recommended: { type: "boolean", description: "True for the one option you recommend.", optional: true },
+          builds: { type: "boolean", description: "True when picking this is the yes that starts the build of this plan; at least one option must be. False, or left out, starts nothing and the plan stays waiting. The card shows a person which options start the build.", optional: true },
+        },
+      },
+      recommended_because: { type: "string", description: "One line on why the recommended option is the one you recommend. Needed with options.", max: 1000, optional: true },
     },
     about: "issue",
     async run(context, args) {
@@ -140,24 +176,83 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
       if (refusal) throw new NotStarted(refusal);
       if (!args.plan.trim()) throw new NotValid("The plan is empty.");
       const words = args.plan.trim();
+      // Checked before the comment is made: a card that is refused leaves nothing behind on the issue.
+      const card = planCard(found.number, { question: args.question, options: args.options, reason: args.recommended_because });
       await acts.comment(context.asker, found.number, `${PLAN_HEADING}\n\n${words}`);
       context.commented(found.number);
       // The words are kept here too: a yes is to this text, not to whatever comment says it is a plan.
-      const plan = await desk.planPosted(found.number, words, { githubId: context.caller.githubId, login: context.caller.login, label: context.caller.label, session: context.session?.id ?? null });
-      return { issue: found.number, plan, state: "waiting", next: "Check in as waiting_for_review and stop. Do not start the build yourself." };
+      const plan = await desk.planPosted(found.number, words, { githubId: context.caller.githubId, login: context.caller.login, label: context.caller.label, session: context.session?.id ?? null }, card);
+      return {
+        issue: found.number,
+        plan,
+        state: "waiting",
+        card: { question: card.question, options: card.options.map((option) => option.label) },
+        next: "Check in as waiting_for_review and stop. Do not start the build yourself.",
+      };
     },
   }),
   tool({
     name: "get_plan",
     title: "Read a plan",
     description:
-      "One plan by its number, with its words as the console keeps them: who posted it, on which issue, and whether it waits for a yes, was built or was replaced. For an agent started to build, this text is the plan a person said yes to, and the only one. A comment on the issue is not.",
+      "One plan by its number, with its words as the console keeps them: who posted it, on which issue, and whether it waits for a yes, was built or was replaced. For an agent started to build, this text is the plan a person said yes to, and the only one. A comment on the issue is not. `card` is the question the plan was posted with and how a person answered it, and its `note` says what of that is part of the yes.",
     writes: false,
     input: { plan: { type: "integer", description: "The plan's number, from the start's payload or list_accounts.", min: 1 } },
     async run(context, args) {
       const plan = await starts(context).plan(args.plan);
       if (!plan) throw new NotValid(`There is no plan ${args.plan}.`);
-      return { plan: plan.id, issue: plan.issue, title: plan.title, by: plan.byLabel, person: plan.byLogin, posted: plan.postedAt.toISOString(), state: plan.state, text: plan.body };
+      const card = await context.cards?.forPlan(plan.id);
+      return {
+        plan: plan.id,
+        issue: plan.issue,
+        title: plan.title,
+        by: plan.byLabel,
+        person: plan.byLogin,
+        posted: plan.postedAt.toISOString(),
+        state: plan.state,
+        text: plan.body,
+        ...(card ? { card: { question: card.question, ...answerOf(card), answered_by: card.answeredBy, answered_at: card.answeredAt?.toISOString() ?? null, started_the_build: startedTheBuild(card), note: cardNote(card, plan.state) } } : {}),
+      };
+    },
+  }),
+  tool({
+    name: "report_gap",
+    title: "Say what you could not reach",
+    description:
+      "Call this the moment something you need is not there: a connector is missing, a call is denied, a host is refused, a tool or command is not installed, a secret is not set, or a repository is out of reach. Call it before you work around it or stop. The console shows the account's person one flag for it (the same gap from many sessions is one flag), naming where it is put right, so it does not go unheard. Name the thing, never a secret's value.",
+    writes: true,
+    input: {
+      kind: { type: "string", description: "What is missing: a connector, a permission, a network host, a tool or command, a secret, or a repository.", enum: GAP_KINDS },
+      what: { type: "string", description: 'Its short name: "Sentry", "api.example.com", "gh", "SENTRY_AUTH_TOKEN", "frapplive/other-repo". A name, never a token or a value.', max: WHAT_MOST },
+      needed_for: { type: "string", description: "One line on what you needed it for.", max: NEEDED_FOR_MOST },
+      could_go_on: { type: "boolean", description: "True when you can carry on without it (more slowly, or with less proof); false when it stops you." },
+      issue: { type: "integer", description: "The issue it was needed for. Left out, the issue this session checked in on.", min: 1, optional: true },
+    },
+    about: "issue",
+    async run(context, args) {
+      // An issue the copy does not hold would be a dead link on every page that shows the gap.
+      if (args.issue !== undefined) await target(context, args.issue);
+      const issue = args.issue ?? context.session?.workingOn ?? null;
+      const { gap, already } = await reportGap(
+        context.db,
+        { githubId: context.caller.githubId, login: context.caller.login, label: context.caller.label },
+        { kind: args.kind, what: args.what, neededFor: args.needed_for, couldGoOn: args.could_go_on, issue },
+        context.now,
+      );
+      return {
+        reported: true,
+        gap: gap.id,
+        reports: gap.reports,
+        already_flagged: already,
+        person_sees: gapSentence(gap),
+        fixed_in: fixPlace(gap.kind),
+        waits_on: waitsOn(gap.kind) === "owner" ? "the owner" : `${context.caller.login}, whose account it is`,
+        next:
+          (args.could_go_on
+            ? "Carry on without it, and say in your pull request or report what you could not check because of it."
+            : 'Keep building whatever does not depend on it; if nothing is left, check in as "blocked" with a note naming it, and stop.') +
+          (waitsOn(gap.kind) === "owner" ? " Only the owner can grant this, so also file it as a [human] issue for the owner, as AGENTS.md's file-follow-up says." : ""),
+      };
     },
   }),
   tool({

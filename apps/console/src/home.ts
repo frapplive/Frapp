@@ -14,20 +14,37 @@
  * - An open incident, an issue done by hand, and an issue in triage with no
  *   priority each wait on whoever is assigned; with nobody assigned and no
  *   agent account holding it (a `claimed:` label), on the owner.
+ * - A gap an agent reported (gaps.ts: a connector, a permission, a host it
+ *   could not reach) waits on whoever can grant it (`waitsOn`): the
+ *   account's person for what is in the account's own settings, the owner
+ *   for a secret, a repository or a permission. One row per account and
+ *   thing, with how many reports.
+ * - A stalled claim (stalls.ts: an issue held in progress or in review with
+ *   no activity for the flag time) waits on the person whose account last
+ *   held it, who releases it or starts another agent on it; on the owner
+ *   when no account is known.
+ * - A decision card (cards.ts) waits on whoever may answer it; Home draws
+ *   those itself, above these, and names their issues here so an agent
+ *   waiting on the same answer is not counted a second time.
  * - Nothing else waits on anyone.
  */
-import { agentsSeen, type SeenAgent } from "./agent-door.js";
+import { agentsSeen } from "./agent-door.js";
+import { rowsOf, withWork, type WorkingAgent } from "./agent-talk.js";
 import type { ConsoleConfig } from "./config.js";
 import type { Db } from "./db.js";
+import { openGaps, waitsOnPerson, type Gap } from "./gaps.js";
+import { stalledNow, stallWaitsOn, type Stall } from "./stalls.js";
 import { byChange, byPriorityThenChange, copyRead, openIssues, pullBoard, ROWS_ALONE, type IssueRow, type PullRow } from "./work.js";
 
-export const WAITING_KINDS = ["merge", "agents", "incidents", "by_hand", "triage"] as const;
+export const WAITING_KINDS = ["merge", "agents", "gaps", "stalled", "incidents", "by_hand", "triage"] as const;
 export type WaitingKind = (typeof WAITING_KINDS)[number];
 
 /** What each kind is called, on the page and to an agent. */
 export const WAITING_WORD: Record<WaitingKind, string> = {
   merge: "Pull requests to merge",
   agents: "Agents",
+  gaps: "Can't reach",
+  stalled: "Stalled",
   incidents: "Incidents",
   by_hand: "By hand",
   triage: "Triage, no priority",
@@ -71,7 +88,9 @@ export interface Waiting {
   copied: boolean;
   readAt: Date | null;
   merge: Group<PullRow>;
-  agents: Group<SeenAgent>;
+  agents: Group<WorkingAgent>;
+  gaps: Group<Gap>;
+  stalled: Group<Stall>;
   incidents: Group<IssueRow>;
   by_hand: Group<IssueRow>;
   triage: Group<IssueRow>;
@@ -83,12 +102,14 @@ export interface Waiting {
  * What waits on `person` now. Each kind holds its first rows and its count;
  * `alone` names one kind to read at length.
  */
-export async function waitingOn(db: Db, person: Person, now: Date, alone?: WaitingKind): Promise<Waiting> {
-  const [issues, pulls, agents, read] = await Promise.all([
+export async function waitingOn(db: Db, person: Person, now: Date, alone?: WaitingKind, carded: ReadonlySet<number> = new Set()): Promise<Waiting> {
+  const [issues, pulls, agents, read, gaps, stalls] = await Promise.all([
     openIssues(db),
     person.owner ? pullBoard(db, now).then((board) => board.open.filter((pull) => pull.ready?.state === "ready")) : Promise.resolve([] as PullRow[]),
-    agentsSeen(db, new Date(now.getTime() - AGENT_WAITS_DAYS * 86_400_000), AGENTS_MOST, { githubId: person.githubId, states: AGENT_WAITS }),
+    agentsSeen(db, new Date(now.getTime() - AGENT_WAITS_DAYS * 86_400_000), AGENTS_MOST, { githubId: person.githubId, states: AGENT_WAITS }).then((seen) => withWork(db, seen, now)),
     copyRead(db),
+    openGaps(db).then((all) => all.filter((one) => waitsOnPerson(one, person))),
+    stalledNow(db).then((all) => all.filter((one) => stallWaitsOn(one, person))),
   ]);
   const login = person.login.toLowerCase();
   // Assignees are logins, which is all GitHub's list of issues gives. An issue an agent account has claimed is in hand: it waits on nobody.
@@ -99,7 +120,15 @@ export async function waitingOn(db: Db, person: Person, now: Date, alone?: Waiti
   const mine = issues.filter(theirs);
   const waiting = {
     merge: group("merge", pulls),
-    agents: group("agents", agents),
+    // What its check-in said is not enough: an agent waits on its person only while what is true of its work says so
+    // (agent-state.ts), and a merge is in "merge" above. An agent waiting for a yes to its plan is already on the page
+    // as that plan's card (`carded`): a thing waits once.
+    agents: group(
+      "agents",
+      rowsOf(agents).filter((agent) => agent.summary.who === "person" && !(agent.planWaiting && agent.workingOn !== null && carded.has(agent.workingOn))),
+    ),
+    gaps: group("gaps", gaps),
+    stalled: group("stalled", stalls),
     incidents: group("incidents", mine.filter((issue) => issue.incident).sort(byChange)),
     // A parked issue is held on purpose: it waits on nobody until it is taken off hold.
     by_hand: group("by_hand", mine.filter((issue) => issue.byHand && !issue.incident && issue.state !== "parked").sort(byPriorityThenChange)),
@@ -114,19 +143,21 @@ export async function waitingOn(db: Db, person: Person, now: Date, alone?: Waiti
 }
 
 /** Home's "Agents now": its rows, its count, and how many of the reader's own were left out because they are rows above. */
-export interface AgentsNow extends Group<SeenAgent> {
+export interface AgentsNow extends Group<WorkingAgent> {
   above: number;
 }
 
 /**
  * The agents that have called since `since`, newest call first. It is
  * everyone's agents, as on the Agents page, less the reader's own that are
- * blocked or waiting for review: those are already rows under what waits on
- * them, and a thing is on the page once. Whose an agent is goes by the
- * account's id, as it does for what waits.
+ * waiting on them: those are already rows under what waits on them, and a
+ * thing is on the page once. Finished work is left out, and each issue in
+ * an account is one row (agent-talk.ts `rowsOf`). Whose an agent is goes by
+ * the account's id, as it does for what waits.
  */
-export async function agentsNow(db: Db, since: Date, person: Person): Promise<AgentsNow> {
-  const seen = await agentsSeen(db, since);
-  const agents = seen.filter((agent) => !(agent.githubId === person.githubId && AGENT_WAITS.some((state) => state === agent.state)));
+export async function agentsNow(db: Db, since: Date, person: Person, now: Date): Promise<AgentsNow> {
+  const seen = rowsOf(await withWork(db, await agentsSeen(db, since), now)).filter((agent) => !agent.summary.finished);
+  // Left out only what `waitingOn` lists above: the reader's own, in a state it reads, that wait on them.
+  const agents = seen.filter((agent) => !(agent.githubId === person.githubId && agent.summary.who === "person" && AGENT_WAITS.some((state) => state === agent.state)));
   return { total: agents.length, rows: agents.slice(0, WAITING_FIRST), above: seen.length - agents.length };
 }

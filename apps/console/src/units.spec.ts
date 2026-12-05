@@ -190,8 +190,11 @@ describe("migrations", () => {
           "where n.nspname in ('console', 'console_meta') and c.relkind = 'r' order by 1",
       );
       expect(rows.map((row) => row.name)).toEqual([
+        "console.access_gaps",
+        "console.account_reach",
         "console.agent_call_details",
         "console.agent_calls",
+        "console.agent_cards",
         "console.agent_connections",
         "console.agent_message_reads",
         "console.agent_messages",
@@ -209,6 +212,8 @@ describe("migrations", () => {
         "console.lesson_verdicts",
         "console.lessons",
         "console.sessions",
+        "console.settings",
+        "console.stalls",
         "console_meta.migrations",
       ]);
       for (const row of rows) {

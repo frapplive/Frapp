@@ -703,7 +703,7 @@ describe("the Pull requests tab and a pull request's page", () => {
     github.state.queue = [41];
     await github.copy.refresh();
     const page = await pages(github);
-    const { html, text } = await page("/work/pulls");
+    const { html, text } = await page("/pulls");
 
     expect(text).toMatch(/Pull request Opened by Checks Review Changes Asked by Changed/);
     expect(text).toMatch(/Ready to merge 1 #40 Hide deleted messages O octo-author 30 of 30 Approved \+212 −\d+ P Paul 1h ago/);
@@ -717,10 +717,10 @@ describe("the Pull requests tab and a pull request's page", () => {
     expect(text).toMatch(/Merged in the last 7 days 1 #47 Pull 47 O octo-author O octo-author 2h ago/);
 
     // The symbol says which, and for one that is not ready, why; a failure reads differently from a wait.
-    expect(html).toContain('<a class="tb" href="/work/pulls/40"><span class="s ok" role="img" aria-label="Ready to merge" title="Ready to merge"></span>');
-    expect(html).toContain('<a class="tb" href="/work/pulls/41"><span class="s run" role="img" aria-label="In the merge queue"');
-    expect(html).toContain('<a class="tb" href="/work/pulls/42"><span class="s bad" role="img" aria-label="Not ready: 1 of 30 checks failed"');
-    expect(html).toContain('<a class="tb" href="/work/pulls/44"><span class="s wt" role="img" aria-label="Not ready: Checks running, 21 of 30 passed"');
+    expect(html).toContain('<a class="tb" href="/pulls/40"><span class="s ok" role="img" aria-label="Ready to merge" title="Ready to merge"></span>');
+    expect(html).toContain('<a class="tb" href="/pulls/41"><span class="s run" role="img" aria-label="In the merge queue"');
+    expect(html).toContain('<a class="tb" href="/pulls/42"><span class="s bad" role="img" aria-label="Not ready: 1 of 30 checks failed"');
+    expect(html).toContain('<a class="tb" href="/pulls/44"><span class="s wt" role="img" aria-label="Not ready: Checks running, 21 of 30 passed"');
     expect(html).toContain('<span class="x-rv el bad">Conflicts with main</span>');
     expect(html).toContain('<span class="x-ck num el bad">1 of 30 failed</span>');
     // Merging stays on GitHub.
@@ -732,9 +732,9 @@ describe("the Pull requests tab and a pull request's page", () => {
     const github = await copying([pull(40), { ...pull(11), pull_request: null }], { 40: pullFixture("a", { mergeable_state: "blocked", runs: [] }) });
     await github.copy.refresh();
     const page = await pages(github);
-    expect((await page("/work/pulls")).text).toMatch(/Ready to merge 0 None is ready to merge\. Not ready 1 #40/);
+    expect((await page("/pulls")).text).toMatch(/Ready to merge 0 None is ready to merge\. Not ready 1 #40/);
     await github.db.query("delete from console.github_items where number = 40");
-    const { text } = await page("/work/pulls");
+    const { text } = await page("/pulls");
     expect(text).toMatch(/Ready to merge 0 No pull request is open\./);
     expect(text).not.toContain("Not ready");
     expect(text).not.toContain("In the merge queue");
@@ -756,7 +756,7 @@ describe("the Pull requests tab and a pull request's page", () => {
     github.at(later(3));
     const page = await pages(github);
 
-    const notReady = await page("/work/pulls/40");
+    const notReady = await page("/pulls/40");
     expect(notReady.text).toMatch(
       /Not ready Checks 2 of 3 failed: web-tests, api-tests Review None yet Into main No conflict Merge queue GitHub merges it once it may Read from GitHub 3m ago/,
     );
@@ -764,13 +764,13 @@ describe("the Pull requests tab and a pull request's page", () => {
     expect(notReady.html).toContain('<span class="s bad" role="img" aria-label="Failed" title="Failed"></span>');
     expect(notReady.html).not.toMatch(/<button[^>]*>[^<]*[Mm]erge/);
 
-    const queued = await page("/work/pulls/41");
+    const queued = await page("/pulls/41");
     expect(queued.text).toMatch(/In the merge queue Checks 1 of 1 passed Review Approved Into main No conflict Merge queue In the queue Read from GitHub/);
     expect(queued.text).toMatch(/in 9 files/);
 
     // Not read yet, and one that is no longer open: no verdict on either.
-    expect((await page("/work/pulls/42")).text).toMatch(/Merging Not read from GitHub yet/);
-    const done = await page("/work/pulls/43");
+    expect((await page("/pulls/42")).text).toMatch(/Merging Not read from GitHub yet/);
+    const done = await page("/pulls/43");
     expect(done.text).not.toContain("Merge queue");
     expect(done.text).not.toContain("Not read from GitHub yet");
   });
@@ -784,8 +784,8 @@ describe("the Pull requests tab and a pull request's page", () => {
     github.state.refuse = { queue: 403 };
     await github.copy.refresh();
     const page = await pages(github);
-    expect((await page("/work/pulls/40")).text).toMatch(/Not ready Checks 1 of 1 passed Review None yet Into main Conflicts with main Merge queue Not read/);
-    expect((await page("/work/pulls/41")).text).toMatch(/Checks 0 of 1 passed, the rest running Review None yet Into main No conflict, behind main/);
-    expect((await page("/work/pulls/42")).text).toMatch(/Into main GitHub has not said whether it conflicts/);
+    expect((await page("/pulls/40")).text).toMatch(/Not ready Checks 1 of 1 passed Review None yet Into main Conflicts with main Merge queue Not read/);
+    expect((await page("/pulls/41")).text).toMatch(/Checks 0 of 1 passed, the rest running Review None yet Into main No conflict, behind main/);
+    expect((await page("/pulls/42")).text).toMatch(/Into main GitHub has not said whether it conflicts/);
   });
 });
