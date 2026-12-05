@@ -1478,17 +1478,13 @@ describe("pages that update by themselves", () => {
     await live.close();
   });
 
-  it("marks a page fetched by address as live, and not one that answers a form or sits under a dialog", async () => {
+  it("marks a page fetched by address as live, and not one that sits under a dialog", async () => {
     await console_([issue(6)]);
     const browser = (running as Running).browser();
     await browser.signIn(OWNER);
     expect(await (await browser.get("/agents")).text()).toContain('<main class="pane" data-live-areas="agents,plans,talk,issues">');
     expect(await (await browser.get("/")).text()).toContain('data-live-areas="agents,plans,talk,issues,pulls,health,playbook"');
+    // Under a dialog, a form is being filled in. (A form's answer is in playbook.spec.ts.)
     expect(await (await browser.get("/work/new")).text()).not.toContain("data-live-areas");
-    // A form sent back with what was wrong with it is not asked for again by address.
-    const page = await (await browser.get("/work/new")).text();
-    const refused = await browser.post("/work/new", { csrf: csrfOf(page), title: "", text: "", where: "backlog", priority: "" });
-    expect(refused.status).toBeGreaterThanOrEqual(400);
-    expect(await refused.text()).not.toContain("data-live-areas");
   });
 });

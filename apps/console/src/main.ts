@@ -12,7 +12,7 @@ import { createGithubApp, type GithubApp } from "./github-app.js";
 import { createGithubCopy, sweepDeliveries, type GithubCopy } from "./github-copy.js";
 import { createGithub, REPOSITORY } from "./github.js";
 import { createApp } from "./http/server.js";
-import { announce } from "./changes.js";
+import { announce, areasForCopy } from "./changes.js";
 import { createLive } from "./live.js";
 import { migrate, readMigrations } from "./migrate.js";
 import { loadGithubSecrets, loadSecrets } from "./secrets.js";
@@ -48,7 +48,9 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
   const databaseVerified = ca !== null || isLocalDatabase(secrets.databaseUrl);
   const fontPath = join(here, "assets", "figtree.woff2");
   const font = existsSync(fontPath) ? readFileSync(fontPath) : null;
-  const github = createGithub();
+  const live = createLive({ log: (line) => console.error(line) });
+  // A read of Health lands behind the page that was shown the one before it, so the page is told.
+  const github = createGithub({ loaded: () => announce(live, ["health"]) });
   // The console's copy of GitHub, once its App's three values are stored.
   // Until then the console runs without it, and looks again every few
   // minutes, so storing them needs no restart.
@@ -57,7 +59,6 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
   let copyBlocked: string | null = null;
   // The key start tokens are sealed with (starts.ts), made from the App's private key once that is stored.
   let startKey: Buffer | null = null;
-  const live = createLive({ log: (line) => console.error(line) });
   const server = createServer(
     createApp({ config, secrets, db, databaseVerified, font, github, backups: store !== null, copy: () => copy, copyBlocked: () => copyBlocked, startKey: () => startKey, live }),
   );
@@ -103,7 +104,7 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
         // Throws for a private key Node cannot read.
         const app = createGithubApp({ secrets: found, repository: REPOSITORY });
         // What the copy stores reaches the open pages that show it (changes.ts).
-        const changed = ({ items }: { items: boolean }) => announce(live, items ? ["issues", "pulls", "health", "agents"] : ["pulls", "health"]);
+        const changed = ({ items }: { items: boolean }) => announce(live, areasForCopy(items));
         copy = { webhookSecret: found.webhookSecret, copy: createGithubCopy({ db, app, changed }), app };
         startKey = sealKey(found.privateKey);
         console.log(JSON.stringify({ event: "github_app_configured" }));

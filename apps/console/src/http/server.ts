@@ -184,7 +184,8 @@ export function createApp(options: AppOptions) {
     fetchImpl,
   };
   const callbackUrl = `${config.publicUrl}/auth/callback`;
-  const github = options.github ?? createGithub({ fetchImpl, now });
+  // `live` is made below, and is there by the time a read lands.
+  const github = options.github ?? createGithub({ fetchImpl, now, loaded: () => announce(live, ["health"]) });
   const startedAt = now();
   const font = options.font ?? null;
 

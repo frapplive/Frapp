@@ -10,7 +10,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { connections } from "../agent-door.js";
 import { announce, areasForTool } from "../changes.js";
 import { callDetail, calls, callsAfter, countsAsRefused, doorSummary, matches, newestCallId, record, type Call, type CallFilter, type CallRecord } from "../call-log.js";
-import { isAllowed, type ConsoleConfig } from "../config.js";
+import type { ConsoleConfig } from "../config.js";
 import { dayStart } from "../day.js";
 import type { Db } from "../db.js";
 import type { Live, LiveEvent } from "../live.js";
@@ -18,6 +18,7 @@ import type { Session } from "../sessions.js";
 import { toolNamed } from "../tools.js";
 import { gatewayPage } from "./agent-pages.js";
 import { callDetailPart, callPage, callRow, GATEWAY, parseCallFilter, parseId, STREAM_PATH } from "./call-pages.js";
+import { streamTo } from "./live-http.js";
 import { messagePage } from "./pages.js";
 
 interface CallLogHost {
@@ -100,19 +101,16 @@ export function createCallLog(host: CallLogHost) {
         // A browser coming back says the last call it saw; a page starting says the newest it drew.
         const header = request.headers["last-event-id"];
         const after = parseId(typeof header === "string" ? header : undefined) ?? parseId(url.searchParams.get("after"));
-        const streaming = live.stream<Call>(request, response, {
+        streamTo<Call>(host, request, response, session, {
           topic: TOPIC,
-          headers: { "Content-Security-Policy": host.contentSecurityPolicy, "X-Content-Type-Options": "nosniff" },
           // Read once the page is already listening, so no call falls between the two; one that is in both is sent twice and drawn once.
           async first() {
             if (after === undefined) return [];
             const missed = await callsAfter(db, after, CAUGHT_UP_MOST);
             return missed.length > CAUGHT_UP_MOST ? [{ event: "reload", data: {} }] : missed.map((call) => eventFor(call, filter, now()));
           },
-          // The allowlist is read again for every call sent, as it is for every page.
-          render: (call) => (isAllowed(config, session.githubId) ? [eventFor(call, filter, now())] : []),
+          render: (call) => [eventFor(call, filter, now())],
         });
-        if (!streaming) send(response, 503, "", { "Retry-After": "30" }, "text/plain");
         return true;
       }
       const one = /^\/settings\/gateway\/calls\/(\d{1,15})$/.exec(path);

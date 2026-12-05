@@ -163,13 +163,13 @@ export const SCRIPT = `(() => {
       });
   }, true);
   // A stream from the console (live.ts). A browser comes back by itself from a dropped connection; from a refusal
-  // (the console full, or restarting) it does not, so that is tried again here, a few times, before saying so.
-  // \`address\` is asked each time, so a stream can come back from where it had reached.
+  // (the console full, or restarting) it does not, so that is tried again here, further apart each time and
+  // never given up: after five it says "Not live" and carries on trying once a minute. \`address\` is asked each
+  // time, so a stream can come back from where it had reached. \`state\` hears Live, Reconnecting and Not live.
   const liveSource = (address, events, state) => {
     let source = null;
     let failures = 0;
     let again = 0;
-    let opened = false;
     const stop = () => {
       window.clearTimeout(again);
       if (source) source.close();
@@ -180,17 +180,16 @@ export const SCRIPT = `(() => {
       const mine = (source = new EventSource(address()));
       mine.addEventListener("open", () => {
         failures = 0;
-        state("Live", true, opened);
-        opened = true;
+        state("Live", true);
       });
       mine.addEventListener("error", () => {
         if (source !== mine) return;
         if (mine.readyState === 2) {
           failures += 1;
-          if (failures > 5) return state("Not live", false, opened);
-          again = window.setTimeout(begin, 5000 * failures);
+          again = window.setTimeout(begin, Math.min(5000 * failures, 60000));
+          if (failures > 5) return state("Not live", false);
         }
-        state("Reconnecting", false, opened);
+        state("Reconnecting", false);
       });
       for (const name of Object.keys(events)) mine.addEventListener(name, events[name]);
     };
@@ -199,7 +198,7 @@ export const SCRIPT = `(() => {
       failures = 0;
       begin();
     };
-    return { start, stop, down: () => !source || failures > 5 };
+    return { start, stop, live: () => source !== null && source.readyState === 1 };
   };
   // The log is live: a call made while the page is open is put at its top, and today's counts go up.
   const live = document.querySelector("[data-live]");
@@ -263,19 +262,22 @@ export const SCRIPT = `(() => {
   }
 
   // Every other page is live too: when something it shows changes (changes.ts), it fetches itself again and
-  // swaps its pane for the new one, keeping what the person has open, where they had scrolled, and what they are
-  // typing. A page under a dialog, and one that answered a form, carry no areas and stay as they are.
+  // swaps its pane for the new one, keeping which sections are open, where the person had scrolled, where the
+  // keys are, and what they are typing. A page under a dialog, and one that answered a form, carry no areas and
+  // stay as they are.
   const pane = document.querySelector("main.pane[data-live-areas]");
   if (pane && !live && typeof window.EventSource === "function") {
     const shown = pane.querySelector("[data-page-live]");
+    const FOCUSABLE = "a[href], button, summary, input, select, textarea, [tabindex]";
     let wait = 0;
-    let quiet = 0;
     let loading = false;
     let more = false;
     let held = null;
-    // Something the person is in the middle of: a menu or dialog open, or a field in the pane in use or typed in.
+    // The page could not be fetched as itself (signed out, or gone) while the person was busy: it loads whole once they are not.
+    let gone = false;
+    // Something the person is in the middle of: a menu or dialog open, a field in the pane in use or typed in, or a form sent and not yet answered.
     const busy = () => {
-      if (document.querySelector("dialog[open], details.menu[open]")) return true;
+      if (document.querySelector("dialog[open], details.menu[open]") || pane.querySelector("form[data-sent]")) return true;
       const at = document.activeElement;
       if (at && pane.contains(at) && (at.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(at.tagName)) && at.type !== "submit") return true;
       for (const field of pane.querySelectorAll("textarea, input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=submit])")) {
@@ -283,13 +285,28 @@ export const SCRIPT = `(() => {
       }
       return false;
     };
+    // A section is known by its id, or else by its class and its summary's words; the same twice is told apart by its turn.
+    const sections = (root) => {
+      const seen = new Map();
+      return [...root.querySelectorAll("details:not(.menu)")].map((node) => {
+        const summary = node.querySelector("summary");
+        const base = node.id || node.className + "|" + (summary ? summary.textContent.trim() : "");
+        const turn = (seen.get(base) || 0) + 1;
+        seen.set(base, turn);
+        return { key: base + "#" + turn, node };
+      });
+    };
     const swap = (next) => {
       const nextPane = next.querySelector("main.pane");
       if (!nextPane) return;
-      const open = new Set([...pane.querySelectorAll("details[open][id]")].map((node) => node.id));
+      // Open and closed both: a section open by default that the person closed stays closed.
+      const open = new Map(sections(pane).map((one) => [one.key, one.node.open]));
       const scroller = pane.querySelector(".col");
       const top = scroller ? scroller.scrollTop : 0;
-      const focused = document.activeElement && pane.contains(document.activeElement) ? document.activeElement.id : "";
+      const at = document.activeElement && pane.contains(document.activeElement) ? document.activeElement : null;
+      const focusId = at ? at.id : "";
+      const focusTurn = at ? [...pane.querySelectorAll(FOCUSABLE)].indexOf(at) : -1;
+      let changed = false;
       for (const part of [".hd", ".col"]) {
         const now = pane.querySelector(":scope > " + part);
         const then = nextPane.querySelector(":scope > " + part);
@@ -297,25 +314,26 @@ export const SCRIPT = `(() => {
         // The live state is this page's own, not the fetched one's: a copy to compare, then the real one.
         const mark = then.querySelector("[data-page-live]");
         if (mark && shown) mark.replaceWith(shown.cloneNode(true));
+        for (const one of sections(then)) if (open.has(one.key)) one.node.open = open.get(one.key);
         if (now.isEqualNode(then)) continue;
         const copy = then.querySelector("[data-page-live]");
         if (copy && shown) copy.replaceWith(shown);
         now.replaceChildren(...then.childNodes);
+        changed = true;
       }
-      for (const id of open) {
-        const node = document.getElementById(id);
-        if (node instanceof HTMLDetailsElement) node.open = true;
-      }
+      if (!changed) return;
       const after = pane.querySelector(".col");
       if (after) after.scrollTop = top;
-      if (focused) {
-        const node = document.getElementById(focused);
+      if (at && !pane.contains(at)) {
+        const node = (focusId && document.getElementById(focusId)) || (focusTurn >= 0 ? pane.querySelectorAll(FOCUSABLE)[focusTurn] : null);
         if (node) node.focus({ preventScroll: true });
       }
       document.title = next.title || document.title;
     };
     const settle = () => {
-      if (!held || busy()) return;
+      if (busy()) return;
+      if (gone) return window.location.reload();
+      if (!held) return;
       const next = held;
       held = null;
       swap(next);
@@ -328,8 +346,13 @@ export const SCRIPT = `(() => {
       loading = true;
       try {
         const response = await fetch(window.location.href, { headers: { Accept: "text/html" }, credentials: "same-origin", cache: "no-store" });
-        // Signed out, or the page has gone: a whole load shows which.
-        if (response.redirected || !response.ok) return window.location.reload();
+        // A blip on the console's side: the next change, or the stream coming back, asks again.
+        if (response.status >= 500) return;
+        // Signed out, or the page has gone: a whole load shows which, once nothing the person is doing would be lost.
+        if (response.redirected || !response.ok) {
+          gone = true;
+          return settle();
+        }
         held = new DOMParser().parseFromString(await response.text(), "text/html");
         settle();
       } catch (error) {
@@ -349,38 +372,38 @@ export const SCRIPT = `(() => {
     };
     // What was held for the person is put in once they are done with it.
     for (const name of ["focusout", "input", "toggle", "close", "click", "keyup"]) document.addEventListener(name, () => window.setTimeout(settle, 0), true);
-    let said = "";
+    // Quiet while live. The stream is ended every few minutes and comes straight back, so a drop is said only once
+    // it has lasted: "Reconnecting" after a few seconds, "Not live" after half a minute or once the browser is refused.
+    let quiet = [];
     const say = (word) => {
-      quiet = 0;
-      said = word;
-      shown.hidden = false;
+      if (!shown) return;
+      shown.hidden = !word;
       shown.lastElementChild.textContent = word;
     };
-    const stream = liveSource(() => "/live?areas=" + encodeURIComponent(pane.dataset.liveAreas), { changed: refresh }, (word, on, before) => {
+    const stream = liveSource(() => "/live?areas=" + encodeURIComponent(pane.dataset.liveAreas), { changed: refresh }, (word, on) => {
       if (on) {
-        window.clearTimeout(quiet);
-        quiet = 0;
-        said = "";
-        if (shown) shown.hidden = true;
-        // Back after a drop: what changed meanwhile was not sent, so the page reads itself once.
-        if (before) refresh();
-        return;
+        quiet.forEach((timer) => window.clearTimeout(timer));
+        quiet = [];
+        say("");
+        // Nothing is replayed, so what changed since the page was drawn, or while the stream was down, is read now.
+        return refresh();
       }
-      if (!shown) return;
-      if (word === "Not live") {
-        window.clearTimeout(quiet);
-        return say("Not live");
-      }
-      // The stream is ended every few minutes and comes straight back; only a drop that lasts is said. The
-      // browser's own tries come every few seconds, and each one does not start the wait again.
-      if (!quiet && !said) quiet = window.setTimeout(() => say("Reconnecting\u2026"), 3000);
+      if (word === "Not live") return say("Not live");
+      if (quiet.length) return;
+      quiet = [window.setTimeout(() => say("Reconnecting\u2026"), 3000), window.setTimeout(() => say("Not live"), 30000)];
     });
     stream.start();
-    // Back from a sleep or another tab: a stream that gave up is started again, and the page reads itself once.
+    // Back from a sleep, another tab, or the network: a stream that is not live is started again, and a page away
+    // for a while reads itself once. A quick look at another tab costs nothing.
+    let hiddenAt = 0;
     const wake = () => {
-      if (document.visibilityState !== "visible") return;
-      if (stream.down()) stream.start();
-      refresh();
+      if (document.visibilityState !== "visible") {
+        hiddenAt = Date.now();
+        return;
+      }
+      if (!stream.live()) stream.start();
+      else if (hiddenAt && Date.now() - hiddenAt > 30000) refresh();
+      hiddenAt = 0;
     };
     document.addEventListener("visibilitychange", wake);
     window.addEventListener("online", wake);

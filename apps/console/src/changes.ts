@@ -35,8 +35,8 @@ export function announce(live: Live, areas: readonly Area[], issue?: number | nu
 
 const TRACKER: readonly Area[] = ["issues", "pulls", "agents"];
 const BY_TOOL: Record<string, readonly Area[]> = {
-  // What an agent is on, and how far along, is the Agents page.
-  check_in: ["agents"],
+  // What an agent is on, and how far along, is the Agents page. Starting also hands it lessons, which counts them.
+  check_in: ["agents", "playbook"],
   post_plan: ["plans", "agents"],
   start_agent: ["plans", "agents"],
   // Talk also moves the dot that says an agent needs someone.
@@ -59,6 +59,13 @@ const BY_TOOL: Record<string, readonly Area[]> = {
  * changes everything: an extra refresh costs less than a missed one.
  */
 export const areasForTool = (name: string): readonly Area[] => BY_TOOL[name] ?? AREAS;
+
+/**
+ * What the GitHub copy changed (github-copy.ts): issues and pull requests
+ * themselves, or only pull requests' checks, reviews and the merge queue.
+ * Health shows the copy's state either way.
+ */
+export const areasForCopy = (items: boolean): readonly Area[] => (items ? ["issues", "pulls", "health", "agents"] : ["pulls", "health"]);
 
 /** What each section's pages show. Home gathers a little of everything. */
 const BY_PAGE: Record<string, readonly Area[]> = {

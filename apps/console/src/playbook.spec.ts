@@ -392,11 +392,17 @@ describe("the playbook's pages", () => {
     expect(before).toContain(`href="/playbook/${id}?move=1"`);
     expect(await (await browser.get(`/playbook/${id}?move=1`)).text()).toContain('name="where"');
     for (const who of [B, C, D]) await judge(db, who, id, true, "Held.", null);
-    expect(await (await browser.get(`/playbook/${id}`)).text()).toContain('name="where"');
+    const ready = await (await browser.get(`/playbook/${id}`)).text();
+    expect(ready).toContain('name="where"');
+    // The page fetched by address updates by itself (changes.ts); the same page answering a form is not asked for again.
+    expect(ready).toContain('data-live-areas="playbook"');
 
     const empty = await browser.post(`/playbook/${id}/moved`, { csrf, where: " " });
     expect(empty.status).toBe(422);
-    expect(textOf(await empty.text())).toContain("Where it is in the repo is empty.");
+    const refused = await empty.text();
+    expect(textOf(refused)).toContain("Where it is in the repo is empty.");
+    expect(refused).toContain('<main class="pane">');
+    expect(refused).not.toContain("data-live-areas");
     await browser.post(`/playbook/${id}/moved`, { csrf, where: "AGENTS.md, Gotchas (#7000)" });
     expect(await readLesson(db, id)).toMatchObject({ standing: "in_repo", graduatedTo: "AGENTS.md, Gotchas (#7000)" });
     const after = textOf(await (await browser.get(`/playbook/${id}`)).text());

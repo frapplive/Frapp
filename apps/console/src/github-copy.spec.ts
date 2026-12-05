@@ -9,7 +9,7 @@ import { askedByLine, closedBy, copyState, createGithubCopy, DROP_AT_MOST, named
 import { loadGithubSecrets } from "./secrets.js";
 import { copyLines } from "./http/pages.js";
 import { pullAnswers } from "./testing/fake-github.js";
-import { announce } from "./changes.js";
+import { announce, areasForCopy } from "./changes.js";
 import { createLive } from "./live.js";
 import { listen, OWNER, READ_ONLY, type Running, start, testDatabase } from "./testing/harness.js";
 
@@ -705,6 +705,30 @@ describe("a delivery", () => {
   });
 });
 
+describe("telling the open pages", () => {
+  it("tells them after a catch-up read, and after a delivery whose read failed, so neither is left to a reload", async () => {
+    const db = await database();
+    const github = fakeGithub([issue(5, minute(9))]);
+    const told: boolean[] = [];
+    const copy = createGithubCopy({ db, app: github.app, now: () => NOON, log: () => {}, changed: ({ items }) => told.push(items) });
+    await copy.refresh();
+    expect(told).toEqual([true]);
+    github.fail(() => new Error("GitHub is down"));
+    const { settled } = await copy.deliver({ id: "fails-1", event: "issues", payload: { action: "edited", issue: { number: 5 } } });
+    await settled;
+    // The failure is on Health, and what was stored before it is news too.
+    expect(told).toEqual([true, true]);
+  });
+
+  it("carries on when telling them throws", async () => {
+    const db = await database();
+    const github = fakeGithub([issue(5, minute(9))]);
+    const copy = createGithubCopy({ db, app: github.app, now: () => NOON, log: () => {}, changed: () => { throw new Error("no pages"); } });
+    await expect(copy.refresh()).resolves.toBe("full");
+    expect(await numbers(db)).toEqual([5]);
+  });
+});
+
 describe("the route GitHub posts to", () => {
   const sign = (body: string, secret = SECRET) => `sha256=${createHmac("sha256", secret).update(body).digest("hex")}`;
   const post = (origin: string, body: string, headers: Record<string, string>) =>
@@ -734,7 +758,7 @@ describe("the route GitHub posts to", () => {
     const github = fakeGithub([issue(5, minute(9))]);
     const live = createLive();
     // As main.ts wires it.
-    const copy = createGithubCopy({ db, app: github.app, now: () => NOON, log: () => {}, changed: ({ items }) => announce(live, items ? ["issues", "pulls", "health", "agents"] : ["pulls", "health"]) });
+    const copy = createGithubCopy({ db, app: github.app, now: () => NOON, log: () => {}, changed: ({ items }) => announce(live, areasForCopy(items)) });
     running = await start({ db, copy: () => ({ webhookSecret: SECRET, copy, app: github.app }), live });
     const browser = running.browser();
     await browser.signIn(OWNER);
