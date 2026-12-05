@@ -23,6 +23,7 @@ import { AGENTS_SEEN_HOURS } from "../agent-talk.js";
 import { createDoor } from "./agent-http.js";
 import { homePage, parseShow } from "./home-pages.js";
 import { itemTalk } from "./agent-view-http.js";
+import { createPlaybook } from "./playbook-http.js";
 import { cookie, parseCookies } from "./cookies.js";
 import { copiedAmong, copyRead, find, hrefOf, issueBoard, issueChoices, item as readItem, nameFor, pullBoard, related, roadmap, type FindKind, type Item } from "../work.js";
 import { messagePage, notAvailablePage, sectionPage, SECTIONS, signInPage, TAB_ICON, type PageData } from "./pages.js";
@@ -409,6 +410,7 @@ export function createApp(options: AppOptions) {
     const { id, session } = found;
 
     if (await door.signedIn(request, response, url, session)) return;
+    if (await playbook.signedIn(request, response, url, session)) return;
     if (await startRoutes.signedIn(request, response, url, session)) return;
     if (method === "POST") {
       if (path !== "/auth/logout") return act(request, response, session, path);
@@ -429,7 +431,7 @@ export function createApp(options: AppOptions) {
     }
     if (path === "/work" || path.startsWith("/work/") || path === "/find" || path === "/find.json") return work(response, session, url);
     const section = SECTIONS.find((candidate) => candidate.path === path);
-    if (!section || section.path === "/" || section.path === "/work" || section.path === "/agents") throw new HttpError(404, "There is no such page.");
+    if (!section || section.path === "/" || section.path === "/work" || section.path === "/agents" || section.path === "/playbook") throw new HttpError(404, "There is no such page.");
     const data: PageData = {
       now: now(),
       health: {
@@ -585,6 +587,8 @@ export function createApp(options: AppOptions) {
     askerName,
     starts,
   });
+
+  const playbook = createPlaybook({ db, now, send, redirect, requireCsrf });
 
   const newIssue = async (response: ServerResponse, session: Session, status: number, form: IssueForm = EMPTY_FORM, problem = "") => {
     const [board, choices, asker, write] = await Promise.all([issueBoard(db), issueChoices(db), askerName(session), writing()]);

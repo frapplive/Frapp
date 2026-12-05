@@ -6,7 +6,8 @@ import { storeItems } from "./github-copy.js";
 import { createFire, createStarts, isStartToken, isStartUrl, NotStarted, notStartable, sealKey, startText, STARTS_AN_HOUR, sweepStarts, TASK_PROMPT, type Fire, type Fired } from "./starts.js";
 import { fakeGithub, issue, type Stored } from "./testing/fake-github.js";
 import { OWNER, start, STRANGER, testDatabase, textOf, type Running } from "./testing/harness.js";
-import { toolNamed, type ToolContext } from "./tools.js";
+import type { ToolContext } from "./tool-kit.js";
+import { toolNamed } from "./tools.js";
 
 /**
  * Starting agents: where a Claude account's start address is kept, the one

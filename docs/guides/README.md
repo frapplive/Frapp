@@ -14,6 +14,7 @@ These markdown files are the **source of truth** for Frapp developer-facing guid
 | Demo data & screenshots | [demo-data.md](demo-data.md)               |
 | Developer console       | [developer-console.md](developer-console.md) |
 | Handing work between Claude accounts | [agent-handoff.md](agent-handoff.md) |
+| The console's hub chat  | [console-hub.md](console-hub.md)             |
 | Contributing            | [CONTRIBUTING.md](../../CONTRIBUTING.md) (repo root) |
 
 **Default local run (API + web + landing):** `npm run dev:stack` from repo root after Infisical login — full detail and alternatives in [`../internal/environment/LOCAL_DEV.md`](../internal/environment/LOCAL_DEV.md).
