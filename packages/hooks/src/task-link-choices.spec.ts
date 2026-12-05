@@ -30,6 +30,32 @@ describe("taskLinkChoices (#5772)", () => {
     ]);
   });
 
+  it("sorts open tasks without a due date among dated ones without throwing (#6882)", () => {
+    // Staging build 0.14.0+23 still compared `a.due_date.localeCompare(...)`
+    // after #5761 made the due date optional, so the chat thread's Task
+    // picker threw "Cannot read property 'localeCompare' of null".
+    const tasks = [
+      task({ title: "Undated B", due_date: null }),
+      task({ title: "Later", due_date: "2026-11-25" }),
+      task({ title: "Undated A", due_date: null }),
+      task({ title: "Late", due_date: "2026-11-18", status: "OVERDUE" }),
+      task({ title: "Undated C", due_date: null, due_at: null }),
+      task({ title: "Tomorrow", due_date: "2026-11-21" }),
+    ];
+    const rows = taskLinkChoices(tasks, "", nameOf, NOW);
+    expect(rows.map((row) => row.title)).toEqual([
+      "Late",
+      "Tomorrow",
+      "Later",
+      "Undated A",
+      "Undated B",
+      "Undated C",
+    ]);
+    expect(
+      rows.slice(3).every((row) => row.detail.endsWith("No due date")),
+    ).toBe(true);
+  });
+
   it("puts open tasks first by due, then finished ones newest first", () => {
     const rows = taskLinkChoices(
       [
