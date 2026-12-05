@@ -9,7 +9,7 @@ import { CALLS_KEPT_DAYS, DETAILS_KEPT_DAYS, type CallFilter, type CallPage, typ
 import type { Session } from "../sessions.js";
 import { TOOLS } from "../tools.js";
 import { callsSection, logHref } from "./call-pages.js";
-import { agoInline, count, door, emptyRow, escapeHtml, face, heading, icon, menu, post, section, shell, status } from "./pages.js";
+import { agoInline, count, door, emptyRow, escapeHtml, face, heading, icon, menu, post, section, shell, status, type Symbol } from "./pages.js";
 
 // ── Letting a Claude account in ──────────────────────────────────────────────
 
@@ -143,3 +143,9 @@ export function gatewayPage(session: Session, data: GatewayData): string {
     calls;
   return shell("/settings", session, "The gateway", header, body);
 }
+
+// ── Agents ───────────────────────────────────────────────────────────────────
+
+export const STATE_WORD: Record<string, string> = { starting: "Starting", working: "Working", blocked: "Blocked", waiting_for_review: "Waiting for review", done: "Done" };
+export const STATE_SYMBOL: Record<string, Symbol> = { starting: "run", working: "run", blocked: "wt", waiting_for_review: "dr", done: "ok" };
+

@@ -455,6 +455,8 @@ export async function checkIn(db: Db, sessionId: string, said: CheckIn, now = ne
 export interface SeenAgent extends AgentSession {
   /** The title of what it is working on, where the copy holds it. */
   title: string | null;
+  /** The account its connection acts for: the id is who it is, the login only what it was called when it connected. */
+  githubId: number;
   login: string;
   label: string;
   lastSeenAt: Date;
@@ -477,11 +479,12 @@ export async function agentsSeen(db: Db, since: Date, limit = 100, of?: { github
     state: string | null;
     last_seen_at: Date | string;
     checked_in_at: Date | string | null;
+    github_id: number | string;
     github_login: string;
     label: string;
     title: string | null;
   }>(
-    "select s.id, s.client_name, s.client_version, s.protocol_version, s.working_on, s.branch, s.session_link, s.state, s.last_seen_at, s.checked_in_at, c.github_login, c.label, i.title " +
+    "select s.id, s.client_name, s.client_version, s.protocol_version, s.working_on, s.branch, s.session_link, s.state, s.last_seen_at, s.checked_in_at, c.github_id, c.github_login, c.label, i.title " +
       "from console.agent_sessions s join console.agent_connections c on c.id = s.connection_id left join console.github_items i on i.number = s.working_on " +
       // A session that only ever said hello is a client looking at the tool list, not an agent at work.
       "where s.last_seen_at >= $1 and exists (select 1 from console.agent_calls k where k.session_id = s.id and k.method = 'tools/call') " +
@@ -499,6 +502,7 @@ export async function agentsSeen(db: Db, since: Date, limit = 100, of?: { github
     sessionLink: row.session_link,
     state: row.state,
     title: row.title,
+    githubId: Number(row.github_id),
     login: row.github_login,
     label: row.label,
     lastSeenAt: new Date(row.last_seen_at),

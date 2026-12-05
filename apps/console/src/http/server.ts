@@ -12,13 +12,14 @@ import { connections } from "../agent-door.js";
 import { createActs, isPriority, NotValid, refusalWords, type Acts, type Asker } from "../github-act.js";
 import { signedByGithub, type GithubApp, type Granted } from "../github-app.js";
 import { copyState, type GithubCopy } from "../github-copy.js";
-import { createGithub, type Github } from "../github.js";
+import { createGithub, type Github, type Loaded, type RepoHealth } from "../github.js";
 import { createLive, type Live } from "../live.js";
 import type { Secrets } from "../secrets.js";
 import { countSessions, createSession, endSession, endSessionsOf, findSession, sameToken, SESSION_HOURS, type Session } from "../sessions.js";
 import { createFire, createStarts, type Fire } from "../starts.js";
 import { MARK_ICO, MARK_PNG, MARK_TOUCH_PNG } from "../mark-raster.js";
-import { personFor, waitingOn } from "../home.js";
+import { agentsNow, personFor, waitingOn } from "../home.js";
+import { AGENTS_SEEN_HOURS } from "../agent-talk.js";
 import { createDoor } from "./agent-http.js";
 import { homePage, parseShow } from "./home-pages.js";
 import { itemTalk } from "./agent-view-http.js";
@@ -103,6 +104,8 @@ const MAX_WRITE_BYTES = 1024 * 1024;
 const GRANTED_RETRY_MS = 30_000;
 /** The longest a page waits to learn what the App may do. */
 const GRANTED_WAIT_MS = 1_500;
+/** How long Home waits for a read of Health that is on its way, before it shows the tiles as not loaded. */
+const HEALTH_WAIT_MS = 1_500;
 /** GitHub caps a delivery at 25 MB; what the console subscribes to is a few hundred KB at most. A larger one is refused, and the catch-up read finds its change. */
 const MAX_HOOK_BYTES = 2 * 1024 * 1024;
 /** Deliveries whose bodies are being read at one moment. The signature can only be checked once the body is in memory, so this bounds what a stranger can make the console hold. */
@@ -416,7 +419,13 @@ export function createApp(options: AppOptions) {
     }
     if (path === "/") {
       const show = parseShow(url.searchParams);
-      return send(response, 200, homePage(session, await waitingOn(db, personFor(config, session), now(), show), now(), show));
+      // One kind at length is only that kind; the whole page also looks at Health and the agents.
+      const person = personFor(config, session);
+      const [waiting, beside] = await Promise.all([
+        waitingOn(db, person, now(), show),
+        show ? undefined : Promise.all([healthSoon(), agentsNow(db, new Date(now().getTime() - AGENTS_SEEN_HOURS * 3_600_000), person)]).then(([repo, agents]) => ({ repo, agents })),
+      ]);
+      return send(response, 200, homePage(session, waiting, now(), show, beside));
     }
     if (path === "/work" || path.startsWith("/work/") || path === "/find" || path === "/find.json") return work(response, session, url);
     const section = SECTIONS.find((candidate) => candidate.path === path);
@@ -504,6 +513,21 @@ export function createApp(options: AppOptions) {
    * at once that it is not known, while the question stays asked behind them.
    */
   let grantedWaitedAt = -Infinity;
+  /**
+   * Health for Home, which is where signing in lands and otherwise reads only
+   * the database: it takes the kept answer, and waits at most `HEALTH_WAIT_MS`
+   * for a read that is on its way. Past that the tiles say they are not loaded,
+   * and the read lands for the next look.
+   */
+  async function healthSoon(): Promise<Loaded<RepoHealth>> {
+    let timer: NodeJS.Timeout | undefined;
+    return Promise.race([
+      github.health(),
+      new Promise<Loaded<RepoHealth>>((resolve) => {
+        timer = setTimeout(() => resolve({ data: null, syncedAt: null, problem: null }), HEALTH_WAIT_MS);
+      }),
+    ]).finally(() => clearTimeout(timer));
+  }
   async function grantedSoon(app: GithubApp): Promise<Granted | null> {
     const wait = now().getTime() - grantedWaitedAt >= GRANTED_RETRY_MS ? GRANTED_WAIT_MS : 0;
     let timer: NodeJS.Timeout | undefined;

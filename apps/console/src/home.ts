@@ -112,3 +112,21 @@ export async function waitingOn(db: Db, person: Person, now: Date, alone?: Waiti
     total: WAITING_KINDS.reduce((sum, kind) => sum + waiting[kind].total, 0),
   };
 }
+
+/** Home's "Agents now": its rows, its count, and how many of the reader's own were left out because they are rows above. */
+export interface AgentsNow extends Group<SeenAgent> {
+  above: number;
+}
+
+/**
+ * The agents that have called since `since`, newest call first. It is
+ * everyone's agents, as on the Agents page, less the reader's own that are
+ * blocked or waiting for review: those are already rows under what waits on
+ * them, and a thing is on the page once. Whose an agent is goes by the
+ * account's id, as it does for what waits.
+ */
+export async function agentsNow(db: Db, since: Date, person: Person): Promise<AgentsNow> {
+  const seen = await agentsSeen(db, since);
+  const agents = seen.filter((agent) => !(agent.githubId === person.githubId && AGENT_WAITS.some((state) => state === agent.state)));
+  return { total: agents.length, rows: agents.slice(0, WAITING_FIRST), above: seen.length - agents.length };
+}

@@ -444,10 +444,11 @@ export async function agentById(db: Db, id: string): Promise<WorkingAgent | null
     started_at: Stamp;
     last_seen_at: Stamp;
     checked_in_at: Stamp | null;
+    github_id: string | number;
     github_login: string;
     label: string;
   }>(
-    "select s.id, s.client_name, s.client_version, s.protocol_version, s.working_on, s.branch, s.session_link, s.state, s.started_at, s.last_seen_at, s.checked_in_at, c.github_login, c.label " +
+    "select s.id, s.client_name, s.client_version, s.protocol_version, s.working_on, s.branch, s.session_link, s.state, s.started_at, s.last_seen_at, s.checked_in_at, c.github_id, c.github_login, c.label " +
       "from console.agent_sessions s join console.agent_connections c on c.id = s.connection_id where s.id = $1",
     [id],
   );
@@ -464,6 +465,7 @@ export async function agentById(db: Db, id: string): Promise<WorkingAgent | null
       sessionLink: row.session_link,
       state: row.state,
       title: null,
+      githubId: Number(row.github_id),
       login: row.github_login,
       label: row.label,
       lastSeenAt: new Date(row.last_seen_at),

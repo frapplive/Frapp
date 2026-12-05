@@ -15,12 +15,11 @@ import type { Message, Note, NoteKind, WorkingAgent } from "../agent-talk.js";
 import { TEXT_MOST } from "../agent-talk.js";
 import type { Session } from "../sessions.js";
 import { hrefOf, type Linked } from "../work.js";
+import { STATE_SYMBOL, STATE_WORD } from "./agent-pages.js";
 import { markdown } from "./markdown.js";
 import { ago, agoInline, emptyRow, escapeHtml, face, heading, icon, menu, post, section, shell, status, writtenDate, type Symbol } from "./pages.js";
 import { symbolOf, wordOf } from "./work-pages.js";
 
-const STATE_WORD: Record<string, string> = { starting: "Starting", working: "Working", blocked: "Blocked", waiting_for_review: "Waiting for review", done: "Done" };
-const STATE_SYMBOL: Record<string, Symbol> = { starting: "run", working: "run", blocked: "wt", waiting_for_review: "dr", done: "ok" };
 const NOTE_WORD: Record<NoteKind, string> = { progress: "Progress", question: "Question", finding: "Finding", handoff: "Handoff" };
 const OUTCOME_WORD: Record<Outcome, string> = { ok: "Done", refused: "Refused", invalid: "Not valid", failed: "Failed" };
 const OUTCOME_SYMBOL: Record<Outcome, Symbol> = { ok: "ok", refused: "bad", invalid: "wt", failed: "bad" };
