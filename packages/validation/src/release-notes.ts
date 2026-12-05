@@ -128,6 +128,9 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
     changes: [
       "Chat: a message deleted or edited while you were away now updates when you come back.",
     ],
+    phone: [
+      "Sign in with Apple or Google now tries your browser when the phone's own sheet won't open.",
+    ],
   },
   {
     date: "2026-12-04",
