@@ -22,7 +22,7 @@ The owner's own Claude organization runs short of usage first (owner, 2026-12-05
 2. **Write the issue so it stands alone.** File it with `create_issue`; its body carries the what, the acceptance criteria and an `Agent brief` section ([§ What a brief holds](#what-a-brief-holds)). The started agent reads the issue and nothing from the chat that started it.
 3. **Start a plan.** `start_agent` kind `plan`. Watch with `list_calls` (by `connection`) and `list_accounts` until the plan is under `plans_waiting`, then read it with `get_plan`.
 4. **Ask the person.** Show them the plan's gist and wait for their yes in their own chat. An agent's say-so is never the yes.
-5. **Start the build.** `start_agent` kind `build` with the plan's number. The build opens its pull request; the person merges.
+5. **Start the build.** `start_agent` kind `build` with the plan's number. The build opens its pull request; the person merges. When the person picked one of the options on the plan's card instead, pass that pick on with `answer_card`, which starts the build itself and hands the pick to it ([`developer-console.md` § Decision cards](developer-console.md#decision-cards)).
 
 A chat that opened before the console shipped its starting tools has no `start_agent` ([§ What does not work yet](#what-does-not-work-yet)): open a new one.
 

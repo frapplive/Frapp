@@ -274,9 +274,9 @@ export function callDetailPart(call: CallDetail, now: Date, { own = false }: { o
 /** One call on a page of its own: the address an agent's `get_call` answer and a neighbour's line lead to. */
 export function callPage(session: Session, call: CallDetail, now: Date): string {
   const header =
-    `<a class="ib bk" href="${GATEWAY}#calls" aria-label="Back to the gateway" title="Back to the gateway">${icon("back")}</a>` +
+    `<a class="ib bk" href="${GATEWAY}#calls" aria-label="Back to the MCP gateway" title="Back to the MCP gateway">${icon("back")}</a>` +
     heading(call.tool ?? call.method, `<span class="chip mono" title="This call's number in the log">${count(call.id)}</span><span class="fx"></span>`);
-  return shell("/settings", session, `Call ${count(call.id)}`, header, `<div class="grp pad">${callDetailPart(call, now, { own: true })}</div>`);
+  return shell("/settings/gateway", session, `Call ${count(call.id)}`, header, `<div class="grp pad">${callDetailPart(call, now, { own: true })}</div>`);
 }
 
 // ── The list on the gateway ──────────────────────────────────────────────────

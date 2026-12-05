@@ -133,7 +133,7 @@ export const SCRIPT = `(() => {
       wait = window.setTimeout(async () => {
         let results = [];
         try {
-          const response = await fetch("/work/related.json?title=" + encodeURIComponent(text), { headers: { Accept: "application/json" }, credentials: "same-origin" });
+          const response = await fetch("/issues/related.json?title=" + encodeURIComponent(text), { headers: { Accept: "application/json" }, credentials: "same-origin" });
           if (response.ok) results = (await response.json()).results || [];
         } catch (error) {
           results = [];
@@ -321,6 +321,17 @@ export const SCRIPT = `(() => {
         now.replaceChildren(...then.childNodes);
         changed = true;
       }
+      // The sidebar's counts and agents (pages.ts) are swapped whole, apart from the pane, unless the keys are in it.
+      const side = document.querySelector("nav.sd [data-sidebar]");
+      const nextSide = next.querySelector("nav.sd [data-sidebar]");
+      if (side && nextSide && !side.contains(document.activeElement) && !side.isEqualNode(nextSide)) {
+        // On a phone the places are a row scrolled sideways: it stays where the person left it.
+        const row = side.querySelector(".sbp");
+        const left = row ? row.scrollLeft : 0;
+        side.replaceWith(nextSide);
+        const nextRow = nextSide.querySelector(".sbp");
+        if (nextRow) nextRow.scrollLeft = left;
+      }
       if (!changed) return;
       const after = pane.querySelector(".col");
       if (after) after.scrollTop = top;
@@ -414,7 +425,7 @@ export const SCRIPT = `(() => {
   const input = dialog.querySelector("input[name=q]");
   const list = dialog.querySelector("#find-list");
   const kinds = [...dialog.querySelectorAll("[data-kind]")];
-  const pages = [...document.querySelectorAll("nav.sd a.rw")].map((a) => ({ title: a.textContent.trim(), href: a.getAttribute("href") }));
+  const pages = [...document.querySelectorAll("nav.sd a.rw, nav.sd .me a.mi")].map((a) => ({ title: (a.querySelector(".el") || a).textContent.trim(), href: a.getAttribute("href") }));
   let kind = "all";
   let asked = 0;
   let timer = 0;

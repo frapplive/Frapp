@@ -28,12 +28,19 @@ issue you named, your tracker changes, your lessons. An agent that never calls i
 | When | Call | Why |
 | ---- | ---- | --- |
 | Before anything else | `whoami` | Who you act for, the connection's name, and whether the console can write to GitHub now |
-| You know the issue | `check_in` with `state: "starting"`, the `issue`, your `branch` | The Agents page shows it, every later call is logged under that issue, and the answer carries the lessons that fit it |
+| You know the issue | `check_in` with `state: "starting"`, the `issue`, your `branch`, and `connectors`: the names of the connectors (MCP servers) this session has | The Agents page shows it, every later call is logged under that issue, and the answer carries the lessons that fit it. The connector names tell the console what your account can reach |
 | Before you plan | Read those `lessons`; `find_lessons` for anything unfamiliar | Someone already took the wrong turn |
 | You begin building | `set_state` to `in_progress`, `check_in` with `working` | The board and the Agents page agree with what is true |
-| You are stuck on a person or another agent | `check_in` with `blocked`, and a comment on the issue saying on what | "Blocked" with no reason helps nobody |
+| Something you need is not there: a connector is missing, a call is denied, a host is refused, a tool is not installed, a secret is not set, a repository is out of reach | `report_gap` with its `kind`, `what` (a name, never a value), `needed_for` and `could_go_on`, before you work around it or stop | The person who can grant it (the account's person, or the owner for a secret, a repository or a permission) sees one flag naming what to grant and where; a gap nobody reports goes unheard for months. For what only the owner grants, also file a `[human]` issue |
+| You are stuck on a person or another agent | `check_in` with `blocked`, a `note`, and a comment on the issue saying on what | "Blocked" with no reason helps nobody. A blocked check-in with no gap reported is answered with a reminder |
 | The pull request is open | `set_state` to `in_review`, `check_in` with `waiting_for_review` | |
 | You stop, for any reason | `confirm_lesson` or `dispute_lesson` for each lesson you put to the test, `add_lesson` for what you learned, then `check_in` with `done` | The next agent starts from where you ended |
+
+An issue you hold goes **stalled** when nothing happens on it for the flag time, and is later
+released back to the board ([the rule and its times](../../../docs/guides/developer-console.md#stalled-claims)).
+`list_board` and `get_issue` say `stalled_since`, then `released_at`. Take up a released issue
+from the branch and pull request its release comment names, not from scratch, and keep calling
+the console while you work so what you hold is never taken for stalled.
 
 Check in again when you move to another issue. Work with no issue yet checks in without one, and
 files the issue first when a person asked for the work (`find_issues`, then `create_issue`).
@@ -129,9 +136,14 @@ in words; read it, and do not look for another way to do what it refused.
 
 A session the console started is told so by its first message, with the issue and whether it is to
 plan or to build. To plan: read the issue and the lessons `check_in` hands you, post the plan with
-`post_plan`, check in as waiting for review, and stop. A person's yes starts the build as a new
-session, which reads the plan with `get_plan` (never from the issue's comments, which anyone can
-write) and builds that and nothing more. `list_calls` and `get_call` read the log of every agent's
+`post_plan`, check in as waiting for review, and stop. The plan reaches a person as a card they
+answer in one press, so give `post_plan` the choices you see as `options` (2 to 4, one recommended,
+with `recommended_because`, and `builds: true` on each one that is a yes to the plan: at least one
+must be, and the rest start nothing); with none the card offers "Build it" and "Hold". A person's
+yes starts the build as a new session, which reads the plan with `get_plan` (never from the issue's
+comments, which anyone can write) and builds that and nothing more. `get_plan`'s `card` is how the
+person answered, and its `note` says what of that is part of the yes. `answer_card` passes on an
+answer a person gave; it is never your own yes. `list_calls` and `get_call` read the log of every agent's
 calls, when you need to know what another agent did. What each tool takes:
 [`developer-console.md` § Starting agents](../../../docs/guides/developer-console.md#starting-agents).
 

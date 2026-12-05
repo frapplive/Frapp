@@ -492,7 +492,7 @@ describe("the Work pages", () => {
 
   it("list the tracker by state, and every row opens in the console", async () => {
     const { page } = await signedIn(board);
-    const { status, html, text } = await page("/work");
+    const { status, html, text } = await page("/issues");
     expect(status).toBe(200);
     expect(text).toContain("In review 1");
     expect(text).toMatch(/#11 Sign-in page High The console O octo-builder #40 P Paul 25m ago/);
@@ -504,7 +504,7 @@ describe("the Work pages", () => {
     expect(text).toContain("Triage 1");
     expect(text).toContain("Push is failing Incident");
     expect(text).toContain("Copied from GitHub just now");
-    expect(html).toContain('<a class="tb" href="/work/issues/11">');
+    expect(html).toContain('<a class="tb" href="/issues/11">');
     // GitHub is one menu item away, and nothing else on the page leaves the console.
     expect([...html.matchAll(/href="(https:[^"]+)"/g)].map((match) => match[1])).toEqual([
       "https://github.com/frapplive/Frapp/issues/new/choose",
@@ -514,7 +514,7 @@ describe("the Work pages", () => {
 
   it("escape what a title and a name carry, and carry no style or script of their own", async () => {
     const { page } = await signedIn(board);
-    for (const path of ["/work", "/work/roadmap", "/work/pulls", "/work/issues/14", "/work/pulls/40", "/find?q=script"]) {
+    for (const path of ["/issues", "/roadmap", "/pulls", "/issues/14", "/pulls/40", "/find?q=script"]) {
       const { status, html } = await page(path);
       expect([path, status]).toEqual([path, 200]);
       expect(html).not.toContain("<script>alert");
@@ -524,38 +524,38 @@ describe("the Work pages", () => {
       expect(html).not.toMatch(/\son[a-z]+=/);
       expect([...html.matchAll(/<script[^>]*>/g)].map((match) => match[0])).toEqual(['<script src="/assets/console.js" defer>']);
     }
-    expect((await page("/work")).html).toContain("&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt;");
+    expect((await page("/issues")).html).toContain("&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt;");
   });
 
   it("narrow from the filter menu, and each filter in force takes itself off", async () => {
     const { page } = await signedIn(board);
-    const { html, text } = await page("/work?priority=P2&epic=10");
+    const { html, text } = await page("/issues?priority=P2&epic=10");
     expect(text).toContain("In review 1");
     expect(text).toContain("Backlog 0");
     expect(text).toContain("Nothing is waiting in the backlog.");
-    expect(html).toContain('<a class="chip on" href="/work?epic=10" aria-label="Remove the filter High">');
-    expect(html).toContain('<a class="chip on" href="/work?priority=P2" aria-label="Remove the filter The console">');
-    expect(html).toContain('<a href="/work">Clear filters</a>');
+    expect(html).toContain('<a class="chip on" href="/issues?epic=10" aria-label="Remove the filter High">');
+    expect(html).toContain('<a class="chip on" href="/issues?priority=P2" aria-label="Remove the filter The console">');
+    expect(html).toContain('<a href="/issues">Clear filters</a>');
     // In the menu, the chosen priority is marked and choosing it again takes it off; another one replaces it.
-    expect(html).toContain('<a class="chip on" href="/work?epic=10" aria-current="true">High</a>');
-    expect(html).toContain('<a class="chip" href="/work?priority=P1&amp;epic=10">Urgent</a>');
+    expect(html).toContain('<a class="chip on" href="/issues?epic=10" aria-current="true">High</a>');
+    expect(html).toContain('<a class="chip" href="/issues?priority=P1&amp;epic=10">Urgent</a>');
   });
 
   it("offer the whole of a section that was cut", async () => {
     const { page } = await signedIn(Array.from({ length: 30 }, (_, index) => issue(100 + index)));
-    const cut = await page("/work");
+    const cut = await page("/issues");
     expect(cut.text).toContain("Backlog 30 Show all 30");
-    expect(cut.html).toContain('<a href="/work?show=backlog">Show all 30</a>');
-    const whole = await page("/work?show=backlog");
+    expect(cut.html).toContain('<a href="/issues?show=backlog">Show all 30</a>');
+    const whole = await page("/issues?show=backlog");
     expect(whole.text).not.toContain("Triage");
-    expect(whole.html).toContain('<a href="/work">All sections</a>');
+    expect(whole.html).toContain('<a href="/issues">All sections</a>');
     expect(whole.html.match(/<a class="tb" /g)).toHaveLength(30);
   });
 
   it("say so when nothing has been copied yet, on every tab", async () => {
     const { db, page } = await signedIn([]);
     await db.query("update console.github_sync set last_read_at = null");
-    for (const path of ["/work", "/work/roadmap", "/work/pulls"]) {
+    for (const path of ["/issues", "/roadmap", "/pulls"]) {
       const { status, text } = await page(path);
       expect([path, status]).toEqual([path, 200]);
       expect(text).toContain("Nothing has been copied from GitHub yet");
@@ -573,7 +573,7 @@ describe("the Work pages", () => {
       issue(20, { title: "Long finished", ...closed("completed", "2026-09-02T12:00:00Z"), created_at: "2026-09-01T12:00:00Z" }),
       issue(21, { parent: 20, ...closed("completed", "2026-09-02T12:00:00Z"), created_at: "2026-09-01T12:00:00Z" }),
     ]);
-    const { html, text } = await page("/work/roadmap");
+    const { html, text } = await page("/roadmap");
     expect(text).toContain("Epics 1 1 finished Epic October 12");
     expect(text).toContain("Epic October 12 19 26 November 2 9 16 23 This week");
     expect(text).toContain("The console #10 · 1 of 2 done");
@@ -581,11 +581,11 @@ describe("the Work pages", () => {
     expect(html).toContain('<span class="bar l50 w46"><i class="w50"></i></span><i class="today l96"></i>');
     // Work is under way, so it is open, with the unfinished issue and a line for the rest.
     expect(html).toContain('<details class="ep" open>');
-    expect(html).toContain('<a class="tlr sub" href="/work/issues/11">');
+    expect(html).toContain('<a class="tlr sub" href="/issues/11">');
     // An issue's own bar is empty until it is done.
     expect(html).toContain('<span class="bar l50 w46"><i class="w0"></i></span>');
     expect(text).toContain("1 done, 1 not planned");
-    expect(html).toContain('<a class="tlr sub more" href="/work/issues/10">');
+    expect(html).toContain('<a class="tlr sub more" href="/issues/10">');
   });
 
   it("list pull requests: open by whether they can merge, drafts, and the week's merges", async () => {
@@ -595,7 +595,7 @@ describe("the Work pages", () => {
       pull(41, { title: "A draft", draft: true }),
       pull(42, { title: "Merged yesterday", ...closed("completed", at), pull_request: { merged_at: at }, updated_at: "2026-12-04T16:59:00Z" }),
     ]);
-    const { html, text } = await page("/work/pulls");
+    const { html, text } = await page("/pulls");
     // Its checks and review have not been read (github-pulls.spec.ts covers a copy that has them), and the row says so.
     expect(text).toContain("Ready to merge 0 None is ready to merge.");
     expect(text).toMatch(/Not ready 1 #40 Sign-in Not read from GitHub yet O octo-author P Paul/);
@@ -603,7 +603,7 @@ describe("the Work pages", () => {
     expect(text).toContain("Merged in the last 7 days 1");
     // A merged pull request says when it merged, not when it was last touched.
     expect(text).toMatch(/#42 Merged yesterday O octo-author O octo-author Yesterday/);
-    expect(html).toContain('<a class="tb" href="/work/pulls/40">');
+    expect(html).toContain('<a class="tb" href="/pulls/40">');
     expect(html).toContain('href="https://github.com/frapplive/Frapp/pulls"');
   });
 });
@@ -617,7 +617,7 @@ describe("an open incident on Health", () => {
       { number: 14, title: "Sign-in is failing", labels: ["incident"] },
     ];
     const { html } = await page("/health");
-    expect(html).toContain('<a class="r t" href="/work/issues/13">');
+    expect(html).toContain('<a class="r t" href="/issues/13">');
     expect(html).toContain('<a class="r t" href="https://github.com/frapplive/Frapp/issues/14" rel="noreferrer">');
   });
 });
@@ -645,7 +645,7 @@ describe("an issue's page", () => {
 
   it("shows the issue inside the console: its state, its facts, its body and what it is linked to", async () => {
     const { page } = await signedIn(items);
-    const { status, html, text } = await page("/work/issues/11");
+    const { status, html, text } = await page("/issues/11");
     expect(status).toBe(200);
     expect(html).toContain("<title>#11 Sign-in page · Frapp Console</title>");
     expect(text).toContain("octo-author opened this for Paul, November 1");
@@ -654,13 +654,13 @@ describe("an issue's page", () => {
     expect(text).toContain("Epic The console Priority High Asked by P Paul On it O octo-builder Opened November 1, 2026");
     // The state and the priority are said once, as words; the labels left are the ones that say something else.
     expect(text).toContain("Labels area:console");
-    expect(html).toContain('<a class="lk2 el" href="/work/issues/10">The console</a>');
-    expect(html).toContain('<a class="r d" href="/work/pulls/40">');
+    expect(html).toContain('<a class="lk2 el" href="/issues/10">The console</a>');
+    expect(html).toContain('<a class="r d" href="/pulls/40">');
     expect(html).toContain('href="https://github.com/frapplive/Frapp/issues/11"');
     // The body is rendered: a heading under the page's own, emphasis, a task list, and links that stay in the console where they can.
     expect(html).toContain("<h4>What</h4>");
     expect(html).toContain("<strong>proper</strong>");
-    expect(html).toContain('<a class="mono" href="/work/issues/10">#10</a>');
+    expect(html).toContain('<a class="mono" href="/issues/10">#10</a>');
     expect(html).toContain('<a href="https://example.test/guide" rel="noreferrer">the guide</a>');
     expect(html).toContain('<li class="task"><span class="cb on" role="img" aria-label="Done"></span><span>Drawn</span></li>');
     // What the body carries as HTML is shown as the text it is, and a link that is not a web address is not a link.
@@ -670,7 +670,7 @@ describe("an issue's page", () => {
 
   it("puts an epic's issues first, the unfinished ones in view", async () => {
     const { page } = await signedIn(items);
-    const { html, text } = await page("/work/issues/10");
+    const { html, text } = await page("/issues/10");
     expect(text).toContain("Issues under it 1 of 2 done Sign-in page #11 1 done Issue 12 #12 Description Nothing was written.");
     expect(html).toContain('<details class="fin">');
   });
@@ -678,12 +678,12 @@ describe("an issue's page", () => {
   it("answers at the address its kind has, and says so when the copy has no such number", async () => {
     const { page } = await signedIn(items);
     // "#40" in a body links to an issue's address; a pull request answers at its own.
-    expect(await page("/work/issues/40")).toMatchObject({ status: 303, location: "/work/pulls/40" });
-    expect(await page("/work/pulls/11")).toMatchObject({ status: 303, location: "/work/issues/11" });
-    const missing = await page("/work/issues/999");
+    expect(await page("/issues/40")).toMatchObject({ status: 303, location: "/pulls/40" });
+    expect(await page("/pulls/11")).toMatchObject({ status: 303, location: "/issues/11" });
+    const missing = await page("/issues/999");
     expect(missing.status).toBe(404);
     expect(missing.text).toContain("The console's copy of GitHub has no such issue or pull request.");
-    for (const path of ["/work/issues/abc", "/work/issues/11/edit", "/work/nothing", "/work/issues/1234567890"]) expect([path, (await page(path)).status]).toEqual([path, 404]);
+    for (const path of ["/issues/abc", "/issues/11/edit", "/work/nothing", "/issues/1234567890"]) expect([path, (await page(path)).status]).toEqual([path, 404]);
   });
 
   it("reads its comments from GitHub when it is opened, and keeps them a minute", async () => {
@@ -691,31 +691,31 @@ describe("an issue's page", () => {
       { user: { login: "octo-reviewer" }, body: "Looks **right**. <script>alert(1)</script>", created_at: "2026-12-04T16:00:00Z" },
       { user: null, body: null, created_at: "2026-12-04T16:30:00Z" },
     ]);
-    const { html, text } = await page("/work/issues/11");
+    const { html, text } = await page("/issues/11");
     expect(text).toContain("Comments 2 O octo-reviewer 1h ago Looks right . &lt;script&gt;alert(1)&lt;/script&gt;");
     expect(html).toContain("Looks <strong>right</strong>. &lt;script&gt;alert(1)&lt;/script&gt;");
     expect(text).toContain("U Unknown 30m ago");
-    await page("/work/issues/11");
+    await page("/issues/11");
     expect(asked).toEqual(["/issues/11/comments?per_page=100"]);
     // An issue with no comments asks GitHub nothing.
-    await page("/work/issues/10");
+    await page("/issues/10");
     expect(asked).toHaveLength(1);
   });
 
   it("says later comments are left out only when the issue has more than the page shows", async () => {
     const hundred = Array.from({ length: 100 }, (_, index) => ({ user: { login: "octo-reviewer" }, body: `Comment ${index}`, created_at: "2026-12-04T16:00:00Z" }));
     const exactly = await signedIn([issue(11, { comments: 100 })], () => hundred);
-    expect((await exactly.page("/work/issues/11")).text).not.toContain("Later comments are not shown here.");
+    expect((await exactly.page("/issues/11")).text).not.toContain("Later comments are not shown here.");
     await running?.stop();
     const over = await signedIn([issue(11, { comments: 140 })], () => hundred);
-    expect((await over.page("/work/issues/11")).text).toContain("Later comments are not shown here.");
+    expect((await over.page("/issues/11")).text).toContain("Later comments are not shown here.");
   });
 
   it("still shows the issue when its comments cannot be read, or the console is not connected", async () => {
     const refused = await signedIn(items, (path) => {
       throw new GithubRefused(502, path);
     });
-    const { status, text } = await refused.page("/work/issues/11");
+    const { status, text } = await refused.page("/issues/11");
     expect(status).toBe(200);
     expect(text).toContain("Sign-in page");
     expect(text).toContain("Comments could not be read just now: GitHub did not answer.");
@@ -723,7 +723,7 @@ describe("an issue's page", () => {
     await running?.stop();
 
     const alone = await signedIn(items);
-    expect((await alone.page("/work/issues/11")).text).toContain("The console is not connected to GitHub, so comments are not shown.");
+    expect((await alone.page("/issues/11")).text).toContain("The console is not connected to GitHub, so comments are not shown.");
     expect(alone.asked).toEqual([]);
   });
 });
@@ -738,8 +738,8 @@ describe("Find", () => {
     expect(response.headers.get("content-type")).toBe("application/json");
     expect(await response.json()).toEqual({
       results: [
-        { number: 12, title: "Sign-in page", pull: false, word: "In review", symbol: "wt", href: "/work/issues/12" },
-        { number: 14, title: "The sign-in page", pull: true, word: "Draft", symbol: "dr", href: "/work/pulls/14" },
+        { number: 12, title: "Sign-in page", pull: false, word: "In review", symbol: "wt", href: "/issues/12" },
+        { number: 14, title: "The sign-in page", pull: true, word: "Draft", symbol: "dr", href: "/pulls/14" },
       ],
     });
     expect(await (await browser.get("/find.json?q=sign-in&kind=pulls")).json()).toMatchObject({ results: [{ number: 14 }] });
@@ -765,7 +765,7 @@ describe("Find", () => {
     const json = await fetch(`${running.origin}/find.json?q=x`, { redirect: "manual" });
     expect(json.status).toBe(401);
     expect(await json.json()).toEqual({ results: [] });
-    for (const path of ["/find?q=x", "/work/roadmap", "/work/issues/1"]) {
+    for (const path of ["/find?q=x", "/roadmap", "/issues/1"]) {
       const response = await fetch(running.origin + path, { redirect: "manual" });
       expect([path, response.status, response.headers.get("location")]).toEqual([path, 303, "/"]);
     }
@@ -817,7 +817,7 @@ describe("an issue's Markdown", () => {
     // A label is read like any line, and what it holds comes back whole.
     expect(markdown("[the `code` **guide**](https://example.test/g)")).toBe('<p><a href="https://example.test/g" rel="noreferrer">the <code>code</code> <strong>guide</strong></a></p>');
     expect(markdown("Fixes #12 (and #13), not abc#14 or #12345678")).toBe(
-      '<p>Fixes <a class="mono" href="/work/issues/12">#12</a> (and <a class="mono" href="/work/issues/13">#13</a>), not abc#14 or #12345678</p>',
+      '<p>Fixes <a class="mono" href="/issues/12">#12</a> (and <a class="mono" href="/issues/13">#13</a>), not abc#14 or #12345678</p>',
     );
     // An image is not loaded from anywhere: it is a link to itself.
     expect(markdown("![A screen](https://example.test/s.png)")).toBe('<p><a href="https://example.test/s.png" rel="noreferrer">A screen</a></p>');

@@ -57,7 +57,11 @@ const epicName = (title: string) => title.replace(/^\s*(?:\[epic\]|epic:)\s*/i, 
 const HUMAN = /^\s*(?:\[[^\]]*\]\s*)*\[human\]\s*/i;
 
 /** A `[human]` issue is done by a person, by hand; the tag is shown as a chip, not in the title. */
-const byHand = (title: string, labels: readonly Label[]) => HUMAN.test(title) || names(labels).includes("human");
+const byHand = (title: string, labels: readonly Label[]) => isByHand(title, names(labels));
+/** The same test on label names, for code that reads GitHub's labels as names (stalls.ts, github-act.ts). */
+export function isByHand(title: string, labels: readonly string[]): boolean {
+  return HUMAN.test(title) || labels.includes("human");
+}
 
 /** "Account B" for a `claimed:account-b` label: which agent account has taken the issue. */
 function claimedBy(labels: readonly string[]): string | null {
@@ -199,7 +203,7 @@ export const byPriorityThenChange = (a: IssueRow, b: IssueRow) =>
 export const byChange = (a: { changedAt: Date }, b: { changedAt: Date }) => b.changedAt.getTime() - a.changedAt.getTime();
 
 /** Where an issue or a pull request opens in the console. */
-export const hrefOf = (linked: { isPull: boolean; number: number }) => `/work/${linked.isPull ? "pulls" : "issues"}/${linked.number}`;
+export const hrefOf = (linked: { isPull: boolean; number: number }) => `/${linked.isPull ? "pulls" : "issues"}/${linked.number}`;
 
 export const SECTIONS = ["in_review", "in_progress", "backlog", "triage", "parked"] as const;
 export type Section = (typeof SECTIONS)[number];
@@ -724,6 +728,8 @@ export interface Item {
   children: Linked[];
   /** For an issue, the pull requests that say they close it; for a pull request, the issues it says it closes. */
   linked: Linked[];
+  /** For an issue, the same pull requests with their way to a merge, newest first; empty for a pull request. */
+  pulls: PullAt[];
   /** A pull request's way to a merge, as last read; null for an issue, and for a pull request never read. */
   facts: PullFacts | null;
   /** For an open pull request that is not a draft. */
@@ -774,7 +780,7 @@ export async function item(db: Db, number: number): Promise<Item | null> {
   );
   const row = rows[0];
   if (!row) return null;
-  const [parent, children, linked] = await Promise.all([
+  const [parent, children, linked, pulls] = await Promise.all([
     row.parent_number === null
       ? Promise.resolve({ rows: [] as LinkedRecord[] })
       : db.query<LinkedRecord>(`select ${LINKED_COLUMNS} from console.github_items where number = $1`, [row.parent_number]),
@@ -786,6 +792,7 @@ export async function item(db: Db, number: number): Promise<Item | null> {
       : db.query<LinkedRecord>(`select ${LINKED_COLUMNS} from console.github_items where is_pull and closes @> $1::jsonb order by number desc`, [
           JSON.stringify([number]),
         ]),
+    row.is_pull ? Promise.resolve([] as PullAt[]) : pullsFor(db, { issues: [number] }),
   ]);
   const labels = names(row.labels);
   const authorName = nameOf(row.author_login, await ownNames(db));
@@ -812,6 +819,7 @@ export async function item(db: Db, number: number): Promise<Item | null> {
     epic: parent.rows[0] ? toLinked(parent.rows[0]) : null,
     children: children.rows.map(toLinked).sort((a, b) => linkedOrder(a) - linkedOrder(b) || a.number - b.number),
     linked: linked.rows.map(toLinked),
+    pulls,
     facts,
     ready: row.is_pull && pullStateOf(row) === "open" ? readinessOf(facts) : null,
   };
@@ -857,6 +865,43 @@ export async function workOn(db: Db, numbers: readonly number[]): Promise<Map<nu
     });
   }
   return found;
+}
+
+/** A pull request as an agent's state and an issue's top row read it: where it stands and its way to a merge. */
+export interface PullAt {
+  number: number;
+  title: string;
+  state: PullState;
+  /** The issues its body says it closes. */
+  closes: number[];
+  mergedAt: Date | null;
+  /** The branch it is made from, when its details were ever read. */
+  headRef: string | null;
+  facts: PullFacts | null;
+}
+
+/**
+ * The pull requests made from any of these branches or saying they close any
+ * of these issues, newest first, in one query however many are asked for.
+ */
+export async function pullsFor(db: Db, { issues = [], branches = [] }: { issues?: readonly number[]; branches?: readonly string[] }): Promise<PullAt[]> {
+  if (issues.length === 0 && branches.length === 0) return [];
+  const { rows } = await db.query<PullRecord>(
+    `select i.number, i.title, i.state, i.draft, i.merged_at, i.author_login, i.asked_by, i.closes, i.updated_at, ${FACT_COLUMNS} ` +
+      "from console.github_items i left join console.github_pulls p on p.number = i.number where i.is_pull and (" +
+      "(p.head_ref is not null and p.head_ref = any($2::text[])) or " +
+      "(i.closes <> '[]'::jsonb and exists (select 1 from jsonb_array_elements_text(i.closes) c where c::int = any($1::int[])))) order by i.number desc",
+    [[...issues], [...branches]],
+  );
+  return rows.map((row) => ({
+    number: row.number,
+    title: row.title,
+    state: pullStateOf(row),
+    closes: row.closes,
+    mergedAt: row.merged_at ? new Date(row.merged_at) : null,
+    headRef: row.head_ref,
+    facts: factsOf(row),
+  }));
 }
 
 // ── Find ─────────────────────────────────────────────────────────────────────
