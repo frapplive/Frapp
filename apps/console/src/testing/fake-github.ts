@@ -5,6 +5,7 @@
 
 import { GithubRefused, type GithubApp, type Granted } from "../github-app.js";
 import type { GithubIssue } from "../github-copy.js";
+import type { GithubCheckRun, GithubPull, GithubReview } from "../github-pulls.js";
 
 export type Stored = GithubIssue & { id: number };
 
@@ -100,4 +101,70 @@ export function fakeGithub(items: Stored[], granted: Granted | null = { issues: 
     login: () => "frapp-console[bot]",
   };
   return { app, issues, comments, sent, state };
+}
+
+/** A pull request as `GET /pulls/{n}` answers, with the check runs on its head commit and its reviews. */
+export type PullFixture = GithubPull & { runs?: GithubCheckRun[]; reviews?: GithubReview[] };
+
+export const SHA = (letter: string) => letter.repeat(40);
+
+/** A pull request GitHub would merge: no conflict, and its one check passed. */
+export function pullFixture(letter: string, over: PullFixture = {}): PullFixture {
+  return {
+    head: { sha: SHA(letter), ref: `claude/branch-${letter}` },
+    base: { ref: "main" },
+    additions: 212,
+    deletions: 38,
+    changed_files: 9,
+    mergeable: true,
+    mergeable_state: "clean",
+    auto_merge: null,
+    runs: [{ name: "lint-and-typecheck", status: "completed", conclusion: "success" }],
+    reviews: [],
+    ...over,
+  };
+}
+
+/**
+ * What GitHub answers about pull requests beyond its list of issues: one
+ * pull request, a commit's check runs, a pull request's reviews, and the
+ * merge queue's branches. `refuse` answers a kind of read with that status,
+ * the way a permission the App was not given does. Returns undefined for a
+ * path that is none of these.
+ */
+export function pullAnswers(pulls: Map<number, PullFixture>, state: { queue: number[]; refuse: Partial<Record<"pull" | "checks" | "reviews" | "queue", number>> }) {
+  return (path: string): unknown => {
+    const refuse = (kind: "pull" | "checks" | "reviews" | "queue") => {
+      const status = state.refuse[kind];
+      if (status) throw new GithubRefused(status, `GET /repos/frapplive/Frapp${path.split("?")[0]}`);
+    };
+    const one = /^\/pulls\/(\d+)$/.exec(path);
+    if (one) {
+      refuse("pull");
+      const found = pulls.get(Number(one[1]));
+      if (!found) throw new GithubRefused(404, `GET ${path}`);
+      const pull = structuredClone(found);
+      delete pull.runs;
+      delete pull.reviews;
+      return pull;
+    }
+    const reviews = /^\/pulls\/(\d+)\/reviews\?per_page=100&page=(\d+)$/.exec(path);
+    if (reviews) {
+      refuse("reviews");
+      const page = Number(reviews[2]);
+      return structuredClone((pulls.get(Number(reviews[1]))?.reviews ?? []).slice((page - 1) * 100, page * 100));
+    }
+    const checks = /^\/commits\/([0-9a-f]+)\/check-runs\?per_page=100&page=(\d+)$/.exec(path);
+    if (checks) {
+      refuse("checks");
+      const runs = [...pulls.values()].find((pull) => pull.head?.sha === checks[1])?.runs ?? [];
+      const page = Number(checks[2]);
+      return { total_count: runs.length, check_runs: structuredClone(runs.slice((page - 1) * 100, page * 100)) };
+    }
+    if (path === "/git/matching-refs/heads/gh-readonly-queue?per_page=100") {
+      refuse("queue");
+      return state.queue.map((number) => ({ ref: `refs/heads/gh-readonly-queue/main/pr-${number}-${SHA("e")}` }));
+    }
+    return undefined;
+  };
 }
