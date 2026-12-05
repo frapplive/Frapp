@@ -270,6 +270,8 @@ A list a field opens as it is typed (the composer's `@` and `+` lists, `chat/men
 Centred, for a short question: rename, confirm, discard.
 A record, a long form or anything that scrolls is a pane or a page, not a dialog.
 Its buttons are compact and on the right, and it opens on the first thing to do, not a paragraph (P1.5).
+A dialog whose pick hands the focus on keeps it from going back to what opened it (`onCloseAutoFocus`, as `Menu` has): Forward to (`chat/forward-picker.tsx`, #6524) puts the cursor in the composer the message then waits above.
+Forward to is also the one dialog that holds a list, as Search is: a search line over the conversations to pick from, at a fixed height so it never grows, and the pick is the commit.
 
 ## Forms
 

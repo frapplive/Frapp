@@ -5,6 +5,7 @@ import {
   Clock,
   Copy,
   Flag,
+  Forward,
   Link,
   Lock,
   Mail,
@@ -45,6 +46,8 @@ export type MessageMenuInput = {
   canRemind: boolean;
   /** An open poll the viewer may end early (`closablePoll`, #6804). */
   canClosePoll: boolean;
+  /** A message that can be passed on (`MessageActions.canForward`, #6524). */
+  canForward: boolean;
   on: {
     reply: () => void;
     thread: () => void;
@@ -62,6 +65,8 @@ export type MessageMenuInput = {
     delete: () => void;
     /** Asks, then closes the poll. */
     closePoll: () => void;
+    /** Asks where to forward it. */
+    forward: () => void;
   };
 };
 
@@ -78,7 +83,9 @@ export type MessageMenuInput = {
  * An open poll's creator, and anyone who manages the channel, find Close
  * poll first in More (#6804); it asks before it ends the voting.
  *
- * Not here yet: Forward, with the cards slice of #6450 (#6524).
+ * Forward leads More's sharing rows, before Copy link, on the viewer's own
+ * messages too (`spec/behavior/chat/README.md` § Forward). It asks only
+ * where (`forward-picker.tsx`, #6524).
  */
 export function messageMenu(input: MessageMenuInput): MenuEntry[] {
   const { own, actions, on } = input;
@@ -174,6 +181,13 @@ export function messageMenu(input: MessageMenuInput): MenuEntry[] {
       label: MESSAGE_MENU_WORDS.markUnread,
       icon: <Mail />,
       onSelect: on.markUnread,
+    });
+  }
+  if (input.canForward) {
+    rare.push({
+      label: MESSAGE_MENU_WORDS.forward,
+      icon: <Forward />,
+      onSelect: on.forward,
     });
   }
   if (input.canCopyLink) {

@@ -3,7 +3,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, Pin, Search, Users, X } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { randomClientId } from "@repo/api-sdk";
 import { AUDIT_LOG_COMPOSER_NOTE } from "@repo/chat-core/audit-log-copy";
+import { mergeServerRow } from "@repo/chat-core/cache";
+import {
+  forwardTargetLine,
+  forwardTargetOf,
+  type ForwardTarget,
+} from "@repo/chat-core/forward";
 import { decorateThread } from "@repo/chat-core/grouping";
 import {
   canChangeMessagePin,
@@ -15,11 +22,17 @@ import {
   rosterMembership,
 } from "@repo/chat-core/message-actions";
 import { replyPreviewText } from "@repo/chat-core/reply-preview";
+import {
+  stageForward,
+  takeStagedForward,
+} from "@repo/chat-core/staged-forward";
 import { typingLabel } from "@repo/chat-core/typing-label";
 import {
   chatMessagesKey,
   reactionActionType,
+  type ChannelCache,
   type ChatMessage,
+  type RawChatMessage,
 } from "@repo/chat-core/types";
 import { loadedReachesCursor } from "@repo/chat-core/deleted";
 import { useQueryClient } from "@tanstack/react-query";
@@ -30,6 +43,7 @@ import {
   useBookmarkedMessageIds,
   useBookmarkMessage,
   useChannelMembers,
+  useForwardMessage,
   reminderSetDescription,
   useLeaveChannel,
   useMemberDisplayNames,
@@ -42,6 +56,11 @@ import {
   useViewerUserId,
 } from "@repo/hooks";
 import { errorCopy } from "@repo/hooks/error-copy";
+import {
+  FORWARD_DONE_ANNOUNCEMENT,
+  FORWARD_UNAVAILABLE_BODY,
+  type ForwardDestination,
+} from "@repo/hooks/forward-destinations";
 import { HIDE_CONVERSATION_FAILED_TITLE } from "@repo/hooks/hide-conversation";
 import { useReportOpenChatTransport } from "@repo/hooks/open-chat-transport";
 import {
@@ -71,7 +90,7 @@ import {
 import { useChatChannel } from "@/lib/chat/use-chat-channel";
 import { useThreadBlockList } from "@/lib/chat/use-thread-block-list";
 import { useChatViewerId } from "@/lib/chat/viewer-id";
-import { CONVERSATION_PATHS } from "../shell/open-channel";
+import { chatAddress, CONVERSATION_PATHS } from "../shell/open-channel";
 import { useWindowForm } from "../shell/use-window-form";
 import { Face } from "../ui/face";
 import { IconButton } from "../ui/icon-button";
@@ -95,6 +114,7 @@ import { conversationTitle } from "./conversation-title";
 import { DeleteMessageDialog } from "./delete-dialog";
 import { DetailsPane } from "./details-pane";
 import { takeFirstMessage } from "./first-message";
+import { ForwardPicker } from "./forward-picker";
 import { MembersPane } from "./members-pane";
 import { useMessageJump, type JumpNotice } from "./message-jump";
 import { messageMenu } from "./message-menu";
@@ -129,6 +149,11 @@ import { Timeline } from "./timeline";
  * A message the address names (`&message=`: a link, a notification, a
  * search hit from another conversation) is gone to as the conversation
  * opens, by today's rules (`useMessageJump`).
+ *
+ * Forward in a message's menu asks only where (`forward-picker.tsx`, #6524)
+ * and opens the conversation picked, where the message waits above the
+ * composer until it is sent with whatever note is written under it, or
+ * removed. Leaving the conversation forwards nothing.
  *
  * Everything under it is today's chat, opened to the new tree by name
  * (`spec/ui/cutover.md` § The fence): the one realtime manager and its
@@ -252,7 +277,7 @@ export function Conversation({
     [names.byId, names.isPending, names.isError],
   );
 
-  const { thread } = useThreadBlockList(chat.messages, viewerId);
+  const { thread, blockState } = useThreadBlockList(chat.messages, viewerId);
   const rows = useMemo(() => decorateThread(thread.rows), [thread.rows]);
   const byId = useMemo(
     () => new Map(chat.messages.map((message) => [message.id, message])),
@@ -290,6 +315,8 @@ export function Conversation({
     };
   }, []);
   const [deleting, setDeleting] = useState<ChatMessage | null>(null);
+  // The message Forward was picked on, while its picker asks where.
+  const [forwarding, setForwarding] = useState<ForwardTarget | null>(null);
   const [closingPoll, setClosingPoll] = useState<ChatMessage | null>(null);
   const modules = useChapterModules();
   const { pollsGate } = modules;
@@ -397,6 +424,71 @@ export function Conversation({
     [names.nameFor],
   );
 
+  // Forward (#6524): the picker asks only where, and the message then waits
+  // above that conversation's composer. Picked for another conversation, it
+  // is held for the moment it takes to open (`staged-forward`); the
+  // conversation is keyed by its channel, so this one takes it as it mounts.
+  const waitToForward = (waiting: ForwardTarget) => {
+    // The picker offers what `can_post` doesn't refuse; this conversation
+    // has a composer only where the member may post. Where the two differ
+    // there is nowhere for the message to wait, and it says so rather than
+    // dropping it unseen.
+    if (!canPost) {
+      toast({ line: FORWARD_UNAVAILABLE_BODY });
+      return;
+    }
+    const { sender_id, author_name } = waiting.preview;
+    setTarget({
+      kind: "forward",
+      messageId: waiting.messageId,
+      // A copy the member's block list hides isn't named either.
+      name:
+        waiting.hidden === null && (sender_id || author_name)
+          ? authorName({ sender_id, author_name })
+          : null,
+      text: forwardTargetLine(waiting),
+    });
+  };
+  // Taken in an effect, once: the names are read as it arrives.
+  const takeForward = useRef(waitToForward);
+  useEffect(() => {
+    takeForward.current = waitToForward;
+  });
+  useEffect(() => {
+    const waiting = takeStagedForward(channelId);
+    if (waiting) takeForward.current(waiting);
+  }, [channelId]);
+  const startForward = useCallback(
+    (message: ChatMessage) =>
+      setForwarding(
+        forwardTargetOf(message, true, blockState, viewerId) ?? null,
+      ),
+    [blockState, viewerId],
+  );
+  const forwardTo = (destination: ForwardDestination) => {
+    const waiting = forwarding;
+    setForwarding(null);
+    if (!waiting) return;
+    if (destination.id === channelId) {
+      // Here: a thread covering the conversation gives the middle back.
+      if (narrow) {
+        if (side?.kind === "thread") closeThread();
+        setAsked(null);
+        setMembers(false);
+      }
+      waitToForward(waiting);
+      return;
+    }
+    stageForward(destination.id, waiting);
+    router.push(
+      chatAddress(destination.id, destination.direct ? "direct" : "channels"),
+    );
+  };
+  // One key per forward as written, so Send again after a lost answer finds
+  // the forward already made rather than posting a second.
+  const forwardSend = useForwardMessage().mutateAsync;
+  const forwardKey = useRef<{ of: string; key: string } | null>(null);
+
   const startReply = useCallback(
     (message: ChatMessage) =>
       setTarget({
@@ -437,6 +529,7 @@ export function Conversation({
           pollsGate,
           canManageChannels: canManage,
         }),
+        canForward: actions.canForward,
         on: {
           reply: () => startReply(message),
           thread: () => openThread(message),
@@ -459,10 +552,12 @@ export function Conversation({
           report: () => setReporting(message.id),
           delete: () => setDeleting(message),
           closePoll: () => setClosingPoll(message),
+          forward: () => startForward(message),
         },
       });
     },
     [
+      startForward,
       pollsGate,
       remind,
       viewerId,
@@ -606,9 +701,11 @@ export function Conversation({
       act: kit.act ? answer : null,
       memberCount: readers,
       closePoll: (id, root) => closePoll(id, root),
+      forward: startForward,
       mentions,
     }),
     [
+      startForward,
       viewerId,
       kit.authorOf,
       kit.nameOf,
@@ -748,6 +845,12 @@ export function Conversation({
         }
       />
       <ReportDialog messageId={reporting} onClose={() => setReporting(null)} />
+      <ForwardPicker
+        open={forwarding !== null}
+        viewerId={viewerId}
+        onPick={forwardTo}
+        onClose={() => setForwarding(null)}
+      />
       <LeaveConversationDialog
         open={leaving}
         group={group}
@@ -978,6 +1081,39 @@ export function Conversation({
             }}
             onSaveEdit={(messageId, text, mentionPicks) =>
               chat.edit(messageId, text, null, mentionPicks)
+            }
+            onForward={async (messageId, note, mentionPicks) => {
+              const of = `${messageId}\u0000${note}`;
+              if (forwardKey.current?.of !== of) {
+                forwardKey.current = { of, key: randomClientId() };
+              }
+              // A failure rejects: the composer keeps the message and the
+              // note waiting, and says why under the field.
+              const row = await forwardSend({
+                messageId,
+                channelId,
+                content: note,
+                mentionPicks,
+                clientMessageId: forwardKey.current.key,
+              });
+              forwardKey.current = null;
+              // In the timeline at once, as the phone's Forward puts it;
+              // the Realtime echo merges by id, so it never doubles.
+              queryClient.setQueryData<ChannelCache>(
+                chatMessagesKey(channelId),
+                (cache) =>
+                  cache
+                    ? mergeServerRow(cache, row as unknown as RawChatMessage)
+                    : cache,
+              );
+              // The strip going is all a screen reader would otherwise get.
+              toast({ line: FORWARD_DONE_ANNOUNCEMENT });
+            }}
+            // A forward has no outbox to wait in.
+            hold={
+              isOffline && target?.kind === "forward"
+                ? COMPOSER_WORDS.forwardOffline
+                : null
             }
             create={create}
             mentions={mentions}
