@@ -774,7 +774,7 @@ Leave all three Infisical values out of `dev` and `prod`: the workflow posts to 
 **Primary method (recommended — no `.env.local` files):**
 
 ```bash
-# One-time: Infisical CLI (also available via repo devDependency / npx)
+# One-time: sign in. The repo wrapper (scripts/infisical.mjs) fetches the pinned, hash-checked CLI on first use
 npm run infisical -- login
 
 # Default — API + web + landing from repo root:

@@ -11,9 +11,12 @@
 // So this script does what that preinstall did, without an npm dependency:
 // it downloads the pinned release from GitHub, checks its SHA-256 against the
 // table below, extracts only the binary with the system `tar` (bsdtar on
-// macOS and Windows 10+, which also reads zip; GNU tar on Linux and WSL),
-// caches it under node_modules/.cache, and runs it with the caller's
-// arguments. Any failure prints one line and exits non-zero.
+// macOS; GNU tar on Linux and WSL; on Windows, System32's tar.exe by full
+// path, because it reads zip and Git Bash puts its own GNU tar, which reads
+// neither zip nor a `C:\` path, first on PATH), caches it under the
+// gitignored .cache/ beside the other pinned tools (so `npm ci` keeps it),
+// and runs it with the caller's arguments. Any failure prints one line and
+// exits non-zero.
 //
 // CI never runs this: it injects secrets through .github/actions/infisical-secrets.
 //
@@ -32,7 +35,8 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { join } from "node:path";
+import { constants } from "node:os";
+import { join, win32 } from "node:path";
 import { isInvokedDirectly } from "./ci/lib/invoked-directly.mjs";
 
 export const VERSION = "0.45.19";
@@ -57,19 +61,13 @@ const PLATFORMS = { darwin: "darwin", linux: "linux", win32: "windows" };
 const ARCHES = { x64: "amd64", arm64: "arm64" };
 
 const REPO_ROOT = join(import.meta.dirname, "..");
-const DEFAULT_CACHE = join(
-  REPO_ROOT,
-  "node_modules",
-  ".cache",
-  "infisical",
-  VERSION,
-);
+export const DEFAULT_CACHE = join(REPO_ROOT, ".cache", "infisical", VERSION);
 
 /**
  * The release asset and binary name for a Node platform and arch.
  * Throws with a readable message for a combination we pin no hash for.
  */
-export function assetFor(platform, arch) {
+export function assetFor(platform, arch, checksums = CHECKSUMS) {
   const os = PLATFORMS[platform];
   const cpu = ARCHES[arch];
   if (!os || !cpu) {
@@ -83,7 +81,7 @@ export function assetFor(platform, arch) {
     name,
     url: `https://github.com/Infisical/cli/releases/download/v${VERSION}/${name}`,
     binary: os === "windows" ? "infisical.exe" : "infisical",
-    sha256: CHECKSUMS[name],
+    sha256: checksums[name],
   };
 }
 
@@ -99,16 +97,17 @@ export function verifySha256(bytes, expected, name) {
 
 /**
  * The cached binary's path, downloading, verifying and extracting it first if
- * it isn't cached. `fetchImpl` and `extract` are injectable for tests.
+ * it isn't cached. `checksums`, `fetchImpl` and `extract` are injectable for tests.
  */
 export async function ensureBinary({
   platform = process.platform,
   arch = process.arch,
   cacheDir = DEFAULT_CACHE,
   fetchImpl = fetch,
+  checksums = CHECKSUMS,
   extract = extractWithSystemTar,
 } = {}) {
-  const asset = assetFor(platform, arch);
+  const asset = assetFor(platform, arch, checksums);
   const target = join(cacheDir, asset.binary);
   if (existsSync(target)) return target;
 
@@ -143,17 +142,30 @@ export async function ensureBinary({
   return target;
 }
 
+/**
+ * The `tar` to run. On Windows it is System32's bsdtar by full path, never a
+ * PATH lookup: under Git Bash that finds Git's GNU tar, which can't read zip.
+ */
+export function systemTar(platform = process.platform, env = process.env) {
+  if (platform !== "win32") return "tar";
+  return win32.join(
+    env.SystemRoot || env.windir || "C:\\Windows",
+    "System32",
+    "tar.exe",
+  );
+}
+
 /** Extracts one member of a .tar.gz or .zip with the system `tar`. */
-function extractWithSystemTar(archive, dir, member) {
+export function extractWithSystemTar(archive, dir, member) {
   const flags = archive.endsWith(".zip") ? "-xf" : "-xzf";
-  const result = spawnSync("tar", [flags, archive, "-C", dir, member], {
+  const result = spawnSync(systemTar(), [flags, archive, "-C", dir, member], {
     stdio: ["ignore", "ignore", "pipe"],
   });
   if (result.error)
     throw new Error(`could not run the system tar: ${result.error.message}`);
   if (result.status !== 0)
     throw new Error(
-      `tar could not extract ${member}: ${String(result.stderr).trim()}`,
+      `tar could not extract ${member}: ${String(result.stderr).trim().split("\n")[0]}`,
     );
 }
 
@@ -166,16 +178,19 @@ async function main() {
     process.exit(1);
   }
   const child = spawn(binary, process.argv.slice(2), { stdio: "inherit" });
-  // The terminal sends Ctrl-C to the whole process group, so the child gets it
-  // directly; the parent only waits. SIGTERM (a supervisor, `kill`) is passed on.
-  process.on("SIGINT", () => {});
-  process.on("SIGTERM", () => child.kill("SIGTERM"));
+  // Pass SIGINT and SIGTERM on, as npm itself does for its script child: a
+  // signal sent to this process alone (`kill -INT`, an IDE's stop button, npm
+  // forwarding one) must still reach the CLI. Ctrl-C in a terminal then
+  // reaches the child twice, which at worst makes it stop sooner.
+  for (const sig of ["SIGINT", "SIGTERM"]) {
+    process.on(sig, () => child.kill(sig));
+  }
   child.on("error", (err) => {
     console.error(`infisical: could not start ${binary}: ${err.message}`);
     process.exit(1);
   });
   child.on("exit", (code, signal) => {
-    process.exit(code ?? (signal === "SIGINT" ? 130 : 1));
+    process.exit(code ?? 128 + (constants.signals[signal] ?? 0));
   });
 }
 

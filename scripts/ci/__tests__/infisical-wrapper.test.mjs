@@ -1,10 +1,13 @@
 import { strict as assert } from "node:assert";
 import { createHash } from "node:crypto";
+import { execFileSync } from "node:child_process";
 import {
   existsSync,
+  mkdirSync,
   mkdtempSync,
   readFileSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -13,6 +16,9 @@ import test from "node:test";
 import {
   assetFor,
   CHECKSUMS,
+  DEFAULT_CACHE,
+  extractWithSystemTar,
+  systemTar,
   ensureBinary,
   VERSION,
   verifySha256,
@@ -157,4 +163,76 @@ test("the dev:* scripts go through the wrapper, and the npm package is gone", ()
   assert.equal(pkg.optionalDependencies?.["@infisical/cli"], undefined);
   assert.equal(pkg.dependencies?.["@infisical/cli"], undefined);
   assert.equal(pkg.devDependencies?.["@infisical/cli"], undefined);
+});
+
+test(
+  "downloads, verifies, extracts with the system tar and caches an executable",
+  {
+    skip: process.platform === "win32" && "builds a .tar.gz with POSIX tar",
+  },
+  async () => {
+    const dir = mkdtempSync(join(tmpdir(), "infisical-wrapper-"));
+    try {
+      // A stand-in release archive laid out like the real one: the binary at the root.
+      const src = join(dir, "src");
+      mkdirSync(src);
+      writeFileSync(join(src, "infisical"), "#!/bin/sh\necho fake\n");
+      writeFileSync(join(src, "README.md"), "not the binary");
+      const archive = join(dir, "release.tar.gz");
+      execFileSync("tar", [
+        "-czf",
+        archive,
+        "-C",
+        src,
+        "infisical",
+        "README.md",
+      ]);
+      const bytes = readFileSync(archive);
+      const name = assetFor("linux", "x64").name;
+      const cacheDir = join(dir, "cache");
+
+      const path = await ensureBinary({
+        platform: "linux",
+        arch: "x64",
+        cacheDir,
+        checksums: { [name]: createHash("sha256").update(bytes).digest("hex") },
+        fetchImpl: fakeFetch(bytes),
+        extract: extractWithSystemTar,
+      });
+
+      assert.equal(path, join(cacheDir, "infisical"));
+      assert.equal(readFileSync(path, "utf8"), "#!/bin/sh\necho fake\n");
+      assert.ok(
+        statSync(path).mode & 0o100,
+        "the cached binary must be executable",
+      );
+      assert.equal(
+        existsSync(join(cacheDir, "README.md")),
+        false,
+        "only the binary is extracted",
+      );
+      assert.deepEqual(
+        (await import("node:fs")).readdirSync(cacheDir),
+        ["infisical"],
+        "the download's work directory is cleaned up",
+      );
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  },
+);
+
+test("on Windows, runs System32's tar by full path, never a PATH lookup", () => {
+  // Git Bash puts Git's GNU tar first on PATH, and it can't read the zip.
+  assert.equal(
+    systemTar("win32", { SystemRoot: "D:\\Win" }),
+    "D:\\Win\\System32\\tar.exe",
+  );
+  assert.equal(systemTar("win32", {}), "C:\\Windows\\System32\\tar.exe");
+  assert.equal(systemTar("linux", {}), "tar");
+  assert.equal(systemTar("darwin", {}), "tar");
+});
+
+test("the binary is cached in the gitignored .cache/, so npm ci keeps it", () => {
+  assert.equal(DEFAULT_CACHE, join(repoRoot, ".cache", "infisical", VERSION));
 });
