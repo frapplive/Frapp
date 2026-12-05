@@ -14,7 +14,7 @@ import type { Stall } from "../stalls.js";
 import { WAITING_ALONE, WAITING_KINDS, WAITING_WORD, type AgentsNow, type Waiting, type WaitingKind } from "../home.js";
 import { hrefOf, type IssueRow, type PullRow } from "../work.js";
 import { PRIORITY_WORD } from "./work-pages.js";
-import { agoInline, CHECK_SYMBOL, count, emptyRow, escapeHtml, face, heading, section, shell, status, type Viewer } from "./pages.js";
+import { agoInline, CHECK_SYMBOL, count, emptyRow, escapeHtml, face, heading, section, shell, startLead, status, type Viewer } from "./pages.js";
 
 /** The kind the address asks to read at length; anything else is the whole page. */
 export const parseShow = (query: URLSearchParams): WaitingKind | undefined => WAITING_KINDS.find((kind) => kind === query.get("show"));
@@ -42,7 +42,7 @@ function agentRow(agent: WorkingAgent, now: Date): string {
   return (
     `<a class="r t" href="${agent.workingOn === null ? "/agents" : hrefOf({ isPull: false, number: agent.workingOn })}">${status(agent.summary.symbol, word)}` +
     `<div class="bx"><div class="ttl"><span class="tt el${agent.workingOn === null ? " mu" : ""}">${escapeHtml(agent.workingOn === null ? "No issue named" : (agent.title ?? `Issue ${agent.workingOn}`))}</span></div>` +
-    `<div class="mt mid gap"><span class="who">${face(agent.label, true, true)}</span><span class="el">${escapeHtml(agent.label)} · ${escapeHtml(word)}` +
+    `<div class="mt mid gap"><span class="who">${face(agent.label, true, true)}</span><span class="el">${escapeHtml(agent.label)} · ${startLead(agent)}${escapeHtml(word)}` +
     (agent.workingOn === null ? "" : ` · ${number(agent.workingOn)}`) +
     `</span></div></div>${when(agent.checkedInAt ?? agent.lastSeenAt, now)}</a>`
   );

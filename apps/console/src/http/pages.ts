@@ -6,6 +6,7 @@ import type { Granted } from "../github-app.js";
 import { FULL_COPY_HOURS, type CopyState } from "../github-copy.js";
 import { githubUrl, type Deploy, type Incident, type Loaded, type RepoHealth } from "../github.js";
 import { MARK_PNG_SIZE } from "../mark-raster.js";
+import { markOf } from "./marks.js";
 import type { Session } from "../sessions.js";
 import { HOURS_LEAST, HOURS_MOST, type StallSettings } from "../settings.js";
 
@@ -147,16 +148,22 @@ export type Viewer = Session & { sidebar?: Sidebar };
 /**
  * The same face colour for the same name, every time. A circle is a person,
  * with the first letter of their name. A rounded square is an agent's
- * account, with the first letter of its name's last word: accounts are named
- * alike up to there ("Account A" and "Account B", "Paul Personal" and "Paul
- * Work"), so that word is what tells them apart.
+ * account, with two letters from its name that tell it from the other
+ * connected accounts (marks.ts): "Burner Account" is BA and "Frapp Devs
+ * Admin" is FD. The square carries the account's full name as its title.
+ * `alone` is for a square with no name written beside it: the name is then
+ * also what a screen reader says, where otherwise it would be said twice.
  */
-export function face(name: string, small = true, square = false): string {
+export function face(name: string, small = true, square = false, alone = false): string {
   let sum = 0;
   for (const character of name) sum = (sum + character.charCodeAt(0)) % 6;
-  const from = square ? (name.trim().split(/\s+/).at(-1) ?? "") : name;
-  return `<span class="av${small ? " s2" : ""}${square ? " sq" : ""} c${sum + 1}" aria-hidden="true">${escapeHtml([...from].slice(0, 1).join("").toUpperCase())}</span>`;
+  const classes = `av${small ? " s2" : ""}${square ? " sq" : ""} c${sum + 1}`;
+  if (square) return `<span class="${classes}" ${alone ? `role="img" aria-label="${escapeHtml(name)}"` : 'aria-hidden="true"'} title="${escapeHtml(name)}">${escapeHtml(markOf(name))}</span>`;
+  return `<span class="${classes}" aria-hidden="true">${escapeHtml([...name].slice(0, 1).join("").toUpperCase())}</span>`;
 }
+
+/** "start 14 · ", leading the row of an agent the console started: the number a person can say (#6880). Nothing for a session it did not start. */
+export const startLead = (agent: { start: number | null }) => (agent.start === null ? "" : `start ${agent.start} · `);
 
 export type Symbol = "ok" | "wt" | "bad" | "run" | "idle" | "dr" | "mg" | "off";
 
