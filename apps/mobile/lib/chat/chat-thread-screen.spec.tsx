@@ -560,8 +560,15 @@ const chatTimeout: {
 vi.mock("@repo/hooks", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@repo/hooks")>();
   const { useQuery } = await import("@tanstack/react-query");
+  const { isModuleEnabled } = await import("@repo/validation");
   return {
     ...actual,
+    // The task-mention hooks live in @repo/hooks and read the chapter there,
+    // past this mock: they follow `chapterUnread` and `enabledModules` here,
+    // as `useTaskMentionsOn` does through `useCurrentChapter`.
+    useTaskMentionsOn: () =>
+      !chapterUnread && isModuleEnabled(enabledModules, "tasks"),
+    useTaskMentionLabelFor: () => () => "+Task",
     // Chat timeouts (#6006): the viewer's own, read through
     // `chatTimeout`, and the sheet's reads and writes.
     useMyChatTimeout: () => ({ data: chatTimeout.current }),

@@ -8,7 +8,7 @@ import { isAllowed, parseConfig } from "./config.js";
 import { dayIn, dayStart } from "./day.js";
 import { bootHint, isLocalDatabase, tlsOptions, withoutTlsSettings } from "./db.js";
 import { cookie, parseCookies } from "./http/cookies.js";
-import { escapeHtml, writtenDate } from "./http/pages.js";
+import { escapeHtml, face, writtenDate } from "./http/pages.js";
 import { migrate, readMigrations } from "./migrate.js";
 import { loadSecrets } from "./secrets.js";
 import { sameToken } from "./sessions.js";
@@ -88,6 +88,15 @@ describe("cookies and pages", () => {
   it("escapes what reaches a page and writes dates out", () => {
     expect(escapeHtml(`<a href="x">&'`)).toBe("&lt;a href=&quot;x&quot;&gt;&amp;&#39;");
     expect(writtenDate(new Date("2026-12-04T18:30:00Z"))).toBe("December 4, 2026 at 1:30 PM Eastern");
+  });
+
+  it("gives a person the first letter of their name, and an agent's account the first letter of its last word", () => {
+    const letter = (html: string) => />([^<]*)<\/span>$/.exec(html)?.[1];
+    expect(letter(face("pdcarlson"))).toBe("P");
+    // Accounts are named alike up to the last word, so that is the one that tells them apart.
+    expect(["Account A", "Account B", "Paul Personal", "Frapp Devs Admin", " laptop  "].map((name) => letter(face(name, true, true)))).toEqual(["A", "B", "P", "A", "L"]);
+    expect(face("Account A", true, true)).toContain('class="av s2 sq ');
+    expect(letter(face("", true, true))).toBe("");
   });
 
   it("compares tokens whole", () => {
@@ -188,6 +197,7 @@ describe("migrations", () => {
         "console.audit_log",
         "console.github_deliveries",
         "console.github_items",
+        "console.github_pulls",
         "console.github_sync",
         "console.sessions",
         "console_meta.migrations",

@@ -103,6 +103,8 @@ import {
   ASK_TURNS_ABOVE_ALL,
   placeAskTurns,
   useRefreshTaskMentionsAfterSend,
+  useTaskMentionLabelFor,
+  useTaskMentionsOn,
 } from "@repo/hooks";
 import { useSaveMessage } from "@/lib/chat/save-message";
 import { useRemindMessage } from "@/lib/chat/message-reminder";
@@ -128,7 +130,6 @@ import {
   useChannelAsk,
 } from "@/components/ask/ask-in-channel";
 import { ChatBackground } from "@/components/chat/chat-background";
-import { useTaskMentionLabelFor } from "@/components/chat/task-mention-chip";
 import { BlockListNotice } from "@/components/chat/block-list-notice";
 import { ImportantStrip } from "@/components/chat/important-strip";
 import { WelcomeCard } from "@/components/onboarding/welcome-card";
@@ -139,7 +140,6 @@ import { FloatingDay, ThreadTopFloat } from "@/components/chat/floating-day";
 import { ChatComposer } from "@/components/chat/chat-composer";
 import { useComposerPlus } from "@/components/chat/use-composer-plus";
 import { useScheduleSend } from "@/components/chat/use-schedule-send";
-import { useTaskMentionsOn } from "@/components/chat/task-mention-picker";
 import { scheduleRefusal } from "@/lib/chat/schedule-send";
 import {
   ImageViewer,

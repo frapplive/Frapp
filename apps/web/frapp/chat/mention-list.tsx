@@ -7,21 +7,34 @@ import {
   type KeyboardEvent,
   type RefObject,
 } from "react";
-import { Users } from "lucide-react";
-import type { MemberAvatarTint } from "@repo/hooks";
+import { CircleCheck, Users } from "lucide-react";
+import {
+  taskMentionFacts,
+  useNowDate,
+  useTaskMentionOptions,
+  useTaskMentionsOn,
+  type MemberAvatarTint,
+  type TaskMentionOption,
+} from "@repo/hooks";
 import {
   activeMentionQuery,
+  activeTaskMentionQuery,
   COMPOSER_WORDS,
   draftWithMentionPick,
+  draftWithTaskPick,
   mentionPickerRows,
   mentionPicksIn,
   mentionRoleHint,
   peopleCountLabel,
   reservedMentionName,
+  taskPickLabel,
   withMentionPick,
+  withNewTaskPick,
+  withTaskPicksApplied,
   type MentionCandidate,
   type MentionPick,
   type MentionPickerRow,
+  type TaskMentionPick,
 } from "@repo/validation";
 import { cn } from "../ui/cn";
 import { Face } from "../ui/face";
@@ -49,6 +62,14 @@ import { FLOAT_ENTER_CLASS, FLOAT_SURFACE_CLASS } from "../ui/popover";
  *
  * Frapp's own row (#4713) is left out: a question for Frapp is held in the
  * new chat until it can ask (`COMPOSER_WORDS.notHereYet`).
+ *
+ * The same hook runs the `+` list (R6Composer, "Linking an event, task or
+ * document"; #6450 step 3e), with the same keys: typing `+` lists the tasks
+ * the member can see (`useTaskMentionOptions`), where the chapter has Tasks
+ * on, and only while no `@` query is open, so the two never stand together.
+ * A pick writes `+` and the title, as the phone's does (`draftWithTaskPick`),
+ * and the send writes the task's token where the draft still holds that
+ * label whole (`withTaskPicksApplied`), so the message draws it as a pill.
  */
 
 /** A role as the list offers it: a subset of `MentionRoleDto`. */
@@ -79,7 +100,13 @@ export interface ComposerMentions {
   avatarTintFor: (userId: string) => MemberAvatarTint;
 }
 
-type Row = MentionPickerRow<MentionMember, MentionRoleRow>;
+/** A task the `+` list offers. */
+interface TaskRow {
+  kind: "task";
+  task: TaskMentionOption;
+}
+
+type Row = MentionPickerRow<MentionMember, MentionRoleRow> | TaskRow;
 
 /** A row's key, and its option's id for the field's active descendant. */
 const rowKey = (row: Row) =>
@@ -87,7 +114,41 @@ const rowKey = (row: Row) =>
     ? `member-${row.member.user_id}`
     : row.kind === "role"
       ? `role-${row.role.role_id}`
-      : "ask";
+      : row.kind === "task"
+        ? `task-${row.task.id}`
+        : "ask";
+
+/** The picks a field holds, by scope (`DRAFT_SCOPE`, or an edit's). */
+type Held<T> = Record<string, T[]>;
+
+/**
+ * A draft's picks, by its `draftKey`, for as long as the page is open: the
+ * draft's words outlive the composer (a channel's draft, a thread's), so its
+ * picks do too, or a `+` label coming back would send as plain words that
+ * link nothing. An edit's picks end with the edit, so only the draft's are
+ * kept.
+ */
+const heldDrafts = new Map<
+  string,
+  { people: MentionPick[]; tasks: TaskMentionPick[] }
+>();
+
+/** The draft picks `draftKey` holds, as a scope's state starts them. */
+function heldFor<T>(
+  draftKey: string | null | undefined,
+  read: (held: { people: MentionPick[]; tasks: TaskMentionPick[] }) => T[],
+): Held<T> {
+  const held = draftKey ? heldDrafts.get(draftKey) : undefined;
+  return held && read(held).length > 0 ? { [DRAFT_SCOPE]: read(held) } : {};
+}
+
+/** `held` without `scope`'s picks. */
+function without<T>(held: Held<T>, scope: string): Held<T> {
+  if (!held[scope]) return held;
+  const rest = { ...held };
+  delete rest[scope];
+  return rest;
+}
 
 /**
  * The list's state, read off the field's text and where its cursor is.
@@ -100,6 +161,8 @@ export function useMentionList({
   write,
   mentions,
   scope,
+  seed = null,
+  draftKey = null,
 }: {
   field: RefObject<HTMLTextAreaElement | null>;
   text: string;
@@ -110,7 +173,19 @@ export function useMentionList({
    * kept per scope, so a draft's picks wait while a message is edited.
    */
   scope: string;
+  /**
+   * The task picks an edit starts with: the tokens its words already hold,
+   * shown as their labels (`taskTokensAsLabels`), so an unchanged mention
+   * saves as the same token. Taken once each time it changes.
+   */
+  seed?: { scope: string; tasks: TaskMentionPick[] } | null;
+  /**
+   * Whose draft this is (a channel, a thread), where the draft's words are
+   * kept beyond this composer: its picks are kept with them.
+   */
+  draftKey?: string | null;
 }) {
+  const tasksOn = useTaskMentionsOn();
   const [caret, setCaret] = useState<number | null>(null);
   // The last text the member typed. Any other change (a send clearing the
   // box, an edit loading, a pick) forgets it, so the list stays shut.
@@ -120,16 +195,45 @@ export function useMentionList({
   // The `@` whose list Escape closed: it stays closed until another starts.
   const [dismissed, setDismissed] = useState<number | null>(null);
   const [highlight, setHighlight] = useState(0);
-  const [picks, setPicks] = useState<Record<string, MentionPick[]>>({});
+  const [picks, setPicks] = useState<Held<MentionPick>>(() =>
+    heldFor(draftKey, (held) => held.people),
+  );
+  const [taskPicks, setTaskPicks] = useState<Held<TaskMentionPick>>(() =>
+    heldFor(draftKey, (held) => held.tasks),
+  );
+  // Another draft in the same composer takes up its own picks.
+  const [draftKeyWas, setDraftKeyWas] = useState(draftKey);
+  if (draftKey !== draftKeyWas) {
+    setDraftKeyWas(draftKey);
+    setPicks(heldFor(draftKey, (held) => held.people));
+    setTaskPicks(heldFor(draftKey, (held) => held.tasks));
+  }
+  const draftPeople = picks[DRAFT_SCOPE];
+  const draftTasks = taskPicks[DRAFT_SCOPE];
+  useEffect(() => {
+    if (!draftKey || draftKey !== draftKeyWas) return;
+    if (draftPeople?.length || draftTasks?.length) {
+      heldDrafts.set(draftKey, {
+        people: draftPeople ?? [],
+        tasks: draftTasks ?? [],
+      });
+    } else heldDrafts.delete(draftKey);
+  }, [draftKey, draftKeyWas, draftPeople, draftTasks]);
   // An edit's picks end with it, saved or not: a later edit of the same
-  // message starts with none. The draft's wait for it.
+  // message starts with none but its seed. The draft's wait for it.
   const [scopeWas, setScopeWas] = useState(scope);
   if (scope !== scopeWas) {
     setScopeWas(scope);
-    if (scopeWas !== DRAFT_SCOPE && picks[scopeWas]) {
-      const rest = { ...picks };
-      delete rest[scopeWas];
-      setPicks(rest);
+    if (scopeWas !== DRAFT_SCOPE) {
+      setPicks((held) => without(held, scopeWas));
+      setTaskPicks((held) => without(held, scopeWas));
+    }
+  }
+  const [seedWas, setSeedWas] = useState<typeof seed>(null);
+  if (seed !== seedWas) {
+    setSeedWas(seed);
+    if (seed) {
+      setTaskPicks((held) => ({ ...held, [seed.scope]: seed.tasks }));
     }
   }
   // Where the cursor goes once a pick's text has reached the field.
@@ -144,20 +248,39 @@ export function useMentionList({
   }, [field, text]);
 
   const at = Math.min(caret ?? text.length, text.length);
+  const typing = focused && typedText === text;
   const active =
-    mentions && focused && typedText === text
+    typing && mentions
       ? activeMentionQuery(text, at, mentions.spacedNames)
       : null;
-  if (dismissed !== null && active?.start !== dismissed) setDismissed(null);
-  const rows: Row[] =
-    active && active.start !== dismissed && mentions
+  // A `+` list only while no `@` one is open, so the two never both open.
+  const scopeTasks = taskPicks[scope] ?? [];
+  const taskActive =
+    typing && tasksOn && !active
+      ? activeTaskMentionQuery(
+          text,
+          at,
+          scopeTasks.map((pick) => pick.label),
+        )
+      : null;
+  const opened = active ?? taskActive;
+  if (dismissed !== null && opened?.start !== dismissed) setDismissed(null);
+  const shown = opened !== null && opened.start !== dismissed;
+  const taskOptions = useTaskMentionOptions(
+    shown && taskActive ? taskActive.query : null,
+  ).options;
+  const rows: Row[] = !shown
+    ? []
+    : active && mentions
       ? mentionPickerRows(mentions.members, mentions.roles, active.query, {
           ask: false,
         })
-      : [];
+      : taskOptions.map((task) => ({ kind: "task", task }));
   const open = rows.length > 0;
   // A new query starts at the first row.
-  const query = active ? `${active.start}:${active.query}` : null;
+  const query = opened
+    ? `${active ? "@" : "+"}${opened.start}:${opened.query}`
+    : null;
   const [highlightFor, setHighlightFor] = useState<string | null>(null);
   if (query !== highlightFor) {
     setHighlightFor(query);
@@ -166,9 +289,27 @@ export function useMentionList({
   const current = open ? Math.min(highlight, rows.length - 1) : -1;
 
   const pick = (row: Row) => {
-    if (!active) return;
-    // The text a pick writes, the same on the phone.
-    const next = draftWithMentionPick(text, active, row.label);
+    let next: { text: string; caret: number };
+    if (row.kind === "task") {
+      if (!taskActive) return;
+      // The label a pick writes, the same on the phone.
+      const taskPick = {
+        task_id: row.task.id,
+        label: taskPickLabel(row.task.title),
+      };
+      next = draftWithTaskPick(text, taskActive, taskPick);
+      // One per pick, in the order made (`withTaskPicksApplied`); a label
+      // erased since leaves its pick behind (`withNewTaskPick`), as the
+      // phone's does.
+      setTaskPicks((held) => ({
+        ...held,
+        [scope]: withNewTaskPick(held[scope] ?? [], text, taskPick),
+      }));
+    } else {
+      if (!active) return;
+      // The text a pick writes, the same on the phone.
+      next = draftWithMentionPick(text, active, row.label);
+    }
     if (row.kind === "member") {
       const pick = { user_id: row.member.user_id, label: row.label };
       setPicks((held) => ({
@@ -204,14 +345,16 @@ export function useMentionList({
     pick,
     /** The picks `content` still writes, for its send (`mentionPicksIn`). */
     picksFor: (content: string) => mentionPicksIn(content, picks[scope] ?? []),
+    /**
+     * The body `content` sends: each task label picked here, where it still
+     * stands whole, as its task's token (`withTaskPicksApplied`).
+     */
+    bodyFor: (content: string) => withTaskPicksApplied(content, scopeTasks),
     /** After a send or a save: this scope's picks are spent. */
-    clearPicks: () =>
-      setPicks((held) => {
-        if (!held[scope]) return held;
-        const rest = { ...held };
-        delete rest[scope];
-        return rest;
-      }),
+    clearPicks: () => {
+      setPicks((held) => without(held, scope));
+      setTaskPicks((held) => without(held, scope));
+    },
     /** The field's text changed by typing. */
     typed: (next: string, cursor: number | null) => {
       setTypedText(next);
@@ -243,7 +386,7 @@ export function useMentionList({
       }
       if (event.key === "Escape") {
         event.preventDefault();
-        setDismissed(active?.start ?? null);
+        setDismissed(opened?.start ?? null);
         return true;
       }
       return false;
@@ -275,14 +418,19 @@ export function MentionList({
   id: string;
   rows: readonly Row[];
   current: number;
-  mentions: ComposerMentions;
+  /** Who `@` offers; a composer without them lists only tasks. */
+  mentions: ComposerMentions | null | undefined;
   onPick: (row: Row) => void;
 }) {
   return (
     <ul
       id={id}
       role="listbox"
-      aria-label={COMPOSER_WORDS.mentionList}
+      aria-label={
+        rows[0]?.kind === "task"
+          ? COMPOSER_WORDS.linkList
+          : COMPOSER_WORDS.mentionList
+      }
       className={cn(
         FLOAT_SURFACE_CLASS,
         FLOAT_ENTER_CLASS,
@@ -323,8 +471,12 @@ function MentionRowBody({
   mentions,
 }: {
   row: Row;
-  mentions: ComposerMentions;
+  mentions: ComposerMentions | null | undefined;
 }) {
+  if (row.kind === "task") {
+    return <TaskRowBody task={row.task} />;
+  }
+  if (!mentions) return null;
   if (row.kind === "member") {
     const { member } = row;
     return (
@@ -365,6 +517,47 @@ function MentionRowBody({
     );
   }
   return null;
+}
+
+/**
+ * A task the `+` list offers (R6Composer): the plus's Task symbol, the title
+ * (muted once done), then who has it and its due or "Done", the pill's own
+ * facts (`taskMentionFacts`), the due in the bad colour once overdue, as the task card says it. Who has it is what
+ * tells two copies of a group task apart.
+ */
+function TaskRowBody({ task }: { task: TaskMentionOption }) {
+  const facts = taskMentionFacts(task, useNowDate());
+  return (
+    <>
+      <span
+        aria-hidden="true"
+        className="fr:grid fr:size-face-small fr:shrink-0 fr:place-items-center fr:text-text-muted fr:[&>svg]:size-icon-small"
+      >
+        <CircleCheck />
+      </span>
+      <span
+        className={cn(
+          "fr:min-w-0 fr:flex-1 fr:truncate",
+          task.done && "fr:text-text-muted",
+        )}
+      >
+        {task.title}
+      </span>
+      {facts.length > 0 ? (
+        <span className="fr:max-w-1/2 fr:shrink-0 fr:truncate fr:text-small fr:font-regular fr:text-text-faint">
+          {facts.map((fact, index) => (
+            <span
+              key={fact.text}
+              className={fact.overdue ? "fr:text-bad" : undefined}
+            >
+              {index > 0 ? " · " : ""}
+              {fact.text}
+            </span>
+          ))}
+        </span>
+      ) : null}
+    </>
+  );
 }
 
 /** The quiet words at a row's end: a title, or how many a role reaches. */

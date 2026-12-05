@@ -108,14 +108,20 @@ const csrfOf = (html: string) => /name="csrf" value="([^"]+)"/.exec(html)?.[1] ?
 const hiddenOf = (html: string) => Object.fromEntries([...html.matchAll(/<input type="hidden" name="([^"]+)" value="([^"]*)">/g)].map((match) => [match[1] as string, (match[2] as string).replace(/&amp;/g, "&")]));
 
 /** A person, signed in to the console, answers the page Claude sent them to. Returns where their browser is sent next. */
-async function answer(sentTo: URL, label: string | null, account = OWNER) {
+async function answer(sentTo: URL, label: string | null, account = OWNER, open = true) {
   const browser = (running as Running).browser();
   await browser.signIn(account);
   const page = await browser.get(sentTo.pathname + sentTo.search);
   const html = await page.text();
-  if (page.status !== 200) return { status: page.status, html, location: null, page };
+  if (page.status !== 200) return { status: page.status, html, after: "", location: null, page, made: null, browser };
   const response = await browser.post("/connect", { ...hiddenOf(html), label: label ?? "", decision: label === null ? "cancel" : "connect" });
-  return { status: response.status, html, location: response.headers.get("location"), page, response };
+  // A cancel sends the browser straight back. A yes sends it to a page of the console's own first, which goes back by itself.
+  const made = response.headers.get("location") ?? "";
+  if (!made.startsWith("/connect/made?") || !open) return { status: response.status, html, after: "", location: response.headers.get("location"), page, response, made: null, browser };
+  const shown = await browser.get(made);
+  const after = await shown.text();
+  const onward = /<meta http-equiv="refresh" content="\d+;url=([^"]+)">/.exec(after)?.[1]?.replace(/&amp;/g, "&") ?? null;
+  return { status: shown.status, html, after, location: onward, page, response: shown, made, browser };
 }
 
 /** The whole of connecting, as Claude and a person do it. Returns a client that can call tools. */
@@ -221,9 +227,29 @@ describe("letting a Claude account in", () => {
     expect(answered.html).toContain('name="label" required maxlength="40" autocomplete="off" spellcheck="false" value="Account A"');
     // Its form may lead to Claude's address and to nowhere else off the console.
     expect(answered.page.headers.get("content-security-policy")).toContain("form-action 'self' https://claude.ai;");
+    // Pressing Connect says it was made, under which name and for whom, and then goes back to Claude with the code.
+    expect(answered.status).toBe(200);
+    expect(textOf(answered.after)).toContain("Connected");
+    expect(textOf(answered.after)).toContain("Claude is connected as Account A, acting for octo-owner.");
+    expect(answered.after).toContain(`<meta http-equiv="refresh" content="2;url=${CALLBACK}?code=`);
+    expect(/<a class="btn" href="([^"]+)">Back to Claude<\/a>/.exec(answered.after)?.[1]?.replace(/&amp;/g, "&")).toBe(back.href);
+    // The page holds a code, so no browser or proxy keeps it.
+    expect(answered.response?.headers.get("cache-control")).toBe("no-store");
+    // The form's own answer was a redirect to that page, so a reload or the Back button asks for the page, never for a second code.
+    // The page is shown once: asked for again, the person lands where the connection is listed.
+    const again = await answered.browser.get(answered.made ?? "");
+    expect([again.status, again.headers.get("location")]).toEqual([303, "/settings/gateway"]);
     expect(back.origin + back.pathname).toBe(CALLBACK);
     expect(back.searchParams.get("iss")).toBe(running?.origin);
     expect(client.getServerVersion()).toMatchObject({ name: "frapp-console", version: "test-release" });
+    // Its mark, for a client that shows one beside a server's name: a PNG and the SVG, at the console's own address.
+    expect(client.getServerVersion()).toMatchObject({
+      websiteUrl: running?.origin,
+      icons: [
+        { src: `${running?.origin}/assets/mark.png`, mimeType: "image/png", sizes: ["192x192"] },
+        { src: `${running?.origin}/assets/mark.svg`, mimeType: "image/svg+xml", sizes: ["any"] },
+      ],
+    });
     expect(client.getInstructions()).toContain("check_in");
     const { rows } = await db.query("select github_login, label, client_id, client_name from console.agent_connections");
     expect(rows).toEqual([{ github_login: "octo-owner", label: "Account A", client_id: "frapp-console", client_name: "Claude" }]);
@@ -326,6 +352,34 @@ describe("letting a Claude account in", () => {
     expect((await stranger.get(sentTo.pathname + sentTo.search)).status).toBe(200);
     expect((await db.query("select 1 from console.agent_connections")).rows).toEqual([]);
     expect((await db.query("select 1 from console.agent_tokens")).rows).toEqual([]);
+  });
+
+  it("shows the Connected page only to the person who made the connection, and only while its code lasts", async () => {
+    const { db } = await console_([issue(1)], undefined, [OWNER, STRANGER]);
+    const ask = async () => {
+      const keeps = new Keeps("registered");
+      await expect(new Client({ name: "c", version: "1" }).connect(new StreamableHTTPClientTransport(new URL(running?.origin + MCP_PATH), { authProvider: keeps }))).rejects.toBeInstanceOf(UnauthorizedError);
+      return answer(keeps.sentTo as URL, "Account A", OWNER, false);
+    };
+    const held = await ask();
+    expect(held.status).toBe(303);
+    expect(held.location).toMatch(/^\/connect\/made\?made=[A-Za-z0-9_-]{43}$/);
+    // Someone else who is signed in gets nothing from the address, and does not use it up.
+    const other = (running as Running).browser();
+    await other.signIn(STRANGER);
+    const refused = await other.get(held.location ?? "");
+    expect([refused.status, refused.headers.get("location")]).toEqual([303, "/settings/gateway"]);
+    const shown = await held.browser.get(held.location ?? "");
+    expect(shown.status).toBe(200);
+    expect(textOf(await shown.text())).toContain("Claude is connected as Account A, acting for octo-owner.");
+    // A page nobody opened stops being shown when the code in it has run out.
+    const late = await ask();
+    clock = new Date(clock.getTime() + 301_000);
+    const gone = await late.browser.get(late.location ?? "");
+    expect([gone.status, gone.headers.get("location")]).toEqual([303, "/settings/gateway"]);
+    // One connection, signed in afresh the second time, and one audit row for each yes.
+    expect((await db.query("select 1 from console.agent_connections")).rows).toHaveLength(1);
+    expect((await db.query("select 1 from console.audit_log where action = 'agent_connected'")).rows).toHaveLength(2);
   });
 
   it("trades a code once, only for its own verifier, and a refresh token for a new pair", async () => {
@@ -457,7 +511,7 @@ describe("the tools", () => {
     await console_();
     const { client } = await connected();
     const { tools } = await client.listTools();
-    expect(tools.map((tool) => tool.name)).toEqual(["whoami", "check_in", "list_board", "find_issues", "get_issue", "create_issue", "add_comment", "set_priority", "set_state", "close_issue", "reopen_issue", "waiting_on"]);
+    expect(tools.map((tool) => tool.name)).toEqual(["whoami", "check_in", "list_board", "list_pulls", "find_issues", "get_issue", "create_issue", "add_comment", "set_priority", "set_state", "close_issue", "reopen_issue", "waiting_on"]);
     for (const tool of tools) {
       expect(tool.name.length).toBeLessThanOrEqual(64);
       expect(tool.title).toBeTruthy();
@@ -539,6 +593,60 @@ describe("the tools", () => {
     expect((await call(client, "get_issue", { number: 6, comments: false })).value).not.toHaveProperty("comments");
     const missing = await call(client, "get_issue", { number: 999 });
     expect([missing.isError, missing.text]).toEqual([true, "The console's copy of GitHub has no #999."]);
+  });
+
+  it("reads the pull requests by whether they can merge, with why not, and the same on one pull request", async () => {
+    const pull = (number: number, title: string, over: Parameters<typeof issue>[1] = {}) => issue(number, { title, pull_request: {}, ...over });
+    const { db } = await console_([
+      issue(11, { title: "Sign-in", body: "Asked by: Paul, 2026-12-01" }),
+      pull(40, "Sign-in, the page", { body: "Fixes #11" }),
+      pull(41, "Calendar week view"),
+      pull(42, "A draft", { draft: true }),
+      pull(43, "Just opened"),
+    ]);
+    // What the copy holds once it has read each one (src/github-pulls.ts); #43 has not been read.
+    const held = (number: number, state: string, failed: string[], queued: boolean) =>
+      db.query(
+        "insert into console.github_pulls (number, head_sha, head_ref, base_ref, additions, deletions, changed_files, mergeable, mergeable_state, auto_merge, " +
+          "checks_total, checks_passed, checks_failed, checks_running, failed_checks, review, in_queue, item_updated_at, read_at) " +
+          "values ($1, $2, $3, 'main', 212, 38, 9, true, $4, false, 30, $5, $6, 0, $7::jsonb, 'none', $8, $9, $9)",
+        [number, "a".repeat(40), `claude/branch-${number}`, state, 30 - failed.length, failed.length, JSON.stringify(failed), queued, NOON],
+      );
+    await held(40, "clean", [], false);
+    await held(41, "blocked", ["web-tests", "api-tests"], false);
+    await held(42, "draft", [], false);
+    const { client } = await connected();
+
+    const pulls = (await call(client, "list_pulls")).value as Record<string, { number: number; merging: Record<string, unknown> | null }[]>;
+    expect(pulls.ready).toMatchObject([
+      {
+        number: 40,
+        title: "Sign-in, the page",
+        asked_by: "Paul",
+        closes: [11],
+        merging: { state: "ready", why_not: [], checks: { passed: 30, failed: 0, running: 0, of: 30 }, review: "none", conflicts: false, in_merge_queue: false, branch: "claude/branch-40", into: "main", additions: 212, deletions: 38, files: 9 },
+        url: "https://github.com/frapplive/Frapp/pull/40",
+        console_url: `${running?.origin}/work/pulls/40`,
+      },
+    ]);
+    expect(pulls.in_merge_queue).toEqual([]);
+    expect(pulls.not_ready).toMatchObject([
+      { number: 41, merging: { state: "not_ready", why_not: ["2 of 30 checks failed"], checks: { failed: 2, failed_names: ["web-tests", "api-tests"] } } },
+      { number: 43, merging: null },
+    ]);
+    // A draft has its facts and no verdict.
+    expect(pulls.drafts).toMatchObject([{ number: 42, merging: { checks: { passed: 30 } } }]);
+    expect(pulls.drafts?.[0]?.merging).not.toHaveProperty("state");
+    expect(pulls).toMatchObject({ copied_from_github: NOON.toISOString(), merged_in_the_last_7_days: 0 });
+
+    await db.query("update console.github_pulls set in_queue = true where number = 40");
+    expect(((await call(client, "list_pulls")).value as typeof pulls).in_merge_queue).toMatchObject([{ number: 40, merging: { state: "queued", in_merge_queue: true } }]);
+    expect((await call(client, "get_issue", { number: 41, comments: false })).value).toMatchObject({
+      kind: "pull_request",
+      merging: { state: "not_ready", why_not: ["2 of 30 checks failed"], review: "none", github_merges_it_when_ready: false, read_from_github: NOON.toISOString() },
+    });
+    expect((await call(client, "get_issue", { number: 43, comments: false })).value).toMatchObject({ kind: "pull_request", merging: null });
+    expect((await call(client, "get_issue", { number: 11, comments: false })).value).not.toHaveProperty("merging");
   });
 
   it("files, comments, prioritises, moves, closes and reopens through the same acts as the buttons, named as the agent's", async () => {
@@ -866,6 +974,10 @@ describe("a request that is not the protocol", () => {
       ["tools/call", "not_valid"],
       ["unreadable", "too_large"],
     ]);
+    // A method the console does not offer is in the log and is not counted as something that failed: Claude tries one each time it connects.
+    const browser = (running as Running).browser();
+    await browser.signIn(OWNER);
+    expect(textOf(await (await browser.get("/settings/gateway")).text())).toContain("Refused or failed today 5");
   });
 
   it("answers in JSON, and still writes the row, when the console's own database fails under a call", async () => {

@@ -11,7 +11,8 @@ description: >
 # File follow-up work as a GitHub issue
 
 When work surfaces that doesn't belong in the current PR, file it as a GitHub issue (`issue_write`
-create) written so a fresh agent can execute it cold. Cloud VMs are ephemeral, so anything left only
+create, or the Frapp console's `create_issue` where the session has it: [the console](#filing-through-the-console))
+written so a fresh agent can execute it cold. Cloud VMs are ephemeral, so anything left only
 in chat or in the next session's memory is lost. Policy on labels, states, Agent briefs, and
 ownership lives in [`github-pm.md`](../../../docs/ci-cd/github-pm.md); this is the agent
 playbook.
@@ -56,6 +57,22 @@ create one (`[Epic] <name>`) and attach them. A routine follows its own skill's 
 
 Lifecycle: filed with `triage` (or straight to the Backlog, for the asks above) → accepted to Backlog (label removed, priority confirmed) → claimed
 via `/next` → PR with `Fixes #N`. An issue with an open `Blocked by #N` isn't started.
+
+## Filing through the console
+
+A session with the Frapp console's tools ([`AGENTS.md` § Work tracking](../../../AGENTS.md#work-tracking))
+files a person's ask with `create_issue`, after `find_issues`, when that person is the one its
+connection acts for (`whoami` says who). Everything above holds, with these differences:
+
+- The console writes the `Asked by:` line itself, naming the person the connection acts for and
+  that Claude filed it, and cannot name anyone else. So work that another person asked for, or that
+  nobody asked for (a routine's finding, a follow-up you found), is filed with `issue_write` as
+  above, with an `Asked by:` line that names where it came from.
+- `state` is `triage` unless it is a person's own ask, which goes to `backlog` with its `priority`.
+  `area` is the one area without its prefix, `epic` files it under that epic in the same call, and
+  `kind` is `bug` or `enhancement` where one fits.
+- The console sets no other label. A `[human]` item needs `suggestion`, so file that one with
+  `issue_write`.
 
 ## Proven human-only blockers
 

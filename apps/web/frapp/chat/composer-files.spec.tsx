@@ -36,9 +36,18 @@ const hooks = vi.hoisted(() => ({
 
 const toast = vi.hoisted(() => vi.fn());
 
+const { taskLabelForStub, refreshTaskMentionsStub } = vi.hoisted(() => ({
+  taskLabelForStub: () => "+Task",
+  refreshTaskMentionsStub: () => undefined,
+}));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useGifAvailability: () => hooks.gifs,
+  // The `+` list's reads (#6450 step 3e), which need a query client.
+  useTaskMentionsOn: () => false,
+  useTaskMentionOptions: () => ({ options: [], isLoading: false }),
+  useTaskMentionLabelFor: () => taskLabelForStub,
+  useRefreshTaskMentionsAfterSend: () => refreshTaskMentionsStub,
   useRequestChatUploadUrl: () => ({ mutateAsync: hooks.mint }),
   useUploadSignedUrl: () => ({ mutateAsync: hooks.put }),
   useGifSearch: () => ({

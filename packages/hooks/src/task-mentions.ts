@@ -3,12 +3,17 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { components } from "@repo/api-sdk";
 import {
   hasTaskMention,
+  isModuleEnabled,
+  remindedTimesLabel,
+  TASK_MENTION_HIDDEN_LABEL,
   TASK_MENTION_RESOLVE_MAX,
   taskMentionSuggestions,
+  taskPickLabel,
   type TaskMentionCandidate,
 } from "@repo/validation";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
 import { useChapterScope } from "./chapter-scope";
+import { useCurrentChapter } from "./use-chapters";
 import { taskDueLine } from "./task-card";
 import { useMemberDisplayNames } from "./use-members";
 import { taskKeys, useTasks, type TaskStatus } from "./use-tasks";
@@ -252,4 +257,87 @@ export function useTaskMentionOptions(query: string | null): {
     return taskMentionSuggestions(candidates, query ?? "");
   }, [open, query, tasks.data, nameFor]);
   return { options, isLoading: open && tasks.isLoading };
+}
+
+/**
+ * Whether the composer's `+` offers tasks: the chapter has Tasks on. Off
+ * until the chapter is read, so `+` never opens a list that then vanishes.
+ * Both apps.
+ */
+export function useTaskMentionsOn(): boolean {
+  const chapter = useCurrentChapter();
+  return (
+    chapter.data !== undefined &&
+    isModuleEnabled(chapter.data?.enabled_modules, "tasks")
+  );
+}
+
+/** What a task mention's chip says for one read of its task, on both apps. */
+export interface TaskMentionShown {
+  title: string;
+  facts: { text: string; overdue: boolean }[];
+  /** Hidden, removed or still loading: muted, with no facts. */
+  muted: boolean;
+  done: boolean;
+  /** Only a task the reader may see opens. */
+  opens: boolean;
+}
+
+/** The chip's words for a read: `undefined` while it is out, `null` when the API had no row. */
+export function taskMentionShown(
+  mention: TaskMention | null | undefined,
+  now: Date,
+): TaskMentionShown {
+  if (mention === undefined) {
+    return { title: "Task", facts: [], muted: true, done: false, opens: false };
+  }
+  if (mention === null || mention.state === "removed") {
+    return {
+      title: "Removed task",
+      facts: [],
+      muted: true,
+      done: false,
+      opens: false,
+    };
+  }
+  if (mention.state !== "ok" || !mention.title) {
+    return {
+      title: TASK_MENTION_HIDDEN_LABEL,
+      facts: [],
+      muted: true,
+      done: false,
+      opens: false,
+    };
+  }
+  const done = mention.done === true;
+  // The row's facts (`taskMentionFacts`), so a chip and the `+` list's row
+  // turn red on the same day on both clients.
+  const facts: TaskMentionShown["facts"] = taskMentionFacts(mention, now);
+  const reminded = remindedTimesLabel(mention.reminder_count);
+  if (reminded) facts.push({ text: reminded, overdue: false });
+  return { title: mention.title, facts, muted: false, done, opens: true };
+}
+
+/**
+ * The label an edit shows in place of a task's token (#6509), both apps: the
+ * `+` pick's label of what this reader's chip says, read from the chip's
+ * cache, so the box says "+Book the venue" where the message showed that
+ * chip. A task this reader can't see reads "+a task", and one not read yet
+ * "+Task"; each still saves as its own token (`taskTokensAsLabels`).
+ */
+export function useTaskMentionLabelFor(): (taskId: string) => string {
+  const queryClient = useQueryClient();
+  const chapterId = useActiveChapterId();
+  return useCallback(
+    (taskId: string) =>
+      taskPickLabel(
+        taskMentionShown(
+          queryClient.getQueryData<TaskMention | null>(
+            taskMentionKeys.one(chapterId, taskId),
+          ),
+          new Date(),
+        ).title,
+      ),
+    [queryClient, chapterId],
+  );
 }

@@ -534,6 +534,7 @@ export function ThreadPane({
           onTyping={thread.emitTyping}
           hold={isOffline ? SIDE_PANE_WORDS.offline : null}
           mentions={mentions}
+          draftKey={draftKey}
           onSend={(text, _attachments, mentionPicks) => {
             void sendReply(text, undefined, mentionPicks).then(({ error }) =>
               notSent(error),

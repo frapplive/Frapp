@@ -19,9 +19,18 @@ import type { ComposerMentions } from "./mention-list";
  * send. Which rows and in what order is `mentionPickerRows`'s, specced in
  * `@repo/validation`; this is the list around them.
  */
+const { taskLabelForStub, refreshTaskMentionsStub } = vi.hoisted(() => ({
+  taskLabelForStub: () => "+Task",
+  refreshTaskMentionsStub: () => undefined,
+}));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useGifAvailability: () => ({ available: false, provider: "" }),
+  // The `+` list's reads (#6450 step 3e), which need a query client.
+  useTaskMentionsOn: () => false,
+  useTaskMentionOptions: () => ({ options: [], isLoading: false }),
+  useTaskMentionLabelFor: () => taskLabelForStub,
+  useRefreshTaskMentionsAfterSend: () => refreshTaskMentionsStub,
   useRequestChatUploadUrl: () => ({ mutateAsync: vi.fn() }),
   useUploadSignedUrl: () => ({ mutateAsync: vi.fn() }),
 }));
