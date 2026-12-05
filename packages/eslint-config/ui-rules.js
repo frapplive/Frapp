@@ -333,9 +333,11 @@ const NUMBER_PROP_LEGAL =
   // numberOfLines, rows, cols, maxLength, count, level: how many, not how
   // big. tabIndex: an order. initialNumToRender, maxToRenderPerBatch,
   // windowSize: a list's batching. onEndReachedThreshold: a share of a
-  // screen. index, step, max, min, value, defaultValue: data. strokeWidth:
-  // a glyph's own drawing, as the icon set's paths are.
-  "/^(strokeWidth|numberOfLines|rows|cols|maxLength|count|level|tabIndex|initialNumToRender|maxToRenderPerBatch|windowSize|onEndReachedThreshold|index|step|min|max|value|defaultValue|aria-[a-z]+)$/";
+  // screen. index, step, max, min, value, defaultValue: data. strokeWidth,
+  // cx, cy, r, rx, ry, x1, y1, x2, y2: a glyph's own drawing, as the icon
+  // set's paths are. scrollEventThrottle, delayLongPress, delayPressIn,
+  // delayPressOut: how a touch behaves, not how anything looks.
+  "/^(strokeWidth|cx|cy|r|rx|ry|x1|y1|x2|y2|scrollEventThrottle|delayLongPress|delayPressIn|delayPressOut|numberOfLines|rows|cols|maxLength|count|level|tabIndex|initialNumToRender|maxToRenderPerBatch|windowSize|onEndReachedThreshold|index|step|min|max|value|defaultValue|aria-[a-z]+)$/";
 const NUMBER = "Literal[raw=/^(\\d|\\.\\d)/]:not([raw=/^0+(\\.0*)?$/])";
 const NUMBER_PROP_MESSAGE = `No number written as a prop in the new tree ${FENCE}: an offset, a size or a wait nobody named. Read it from a token (float, timing, size in packages/theme/src/tokens.ts), or add one named for its job.`;
 const NUMBER_PROP = `JSXAttribute:not([name.name=${NUMBER_PROP_LEGAL}])`;
@@ -346,8 +348,18 @@ const numberProp = [
     NUMBER_PROP,
     `:matches(${NUMBER}, UnaryExpression[operator='-']:has(> ${NUMBER})):not(${FULL_STOP})`,
   ),
-  // An arm of a choice: `delayMs={src ? 300 : 0}`, `size={big || 24}`.
-  `${NUMBER_PROP} > JSXExpressionContainer :matches(ConditionalExpression > .consequent, ConditionalExpression > .alternate, LogicalExpression > .left, LogicalExpression > .right)${NUMBER}`,
+  // An arm of a choice that is the prop's own value: `delayMs={src ? 300 :
+  // 0}`, `size={big ?? 24}`. Not one deeper in (a style object's, a
+  // callback's), which is that value's own rules' business.
+  ...[
+    "ConditionalExpression > .consequent",
+    "ConditionalExpression > .alternate",
+    "LogicalExpression > .left",
+    "LogicalExpression > .right",
+  ].map(
+    (arm) =>
+      `${NUMBER_PROP} > JSXExpressionContainer > :matches(ConditionalExpression, LogicalExpression) > ${NUMBER}:matches(${arm})`,
+  ),
 ].map((selector) => ({ selector, message: NUMBER_PROP_MESSAGE }));
 
 // A module constant that holds a number and whose name says it is a time or
@@ -362,7 +374,7 @@ const BEHAVIOUR_NAME =
 const NUMBER_CONSTANT_MESSAGE = `No time or distance written into a constant in the new tree ${FENCE}: it is a wait or an offset nobody named, and the other app keeps its own copy. Read it from a token (timing, float in packages/theme/src/tokens.ts), or add one named for its job.`;
 const numberConstant = [
   {
-    selector: `:matches(Program, ExportNamedDeclaration) > VariableDeclaration > VariableDeclarator[id.name=${TIME_OR_DISTANCE_NAME}]:not([id.name=${BEHAVIOUR_NAME}]) > :matches(${NUMBER}, BinaryExpression[left.type='Literal'][right.type='Literal']).init`,
+    selector: `:matches(Program, ExportNamedDeclaration) > VariableDeclaration > VariableDeclarator[id.name=${TIME_OR_DISTANCE_NAME}]:not([id.name=${BEHAVIOUR_NAME}]) > :matches(${NUMBER}, BinaryExpression:not(:has(:matches(Identifier, MemberExpression, CallExpression))), UnaryExpression[operator='-']:has(> ${NUMBER}), ${TS_WRAPPER}:has(> ${NUMBER}), ${TS_WRAPPER}[expression.expression.type='Literal'][expression.expression.raw=/^(\\d|\\.\\d)/]).init`,
     message: NUMBER_CONSTANT_MESSAGE,
   },
 ];
@@ -400,17 +412,17 @@ const TAILWIND_BARE_NUMBER =
   "/(^|\\s)fr:(\\S+:)?!?-?(duration|delay|z|(backdrop-)?opacity)-\\d/";
 const TAILWIND_BARE_NUMBER_MESSAGE = `No bare number for a duration, a delay, a layer or an opacity in the new tree ${FENCE}: use the named step (fr:duration-micro, fr:z-float, fr:opacity-disabled), or add one to packages/theme/src/tokens.ts if the board needs it.`;
 
-// A spacing step used as a size (#6685). `size-` sets a box's width and
-// height at once, so it draws a glyph, a target or a tile, and each of those
-// has a size token (`fr:size-icon`, `fr:size-remove-button`); a step there
-// (`fr:size-4.5`, `fr:[&>svg]:size-3.5`) is a size nobody named. A height
-// of 32 (`fr:h-8`, `fr:min-h-8`) is a small control's, which
-// `fr:h-control-small` names. `size-0` and a fraction stay legal, and so do
-// other heights and widths: a hairline's length or a bar's width is still
-// review's call.
-const TAILWIND_SIZE_STEP =
-  "/(^|\\s)fr:(\\S+:)?!?size-(0\\.5|[1-9]\\d*(\\.5)?)(?![\\d.]|\\/)|(^|\\s)fr:(\\S+:)?!?(min-|max-)?h-8(?![\\d.]|\\/)/";
-const TAILWIND_SIZE_STEP_MESSAGE = `No spacing step as a glyph's, a target's or a control's size in the new tree ${FENCE}: use the size token for its job (fr:size-icon, fr:size-icon-tiny, fr:size-remove-button, fr:h-control-small), or add one to packages/theme/src/tokens.ts.`;
+// A spacing step used as a glyph's or a target's size (#6685): a box sized
+// both ways at a step up to 24 (`fr:size-4.5`, `fr:[&>svg]:size-3.5`, or
+// `fr:h-5` with `fr:w-5`), where the symbol sizes (`fr:size-icon-small`,
+// `fr:size-icon`, `fr:size-icon-large`) and `fr:size-dot` name the jobs. A
+// height of 32 (`fr:h-8`, `fr:min-h-8`) is a small control's, which
+// `fr:h-control-small` names. `size-0` and a fraction stay legal, and so
+// do a larger tile (`fr:size-16`) and a step for one side only (a
+// hairline's length, a bar's width): review's call.
+const STEP_TO_24 = "(0\\.5|[1-5](\\.5)?|6)(?![\\d.]|\\/)";
+const TAILWIND_SIZE_STEP = `/(^|\\s)fr:(\\S+:)?!?size-${STEP_TO_24}|(^|\\s)fr:(\\S+:)?!?(min-|max-)?h-8(?![\\d.]|\\/)|(^|\\s)fr:h-${STEP_TO_24}.*\\sfr:w-${STEP_TO_24}|(^|\\s)fr:w-${STEP_TO_24}.*\\sfr:h-${STEP_TO_24}/`;
+const TAILWIND_SIZE_STEP_MESSAGE = `No spacing step as a glyph's, a target's or a control's size in the new tree ${FENCE}: use the size token for its job (fr:size-icon-small, fr:size-icon, fr:size-dot, fr:h-control-small), or add one to packages/theme/src/tokens.ts.`;
 
 const classPattern = (pattern, message) => [
   { selector: `Literal[value=${pattern}]`, message },
@@ -666,20 +678,22 @@ const PHONE_TYPE_MESSAGE = `Set type with the theme's text() in the new tree ${F
 
 // A spacing step read as a box's size, the phone's side of web's `sizeStep`
 // (#6685): a box given a step both ways (`width: space[5], height:
-// space[5]`, web's `fr:size-5`) is a glyph, a target or a dot, and each has
-// a size token for its job (`size.removeButton`, `size.eventDot`); a height
-// of `space[8]` (32) is a small control's. A step for one side only (a
-// skeleton bar's height, a hairline's length) is still review's call.
+// space[5]`, web's `fr:size-5`) at a step up to 24 is a glyph, a target or
+// a dot, and each has a size token for its job (`size.icon`, `size.dot`); a
+// height of `space[8]` (32) is a small control's. A larger tile, and a step
+// for one side only (a skeleton bar's height, a hairline's length), are
+// still review's call, as on web.
 const PHONE_SPACE_READ = "MemberExpression[object.name='space']";
+const PHONE_SPACE_TO_24 = `${PHONE_SPACE_READ}[property.value<=6]`;
 const PHONE_BOX_SIDE = "Property[key.name=/^(width|height)$/]";
-const PHONE_SIZE_STEP_MESSAGE = `No spacing step as a size in the new tree ${FENCE}: space is for padding, margins and gaps. Read the size token for the job (size.icon, size.removeButton, size.controlSmall), or add one to packages/theme/src/tokens.ts.`;
+const PHONE_SIZE_STEP_MESSAGE = `No spacing step as a size in the new tree ${FENCE}: space is for padding, margins and gaps. Read the size token for the job (size.iconSmall, size.icon, size.dot, size.controlSmall), or add one to packages/theme/src/tokens.ts.`;
 
 /** The new tree's phone rules, by name, as `newTreeWebRules`. */
 const newTreeMobileRules = {
   numberProp,
   numberConstant,
   sizeStep: [
-    `${PHONE_BOX_SIDE}:has(> ${PHONE_SPACE_READ}) ~ ${PHONE_BOX_SIDE} > ${PHONE_SPACE_READ}.value`,
+    `${PHONE_BOX_SIDE}:has(> ${PHONE_SPACE_TO_24}) ~ ${PHONE_BOX_SIDE} > ${PHONE_SPACE_TO_24}.value`,
     `Property[key.name=/^(height|minHeight|maxHeight)$/] > ${PHONE_SPACE_READ}.value[property.value=8]`,
   ].map((selector) => ({ selector, message: PHONE_SIZE_STEP_MESSAGE })),
 };

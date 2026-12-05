@@ -829,16 +829,16 @@ function Surfaces() {
       </Sample>
       <Samples>
         <Sample label="pane: anything read">
-          <div className="fr:grid fr:size-swatch fr:place-items-center fr:rounded-group fr:border fr:border-line fr:bg-pane fr:text-meta fr:text-text-muted">pane</div>
+          <div className="fr:grid fr:size-16 fr:place-items-center fr:rounded-group fr:border fr:border-line fr:bg-pane fr:text-meta fr:text-text-muted">pane</div>
         </Sample>
         <Sample label="raised: a group, a dialog">
-          <div className="fr:grid fr:size-swatch fr:place-items-center fr:rounded-group fr:border fr:border-line fr:bg-raised fr:text-meta fr:text-text-muted">raised</div>
+          <div className="fr:grid fr:size-16 fr:place-items-center fr:rounded-group fr:border fr:border-line fr:bg-raised fr:text-meta fr:text-text-muted">raised</div>
         </Sample>
         <Sample label="held: selected">
-          <div className="fr:grid fr:size-swatch fr:place-items-center fr:rounded-group fr:border fr:border-line fr:bg-held fr:text-meta fr:text-text-muted">held</div>
+          <div className="fr:grid fr:size-16 fr:place-items-center fr:rounded-group fr:border fr:border-line fr:bg-held fr:text-meta fr:text-text-muted">held</div>
         </Sample>
         <Sample label="float: a menu, a popover">
-          <div className="fr:grid fr:size-swatch fr:place-items-center fr:rounded-group fr:border fr:border-line-strong fr:bg-float fr:text-meta fr:text-text-muted fr:shadow-float">float</div>
+          <div className="fr:grid fr:size-16 fr:place-items-center fr:rounded-group fr:border fr:border-line-strong fr:bg-float fr:text-meta fr:text-text-muted fr:shadow-float">float</div>
         </Sample>
       </Samples>
     </div>

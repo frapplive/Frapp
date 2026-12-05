@@ -15,6 +15,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   color,
   elevation,
+  float,
   motion,
   opacity,
   radius,
@@ -58,7 +59,7 @@ function Bubble({ shown }: { shown: Shown }) {
     ? wordPosition(shown.at, box, frame, {
         top: insets.top + space[2],
         side: size.screenInset,
-        gap: space[2],
+        gap: float.offset,
       })
     : null;
   return (

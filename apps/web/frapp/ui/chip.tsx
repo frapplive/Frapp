@@ -97,11 +97,11 @@ export function Chip({
           aria-label={removeLabel}
           onClick={onRemove}
           className={cn(
-            "fr:grid fr:size-remove-button fr:cursor-pointer fr:place-items-center fr:rounded-full fr:text-text-muted fr:transition-colors fr:hover:bg-fill-active fr:hover:text-text",
+            "fr:grid fr:size-icon fr:cursor-pointer fr:place-items-center fr:rounded-full fr:text-text-muted fr:transition-colors fr:hover:bg-fill-active fr:hover:text-text",
             FOCUS_CLASS,
           )}
         >
-          <X aria-hidden="true" className="fr:size-icon-tiny" />
+          <X aria-hidden="true" className="fr:size-icon-small" />
         </button>
       ) : null}
     </span>
@@ -143,7 +143,7 @@ export function EventDot({
     <i
       aria-hidden="true"
       className={cn(
-        "fr:block fr:size-event-dot fr:shrink-0 fr:rounded-full",
+        "fr:block fr:size-dot fr:shrink-0 fr:rounded-full",
         EVENT_COLOR_CLASSES[type],
       )}
     />

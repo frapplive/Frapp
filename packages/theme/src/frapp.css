@@ -129,7 +129,7 @@
   --spacing-title-strip: 30px;
   --spacing-count: 22px;
   --spacing-count-small: 20px;
-  --spacing-unread-dot: 8px;
+  --spacing-dot: 8px;
   --spacing-notifications: 400px;
   --spacing-notifications-tall: 560px;
   --spacing-search: 640px;
@@ -159,11 +159,6 @@
   --spacing-icon: 20px;
   --spacing-icon-small: 16px;
   --spacing-icon-large: 24px;
-  --spacing-icon-tiny: 14px;
-  --spacing-remove-button: 20px;
-  --spacing-event-dot: 8px;
-  --spacing-attachment: 64px;
-  --spacing-swatch: 64px;
   --spacing-face-small: 24px;
   --spacing-face: 28px;
   --spacing-face-medium: 36px;

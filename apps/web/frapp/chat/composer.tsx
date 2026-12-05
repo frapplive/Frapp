@@ -794,7 +794,7 @@ function WaitingFile({
     <li
       aria-busy={uploading || undefined}
       className={cn(
-        "fr:relative fr:size-attachment fr:shrink-0 fr:rounded-tile fr:border fr:border-line-strong fr:bg-fill-active fr:transition-opacity fr:duration-micro",
+        "fr:relative fr:size-16 fr:shrink-0 fr:rounded-tile fr:border fr:border-line-strong fr:bg-fill-active fr:transition-opacity fr:duration-micro",
         uploading && "fr:opacity-away",
       )}
     >
@@ -825,11 +825,11 @@ function WaitingFile({
         aria-label={COMPOSER_WORDS.removeFile(file.filename)}
         onClick={onRemove}
         className={cn(
-          "fr:absolute fr:-top-1.5 fr:-right-1.5 fr:grid fr:size-remove-button fr:cursor-pointer fr:place-items-center fr:rounded-button fr:border fr:border-line-strong fr:bg-float fr:p-0 fr:text-text fr:hover:bg-fill-active",
+          "fr:absolute fr:-top-1.5 fr:-right-1.5 fr:grid fr:size-icon fr:cursor-pointer fr:place-items-center fr:rounded-button fr:border fr:border-line-strong fr:bg-float fr:p-0 fr:text-text fr:hover:bg-fill-active",
           FOCUS_CLASS,
         )}
       >
-        <X aria-hidden="true" className="fr:size-icon-tiny" />
+        <X aria-hidden="true" className="fr:size-icon-small" />
       </button>
     </li>
   );

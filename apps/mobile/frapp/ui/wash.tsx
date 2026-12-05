@@ -15,17 +15,6 @@ import Svg, {
 import { color, wash } from "../theme";
 
 /**
- * Where each of the phone's two blobs sits, left and right, as R10Phones
- * places them on its 360-wide wash: centre and reach, in fractions of the
- * wash's box. A blob is a radial fade, which is what a blurred circle looks
- * like, drawn without a blur the phone would have to compute.
- */
-const BLOBS = [
-  { cx: "14%", cy: "2%", r: "62%" },
-  { cx: "94%", cy: "21%", r: "52%" },
-] as const;
-
-/**
  * The line a CSS `linear-gradient(<angle>deg, ...)` runs along, over a box
  * `width` by `height`: through the box's centre at `angle` (0 is up, 90 is
  * right), and long enough that the first and last stops land exactly on
@@ -54,7 +43,9 @@ export function gradientLine(
 
 /**
  * Frapp's colour wash: the field of colour at the top of a screen, behind
- * the glass chrome, fading out downwards into the ground. Only this
+ * the glass chrome, fading out downwards into the ground. Each blob is a
+ * radial fade, which is what a blurred circle looks like, drawn without a
+ * blur the phone would have to compute. Only this
  * component draws with the wash tokens. It takes no touches and reads as
  * nothing to a screen reader.
  */
@@ -94,9 +85,9 @@ export function Wash() {
               <RadialGradient
                 key={index}
                 id={`frapp-wash-blob-${index}`}
-                cx={BLOBS[index]!.cx}
-                cy={BLOBS[index]!.cy}
-                r={BLOBS[index]!.r}
+                cx={drawn.cx}
+                cy={drawn.cy}
+                r={drawn.r}
                 gradientUnits="userSpaceOnUse"
               >
                 <Stop

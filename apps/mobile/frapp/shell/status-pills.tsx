@@ -142,8 +142,8 @@ const styles = StyleSheet.create({
   sentence: { flexShrink: 1 },
   pressed: { opacity: opacity.pressed },
   dot: {
-    width: size.unreadDot,
-    height: size.unreadDot,
+    width: size.dot,
+    height: size.dot,
     borderRadius: radius.full,
   },
   dotBad: { backgroundColor: color.bad },

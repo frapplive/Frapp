@@ -247,11 +247,12 @@ export const wash = {
   ],
   /**
    * The phone draws two of the blobs, as its board does (R10Phones): the
-   * left and the right, by their place in `blobs`, at the board's opacity.
+   * left and the right, by their place in `blobs`, at the board's opacity,
+   * each a radial fade with its centre and reach in shares of the wash's box.
    */
   blobsPhone: [
-    { blob: 0, opacity: 0.9 },
-    { blob: 2, opacity: 0.6 },
+    { blob: 0, opacity: 0.9, cx: "14%", cy: "2%", r: "62%" },
+    { blob: 2, opacity: 0.6, cx: "94%", cy: "21%", r: "52%" },
   ],
   /** How far each blob is blurred, in px. */
   blobBlur: 64,
@@ -330,8 +331,11 @@ export const size = {
   /** A count on a sidebar row, and the smaller one on a channel. */
   count: 22,
   countSmall: 20,
-  /** The dot that says a channel has something new, and the bell's. */
-  unreadDot: 8,
+  /**
+   * A dot: the one that says a channel or the bell has something new, and an
+   * event type's colour leading a chip or a row.
+   */
+  dot: 8,
   /**
    * The notifications panel under the bell: its width, and the tallest it
    * grows before its list scrolls (R10Bell).
@@ -407,25 +411,14 @@ export const size = {
   touch: 44,
 
   /**
-   * A symbol, small (in a chip, a menu's caret) and large (a tab). `icon` is
-   * also a menu row's and a field's glyph, on both apps (#6685).
+   * A symbol, small (in a chip, a menu's caret) and large (a tab), on both
+   * apps (#6685). `icon` is also a menu row's and a field's glyph, and the
+   * round button that removes a chip or a file is one symbol big, its ✕ the
+   * small one.
    */
   icon: 20,
   iconSmall: 16,
   iconLarge: 24,
-  /**
-   * The smallest symbol: the ✕ inside a remove button, a section's fold
-   * chevron in the channel list, a pill's arrow, a poll option's tick.
-   */
-  iconTiny: 14,
-  /** The round button that removes a chip, or a file from the composer. */
-  removeButton: 20,
-  /** An event type's colour dot, leading a chip or a row. */
-  eventDot: 8,
-  /** A file waiting in the composer: its preview tile. */
-  attachment: 64,
-  /** A colour sample in the gallery. */
-  swatch: 64,
 
   /** A face (a person's or a thing's picture), from a stack to a message. */
   faceSmall: 24,

@@ -144,15 +144,15 @@ const styles = StyleSheet.create({
   down: { backgroundColor: color.fillActive },
   label: { ...text("meta", "semibold") },
   remove: {
-    width: size.removeButton,
-    height: size.removeButton,
+    width: size.icon,
+    height: size.icon,
     borderRadius: radius.full,
     alignItems: "center",
     justifyContent: "center",
   },
   dot: {
-    width: size.eventDot,
-    height: size.eventDot,
+    width: size.dot,
+    height: size.dot,
     borderRadius: radius.full,
   },
 });

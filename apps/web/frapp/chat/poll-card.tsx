@@ -122,7 +122,7 @@ export function PollCard({
                   {picked ? (
                     <Check
                       aria-hidden="true"
-                      className="fr:size-icon-tiny fr:shrink-0"
+                      className="fr:size-icon-small fr:shrink-0"
                     />
                   ) : null}
                 </span>

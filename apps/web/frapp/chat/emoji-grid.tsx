@@ -119,9 +119,9 @@ function layout(sections: { emojis: string[] }[]) {
 /**
  * The height of a section's name, which stays over the top of the list:
  * Virtuoso counts a line as in view once its top passes the list's top, so
- * a line under the name would stay hidden as the arrows reach it. Worked out
- * from what draws the name (its `fr:pt-2`, a caption's line, its `fr:pb-1`),
- * so the two can't drift.
+ * a line under the name would stay hidden as the arrows reach it. The sum of
+ * what draws the name in `groupContent` below (its `fr:pt-2`, a caption's
+ * line, its `fr:pb-1`): change one, change the other.
  */
 const SECTION_NAME_HEIGHT = space[2] + typeRoles.caption.lineHeight + space[1];
 

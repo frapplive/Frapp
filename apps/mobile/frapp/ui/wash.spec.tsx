@@ -1,6 +1,7 @@
 import { wash } from "@repo/theme/tokens";
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { describe, expect, it } from "vitest";
-import { gradientLine } from "./wash";
+import { gradientLine, Wash } from "./wash";
 
 /** The line's angle, CSS's way: 0 points up, 90 points right. */
 function cssAngle(line: ReturnType<typeof gradientLine>): number {
@@ -55,9 +56,40 @@ describe("the phone wash's gradient", () => {
     });
   }
 
-  it("draws the two blobs its board draws (R10Phones)", () => {
-    expect(wash.blobsPhone.map((drawn) => wash.blobs[drawn.blob].color)).toEqual(
-      ["#4b3b86", "#23636e"],
+  it("is drawn along that line, in the box's own points, with the board's two blobs", () => {
+    let tree!: ReactTestRenderer;
+    act(() => {
+      tree = create(<Wash />);
+    });
+    const width = 390;
+    act(() => {
+      tree.root
+        .findByProps({ testID: "wash" })
+        .props.onLayout({ nativeEvent: { layout: { width, height: wash.heightPhone } } });
+    });
+    const base = tree.root.find(
+      (node) => (node.type as unknown) === "LinearGradient" && node.props.id === "frapp-wash-base",
     );
+    expect(base.props.gradientUnits).toBe("userSpaceOnUse");
+    const line = gradientLine(wash.angle, width, wash.heightPhone);
+    expect([base.props.x1, base.props.y1, base.props.x2, base.props.y2]).toEqual([
+      line.x1,
+      line.y1,
+      line.x2,
+      line.y2,
+    ]);
+    // R10Phones draws two: the left purple and the right teal, at 0.9 and 0.6.
+    const blobs = tree.root.findAll(
+      (node) => (node.type as unknown) === "RadialGradient",
+    );
+    expect(
+      blobs.map((blob) => {
+        const [start] = blob.findAll((node) => (node.type as unknown) === "Stop");
+        return [start!.props.stopColor, start!.props.stopOpacity];
+      }),
+    ).toEqual([
+      ["#4b3b86", 0.9],
+      ["#23636e", 0.6],
+    ]);
   });
 });

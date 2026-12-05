@@ -88,7 +88,7 @@ function EntryBody({ entry }: { entry: Exclude<MenuEntry, "separator"> }) {
         ) : null}
       </span>
       {entry.checked ? (
-        <Check aria-hidden="true" className="fr:size-icon-small fr:shrink-0" />
+        <Check aria-hidden="true" className="fr:size-icon fr:shrink-0" />
       ) : null}
       {entry.trailing ? (
         <span className="fr:flex fr:shrink-0 fr:text-small fr:text-text-faint fr:[&>svg]:size-icon-small">
