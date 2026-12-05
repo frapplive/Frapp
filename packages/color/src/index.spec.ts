@@ -256,6 +256,10 @@ describe("layers (#6679)", () => {
       alpha: 0.52,
     });
     expect(parsePaint({ paint: "#ffffff", alpha: 0.3 }).alpha).toBe(0.3);
+    // An rgba paint drawn at an extra alpha keeps its own: 0.5 × 0.4.
+    expect(
+      parsePaint({ paint: "rgba(255, 255, 255, 0.5)", alpha: 0.4 }).alpha,
+    ).toBeCloseTo(0.2);
     expect(() => parsePaint("white")).toThrow();
   });
 

@@ -182,7 +182,9 @@ const WHITE: Rgb = { r: 255, g: 255, b: 255 };
 /** A paint's colour and alpha. Throws on a string the tokens never write. */
 export function parsePaint(layer: Paint): { rgb: Rgb; alpha: number } {
   if (typeof layer !== "string") {
-    return { rgb: parsePaint(layer.paint).rgb, alpha: layer.alpha };
+    // A paint drawn at an opacity: its own alpha, times the layer's (#6907).
+    const { rgb, alpha } = parsePaint(layer.paint);
+    return { rgb, alpha: alpha * layer.alpha };
   }
   const hex = /^#([0-9a-f]{6})$/i.exec(layer)?.[1];
   if (hex) {

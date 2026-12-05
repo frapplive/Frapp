@@ -10,10 +10,12 @@ import { color } from "../theme";
  * How much of the ground is over the wash at its very top, before the fade
  * takes it the rest of the way down. A floor, so quiet text drawn straight
  * on the wash (a header's chevron, a section's title) clears 4.5:1 even
- * where the colour is strongest: without it `textMuted` measured 4.32:1 at
- * the top (#6679). `contrast-pairs.ts` measures the wash with this.
+ * where the colour is strongest: without it `textMuted` measures 4.43:1 at
+ * the top, and 2% is the smallest floor that holds 4.5 (4.51:1) over the
+ * blobs the phone draws (#6679). `contrast-pairs.ts` measures the wash with
+ * this.
  */
-export const WASH_FADE_FLOOR = 0.06;
+export const WASH_FADE_FLOOR = 0.02;
 
 /**
  * How far down the wash holds before it starts to fade, as a fraction of its

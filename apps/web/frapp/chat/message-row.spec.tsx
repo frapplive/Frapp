@@ -69,6 +69,7 @@ function draw(entry: ChatMessage) {
     discard: vi.fn(),
     jumpTo: vi.fn(),
     receiptOf: () => null,
+    albumOfferOf: () => null,
     act: null,
     memberCount: null,
   };

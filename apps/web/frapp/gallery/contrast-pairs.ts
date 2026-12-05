@@ -3,7 +3,7 @@ import {
   type ContrastPair as ColorContrastPair,
   type Paint,
 } from "@repo/color";
-import { accent, color, faceTint, glass, wash } from "@repo/theme/tokens";
+import { accent, color, faceTint, glass, opacity, wash } from "@repo/theme/tokens";
 
 /**
  * The text-on-surface pairs the new components draw, and so the pairs the
@@ -100,6 +100,8 @@ add("A toast's action", "accent-text", accent.text, "float", SOLID.float);
 add("Typed text in a popover's field", "text", color.text, "a field on float", [color.float, color.fillField]);
 add("A placeholder in a popover's field", "text-faint", color.textFaint, "a field on float", [color.float, color.fillField]);
 add("A chip that is on, inside a popover", "accent-text", accent.text, "the chapter's tint", [accent.subtleBg]);
+add("A day outside the month, in the date picker", "text-faint", color.textFaint, "float", SOLID.float);
+add("A day outside the month, under the pointer", "text-faint", color.textFaint, "hover on float", [color.float, color.fillHover]);
 
 // Buttons.
 add("The main button", "on-main-button", color.onMainButton, "the main button", [color.mainButton]);
@@ -119,6 +121,24 @@ faceTint.forEach((tint, index) =>
   add("Initials", "on-face", tint.text, `face tint ${index + 1}`, [tint.fill]),
 );
 
+// An away face (#6680): its fill fades at `opacity.away`, so what it sits on
+// shows through, and its letters stay at full strength. Faces sit in rows on
+// a solid pane, under the pointer or held, and on the sidebar's glass.
+const awayFill = (fill: string): Paint => ({ paint: fill, alpha: opacity.away });
+const FACE_GROUNDS: Record<string, readonly Paint[]> = {
+  ...SOLID,
+  "hover on pane": [...SOLID.pane, color.fillHover],
+  "hover on raised": [...SOLID.raised, color.fillHover],
+  "pressed on pane": [...SOLID.pane, color.fillActive],
+  "pressed on raised": [...SOLID.raised, color.fillActive],
+};
+for (const [name, stack] of Object.entries(FACE_GROUNDS)) {
+  faceTint.forEach((tint, index) =>
+    add("Initials, away", "on-face", tint.text, `face tint ${index + 1}, faded, on ${name}`, [...stack, awayFill(tint.fill)]),
+  );
+  add("Initials, away, with no tint", "text-muted", color.textMuted, `the neutral face, faded, on ${name}`, [...stack, awayFill(color.fillActive)]);
+}
+
 // Glass: a label on chrome, over the lightest the wash gets, under the sheen.
 for (const backdrop of glassBackdrops()) {
   const stack = [...backdrop, glass.fill, glass.sheen];
@@ -137,6 +157,11 @@ for (const backdrop of glassBackdrops()) {
   add("The sidebar row of the open page", "accent-text", accent.text, "the held lens on glass", [...stack, color.held]);
   add("The connection mark, offline", "bad", color.bad, "glass, over the wash", stack);
   add("The connection mark, slow", "warn", color.warn, "glass, over the wash", stack);
+  // Your face in the collapsed sidebar, away (#6680). The rail's button has
+  // no fill of its own; the full row's face never fades.
+  faceTint.forEach((tint, index) =>
+    add("Initials, away", "on-face", tint.text, `face tint ${index + 1}, faded, on glass`, [...stack, awayFill(tint.fill)]),
+  );
 }
 
 export const CONTRAST_PAIRS: readonly ContrastPair[] = pairs;
@@ -147,7 +172,7 @@ export const CONTRAST_PAIRS: readonly ContrastPair[] = pairs;
  */
 export const CONTRAST_EXEMPT: Readonly<Record<string, string>> = {
   "text-off":
-    "Only on something that can't be used: a disabled control, a quiet button that is held back, a day outside the month.",
+    "Only on something that can't be used: a disabled control, a quiet button that is held back, a day the date picker won't take (before its min or after its max).",
   transparent:
     "Never read as text: an emoji's own characters under its Noto image (`ui/emoji.tsx`), kept for copying and screen readers, with the image drawn over them.",
 };

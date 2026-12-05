@@ -54,11 +54,20 @@ export const color = {
 
   /** The edge of a pane or group, and the rule between rows. */
   line: "rgba(255, 255, 255, 0.09)",
-  /** The edge of a floating layer, a field or a picture. */
+  /** The edge of a floating layer or a picture. */
   lineStrong: "rgba(255, 255, 255, 0.16)",
+  /**
+   * The resting edge of a text field, a search field, a picker or the
+   * composer. Brighter than the boards' `.fld` (white at .18) so a field at
+   * rest clears 3:1 against every surface it sits on (#6684).
+   */
+  fieldEdge: "rgba(255, 255, 255, 0.36)",
   /** The outline of a quiet button or a chip. */
   controlEdge: "rgba(255, 255, 255, 0.26)",
-  /** The ring of an empty check or radio. */
+  /**
+   * The ring of an empty check or radio, and a field's edge under the
+   * pointer, or a search or the composer that holds a value or focus.
+   */
   controlMark: "rgba(255, 255, 255, 0.46)",
 
   /** The fill of a text field, a search field or the composer. */
@@ -73,7 +82,7 @@ export const color = {
   textMuted: "rgba(255, 255, 255, 0.66)",
   /** Placeholders, counts, timestamps. */
   textFaint: "rgba(255, 255, 255, 0.52)",
-  /** Something that cannot be used: a day outside the month, a disabled label. */
+  /** Something that cannot be used: a day the date picker won't take, a disabled label. */
   textOff: "rgba(255, 255, 255, 0.34)",
 
   /** Status, as a symbol's colour: done, waiting, a problem. */
@@ -245,6 +254,15 @@ export const wash = {
     { color: "#8f4e3d", opacity: 0.5 },
     { color: "#23636e", opacity: 0.7 },
   ],
+  /**
+   * The phone draws two of the blobs, as its board does (R10Phones): the
+   * left and the right, by their place in `blobs`, at the board's opacity,
+   * each a radial fade with its centre and reach in shares of the wash's box.
+   */
+  blobsPhone: [
+    { blob: 0, opacity: 0.9, cx: "14%", cy: "2%", r: "62%" },
+    { blob: 2, opacity: 0.6, cx: "94%", cy: "21%", r: "52%" },
+  ],
   /** How far each blob is blurred, in px. */
   blobBlur: 64,
   /** How tall the wash is before it has faded out, in a window and on a phone. */
@@ -322,8 +340,11 @@ export const size = {
   /** A count on a sidebar row, and the smaller one on a channel. */
   count: 22,
   countSmall: 20,
-  /** The dot that says a channel has something new, and the bell's. */
-  unreadDot: 8,
+  /**
+   * A dot: the one that says a channel or the bell has something new, and an
+   * event type's colour leading a chip or a row.
+   */
+  dot: 8,
   /**
    * The notifications panel under the bell: its width, and the tallest it
    * grows before its list scrolls (R10Bell).
@@ -398,7 +419,12 @@ export const size = {
   /** The smallest thing a finger is asked to hit. */
   touch: 44,
 
-  /** A symbol, small (in a chip, a menu's caret) and large (a tab). */
+  /**
+   * A symbol, small (in a chip, a menu's caret) and large (a tab), on both
+   * apps (#6685). `icon` is also a menu row's and a field's glyph, and the
+   * round button that removes a chip or a file is one symbol big, its ✕ the
+   * small one.
+   */
   icon: 20,
   iconSmall: 16,
   iconLarge: 24,
@@ -750,7 +776,10 @@ export const opacity = {
   hidden: 0,
   /** A main action that cannot be pressed yet, and anything else disabled. */
   disabled: 0.38,
-  /** Someone who is away: their face, dimmed. */
+  /**
+   * Someone who is away: their face's fill and photo, never its letters
+   * (#6680). Also a file thumbnail while it uploads (`chat/composer.tsx`).
+   */
   away: 0.55,
   /**
    * A link or a symbol under a finger: the phone's answer to a press where
@@ -797,6 +826,44 @@ export const curve = {
 } as const satisfies Record<string, Curve>;
 
 export type CurveToken = keyof typeof curve;
+
+/**
+ * Waits that are not motion: how long something stays, or how long the app
+ * holds off before it acts. In ms, one value for both apps (#6685).
+ */
+export const timing = {
+  /** A toast's life, unless it is one that lasts. */
+  toast: 5000,
+  /** Web: how long the pointer rests on a control before its word shows. */
+  hoverWordDelay: 400,
+  /** Web: inside this long after one word closed, the next shows at once. */
+  hoverWordSkip: 200,
+  /** The phone: how long a word stays up after the tap that asked for it. */
+  hoverWordShown: 2400,
+  /** The phone: the same, for a word with a second line to read. */
+  hoverWordDetailShown: 4000,
+  /** How long typing rests before a search goes out. */
+  searchDebounce: 200,
+} as const;
+
+export type TimingToken = keyof typeof timing;
+
+/**
+ * Where a floating layer (a menu, a popover, a hover word) sits against what
+ * opened it, in px (#6685).
+ */
+export const float = {
+  /** The gap between a menu, a popover or a hover word and its trigger. */
+  offset: 6,
+  /** The gap between a submenu and the row that opened it. */
+  submenuOffset: 8,
+  /** The least room a menu or a popover keeps from the window's edge. */
+  edge: 12,
+  /** The same for a hover word, which is small enough to sit closer. */
+  hoverWordEdge: 8,
+} as const;
+
+export type FloatToken = keyof typeof float;
 
 /* -------------------------------------------------------------------------- */
 /* What the browser or the system draws                                       */
@@ -854,6 +921,8 @@ export const tokens = {
   opacity,
   motion,
   curve,
+  timing,
+  float,
   scrollbar,
 } as const;
 

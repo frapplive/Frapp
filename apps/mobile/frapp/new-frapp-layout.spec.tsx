@@ -1,3 +1,4 @@
+import type { ReactElement } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -21,6 +22,7 @@ vi.mock("expo-router", () => ({
 }));
 vi.mock("@repo/hooks", () => ({ useNewFrappPreview: () => read.value }));
 vi.mock("@/frapp/shell/frapp-shell", () => ({ FrappShell: "FrappShell" }));
+vi.mock("@/frapp/shell/status-pills", () => ({ StatusPills: "StatusPills" }));
 vi.mock("@/frapp/ui/provider", () => ({ FrappUi: "FrappUi" }));
 vi.mock("@/frapp/gate/app-gate", () => ({ AppGate: "AppGate" }));
 
@@ -59,6 +61,10 @@ describe("the new Frapp's route guard on the phone", () => {
     // colour and the layers draw over it.
     const provider = drawn.root.findByType("FrappUi" as never);
     expect(provider.findAllByType("FrappShell" as never)).toHaveLength(1);
+    // The pills go over every layer, an open sheet's included (#6700).
+    expect((provider.props.over as ReactElement).type as unknown).toBe(
+      "StatusPills",
+    );
   });
 
   it("holds every new screen behind the gate, inside the shell", () => {

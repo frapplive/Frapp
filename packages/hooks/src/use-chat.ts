@@ -13,6 +13,7 @@ import {
 import { useEffect, useMemo, useRef } from "react";
 import {
   keepPreviousData,
+  useQueries,
   useQuery,
   useMutation,
   useQueryClient,
@@ -1059,17 +1060,55 @@ export function useMessageAttachments(
 ) {
   const client = useFrappClient();
   return useQuery({
-    queryKey: ["channels", channelId, "messages", messageId, "attachments"],
+    ...messageAttachmentsQuery(client, channelId, messageId),
     enabled: enabled && !!channelId && !!messageId,
     ...(options.refetchOnMount === false ? { refetchOnMount: false } : {}),
+  });
+}
+
+/** One message's attachments read: its key, its batched fetch, its lifetime. */
+function messageAttachmentsQuery(
+  client: FrappClient,
+  channelId: string,
+  messageId: string,
+) {
+  return {
+    queryKey: ["channels", channelId, "messages", messageId, "attachments"],
     // Comfortably inside the API's 3600s signed-URL TTL, so a link handed to the
     // DOM is still live when it is used.
     staleTime: 10 * 60_000,
     // Batched: every row that mounts in the same tick shares one request
     // (#5667). One request per message cost ~7 database calls each, so a
     // channel of photos queued the whole API behind it.
-    queryFn: ({ signal }) =>
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
       loadMessageAttachments(client, channelId, messageId, signal),
+  };
+}
+
+/**
+ * The attachments of several messages at once, in the messages' order, for
+ * something that acts on a set of them (the album offer after a burst of
+ * photos, #6462). Each message's read is the one its row already holds
+ * ({@link useMessageAttachments}), joined and not fetched again.
+ */
+export function useMessagesAttachments(
+  channelId: string,
+  messageIds: readonly string[],
+  enabled: boolean,
+): { data: MessageAttachment[] | undefined; isError: boolean } {
+  const client = useFrappClient();
+  return useQueries({
+    queries: messageIds.map((messageId) => ({
+      ...messageAttachmentsQuery(client, channelId, messageId),
+      enabled: enabled && !!channelId,
+      refetchOnMount: false as const,
+    })),
+    combine: (results) => ({
+      data: results.every((result) => result.data)
+        ? results.flatMap((result) => result.data ?? [])
+        : undefined,
+      isError: results.some((result) => result.isError),
+    }),
   });
 }
 

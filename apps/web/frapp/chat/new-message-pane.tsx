@@ -348,7 +348,7 @@ export function NewMessagePane({
         {/* A press anywhere in the field is a press in its box. */}
         <div
           onClick={() => input.current?.focus()}
-          className="fr:flex fr:min-h-control-large fr:cursor-text fr:flex-wrap fr:items-center fr:gap-1.5 fr:rounded-control fr:border fr:border-line-strong fr:bg-fill-field fr:px-3 fr:py-1.5 fr:transition-colors fr:focus-within:border-accent-text fr:focus-within:ring-3 fr:focus-within:ring-accent-subtle-bg"
+          className="fr:flex fr:min-h-control-large fr:cursor-text fr:flex-wrap fr:items-center fr:gap-1.5 fr:rounded-control fr:border fr:border-field-edge fr:bg-fill-field fr:px-3 fr:py-1.5 fr:transition-colors fr:hover:border-control-mark fr:focus-within:border-accent-text fr:focus-within:ring-3 fr:focus-within:ring-accent-subtle-bg"
         >
           <span
             aria-hidden="true"

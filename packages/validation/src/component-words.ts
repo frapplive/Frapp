@@ -96,6 +96,19 @@ export const ERROR_CARD_WORDS = {
 export const TOAST_UNDO_WORD = "Undo";
 
 /**
+ * What a screen reader hears when a toast appears: its line, then that its
+ * action is there, so nobody has to go looking to learn that Undo is on
+ * offer: "Deleted. Undo available." A toast with no action is its line.
+ */
+export function toastSpokenLine(line: string, actionLabel?: string): string {
+  const said = line.trim();
+  const action = actionLabel?.trim();
+  if (!action) return said;
+  const sentence = /[.!?]$/.test(said) ? said : `${said}.`;
+  return `${sentence} ${action} available.`;
+}
+
+/**
  * The letters a face shows when it has no picture: the first letter of each
  * of the first two words of the name, so "Elias Brandt" is "EB" and "Mary
  * Ann Smith" is "MA", the rule both apps already drew a member by. A one-word
@@ -114,6 +127,19 @@ export function faceInitials(name: string | null | undefined): string {
     .slice(0, 2)
     .map((word) => (Array.from(word)[0] ?? "").toUpperCase())
     .join("");
+}
+
+/**
+ * What a screen reader hears for a face: the name, and the away word when
+ * the person is not around ("Maya Kim, Idle"; #6680). No name, no label:
+ * the bare shape says nothing rather than a made-up identity.
+ */
+export function faceLabel(
+  name: string | null | undefined,
+  away: string | null | undefined,
+): string | undefined {
+  if (!name) return undefined;
+  return away ? `${name}, ${away}` : name;
 }
 
 /** The close of a page's header, named for its page: "Close Calendar". */

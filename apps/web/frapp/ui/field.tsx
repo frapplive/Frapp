@@ -24,7 +24,8 @@ import { FOCUS_CLASS } from "./focus";
  * `Field` gives any of them its label and its error. The label sits above
  * the control, small and muted, as R9bLeave's Edit profile draws it. The
  * error line shows only when one is passed, and a screen passes it on blur or
- * on submit, never while the person is still typing (P4.5). There is no
+ * on submit, never while the person is still typing (P4.5). A screen reader
+ * hears it once as it appears, and again on landing on the control. There is no
  * helper sentence: a label that needs one is the wrong label (P1.2).
  *
  * The focus mark of a field is its edge in the chapter's colour (R9bLeave's
@@ -71,27 +72,44 @@ export function Field({
   };
   return (
     <FieldContext value={control}>
-      <div className={cn("fr:flex fr:min-w-0 fr:flex-col fr:gap-2", className)}>
+      {/*
+        No `gap` here: the error's live region is always in the flow, and a
+        gap would open under every field that has no error. The label and
+        the error line carry the space instead.
+      */}
+      <div className={cn("fr:flex fr:min-w-0 fr:flex-col", className)}>
         <label
           id={control.labelId}
           htmlFor={control.id}
-          className="fr:text-meta fr:text-text-muted"
+          className="fr:mb-2 fr:text-meta fr:text-text-muted"
         >
           {label}
         </label>
         {children}
-        {error ? (
-          <p id={control.describedBy} className="fr:m-0 fr:text-meta fr:text-bad">
-            {error}
-          </p>
-        ) : null}
+        {/*
+          A screen reader hears an error once, when it appears (#6682): the
+          region is on the page before the error is, because one added
+          together with its words is not reliably read. Polite, so the
+          errors a submit shows don't cut each other off. Landing on the
+          control reads the error again, through `aria-describedby`.
+        */}
+        <div aria-live="polite" className="fr:min-w-0">
+          {error ? (
+            <p
+              id={control.describedBy}
+              className="fr:m-0 fr:mt-2 fr:text-meta fr:text-bad"
+            >
+              {error}
+            </p>
+          ) : null}
+        </div>
       </div>
     </FieldContext>
   );
 }
 
 const FIELD_CLASS =
-  "fr:w-full fr:min-w-0 fr:rounded-control fr:border fr:border-line-strong fr:bg-fill-field fr:font-sans fr:text-text fr:outline-none fr:transition-colors fr:placeholder:text-text-faint fr:hover:border-control-edge fr:focus:border-accent-text fr:focus:ring-3 fr:focus:ring-accent-subtle-bg fr:disabled:cursor-default fr:disabled:opacity-disabled fr:disabled:hover:border-line-strong fr:aria-invalid:border-bad-edge";
+  "fr:w-full fr:min-w-0 fr:rounded-control fr:border fr:border-field-edge fr:bg-fill-field fr:font-sans fr:text-text fr:outline-none fr:transition-colors fr:placeholder:text-text-faint fr:hover:border-control-mark fr:focus:border-accent-text fr:focus:ring-3 fr:focus:ring-accent-subtle-bg fr:disabled:cursor-default fr:disabled:opacity-disabled fr:disabled:hover:border-field-edge fr:aria-invalid:border-bad-edge";
 
 /**
  * What is typed starts at the one in-control inset at every size (#6706),
@@ -233,7 +251,7 @@ export function SearchField({
     <div
       className={cn(
         "fr:flex fr:min-w-0 fr:items-center fr:gap-2.5 fr:rounded-field fr:border fr:bg-fill-field fr:pr-1.5 fr:transition-colors fr:focus-within:border-accent-text fr:focus-within:ring-3 fr:focus-within:ring-accent-subtle-bg fr:has-[:disabled]:opacity-disabled",
-        value ? "fr:border-control-edge" : "fr:border-line-strong",
+        value ? "fr:border-control-mark" : "fr:border-field-edge",
         SEARCH_SIZE_CLASSES[size],
         className,
       )}
