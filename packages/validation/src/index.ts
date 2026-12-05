@@ -81,7 +81,6 @@ export * from "./client-headers";
 export * from "./coming-up-tracking";
 // The words the new Frapp's shared components show on both apps (#6445, #6446).
 export * from "./component-words";
-export * from "./menu-order";
 // Connection state machine (`spec/ui/resilience/connection-state.md`). Shared so web and
 // mobile cannot disagree about ONLINE / DEGRADED / OFFLINE. Each app owns
 // the effects that feed it; this package owns the rule.
@@ -194,6 +193,7 @@ export * from "./member-nudge";
 // since mentions override a per-channel mute in the push rules and a
 // client-supplied list would be forgeable.
 export * from "./mentions";
+export * from "./menu-order";
 export * from "./message-link";
 export * from "./message-text";
 // The minutes' section editor, shared by the web and the phone (#4412).
