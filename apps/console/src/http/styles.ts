@@ -276,7 +276,7 @@ select.chip.pk:focus-visible{outline:3px solid rgba(255,255,255,.7);outline-offs
 .door .btn svg{width:17px;height:17px}
 .say{display:flex;gap:8px;align-items:center;font-size:13.5px;color:var(--mut)}
 .cn{display:flex;flex-direction:column;align-items:stretch;gap:8px;width:min(320px,100%);text-align:left}
-.cn .lbl{font-size:12.5px;font-weight:600;color:var(--mut)}
+.cn .lbl,.fd .lbl{font-size:12.5px;font-weight:600;color:var(--mut)}
 .cn .two{gap:8px;margin-top:10px}
 .cn .two .btn{flex:1;margin-top:0}
 .cn .say{margin-top:2px;align-items:flex-start}
@@ -314,6 +314,24 @@ select.chip.pk:focus-visible{outline:3px solid rgba(255,255,255,.7);outline-offs
 .pay{display:flex;flex-direction:column;gap:4px;min-width:0}
 .code.wrap{white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px}
 .wr{white-space:pre-wrap;overflow-wrap:anywhere}
+.dlg.su{width:min(600px,calc(100vw - 24px))}
+.dlg h3{font-size:15px;font-weight:600;line-height:22px}
+.stp{list-style:none;display:flex;gap:6px;margin:0;padding:0 22px 18px;flex:none}
+.stp li{flex:1;min-width:0}
+.stp a{display:flex;align-items:center;gap:7px;padding-top:9px;border-top:2px solid var(--line2);color:var(--mut2);font-size:12.5px;font-weight:600}
+.stp a:hover{color:#f5f5f5}
+.stp a.dn{border-top-color:var(--ok);color:var(--mut)}
+.stp a.on{border-top-color:var(--acc-solid);color:#f5f5f5}
+.stp .n{width:16px;height:16px;border-radius:50%;flex:none;display:grid;place-items:center;font-size:10.5px;line-height:1;background:rgba(255,255,255,.1)}
+.stp a.on .n{background:var(--acc-solid);color:#0b0a0d}
+.fd{display:flex;flex-direction:column;gap:6px}
+.fd .lbl{padding:0 4px}
+.fd .fld{flex:none}
+.su .kv{padding:0 4px}
+.su .kv dd .fa{flex:1 1 100%;font-size:12.5px;margin-top:-4px}
+.su .pr{max-height:176px}
+.ft form{display:flex}
+.su form:invalid button[type=submit]{opacity:.45;pointer-events:none}
 .nbs{--cols:104px minmax(0,1fr) 16px 70px}
 .nb.on{background:var(--held)}
 .nb .x-ms{text-align:right}
@@ -352,6 +370,9 @@ select.chip.pk:focus-visible{outline:3px solid rgba(255,255,255,.7);outline-offs
   .hd{padding:0 16px}
   .dlg.new .ft{flex-wrap:wrap;justify-content:flex-end}
   .dlg.new .ft .fx{flex:1 1 100%}
+  .stp{padding:0 16px 14px}
+  .stp li:has(.on){flex:3}
+  .stp a:not(.on) .el{display:none}
   .col{padding:2px 12px 16px}
   .wk,.pl{--cols:16px 52px minmax(0,1fr)}
   .wk .x-on,.wk .x-when,.pl .x-ck,.pl .x-rv,.pl .x-when{display:none}

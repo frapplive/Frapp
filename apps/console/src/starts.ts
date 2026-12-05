@@ -246,6 +246,8 @@ export interface Starts {
   removeAddress(who: Actor, label: string): Promise<boolean>;
   start(ask: StartAsk): Promise<Started>;
   recent(limit?: number): Promise<StartRow[]>;
+  /** The newest test start of the start address an account has now, for the setup's last step. */
+  lastTest(who: Pick<Actor, "githubId">, label: string): Promise<StartRow | null>;
   /** The starts made for one issue, newest first. */
   forIssue(issue: number, limit?: number): Promise<StartRow[]>;
   /** Records a plan an agent posted on an issue, with its words; an earlier one still waiting there is replaced. Answers the plan's number. */
@@ -504,6 +506,15 @@ export function createStarts({ db, fire, key, now = () => new Date() }: { db: Db
     async recent(limit = 30) {
       const { rows } = await db.query<StartRecord>(`${START_SELECT}order by s.created_at desc, s.id desc limit $1`, [limit]);
       return rows.map(toStartRow);
+    },
+    async lastTest(who, label) {
+      // A test made before the address was stored again says nothing about the token kept now, so it is not this one's.
+      const { rows } = await db.query<StartRecord>(
+        `${START_SELECT}where s.kind = 'test' and s.account_github_id = $1 and s.account_label = $2 ` +
+          "and s.created_at >= (select a.set_at from console.agent_start_addresses a where a.github_id = $1 and a.label = $2) order by s.created_at desc, s.id desc limit 1",
+        [who.githubId, label],
+      );
+      return rows[0] ? toStartRow(rows[0]) : null;
     },
     async forIssue(issue, limit = 10) {
       const { rows } = await db.query<StartRecord>(`${START_SELECT}where s.issue = $1 order by s.created_at desc, s.id desc limit $2`, [issue, limit]);

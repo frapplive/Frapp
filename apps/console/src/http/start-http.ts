@@ -1,8 +1,8 @@
 /**
  * The routes for starting agents (src/starts.ts): Settings, Starting agents,
- * the form that stores an account's start address, and the Start control on
- * an issue's page. Every one needs a signed-in person, and every change
- * checks the form's token first.
+ * the setup that opens over it for one account, and the Start control on an
+ * issue's page. Every one needs a signed-in person, and every change checks
+ * the form's token first.
  */
 
 import type { IncomingMessage, ServerResponse } from "node:http";
@@ -12,7 +12,7 @@ import type { Db } from "../db.js";
 import type { Session } from "../sessions.js";
 import { NotStarted, notStartable, START_KINDS, type StartKind, type Starts } from "../starts.js";
 import { item as readItem, type Item } from "../work.js";
-import { ACCOUNTS_PATH, ADDRESS_PATH, accountsPage, addressPage, issueAgents } from "./start-pages.js";
+import { ACCOUNTS_PATH, ADDRESS_PATH, SETUP_PATH, accountsPage, isSetupStep, issueAgents, setupDialog, setupHref, type SetupStep } from "./start-pages.js";
 
 export interface StartHost {
   db: Db;
@@ -30,14 +30,31 @@ const isKind = (value: string): value is StartKind => (START_KINDS as readonly s
 export function createStartRoutes(host: StartHost) {
   const { db, starts, now, send, redirect } = host;
 
-  /** One of this person's own open connections, by name; a start address is stored for nothing else. */
-  const ownAccount = async (session: Session, label: string) => {
-    const { rows } = await db.query<{ label: string }>("select label from console.agent_connections where github_id = $1 and label = $2 and revoked_at is null limit 1", [session.githubId, label]);
-    return rows[0] ?? null;
-  };
-  const showAccounts = async (response: ServerResponse, session: Session, status: number, problem?: string) => {
-    const [accounts, made] = await Promise.all([starts.accounts(), starts.recent()]);
-    send(response, status, accountsPage(session, { accounts, starts: made, canStore: starts.canStore(), now: now(), ...(problem ? { problem } : {}) }));
+  /** Starting agents, with one account's setup open over it when `setup` names one of this person's own. */
+  const showAccounts = async (response: ServerResponse, session: Session, status: number, shown: { problem?: string; setup?: { label: string; step?: SetupStep; typedUrl?: string; problem?: string } } = {}) => {
+    const setup = shown.setup;
+    // The setup's last step shows this person's newest test in that account; asked beside the page's own reads.
+    const [accounts, made, lastTest] = await Promise.all([starts.accounts(), starts.recent(), setup ? starts.lastTest(session, setup.label) : null]);
+    const canStore = starts.canStore();
+    const account = setup ? accounts.find((one) => one.githubId === session.githubId && one.label === setup.label) : undefined;
+    // An account that is not this person's opens no setup. What was refused there is still said, on the page.
+    if (setup && !account && !setup.problem) return redirect(response, ACCOUNTS_PATH);
+    const problem = shown.problem ?? (account ? undefined : setup?.problem);
+    const over =
+      setup && account
+        ? setupDialog(session, {
+            label: account.label,
+            // Opened with no step named, it starts where this account is: at the test once an address is stored.
+            step: setup.step ?? (account.ready ? 4 : 1),
+            ready: account.ready,
+            canStore,
+            lastTest,
+            now: now(),
+            ...(setup.typedUrl ? { typedUrl: setup.typedUrl } : {}),
+            ...(setup.problem ? { problem: setup.problem } : {}),
+          })
+        : "";
+    send(response, status, accountsPage(session, { accounts, starts: made, canStore, now: now(), ...(problem ? { problem } : {}) }, over));
   };
 
   return {
@@ -55,10 +72,9 @@ export function createStartRoutes(host: StartHost) {
         await showAccounts(response, session, 200);
         return true;
       }
-      if (path === ADDRESS_PATH && !posting) {
-        const account = await ownAccount(session, url.searchParams.get("label") ?? "");
-        if (!account) redirect(response, ACCOUNTS_PATH);
-        else send(response, 200, addressPage(session, account.label));
+      if (path === SETUP_PATH && !posting) {
+        const step = Number(url.searchParams.get("step") ?? "");
+        await showAccounts(response, session, 200, { setup: { label: url.searchParams.get("label") ?? "", ...(isSetupStep(step) ? { step } : {}) } });
         return true;
       }
       if (path === ADDRESS_PATH && posting) {
@@ -69,14 +85,13 @@ export function createStartRoutes(host: StartHost) {
           await starts.setAddress(session, label, typedUrl, (form.get("token") ?? "").trim());
         } catch (error) {
           if (!(error instanceof NotStarted)) throw error;
-          const account = await ownAccount(session, label);
-          if (!account) redirect(response, ACCOUNTS_PATH);
           // The address comes back for another try; the token never does.
-          else send(response, 400, addressPage(session, account.label, { url: typedUrl.slice(0, 200), problem: error.message }));
+          await showAccounts(response, session, 400, { setup: { label, step: 3, typedUrl: typedUrl.slice(0, 200), problem: error.message } });
           return true;
         }
         await audit(db, "agent_start_address_set", session, { account: label });
-        redirect(response, ACCOUNTS_PATH);
+        // Saved from the setup, which goes on to its last step: the test.
+        redirect(response, setupHref(label, 4));
         return true;
       }
       if (path === `${ACCOUNTS_PATH}/remove` && posting) {
@@ -89,6 +104,8 @@ export function createStartRoutes(host: StartHost) {
       if (path === `${ACCOUNTS_PATH}/test` && posting) {
         const form = await host.requireCsrf(request, session);
         const label = form.get("label") ?? "";
+        // Asked from the setup's last step, the answer is shown there.
+        const fromSetup = form.get("from") === "setup";
         try {
           const started = await starts.start({ kind: "test", issue: null, account: { githubId: session.githubId, label }, by: session });
           await audit(db, "agent_started", session, { start: started.id, kind: "test", account: started.account });
@@ -96,11 +113,11 @@ export function createStartRoutes(host: StartHost) {
           if (!(error instanceof NotStarted)) throw error;
           // A start that Anthropic refused is on the page as a row. One the console refused has no row, so the page says why.
           if (!error.failed) {
-            await showAccounts(response, session, 409, error.message);
+            await showAccounts(response, session, 409, fromSetup ? { setup: { label, step: 4, problem: error.message } } : { problem: error.message });
             return true;
           }
         }
-        redirect(response, ACCOUNTS_PATH);
+        redirect(response, fromSetup ? setupHref(label, 4) : ACCOUNTS_PATH);
         return true;
       }
 
