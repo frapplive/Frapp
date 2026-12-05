@@ -17,6 +17,7 @@
 import { agentsSeen, type Caller, type SeenAgent } from "./agent-door.js";
 import type { Db } from "./db.js";
 import { NotValid } from "./github-act.js";
+import { holdsSecret } from "./secret-shapes.js";
 import { workOn, type Linked } from "./work.js";
 
 export const NOTE_KINDS = ["progress", "question", "finding", "handoff"] as const;
@@ -38,32 +39,6 @@ const PEEK_TEXT = 300;
 /** The most messages handed over at once. The rest stay unread for the next call. */
 const HANDED_MOST = 50;
 
-/** Shapes a token or a key has. A text holding one is refused: these tables are read by every agent. */
-const SECRET_SHAPES: readonly RegExp[] = [
-  /\bgh[pousr]_[A-Za-z0-9]{30,}/,
-  /\bgithub_pat_[A-Za-z0-9_]{30,}/,
-  /\bsk-[A-Za-z0-9_-]{24,}/,
-  /\bxox[abprs]-[A-Za-z0-9-]{10,}/,
-  /\bAKIA[0-9A-Z]{16}\b/,
-  /\bsb_secret_[A-Za-z0-9_-]{10,}/,
-  /-----BEGIN [A-Z ]*PRIVATE KEY-----/,
-  /\beyJ[A-Za-z0-9_-]{15,}\.[A-Za-z0-9_-]{15,}\.[A-Za-z0-9_-]{10,}/,
-  /\bBearer\s+[A-Za-z0-9._~+/-]{30,}/i,
-  /\b(?:sk|rk|pk)_(?:live|test)_[A-Za-z0-9]{16,}/,
-  /\bwhsec_[A-Za-z0-9]{16,}/,
-  /\bst\.[A-Za-z0-9-]{8,}\.[A-Za-z0-9]{8,}\.[A-Za-z0-9]{8,}/,
-  /\bAIza[0-9A-Za-z_-]{30,}/,
-  /\bsntry[su]_[A-Za-z0-9+/=_-]{20,}/,
-];
-
-/**
- * A word of exactly 43 url-safe characters with capitals, small letters and
- * digits in it: the shape of the console's own tokens (and of a session id,
- * which nobody needs to write out: a reply names a message, not a session).
- */
-const holdsBareToken = (text: string): boolean =>
-  (text.match(/(?<![A-Za-z0-9_-])[A-Za-z0-9_-]{43}(?![A-Za-z0-9_-])/g) ?? []).some((word) => /[a-z]/.test(word) && /[A-Z]/.test(word) && /[0-9]/.test(word));
-
 /** What was typed, as it is stored: trimmed, bounded, and never something shaped like a secret. */
 export function readText(text: string): string {
   const said = text.replace(/\r\n?/g, "\n").trim();
@@ -71,7 +46,7 @@ export function readText(text: string): string {
   // Postgres text cannot hold a NUL, and nothing written by hand has one.
   if (said.includes("\u0000")) throw new NotValid("That holds a character that cannot be saved.");
   if (said.length > TEXT_MOST) throw new NotValid(`That is too long: the most is ${TEXT_MOST.toLocaleString("en-US")} characters.`);
-  if (SECRET_SHAPES.some((shape) => shape.test(said)) || holdsBareToken(said)) throw new NotValid("That looks like it holds a token or a key. Nothing was saved. Say where the secret lives, never its value.");
+  if (holdsSecret(said)) throw new NotValid("That looks like it holds a token or a key. Nothing was saved. Say where the secret lives, never its value.");
   return said;
 }
 

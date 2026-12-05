@@ -18,6 +18,7 @@ import type { Actor } from "./audit.js";
 import { audit } from "./audit.js";
 import type { Db } from "./db.js";
 import { clean, NotAllowed, NotValid } from "./github-act.js";
+import { holdsSecret } from "./secret-shapes.js";
 import { containing } from "./work.js";
 
 // ── What a lesson is ─────────────────────────────────────────────────────────
@@ -153,41 +154,8 @@ const COUNTED = `(${SELECT}) c`;
 
 // ── What may be written ──────────────────────────────────────────────────────
 
-/**
- * Text that looks like it holds a credential. A lesson is handed to every
- * agent and may end up in a public repository, so it says where a secret is
- * kept, by name, and never the secret.
- *
- * This knows the shapes of the keys this repository uses (GitHub, Anthropic
- * and OpenAI, Stripe, Slack, AWS, Google, Supabase, Infisical), private
- * keys, signed tokens, a Bearer header, a password in a URL, and a value
- * given to a name that ends in KEY, TOKEN, SECRET or PASSWORD. It is a net
- * for a slip, not a proof: a secret in a shape it does not know gets through,
- * so the tools and the skill still tell the agent never to write one.
- */
-const SECRET = new RegExp(
-  [
-    "gh[pousr]_[A-Za-z0-9]{20,}",
-    "github_pat_\\w{20,}",
-    "sk-[A-Za-z0-9_-]{20,}",
-    "\\b[sr]k_(?:test|live)_[A-Za-z0-9]{10,}",
-    "\\bwhsec_[A-Za-z0-9]{10,}",
-    "xox[abprs]-[A-Za-z0-9-]{10,}",
-    "AKIA[0-9A-Z]{16}",
-    "\\bAIza[\\w-]{30,}",
-    "\\bst\\.[0-9a-f-]{20,}\\.[0-9a-f]{16,}\\.[0-9a-f]{16,}",
-    "\\bsbp_[0-9a-f]{20,}",
-    "sb_secret_\\w+",
-    "-----BEGIN [A-Z ]*PRIVATE KEY",
-    "eyJ[\\w-]{10,}\\.eyJ[\\w-]{10,}",
-    "\\bBearer\\s+[\\w.~+/-]{20,}",
-    "\\b[a-z][a-z0-9+]*:\\/\\/[^\\s/:@]+:[^\\s/@]+@",
-  ].join("|"),
-);
-/** A value given to a name that says it is a secret, in any case. The value has a digit in it, so "TOKEN=<from Infisical>" passes. */
-const SECRET_GIVEN = /\b[a-z0-9_]*(?:key|token|secret|password|passwd)\s*[=:]\s*["']?(?=[a-z0-9_\-./+]*\d)[a-z0-9_\-./+]{12,}/i;
-const holdsSecret = (text: string) => SECRET.test(text) || SECRET_GIVEN.test(text);
-
+// A lesson is handed to every agent and may end up in a public repository, so it
+// says where a secret is kept, by name, and never the secret (secret-shapes.ts).
 const NO_SECRETS = "That looks like it holds a token, a key or a password. A lesson never holds one: say where it is kept, by name.";
 
 /** One piece of a lesson's text: trimmed, within its length, and holding no credential. */
