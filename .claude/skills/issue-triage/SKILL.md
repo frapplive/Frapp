@@ -141,7 +141,8 @@ owner's.
   issue `stale` or raise its priority for age; those are held by owner decision (the roster's
   `scope:production` entry in routines.md). Unlike `parked` issues, they are still groomed.
 - **Ownership:** on human and planning issues in the Backlog, only fill an absent priority. Don't
-  re-bucket, re-prioritize, close, or re-body them, and don't restructure epics.
+  re-bucket, re-prioritize, close, or re-body them. Epics are open to edit
+  ([`github-pm.md` → Ownership boundary](../../../docs/ci-cd/github-pm.md#ownership-boundary-organize-broadly-destroy-narrowly)).
 
 ## Comment once, not once per run
 

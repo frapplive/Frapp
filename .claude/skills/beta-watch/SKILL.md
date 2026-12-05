@@ -360,7 +360,7 @@ Follow [`file-follow-up`](../file-follow-up/SKILL.md) under its
   marker lines in that comment.
 - Unlike the other `fp=beta-watch/` issues, a `dev-channel` one is a person's and is never yours
   to close.
-- Add the new issue under the beta epic [#2558](https://github.com/pdcarlson/Frapp/issues/2558)
+- Add the new issue under the beta epic [#2558](https://github.com/frapplive/Frapp/issues/2558)
   when it is P1 or P2.
 
 ## Telling the owner

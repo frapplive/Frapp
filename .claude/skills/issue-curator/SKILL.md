@@ -27,7 +27,9 @@ the harness's GitHub tools, no product code, comment once. On top of that:
 - Destructive writes happen only on `suggestion`-labeled issues. Check with `issue_read
   get_labels` before each write; if `suggestion` is absent, skip and log it. This routine applies
   the gate to organizational writes too (re-label, split): it owns only `suggestion` issues.
-  Epics, planning items, and anything a human filed are read-only. Link to them freely.
+  Planning items and anything else a human filed are read-only. Link to them freely. Epics are
+  the exception: attach to, split and edit them as any agent may
+  ([`github-pm.md` → Ownership boundary](../../../docs/ci-cd/github-pm.md#ownership-boundary-organize-broadly-destroy-narrowly)).
 - When a suggestion duplicates a non-`suggestion` issue, close your suggestion as `duplicate`
   with `duplicate_of` the other one. Leave the other issue alone, apart from at most one
   back-reference comment.

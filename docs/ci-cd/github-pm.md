@@ -579,7 +579,14 @@ Unchanged in substance from the Linear era. The backlog routines split writes in
   `**Human action required — hold in triage` body opener) are never promoted — they get
   priority/estimate only and stay in Triage (see "Filing an issue" above). A
   **human-set priority is never overwritten**; routines correct obviously-wrong priorities only on
-  `suggestion`-owned issues. Epics and planning structure are read-only to routines.
+  `suggestion`-owned issues.
+
+**Epics are open to routines** (Paul, 2026-11-26, #3789: "routines can edit epics as needed.
+routines are agents at the end of the day."). A routine may create an epic, attach and detach
+sub-issues, re-parent an issue, and edit an epic's body, the same as any agent session; the
+`suggestion` gate above does not apply to these epic writes. Closing an epic still needs its
+proof ([What is guarded is closing an epic](#labels-and-priority-lean-taxonomy)), a decision of
+Paul's recorded in an epic is not rewritten, and a decision only he can make still goes to him.
 
 ## No platform caps
 
