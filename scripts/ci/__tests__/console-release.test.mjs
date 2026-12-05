@@ -44,14 +44,14 @@ function bucket() {
   return {
     dir,
     /** Publishes a release and points `current.json` at it. `builtAs` is what its config.json claims. */
-    publish(release, { builtAs = release, server = true, sha256 } = {}) {
+    publish(release, { builtAs = release, server = true, sha256, publishedAt } = {}) {
       const stage = temp();
       writeFileSync(join(stage, "config.json"), JSON.stringify({ release: builtAs }));
       if (server) writeFileSync(join(stage, "server.mjs"), `// ${release}\n`);
       const archive = join(dir, "releases", `${release}.tar.gz`);
       execFileSync("tar", ["-czf", archive, "-C", stage, "."]);
       const actual = createHash("sha256").update(readFileSync(archive)).digest("hex");
-      writeFileSync(join(dir, "current.json"), JSON.stringify({ sha: release, sha256: sha256 ?? actual }));
+      writeFileSync(join(dir, "current.json"), JSON.stringify({ sha: release, sha256: sha256 ?? actual, ...(publishedAt ? { publishedAt: publishedAt.toISOString() } : {}) }));
     },
   };
 }
@@ -84,7 +84,7 @@ const run = (root, source, svc, log = []) =>
 describe("the pointer", () => {
   it("is taken only as a commit and a checksum; the object's path is derived, never read", () => {
     const pointer = parsePointer(JSON.stringify({ sha: A, sha256: "f".repeat(64), object: "../../etc/passwd" }));
-    assert.deepEqual(pointer, { sha: A, sha256: "f".repeat(64), object: `releases/${A}.tar.gz` });
+    assert.deepEqual(pointer, { sha: A, sha256: "f".repeat(64), object: `releases/${A}.tar.gz`, publishedAt: null });
   });
 
   it("is refused when it is not JSON, names no commit or carries no checksum", () => {
@@ -130,6 +130,47 @@ describe("a deploy", () => {
     assert.equal(log[0].event, "pointer_unreadable");
     assert.equal(svc.state.restarts, 1);
     assert.equal(activeRelease(root), A);
+  });
+
+  it("lets a new pointer settle for two minutes, so a second merge right after the first restarts the console once", async () => {
+    const root = temp();
+    const source = bucket();
+    const svc = service(root);
+    const at = (seconds) => new Date(Date.parse("2026-12-05T05:30:00Z") + seconds * 1000);
+    const runAt = (seconds, log = []) =>
+      tick({ root, source: directorySource(source.dir), service: svc, sleep: async () => {}, log: (entry) => log.push(entry), now: () => at(seconds) });
+    // A first release does not wait: nothing is running to restart.
+    source.publish(A, { publishedAt: at(0) });
+    assert.equal(await runAt(0), "deployed");
+    source.publish(B, { publishedAt: at(60) });
+    const log = [];
+    assert.equal(await runAt(90, log), "settling");
+    assert.deepEqual(log, [{ event: "settling", release: B, running: A, seconds_left: 90 }]);
+    // The next merge replaces B before it was deployed.
+    source.publish(C, { publishedAt: at(150) });
+    assert.equal(await runAt(210), "settling");
+    assert.equal(await runAt(270), "deployed");
+    assert.equal(activeRelease(root), C);
+    // A was deployed once and C once: B never cost a restart.
+    assert.equal(svc.state.restarts, 2);
+    assert.ok(!existsSync(join(root, "releases", B)));
+  });
+
+  it("still restarts a silent console while a pointer settles, and deploys at once with settleSeconds 0", async () => {
+    const root = temp();
+    const source = bucket();
+    const svc = service(root);
+    const now = new Date("2026-12-05T05:30:00Z");
+    source.publish(A);
+    await run(root, source, svc);
+    source.publish(B, { publishedAt: now });
+    svc.state.hung = true;
+    const settle = () => tick({ root, source: directorySource(source.dir), service: svc, sleep: async () => {}, now: () => now });
+    for (let i = 1; i < SILENT_RUNS_BEFORE_RESTART; i++) assert.equal(await settle(), "settling");
+    assert.equal(await settle(), "restarted");
+    assert.equal(activeRelease(root), A);
+    assert.equal(await tick({ root, source: directorySource(source.dir), service: svc, sleep: async () => {}, now: () => now, settleSeconds: 0 }), "deployed");
+    assert.equal(activeRelease(root), B);
   });
 
   it("moves to a newer release and keeps the one before", async () => {

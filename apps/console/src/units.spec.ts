@@ -214,6 +214,7 @@ describe("migrations", () => {
         "console.sessions",
         "console.settings",
         "console.stalls",
+        "console.tool_keys",
         "console_meta.migrations",
       ]);
       for (const row of rows) {

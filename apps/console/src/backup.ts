@@ -54,7 +54,9 @@ const SCHEMA = "console";
  * with the plans they ask about. The console's settings (src/settings.ts)
  * are copied; its stalled claims (src/stalls.ts) are not, since they are
  * worked out again from the copy of GitHub and the sessions by the next
- * hourly pass.
+ * hourly pass. Nor are the keys that make a write safe to send again
+ * (src/tool-keys.ts): each lives a day, and only matters to a call still
+ * being retried.
  */
 const LEFT_OUT: ReadonlySet<string> = new Set([
   "sessions",
@@ -68,6 +70,7 @@ const LEFT_OUT: ReadonlySet<string> = new Set([
   "agent_call_details",
   "agent_start_addresses",
   "stalls",
+  "tool_keys",
 ]);
 const FORMAT = 1;
 /** The most the backed-up tables may take on disk (rows, indexes and all) for a copy to be built in memory. */

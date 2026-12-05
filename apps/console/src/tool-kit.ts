@@ -12,6 +12,7 @@ import type { Cards } from "./cards.js";
 import type { Db } from "./db.js";
 import { NotValid, type Acts, type Asker } from "./github-act.js";
 import type { Starts } from "./starts.js";
+import { KEY_ADVICE, KEY_FIELD, onceForKey } from "./tool-keys.js";
 
 // ── What a tool takes ────────────────────────────────────────────────────────
 
@@ -133,8 +134,8 @@ export interface ToolContext {
   people: ConsoleConfig["allowlist"];
   /** The same acts the console's buttons call; null while the console is not connected to GitHub. */
   acts: Acts | null;
-  /** Whether a change can be made now, and if not, why. */
-  writing(): Promise<{ can: boolean; why: string }>;
+  /** Whether a change can be made now, and if not, why. `starting`: only because the console has just started and is still connecting to GitHub. */
+  writing(): Promise<{ can: boolean; why: string; starting?: boolean }>;
   /** An item's comments, read through the console's GitHub App; null when they cannot be read. */
   comments(number: number, total: number): Promise<{ comments: ToolComment[]; more: boolean } | null>;
   /** Called after a comment is added, so the next read shows it. */
@@ -147,6 +148,16 @@ export interface ToolContext {
 
 /** A change cannot be made: the console may not write. The message is the reason, for the agent. */
 export class ReadOnly extends Error {}
+
+/** A change cannot be made yet: the console has just started and is still connecting to GitHub. Sending it again in a few seconds works. */
+export class NotReady extends Error {}
+
+/** Throws the reason a change cannot be made now, when it cannot. */
+export function mustWrite(write: { can: boolean; why: string; starting?: boolean }): void {
+  if (write.can) return;
+  if (write.starting) throw new NotReady("The console has just started and is still connecting to GitHub. Nothing was changed: send this again in 5 seconds, with the same key.");
+  throw new ReadOnly(`${write.why || "The console is not connected to GitHub"}. Nothing was changed.`);
+}
 
 interface ToolAnswer {
   result: unknown;
@@ -176,22 +187,32 @@ export function tool<const S extends Shape>(definition: {
   input: S;
   /** The argument that names the issue the call is about. */
   about?: keyof S & string;
+  /** True for a write an agent may send again with the same `key` (tool-keys.ts): the change is made once. */
+  keyed?: true;
   run(context: ToolContext, args: Parsed<S>): Promise<unknown>;
 }): Tool {
-  const { input, about, run, ...rest } = definition;
+  const { input: own, about, run, keyed, description, ...rest } = definition;
+  const input = (keyed ? { ...own, key: KEY_FIELD } : own) as S;
   const targetOf = (sent: unknown): number | null => {
     const value = about && typeof sent === "object" && sent !== null ? (sent as Record<string, unknown>)[about] : null;
     return typeof value === "number" && Number.isSafeInteger(value) && value > 0 && value < 1_000_000_000 ? value : null;
   };
+  const answer = async (context: ToolContext, sent: unknown, args: Parsed<S>): Promise<ToolAnswer> => {
+    const result = await run(context, args);
+    // A tool that makes an issue says its number in what it answers.
+    const made = typeof result === "object" && result !== null ? (result as { number?: unknown }).number : null;
+    return { result, target: targetOf(sent) ?? (typeof made === "number" ? made : null) };
+  };
   return {
     ...rest,
+    description: keyed ? description + KEY_ADVICE : description,
     inputSchema: schemaOf(input),
     targetOf,
     async run(context, sent) {
-      const result = await run(context, parseArguments(input, sent));
-      // A tool that makes an issue says its number in what it answers.
-      const made = typeof result === "object" && result !== null ? (result as { number?: unknown }).number : null;
-      return { result, target: targetOf(sent) ?? (typeof made === "number" ? made : null) };
+      const parsed = parseArguments(input, sent);
+      const { key, ...args } = parsed as Parsed<S> & { key?: string };
+      if (!keyed || key === undefined) return answer(context, sent, parsed);
+      return onceForKey(context.db, { connectionId: context.caller.connectionId, tool: definition.name, key, args, now: context.now }, () => answer(context, sent, args as Parsed<S>));
     },
   };
 }

@@ -20,7 +20,7 @@ import { CONNECTOR_NAME_SENT_MOST, CONNECTORS_MOST, CONNECTORS_SENT_MOST, record
 import { githubUrl, REPOSITORY } from "./github.js";
 import { withoutSecretShapes } from "./secret-shapes.js";
 import { stallOf, stallsOf, type Stall } from "./stalls.js";
-import { ReadOnly, tool, type Tool, type ToolContext } from "./tool-kit.js";
+import { mustWrite, ReadOnly, tool, type Tool, type ToolContext } from "./tool-kit.js";
 import { handedAtStart, PLAYBOOK } from "./tools-playbook.js";
 import { agentTools } from "./tools-agents.js";
 import { callTools } from "./tools-calls.js";
@@ -117,8 +117,8 @@ async function target(context: ToolContext, number: number, { pulls = false }: {
 
 /** The acts, once it is known a change can be made. */
 async function writer(context: ToolContext): Promise<Acts> {
-  const write = await context.writing();
-  if (!write.can || !context.acts) throw new ReadOnly(`${write.why || "The console is not connected to GitHub"}. Nothing was changed.`);
+  mustWrite(await context.writing());
+  if (!context.acts) throw new ReadOnly("The console is not connected to GitHub. Nothing was changed.");
   return context.acts;
 }
 
@@ -351,6 +351,7 @@ const TRACKER: Tool[] = [
   }),
   tool({
     name: "create_issue",
+    keyed: true,
     title: "File an issue",
     description:
       "File an issue on the tracker. Its Asked by line names the person this connection acts for, and says it was filed by Claude through this connection; say in the description what it follows from when you found it yourself. Work a person asked for goes to the backlog with a priority; anything you found yourself goes to triage. Look with find_issues first.",
@@ -384,6 +385,7 @@ const TRACKER: Tool[] = [
   }),
   tool({
     name: "add_comment",
+    keyed: true,
     title: "Comment on an issue or pull request",
     description: "Add a comment to an issue or a pull request. It is signed with this connection's name and the person it acts for.",
     writes: true,

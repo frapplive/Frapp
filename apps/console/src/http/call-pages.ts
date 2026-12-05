@@ -30,6 +30,8 @@ const OUTCOME_SYMBOL: Record<Outcome, Symbol> = { ok: "ok", refused: "bad", inva
 /** The log's short codes, in words. One the list does not know is shown as it is. */
 const REASON_WORD: Record<string, string> = {
   read_only: "the console can't write to GitHub",
+  not_ready: "the console was still starting",
+  key_busy: "the first call with that key was still running",
   not_valid: "",
   not_allowed: "not an agent's to do",
   not_started: "no agent was started",
