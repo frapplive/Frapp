@@ -26,12 +26,20 @@ import {
 import type { OutboxAttachment } from "@repo/chat-core/adapters";
 import { getSlashCommand, parseSlashInput } from "@repo/chat-core/integrations";
 import { plusMenuModel, type PlusMenuContext } from "@repo/chat-core/plus-menu";
-import { gifToSend, useGifAvailability, type GifToSend } from "@repo/hooks";
+import {
+  gifToSend,
+  useGifAvailability,
+  useRefreshTaskMentionsAfterSend,
+  useTaskMentionLabelFor,
+  type GifToSend,
+} from "@repo/hooks";
 import {
   askMentionQuestion,
   COMPOSER_WORDS,
   CREATE_CARD_WORDS,
+  taskTokensAsLabels,
   type MentionPick,
+  type TaskMentionPick,
 } from "@repo/validation";
 import { filesFromClipboard } from "@/lib/chat/clipboard-files";
 import { cn } from "../ui/cn";
@@ -82,8 +90,13 @@ import { useStagedFiles, type StagedFile } from "./staged-files";
  * The New message pane has none yet: it has no channel to count readers in. A person picked goes with the send as a pick, so the
  * mention reaches the one picked.
  *
- * Not here yet, with its slice of #6450: links with `+`. A slash command or
- * a question for Frapp is held with a line saying so, never posted as words.
+ * Typing `+` (#6450 step 3e) lists the tasks the member can see, wherever
+ * the chapter has Tasks on, the New message pane included (`mention-list.tsx`):
+ * a pick writes `+` and the title, and the send writes the task's token in
+ * its place, which the message draws as a pill (`task-pill.tsx`).
+ *
+ * A slash command or a question for Frapp is held with a line saying so,
+ * never posted as words.
  */
 
 /** The symbol on each of the plus's form rows (R6Composer). */
@@ -129,6 +142,7 @@ export function Composer({
   dropZone,
   create,
   mentions,
+  draftKey = null,
 }: {
   placeholder: string;
   draft: string;
@@ -198,6 +212,11 @@ export function Composer({
   create?: ComposerCreate;
   /** Who `@` offers here: set, typing `@` opens the list. */
   mentions?: ComposerMentions | null;
+  /**
+   * Whose draft the box holds (a channel, a thread), where its words are
+   * kept past this composer: the `@` and `+` picks in it are kept too.
+   */
+  draftKey?: string | null;
 }) {
   const field = useRef<HTMLTextAreaElement | null>(null);
   const root = useRef<HTMLDivElement | null>(null);
@@ -230,10 +249,23 @@ export function Composer({
   // while rendering, as React's "adjusting state when a prop changes" does.
   const editingId = editing?.messageId ?? null;
   const [filledFor, setFilledFor] = useState<string | null>(null);
+  // The tasks an edit's words already mention, read as the labels a `+`
+  // pick writes (#6509), as an `@` name reads as the name: the member edits
+  // words, not addresses, and an unchanged mention saves as the same token.
+  const taskLabelFor = useTaskMentionLabelFor();
+  const [editSeed, setEditSeed] = useState<{
+    scope: string;
+    tasks: TaskMentionPick[];
+  } | null>(null);
   if (editingId !== filledFor) {
     setFilledFor(editingId);
-    if (editing) setEditText(editing.text);
+    if (editing) {
+      const shown = taskTokensAsLabels(editing.text, taskLabelFor);
+      setEditText(shown.text);
+      setEditSeed({ scope: editScope(editing.messageId), tasks: shown.picks });
+    }
   }
+  const refreshTaskMentions = useRefreshTaskMentionsAfterSend();
   const text = editing ? editText : draft;
   // Photos and GIFs join a new message or a reply, never an edit, and not
   // while nothing can be sent.
@@ -289,7 +321,9 @@ export function Composer({
     text,
     write,
     mentions,
-    scope: editing ? `edit:${editing.messageId}` : DRAFT_SCOPE,
+    scope: editing ? editScope(editing.messageId) : DRAFT_SCOPE,
+    seed: editSeed,
+    draftKey,
   });
 
   const submit = () => {
@@ -312,9 +346,11 @@ export function Composer({
     if (saving) return;
     if (editing) {
       setSaving(true);
-      const saved = editText.trim();
-      void onSaveEdit(editing.messageId, saved, mention.picksFor(saved))
+      const shown = editText.trim();
+      const saved = mention.bodyFor(shown);
+      void onSaveEdit(editing.messageId, saved, mention.picksFor(shown))
         .then(() => {
+          refreshTaskMentions(saved);
           mention.clearPicks();
           onCancelTarget();
         })
@@ -327,8 +363,11 @@ export function Composer({
       setHeld(why);
       return;
     }
-    const sent = text.trim();
-    if (onSend(sent, staged.ready, mention.picksFor(sent)) !== false) {
+    const shown = text.trim();
+    // Each task picked from the `+` list goes out as its token.
+    const sent = mention.bodyFor(shown);
+    if (onSend(sent, staged.ready, mention.picksFor(shown)) !== false) {
+      refreshTaskMentions(sent);
       onDraftChange("");
       staged.clear();
       mention.clearPicks();
@@ -357,7 +396,7 @@ export function Composer({
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    // The `@` list, while open, has the arrows, Enter, Tab and Escape.
+    // The `@` or `+` list, while open, has the arrows, Enter, Tab and Escape.
     if (mention.onKeyDown(event)) return;
     if (
       event.key === "Enter" &&
@@ -537,7 +576,7 @@ export function Composer({
         dragging ? "fr:border-control-edge" : "fr:border-line-strong",
       )}
     >
-      {mention.open && mentions ? (
+      {mention.open ? (
         <MentionList
           id={mentionListId}
           rows={mention.rows}
@@ -576,7 +615,7 @@ export function Composer({
           write(event.target.value);
         }}
         {...mention.fieldProps}
-        aria-autocomplete={mentions ? "list" : undefined}
+        aria-autocomplete="list"
         aria-controls={mention.open ? mentionListId : undefined}
         aria-activedescendant={
           mention.activeRow
@@ -795,3 +834,6 @@ function WaitingFile({
     </li>
   );
 }
+
+/** The scope of an edit's picks. */
+const editScope = (messageId: string) => `edit:${messageId}`;

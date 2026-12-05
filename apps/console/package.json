@@ -6,6 +6,7 @@
   "description": "The developer console at console.frapp.live: one Node process on its own Google Cloud machine, with its data in its own Supabase project. Not part of the member app, and imports nothing from apps/web or apps/mobile.",
   "scripts": {
     "build": "node scripts/build.mjs",
+    "draw:mark": "node scripts/draw-mark.mjs",
     "lint": "eslint . --max-warnings 0",
     "check-types": "tsc --noEmit",
     "test": "vitest run",
@@ -22,6 +23,7 @@
     "@types/node": "^26.6.11",
     "@types/pg": "^8.15.5",
     "esbuild": "0.28.2",
+    "sharp": "0.35.6",
     "typescript": "npm:@typescript/typescript6@6.0.2",
     "vitest": "^4.1.10"
   }

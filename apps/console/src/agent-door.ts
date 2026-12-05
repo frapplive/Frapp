@@ -40,7 +40,7 @@ const CLAUDE_CALLBACKS: readonly string[] = ["https://claude.ai/api/mcp/auth_cal
 /** The only hosts a client's description of itself is read from. */
 const CLIENT_HOSTS: ReadonlySet<string> = new Set(["claude.ai", "claude.com"]);
 
-const CODE_SECONDS = 300;
+export const CODE_SECONDS = 300;
 const ACCESS_SECONDS = 3600;
 const REFRESH_DAYS = 60;
 /** A refresh token already traded still works this long, for a client whose first try got no answer. */
@@ -599,8 +599,8 @@ export async function doorSummary(db: Db, since: Date): Promise<DoorSummary> {
     db.query<{ calls: string | number; refused: string | number; connections: string | number }>(
       "select count(*) filter (where method = 'tools/call') as calls, " +
         // A client's first request carries no token by design: that one is not a refusal worth counting.
-        // Nor is its asking for a stream the console does not offer.
-        "count(*) filter (where outcome <> 'ok' and coalesce(reason, '') not in ('no_token', 'not_post')) as refused, " +
+        // Nor is its asking for a stream, or trying a method, the console does not offer: that is how a client finds out what a server speaks.
+        "count(*) filter (where outcome <> 'ok' and coalesce(reason, '') not in ('no_token', 'not_post', 'unknown_method')) as refused, " +
         "count(distinct connection_id) filter (where connection_id is not null) as connections from console.agent_calls where at >= $1",
       [since],
     ),

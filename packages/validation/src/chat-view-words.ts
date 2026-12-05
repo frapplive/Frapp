@@ -231,6 +231,11 @@ export const COMPOSER_WORDS = {
    * first, then roles with how many each reaches.
    */
   mentionList: "People and roles to mention",
+  /**
+   * The list `+` opens over the field (R6Composer, "Linking an event, task
+   * or document"; #6450 step 3e): what already exists, to link.
+   */
+  linkList: "Tasks to link",
 } as const;
 
 /**

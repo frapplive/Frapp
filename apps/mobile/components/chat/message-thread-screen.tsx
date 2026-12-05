@@ -61,6 +61,8 @@ import {
   useViewerUserId,
   useRefreshTaskMentionsAfterSend,
   type GifResult,
+  useTaskMentionLabelFor,
+  useTaskMentionsOn,
 } from "@repo/hooks";
 import { can } from "@repo/validation";
 import { useReportOpenChatTransport } from "@repo/hooks/open-chat-transport";
@@ -83,7 +85,6 @@ import type { SendOptions } from "@/lib/chat/use-chat-channel";
 import { useJumpToImportant } from "@/lib/chat/use-jump-to-important";
 import { useJumpToMessage } from "@/lib/chat/use-jump-to-message";
 import { ChatComposer } from "@/components/chat/chat-composer";
-import { useTaskMentionLabelFor } from "@/components/chat/task-mention-chip";
 import { GifPickerSheet } from "@/components/chat/gif-picker-sheet";
 import {
   MessageActionsSheet,
@@ -124,7 +125,6 @@ import { threadLayout } from "@/lib/chat/thread-layout";
 import { useFloatingDay } from "@/lib/chat/floating-day";
 import { FloatingDay, ThreadTopFloat } from "./floating-day";
 import { useComposerStaging } from "@/lib/chat/use-composer-staging";
-import { useTaskMentionsOn } from "@/components/chat/task-mention-picker";
 import { scheduleRefusal } from "@/lib/chat/schedule-send";
 import { useScheduleSend } from "@/components/chat/use-schedule-send";
 import {

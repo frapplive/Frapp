@@ -447,6 +447,75 @@ export const underWay = (node: RoadmapNode): boolean => ACTIVE.has(node.state) |
 
 // ── Pull requests ────────────────────────────────────────────────────────────
 
+/**
+ * What the copy holds about a pull request's way to a merge, as last read
+ * from GitHub (src/github-pulls.ts). A part that could not be read is null.
+ */
+export interface PullFacts {
+  headRef: string | null;
+  baseRef: string | null;
+  additions: number;
+  deletions: number;
+  files: number;
+  /** GitHub's answer on whether it merges into its base without a conflict; null until it has said. */
+  mergeable: boolean | null;
+  /** GitHub's own word for whether it may merge: clean, unstable, blocked, behind, dirty, draft, has_hooks, unknown. */
+  mergeableState: string;
+  /** GitHub has been told to merge it by itself once it may. */
+  autoMerge: boolean;
+  /** The check runs on its newest commit, skipped ones left out. */
+  checks: { total: number; passed: number; failed: number; running: number; failedNames: string[] } | null;
+  review: "approved" | "changes_requested" | "none" | null;
+  inQueue: boolean | null;
+  readAt: Date;
+}
+
+export interface Readiness {
+  state: "ready" | "queued" | "not_ready";
+  /** Why it is not ready, what stops it before what it waits for. Empty unless it is not ready. */
+  reasons: string[];
+  /** Something has to be done before it can merge (a failed check, a conflict, changes asked for); false when it only waits. */
+  stopped: boolean;
+}
+
+/** It conflicts with its base: GitHub's answer, or its word for one, which can say so before the answer is worked out again. */
+export const conflictsOf = (facts: PullFacts): boolean => facts.mergeable === false || facts.mergeableState === "dirty";
+
+/** The words GitHub uses for a pull request it would merge if asked. */
+const MAY_MERGE = new Set(["clean", "unstable", "has_hooks"]);
+
+/**
+ * Whether an open pull request can merge, and why not when it cannot.
+ *
+ * GitHub's own verdict (`mergeable_state`) is what knows the rules on the
+ * base branch, which the console cannot read; the reasons come from the
+ * facts the copy holds. The console is the stricter of the two on one
+ * point: a failed or running check holds "ready" back even where GitHub
+ * would merge anyway, because the check is not one the branch requires.
+ */
+export function readinessOf(facts: PullFacts | null): Readiness {
+  if (!facts) return { state: "not_ready", reasons: ["Not read from GitHub yet"], stopped: false };
+  if (facts.inQueue) return { state: "queued", reasons: [], stopped: false };
+  const base = facts.baseRef ?? "main";
+  const stops: string[] = [];
+  const waits: string[] = [];
+  if (conflictsOf(facts)) stops.push(`Conflicts with ${base}`);
+  const checks = facts.checks;
+  if (checks && checks.failed > 0) stops.push(`${checks.failed} of ${checks.total} checks failed`);
+  else if (checks && checks.running > 0) waits.push(`Checks running, ${checks.passed} of ${checks.total} passed`);
+  else if (checks && checks.total === 0) waits.push("Checks have not started");
+  // What could not be read is not taken as passed: GitHub calls a pull request with a failed check it does not
+  // require "unstable", which it would merge.
+  else if (!checks) waits.push("Checks were not read");
+  if (facts.review === null) waits.push("Its review was not read");
+  if (facts.review === "changes_requested") stops.push("Changes asked for");
+  if (facts.mergeableState === "behind") waits.push(`Behind ${base}`);
+  if (stops.length + waits.length === 0 && !MAY_MERGE.has(facts.mergeableState)) {
+    waits.push(facts.mergeable === null ? "GitHub has not said whether it can merge" : `Held by a rule on ${base}`);
+  }
+  return stops.length + waits.length === 0 ? { state: "ready", reasons: [], stopped: false } : { state: "not_ready", reasons: [...stops, ...waits], stopped: stops.length > 0 };
+}
+
 export interface PullRow {
   number: number;
   title: string;
@@ -457,6 +526,10 @@ export interface PullRow {
   askedBy: string;
   changedAt: Date;
   mergedAt: Date | null;
+  /** Null when its details have never been read: opened and merged between two reads, or not read yet. */
+  facts: PullFacts | null;
+  /** For an open pull request that is not a draft. */
+  ready: Readiness | null;
 }
 
 export const MERGED_DAYS = 7;
@@ -464,6 +537,7 @@ const MERGED_ROWS = 30;
 
 export interface PullBoard {
   copied: boolean;
+  /** Every open pull request that is not a draft; `ready` on each says which of the three groups it is in. */
   open: PullRow[];
   drafts: PullRow[];
   /** Merged in the last week, newest first, cut to a readable length; `mergedTotal` is all of them. */
@@ -472,7 +546,58 @@ export interface PullBoard {
   readAt: Date | null;
 }
 
-interface PullRecord {
+/** The columns of `console.github_pulls` a page reads, for a query that joins it as `p`. All null when there is no row. */
+const FACT_COLUMNS =
+  "p.head_ref, p.base_ref, p.additions, p.deletions, p.changed_files, p.mergeable, p.mergeable_state, p.auto_merge, " +
+  "p.checks_total, p.checks_passed, p.checks_failed, p.checks_running, p.failed_checks, p.review, p.in_queue, p.read_at as facts_read_at";
+
+interface FactRecord {
+  head_ref: string | null;
+  base_ref: string | null;
+  additions: number | null;
+  deletions: number | null;
+  changed_files: number | null;
+  mergeable: boolean | null;
+  mergeable_state: string | null;
+  auto_merge: boolean | null;
+  checks_total: number | null;
+  checks_passed: number | null;
+  checks_failed: number | null;
+  checks_running: number | null;
+  failed_checks: string[] | null;
+  review: PullFacts["review"];
+  in_queue: boolean | null;
+  facts_read_at: Date | string | null;
+}
+
+const factsOf = (record: FactRecord): PullFacts | null =>
+  record.facts_read_at === null
+    ? null
+    : {
+        headRef: record.head_ref,
+        baseRef: record.base_ref,
+        additions: record.additions ?? 0,
+        deletions: record.deletions ?? 0,
+        files: record.changed_files ?? 0,
+        mergeable: record.mergeable,
+        mergeableState: record.mergeable_state ?? "unknown",
+        autoMerge: record.auto_merge === true,
+        checks:
+          record.checks_total === null
+            ? null
+            : {
+                total: record.checks_total,
+                passed: record.checks_passed ?? 0,
+                failed: record.checks_failed ?? 0,
+                running: record.checks_running ?? 0,
+                failedNames: record.failed_checks ?? [],
+              },
+        review: record.review,
+        inQueue: record.in_queue,
+        readAt: new Date(record.facts_read_at),
+      };
+
+interface PullRecord extends FactRecord {
   number: number;
   title: string;
   state: string;
@@ -484,7 +609,9 @@ interface PullRecord {
   updated_at: Date | string;
 }
 
-const PULL_COLUMNS = "number, title, state, draft, merged_at, author_login, asked_by, closes, updated_at";
+const PULLS =
+  `select i.number, i.title, i.state, i.draft, i.merged_at, i.author_login, i.asked_by, i.closes, i.updated_at, ${FACT_COLUMNS} ` +
+  "from console.github_items i left join console.github_pulls p on p.number = i.number where i.is_pull";
 
 /**
  * Who wanted each pull request: the name its own body gives, else whoever
@@ -515,25 +642,29 @@ async function pullAskers(
 
 async function toPulls(db: Db, records: readonly PullRecord[]): Promise<PullRow[]> {
   const askers = await pullAskers(db, records);
-  return records.map((record) => ({
-    number: record.number,
-    title: record.title,
-    state: pullStateOf(record),
-    author: record.author_login ?? "Unknown",
-    closes: record.closes,
-    askedBy: askers.get(record.number) ?? "Unknown",
-    changedAt: new Date(record.updated_at),
-    mergedAt: record.merged_at ? new Date(record.merged_at) : null,
-  }));
+  return records.map((record) => {
+    const state = pullStateOf(record);
+    const facts = factsOf(record);
+    return {
+      number: record.number,
+      title: record.title,
+      state,
+      author: record.author_login ?? "Unknown",
+      closes: record.closes,
+      askedBy: askers.get(record.number) ?? "Unknown",
+      changedAt: new Date(record.updated_at),
+      mergedAt: record.merged_at ? new Date(record.merged_at) : null,
+      facts,
+      ready: state === "open" ? readinessOf(facts) : null,
+    };
+  });
 }
 
 export async function pullBoard(db: Db, now: Date): Promise<PullBoard> {
   const since = new Date(now.getTime() - MERGED_DAYS * 86_400_000);
   const [{ rows: open }, { rows: merged }, { rows: count }, read] = await Promise.all([
-    db.query<PullRecord>(`select ${PULL_COLUMNS} from console.github_items where is_pull and state = 'open' order by updated_at desc`),
-    db.query<PullRecord>(`select ${PULL_COLUMNS} from console.github_items where is_pull and merged_at > $1 order by merged_at desc limit ${MERGED_ROWS}`, [
-      since,
-    ]),
+    db.query<PullRecord>(`${PULLS} and i.state = 'open' order by i.updated_at desc`),
+    db.query<PullRecord>(`${PULLS} and i.merged_at > $1 order by i.merged_at desc limit ${MERGED_ROWS}`, [since]),
     db.query<{ n: string | number }>("select count(*) as n from console.github_items where is_pull and merged_at > $1", [since]),
     copyRead(db),
   ]);
@@ -583,6 +714,10 @@ export interface Item {
   children: Linked[];
   /** For an issue, the pull requests that say they close it; for a pull request, the issues it says it closes. */
   linked: Linked[];
+  /** A pull request's way to a merge, as last read; null for an issue, and for a pull request never read. */
+  facts: PullFacts | null;
+  /** For an open pull request that is not a draft. */
+  ready: Readiness | null;
 }
 
 interface LinkedRecord {
@@ -609,7 +744,8 @@ const linkedOrder = (linked: Linked) => (linked.isPull ? 0 : STATE_ORDER[linked.
 
 export async function item(db: Db, number: number): Promise<Item | null> {
   const { rows } = await db.query<
-    LinkedRecord & {
+    LinkedRecord &
+      FactRecord & {
       body: string | null;
       author_login: string | null;
       asked_by: string | null;
@@ -622,8 +758,8 @@ export async function item(db: Db, number: number): Promise<Item | null> {
       closed_at: Date | string | null;
     }
   >(
-    `select ${LINKED_COLUMNS}, body, author_login, asked_by, assignees, comments, closes, parent_number, created_at, updated_at, closed_at ` +
-      "from console.github_items where number = $1",
+    `select ${LINKED_COLUMNS.split(", ").map((column) => `i.${column}`).join(", ")}, i.body, i.author_login, i.asked_by, i.assignees, i.comments, i.closes, i.parent_number, ` +
+      `i.created_at, i.updated_at, i.closed_at, ${FACT_COLUMNS} from console.github_items i left join console.github_pulls p on p.number = i.number where i.number = $1`,
     [number],
   );
   const row = rows[0];
@@ -644,6 +780,7 @@ export async function item(db: Db, number: number): Promise<Item | null> {
   const labels = names(row.labels);
   const authorName = nameOf(row.author_login, await ownNames(db));
   const asked = row.is_pull ? ((await pullAskers(db, [row])).get(row.number) ?? authorName) : (row.asked_by ?? authorName);
+  const facts = row.is_pull ? factsOf(row) : null;
   return {
     number: row.number,
     isPull: row.is_pull,
@@ -665,6 +802,8 @@ export async function item(db: Db, number: number): Promise<Item | null> {
     epic: parent.rows[0] ? toLinked(parent.rows[0]) : null,
     children: children.rows.map(toLinked).sort((a, b) => linkedOrder(a) - linkedOrder(b) || a.number - b.number),
     linked: linked.rows.map(toLinked),
+    facts,
+    ready: row.is_pull && pullStateOf(row) === "open" ? readinessOf(facts) : null,
   };
 }
 
