@@ -108,15 +108,23 @@ const agentsNow = (agents: AgentsNow, now: Date) =>
     link: `<a href="/agents">All agents</a>`,
   });
 
+/** The decision cards that wait on the reader (card-pages.ts), already drawn, and how many there are. */
+export interface HomeCards {
+  html: string;
+  total: number;
+}
+
 /** What Home shows under the waiting rows. */
 export interface HomeBeside {
   repo: Loaded<RepoHealth>;
   agents: AgentsNow;
 }
 
-export function homePage(session: Session, waiting: Waiting, now: Date, show?: WaitingKind, beside?: HomeBeside): string {
+export function homePage(session: Session, waiting: Waiting, now: Date, show?: WaitingKind, beside?: HomeBeside, cards: HomeCards = { html: "", total: 0 }): string {
   const one = (kind: WaitingKind) => !show || show === kind;
   const sections =
+    // A question an agent waits on comes before everything else that waits.
+    (show ? "" : cards.html) +
     (one("merge") ? kindSection("merge", waiting.merge, pullRow, now, show === "merge") : "") +
     (one("agents") ? kindSection("agents", waiting.agents, agentRow, now, show === "agents") : "") +
     (one("incidents") ? kindSection("incidents", waiting.incidents, issueRow("incidents"), now, show === "incidents") : "") +
@@ -127,6 +135,7 @@ export function homePage(session: Session, waiting: Waiting, now: Date, show?: W
     ? `<div class="grp"><div class="r">${status("ok", "Nothing waiting")}<span class="mu">Nothing is waiting on you.</span></div></div>`
     : `<div class="grp">${emptyRow("Nothing has been copied from GitHub yet.")}</div>`;
   const back = show ? `<div class="mid fl"><span class="fx"></span><a href="/">All of Home</a></div>` : "";
-  const title = `Waiting on you${waiting.total > 0 ? ` <span class="n">${count(waiting.total)}</span>` : ""}`;
+  const total = waiting.total + cards.total;
+  const title = `Waiting on you${total > 0 ? ` <span class="n">${count(total)}</span>` : ""}`;
   return shell("/", session, "Home", heading("Home"), back + `<div class="sec lead">${title}</div>` + `<div class="stack">${sections || nothing}${show || !beside ? "" : healthTiles(beside.repo, now) + agentsNow(beside.agents, now)}</div>`);
 }

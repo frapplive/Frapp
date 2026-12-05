@@ -514,11 +514,11 @@ describe("the tools", () => {
     await console_();
     const { client } = await connected();
     const { tools } = await client.listTools();
-    expect(tools.map((tool) => tool.name)).toEqual(["whoami", "check_in", "list_board", "list_pulls", "find_issues", "get_issue", "create_issue", "add_comment", "set_priority", "set_state", "close_issue", "reopen_issue", "find_lessons", "add_lesson", "confirm_lesson", "dispute_lesson", "list_graduates", "waiting_on", "list_agents", "post_note", "read_notes", "send_message", "read_inbox", "list_calls", "get_call", "list_accounts", "start_agent", "post_plan", "get_plan", "list_starts"]);
+    expect(tools.map((tool) => tool.name)).toEqual(["whoami", "check_in", "list_board", "list_pulls", "find_issues", "get_issue", "create_issue", "add_comment", "set_priority", "set_state", "close_issue", "reopen_issue", "find_lessons", "add_lesson", "confirm_lesson", "dispute_lesson", "list_graduates", "waiting_on", "list_agents", "post_note", "read_notes", "send_message", "read_inbox", "list_calls", "get_call", "list_accounts", "start_agent", "post_plan", "get_plan", "list_starts", "list_cards", "answer_card"]);
     for (const tool of tools) {
       expect(tool.name.length).toBeLessThanOrEqual(64);
       expect(tool.title).toBeTruthy();
-      expect(tool.annotations?.readOnlyHint).toBe(!["check_in", "create_issue", "add_comment", "set_priority", "set_state", "close_issue", "reopen_issue", "add_lesson", "confirm_lesson", "dispute_lesson", "post_note", "send_message", "read_inbox", "start_agent", "post_plan"].includes(tool.name));
+      expect(tool.annotations?.readOnlyHint).toBe(!["check_in", "create_issue", "add_comment", "set_priority", "set_state", "close_issue", "reopen_issue", "add_lesson", "confirm_lesson", "dispute_lesson", "post_note", "send_message", "read_inbox", "start_agent", "post_plan", "answer_card"].includes(tool.name));
       expect(tool.annotations?.destructiveHint).toBe(false);
       expect(tool.inputSchema).toMatchObject({ type: "object", additionalProperties: false });
     }
@@ -1483,7 +1483,7 @@ describe("pages that update by themselves", () => {
     const browser = (running as Running).browser();
     await browser.signIn(OWNER);
     expect(await (await browser.get("/agents")).text()).toContain('<main class="pane" data-live-areas="agents,plans,talk,issues">');
-    expect(await (await browser.get("/")).text()).toContain('data-live-areas="agents,plans,talk,issues,pulls,health,playbook"');
+    expect(await (await browser.get("/")).text()).toContain('data-live-areas="agents,plans,cards,talk,issues,pulls,health,playbook"');
     // Under a dialog, a form is being filled in. (A form's answer is in playbook.spec.ts.)
     expect(await (await browser.get("/work/new")).text()).not.toContain("data-live-areas");
   });

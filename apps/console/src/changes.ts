@@ -13,7 +13,7 @@
 import type { Live } from "./live.js";
 
 /** The kinds of thing a page shows that change while it is open. */
-export const AREAS = ["agents", "plans", "talk", "issues", "pulls", "health", "playbook"] as const;
+export const AREAS = ["agents", "plans", "cards", "talk", "issues", "pulls", "health", "playbook"] as const;
 export type Area = (typeof AREAS)[number];
 
 /** What one announcement carries. */
@@ -37,7 +37,9 @@ const TRACKER: readonly Area[] = ["issues", "pulls", "agents"];
 const BY_TOOL: Record<string, readonly Area[]> = {
   // What an agent is on, and how far along, is the Agents page. Starting also hands it lessons, which counts them.
   check_in: ["agents", "playbook"],
-  post_plan: ["plans", "agents"],
+  post_plan: ["plans", "cards", "agents"],
+  // A card answered with a yes starts a build, which is a start and a plan built.
+  answer_card: ["cards", "plans", "agents"],
   start_agent: ["plans", "agents"],
   // Talk also moves the dot that says an agent needs someone.
   send_message: ["talk", "agents"],

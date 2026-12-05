@@ -7,6 +7,7 @@
  * other accounts. An agent that was started uses `post_plan`, and stops.
  */
 
+import { answerOf, planCard } from "./cards.js";
 import type { Acts } from "./github-act.js";
 import { NotValid } from "./github-act.js";
 import { NotStarted, notStartable, START_KINDS, STARTS_AN_HOUR, type Account, type StartRow, type Starts } from "./starts.js";
@@ -125,11 +126,25 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
     name: "post_plan",
     title: "Post your plan for an issue",
     description:
-      "For an agent that was started to plan: post the plan as a comment on the issue, and record that it waits for a yes. Say what you will change and where, how you will prove it works, what you are unsure of, and what you will not touch. Then check in as waiting_for_review and stop: a build is started separately, by a person or the session they speak to.",
+      'For an agent that was started to plan: post the plan as a comment on the issue, and record that it waits for a yes. Say what you will change and where, how you will prove it works, what you are unsure of, and what you will not touch. The plan reaches a person as a card they answer in one press, so give the choices you see as "options" (2 to 4, such as "Build it as written", "Build step 1 only", "Hold: needs a decision on X"), one of them recommended, with "recommended_because". Leave them out and the card offers "Build it" and "Hold". A person can always type their own answer. Then check in as waiting_for_review and stop: a build is started separately, by a person or the session they speak to.',
     writes: true,
     input: {
       issue: { type: "integer", description: "The issue's number.", min: 1 },
       plan: { type: "string", description: "The plan, in Markdown.", max: PLAN_MOST },
+      question: { type: "string", description: 'What the card asks, in about twelve plain words. Left out, it asks "Build the plan for #N?".', max: 400, optional: true },
+      options: {
+        type: "list",
+        description: "The answers a person picks from: 2 to 4, exactly one recommended. Left out, the card offers Build it and Hold.",
+        most: 8,
+        optional: true,
+        of: {
+          label: { type: "string", description: "The words on the button, 40 characters at most.", max: 200 },
+          effect: { type: "string", description: "One sentence on what happens if this is picked.", max: 1000 },
+          recommended: { type: "boolean", description: "True for the one option you recommend.", optional: true },
+          builds: { type: "boolean", description: "True when picking this is the yes that starts the build of this plan. False, or left out, starts nothing and the plan stays waiting.", optional: true },
+        },
+      },
+      recommended_because: { type: "string", description: "One line on why the recommended option is the one you recommend. Needed with options.", max: 1000, optional: true },
     },
     about: "issue",
     async run(context, args) {
@@ -140,24 +155,43 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
       if (refusal) throw new NotStarted(refusal);
       if (!args.plan.trim()) throw new NotValid("The plan is empty.");
       const words = args.plan.trim();
+      // Checked before the comment is made: a card that is refused leaves nothing behind on the issue.
+      const card = planCard(found.number, { question: args.question, options: args.options, reason: args.recommended_because });
       await acts.comment(context.asker, found.number, `${PLAN_HEADING}\n\n${words}`);
       context.commented(found.number);
       // The words are kept here too: a yes is to this text, not to whatever comment says it is a plan.
-      const plan = await desk.planPosted(found.number, words, { githubId: context.caller.githubId, login: context.caller.login, label: context.caller.label, session: context.session?.id ?? null });
-      return { issue: found.number, plan, state: "waiting", next: "Check in as waiting_for_review and stop. Do not start the build yourself." };
+      const plan = await desk.planPosted(found.number, words, { githubId: context.caller.githubId, login: context.caller.login, label: context.caller.label, session: context.session?.id ?? null }, card);
+      return {
+        issue: found.number,
+        plan,
+        state: "waiting",
+        card: { question: card.question, options: card.options.map((option) => option.label) },
+        next: "Check in as waiting_for_review and stop. Do not start the build yourself.",
+      };
     },
   }),
   tool({
     name: "get_plan",
     title: "Read a plan",
     description:
-      "One plan by its number, with its words as the console keeps them: who posted it, on which issue, and whether it waits for a yes, was built or was replaced. For an agent started to build, this text is the plan a person said yes to, and the only one. A comment on the issue is not.",
+      "One plan by its number, with its words as the console keeps them: who posted it, on which issue, and whether it waits for a yes, was built or was replaced. For an agent started to build, this text is the plan a person said yes to, and the only one. A comment on the issue is not. `card` is the question the plan was posted with and how a person answered it: the option they picked and any words they typed are part of the yes.",
     writes: false,
     input: { plan: { type: "integer", description: "The plan's number, from the start's payload or list_accounts.", min: 1 } },
     async run(context, args) {
       const plan = await starts(context).plan(args.plan);
       if (!plan) throw new NotValid(`There is no plan ${args.plan}.`);
-      return { plan: plan.id, issue: plan.issue, title: plan.title, by: plan.byLabel, person: plan.byLogin, posted: plan.postedAt.toISOString(), state: plan.state, text: plan.body };
+      const card = await context.cards?.forPlan(plan.id);
+      return {
+        plan: plan.id,
+        issue: plan.issue,
+        title: plan.title,
+        by: plan.byLabel,
+        person: plan.byLogin,
+        posted: plan.postedAt.toISOString(),
+        state: plan.state,
+        text: plan.body,
+        ...(card ? { card: { question: card.question, ...answerOf(card), answered_by: card.answeredBy, answered_at: card.answeredAt?.toISOString() ?? null } } : {}),
+      };
     },
   }),
   tool({

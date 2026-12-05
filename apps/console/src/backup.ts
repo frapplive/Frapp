@@ -50,7 +50,8 @@ const SCHEMA = "console";
  * them longer, and outside the database, is #6820). Of starting agents'
  * tables (src/starts.ts) the starts and the plans are copied, and the start
  * addresses are not: each holds a token, sealed, and its person stores it
- * again in a restored console.
+ * again in a restored console. Decision cards (src/cards.ts) are copied
+ * with the plans they ask about.
  */
 const LEFT_OUT: ReadonlySet<string> = new Set(["sessions", "github_items", "github_pulls", "github_sync", "github_deliveries", "agent_tokens", "agent_sessions", "agent_calls", "agent_call_details", "agent_start_addresses"]);
 const FORMAT = 1;

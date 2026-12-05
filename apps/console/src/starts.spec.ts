@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 
+import { createCards } from "./cards.js";
 import type { Db } from "./db.js";
 import { createActs } from "./github-act.js";
 import { storeItems } from "./github-copy.js";
@@ -442,6 +443,7 @@ describe("the tools for starting agents", () => {
       comments: () => Promise.resolve(null),
       commented: () => {},
       starts: withStarts ? starts : null,
+      cards: withStarts ? createCards({ db, starts, now: () => clock }) : null,
     });
     const run = async (name: string, sessionId: string | null, args: Record<string, unknown> = {}) => (await toolNamed(name)?.run(context(sessionId), args))?.result as Record<string, unknown>;
     return { db, github, starts, fired, context, run };

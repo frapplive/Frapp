@@ -18,8 +18,9 @@ import { createLive, type Live } from "../live.js";
 import type { Secrets } from "../secrets.js";
 import { countSessions, createSession, endSession, endSessionsOf, findSession, sameToken, SESSION_HOURS, type Session } from "../sessions.js";
 import { createFire, createStarts, type Fire } from "../starts.js";
+import { createCards } from "../cards.js";
 import { MARK_ICO, MARK_PNG, MARK_TOUCH_PNG } from "../mark-raster.js";
-import { agentsNow, personFor, waitingOn } from "../home.js";
+import { agentsNow, personFor, waitingOn, type WaitingKind } from "../home.js";
 import { AGENTS_SEEN_HOURS } from "../agent-talk.js";
 import { createDoor } from "./agent-http.js";
 import { homePage, parseShow } from "./home-pages.js";
@@ -47,6 +48,7 @@ import {
   type Writing,
 } from "./work-pages.js";
 import { createStartRoutes } from "./start-http.js";
+import { createCardRoutes } from "./card-http.js";
 import { createLiveRoute } from "./live-http.js";
 
 export interface AppOptions {
@@ -429,6 +431,7 @@ export function createApp(options: AppOptions) {
     if (await door.signedIn(request, response, url, session)) return;
     if (await playbook.signedIn(request, response, url, session)) return;
     if (await startRoutes.signedIn(request, response, url, session)) return;
+    if (await cardRoutes.signedIn(request, response, url, session)) return;
     if (method === "POST") {
       if (path !== "/auth/logout") return act(request, response, session, path);
       await requireCsrf(request, session);
@@ -436,16 +439,7 @@ export function createApp(options: AppOptions) {
       await audit(db, "sign_out", session);
       return redirect(response, "/", [clear(SESSION_COOKIE)]);
     }
-    if (path === "/") {
-      const show = parseShow(url.searchParams);
-      // One kind at length is only that kind; the whole page also looks at Health and the agents.
-      const person = personFor(config, session);
-      const [waiting, beside] = await Promise.all([
-        waitingOn(db, person, now(), show),
-        show ? undefined : Promise.all([healthSoon(), agentsNow(db, new Date(now().getTime() - AGENTS_SEEN_HOURS * 3_600_000), person)]).then(([repo, agents]) => ({ repo, agents })),
-      ]);
-      return send(response, 200, homePage(session, waiting, now(), show, beside));
-    }
+    if (path === "/") return showHome(response, session, 200, parseShow(url.searchParams));
     if (path === "/work" || path.startsWith("/work/") || path === "/find" || path === "/find.json") return work(response, session, url);
     const section = SECTIONS.find((candidate) => candidate.path === path);
     if (!section || section.path === "/" || section.path === "/work" || section.path === "/agents" || section.path === "/playbook") throw new HttpError(404, "There is no such page.");
@@ -580,6 +574,18 @@ export function createApp(options: AppOptions) {
   };
 
   const starts = createStarts({ db, fire: options.fire ?? createFire({ fetchImpl }), key: options.startKey ?? (() => null), now });
+  const cards = createCards({ db, starts, now });
+
+  /** Home: what waits on the person, their decision cards first. One kind at length is only that kind; the whole page also looks at Health and the agents. */
+  async function showHome(response: ServerResponse, session: Session, status: number, show?: WaitingKind, problem?: { card: number; words: string }) {
+    const person = personFor(config, session);
+    const [waiting, beside, asked] = await Promise.all([
+      waitingOn(db, person, now(), show),
+      show ? undefined : Promise.all([healthSoon(), agentsNow(db, new Date(now().getTime() - AGENTS_SEEN_HOURS * 3_600_000), person)]).then(([repo, agents]) => ({ repo, agents })),
+      cardRoutes.forHome(session, problem),
+    ]);
+    return send(response, status, homePage(session, waiting, now(), show, beside, asked));
+  }
 
   const live = options.live ?? createLive({ log });
   const liveRoute = createLiveRoute({ config, live, contentSecurityPolicy: SECURITY_HEADERS["Content-Security-Policy"] ?? "", send });
@@ -606,6 +612,7 @@ export function createApp(options: AppOptions) {
     },
     askerName,
     starts,
+    cards,
   });
 
   const playbook = createPlaybook({ db, now, send, redirect, requireCsrf });
@@ -637,6 +644,16 @@ export function createApp(options: AppOptions) {
     redirect,
     requireCsrf,
     showIssue: (response, session, status, found, problem) => showItem(response, session, status, found, { problem }),
+  });
+
+  const cardRoutes = createCardRoutes({
+    config,
+    cards,
+    now,
+    send,
+    redirect,
+    requireCsrf,
+    showHome: (response, session, status, problem) => showHome(response, session, status, undefined, problem),
   });
 
   /**

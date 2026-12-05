@@ -1,0 +1,86 @@
+/**
+ * The tools for decision cards (src/cards.ts): the questions waiting for a
+ * person, and answering one. They are the "Needs you" page as tools, so the
+ * session a person speaks to can show the cards and answer them with that
+ * person's words.
+ */
+
+import { answerOf, ANSWER_MOST, mayAnswer, OPTIONS_MOST, type Card, type Cards } from "./cards.js";
+import { NotValid } from "./github-act.js";
+import { personFor } from "./home.js";
+import { NotStarted } from "./starts.js";
+import { tool, type Tool, type ToolContext } from "./tool-kit.js";
+
+const cards = (context: ToolContext): Cards => {
+  if (!context.cards) throw new NotStarted("Decision cards are not set up on this console.");
+  return context.cards;
+};
+
+const cardOf = (card: Card, context: ToolContext) => ({
+  card: card.id,
+  issue: card.issue,
+  title: card.title,
+  asked_by: card.byLabel,
+  person: card.byLogin,
+  plan: card.planId,
+  question: card.question,
+  // Options are numbered from 1, as answer_card takes them.
+  options: card.options.map((option, index) => ({ option: index + 1, label: option.label, effect: option.effect, recommended: option.recommended, starts_the_build: option.builds })),
+  recommended_because: card.reason,
+  state: card.state,
+  asked: card.askedAt.toISOString(),
+  you_can_answer: card.state === "open" && mayAnswer(card, personFor({ allowlist: context.people }, context.caller)) && !(context.session?.id && context.session.id === card.bySession),
+  ...(card.state === "answered" ? { answer: { ...answerOf(card), by: card.answeredBy, at: card.answeredAt?.toISOString() ?? null } } : {}),
+});
+
+export const CARD_TOOLS: Tool[] = [
+  tool({
+    name: "list_cards",
+    title: "The questions waiting for a person",
+    description:
+      'The decision cards waiting for an answer, from every account, newest first: who asks, on which issue, the question, its options with the recommended one marked, and whether the person you act for can answer it. A card about a plan names it: get_plan reads its words. Show a person the question and its options as they are, and take their pick to answer_card. "answered" true lists the ones answered lately instead.',
+    writes: false,
+    input: { answered: { type: "boolean", description: "True for the cards answered lately, with their answers.", optional: true } },
+    async run(context, args) {
+      const desk = cards(context);
+      if (args.answered) {
+        const { total, cards: rows } = await desk.answered();
+        return { answered: total, cards: rows.map((card) => cardOf(card, context)) };
+      }
+      const rows = await desk.open();
+      return { waiting: rows.length, cards: rows.map((card) => cardOf(card, context)) };
+    },
+  }),
+  tool({
+    name: "answer_card",
+    title: "Answer a card for the person you act for",
+    description:
+      'Answer one decision card with what a person said: "option" is the number of the option they picked, as list_cards gives it, or "text" is their own answer in their own words when none of the options fits. Give one, not both. Picking an option that starts the build is that person\'s yes to the plan the card names, and starts its build. Only for a card of the person you act for, or any card when that person is the owner; never from the session that asked, and never without the person having answered.',
+    writes: true,
+    input: {
+      card: { type: "integer", description: "The card's number, from list_cards.", min: 1 },
+      option: { type: "integer", description: "The number of the option picked, from 1.", min: 1, max: OPTIONS_MOST, optional: true },
+      text: { type: "string", description: "The person's own answer, when none of the options fits.", max: ANSWER_MOST, optional: true },
+    },
+    async run(context, args) {
+      const desk = cards(context);
+      if ((args.option === undefined) === (args.text === undefined)) throw new NotValid('Give "option" or "text": one of them, not both.');
+      const person = personFor({ allowlist: context.people }, context.caller);
+      const answered = await desk.answer(args.card, args.option !== undefined ? { option: args.option - 1 } : { text: args.text ?? "" }, {
+        githubId: person.githubId,
+        login: person.login,
+        owner: person.owner,
+        agent: { connectionId: context.caller.connectionId, label: context.caller.label, session: context.session?.id ?? null },
+      });
+      const { card } = answered;
+      const about = { card: card.id, number: card.issue, state: card.state, ...(card.state === "answered" ? { answer: { ...answerOf(card), by: card.answeredBy } } : {}) };
+      if (!answered.done) return { ...about, changed: false, next: card.state === "answered" ? "It had already been answered. Nothing was changed." : "It was withdrawn: a newer plan replaced the one it asked about. Nothing was changed." };
+      return {
+        ...about,
+        changed: true,
+        ...(answered.started ? { start: answered.started.id, account: answered.started.account } : {}),
+        next: answered.started ? "The build was started. The agent reads the plan and this answer with get_plan." : card.planId === null ? "The answer is kept on the card." : "Nothing was started. The plan stays waiting on its issue, with this answer on its card.",
+      };
+    },
+  }),
+];
