@@ -7,9 +7,8 @@
  * drawing changes: the text a member writes, copies and stores is still the
  * emoji's characters.
  *
- * These are the rules web draws with today, and the phone's new chat will
- * draw with when it is built (#6450), so the two agree on which characters
- * are an emoji and which image draws each.
+ * These are the rules web's new look and the phone's both draw with, so the
+ * two agree on which characters are an emoji and which image draws each.
  */
 
 import { emojiKey } from "./emoji-recent";
@@ -32,7 +31,11 @@ export function emojiImageName(emoji: string): string {
     .join("-");
 }
 
-/** Where an emoji's image is served, on the page's own origin. */
+/**
+ * Where an emoji's image is served: a path on the web app's origin. Web
+ * reads it as it is; the phone has no origin and puts the web app's address
+ * before it (`emojiImageUrl` in `apps/mobile/frapp/ui/emoji.tsx`).
+ */
 export function emojiImagePath(emoji: string): string {
   return `/emoji/${NOTO_EMOJI_VERSION}/${emojiImageName(emoji)}.png`;
 }
