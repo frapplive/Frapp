@@ -6,7 +6,7 @@
 
 import type { IncomingMessage, ServerResponse } from "node:http";
 
-import { calls } from "../agent-door.js";
+import { calls } from "../call-log.js";
 import { agentById, agentsAtWork, agentsOn, conversation, notes, sendMessage } from "../agent-talk.js";
 import { audit } from "../audit.js";
 import type { Db } from "../db.js";
@@ -44,7 +44,7 @@ export function createAgentViews(host: ViewHost) {
   async function view(response: ServerResponse, session: Session, id: string, status: number, said: { problem?: string; draft?: string } = {}): Promise<boolean> {
     const agent = await agentById(db, id);
     if (!agent) return false;
-    const [written, messages, called] = await Promise.all([notes(db, { session: agent.id }, NOTES_SHOWN), conversation(db, agent.id), calls(db, { session: agent.id }, CALLS_SHOWN)]);
+    const [written, messages, called] = await Promise.all([notes(db, { session: agent.id }, NOTES_SHOWN), conversation(db, agent.id), calls(db, { session: agent.id }, { limit: CALLS_SHOWN })]);
     send(response, status, agentViewPage(session, { agent, notes: written, messages, calls: called, now: now(), ...said }));
     return true;
   }

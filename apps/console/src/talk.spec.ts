@@ -137,7 +137,7 @@ describe("notes", () => {
     expect((await call(a.client, "read_notes", { since: "yesterday" })).text).toBe('"since" is not a date and time.');
   });
 
-  it("never store something shaped like a token or a key, and the call log holds no written word", async () => {
+  it("never store something shaped like a token or a key, and a call's own row holds no written word", async () => {
     const { db } = await console_();
     const a = await agent(db, "Account A");
     for (const secret of [`ghp_${"a".repeat(36)}`, `sk-ant-${"b".repeat(40)}`, "-----BEGIN RSA PRIVATE KEY-----", `Authorization: Bearer ${"c".repeat(40)}`, `eyJ${"d".repeat(20)}.${"e".repeat(20)}.${"f".repeat(20)}`, `sk_live_${"g".repeat(24)}`, `whsec_${"h".repeat(24)}`, `st.${"i".repeat(12)}.${"j".repeat(12)}.${"k".repeat(12)}`, `aB3${"xY9_".repeat(10)}`]) {

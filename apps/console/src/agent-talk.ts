@@ -435,6 +435,8 @@ export async function agentById(db: Db, id: string): Promise<WorkingAgent | null
   const { rows } = await db.query<{
     id: string;
     client_name: string | null;
+    client_version: string | null;
+    protocol_version: string | null;
     working_on: number | null;
     branch: string | null;
     session_link: string | null;
@@ -445,7 +447,7 @@ export async function agentById(db: Db, id: string): Promise<WorkingAgent | null
     github_login: string;
     label: string;
   }>(
-    "select s.id, s.client_name, s.working_on, s.branch, s.session_link, s.state, s.started_at, s.last_seen_at, s.checked_in_at, c.github_login, c.label " +
+    "select s.id, s.client_name, s.client_version, s.protocol_version, s.working_on, s.branch, s.session_link, s.state, s.started_at, s.last_seen_at, s.checked_in_at, c.github_login, c.label " +
       "from console.agent_sessions s join console.agent_connections c on c.id = s.connection_id where s.id = $1",
     [id],
   );
@@ -455,6 +457,8 @@ export async function agentById(db: Db, id: string): Promise<WorkingAgent | null
     {
       id: row.id,
       clientName: row.client_name,
+      clientVersion: row.client_version,
+      protocol: row.protocol_version,
       workingOn: row.working_on,
       branch: row.branch,
       sessionLink: row.session_link,

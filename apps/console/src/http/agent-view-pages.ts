@@ -10,7 +10,7 @@
  * here; the agent is handed the message with its next call.
  */
 
-import type { Call, Outcome } from "../agent-door.js";
+import type { Call, Outcome } from "../call-log.js";
 import type { Message, Note, NoteKind, WorkingAgent } from "../agent-talk.js";
 import { TEXT_MOST } from "../agent-talk.js";
 import type { Session } from "../sessions.js";
