@@ -67,7 +67,14 @@ export function Field({
   useEffect(() => {
     if (standing === announced.current) return;
     announced.current = standing;
-    if (standing) AccessibilityInfo.announceForAccessibility(standing);
+    // Queued, so the errors one submit shows are each heard: on iPhone a
+    // plain announcement cuts off the one before it. Android has no such
+    // option and takes it as a plain announcement.
+    if (standing) {
+      AccessibilityInfo.announceForAccessibilityWithOptions(standing, {
+        queue: true,
+      });
+    }
   }, [standing]);
   return (
     <FieldContext
@@ -125,15 +132,19 @@ function entryPaint(accent: ReturnType<typeof useAccent>) {
  * chapter's colour, the error edge from its `Field`, and its name for a
  * screen reader. While an error stands the name carries it ("Major, Add your
  * major"): iOS has no way to tie a description to a control, and a hint can
- * be turned off in VoiceOver.
+ * be turned off in VoiceOver. A name the screen passes itself replaces the
+ * label's, and still carries the error.
  */
-function useControl(props: Pick<TextInputProps, "onFocus" | "onBlur">) {
+function useControl(
+  props: Pick<TextInputProps, "onFocus" | "onBlur" | "accessibilityLabel">,
+) {
   const accent = useAccent();
   const field = useFieldControl();
   const [focused, setFocused] = useState(false);
+  const name = props.accessibilityLabel ?? field?.label;
   return {
     accent,
-    label: field?.error ? `${field.label}, ${field.error}` : field?.label,
+    label: field?.error && name ? `${name}, ${field.error}` : name,
     labelId: field?.labelId,
     edge: field?.invalid
       ? styles.invalid
@@ -160,9 +171,9 @@ export function TextField({
   const control = useControl(props);
   return (
     <TextInput
-      accessibilityLabel={control.label}
       accessibilityLabelledBy={control.labelId}
       {...props}
+      accessibilityLabel={control.label}
       editable={!disabled}
       {...entryPaint(control.accent)}
       onFocus={control.onFocus}
@@ -185,9 +196,9 @@ export function TextArea({
   const control = useControl(props);
   return (
     <TextInput
-      accessibilityLabel={control.label}
       accessibilityLabelledBy={control.labelId}
       {...props}
+      accessibilityLabel={control.label}
       multiline
       textAlignVertical="top"
       editable={!disabled}

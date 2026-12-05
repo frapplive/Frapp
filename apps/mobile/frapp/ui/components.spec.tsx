@@ -37,7 +37,7 @@ import { Chip } from "@/frapp/ui/chip";
 import { DateField, formatTimeLabel, TimeField } from "@/frapp/ui/date-field";
 import { Dialog } from "@/frapp/ui/dialog";
 import { Face } from "@/frapp/ui/face";
-import { Field, SearchField, TextField } from "@/frapp/ui/field";
+import { Field, SearchField, TextArea, TextField } from "@/frapp/ui/field";
 import { FilterButton } from "@/frapp/ui/filter-button";
 import { Header } from "@/frapp/ui/header";
 import { wordPosition } from "@/frapp/ui/hover-word";
@@ -682,24 +682,30 @@ describe("a field", () => {
         <TextField value="" onChangeText={vi.fn()} />
       </Field>
     );
-    const announce = vi.mocked(AccessibilityInfo.announceForAccessibility);
+    const announce = vi.mocked(
+      AccessibilityInfo.announceForAccessibilityWithOptions,
+    );
+    announce.mockClear();
+    // Queued: the errors one submit shows don't cut each other off on iPhone.
+    const queued = { queue: true };
     await draw(field());
     expect(announce).not.toHaveBeenCalled();
     await draw(field("Add your major"));
-    expect(announce.mock.calls).toEqual([["Add your major"]]);
+    expect(announce.mock.calls).toEqual([["Add your major", queued]]);
     // The same error drawn again is not said again.
     await draw(field("Add your major"));
     expect(announce).toHaveBeenCalledTimes(1);
     await draw(field("Use 40 letters or fewer"));
     expect(announce.mock.calls).toEqual([
-      ["Add your major"],
-      ["Use 40 letters or fewer"],
+      ["Add your major", queued],
+      ["Use 40 letters or fewer", queued],
     ]);
     // Clearing says nothing; the error coming back is a new one.
     await draw(field());
     expect(announce).toHaveBeenCalledTimes(2);
     await draw(field("Add your major"));
     expect(announce).toHaveBeenCalledTimes(3);
+    expect(AccessibilityInfo.announceForAccessibility).not.toHaveBeenCalled();
     // Announced by hand, so Android's live region would say it twice.
     expect(
       tree!.root.findAll((node) => node.props.accessibilityLiveRegion != null),
@@ -707,12 +713,16 @@ describe("a field", () => {
   });
 
   it("doesn't read out an error the screen opens with", async () => {
+    const announce = vi.mocked(
+      AccessibilityInfo.announceForAccessibilityWithOptions,
+    );
+    announce.mockClear();
     await draw(
       <Field label="Major" error="Add your major">
         <TextField value="" onChangeText={vi.fn()} />
       </Field>,
     );
-    expect(AccessibilityInfo.announceForAccessibility).not.toHaveBeenCalled();
+    expect(announce).not.toHaveBeenCalled();
   });
 
   it("says its error with its name while one stands, so landing on it reads it", async () => {
@@ -726,7 +736,7 @@ describe("a field", () => {
     expect(input().props.accessibilityLabel).toBe("Major, Add your major");
     await draw(field());
     expect(input().props.accessibilityLabel).toBe("Major");
-    // A name the screen passes itself still wins.
+    // A name the screen passes itself replaces the label's, and keeps the error.
     await draw(
       <Field label="Major" error="Add your major">
         <TextField
@@ -736,7 +746,35 @@ describe("a field", () => {
         />
       </Field>,
     );
+    expect(input().props.accessibilityLabel).toBe("Your major, Add your major");
+    await draw(
+      <Field label="Major">
+        <TextField
+          value=""
+          onChangeText={vi.fn()}
+          accessibilityLabel="Your major"
+        />
+      </Field>,
+    );
     expect(input().props.accessibilityLabel).toBe("Your major");
+  });
+
+  it("a text area says its error with its name too", async () => {
+    const input = () => tree!.root.findByType("TextInput" as never);
+    await draw(
+      <Field label="Bio" error="Keep it under 300 letters">
+        <TextArea value="" onChangeText={vi.fn()} />
+      </Field>,
+    );
+    expect(input().props.accessibilityLabel).toBe(
+      "Bio, Keep it under 300 letters",
+    );
+    await draw(
+      <Field label="Bio">
+        <TextArea value="" onChangeText={vi.fn()} />
+      </Field>,
+    );
+    expect(input().props.accessibilityLabel).toBe("Bio");
   });
 
   it("takes the chapter's colour on its edge while it is typed in", async () => {
