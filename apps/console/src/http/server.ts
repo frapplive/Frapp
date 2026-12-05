@@ -58,6 +58,7 @@ import { monthSpend } from "../manager/spend.js";
 import { createLiveRoute } from "./live-http.js";
 import { fileError, NoSuchError, newErrors, sentryState, SENTRY_SIGNATURE, signedBySentry, type Sentry } from "../sentry.js";
 import { ERRORS_ALL, ERRORS_FIRST, errorsSection, FILE_ERROR_PATH, sentryLines } from "./error-pages.js";
+import type { GithubState } from "../github-link.js";
 
 export interface AppOptions {
   config: ConsoleConfig;
@@ -80,6 +81,8 @@ export interface AppOptions {
   copy?: () => { webhookSecret: string; copy: GithubCopy; app: GithubApp } | null;
   /** Why the copy could not be started although something is stored for it (a key Node cannot read, Secret Manager refusing); else null. */
   copyBlocked?: () => string | null;
+  /** Where connecting to GitHub stands (github-link.ts). Left out, it is worked out from `copy` and `copyBlocked`, and never "connecting". */
+  githubState?: () => GithubState;
   /** The interface font's bytes (Figtree, from packages/theme); without them pages fall back to the system's. */
   font?: Buffer | null;
   /** The stream open pages listen to. The process makes one and ends it when it stops; a test may leave it out. */
@@ -421,6 +424,8 @@ export function createApp(options: AppOptions) {
     return plain(taken ? 202 : 200);
   }
 
+  const githubState = (): GithubState => options.githubState?.() ?? (options.copy?.() ? "connected" : options.copyBlocked?.() ? "blocked" : "not_configured");
+
   /**
    * A delivery from Sentry's internal integration (sentry.ts), let in by its signature alone under
    * the same bounds as GitHub's (`signedDelivery`). It answers before any reading of Sentry, inside
@@ -489,7 +494,7 @@ export function createApp(options: AppOptions) {
       return send(
         response,
         reachable ? 200 : 503,
-        JSON.stringify({ ok: reachable, release: config.release, database: reachable ? "reachable" : "unreachable" }),
+        JSON.stringify({ ok: reachable, release: config.release, database: reachable ? "reachable" : "unreachable", github: githubState() }),
         {},
         "application/json",
       );
@@ -712,9 +717,11 @@ export function createApp(options: AppOptions) {
   /** Whether a change can be made from the console now: connected, and granted write on issues by GitHub's own account of it. */
   async function writing(): Promise<Writing> {
     const connected = options.copy?.() ?? null;
+    if (!connected && githubState() === "connecting") return { can: false, why: "The console is starting and is not connected to GitHub yet", starting: true };
     if (!connected) return { can: false, why: "The console is not connected to GitHub" };
     const granted = await grantedSoon(connected.app);
-    if (granted === null) return { can: false, why: "GitHub has not said what the console may do" };
+    // GitHub not answering yet (first thing after a restart, or a slow moment) is a wait, not a refusal: the agent is told to send it again.
+    if (granted === null) return { can: false, why: "GitHub has not said what the console may do", starting: true };
     return granted.issues === "write" ? { can: true, why: "" } : { can: false, why: "The console's GitHub App can read issues but not write them" };
   }
 

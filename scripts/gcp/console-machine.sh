@@ -177,7 +177,11 @@ install_file "$FILES/console-release-run.mjs" "$ROOT/bin/console-release-run.mjs
 SOURCE="gs://$BUCKET"
 [[ -z "$TEST_RELEASE_DIR" ]] || SOURCE="file://$TEST_RELEASE_DIR"
 RENDERED="$(mktemp)"
-printf '{\n  "source": "%s",\n  "healthUrl": "http://127.0.0.1:8080"\n}\n' "$SOURCE" >"$RENDERED"
+# A test machine deploys a release the moment it is published; the real one
+# lets a pointer settle for two minutes first (console-release.mjs).
+SETTLE=120
+[[ -z "$TEST_RELEASE_DIR" ]] || SETTLE=0
+printf '{\n  "source": "%s",\n  "healthUrl": "http://127.0.0.1:8080",\n  "settleSeconds": %s\n}\n' "$SOURCE" "$SETTLE" >"$RENDERED"
 install_file "$RENDERED" /etc/console/release.json 644 || true
 rm -f "$RENDERED"
 

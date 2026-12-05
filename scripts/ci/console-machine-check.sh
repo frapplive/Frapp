@@ -11,7 +11,9 @@
 #     itself, and a good one after it is deployed;
 #   - the agent door answers a listed range and closes everyone else's
 #     connection without an HTTP response;
-#   - a killed console comes back.
+#   - a killed console comes back;
+#   - a restart during a stream of calls loses none of them: Caddy holds
+#     each request until the new process listens (#6886).
 #
 # Everything is the real thing except three stand-ins, each a test-only option
 # of the machine script: releases come from a directory laid out like the
@@ -149,6 +151,49 @@ sleep 2
 CODE="$(door -o /dev/null -w '%{http_code}' "https://$HOST/agent/anything")" || fail "a listed address got no answer from the agent door"
 # 404 is the console's own answer for an address the door does not have.
 [[ "$CODE" == 404 ]] || fail "a listed address got HTTP $CODE from the agent door"
+
+say "A restart during a stream of calls loses none of them"
+# About 20 requests a second through the front door, half of them POSTs to the
+# agent door (the console answers 401 without a token), while the console is
+# restarted twice. Anything but the console's own answer (a 502 from Caddy,
+# no answer at all) is a lost call.
+STREAM="$(mktemp)"
+node --input-type=module -e '
+  import https from "node:https";
+  const [host, seconds] = [process.argv[1], Number(process.argv[2])];
+  const agent = new https.Agent({ keepAlive: true, maxSockets: 50, rejectUnauthorized: false, servername: host });
+  let sent = 0, worst = 0;
+  const lost = [];
+  const one = (post) => new Promise((resolve) => {
+    const began = Date.now();
+    const request = https.request({ host: "127.0.0.1", port: 443, agent, path: post ? "/agent/mcp" : "/livez", method: post ? "POST" : "GET", headers: { Host: host, ...(post ? { "content-type": "application/json" } : {}) }, timeout: 60000 }, (response) => {
+      response.resume();
+      response.on("end", () => {
+        worst = Math.max(worst, Date.now() - began);
+        if (response.statusCode !== (post ? 401 : 200)) lost.push(`${post ? "POST" : "GET"} ${response.statusCode}`);
+        resolve();
+      });
+    });
+    request.on("timeout", () => request.destroy(new Error("timeout")));
+    request.on("error", (error) => { lost.push(error.code ?? error.message); resolve(); });
+    if (post) request.write(JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }));
+    request.end();
+  });
+  const pending = [];
+  for (const end = Date.now() + seconds * 1000; Date.now() < end; await new Promise((r) => setTimeout(r, 50))) pending.push(one(sent++ % 2 === 1));
+  await Promise.all(pending);
+  console.log(JSON.stringify({ sent, lost: lost.length, worst_ms: worst, first_lost: lost.slice(0, 5) }));
+  agent.destroy();
+' "$HOST" 25 >"$STREAM" &
+STREAMING=$!
+sleep 4
+sudo systemctl restart console.service
+sleep 8
+sudo systemctl restart console.service
+wait "$STREAMING"
+cat "$STREAM"
+grep -q '"lost":0,' "$STREAM" || fail "calls were lost while the console restarted: $(cat "$STREAM")"
+sudo journalctl -u console.service --no-pager | grep -q '"event":"stopping"' || fail "the console did not log its stop"
 
 trap - EXIT
 say "All of it holds."
