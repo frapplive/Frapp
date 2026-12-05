@@ -46,7 +46,12 @@ import {
   useSetSidebarSectionCollapsed,
   useSidebarPreferences,
 } from "@repo/hooks";
-import { isDirectChannel } from "@repo/validation";
+import {
+  CHANNEL_LIST_WORDS,
+  isDirectChannel,
+  moreUnreadLabel,
+  showAllLabel,
+} from "@repo/validation";
 import { cn } from "../ui/cn";
 import { EmojiText } from "../ui/emoji";
 import { FOCUS_CLASS } from "../ui/focus";
@@ -58,24 +63,8 @@ import { EmptyLine, ErrorCard, Skeleton, SkeletonLine } from "../ui/states";
 import { toast } from "../ui/toast";
 import { Count, UnreadDot } from "./count";
 
-export const CHANNEL_LIST_WORDS = {
-  /** The heading over channels in no category (R6Side, day one). */
-  channels: "Channels",
-  list: "Channels",
-  failed: "The channels didn't load",
-  loading: "Loading the channels",
-  none: "No channels yet.",
-} as const;
-
-/** "1 more unread", "3 more unread": what is unread further down the list. */
-export function moreUnreadLabel(count: number): string {
-  return `${count} more unread`;
-}
-
-/** "Show all 61": back from Unread only to the whole list. */
-export function showAllLabel(count: number): string {
-  return `Show all ${count}`;
-}
+// The list's words are shared with the phone's (#6851), so the two can't drift.
+export { CHANNEL_LIST_WORDS, moreUnreadLabel, showAllLabel };
 
 /**
  * A fold or a filter that didn't save: the hook re-reads what is saved,

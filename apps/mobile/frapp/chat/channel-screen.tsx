@@ -1,0 +1,318 @@
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
+import { StyleSheet, Text, View } from "react-native";
+import { useIsFocused } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { AUDIT_LOG_COMPOSER_NOTE } from "@repo/chat-core/audit-log-copy";
+import { loadedReachesCursor } from "@repo/chat-core/deleted";
+import { decorateThread } from "@repo/chat-core/grouping";
+import {
+  CHANNEL_UNAVAILABLE_BODY,
+  CHANNEL_UNAVAILABLE_TITLE,
+} from "@repo/chat-core/join-denied";
+import type { ChatMessage } from "@repo/chat-core/types";
+import {
+  resolveAuthorAvatar,
+  resolveAuthorLabel,
+  useChannels,
+  useConversationOpenMark,
+  useConversationReadCursor,
+  useMemberDisplayNames,
+} from "@repo/hooks";
+import { errorCopy } from "@repo/hooks/error-copy";
+import { useReportOpenChatTransport } from "@repo/hooks/open-chat-transport";
+import {
+  CHANNEL_LIST_WORDS,
+  CHANNEL_VIEW_WORDS,
+  COMPOSER_WORDS,
+} from "@repo/validation";
+import { postRefusalHint, selectPostCapability } from "@/lib/chat/channel-list";
+import { useChatChannel } from "@/lib/chat/use-chat-channel";
+import { useThreadBlockList } from "@/lib/chat/use-thread-block-list";
+import { KeyboardAvoidingArea } from "@/lib/keyboard";
+import { color, size, space, text } from "../theme";
+import { Header } from "../ui/header";
+import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { toast } from "../ui/toast";
+import { Wash } from "../ui/wash";
+import { Composer } from "./composer";
+import type { RowKit } from "./message-row";
+import { Timeline } from "./timeline";
+
+type ScreenChannel = {
+  id: string;
+  name: string;
+  type: string;
+  can_post?: boolean;
+  is_read_only?: boolean;
+  is_audit_log?: boolean;
+  archived_at?: string | null;
+};
+
+/**
+ * One channel on the phone (#6851, the phone's half of R6Chat), pushed over
+ * the Chat tab with the way back to the list: the channel's name, its
+ * messages, and the composer at the foot, which rises with the keyboard.
+ *
+ * Everything under it is today's chat, not a copy of it: the open channel's
+ * messages, realtime and outbox (`useChatChannel`), the block list, and the
+ * read cursor and "New" line (`useConversationReadCursor`, one hook with
+ * web's new chat). The screen stays mounted under one pushed over it, so
+ * the read cursor and the connection follow its focus, not its mount: it is
+ * the viewed channel, and its connection is the app-wide pill's, only while
+ * it is the screen in front (realtime-resilience rule 5). A channel the
+ * member can no longer read says so in place of its messages and composer
+ * (rule 8, as today's thread does).
+ */
+export function ChannelScreen({ channelId }: { channelId: string }) {
+  const channels = useChannels();
+  const channel = useMemo(
+    () =>
+      ((channels.data ?? []) as ScreenChannel[]).find(
+        (entry) => entry.id === channelId,
+      ) ?? null,
+    [channels.data, channelId],
+  );
+  const name = channel?.name ?? "";
+  return (
+    <ConversationFrame
+      header={
+        <Header
+          lead="back"
+          backTo={CHANNEL_LIST_WORDS.list}
+          title={name}
+          thing={name || undefined}
+        />
+      }
+    >
+      {channel ? (
+        <Conversation key={channel.id} channel={channel} />
+      ) : channels.data === undefined ? (
+        channels.isError ? (
+          <View style={styles.inset}>
+            <ErrorCard
+              title={CHANNEL_LIST_WORDS.failed}
+              error={channels.error}
+              retrying={channels.isFetching}
+              onRetry={() => void channels.refetch()}
+            />
+          </View>
+        ) : (
+          <Waiting />
+        )
+      ) : (
+        <EmptyLine line={CHANNEL_VIEW_WORDS.gone} />
+      )}
+    </ConversationFrame>
+  );
+}
+
+/**
+ * A conversation's screen: the ground and the wash, the header inside the
+ * safe area, then the conversation filling the rest. Not `Screen`, whose
+ * content is one scroll view: a conversation is its own inverted list with
+ * the composer at its foot.
+ */
+function ConversationFrame({
+  header,
+  children,
+}: {
+  header: ReactNode;
+  children: ReactNode;
+}) {
+  const insets = useSafeAreaInsets();
+  return (
+    <View style={styles.screen}>
+      <Wash />
+      <View style={{ paddingTop: insets.top }}>{header}</View>
+      {children}
+    </View>
+  );
+}
+
+function Waiting() {
+  return (
+    <Skeleton label={CHANNEL_VIEW_WORDS.loading}>
+      <SkeletonRow />
+      <SkeletonRow width="long" />
+      <SkeletonRow />
+    </Skeleton>
+  );
+}
+
+function Conversation({ channel }: { channel: ScreenChannel }) {
+  const insets = useSafeAreaInsets();
+  const focused = useIsFocused();
+  const chat = useChatChannel(channel.id);
+  const viewerId = chat.viewerId;
+  const { nameFor, avatarFor, avatarTintFor } = useMemberDisplayNames();
+  const { retry, discard } = chat;
+
+  // The app-wide pill says how this conversation's link is, while it is
+  // the screen in front: a screen pushed over it reports its own.
+  useReportOpenChatTransport(focused ? chat.connection : null);
+
+  const onUnreadError = useCallback(
+    (error: unknown) => toast({ line: errorCopy(error) }),
+    [],
+  );
+  const { markRead, stamped } = useConversationReadCursor(
+    channel.id,
+    onUnreadError,
+    focused,
+  );
+  const mark = useConversationOpenMark(channel.id, stamped);
+
+  const { thread } = useThreadBlockList(chat.messages, viewerId);
+  const rows = useMemo(() => decorateThread(thread.rows), [thread.rows]);
+
+  const kit = useMemo<RowKit>(
+    () => ({
+      viewerId,
+      authorOf: (message: ChatMessage) => ({
+        name: resolveAuthorLabel(message, nameFor, null),
+        src: resolveAuthorAvatar(message, avatarFor, undefined),
+        tint: message.sender_id ? avatarTintFor(message.sender_id) : null,
+      }),
+      retry: (message) => void retry(message.client_message_id),
+      discard: (message) => void discard(message.client_message_id),
+    }),
+    [viewerId, nameFor, avatarFor, avatarTintFor, retry, discard],
+  );
+
+  const capability = selectPostCapability(channel);
+  const refusal = capability.isAuditLog
+    ? AUDIT_LOG_COMPOSER_NOTE
+    : postRefusalHint(capability);
+  const { loadOlder: pageOlder } = chat;
+  const loadOlder = useCallback(() => void pageOlder(), [pageOlder]);
+
+  // A loaded window whose every message was deleted draws no rows, so no
+  // list is there to reach its end and ask for older ones: ask here, page by
+  // page, until a message to draw arrives or the history runs out, as
+  // today's thread does.
+  const onlyDeletedLoaded =
+    rows.length === 0 && thread.heldCount === 0 && chat.messages.length > 0;
+  const pagingOn =
+    onlyDeletedLoaded &&
+    chat.hasOlder &&
+    !chat.isLoadingOlder &&
+    !chat.olderError;
+  useEffect(() => {
+    if (pagingOn) loadOlder();
+  }, [pagingOn, loadOlder]);
+
+  // Each send takes the list to the newest first (`Timeline`'s `follow`).
+  const [follow, setFollow] = useState(0);
+  const { send, draft } = chat;
+  const sendDraft = useCallback(() => {
+    setFollow((count) => count + 1);
+    void send(draft);
+  }, [send, draft]);
+
+  if (chat.unavailable) {
+    return (
+      <View style={styles.unavailable} accessibilityRole="alert">
+        <Text style={styles.unavailableTitle}>{CHANNEL_UNAVAILABLE_TITLE}</Text>
+        <Text style={styles.unavailableBody}>{CHANNEL_UNAVAILABLE_BODY}</Text>
+      </View>
+    );
+  }
+
+  const body =
+    rows.length === 0 && thread.heldCount === 0 ? (
+      chat.loadError ? (
+        <View style={styles.inset}>
+          <ErrorCard
+            title={CHANNEL_VIEW_WORDS.failed}
+            error={chat.loadError}
+            retrying={chat.isReloading}
+            onRetry={chat.reload}
+          />
+        </View>
+      ) : chat.isLoading ||
+        pagingOn ||
+        (onlyDeletedLoaded && chat.isLoadingOlder) ? (
+        <Waiting />
+      ) : (
+        <View style={styles.fill}>
+          <EmptyLine line={CHANNEL_VIEW_WORDS.empty} />
+        </View>
+      )
+    ) : (
+      <Timeline
+        channelId={channel.id}
+        name={channel.name}
+        rows={rows}
+        heldCount={thread.heldCount}
+        kit={kit}
+        mark={mark}
+        onMarkRead={markRead}
+        // Whether the loaded window reaches the read cursor is read off every
+        // loaded message: a deleted one isn't drawn, but it still proves the
+        // window reaches back that far.
+        hasOlder={chat.hasOlder}
+        olderMayHoldCursor={
+          chat.hasOlder && !loadedReachesCursor(chat.messages, mark)
+        }
+        isLoadingOlder={chat.isLoadingOlder}
+        olderError={chat.olderError}
+        loadOlder={loadOlder}
+        follow={follow}
+      />
+    );
+
+  return (
+    <KeyboardAvoidingArea style={styles.fill} atScreenBottom>
+      <View style={styles.fill}>{body}</View>
+      <View style={{ paddingBottom: insets.bottom }}>
+        {refusal ? (
+          <Text style={styles.refusal}>{refusal}</Text>
+        ) : (
+          <Composer
+            placeholder={COMPOSER_WORDS.channelPlaceholder(channel.name)}
+            draft={chat.draft}
+            onDraft={chat.setDraft}
+            onSend={sendDraft}
+            canSend={chat.canSend}
+            error={chat.sendError}
+          />
+        )}
+      </View>
+    </KeyboardAvoidingArea>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: color.ground },
+  fill: { flex: 1 },
+  inset: { paddingHorizontal: size.screenInset },
+  unavailable: {
+    flex: 1,
+    justifyContent: "center",
+    gap: space[1],
+    paddingHorizontal: size.screenInset,
+  },
+  unavailableTitle: {
+    ...text("title"),
+    color: color.text,
+    textAlign: "center",
+  },
+  unavailableBody: {
+    ...text("body"),
+    color: color.textMuted,
+    textAlign: "center",
+  },
+  refusal: {
+    ...text("meta"),
+    color: color.textMuted,
+    textAlign: "center",
+    paddingHorizontal: size.screenInset,
+    paddingVertical: space[3],
+  },
+});
