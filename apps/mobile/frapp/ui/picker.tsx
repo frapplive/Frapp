@@ -8,8 +8,15 @@ import { SearchField } from "./field";
 import { Sheet } from "./sheet";
 import { EmptyLine } from "./states";
 import { Symbol } from "./symbol";
+import { touchReach } from "./touch";
 
 export type PickerSize = "base" | "small";
+
+/** The pill is drawn 32 or 26; a touch answers across 44 at either size. */
+const PILL_REACH = {
+  base: touchReach(size.controlSmall, { sideways: space[1.5] }),
+  small: touchReach(size.chip, { sideways: space[1.5] }),
+} as const;
 
 type PickerPillProps = {
   /** The current value's own label, or `null` when nothing is picked. */
@@ -52,7 +59,7 @@ export function PickerPill({
       accessibilityLabel={label ? `${label}, ${words}` : words}
       accessibilityState={{ expanded: held, disabled }}
       disabled={disabled}
-      hitSlop={space[1.5]}
+      hitSlop={PILL_REACH[step]}
       onPress={onPress}
       style={({ pressed }) => [
         styles.pill,
