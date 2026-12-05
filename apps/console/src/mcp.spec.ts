@@ -511,7 +511,7 @@ describe("the tools", () => {
     await console_();
     const { client } = await connected();
     const { tools } = await client.listTools();
-    expect(tools.map((tool) => tool.name)).toEqual(["whoami", "check_in", "list_board", "find_issues", "get_issue", "create_issue", "add_comment", "set_priority", "set_state", "close_issue", "reopen_issue", "list_accounts", "start_agent", "post_plan", "get_plan", "list_starts"]);
+    expect(tools.map((tool) => tool.name)).toEqual(["whoami", "check_in", "list_board", "list_pulls", "find_issues", "get_issue", "create_issue", "add_comment", "set_priority", "set_state", "close_issue", "reopen_issue", "list_accounts", "start_agent", "post_plan", "get_plan", "list_starts"]);
     for (const tool of tools) {
       expect(tool.name.length).toBeLessThanOrEqual(64);
       expect(tool.title).toBeTruthy();
@@ -563,6 +563,60 @@ describe("the tools", () => {
     expect((await call(client, "get_issue", { number: 6, comments: false })).value).not.toHaveProperty("comments");
     const missing = await call(client, "get_issue", { number: 999 });
     expect([missing.isError, missing.text]).toEqual([true, "The console's copy of GitHub has no #999."]);
+  });
+
+  it("reads the pull requests by whether they can merge, with why not, and the same on one pull request", async () => {
+    const pull = (number: number, title: string, over: Parameters<typeof issue>[1] = {}) => issue(number, { title, pull_request: {}, ...over });
+    const { db } = await console_([
+      issue(11, { title: "Sign-in", body: "Asked by: Paul, 2026-12-01" }),
+      pull(40, "Sign-in, the page", { body: "Fixes #11" }),
+      pull(41, "Calendar week view"),
+      pull(42, "A draft", { draft: true }),
+      pull(43, "Just opened"),
+    ]);
+    // What the copy holds once it has read each one (src/github-pulls.ts); #43 has not been read.
+    const held = (number: number, state: string, failed: string[], queued: boolean) =>
+      db.query(
+        "insert into console.github_pulls (number, head_sha, head_ref, base_ref, additions, deletions, changed_files, mergeable, mergeable_state, auto_merge, " +
+          "checks_total, checks_passed, checks_failed, checks_running, failed_checks, review, in_queue, item_updated_at, read_at) " +
+          "values ($1, $2, $3, 'main', 212, 38, 9, true, $4, false, 30, $5, $6, 0, $7::jsonb, 'none', $8, $9, $9)",
+        [number, "a".repeat(40), `claude/branch-${number}`, state, 30 - failed.length, failed.length, JSON.stringify(failed), queued, NOON],
+      );
+    await held(40, "clean", [], false);
+    await held(41, "blocked", ["web-tests", "api-tests"], false);
+    await held(42, "draft", [], false);
+    const { client } = await connected();
+
+    const pulls = (await call(client, "list_pulls")).value as Record<string, { number: number; merging: Record<string, unknown> | null }[]>;
+    expect(pulls.ready).toMatchObject([
+      {
+        number: 40,
+        title: "Sign-in, the page",
+        asked_by: "Paul",
+        closes: [11],
+        merging: { state: "ready", why_not: [], checks: { passed: 30, failed: 0, running: 0, of: 30 }, review: "none", conflicts: false, in_merge_queue: false, branch: "claude/branch-40", into: "main", additions: 212, deletions: 38, files: 9 },
+        url: "https://github.com/frapplive/Frapp/pull/40",
+        console_url: `${running?.origin}/work/pulls/40`,
+      },
+    ]);
+    expect(pulls.in_merge_queue).toEqual([]);
+    expect(pulls.not_ready).toMatchObject([
+      { number: 41, merging: { state: "not_ready", why_not: ["2 of 30 checks failed"], checks: { failed: 2, failed_names: ["web-tests", "api-tests"] } } },
+      { number: 43, merging: null },
+    ]);
+    // A draft has its facts and no verdict.
+    expect(pulls.drafts).toMatchObject([{ number: 42, merging: { checks: { passed: 30 } } }]);
+    expect(pulls.drafts?.[0]?.merging).not.toHaveProperty("state");
+    expect(pulls).toMatchObject({ copied_from_github: NOON.toISOString(), merged_in_the_last_7_days: 0 });
+
+    await db.query("update console.github_pulls set in_queue = true where number = 40");
+    expect(((await call(client, "list_pulls")).value as typeof pulls).in_merge_queue).toMatchObject([{ number: 40, merging: { state: "queued", in_merge_queue: true } }]);
+    expect((await call(client, "get_issue", { number: 41, comments: false })).value).toMatchObject({
+      kind: "pull_request",
+      merging: { state: "not_ready", why_not: ["2 of 30 checks failed"], review: "none", github_merges_it_when_ready: false, read_from_github: NOON.toISOString() },
+    });
+    expect((await call(client, "get_issue", { number: 43, comments: false })).value).toMatchObject({ kind: "pull_request", merging: null });
+    expect((await call(client, "get_issue", { number: 11, comments: false })).value).not.toHaveProperty("merging");
   });
 
   it("files, comments, prioritises, moves, closes and reopens through the same acts as the buttons, named as the agent's", async () => {

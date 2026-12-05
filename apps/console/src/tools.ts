@@ -17,7 +17,23 @@ import { BOARD_STATES, isPriority, KINDS, NotValid, PRIORITIES, type Acts } from
 import { githubUrl, REPOSITORY } from "./github.js";
 import { ReadOnly, tool, type Tool, type ToolContext } from "./tool-kit.js";
 import { agentTools } from "./tools-agents.js";
-import { find, hrefOf, issueBoard, item as readItem, SECTIONS, STATE_WORD, type IssueRow, type Item, type Linked } from "./work.js";
+import {
+  conflictsOf,
+  find,
+  hrefOf,
+  issueBoard,
+  item as readItem,
+  MERGED_DAYS,
+  pullBoard,
+  SECTIONS,
+  STATE_WORD,
+  type IssueRow,
+  type Item,
+  type Linked,
+  type PullFacts,
+  type PullRow,
+  type Readiness,
+} from "./work.js";
 
 export { parseArguments, ReadOnly, type Tool, type ToolContext } from "./tool-kit.js";
 
@@ -48,6 +64,28 @@ const rowOf = (issue: IssueRow) => ({
 });
 
 const linkedOf = (linked: Linked) => ({ number: linked.number, title: linked.title, kind: linked.isPull ? "pull_request" : "issue", state: linked.state });
+
+/**
+ * A pull request's way to a merge, as the copy last read it: the same facts
+ * and the same verdict the Pull requests tab shows. Null for one never read.
+ */
+const mergingOf = (facts: PullFacts | null, ready: Readiness | null) =>
+  facts === null
+    ? null
+    : {
+        ...(ready ? { state: ready.state, why_not: ready.reasons } : {}),
+        checks: facts.checks ? { passed: facts.checks.passed, failed: facts.checks.failed, running: facts.checks.running, of: facts.checks.total, failed_names: facts.checks.failedNames } : null,
+        review: facts.review,
+        conflicts: conflictsOf(facts) ? true : facts.mergeable === null ? null : false,
+        in_merge_queue: facts.inQueue,
+        github_merges_it_when_ready: facts.autoMerge,
+        branch: facts.headRef,
+        into: facts.baseRef,
+        additions: facts.additions,
+        deletions: facts.deletions,
+        files: facts.files,
+        read_from_github: facts.readAt.toISOString(),
+      };
 
 /** The issue a write is for: one the copy holds, and not a pull request unless the act allows it. */
 async function target(context: ToolContext, number: number, { pulls = false }: { pulls?: boolean } = {}): Promise<Item> {
@@ -141,6 +179,37 @@ const TRACKER: Tool[] = [
     },
   }),
   tool({
+    name: "list_pulls",
+    title: "Read the pull requests",
+    description:
+      "The open pull requests by whether they can merge: ready, in the merge queue, not ready (with why: failed checks by name, a conflict, changes asked for, checks still running or not started) and drafts. Each has its checks, its review, its size, the issues it closes and who asked for it. A pull request whose details have not been read yet has `merging: null`. Merging is not a tool: a person merges, on GitHub.",
+    writes: false,
+    input: {},
+    async run(context) {
+      const board = await pullBoard(context.db, context.now);
+      const row = (pull: PullRow) => ({
+        number: pull.number,
+        title: pull.title,
+        opened_by: pull.author,
+        asked_by: pull.askedBy,
+        closes: pull.closes,
+        changed: pull.changedAt.toISOString(),
+        merging: mergingOf(pull.facts, pull.ready),
+        url: githubUrl(pull.number, true),
+        console_url: consoleUrl(context.publicUrl, { number: pull.number, isPull: true }),
+      });
+      const of = (state: Readiness["state"]) => board.open.filter((pull) => pull.ready?.state === state).map(row);
+      return {
+        copied_from_github: board.readAt?.toISOString() ?? null,
+        ready: of("ready"),
+        in_merge_queue: of("queued"),
+        not_ready: of("not_ready"),
+        drafts: board.drafts.map(row),
+        [`merged_in_the_last_${MERGED_DAYS}_days`]: board.mergedTotal,
+      };
+    },
+  }),
+  tool({
     name: "find_issues",
     title: "Find issues and pull requests",
     description: "Issues and pull requests whose title holds every word given, or whose number is the one given. Open ones first, then the most recently changed. Use it before filing an issue, so the same thing is not filed twice.",
@@ -158,7 +227,8 @@ const TRACKER: Tool[] = [
   tool({
     name: "get_issue",
     title: "Read an issue or pull request",
-    description: "One issue or pull request: its title, state, priority, labels, who asked for it, its description, its epic, what sits under it, the pull requests or issues linked to it, and its newest comments.",
+    description:
+      "One issue or pull request: its title, state, priority, labels, who asked for it, its description, its epic, what sits under it, the pull requests or issues linked to it, and its newest comments. A pull request also has `merging`: whether it can merge and why not, its checks with the failed ones by name, its review, whether it conflicts, and whether it is in the merge queue.",
     writes: false,
     input: {
       number: { ...NUMBER, description: "The issue's or pull request's number." },
@@ -188,6 +258,7 @@ const TRACKER: Tool[] = [
         epic: found.epic ? linkedOf(found.epic) : null,
         under_it: found.children.map(linkedOf),
         linked: found.linked.map(linkedOf),
+        ...(found.isPull ? { merging: mergingOf(found.facts, found.ready) } : {}),
         description: body.text,
         ...(body.cut ? { description_cut_at: BODY_MOST } : {}),
         comment_count: found.comments,
