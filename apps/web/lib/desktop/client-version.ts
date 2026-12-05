@@ -12,8 +12,14 @@ const SHELL_PLATFORMS: Record<
   linux: "linux",
 };
 
-/** What the API's parse accepts: up to three parts of digits. */
-const VERSION = /^\d{1,9}(\.\d{1,9}){0,2}$/;
+/**
+ * The version shape the API reads (`parseVersionWithBuild` in
+ * `apps/api/src/domain/constants/client-version.ts`): one to three parts, each
+ * a number of up to nine digits with no leading zero. Anything else would be
+ * logged `invalid` and the member recorded as `web`, so it isn't sent.
+ */
+const PART = "(0|[1-9]\\d{0,8})";
+const VERSION = new RegExp(`^${PART}(\\.${PART}){0,2}$`);
 
 /**
  * The `X-Client-Version` the web app sends from inside the desktop app

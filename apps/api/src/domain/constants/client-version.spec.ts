@@ -1,8 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { CLIENT_VERSION_HEADER as SHARED_CLIENT_VERSION_HEADER } from '@repo/validation';
+import { DESKTOP_PLATFORMS } from './desktop-updates';
 import {
   CLIENT_PLATFORMS,
+  DESKTOP_CLIENT_PLATFORMS,
   CLIENT_VERSION_HEADER,
   clientVersionForLog,
   isBelowMinimum,
@@ -132,6 +134,15 @@ describe('parseDesktopVersionHeader (#6611)', () => {
     ['nothing', undefined],
   ])('refuses %s', (_label, raw) => {
     expect(parseDesktopVersionHeader(raw)).toBeNull();
+  });
+
+  // This file can't import the published list (the deploy check loads it
+  // standalone), so a platform added there must be added here too, or its
+  // members are recorded as `web`.
+  it('names the platforms desktop builds are published for', () => {
+    expect([...DESKTOP_CLIENT_PLATFORMS].sort()).toEqual(
+      [...DESKTOP_PLATFORMS].sort(),
+    );
   });
 
   // The policy and the staging floor govern store builds only: a desktop

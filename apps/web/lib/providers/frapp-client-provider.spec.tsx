@@ -2,14 +2,18 @@ import { render, act } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
-// The token reader the provider hands the SDK, captured for the wiring test.
+// The token reader and client version the provider hands the SDK, captured
+// for the wiring tests.
 let lastGetAuthToken: (() => Promise<string | null>) | undefined;
+let lastClientVersion: string | undefined;
 vi.mock("@repo/api-sdk", () => ({
   createFrappClient: (config: {
     getChapterId: () => string | null;
     getAuthToken: () => Promise<string | null>;
+    clientVersion?: string;
   }) => {
     lastGetAuthToken = config.getAuthToken;
+    lastClientVersion = config.clientVersion;
     return { use: () => undefined, __chapterId: config.getChapterId };
   },
 }));
@@ -312,5 +316,29 @@ describe("FrappProvider token reader", () => {
     await expect(lastGetAuthToken!()).rejects.toBeInstanceOf(TypeError);
     sessionAnswer = { data: { session: null }, error: null };
     await expect(lastGetAuthToken!()).resolves.toBeNull();
+  });
+});
+
+// #6611: inside the desktop app the API client names the shell, which is how
+// the API tells a desktop member from a browser one; in a browser it names
+// nothing, and the API reads the dashboard from `Origin`.
+describe("FrappProvider client version", () => {
+  it("names the desktop shell inside the desktop app", () => {
+    (window as { frappDesktop?: unknown }).frappDesktop = {
+      openExternal: async () => true,
+      version: "0.4.1",
+      platform: "win32",
+    };
+    try {
+      setup(makeClient());
+      expect(lastClientVersion).toBe("desktop-windows/0.4.1");
+    } finally {
+      delete (window as { frappDesktop?: unknown }).frappDesktop;
+    }
+  });
+
+  it("names nothing in a browser", () => {
+    setup(makeClient());
+    expect(lastClientVersion).toBeUndefined();
   });
 });

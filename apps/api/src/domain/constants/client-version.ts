@@ -85,19 +85,20 @@ export function parseClientVersionHeader(
 /**
  * The desktop app's shell, as the web app it loads reports it in the same
  * header (#6611): `desktop-<platform>/<version>`, e.g. `desktop-windows/0.4.1`.
- * The platforms are the web app's names for them (`DesktopPlatform` in
- * `apps/web/lib/desktop/get-the-desktop-app.ts`). Kept apart from
- * {@link CLIENT_PLATFORMS} on purpose: those are the store binaries the
- * minimum and `GET /v1/client-policy` govern, and
+ * The platforms are the ones desktop builds are published for
+ * (`DESKTOP_PLATFORMS` in `desktop-updates.ts`, which this file can't import:
+ * the deploy check loads it standalone; `client-version.spec.ts` pins the two
+ * equal). Kept apart from {@link CLIENT_PLATFORMS} on purpose: those are the
+ * store binaries the minimum and `GET /v1/client-policy` govern, and
  * {@link parseClientVersionHeader} reads a desktop value as no header at all,
  * so the policy answers "supported" and analytics labels it `web`, as before.
  */
 export const DESKTOP_CLIENT_PREFIX = 'desktop-';
-export const DESKTOP_PLATFORMS = ['mac', 'windows', 'linux'] as const;
-export type DesktopPlatform = (typeof DESKTOP_PLATFORMS)[number];
+export const DESKTOP_CLIENT_PLATFORMS = ['mac', 'windows', 'linux'] as const;
+export type DesktopClientPlatform = (typeof DESKTOP_CLIENT_PLATFORMS)[number];
 
 export interface DesktopClientVersion extends VersionWithBuild {
-  platform: DesktopPlatform;
+  platform: DesktopClientPlatform;
 }
 
 /** `desktop-windows/0.4.1` → parts, or null for anything else. */
@@ -110,11 +111,13 @@ export function parseDesktopVersionHeader(
   const name = raw.slice(0, slash).trim().toLowerCase();
   if (!name.startsWith(DESKTOP_CLIENT_PREFIX)) return null;
   const platform = name.slice(DESKTOP_CLIENT_PREFIX.length);
-  if (!(DESKTOP_PLATFORMS as readonly string[]).includes(platform)) {
+  if (!(DESKTOP_CLIENT_PLATFORMS as readonly string[]).includes(platform)) {
     return null;
   }
   const parsed = parseVersionWithBuild(raw.slice(slash + 1));
-  return parsed ? { platform: platform as DesktopPlatform, ...parsed } : null;
+  return parsed
+    ? { platform: platform as DesktopClientPlatform, ...parsed }
+    : null;
 }
 
 /**

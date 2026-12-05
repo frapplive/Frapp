@@ -40,6 +40,11 @@ describe("desktopClientVersion (#6611)", () => {
     ["no version", { platform: "darwin" }],
     ["an empty version", { version: "", platform: "darwin" }],
     ["a pre-release version", { version: "0.4.1-beta.1", platform: "darwin" }],
+    [
+      "a leading zero the API refuses",
+      { version: "0.01.3", platform: "darwin" },
+    ],
+    ["four parts", { version: "0.4.1.2", platform: "darwin" }],
   ])("sends nothing for a shell with %s", (_label, bridge) => {
     inShell(bridge);
     expect(desktopClientVersion()).toBeUndefined();

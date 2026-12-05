@@ -102,12 +102,15 @@ describe('AuthSyncInterceptor', () => {
 
   // A read `SupabaseAuthGuard` verified locally (#5043) has claims, not the
   // Auth user, and claims can be an hour stale: it must not sync them.
-  it('syncs nothing for a session verified locally, but records its time zone', async () => {
+  it('syncs nothing for a session verified locally, but records its time zone and app', async () => {
     const request = {
       locallyVerifiedAuthId: auth('auth-123'),
       appUser: { id: 'user-1' },
       method: 'GET',
-      headers: { 'x-time-zone': 'America/Chicago' },
+      headers: {
+        'x-time-zone': 'America/Chicago',
+        'x-client-version': 'desktop-mac/0.4.1',
+      },
     };
     const ctx = {
       switchToHttp: () => ({ getRequest: () => request }),
@@ -121,6 +124,12 @@ describe('AuthSyncInterceptor', () => {
       'user-1',
       'America/Chicago',
     );
+    expect(mockAppsSeen.record).toHaveBeenCalledWith('user-1', {
+      app: 'desktop',
+      platform: 'mac',
+      version: '0.4.1',
+      build: null,
+    });
     await new Promise<void>((resolve) => {
       result$.subscribe({ complete: resolve });
     });

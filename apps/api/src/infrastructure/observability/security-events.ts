@@ -72,7 +72,7 @@ export interface AuthFailureContext {
   authFailure?: AuthFailureDetail;
   /** `mobile` or `web`, from what the client already sends (`requestApp`). */
   clientApp?: string;
-  /** The mobile build, normalized by `clientVersionForLog`. */
+  /** The mobile build or desktop shell, normalized by `clientVersionForLog`. */
   clientVersion?: string;
 }
 

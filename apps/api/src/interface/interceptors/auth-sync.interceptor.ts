@@ -11,6 +11,7 @@ import { AuthService } from '../../application/services/auth.service';
 import { TimeZoneSyncService } from '../../application/services/time-zone-sync.service';
 import { AppSeenService } from '../../application/services/app-seen.service';
 import { requestAppSeen } from '../http/request-app';
+import { rememberBounded } from '#domain/utils/bounded-memo';
 import { TIME_ZONE_HEADER } from '#domain/constants/time-zone-header';
 import { InFlightLookups } from '../../infrastructure/supabase/in-flight-lookups';
 import { logThrowable } from '../../infrastructure/observability/log-throwable';
@@ -188,16 +189,12 @@ export function hasSyncedSession(authId: string): boolean {
 }
 
 function remember(authId: string, signature: string): void {
-  // A Map iterates in insertion order, so re-inserting keeps the most recent
-  // sessions at the end and the first key is the one heard from longest ago.
-  synced.delete(authId);
-  synced.set(authId, { signature, at: Date.now() });
-  if (synced.size > REMEMBERED_SESSIONS) {
-    for (const oldest of synced.keys()) {
-      synced.delete(oldest);
-      break;
-    }
-  }
+  rememberBounded(
+    synced,
+    authId,
+    { signature, at: Date.now() },
+    REMEMBERED_SESSIONS,
+  );
 }
 
 /** What `syncUser` reads from the session: a change in either syncs again. */

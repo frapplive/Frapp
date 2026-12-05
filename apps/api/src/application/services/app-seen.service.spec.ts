@@ -69,17 +69,39 @@ describe('AppSeenService (#6611)', () => {
     expect(record).toHaveBeenCalledTimes(2);
   });
 
-  it('records again the same day when the version changes', async () => {
+  // Two devices on one app (an iPhone and an Android tablet) take turns
+  // all day: keyed on the day alone, the first names the row and the rest
+  // cost nothing until tomorrow.
+  it('writes once a day per app even from two devices on different versions', async () => {
+    const tablet: AppSeen = {
+      app: 'mobile',
+      platform: 'android',
+      version: '0.14',
+      build: 20,
+    };
     service.record('u-1', PHONE);
-    service.record('u-1', { ...PHONE, version: '0.14', build: 20 });
+    service.record('u-1', tablet);
+    service.record('u-1', PHONE);
+    service.record('u-1', tablet);
+    await flush();
+
+    expect(record).toHaveBeenCalledTimes(1);
+    expect(record).toHaveBeenCalledWith('u-1', PHONE);
+
+    jest.setSystemTime(new Date('2026-12-06T08:00:00Z'));
+    service.record('u-1', tablet);
     await flush();
 
     expect(record).toHaveBeenCalledTimes(2);
-    expect(record).toHaveBeenLastCalledWith('u-1', {
-      ...PHONE,
-      version: '0.14',
-      build: 20,
-    });
+    expect(record).toHaveBeenLastCalledWith('u-1', tablet);
+  });
+
+  it('keeps each member apart', async () => {
+    service.record('u-1', WEB);
+    service.record('u-2', WEB);
+    await flush();
+
+    expect(record).toHaveBeenCalledTimes(2);
   });
 
   it('records nothing for a request from no app it can place', async () => {
