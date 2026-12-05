@@ -410,7 +410,7 @@ describe("the tools for starting agents", () => {
       db,
       caller: { ...owner, connectionId, label: "Account A" },
       asker: { ...owner, name: "Paul", agent: "Account A" },
-      session: sessionId ? { id: sessionId, clientName: "claude", workingOn: null, branch: null, sessionLink: null, state: null } : null,
+      session: sessionId ? { id: sessionId, clientName: "claude", clientVersion: null, protocol: null, workingOn: null, branch: null, sessionLink: null, state: null } : null,
       now: clock,
       publicUrl: "https://console.example",
       acts,
