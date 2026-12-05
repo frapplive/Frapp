@@ -375,6 +375,16 @@ export async function connections(db: Db): Promise<Connection[]> {
 }
 
 /**
+ * The names of the connected accounts, oldest connection first: the order
+ * their marks are handed out in (http/marks.ts), so an account keeps its
+ * mark when a newer one connects.
+ */
+export async function accountNames(db: Db): Promise<string[]> {
+  const { rows } = await db.query<{ label: string }>("select label from console.agent_connections where revoked_at is null group by label order by min(id)");
+  return rows.map((row) => row.label);
+}
+
+/**
  * Ends a connection: its tokens are gone, so its next call is refused. Only
  * the person it acts for ends it. True when there was one of theirs to end.
  */

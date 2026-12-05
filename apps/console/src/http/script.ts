@@ -2,7 +2,7 @@
  * The console's one script, served from its own address and nowhere else.
  * It adds what a page cannot do by itself: the Find menu over any page, its
  * keys, closing an open menu on a click elsewhere, sending a form that
- * writes only once, a copy button, the related issues under a new issue's title, the
+ * writes only once, a copy button, a button held off until a name is typed, the related issues under a new issue's title, the
  * call log's rows that open and arrive as calls are made, and every other
  * page fetching itself again when what it shows changes. Every
  * page works without it (Find is also a page, `/find`, menus are `details`,
@@ -68,6 +68,19 @@ export const SCRIPT = `(() => {
     window.addEventListener("beforeunload", (event) => {
       if (!sending && unkept.value) event.preventDefault();
     });
+  }
+  // A field that must match a name before its form is sent (removing a start address): the button stays off until it does.
+  // The server checks the same thing, so this only saves a press that would be refused.
+  const match = document.querySelector("input[data-match]");
+  const guarded = match && match.form ? match.form.querySelector("button[type=submit]") : null;
+  if (match && guarded) {
+    const check = () => {
+      const same = match.value.trim() === match.getAttribute("data-match");
+      guarded.disabled = !same;
+      guarded.classList.toggle("off", !same);
+    };
+    match.addEventListener("input", check);
+    check();
   }
   // New issue: the open issues whose titles look like the one being typed.
   const title = document.querySelector("input[data-related]");

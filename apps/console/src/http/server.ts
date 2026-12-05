@@ -8,7 +8,7 @@ import { authorizeUrl, endSupabaseSession, exchangeCode, type SupabaseAuth } fro
 import { isAllowed, type ConsoleConfig } from "../config.js";
 import type { Db } from "../db.js";
 import { lastBackupAt } from "../backup.js";
-import { connections } from "../agent-door.js";
+import { accountNames, connections } from "../agent-door.js";
 import { createActs, isPriority, NotAllowed, NotValid, refusalWords, type Acts, type Asker } from "../github-act.js";
 import { signedByGithub, type GithubApp, type Granted } from "../github-app.js";
 import { copyState, type GithubCopy } from "../github-copy.js";
@@ -30,6 +30,7 @@ import { cookie, parseCookies } from "./cookies.js";
 import { copiedAmong, copyRead, find, hrefOf, issueBoard, issueChoices, item as readItem, nameFor, pullBoard, related, roadmap, type FindKind, type Item } from "../work.js";
 import { messagePage, notAvailablePage, sectionPage, signInPage, STALL_SETTINGS_PATH, TAB_ICON, type PageData, type Viewer } from "./pages.js";
 import { parseHours, setStallHours, stallSettings } from "../settings.js";
+import { setAccountMarks } from "./marks.js";
 import { readSidebar } from "./sidebar.js";
 import { SCRIPT } from "./script.js";
 import { STYLES } from "./styles.js";
@@ -448,7 +449,12 @@ export function createApp(options: AppOptions) {
     // Every page draws the sidebar, with its counts and the agents at work, a form's answer too.
     // A redirect, a stream and a piece of a page draw no sidebar either, so they do not read it.
     const drawsNoSidebar = path === "/" || path === "/auth/logout" || path.endsWith(".json") || path.endsWith("/stream") || url.searchParams.has("part");
-    const session: Viewer = drawsNoSidebar ? found.session : { ...found.session, sidebar: await sidebar(found.session) };
+    // What draws a page, or a piece of one, also draws accounts' marks: the connected accounts' names are read for it (marks.ts).
+    const [read] = await Promise.all([
+      drawsNoSidebar ? undefined : sidebar(found.session),
+      drawsNoSidebar && !url.searchParams.has("part") ? undefined : accountNames(db).then(setAccountMarks),
+    ]);
+    const session: Viewer = read ? { ...found.session, sidebar: read } : found.session;
     // A person's change from any page reaches the other pages that are open, theirs and everyone's, from this one
     // place, once it has been answered. What it changed is not worked out per form: an extra refresh costs little.
     if (method === "POST" && path !== "/auth/logout") {

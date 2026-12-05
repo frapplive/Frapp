@@ -170,3 +170,11 @@ export function stateSentence(facts: StateFacts, now: Date): StateSentence {
   if (facts.state === "starting") return sentence("Starting", "run", "plain", "agent", false, quiet);
   return sentence("Has not checked in", "idle", "plain", null, false, quiet);
 }
+
+/**
+ * What ties a session's own link to the start that made it: the
+ * `session_…` id both carry. A session reports its link at check-in and
+ * Anthropic answers a start with one, and the two can differ around the id
+ * (a host, a path). A link with no such id is compared whole.
+ */
+export const sessionKey = (link: string) => /session_[A-Za-z0-9]+/.exec(link)?.[0] ?? link;

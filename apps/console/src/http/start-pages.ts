@@ -2,12 +2,13 @@
  * The pages for starting agents (src/starts.ts): Settings, Starting agents
  * (which Claude accounts can be started and what has been started), the
  * setup that opens over it and takes an account from nothing to a test
- * start one step at a time, and the part of an issue's page that starts an
+ * start one step at a time, the two small dialogs that replace and remove a
+ * stored start address, and the part of an issue's page that starts an
  * agent on it.
  */
 
 import { rowsOf, type WorkingAgent } from "../agent-talk.js";
-import { isQuiet } from "../agent-state.js";
+import { isQuiet, sessionKey } from "../agent-state.js";
 import type { Gap, Reach } from "../gaps.js";
 import { REPOSITORY } from "../github.js";
 import type { Session } from "../sessions.js";
@@ -19,6 +20,9 @@ import { agoInline, emptyRow, escapeHtml, face, heading, icon, menu, post, secti
 export const ACCOUNTS_PATH = "/settings/accounts";
 export const ADDRESS_PATH = `${ACCOUNTS_PATH}/address`;
 export const SETUP_PATH = `${ACCOUNTS_PATH}/setup`;
+export const REPLACE_PATH = `${ACCOUNTS_PATH}/replace`;
+export const REMOVE_PATH = `${ACCOUNTS_PATH}/remove`;
+const labelLink = (path: string, label: string) => escapeHtml(`${path}?${new URLSearchParams({ label }).toString()}`);
 /** Where a person makes the scheduled task, in their own Claude account. */
 const TASKS_URL = "https://claude.ai/code/routines";
 
@@ -47,7 +51,7 @@ function startMark(start: StartRow, now: Date): string {
   return isQuiet(start.at, now) ? status("idle", "Started") : status("run", "Starting");
 }
 
-/** One start, as a row: what it was for, where, who asked, and how far it got. */
+/** One start, as a row: its number (the one a person says, and `list_starts` answers), what it was for, where, who asked, and how far it got. */
 function startRow(session: Session, start: StartRow, now: Date, { withIssue = true }: { withIssue?: boolean } = {}): string {
   const what =
     withIssue && start.issue !== null
@@ -65,7 +69,7 @@ function startRow(session: Session, start: StartRow, now: Date, { withIssue = tr
     `<div class="r t sr">${startMark(start, now)}` +
     `<div class="bx"><div class="ttl">${what}</div>` +
     // What Anthropic answered is read whole, so a failed start's line is not cut short.
-    `<div class="mt${failed ? "" : " el"}">${lead}${escapeHtml(start.account)} · by ${escapeHtml(by)} · ${escapeHtml(agoInline(start.at, now))}${escapeHtml(failed)}</div></div>${open}</div>`
+    `<div class="mt${failed ? "" : " el"}">start ${start.id} · ${lead}${escapeHtml(start.account)} · by ${escapeHtml(by)} · ${escapeHtml(agoInline(start.at, now))}${escapeHtml(failed)}</div></div>${open}</div>`
   );
 }
 
@@ -113,19 +117,27 @@ export function accountsPage(session: Session, data: AccountsData, over = ""): s
       const state = account.ready
         ? `${account.startedLastHour} of ${STARTS_AN_HOUR} started this hour${account.working.length ? ` · on ${account.working.map((number) => `#${number}`).join(", ")}` : ""}`
         : "No start address";
-      // An account with no start address has one thing to do, so it is on the row; the rest are rare and sit in the menu.
-      const setUp = own && !account.ready ? `<a class="btn gh sm" href="${setupLink(account.label)}">Set up</a>` : "";
+      // The one thing an account is likely to need is on its row: setting it up, or replacing its address, which is one form
+      // and one press (#6880). What is rare, and what is hard to take back, sits in the menu; removing asks for the name first.
+      const onRow =
+        own && !account.ready
+          ? `<a class="btn gh sm" href="${setupLink(account.label)}">Set up</a>`
+          : own
+            ? `<a class="btn gh sm" href="${labelLink(REPLACE_PATH, account.label)}">Replace</a>`
+            : "";
       const items =
         own && account.ready
           ? post(session, `${ACCOUNTS_PATH}/test`, `<input type="hidden" name="label" value="${escapeHtml(account.label)}"><button class="mi" type="submit">Start a test agent</button>`, " data-once") +
-            `<a class="mi" href="${setupLink(account.label, 3)}">Replace the start address</a>` +
-            post(session, `${ACCOUNTS_PATH}/remove`, `<input type="hidden" name="label" value="${escapeHtml(account.label)}"><button class="mi" type="submit">Remove the start address</button>`, " data-once")
+            `<a class="mi" href="${labelLink(REMOVE_PATH, account.label)}">Remove the start address</a>`
           : "";
+      // Every save rewrites when it was stored, a first one and a replacement alike, so the row says "stored".
+      const stored = account.setAt ? ` · Address stored ${agoInline(account.setAt, data.now)}` : "";
       return (
-        `<div class="r t">${face(account.label, false, true)}<div class="bx"><div class="tt el">${escapeHtml(account.label)}</div>` +
-        `<div class="mt el">${escapeHtml(account.login)} · ${escapeHtml(state)}</div>${reachLines(account, data)}</div>` +
+        // A row with a button gives its words the whole width on a phone, and its controls the line under them (styles.ts `.ac`).
+        `<div class="r t${onRow ? " ac" : ""}">${face(account.label, false, true)}<div class="bx"><div class="tt el">${escapeHtml(account.label)}</div>` +
+        `<div class="mt">${escapeHtml(account.login)} · ${escapeHtml(state)}${escapeHtml(stored)}</div>${reachLines(account, data)}</div>` +
         status(account.ready ? "ok" : "off", account.ready ? "Can be started" : "No start address") +
-        setUp +
+        onRow +
         (items ? menu(`More for ${account.label}`, icon("more", "dots"), items) : "") +
         `</div>`
       );
@@ -142,6 +154,94 @@ export function accountsPage(session: Session, data: AccountsData, over = ""): s
     section("Started", data.starts.map((start) => startRow(session, start, data.now)).join("") || emptyRow("Nothing has been started."), data.starts.length ? { count: data.starts.length } : {}) +
     `</div><div class="stack">${prompt}</div></div>`;
   return shell("/settings", session, "Starting agents", header, body, over);
+}
+
+/** The two values Claude hands back, the token first because Claude shows it first and only once. `replacing` is true when one is already stored. */
+const addressFields = (replacing: boolean, typedUrl?: string) =>
+  `<div class="fd"><label class="lbl" for="token">Token</label>` +
+  `<span class="fld"><input id="token" name="token" type="password" required maxlength="420" autocomplete="off" spellcheck="false" placeholder="sk-ant-oat01-…" autofocus data-ask></span>` +
+  `<p class="note">${replacing ? "Regenerate, in the task's Edit dialog, makes a new one. The one stored here then stops working." : "Shown once, in the API token dialog, as soon as the task is created."}</p></div>` +
+  `<div class="fd"><label class="lbl" for="url">Address</label>` +
+  `<span class="fld"><input id="url" name="url" type="url" required maxlength="200" autocomplete="off" spellcheck="false" placeholder="https://api.anthropic.com/v1/claude_code/routines/…/fire" value="${escapeHtml(typedUrl ?? "")}"></span>` +
+  `<p class="note">The Fire URL, in the task's Edit dialog under its API trigger.</p></div>`;
+
+const SEALED = `<span class="fx sm fa">Kept sealed, sent only to Anthropic, never shown again</span>`;
+
+/** A small dialog over Starting agents, closed by going back to it. */
+const smallDialog = (id: string, title: string, inner: string) =>
+  `<div class="scrim" aria-hidden="true"></div>` +
+  `<div class="dlg new su" role="dialog" aria-modal="true" aria-labelledby="${id}">` +
+  // The title names the account, so it wraps where it does not fit; it is never cut short.
+  `<div class="hd"><h2 id="${id}" class="fx">${escapeHtml(title)}</h2>` +
+  `<a class="ib" href="${ACCOUNTS_PATH}" aria-label="Close" title="Close" data-esc>${icon("close")}</a></div>` +
+  inner +
+  `</div>`;
+
+export interface AddressDialog {
+  /** One of this person's own accounts that has a start address, by name. */
+  label: string;
+  /** When the address it has now was stored. */
+  setAt: Date | null;
+  canStore: boolean;
+  now: Date;
+  /** The address as it was typed, when it was not saved. What was typed as the token is never sent back. */
+  typedUrl?: string;
+  /** Why it was not saved, or not removed. */
+  problem?: string;
+}
+
+const refusal = (problem: string | undefined) => (problem ? `<p class="say" role="alert">${status("bad", "Not done")}<span>${escapeHtml(problem)}</span></p>` : "");
+
+/**
+ * Replacing a stored start address (#6880): one form and one press, with
+ * no confirm. The old one is overwritten, and the page it returns to says
+ * when. The same two fields as the setup's third step, without its steps.
+ */
+export function replaceDialog(session: Session, data: AddressDialog): string {
+  const hidden = `<input type="hidden" name="label" value="${escapeHtml(data.label)}"><input type="hidden" name="from" value="replace">`;
+  return smallDialog(
+    "replace",
+    `Replace the start address of ${data.label}`,
+    post(
+      session,
+      ADDRESS_PATH,
+      hidden +
+        `<div class="dbd">` +
+        (data.canStore ? "" : `<p class="say" role="alert">${status("wt", "Waiting")}<span>${NO_KEY}</span></p>`) +
+        (data.setAt ? `<p class="note">The one stored ${escapeHtml(agoInline(data.setAt, data.now))} is overwritten.</p>` : "") +
+        addressFields(true, data.typedUrl) +
+        refusal(data.problem) +
+        `</div><div class="ft">${SEALED}<a class="btn gh" href="${ACCOUNTS_PATH}">Cancel</a>` +
+        `<button class="btn${data.canStore ? "" : " off"}" type="submit"${data.canStore ? "" : " disabled"}>Save</button></div>`,
+      " data-once",
+    ),
+  );
+}
+
+/**
+ * Removing a start address, which is hard on purpose (#6880): the dialog
+ * names the account, says what stops working, and asks for the account's
+ * name typed out. The server refuses anything else (start-http.ts), which
+ * is the guard; the script only keeps the button off until the name matches
+ * (`data-match`), and with no script the button works and the server still checks.
+ */
+export function removeDialog(session: Session, data: AddressDialog): string {
+  return smallDialog(
+    "remove",
+    `Remove the start address of ${data.label}`,
+    post(
+      session,
+      REMOVE_PATH,
+      `<input type="hidden" name="label" value="${escapeHtml(data.label)}">` +
+        `<div class="dbd"><p>Agents can no longer be started in ${escapeHtml(data.label)}. Its scheduled task on Claude stays, and starting again there needs the token and the address pasted in again.</p>` +
+        `<div class="fd"><label class="lbl" for="typed">Type the account's name to remove it</label>` +
+        `<span class="fld"><input id="typed" name="typed" type="text" required maxlength="80" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="${escapeHtml(data.label)}" autofocus data-match="${escapeHtml(data.label)}"></span></div>` +
+        refusal(data.problem) +
+        `</div><div class="ft"><span class="fx"></span><a class="btn gh" href="${ACCOUNTS_PATH}">Cancel</a>` +
+        `<button class="btn" type="submit">Remove the start address</button></div>`,
+      " data-once",
+    ),
+  );
 }
 
 export interface SetupData {
@@ -211,14 +311,9 @@ export function setupDialog(session: Session, data: SetupData): string {
       hidden +
         `<div class="dbd"><h3>Paste what Claude hands back</h3>` +
         (data.canStore ? "" : `<p class="say" role="alert">${status("wt", "Waiting")}<span>${NO_KEY}</span></p>`) +
-        `<div class="fd"><label class="lbl" for="token">Token</label>` +
-        `<span class="fld"><input id="token" name="token" type="password" required maxlength="420" autocomplete="off" spellcheck="false" placeholder="sk-ant-oat01-…" autofocus data-ask></span>` +
-        `<p class="note">${data.ready ? "Regenerate, in the task's Edit dialog, makes a new one. The one stored here then stops working." : "Shown once, in the API token dialog, as soon as the task is created."}</p></div>` +
-        `<div class="fd"><label class="lbl" for="url">Address</label>` +
-        `<span class="fld"><input id="url" name="url" type="url" required maxlength="200" autocomplete="off" spellcheck="false" placeholder="https://api.anthropic.com/v1/claude_code/routines/…/fire" value="${escapeHtml(data.typedUrl ?? "")}"></span>` +
-        `<p class="note">The Fire URL, in the task's Edit dialog under its API trigger.</p></div>` +
+        addressFields(data.ready, data.typedUrl) +
         problem +
-        `</div><div class="ft"><span class="fx sm fa">Kept sealed, sent only to Anthropic, never shown again</span>${back}` +
+        `</div><div class="ft">${SEALED}${back}` +
         `<button class="btn${data.canStore ? "" : " off"}" type="submit"${data.canStore ? "" : " disabled"}>Save</button></div>`,
       " data-once",
     );
@@ -238,15 +333,7 @@ export function setupDialog(session: Session, data: SetupData): string {
       (tested ? `${test("Test again", false)}<a class="btn" href="${ACCOUNTS_PATH}">Done</a>` : test("Start a test agent", true)) +
       `</div>`;
   }
-  return (
-    `<div class="scrim" aria-hidden="true"></div>` +
-    `<div class="dlg new su" role="dialog" aria-modal="true" aria-labelledby="set-up">` +
-    `<div class="hd"><h2 id="set-up" class="el">Set up ${escapeHtml(label)}</h2><span class="fx"></span>` +
-    `<a class="ib" href="${ACCOUNTS_PATH}" aria-label="Close" title="Close" data-esc>${icon("close")}</a></div>` +
-    progress +
-    inner +
-    `</div>`
-  );
+  return smallDialog("set-up", `Set up ${label}`, progress + inner);
 }
 
 export interface IssueAgents {
@@ -268,7 +355,7 @@ export interface IssueAgents {
  * was made.
  */
 const madeBy = (start: StartRow, agent: WorkingAgent) =>
-  start.sessionUrl && agent.sessionLink ? start.sessionUrl === agent.sessionLink : agent.label === start.account && agent.workingOn === start.issue && agent.startedAt >= start.at;
+  start.sessionUrl && agent.sessionLink ? sessionKey(start.sessionUrl) === sessionKey(agent.sessionLink) : agent.label === start.account && agent.workingOn === start.issue && agent.startedAt >= start.at;
 
 /**
  * An issue's one Agents section (#6875 item 3): a row for each agent on it,

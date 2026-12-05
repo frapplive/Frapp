@@ -1,6 +1,7 @@
 /**
  * The routes for starting agents (src/starts.ts): Settings, Starting agents,
- * the setup that opens over it for one account, and the Start control on an
+ * the setup that opens over it for one account, replacing and removing a
+ * stored start address, and the Start control on an
  * issue's page. Every one needs a signed-in person, and every change checks
  * the form's token first.
  */
@@ -15,7 +16,7 @@ import type { Session } from "../sessions.js";
 import { NotStarted, notStartable, START_KINDS, type StartKind, type Starts } from "../starts.js";
 import { item as readItem, type Item } from "../work.js";
 import { openGaps, reachOf, readKnown, startWarnings, startWords } from "../gaps.js";
-import { ACCOUNTS_PATH, ADDRESS_PATH, SETUP_PATH, accountsPage, isSetupStep, issueAgents, setupDialog, setupHref, type SetupStep } from "./start-pages.js";
+import { ACCOUNTS_PATH, ADDRESS_PATH, REMOVE_PATH, REPLACE_PATH, SETUP_PATH, accountsPage, isSetupStep, issueAgents, removeDialog, replaceDialog, setupDialog, setupHref, type SetupStep } from "./start-pages.js";
 
 export interface StartHost {
   db: Db;
@@ -34,8 +35,19 @@ export function createStartRoutes(host: StartHost) {
   const { db, starts, now, send, redirect } = host;
 
   /** Starting agents, with one account's setup open over it when `setup` names one of this person's own. */
-  const showAccounts = async (response: ServerResponse, session: Session, status: number, shown: { problem?: string; setup?: { label: string; step?: SetupStep; typedUrl?: string; problem?: string } } = {}) => {
+  const showAccounts = async (
+    response: ServerResponse,
+    session: Session,
+    status: number,
+    shown: {
+      problem?: string;
+      setup?: { label: string; step?: SetupStep; typedUrl?: string; problem?: string };
+      /** Replacing or removing the stored address of one of this person's own accounts, as a dialog over the page. */
+      address?: { label: string; doing: "replace" | "remove"; typedUrl?: string; problem?: string };
+    } = {},
+  ) => {
     const setup = shown.setup;
+    const address = shown.address;
     // The setup's last step shows this person's newest test in that account; asked beside the page's own reads.
     const [accounts, made, lastTest, gaps, reach] = await Promise.all([starts.accounts(), starts.recent(), setup ? starts.lastTest(session, setup.label) : null, openGaps(db), reachOf(db)]);
     const canStore = starts.canStore();
@@ -43,8 +55,15 @@ export function createStartRoutes(host: StartHost) {
     // An account that is not this person's opens no setup. What was refused there is still said, on the page.
     if (setup && !account && !setup.problem) return redirect(response, ACCOUNTS_PATH);
     const problem = shown.problem ?? (account ? undefined : setup?.problem);
-    const over =
-      setup && account
+    // Only an account of this person's own that has an address has one to replace or remove.
+    const stored = address ? accounts.find((one) => one.githubId === session.githubId && one.label === address.label && one.ready) : undefined;
+    if (address && !stored) return redirect(response, ACCOUNTS_PATH);
+    const dialog = address && stored ? { label: stored.label, setAt: stored.setAt, canStore, now: now(), ...(address.typedUrl ? { typedUrl: address.typedUrl } : {}), ...(address.problem ? { problem: address.problem } : {}) } : null;
+    const over = dialog
+      ? address?.doing === "remove"
+        ? removeDialog(session, dialog)
+        : replaceDialog(session, dialog)
+      : setup && account
         ? setupDialog(session, {
             label: account.label,
             // Opened with no step named, it starts where this account is: at the test once an address is stored.
@@ -90,26 +109,39 @@ export function createStartRoutes(host: StartHost) {
         await showAccounts(response, session, 200, { setup: { label: url.searchParams.get("label") ?? "", ...(isSetupStep(step) ? { step } : {}) } });
         return true;
       }
+      if ((path === REPLACE_PATH || path === REMOVE_PATH) && !posting) {
+        await showAccounts(response, session, 200, { address: { label: url.searchParams.get("label") ?? "", doing: path === REMOVE_PATH ? "remove" : "replace" } });
+        return true;
+      }
       if (path === ADDRESS_PATH && posting) {
         const form = await host.requireCsrf(request, session);
         const label = form.get("label") ?? "";
         const typedUrl = (form.get("url") ?? "").trim();
+        // Replacing is its own small dialog: it comes back there when refused, and to the page when saved.
+        const replacing = form.get("from") === "replace";
         try {
           await starts.setAddress(session, label, typedUrl, (form.get("token") ?? "").trim());
         } catch (error) {
           if (!(error instanceof NotStarted)) throw error;
           // The address comes back for another try; the token never does.
-          await showAccounts(response, session, 400, { setup: { label, step: 3, typedUrl: typedUrl.slice(0, 200), problem: error.message } });
+          const again = { label, typedUrl: typedUrl.slice(0, 200), problem: error.message };
+          await showAccounts(response, session, 400, replacing ? { address: { ...again, doing: "replace" } } : { setup: { ...again, step: 3 } });
           return true;
         }
         await audit(db, "agent_start_address_set", session, { account: label });
-        // Saved from the setup, which goes on to its last step: the test.
-        redirect(response, setupHref(label, 4));
+        // Saved from the setup, which goes on to its last step: the test. A replacement is done, and its row says when.
+        redirect(response, replacing ? ACCOUNTS_PATH : setupHref(label, 4));
         return true;
       }
-      if (path === `${ACCOUNTS_PATH}/remove` && posting) {
+      if (path === REMOVE_PATH && posting) {
         const form = await host.requireCsrf(request, session);
         const label = form.get("label") ?? "";
+        // The guard (#6880): nothing is removed unless the account's name was typed out. The page's script only keeps
+        // the button off until it matches; this is what holds with no script, or a form sent by hand.
+        if ((form.get("typed") ?? "").trim() !== label) {
+          await showAccounts(response, session, 400, { address: { label, doing: "remove", problem: `Type ${label} exactly to remove its start address.` } });
+          return true;
+        }
         if (await starts.removeAddress(session, label)) await audit(db, "agent_start_address_removed", session, { account: label });
         redirect(response, ACCOUNTS_PATH);
         return true;

@@ -178,3 +178,33 @@ describe("a page that updates by itself", () => {
     expect((doc.querySelector("[data-page-live]") as HTMLElement).textContent).toBe("Not live");
   });
 });
+
+describe("a form that asks for a name first", () => {
+  const form = (typed = "") =>
+    `<form data-once><input name="typed" data-match="Burner Account" value="${typed}"><button class="btn" type="submit">Remove the start address</button></form>`;
+  const parts = () => ({ field: doc.querySelector("input") as HTMLInputElement, button: doc.querySelector("button") as HTMLButtonElement });
+  const type = (value: string) => {
+    const { field } = parts();
+    field.value = value;
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+  };
+
+  it("keeps its button off until the name is typed out, and puts it off again when it no longer matches", () => {
+    run(form());
+    const { button } = parts();
+    expect([button.disabled, button.classList.contains("off")]).toEqual([true, true]);
+    for (const near of ["Burner", "burner account", "Burner Account 2"]) {
+      type(near);
+      expect(button.disabled, near).toBe(true);
+    }
+    type(" Burner Account ");
+    expect([button.disabled, button.classList.contains("off")]).toEqual([false, false]);
+    type("Burner Accoun");
+    expect(button.disabled).toBe(true);
+  });
+
+  it("leaves the button on when the page arrives with the name already in the field", () => {
+    run(form("Burner Account"));
+    expect(parts().button.disabled).toBe(false);
+  });
+});
