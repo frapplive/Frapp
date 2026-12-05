@@ -372,7 +372,7 @@ describe("what #6947 changed", () => {
   });
 
   it("answers Health without waiting on GitHub for longer than the Hub does, and shows where the time went", async () => {
-    const { browser } = await console_(OWNER, undefined, {
+    const { browser, running } = await console_(OWNER, undefined, {
       github: { health: () => new Promise(() => {}) } as unknown as Github,
     });
     const started = performance.now();
@@ -381,6 +381,11 @@ describe("what #6947 changed", () => {
     expect(performance.now() - started).toBeLessThan(2_500);
     const html = await response.text();
     expect(html).toContain("Database round trip");
+    // The pages a signed-in person loaded are in its table; a stranger's are not.
+    await fetch(running.origin + "/strangers-words");
+    const again = await (await browser.get("/health")).text();
+    expect(again).toMatch(/\/health<\/span><span class="mu sm va num">[\d.]+ ms median/);
+    expect(again).not.toContain("strangers-words");
     expect(html).toMatch(/Speed/);
   });
 });

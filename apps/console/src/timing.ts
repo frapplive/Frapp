@@ -20,6 +20,10 @@ export interface Meter {
   queries: number;
   dbMs: number;
   ghMs: number;
+  /** Set when the answer was a page (HTML): only pages go in Health's table. */
+  page?: boolean;
+  /** Set once the request is known to come from a signed-in person: only theirs go in Health's table. */
+  signedIn?: boolean;
   /** Reads shared inside this one request (`once`); only a request that reads keeps any. */
   shared?: Map<string, Promise<unknown>>;
 }
@@ -69,6 +73,9 @@ async function counted<T>(field: "dbMs" | "ghMs", work: () => Promise<T>): Promi
     meter[field] += performance.now() - at;
   }
 }
+
+/** Runs `work` outside any request's meter: a read that may outlive the request that started it. */
+export const detached = <T>(work: () => T): T => meters.exit(work);
 
 /** Times a wait on GitHub for the current request. A page should have none (#6947). */
 export const onGithub = <T>(work: Promise<T>): Promise<T> => counted("ghMs", () => work);

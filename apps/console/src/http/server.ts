@@ -28,7 +28,7 @@ import { itemTalk } from "./agent-view-http.js";
 import { createPlaybook } from "./playbook-http.js";
 import { cookie, parseCookies } from "./cookies.js";
 import { copiedAmong, copyRead, find, hrefOf, issueBoard, issueChoices, item as readItem, nameFor, pullBoard, related, roadmap, type FindKind, type Item } from "../work.js";
-import { messagePage, notAvailablePage, sectionPage, SIDEBAR_AREAS, signInPage, STALL_SETTINGS_PATH, TAB_ICON, type PageData, type Sidebar, type Viewer } from "./pages.js";
+import { messagePage, notAvailablePage, sectionPage, signInPage, STALL_SETTINGS_PATH, TAB_ICON, type PageData, type Sidebar, type Viewer } from "./pages.js";
 import { parseHours, setStallHours, stallSettings } from "../settings.js";
 import { setAccountMarks } from "./marks.js";
 import { readSidebar } from "./sidebar.js";
@@ -59,7 +59,7 @@ import { createLiveRoute } from "./live-http.js";
 import { fileError, NoSuchError, newErrors, sentryState, SENTRY_SIGNATURE, signedBySentry, type Sentry } from "../sentry.js";
 import { ERRORS_ALL, ERRORS_FIRST, errorsSection, FILE_ERROR_PATH, sentryLines } from "./error-pages.js";
 import type { GithubState } from "../github-link.js";
-import { createTimings, currentMeter, logFields, metered, meteredDb, onGithub, pathPattern, serverTiming, type Meter, type Timings } from "../timing.js";
+import { createTimings, currentMeter, detached, logFields, metered, meteredDb, onGithub, pathPattern, serverTiming, type Meter, type Timings } from "../timing.js";
 
 export interface AppOptions {
   config: ConsoleConfig;
@@ -278,6 +278,8 @@ export function createApp(options: AppOptions) {
     type = "text/html; charset=utf-8",
   ) {
     const meter = currentMeter();
+    // Read back by `handle` for Health's table: headers given to `writeHead` cannot be read with `getHeader`.
+    if (meter) meter.page = type.startsWith("text/html");
     response.writeHead(status, { ...SECURITY_HEADERS, "Content-Type": type, ...(meter ? { "Server-Timing": serverTiming(meter) } : {}), ...headers });
     // Only a page that was asked for by address fetches itself again when something changes (script.ts): one
     // that answers a form would be asked for again with a GET its address may not answer, or answer differently.
@@ -553,6 +555,8 @@ export function createApp(options: AppOptions) {
       return send(response, 401, signInPage("Sign in to continue."));
     }
     const { id } = found;
+    const meter = currentMeter();
+    if (meter) meter.signedIn = true;
 
     if (liveRoute.signedIn(request, response, url, found.session)) return;
     // An address from before the sidebar was laid out again (#6861) lands where its page is now, with its query.
@@ -724,31 +728,35 @@ export function createApp(options: AppOptions) {
   const commentsReading = new Map<number, Promise<Comments | null>>();
   /** Items whose page was sent without their newest comments, and is told to fetch itself again once they land. */
   const commentsOwed = new Set<number>();
-  function commentsSoon(number: number, total: number): Promise<Comments | null> {
+  function commentsSoon(number: number, total: number, isPull: boolean): Promise<Comments | null> {
     const kept = commentsKept.get(number);
     if (kept && now().getTime() - kept.at < COMMENTS_FRESH_MS) return Promise.resolve(kept.comments);
     let reading = commentsReading.get(number);
     if (!reading) {
-      reading = commentsOf(number, total).finally(() => {
+      // Outside the page's meter: the page counts only what it waited (below), and the read may outlive it.
+      reading = detached(() => commentsOf(number, total)).finally(() => {
         commentsReading.delete(number);
-        if (commentsOwed.delete(number)) announce(live, ["talk"], number);
+        // A pull request's page listens to "pulls", not "talk" (changes.ts).
+        if (commentsOwed.delete(number)) announce(live, isPull ? ["pulls"] : ["talk"], number);
       });
       commentsReading.set(number, reading);
     }
-    if (kept) {
-      commentsOwed.add(number);
-      return Promise.resolve(kept.comments);
-    }
+    // Older ones are shown as they are, and the newer ones are there for the next look; announcing them would wake every
+    // open page that listens to talk, each of which could find its own comments old and announce again.
+    if (kept) return Promise.resolve(kept.comments);
     let timer: NodeJS.Timeout | undefined;
-    return Promise.race([
-      reading,
-      new Promise<Comments>((resolve) => {
-        timer = setTimeout(() => {
-          commentsOwed.add(number);
-          resolve({ loading: true });
-        }, COMMENTS_WAIT_MS);
-      }),
-    ]).finally(() => clearTimeout(timer));
+    // What the page waited is GitHub time, whether or not the read came back in it.
+    return onGithub(
+      Promise.race([
+        reading,
+        new Promise<Comments>((resolve) => {
+          timer = setTimeout(() => {
+            commentsOwed.add(number);
+            resolve({ loading: true });
+          }, COMMENTS_WAIT_MS);
+        }),
+      ]).finally(() => clearTimeout(timer)),
+    );
   }
 
   /**
@@ -769,7 +777,8 @@ export function createApp(options: AppOptions) {
     return onGithub(Promise.race([
       github.health(),
       new Promise<Loaded<RepoHealth>>((resolve) => {
-        timer = setTimeout(() => resolve({ data: null, syncedAt: null, problem: null }), HEALTH_WAIT_MS);
+        // Past the wait, the answer kept however old (it says how old), else not loaded; the read lands for the next look.
+        timer = setTimeout(() => resolve(github.last?.() ?? { data: null, syncedAt: null, problem: null }), HEALTH_WAIT_MS);
       }),
     ]).finally(() => clearTimeout(timer)));
   }
@@ -847,8 +856,10 @@ export function createApp(options: AppOptions) {
   }
 
   const live = options.live ?? createLive({ log });
+  // The sidebar's counts come from issues and pull requests too ("For you", ready to merge), not only from its own
+  // areas (SIDEBAR_AREAS, which a page listens to), so any change but the playbook's or Health's drops it.
   onAnnounce(live, (change) => {
-    if (change.areas.some((area) => (SIDEBAR_AREAS as readonly string[]).includes(area))) sidebarsKept.clear();
+    if (change.areas.some((area) => area !== "playbook" && area !== "health")) sidebarsKept.clear();
   });
   const liveRoute = createLiveRoute({ config, live, contentSecurityPolicy: SECURITY_HEADERS["Content-Security-Policy"] ?? "", send });
 
@@ -888,7 +899,8 @@ export function createApp(options: AppOptions) {
     // What the page reads is independent, so it is read together; only the Agents section waits on the talk it draws.
     const [talk, comments, write, stall] = await Promise.all([
       itemTalk(db, found, now()),
-      found.comments > 0 ? commentsSoon(found.number, found.comments) : null,
+      // A page that answers a form does not fetch itself again (`send`), so it waits for its comments as before.
+      found.comments > 0 ? (response.req.method === "GET" ? commentsSoon(found.number, found.comments, found.isPull) : commentsOf(found.number, found.comments)) : null,
       writing(),
       found.isPull ? null : stallOf(db, found.number),
     ]);
@@ -1082,7 +1094,8 @@ export function createApp(options: AppOptions) {
     const ms = Date.now() - started;
     log(JSON.stringify({ event: "request", method: request.method, path, status: response.statusCode, ms, ...logFields(meter), ...(live ? { live } : {}) }));
     // Health's table is of pages: what a person, or their open tab, waits on. Not a stream, a file or a machine's probe.
-    if (request.method === "GET" && String(response.getHeader("content-type") ?? "").startsWith("text/html") && !path.endsWith("/stream")) {
+    // Only a signed-in person's: a stranger's requests would push them out and put words of the stranger's choosing on Health.
+    if (meter.signedIn && meter.page && request.method === "GET" && !path.endsWith("/stream")) {
       timings.record({ path: pathPattern(path), ms, queries: meter.queries, live });
     }
   }

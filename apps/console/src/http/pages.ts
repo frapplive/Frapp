@@ -248,7 +248,8 @@ const LIVE_STATE =
 
 /** The sidebar's own part of what a page listens to: its counts and its agents change on every page. */
 // Plans are announced with "cards" and "agents" too. A pull request's checks ("pulls" alone) are left out on purpose:
-// they land many times an hour while CI runs, so the ready count catches up on the next page instead.
+// they land many times an hour while CI runs, so the ready count catches up on the next page instead (the server's
+// few seconds of a kept sidebar are dropped by any change, that one included).
 export const SIDEBAR_AREAS = ["agents", "cards", "gaps", "stalls", "errors"] as const;
 
 /** How many agents the sidebar lists before it says how many more. */
