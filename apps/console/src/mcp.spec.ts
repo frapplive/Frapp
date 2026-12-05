@@ -13,7 +13,7 @@ import type { Db } from "./db.js";
 import type { Granted } from "./github-app.js";
 import { createGithubCopy, storeItems } from "./github-copy.js";
 import { fakeGithub, issue, labelsOf, type Stored } from "./testing/fake-github.js";
-import { listen, OWNER, start, STRANGER, testDatabase, textOf, type Running } from "./testing/harness.js";
+import { csrfOf, listen, OWNER, start, STRANGER, testDatabase, textOf, type Running } from "./testing/harness.js";
 
 /**
  * The agent door, end to end, with the official MCP client: it finds the
@@ -107,7 +107,6 @@ async function console_(items: Stored[] = [issue(1)], granted: Granted | null = 
   return { ...github, db, running };
 }
 
-const csrfOf = (html: string) => /name="csrf" value="([^"]+)"/.exec(html)?.[1] ?? "";
 const hiddenOf = (html: string) => Object.fromEntries([...html.matchAll(/<input type="hidden" name="([^"]+)" value="([^"]*)">/g)].map((match) => [match[1] as string, (match[2] as string).replace(/&amp;/g, "&")]));
 
 /** A person, signed in to the console, answers the page Claude sent them to. Returns where their browser is sent next. */

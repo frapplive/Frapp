@@ -272,14 +272,12 @@ describe("the playbook's tools", () => {
 });
 
 describe("the playbook's pages", () => {
-  const csrfOf = (html: string) => /name="csrf" value="([^"]+)"/.exec(html)?.[1] ?? "";
-
   async function signedIn() {
     const db = await database();
     running = await start({ db, now: () => later(60) });
     const browser = running.browser();
     await browser.signIn(OWNER);
-    const csrf = csrfOf(await (await browser.get("/playbook")).text());
+    const csrf = await browser.csrf();
     return { db, browser, csrf };
   }
 

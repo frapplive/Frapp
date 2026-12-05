@@ -57,7 +57,10 @@ const ICONS = {
   hub: "M5 5h14a1 1 0 011 1v9a1 1 0 01-1 1h-7l-4 3.5V16H5a1 1 0 01-1-1V6a1 1 0 011-1z",
   playbook: "M7 3h11a1 1 0 011 1v16H7a2 2 0 01-2-2V5a2 2 0 012-2zM5 18a2 2 0 012-2h12M9 7.5h6",
   health: "M3 12h4l2.5-6 4 12 2.5-6h5",
-  settings: "M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4",
+  settings:
+    "M12 15a3 3 0 100-6 3 3 0 000 6zM19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 11-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 110-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 114 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 110 4h-.09a1.65 1.65 0 00-1.51 1z",
+  gateway: "M9 3v5M15 3v5M6 8h12v3a6 6 0 01-12 0zM12 17v4",
+  signout: "M10 4H6a1 1 0 00-1 1v14a1 1 0 001 1h4M15 8l4 4-4 4M19 12H10",
   mark: "M6 8l4 4-4 4M13 16h5",
   find: "M17.5 11a6.5 6.5 0 11-13 0 6.5 6.5 0 0113 0zM16 16l4.5 4.5",
   filter: "M4 6h16M7 12h10M10 18h4",
@@ -101,9 +104,9 @@ type SectionPath = (typeof SECTIONS)[number]["path"];
 
 /** The pages that sit in the user's menu, in its order. */
 const MENU = [
-  { path: "/settings", title: "Settings" },
-  { path: "/settings/gateway", title: "MCP gateway" },
-  { path: "/playbook", title: "Playbook" },
+  { path: "/settings", title: "Settings", icon: "settings" },
+  { path: "/settings/gateway", title: "MCP gateway", icon: "gateway" },
+  { path: "/playbook", title: "Playbook", icon: "playbook" },
 ] as const;
 
 /**
@@ -272,11 +275,11 @@ function sidebarNav(current: Where, sidebar: Sidebar | undefined): string {
   const listed =
     `<div class="sba"><a class="sbh${current.startsWith("/agents") ? " on" : ""}" href="/agents"${current === "/agents" ? ' aria-current="page"' : ""}>Agents` +
     (sidebar ? ` <span class="n">${agents.length + sidebar.moreAgents}</span>` : "") +
-    `</a>` +
+    `</a><div class="sbl">` +
     agents.map((agent) => agentRow(agent, current)).join("") +
     (sidebar && sidebar.moreAgents > 0 ? `<a class="sbr more" href="/agents"><span class="mu">${sidebar.moreAgents} more</span></a>` : "") +
     (sidebar && agents.length === 0 ? `<span class="sbr mu">None running</span>` : "") +
-    `</div>`;
+    `</div></div>`;
   return `<div class="nv" data-sidebar><div class="sbp">${places}</div>${listed}</div>`;
 }
 
@@ -289,13 +292,12 @@ export function shell(current: Where, session: Viewer, pageTitle: string, header
   // With something drawn over the window, what is behind it takes no click and no key.
   const behind = over ? " inert" : "";
   const nav = sidebarNav(current, session.sidebar);
-  const signOut = post(session, "/auth/logout", `<button class="mi" type="submit">Sign out</button>`);
   // The pane fetches itself again when something it shows changes (changes.ts, script.ts). Not under a dialog,
   // which is a form being filled in.
   const place = current.startsWith("/agents/") ? "/agents" : current;
   const live = over ? "" : ` data-live-areas="${[...new Set([...areasForPage(place), ...SIDEBAR_AREAS])].join(",")}"`;
   const mine = MENU.map(
-    (item) => `<a class="mi" href="${item.path}"${item.path === current ? ' aria-current="page"' : ""}>${item.title}</a>`,
+    (item) => `<a class="mi" href="${item.path}"${item.path === current ? ' aria-current="page"' : ""}>${icon(item.icon)}${item.title}</a>`,
   ).join("");
   return document(
     `${pageTitle} · Frapp Console`,
@@ -304,7 +306,7 @@ export function shell(current: Where, session: Viewer, pageTitle: string, header
       `<div class="mid acts"><a class="fld" href="/find" data-find="all">${icon("find")}<span class="fx">Find</span><span class="kbd" aria-hidden="true">/</span></a></div>` +
       nav +
       `<div class="mid me">${face(session.login, false)}<div class="bx"><div class="tt el">${escapeHtml(session.login)}</div></div>` +
-      menu("Your menu", icon("more", "dots"), mine + signOut, { up: true }) +
+      menu("Your menu", icon("more", "dots"), mine, { up: true }) +
       `</div></nav>` +
       `<main class="pane"${behind}${live}><div class="hd">${header}${live ? LIVE_STATE : ""}</div><div class="col">${body}</div></main>` +
       over +
@@ -518,13 +520,19 @@ function settingsBody(session: Session, config: ConsoleConfig, connections: numb
     `</div><div class="stack">` +
     section(
       "Agents",
-      `<a class="r t" href="/settings/gateway">${icon("agents")}<div class="bx"><div class="tt">MCP gateway</div>` +
+      `<a class="r t" href="/settings/gateway">${icon("gateway")}<div class="bx"><div class="tt">MCP gateway</div>` +
         `<div class="mt el">${connections === 1 ? "1 Claude account connected" : `${connections} Claude accounts connected`}</div></div>${icon("open")}</a>` +
         `<a class="r t" href="/settings/accounts">${icon("agents")}<div class="bx"><div class="tt">Starting agents</div>` +
         `<div class="mt el">${startable === 1 ? "1 Claude account can be started" : `${startable} Claude accounts can be started`}</div></div>${icon("open")}</a>`,
     ) +
     stalls +
-    `</div></div>`
+    `</div></div>` +
+    // Signing out is rare, so it is the page's last row and no button; it is how a phone signs out too.
+    `<section class="st">${post(
+      session,
+      "/auth/logout",
+      `<div class="grp"><button class="r t so" type="submit">${icon("signout")}<span class="bx tt">Sign out</span><span class="mt el">${escapeHtml(session.login)}</span></button></div>`,
+    )}</section>`
   );
 }
 

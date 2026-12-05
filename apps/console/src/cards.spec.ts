@@ -8,7 +8,7 @@ import { storeItems } from "./github-copy.js";
 import { migrate, readMigrations } from "./migrate.js";
 import { createStarts, NotStarted, sealKey, TASK_PROMPT, type Fire, type Fired } from "./starts.js";
 import { fakeGithub, issue, type Stored } from "./testing/fake-github.js";
-import { listen, MIGRATIONS, OWNER, start, STRANGER, testDatabase, textOf, type Running } from "./testing/harness.js";
+import { csrfOf, listen, MIGRATIONS, OWNER, start, STRANGER, testDatabase, textOf, type Running } from "./testing/harness.js";
 import type { ToolContext } from "./tool-kit.js";
 import { toolNamed } from "./tools.js";
 
@@ -412,8 +412,6 @@ describe("answering a card", () => {
 });
 
 describe("the Needs you page", () => {
-  const csrfOf = (html: string) => /name="csrf" value="([^"]+)"/.exec(html)?.[1] ?? "";
-
   async function app(answer?: () => Fired) {
     const made = await desk(ITEMS, answer);
     running = await start({ db: made.db, now: () => clock, allowlist: [OWNER, STRANGER], fire: made.fire, startKey: () => KEY });
@@ -511,7 +509,7 @@ describe("the Needs you page", () => {
     expect(html).toContain('<div class="opt off rec">');
     expect(html).not.toContain('name="option"');
     expect(textOf(html)).toContain(`${OWNER.login}, whose account asked, or the owner answers this.`);
-    const pressed = await teammate?.post("/needs-you/1/answer", { csrf: csrfOf(html), option: "1" });
+    const pressed = await teammate?.post("/needs-you/1/answer", { csrf: (await teammate?.csrf()) ?? "", option: "1" });
     expect(pressed?.status).toBe(403);
     expect(textOf((await pressed?.text()) ?? "")).toContain("or by the owner");
     // "For you" and the sidebar count only what the reader can answer.
