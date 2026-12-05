@@ -30,6 +30,10 @@ const SECRETS: readonly (string | [text: string, secret: string])[] = [
   `${DASHES}BEGIN ${"PRIVATE"} KEY${DASHES}`,
   `${of("eyJ", "j", 20)}.${of("eyJ", "k", 20)}.sig`,
   [`Authorization: Bearer ${"l".repeat(40)}`, "l".repeat(40)],
+  [`${DASHES}BEGIN PGP ${"PRIVATE"} KEY BLOCK${DASHES}\nlQOYabcdefg\n${DASHES}END PGP ${"PRIVATE"} KEY BLOCK${DASHES}`, "lQOYabcdefg"],
+  of("sb_secret_", "h-", 12),
+  [["client_secret", of("p4ss/w0rd+", "q", 12)].join("="), of("p4ss/w0rd+", "q", 12)],
+  [`note_${of("ghp_", "r", 36)}`, of("ghp_", "r", 36)],
   [["postgresql://postgres", "hunter2@db.example.com:5432/postgres"].join(":"), "hunter2"],
   [["STRIPE_SECRET_KEY", of("abc123", "m", 12)].join("="), of("abc123", "m", 12)],
   [["password", `"${of("hunter2", "n", 8)}"`].join(": "), of("hunter2", "n", 8)],
@@ -45,6 +49,11 @@ const HARMLESS: readonly string[] = [
   "commit 0e96d3099f5c8b48161309f017ae64b75d38a2a1 closes #6836, error code 5",
   "See https://github.com/frapplive/Frapp/issues/6852 and src/secret-shapes.ts.",
   "The task ran at st. 12 and the sk-8 unit passed.",
+  "Send it as Bearer INFISICAL_SERVICE_TOKEN, read from the environment.",
+  ["The local stack is at postgresql://postgres", "postgres@127.0.0.1:54322/postgres."].join(":"),
+  "Cache key: node-modules-v24-linux-x64 was stale.",
+  "The webhook secret: GITHUB_WEBHOOK_SECRET_V2 lives in Infisical.",
+  "Read the sb_secret_key from Infisical.",
 ];
 
 describe("what a secret looks like", () => {
@@ -79,6 +88,23 @@ describe("what a secret looks like", () => {
       const kept = JSON.stringify(withoutSecrets({ arguments: { what_happened: text }, result: [{ text }] }));
       expect(kept, secret).not.toContain(secret.slice(-7));
       expect(kept, secret).toContain("[not recorded]");
+    }
+  });
+
+  it("finds a key wherever a line starts in an answer, since the log blanks each value before it is made into text", () => {
+    const key = of("ghp_", "s", 36);
+    const kept = JSON.stringify(withoutSecrets({ result: { body: `first line\n${key}\n\t${key}`, quoted: `"${key}"` } }));
+    expect(kept).not.toContain(key.slice(-7));
+    expect(kept).toContain("first line");
+  });
+
+  it("reads a long text of one repeated shape in a moment", () => {
+    for (const piece of ["a+", "eyJ-", "a://", "token_", "bearer "]) {
+      const text = piece.repeat(Math.ceil(50_000 / piece.length));
+      const began = performance.now();
+      holdsSecret(text);
+      withoutSecretShapes(text, "[gone]");
+      expect(performance.now() - began, piece).toBeLessThan(1_000);
     }
   });
 });

@@ -217,12 +217,13 @@ export async function answerMcp(host: McpHost, caller: Caller, sessionHeader: st
   const began = performance.now();
   try {
     const answer = await tool.run(await host.context(caller, session, now), params_.arguments);
+    // The log is handed the answer itself, not this text: secrets are blanked value by value, before a line break becomes "\n" and hides where one starts.
     const text = JSON.stringify(answer.result);
     return {
       status: 200,
       body: result(id, said(text, false, await inboxBlock(host, session, tool.name, now))),
       session,
-      logged: { ...about, target: answer.target ?? about.target, outcome: "ok", reason: null, answered: text, toolMs: performance.now() - began },
+      logged: { ...about, target: answer.target ?? about.target, outcome: "ok", reason: null, answered: answer.result, toolMs: performance.now() - began },
     };
   } catch (error) {
     // Each of these is the tool's answer, which the agent reads and can act on: not a fault of the protocol.
