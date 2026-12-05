@@ -168,6 +168,30 @@ describe("a page that updates by itself", () => {
     expect(state.hidden).toBe(true);
   });
 
+  it("swaps the sidebar's agents in with the list where it was scrolled, fading its foot only while more is below", async () => {
+    const side = (rows: string) =>
+      `<nav class="sd"><div class="nv" data-sidebar><div class="sbp"></div><div class="sba"><a class="sbh" href="/agents">Agents</a><div class="sbl">${rows}</div></div></div></nav>`;
+    const source = run(side("<a class=\"sbr\">A</a>") + page("<p>x</p>"));
+    source.emit("open", {}, 1);
+    await settle();
+    (doc.querySelector(".sbl") as HTMLElement).scrollTop = 120;
+    answer.html = side("<a class=\"sbr\">B</a>") + page("<p>x</p>");
+    // jsdom lays nothing out: the new list says it holds 400px in a 200px window.
+    const proto = win.HTMLElement.prototype;
+    vi.spyOn(proto, "scrollHeight", "get").mockReturnValue(400);
+    vi.spyOn(proto, "clientHeight", "get").mockReturnValue(200);
+    source.emit("changed", { areas: ["agents"] });
+    await settle();
+    const list = doc.querySelector(".sbl") as HTMLElement;
+    expect(list.textContent).toBe("B");
+    expect(list.scrollTop).toBe(120);
+    expect(list.classList.contains("more")).toBe(true);
+    // At the foot, no fade.
+    list.scrollTop = 200;
+    list.dispatchEvent(new Event("scroll"));
+    expect(list.classList.contains("more")).toBe(false);
+  });
+
   it("keeps trying after the console refuses it, and says Not live meanwhile", async () => {
     run(page("<p>x</p>"));
     for (let tries = 0; tries < 6; tries += 1) {

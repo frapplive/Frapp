@@ -10,7 +10,7 @@ import { withWork } from "./agent-talk.js";
 import { agentsSeen } from "./agent-door.js";
 import { GRACE_DAYS, releaseOne, stallCandidates, stalledNow, stallOf, stallVerdict, sweepStalls } from "./stalls.js";
 import { fakeGithub, issue, labelsOf, type Stored } from "./testing/fake-github.js";
-import { OWNER, start, STRANGER, testDatabase, textOf, type Running } from "./testing/harness.js";
+import { csrfOf, OWNER, start, STRANGER, testDatabase, textOf, type Running } from "./testing/harness.js";
 import { TOOLS } from "./tools.js";
 
 /**
@@ -434,7 +434,6 @@ describe("the pages", () => {
     await browser.signIn(account);
     return { db, github, browser };
   }
-  const csrfOf = (html: string) => /name="csrf" value="([^"]+)"/.exec(html)?.[1] ?? "";
 
   it("lists a stalled claim on Needs you, and anyone signed in releases it with one press", async () => {
     const { db, github, browser } = await signedIn([quietIssue(1, ["in-progress", "P2"], { title: "Quiet work" })], STRANGER);

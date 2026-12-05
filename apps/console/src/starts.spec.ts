@@ -7,7 +7,7 @@ import { storeItems } from "./github-copy.js";
 import { setupDialog } from "./http/start-pages.js";
 import { createFire, createStarts, isStartToken, isStartUrl, NotStarted, notStartable, sealKey, startText, STARTS_AN_HOUR, sweepStarts, TASK_PROMPT, type Fire, type Fired } from "./starts.js";
 import { fakeGithub, issue, type Stored } from "./testing/fake-github.js";
-import { OWNER, start, STRANGER, testDatabase, textOf, type Running } from "./testing/harness.js";
+import { csrfOf, OWNER, start, STRANGER, testDatabase, textOf, type Running } from "./testing/harness.js";
 import type { ToolContext } from "./tool-kit.js";
 import { toolNamed } from "./tools.js";
 
@@ -523,8 +523,6 @@ describe("the tools for starting agents", () => {
 });
 
 describe("the pages for starting agents", () => {
-  const csrfOf = (html: string) => /name="csrf" value="([^"]+)"/.exec(html)?.[1] ?? "";
-
   async function app(items: Stored[] = [issue(1), issue(2, { state: "closed", state_reason: "completed" })], answer?: () => Fired) {
     const db = await database(items);
     const fake = fakeFire(answer);

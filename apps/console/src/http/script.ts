@@ -261,6 +261,18 @@ export const SCRIPT = `(() => {
     stream.start();
   }
 
+  // The sidebar's agents scroll with no bar (styles.ts): a fade at the list's foot says more is below, and only then.
+  const fade = () => {
+    const list = document.querySelector("nav.sd .sbl");
+    if (list) list.classList.toggle("more", list.scrollTop + list.clientHeight < list.scrollHeight - 1);
+  };
+  document.addEventListener("scroll", (event) => {
+    if (event.target instanceof Element && event.target.matches("nav.sd .sbl")) fade();
+  }, true);
+  const sideNav = document.querySelector("nav.sd");
+  if (sideNav && typeof window.ResizeObserver === "function") new ResizeObserver(fade).observe(sideNav);
+  fade();
+
   // Every other page is live too: when something it shows changes (changes.ts), it fetches itself again and
   // swaps its pane for the new one, keeping which sections are open, where the person had scrolled, where the
   // keys are, and what they are typing. A page under a dialog, and one that answered a form, carry no areas and
@@ -326,11 +338,17 @@ export const SCRIPT = `(() => {
       const nextSide = next.querySelector("nav.sd [data-sidebar]");
       if (side && nextSide && !side.contains(document.activeElement) && !side.isEqualNode(nextSide)) {
         // On a phone the places are a row scrolled sideways: it stays where the person left it.
+        // The agents list stays where it was scrolled to, as well.
         const row = side.querySelector(".sbp");
         const left = row ? row.scrollLeft : 0;
+        const list = side.querySelector(".sbl");
+        const down = list ? list.scrollTop : 0;
         side.replaceWith(nextSide);
         const nextRow = nextSide.querySelector(".sbp");
         if (nextRow) nextRow.scrollLeft = left;
+        const nextList = nextSide.querySelector(".sbl");
+        if (nextList) nextList.scrollTop = down;
+        fade();
       }
       if (!changed) return;
       const after = pane.querySelector(".col");

@@ -9,7 +9,7 @@ import { conversation, readText, sendMessage, sweepTalk } from "./agent-talk.js"
 import type { Db } from "./db.js";
 import { storeItems } from "./github-copy.js";
 import { issue, type Stored } from "./testing/fake-github.js";
-import { OWNER, start, testDatabase, textOf, type Running } from "./testing/harness.js";
+import { csrfOf, OWNER, start, testDatabase, textOf, type Running } from "./testing/harness.js";
 
 /**
  * How agents talk through the console, end to end with the official MCP
@@ -101,7 +101,6 @@ const signedIn = async (account = OWNER) => {
   await browser.signIn(account);
   return browser;
 };
-const csrfOf = (html: string) => /name="csrf" value="([^"]+)"/.exec(html)?.[1] ?? "";
 
 describe("notes", () => {
   it("are left on an issue and read back by another agent, by issue, by epic, by kind and since a time", async () => {
