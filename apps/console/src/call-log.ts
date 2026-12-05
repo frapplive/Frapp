@@ -17,6 +17,7 @@
  */
 
 import type { Db } from "./db.js";
+import { withoutSecretShapes } from "./secret-shapes.js";
 
 /** A row is kept this long. */
 export const CALLS_KEPT_DAYS = 180;
@@ -48,24 +49,25 @@ export const isQuiet = (call: { method: string; outcome: Outcome; reason?: strin
 const SECRET_KEY = /authorization|cookie|token(?!_type)|secret|password|verifier|^code$/i;
 const NOT_RECORDED = "[not recorded]";
 /**
- * What a secret looks like inside words someone wrote (an issue's body, a
- * comment, an error): a bearer token in any case, a cookie or authorization
- * header, a token or code in an address, a string shaped like one of the
- * console's own tokens or cookies (32 random bytes, 43 characters), a
- * GitHub token, a signed web token. Shapes, so a secret of some other shape
- * that a person pastes into a comment is not caught.
+ * What only a log needs to know: a header or a value in an address whose
+ * name says it is a secret, whatever the value looks like. The name is kept
+ * and the value is not.
  */
-const SECRET_SHAPES: readonly [RegExp, string][] = [
+const NAMED_SECRETS: readonly [RegExp, string][] = [
   [/\b(set-cookie|cookie|authorization)(["']?\s*[:=]\s*)[^\r\n"\\]+/gi, `$1$2${NOT_RECORDED}`],
-  [/\bbearer\s+[A-Za-z0-9._~+/=-]{8,}/gi, `Bearer ${NOT_RECORDED}`],
   [/\b(code|access_token|refresh_token|id_token|token|client_secret|code_verifier)=[^&\s"'#<>]+/gi, `$1=${NOT_RECORDED}`],
-  [/\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})/g, NOT_RECORDED],
-  [/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g, NOT_RECORDED],
-  [/(?<![A-Za-z0-9_-])[A-Za-z0-9_-]{43}(?![A-Za-z0-9_-])/g, NOT_RECORDED],
 ];
 
-/** Text with anything shaped like a secret taken out. */
-export const withoutSecretText = (text: string): string => SECRET_SHAPES.reduce((left, [shape, put]) => left.replace(shape, put), text);
+/**
+ * Text with anything shaped like a secret taken out: those named above, then
+ * every shape the playbook and the notes refuse (secret-shapes.ts), so what
+ * one of them turned away is never kept here instead.
+ */
+export const withoutSecretText = (text: string): string =>
+  withoutSecretShapes(
+    NAMED_SECRETS.reduce((left, [shape, put]) => left.replace(shape, put), text),
+    NOT_RECORDED,
+  );
 
 /**
  * A copy of what was sent or answered with anything that could let someone
