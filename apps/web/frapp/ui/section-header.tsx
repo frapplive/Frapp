@@ -33,7 +33,7 @@ export function SectionHeader({
   return (
     <div
       className={cn(
-        "fr:flex fr:min-h-8 fr:items-center fr:gap-2 fr:text-label fr:text-text-muted",
+        "fr:flex fr:min-h-control-small fr:items-center fr:gap-2 fr:text-label fr:text-text-muted",
         className,
       )}
     >

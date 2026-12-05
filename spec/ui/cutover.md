@@ -294,6 +294,26 @@ each line fires in the new tree and not in legacy, and that each legal form stay
 new tree (`*.spec.*`, `*.test.*`) draws nothing a member sees: it is held to the class check on web and
 to none of the other token rules.
 
+**Both apps catch** ([#6685](https://github.com/frapplive/Frapp/issues/6685)), except in the files
+each app's ESLint config excuses from one of these rules by name: five held back while open PRs
+rewrote them, until [#6911](https://github.com/frapplive/Frapp/issues/6911), and the phone's glass
+measurement harness (`frapp/dev/glass-test.tsx`), whose timings are what it measures:
+
+- A number written as a prop, other than `0`, or as an arm of a choice that is the prop's value:
+  `sideOffset={6}`, `duration={5000}`, `delayMs={src ? 300 : 0}`. It is an offset, a size or a wait
+  nobody named; `float`, `timing` and `size` in the tokens name them. Legal: a prop whose number is a
+  count, an order or data, not a value of the look (`numberOfLines`, `rows`, `count`, `tabIndex`,
+  `maxLength`, a list's batching, `value`, `min`, `max`, `aria-*`), how a touch behaves
+  (`scrollEventThrottle`, `delayLongPress`, `delayPressIn`, `delayPressOut`), a glyph's own drawing
+  (`strokeWidth`, `cx`, `cy`, `r`, `rx`, `ry`, `x1`, `y1`, `x2`, `y2`), a gradient stop at full strength
+  (`stopOpacity={1}`), and a number deeper in than the prop's own value (in a callback, or a style
+  object, which its own rules read).
+- A module constant holding a number, when its name says it is a time or a distance (`…_MS`,
+  `…MILLISECONDS`, `…DURATION`, `…DELAY`, `…OFFSET`, `…_PX`, and their camel-case forms):
+  `TOAST_DURATION_MS = 5000`, also under `as const`, a minus or arithmetic of numbers alone. By name on purpose: most numeric constants are counts (`FACES_SHOWN = 3`).
+  A poll, a timeout, a retry, an interval or a refresh is how the app behaves, not how it looks, and
+  stays legal; a debounce the two apps share is `timing.searchDebounce`.
+
 A TypeScript wrapper changes a value's type and nothing else, so every rule below that reads a written
 value, or a `className`'s source, reads through `as`, `satisfies` and `!`, two deep: `4 as const`,
 `"white" satisfies string` and `13 as const satisfies number` are caught as the bare values are. A
@@ -328,16 +348,27 @@ wrapped read of a token (`space[2] as number`, `text("body" as const)`) is still
   (`var(--fr-color-chrome-glass)`). Glass is for chrome only and has one recipe, so chrome is wrapped
   in `<Glass>`; the primitive is excused from this rule alone and held to every other
   ([#6445](https://github.com/frapplive/Frapp/issues/6445)).
+- A spacing step as a glyph's, a target's or a control's size (#6685): a box sized both ways at a
+  step up to 24 (`fr:size-4.5`, `fr:[&>svg]:size-3.5`, or `fr:h-5` with `fr:w-5` in one string), where
+  the symbol sizes (`fr:size-icon-small`, `fr:size-icon`, `fr:size-icon-large`) and `fr:size-dot` name
+  the jobs; and a height of 32 (`fr:h-8`, `fr:min-h-8`), a small control's, which
+  `fr:h-control-small` names. Legal: `fr:size-0`, a fraction, the named sizes, and a tile larger than
+  any symbol (`fr:size-16`), which is review's.
 
 **Web leaves alone,** each on purpose:
 
-- Nothing in the spacing scale needs lint: since #6444 the theme lists its spacing steps and its sizes
-  one by one (`@repo/theme/tokens`), so `fr:w-67` or `fr:p-9` is simply not a class, and the unknown
-  class check catches it.
+- A step that is not in the scale: since #6444 the theme lists its spacing steps and its sizes one by
+  one (`@repo/theme/tokens`), so `fr:w-67` or `fr:p-9` is simply not a class, and the unknown class
+  check catches it.
+- A spacing step for one side of a box (`fr:h-4` on a hairline, `fr:w-1` on a bar, `fr:min-w-16`),
+  and a tile larger than any symbol (`fr:size-16`):
+  the scale and the size tokens share one namespace, and a line's length or a bar's width has no size
+  job to name. Review catches one that should be a size token.
 - Border, outline and ring widths, fractions (`fr:w-1/2`), grid columns and line clamps: layout
   arithmetic, not values of the look.
 - A bracketed variant (`fr:data-[state=open]:...`): it selects, it doesn't style. That includes an
   arbitrary breakpoint (`fr:min-[900px]:...`), which is a size nobody named; review catches it.
+- A constant whose name doesn't say it is a time or a distance, as on the phone.
 - A style object held in a constant and passed as `style={x}`, and a number passed as a call's argument
   (`Math.max(h, 40)`): the rule reads what is written in the `style` attribute itself.
 - A class that reaches the page some other way than a `className`: `classList`, a prop by another
@@ -357,6 +388,10 @@ wrapped read of a token (`space[2] as number`, `text("body" as const)`) is still
   a literal: `space[2]`, `space[2.5]`, `size.row`, `radius.pane`, `...text("body", "bold")`,
   `...elevation("float")`.
 - A key however it is written: `gap`, `"gap"`, `["gap"]`, `` [`gap`] ``.
+- A spacing step read as a box's size (#6685), web's `size-` and `h-8` on the phone: a style that
+  gives both its `width` and its `height` a step up to `space[6]` (`width: space[5], height:
+  space[5]`), and a `height`, `minHeight` or `maxHeight` of `space[8]`. A larger tile, and a step for
+  one side only (a skeleton bar's height), are review's, as on web.
 - `fontWeight` at all, and a string under `fontFamily`. Android ignores a weight on a static face, so
   the family carries it, and the theme's `text()` picks the family.
 
@@ -364,9 +399,8 @@ wrapped read of a token (`space[2] as number`, `text("body" as const)`) is still
 
 - `flex`, `opacity`, `zIndex`, `aspectRatio` and border widths: ratios, layers and hairlines, where
   `StyleSheet.hairlineWidth` or `1` is the whole scale.
-- A number passed as a prop (`size={22}` on an icon, `hitSlop`) or as a call's argument
-  (`Math.max(insets.bottom, 12)`): a prop is not a style key, and no list says which props are sizes.
-  Review catches these.
+- A number passed as a call's argument (`Math.max(insets.bottom, 12)`), or kept in a constant whose
+  name doesn't say it is a time or a distance. Review catches these.
 - `shadowRadius`, `elevation` and `flexBasis`: not on the size list. A shadow comes from the theme's
   `elevation()`.
 

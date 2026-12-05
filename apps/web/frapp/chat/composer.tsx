@@ -825,11 +825,11 @@ function WaitingFile({
         aria-label={COMPOSER_WORDS.removeFile(file.filename)}
         onClick={onRemove}
         className={cn(
-          "fr:absolute fr:-top-1.5 fr:-right-1.5 fr:grid fr:size-5 fr:cursor-pointer fr:place-items-center fr:rounded-button fr:border fr:border-line-strong fr:bg-float fr:p-0 fr:text-text fr:hover:bg-fill-active",
+          "fr:absolute fr:-top-1.5 fr:-right-1.5 fr:grid fr:size-icon fr:cursor-pointer fr:place-items-center fr:rounded-button fr:border fr:border-line-strong fr:bg-float fr:p-0 fr:text-text fr:hover:bg-fill-active",
           FOCUS_CLASS,
         )}
       >
-        <X aria-hidden="true" className="fr:size-2.5" />
+        <X aria-hidden="true" className="fr:size-icon-small" />
       </button>
     </li>
   );
