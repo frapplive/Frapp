@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import {
   awayWordFor,
+  awayWordOf,
   IDLE_AFTER_MS,
   PRESENCE_HEARTBEAT_MS,
   presenceLabel,
@@ -109,6 +110,14 @@ describe("awayWordFor", () => {
     expect(awayWordFor("dnd")).toBe("Do Not Disturb");
     expect(awayWordFor("invisible")).toBe("Invisible");
     expect(awayWordFor("offline")).toBe("Offline");
+  });
+});
+
+describe("awayWordOf", () => {
+  test("nobody is away before presence has loaded", () => {
+    const statusOf = () => "offline" as const;
+    expect(awayWordOf({ isReady: false, statusOf }, "u1")).toBeNull();
+    expect(awayWordOf({ isReady: true, statusOf }, "u1")).toBe("Offline");
   });
 });
 

@@ -1,6 +1,6 @@
 import { Image } from "expo-image";
 import { StyleSheet, Text, View } from "react-native";
-import { faceInitials } from "@repo/validation";
+import { faceInitials, faceLabel } from "@repo/validation";
 import { color, opacity, radius, size, text } from "../theme";
 import { Symbol, type SymbolName } from "./symbol";
 
@@ -62,9 +62,7 @@ export function Face({
     <View
       accessible={Boolean(name)}
       accessibilityRole="image"
-      accessibilityLabel={
-        name ? (away ? `${name}, ${away}` : name) : undefined
-      }
+      accessibilityLabel={faceLabel(name, away)}
       style={[
         styles.face,
         SIZE[step],

@@ -253,6 +253,11 @@ describe("a face", () => {
       opacity: opacity.away,
     });
     expect(inkOf("EB")).toBe(faceTint[2].text);
+    // Drawn first, so the letters sit on top of the fade.
+    const children = face.findByType("View" as never).props.children as unknown[];
+    const drawn = children.flat().filter(Boolean) as { props: { testID?: string } }[];
+    expect(drawn[0]?.props.testID).toBe("face-fill");
+    expect(drawn.length).toBeGreaterThan(1);
   });
 
   it("is not away with no word", async () => {

@@ -136,6 +136,21 @@ export function awayWordFor(
 }
 
 /**
+ * `awayWordFor` a member of the chapter's presence, with the loading rule
+ * built in: nobody is away until presence has loaded, so a face never says
+ * Offline while the topic connects (the provider answers "offline" then).
+ */
+export function awayWordOf(
+  presence: {
+    isReady: boolean;
+    statusOf: (userId: string) => PresenceStatus;
+  },
+  userId: string,
+): string | null {
+  return awayWordFor(presence.isReady ? presence.statusOf(userId) : null);
+}
+
+/**
  * The shape `RealtimePresenceState` gives us: topic key → list of tracked
  * payloads. Typed structurally rather than imported so this module stays
  * dependency-free and unit-testable.

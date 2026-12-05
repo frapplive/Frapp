@@ -42,6 +42,10 @@ import type { ThreadTools } from "./thread-pane";
  * its own spec's; here they are stand-ins that say they are open and hand
  * back what the conversation gave them.
  */
+const presence = vi.hoisted(() => ({
+  isReady: true,
+  status: "online" as "online" | "idle" | "offline",
+}));
 const page = vi.hoisted(() => ({
   params: new URLSearchParams(),
   push: vi.fn(),
@@ -121,8 +125,8 @@ vi.mock("@repo/hooks/open-chat-transport", () => ({
 }));
 vi.mock("@/lib/providers/chapter-presence-provider", () => ({
   useChapterPresenceContext: () => ({
-    isReady: true,
-    statusOf: () => "online",
+    isReady: presence.isReady,
+    statusOf: () => presence.status,
     lineOf: () => null,
   }),
 }));
@@ -307,6 +311,8 @@ beforeEach(() => {
   page.act = vi.fn(async () => undefined);
   page.timeline = null;
   document.cookie = "frapp_chat_members_hidden=0; Path=/";
+  presence.isReady = true;
+  presence.status = "online";
 });
 afterEach(cleanup);
 
@@ -319,6 +325,19 @@ describe("the conversation's header (R6Chat, R6DMs)", () => {
       SIDE_PANE_WORDS.members,
       SIDE_PANE_WORDS.detailsOf("# general"),
     ]);
+  });
+
+  it("dims the other person's face in a direct conversation and says the word, never while presence loads (#6680)", () => {
+    presence.status = "offline";
+    presence.isReady = false;
+    render(<Conversation channel={DIRECT} />);
+    expect(screen.getByRole("img", { name: "Maya Kim" })).toBeInTheDocument();
+    cleanup();
+    presence.isReady = true;
+    render(<Conversation channel={DIRECT} />);
+    expect(
+      screen.getByRole("img", { name: "Maya Kim, Offline" }),
+    ).toBeInTheDocument();
   });
 
   it("gives a direct conversation Search and its own three dots, a menu (R6DMs, R15Messages)", () => {

@@ -106,8 +106,17 @@ export function AccountMenu({
 
   const name = user?.display_name ?? "";
   const status = own?.status ?? null;
-  // Your own line if you wrote one, else your status in a word.
-  const statusLine = own?.line ?? (status ? MEMBER_STATUS_LABEL[status] : "");
+  // Not Online: the word your face says, and the row and the buttons too.
+  const away = awayWordFor(status);
+  // Your own line if you wrote one, else your status in a word. Away, the
+  // word comes first, so your line never hides it (#6680).
+  const statusLine = own?.line
+    ? away
+      ? `${away} · ${own.line}`
+      : own.line
+    : status
+      ? MEMBER_STATUS_LABEL[status]
+      : "";
 
   const setStatus = (next: MemberStatus) => {
     updateSettings.mutate(
@@ -223,21 +232,24 @@ export function AccountMenu({
 
   // The full row draws your face at full strength with your status in a
   // word under your name (R10MenuB, R9bStatus). The rail has no room for
-  // the word, so there the face dims and says it (#6680).
-  const face = (away: string | null) => (
+  // the word, so there the face dims (#6680).
+  const face = (dim: boolean) => (
     <Face
       name={name || null}
       src={user?.avatar_url}
       tint={user?.id ? paint(user.id, null) : null}
       size="medium"
-      away={away}
+      away={dim ? away : null}
     />
   );
   const label = name ? `${name}, your menu` : "Your menu";
-  // The button's name replaces its face's, so the rail's carries the word.
-  const railAway = awayWordFor(status);
-  const railLabel =
-    name && railAway ? `${name}, ${railAway}, your menu` : label;
+  // A button's name replaces what is inside it, so both forms carry the
+  // word themselves: "Jordan Hale, Idle, your menu".
+  const buttonLabel = away
+    ? name
+      ? `${name}, ${away}, your menu`
+      : `Your menu, ${away}`
+    : label;
 
   return (
     <Menu
@@ -259,18 +271,18 @@ export function AccountMenu({
         form === "rail" ? (
           <button
             type="button"
-            aria-label={railLabel}
+            aria-label={buttonLabel}
             className={cn(ACCOUNT_RAIL_BUTTON_CLASS, FOCUS_CLASS)}
           >
-            {face(railAway)}
+            {face(true)}
           </button>
         ) : (
           <button
             type="button"
-            aria-label={label}
+            aria-label={buttonLabel}
             className={cn(ACCOUNT_BUTTON_CLASS, FOCUS_CLASS)}
           >
-            {face(null)}
+            {face(false)}
             <span className="fr:min-w-0 fr:flex-1">
               <span className="fr:block fr:truncate fr:text-body fr:font-semibold">
                 {name}

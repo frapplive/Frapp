@@ -23,6 +23,9 @@ describe("Face, away", () => {
     await waitFor(() => expect(face.textContent).toBe("MK"));
     const letters = face.querySelector<HTMLElement>("[data-face-fill] ~ span")!;
     expect(letters.className).not.toContain("opacity");
+    // Positioned, so the letters paint above the absolute fill, not under
+    // its fade.
+    expect(letters.className).toContain("fr:relative");
   });
 
   it("is not away with no word: the name alone, the fill on the face", () => {

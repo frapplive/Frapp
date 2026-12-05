@@ -750,7 +750,10 @@ export const opacity = {
   hidden: 0,
   /** A main action that cannot be pressed yet, and anything else disabled. */
   disabled: 0.38,
-  /** Someone who is away: their face's fill and photo, never its letters (#6680). */
+  /**
+   * Someone who is away: their face's fill and photo, never its letters
+   * (#6680). Also a file thumbnail while it uploads (`chat/composer.tsx`).
+   */
   away: 0.55,
   /**
    * A link or a symbol under a finger: the phone's answer to a press where

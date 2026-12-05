@@ -8,6 +8,8 @@ const state = vi.hoisted(() => ({
   pending: false,
   unread: false,
   status: "online" as "online" | "idle" | "dnd" | "invisible",
+  line: null as string | null,
+  name: "Jordan Hale",
   mutate: vi.fn<(on: boolean, callbacks?: Callbacks) => void>(),
 }));
 const toast = vi.hoisted(() => vi.fn());
@@ -29,13 +31,13 @@ vi.mock("@repo/hooks", async () => {
     useCurrentUser: () => ({
       data: {
         id: "u1",
-        display_name: "Jordan Hale",
+        display_name: state.name,
         email: "jordan@example.com",
       },
     }),
     useMemberAvatarPaint: () => () => null,
     useNewFrappPreview: () => ({ data: { on: state.previewOn } }),
-    useOwnStatusAt: () => ({ status: state.status, line: null }),
+    useOwnStatusAt: () => ({ status: state.status, line: state.line }),
     useSetNewFrappPreview: () => ({
       mutate: state.mutate,
       isPending: state.pending,
@@ -209,10 +211,12 @@ describe("your menu", () => {
   });
 });
 
-/** Away on your own face (#6680): the rail dims it and says it. */
+/** Away on your own face (#6680): dimmed in the rail, said on both. */
 describe("your face when you are away", () => {
   afterEach(() => {
     state.status = "online";
+    state.line = null;
+    state.name = "Jordan Hale";
   });
 
   it("the rail dims your face and says your status in its name", () => {
@@ -224,21 +228,41 @@ describe("your face when you are away", () => {
     expect(button.querySelector("[data-face-fill]")).not.toBeNull();
   });
 
-  it("the full row keeps your face whole, with the word under your name", () => {
+  it("the full row keeps your face whole, and says the word under your name and in its name", () => {
     state.status = "dnd";
     render(<AccountMenu form="full" onOpen={vi.fn()} />);
     const button = screen.getByRole("button", {
-      name: "Jordan Hale, your menu",
+      name: "Jordan Hale, Do Not Disturb, your menu",
     });
     expect(button.querySelector("[data-face-fill]")).toBeNull();
     expect(button).toHaveTextContent("Do Not Disturb");
   });
 
-  it("online is not away, in the rail either", () => {
+  it("your own line never hides that you are away", () => {
+    state.status = "invisible";
+    state.line = "In class till 3";
+    render(<AccountMenu form="full" onOpen={vi.fn()} />);
+    const button = screen.getByRole("button", {
+      name: "Jordan Hale, Invisible, your menu",
+    });
+    expect(button).toHaveTextContent("Invisible · In class till 3");
+  });
+
+  it("says the word with no name too", () => {
+    state.status = "idle";
+    state.name = "";
     render(<AccountMenu form="rail" onOpen={vi.fn()} />);
+    expect(screen.getByRole("button", { name: "Your menu, Idle" })).toBeTruthy();
+  });
+
+  it("online is not away, and your line stands alone", () => {
+    state.line = "At practice";
+    render(<AccountMenu form="full" onOpen={vi.fn()} />);
     const button = screen.getByRole("button", {
       name: "Jordan Hale, your menu",
     });
     expect(button.querySelector("[data-face-fill]")).toBeNull();
+    expect(button).toHaveTextContent("At practice");
+    expect(button).not.toHaveTextContent("Online");
   });
 });

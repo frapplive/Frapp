@@ -2,7 +2,7 @@
 
 import * as Avatar from "@radix-ui/react-avatar";
 import type { ReactNode } from "react";
-import { faceInitials } from "@repo/validation";
+import { faceInitials, faceLabel } from "@repo/validation";
 import { cn } from "./cn";
 
 /**
@@ -62,11 +62,10 @@ export function Face({
 }) {
   const initials = faceInitials(name);
   const fill = tint && !children ? tint.fill : null;
-  const label = name ? (away ? `${name}, ${away}` : name) : undefined;
   return (
     <Avatar.Root
       role="img"
-      aria-label={label}
+      aria-label={faceLabel(name, away)}
       style={
         tint && !children
           ? away
