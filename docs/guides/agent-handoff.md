@@ -41,11 +41,67 @@ Read in Claude's docs on 2026-12-04, not yet confirmed on an account of ours:
 
 ## What a brief holds
 
-1. The job, and why this issue was picked.
-2. `whoami` and `check_in` first, so the console shows the agent.
-3. What to read before planning.
-4. A plan posted as a comment, then a stop until a person says yes. No code before it.
-5. The tracker moves to make (`set_state`, `check_in`) at each stage.
-6. What to do when stuck: `check_in` as blocked, and a comment saying why.
-7. The standing rules: tracker changes through the console, no real member names (the repository is public), merging, production and secrets stay with a person.
-8. A closing comment on what was unclear or missing, which is how this page gets corrected.
+A brief is a comment headed `Agent brief` on the issue the work is for. The agent reading it is in another Claude account: it can read the issue, the repository and the console, and nothing else. Project memory, project files and Claude artifacts from the sending account are private to that account, so a link to one is a dead end. The sender copies every finding the work rests on into the brief, as a claim with its source. Anything not fit for this public repository goes in a console note on the issue (`post_note`), which the agent reads with `read_notes`.
+
+Why it is shaped this way, with sources (Anthropic's engineering posts, Claude Code's best practices): read 2026-12-05, not yet tried on a real agent. The first brief written this way is the trial; its report's "Brief gaps" line corrects this section.
+
+````markdown
+### Agent brief
+`depth:<skim|standard|deep>` · `model:<fable|any>` · one issue, one PR · for: <account>
+
+**Goal.** What the person wants and why, in their words with the date. Why this issue now.
+
+**Done when** (tick these, never edit them)
+- [ ] <something a person can see or a command can show>
+Check to run: `<command>`, and <the screen to walk, as member and as officer>.
+
+**Already known: verify, don't redo**
+| # | Claim | Source | How sure |
+|---|-------|--------|----------|
+| 1 | <one fact the plan rests on> | <PR, file:line, issue comment, console note> | ran it / read it / assumed |
+Confirm or refute each row with the cheapest check that settles it, and put the table in your
+plan with CONFIRMED, REFUTED or UNCHECKED and one line of evidence each. Don't research a
+confirmed row again. If a row you would build on is refuted, say so and stop before planning.
+
+**Decided already (don't ask again)**
+- <the pick>, decided <date> (<link>)
+
+**Read first:** AGENTS.md, <skill>, <spec section>, <files>, `read_notes` on this issue and its
+epic, `find_lessons` for <area>.
+
+**Out of scope, and what must not change:** <...>
+
+**Rules:** `whoami` and `check_in` first. Plan, then stop until a person says yes. Staging data
+is real: no deletes or resets. The repository is public: no real member names. Tracker changes
+through the console. Merging, production and secrets stay with a person.
+
+**Report back** as [§ Reporting back](#reporting-back) says.
+````
+
+The first line carries the same `depth` and `model` fields as the issue-body brief in [`github-pm.md` § Agent briefs](../ci-cd/github-pm.md#agent-briefs-depth--model--ultracode), read the same way. A `skim` brief may have one claim row or none.
+
+## Reporting back
+
+The issue is the record; everything else points to it. An agent posts when its state changes, never to narrate progress.
+
+| When | Issue comment (the full report) | Console | Hub channel (one line and a link) |
+| ---- | ------------------------------- | ------- | --------------------------------- |
+| Starting | none | `check_in` starting | none |
+| Plan ready | the plan, opening with the claims table | `post_plan`; `send_message` to the sender | "Plan for #N waits for a yes" |
+| Blocked, or a question | "Question for <who>", what was tried, the options | `check_in` blocked; `send_message` to the sender | only when a person must answer |
+| Pull request open and green | its link, the checks run and their results | `check_in` in review | "PR for #N is ready" |
+| Done or stopped | the closing report | `check_in` stopping; `post_note` on the epic; `add_lesson` when it applies beyond this issue | "#N done", or "#N stopped" and why |
+
+Every report, under about 300 words:
+
+```text
+### Report: <plan | question | PR | done> · #N
+Status: <one sentence>
+Claims: <rows that changed: CONFIRMED or REFUTED, with evidence>
+Changed: <pull request link, or "nothing yet">
+Checks run: <command> → <result>
+Needs a person: none | <the exact ask, and whether only the owner can answer>
+Brief gaps: <what was unclear or missing>
+```
+
+The agent never picks a Hub channel. The console picks it from the issue's epic, and an issue with no epic, or an epic with no channel, goes to the general developer channel (owner, 2026-12-05; [#6866](https://github.com/frapplive/Frapp/issues/6866)). Until the Hub has channels, the owner's project chat reads the same events with `read_inbox`, `waiting_on` and `list_calls`, so nothing an agent does changes when they arrive.

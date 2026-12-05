@@ -169,6 +169,10 @@ Unchanged from the Linear era. An issue's description may carry a machine-readab
   effort, so read `any` as "no preference"; the field stays advisory.
 - **`ultracode`** — whether multi-agent orchestration likely pays for itself.
 
+A brief for an agent in another Claude account is a comment, not this section: it opens with the same
+fields and adds the claims to verify and how to report back
+([`agent-handoff.md` § What a brief holds](../guides/agent-handoff.md#what-a-brief-holds)).
+
 **Who writes it:** the curator files every suggestion with a brief; the triage routine backfills
 and corrects briefs on `suggestion`-owned issues only. Human-filed issues get a brief only from a
 human; an absent brief reads as `depth:deep`. **Who reads it:** `/next` reads `depth` as a floor
