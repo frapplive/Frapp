@@ -22,6 +22,7 @@ import { toolNamed } from "./tools.js";
 
 const NOON = new Date("2026-12-05T17:00:00Z");
 const URL_A = "https://api.anthropic.com/v1/claude_code/routines/trig_01ABCDEFGHJKLMNOPQRSTUVW/fire";
+const URL_B = "https://api.anthropic.com/v1/claude_code/routines/trig_01ZYXWVUTSRQPONMLKJHGFED/fire";
 const TOKEN_A = "sk-ant-oat01-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 const KEY = sealKey("a secret only the machine holds");
 
@@ -129,13 +130,13 @@ describe("the card a plan is posted with", () => {
       { label: "Build step 1 only", effect: "Starts the build, told to stop after step 1.", recommended: false, builds: true },
       { label: "Hold: needs a decision on X", effect: "Starts nothing until X is decided.", recommended: false, builds: false },
     ]);
-    expect(await cards.openCount()).toBe(2);
+    expect((await cards.open()).length).toBe(2);
   });
 
   it("is refused with fewer than 2 or more than 4 options, without exactly one recommended, or with a label too long, and leaves nothing on the issue", async () => {
     const { github, cards, context } = await desk();
     const tool = toolNamed("post_plan");
-    const option = (label: string, recommended = false) => ({ label, effect: "Does that.", recommended });
+    const option = (label: string, recommended = false) => ({ label, effect: "Does that.", recommended, builds: recommended });
     const post = (options: unknown, more: Record<string, unknown> = { recommended_because: "It is the smallest." }) => tool?.run(context("planner"), { issue: 1, plan: "The plan.", options, ...more });
 
     await expect(post([option("Only one", true)])).rejects.toThrow(/2 to 4 options/);
@@ -146,6 +147,8 @@ describe("the card a plan is posted with", () => {
     await expect(post([option("x".repeat(LABEL_MOST), true), option("Two")], {})).rejects.toThrow(/recommended_because/);
     await expect(post([option("Same", true), option("same")])).rejects.toThrow(/same label/);
     await expect(post([{ label: "One", effect: " ", recommended: true }, option("Two")])).rejects.toThrow(/does not say what happens/);
+    // A plan's card that could start nothing would fold away on a press and leave its plan waiting unseen.
+    await expect(post([{ label: "Build it as written", effect: "Builds the plan.", recommended: true }, { label: "Hold", effect: "Starts nothing." }])).rejects.toThrow(/No option starts the build/);
     await expect(post([{ label: "One", recommended: true }, option("Two")])).rejects.toThrow(/"options 1 effect" is missing/);
     await expect(post([{ ...option("One", true), colour: "red" }, option("Two")])).rejects.toThrow(/"options 1" has nothing named "colour"/);
     await expect(post("Build it")).rejects.toThrow(/"options" is not a list/);
@@ -154,7 +157,7 @@ describe("the card a plan is posted with", () => {
 
     // A refused card left no comment, no plan and no card behind.
     expect(github.comments.size).toBe(0);
-    expect(await cards.openCount()).toBe(0);
+    expect((await cards.open()).length).toBe(0);
     expect(planCard(7, { options: [option("x".repeat(LABEL_MOST), true), option("Two")], reason: "Fits." }).options).toHaveLength(2);
   });
 
@@ -166,7 +169,7 @@ describe("the card a plan is posted with", () => {
       plan: "The plan.",
       question: `Use ${key}?`,
       options: [
-        { label: "Yes", effect: `Sets token=${"b1".repeat(12)} on the machine.`, recommended: true },
+        { label: "Yes", effect: `Sets token=${"b1".repeat(12)} on the machine.`, recommended: true, builds: true },
         { label: "No", effect: "Starts nothing." },
       ],
       recommended_because: `Because Bearer ${"c".repeat(30)} works.`,
@@ -175,6 +178,10 @@ describe("the card a plan is posted with", () => {
     const kept = JSON.stringify(card);
     for (const secret of [key, "b1".repeat(12), "c".repeat(30)]) expect(kept).not.toContain(secret);
     expect(card?.question).toBe("Use [not recorded]?");
+    // A control character is dropped before the database, which takes no NUL, is asked to keep it.
+    await run("post_plan", "planner", { issue: 2, plan: "The plan.", question: "Build\u0000 it\u0007?" });
+    expect((await cards.open())[0]?.question).toBe("Build it?");
+    await cards.answer((await cards.open())[0]?.id ?? 0, { text: "Yes\u0000, go." }, { ...owner, owner: true });
 
     await cards.answer(card?.id ?? 0, { text: `Use this instead: ${key}` }, { ...owner, owner: true });
     expect((await cards.get(card?.id ?? 0))?.answerText).toBe("Use this instead: [not recorded]");
@@ -231,9 +238,9 @@ describe("answering a card", () => {
     expect(await run("get_plan", "builder", { plan: posted.plan })).toMatchObject({
       state: "built",
       text: "Three ways to go.",
-      card: { question: "Build the plan for #1?", picked: "Build step 1 only", text: null, answered_by: OWNER.login, answered_at: NOON.toISOString() },
+      card: { question: "Build the plan for #1?", picked: "Build step 1 only", text: null, answered_by: OWNER.login, answered_at: NOON.toISOString(), started_the_build: true, note: expect.stringMatching(/is the yes that started the build/) },
     });
-    expect(TASK_PROMPT).toContain("The picked option and any text in get_plan's card are part of the yes.");
+    expect(TASK_PROMPT).toContain("Read get_plan's card too");
 
     // A second press on the answered card does nothing: no second build, the same answer.
     const again = await cards.answer(card?.id ?? 0, { option: 0 }, { ...owner, owner: true });
@@ -261,7 +268,12 @@ describe("answering a card", () => {
     expect(answered).toMatchObject({ done: true, started: null, card: { state: "answered", answerOption: null, answerText: "Build it, but leave the migration for a second pull request." } });
     expect(fired).toHaveLength(0);
     expect(await starts.planFor(1)).toMatchObject({ id: posted.plan, state: "waiting" });
-    expect(await run("get_plan", "hub", { plan: posted.plan })).toMatchObject({ state: "waiting", card: { picked: null, text: "Build it, but leave the migration for a second pull request." } });
+    expect(await run("get_plan", "hub", { plan: posted.plan })).toMatchObject({ state: "waiting", card: { picked: null, text: "Build it, but leave the migration for a second pull request.", started_the_build: false, note: expect.stringMatching(/started nothing/) } });
+
+    // The yes is then given from the issue's page: the build is told the words came first and held the plan, not that they are the yes.
+    await run("start_agent", "hub", { issue: 1, kind: "build", plan: posted.plan });
+    expect(fired).toHaveLength(1);
+    expect(await run("get_plan", "builder", { plan: posted.plan })).toMatchObject({ state: "built", card: { text: "Build it, but leave the migration for a second pull request.", started_the_build: false, note: expect.stringMatching(/typed before the yes/) } });
     await expect(cards.answer(card?.id ?? 0, { text: "   " }, { ...owner, owner: true })).rejects.toThrow(/empty/);
   });
 
@@ -272,6 +284,10 @@ describe("answering a card", () => {
     expect(await cards.answer(card?.id ?? 0, { option: 1 }, { ...owner, owner: true })).toMatchObject({ done: true, started: null, card: { state: "answered", answerOption: 1 } });
     expect(fired).toHaveLength(0);
     expect(await starts.planFor(1)).toMatchObject({ state: "waiting" });
+    // Built later from the issue's page, the build is not told that Hold was its yes.
+    const waiting = await starts.planFor(1);
+    await run("start_agent", "hub", { issue: 1, kind: "build", plan: waiting?.id });
+    expect(await run("get_plan", "builder", { plan: waiting?.id })).toMatchObject({ state: "built", card: { picked: "Hold", started_the_build: false, note: expect.stringMatching(/not part of it/) } });
     await expect(cards.answer(card?.id ?? 0, { option: 3 }, { ...owner, owner: true })).rejects.toThrow(/no such option/);
     await expect(cards.answer(999, { option: 0 }, { ...owner, owner: true })).rejects.toThrow(/no card 999/);
   });
@@ -309,8 +325,8 @@ describe("answering a card", () => {
 
     // The teammate sees their own card as theirs to answer, and not the owner's.
     expect(await cards.open(10, { ...other, owner: false })).toMatchObject([{ id: theirs?.id }]);
-    expect(await cards.openCount({ ...other, owner: false })).toBe(1);
-    expect(await cards.openCount({ ...owner, owner: true })).toBe(2);
+    expect((await cards.open(100, { ...other, owner: false })).length).toBe(1);
+    expect((await cards.open(100, { ...owner, owner: true })).length).toBe(2);
     const listed = await run("list_cards", "their-hub", {}, "teammate");
     expect(listed).toMatchObject({ waiting: 2, cards: [{ card: mine?.id, asked_by: "Account A", you_can_answer: false }, { card: theirs?.id, asked_by: "Teammate", person: STRANGER.login, you_can_answer: true, options: [{ option: 1, label: "Build it", recommended: true, starts_the_build: true }, { option: 2, label: "Hold" }] }] });
 
@@ -323,7 +339,7 @@ describe("answering a card", () => {
     await expect(toolNamed("answer_card")?.run(context("their-hub", "teammate"), { card: theirs?.id })).rejects.toThrow(/one of them, not both/);
     await expect(toolNamed("answer_card")?.run(context("their-hub", "teammate"), { card: theirs?.id, option: 1, text: "Both." })).rejects.toThrow(/one of them, not both/);
     expect(fired).toHaveLength(0);
-    expect(await cards.openCount()).toBe(2);
+    expect((await cards.open()).length).toBe(2);
 
     // Another session of the teammate's own answers it. Their account cannot be started, so the build goes to one that can.
     const answered = await run("answer_card", "their-hub", { card: theirs?.id, option: 1 }, "teammate");
@@ -331,7 +347,59 @@ describe("answering a card", () => {
     expect(JSON.parse(fired[0]?.text ?? "{}")).toMatchObject({ kind: "build", issue: 1, started_by: STRANGER.login });
     // The owner answers any card.
     expect(await run("answer_card", "hub", { card: mine?.id, text: "Not yet." })).toMatchObject({ changed: true, answer: { text: "Not yet." } });
+    // A call that names no session cannot be told from the one that asked, so it answers nothing.
+    await expect(toolNamed("answer_card")?.run(context(null), { card: mine?.id, option: 1 })).rejects.toThrow(/answered from a session/);
     expect(await run("list_cards", "hub", { answered: true })).toMatchObject({ answered: 2, cards: [{ card: mine?.id, state: "answered", answer: { text: "Not yet.", by: OWNER.login } }, { card: theirs?.id }] });
+  });
+
+  it("builds in the account that wrote the plan when that account can be started", async () => {
+    const { db, run, cards, fired, starts } = await desk();
+    await connection(db, OWNER, "Account B");
+    await starts.setAddress(owner, "Account B", URL_B, TOKEN_A);
+    // Account A is the busier of the two, so the console's own choice would be Account B.
+    await db.query("insert into console.agent_sessions (id, connection_id, client_name, started_at, last_seen_at, working_on, state, checked_in_at) select 'busy', id, 'claude', $1, $1, 2, 'working', $1 from console.agent_connections where label = 'Account A'", [clock]);
+    await run("post_plan", "planner", { issue: 1, plan: "The plan." });
+    const [card] = await cards.open();
+    expect(await cards.answer(card?.id ?? 0, { option: 0 }, { ...owner, owner: true })).toMatchObject({ done: true, started: { account: "Account A" } });
+    expect(fired.map((one) => one.url)).toEqual([URL_A]);
+  });
+
+  it("does not reopen a card whose plan was replaced or built while its build was being started", async () => {
+    const made = await desk();
+    const { db, run, cards } = made;
+    await run("post_plan", "planner", { issue: 1, plan: "First." });
+    const [first] = await cards.open();
+    // A newer plan lands while the press is on its way: the start is refused, and the card it was for is withdrawn, not opened again.
+    const replacing = createCards({
+      db,
+      now: () => clock,
+      starts: {
+        start: async (ask) => {
+          await run("post_plan", "planner-2", { issue: 1, plan: "Second." });
+          return made.starts.start(ask);
+        },
+      },
+    });
+    await expect(replacing.answer(first?.id ?? 0, { option: 0 }, { ...owner, owner: true })).rejects.toThrow(/newer plan was posted/);
+    expect(await cards.get(first?.id ?? 0)).toMatchObject({ state: "withdrawn", answerOption: null, answeredBy: null });
+    const [second] = await cards.open();
+    expect(await cards.open()).toHaveLength(1);
+
+    // A yes from the issue's page lands in the same moment: the card stays answered, as that yes left its plan built.
+    const built = createCards({
+      db,
+      now: () => clock,
+      starts: {
+        start: async (ask) => {
+          await made.starts.start({ kind: "build", issue: 1, plan: second?.planId ?? null, account: null, by: other });
+          return made.starts.start(ask);
+        },
+      },
+    });
+    await expect(built.answer(second?.id ?? 0, { option: 0 }, { ...owner, owner: true })).rejects.toBeInstanceOf(NotStarted);
+    expect(await cards.get(second?.id ?? 0)).toMatchObject({ state: "answered", answerOption: null });
+    expect(await cards.open()).toEqual([]);
+    expect(made.fired).toHaveLength(1);
   });
 
   it("is answered too when the yes is given from the issue's page or by start_agent", async () => {
@@ -372,6 +440,8 @@ describe("the Needs you page", () => {
     expect(text).toContain("Recommended because: Step 2 depends on nothing else.");
     expect(text).toContain("Waiting · Account A asks · Issue #1 · Issue 1");
     expect(card).toContain('placeholder="Something else: your own answer"');
+    // The console says on each button what a press does, whatever its author called it.
+    expect([...card.matchAll(/<span class="mt sm">(Starts [a-z ]+)<\/span>/g)].map((found) => found[1])).toEqual(["Starts the build", "Starts the build", "Starts nothing"]);
     // The plan's words open in place.
     expect(html).toMatch(/<details id="card-plan-1"><summary>Read the plan<\/summary><div class="md"><h[3-6][^>]*>Steps<\/h[3-6]>/);
     expect(html).not.toContain("<details open");
@@ -393,8 +463,15 @@ describe("the Needs you page", () => {
     expect(fired).toHaveLength(1);
     expect(textOf(await (await browser.get("/needs-you")).text())).toContain("Answered: Build it as written");
 
+    // A press on a card whose plan was replaced meanwhile starts nothing, and says so.
+    await run("post_plan", "their-planner-2", { issue: 2, plan: "Theirs, again." }, "teammate");
+    const stale = await browser.post("/needs-you/2/answer", { csrf: csrfOf(after), from: "list", option: "1" });
+    expect(stale.status).toBe(409);
+    expect(textOf(await stale.text())).toContain("A newer plan was posted on #2, so nothing was started.");
+    expect(fired).toHaveLength(1);
+
     // Something else stores the typed answer and holds the plan.
-    const typed = await browser.post("/needs-you/2/answer", { csrf: csrfOf(after), from: "list", text: "Split it in two first." });
+    const typed = await browser.post("/needs-you/3/answer", { csrf: csrfOf(after), from: "list", text: "Split it in two first." });
     expect(typed.status).toBe(303);
     expect(fired).toHaveLength(1);
     expect(await starts.planFor(2)).toMatchObject({ state: "waiting" });
@@ -422,7 +499,7 @@ describe("the Needs you page", () => {
     expect(refused.status).toBe(502);
     const page = await refused.text();
     expect(page).toMatch(/<article class="cd" id="card-1"[^>]*>.*?role="alert".*?as many sessions as Anthropic allows/);
-    expect(await cards.openCount()).toBe(1);
+    expect((await cards.open()).length).toBe(1);
   });
 
   it("shows another person's card without its buttons, and refuses their press", async () => {
@@ -442,7 +519,7 @@ describe("the Needs you page", () => {
   });
 
   it("puts the reader's cards at the top of Home, answerable there, and counts them in what waits", async () => {
-    const { run, browser, fired } = await app();
+    const { db, run, browser, fired } = await app();
     expect(textOf(await (await browser.get("/")).text())).toContain("Nothing is waiting on you.");
     for (const number of [1, 2]) await run("post_plan", `planner-${number}`, { issue: number, plan: "The plan." });
     const html = await (await browser.get("/")).text();
@@ -452,6 +529,12 @@ describe("the Needs you page", () => {
     expect(text).not.toContain("Nothing is waiting on you.");
     expect(html.indexOf('id="card-2"')).toBeLessThan(html.indexOf("All of Health"));
     expect(html).toContain('<a href="/needs-you">Answered ones</a>');
+    // The agent that posted a plan and waits for its yes is that plan's card: one thing waiting, counted once.
+    await db.query(
+      "insert into console.agent_sessions (id, connection_id, client_name, started_at, last_seen_at, working_on, state, checked_in_at) select 'planner-1', id, 'claude', $1, $1, 1, 'waiting_for_review', $1 from console.agent_connections where label = 'Account A'",
+      [clock],
+    );
+    expect(textOf(await (await browser.get("/")).text())).toContain("Waiting on you 2");
     // One kind read at length is only that kind.
     expect(await (await browser.get("/?show=triage")).text()).not.toContain('class="cd"');
 

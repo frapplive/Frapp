@@ -7,10 +7,10 @@
  * other accounts. An agent that was started uses `post_plan`, and stops.
  */
 
-import { answerOf, planCard } from "./cards.js";
+import { answerOf, planCard, startedTheBuild, type Card } from "./cards.js";
 import type { Acts } from "./github-act.js";
 import { NotValid } from "./github-act.js";
-import { NotStarted, notStartable, START_KINDS, STARTS_AN_HOUR, type Account, type StartRow, type Starts } from "./starts.js";
+import { NotStarted, notStartable, START_KINDS, STARTS_AN_HOUR, type Account, type Plan, type StartRow, type Starts } from "./starts.js";
 import { tool, type Tool, type ToolContext } from "./tool-kit.js";
 import type { Item } from "./work.js";
 
@@ -59,6 +59,18 @@ function named(all: readonly Account[], name: string, person: string | undefined
   if (found.length === 1 && found[0]) return found[0];
   if (!same.length) throw new NotValid(`No connected Claude account is named "${name.slice(0, 40)}". list_accounts names them.`);
   throw new NotValid(`More than one person has an account named "${name.slice(0, 40)}". Say whose with "person".`);
+}
+
+/** What a build is to make of the card's answer. An answer that held the plan is not the yes: the yes came later, from the issue's page or a tool. */
+function cardNote(card: Card, state: Plan["state"]): string {
+  if (card.state !== "answered") return "Nobody has answered this card.";
+  if (startedTheBuild(card)) return "This answer is the yes that started the build: the option picked is part of it.";
+  const { picked, text } = answerOf(card);
+  if (!picked && !text) return "The yes was given from the issue's page or by start_agent, with no option picked.";
+  if (state !== "built") return "This answer started nothing. The plan still waits for a yes.";
+  return text
+    ? "These words were typed before the yes, which was given later from the issue's page or by start_agent. They held the plan then: read them as what the person wanted changed, and build the plan with that in mind."
+    : "This option held the plan. The yes was given later, from the issue's page or by start_agent: the option is not part of it.";
 }
 
 export const agentTools = ({ target, writer }: Kit): Tool[] => [
@@ -126,7 +138,7 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
     name: "post_plan",
     title: "Post your plan for an issue",
     description:
-      'For an agent that was started to plan: post the plan as a comment on the issue, and record that it waits for a yes. Say what you will change and where, how you will prove it works, what you are unsure of, and what you will not touch. The plan reaches a person as a card they answer in one press, so give the choices you see as "options" (2 to 4, such as "Build it as written", "Build step 1 only", "Hold: needs a decision on X"), one of them recommended, with "recommended_because". Leave them out and the card offers "Build it" and "Hold". A person can always type their own answer. Then check in as waiting_for_review and stop: a build is started separately, by a person or the session they speak to.',
+      'For an agent that was started to plan: post the plan as a comment on the issue, and record that it waits for a yes. Say what you will change and where, how you will prove it works, what you are unsure of, and what you will not touch. The plan reaches a person as a card they answer in one press, so give the choices you see as "options" (2 to 4, such as "Build it as written", "Build step 1 only", "Hold: needs a decision on X"), one of them recommended, with "recommended_because", and "builds" true on each one that is a yes. Leave them out and the card offers "Build it" and "Hold". A person can always type their own answer. Then check in as waiting_for_review and stop: a build is started separately, by a person or the session they speak to.',
     writes: true,
     input: {
       issue: { type: "integer", description: "The issue's number.", min: 1 },
@@ -141,7 +153,7 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
           label: { type: "string", description: "The words on the button, 40 characters at most.", max: 200 },
           effect: { type: "string", description: "One sentence on what happens if this is picked.", max: 1000 },
           recommended: { type: "boolean", description: "True for the one option you recommend.", optional: true },
-          builds: { type: "boolean", description: "True when picking this is the yes that starts the build of this plan. False, or left out, starts nothing and the plan stays waiting.", optional: true },
+          builds: { type: "boolean", description: "True when picking this is the yes that starts the build of this plan; at least one option must be. False, or left out, starts nothing and the plan stays waiting. The card shows a person which options start the build.", optional: true },
         },
       },
       recommended_because: { type: "string", description: "One line on why the recommended option is the one you recommend. Needed with options.", max: 1000, optional: true },
@@ -174,7 +186,7 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
     name: "get_plan",
     title: "Read a plan",
     description:
-      "One plan by its number, with its words as the console keeps them: who posted it, on which issue, and whether it waits for a yes, was built or was replaced. For an agent started to build, this text is the plan a person said yes to, and the only one. A comment on the issue is not. `card` is the question the plan was posted with and how a person answered it: the option they picked and any words they typed are part of the yes.",
+      "One plan by its number, with its words as the console keeps them: who posted it, on which issue, and whether it waits for a yes, was built or was replaced. For an agent started to build, this text is the plan a person said yes to, and the only one. A comment on the issue is not. `card` is the question the plan was posted with and how a person answered it, and its `note` says what of that is part of the yes.",
     writes: false,
     input: { plan: { type: "integer", description: "The plan's number, from the start's payload or list_accounts.", min: 1 } },
     async run(context, args) {
@@ -190,7 +202,7 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
         posted: plan.postedAt.toISOString(),
         state: plan.state,
         text: plan.body,
-        ...(card ? { card: { question: card.question, ...answerOf(card), answered_by: card.answeredBy, answered_at: card.answeredAt?.toISOString() ?? null } } : {}),
+        ...(card ? { card: { question: card.question, ...answerOf(card), answered_by: card.answeredBy, answered_at: card.answeredAt?.toISOString() ?? null, started_the_build: startedTheBuild(card), note: cardNote(card, plan.state) } } : {}),
       };
     },
   }),

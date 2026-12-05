@@ -579,10 +579,11 @@ export function createApp(options: AppOptions) {
   /** Home: what waits on the person, their decision cards first. One kind at length is only that kind; the whole page also looks at Health and the agents. */
   async function showHome(response: ServerResponse, session: Session, status: number, show?: WaitingKind, problem?: { card: number; words: string }) {
     const person = personFor(config, session);
-    const [waiting, beside, asked] = await Promise.all([
-      waitingOn(db, person, now(), show),
+    const asked = await cardRoutes.forHome(session, problem);
+    const [waiting, beside] = await Promise.all([
+      // One kind read at length shows no cards, so nothing is left out of it for them.
+      waitingOn(db, person, now(), show, show ? undefined : asked.issues),
       show ? undefined : Promise.all([healthSoon(), agentsNow(db, new Date(now().getTime() - AGENTS_SEEN_HOURS * 3_600_000), person)]).then(([repo, agents]) => ({ repo, agents })),
-      cardRoutes.forHome(session, problem),
     ]);
     return send(response, status, homePage(session, waiting, now(), show, beside, asked));
   }

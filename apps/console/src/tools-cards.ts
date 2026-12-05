@@ -6,7 +6,7 @@
  */
 
 import { answerOf, ANSWER_MOST, mayAnswer, OPTIONS_MOST, type Card, type Cards } from "./cards.js";
-import { NotValid } from "./github-act.js";
+import { NotAllowed, NotValid } from "./github-act.js";
 import { personFor } from "./home.js";
 import { NotStarted } from "./starts.js";
 import { tool, type Tool, type ToolContext } from "./tool-kit.js";
@@ -65,6 +65,8 @@ export const CARD_TOOLS: Tool[] = [
     async run(context, args) {
       const desk = cards(context);
       if ((args.option === undefined) === (args.text === undefined)) throw new NotValid('Give "option" or "text": one of them, not both.');
+      // The session is how the one that asked is told apart, so a call that names none is not let answer.
+      if (!context.session) throw new NotAllowed("A card is answered from a session, so the console can tell it is not the one that asked. Connect again and call from there.");
       const person = personFor({ allowlist: context.people }, context.caller);
       const answered = await desk.answer(args.card, args.option !== undefined ? { option: args.option - 1 } : { text: args.text ?? "" }, {
         githubId: person.githubId,

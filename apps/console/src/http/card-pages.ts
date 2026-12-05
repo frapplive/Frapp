@@ -39,7 +39,9 @@ function openCard(card: Card, drawn: Drawn): string {
   const action = `${CARDS_PATH}/${card.id}/answer`;
   const from = `<input type="hidden" name="from" value="${drawn.from}">`;
   const inner = (option: Card["options"][number]) =>
-    `<span class="mid"><span class="tt">${escapeHtml(option.label)}</span>${option.recommended ? `<span class="chip on">Recommended</span>` : ""}</span><span class="mt">${escapeHtml(option.effect)}</span>`;
+    `<span class="mid"><span class="tt">${escapeHtml(option.label)}</span>${option.recommended ? `<span class="chip on">Recommended</span>` : ""}</span><span class="mt">${escapeHtml(option.effect)}</span>` +
+    // Said by the console, not by whoever wrote the option: what a press on it does.
+    `<span class="mt sm">${option.builds && card.planId !== null ? "Starts the build" : "Starts nothing"}</span>`;
   const options = card.options
     .map((option, index) =>
       can
@@ -90,6 +92,8 @@ const answeredRow = (card: Card, now: Date) =>
   `<div class="mt">${card.answeredBy ? `${escapeHtml(card.answeredBy)} · ` : ""}${escapeHtml(card.byLabel)} asked · ${issueLink(card)}${card.answeredAt ? ` · ${escapeHtml(agoInline(card.answeredAt, now))}` : ""}</div></div></div>`;
 
 export interface NeedsYou {
+  /** What a press did not do, when the card it was about is no longer one of the open ones. */
+  said?: string | undefined;
   open: readonly Card[];
   answered: { total: number; cards: readonly Card[] };
 }
@@ -105,8 +109,9 @@ export function needsYouPage(session: Session, data: NeedsYou, drawn: Omit<Drawn
       (data.answered.total > data.answered.cards.length ? `<p class="note">The newest ${count(data.answered.cards.length)}.</p>` : "") +
       `</details>`
     : "";
+  const said = data.said ? `<div class="grp"><div class="r" role="alert">${status("bad", "Not done")}<span class="fx">${escapeHtml(data.said)}</span></div></div>` : "";
   // Home's row in the sidebar stays lit: this is the top of Home, read at length.
-  return shell("/", session, "Needs you", heading("Needs you"), `<div class="mid fl"><span class="fx"></span><a href="/">All of Home</a></div>${lead}<div class="stack">${waiting}${folded}</div>`);
+  return shell("/", session, "Needs you", heading("Needs you"), `<div class="mid fl"><span class="fx"></span><a href="/">All of Home</a></div>${said}${lead}<div class="stack">${waiting}${folded}</div>`);
 }
 
 /** Home's first section: the reader's own cards, the first few, and the way to the rest. Nothing when none waits. */

@@ -14,6 +14,9 @@
  * - An open incident, an issue done by hand, and an issue in triage with no
  *   priority each wait on whoever is assigned; with nobody assigned and no
  *   agent account holding it (a `claimed:` label), on the owner.
+ * - A decision card (cards.ts) waits on whoever may answer it; Home draws
+ *   those itself, above these, and names their issues here so an agent
+ *   waiting on the same answer is not counted a second time.
  * - Nothing else waits on anyone.
  */
 import { agentsSeen, type SeenAgent } from "./agent-door.js";
@@ -83,7 +86,7 @@ export interface Waiting {
  * What waits on `person` now. Each kind holds its first rows and its count;
  * `alone` names one kind to read at length.
  */
-export async function waitingOn(db: Db, person: Person, now: Date, alone?: WaitingKind): Promise<Waiting> {
+export async function waitingOn(db: Db, person: Person, now: Date, alone?: WaitingKind, carded: ReadonlySet<number> = new Set()): Promise<Waiting> {
   const [issues, pulls, agents, read] = await Promise.all([
     openIssues(db),
     person.owner ? pullBoard(db, now).then((board) => board.open.filter((pull) => pull.ready?.state === "ready")) : Promise.resolve([] as PullRow[]),
@@ -99,7 +102,8 @@ export async function waitingOn(db: Db, person: Person, now: Date, alone?: Waiti
   const mine = issues.filter(theirs);
   const waiting = {
     merge: group("merge", pulls),
-    agents: group("agents", agents),
+    // An agent waiting for a yes to its plan is already on the page as that plan's card (`carded`): a thing waits once.
+    agents: group("agents", agents.filter((agent) => !(agent.state === "waiting_for_review" && agent.workingOn !== null && carded.has(agent.workingOn)))),
     incidents: group("incidents", mine.filter((issue) => issue.incident).sort(byChange)),
     // A parked issue is held on purpose: it waits on nobody until it is taken off hold.
     by_hand: group("by_hand", mine.filter((issue) => issue.byHand && !issue.incident && issue.state !== "parked").sort(byPriorityThenChange)),

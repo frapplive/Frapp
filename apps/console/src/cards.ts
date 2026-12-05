@@ -19,7 +19,7 @@
 
 import { audit, type Actor } from "./audit.js";
 import type { Db } from "./db.js";
-import { NotAllowed, NotValid } from "./github-act.js";
+import { clean as withoutControls, NotAllowed, NotValid } from "./github-act.js";
 import { NOT_RECORDED, withoutSecretShapes } from "./secret-shapes.js";
 import { NotStarted, notStartable, type PlanCard, type Starts } from "./starts.js";
 import { item as readItem } from "./work.js";
@@ -52,14 +52,17 @@ interface CardAsk {
   reason?: string | undefined;
 }
 
-const clean = (text: string) => withoutSecretShapes(text.replace(/\s+/g, " ").trim(), NOT_RECORDED);
+/** One line of what is kept: no control character, no line break, nothing shaped like a secret. */
+const clean = (text: string) => withoutSecretShapes(withoutControls(text).replace(/\s+/g, " ").trim(), NOT_RECORDED);
 
 /**
  * The card a plan on `issue` is posted with: what its author sent, checked,
  * or the default pair when it named no options. Refused: fewer than two or
  * more than four options, anything but exactly one recommended, a label
- * over 40 characters, an option that says nothing of what it does, and a
- * recommendation without its reason. What is kept has anything shaped like
+ * over 40 characters, an option that says nothing of what it does, a
+ * recommendation without its reason, and options none of which builds (a
+ * plan's card that could start nothing would fold away on a press and leave
+ * its plan waiting unseen). What is kept has anything shaped like
  * a secret blanked, as the call log does.
  */
 export function planCard(issue: number, ask: CardAsk = {}): PlanCard {
@@ -81,6 +84,7 @@ export function planCard(issue: number, ask: CardAsk = {}): PlanCard {
   });
   if (new Set(options.map((option) => option.label.toLowerCase())).size < options.length) throw new NotValid("Two options have the same label.");
   if (options.filter((option) => option.recommended).length !== 1) throw new NotValid("Mark exactly one option as recommended.");
+  if (!options.some((option) => option.builds)) throw new NotValid('No option starts the build. Set "builds" to true on each option that is a yes to this plan; the others start nothing.');
   const reason = clean(ask.reason ?? "");
   if (!reason) throw new NotValid('Say in one line why that option is the one you recommend ("recommended_because").');
   if (reason.length > REASON_MOST) throw new NotValid(`The reason is too long: one line, ${REASON_MOST} characters at most.`);
@@ -132,8 +136,6 @@ interface Answered {
 export interface Cards {
   /** The cards waiting for an answer, newest first; for `person`, only the ones they may answer. */
   open(limit?: number, person?: Pick<Answerer, "githubId" | "owner">): Promise<Card[]>;
-  /** How many wait, across every account, or for one person. */
-  openCount(person?: Pick<Answerer, "githubId" | "owner">): Promise<number>;
   /** The cards answered lately, newest answer first, and how many there are in all. */
   answered(limit?: number): Promise<{ total: number; cards: Card[] }>;
   get(id: number): Promise<Card | null>;
@@ -144,6 +146,9 @@ export interface Cards {
 
 /** Whether `person` may answer a card: it is their own account's, or they are the owner. */
 export const mayAnswer = (card: Pick<Card, "byGithubId">, person: Pick<Answerer, "githubId" | "owner">) => person.owner || person.githubId === card.byGithubId;
+
+/** True when the card's own answer was the yes that started its plan's build: an option that builds was picked on it. */
+export const startedTheBuild = (card: Pick<Card, "answerOption" | "options" | "planId">) => card.planId !== null && card.answerOption !== null && card.options[card.answerOption]?.builds === true;
 
 /** What was answered, in words: the option's label, the words typed, or that the yes came from elsewhere. */
 export function answerOf(card: Card): { picked: string | null; text: string | null } {
@@ -199,7 +204,7 @@ const toCard = (row: CardRecord): Card => ({
   askedAt: new Date(row.created_at),
 });
 
-export function createCards({ db, starts, now = () => new Date() }: { db: Db; starts: Pick<Starts, "start" | "accounts">; now?: () => Date }): Cards {
+export function createCards({ db, starts, now = () => new Date() }: { db: Db; starts: Pick<Starts, "start">; now?: () => Date }): Cards {
   const get = async (id: number): Promise<Card | null> => {
     const { rows } = await db.query<CardRecord>(`${CARD_SELECT}where c.id = $1`, [id]);
     return rows[0] ? toCard(rows[0]) : null;
@@ -207,27 +212,11 @@ export function createCards({ db, starts, now = () => new Date() }: { db: Db; st
   // The owner answers any card; anyone else, their own accounts'.
   const theirs = (person?: Pick<Answerer, "githubId" | "owner">) => (person && !person.owner ? { where: " and c.by_github_id = $1", values: [person.githubId] } : { where: "", values: [] });
 
-  /**
-   * The account a card's build starts in: the one that wrote the plan, as
-   * long as it can be started now. When it cannot (no start address, or its
-   * hour is used up), the console chooses, as the issue's page does for
-   * "any free account": one press should not fail on which account is free.
-   */
-  async function accountFor(card: Card) {
-    const own = (await starts.accounts()).find((account) => account.githubId === card.byGithubId && account.label === card.byLabel);
-    return own?.ready && own.room > 0 ? { githubId: own.githubId, label: own.label } : null;
-  }
-
   return {
     async open(limit = 100, person) {
       const { where, values } = theirs(person);
       const { rows } = await db.query<CardRecord>(`${CARD_SELECT}where c.state = 'open'${where} order by c.created_at desc, c.id desc limit $${values.length + 1}`, [...values, limit]);
       return rows.map(toCard);
-    },
-    async openCount(person) {
-      const { where, values } = theirs(person);
-      const { rows } = await db.query<{ n: string | number }>(`select count(*) as n from console.agent_cards c where c.state = 'open'${where}`, values);
-      return Number(rows[0]?.n ?? 0);
     },
     async answered(limit = 30) {
       const [{ rows }, total] = await Promise.all([
@@ -251,7 +240,7 @@ export function createCards({ db, starts, now = () => new Date() }: { db: Db; st
       let option: number | null = null;
       let text: string | null = null;
       if ("text" in pick) {
-        text = withoutSecretShapes(pick.text.trim(), NOT_RECORDED).slice(0, ANSWER_MOST);
+        text = withoutSecretShapes(withoutControls(pick.text).trim(), NOT_RECORDED).slice(0, ANSWER_MOST);
         if (!text) throw new NotValid("The answer is empty.");
       } else {
         if (!card.options[pick.option]) throw new NotValid(`Card ${id} has no such option.`);
@@ -275,12 +264,27 @@ export function createCards({ db, starts, now = () => new Date() }: { db: Db; st
       let started: Answered["started"] = null;
       if (builds) {
         try {
-          const made = await starts.start({ kind: "build", issue: card.issue, plan: card.planId, account: await accountFor(card), by: { githubId: by.githubId, login: by.login }, ...(by.agent ? { agent: by.agent } : {}) });
+          // In the account that wrote the plan when it can be started now, else the one the console would choose, as the
+          // issue's page does for "any free account": one press should not fail on which account is free.
+          const made = await starts.start({
+            kind: "build",
+            issue: card.issue,
+            plan: card.planId,
+            account: null,
+            prefer: { githubId: card.byGithubId, label: card.byLabel },
+            by: { githubId: by.githubId, login: by.login },
+            ...(by.agent ? { agent: by.agent } : {}),
+          });
           started = { id: made.id, account: made.account };
         } catch (error) {
-          // No build was started, so the question is still open: the card goes back, and whoever pressed is told why.
+          // No build was started by this press, so its answer is taken back, and whoever pressed is told why. The card
+          // is open again only while its plan still waits. A plan replaced meanwhile withdraws it, and one built
+          // meanwhile (a yes from the issue's page in the same moment) leaves it answered, as that yes would have.
           await db.query(
-            "update console.agent_cards set state = 'open', answer_option = null, answer_text = null, answered_by_github_id = null, answered_by_login = null, answered_at = null where id = $1 and state = 'answered' and answered_at = $2",
+            "update console.agent_cards c set state = case p.state when 'waiting' then 'open' when 'replaced' then 'withdrawn' else 'answered' end, answer_option = null, answer_text = null, " +
+              "answered_by_github_id = case when p.state = 'built' then c.answered_by_github_id end, answered_by_login = case when p.state = 'built' then c.answered_by_login end, " +
+              "answered_at = case when p.state = 'built' then c.answered_at end " +
+              "from console.agent_plans p where p.id = c.plan_id and c.id = $1 and c.state = 'answered' and c.answered_at = $2",
             [id, at],
           );
           throw error;

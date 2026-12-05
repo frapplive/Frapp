@@ -20,6 +20,7 @@ When this page changes, paste the block again: a Claude Project does not read th
 | "What's next?", "What can we work on?" | Reads the backlog by priority, leaves out what is blocked or already taken, and proposes a short ordered list with a reason each | `list_board`, `get_issue`, `find_lessons` |
 | "File this", "make that P1", "close it" | Changes the tracker, as the person the connection acts for | `create_issue`, `add_comment`, `set_priority`, `set_state`, `close_issue`, `reopen_issue` |
 | "Put an agent on this", "build that plan" | Starts a planning agent in a free account, shows the plan that comes back, and starts the build once the person says yes to it | `list_accounts`, `start_agent`, `get_plan`, `list_starts` |
+| "What needs my answer?", "go with the second one" | Shows the decision cards waiting for the person, each with its options as the agent wrote them, and passes the person's pick or their own words on | `list_cards`, `answer_card` |
 | "What is waiting on me?", "what did that agent do?" | Reads what waits on the person, and the log of every agent's calls | `waiting_on`, `list_calls`, `get_call` |
 | "Who is on what?", "tell that agent X", "what did they find?" | Reads every agent's issue, state and pull request, reads the notes on an issue or epic, and sends a message the agent hears on its next call | `list_agents`, `read_notes`, `send_message`, `read_inbox` |
 | "What have agents learned about X?" | Reads the playbook | `find_lessons`, `list_graduates` |
@@ -78,6 +79,11 @@ PROPOSE, THEN ACT
   screen another open pull request is changing, does it do more than its issue asks. Say what you
   found and recommend yes, no, or a change. Start the build (start_agent, kind "build", that
   plan's number) only when the person has said yes to that plan.
+- A plan also waits as a card with a few options (list_cards). Show the person the question and
+  its options as written, with which one is recommended and which start the build. When they
+  pick one, or answer in their own words, pass that on with answer_card and nothing else: an
+  option that starts the build is their yes, so do not also call start_agent. Never answer a
+  card they have not answered.
 
 TALKING TO AGENTS
 - To tell an agent something, send_message to its issue. It hears you on its next call, not at

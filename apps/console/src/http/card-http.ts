@@ -25,20 +25,23 @@ export interface CardHost {
   showHome(response: ServerResponse, session: Session, status: number, problem: { card: number; words: string }): Promise<void>;
 }
 
+/** More cards than could wait on one person at once; Home counts these. */
+const HOME_MOST = 500;
+
 export function createCardRoutes(host: CardHost) {
   const { config, cards, now, send, redirect } = host;
 
-  const showList = async (response: ServerResponse, session: Session, status: number, problem?: { card: number; words: string }) => {
+  const showList = async (response: ServerResponse, session: Session, status: number, problem?: { card: number; words: string }, said?: string) => {
     const [open, answered] = await Promise.all([cards.open(), cards.answered()]);
-    send(response, status, needsYouPage(session, { open, answered }, { person: personFor(config, session), now: now(), problem }));
+    send(response, status, needsYouPage(session, { open, answered, said }, { person: personFor(config, session), now: now(), problem }));
   };
 
   return {
-    /** Home's first section, and how many cards wait on this person. */
-    async forHome(session: Session, problem?: { card: number; words: string }): Promise<{ html: string; total: number }> {
+    /** Home's first section, how many cards wait on this person, and the issues they are about. */
+    async forHome(session: Session, problem?: { card: number; words: string }): Promise<{ html: string; total: number; issues: Set<number> }> {
       const person = personFor(config, session);
-      const [open, total] = await Promise.all([cards.open(HOME_CARDS, person), cards.openCount(person)]);
-      return { html: homeCards(open, total, { session, person, now: now(), problem }), total };
+      const open = await cards.open(HOME_MOST, person);
+      return { html: homeCards(open.slice(0, HOME_CARDS), open.length, { session, person, now: now(), problem }), total: open.length, issues: new Set(open.map((card) => card.issue)) };
     },
 
     async signedIn(request: IncomingMessage, response: ServerResponse, url: URL, session: Session): Promise<boolean> {
@@ -55,9 +58,10 @@ export function createCardRoutes(host: CardHost) {
       const from: CardsFrom = form.get("from") === "home" ? "home" : "list";
       const option = form.get("option");
       const person = personFor(config, session);
+      let answered: Awaited<ReturnType<Cards["answer"]>>;
       try {
         if (option !== null && !/^[1-4]$/.test(option)) throw new NotValid("That is not one of the card's options.");
-        await cards.answer(id, option !== null ? { option: Number(option) - 1 } : { text: form.get("text") ?? "" }, { githubId: person.githubId, login: person.login, owner: person.owner });
+        answered = await cards.answer(id, option !== null ? { option: Number(option) - 1 } : { text: form.get("text") ?? "" }, { githubId: person.githubId, login: person.login, owner: person.owner });
       } catch (error) {
         if (!(error instanceof NotStarted || error instanceof NotAllowed || error instanceof NotValid)) throw error;
         // What was refused is said on the card itself, which is still open.
@@ -65,6 +69,11 @@ export function createCardRoutes(host: CardHost) {
         const status = error instanceof NotStarted && error.failed ? 502 : error instanceof NotAllowed ? 403 : 409;
         if (from === "home") await host.showHome(response, session, status, problem);
         else await showList(response, session, status, problem);
+        return true;
+      }
+      // A press on a card whose plan was replaced meanwhile did nothing, and the person is told: the newer plan's card is the one to answer.
+      if (!answered.done && answered.card.state === "withdrawn") {
+        await showList(response, session, 409, undefined, `A newer plan was posted on #${answered.card.issue}, so nothing was started. Its card is the one to answer.`);
         return true;
       }
       // Answered, or already answered by an earlier press: either way the card has folded away.
