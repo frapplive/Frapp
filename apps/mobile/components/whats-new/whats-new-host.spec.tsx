@@ -65,6 +65,17 @@ vi.mock("@repo/validation", async () => {
   return { ...actual, RELEASE_NOTES: Object.freeze(notes) };
 });
 
+// The lines this update brought. Empty unless a test says otherwise, so
+// ranking is by place alone.
+const fresh = vi.hoisted(() => ({ lines: [] as readonly string[] }));
+
+vi.mock("@/lib/whats-new-fresh", async () => {
+  const actual = await vi.importActual<typeof import("@/lib/whats-new-fresh")>(
+    "@/lib/whats-new-fresh",
+  );
+  return { ...actual, useFreshReleaseLines: () => fresh.lines };
+});
+
 const account = vi.hoisted(() => ({
   state: { settled: true, seen: null } as {
     settled: boolean;
@@ -97,6 +108,7 @@ beforeEach(() => {
   resetWhatsNewQuietForTests();
   account.state = { settled: true, seen: null };
   account.record.mockReset();
+  fresh.lines = [];
   values = new Map();
   bootKeys = [];
   present = vi.fn();
@@ -216,6 +228,24 @@ describe("WhatsNewHost", () => {
     );
     act(() => link.props.onPress());
     expect(vi.mocked(useRouter)().push).toHaveBeenCalledWith("/whats-new");
+  });
+
+  it("glances at the lines this update brought first, even web-only ones", async () => {
+    values.set(WHATS_NEW_SEEN_STORAGE_KEY, "2000-01-01#1");
+    // Part of an entry: a fresh mark on every line of one marks none.
+    fresh.lines = ["Members: the roster now sorts by last name."];
+    const tree = await mount();
+    // The fresh web-only line outranks the phone's own and pushes the
+    // phone-only line out; the cards then sit under their dates, newest first.
+    expect(
+      tree.root
+        .findAllByType(ReleaseNoteChangeCard)
+        .map((card) => card.props.line as string),
+    ).toEqual([
+      "Chat: a deleted message now disappears when you come back.",
+      "Members: the roster now sorts by last name.",
+      "Calendar: events now show who is going.",
+    ]);
   });
 
   it("stays shut once the newest entry is recorded", async () => {
