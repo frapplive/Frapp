@@ -29,6 +29,7 @@ export function Dialog({
   line,
   size = "base",
   actions,
+  onCloseAutoFocus,
   className,
   children,
 }: {
@@ -41,6 +42,12 @@ export function Dialog({
   size?: keyof typeof DIALOG_SIZE_CLASSES;
   /** The buttons, in reading order: the way out first, the commit last. */
   actions?: ReactNode;
+  /**
+   * Runs as the focus is about to go back to what opened it. Prevent the
+   * event to keep the focus where closing put it: a pick that hands on to
+   * a field (Forward's, to the composer), as a menu's does.
+   */
+  onCloseAutoFocus?: (event: Event) => void;
   className?: string;
   /** The one control it asks for, when it asks for one. */
   children?: ReactNode;
@@ -60,6 +67,8 @@ export function Dialog({
             opener.current = active instanceof HTMLElement ? active : null;
           }}
           onCloseAutoFocus={(event) => {
+            onCloseAutoFocus?.(event);
+            if (event.defaultPrevented) return;
             event.preventDefault();
             opener.current?.focus();
           }}

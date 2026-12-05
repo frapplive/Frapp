@@ -1,0 +1,176 @@
+"use client";
+
+import { Command } from "cmdk";
+import { Hash, User } from "lucide-react";
+import { useMemo, useRef, useState } from "react";
+import { useChannels, useMemberDisplayNames } from "@repo/hooks";
+import {
+  FORWARD_NO_DESTINATIONS,
+  FORWARD_NO_MATCHES,
+  FORWARD_SEARCH_PLACEHOLDER,
+  FORWARD_SHEET_TITLE,
+  filterForwardDestinations,
+  forwardDestinations,
+  type ForwardDestination,
+  type ForwardableChannel,
+} from "@repo/hooks/forward-destinations";
+import { cn } from "../ui/cn";
+import { Dialog } from "../ui/dialog";
+import { EmojiText } from "../ui/emoji";
+import { ErrorCard } from "../ui/states";
+import {
+  OPTION_EMPTY_CLASS,
+  OPTION_LIST_CLASS,
+  OPTION_ROW_CLASS,
+  OPTION_SEARCH_CLASS,
+} from "../ui/picker";
+
+const LEAD_CLASS = "fr:size-icon-small fr:shrink-0 fr:text-text-muted";
+
+/**
+ * Forward to (#6524, `spec/behavior/chat/README.md` § Forward): asks only
+ * where. A search over the conversations the member can post in, and
+ * picking one is the commit: the conversation opens with the message
+ * waiting above its composer, where the note is written with every composer
+ * rule and Send forwards it. Telegram and WhatsApp forward this way; there
+ * is no comment box and no Send here.
+ *
+ * The conversations, the search and the words are
+ * `@repo/hooks/forward-destinations`', the ones today's Forward offers:
+ * postable only, no hidden direct conversations, no audit log, the
+ * conversation the message is in included.
+ */
+export function ForwardPicker({
+  open,
+  viewerId,
+  onPick,
+  onClose,
+}: {
+  open: boolean;
+  viewerId: string | null;
+  /** The conversation picked. The picker closes itself. */
+  onPick: (destination: ForwardDestination) => void;
+  onClose: () => void;
+}) {
+  // A pick hands the focus on to the composer, so closing doesn't take it
+  // back to the menu that opened this.
+  const picked = useRef(false);
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => (next ? undefined : onClose())}
+      title={FORWARD_SHEET_TITLE}
+      onCloseAutoFocus={(event) => {
+        if (!picked.current) return;
+        picked.current = false;
+        event.preventDefault();
+      }}
+    >
+      {/* Mounted while open, so each opening starts with an empty search. */}
+      {open ? (
+        <Destinations
+          viewerId={viewerId}
+          onPick={(destination) => {
+            picked.current = true;
+            onClose();
+            onPick(destination);
+          }}
+        />
+      ) : null}
+    </Dialog>
+  );
+}
+
+function Destinations({
+  viewerId,
+  onPick,
+}: {
+  viewerId: string | null;
+  onPick: (destination: ForwardDestination) => void;
+}) {
+  const channels = useChannels();
+  const { byId: names } = useMemberDisplayNames();
+  const [query, setQuery] = useState("");
+  const destinations = useMemo(
+    () =>
+      forwardDestinations(
+        Array.isArray(channels.data)
+          ? (channels.data as ForwardableChannel[])
+          : [],
+        viewerId,
+        names,
+      ),
+    [channels.data, viewerId, names],
+  );
+  const shown = useMemo(
+    () => filterForwardDestinations(destinations, query),
+    [destinations, query],
+  );
+  // A list that couldn't be read is said as that, with a way to read it
+  // again, never as nowhere to post.
+  const failed = channels.isError && !Array.isArray(channels.data);
+  const empty =
+    channels.isPending || failed
+      ? null
+      : destinations.length === 0
+        ? FORWARD_NO_DESTINATIONS
+        : shown.length === 0
+          ? FORWARD_NO_MATCHES
+          : null;
+  return (
+    // The match is the shared rule's, not cmdk's, so the same letters leave
+    // the same conversations here and on the phone, in the same order.
+    <Command
+      shouldFilter={false}
+      loop
+      label={FORWARD_SHEET_TITLE}
+      className="fr:overflow-hidden fr:rounded-group fr:border fr:border-line fr:outline-none"
+    >
+      {/* No `autoFocus`: the dialog puts the focus on its first field itself,
+          after noting what to give it back to. */}
+      <Command.Input
+        value={query}
+        onValueChange={setQuery}
+        placeholder={FORWARD_SEARCH_PLACEHOLDER}
+        className={OPTION_SEARCH_CLASS}
+      />
+      {/* The list keeps its height as the search narrows it, so the dialog
+          doesn't jump under the pointer (P4.2). */}
+      <Command.List className={cn(OPTION_LIST_CLASS, "fr:h-picker-list")}>
+        {failed ? (
+          <ErrorCard
+            error={channels.error}
+            retrying={channels.isFetching}
+            onRetry={() => void channels.refetch()}
+            className="fr:m-2"
+          />
+        ) : null}
+        {empty ? (
+          <p role="status" className={OPTION_EMPTY_CLASS}>
+            {empty}
+          </p>
+        ) : null}
+        {shown.map((row) => (
+          <Command.Item
+            key={row.id}
+            value={row.id}
+            onSelect={() => onPick(row)}
+            className={OPTION_ROW_CLASS}
+          >
+            {/* A channel's hash is its symbol, as in the sidebar and Search. */}
+            {row.direct ? (
+              <User aria-hidden="true" className={LEAD_CLASS} />
+            ) : (
+              <Hash aria-hidden="true" className={LEAD_CLASS} />
+            )}
+            <span className="fr:min-w-0 fr:flex-1 fr:truncate">
+              <EmojiText
+                text={row.direct ? row.label : row.label.replace(/^#/, "")}
+              />
+            </span>
+          </Command.Item>
+        ))}
+      </Command.List>
+    </Command>
+  );
+}

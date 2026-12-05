@@ -5,6 +5,7 @@
  */
 
 import { hiddenForwardedText, type BlockState } from "./blocks";
+import { replyPreviewText } from "./reply-preview";
 import type { ChatMessage, ForwardedFrom } from "./types";
 
 /**
@@ -76,4 +77,16 @@ export function forwardTargetOf(
     preview,
     hidden: hiddenForwardedText(preview, message, blockState, viewerId),
   };
+}
+
+/**
+ * The one line that stands for the message while it waits above the
+ * composer (#6524): its words flattened as a reply's quote flattens them,
+ * "GIF" or its files' count where it has no words, or the block placeholder
+ * where the viewer's list hides the copy.
+ */
+export function forwardTargetLine(target: ForwardTarget): string {
+  if (target.hidden !== null) return target.hidden;
+  const { content, gif, attachment_count } = target.preview;
+  return replyPreviewText({ content, gif, attachment_count });
 }

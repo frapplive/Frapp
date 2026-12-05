@@ -13,7 +13,19 @@ import {
   CLOSE_POLL_CONFIRM_TITLE,
   CLOSE_POLL_LABEL,
 } from "@repo/chat-core/polls";
-import { normalizeRow, type ChatMessage } from "@repo/chat-core/types";
+import {
+  stageForward,
+  takeStagedForward,
+} from "@repo/chat-core/staged-forward";
+import {
+  chatMessagesKey,
+  normalizeRow,
+  type ChatMessage,
+} from "@repo/chat-core/types";
+import {
+  FORWARD_DONE_ANNOUNCEMENT,
+  FORWARD_UNAVAILABLE_BODY,
+} from "@repo/hooks/forward-destinations";
 import {
   HIDE_CONVERSATION_FAILED_TITLE,
   HIDE_CONVERSATION_LABEL,
@@ -22,6 +34,7 @@ import {
   ALBUM_OFFER_WORDS,
   albumMadeLine,
   CONTROL_WORDS,
+  COMPOSER_WORDS,
   CONVERSATION_MENU_WORDS,
   CREATE_CARD_WORDS,
   MESSAGE_MENU_WORDS,
@@ -77,6 +90,11 @@ const page = vi.hoisted(() => ({
   modules: {} as Record<string, boolean>,
   sendPoll: vi.fn(async () => ({ ok: true as const })),
   timeline: null as null | { landing: unknown; jumping: boolean },
+  forward: vi.fn<(input: Record<string, unknown>) => Promise<unknown>>(
+    async () => ({}),
+  ),
+  offline: false,
+  setQueryData: vi.fn(),
   /** What the channel's album read answers, and whether it was asked. */
   album: undefined as unknown,
   albumAsked: [] as boolean[],
@@ -92,7 +110,10 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => page.params,
 }));
 vi.mock("@tanstack/react-query", () => ({
-  useQueryClient: () => ({ refetchQueries: vi.fn() }),
+  useQueryClient: () => ({
+    refetchQueries: vi.fn(),
+    setQueryData: page.setQueryData,
+  }),
 }));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
@@ -129,6 +150,46 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useSetChannelPinned: () => ({ mutate: page.pinToTop }),
   useLeaveChannel: () => ({ mutate: page.leave }),
   useViewerUserId: () => "u1",
+  useForwardMessage: () => ({ mutateAsync: page.forward }),
+}));
+vi.mock("@/lib/providers/network-provider", async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import("@/lib/providers/network-provider")
+  >()),
+  useNetwork: () => ({ isOffline: page.offline }),
+}));
+vi.mock("./forward-picker", () => ({
+  // A stand-in that says it is open and picks where it is told to: what
+  // the picker lists is its own spec's.
+  ForwardPicker: ({
+    open,
+    onPick,
+    onClose,
+  }: {
+    open: boolean;
+    onPick: (to: { id: string; label: string; direct: boolean }) => void;
+    onClose: () => void;
+  }) =>
+    open ? (
+      <div data-testid="forward-picker">
+        <button
+          onClick={() => onPick({ id: "c1", label: "#general", direct: false })}
+        >
+          to here
+        </button>
+        <button
+          onClick={() => onPick({ id: "c2", label: "#rides", direct: false })}
+        >
+          to rides
+        </button>
+        <button
+          onClick={() => onPick({ id: "d1", label: "Maya Kim", direct: true })}
+        >
+          to maya
+        </button>
+        <button onClick={onClose}>close picker</button>
+      </div>
+    ) : null,
 }));
 vi.mock("@repo/hooks/use-photo-albums", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-photo-albums")>()),
@@ -191,6 +252,12 @@ vi.mock("@/lib/chat/use-thread-block-list", () => ({
     thread: {
       rows: messages.map((message) => ({ message, visibility: "visible" })),
       heldCount: 0,
+    },
+    blockState: {
+      status: "ready",
+      ids: new Set(),
+      unblocked: new Set(),
+      cleared: new Set(),
     },
   }),
 }));
@@ -338,6 +405,12 @@ beforeEach(() => {
   page.threadTools = null;
   page.act = vi.fn(async () => undefined);
   page.timeline = null;
+  page.composer = null;
+  page.forward = vi.fn(async () => ({}));
+  page.offline = false;
+  page.setQueryData = vi.fn();
+  // Nothing waits from the spec before.
+  takeStagedForward("none");
   document.cookie = "frapp_chat_members_hidden=0; Path=/";
   presence.isReady = true;
   presence.status = "online";
@@ -920,6 +993,228 @@ describe("the plus's forms and Close poll (#6450 step 3c, #6804)", () => {
         screen.queryByRole("region", { name: CREATE_CARD_WORDS.pollTitle }),
       ).toBeNull(),
     );
+  });
+});
+
+describe("Forward is pick, then go (#6524)", () => {
+  const find = (
+    entries: readonly MenuEntry[],
+    label: string,
+  ): Exclude<MenuEntry, "separator"> | undefined => {
+    for (const entry of entries) {
+      if (entry === "separator") continue;
+      if (entry.label === label) return entry;
+      const inner = find(entry.submenu ?? [], label);
+      if (inner) return inner;
+    }
+    return undefined;
+  };
+  /** Picks Forward on `m1` from its menu. */
+  const pickForward = () =>
+    act(() =>
+      find(
+        (page.kit as RowKit).menuOf(message("m1")),
+        MESSAGE_MENU_WORDS.forward,
+      )!.onSelect(),
+    );
+  const target = () => page.composer!.target as Record<string, unknown> | null;
+  const forward = (note: string, picks: unknown[] = []) =>
+    (
+      page.composer!.onForward as (
+        id: string,
+        note: string,
+        picks: unknown[],
+      ) => Promise<void>
+    )("m1", note, picks);
+
+  it("asks only where, and opens the conversation picked with nothing sent", async () => {
+    render(<Conversation channel={CHANNEL} />);
+    expect(screen.queryByTestId("forward-picker")).toBeNull();
+    pickForward();
+    await userEvent.click(screen.getByRole("button", { name: "to rides" }));
+    expect(screen.queryByTestId("forward-picker")).toBeNull();
+    expect(page.push).toHaveBeenCalledWith("/chat?channel=c2");
+    expect(page.forward).not.toHaveBeenCalled();
+    // It waits for that conversation, not over this one's composer.
+    expect(target()).toBeNull();
+    expect(takeStagedForward("c2")).toMatchObject({ messageId: "m1" });
+  });
+
+  it("opens a direct conversation on Messages", async () => {
+    render(<Conversation channel={CHANNEL} />);
+    pickForward();
+    await userEvent.click(screen.getByRole("button", { name: "to maya" }));
+    expect(page.push).toHaveBeenCalledWith("/messages?channel=d1");
+  });
+
+  it("waits above the composer of the conversation that opens, naming who wrote it", () => {
+    stageForward("c1", {
+      messageId: "m9",
+      preview: {
+        message_id: "m9",
+        channel_id: "c7",
+        sender_id: "u2",
+        author_name: null,
+        content: "the **van** leaves at six",
+        gif: null,
+        attachment_count: 0,
+        created_at: "2026-11-28T19:02:00Z",
+        deleted: false,
+        sender_blocked: false,
+      },
+      hidden: null,
+    });
+    render(<Conversation channel={CHANNEL} />);
+    expect(target()).toEqual({
+      kind: "forward",
+      messageId: "m9",
+      name: "Person u2",
+      text: "the van leaves at six",
+    });
+  });
+
+  it("is let go by any other conversation opening, so it never turns up later", () => {
+    stageForward("c2", {
+      messageId: "m9",
+      preview: {} as never,
+      hidden: null,
+    });
+    render(<Conversation channel={CHANNEL} />);
+    expect(target()).toBeNull();
+    expect(takeStagedForward("c2")).toBeNull();
+  });
+
+  it("stays here when this conversation is the one picked", async () => {
+    render(<Conversation channel={CHANNEL} />);
+    pickForward();
+    await userEvent.click(screen.getByRole("button", { name: "to here" }));
+    expect(page.push).not.toHaveBeenCalled();
+    expect(target()).toMatchObject({
+      kind: "forward",
+      messageId: "m1",
+      text: "words of m1",
+    });
+  });
+
+  it("forwards nothing when the picker is closed without a pick", async () => {
+    render(<Conversation channel={CHANNEL} />);
+    pickForward();
+    await userEvent.click(screen.getByRole("button", { name: "close picker" }));
+    expect(screen.queryByTestId("forward-picker")).toBeNull();
+    expect(target()).toBeNull();
+    expect(page.push).not.toHaveBeenCalled();
+    expect(page.forward).not.toHaveBeenCalled();
+  });
+
+  it("Send forwards it here with the note and the people picked in it", async () => {
+    render(<Conversation channel={CHANNEL} />);
+    const pick = { user_id: "u2", label: "Maya Kim" };
+    await forward("@Maya Kim see this", [pick]);
+    expect(page.forward).toHaveBeenCalledWith({
+      messageId: "m1",
+      channelId: "c1",
+      content: "@Maya Kim see this",
+      mentionPicks: [pick],
+      clientMessageId: expect.any(String),
+    });
+  });
+
+  it("puts the forwarded message in the timeline as it lands, and says Forwarded", async () => {
+    const row = { id: "f1", channel_id: "c1" };
+    page.forward = vi.fn(async () => row);
+    render(<Conversation channel={CHANNEL} />);
+    await forward("fyi");
+    expect(page.setQueryData).toHaveBeenCalledWith(
+      chatMessagesKey("c1"),
+      expect.any(Function),
+    );
+    expect(page.toast).toHaveBeenCalledWith({
+      line: FORWARD_DONE_ANNOUNCEMENT,
+    });
+  });
+
+  it("says so, rather than dropping it unseen, where the conversation that opens has no composer", () => {
+    stageForward("c1", {
+      messageId: "m9",
+      preview: {} as never,
+      hidden: null,
+    });
+    render(
+      <Conversation channel={{ ...CHANNEL, is_read_only: true }} />,
+    );
+    expect(page.toast).toHaveBeenCalledWith({
+      line: FORWARD_UNAVAILABLE_BODY,
+    });
+  });
+
+  it("doesn't name the author of a copy the member's block list hides", () => {
+    stageForward("c1", {
+      messageId: "m9",
+      preview: {
+        message_id: "m9",
+        channel_id: "c7",
+        sender_id: "u2",
+        author_name: null,
+        content: "",
+        gif: null,
+        attachment_count: 0,
+        created_at: "2026-11-28T19:02:00Z",
+        deleted: false,
+        sender_blocked: true,
+      },
+      hidden: "Message from a blocked member",
+    });
+    render(<Conversation channel={CHANNEL} />);
+    expect(target()).toEqual({
+      kind: "forward",
+      messageId: "m9",
+      name: null,
+      text: "Message from a blocked member",
+    });
+  });
+
+  it("forwards the same message with the same note again as a new forward, once the first has landed", async () => {
+    render(<Conversation channel={CHANNEL} />);
+    await forward("fyi");
+    await forward("fyi");
+    const keys = page.forward.mock.calls.map(
+      ([input]) => input.clientMessageId,
+    );
+    expect(keys[1]).not.toBe(keys[0]);
+  });
+
+  it("sends the same forward again under one key after a lost answer, and a changed note under a new one", async () => {
+    page.forward = vi.fn(async () => {
+      throw new Error("no answer");
+    });
+    render(<Conversation channel={CHANNEL} />);
+    await expect(forward("fyi")).rejects.toThrow();
+    await expect(forward("fyi")).rejects.toThrow();
+    await expect(forward("fyi, all")).rejects.toThrow();
+    const keys = page.forward.mock.calls.map(
+      ([input]) => input.clientMessageId,
+    );
+    expect(keys[1]).toBe(keys[0]);
+    expect(keys[2]).not.toBe(keys[0]);
+  });
+
+  it("holds a forward while offline, where it has no outbox to wait in", async () => {
+    page.offline = true;
+    render(<Conversation channel={CHANNEL} />);
+    expect(page.composer!.hold).toBeNull();
+    pickForward();
+    await userEvent.click(screen.getByRole("button", { name: "to here" }));
+    expect(page.composer!.hold).toBe(COMPOSER_WORDS.forwardOffline);
+  });
+
+  it("gives a thread the same Forward, and a narrow window the conversation back to write the note in", async () => {
+    page.form = "narrow";
+    page.params = new URLSearchParams({ thread: "m1" });
+    render(<Conversation channel={CHANNEL} />);
+    act(() => (page.threadTools as ThreadTools).forward(message("m2")));
+    await userEvent.click(screen.getByRole("button", { name: "to here" }));
+    expect(closeAddress).toHaveBeenCalledWith([CHAT_THREAD_PARAM]);
+    expect(target()).toMatchObject({ kind: "forward", messageId: "m2" });
   });
 });
 
