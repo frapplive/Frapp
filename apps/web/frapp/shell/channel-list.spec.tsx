@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -20,8 +20,15 @@ const state = vi.hoisted(() => ({
   levels: [] as { channel_id: string; level: string }[] | undefined,
   levelsFailed: false,
   collapsed: [] as string[],
+  filters: { unreadOnly: false, hideMuted: false },
   setCollapsed: vi.fn(),
+  setFilter: vi.fn(),
+  /** The `onError` each write hook was handed. */
+  writeErrors: [] as (() => void)[],
 }));
+const toast = vi.hoisted(() => vi.fn());
+
+vi.mock("../ui/toast", () => ({ toast }));
 
 vi.mock("@repo/hooks", async () => {
   const actual =
@@ -44,13 +51,28 @@ vi.mock("@repo/hooks", async () => {
     useSidebarPreferences: () => ({
       pinnedIds: new Set<string>(),
       collapsed: new Set(state.collapsed),
-      filters: { unreadOnly: false, hideMuted: false },
+      filters: state.filters,
     }),
-    useSetSidebarFilter: () => ({ mutate: vi.fn() }),
-    useSetSidebarSectionCollapsed: () => ({ mutate: state.setCollapsed }),
+    useSetSidebarFilter: (options?: { onError?: () => void }) => {
+      if (options?.onError) state.writeErrors.push(options.onError);
+      return { mutate: state.setFilter };
+    },
+    useSetSidebarSectionCollapsed: (options?: { onError?: () => void }) => {
+      if (options?.onError) state.writeErrors.push(options.onError);
+      return { mutate: state.setCollapsed };
+    },
   };
 });
 
+import {
+  FILTER_CHANNELS_LABEL,
+  FILTER_CHANNELS_ON_LABEL,
+  FOLD_ALL_LABEL,
+  HIDE_MUTED_LABEL,
+  SIDEBAR_SAVE_FAILED_BODY,
+  SIDEBAR_SAVE_FAILED_TITLE,
+  UNREAD_ONLY_LABEL,
+} from "@repo/hooks";
 import {
   CHANNEL_LIST_WORDS,
   ChannelList,
@@ -78,7 +100,11 @@ describe("the channel list", () => {
     state.levels = [];
     state.levelsFailed = false;
     state.collapsed = [];
+    state.filters = { unreadOnly: false, hideMuted: false };
     state.setCollapsed.mockReset();
+    state.setFilter.mockReset();
+    state.writeErrors = [];
+    toast.mockReset();
   });
 
   it("puts a chapter's first two channels under one heading on day one", () => {
@@ -210,5 +236,49 @@ describe("the channel list", () => {
     state.channelsFailed = true;
     render(<ChannelList openChannelId={null} onOpen={vi.fn()} />);
     expect(screen.getByText(CHANNEL_LIST_WORDS.failed)).toBeInTheDocument();
+  });
+
+  it("turns its filters on from a symbol anyone can see, not only a right click (#6670)", async () => {
+    state.categories = [{ id: "k1", name: "Committees" }];
+    state.channels = [
+      channel("a", "announcements"),
+      channel("r", "recruitment", "k1"),
+    ];
+    const user = userEvent.setup();
+    render(<ChannelList openChannelId={null} onOpen={vi.fn()} />);
+    await user.click(
+      screen.getByRole("button", { name: FILTER_CHANNELS_LABEL }),
+    );
+    const menu = await screen.findByRole("menu");
+    expect(
+      [...menu.querySelectorAll('[role^="menuitem"]')].map(
+        (row) => row.textContent,
+      ),
+    ).toEqual([UNREAD_ONLY_LABEL, HIDE_MUTED_LABEL, FOLD_ALL_LABEL]);
+    await user.click(
+      within(menu).getByRole("menuitemcheckbox", { name: UNREAD_ONLY_LABEL }),
+    );
+    expect(state.setFilter).toHaveBeenCalledWith({ unread_only: true });
+  });
+
+  it("says a filter is on in the symbol's name", () => {
+    state.channels = [channel("a", "announcements")];
+    state.filters = { unreadOnly: false, hideMuted: true };
+    render(<ChannelList openChannelId={null} onOpen={vi.fn()} />);
+    expect(
+      screen.getByRole("button", { name: FILTER_CHANNELS_ON_LABEL }),
+    ).toBeInTheDocument();
+  });
+
+  it("says so when a fold or a filter didn't save", () => {
+    state.channels = [channel("a", "announcements")];
+    render(<ChannelList openChannelId={null} onOpen={vi.fn()} />);
+    // One for the filters, one for the folds.
+    expect(state.writeErrors).toHaveLength(2);
+    for (const onError of state.writeErrors) onError();
+    expect(toast).toHaveBeenCalledTimes(2);
+    expect(toast).toHaveBeenLastCalledWith({
+      line: `${SIDEBAR_SAVE_FAILED_TITLE}. ${SIDEBAR_SAVE_FAILED_BODY}`,
+    });
   });
 });

@@ -346,19 +346,16 @@ export function Sidebar({
               <ChannelList
                 openChannelId={openChannelId}
                 onOpen={onOpenChannel}
+                rule={false}
               />
             </div>
           </Popover>
           <span className="fr:flex-1" />
         </>
       ) : (
-        <>
-          <span
-            aria-hidden="true"
-            className="fr:mx-1 fr:my-2.5 fr:h-px fr:shrink-0 fr:bg-line"
-          />
+        <div className="fr:flex fr:min-h-0 fr:flex-1 fr:flex-col fr:pt-1">
           <ChannelList openChannelId={openChannelId} onOpen={onOpenChannel} />
-        </>
+        </div>
       )}
 
       <RestartToUpdate form={form} />
