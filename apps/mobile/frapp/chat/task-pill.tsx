@@ -1,0 +1,54 @@
+import { StyleSheet, Text } from "react-native";
+import { taskMentionShown, useNowDate, useTaskMention } from "@repo/hooks";
+import { color, font } from "../theme";
+
+/**
+ * A task a message links, in its words where the token was (#6485; web's
+ * `TaskPill`, #6450 step 3e): the title, then the chip's facts, who has it,
+ * its due or "Done" and "Reminded N times" (`taskMentionShown`, which web's
+ * pill and today's chip read too). The body holds only the task's token, so
+ * each reader asks for the title (`useTaskMention`), and a reader who can't
+ * see the task reads "a task".
+ *
+ * It is a run inside the body's one `Text`, which takes a fill but no
+ * padding, radius or symbol, so the fill alone sets it apart, as it does
+ * code. It opens nothing yet: tasks have no screen in the new look until
+ * their family is built, and a screen of today's app is never pushed over
+ * the new shell.
+ */
+export function TaskPill({ taskId }: { taskId: string }) {
+  const read = useTaskMention(taskId);
+  // The shared clock, so a due turns overdue while the channel stays open.
+  const shown = taskMentionShown(read.data, useNowDate());
+  return (
+    <Text
+      testID="task-pill"
+      style={[styles.pill, (shown.muted || shown.done) && styles.muted]}
+    >
+      {/* "a task" and the other muted labels never split across lines. */}
+      {shown.muted ? shown.title.replace(/ /g, "\u00a0") : shown.title}
+      {shown.facts.map((fact) => (
+        <Text
+          key={fact.text}
+          style={[styles.fact, fact.overdue && styles.overdue]}
+        >
+          {/* A non-breaking space before "·", so a line never starts on it,
+              and each fact's own spaces hold it together, as web's pill
+              does; the pill may still break between facts. */}
+          {`\u00a0· ${fact.text.replace(/ /g, "\u00a0")}`}
+        </Text>
+      ))}
+    </Text>
+  );
+}
+
+const styles = StyleSheet.create({
+  pill: {
+    fontFamily: font.semibold,
+    backgroundColor: color.fillActive,
+    color: color.text,
+  },
+  muted: { color: color.textMuted },
+  fact: { fontFamily: font.regular, color: color.textFaint },
+  overdue: { color: color.bad },
+});

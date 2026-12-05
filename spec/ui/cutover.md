@@ -253,6 +253,9 @@ the gate's baseline can't record one.
   initials with whatever `MemberAvatarPaintContext` holds, which legacy mounts at its roots from
   `@repo/theme/member-avatar-tint` and the new tree mounts over them from its `faceTint` tokens, in
   its own layout (`frapp/face-paint.tsx` in each app, pinned by a spec beside it).
+  The Holiday season's glyphs (a hat, holly, a menorah, each with its own fixed paints) are
+  `@repo/chat-core/holiday-flair`: they moved out of `@repo/theme` on 2026-12-05 with the phone's
+  new chat (#6851 step 4a2), which draws them, as today's chat on both apps still does.
 
 **Not caught:**
 
@@ -264,7 +267,8 @@ the gate's baseline can't record one.
   paint above; a context added there is checked for that in review. CSS has its own check, below.
 - A raw colour written as data in a shared package: the role palette and the event-type hues in
   `@repo/validation` and the accent presets in `@repo/hooks` are stored values (a role's colour, a
-  chapter's seed), which is why they are there. Whether the new tree draws with them is each family
+  chapter's seed), which is why they are there. So are the Holiday season's glyphs in
+  `@repo/chat-core/holiday-flair`, whose paints the phone's new chat draws as they are (#6851). Whether the new tree draws with them is each family
   brief's to settle; the token lint holds the new tree's own files, not a value a package hands it.
 
 *Changed 2026-12-02 ([#6447](https://github.com/frapplive/Frapp/issues/6447)): until then web's
@@ -480,6 +484,11 @@ the chapter's page, Search and Notifications, and the pilot adds a channel's con
 What's new, Frapp Intelligence, and whatever a tile of the plus starts) is a placeholder with a way
 back that says "Not built yet." The Chat tab holds the chapter's channel list under the shell's
 header, and the Messages tab is a placeholder the pilot replaces. Where each thing opens is one table, `apps/mobile/frapp/shell/places.ts`.
+A link to a channel tapped in a message's words there opens `/x/channel` on that channel (the
+message it names is carried in the path, and the jump to it is step 4d of #6851). Every other link
+leaves the app as it does today, a web page to the in-app browser and a `mailto:` to the mail app,
+a dashboard page and a direct conversation's link included, until what it names has a screen in
+the new look (`frapp/chat/open-link.ts`, #6851 step 4a2).
 
 The phone's shell carries the app-wide pieces as pills at the top of the window, in the new tokens
 (`frapp/shell/status-pills.tsx`): the connection, on today's rule (`connectionIndicator`), whose

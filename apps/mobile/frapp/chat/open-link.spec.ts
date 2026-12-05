@@ -1,0 +1,101 @@
+import * as WebBrowser from "expo-web-browser";
+import { router } from "expo-router";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const route = vi.hoisted(() => ({ pathname: undefined as string | undefined }));
+vi.mock("@/lib/current-pathname", () => ({
+  currentPathname: () => route.pathname,
+  currentReplaceablePathname: () => route.pathname,
+}));
+
+import {
+  CHAT_LINK_CHANNEL_PARAM,
+  CHAT_LINK_MESSAGE_PARAM,
+} from "@repo/validation";
+import { SHELL_PATHS } from "../shell/places";
+import { channelLinkPath, openBodyLink } from "./open-link";
+
+const CHANNEL = `${SHELL_PATHS.channel}?${CHAT_LINK_CHANNEL_PARAM}=c1`;
+const AT_MESSAGE = `${CHANNEL}&${CHAT_LINK_MESSAGE_PARAM}=m1`;
+
+beforeEach(() => {
+  route.pathname = undefined;
+  vi.mocked(router.push).mockClear();
+  vi.mocked(router.replace).mockClear();
+  vi.mocked(WebBrowser.openBrowserAsync).mockClear();
+});
+
+/**
+ * A link tapped in a message's words, in the new look (#6851): a chat link
+ * opens the channel's own new screen, and every other link the browser.
+ */
+describe("a link in a message, on the phone's new chat", () => {
+  it("reads a chat link as the channel's new screen, on its message", () => {
+    expect(
+      channelLinkPath("https://app.frapp.live/chat?channel=c1&message=m1"),
+    ).toBe(AT_MESSAGE);
+    expect(channelLinkPath("https://app.frapp.live/chat?channel=c1")).toBe(
+      CHANNEL,
+    );
+  });
+
+  it("opens a thread's link on the message the thread hangs from", () => {
+    expect(
+      channelLinkPath(
+        "https://app.frapp.live/chat?channel=c1&thread=m1&message=r9",
+      ),
+    ).toBe(AT_MESSAGE);
+  });
+
+  it("leaves a direct conversation's link to the browser: the channel screen is a channel's", () => {
+    const href = "https://app.frapp.live/messages?channel=d1";
+    expect(channelLinkPath(href)).toBeNull();
+    openBodyLink(href);
+    expect(WebBrowser.openBrowserAsync).toHaveBeenCalledWith(href);
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it("is no chat link for another page, another site, or a link with no channel", () => {
+    for (const href of [
+      "https://app.frapp.live/events?event=e1",
+      "https://app.frapp.live/chat?message=m1",
+      "https://example.com/chat?channel=c1",
+      "not a link",
+    ]) {
+      expect(channelLinkPath(href)).toBeNull();
+    }
+  });
+
+  it("pushes the channel over whatever is in front", () => {
+    route.pathname = "/x/search";
+    openBodyLink("https://app.frapp.live/chat?channel=c1&message=m1");
+    expect(router.push).toHaveBeenCalledWith(AT_MESSAGE);
+    expect(router.replace).not.toHaveBeenCalled();
+    expect(WebBrowser.openBrowserAsync).not.toHaveBeenCalled();
+  });
+
+  it("replaces the conversation in front, so a second isn't stacked on it", () => {
+    route.pathname = SHELL_PATHS.channel;
+    openBodyLink("https://app.frapp.live/chat?channel=c1&message=m1");
+    expect(router.replace).toHaveBeenCalledWith(AT_MESSAGE);
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it("opens every other link in the in-app browser, a dashboard page included", () => {
+    for (const href of [
+      "https://example.com/a",
+      "https://app.frapp.live/events?event=e1",
+    ]) {
+      openBodyLink(href);
+      expect(WebBrowser.openBrowserAsync).toHaveBeenLastCalledWith(href);
+    }
+    expect(router.push).not.toHaveBeenCalled();
+    expect(router.replace).not.toHaveBeenCalled();
+  });
+
+  it("opens nothing for an address that isn't safe to hand to the OS", () => {
+    openBodyLink("javascript:alert(1)");
+    expect(WebBrowser.openBrowserAsync).not.toHaveBeenCalled();
+    expect(router.push).not.toHaveBeenCalled();
+  });
+});
