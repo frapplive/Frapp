@@ -525,8 +525,9 @@ interface ItemActs {
   write: Writing;
   problem?: string;
   draft?: string;
-  /** Drawn elsewhere (agent-view-pages.ts): the agents on this issue, and the notes agents left on it. */
+  /** Sections about agents on an issue, already drawn: starting one (start-pages.ts) and those on it (agent-view-pages.ts). */
   agents?: string;
+  /** The notes agents left on it (agent-view-pages.ts), already drawn. */
   notes?: string;
 }
 

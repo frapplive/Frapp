@@ -45,6 +45,7 @@ import { isAllowed, type ConsoleConfig } from "../config.js";
 import type { Db } from "../db.js";
 import type { Acts } from "../github-act.js";
 import type { Session } from "../sessions.js";
+import type { Starts } from "../starts.js";
 import { connectPage, connectedPage, nextLabel } from "./agent-pages.js";
 import { createAgentViews } from "./agent-view-http.js";
 import { createCallLog } from "./call-http.js";
@@ -76,6 +77,8 @@ export interface DoorHost {
   acts(): Acts | null;
   /** The name written on what an account files or says. */
   askerName(account: { githubId: number; login: string }): Promise<string>;
+  /** Starting agents (starts.ts), for the tools that do. */
+  starts: Starts;
   /** The stream open pages listen to. */
   live: Live;
 }
@@ -125,6 +128,7 @@ export function createDoor(host: DoorHost) {
         writing: host.writing,
         comments,
         commented: host.commented,
+        starts: host.starts,
       };
     },
   };

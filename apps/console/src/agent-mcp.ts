@@ -21,6 +21,7 @@ import type { Db } from "./db.js";
 import { NotAllowed, NotValid, refusalWords } from "./github-act.js";
 import { GithubRefused } from "./github-app.js";
 import { MARK_PNG_SIZE } from "./mark-raster.js";
+import { NotStarted } from "./starts.js";
 import { INSTRUCTIONS, ReadOnly, TOOLS, toolNamed, type ToolContext } from "./tools.js";
 
 /** The protocol versions answered, newest first. A client asking for another is offered the newest. */
@@ -238,6 +239,7 @@ export async function answerMcp(host: McpHost, caller: Caller, sessionHeader: st
     if (error instanceof NotValid) return answer(error.message, "invalid", "not_valid");
     if (error instanceof NotAllowed) return answer(error.message, "refused", "not_allowed");
     if (error instanceof ReadOnly) return answer(error.message, "refused", "read_only");
+    if (error instanceof NotStarted) return answer(error.message, error.failed ? "failed" : "refused", error.code);
     host.log(JSON.stringify({ event: "tool_failed", tool: tool.name, number: about.target, reason: reasonOf }));
     if (error instanceof GithubRefused) return answer(refusalWords(error), "failed", `github_${error.status}`);
     return answer("The console could not do that just now. It may not have made the change.", "failed", "error");

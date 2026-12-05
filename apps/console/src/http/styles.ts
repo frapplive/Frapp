@@ -279,6 +279,12 @@ select.chip.pk:focus-visible{outline:3px solid rgba(255,255,255,.7);outline-offs
 .cn .two .btn{flex:1;margin-top:0}
 .cn .say{margin-top:2px;align-items:flex-start}
 .cn .say .s{margin-top:2px}
+.cn.wd{width:min(560px,100%)}
+.cn.wd .two{justify-content:flex-end}
+.cn.wd .two .btn{flex:none}
+.sec .pop .mi{color:#f5f5f5}
+.md pre.wr,.md pre.wr code{white-space:pre-wrap;overflow-wrap:anywhere}
+.md pre.wr code{padding:0;background:none}
 
 .tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
 .tile{padding:12px 16px 14px;border-left:1px solid var(--line);min-width:0}
@@ -369,8 +375,8 @@ select.chip.pk:focus-visible{outline:3px solid rgba(255,255,255,.7);outline-offs
   .ag .tt.el{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
   .ag .ttl .mono{line-height:20px}
   .ag .mt{margin-top:2px}
-  .ag .op{width:32px;padding:0}
-  .ag .x-lbl,.ag .x-for,.ag .who .el{display:none}
+  .ag .op,.sr .op{width:32px;padding:0}
+  .ag .x-lbl,.ag .x-for,.ag .who .el,.sr .x-lbl{display:none}
   .lg .x-sym{display:block}
   .tl{--cols:minmax(0,1fr) 60px 40px}
   .tl .x-what{display:none}
