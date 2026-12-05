@@ -981,6 +981,7 @@ export function Conversation({
             }
             create={create}
             mentions={mentions}
+            draftKey={channelId}
           />
         ) : (
           <ComposerClosed

@@ -22,7 +22,7 @@ import { taskMentionToken } from "@repo/validation";
 import { router } from "expo-router";
 import { taskDueLine, taskMentionKeys, type TaskMention } from "@repo/hooks";
 import { queryClient as appQueryClient } from "@/lib/query-client";
-import { taskMentionShown } from "./task-mention-chip";
+import { taskMentionShown } from "@repo/hooks";
 import {
   linkA11yActions,
   MessageMarkdown,

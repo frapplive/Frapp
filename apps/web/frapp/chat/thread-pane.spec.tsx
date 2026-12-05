@@ -55,9 +55,18 @@ vi.mock("../ui/toast", async (importOriginal) => ({
   toast: (message: { line: string }) => toasts.lines.push(message.line),
 }));
 // A poll card reads whether Polls is on; the thread's chapter has it on.
+const { taskLabelForStub, refreshTaskMentionsStub } = vi.hoisted(() => ({
+  taskLabelForStub: () => "+Task",
+  refreshTaskMentionsStub: () => undefined,
+}));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useGifAvailability: () => ({ available: gifs.available, provider: "KLIPY" }),
+  // The `+` list's reads (#6450 step 3e), which need a query client.
+  useTaskMentionsOn: () => false,
+  useTaskMentionOptions: () => ({ options: [], isLoading: false }),
+  useTaskMentionLabelFor: () => taskLabelForStub,
+  useRefreshTaskMentionsAfterSend: () => refreshTaskMentionsStub,
   useGifSearch: () => ({
     results: [
       {
