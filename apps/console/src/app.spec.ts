@@ -63,9 +63,10 @@ describe("GitHub sign-in", () => {
     running = await start();
     const browser = running.browser();
     const signedIn = await browser.signIn(OWNER);
-    expect([signedIn.status, signedIn.headers.get("location")]).toEqual([303, "/agents"]);
+    expect([signedIn.status, signedIn.headers.get("location")]).toEqual([303, "/"]);
     expect(browser.cookies.has("console_pkce")).toBe(false);
     const expected: Record<string, string> = {
+      "/": "Nothing has been copied from GitHub yet.",
       "/agents": "No agent has called in the last day.",
       "/work": "Nothing has been copied from GitHub yet",
       "/hub": "No messages.",

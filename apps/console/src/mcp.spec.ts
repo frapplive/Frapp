@@ -513,7 +513,7 @@ describe("the tools", () => {
     await console_();
     const { client } = await connected();
     const { tools } = await client.listTools();
-    expect(tools.map((tool) => tool.name)).toEqual(["whoami", "check_in", "list_board", "list_pulls", "find_issues", "get_issue", "create_issue", "add_comment", "set_priority", "set_state", "close_issue", "reopen_issue", "list_agents", "post_note", "read_notes", "send_message", "read_inbox", "list_calls", "get_call"]);
+    expect(tools.map((tool) => tool.name)).toEqual(["whoami", "check_in", "list_board", "list_pulls", "find_issues", "get_issue", "create_issue", "add_comment", "set_priority", "set_state", "close_issue", "reopen_issue", "waiting_on", "list_agents", "post_note", "read_notes", "send_message", "read_inbox", "list_calls", "get_call"]);
     for (const tool of tools) {
       expect(tool.name.length).toBeLessThanOrEqual(64);
       expect(tool.title).toBeTruthy();
@@ -523,6 +523,43 @@ describe("the tools", () => {
     }
     // Nothing that merges, deploys or reads a secret is a tool.
     expect(tools.map((tool) => `${tool.name} ${tool.description}`).join(" ")).not.toMatch(/\b(merge_|deploy|secret_)/);
+  });
+
+  it("says what waits on the person a connection acts for, or on anyone named who can sign in", async () => {
+    const other = { id: 4243, login: "octo-other", name: "Other" };
+    const { db } = await console_(
+      [
+        issue(5, { title: "Pull 5", pull_request: {} }),
+        issue(6, { title: "Staging is drifting", labelled: ["incident", "P1"] }),
+        issue(7, { title: "[human] Rotate the key", labelled: ["P2"] }),
+        issue(8, { title: "Something odd", labelled: ["triage"], assignees: [{ login: other.login }] }),
+      ],
+      undefined,
+      [OWNER, other],
+    );
+    // The copy has read #5's details: nothing stops it, so it waits on a merge.
+    await db.query(
+      "insert into console.github_pulls (number, head_sha, head_ref, base_ref, additions, deletions, changed_files, mergeable, mergeable_state, auto_merge, " +
+        "checks_total, checks_passed, checks_failed, checks_running, failed_checks, review, in_queue, item_updated_at, read_at) " +
+        "values (5, $1, 'branch', 'main', 1, 1, 1, true, 'clean', false, 30, 30, 0, 0, '[]'::jsonb, 'none', false, $2, $2)",
+      ["a".repeat(40), NOON],
+    );
+    const { client } = await connected();
+    await call(client, "check_in", { issue: 7, state: "blocked" });
+    type Answer = { who: string; merges: boolean; total: number; waiting: { kind: string; total: number; rows: Record<string, unknown>[] }[] };
+    const mine = (await call(client, "waiting_on")).value as Answer;
+    expect([mine.who, mine.merges, mine.total]).toEqual([OWNER.login, true, 4]);
+    expect(mine.waiting.map((kind) => [kind.kind, kind.total])).toEqual([["merge", 1], ["agents", 1], ["incidents", 1], ["by_hand", 1], ["triage", 0]]);
+    expect(mine.waiting[0]?.rows[0]).toMatchObject({ number: 5, console_url: `${(running as Running).origin}/work/pulls/5` });
+    expect(mine.waiting[1]?.rows[0]).toMatchObject({ connection: "Account A", state: "blocked", working_on: 7 });
+    // By name or by login, and one kind alone.
+    const theirs = (await call(client, "waiting_on", { who: "other", kind: "triage" })).value as Answer;
+    expect([theirs.who, theirs.merges, theirs.total]).toEqual([other.login, false, 1]);
+    expect(theirs.waiting.map((kind) => [kind.kind, kind.rows.map((row) => row.number)])).toEqual([["triage", [8]]]);
+    const nobody = await call(client, "waiting_on", { who: "octo-stranger" });
+    expect([nobody.isError, nobody.text]).toEqual([true, expect.stringContaining("octo-owner, octo-other")]);
+    // It only reads, and its calls are logged like any other's.
+    expect((await logged(db)).filter((row) => row.tool === "waiting_on")).toHaveLength(3);
   });
 
   it("reads the board, finds, and reads an issue with its comments", async () => {
