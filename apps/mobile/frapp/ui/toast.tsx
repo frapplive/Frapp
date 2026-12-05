@@ -25,6 +25,10 @@ import { LinkButton } from "./section-header";
  * carries a Dismiss for that (and VoiceOver's two-finger scrub). On Android
  * with no screen reader, a toast with an action stays as long as the
  * person's "Time to take action" setting asks.
+ *
+ * A toast that waits follows the person to the next screen, since the one
+ * `Toaster` sits over all of them: a caller whose action only makes sense
+ * on its own screen takes its toast down (`dismissToast`) when it leaves.
  */
 export type ToastMessage = {
   /** What happened, in a few words. */
@@ -110,8 +114,8 @@ export function Toaster() {
       clearTimeout(timer);
     };
   }, [shown, waits]);
-  // A toast is about the screen it was shown on: when the new Frapp goes
-  // away it goes too, and never comes back with a stale Undo.
+  // When the new Frapp goes away the toast goes too, and never comes back
+  // with a stale Undo.
   useEffect(() => () => publish(null), []);
   if (!shown) return null;
   return (

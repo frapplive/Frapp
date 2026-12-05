@@ -105,6 +105,7 @@ beforeEach(() => {
   vi.mocked(Haptics.impactAsync).mockClear();
   vi.mocked(Haptics.selectionAsync).mockClear();
   vi.mocked(AccessibilityInfo.announceForAccessibility).mockClear();
+  vi.mocked(AccessibilityInfo.getRecommendedTimeoutMillis).mockClear();
   dismissToast();
 });
 afterEach(() => {
@@ -999,6 +1000,20 @@ describe("a toast", () => {
       expect(undo).not.toHaveBeenCalled();
     });
 
+    it("TalkBack is a screen reader too: Android's own timeout does not take it down", async () => {
+      Platform.OS = "android";
+      await withScreenReader();
+      await act(async () => toast(deleted()));
+      act(() => {
+        vi.advanceTimersByTime(30_000);
+      });
+      expect(texts()).toEqual(["Deleted", "Undo"]);
+      expect(pressables(CONTROL_WORDS.dismiss)).toHaveLength(1);
+      expect(
+        AccessibilityInfo.getRecommendedTimeoutMillis,
+      ).not.toHaveBeenCalled();
+    });
+
     it("one with no action still leaves after five seconds, with no Dismiss", async () => {
       await withScreenReader();
       act(() => toast({ line: "Moved to Minutes" }));
@@ -1060,6 +1075,51 @@ describe("a toast", () => {
       vi.advanceTimersByTime(1100);
     });
     expect(texts()).toEqual([]);
+  });
+
+  it("on Android, a setting that can't be read is five seconds, not a toast that never leaves", async () => {
+    Platform.OS = "android";
+    vi.mocked(
+      AccessibilityInfo.getRecommendedTimeoutMillis,
+    ).mockRejectedValueOnce(new Error("no accessibility service"));
+    vi.useFakeTimers();
+    await draw(<Toaster />);
+    await act(async () =>
+      toast({ line: "Deleted", action: { label: "Undo", onAction: vi.fn() } }),
+    );
+    expect(texts()).toEqual(["Deleted", "Undo"]);
+    act(() => {
+      vi.advanceTimersByTime(5100);
+    });
+    expect(texts()).toEqual([]);
+  });
+
+  it("on Android, a timeout answered after TalkBack came on takes nothing down", async () => {
+    Platform.OS = "android";
+    let answer: (milliseconds: number) => void = () => undefined;
+    vi.mocked(
+      AccessibilityInfo.getRecommendedTimeoutMillis,
+    ).mockReturnValueOnce(
+      new Promise<number>((resolve) => {
+        answer = resolve;
+      }),
+    );
+    vi.useFakeTimers();
+    await draw(<Toaster />);
+    await act(async () =>
+      toast({ line: "Deleted", action: { label: "Undo", onAction: vi.fn() } }),
+    );
+    const heard = vi
+      .mocked(AccessibilityInfo.addEventListener)
+      .mock.calls.findLast(
+        ([event]) => (event as string) === "screenReaderChanged",
+      )![1] as unknown as (on: boolean) => void;
+    act(() => heard(true));
+    await act(async () => answer(5000));
+    act(() => {
+      vi.advanceTimersByTime(30_000);
+    });
+    expect(texts()).toEqual(["Deleted", "Undo"]);
   });
 });
 
