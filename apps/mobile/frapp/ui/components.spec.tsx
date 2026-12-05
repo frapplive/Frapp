@@ -1391,6 +1391,27 @@ describe("where a toast lives", () => {
   });
 });
 
+describe("a dialog's title", () => {
+  it("is set in the heading role, as on web (#6677)", async () => {
+    await draw(
+      <Dialog
+        open
+        title="Remove Sam Example from Test Chapter?"
+        actions={<Button label="Keep them" onPress={vi.fn()} />}
+        onClose={vi.fn()}
+      />,
+    );
+    const title = tree!.root
+      .findAllByType(Text)
+      .find(
+        (node) =>
+          [node.props.children].flat().join("") ===
+          "Remove Sam Example from Test Chapter?",
+      )!;
+    expect(flat(title.props.style)).toMatchObject(text("heading"));
+  });
+});
+
 describe("a press that commits or answers", () => {
   it("the danger button's confirming press is a commit, and is felt", async () => {
     const onPress = vi.fn();

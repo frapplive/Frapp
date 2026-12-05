@@ -742,6 +742,15 @@ describe("menus and dialogs trap focus and give it back", () => {
   });
 });
 
+describe("a dialog's title", () => {
+  it("is set in the heading role, as on the phone (#6677)", async () => {
+    render(<Dialog open onOpenChange={() => {}} title="Rename folder" />);
+    const dialog = await screen.findByRole("dialog", { name: "Rename folder" });
+    const title = within(dialog).getByText("Rename folder");
+    expect(title.className.split(" ")).toContain("fr:text-heading");
+  });
+});
+
 describe("floating layers mount inside the Window, where the chapter's colour is set", () => {
   it("a dialog and a toast are inside the element that carries the palette", async () => {
     function Page() {
