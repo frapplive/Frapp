@@ -775,7 +775,7 @@ Leave all three Infisical values out of `dev` and `prod`: the workflow posts to 
 
 ```bash
 # One-time: Infisical CLI (also available via repo devDependency / npx)
-npx infisical login
+npm run infisical -- login
 
 # Default — API + web + landing from repo root:
 npm run dev:stack
@@ -819,7 +819,7 @@ missing. Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY …` (th
 required to create a Supabase client!`. Which route you see is whichever build worker got there first.
 Both variables are read non-null-asserted in `lib/supabase/client.ts`, so TypeScript never flags the gap.
 
-Vercel supplies these. Locally, run the build under `npx infisical run` or export your local stack's
+Vercel supplies these. Locally, run the build under `npm run infisical -- run` or export your local stack's
 values. In a Claude Code cloud sandbox nothing is needed:
 [`scripts/cloud-sandbox-up.sh`](../../../scripts/cloud-sandbox-up.sh) writes them to
 `apps/web/.env.local` at session start (#1156), so a red `npm run build -w apps/web` there is a real
