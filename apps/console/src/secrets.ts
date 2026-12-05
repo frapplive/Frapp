@@ -77,10 +77,33 @@ export async function loadSecrets({
 }
 
 /**
+ * Optional values from Secret Manager: all of them, or null when any one is
+ * not stored, so half a setup never half works. Any other failure (Secret
+ * Manager down, access refused) throws. Shared by the GitHub App's three and
+ * the manager's key.
+ */
+async function loadOptional<const N extends readonly string[]>(
+  projectId: string,
+  names: N,
+  fetchImpl: typeof fetch,
+): Promise<Record<N[number], string> | null> {
+  const token = await metadataToken(fetchImpl);
+  try {
+    const values = await Promise.all(names.map((name) => accessSecret(projectId, name, token, fetchImpl)));
+    return Object.fromEntries(names.map((name, index) => [name, values[index]])) as Record<N[number], string>;
+  } catch (error) {
+    if (error instanceof SecretMissing) return null;
+    throw error;
+  }
+}
+
+/** A developer or a test passes everything in the environment, and is never sent to Google. */
+const fromEnvironment = (env: NodeJS.ProcessEnv) => Boolean(env.DATABASE_URL && env.SUPABASE_PUBLISHABLE_KEY);
+
+/**
  * The GitHub App's three values, or null while they are not stored: the
  * console runs without them and says its copy of GitHub is not connected.
- * All three or none; one missing reads as none, so half a setup never half
- * works. Any other failure (Secret Manager down, access refused) throws.
+ * All three or none; one missing reads as none.
  */
 export async function loadGithubSecrets({
   projectId,
@@ -91,19 +114,29 @@ export async function loadGithubSecrets({
   env?: NodeJS.ProcessEnv;
   fetchImpl?: typeof fetch;
 }): Promise<GithubAppSecrets | null> {
-  // A developer or a test passes everything in the environment, and is never sent to Google.
-  if (env.DATABASE_URL && env.SUPABASE_PUBLISHABLE_KEY) {
+  if (fromEnvironment(env)) {
     const { GITHUB_APP_CLIENT_ID: clientId, GITHUB_APP_PRIVATE_KEY: privateKey, GITHUB_WEBHOOK_SECRET: webhookSecret } = env;
     return clientId && privateKey && webhookSecret ? { clientId, privateKey, webhookSecret } : null;
   }
-  const token = await metadataToken(fetchImpl);
-  try {
-    const [clientId, privateKey, webhookSecret] = await Promise.all(
-      ["GITHUB_APP_CLIENT_ID", "GITHUB_APP_PRIVATE_KEY", "GITHUB_WEBHOOK_SECRET"].map((name) => accessSecret(projectId, name, token, fetchImpl)),
-    );
-    return { clientId: clientId as string, privateKey: privateKey as string, webhookSecret: webhookSecret as string };
-  } catch (error) {
-    if (error instanceof SecretMissing) return null;
-    throw error;
-  }
+  const found = await loadOptional(projectId, ["GITHUB_APP_CLIENT_ID", "GITHUB_APP_PRIVATE_KEY", "GITHUB_WEBHOOK_SECRET"] as const, fetchImpl);
+  return found ? { clientId: found.GITHUB_APP_CLIENT_ID, privateKey: found.GITHUB_APP_PRIVATE_KEY, webhookSecret: found.GITHUB_WEBHOOK_SECRET } : null;
+}
+
+/**
+ * The manager's Anthropic key (#6877), or null while none is stored: the
+ * manager is then off and Health says so, and nothing else changes. A key
+ * made for this use only, with the month's limit set on Anthropic's side
+ * too. Named apart from the member API's `ANTHROPIC_API_KEY` on purpose.
+ */
+export async function loadManagerKey({
+  projectId,
+  env = process.env,
+  fetchImpl = fetch,
+}: {
+  projectId: string;
+  env?: NodeJS.ProcessEnv;
+  fetchImpl?: typeof fetch;
+}): Promise<string | null> {
+  if (fromEnvironment(env)) return env.MANAGER_ANTHROPIC_API_KEY || null;
+  return (await loadOptional(projectId, ["MANAGER_ANTHROPIC_API_KEY"] as const, fetchImpl))?.MANAGER_ANTHROPIC_API_KEY ?? null;
 }

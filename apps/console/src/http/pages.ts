@@ -7,6 +7,7 @@ import { FULL_COPY_HOURS, type CopyState } from "../github-copy.js";
 import { githubUrl, type Deploy, type Incident, type Loaded, type RepoHealth } from "../github.js";
 import { MARK_PNG_SIZE } from "../mark-raster.js";
 import type { Session } from "../sessions.js";
+import { MONTHLY_CAP_USD, type MonthSpend } from "../manager/spend.js";
 import { HOURS_LEAST, HOURS_MOST, type StallSettings } from "../settings.js";
 
 const ESCAPES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
@@ -352,7 +353,11 @@ interface HealthView {
   incidentsCopied: ReadonlySet<number>;
   /** What GitHub granted the console's App; null when it is not connected or GitHub has not said. */
   granted: Granted | null;
+  /** The manager (#6877): off with why, or this month's spend; null where the page did not read it. */
+  manager: ManagerHealth | null;
 }
+
+type ManagerHealth = { on: false; blocked: string | null } | ({ on: true; blocked: string | null } & MonthSpend);
 
 const shortSha = (sha: string) => (/^[0-9a-f]{40}$/.test(sha) ? sha.slice(0, 7) : sha);
 
@@ -372,6 +377,21 @@ function backupLine(lastBackup: HealthView["lastBackup"], now: Date): string {
   if (!lastBackup) return line(status("wt", "None yet"), "Last backup", "None yet");
   const late = now.getTime() - lastBackup.getTime() > BACKUP_LATE_HOURS * 3_600_000;
   return line(late ? status("bad", "Late") : status("ok", "Made"), "Last backup", escapeHtml(writtenDate(lastBackup)));
+}
+
+/** The manager's spend against its cap, or why it is off. A refused read while a key is held is said beside the spend. */
+function managerLine(manager: ManagerHealth): string {
+  if (!manager.on) {
+    return manager.blocked
+      ? line(status("bad", "Can't read key"), "Manager", `Off: ${escapeHtml(manager.blocked)}`)
+      : line(status("idle", "Off"), "Manager", "Off (no key stored)");
+  }
+  // Whole cents rounded down by Postgres from the exact sum: $39.999 reads $39.99, never a $40.00 that is not yet the cap.
+  const dollars = `${Math.floor(manager.spentCents / 100)}.${String(manager.spentCents % 100).padStart(2, "0")}`;
+  const spent = `$${dollars} of $${MONTHLY_CAP_USD} this month · <span class="num">${manager.calls}</span> ${manager.calls === 1 ? "call" : "calls"}`;
+  const refused = manager.blocked ? `. Can't re-read the key, still using the one read before: ${escapeHtml(manager.blocked)}` : "";
+  if (manager.spentUsd >= MONTHLY_CAP_USD) return line(status("wt", "At the cap"), "Manager", `At the cap: ${spent}${refused}`);
+  return manager.blocked ? line(status("wt", "Can't re-read key"), "Manager", spent + refused) : line(status("ok", "On"), "Manager", spent);
 }
 
 /** The console's copy of GitHub: whether it exists, how current it is, and when GitHub last called. */
@@ -447,6 +467,7 @@ function healthBody(health: HealthView, loaded: Loaded<RepoHealth>, now: Date): 
     backupLine(health.lastBackup, now) +
     copyLines(health.copy, now, health.copyBlocked) +
     (health.copy ? grantedLine(health.granted) : "") +
+    (health.manager ? managerLine(health.manager) : "") +
     line(status("idle", "Count"), "Signed-in sessions", `<span class="num">${health.sessions}</span>`);
 
   const incidents = repo

@@ -54,7 +54,9 @@ const SCHEMA = "console";
  * with the plans they ask about. The console's settings (src/settings.ts)
  * are copied; its stalled claims (src/stalls.ts) are not, since they are
  * worked out again from the copy of GitHub and the sessions by the next
- * hourly pass.
+ * hourly pass. The manager's calls (src/manager/spend.ts) are copied: they
+ * are small, hold counts and money only, and are the record the monthly cap
+ * is summed from, so a restored console must not start the month at $0.
  */
 const LEFT_OUT: ReadonlySet<string> = new Set([
   "sessions",
