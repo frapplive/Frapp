@@ -70,3 +70,33 @@ describe("a menu's order", () => {
     expect(within(second).getByRole("menuitem", { name: "Delete" })).toBeInTheDocument();
   });
 });
+
+describe("a menu row's symbol", () => {
+  it("is muted, red on a destructive row, and off on one that can't be done, as on the phone", async () => {
+    const user = userEvent.setup();
+    render(
+      <MoreMenu
+        label="More for your account"
+        entries={[
+          { label: "Rename", icon: <Pencil />, onSelect: vi.fn() },
+          { label: "Leave", icon: <Copy />, danger: true, onSelect: vi.fn() },
+          {
+            label: "Delete account",
+            icon: <Trash2 />,
+            danger: true,
+            disabled: true,
+            onSelect: vi.fn(),
+          },
+        ]}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: "More for your account" }));
+    const menu = await screen.findByRole("menu");
+    const symbol = (name: string) =>
+      within(menu).getByRole("menuitem", { name }).querySelector('[aria-hidden="true"]');
+    expect(symbol("Rename")).toHaveClass("fr:text-text-muted");
+    expect(symbol("Leave")).toHaveClass("fr:text-bad");
+    expect(symbol("Delete account")).toHaveClass("fr:text-text-off");
+    expect(symbol("Delete account")).not.toHaveClass("fr:text-bad");
+  });
+});

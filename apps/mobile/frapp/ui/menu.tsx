@@ -148,9 +148,10 @@ function Rows({
               ) : null}
             </View>
             {entry.checked ? (
-              // The chosen row's check is the text's colour, small, as on
-              // web (R15Directory's role menu; #6681).
-              <Symbol name="check" size="small" tint={color.text} />
+              // The chosen row's check is small, in the row's own ink (the
+              // text's colour on a plain row), as on web (R15Directory's
+              // role menu; #6681).
+              <Symbol name="check" size="small" tint={ink} />
             ) : entry.opens ? (
               <Symbol name="opens" size="small" tint={color.textMuted} />
             ) : null}

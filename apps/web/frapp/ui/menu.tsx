@@ -73,10 +73,10 @@ function EntryBody({ entry }: { entry: Exclude<MenuEntry, "separator"> }) {
         aria-hidden="true"
         className={cn(
           "fr:grid fr:size-icon fr:shrink-0 fr:place-items-center fr:[&>svg]:size-4.5",
-          entry.danger
-            ? "fr:text-bad"
-            : entry.disabled
-              ? "fr:text-text-off"
+          entry.disabled
+            ? "fr:text-text-off"
+            : entry.danger
+              ? "fr:text-bad"
               : "fr:text-text-muted",
         )}
       >

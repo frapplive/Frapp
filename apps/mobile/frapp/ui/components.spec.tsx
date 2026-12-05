@@ -306,6 +306,49 @@ describe("a row", () => {
     expect(message).toHaveBeenCalledTimes(1);
   });
 
+  it("its menu draws destructive rows last under a line, and checks the chosen row small in the row's ink, as web does", async () => {
+    await draw(
+      <Row
+        title="Maya Kim"
+        onOpen={vi.fn()}
+        menu={[
+          { label: "Remove", icon: "delete", danger: true, onSelect: vi.fn() },
+          { label: "Officer", icon: "people", checked: true, onSelect: vi.fn() },
+          { label: "Message", icon: "message", onSelect: vi.fn() },
+        ]}
+      />,
+    );
+    act(() =>
+      pressable("Maya Kim").props.onLongPress({
+        nativeEvent: { pageX: 100, pageY: 200 },
+      }),
+    );
+    // One list, one order on both apps (#6446, #6681).
+    const menu = tree!.root.find(
+      (node) => node.props.accessibilityRole === "menu",
+    );
+    const drawn = menu
+      .findAll(
+        (node) =>
+          (node.type as unknown) === "Pressable" ||
+          ((node.type as unknown) === "View" &&
+            node.props.style !== undefined &&
+            flat(node.props.style).height !== undefined &&
+            node.children.length === 0),
+      )
+      .map((node) =>
+        (node.type as unknown) === "Pressable"
+          ? node.props.accessibilityLabel
+          : "line",
+      );
+    expect(drawn).toEqual(["Officer", "Message", "line", "Remove"]);
+    const check = pressable("Officer")
+      .findAllByType("Feather" as never)
+      .find((node) => node.props.name === "check")!;
+    expect(check.props.color).toBe(color.text);
+    expect(check.props.size).toBe(size.iconSmall);
+  });
+
   it("as a sheet, its menu is headed by the row itself", async () => {
     await draw(
       <Row

@@ -29,9 +29,10 @@ type PickerPillProps = {
 };
 
 /**
- * The pill every picker shows its value on: the value and a chevron, or a
- * dashed pill with its placeholder while nothing is picked (the boards'
- * `.chip.pk`; R9bPhones' status, "Online").
+ * The pill every picker shows its value on: the value and a chevron. While
+ * nothing is picked it is the same pill, dashed, with its placeholder in
+ * muted words and the chevron kept (the boards' `.chip.pk` and
+ * `.chip.pk.mty`; R9bPhones' status, "Online"), as on web (#6681).
  */
 export function PickerPill({
   shown,
