@@ -13,7 +13,7 @@ import type { Db } from "../db.js";
 import { NotValid } from "../github-act.js";
 import { asksClaude, channelExists, markAnswer, postMessage, readChannel } from "../hub.js";
 import type { Session } from "../sessions.js";
-import { NotStarted, type Account, type Starts } from "../starts.js";
+import { isLimited, NotStarted, type Account, type Starts } from "../starts.js";
 import { channelPage, hubChannelPath } from "./hub-pages.js";
 import type { Viewer } from "./pages.js";
 
@@ -35,12 +35,14 @@ const CHANNEL_PATH = /^\/hub\/([a-z0-9][a-z0-9-]{0,39})$/;
 
 /**
  * The account an `@Claude` runs in: the writer's own, the first that can be
- * started and runs the current prompt, else the first that can be started
- * (which is then refused with what to do). Null when they have none.
+ * started, is not at its usage limit (usage.ts) and runs the current prompt,
+ * else the first that runs it and is not at its limit, else the first that can
+ * be started (which is then refused with what to do). Null when they have none.
  */
-export function answeringAccount(accounts: readonly Account[], who: { githubId: number }): Account | null {
+export function answeringAccount(accounts: readonly Account[], who: { githubId: number }, now: Date): Account | null {
   const own = accounts.filter((account) => account.githubId === who.githubId && account.ready);
-  return own.find((account) => account.promptSeenAt !== null && account.room > 0) ?? own.find((account) => account.promptSeenAt !== null) ?? own[0] ?? null;
+  const free = (account: Account) => account.promptSeenAt !== null && !isLimited(account, now);
+  return own.find((account) => free(account) && account.room > 0) ?? own.find(free) ?? own[0] ?? null;
 }
 
 export function createHubRoutes(host: HubHost) {
@@ -54,7 +56,7 @@ export function createHubRoutes(host: HubHost) {
 
   /** Starts the answer to a message that asked `@Claude`, and records on the message what came of it. */
   async function ask(session: Session, id: number) {
-    const account = answeringAccount(await starts.accounts(), session);
+    const account = answeringAccount(await starts.accounts(), session, now());
     if (!account) return markAnswer(db, id, { problem: NO_ACCOUNT });
     try {
       const started = await starts.start({ kind: "answer", issue: null, message: id, account: { githubId: account.githubId, label: account.label }, by: session });

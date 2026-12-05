@@ -109,11 +109,13 @@ describe("an account's usage", () => {
     await startRow(db, OWNER, "Account A", "build", "2026-12-04T13:30:00Z", "failed", "http_429");
     await startRow(db, OWNER, "Account A", "build", "2026-12-04T13:40:00Z", "failed", "no_answer");
     await startRow(db, OWNER, "Account A", "test", "2026-12-02T13:00:00Z");
+    // An @Claude answer from the Hub is a start like any other.
+    await startRow(db, OWNER, "Account A", "answer", "2026-12-04T13:50:00Z");
 
     const usage = await accountUsage(db, NOON);
     const accountA = usage.get(usageKey({ githubId: OWNER.id, label: "Account A" }));
-    expect(accountA?.today).toEqual({ starts: { plan: 1, build: 1, test: 0, failed: 1 }, sessions: 2, calls: 4, hours: 1.5 });
-    expect(accountA?.lastSevenDays).toEqual({ starts: { plan: 1, build: 1, test: 1, failed: 1 }, sessions: 3, calls: 7, hours: 4.5 });
+    expect(accountA?.today).toEqual({ starts: { plan: 1, build: 1, test: 0, answer: 1, failed: 1 }, sessions: 2, calls: 4, hours: 1.5 });
+    expect(accountA?.lastSevenDays).toEqual({ starts: { plan: 1, build: 1, test: 1, answer: 1, failed: 1 }, sessions: 3, calls: 7, hours: 4.5 });
     expect(accountA?.days.map((day) => [day.day, day.calls])).toEqual([
       ["2026-11-28", 0],
       ["2026-11-29", 0],
@@ -204,8 +206,8 @@ describe("an account at its usage limit", () => {
     expect(accounts[0]).toMatchObject({
       name: "Account A",
       usage: {
-        today: { starts: { plan: 1, build: 0, test: 0, failed: 0 }, sessions: 1, tool_calls: 2, hours_at_work: 1 },
-        last_7_days: { starts: { plan: 1, build: 0, test: 0, failed: 1 }, sessions: 2, tool_calls: 4, hours_at_work: 3 },
+        today: { starts: { plan: 1, build: 0, test: 0, answer: 0, failed: 0 }, sessions: 1, tool_calls: 2, hours_at_work: 1 },
+        last_7_days: { starts: { plan: 1, build: 0, test: 0, answer: 0, failed: 1 }, sessions: 2, tool_calls: 4, hours_at_work: 3 },
       },
     });
   });

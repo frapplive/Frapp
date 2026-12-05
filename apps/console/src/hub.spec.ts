@@ -3,9 +3,9 @@ import { afterEach, describe, expect, it } from "vitest";
 import { withoutTexts } from "./agent-mcp.js";
 import type { Db } from "./db.js";
 import { NOT_RECORDED } from "./secret-shapes.js";
-import { NO_ACCOUNT } from "./http/hub-http.js";
+import { answeringAccount, NO_ACCOUNT } from "./http/hub-http.js";
 import { asksClaude, message, postMessage, readChannel, readThread } from "./hub.js";
-import { createStarts, NotStarted, sealKey, START_STEPS, startText, STARTS_AN_HOUR, TASK_PROMPT, type Fire, type Fired } from "./starts.js";
+import { createStarts, NotStarted, sealKey, START_STEPS, startText, STARTS_AN_HOUR, TASK_PROMPT, type Account, type Fire, type Fired } from "./starts.js";
 import { OWNER, start, STRANGER, testDatabase, textOf, type Running } from "./testing/harness.js";
 import type { ToolContext } from "./tool-kit.js";
 import { toolNamed } from "./tools.js";
@@ -202,6 +202,33 @@ describe("an answer start", () => {
 
     expect(await refusal(run("post_reply", "answerer", { message: asked.id, text: "Twice" }))).toMatch(/answered it already/);
     expect(await refusal(run("post_reply", "answerer", { message: replied.id as number, text: "Under a reply" }))).toMatch(/one level deep/);
+  });
+});
+
+describe("the account an @Claude runs in", () => {
+  const at = new Date("2026-12-05T15:00:00Z");
+  const account = (label: string, more: Partial<Account> = {}): Account => ({
+    githubId: OWNER.id,
+    login: OWNER.login,
+    label,
+    ready: true,
+    setAt: at,
+    startedLastHour: 0,
+    room: STARTS_AN_HOUR,
+    lastStartAt: null,
+    working: [],
+    limitUntil: null,
+    promptSeenAt: at,
+    ...more,
+  });
+
+  it("passes over the writer's account that is at its usage limit for one that is not", () => {
+    const limited = account("Account A", { limitUntil: new Date("2026-12-05T18:00:00Z") });
+    expect(answeringAccount([limited, account("Account B")], { githubId: OWNER.id }, at)?.label).toBe("Account B");
+    // Once the limit has lifted, the first is the first again.
+    expect(answeringAccount([limited, account("Account B")], { githubId: OWNER.id }, new Date("2026-12-05T19:00:00Z"))?.label).toBe("Account A");
+    // With nothing else, the limited one is still named, so the start says why it was refused.
+    expect(answeringAccount([limited], { githubId: OWNER.id }, at)?.label).toBe("Account A");
   });
 });
 
