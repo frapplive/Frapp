@@ -39,7 +39,7 @@ export function fakeGithub(items: Stored[], granted: Granted | null = { issues: 
   const read: string[] = [];
   /** What `GET /pulls/{n}` adds to a pull request's issue: its head and base. Its state and merge are the issue's. */
   const pulls = new Map<number, { head: string; base: string }>();
-  /** What `GET /compare/{a}...{b}` answers, by "a...b". One not here is a 404. */
+  /** What `GET /compare/{a}...{b}` answers, by "a...b" (a is a commit or a branch). One not here is a 404. */
   const compares = new Map<string, { status: string; ahead_by: number; behind_by: number }>();
   /**
    * `refuse` answers every write with that status; `refuseCompare` every compare;
@@ -58,10 +58,10 @@ export function fakeGithub(items: Stored[], granted: Granted | null = { issues: 
         if (!found?.pull_request || !extra) return Promise.reject(new GithubRefused(404, `GET ${path}`));
         return reply({ number: found.number, state: found.state, merged_at: found.pull_request.merged_at ?? null, head: { sha: extra.head }, base: { ref: extra.base } });
       }
-      const compare = /^\/compare\/([0-9a-f]+)\.\.\.([0-9a-f]+)\?per_page=1$/.exec(path);
+      const compare = /^\/compare\/([^/.]+)\.\.\.([0-9a-f]+)\?per_page=1$/.exec(path);
       if (compare) {
         if (state.refuseCompare) return Promise.reject(new GithubRefused(state.refuseCompare, `GET ${path}`));
-        const found = compares.get(`${compare[1]}...${compare[2]}`);
+        const found = compares.get(`${decodeURIComponent(compare[1] ?? "")}...${compare[2]}`);
         return found ? reply(structuredClone(found)) : Promise.reject(new GithubRefused(404, `GET ${path}`));
       }
       const list = /^\/issues\/(\d+)\/comments/.exec(path);

@@ -67,6 +67,9 @@ async function chain() {
   github.compares.set(`${SHA("a")}...${SHA("f")}`, { status: "ahead", ahead_by: 2, behind_by: 0 });
   github.compares.set(`${SHA("b")}...${SHA("f")}`, { status: "ahead", ahead_by: 1, behind_by: 0 });
   github.compares.set(`${SHA("c")}...${SHA("f")}`, { status: "diverged", ahead_by: 3, behind_by: 1 });
+  // What #26 and #27 have of their own beyond main.
+  github.compares.set(`main...${SHA("a")}`, { status: "ahead", ahead_by: 3, behind_by: 0 });
+  github.compares.set(`main...${SHA("b")}`, { status: "ahead", ahead_by: 5, behind_by: 0 });
   const acts = createActs({ db, app: github.app, now: () => NOON });
   const lines: string[] = [];
   const pass = () => closeIncluded({ db, app: github.app, acts, now: NOON, log: (line) => lines.push(line) });
@@ -81,7 +84,7 @@ describe("closing what a merge included", () => {
     for (const number of [26, 27]) {
       expect([github.issues.get(number)?.state, github.issues.get(number)?.state_reason]).toEqual(["closed", null]);
       expect(github.comments.get(number)?.map((comment) => comment.body)).toEqual([
-        "Included in #30, which merged: every commit here is already on `main`, so this pull request is closed.\n\n_The Frapp console, by itself_",
+        "Included in #30, which merged into `main`: its head held every commit here, so this pull request is closed.\n\n_The Frapp console, by itself_",
       ]);
     }
     expect(await swept()).toEqual([{ pull: 30, closed: [27, 26] }]);
@@ -94,7 +97,13 @@ describe("closing what a merge included", () => {
     expect(github.comments.get(28)).toBeUndefined();
     // #29 is known to be elsewhere and never read; #25 is read, found elsewhere, and never compared.
     expect(github.read.filter((path) => path.startsWith("/pulls/29"))).toEqual([]);
-    expect(github.read.filter((path) => path.startsWith("/compare/"))).toEqual([`/compare/${SHA("c")}...${SHA("f")}?per_page=1`, `/compare/${SHA("b")}...${SHA("f")}?per_page=1`, `/compare/${SHA("a")}...${SHA("f")}?per_page=1`]);
+    expect(github.read.filter((path) => path.startsWith("/compare/"))).toEqual([
+      `/compare/${SHA("c")}...${SHA("f")}?per_page=1`,
+      `/compare/${SHA("b")}...${SHA("f")}?per_page=1`,
+      `/compare/main...${SHA("b")}?per_page=1`,
+      `/compare/${SHA("a")}...${SHA("f")}?per_page=1`,
+      `/compare/main...${SHA("a")}?per_page=1`,
+    ]);
     for (const number of [25, 29]) expect(github.issues.get(number)?.state).toBe("open");
   });
 
@@ -134,13 +143,48 @@ describe("closing what a merge included", () => {
     expect(await swept()).toEqual([{ pull: 30, closed: [27, 26] }]);
   });
 
-  it("records the sweep when GitHub refuses the close for good, so it is not asked every pass", async () => {
+  it("records the sweep when GitHub refuses the close for good, and asks no more for that merge", async () => {
     const { github, pass, swept, lines } = await chain();
     github.state.refuse = 403;
     expect(await pass()).toEqual([]);
     expect(await swept()).toEqual([{ pull: 30, closed: [] }]);
-    expect(lines.map((line) => (JSON.parse(line) as { event: string }).event)).toEqual(["close_included_refused", "close_included_refused"]);
+    expect(lines.map((line) => (JSON.parse(line) as { event: string }).event)).toEqual(["close_included_refused"]);
     expect(github.issues.get(26)?.state).toBe("open");
+  });
+
+  it("passes over a pull request GitHub cannot compare, and still closes the rest and records the sweep", async () => {
+    const { github, pass, swept, lines } = await chain();
+    github.compares.delete(`${SHA("b")}...${SHA("f")}`);
+    expect(await pass()).toEqual([{ merged: 30, closed: [26] }]);
+    expect(await swept()).toEqual([{ pull: 30, closed: [26] }]);
+    expect(lines.map((line) => (JSON.parse(line) as { event: string; pull: number }).pull)).toEqual([27]);
+    expect(github.issues.get(27)?.state).toBe("open");
+  });
+
+  it("reads the base of one the copy has not read yet, and closes it when the merge holds it", async () => {
+    const { github, pass } = await chain();
+    github.pulls.set(25, { head: SHA("d"), base: "main" });
+    github.compares.set(`${SHA("d")}...${SHA("f")}`, { status: "ahead", ahead_by: 4, behind_by: 0 });
+    github.compares.set(`main...${SHA("d")}`, { status: "ahead", ahead_by: 1, behind_by: 0 });
+    expect(await pass()).toEqual([{ merged: 30, closed: [27, 26, 25] }]);
+    expect(github.issues.get(25)?.state).toBe("closed");
+  });
+
+  it("leaves open one with no commit of its own beyond its base: the merge included nothing of it", async () => {
+    const { github, pass } = await chain();
+    github.compares.set(`main...${SHA("a")}`, { status: "identical", ahead_by: 0, behind_by: 0 });
+    expect(await pass()).toEqual([{ merged: 30, closed: [27] }]);
+    expect(github.issues.get(26)?.state).toBe("open");
+  });
+
+  it("keeps a close GitHub made when the comment after it is refused, and audits it as uncommented", async () => {
+    const { db, github, acts } = await chain();
+    const send = github.app.send.bind(github.app);
+    github.app.send = (method, path, body) => (path.endsWith("/comments") ? Promise.reject(new Error("GitHub said no")) : send(method, path, body));
+    expect(await acts.closeIncluded(26, 30, SHA("a"), "main")).toBe(true);
+    expect(github.issues.get(26)?.state).toBe("closed");
+    const { rows } = await db.query<{ action: string; detail: unknown }>("select action, detail from console.audit_log where action = 'pull_closed_included'");
+    expect(rows.map((row) => row.detail)).toEqual([{ number: 26, merged: 30, commented: false }]);
   });
 
   it("sweeps only merges of the last day", async () => {

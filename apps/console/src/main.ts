@@ -78,16 +78,25 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
     }
   };
   // What the console closes by itself after a merge: the open pull requests the merge already included (close-included.ts).
+  // A merge that arrives while a sweep runs is swept straight after it, not left for the next change.
   let sweeping = false;
+  let sweepAgain = false;
   const closeIncludedPulls = async () => {
-    if (!acts || !copy || sweeping) return;
+    if (!acts || !copy) return;
+    if (sweeping) {
+      sweepAgain = true;
+      return;
+    }
     sweeping = true;
     try {
-      const swept = await closeIncluded({ db, app: copy.app, acts, now: new Date(), log: (line) => console.error(line) });
-      if (swept.length) {
-        for (const { merged, closed } of swept) console.log(JSON.stringify({ event: "closed_included", merged, pulls: closed }));
-        announce(live, ["pulls", "issues", "agents"]);
-      }
+      do {
+        sweepAgain = false;
+        const swept = await closeIncluded({ db, app: copy.app, acts, now: new Date(), log: (line) => console.error(line) });
+        if (swept.length) {
+          for (const { merged, closed } of swept) console.log(JSON.stringify({ event: "closed_included", merged, pulls: closed }));
+          announce(live, ["pulls", "issues", "agents"]);
+        }
+      } while (sweepAgain);
     } catch (error) {
       console.error(JSON.stringify({ event: "close_included_failed", reason: error instanceof Error ? error.message : String(error) }));
     } finally {
