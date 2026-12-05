@@ -15,6 +15,7 @@
 
 import type { Symbol } from "./http/pages.js";
 import { DEFAULT_FLAG_HOURS } from "./settings.js";
+import type { AnyKind } from "./starts.js";
 import { conflictsOf, readinessOf, type PullAt, type PullState, type WorkState } from "./work.js";
 
 /**
@@ -59,7 +60,7 @@ export interface StateFacts {
   /** The newest plan this session posted, whatever became of it. */
   ownPlan: { id: number; state: "waiting" | "built" | "replaced" } | null;
   /** What the console started it for, when it was started from the console. */
-  kind: "plan" | "build" | "test" | null;
+  kind: AnyKind | null;
   /** The flag time as set (settings.ts); `QUIET_HOURS` when left out. */
   quietHours?: number;
 }
@@ -166,7 +167,7 @@ export function stateSentence(facts: StateFacts, now: Date): StateSentence {
   if (facts.state === "waiting_for_review") return sentence("Says it is done; no pull request found", "wt", "warn", "person", false, quiet);
   // From here no pull request of its work is open and nothing waits on a person, so a quiet session is finished.
   if (quiet) return sentence(facts.state ? "Stopped calling" : "Has not checked in", "idle", "plain", null, true, quiet);
-  if (facts.state === "working") return sentence(facts.kind === "plan" ? "Writing the plan" : facts.kind === "build" ? "Building" : "Working", "run", "plain", "agent", false, quiet);
+  if (facts.state === "working") return sentence(facts.kind === "plan" ? "Writing the plan" : facts.kind === "build" ? "Building" : facts.kind === "answer" ? "Answering" : "Working", "run", "plain", "agent", false, quiet);
   if (facts.state === "starting") return sentence("Starting", "run", "plain", "agent", false, quiet);
   return sentence("Has not checked in", "idle", "plain", null, false, quiet);
 }

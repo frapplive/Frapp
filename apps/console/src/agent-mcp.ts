@@ -21,6 +21,7 @@ import type { Db } from "./db.js";
 import { NotAllowed, NotValid, refusalWords } from "./github-act.js";
 import { GithubRefused } from "./github-app.js";
 import { MARK_PNG_SIZE } from "./mark-raster.js";
+import { NOT_RECORDED } from "./secret-shapes.js";
 import { NotStarted } from "./starts.js";
 import { ReadOnly, type ToolContext } from "./tool-kit.js";
 import { INSTRUCTIONS, TOOLS, toolNamed } from "./tools.js";
@@ -102,6 +103,24 @@ async function inboxBlock(host: McpHost, session: AgentSession | null, tool: str
   }
 }
 
+/**
+ * What the log keeps of a private tool's arguments or answer (tool-kit.ts
+ * `private`): its shape and ids, with every text a person or an agent wrote
+ * blanked, at any depth.
+ */
+export function withoutTexts(value: unknown, depth = 0): unknown {
+  if (depth > 8) return NOT_RECORDED;
+  if (Array.isArray(value)) return value.map((one) => withoutTexts(one, depth + 1));
+  if (typeof value !== "object" || value === null) return value;
+  return Object.fromEntries(Object.entries(value).map(([key, one]) => [key, key === "text" && typeof one === "string" ? NOT_RECORDED : withoutTexts(one, depth + 1)]));
+}
+
+/** True when a tools/call names a private tool. */
+const privateCall = (params: unknown) => {
+  const name = typeof params === "object" && params !== null ? (params as { name?: unknown }).name : null;
+  return typeof name === "string" && toolNamed(name)?.private === true;
+};
+
 const listed = TOOLS.map((tool) => ({
   name: tool.name,
   title: tool.title,
@@ -161,7 +180,8 @@ export async function answerMcp(host: McpHost, caller: Caller, sessionHeader: st
     outcome,
     reason,
     rpcId: id ?? null,
-    ...(params === undefined ? {} : { sent: params }),
+    // A private tool's call refused before it ran (its session over) still keeps none of its texts.
+    ...(params === undefined ? {} : { sent: method === "tools/call" && privateCall(params) ? withoutTexts(params) : params }),
   });
 
   // A session that is gone, or another connection's, is said to be gone: the client starts a new one.
@@ -213,7 +233,8 @@ export async function answerMcp(host: McpHost, caller: Caller, sessionHeader: st
   const name = typeof params_.name === "string" ? params_.name : "";
   const tool = toolNamed(name);
   if (!tool) return refuse(200, id, INVALID_PARAMS, "The console has no tool by that name.", { ...plain("invalid", "unknown_tool"), tool: name.slice(0, 64) || null }, session);
-  const about = { method: named, tool: tool.name, target: tool.targetOf(params_.arguments), rpcId: id, sent: params_.arguments ?? {} };
+  const kept = (value: unknown) => (tool.private ? withoutTexts(value) : value);
+  const about = { method: named, tool: tool.name, target: tool.targetOf(params_.arguments), rpcId: id, sent: kept(params_.arguments ?? {}) };
   const began = performance.now();
   try {
     const answer = await tool.run(await host.context(caller, session, now), params_.arguments);
@@ -223,7 +244,7 @@ export async function answerMcp(host: McpHost, caller: Caller, sessionHeader: st
       status: 200,
       body: result(id, said(text, false, await inboxBlock(host, session, tool.name, now))),
       session,
-      logged: { ...about, target: answer.target ?? about.target, outcome: "ok", reason: null, answered: answer.result, toolMs: performance.now() - began },
+      logged: { ...about, target: answer.target ?? about.target, outcome: "ok", reason: null, answered: kept(answer.result), toolMs: performance.now() - began },
     };
   } catch (error) {
     // Each of these is the tool's answer, which the agent reads and can act on: not a fault of the protocol.

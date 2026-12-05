@@ -17,6 +17,7 @@ import { rowsOf, TEXT_MOST } from "../agent-talk.js";
 import type { Group } from "../agent-state.js";
 import type { Session } from "../sessions.js";
 import { hrefOf, type Linked } from "../work.js";
+import type { AnyKind } from "../starts.js";
 import { markdown } from "./markdown.js";
 import { ago, agoInline, emptyRow, escapeHtml, face, heading, icon, kindMark, menu, post, section, shell, status, writtenDate, type Symbol } from "./pages.js";
 import { CARDS_PATH } from "./card-pages.js";
@@ -226,7 +227,7 @@ export function agentViewPage(session: Session, data: AgentViewData): string {
   const state =
     `<div class="r">${stateSymbol(agent)}<div class="bx"><div class="tt">${escapeHtml(stateWord(agent))}</div>` +
     `<div class="mt">Last call ${escapeHtml(agoInline(agent.lastSeenAt, now))}</div></div></div>`;
-  const KIND_WORD = { plan: "Plan session", build: "Build session", test: "Test session" } as const;
+  const KIND_WORD: Record<AnyKind, string> = { plan: "Plan session", build: "Build session", test: "Test session", answer: "Answer session" };
   const earlier = data.earlier?.length
     ? section(
         "Before it on this work",
