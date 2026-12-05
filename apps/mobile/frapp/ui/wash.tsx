@@ -13,6 +13,7 @@ import Svg, {
   Stop,
 } from "react-native-svg";
 import { color, wash } from "../theme";
+import { WASH_FADE_STOPS } from "./on-wash";
 
 /**
  * The line a CSS `linear-gradient(<angle>deg, ...)` runs along, over a box
@@ -100,8 +101,14 @@ export function Wash() {
             );
           })}
           <LinearGradient id="frapp-wash-fade" x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0.1" stopColor={color.ground} stopOpacity={0} />
-            <Stop offset="1" stopColor={color.ground} stopOpacity={1} />
+            {WASH_FADE_STOPS.map((stop) => (
+              <Stop
+                key={stop.offset}
+                offset={String(stop.offset)}
+                stopColor={color.ground}
+                stopOpacity={stop.opacity}
+              />
+            ))}
           </LinearGradient>
         </Defs>
         <Rect width="100%" height="100%" fill="url(#frapp-wash-base)" />

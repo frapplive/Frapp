@@ -984,6 +984,7 @@ export function Layers({ say }: { say: Say }) {
             onLead={() => say("Back")}
             field={
               <SearchField
+                onWash
                 value={headerSearch}
                 onChange={setHeaderSearch}
                 placeholder="Search Northfield"

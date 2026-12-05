@@ -1,4 +1,8 @@
-import { contrastRatio, type Rgb } from "@repo/color";
+import {
+  pairRatio,
+  type ContrastPair as ColorContrastPair,
+  type Paint,
+} from "@repo/color";
 import { accent, color, faceTint, glass, opacity, wash } from "@repo/theme/tokens";
 
 /**
@@ -15,9 +19,10 @@ import { accent, color, faceTint, glass, opacity, wash } from "@repo/theme/token
  *
  * A surface is a stack, bottom first, because most of the new look is white
  * at an alpha over something: a hovered row is `fillHover` over `raised`
- * over nothing; a label on glass is the glass fill over the wash.
+ * over nothing; a label on glass is the glass fill over the wash. The
+ * compositing is `@repo/color`'s, shared with the phone's own list
+ * (`apps/mobile/frapp/ui/contrast-pairs.ts`).
  */
-type Paint = string | { paint: string; alpha: number };
 
 /** A text colour by the name its class carries (`fr:text-<name>`). */
 type TextToken =
@@ -34,55 +39,9 @@ type TextToken =
   | "accent-on-primary"
   | "on-face";
 
-export type ContrastPair = {
-  /** What a person is reading: "A row's meta line". */
-  what: string;
-  textToken: TextToken;
-  text: Paint;
-  /** The surface's name, as the gallery prints it. */
-  on: string;
-  /** Bottom first. The first must be opaque. */
-  stack: readonly Paint[];
-};
+export type ContrastPair = ColorContrastPair<TextToken>;
 
-const WHITE: Rgb = { r: 255, g: 255, b: 255 };
-
-function parse(layer: Paint): { rgb: Rgb; alpha: number } {
-  if (typeof layer !== "string") {
-    // A paint drawn at an opacity: its own alpha, times the layer's.
-    const { rgb, alpha } = parse(layer.paint);
-    return { rgb, alpha: alpha * layer.alpha };
-  }
-  const paint = layer;
-  const hex = /^#([0-9a-f]{6})$/i.exec(paint)?.[1];
-  if (hex) {
-    const n = Number.parseInt(hex, 16);
-    return { rgb: { r: n >> 16, g: (n >> 8) & 255, b: n & 255 }, alpha: 1 };
-  }
-  const parts = /^rgba?\(([^)]+)\)$/.exec(paint)?.[1]?.split(",").map(Number);
-  if (!parts || parts.length < 3 || parts.some(Number.isNaN)) {
-    throw new Error(`Not a paint the tokens write: ${paint}`);
-  }
-  const [r = 0, g = 0, b = 0, alpha = 1] = parts;
-  return { rgb: { r, g, b }, alpha };
-}
-
-function over(top: Paint, under: Rgb): Rgb {
-  const { rgb, alpha } = parse(top);
-  const mix = (a: number, b: number) => a * alpha + b * (1 - alpha);
-  return { r: mix(rgb.r, under.r), g: mix(rgb.g, under.g), b: mix(rgb.b, under.b) };
-}
-
-/** A stack composited to the one colour the eye gets. */
-function flatten(stack: readonly Paint[]): Rgb {
-  return stack.reduce<Rgb>((under, paint) => over(paint, under), WHITE);
-}
-
-/** The pair's measured ratio. */
-export function pairRatio(pair: ContrastPair): number {
-  const surface = flatten(pair.stack);
-  return contrastRatio(over(pair.text, surface), surface);
-}
+export { pairRatio };
 
 /** The lightest thing glass can sit on: each wash stop under each blob. */
 function glassBackdrops(): readonly Paint[][] {
@@ -184,7 +143,10 @@ for (const [name, stack] of Object.entries(FACE_GROUNDS)) {
 for (const backdrop of glassBackdrops()) {
   const stack = [...backdrop, glass.fill, glass.sheen];
   add("A label on glass", "text", color.text, "glass, over the wash", stack);
-  add("A quiet label on glass", "text-muted", color.textMuted, "glass, over the wash", stack);
+  // The channel list's section headings are quiet labels (#6679):
+  // `text-faint` measured 4.18 to 4.43 here, so they read in this role, as
+  // the phone's section titles do.
+  add("A quiet label on glass, a section heading in the sidebar", "text-muted", color.textMuted, "glass, over the wash", stack);
   // The shell's sidebar (#6447): its rows under the pointer and open, the
   // page that is open, and the connection mark beside the bell.
   add("A sidebar row under the pointer", "text", color.text, "hover on glass", [...stack, color.fillHover]);
