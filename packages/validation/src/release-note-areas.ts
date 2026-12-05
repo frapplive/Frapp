@@ -1,4 +1,5 @@
 import {
+  RELEASE_NOTE_PLACES,
   freshReleaseNoteLines,
   releaseNoteGroups,
   type ReleaseNote,
@@ -138,6 +139,19 @@ export function releaseNoteArea(line: string): ReleaseNoteAreaInfo {
     }
   }
   return best ? { area: best.area, label: best.label } : ANYWHERE;
+}
+
+/**
+ * The line over a change in the new Frapp's What's new, the same on web and
+ * the phone: the part of the app it touched, then where it is ("Chat, Web").
+ */
+export function releaseNoteChangeMeta(
+  line: string,
+  place: ReleaseNotePlace,
+): string {
+  const { label } = releaseNoteArea(line);
+  const placeLabel = RELEASE_NOTE_PLACES.find((p) => p.place === place)?.label;
+  return placeLabel ? `${label}, ${placeLabel}` : label;
 }
 
 /** One change, as a card draws it. */

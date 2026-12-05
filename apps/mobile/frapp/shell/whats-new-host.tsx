@@ -2,10 +2,9 @@ import { useEffect } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import {
-  RELEASE_NOTE_PLACES,
   WHATS_NEW_HOST_WORDS,
   formatReleaseNoteDate,
-  releaseNoteArea,
+  releaseNoteChangeMeta,
   releaseNoteChangesByDate,
   whatsNewPreview,
   type ReleaseNotePlace,
@@ -94,9 +93,7 @@ function WhatsNewChange({
   line: string;
   place: ReleaseNotePlace;
 }) {
-  const { label } = releaseNoteArea(line);
-  const placeLabel = RELEASE_NOTE_PLACES.find((p) => p.place === place)?.label;
-  const meta = placeLabel ? `${label}, ${placeLabel}` : label;
+  const meta = releaseNoteChangeMeta(line, place);
   return (
     <View
       accessible

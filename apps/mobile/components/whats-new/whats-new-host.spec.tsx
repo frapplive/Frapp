@@ -15,6 +15,7 @@ import {
 } from "@repo/validation";
 import { usePathname, useRouter } from "expo-router";
 import { FrappThemeProvider } from "@/lib/theme";
+import { resetWhatsNewClaimForTests } from "@/lib/whats-new-decision";
 import { WELCOME_DUE_STORAGE_KEY } from "@/lib/onboarding/welcome-due";
 import {
   WHATS_NEW_QUIET_STORAGE_KEY,
@@ -92,8 +93,17 @@ vi.mock("@repo/hooks", async () => {
     useCurrentUser: () => ({ data: { id: USER } }),
     useAccountWhatsNewSeen: () => account.state,
     useRecordWhatsNewSeen: () => ({ mutate: account.record }),
+    useNewFrappPreview: () => preview.state,
   };
 });
+
+// The new Frapp's preview switch: off, unless a test says otherwise.
+const preview = vi.hoisted(() => ({
+  state: { isPending: false, data: { allowed: true, on: false } } as {
+    isPending: boolean;
+    data?: { allowed: boolean; on: boolean };
+  },
+}));
 
 const storage = vi.mocked(AsyncStorage);
 let values: Map<string, string>;
@@ -106,8 +116,10 @@ beforeEach(() => {
   vi.useFakeTimers();
   resetWhatsNewBootReadForTests();
   resetWhatsNewQuietForTests();
+  resetWhatsNewClaimForTests();
   account.state = { settled: true, seen: null };
   account.record.mockReset();
+  preview.state = { isPending: false, data: { allowed: true, on: false } };
   fresh.lines = [];
   values = new Map();
   bootKeys = [];
@@ -330,6 +342,62 @@ describe("WhatsNewHost", () => {
     } finally {
       vi.mocked(usePathname).mockReturnValue("/");
     }
+  });
+
+  it("drops a check under way when the member moves into the new Frapp (#6697)", async () => {
+    values.set(WHATS_NEW_SEEN_STORAGE_KEY, "2000-01-01#1");
+    let tree!: ReactTestRenderer;
+    await act(async () => {
+      tree = create(
+        <FrappThemeProvider>
+          <WhatsNewHost />
+        </FrappThemeProvider>,
+        { createNodeMock: () => ({ present, dismiss: vi.fn() }) },
+      );
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(WHATS_NEW_OPEN_DELAY_MS - 100);
+    });
+    vi.mocked(usePathname).mockReturnValue("/x/chat");
+    try {
+      await act(async () => {
+        tree.update(
+          <FrappThemeProvider>
+            <WhatsNewHost />
+          </FrappThemeProvider>,
+        );
+      });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(WHATS_NEW_OPEN_DELAY_MS + 10);
+      });
+      expect(present).not.toHaveBeenCalled();
+      expect(values.get(WHATS_NEW_SEEN_STORAGE_KEY)).toBe("2000-01-01#1");
+      expect(account.record).not.toHaveBeenCalled();
+    } finally {
+      vi.mocked(usePathname).mockReturnValue("/");
+    }
+  });
+
+  it.each([
+    ["is being read", { isPending: true }],
+    ["is on", { isPending: false, data: { allowed: true, on: true } }],
+  ])(
+    "holds while the preview switch %s, since the launch moves into the new Frapp (#6697)",
+    async (_, state) => {
+      values.set(WHATS_NEW_SEEN_STORAGE_KEY, "2000-01-01#1");
+      preview.state = state;
+      await mount();
+      expect(present).not.toHaveBeenCalled();
+      expect(values.get(WHATS_NEW_SEEN_STORAGE_KEY)).toBe("2000-01-01#1");
+      expect(account.record).not.toHaveBeenCalled();
+    },
+  );
+
+  it("goes by its own check when the preview switch can't be read", async () => {
+    values.set(WHATS_NEW_SEEN_STORAGE_KEY, "2000-01-01#1");
+    preview.state = { isPending: false, data: undefined };
+    await mount();
+    expect(present).toHaveBeenCalledTimes(1);
   });
 
   describe("across devices (#4043)", () => {

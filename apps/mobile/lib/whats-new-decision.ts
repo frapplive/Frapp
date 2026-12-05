@@ -23,6 +23,18 @@ import {
 /** Long enough for the launch jump into the last channel to finish sliding. */
 export const WHATS_NEW_OPEN_DELAY_MS = 800;
 
+/**
+ * The version a host has taken to show in this process. Both hosts can be
+ * mounted and enabled at once for a moment (a legacy screen pushed over the
+ * new Frapp, whose host stays mounted under it), so whichever opens first
+ * takes the entry and the other stands down, before either has recorded it.
+ */
+let claimed: string | null = null;
+
+export function resetWhatsNewClaimForTests(): void {
+  claimed = null;
+}
+
 /** What the host is to show, and the version it records once shown. */
 export type WhatsNewShown = {
   notes: readonly ReleaseNote[];
@@ -47,9 +59,9 @@ export type WhatsNewShown = {
  * marks Settings → What's new instead (#4043).
  *
  * `enabled: false` doesn't check at all, and a check under way is dropped:
- * today's host passes it under the new Frapp's routes, so only one of the
- * two ever decides, and a host that sits out records nothing it never
- * showed.
+ * today's host passes it under the new Frapp's routes, and a host that sits
+ * out records nothing it never showed. Where both are enabled for a moment,
+ * the first to open takes the entry ({@link claimed}), so it opens once.
  *
  * The host calls `presented()` once its sheet has been asked to present, so
  * a member who kills the app with it open isn't shown it again, and a sheet
@@ -116,7 +128,9 @@ export function useWhatsNewDecision({
         return;
       }
       timer = setTimeout(() => {
-        if (live) setShown({ notes: decision.show, record });
+        if (!live || claimed === record) return;
+        claimed = record;
+        setShown({ notes: decision.show, record });
       }, WHATS_NEW_OPEN_DELAY_MS);
     })();
     return () => {

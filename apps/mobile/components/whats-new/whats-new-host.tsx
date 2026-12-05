@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { usePathname, useRouter } from "expo-router";
 import { BottomSheetModal } from "@gorhom/bottom-sheet";
+import { useNewFrappPreview } from "@repo/hooks";
 import {
   formatReleaseNoteDate,
   releaseNoteChangesByDate,
@@ -70,10 +71,15 @@ export function WhatsNewHost() {
   const fresh = useFreshReleaseLines();
   // This layout stays mounted under the new Frapp's routes, whose shell
   // opens What's new in its own look (`frapp/shell/whats-new-host.tsx`):
-  // there this one doesn't check at all, so only one of the two decides.
+  // there this one doesn't check at all. Nor does it while the preview
+  // switch is being read or is on: a switched-on account's launch moves into
+  // the new Frapp, which shows the entry there (#6697). A failed read
+  // counts as off, as the launch reads it.
   const inNewFrapp = isNewFrappPath(usePathname());
+  const newFrapp = useNewFrappPreview();
+  const previewHolds = newFrapp.isPending || newFrapp.data?.on === true;
   const { shown, presented, close } = useWhatsNewDecision({
-    enabled: !inNewFrapp,
+    enabled: !inNewFrapp && !previewHolds,
   });
 
   useEffect(() => {

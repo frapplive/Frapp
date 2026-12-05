@@ -70,6 +70,7 @@ import {
   resetWhatsNewBootReadForTests,
   resetWhatsNewQuietForTests,
 } from "@/lib/whats-new";
+import { resetWhatsNewClaimForTests } from "@/lib/whats-new-decision";
 import { SHELL_PATHS } from "./places";
 import { WHATS_NEW_OPEN_DELAY_MS, WhatsNewHost } from "./whats-new-host";
 
@@ -88,6 +89,7 @@ describe("the new Frapp's What's new host on the phone", () => {
     vi.useFakeTimers();
     resetWhatsNewBootReadForTests();
     resetWhatsNewQuietForTests();
+    resetWhatsNewClaimForTests();
     account.state = { settled: true, seen: null };
     account.record.mockReset();
     values = new Map();
@@ -146,6 +148,11 @@ describe("the new Frapp's What's new host on the phone", () => {
         "Chat: long press a message to copy it.",
       ]),
     );
+    // Each change names the part of the app it touched, and where it is
+    // when that's only one app, in web's words.
+    expect(drawn).toEqual(
+      expect.arrayContaining(["Chat", "Events", "Chat, Mobile"]),
+    );
     // The phone's own line ranks ahead of the web-only one, which is out.
     expect(drawn).not.toContain("Members: the roster now sorts by last name.");
     // The newest date heads the list.
@@ -188,6 +195,27 @@ describe("the new Frapp's What's new host on the phone", () => {
     await mount();
     expect(sheetOpen()).toBe(false);
     expect(values.get(WHATS_NEW_SEEN_STORAGE_KEY)).toBe("2000-01-01#1");
+  });
+
+  it("opens once when two hosts decide at the same moment", async () => {
+    // A legacy screen pushed over the new Frapp turns today's host on while
+    // this one is still mounted: both may check before either records.
+    values.set(WHATS_NEW_SEEN_STORAGE_KEY, "2000-01-01#1");
+    await act(async () => {
+      tree = create(
+        <FrappUi>
+          <WhatsNewHost />
+          <WhatsNewHost />
+        </FrappUi>,
+      );
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(WHATS_NEW_OPEN_DELAY_MS + 10);
+    });
+    expect(
+      words().filter((word) => word === WHATS_NEW_HOST_WORDS.title),
+    ).toHaveLength(1);
+    expect(account.record).toHaveBeenCalledTimes(1);
   });
 
   it("See all updates closes the sheet and opens the new Frapp's What's new", async () => {
