@@ -77,6 +77,8 @@ export const MESSAGE_WORDS = {
   sending: "Sending",
   /** A photo, opened full size. */
   openPhoto: (name: string) => `Open ${name}`,
+  /** A link in a message's words, as a screen reader's action on the phone. */
+  openLink: (words: string) => `Open ${words}`,
   /** Files that didn't load beside their message. */
   filesFailed: (count: number) =>
     count === 1 ? "The file didn't load." : `The ${count} files didn't load.`,

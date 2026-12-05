@@ -661,6 +661,12 @@ export const monoFontFamily =
   'ui-monospace, "SF Mono", Menlo, Consolas, monospace';
 
 /**
+ * The same, as the phone names it: React Native takes one family, never a
+ * CSS stack, so each platform's own monospace is named here.
+ */
+export const monoFontFace = { ios: "Menlo", other: "monospace" } as const;
+
+/**
  * A type role: a size, its line height, the weight it is set in by default,
  * and its tracking in em. A component names a role, and changes only the
  * weight where the same line has two states (an unread row is bold).

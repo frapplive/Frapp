@@ -20,16 +20,22 @@ import {
   resolveAuthorAvatar,
   resolveAuthorLabel,
   useChannels,
+  useChapterRoster,
   useConversationOpenMark,
   useConversationReadCursor,
+  useHanukkahCandles,
+  useHolidayFlair,
   useMemberDisplayNames,
+  useMentionRoles,
 } from "@repo/hooks";
 import { errorCopy } from "@repo/hooks/error-copy";
+import { MentionChipTargetsContext } from "@repo/hooks/mention-chips";
 import { useReportOpenChatTransport } from "@repo/hooks/open-chat-transport";
 import {
   CHANNEL_LIST_WORDS,
   CHANNEL_VIEW_WORDS,
   COMPOSER_WORDS,
+  SYSTEM_SENDER_ID,
 } from "@repo/validation";
 import { postRefusalHint, selectPostCapability } from "@/lib/chat/channel-list";
 import { useChatChannel } from "@/lib/chat/use-chat-channel";
@@ -150,7 +156,8 @@ function Conversation({ channel }: { channel: ScreenChannel }) {
   const focused = useIsFocused();
   const chat = useChatChannel(channel.id);
   const viewerId = chat.viewerId;
-  const { nameFor, avatarFor, avatarTintFor } = useMemberDisplayNames();
+  const { nameFor, avatarFor, avatarTintFor, roleColorFor } =
+    useMemberDisplayNames();
   const { retry, discard } = chat;
 
   // The app-wide pill says how this conversation's link is, while it is
@@ -171,6 +178,10 @@ function Conversation({ channel }: { channel: ScreenChannel }) {
   const { thread } = useThreadBlockList(chat.messages, viewerId);
   const rows = useMemo(() => decorateThread(thread.rows), [thread.rows]);
 
+  // The Holiday season's flair (#6149), read once here for every row.
+  const flairOn = useHolidayFlair();
+  const candles = useHanukkahCandles();
+
   const kit = useMemo<RowKit>(
     () => ({
       viewerId,
@@ -178,11 +189,39 @@ function Conversation({ channel }: { channel: ScreenChannel }) {
         name: resolveAuthorLabel(message, nameFor, null),
         src: resolveAuthorAvatar(message, avatarFor, undefined),
         tint: message.sender_id ? avatarTintFor(message.sender_id) : null,
+        roleColor: message.sender_id ? roleColorFor(message.sender_id) : null,
+        // A post the system wrote gets none, as in today's chat.
+        flair: message.sender_id !== SYSTEM_SENDER_ID,
       }),
+      flair: { on: flairOn, candles },
       retry: (message) => void retry(message.client_message_id),
       discard: (message) => void discard(message.client_message_id),
     }),
-    [viewerId, nameFor, avatarFor, avatarTintFor, retry, discard],
+    [
+      viewerId,
+      nameFor,
+      avatarFor,
+      avatarTintFor,
+      roleColorFor,
+      flairOn,
+      candles,
+      retry,
+      discard,
+    ],
+  );
+
+  // Who the conversation's `@` words could have addressed, which a row's
+  // chips are read against (`useMentionChips`): the chapter's names and its
+  // roles, chapter-wide, since a message's names are resolved chapter-wide.
+  // The roster is the read `useMemberDisplayNames` already makes.
+  const mentionRoster = useChapterRoster().data;
+  const mentionRoles = useMentionRoles().data;
+  const mentionTargets = useMemo(
+    () => ({
+      members: mentionRoster,
+      roleNames: mentionRoles?.map((role) => role.name),
+    }),
+    [mentionRoster, mentionRoles],
   );
 
   const capability = selectPostCapability(channel);
@@ -245,26 +284,28 @@ function Conversation({ channel }: { channel: ScreenChannel }) {
         </View>
       )
     ) : (
-      <Timeline
-        channelId={channel.id}
-        name={channel.name}
-        rows={rows}
-        heldCount={thread.heldCount}
-        kit={kit}
-        mark={mark}
-        onMarkRead={markRead}
-        // Whether the loaded window reaches the read cursor is read off every
-        // loaded message: a deleted one isn't drawn, but it still proves the
-        // window reaches back that far.
-        hasOlder={chat.hasOlder}
-        olderMayHoldCursor={
-          chat.hasOlder && !loadedReachesCursor(chat.messages, mark)
-        }
-        isLoadingOlder={chat.isLoadingOlder}
-        olderError={chat.olderError}
-        loadOlder={loadOlder}
-        follow={follow}
-      />
+      <MentionChipTargetsContext.Provider value={mentionTargets}>
+        <Timeline
+          channelId={channel.id}
+          name={channel.name}
+          rows={rows}
+          heldCount={thread.heldCount}
+          kit={kit}
+          mark={mark}
+          onMarkRead={markRead}
+          // Whether the loaded window reaches the read cursor is read off every
+          // loaded message: a deleted one isn't drawn, but it still proves the
+          // window reaches back that far.
+          hasOlder={chat.hasOlder}
+          olderMayHoldCursor={
+            chat.hasOlder && !loadedReachesCursor(chat.messages, mark)
+          }
+          isLoadingOlder={chat.isLoadingOlder}
+          olderError={chat.olderError}
+          loadOlder={loadOlder}
+          follow={follow}
+        />
+      </MentionChipTargetsContext.Provider>
     );
 
   return (

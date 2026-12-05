@@ -253,6 +253,9 @@ the gate's baseline can't record one.
   initials with whatever `MemberAvatarPaintContext` holds, which legacy mounts at its roots from
   `@repo/theme/member-avatar-tint` and the new tree mounts over them from its `faceTint` tokens, in
   its own layout (`frapp/face-paint.tsx` in each app, pinned by a spec beside it).
+  The Holiday season's glyphs (a hat, holly, a menorah, each with its own fixed paints) are
+  `@repo/chat-core/holiday-flair`: they moved out of `@repo/theme` on 2026-12-05 with the phone's
+  new chat (#6851 step 4a2), which draws them, as today's chat on both apps still does.
 
 **Not caught:**
 
@@ -446,6 +449,9 @@ the chapter's page, Search and Notifications, and the pilot adds a channel's con
 What's new, Frapp Intelligence, and whatever a tile of the plus starts) is a placeholder with a way
 back that says "Not built yet." The Chat tab holds the chapter's channel list under the shell's
 header, and the Messages tab is a placeholder the pilot replaces. Where each thing opens is one table, `apps/mobile/frapp/shell/places.ts`.
+A chat link tapped in a message's words there opens `/x/channel` on its channel, and every other
+link opens the in-app browser, until the page it names has a screen in the new look
+(`frapp/chat/open-link.ts`, #6851 step 4a2).
 
 The phone's shell carries the app-wide pieces as pills at the top of the window, in the new tokens
 (`frapp/shell/status-pills.tsx`): the connection, on today's rule (`connectionIndicator`), whose
