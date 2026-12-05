@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -20,8 +20,15 @@ const state = vi.hoisted(() => ({
   levels: [] as { channel_id: string; level: string }[] | undefined,
   levelsFailed: false,
   collapsed: [] as string[],
+  filters: { unreadOnly: false, hideMuted: false },
   setCollapsed: vi.fn(),
+  setFilter: vi.fn(),
+  /** The `onError` each write hook was handed. */
+  writeErrors: [] as (() => void)[],
 }));
+const toast = vi.hoisted(() => vi.fn());
+
+vi.mock("../ui/toast", () => ({ toast }));
 
 vi.mock("@repo/hooks", async () => {
   const actual =
@@ -44,13 +51,30 @@ vi.mock("@repo/hooks", async () => {
     useSidebarPreferences: () => ({
       pinnedIds: new Set<string>(),
       collapsed: new Set(state.collapsed),
-      filters: { unreadOnly: false, hideMuted: false },
+      filters: state.filters,
     }),
-    useSetSidebarFilter: () => ({ mutate: vi.fn() }),
-    useSetSidebarSectionCollapsed: () => ({ mutate: state.setCollapsed }),
+    useSetSidebarFilter: (options?: { onError?: () => void }) => {
+      if (options?.onError) state.writeErrors.push(options.onError);
+      return { mutate: state.setFilter };
+    },
+    useSetSidebarSectionCollapsed: (options?: { onError?: () => void }) => {
+      if (options?.onError) state.writeErrors.push(options.onError);
+      return { mutate: state.setCollapsed };
+    },
   };
 });
 
+import {
+  FILTER_CHANNELS_LABEL,
+  FILTER_CHANNELS_ON_LABEL,
+  FOLD_ALL_LABEL,
+  HIDE_MUTED_LABEL,
+  SIDEBAR_SAVE_FAILED_BODY,
+  SIDEBAR_SAVE_FAILED_TITLE,
+  UNFOLD_ALL_LABEL,
+  UNREAD_ONLY_LABEL,
+} from "@repo/hooks";
+import { categorySectionKey } from "@repo/validation";
 import {
   CHANNEL_LIST_WORDS,
   ChannelList,
@@ -78,7 +102,11 @@ describe("the channel list", () => {
     state.levels = [];
     state.levelsFailed = false;
     state.collapsed = [];
+    state.filters = { unreadOnly: false, hideMuted: false };
     state.setCollapsed.mockReset();
+    state.setFilter.mockReset();
+    state.writeErrors = [];
+    toast.mockReset();
   });
 
   it("puts a chapter's first two channels under one heading on day one", () => {
@@ -210,5 +238,124 @@ describe("the channel list", () => {
     state.channelsFailed = true;
     render(<ChannelList openChannelId={null} onOpen={vi.fn()} />);
     expect(screen.getByText(CHANNEL_LIST_WORDS.failed)).toBeInTheDocument();
+  });
+
+  it("turns its filters on from a symbol anyone can see, not only a right click (#6670)", async () => {
+    state.categories = [{ id: "k1", name: "Committees" }];
+    state.channels = [
+      channel("a", "announcements"),
+      channel("r", "recruitment", "k1"),
+    ];
+    const user = userEvent.setup();
+    render(<ChannelList openChannelId={null} onOpen={vi.fn()} />);
+    await user.click(
+      screen.getByRole("button", { name: FILTER_CHANNELS_LABEL }),
+    );
+    const menu = await screen.findByRole("menu");
+    expect(
+      [...menu.querySelectorAll('[role^="menuitem"]')].map(
+        (row) => row.textContent,
+      ),
+    ).toEqual([UNREAD_ONLY_LABEL, HIDE_MUTED_LABEL, FOLD_ALL_LABEL]);
+    await user.click(
+      within(menu).getByRole("menuitemcheckbox", { name: UNREAD_ONLY_LABEL }),
+    );
+    expect(state.setFilter).toHaveBeenCalledWith({ unread_only: true });
+  });
+
+  it("opens the same entries from the keyboard, and on a right click", async () => {
+    state.categories = [{ id: "k1", name: "Committees" }];
+    state.channels = [
+      channel("a", "announcements"),
+      channel("r", "recruitment", "k1"),
+    ];
+    const user = userEvent.setup();
+    render(<ChannelList openChannelId={null} onOpen={vi.fn()} />);
+    const words = (menu: HTMLElement) =>
+      [...menu.querySelectorAll('[role^="menuitem"]')].map(
+        (row) => row.textContent,
+      );
+
+    await user.tab();
+    expect(
+      screen.getByRole("button", { name: FILTER_CHANNELS_LABEL }),
+    ).toHaveFocus();
+    await user.keyboard("{Enter}");
+    const fromKeys = words(await screen.findByRole("menu"));
+    await user.keyboard("{Escape}");
+
+    fireEvent.contextMenu(
+      screen.getByRole("group", { name: CHANNEL_LIST_WORDS.list }),
+    );
+    expect(words(await screen.findByRole("menu"))).toEqual(fromKeys);
+    expect(fromKeys).toEqual([
+      UNREAD_ONLY_LABEL,
+      HIDE_MUTED_LABEL,
+      FOLD_ALL_LABEL,
+    ]);
+  });
+
+  it("unfolds a folded section a filter hides too, as legacy and the phone do", async () => {
+    state.categories = [
+      { id: "k1", name: "Committees" },
+      { id: "k2", name: "Social" },
+    ];
+    state.channels = [
+      channel("a", "announcements"),
+      channel("r", "recruitment", "k1"),
+      channel("s", "socials", "k2"),
+    ];
+    // Committees has nothing new, so Unread only hides it.
+    state.unread = [
+      { channel_id: "a", unread_count: 1, mention_count: 0 },
+      { channel_id: "s", unread_count: 1, mention_count: 0 },
+    ];
+    state.collapsed = [
+      "channels",
+      categorySectionKey("k1"),
+      categorySectionKey("k2"),
+    ];
+    state.filters = { unreadOnly: true, hideMuted: false };
+    const user = userEvent.setup();
+    render(<ChannelList openChannelId={null} onOpen={vi.fn()} />);
+    await user.click(
+      screen.getByRole("button", { name: FILTER_CHANNELS_ON_LABEL }),
+    );
+    await user.click(
+      within(await screen.findByRole("menu")).getByRole("menuitem", {
+        name: UNFOLD_ALL_LABEL,
+      }),
+    );
+    expect(
+      state.setCollapsed.mock.calls.map(([write]) => write).sort((x, y) =>
+        String(x.sectionKey).localeCompare(String(y.sectionKey)),
+      ),
+    ).toEqual(
+      ["channels", categorySectionKey("k1"), categorySectionKey("k2")]
+        .sort()
+        .map((sectionKey) => ({ sectionKey, collapsed: false })),
+    );
+  });
+
+  it("says a filter is on in the symbol's name and colour", () => {
+    state.channels = [channel("a", "announcements")];
+    state.filters = { unreadOnly: false, hideMuted: true };
+    render(<ChannelList openChannelId={null} onOpen={vi.fn()} />);
+    expect(
+      screen.getByRole("button", { name: FILTER_CHANNELS_ON_LABEL }),
+    ).toHaveClass("fr:text-accent-text");
+  });
+
+  it("says so when a fold or a filter didn't save", () => {
+    state.channels = [channel("a", "announcements")];
+    render(<ChannelList openChannelId={null} onOpen={vi.fn()} />);
+    // The filters' and the folds' writes, however often the list drew.
+    const onErrors = [...new Set(state.writeErrors)];
+    expect(onErrors.length).toBeGreaterThan(0);
+    for (const onError of onErrors) onError();
+    expect(toast).toHaveBeenCalledTimes(onErrors.length);
+    expect(toast).toHaveBeenLastCalledWith({
+      line: `${SIDEBAR_SAVE_FAILED_TITLE}. ${SIDEBAR_SAVE_FAILED_BODY}`,
+    });
   });
 });

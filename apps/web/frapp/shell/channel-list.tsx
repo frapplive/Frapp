@@ -1,6 +1,12 @@
 "use client";
 
-import { ArrowDown, ChevronDown, ChevronRight, Hash } from "lucide-react";
+import {
+  ArrowDown,
+  ChevronDown,
+  ChevronRight,
+  Hash,
+  ListFilter,
+} from "lucide-react";
 import {
   useCallback,
   useEffect,
@@ -10,14 +16,19 @@ import {
   type ReactNode,
 } from "react";
 import {
+  FILTER_CHANNELS_LABEL,
+  FILTER_CHANNELS_ON_LABEL,
   FOLD_ALL_LABEL,
   HIDE_MUTED_LABEL,
   NO_MATCHING_CHANNELS,
+  SIDEBAR_SAVE_FAILED_BODY,
+  SIDEBAR_SAVE_FAILED_TITLE,
   UNFOLD_ALL_LABEL,
   UNREAD_ONLY_LABEL,
   addressedCount,
   arrangeChannelSidebar,
   countsLookUnread,
+  foldAllWrites,
   foldSectionLabel,
   groupChannelsByCategory,
   landingChannelId,
@@ -39,10 +50,12 @@ import { isDirectChannel } from "@repo/validation";
 import { cn } from "../ui/cn";
 import { EmojiText } from "../ui/emoji";
 import { FOCUS_CLASS } from "../ui/focus";
-import { ContextMenu, type MenuEntry } from "../ui/menu";
+import { IconButton } from "../ui/icon-button";
+import { ContextMenu, Menu, type MenuEntry } from "../ui/menu";
 import { scrollWithin } from "../ui/scroll-within";
 import { LinkButton } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonLine } from "../ui/states";
+import { toast } from "../ui/toast";
 import { Count, UnreadDot } from "./count";
 
 export const CHANNEL_LIST_WORDS = {
@@ -63,6 +76,15 @@ export function moreUnreadLabel(count: number): string {
 export function showAllLabel(count: number): string {
   return `Show all ${count}`;
 }
+
+/**
+ * A fold or a filter that didn't save: the hook re-reads what is saved,
+ * and this says so, in today's words.
+ */
+const SAVE_FAILED = {
+  onError: () =>
+    toast({ line: `${SIDEBAR_SAVE_FAILED_TITLE}. ${SIDEBAR_SAVE_FAILED_BODY}` }),
+};
 
 /** A channel, as far as the list reads it. */
 export type ListedChannel = {
@@ -105,14 +127,26 @@ const SECTION_BUTTON_CLASS =
  * mention), a dot where there is something new, and nothing where the
  * counts could not be read: unknown is never drawn as read (P5.9).
  * Direct messages are not here; they are the Messages page.
+ *
+ * Unread only, Hide muted and Fold all are under the filter symbol at the
+ * right end of the line over the list, and a right click on the list opens
+ * the same entries as a shortcut (no board draws where they are turned on;
+ * #6670). The symbol wears the chapter's colour while a filter is on.
  */
 export function ChannelList({
   openChannelId,
   onOpen,
+  rule = true,
 }: {
   /** The channel on screen, when chat is. */
   openChannelId: string | null;
   onOpen: (channelId: string) => void;
+  /**
+   * Draw the line that parts the list from the pages above it, with the
+   * filter symbol at its end. Off where the list opens on its own (the
+   * rail's popover), which keeps the symbol alone at the right.
+   */
+  rule?: boolean;
 }) {
   const channelsQuery = useChannels();
   const categoriesQuery = useCategories();
@@ -127,8 +161,8 @@ export function ChannelList({
     return (channelId: string) => quietsPlainUnread(stylingMuted, channelId);
   }, [levels.data]);
   const preferences = useSidebarPreferences();
-  const setFilter = useSetSidebarFilter();
-  const setCollapsed = useSetSidebarSectionCollapsed();
+  const setFilter = useSetSidebarFilter(SAVE_FAILED);
+  const setCollapsed = useSetSidebarSectionCollapsed(SAVE_FAILED);
 
   const listed = useMemo(
     () =>
@@ -138,16 +172,23 @@ export function ChannelList({
     [channelsQuery.data],
   );
 
+  // Every section before the pins and filters arrange it: Unfold all reads
+  // it, so a section a filter hides doesn't stay folded out of sight.
+  const inputSections = useMemo(
+    () =>
+      sidebarSections(
+        groupChannelsByCategory(
+          listed,
+          (categoriesQuery.data ?? []) as { id: string; name: string }[],
+        ),
+        { channels: CHANNEL_LIST_WORDS.channels, direct: "" },
+      ).filter((section) => section.key !== "direct"),
+    [listed, categoriesQuery.data],
+  );
+
   const arranged = useMemo(() => {
-    const grouped = groupChannelsByCategory(
-      listed,
-      (categoriesQuery.data ?? []) as { id: string; name: string }[],
-    );
     return arrangeChannelSidebar({
-      sections: sidebarSections(grouped, {
-        channels: CHANNEL_LIST_WORDS.channels,
-        direct: "",
-      }).filter((section) => section.key !== "direct"),
+      sections: inputSections,
       pinnedIds: preferences.pinnedIds,
       collapsed: preferences.collapsed,
       filters: preferences.filters,
@@ -158,8 +199,7 @@ export function ChannelList({
       quietsPlainUnread: quiets,
     });
   }, [
-    listed,
-    categoriesQuery.data,
+    inputSections,
     preferences,
     openChannelId,
     unread,
@@ -198,14 +238,16 @@ export function ChannelList({
             ) : (
               <ChevronRight aria-hidden="true" />
             ),
+            // One rule with legacy web and the phone (`foldAllWrites`): Fold
+            // all folds the headings drawn, Unfold all every folded section.
             onSelect: () => {
-              for (const section of foldable) {
-                if (section.collapsed === allFolded) {
-                  setCollapsed.mutate({
-                    sectionKey: section.key,
-                    collapsed: !allFolded,
-                  });
-                }
+              for (const sectionKey of foldAllWrites({
+                drawn: arranged.sections,
+                all: inputSections,
+                collapsed: preferences.collapsed,
+                fold: !allFolded,
+              })) {
+                setCollapsed.mutate({ sectionKey, collapsed: !allFolded });
               }
             },
           } satisfies MenuEntry,
@@ -213,8 +255,33 @@ export function ChannelList({
       : []),
   ];
 
+  const filtersOn =
+    preferences.filters.unreadOnly || preferences.filters.hideMuted;
+  const head = (
+    <div className="fr:flex fr:shrink-0 fr:items-center fr:gap-1 fr:pl-1">
+      {rule ? (
+        <span aria-hidden="true" className="fr:h-px fr:flex-1 fr:bg-line" />
+      ) : (
+        <span className="fr:flex-1" />
+      )}
+      <Menu
+        label={FILTER_CHANNELS_LABEL}
+        entries={listMenu}
+        trigger={
+          <IconButton
+            size="small"
+            label={filtersOn ? FILTER_CHANNELS_ON_LABEL : FILTER_CHANNELS_LABEL}
+            tone={filtersOn ? "on" : "plain"}
+          >
+            <ListFilter aria-hidden="true" />
+          </IconButton>
+        }
+      />
+    </div>
+  );
+
   if (channelsQuery.data === undefined) {
-    return channelsQuery.isError ? (
+    const body = channelsQuery.isError ? (
       <ErrorCard
         title={CHANNEL_LIST_WORDS.failed}
         error={channelsQuery.error}
@@ -229,6 +296,12 @@ export function ChannelList({
         <SkeletonLine width="medium" />
         <SkeletonLine width="long" />
       </Skeleton>
+    );
+    return (
+      <>
+        {head}
+        {body}
+      </>
     );
   }
 
@@ -319,21 +392,24 @@ export function ChannelList({
   }
 
   return (
-    <ChannelScroller menu={listMenu} label={CHANNEL_LIST_WORDS.list}>
-      {rows}
-      {listed.length === 0 ? (
-        <EmptyLine>{CHANNEL_LIST_WORDS.none}</EmptyLine>
-      ) : arranged.emptiedByFilters ? (
-        <EmptyLine>{NO_MATCHING_CHANNELS}</EmptyLine>
-      ) : null}
-    </ChannelScroller>
+    <>
+      {head}
+      <ChannelScroller menu={listMenu} label={CHANNEL_LIST_WORDS.list}>
+        {rows}
+        {listed.length === 0 ? (
+          <EmptyLine>{CHANNEL_LIST_WORDS.none}</EmptyLine>
+        ) : arranged.emptiedByFilters ? (
+          <EmptyLine>{NO_MATCHING_CHANNELS}</EmptyLine>
+        ) : null}
+      </ChannelScroller>
+    </>
   );
 }
 
 /**
  * The list's scrolling body, with the pill that says what is unread below
  * the fold (R6Side: "1 more unread") and scrolls to it. A right click
- * anywhere on the list opens its filters.
+ * anywhere on the list opens its filters, a shortcut to the filter symbol.
  */
 function ChannelScroller({
   menu,
