@@ -20,6 +20,7 @@ import { migrate, readMigrations } from "./migrate.js";
 import { loadGithubSecrets, loadSecrets } from "./secrets.js";
 import { sealKey, sweepStarts } from "./starts.js";
 import { sweepSessions } from "./sessions.js";
+import { sweepStalls } from "./stalls.js";
 
 /**
  * Boot: read the build's config, fetch the two secrets it cannot run without, bring the database
@@ -75,6 +76,26 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
       closing = false;
     }
   };
+  // Claims nobody works on any more are flagged, then given back to the board (stalls.ts). Without GitHub it only flags.
+  const stalls = async () => {
+    try {
+      const app = copy?.app ?? null;
+      const pushedAt = app
+        ? async (branch: string) => {
+            const { body } = await app.get<{ commit?: { commit?: { committer?: { date?: string } } } }>(`/branches/${encodeURIComponent(branch)}`);
+            const date = body.commit?.commit?.committer?.date;
+            return date ? new Date(date) : null;
+          }
+        : null;
+      const pass = await sweepStalls({ db, acts, now: new Date(), pushedAt, log: (line) => console.error(line) });
+      if (pass.flagged.length || pass.released.length) {
+        console.log(JSON.stringify({ event: "stalls_swept", flagged: pass.flagged, released: pass.released }));
+        announce(live, ["stalls", "issues", "agents"]);
+      }
+    } catch (error) {
+      console.error(JSON.stringify({ event: "stall_sweep_failed", reason: error instanceof Error ? error.message : String(error) }));
+    }
+  };
   // Why it could not be started although something is stored for it; Health shows this.
   let copyBlocked: string | null = null;
   // The key start tokens are sealed with (starts.ts), made from the App's private key once that is stored.
@@ -101,6 +122,7 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
     await sweepDoor(db).catch((error: unknown) => console.error(JSON.stringify({ event: "sweep_failed", reason: reason(error) })));
     await sweepStarts(db).catch((error: unknown) => console.error(JSON.stringify({ event: "sweep_failed", reason: reason(error) })));
     await sweepTalk(db).catch((error: unknown) => console.error(JSON.stringify({ event: "sweep_failed", reason: reason(error) })));
+    await stalls();
     if (!store) return;
     try {
       const object = await backUpIfDue(db, store);

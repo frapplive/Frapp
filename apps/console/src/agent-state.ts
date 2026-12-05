@@ -14,15 +14,18 @@
  */
 
 import type { Symbol } from "./http/pages.js";
+import { DEFAULT_FLAG_HOURS } from "./settings.js";
 import { conflictsOf, readinessOf, type PullAt, type PullState, type WorkState } from "./work.js";
 
 /**
  * How long a session may go without a call before it is no longer counted
  * at work: it is "stuck" while a pull request of its issue is open and
- * nothing waits on a person, and finished when none is. A placeholder until
- * the stalled-claim rule (#6884) replaces it.
+ * nothing waits on a person, and finished when none is. It is the
+ * stalled-claim rule's flag time (`stall_flag_hours`, settings.ts and
+ * stalls.ts), so a session and its issue are called quiet by one number;
+ * a caller that has read the setting passes it as `quietHours`.
  */
-export const QUIET_HOURS = 6;
+export const QUIET_HOURS = DEFAULT_FLAG_HOURS;
 
 /** Who acts next: the agent, the person it acts for or who answers its plan, the owner (a merge), or nobody. */
 export type Who = "agent" | "person" | "owner" | null;
@@ -57,6 +60,8 @@ export interface StateFacts {
   ownPlan: { id: number; state: "waiting" | "built" | "replaced" } | null;
   /** What the console started it for, when it was started from the console. */
   kind: "plan" | "build" | "test" | null;
+  /** The flag time as set (settings.ts); `QUIET_HOURS` when left out. */
+  quietHours?: number;
 }
 
 /**
@@ -122,13 +127,13 @@ const sentence = (words: string, symbol: Symbol, tone: StateSentence["tone"], wh
   group: finished ? "finished" : who === "person" || who === "owner" ? "needs_you" : quiet ? "stuck" : "working",
 });
 
-/** True when the session has made no call for `QUIET_HOURS`. */
-export const isQuiet = (lastSeenAt: Date, now: Date) => now.getTime() - lastSeenAt.getTime() >= QUIET_HOURS * 3_600_000;
+/** True when the session has made no call for the flag time: `hours`, or `QUIET_HOURS` when left out. */
+export const isQuiet = (lastSeenAt: Date, now: Date, hours: number = QUIET_HOURS) => now.getTime() - lastSeenAt.getTime() >= hours * 3_600_000;
 
 /**
  * Whether nothing more is expected of the agent: its pull request merged or
  * closed, its issue closed, it checked in as done, it was a plan session
- * whose plan was built or replaced, or it has been quiet for `QUIET_HOURS`
+ * whose plan was built or replaced, or it has been quiet for the flag time
  * with no open pull request. A row that waits on a person (a plan waiting
  * for a yes, a green pull request waiting on the merge, a blocked agent, one
  * that says it is done with no pull request found) never counts as
@@ -141,7 +146,7 @@ export function isFinished(facts: StateFacts, now: Date): boolean {
 /** The one sentence for an agent's state. */
 export function stateSentence(facts: StateFacts, now: Date): StateSentence {
   const { pull } = facts;
-  const quiet = isQuiet(facts.lastSeenAt, now);
+  const quiet = isQuiet(facts.lastSeenAt, now, facts.quietHours);
   if (pull?.state === "merged") return sentence(`#${pull.number} merged`, "mg", "good", null, true, quiet);
   if (pull?.state === "closed") return sentence(`#${pull.number} closed without merging`, "off", "plain", null, true, quiet);
   if (facts.issueState === "done" || facts.issueState === "dropped") return sentence(facts.issueState === "done" ? "Issue closed as done" : "Issue closed, not planned", "off", "plain", null, true, quiet);

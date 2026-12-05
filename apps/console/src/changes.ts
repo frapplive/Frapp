@@ -14,7 +14,7 @@
 import type { Live } from "./live.js";
 
 /** The kinds of thing a page shows that change while it is open. */
-export const AREAS = ["agents", "plans", "cards", "gaps", "talk", "issues", "pulls", "health", "playbook"] as const;
+export const AREAS = ["agents", "plans", "cards", "gaps", "stalls", "talk", "issues", "pulls", "health", "playbook"] as const;
 export type Area = (typeof AREAS)[number];
 
 /** What one announcement carries. */
@@ -75,15 +75,15 @@ export const areasForCopy = (items: boolean): readonly Area[] => (items ? ["issu
 /** What each place's pages show. The Hub's "For you" gathers a little of everything. Every page also listens for the sidebar's own counts and agents (pages.ts). */
 const BY_PAGE: Record<string, readonly Area[]> = {
   "/hub": AREAS,
-  "/needs-you": ["cards", "gaps", "plans", "agents", "issues"],
+  "/needs-you": ["cards", "gaps", "stalls", "plans", "agents", "issues"],
   // A pull request going green or merging changes what an agent's row says (agent-state.ts).
   "/agents": ["agents", "gaps", "plans", "talk", "issues", "pulls"],
-  "/issues": ["issues", "pulls", "plans", "talk", "agents"],
+  "/issues": ["issues", "pulls", "plans", "talk", "agents", "stalls"],
   "/roadmap": ["issues", "pulls"],
   "/pulls": ["issues", "pulls", "agents"],
   "/playbook": ["playbook"],
   "/health": ["health", "issues", "pulls"],
-  "/settings": ["agents", "gaps", "plans"],
+  "/settings": ["agents", "gaps", "plans", "stalls"],
   "/settings/gateway": ["agents"],
   "/find": ["issues", "pulls"],
 };

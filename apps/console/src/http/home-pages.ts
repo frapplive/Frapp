@@ -10,6 +10,7 @@
 import type { WorkingAgent } from "../agent-talk.js";
 import { fixPlace, type Gap } from "../gaps.js";
 import type { Loaded, RepoHealth } from "../github.js";
+import type { Stall } from "../stalls.js";
 import { WAITING_ALONE, WAITING_KINDS, WAITING_WORD, type AgentsNow, type Waiting, type WaitingKind } from "../home.js";
 import { hrefOf, type IssueRow, type PullRow } from "../work.js";
 import { PRIORITY_WORD } from "./work-pages.js";
@@ -59,7 +60,23 @@ const gapRow = (gap: Gap, now: Date) =>
     now,
   );
 
-const ISSUE_SYMBOL: Record<Exclude<WaitingKind, "merge" | "agents" | "gaps">, string> = {
+/** A stalled claim opens on "Needs you", where it is released or given to another agent. */
+const stalledRow = (stall: Stall, now: Date) =>
+  row(
+    `/needs-you#stall-${stall.number}`,
+    status("wt", "Stalled"),
+    stall.title ?? `Issue ${stall.number}`,
+    "",
+    `Issue ${number(stall.number)} · ${stallWords(stall, now)}`,
+    stall.lastActivityAt,
+    now,
+  );
+
+/** "No activity for 4 hours, last was Account A": what a stalled row says. */
+export const stallWords = (stall: Pick<Stall, "lastActivityAt" | "lastBy">, now: Date) =>
+  `No activity for ${count(Math.max(0, Math.floor((now.getTime() - stall.lastActivityAt.getTime()) / 3_600_000)))} hours${stall.lastBy ? `, last was ${escapeHtml(stall.lastBy)}` : ""}`;
+
+const ISSUE_SYMBOL: Record<Exclude<WaitingKind, "merge" | "agents" | "gaps" | "stalled">, string> = {
   incidents: status("bad", "Open incident"),
   by_hand: status("wt", "Done by hand"),
   triage: status("dr", "Triage, no priority"),
@@ -141,6 +158,7 @@ export function forYouPage(session: Viewer, waiting: Waiting, now: Date, show?: 
     (one("merge") ? kindSection("merge", waiting.merge, pullRow, now, show === "merge") : "") +
     (one("agents") ? kindSection("agents", waiting.agents, agentRow, now, show === "agents") : "") +
     (one("gaps") ? kindSection("gaps", waiting.gaps, gapRow, now, show === "gaps") : "") +
+    (one("stalled") ? kindSection("stalled", waiting.stalled, stalledRow, now, show === "stalled") : "") +
     (one("incidents") ? kindSection("incidents", waiting.incidents, issueRow("incidents"), now, show === "incidents") : "") +
     (one("by_hand") ? kindSection("by_hand", waiting.by_hand, issueRow("by_hand"), now, show === "by_hand") : "") +
     (one("triage") ? kindSection("triage", waiting.triage, issueRow("triage"), now, show === "triage") : "");

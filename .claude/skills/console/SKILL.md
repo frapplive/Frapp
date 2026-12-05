@@ -36,6 +36,13 @@ issue you named, your tracker changes, your lessons. An agent that never calls i
 | The pull request is open | `set_state` to `in_review`, `check_in` with `waiting_for_review` | |
 | You stop, for any reason | `confirm_lesson` or `dispute_lesson` for each lesson you put to the test, `add_lesson` for what you learned, then `check_in` with `done` | The next agent starts from where you ended |
 
+An issue held in progress or in review with no activity for three hours (no call from any session
+on it, no push, no change to its pull request) is **stalled**, unless it waits on a person (a merge,
+a plan's yes, a card, a blocked agent). `list_board` and `get_issue` say `stalled_since`, and after
+twelve hours the console releases it back to the board with a comment naming its branch and pull
+request (`released_at`). Take up a released issue from that branch or pull request, not from
+scratch; check in on what you hold so it is never taken for stalled.
+
 Check in again when you move to another issue. Work with no issue yet checks in without one, and
 files the issue first when a person asked for the work (`find_issues`, then `create_issue`).
 

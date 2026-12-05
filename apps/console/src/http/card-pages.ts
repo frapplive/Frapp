@@ -12,7 +12,9 @@
 import { answerOf, ANSWER_MOST, mayAnswer, type Answerer, type Card } from "../cards.js";
 import { fixPlace, mayGrant, type Gap } from "../gaps.js";
 import type { Session } from "../sessions.js";
+import type { Stall } from "../stalls.js";
 import { hrefOf } from "../work.js";
+import { stallWords } from "./home-pages.js";
 import { markdown } from "./markdown.js";
 import { agoInline, count, emptyRow, escapeHtml, face, heading, post, shell, status } from "./pages.js";
 
@@ -99,6 +101,42 @@ export interface NeedsYou {
   answered: { total: number; cards: readonly Card[] };
   /** What agents reported they could not reach (gaps.ts), every account's, newest report first. */
   gaps?: readonly Gap[];
+  /** The claims flagged as stalled (stalls.ts), every account's, longest quiet first. */
+  stalls?: readonly Stall[];
+}
+
+export const STALLS_PATH = `${CARDS_PATH}/stalls`;
+
+/**
+ * One stalled claim: which issue, how long it has been quiet and whose it
+ * was, then the two things to do about it. Anyone signed in may release it
+ * now, or start another agent on it (a plan first, as every start is).
+ */
+function stallRow(stall: Stall, session: Session, now: Date): string {
+  const where = [stall.branch ? `Branch <span class="mono">${escapeHtml(stall.branch)}</span>` : "", stall.pull !== null ? `<a href="${hrefOf({ isPull: true, number: stall.pull })}">Pull request <span class="mono">#${stall.pull}</span></a>` : ""]
+    .filter(Boolean)
+    .join(" · ");
+  const release = post(session, `${STALLS_PATH}/${stall.number}/release`, `<button class="btn gh sm" type="submit" aria-label="Release #${stall.number}">Release it</button>`, " data-once");
+  const another = post(
+    session,
+    `/issues/${stall.number}/start`,
+    `<input type="hidden" name="kind" value="plan"><input type="hidden" name="account" value=""><button class="btn gh sm" type="submit" aria-label="Start another agent on #${stall.number}">Start another agent on it</button>`,
+    " data-once",
+  );
+  return (
+    `<div class="r t top" id="stall-${stall.number}">${status("wt", "Stalled")}` +
+    `<div class="bx"><div class="tt"><a href="${hrefOf({ isPull: false, number: stall.number })}">Issue <span class="mono">#${stall.number}</span></a>${stall.title ? ` · ${escapeHtml(stall.title)}` : ""}</div>` +
+    `<div class="mt">Stalled: ${stallWords(stall, now)}</div>` +
+    (where ? `<div class="mt">${where}</div>` : "") +
+    `<div class="mt">Released by itself at the release time unless something happens on it first.</div></div>` +
+    `<div class="mid gap">${release}${another}</div></div>`
+  );
+}
+
+/** "Stalled": the flagged claims under the gaps. Nothing when there are none. */
+function stallsSection(stalls: readonly Stall[], session: Session, now: Date): string {
+  if (!stalls.length) return "";
+  return `<section class="st" id="stalled"><div class="sec">Stalled <span class="n">${count(stalls.length)}</span></div><div class="grp">${stalls.map((stall) => stallRow(stall, session, now)).join("")}</div></section>`;
 }
 
 export const GAPS_PATH = `${CARDS_PATH}/gaps`;
@@ -142,7 +180,7 @@ export function needsYouPage(session: Session, data: NeedsYou, drawn: Omit<Drawn
       `</details>`
     : "";
   const said = data.said ? `<div class="grp"><div class="r" role="alert">${status("bad", "Not done")}<span class="fx">${escapeHtml(data.said)}</span></div></div>` : "";
-  const gaps = gapsSection(data.gaps ?? [], session, drawn.person, drawn.now);
+  const gaps = gapsSection(data.gaps ?? [], session, drawn.person, drawn.now) + stallsSection(data.stalls ?? [], session, drawn.now);
   return shell("/needs-you", session, "Needs you", heading("Needs you"), `<div class="mid fl"><span class="fx"></span><a href="/hub">Everything for you</a></div>${said}${lead}<div class="stack">${waiting}${gaps}${folded}</div>`);
 }
 

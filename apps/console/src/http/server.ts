@@ -9,7 +9,7 @@ import { isAllowed, type ConsoleConfig } from "../config.js";
 import type { Db } from "../db.js";
 import { lastBackupAt } from "../backup.js";
 import { connections } from "../agent-door.js";
-import { createActs, isPriority, NotValid, refusalWords, type Acts, type Asker } from "../github-act.js";
+import { createActs, isPriority, NotAllowed, NotValid, refusalWords, type Acts, type Asker } from "../github-act.js";
 import { signedByGithub, type GithubApp, type Granted } from "../github-app.js";
 import { copyState, type GithubCopy } from "../github-copy.js";
 import { createGithub, type Github, type Loaded, type RepoHealth } from "../github.js";
@@ -28,7 +28,8 @@ import { itemTalk } from "./agent-view-http.js";
 import { createPlaybook } from "./playbook-http.js";
 import { cookie, parseCookies } from "./cookies.js";
 import { copiedAmong, copyRead, find, hrefOf, issueBoard, issueChoices, item as readItem, nameFor, pullBoard, related, roadmap, type FindKind, type Item } from "../work.js";
-import { messagePage, notAvailablePage, sectionPage, signInPage, TAB_ICON, type PageData, type Viewer } from "./pages.js";
+import { messagePage, notAvailablePage, sectionPage, signInPage, STALL_SETTINGS_PATH, TAB_ICON, type PageData, type Viewer } from "./pages.js";
+import { parseHours, setStallHours, stallSettings } from "../settings.js";
 import { readSidebar } from "./sidebar.js";
 import { SCRIPT } from "./script.js";
 import { STYLES } from "./styles.js";
@@ -50,6 +51,7 @@ import {
 } from "./work-pages.js";
 import { createStartRoutes } from "./start-http.js";
 import { createCardRoutes } from "./card-http.js";
+import { stallOf, stalledNow } from "../stalls.js";
 import { createLiveRoute } from "./live-http.js";
 
 export interface AppOptions {
@@ -458,6 +460,7 @@ export function createApp(options: AppOptions) {
     if (await playbook.signedIn(request, response, url, session)) return;
     if (await startRoutes.signedIn(request, response, url, session)) return;
     if (await cardRoutes.signedIn(request, response, url, session)) return;
+    if (path === STALL_SETTINGS_PATH && method === "POST") return saveStallSettings(request, response, session);
     if (method === "POST") {
       if (path !== "/auth/logout") return act(request, response, session, path);
       await requireCsrf(request, session);
@@ -489,6 +492,7 @@ export function createApp(options: AppOptions) {
     if (section.path === "/settings") {
       data.connections = (await connections(db)).length;
       data.startable = await starts.readyCount();
+      data.stalls = { settings: await stallSettings(db), owner: personFor(config, session).owner };
     }
     // GitHub is read only for the page that shows it, and a slow or failing
     // GitHub shows the last answer instead of holding the page.
@@ -503,6 +507,28 @@ export function createApp(options: AppOptions) {
       } else data.health.copyBlocked = options.copyBlocked?.() ?? null;
     }
     return send(response, 200, sectionPage(section.path, session, config, data));
+  }
+
+  /** The owner sets the stalled-claim rule's two times (settings.ts); a refusal comes back on Settings with what was stored. */
+  async function saveStallSettings(request: IncomingMessage, response: ServerResponse, session: Viewer) {
+    const form = await requireCsrf(request, session);
+    const person = personFor(config, session);
+    try {
+      const flagHours = parseHours(form.get("flag_hours") ?? "", "The flag time");
+      const releaseHours = parseHours(form.get("release_hours") ?? "", "The release time");
+      await setStallHours(db, { githubId: session.githubId, login: session.login, owner: person.owner }, { flagHours, releaseHours }, now());
+    } catch (error) {
+      if (!(error instanceof NotValid || error instanceof NotAllowed)) throw error;
+      const data: PageData = {
+        now: now(),
+        health: { release: config.release, databaseReachable: true, databaseVerified, startedAt, sessions: 0, lastBackup: "off", copy: null, copyBlocked: null, incidentsCopied: new Set(), granted: null },
+        connections: (await connections(db)).length,
+        startable: await starts.readyCount(),
+        stalls: { settings: await stallSettings(db), owner: person.owner, problem: error.message },
+      };
+      return send(response, error instanceof NotAllowed ? 403 : 400, sectionPage("/settings", session, config, data));
+    }
+    return redirect(response, "/settings#stalls");
   }
 
   /**
@@ -662,6 +688,7 @@ export function createApp(options: AppOptions) {
         notes: talk.notes,
         // One Agents section: what was started on the issue and the agents at work on it, with the way to start the next (start-pages.ts).
         agents: found.isPull ? "" : await startRoutes.forIssue(session, found, talk.agents),
+        stall: found.isPull ? null : await stallOf(db, found.number),
       }),
     );
   };
@@ -681,6 +708,11 @@ export function createApp(options: AppOptions) {
     db,
     cards,
     now,
+    acts: () => {
+      const connected = options.copy?.() ?? null;
+      return connected ? actsOf(connected.app) : null;
+    },
+    askerName,
     send,
     redirect,
     requireCsrf,
@@ -772,7 +804,8 @@ export function createApp(options: AppOptions) {
     const moment = now();
     if (path === "/issues") {
       const filter = parseFilter(url.searchParams);
-      return send(response, 200, issuesPage(session, await issueBoard(db, filter), filter, moment, await writing()));
+      const [board, write, stalled] = await Promise.all([issueBoard(db, filter), writing(), stalledNow(db)]);
+      return send(response, 200, issuesPage(session, board, filter, moment, write, "", new Set(stalled.map((stall) => stall.number))));
     }
     if (path === "/issues/related.json") {
       const results = (await related(db, (url.searchParams.get("title") ?? "").slice(0, 300))).map((one) => ({ number: one.number, title: one.title, href: hrefOf(one) }));

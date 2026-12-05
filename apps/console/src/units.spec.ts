@@ -212,6 +212,8 @@ describe("migrations", () => {
         "console.lesson_verdicts",
         "console.lessons",
         "console.sessions",
+        "console.settings",
+        "console.stalls",
         "console_meta.migrations",
       ]);
       for (const row of rows) {

@@ -19,6 +19,7 @@ import { BOARD_STATES, isPriority, KINDS, NotValid, PRIORITIES, type Acts } from
 import { CONNECTOR_NAME_SENT_MOST, CONNECTORS_MOST, CONNECTORS_SENT_MOST, recordReach, reportedLately } from "./gaps.js";
 import { githubUrl, REPOSITORY } from "./github.js";
 import { withoutSecretShapes } from "./secret-shapes.js";
+import { stallOf, stallsOf, type Stall } from "./stalls.js";
 import { ReadOnly, tool, type Tool, type ToolContext } from "./tool-kit.js";
 import { handedAtStart, PLAYBOOK } from "./tools-playbook.js";
 import { agentTools } from "./tools-agents.js";
@@ -69,6 +70,18 @@ const rowOf = (issue: IssueRow) => ({
   incident: issue.incident,
   changed: issue.changedAt.toISOString(),
 });
+
+/**
+ * What the stalled-claim rule (stalls.ts) says of an issue: since when it
+ * has been stalled, or when it was released back to the board. Nothing when
+ * it has neither, so a row stays short.
+ */
+const stallFields = (stall: Stall | undefined | null) =>
+  !stall
+    ? {}
+    : stall.releasedAt
+      ? { released_at: stall.releasedAt.toISOString() }
+      : { stalled_since: stall.stalledSince.toISOString(), stalled_last_by: stall.lastBy };
 
 const linkedOf = (linked: Linked) => ({ number: linked.number, title: linked.title, kind: linked.isPull ? "pull_request" : "issue", state: linked.state });
 
@@ -204,7 +217,7 @@ const TRACKER: Tool[] = [
     name: "list_board",
     title: "Read the board",
     description:
-      "The open issues by where they stand: in review, in progress, the backlog (most urgent first), triage, parked. Each section says how many it holds in all and lists its first rows. Name one state to read it at length. Narrow by priority, area, epic, who asked, or who is on it.",
+      "The open issues by where they stand: in review, in progress, the backlog (most urgent first), triage, parked. Each section says how many it holds in all and lists its first rows. Name one state to read it at length. Narrow by priority, area, epic, who asked, or who is on it. An issue held with no activity past the flag time has `stalled_since`; one the console gave back to the board has `released_at`: take it up from its branch or pull request.",
     writes: false,
     input: {
       state: { type: "string", description: "Show this one section alone, up to 200 rows.", enum: SECTIONS, optional: true },
@@ -223,9 +236,15 @@ const TRACKER: Tool[] = [
         ...(args.asked_by ? { askedBy: args.asked_by } : {}),
         ...(args.on_it ? { onIt: args.on_it } : {}),
       });
+      const stalls = await stallsOf(context.db, board.sections.flatMap((section) => section.rows.map((row) => row.number)));
       return {
         copied_from_github: board.readAt?.toISOString() ?? null,
-        sections: board.sections.map((section) => ({ state: section.state, name: STATE_WORD[section.state], total: section.total, issues: section.rows.map(rowOf) })),
+        sections: board.sections.map((section) => ({
+          state: section.state,
+          name: STATE_WORD[section.state],
+          total: section.total,
+          issues: section.rows.map((row) => ({ ...rowOf(row), ...stallFields(stalls.get(row.number)) })),
+        })),
       };
     },
   }),
@@ -279,7 +298,7 @@ const TRACKER: Tool[] = [
     name: "get_issue",
     title: "Read an issue or pull request",
     description:
-      "One issue or pull request: its title, state, priority, labels, who asked for it, its description, its epic, what sits under it, the pull requests or issues linked to it, and its newest comments. A pull request also has `merging`: whether it can merge and why not, its checks with the failed ones by name, its review, whether it conflicts, and whether it is in the merge queue.",
+      "One issue or pull request: its title, state, priority, labels, who asked for it, its description, its epic, what sits under it, the pull requests or issues linked to it, and its newest comments. A pull request also has `merging`: whether it can merge and why not, its checks with the failed ones by name, its review, whether it conflicts, and whether it is in the merge queue. An issue held with no activity has `stalled_since`, and one released back to the board has `released_at`.",
     writes: false,
     input: {
       number: { ...NUMBER, description: "The issue's or pull request's number." },
@@ -303,6 +322,7 @@ const TRACKER: Tool[] = [
         opened_by: found.author,
         on_it: found.claimedBy ? [...found.assignees, found.claimedBy] : found.assignees,
         done_by_hand: found.byHand,
+        ...(found.isPull ? {} : stallFields(await stallOf(context.db, found.number))),
         opened: found.createdAt.toISOString(),
         changed: found.changedAt.toISOString(),
         closed: found.closedAt?.toISOString() ?? null,

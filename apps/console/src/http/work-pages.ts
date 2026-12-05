@@ -9,6 +9,7 @@ import { dayIn, wallIn } from "../day.js";
 import { KINDS, PRIORITIES, TEXT_MAX, TITLE_MAX } from "../github-act.js";
 import { githubUrl, REPOSITORY } from "../github.js";
 import type { Session } from "../sessions.js";
+import type { Stall } from "../stalls.js";
 import {
   MERGED_DAYS,
   PULL_WORD,
@@ -197,9 +198,11 @@ function onItCell(issue: IssueRow): string {
   return issue.claimedBy ? account(issue.claimedBy, " x-on") : `<span class="fa x-on">No one yet</span>`;
 }
 
-function issueRow(issue: IssueRow, now: Date): string {
+function issueRow(issue: IssueRow, now: Date, stalled = false): string {
   const chips =
     (issue.incident ? `<span class="chip bad">Incident</span>` : "") +
+    // Held with no activity past the flag time (stalls.ts): "Needs you" says what to do about it.
+    (stalled ? `<span class="chip">Stalled</span>` : "") +
     (issue.priority === "P1" || issue.priority === "P2" ? `<span class="chip">${PRIORITY_WORD[issue.priority]}</span>` : "") +
     (issue.byHand ? `<span class="chip">By hand</span>` : "") +
     (issue.isEpic ? `<span class="chip">Epic</span>` : "");
@@ -223,7 +226,7 @@ const EMPTY: Record<Section, string> = {
   parked: "Nothing is parked.",
 };
 
-function issuesBody(board: IssueBoard, filter: IssueFilter, now: Date): string {
+function issuesBody(board: IssueBoard, filter: IssueFilter, now: Date, stalled: ReadonlySet<number>): string {
   if (!board.copied) return notCopied();
   const sections = board.sections
     .map(({ state, total, rows }) => {
@@ -236,7 +239,7 @@ function issuesBody(board: IssueBoard, filter: IssueFilter, now: Date): string {
       const head = `<div class="sec">${STATE_WORD[state]} <span class="n">${count(total)}</span>${more}</div>`;
       // A section held back to its count (Parked, among the others) is its heading alone.
       if (rows.length === 0 && total > 0) return `<section class="st">${head}</section>`;
-      return `<section class="st">${head}<div class="grp">${rows.length ? rows.map((row) => issueRow(row, now)).join("") : emptyRow(EMPTY[state])}</div></section>`;
+      return `<section class="st">${head}<div class="grp">${rows.length ? rows.map((row) => issueRow(row, now, stalled.has(row.number))).join("") : emptyRow(EMPTY[state])}</div></section>`;
     })
     .join("");
   return (
@@ -248,9 +251,9 @@ function issuesBody(board: IssueBoard, filter: IssueFilter, now: Date): string {
   );
 }
 
-export function issuesPage(session: Session, board: IssueBoard, filter: IssueFilter, now: Date, write: Writing, over = ""): string {
+export function issuesPage(session: Session, board: IssueBoard, filter: IssueFilter, now: Date, write: Writing, over = "", stalled: ReadonlySet<number> = new Set()): string {
   const buttons = newIssueButton(write) + findButton("issues", "Search issues") + (board.copied ? filterMenu(board, filter) : "");
-  return shell("/issues", session, over ? "New issue" : "Issues", workHeader("issues", buttons, board.readAt, now), issuesBody(board, filter, now), over);
+  return shell("/issues", session, over ? "New issue" : "Issues", workHeader("issues", buttons, board.readAt, now), issuesBody(board, filter, now, stalled), over);
 }
 
 // ── A new issue ──────────────────────────────────────────────────────────────
@@ -523,6 +526,8 @@ interface ItemActs {
   agents?: string;
   /** The notes agents left on it (agent-view-pages.ts), already drawn. */
   notes?: string;
+  /** What the stalled-claim rule holds of it (stalls.ts): flagged, or released. */
+  stall?: Stall | null;
 }
 
 function commentsSection(item: Item, comments: Comments | null, now: Date, acts: ItemActs): string {
@@ -691,7 +696,8 @@ function itemBody(item: Item, comments: Comments | null, now: Date, acts: ItemAc
       : "";
   const state =
     `<div class="r">${stateSymbol(item)}<div class="bx"><div class="tt">${wordOf(item)}</div>` +
-    `<div class="mt">Changed ${escapeHtml(agoInline(item.changedAt, now))}</div></div>${toBacklog}</div>`;
+    `<div class="mt">Changed ${escapeHtml(agoInline(item.changedAt, now))}</div></div>${toBacklog}</div>` +
+    stallRow(acts.stall ?? null, now);
   const merge = item.isPull && (item.state === "open" || item.state === "draft") ? mergeSection(item, now) : "";
   const linked = item.isPull
     ? section("Closes", item.linked.length ? item.linked.map(linkedRow).join("") : emptyRow("It names no issue."))
@@ -726,7 +732,25 @@ function itemBody(item: Item, comments: Comments | null, now: Date, acts: ItemAc
   );
 }
 
-export function itemPage(session: Session, item: Item, comments: Comments | null, now: Date, write: Writing, said: { problem?: string; draft?: string; agents?: string; notes?: string } = {}): string {
+/** The issue's stall, under its state: flagged and since when, or released and when. */
+function stallRow(stall: Stall | null, now: Date): string {
+  if (!stall) return "";
+  if (stall.releasedAt)
+    return `<div class="r">${status("idle", "Released")}<div class="bx"><div class="tt">Released ${escapeHtml(agoInline(stall.releasedAt, now))}</div><div class="mt">Nobody had worked on it for the release time, so it went back on the board.</div></div></div>`;
+  return (
+    `<div class="r">${status("wt", "Stalled")}<div class="bx"><div class="tt">Stalled since ${escapeHtml(agoInline(stall.stalledSince, now))}</div>` +
+    `<div class="mt">No activity since ${escapeHtml(agoInline(stall.lastActivityAt, now))}${stall.lastBy ? `, last was ${escapeHtml(stall.lastBy)}` : ""}. <a href="/needs-you#stall-${stall.number}">Release it or start another agent</a></div></div></div>`
+  );
+}
+
+export function itemPage(
+  session: Session,
+  item: Item,
+  comments: Comments | null,
+  now: Date,
+  write: Writing,
+  said: { problem?: string; draft?: string; agents?: string; notes?: string; stall?: Stall | null } = {},
+): string {
   const acts: ItemActs = { session, write, ...said };
   const back = item.isPull ? { href: "/pulls", label: "Back to pull requests" } : { href: "/issues", label: "Back to issues" };
   // Closing is rare, so it lives in the menu and not on the page.

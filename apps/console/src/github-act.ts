@@ -125,6 +125,37 @@ export interface Acts {
    * is neither an incident nor parked, so it closes nothing twice. True when it closed it.
    */
   closeForMerge(number: number, pull: number): Promise<boolean>;
+  /**
+   * Releases a stalled claim (stalls.ts): takes `in-progress`, `in-review`
+   * and every `claimed:` label off, sends an issue with no priority to
+   * triage, and says in one comment what was quiet and what branch or pull
+   * request the next agent picks up from. Reads the issue from GitHub first
+   * and releases only one still open, still in progress or in review, and
+   * neither an incident, parked nor done by hand. Never closes a pull
+   * request, deletes a branch or changes a priority. True when it released it.
+   */
+  release(asker: Asker, number: number, facts: ReleaseFacts): Promise<boolean>;
+}
+
+/** What a release says on the issue. */
+export interface ReleaseFacts {
+  lastActivityAt: Date;
+  /** The Claude account behind the newest activity, when one is known. */
+  lastBy: string | null;
+  branch: string | null;
+  pull: number | null;
+}
+
+/** The comment a release leaves, so the next agent takes up the work instead of starting over. */
+export function releaseWords(facts: ReleaseFacts, now: Date): string {
+  const hours = Math.max(0, Math.floor((now.getTime() - facts.lastActivityAt.getTime()) / 3_600_000));
+  const where = [facts.branch ? `Branch: \`${facts.branch}\`.` : null, facts.pull !== null ? `Pull request: #${facts.pull} (left open).` : null].filter(Boolean).join(" ");
+  return (
+    `Released: no activity on this issue for ${hours} hours (the last at ${facts.lastActivityAt.toISOString().slice(0, 16).replace("T", " ")} UTC${facts.lastBy ? `, by ${facts.lastBy}` : ""}), ` +
+    "so it is back on the board and no agent holds it. " +
+    (where ? `${where} ` : "No branch or pull request was found. ") +
+    "Pick up from that branch or PR rather than starting over."
+  );
 }
 
 /** Who the audit log names for what the console does by itself. Id 0 is no GitHub account. */
@@ -302,6 +333,24 @@ export function createActs({ db, app, now = () => new Date(), log = () => {} }: 
       await edit(number, { state: "closed", state_reason: "completed" });
       await app.send("POST", `/issues/${number}/comments`, { body: `Pull request #${pull} merged, so this issue is closed as done.\n\n_The Frapp console, by itself_` });
       await noted("issue_closed_on_merge", CONSOLE_ACTOR, { number, pull });
+      return true;
+    },
+
+    async release(asker, number, facts) {
+      const { issue, labels } = await issueNow(number);
+      const held = labels.includes("in-progress") || labels.includes("in-review");
+      if (issue.state !== "open" || !held || labels.includes(INCIDENT) || labels.includes(PARKED) || labels.includes("human") || /\[human\]/i.test(issue.title)) {
+        // The copy was behind: what GitHub says now goes into it, so the next pass does not ask again.
+        await keep(issue);
+        return false;
+      }
+      for (const name of labels) if (name === "in-progress" || name === "in-review" || name.startsWith("claimed:")) await removeLabel(number, name);
+      // The backlog expects a priority; one without goes to triage, where somebody gives it one.
+      if (!labels.some(isPriority) && !labels.includes("triage")) await addLabel(number, "triage");
+      const signed = asker.githubId === CONSOLE_ACTOR.githubId ? "The Frapp console, by itself" : `${signedAs(asker)}, from the Frapp console`;
+      await app.send("POST", `/issues/${number}/comments`, { body: `${releaseWords(facts, now())}\n\n_${signed}_` });
+      await noted("issue_released", asker, { number, pull: facts.pull, branch: facts.branch });
+      await keepAgain(number);
       return true;
     },
   };

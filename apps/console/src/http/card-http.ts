@@ -10,10 +10,11 @@ import type { Cards } from "../cards.js";
 import type { ConsoleConfig } from "../config.js";
 import type { Db } from "../db.js";
 import { gap, grantGap, mayGrant, openGaps } from "../gaps.js";
-import { NotAllowed, NotValid } from "../github-act.js";
+import { NotAllowed, NotValid, refusalWords, type Acts, type Asker } from "../github-act.js";
 import { personFor } from "../home.js";
 import type { Session } from "../sessions.js";
 import { NotStarted } from "../starts.js";
+import { releaseOne, stalledNow } from "../stalls.js";
 import { CARDS_PATH, HOME_CARDS, homeCards, needsYouPage, type CardsFrom } from "./card-pages.js";
 
 export interface CardHost {
@@ -24,6 +25,10 @@ export interface CardHost {
   send(response: ServerResponse, status: number, body: string): void;
   redirect(response: ServerResponse, location: string): void;
   requireCsrf(request: IncomingMessage, session: Session): Promise<URLSearchParams>;
+  /** What the console does to GitHub, or null while it is not connected. */
+  acts(): Acts | null;
+  /** The name the tracker knows a person by, for what is signed on GitHub. */
+  askerName(who: { githubId: number; login: string }): Promise<string>;
   /** Shows Home with a sentence on one card saying what was not done. */
   showHome(response: ServerResponse, session: Session, status: number, problem: { card: number; words: string }): Promise<void>;
 }
@@ -35,8 +40,8 @@ export function createCardRoutes(host: CardHost) {
   const { config, db, cards, now, send, redirect } = host;
 
   const showList = async (response: ServerResponse, session: Session, status: number, problem?: { card: number; words: string }, said?: string) => {
-    const [open, answered, gaps] = await Promise.all([cards.open(), cards.answered(), openGaps(db)]);
-    send(response, status, needsYouPage(session, { open, answered, said, gaps }, { person: personFor(config, session), now: now(), problem }));
+    const [open, answered, gaps, stalls] = await Promise.all([cards.open(), cards.answered(), openGaps(db), stalledNow(db)]);
+    send(response, status, needsYouPage(session, { open, answered, said, gaps, stalls }, { person: personFor(config, session), now: now(), problem }));
   };
 
   return {
@@ -70,6 +75,27 @@ export function createCardRoutes(host: CardHost) {
         }
         // Already granted, or seen granted by a check-in: either way it has gone from the list.
         await grantGap(db, found.id, { login: person.login }, now());
+        redirect(response, CARDS_PATH);
+        return true;
+      }
+      // "Release it" on a stalled claim (stalls.ts): anyone signed in gives it back to the board now.
+      const releasing = /^\/needs-you\/stalls\/(\d{1,9})\/release$/.exec(path);
+      if (releasing && posting) {
+        await host.requireCsrf(request, session);
+        const acts = host.acts();
+        if (!acts) {
+          await showList(response, session, 403, undefined, "The console is not connected to GitHub, so nothing can be released from here.");
+          return true;
+        }
+        const asker: Asker = { githubId: session.githubId, login: session.login, name: await host.askerName(session) };
+        try {
+          // False when it was no longer held: somebody took it up, or released it, meanwhile. Either way it has gone from the list.
+          await releaseOne(db, acts, asker, Number(releasing[1]), now());
+        } catch (error) {
+          if (error instanceof NotAllowed || error instanceof NotValid) await showList(response, session, 409, undefined, error.message);
+          else await showList(response, session, 502, undefined, refusalWords(error));
+          return true;
+        }
         redirect(response, CARDS_PATH);
         return true;
       }

@@ -18,6 +18,7 @@ import { agentsSeen, type Caller, type SeenAgent } from "./agent-door.js";
 import type { Db } from "./db.js";
 import { NotValid } from "./github-act.js";
 import { holdsSecret } from "./secret-shapes.js";
+import { stallSettings } from "./settings.js";
 import { pullOf, stateSentence, type StateSentence } from "./agent-state.js";
 import { pullsFor, workOn, type Linked, type PullAt } from "./work.js";
 
@@ -406,7 +407,7 @@ export async function withWork(db: Db, seen: readonly SeenAgent[], now: Date): P
   const branches = [...new Set(seen.flatMap((agent) => (agent.branch ? [agent.branch] : [])))];
   const ids = seen.map((agent) => agent.id);
   const links = [...new Set(seen.flatMap((agent) => (agent.sessionLink ? [agent.sessionLink] : [])))];
-  const [found, pulls, plans, started] = await Promise.all([
+  const [found, pulls, plans, started, settings] = await Promise.all([
     workOn(db, issues),
     pullsFor(db, { issues, branches }),
     seen.length
@@ -419,6 +420,8 @@ export async function withWork(db: Db, seen: readonly SeenAgent[], now: Date): P
     links.length
       ? db.query<{ kind: "plan" | "build" | "test"; session_url: string }>("select kind, session_url from console.agent_starts where session_url = any($1::text[]) order by id desc", [links])
       : Promise.resolve({ rows: [] }),
+    // "Stuck" is the stalled-claim rule's flag time (stalls.ts), read once for every row.
+    stallSettings(db),
   ]);
   const waiting = new Map<string, { id: number; card: number | null }>();
   const own = new Map<string, { id: number; state: PlanState }>();
@@ -440,7 +443,7 @@ export async function withWork(db: Db, seen: readonly SeenAgent[], now: Date): P
     // A session that posted a plan is a plan session, whatever started it.
     const kind = (agent.sessionLink ? kinds.get(agent.sessionLink) : undefined) ?? (ownPlan ? "plan" : null);
     const summary = stateSentence(
-      { state: agent.state, note: agent.note, lastSeenAt: agent.lastSeenAt, issueState: on?.self.state ?? null, pull: pullAt, planWaiting, ownPlan, kind },
+      { state: agent.state, note: agent.note, lastSeenAt: agent.lastSeenAt, issueState: on?.self.state ?? null, pull: pullAt, planWaiting, ownPlan, kind, quietHours: settings.flagHours },
       now,
     );
     return {

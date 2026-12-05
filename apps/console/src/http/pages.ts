@@ -7,6 +7,7 @@ import { FULL_COPY_HOURS, type CopyState } from "../github-copy.js";
 import { githubUrl, type Deploy, type Incident, type Loaded, type RepoHealth } from "../github.js";
 import { MARK_PNG_SIZE } from "../mark-raster.js";
 import type { Session } from "../sessions.js";
+import { HOURS_LEAST, HOURS_MOST, type StallSettings } from "../settings.js";
 
 const ESCAPES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 
@@ -236,7 +237,7 @@ const LIVE_STATE =
 /** The sidebar's own part of what a page listens to: its counts and its agents change on every page. */
 // Plans are announced with "cards" and "agents" too. A pull request's checks ("pulls" alone) are left out on purpose:
 // they land many times an hour while CI runs, so the ready count catches up on the next page instead.
-const SIDEBAR_AREAS = ["agents", "cards", "gaps"] as const;
+const SIDEBAR_AREAS = ["agents", "cards", "gaps", "stalls"] as const;
 
 /** How many agents the sidebar lists before it says how many more. */
 export const SIDEBAR_AGENTS = 8;
@@ -478,7 +479,30 @@ function healthBody(health: HealthView, loaded: Loaded<RepoHealth>, now: Date): 
 
 // ── Settings ─────────────────────────────────────
 
-function settingsBody(session: Session, config: ConsoleConfig, connections: number, startable: number): string {
+export const STALL_SETTINGS_PATH = "/settings/stalls";
+
+/**
+ * "Stalled claims": the two times of the rule (stalls.ts), which the owner
+ * sets here and everyone else reads. A refusal is said above the fields.
+ */
+function stallSettingsSection(session: Session, settings: StallSettings | undefined, owner: boolean, problem: string): string {
+  if (!settings) return "";
+  const field = (name: string, label: string, value: number, note: string) =>
+    `<div class="fd"><label class="lbl" for="${name}">${label}</label>` +
+    `<span class="fld"><input id="${name}" name="${name}" type="number" inputmode="numeric" min="${HOURS_LEAST}" max="${HOURS_MOST}" step="1" required value="${value}"${owner ? "" : " disabled"}></span>` +
+    `<p class="note">${note}</p></div>`;
+  const said = problem ? `<p class="say" role="alert">${status("bad", "Not saved")}<span>${escapeHtml(problem)}</span></p>` : "";
+  const fields =
+    said +
+    field("flag_hours", "Flag after, in hours", settings.flagHours, "An issue in progress or in review with no activity this long is flagged on Needs you. The Agents page calls a session stuck after the same time.") +
+    field("release_hours", "Release after, in hours", settings.releaseHours, "Still quiet this long, it goes back on the board with a comment naming its branch and pull request. Nothing is closed or deleted.");
+  const inner = owner
+    ? post(session, STALL_SETTINGS_PATH, `<div class="dbd">${fields}</div><div class="ft"><span class="fx"></span><button class="btn" type="submit">Save</button></div>`, " data-once")
+    : `<div class="dbd">${fields}<p class="note">Only the owner changes these.</p></div>`;
+  return `<section class="st" id="stalls"><div class="sec">Stalled claims</div><div class="grp pad">${inner}</div></section>`;
+}
+
+function settingsBody(session: Session, config: ConsoleConfig, connections: number, startable: number, stalls: string): string {
   return (
     `<div class="g21"><div class="stack">` +
     `<section class="st"><div class="sec">Session</div><div class="grp pad"><dl class="kv">` +
@@ -499,6 +523,7 @@ function settingsBody(session: Session, config: ConsoleConfig, connections: numb
         `<a class="r t" href="/settings/accounts">${icon("agents")}<div class="bx"><div class="tt">Starting agents</div>` +
         `<div class="mt el">${startable === 1 ? "1 Claude account can be started" : `${startable} Claude accounts can be started`}</div></div>${icon("open")}</a>`,
     ) +
+    stalls +
     `</div></div>`
   );
 }
@@ -511,6 +536,8 @@ export interface PageData {
   startable?: number;
   /** How many Claude accounts are connected, for Settings. */
   connections?: number;
+  /** The stalled-claim rule's two times, for Settings, whether the reader may change them, and why a change was refused. */
+  stalls?: { settings: StallSettings; owner: boolean; problem?: string };
 }
 
 const NEVER: Loaded<never> = { data: null, syncedAt: null, problem: null };
@@ -518,5 +545,6 @@ const NEVER: Loaded<never> = { data: null, syncedAt: null, problem: null };
 /** Health and Settings, which are one page each. The Hub is in `home-pages.ts`; Issues, Roadmap and Pull requests in `work-pages.ts`; Agents in `agent-view-pages.ts`; the playbook in `playbook-pages.ts`. */
 export function sectionPage(path: "/health" | "/settings", session: Viewer, config: ConsoleConfig, data: PageData): string {
   if (path === "/health") return shell(path, session, "Health", heading("Health"), healthBody(data.health, data.repo ?? NEVER, data.now));
-  return shell(path, session, "Settings", heading("Settings"), settingsBody(session, config, data.connections ?? 0, data.startable ?? 0));
+  const stalls = data.stalls ? stallSettingsSection(session, data.stalls.settings, data.stalls.owner, data.stalls.problem ?? "") : "";
+  return shell(path, session, "Settings", heading("Settings"), settingsBody(session, config, data.connections ?? 0, data.startable ?? 0, stalls));
 }
