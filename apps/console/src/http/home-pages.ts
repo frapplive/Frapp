@@ -10,7 +10,9 @@
 import type { WorkingAgent } from "../agent-talk.js";
 import { fixPlace, type Gap } from "../gaps.js";
 import type { Loaded, RepoHealth } from "../github.js";
+import type { SentryError } from "../sentry.js";
 import type { Stall } from "../stalls.js";
+import { errorFacts, errorHref, symbolOf } from "./error-pages.js";
 import { WAITING_ALONE, WAITING_KINDS, WAITING_WORD, type AgentsNow, type Waiting, type WaitingKind } from "../home.js";
 import { hrefOf, type IssueRow, type PullRow } from "../work.js";
 import { PRIORITY_WORD } from "./work-pages.js";
@@ -72,11 +74,17 @@ const stalledRow = (stall: Stall, now: Date) =>
     now,
   );
 
+/** A new error opens on Health, where it is filed as an issue or opened in Sentry. */
+const errorRow = (error: SentryError, now: Date) => {
+  const [symbol, word] = symbolOf(error);
+  return row(errorHref(error.sentryId), status(symbol, word), error.title, "", errorFacts(error, now), error.seenNewAt, now);
+};
+
 /** "No activity for 4 hours, last was Account A": what a stalled row says. */
 export const stallWords = (stall: Pick<Stall, "lastActivityAt" | "lastBy">, now: Date) =>
   `No activity for ${count(Math.max(0, Math.floor((now.getTime() - stall.lastActivityAt.getTime()) / 3_600_000)))} hours${stall.lastBy ? `, last was ${escapeHtml(stall.lastBy)}` : ""}`;
 
-const ISSUE_SYMBOL: Record<Exclude<WaitingKind, "merge" | "agents" | "gaps" | "stalled">, string> = {
+const ISSUE_SYMBOL: Record<Exclude<WaitingKind, "merge" | "agents" | "gaps" | "stalled" | "errors">, string> = {
   incidents: status("bad", "Open incident"),
   by_hand: status("wt", "Done by hand"),
   triage: status("dr", "Triage, no priority"),
@@ -159,6 +167,7 @@ export function forYouPage(session: Viewer, waiting: Waiting, now: Date, show?: 
     (one("agents") ? kindSection("agents", waiting.agents, agentRow, now, show === "agents") : "") +
     (one("gaps") ? kindSection("gaps", waiting.gaps, gapRow, now, show === "gaps") : "") +
     (one("stalled") ? kindSection("stalled", waiting.stalled, stalledRow, now, show === "stalled") : "") +
+    (one("errors") ? kindSection("errors", waiting.errors, errorRow, now, show === "errors") : "") +
     (one("incidents") ? kindSection("incidents", waiting.incidents, issueRow("incidents"), now, show === "incidents") : "") +
     (one("by_hand") ? kindSection("by_hand", waiting.by_hand, issueRow("by_hand"), now, show === "by_hand") : "") +
     (one("triage") ? kindSection("triage", waiting.triage, issueRow("triage"), now, show === "triage") : "");

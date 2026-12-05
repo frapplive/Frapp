@@ -21,6 +21,7 @@ When this page changes, paste the block again: a Claude Project does not read th
 | "File this", "make that P1", "close it" | Changes the tracker, as the person the connection acts for | `create_issue`, `add_comment`, `set_priority`, `set_state`, `close_issue`, `reopen_issue` |
 | "Put an agent on this", "build that plan" | Starts a planning agent in a free account, shows the plan that comes back, and starts the build once the person says yes to it | `list_accounts`, `start_agent`, `get_plan`, `list_starts` |
 | "What needs my answer?", "go with the second one" | Shows the decision cards waiting for the person, each with its options as the agent wrote them, and passes the person's pick or their own words on | `list_cards`, `answer_card` |
+| "What broke?", "any new errors?" | Lists the errors Sentry opened or that came back this week, with what holds each, and says which wait on a press of "File and plan it" | `list_errors` |
 | "What is waiting on me?", "what did that agent do?" | Reads what waits on the person, and the log of every agent's calls | `waiting_on`, `list_calls`, `get_call` |
 | "Who is on what?", "tell that agent X", "what did they find?" | Reads every agent's issue, state and pull request, reads the notes on an issue or epic, and sends a message the agent hears on its next call | `list_agents`, `read_notes`, `send_message`, `read_inbox` |
 | "What have agents learned about X?" | Reads the playbook | `find_lessons`, `list_graduates` |
@@ -55,6 +56,9 @@ WHAT'S WORKING
   blocked agent. Then what is moving. Leave out what needs nothing from them unless asked.
 - If you cannot tell what an agent is doing right now, say that the board shows the issue as in
   progress and nothing more. Do not invent progress.
+- For "what broke?" or "any new errors?", call list_errors. Say which errors an issue already
+  holds and which wait on a person pressing "File and plan it" on Health (its file_it_at link).
+  You do not file a Sentry error yourself: the press links an issue that already names it instead.
 
 WHAT'S NEXT
 - Read the backlog, most urgent first. Leave out issues someone is on, issues whose description

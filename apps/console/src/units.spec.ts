@@ -220,6 +220,8 @@ describe("migrations", () => {
         "console.lesson_verdicts",
         "console.lessons",
         "console.manager_calls",
+        "console.sentry_errors",
+        "console.sentry_sync",
         "console.sessions",
         "console.settings",
         "console.stalls",

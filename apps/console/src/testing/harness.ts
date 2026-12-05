@@ -195,9 +195,9 @@ interface Browser {
 }
 
 export async function start(
-  overrides: Partial<ConsoleConfig> & { db?: Db; now?: () => Date; backups?: boolean; copy?: AppOptions["copy"]; copyBlocked?: AppOptions["copyBlocked"]; fire?: AppOptions["fire"]; startKey?: AppOptions["startKey"]; live?: AppOptions["live"]; manager?: AppOptions["manager"] } = {},
+  overrides: Partial<ConsoleConfig> & { db?: Db; now?: () => Date; backups?: boolean; copy?: AppOptions["copy"]; copyBlocked?: AppOptions["copyBlocked"]; fire?: AppOptions["fire"]; startKey?: AppOptions["startKey"]; live?: AppOptions["live"]; manager?: AppOptions["manager"]; sentry?: AppOptions["sentry"]; sentryBlocked?: AppOptions["sentryBlocked"] } = {},
 ): Promise<Running> {
-  const { db: givenDb, now, backups = false, copy, copyBlocked, fire, startKey, live, manager, ...configOverrides } = overrides;
+  const { db: givenDb, now, backups = false, copy, copyBlocked, fire, startKey, live, manager, sentry, sentryBlocked, ...configOverrides } = overrides;
   const db = givenDb ?? (await testDatabase());
   const providers = fakeProviders();
   const logs: string[] = [];
@@ -230,6 +230,8 @@ export async function start(
       ...(startKey ? { startKey } : {}),
       ...(live ? { live } : {}),
       ...(manager ? { manager } : {}),
+      ...(sentry ? { sentry } : {}),
+      ...(sentryBlocked ? { sentryBlocked } : {}),
       now,
       log: (line) => logs.push(line),
     }),

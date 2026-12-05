@@ -245,7 +245,7 @@ const LIVE_STATE =
 /** The sidebar's own part of what a page listens to: its counts and its agents change on every page. */
 // Plans are announced with "cards" and "agents" too. A pull request's checks ("pulls" alone) are left out on purpose:
 // they land many times an hour while CI runs, so the ready count catches up on the next page instead.
-const SIDEBAR_AREAS = ["agents", "cards", "gaps", "stalls"] as const;
+const SIDEBAR_AREAS = ["agents", "cards", "gaps", "stalls", "errors"] as const;
 
 /** How many agents the sidebar lists before it says how many more. */
 export const SIDEBAR_AGENTS = 8;
@@ -362,6 +362,9 @@ interface HealthView {
   granted: Granted | null;
   /** The manager (#6877): off with why, or this month's spend; null where the page did not read it. */
   manager: ManagerHealth | null;
+  /** Sentry's lines under This console, and the "New errors" group, already drawn (error-pages.ts). */
+  sentry?: string;
+  errors?: string;
 }
 
 type ManagerHealth = { on: false; blocked: string | null } | ({ on: true; blocked: string | null } & MonthSpend);
@@ -475,6 +478,7 @@ function healthBody(health: HealthView, loaded: Loaded<RepoHealth>, now: Date): 
     copyLines(health.copy, now, health.copyBlocked) +
     (health.copy ? grantedLine(health.granted) : "") +
     (health.manager ? managerLine(health.manager) : "") +
+    (health.sentry ?? "") +
     line(status("idle", "Count"), "Signed-in sessions", `<span class="num">${health.sessions}</span>`);
 
   const incidents = repo
@@ -496,6 +500,7 @@ function healthBody(health: HealthView, loaded: Loaded<RepoHealth>, now: Date): 
   return (
     `<div class="g21"><div class="stack">` +
     section("Incidents", incidents, repo ? { count: repo.incidents.length } : {}) +
+    (health.errors ?? "") +
     section("This console", consoleRows) +
     `</div><div class="stack">` +
     section("Deploys", deploys) +
