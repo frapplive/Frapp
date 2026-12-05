@@ -20,7 +20,8 @@ export const LIMIT_HOURS = [1, 2, 3, 5, 12, 24, 48, 72, 168] as const;
 /** The rules for the strip, added to the console's one stylesheet (styles.ts). */
 export const USAGE_STYLES = `
 .us{flex-wrap:wrap}
-.us .bx{flex:1 1 260px}
+/* At most the row less its 28px face and 12px gap, so on a phone the words stay beside the face (#6945). */
+.us .bx{flex:1 1 min(260px, calc(100% - 40px))}
 .us .mt b{font-weight:600;color:#f5f5f5}
 .ubar{flex:none;display:block;width:80px;height:28px;stroke:none;color:var(--acc-solid)}
 .ubar .z{color:var(--line2)}

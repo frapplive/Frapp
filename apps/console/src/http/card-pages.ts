@@ -16,6 +16,7 @@ import type { Stall } from "../stalls.js";
 import { hrefOf } from "../work.js";
 import { stallWords } from "./home-pages.js";
 import { markdown } from "./markdown.js";
+import { releaseWords } from "./work-pages.js";
 import { agoInline, count, emptyRow, escapeHtml, face, heading, post, shell, status } from "./pages.js";
 
 export const CARDS_PATH = "/needs-you";
@@ -124,12 +125,13 @@ function stallRow(stall: Stall, session: Session, now: Date): string {
     " data-once",
   );
   return (
-    `<div class="r t top" id="stall-${stall.number}">${status("wt", "Stalled")}` +
+    // A row with actions: on a phone its words keep the width and the buttons drop under them (styles.ts `.ac`, `.ra`).
+    `<div class="r t top ac" id="stall-${stall.number}">${status("wt", "Stalled")}` +
     `<div class="bx"><div class="tt"><a href="${hrefOf({ isPull: false, number: stall.number })}">Issue <span class="mono">#${stall.number}</span></a>${stall.title ? ` · ${escapeHtml(stall.title)}` : ""}</div>` +
     `<div class="mt">Stalled: ${stallWords(stall, now)}</div>` +
     (where ? `<div class="mt">${where}</div>` : "") +
-    `<div class="mt">Released by itself at the release time unless something happens on it first.</div></div>` +
-    `<div class="mid gap">${release}${another}</div></div>`
+    `<div class="mt">${releaseWords(stall, now)}</div></div>` +
+    `<div class="ra">${release}${another}</div></div>`
   );
 }
 
@@ -153,12 +155,12 @@ function gapRow(gap: Gap, session: Session, person: Drawn["person"], now: Date):
     ? post(session, `${GAPS_PATH}/${gap.id}/granted`, `<button class="btn gh sm" type="submit" aria-label="Granted: ${escapeHtml(gap.label)} can reach ${escapeHtml(gap.what)}">Granted</button>`, " data-once")
     : "";
   return (
-    `<div class="r t top" id="gap-${gap.id}">${status(gap.couldGoOn ? "wt" : "bad", gap.couldGoOn ? "Went on without it" : "Stopped by it")}` +
+    `<div class="r t top${grant ? " ac" : ""}" id="gap-${gap.id}">${status(gap.couldGoOn ? "wt" : "bad", gap.couldGoOn ? "Went on without it" : "Stopped by it")}` +
     `<div class="bx"><div class="tt">${escapeHtml(gap.label)} cannot reach ${escapeHtml(gap.what)}</div>` +
     `<div class="mt">Needed for: ${escapeHtml(gap.neededFor)}</div>` +
     `<div class="mt">${escapeHtml(fixPlace(gap.kind))}</div>` +
     `<div class="mt mid gap"><span class="who">${face(gap.label, true, true, true)}</span><span>${escapeHtml(gap.kind)}${issue}${reports}</span></div></div>` +
-    `${grant}</div>`
+    `${grant ? `<div class="ra">${grant}</div>` : ""}</div>`
   );
 }
 

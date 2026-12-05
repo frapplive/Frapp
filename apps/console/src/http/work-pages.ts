@@ -697,8 +697,8 @@ function itemBody(item: Item, comments: Comments | null, now: Date, acts: ItemAc
         : `<span class="btn gh sm off" aria-disabled="true" title="Give it a priority first">Move to Backlog</span>`
       : "";
   const state =
-    `<div class="r">${stateSymbol(item)}<div class="bx"><div class="tt">${wordOf(item)}</div>` +
-    `<div class="mt">Changed ${escapeHtml(agoInline(item.changedAt, now))}</div></div>${toBacklog}</div>` +
+    `<div class="r${toBacklog ? " ac" : ""}">${stateSymbol(item)}<div class="bx"><div class="tt">${wordOf(item)}</div>` +
+    `<div class="mt">Changed ${escapeHtml(agoInline(item.changedAt, now))}</div></div>${toBacklog ? `<div class="ra">${toBacklog}</div>` : ""}</div>` +
     stallRow(acts.stall ?? null, now);
   const merge = item.isPull && (item.state === "open" || item.state === "draft") ? mergeSection(item, now) : "";
   const linked = item.isPull
@@ -735,13 +735,22 @@ function itemBody(item: Item, comments: Comments | null, now: Date, acts: ItemAc
 }
 
 /** The issue's stall, under its state: flagged and since when, or released and when. */
+/** "Releases itself in 23 hours": when the hourly pass gives a flagged claim back, if nothing happens on it first. */
+export function releaseWords(stall: Pick<Stall, "releaseAt">, now: Date): string {
+  const hours = Math.floor((stall.releaseAt.getTime() - now.getTime()) / 3_600_000);
+  // The pass runs hourly, so a claim due now, or under an hour away, goes at its next run.
+  if (hours < 1) return "Releases itself within the hour";
+  if (hours < 48) return `Releases itself in ${count(hours)} ${hours === 1 ? "hour" : "hours"}`;
+  return `Releases itself in ${count(Math.floor(hours / 24))} days`;
+}
+
 function stallRow(stall: Stall | null, now: Date): string {
   if (!stall) return "";
   if (stall.releasedAt)
     return `<div class="r">${status("idle", "Released")}<div class="bx"><div class="tt">Released ${escapeHtml(agoInline(stall.releasedAt, now))}</div><div class="mt">Nobody had worked on it for the release time, so it went back on the board.</div></div></div>`;
   return (
     `<div class="r">${status("wt", "Stalled")}<div class="bx"><div class="tt">Stalled since ${escapeHtml(agoInline(stall.stalledSince, now))}</div>` +
-    `<div class="mt">No activity since ${escapeHtml(agoInline(stall.lastActivityAt, now))}${stall.lastBy ? `, last was ${escapeHtml(stall.lastBy)}` : ""}. <a href="/needs-you#stall-${stall.number}">Release it or start another agent</a></div></div></div>`
+    `<div class="mt">No activity since ${escapeHtml(agoInline(stall.lastActivityAt, now))}${stall.lastBy ? `, last was ${escapeHtml(stall.lastBy)}` : ""}. ${releaseWords(stall, now)}. <a href="/needs-you#stall-${stall.number}">Release it or start another agent</a></div></div></div>`
   );
 }
 
