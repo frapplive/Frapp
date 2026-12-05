@@ -9,7 +9,7 @@ import { CALLS_KEPT_DAYS, DETAILS_KEPT_DAYS, type CallFilter, type CallPage, typ
 import type { Session } from "../sessions.js";
 import { TOOLS } from "../tools.js";
 import { callsSection, logHref } from "./call-pages.js";
-import { agoInline, count, door, emptyRow, escapeHtml, face, heading, icon, menu, post, section, shell, status, type Symbol } from "./pages.js";
+import { agoInline, count, door, emptyRow, escapeHtml, face, heading, icon, menu, post, section, shell, status } from "./pages.js";
 
 // ── Letting a Claude account in ──────────────────────────────────────────────
 
@@ -98,7 +98,7 @@ export function gatewayPage(session: Session, data: GatewayData): string {
   const header =
     `<a class="ib bk" href="/settings" aria-label="Back to settings" title="Back to settings">${icon("back")}</a>` +
     heading(
-      "The gateway",
+      "MCP gateway",
       `<span class="chip mono adr el" title="The address a Claude account is given">${escapeHtml(address.replace(/^https?:\/\//, ""))}</span>` +
       `<button class="ib cp" type="button" data-copy="${escapeHtml(address)}" aria-label="Copy the address" title="Copy the address">${icon("copy")}</button><span class="fx"></span>`,
     );
@@ -141,11 +141,7 @@ export function gatewayPage(session: Session, data: GatewayData): string {
     section("Claude accounts", connections, { count: data.connections.length }) +
     `</div></div>` +
     calls;
-  return shell("/settings", session, "The gateway", header, body);
+  return shell("/settings/gateway", session, "MCP gateway", header, body);
 }
 
-// ── Agents ───────────────────────────────────────────────────────────────────
-
-export const STATE_WORD: Record<string, string> = { starting: "Starting", working: "Working", blocked: "Blocked", waiting_for_review: "Waiting for review", done: "Done" };
-export const STATE_SYMBOL: Record<string, Symbol> = { starting: "run", working: "run", blocked: "wt", waiting_for_review: "dr", done: "ok" };
 

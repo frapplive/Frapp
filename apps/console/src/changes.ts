@@ -69,15 +69,18 @@ export const areasForTool = (name: string): readonly Area[] => BY_TOOL[name] ?? 
  */
 export const areasForCopy = (items: boolean): readonly Area[] => (items ? ["issues", "pulls", "health", "agents"] : ["pulls", "health"]);
 
-/** What each section's pages show. Home gathers a little of everything. */
+/** What each place's pages show. The Hub's "For you" gathers a little of everything. Every page also listens for the sidebar's own counts and agents (pages.ts). */
 const BY_PAGE: Record<string, readonly Area[]> = {
-  "/": AREAS,
+  "/hub": AREAS,
+  "/needs-you": ["cards", "plans", "agents"],
   "/agents": ["agents", "plans", "talk", "issues"],
-  "/work": ["issues", "pulls", "plans", "talk", "agents"],
-  "/hub": ["agents", "plans", "talk"],
+  "/issues": ["issues", "pulls", "plans", "talk", "agents"],
+  "/roadmap": ["issues", "pulls"],
+  "/pulls": ["issues", "pulls", "agents"],
   "/playbook": ["playbook"],
   "/health": ["health", "issues", "pulls"],
   "/settings": ["agents", "plans"],
+  "/settings/gateway": ["agents"],
 };
 
 /** The areas a page in a section listens to. A section this does not know listens to everything. */

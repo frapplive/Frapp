@@ -1,6 +1,6 @@
 /**
  * The Work pages, as drawn on the concept canvas (Work, Roadmap, Pulls and
- * Pull boards): the Issues, Roadmap and Pull requests tabs, the page for one
+ * Pull boards): the Issues, Roadmap and Pull requests places, the page for one
  * issue or pull request, and what Find found. Everything is read from the
  * console's own copy of GitHub, and every row opens inside the console.
  */
@@ -57,16 +57,8 @@ const stateSymbol = (linked: Pick<Linked, "isPull" | "state">) => status(symbolO
 export const PRIORITY_WORD: Record<string, string> = { P1: "Urgent", P2: "High", P3: "Normal", P4: "Low" };
 
 type Tab = "issues" | "roadmap" | "pulls";
-const TABS: { tab: Tab; href: string; title: string }[] = [
-  { tab: "issues", href: "/work", title: "Issues" },
-  { tab: "roadmap", href: "/work/roadmap", title: "Roadmap" },
-  { tab: "pulls", href: "/work/pulls", title: "Pull requests" },
-];
-
-const tabs = (current: Tab) =>
-  `<span class="seg" role="group" aria-label="Work">` +
-  TABS.map((tab) => `<a${tab.tab === current ? ' class="on" aria-current="page"' : ""} href="${tab.href}">${tab.title}</a>`).join("") +
-  `</span>`;
+/** Issues, Roadmap and Pull requests are each a place of their own in the sidebar (#6861). */
+const TAB_TITLE: Record<Tab, string> = { issues: "Issues", roadmap: "Roadmap", pulls: "Pull requests" };
 
 /**
  * Whether the signed-in person can change GitHub from the console, and why
@@ -84,20 +76,20 @@ const problemRow = (problem: string) =>
 /** The one way into a new issue. Greyed, with the reason, while the console cannot write. */
 const newIssueButton = (write: Writing) =>
   write.can
-    ? `<a class="btn gh sm" href="/work/new">${icon("plus")}New issue</a>`
+    ? `<a class="btn gh sm" href="/issues/new">${icon("plus")}New issue</a>`
     : `<span class="btn gh sm off" aria-disabled="true" title="${escapeHtml(write.why)}">${icon("plus")}New issue</span>`;
 
-/** The pane's top row on a Work tab: the name, the tabs, and the round buttons every tab has. */
+/** The pane's top row on Issues, Roadmap and Pull requests: the name, and the round buttons each has. */
 function workHeader(current: Tab, buttons: string, readAt: Date | null, now: Date): string {
   const read = readAt ? `Copied from GitHub ${agoInline(readAt, now)}` : "Not copied from GitHub yet";
   const more = menu(
-    "More for Work",
+    `More for ${TAB_TITLE[current]}`,
     icon("more", "dots"),
     `<a class="mi" href="/health"><span class="fx">${escapeHtml(read)}</span><span class="fa sm">Health</span></a>` +
       `<a class="mi" href="https://github.com/${REPOSITORY}/issues/new/choose" rel="noreferrer">${icon("out")}New issue on GitHub</a>` +
       `<a class="mi" href="https://github.com/${REPOSITORY}/${current === "pulls" ? "pulls" : "issues"}" rel="noreferrer">${icon("out")}Open the tracker on GitHub</a>`,
   );
-  return heading("Work", `${tabs(current)}<span class="fx"></span>${buttons}${more}`);
+  return heading(TAB_TITLE[current], `<span class="fx"></span>${buttons}${more}`);
 }
 
 const findButton = (kind: "issues" | "pulls", label: string) =>
@@ -129,12 +121,12 @@ function filterQuery(filter: IssueFilter): Partial<Record<FilterKey, string>> {
   };
 }
 
-/** `/work` with the current filter, one part of it changed or dropped. */
+/** `/issues` with the current filter, one part of it changed or dropped. */
 function workHref(filter: IssueFilter, change: Partial<Record<FilterKey, string | null>> = {}): string {
   const query = new URLSearchParams();
   for (const [key, value] of Object.entries({ ...filterQuery(filter), ...change })) if (value) query.set(key, value);
   const text = query.toString();
-  return escapeHtml(text ? `/work?${text}` : "/work");
+  return escapeHtml(text ? `/issues?${text}` : "/issues");
 }
 
 /** The filter the address asks for. Anything it does not recognise is dropped, not guessed at. */
@@ -210,7 +202,7 @@ function issueRow(issue: IssueRow, now: Date): string {
     (issue.byHand ? `<span class="chip">By hand</span>` : "") +
     (issue.isEpic ? `<span class="chip">Epic</span>` : "");
   return (
-    `<a class="tb" href="/work/issues/${issue.number}">${status(STATE_SYMBOL[issue.state], STATE_WORD[issue.state])}` +
+    `<a class="tb" href="/issues/${issue.number}">${status(STATE_SYMBOL[issue.state], STATE_WORD[issue.state])}` +
     `<span class="mono mu">#${issue.number}</span>` +
     `<span class="ttl"><span class="tt el">${escapeHtml(issue.title)}</span>${chips}</span>` +
     `<span class="${issue.epic ? "mu" : "fa"} el x-epic">${issue.epic ? escapeHtml(issue.epic.title) : "None"}</span>` +
@@ -256,7 +248,7 @@ function issuesBody(board: IssueBoard, filter: IssueFilter, now: Date): string {
 
 export function issuesPage(session: Session, board: IssueBoard, filter: IssueFilter, now: Date, write: Writing, over = ""): string {
   const buttons = newIssueButton(write) + findButton("issues", "Search issues") + (board.copied ? filterMenu(board, filter) : "");
-  return shell("/work", session, over ? "New issue" : "Work", workHeader("issues", buttons, board.readAt, now), issuesBody(board, filter, now), over);
+  return shell("/issues", session, over ? "New issue" : "Issues", workHeader("issues", buttons, board.readAt, now), issuesBody(board, filter, now), over);
 }
 
 // ── A new issue ──────────────────────────────────────────────────────────────
@@ -285,7 +277,7 @@ const pick = (name: string, label: string, current: string, options: readonly (r
 
 /**
  * New issue, drawn over the issues it will join (the IssueNew board). It is
- * a page of its own, `/work/new`, so it works without the script and a
+ * a page of its own, `/issues/new`, so it works without the script and a
  * refusal comes back with everything that was typed.
  */
 export function newIssuePage(
@@ -312,9 +304,9 @@ export function newIssuePage(
     `<div class="dlg new" role="dialog" aria-modal="true" aria-labelledby="new-issue">` +
     post(
       session,
-      "/work/new",
+      "/issues/new",
       `<div class="hd"><h2 id="new-issue">New issue</h2><span class="fx"></span>` +
-        `<a class="ib" href="/work" aria-label="Close" title="Close" data-esc>${icon("close")}</a></div>` +
+        `<a class="ib" href="/issues" aria-label="Close" title="Close" data-esc>${icon("close")}</a></div>` +
         `<div class="dbd">${problemRow(problem)}` +
         `<input class="ti" name="title" type="text" required maxlength="${TITLE_MAX}" value="${escapeHtml(form.title)}" placeholder="Title" aria-label="Title" autocomplete="off" autofocus data-related>` +
         `<textarea class="ta" name="text" rows="7" maxlength="${TEXT_MAX}" placeholder="Description" aria-label="Description">${escapeHtml(form.text)}</textarea>` +
@@ -322,7 +314,7 @@ export function newIssuePage(
         `<div class="grp"><div class="r"><span class="mu k">Asked by</span>${person(asker, " fx")}</div>` +
         `<div class="r" id="related" hidden><span class="mu k">Looks related</span><span class="fx stack2"></span></div></div>` +
         `</div>` +
-        `<div class="ft"><span class="fx sm fa">Filed on GitHub by the console</span><a class="btn gh" href="/work">Cancel</a>` +
+        `<div class="ft"><span class="fx sm fa">Filed on GitHub by the console</span><a class="btn gh" href="/issues">Cancel</a>` +
         `<button class="btn" type="submit">Create issue</button></div>`,
       " data-once",
     ) +
@@ -380,19 +372,19 @@ function epicRows(epic: RoadmapNode, from: number, now: Date): string {
   const done = epic.children.filter((child) => child.state === "done").length;
   const dropped = epic.children.length - unfinished.length - done;
   const child = (node: RoadmapNode) =>
-    `<a class="tlr sub" href="/work/issues/${node.number}"><div class="nm">${status(STATE_SYMBOL[node.state], STATE_WORD[node.state])}` +
+    `<a class="tlr sub" href="/issues/${node.number}"><div class="nm">${status(STATE_SYMBOL[node.state], STATE_WORD[node.state])}` +
     `<span class="el">${escapeHtml(node.title)}</span>${node.children.length ? `<span class="fa sm nw">${count(node.done)} of ${count(node.total)}</span>` : ""}</div>${track(node, from, now)}</a>`;
   const rest = unfinished.length - ROADMAP_CHILDREN;
   const tail =
     rest > 0 || done > 0 || dropped > 0
-      ? `<a class="tlr sub more" href="/work/issues/${epic.number}"><div class="nm"><span class="fa">${[rest > 0 ? `${count(rest)} more` : "", closedWords(done, dropped)]
+      ? `<a class="tlr sub more" href="/issues/${epic.number}"><div class="nm"><span class="fa">${[rest > 0 ? `${count(rest)} more` : "", closedWords(done, dropped)]
           .filter(Boolean)
           .join(", ")}</span></div><div class="trk" aria-hidden="true"></div></a>`
       : "";
   return (
     `<details class="ep"${underWay(epic) && unfinished.length <= ROADMAP_CHILDREN ? " open" : ""}>` +
     `<summary class="tlr"><div class="nm">${icon("open", "cv")}<div class="bx"><div class="tt el">${escapeHtml(epic.title)}</div>` +
-    `<div class="mt el"><a class="mono" href="/work/issues/${epic.number}">#${epic.number}</a> · ${progress(epic)}</div></div></div>${track(epic, from, now)}</summary>` +
+    `<div class="mt el"><a class="mono" href="/issues/${epic.number}">#${epic.number}</a> · ${progress(epic)}</div></div></div>${track(epic, from, now)}</summary>` +
     unfinished.slice(0, ROADMAP_CHILDREN).map(child).join("") +
     tail +
     `</details>`
@@ -422,7 +414,7 @@ function roadmapBody(map: Roadmap, now: Date): string {
 }
 
 export function roadmapPage(session: Session, map: Roadmap, readAt: Date | null, now: Date): string {
-  return shell("/work", session, "Roadmap", workHeader("roadmap", findButton("issues", "Search issues"), readAt, now), roadmapBody(map, now));
+  return shell("/issues", session, "Roadmap", workHeader("roadmap", findButton("issues", "Search issues"), readAt, now), roadmapBody(map, now));
 }
 
 // ── Pull requests ────────────────────────────────────────────────────────────
@@ -470,7 +462,7 @@ function pullRow(pull: PullRow, now: Date): string {
   // A narrow screen drops the columns, so the reason goes under the title there.
   const why = pull.ready?.state === "not_ready" && pull.ready.reasons[0] ? `<span class="why fa sm el">${escapeHtml(pull.ready.reasons.join(". "))}</span>` : "";
   return (
-    `<a class="tb" href="/work/pulls/${pull.number}">${pull.ready ? readySymbol(pull.ready) : status(PULL_SYMBOL[pull.state], PULL_WORD[pull.state])}` +
+    `<a class="tb" href="/pulls/${pull.number}">${pull.ready ? readySymbol(pull.ready) : status(PULL_SYMBOL[pull.state], PULL_WORD[pull.state])}` +
     `<span class="mono mu">#${pull.number}</span>` +
     `<span class="ttl"><span class="tt el">${escapeHtml(pull.title)}</span>${why}</span>` +
     person(pull.author, " x-on") +
@@ -502,7 +494,7 @@ function pullsBody(board: PullBoard, now: Date): string {
 }
 
 export function pullsPage(session: Session, board: PullBoard, now: Date): string {
-  return shell("/work", session, "Pull requests", workHeader("pulls", findButton("pulls", "Search pull requests"), board.readAt, now), pullsBody(board, now));
+  return shell("/issues", session, "Pull requests", workHeader("pulls", findButton("pulls", "Search pull requests"), board.readAt, now), pullsBody(board, now));
 }
 
 // ── One issue or pull request ────────────────────────────────────────────────
@@ -687,7 +679,7 @@ function itemBody(item: Item, comments: Comments | null, now: Date, acts: ItemAc
 
 export function itemPage(session: Session, item: Item, comments: Comments | null, now: Date, write: Writing, said: { problem?: string; draft?: string; agents?: string; notes?: string } = {}): string {
   const acts: ItemActs = { session, write, ...said };
-  const back = item.isPull ? { href: "/work/pulls", label: "Back to pull requests" } : { href: "/work", label: "Back to issues" };
+  const back = item.isPull ? { href: "/pulls", label: "Back to pull requests" } : { href: "/issues", label: "Back to issues" };
   // Closing is rare, so it lives in the menu and not on the page.
   const ending =
     !write.can || item.isPull
@@ -708,7 +700,7 @@ export function itemPage(session: Session, item: Item, comments: Comments | null
   const header =
     `<a class="ib bk" href="${back.href}" aria-label="${back.label}" title="${back.label}">${icon("back")}</a>` +
     `<h1 class="two" title="${escapeHtml(item.title)}">${escapeHtml(item.title)}</h1><span class="mono mu no">#${item.number}</span><span class="fx"></span>${more}`;
-  return shell("/work", session, `#${item.number} ${item.title}`, header, itemBody(item, comments, now, acts));
+  return shell("/issues", session, `#${item.number} ${item.title}`, header, itemBody(item, comments, now, acts));
 }
 
 // ── Find, without the script ─────────────────────────────────────────────────
@@ -726,5 +718,5 @@ export function findPage(session: Session, text: string, found: readonly Found[]
     `<form class="fld big" method="get" action="/find" role="search">${icon("find")}` +
     `<input name="q" type="search" value="${escapeHtml(text)}" placeholder="Find an issue or a pull request" aria-label="Find" autocomplete="off"></form>`;
   const results = text.trim() ? section("Found", rows || emptyRow("Nothing matches."), { count: found.length }) : "";
-  return shell("/work", session, "Find", heading("Find"), form + results);
+  return shell("/find", session, "Find", heading("Find"), form + results);
 }

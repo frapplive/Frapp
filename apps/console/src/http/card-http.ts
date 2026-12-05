@@ -77,7 +77,7 @@ export function createCardRoutes(host: CardHost) {
         return true;
       }
       // Answered, or already answered by an earlier press: either way the card has folded away.
-      redirect(response, from === "home" ? "/" : CARDS_PATH);
+      redirect(response, from === "home" ? "/hub" : CARDS_PATH);
       return true;
     },
   };

@@ -121,7 +121,7 @@ export function createStartRoutes(host: StartHost) {
         return true;
       }
 
-      const starting = /^\/work\/issues\/(\d{1,9})\/start$/.exec(path);
+      const starting = /^\/issues\/(\d{1,9})\/start$/.exec(path);
       if (!starting || !posting) return false;
       const form = await host.requireCsrf(request, session);
       const found = await readItem(db, Number(starting[1]));
@@ -140,7 +140,7 @@ export function createStartRoutes(host: StartHost) {
         await host.showIssue(response, session, error.failed ? 502 : 409, found, error.message);
         return true;
       }
-      redirect(response, `/work/issues/${found.number}`);
+      redirect(response, `/issues/${found.number}`);
       return true;
     },
   };

@@ -47,6 +47,10 @@ export const agoInline = (date: Date, now: Date) => ago(date, now).replace(/^(Ye
 
 const ICONS = {
   home: "M4 11l8-7 8 7v8a1 1 0 01-1 1h-4v-6h-6v6H5a1 1 0 01-1-1z",
+  inbox: "M4 13l2.5-8h11l2.5 8v5a1 1 0 01-1 1H5a1 1 0 01-1-1zM4 13h4.5l1 2h5l1-2H20",
+  issues: "M12 21a9 9 0 100-18 9 9 0 000 18zM12 12.5a.5.5 0 100-1 .5.5 0 000 1z",
+  roadmap: "M4 6h9M8 12h12M4 18h7",
+  pulls: "M6 8a2 2 0 100-4 2 2 0 000 4zM6 20a2 2 0 100-4 2 2 0 000 4zM18 20a2 2 0 100-4 2 2 0 000 4zM6 8v8M18 16V9a2 2 0 00-2-2h-3M15 4l-3 3 3 3",
   agents: "M12 3v4M6 7h12a2 2 0 012 2v8a2 2 0 01-2 2H6a2 2 0 01-2-2V9a2 2 0 012-2zM9 12.5v1.5M15 12.5v1.5",
   work: "M4 6h10M4 12h10M4 18h6M15 17l2 2 4-4.5",
   hub: "M5 5h14a1 1 0 011 1v9a1 1 0 01-1 1h-7l-4 3.5V16H5a1 1 0 01-1-1V6a1 1 0 011-1z",
@@ -79,17 +83,66 @@ export const TAB_ICON =
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="10" fill="#ddb844"/>` +
   `<path d="${ICONS.mark}" transform="translate(2 2) scale(1.1667)" fill="none" stroke="#0b0a0d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
+/**
+ * The sidebar's places, top to bottom. Settings, the MCP gateway and the
+ * playbook are in the user's menu instead (`MENU`), and the agents at work
+ * are listed under the places (`Sidebar`).
+ */
 export const SECTIONS = [
-  { path: "/", title: "Home", icon: "home" },
-  { path: "/agents", title: "Agents", icon: "agents" },
-  { path: "/work", title: "Work", icon: "work" },
   { path: "/hub", title: "Hub", icon: "hub" },
-  { path: "/playbook", title: "Playbook", icon: "playbook" },
+  { path: "/issues", title: "Issues", icon: "issues" },
+  { path: "/roadmap", title: "Roadmap", icon: "roadmap" },
+  { path: "/pulls", title: "Pull requests", icon: "pulls" },
   { path: "/health", title: "Health", icon: "health" },
-  { path: "/settings", title: "Settings", icon: "settings" },
 ] as const;
 
-export type SectionPath = (typeof SECTIONS)[number]["path"];
+type SectionPath = (typeof SECTIONS)[number]["path"];
+
+/** The pages that sit in the user's menu, in its order. */
+const MENU = [
+  { path: "/settings", title: "Settings" },
+  { path: "/settings/gateway", title: "MCP gateway" },
+  { path: "/playbook", title: "Playbook" },
+] as const;
+
+/**
+ * Where a page belongs: one of the places, the "Needs you" inbox, the
+ * Agents pages, or a page from the user's menu. It decides what the sidebar
+ * marks as current and what the page listens to (changes.ts).
+ */
+export type Where = SectionPath | "/needs-you" | "/agents" | "/find" | (typeof MENU)[number]["path"];
+
+/** One running agent, as the sidebar lists it. */
+export interface SidebarAgent {
+  id: string;
+  /** The Claude account's name. */
+  label: string;
+  /** One line of what it is on. */
+  on: string;
+  state: string | null;
+  /** Blocked, or a plan of its start waits for a yes. */
+  needsPerson: boolean;
+}
+
+/** What the sidebar shows that changes: its counts and the agents at work. Read once per page (sidebar.ts). */
+export interface Sidebar {
+  /** Decision cards that wait on this person. */
+  needsYou: number;
+  /** What else waits on this person: the Hub's "For you". */
+  hub: number;
+  /** Open pull requests ready to merge. */
+  pulls: number;
+  agents: readonly SidebarAgent[];
+  /** Running agents past the ones listed. */
+  moreAgents: number;
+}
+
+/** A signed-in person's session, with the sidebar the server read for this page. A page made without it draws the sidebar without its counts or agents. */
+export type Viewer = Session & { sidebar?: Sidebar };
+
+/** What an agent's check-in state is called, and its symbol. */
+export const STATE_WORD: Record<string, string> = { starting: "Starting", working: "Working", blocked: "Blocked", waiting_for_review: "Waiting for review", done: "Done" };
+export const STATE_SYMBOL: Record<string, Symbol> = { starting: "run", working: "run", blocked: "wt", waiting_for_review: "dr", done: "ok" };
 
 /**
  * The same face colour for the same name, every time. A circle is a person,
@@ -181,31 +234,75 @@ const FIND_DIALOG =
 const LIVE_STATE =
   `<span class="lv mid" data-page-live hidden title="This page is not updating by itself. It catches up when the connection is back, or reload it."><span class="dot" aria-hidden="true"></span><span></span></span>`;
 
+/** The sidebar's own part of what a page listens to: its counts and its agents change on every page. */
+const SIDEBAR_AREAS = ["agents", "plans", "cards", "pulls"] as const;
+
+/** How many agents the sidebar lists before it says how many more. */
+export const SIDEBAR_AGENTS = 8;
+
+const placeRow = (title: string, path: string, iconName: keyof typeof ICONS, current: Where, total?: number, extra = "") =>
+  `<a class="rw${extra}${path === current ? " on" : ""}" href="${path}"${path === current ? ' aria-current="page"' : ""}>${icon(iconName)}<span class="el">${title}</span>` +
+  (total ? `<span class="ct" title="${total}">${total > 99 ? "99+" : total}</span>` : "") +
+  `</a>`;
+
+function agentRow(agent: SidebarAgent, current: Where): string {
+  const word = agent.state ? (STATE_WORD[agent.state] ?? "Calling") : "Has not checked in";
+  const href = `/agents/${agent.id}`;
+  return (
+    `<a class="sbr" href="${href}"${href === current ? ' aria-current="page"' : ""}>${status(agent.state ? (STATE_SYMBOL[agent.state] ?? "idle") : "idle", word)}` +
+    `<span class="bx"><span class="tt el">${escapeHtml(agent.label)}</span><span class="mt el">${escapeHtml(agent.on)}</span></span>` +
+    (agent.needsPerson ? `<span class="sbd" role="img" aria-label="Needs you" title="Needs you"></span>` : "") +
+    `</a>`
+  );
+}
+
+/**
+ * The sidebar under Find: "Needs you", the places, then the agents at work.
+ * It is one block with `data-sidebar`, so an open page swaps it whole when it
+ * fetches itself again (script.ts). On a phone the places are one row and
+ * the agents list gives way to "Agents" at the row's end (styles.ts).
+ */
+function sidebarNav(current: Where, sidebar: Sidebar | undefined): string {
+  const places =
+    placeRow("Needs you", "/needs-you", "inbox", current, sidebar?.needsYou) +
+    SECTIONS.map((item) => placeRow(item.title, item.path, item.icon, current, item.path === "/hub" ? sidebar?.hub : item.path === "/pulls" ? sidebar?.pulls : undefined)).join("") +
+    placeRow("Agents", "/agents", "agents", current, sidebar ? sidebar.agents.length + sidebar.moreAgents : undefined, " phone");
+  const agents = sidebar?.agents ?? [];
+  const listed =
+    `<div class="sba"><a class="sbh${current === "/agents" ? " on" : ""}" href="/agents"${current === "/agents" ? ' aria-current="page"' : ""}>Agents` +
+    (sidebar ? ` <span class="n">${agents.length + sidebar.moreAgents}</span>` : "") +
+    `</a>` +
+    agents.map((agent) => agentRow(agent, current)).join("") +
+    (sidebar && sidebar.moreAgents > 0 ? `<a class="sbr more" href="/agents"><span class="mu">${sidebar.moreAgents} more</span></a>` : "") +
+    (sidebar && agents.length === 0 ? `<span class="sbr mu">None running</span>` : "") +
+    `</div>`;
+  return `<div class="nv" data-sidebar><div class="sbp">${places}</div>${listed}</div>`;
+}
+
 /**
  * The signed-in window: the sidebar, and one pane. `header` is what sits in
  * the pane's top row, starting with its `h1`. `over` is a dialog drawn over
  * the window, for a page that is one.
  */
-export function shell(current: SectionPath, session: Session, pageTitle: string, header: string, body: string, over = ""): string {
+export function shell(current: Where, session: Viewer, pageTitle: string, header: string, body: string, over = ""): string {
   // With something drawn over the window, what is behind it takes no click and no key.
   const behind = over ? " inert" : "";
-  const nav = SECTIONS.map(
-    (item) =>
-      `<a class="rw${item.path === current ? " on" : ""}" href="${item.path}"${item.path === current ? ' aria-current="page"' : ""}>${icon(item.icon)}${item.title}</a>`,
-  ).join("");
+  const nav = sidebarNav(current, session.sidebar);
   const signOut = post(session, "/auth/logout", `<button class="mi" type="submit">Sign out</button>`);
   // The pane fetches itself again when something it shows changes (changes.ts, script.ts). Not under a dialog,
   // which is a form being filled in.
-  const live = over ? "" : ` data-live-areas="${areasForPage(current).join(",")}"`;
+  const live = over ? "" : ` data-live-areas="${[...new Set([...areasForPage(current), ...SIDEBAR_AREAS])].join(",")}"`;
+  const mine = MENU.map(
+    (item) => `<a class="mi" href="${item.path}"${item.path === current ? ' aria-current="page"' : ""}>${item.title}</a>`,
+  ).join("");
   return document(
     `${pageTitle} · Frapp Console`,
     `<nav class="sd glass" aria-label="Console"${behind}>` +
       `<div class="mid top"><span class="mk" aria-hidden="true">${icon("mark")}</span><span>Frapp Console</span></div>` +
       `<div class="mid acts"><a class="fld" href="/find" data-find="all">${icon("find")}<span class="fx">Find</span><span class="kbd" aria-hidden="true">/</span></a></div>` +
       nav +
-      `<span class="fx"></span>` +
       `<div class="mid me">${face(session.login, false)}<div class="bx"><div class="tt el">${escapeHtml(session.login)}</div></div>` +
-      menu("Your menu", icon("more", "dots"), `<a class="mi" href="/settings">Settings</a>${signOut}`, { up: true }) +
+      menu("Your menu", icon("more", "dots"), mine + signOut, { up: true }) +
       `</div></nav>` +
       `<main class="pane"${behind}${live}><div class="hd">${header}${live ? LIVE_STATE : ""}</div><div class="col">${body}</div></main>` +
       over +
@@ -317,7 +414,7 @@ function grantedLine(granted: Granted | null): string {
 }
 
 const incidentRow = (incident: Incident, now: Date, copied: boolean) =>
-  `<a class="r t" ${copied ? `href="/work/issues/${incident.number}"` : `href="${githubUrl(incident.number)}" rel="noreferrer"`}>${status("bad", "Open incident")}<div class="bx"><div class="tt el">${escapeHtml(incident.title)}</div>` +
+  `<a class="r t" ${copied ? `href="/issues/${incident.number}"` : `href="${githubUrl(incident.number)}" rel="noreferrer"`}>${status("bad", "Open incident")}<div class="bx"><div class="tt el">${escapeHtml(incident.title)}</div>` +
   `<div class="mt el">Changed ${escapeHtml(agoInline(incident.changedAt, now))} · <span class="mono">#${incident.number}</span></div></div></a>`;
 
 /** How the checks on main are drawn, on Health and on Home. */
@@ -371,7 +468,7 @@ function healthBody(health: HealthView, loaded: Loaded<RepoHealth>, now: Date): 
   );
 }
 
-// ── Settings and the pages not built yet ─────────────────────────────────────
+// ── Settings ─────────────────────────────────────
 
 function settingsBody(session: Session, config: ConsoleConfig, connections: number, startable: number): string {
   return (
@@ -389,7 +486,7 @@ function settingsBody(session: Session, config: ConsoleConfig, connections: numb
     `</div><div class="stack">` +
     section(
       "Agents",
-      `<a class="r t" href="/settings/gateway">${icon("agents")}<div class="bx"><div class="tt">The gateway</div>` +
+      `<a class="r t" href="/settings/gateway">${icon("agents")}<div class="bx"><div class="tt">MCP gateway</div>` +
         `<div class="mt el">${connections === 1 ? "1 Claude account connected" : `${connections} Claude accounts connected`}</div></div>${icon("open")}</a>` +
         `<a class="r t" href="/settings/accounts">${icon("agents")}<div class="bx"><div class="tt">Starting agents</div>` +
         `<div class="mt el">${startable === 1 ? "1 Claude account can be started" : `${startable} Claude accounts can be started`}</div></div>${icon("open")}</a>`,
@@ -410,11 +507,8 @@ export interface PageData {
 
 const NEVER: Loaded<never> = { data: null, syncedAt: null, problem: null };
 
-/** The three sections that are one page each here. Home is in `home-pages.ts`; Work is several, in `work-pages.ts`; Agents is in `agent-view-pages.ts`; the playbook is in `playbook-pages.ts`. */
-export function sectionPage(path: Exclude<SectionPath, "/" | "/work" | "/agents" | "/playbook">, session: Session, config: ConsoleConfig, data: PageData): string {
-  const title = SECTIONS.find((candidate) => candidate.path === path)?.title ?? "Console";
-  const page = (body: string) => shell(path, session, title, heading(title), body);
-  if (path === "/health") return page(healthBody(data.health, data.repo ?? NEVER, data.now));
-  if (path === "/settings") return page(settingsBody(session, config, data.connections ?? 0, data.startable ?? 0));
-  return page(section("Messages", emptyRow("No messages.")));
+/** Health and Settings, which are one page each. The Hub is in `home-pages.ts`; Issues, Roadmap and Pull requests in `work-pages.ts`; Agents in `agent-view-pages.ts`; the playbook in `playbook-pages.ts`. */
+export function sectionPage(path: "/health" | "/settings", session: Viewer, config: ConsoleConfig, data: PageData): string {
+  if (path === "/health") return shell(path, session, "Health", heading("Health"), healthBody(data.health, data.repo ?? NEVER, data.now));
+  return shell(path, session, "Settings", heading("Settings"), settingsBody(session, config, data.connections ?? 0, data.startable ?? 0));
 }

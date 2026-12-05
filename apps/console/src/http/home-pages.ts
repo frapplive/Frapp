@@ -1,18 +1,18 @@
 /**
- * Home: the console's first page. It leads with what waits on the person
- * signed in (src/home.ts), each a row that opens the thing, and one line
- * when nothing does. Under that, two short looks at pages of their own:
+ * The Hub's "For you": the console's first page, and what Home was until
+ * the sidebar was laid out again (#6861). It leads with what waits on the
+ * person signed in (src/home.ts), each a row that opens the thing, and one
+ * line when nothing does. Under that, two short looks at pages of their own:
  * Health as three tiles, and the agents that have called in the last day.
+ * The Hub becomes a team chat in #6866, and this list is rebuilt there.
  */
 
 import type { SeenAgent } from "../agent-door.js";
 import type { Loaded, RepoHealth } from "../github.js";
 import { WAITING_ALONE, WAITING_KINDS, WAITING_WORD, type AgentsNow, type Waiting, type WaitingKind } from "../home.js";
-import type { Session } from "../sessions.js";
 import { hrefOf, type IssueRow, type PullRow } from "../work.js";
-import { STATE_SYMBOL, STATE_WORD } from "./agent-pages.js";
 import { PRIORITY_WORD } from "./work-pages.js";
-import { agoInline, CHECK_SYMBOL, count, emptyRow, escapeHtml, face, heading, section, shell, status } from "./pages.js";
+import { agoInline, CHECK_SYMBOL, count, emptyRow, escapeHtml, face, heading, section, shell, STATE_SYMBOL, STATE_WORD, status, type Viewer } from "./pages.js";
 
 /** The kind the address asks to read at length; anything else is the whole page. */
 export const parseShow = (query: URLSearchParams): WaitingKind | undefined => WAITING_KINDS.find((kind) => kind === query.get("show"));
@@ -70,7 +70,7 @@ function kindSection<Row>(kind: WaitingKind, group: { total: number; rows: Row[]
     group.total > group.rows.length
       ? alone
         ? `<span class="fa sm tail">The first ${WAITING_ALONE}</span>`
-        : `<a href="/?show=${kind}">Show all ${count(group.total)}</a>`
+        : `<a href="/hub?show=${kind}">Show all ${count(group.total)}</a>`
       : "";
   return (
     `<section class="st"><div class="sec">${WAITING_WORD[kind]} <span class="n">${count(group.total)}</span>${more}</div>` +
@@ -114,13 +114,13 @@ export interface HomeCards {
   total: number;
 }
 
-/** What Home shows under the waiting rows. */
+/** What "For you" shows under the waiting rows. */
 export interface HomeBeside {
   repo: Loaded<RepoHealth>;
   agents: AgentsNow;
 }
 
-export function homePage(session: Session, waiting: Waiting, now: Date, show?: WaitingKind, beside?: HomeBeside, cards: HomeCards = { html: "", total: 0 }): string {
+export function forYouPage(session: Viewer, waiting: Waiting, now: Date, show?: WaitingKind, beside?: HomeBeside, cards: HomeCards = { html: "", total: 0 }): string {
   const one = (kind: WaitingKind) => !show || show === kind;
   const sections =
     // A question an agent waits on comes before everything else that waits.
@@ -134,8 +134,8 @@ export function homePage(session: Session, waiting: Waiting, now: Date, show?: W
   const nothing = waiting.copied
     ? `<div class="grp"><div class="r">${status("ok", "Nothing waiting")}<span class="mu">Nothing is waiting on you.</span></div></div>`
     : `<div class="grp">${emptyRow("Nothing has been copied from GitHub yet.")}</div>`;
-  const back = show ? `<div class="mid fl"><span class="fx"></span><a href="/">All of Home</a></div>` : "";
+  const back = show ? `<div class="mid fl"><span class="fx"></span><a href="/hub">Everything for you</a></div>` : "";
   const total = waiting.total + cards.total;
-  const title = `Waiting on you${total > 0 ? ` <span class="n">${count(total)}</span>` : ""}`;
-  return shell("/", session, "Home", heading("Home"), back + `<div class="sec lead">${title}</div>` + `<div class="stack">${sections || nothing}${show || !beside ? "" : healthTiles(beside.repo, now) + agentsNow(beside.agents, now)}</div>`);
+  const title = `For you${total > 0 ? ` <span class="n">${count(total)}</span>` : ""}`;
+  return shell("/hub", session, "Hub", heading("Hub"), back + `<div class="sec lead">${title}</div>` + `<div class="stack">${sections || nothing}${show || !beside ? "" : healthTiles(beside.repo, now) + agentsNow(beside.agents, now)}</div>`);
 }

@@ -104,7 +104,7 @@ export function accountsPage(session: Session, data: AccountsData, over = ""): s
     blocked +
     refused +
     `<div class="g21"><div class="stack">` +
-    section("Claude accounts", rows || emptyRow("No Claude account is connected."), { count: data.accounts.length, link: `<a href="/settings/gateway">The gateway</a>` }) +
+    section("Claude accounts", rows || emptyRow("No Claude account is connected."), { count: data.accounts.length, link: `<a href="/settings/gateway">MCP gateway</a>` }) +
     section("Started", data.starts.map((start) => startRow(session, start, data.now)).join("") || emptyRow("Nothing has been started."), data.starts.length ? { count: data.starts.length } : {}) +
     `</div><div class="stack">${prompt}</div></div>`;
   return shell("/settings", session, "Starting agents", header, body, over);
@@ -229,7 +229,7 @@ export function issueAgents(session: Session, number: number, data: IssueAgents,
   if (data.refusal && !data.starts.length) return "";
   const kind = data.plan ? "build" : "plan";
   const ready = data.accounts.filter((account) => account.ready);
-  const action = `/work/issues/${number}/start`;
+  const action = `/issues/${number}/start`;
   const choice = (value: string, words: string, full: boolean) =>
     `<button class="mi${full ? " off" : ""}" type="submit" name="account" value="${escapeHtml(value)}"${full ? " disabled" : ""}>${escapeHtml(words)}</button>`;
   const verb = kind === "build" ? "Build the plan" : "Plan it";

@@ -286,7 +286,7 @@ describe("the playbook's pages", () => {
   it("is in the sidebar, and says so when it holds nothing", async () => {
     const { browser } = await signedIn();
     const html = await (await browser.get("/playbook")).text();
-    expect(html).toContain('<a class="rw on" href="/playbook" aria-current="page">');
+    expect(html).toContain('<a class="mi" href="/playbook" aria-current="page">');
     expect(textOf(html)).toContain("In use 0");
     expect(textOf(html)).toContain("No agent has left a lesson yet.");
     // Signed out, nothing says the page exists.
@@ -396,7 +396,7 @@ describe("the playbook's pages", () => {
     const ready = await (await browser.get(`/playbook/${id}`)).text();
     expect(ready).toContain('name="where"');
     // The page fetched by address updates by itself (changes.ts); the same page answering a form is not asked for again.
-    expect(ready).toContain('data-live-areas="playbook"');
+    expect(ready).toMatch(/data-live-areas="playbook[a-z,]*"/);
 
     const empty = await browser.post(`/playbook/${id}/moved`, { csrf, where: " " });
     expect(empty.status).toBe(422);

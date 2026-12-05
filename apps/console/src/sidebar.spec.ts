@@ -1,0 +1,153 @@
+import { afterEach, describe, expect, it } from "vitest";
+
+import type { Db } from "./db.js";
+import { movedFrom } from "./http/server.js";
+import { OWNER, start, testDatabase, textOf, type Running } from "./testing/harness.js";
+
+let running: Running | undefined;
+const open: Db[] = [];
+afterEach(async () => {
+  await running?.stop();
+  running = undefined;
+  await Promise.all(open.splice(0).map((db) => db.close()));
+});
+
+const NOON = new Date("2026-12-04T17:00:00Z");
+
+async function signedIn() {
+  const db = await testDatabase();
+  open.push(db);
+  running = await start({ db, now: () => NOON });
+  const browser = running.browser();
+  await browser.signIn(OWNER);
+  return { db, browser };
+}
+
+/** A session id as the gateway makes them: 43 characters. */
+const sessionId = (letter: string) => letter.repeat(43);
+
+/** An agent session in account `label` that called a tool `minutesAgo` and last checked in as `state`. */
+async function agent(db: Db, label: string, id: string, state: string | null, minutesAgo: number, on: number | null = null) {
+  const { rows } = await db.query<{ id: number }>(
+    "insert into console.agent_connections (github_id, github_login, label, client_id) values ($1, $2, $3, 'client') returning id",
+    [OWNER.id, OWNER.login, label],
+  );
+  const at = new Date(NOON.getTime() - minutesAgo * 60_000);
+  await db.query("insert into console.agent_sessions (id, connection_id, started_at, last_seen_at, working_on, state, checked_in_at) values ($1, $2, $3, $3, $4, $5, $3)", [
+    id,
+    rows[0]?.id,
+    at,
+    on,
+    state,
+  ]);
+  await db.query("insert into console.agent_calls (at, session_id, method, tool, outcome) values ($1, $2, 'tools/call', 'check_in', 'ok')", [at, id]);
+}
+
+/** The sidebar's markup alone. */
+const sidebarOf = (html: string) => /<div class="nv" data-sidebar>[\s\S]*?<\/nav>/.exec(html)?.[0] ?? "";
+/** The places' names in the sidebar, in order. */
+const placesOf = (html: string) => [...sidebarOf(html).matchAll(/<a class="rw[^"]*" href="([^"]+)"/g)].map((match) => match[1]);
+
+describe("the sidebar", () => {
+  it("lists Needs you, then the places in order, then Agents for a phone, and puts Settings, MCP gateway and Playbook in the menu", async () => {
+    const { browser } = await signedIn();
+    const html = await (await browser.get("/health")).text();
+    expect(placesOf(html)).toEqual(["/needs-you", "/hub", "/issues", "/roadmap", "/pulls", "/health", "/agents"]);
+    expect(html).toContain('<a class="rw on" href="/health" aria-current="page">');
+    const menu = /<details class="menu up">[\s\S]*?<\/details>/.exec(html)?.[0] ?? "";
+    expect([...menu.matchAll(/<a class="mi" href="([^"]+)"[^>]*>([^<]+)</g)].map((match) => [match[1], match[2]])).toEqual([
+      ["/settings", "Settings"],
+      ["/settings/gateway", "MCP gateway"],
+      ["/playbook", "Playbook"],
+    ]);
+    // Settings has one way in: the menu.
+    expect(placesOf(html)).not.toContain("/settings");
+  });
+
+  it("marks a menu page in the menu, and no place", async () => {
+    const { browser } = await signedIn();
+    for (const path of ["/settings", "/settings/gateway", "/playbook"]) {
+      const html = await (await browser.get(path)).text();
+      expect(html, path).toContain(`<a class="mi" href="${path}" aria-current="page">`);
+      expect(sidebarOf(html), path).not.toContain('class="rw on"');
+    }
+  });
+
+  it("calls the gateway the MCP gateway wherever a person reads it", async () => {
+    const { browser } = await signedIn();
+    for (const path of ["/settings", "/settings/gateway", "/agents", "/settings/accounts"]) {
+      const text = textOf(await (await browser.get(path)).text());
+      expect(text, path).not.toMatch(/the gateway/i);
+    }
+    expect(textOf(await (await browser.get("/settings/gateway")).text())).toContain("MCP gateway");
+  });
+
+  it("lists the agents at work, with a dot on the ones that need a person, and leaves out the done and the silent", async () => {
+    const { db, browser } = await signedIn();
+    await agent(db, "Burner Account", sessionId("a"), "working", 5, 6861);
+    await agent(db, "Paul Personal", sessionId("b"), "blocked", 10);
+    await agent(db, "Frapp Devs Admin", sessionId("c"), "waiting_for_review", 15, 6875);
+    await agent(db, "Old Account", sessionId("d"), "done", 20);
+    await agent(db, "Quiet Account", sessionId("e"), "working", 60 * 30);
+    // C posted a plan that waits for a yes.
+    await db.query("insert into console.agent_plans (issue, body, by_github_id, by_login, by_label, by_session) values (6875, 'The plan.', $1, $2, 'Frapp Devs Admin', $3)", [
+      OWNER.id,
+      OWNER.login,
+      sessionId("c"),
+    ]);
+    const side = sidebarOf(await (await browser.get("/hub")).text());
+    const rows = [...side.matchAll(/<a class="sbr" href="\/agents\/(\w+)"[\s\S]*?<\/a>/g)].map((match) => ({ id: match[1]?.[0], text: textOf(match[0]).trim(), dot: match[0].includes('class="sbd"') }));
+    expect(rows).toEqual([
+      { id: "a", text: "Burner Account #6861", dot: false },
+      { id: "b", text: "Paul Personal No issue named", dot: true },
+      { id: "c", text: "Frapp Devs Admin #6875", dot: true },
+    ]);
+    expect(textOf(side)).toContain("Agents 3");
+  });
+
+  it("says so when no agent is running", async () => {
+    const { browser } = await signedIn();
+    expect(textOf(sidebarOf(await (await browser.get("/hub")).text()))).toContain("None running");
+  });
+});
+
+describe("the addresses", () => {
+  it("land on the Hub from /", async () => {
+    const { browser } = await signedIn();
+    const home = await browser.get("/");
+    expect([home.status, home.headers.get("location")]).toEqual([303, "/hub"]);
+    const hub = await browser.get("/hub");
+    expect(hub.status).toBe(200);
+    expect(textOf(await hub.text())).toContain("For you");
+  });
+
+  it("move every old Work address to its new place, keeping the query", async () => {
+    const { browser } = await signedIn();
+    const cases: [string, string][] = [
+      ["/work", "/issues"],
+      ["/work?priority=P1&show=parked", "/issues?priority=P1&show=parked"],
+      ["/work/roadmap", "/roadmap"],
+      ["/work/pulls", "/pulls"],
+      ["/work/new", "/issues/new"],
+      ["/work/issues/6861", "/issues/6861"],
+      ["/work/pulls/6900", "/pulls/6900"],
+      ["/work/related.json?title=x", "/issues/related.json?title=x"],
+    ];
+    for (const [from, to] of cases) {
+      const response = await browser.get(from);
+      expect([from, response.status, response.headers.get("location")]).toEqual([from, 301, to]);
+    }
+  });
+
+  it("answer at their new places", async () => {
+    const { browser } = await signedIn();
+    for (const path of ["/issues", "/roadmap", "/pulls", "/needs-you", "/find?q=x"]) expect([path, (await browser.get(path)).status]).toEqual([path, 200]);
+    expect((await browser.get("/work/nothing")).status).toBe(404);
+  });
+
+  it("are worked out the same way outside a request", () => {
+    expect(movedFrom("/work/issues/12")).toBe("/issues/12");
+    expect(movedFrom("/work/issues/12/comment")).toBeNull();
+    expect(movedFrom("/issues")).toBeNull();
+  });
+});

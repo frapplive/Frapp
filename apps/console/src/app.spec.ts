@@ -22,7 +22,7 @@ describe("signed out", () => {
     expect(page).toContain("<h1>Frapp Console</h1>");
     expect(page).not.toMatch(/<p[ >]/);
     expect(page).not.toContain("<script");
-    for (const path of ["/agents", "/work", "/hub", "/health", "/settings", "/no-such-page"]) {
+    for (const path of ["/agents", "/issues", "/hub", "/health", "/settings", "/no-such-page"]) {
       const response = await browser.get(path);
       expect([path, response.status, response.headers.get("location")]).toEqual([path, 303, "/"]);
     }
@@ -68,7 +68,7 @@ describe("GitHub sign-in", () => {
     const expected: Record<string, string> = {
       "/": "Nothing has been copied from GitHub yet.",
       "/agents": "No agent has called in the last day.",
-      "/work": "Nothing has been copied from GitHub yet",
+      "/issues": "Nothing has been copied from GitHub yet",
       "/hub": "No messages.",
       "/health": "test-release",
       "/settings": "octo-owner",

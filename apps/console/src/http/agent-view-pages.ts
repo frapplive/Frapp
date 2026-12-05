@@ -15,9 +15,8 @@ import type { Message, Note, NoteKind, WorkingAgent } from "../agent-talk.js";
 import { TEXT_MOST } from "../agent-talk.js";
 import type { Session } from "../sessions.js";
 import { hrefOf, type Linked } from "../work.js";
-import { STATE_SYMBOL, STATE_WORD } from "./agent-pages.js";
 import { markdown } from "./markdown.js";
-import { ago, agoInline, emptyRow, escapeHtml, face, heading, icon, menu, post, section, shell, status, writtenDate, type Symbol } from "./pages.js";
+import { ago, agoInline, emptyRow, escapeHtml, face, heading, icon, menu, post, section, shell, STATE_SYMBOL, STATE_WORD, status, writtenDate, type Symbol } from "./pages.js";
 import { symbolOf, wordOf } from "./work-pages.js";
 
 const NOTE_WORD: Record<NoteKind, string> = { progress: "Progress", question: "Question", finding: "Finding", handoff: "Handoff" };
@@ -75,7 +74,7 @@ export function agentsPage(session: Session, agents: readonly WorkingAgent[], no
     "/agents",
     session,
     "Agents",
-    heading("Agents", `<span class="fx"></span><a class="btn gh sm" href="/settings/gateway">The gateway</a>`),
+    heading("Agents", `<span class="fx"></span><a class="btn gh sm" href="/settings/gateway">MCP gateway</a>`),
     body || section("Sessions", emptyRow("No agent has called in the last day."), { count: 0 }),
   );
 }

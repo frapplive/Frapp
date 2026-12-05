@@ -109,7 +109,7 @@ describe("notes", () => {
     const a = await agent(db, "Account A");
     const b = await agent(db, "Account B", OTHER);
     const noted = await call(a.client, "post_note", { issue: 11, kind: "finding", text: "The copy holds parent_number; no GitHub call is needed." });
-    expect(noted.value).toMatchObject({ noted: true, issue: 11, console_url: `${running?.origin}/work/issues/11` });
+    expect(noted.value).toMatchObject({ noted: true, issue: 11, console_url: `${running?.origin}/issues/11` });
     clock = new Date(NOON.getTime() + 60_000);
     await call(b.client, "post_note", { issue: 12, kind: "question", text: "Who owns the inbox hook?" });
     await call(b.client, "post_note", { issue: 20, kind: "progress", text: "Unrelated." });
@@ -346,7 +346,7 @@ describe("the pages", () => {
     expect(text.indexOf("The console talks 1")).toBeGreaterThan(-1);
     expect(text.indexOf("The console talks 1")).toBeLessThan(text.indexOf("Not under an epic 1"));
     expect(text.indexOf("Not under an epic 1")).toBeLessThan(text.indexOf("No issue named 1"));
-    expect(list).toContain('<a href="/work/issues/10">Open the epic</a>');
+    expect(list).toContain('<a href="/issues/10">Open the epic</a>');
     expect(list).toContain(`<a class="r t ag" href="/agents/${a.id}">`);
     expect(text).not.toContain("Open session");
     expect(list).not.toContain("claude.ai/code");
@@ -356,7 +356,7 @@ describe("the pages", () => {
     expect(seen).toContain("Notes on an issue #11");
     expect(seen).toContain("Working Last call just now");
     // Its issue, the epic above it and its pull request, each a link to its page.
-    for (const href of ["/work/issues/11", "/work/issues/10", "/work/pulls/40"]) expect(view).toContain(`<a class="r d" href="${href}">`);
+    for (const href of ["/issues/11", "/issues/10", "/pulls/40"]) expect(view).toContain(`<a class="r d" href="${href}">`);
     expect(seen).toContain("Branch claude/notes");
     // Its note, drawn as Markdown, and the message waiting for it.
     expect(view).toContain("the page is <strong>not</strong> started.");
@@ -422,15 +422,15 @@ describe("the pages", () => {
     await call(a.client, "post_note", { issue: 11, kind: "progress", text: "Halfway." });
     const browser = await signedIn();
     for (const number of [11, 10]) {
-      const page = await (await browser.get(`/work/issues/${number}`)).text();
+      const page = await (await browser.get(`/issues/${number}`)).text();
       expect(textOf(page)).toContain("Agents on it 1");
       expect(page).toContain(`href="/agents/${a.id}"`);
       expect(textOf(page)).toContain("Notes from agents 1");
       expect(textOf(page)).toContain("Halfway.");
     }
     // The epic's notes say which issue each is on.
-    expect(await (await browser.get("/work/issues/10")).text()).toContain('<a class="mono mu" href="/work/issues/11">#11</a>');
-    const quiet = textOf(await (await browser.get("/work/issues/20")).text());
+    expect(await (await browser.get("/issues/10")).text()).toContain('<a class="mono mu" href="/issues/11">#11</a>');
+    const quiet = textOf(await (await browser.get("/issues/20")).text());
     expect(quiet).not.toContain("Agents on it");
     expect(quiet).not.toContain("Notes from agents");
   });

@@ -199,7 +199,7 @@ export const byPriorityThenChange = (a: IssueRow, b: IssueRow) =>
 export const byChange = (a: { changedAt: Date }, b: { changedAt: Date }) => b.changedAt.getTime() - a.changedAt.getTime();
 
 /** Where an issue or a pull request opens in the console. */
-export const hrefOf = (linked: { isPull: boolean; number: number }) => `/work/${linked.isPull ? "pulls" : "issues"}/${linked.number}`;
+export const hrefOf = (linked: { isPull: boolean; number: number }) => `/${linked.isPull ? "pulls" : "issues"}/${linked.number}`;
 
 export const SECTIONS = ["in_review", "in_progress", "backlog", "triage", "parked"] as const;
 export type Section = (typeof SECTIONS)[number];

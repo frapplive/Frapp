@@ -551,7 +551,7 @@ describe("the tools", () => {
     const mine = (await call(client, "waiting_on")).value as Answer;
     expect([mine.who, mine.merges, mine.total]).toEqual([OWNER.login, true, 4]);
     expect(mine.waiting.map((kind) => [kind.kind, kind.total])).toEqual([["merge", 1], ["agents", 1], ["incidents", 1], ["by_hand", 1], ["triage", 0]]);
-    expect(mine.waiting[0]?.rows[0]).toMatchObject({ number: 5, console_url: `${(running as Running).origin}/work/pulls/5` });
+    expect(mine.waiting[0]?.rows[0]).toMatchObject({ number: 5, console_url: `${(running as Running).origin}/pulls/5` });
     expect(mine.waiting[1]?.rows[0]).toMatchObject({ connection: "Account A", state: "blocked", working_on: 7 });
     // By name or by login, and one kind alone.
     const theirs = (await call(client, "waiting_on", { who: "other", kind: "triage" })).value as Answer;
@@ -598,7 +598,7 @@ describe("the tools", () => {
         { by: 'Claude ("Account A", for Paul)', text: "Found it." },
       ],
       url: "https://github.com/frapplive/Frapp/issues/6",
-      console_url: `${running?.origin}/work/issues/6`,
+      console_url: `${running?.origin}/issues/6`,
     });
     expect((await call(client, "get_issue", { number: 6, comments: false })).value).not.toHaveProperty("comments");
     const missing = await call(client, "get_issue", { number: 999 });
@@ -636,7 +636,7 @@ describe("the tools", () => {
         closes: [11],
         merging: { state: "ready", why_not: [], checks: { passed: 30, failed: 0, running: 0, of: 30 }, review: "none", conflicts: false, in_merge_queue: false, branch: "claude/branch-40", into: "main", additions: 212, deletions: 38, files: 9 },
         url: "https://github.com/frapplive/Frapp/pull/40",
-        console_url: `${running?.origin}/work/pulls/40`,
+        console_url: `${running?.origin}/pulls/40`,
       },
     ]);
     expect(pulls.in_merge_queue).toEqual([]);
@@ -702,7 +702,7 @@ describe("the tools", () => {
     // The page a person opens shows what the agent did, at once.
     const browser = running.browser();
     await browser.signIn(OWNER);
-    expect(textOf(await (await browser.get("/work/issues/7")).text())).toContain("Send button is cut off");
+    expect(textOf(await (await browser.get("/issues/7")).text())).toContain("Send button is cut off");
 
     // The audit log names the person and the connection, and never what was written.
     const { rows: audits } = await db.query<{ action: string; actor_login: string; detail: Record<string, unknown> }>(
@@ -1482,9 +1482,9 @@ describe("pages that update by themselves", () => {
     await console_([issue(6)]);
     const browser = (running as Running).browser();
     await browser.signIn(OWNER);
-    expect(await (await browser.get("/agents")).text()).toContain('<main class="pane" data-live-areas="agents,plans,talk,issues">');
-    expect(await (await browser.get("/")).text()).toContain('data-live-areas="agents,plans,cards,talk,issues,pulls,health,playbook"');
+    expect(await (await browser.get("/agents")).text()).toContain('<main class="pane" data-live-areas="agents,plans,talk,issues,cards,pulls">');
+    expect(await (await browser.get("/hub")).text()).toContain('data-live-areas="agents,plans,cards,talk,issues,pulls,health,playbook"');
     // Under a dialog, a form is being filled in. (A form's answer is in playbook.spec.ts.)
-    expect(await (await browser.get("/work/new")).text()).not.toContain("data-live-areas");
+    expect(await (await browser.get("/issues/new")).text()).not.toContain("data-live-areas");
   });
 });

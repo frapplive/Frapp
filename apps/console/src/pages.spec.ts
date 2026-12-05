@@ -208,7 +208,7 @@ describe("the pages' frame", () => {
     const { browser } = await signedIn();
     const html = await (await browser.get("/health")).text();
     expect(html).toContain('<a class="rw on" href="/health" aria-current="page">');
-    expect(html).toContain('<a class="rw" href="/work">');
+    expect(html).toContain('<a class="rw" href="/issues">');
   });
 });
 

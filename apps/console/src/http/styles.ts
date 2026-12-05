@@ -59,6 +59,23 @@ a.fld:hover{color:#f5f5f5;border-color:rgba(255,255,255,.3)}
 .rw svg{width:20px;height:20px}
 .rw.on{background:var(--acc-bg);color:var(--acc)}
 .me{gap:10px;padding:8px 4px 2px 8px;border-top:1px solid rgba(255,255,255,.1);flex:none}
+.nv{display:flex;flex-direction:column;flex:1 0 auto;min-height:0}
+.sbp{display:flex;flex-direction:column}
+.rw .ct{margin-left:auto;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:rgba(255,255,255,.1);font-size:12px;font-weight:600;display:grid;place-items:center;color:rgba(255,255,255,.82)}
+.rw.on .ct{background:var(--acc-bg);color:var(--acc)}
+.rw.phone{display:none}
+.sba{display:flex;flex-direction:column;gap:2px;margin:10px 0 8px;padding-top:10px;border-top:1px solid rgba(255,255,255,.1)}
+.sbh{display:flex;align-items:center;gap:6px;height:32px;padding:0 12px;font-size:13px;font-weight:600;color:rgba(255,255,255,.62)}
+.sbh:hover,.sbh.on{color:#f5f5f5}
+.sbh .n{color:rgba(255,255,255,.5);font-weight:500}
+.sbr{display:flex;align-items:center;gap:10px;min-height:44px;padding:4px 12px;border-radius:12px;color:rgba(255,255,255,.82);font-weight:500}
+a.sbr:hover{background:rgba(255,255,255,.05)}
+.sbr[aria-current]{background:var(--acc-bg)}
+.sbr .bx{display:flex;flex-direction:column;min-width:0;flex:1}
+.sbr .tt{font-size:13.5px;font-weight:600;color:#f5f5f5}
+.sbr .mt{font-size:12.5px;color:var(--mut2)}
+.sbr.more,.sbr.mu{min-height:32px;font-size:13px}
+.sbd{width:8px;height:8px;border-radius:50%;background:var(--acc-solid);flex:none}
 
 .ib{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;flex:none;color:rgba(255,255,255,.82);border:0;background:transparent;padding:0}
 .ib:hover{background:rgba(255,255,255,.08);color:#f5f5f5}
@@ -365,6 +382,13 @@ select.chip.pk:focus-visible{outline:3px solid rgba(255,255,255,.7);outline-offs
   .sd .fx{display:none}
   .rw{height:36px;padding:0 10px;font-size:14px}
   .rw svg{display:none}
+  .nv{flex:1 1 100%;order:2;min-width:0}
+  .sbp{flex-direction:row;gap:4px;overflow-x:auto;scrollbar-width:none}
+  .sbp::-webkit-scrollbar{display:none}
+  .rw{white-space:nowrap}
+  .rw.phone{display:flex}
+  .rw .ct{margin-left:6px}
+  .sba{display:none}
   .me{border-top:0;padding:0 0 0 4px;margin-left:auto}
   .me .bx{display:none}
   .pane{margin:12px;min-height:0}

@@ -111,7 +111,7 @@ export function needsYouPage(session: Session, data: NeedsYou, drawn: Omit<Drawn
     : "";
   const said = data.said ? `<div class="grp"><div class="r" role="alert">${status("bad", "Not done")}<span class="fx">${escapeHtml(data.said)}</span></div></div>` : "";
   // Home's row in the sidebar stays lit: this is the top of Home, read at length.
-  return shell("/", session, "Needs you", heading("Needs you"), `<div class="mid fl"><span class="fx"></span><a href="/">All of Home</a></div>${said}${lead}<div class="stack">${waiting}${folded}</div>`);
+  return shell("/needs-you", session, "Needs you", heading("Needs you"), `<div class="mid fl"><span class="fx"></span><a href="/hub">Everything for you</a></div>${said}${lead}<div class="stack">${waiting}${folded}</div>`);
 }
 
 /** Home's first section: the reader's own cards, the first few, and the way to the rest. Nothing when none waits. */
