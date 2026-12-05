@@ -13,9 +13,10 @@
 export const TIME_ZONE_HEADER = "x-time-zone";
 
 /**
- * The mobile binary's version, `<platform>/<version>[+<build>]` (#2526); the
- * API's `#domain/constants/client-version` owns its shape and the minimum a
- * deployment still serves. That file keeps its own copy of this literal (the
+ * The mobile binary's version, `<platform>/<version>[+<build>]` (#2526), or
+ * the desktop shell's, `desktop-<platform>/<version>`, which the web app sends
+ * inside it (#6611); the API's `#domain/constants/client-version` owns both
+ * shapes and the minimum a deployment still serves a mobile build. That file keeps its own copy of this literal (the
  * deploy check loads it standalone) and its spec pins the copy to this one.
  */
 export const CLIENT_VERSION_HEADER = "x-client-version";

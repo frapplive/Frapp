@@ -1,12 +1,15 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { CLIENT_VERSION_HEADER as SHARED_CLIENT_VERSION_HEADER } from '@repo/validation';
+import { DESKTOP_PLATFORMS } from './desktop-updates';
 import {
   CLIENT_PLATFORMS,
+  DESKTOP_CLIENT_PLATFORMS,
   CLIENT_VERSION_HEADER,
   clientVersionForLog,
   isBelowMinimum,
   parseClientVersionHeader,
+  parseDesktopVersionHeader,
   parseVersionWithBuild,
 } from './client-version';
 
@@ -99,6 +102,56 @@ describe('parseClientVersionHeader', () => {
   });
 });
 
+describe('parseDesktopVersionHeader (#6611)', () => {
+  it.each(['mac', 'windows', 'linux'] as const)(
+    'reads the desktop shell on %s',
+    (platform) => {
+      expect(parseDesktopVersionHeader(`desktop-${platform}/0.4.1`)).toEqual({
+        platform,
+        version: [0, 4, 1],
+        build: null,
+      });
+    },
+  );
+
+  it('ignores case and surrounding space, as the phone parse does', () => {
+    expect(parseDesktopVersionHeader(' Desktop-Linux/1.2+3 ')).toEqual({
+      platform: 'linux',
+      version: [1, 2, 0],
+      build: 3,
+    });
+  });
+
+  it.each([
+    ['a phone build', 'ios/0.9.0+12'],
+    ['an unknown desktop platform', 'desktop-amiga/1.0.0'],
+    ['a bare platform', 'windows/1.0.0'],
+    ['a pre-release tag', 'desktop-mac/0.4.1-beta.1'],
+    ['no version', 'desktop-mac/'],
+    ['no slash', 'desktop-mac'],
+    ['a repeated header', ['desktop-mac/1.0.0', 'desktop-mac/2.0.0']],
+    ['an over-long value', `desktop-mac/${'1'.repeat(80)}`],
+    ['nothing', undefined],
+  ])('refuses %s', (_label, raw) => {
+    expect(parseDesktopVersionHeader(raw)).toBeNull();
+  });
+
+  // This file can't import the published list (the deploy check loads it
+  // standalone), so a platform added there must be added here too, or its
+  // members are recorded as `web`.
+  it('names the platforms desktop builds are published for', () => {
+    expect([...DESKTOP_CLIENT_PLATFORMS].sort()).toEqual(
+      [...DESKTOP_PLATFORMS].sort(),
+    );
+  });
+
+  // The policy and the staging floor govern store builds only: a desktop
+  // value must read as no phone header at all, so both answer "supported".
+  it('is never read as a phone build', () => {
+    expect(parseClientVersionHeader('desktop-windows/0.4.1')).toBeNull();
+  });
+});
+
 describe('isBelowMinimum', () => {
   const v = (raw: string) => parseVersionWithBuild(raw)!;
 
@@ -134,6 +187,13 @@ describe('clientVersionForLog', () => {
     expect(clientVersionForLog('ios/0.9.0+12')).toBe('ios/0.9.0+12');
     expect(clientVersionForLog('android/1.2')).toBe('android/1.2.0');
     expect(clientVersionForLog(' Android/1.2.3 ')).toBe('android/1.2.3');
+  });
+
+  it('writes back a desktop shell the same way (#6611)', () => {
+    expect(clientVersionForLog('desktop-windows/0.4.1')).toBe(
+      'desktop-windows/0.4.1',
+    );
+    expect(clientVersionForLog('Desktop-Mac/0.4')).toBe('desktop-mac/0.4.0');
   });
 
   it('is absent when no header was sent', () => {

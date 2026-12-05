@@ -3,6 +3,7 @@ import { isSupportedTimeZone } from '@repo/validation';
 import { USER_SETTINGS_REPOSITORY } from '#domain/repositories/notification.repository.interface';
 import type { IUserSettingsRepository } from '#domain/repositories/notification.repository.interface';
 import { logThrowable } from '../../infrastructure/observability/log-throwable';
+import { rememberBounded } from '#domain/utils/bounded-memo';
 
 /** How many members' last-recorded zones one process remembers. */
 const REMEMBERED_MEMBERS = 5_000;
@@ -50,7 +51,12 @@ export class TimeZoneSyncService {
       return;
     }
 
-    this.remember(userId, timeZone);
+    rememberBounded(
+      this.recorded,
+      userId,
+      { timeZone, at: Date.now() },
+      REMEMBERED_MEMBERS,
+    );
     this.settingsRepo.setTimeZone(userId, timeZone).catch((error: unknown) => {
       // Forget it, so the member's next request tries again.
       if (this.recorded.get(userId)?.timeZone === timeZone) {
@@ -63,16 +69,5 @@ export class TimeZoneSyncService {
         error,
       );
     });
-  }
-
-  private remember(userId: string, timeZone: string): void {
-    // A Map iterates in insertion order, so re-inserting keeps the most recent
-    // members at the end and the first key is the one heard from longest ago.
-    this.recorded.delete(userId);
-    this.recorded.set(userId, { timeZone, at: Date.now() });
-    if (this.recorded.size > REMEMBERED_MEMBERS) {
-      const oldest = this.recorded.keys().next().value;
-      if (oldest !== undefined) this.recorded.delete(oldest);
-    }
   }
 }

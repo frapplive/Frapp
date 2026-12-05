@@ -118,6 +118,7 @@ import type {
   MeetingRecording,
   MeetingTemplate,
   Member,
+  MemberAppSeen,
   MemberCustomFieldValueRow,
   MemberNudge,
   MemberNudgeSettings,
@@ -341,6 +342,7 @@ export interface Database {
       meeting_recordings: TableDefinition<MeetingRecording>;
       meeting_templates: TableDefinition<MeetingTemplate>;
       meetings: TableDefinition<Meeting>;
+      member_app_seen: TableDefinition<MemberAppSeen>;
       member_custom_field_values: TableDefinition<MemberCustomFieldValueRow>;
       member_nudge_settings: TableDefinition<MemberNudgeSettings>;
       member_nudges: TableDefinition<MemberNudge>;
@@ -1499,6 +1501,20 @@ export interface Database {
           source_at: string | null;
           chunk_count: number;
         }[];
+      };
+      /**
+       * `20261205014255` (#6611). Records a member's use of an app today, or
+       * answers false when the row already says so; service role only.
+       */
+      record_member_app_seen: {
+        Args: {
+          p_user_id: string;
+          p_app: string;
+          p_platform: string | null;
+          p_version: string | null;
+          p_build: number | null;
+        };
+        Returns: boolean;
       };
       /** `20261124223705` (#5974) — `returns jsonb` `{ ok, reason, pnm_id, interest_id, registration_id }`. */
       record_pnm_interest: {

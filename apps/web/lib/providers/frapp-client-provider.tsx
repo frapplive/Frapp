@@ -10,6 +10,7 @@ import {
   PermissionPreviewProvider,
 } from "@repo/hooks";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import { desktopClientVersion } from "@/lib/desktop/client-version";
 import {
   readRequestToken,
   refetchFailedReadsOnTokenRefresh,
@@ -138,6 +139,9 @@ export function FrappProvider({
       // connection instead of sending it with no token (FRAPP-API-E).
       getAuthToken: () => readRequestToken(createSupabaseBrowserClient()),
       getChapterId: () => activeChapterId,
+      // Inside the desktop app, which shell this is (#6611); unset in a
+      // browser, where the API reads the dashboard from `Origin`.
+      clientVersion: desktopClientVersion(),
       // A 401 means the API no longer accepts this session (an account
       // deleted elsewhere, most often). One sign-out owns that outcome for
       // every screen: `lib/auth/rejected-session.ts`.

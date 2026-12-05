@@ -12,7 +12,7 @@ import { NEW_FRAPP_PREVIEW_REPOSITORY } from '#domain/repositories/new-frapp-pre
  */
 @Module({
   // `AuthSyncInterceptor` resolves the caller on these chapter-less routes; it
-  // needs `AuthService` and `TimeZoneSyncService`.
+  // needs `AuthService`, `TimeZoneSyncService` and `AppSeenService`.
   imports: [AuthModule],
   controllers: [NewFrappPreviewController],
   providers: [
