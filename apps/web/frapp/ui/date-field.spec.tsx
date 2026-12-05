@@ -172,6 +172,27 @@ describe("DateField", () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
+  it("draws a day outside the month readable, and a press picks it (#6676)", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(<Due onChange={onChange} />);
+    await user.click(screen.getByRole("button", { name: /Due/ }));
+    const outside = cell("Monday, November 30");
+    expect(outside).not.toHaveAttribute("aria-disabled");
+    expect(outside).toHaveClass("fr:text-text-faint");
+    expect(outside).not.toHaveClass("fr:text-text-off");
+    await user.click(outside);
+    expect(onChange).toHaveBeenCalledExactlyOnceWith("2026-11-30");
+  });
+
+  it("draws only a day it won't take in the off colour", async () => {
+    const user = userEvent.setup();
+    render(<Due min="2026-12-10" max="2026-12-14" />);
+    await user.click(screen.getByRole("button", { name: /Due/ }));
+    expect(cell("Tuesday, December 15")).toHaveClass("fr:text-text-off");
+    expect(cell("Monday, November 30")).toHaveClass("fr:text-text-off");
+  });
+
   it("keeps the keyboard and the press inside min and max", async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();

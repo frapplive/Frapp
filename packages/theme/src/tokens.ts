@@ -73,7 +73,7 @@ export const color = {
   textMuted: "rgba(255, 255, 255, 0.66)",
   /** Placeholders, counts, timestamps. */
   textFaint: "rgba(255, 255, 255, 0.52)",
-  /** Something that cannot be used: a day outside the month, a disabled label. */
+  /** Something that cannot be used: a day the date picker won't take, a disabled label. */
   textOff: "rgba(255, 255, 255, 0.34)",
 
   /** Status, as a symbol's colour: done, waiting, a problem. */

@@ -141,6 +141,8 @@ add("A toast's action", "accent-text", accent.text, "float", SOLID.float);
 add("Typed text in a popover's field", "text", color.text, "a field on float", [color.float, color.fillField]);
 add("A placeholder in a popover's field", "text-faint", color.textFaint, "a field on float", [color.float, color.fillField]);
 add("A chip that is on, inside a popover", "accent-text", accent.text, "the chapter's tint", [accent.subtleBg]);
+add("A day outside the month, in the date picker", "text-faint", color.textFaint, "float", SOLID.float);
+add("A day outside the month, under the pointer", "text-faint", color.textFaint, "hover on float", [color.float, color.fillHover]);
 
 // Buttons.
 add("The main button", "on-main-button", color.onMainButton, "the main button", [color.mainButton]);
@@ -208,7 +210,7 @@ export const CONTRAST_PAIRS: readonly ContrastPair[] = pairs;
  */
 export const CONTRAST_EXEMPT: Readonly<Record<string, string>> = {
   "text-off":
-    "Only on something that can't be used: a disabled control, a quiet button that is held back, a day outside the month.",
+    "Only on something that can't be used: a disabled control, a quiet button that is held back, a day the date picker won't take (before its min or after its max).",
   transparent:
     "Never read as text: an emoji's own characters under its Noto image (`ui/emoji.tsx`), kept for copying and screen readers, with the image drawn over them.",
 };
