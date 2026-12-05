@@ -11,6 +11,7 @@ import { createGithubApp, type GithubApp } from "./github-app.js";
 import { createGithubCopy, sweepDeliveries, type GithubCopy } from "./github-copy.js";
 import { createGithub, REPOSITORY } from "./github.js";
 import { createApp } from "./http/server.js";
+import { createLive } from "./live.js";
 import { migrate, readMigrations } from "./migrate.js";
 import { loadGithubSecrets, loadSecrets } from "./secrets.js";
 import { sweepSessions } from "./sessions.js";
@@ -51,8 +52,9 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
   let copy: { webhookSecret: string; copy: GithubCopy; app: GithubApp } | null = null;
   // Why it could not be started although something is stored for it; Health shows this.
   let copyBlocked: string | null = null;
+  const live = createLive({ log: (line) => console.error(line) });
   const server = createServer(
-    createApp({ config, secrets, db, databaseVerified, font, github, backups: store !== null, copy: () => copy, copyBlocked: () => copyBlocked }),
+    createApp({ config, secrets, db, databaseVerified, font, github, backups: store !== null, copy: () => copy, copyBlocked: () => copyBlocked, live }),
   );
   // A slow or silent client must not hold a connection open for long.
   server.requestTimeout = 30_000;
@@ -114,6 +116,8 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
 
   const stop = (signal: string) => {
     console.log(JSON.stringify({ event: "stopping", signal }));
+    // A page's stream would hold the server open; each browser comes back to the next process by itself.
+    live.close();
     server.close(() => {
       db.close().finally(() => process.exit(0));
     });

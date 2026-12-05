@@ -1,0 +1,150 @@
+/**
+ * What a tool is made of: the shape of what it takes, how that is checked,
+ * what it runs with, and `tool`, which makes one. tools.ts is the list;
+ * each family of tools (tools.ts's own tracker tools, tools-calls.ts) is
+ * built with this, which is why it is a file of its own: a family imports
+ * it, and the list imports the family.
+ */
+
+import type { ConsoleConfig } from "./config.js";
+import type { AgentSession, Caller } from "./agent-door.js";
+import type { Db } from "./db.js";
+import { NotValid, type Acts, type Asker } from "./github-act.js";
+
+// ── What a tool takes ────────────────────────────────────────────────────────
+
+type Field =
+  | { type: "string"; description: string; max?: number; enum?: readonly string[]; optional?: true }
+  | { type: "integer"; description: string; min?: number; max?: number; optional?: true }
+  | { type: "boolean"; description: string; optional?: true };
+type Shape = Record<string, Field>;
+
+type ValueOf<F> = F extends { type: "string"; enum: readonly (infer E)[] } ? E : F extends { type: "string" } ? string : F extends { type: "integer" } ? number : boolean;
+type Parsed<S extends Shape> = { [K in keyof S]: S[K] extends { optional: true } ? ValueOf<S[K]> | undefined : ValueOf<S[K]> };
+
+/** The shape as the JSON Schema a client is shown. */
+function schemaOf(shape: Shape) {
+  const properties: Record<string, Record<string, unknown>> = {};
+  for (const [name, field] of Object.entries(shape)) {
+    properties[name] = {
+      type: field.type,
+      description: field.description,
+      ...(field.type === "string" && field.enum ? { enum: field.enum } : {}),
+      ...(field.type === "string" && field.max ? { maxLength: field.max } : {}),
+      ...(field.type === "integer" && field.min !== undefined ? { minimum: field.min } : {}),
+      ...(field.type === "integer" && field.max !== undefined ? { maximum: field.max } : {}),
+    };
+  }
+  return {
+    type: "object",
+    properties,
+    required: Object.entries(shape).flatMap(([name, field]) => (field.optional ? [] : [name])),
+    additionalProperties: false,
+  };
+}
+
+/** Reads what a client sent against a shape, or says what is wrong with it. Nothing the shape does not name is let through. */
+export function parseArguments<S extends Shape>(shape: S, sent: unknown): Parsed<S> {
+  if (sent !== undefined && (typeof sent !== "object" || sent === null || Array.isArray(sent))) throw new NotValid("The arguments are not an object.");
+  const given = (sent ?? {}) as Record<string, unknown>;
+  for (const name of Object.keys(given)) if (!Object.hasOwn(shape, name)) throw new NotValid(`There is no argument named "${name.slice(0, 40)}".`);
+  const parsed: Record<string, string | number | boolean | undefined> = {};
+  for (const [name, field] of Object.entries(shape)) {
+    const value = given[name];
+    if (value === undefined || value === null) {
+      if (!field.optional) throw new NotValid(`"${name}" is missing.`);
+      continue;
+    }
+    if (field.type === "string") {
+      if (typeof value !== "string") throw new NotValid(`"${name}" is not text.`);
+      if (field.enum && !field.enum.includes(value)) throw new NotValid(`"${name}" is not one of: ${field.enum.join(", ")}.`);
+      if (field.max && value.length > field.max) throw new NotValid(`"${name}" is too long: the most is ${field.max.toLocaleString("en-US")} characters.`);
+    } else if (field.type === "integer") {
+      if (typeof value !== "number" || !Number.isSafeInteger(value)) throw new NotValid(`"${name}" is not a whole number.`);
+      if (value < (field.min ?? 1) || value > (field.max ?? 999_999_999)) throw new NotValid(`"${name}" is out of range.`);
+    } else if (typeof value !== "boolean") throw new NotValid(`"${name}" is not true or false.`);
+    parsed[name] = value;
+  }
+  return parsed as Parsed<S>;
+}
+
+// ── What a tool is ───────────────────────────────────────────────────────────
+
+/** A comment as a tool hands it over. */
+interface ToolComment {
+  author: string;
+  body: string;
+  at: Date;
+}
+
+/** What a call runs with: who is calling, and the console's means. */
+export interface ToolContext {
+  db: Db;
+  caller: Caller;
+  /** The caller as the tracker names them, with the connection's name as the agent. */
+  asker: Asker;
+  session: AgentSession | null;
+  now: Date;
+  publicUrl: string;
+  /** Who can sign in to the console, the owner first. */
+  people: ConsoleConfig["allowlist"];
+  /** The same acts the console's buttons call; null while the console is not connected to GitHub. */
+  acts: Acts | null;
+  /** Whether a change can be made now, and if not, why. */
+  writing(): Promise<{ can: boolean; why: string }>;
+  /** An item's comments, read through the console's GitHub App; null when they cannot be read. */
+  comments(number: number, total: number): Promise<{ comments: ToolComment[]; more: boolean } | null>;
+  /** Called after a comment is added, so the next read shows it. */
+  commented(number: number): void;
+}
+
+/** A change cannot be made: the console may not write. The message is the reason, for the agent. */
+export class ReadOnly extends Error {}
+
+interface ToolAnswer {
+  result: unknown;
+  /** The issue or pull request the call was about, for the log. */
+  target?: number | null;
+}
+
+export interface Tool {
+  name: string;
+  title: string;
+  description: string;
+  /** False for a tool that only reads. */
+  writes: boolean;
+  inputSchema: ReturnType<typeof schemaOf>;
+  /** The number a call is about, read from its arguments without running it. */
+  targetOf(sent: unknown): number | null;
+  run(context: ToolContext, sent: unknown): Promise<ToolAnswer>;
+}
+
+export type ToolMaker = typeof tool;
+
+export function tool<const S extends Shape>(definition: {
+  name: string;
+  title: string;
+  description: string;
+  writes: boolean;
+  input: S;
+  /** The argument that names the issue the call is about. */
+  about?: keyof S & string;
+  run(context: ToolContext, args: Parsed<S>): Promise<unknown>;
+}): Tool {
+  const { input, about, run, ...rest } = definition;
+  const targetOf = (sent: unknown): number | null => {
+    const value = about && typeof sent === "object" && sent !== null ? (sent as Record<string, unknown>)[about] : null;
+    return typeof value === "number" && Number.isSafeInteger(value) && value > 0 && value < 1_000_000_000 ? value : null;
+  };
+  return {
+    ...rest,
+    inputSchema: schemaOf(input),
+    targetOf,
+    async run(context, sent) {
+      const result = await run(context, parseArguments(input, sent));
+      // A tool that makes an issue says its number in what it answers.
+      const made = typeof result === "object" && result !== null ? (result as { number?: unknown }).number : null;
+      return { result, target: targetOf(sent) ?? (typeof made === "number" ? made : null) };
+    },
+  };
+}

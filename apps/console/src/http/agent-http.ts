@@ -16,43 +16,38 @@
 import { randomBytes } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 
-import { dayStart } from "../day.js";
-
 import {
   agentsSeen,
   approve,
   authorizationServer,
   callerFor,
-  CALLS_KEPT_DAYS,
-  calls,
   CODE_SECONDS,
   CONNECT_PATH,
   connections,
   createClients,
-  doorSummary,
   endConnection,
   exchange,
   MCP_PATH,
   protectedResource,
   readConnect,
   readLabel,
-  record,
   redirectAllowed,
   RESOURCE_METADATA_PATH,
   returnTo,
   SERVER_METADATA_PATH,
   TOKEN_PATH,
-  type CallRecord,
   type Client,
   type ConnectRequest,
 } from "../agent-door.js";
 import { answerMcp, broken, unread, unreadable, type McpAnswer, type McpHost } from "../agent-mcp.js";
 import { audit } from "../audit.js";
+import type { Live } from "../live.js";
 import { isAllowed, type ConsoleConfig } from "../config.js";
 import type { Db } from "../db.js";
 import type { Acts } from "../github-act.js";
 import type { Session } from "../sessions.js";
-import { AGENTS_SEEN_HOURS, agentsPage, connectPage, connectedPage, gatewayPage, nextLabel, parseCallFilter } from "./agent-pages.js";
+import { AGENTS_SEEN_HOURS, agentsPage, connectPage, connectedPage, nextLabel } from "./agent-pages.js";
+import { createCallLog } from "./call-http.js";
 import { cookie, parseCookies } from "./cookies.js";
 import { messagePage, signInPage } from "./pages.js";
 import type { Comments, Writing } from "./work-pages.js";
@@ -81,6 +76,8 @@ export interface DoorHost {
   acts(): Acts | null;
   /** The name written on what an account files or says. */
   askerName(account: { githubId: number; login: string }): Promise<string>;
+  /** The stream open pages listen to. */
+  live: Live;
 }
 
 /** The most a client may send in one message: an issue's body and room around it. */
@@ -138,8 +135,10 @@ export function createDoor(host: DoorHost) {
     return last || request.socket.remoteAddress || null;
   };
 
-  /** One row of the log. A log that cannot be written never fails the call it is about. */
-  const keep = (call: CallRecord) => record(db, call, now()).catch((error: unknown) => log(JSON.stringify({ event: "call_not_logged", reason: (error as Error).message })));
+  /** The log: every call is written through it, and its pages are served by it. */
+  const callLog = createCallLog(host);
+  const keep = callLog.keep;
+  const agentOf = (request: IncomingMessage) => request.headers["user-agent"] ?? null;
 
   /** The reader's own word for a body past its limit (server.ts `readBody`), as opposed to a connection that broke. */
   const tooLarge = (error: unknown) => error instanceof RangeError || (error as { status?: unknown } | null)?.status === 413;
@@ -149,6 +148,7 @@ export function createDoor(host: DoorHost) {
     const started = performance.now();
     const source = sourceOf(request);
     const took = () => performance.now() - started;
+    const userAgent = agentOf(request);
     const token = /^Bearer ([A-Za-z0-9_-]+)$/.exec(request.headers.authorization ?? "")?.[1];
     let found;
     try {
@@ -156,15 +156,17 @@ export function createDoor(host: DoorHost) {
     } catch (error) {
       // Who is calling could not be looked up. Said in JSON, as every answer here is, and still a row in the log.
       failed("door_failed", error);
-      await keep({ caller: null, session: null, method: "request", outcome: "failed", reason: "error", ms: took(), source });
+      await keep({ caller: null, session: null, method: "request", outcome: "failed", reason: "error", ms: took(), source, status: 503, error: (error as Error).message, userAgent });
       return json(response, 503, { error: "temporarily_unavailable" }, { "Retry-After": "5", Connection: "close" });
     }
+    const parts: { caller: number; read?: number; tool?: number } = { caller: took() };
     const caller = found && isAllowed(config, found.githubId) ? found : null;
     if (!caller) {
       const reason = !request.headers.authorization ? "no_token" : found ? "not_on_allowlist" : "bad_token";
-      await keep({ caller: found, session: null, method: "request", outcome: "refused", reason, ms: took(), source });
+      const error = reason === "no_token" ? "unauthorized" : "invalid_token";
+      await keep({ caller: found, session: null, method: "request", outcome: "refused", reason, ms: took(), source, status: 401, answered: { error }, userAgent, parts });
       // The body was never read, so the connection cannot carry another request.
-      return json(response, 401, { error: reason === "no_token" ? "unauthorized" : "invalid_token" }, {
+      return json(response, 401, { error }, {
         "WWW-Authenticate": `Bearer resource_metadata="${config.publicUrl}${RESOURCE_METADATA_PATH}"${reason === "no_token" ? "" : ', error="invalid_token"'}`,
         Connection: "close",
       });
@@ -172,14 +174,19 @@ export function createDoor(host: DoorHost) {
     // No stream is offered and a session is not ended by its client, so a POST is all there is.
     // A client asks for the stream as a matter of course, so this is logged and is not counted as a refusal.
     if (request.method !== "POST") {
-      await keep({ caller, session: null, method: "request", outcome: "refused", reason: "not_post", ms: took(), source });
+      await keep({ caller, session: null, method: "request", outcome: "refused", reason: "not_post", ms: took(), source, status: 405, sent: { method: request.method }, userAgent, parts });
       return send(response, 405, "", { Allow: "POST" }, "text/plain");
     }
     let message: unknown;
     let answer: McpAnswer | undefined;
+    let requestBytes: number | null = null;
+    let fault: string | null = null;
     try {
       if (Number(request.headers["content-length"] ?? 0) > MAX_MESSAGE_BYTES) throw new RangeError("too large");
-      message = JSON.parse((await host.readBody(request, MAX_MESSAGE_BYTES)).toString("utf8"));
+      const body = await host.readBody(request, MAX_MESSAGE_BYTES);
+      requestBytes = body.length;
+      parts.read = took() - parts.caller;
+      message = JSON.parse(body.toString("utf8"));
     } catch (error) {
       answer = error instanceof SyntaxError ? unreadable() : unread(tooLarge(error));
       if (answer.logged.reason === "not_read") failed("body_not_read", error);
@@ -189,9 +196,24 @@ export function createDoor(host: DoorHost) {
       answer ??= await answerMcp(mcpHost, caller, typeof header === "string" ? header : undefined, message, now());
     } catch (error) {
       failed("mcp_failed", error);
+      fault = (error as Error).message;
       answer = broken(message);
     }
-    await keep({ caller, session: answer.session, ...answer.logged, ms: took(), source });
+    const { toolMs, ...logged } = answer.logged;
+    if (toolMs !== undefined) parts.tool = toolMs;
+    await keep({
+      caller,
+      session: answer.session,
+      ...logged,
+      error: logged.error ?? fault,
+      ms: took(),
+      source,
+      status: answer.status,
+      requestBytes,
+      responseBytes: answer.body === null ? 0 : Buffer.byteLength(JSON.stringify(answer.body)),
+      userAgent,
+      parts,
+    });
     if (answer.body === null) return send(response, answer.status, "", {}, "text/plain");
     // A body that was not read whole leaves the connection unfit for another request.
     const unreadBody = answer.logged.reason === "too_large" || answer.logged.reason === "not_read";
@@ -205,12 +227,13 @@ export function createDoor(host: DoorHost) {
     const started = performance.now();
     const source = sourceOf(request);
     const took = () => performance.now() - started;
+    const userAgent = agentOf(request);
     const invalid = async (reason: string) => {
-      await keep({ caller: null, session: null, method: "token", outcome: "invalid", reason, ms: took(), source });
+      await keep({ caller: null, session: null, method: "token", outcome: "invalid", reason, ms: took(), source, status: 400, answered: { error: "invalid_request" }, userAgent });
       return json(response, 400, { error: "invalid_request" }, { Connection: "close" });
     };
     if (request.method !== "POST") {
-      await keep({ caller: null, session: null, method: "token", outcome: "refused", reason: "not_post", ms: took(), source });
+      await keep({ caller: null, session: null, method: "token", outcome: "refused", reason: "not_post", ms: took(), source, status: 405, userAgent });
       return send(response, 405, "", { Allow: "POST" }, "text/plain");
     }
     if (!(request.headers["content-type"] ?? "").startsWith("application/x-www-form-urlencoded")) return invalid("unreadable");
@@ -228,10 +251,24 @@ export function createDoor(host: DoorHost) {
       answer = await exchange(db, form, (githubId) => isAllowed(config, githubId), now());
     } catch (error) {
       failed("token_failed", error);
-      await keep({ caller: null, session: null, method: "token", outcome: "failed", reason: "error", ms: took(), source });
+      await keep({ caller: null, session: null, method: "token", outcome: "failed", reason: "error", ms: took(), source, status: 503, error: (error as Error).message, userAgent });
       return json(response, 503, { error: "temporarily_unavailable" }, { "Retry-After": "5" });
     }
-    await keep({ caller: answer.caller, session: null, method: "token", outcome: answer.status === 200 ? "ok" : "refused", reason: answer.reason, ms: took(), source });
+    // Of the form, only the kind of grant is kept; of the answer, never a token.
+    const granted = answer.status === 200;
+    await keep({
+      caller: answer.caller,
+      session: null,
+      method: "token",
+      outcome: granted ? "ok" : "refused",
+      reason: answer.reason,
+      ms: took(),
+      source,
+      status: answer.status,
+      sent: { grant_type: (form.get("grant_type") ?? "").slice(0, 40) },
+      answered: granted ? { token_type: answer.body.token_type, expires_in: answer.body.expires_in, scope: answer.body.scope } : answer.body,
+      userAgent,
+    });
     return json(response, answer.status, answer.body, { Pragma: "no-cache" });
   }
 
@@ -320,12 +357,7 @@ export function createDoor(host: DoorHost) {
         send(response, 200, agentsPage(session, await agentsSeen(db, since), now()));
         return true;
       }
-      if (path === "/settings/gateway" && !posting) {
-        const filter = parseCallFilter(url.searchParams);
-        const [open, summary, logged] = await Promise.all([connections(db), doorSummary(db, dayStart(now())), calls(db, filter)]);
-        send(response, 200, gatewayPage(session, { publicUrl: config.publicUrl, connections: open, summary, log: logged, filter, keptDays: CALLS_KEPT_DAYS, now: now() }));
-        return true;
-      }
+      if (!posting && (await callLog.signedIn(request, response, url, session))) return true;
       const ending = /^\/settings\/connections\/(\d{1,12})\/end$/.exec(path);
       if (ending && posting) {
         await host.requireCsrf(request, session);

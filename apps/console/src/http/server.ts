@@ -13,6 +13,7 @@ import { createActs, isPriority, NotValid, refusalWords, type Acts, type Asker }
 import { signedByGithub, type GithubApp, type Granted } from "../github-app.js";
 import { copyState, type GithubCopy } from "../github-copy.js";
 import { createGithub, type Github } from "../github.js";
+import { createLive, type Live } from "../live.js";
 import type { Secrets } from "../secrets.js";
 import { countSessions, createSession, endSession, endSessionsOf, findSession, sameToken, SESSION_HOURS, type Session } from "../sessions.js";
 import { MARK_ICO, MARK_PNG, MARK_TOUCH_PNG } from "../mark-raster.js";
@@ -64,6 +65,8 @@ export interface AppOptions {
   copyBlocked?: () => string | null;
   /** The interface font's bytes (Figtree, from packages/theme); without them pages fall back to the system's. */
   font?: Buffer | null;
+  /** The stream open pages listen to. The process makes one and ends it when it stops; a test may leave it out. */
+  live?: Live;
 }
 
 /**
@@ -530,6 +533,7 @@ export function createApp(options: AppOptions) {
     fetchImpl,
     secure,
     contentSecurityPolicy: SECURITY_HEADERS["Content-Security-Policy"] ?? "",
+    live: options.live ?? createLive({ log }),
     send,
     redirect,
     readBody,
