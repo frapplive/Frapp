@@ -13,6 +13,7 @@ import { createActs, isPriority, NotValid, refusalWords, type Acts, type Asker }
 import { signedByGithub, type GithubApp, type Granted } from "../github-app.js";
 import { copyState, type GithubCopy } from "../github-copy.js";
 import { createGithub, type Github, type Loaded, type RepoHealth } from "../github.js";
+import { announce, AREAS } from "../changes.js";
 import { createLive, type Live } from "../live.js";
 import type { Secrets } from "../secrets.js";
 import { countSessions, createSession, endSession, endSessionsOf, findSession, sameToken, SESSION_HOURS, type Session } from "../sessions.js";
@@ -46,6 +47,7 @@ import {
   type Writing,
 } from "./work-pages.js";
 import { createStartRoutes } from "./start-http.js";
+import { createLiveRoute } from "./live-http.js";
 
 export interface AppOptions {
   config: ConsoleConfig;
@@ -95,6 +97,9 @@ const SECURITY_HEADERS: Record<string, string> = {
   "Strict-Transport-Security": "max-age=31536000",
   "Cache-Control": "no-store",
 };
+
+/** What `shell` marks a page that fetches itself again with (pages.ts), taken off a page that answers a form. */
+const LIVE_ATTRIBUTE = / data-live-areas="[a-z,]*"/;
 
 const PKCE_SECONDS = 600;
 const HEALTH_CACHE_MS = 5_000;
@@ -179,7 +184,8 @@ export function createApp(options: AppOptions) {
     fetchImpl,
   };
   const callbackUrl = `${config.publicUrl}/auth/callback`;
-  const github = options.github ?? createGithub({ fetchImpl, now });
+  // `live` is made below, and is there by the time a read lands.
+  const github = options.github ?? createGithub({ fetchImpl, now, loaded: () => announce(live, ["health"]) });
   const startedAt = now();
   const font = options.font ?? null;
 
@@ -214,7 +220,10 @@ export function createApp(options: AppOptions) {
     type = "text/html; charset=utf-8",
   ) {
     response.writeHead(status, { ...SECURITY_HEADERS, "Content-Type": type, ...headers });
-    response.end(response.req.method === "HEAD" ? undefined : body);
+    // Only a page that was asked for by address fetches itself again when something changes (script.ts): one
+    // that answers a form would be asked for again with a GET its address may not answer, or answer differently.
+    const fetchable = response.req.method === "GET" || typeof body !== "string" ? body : body.replace(LIVE_ATTRIBUTE, "");
+    response.end(response.req.method === "HEAD" ? undefined : fetchable);
   }
 
   const redirect = (response: ServerResponse, location: string, cookies: string[] = []) =>
@@ -409,6 +418,14 @@ export function createApp(options: AppOptions) {
     }
     const { id, session } = found;
 
+    if (liveRoute.signedIn(request, response, url, session)) return;
+    // A person's change from any page reaches the other pages that are open, theirs and everyone's, from this one
+    // place, once it has been answered. What it changed is not worked out per form: an extra refresh costs little.
+    if (method === "POST" && path !== "/auth/logout") {
+      response.once("finish", () => {
+        if (response.statusCode < 400) announce(live, AREAS);
+      });
+    }
     if (await door.signedIn(request, response, url, session)) return;
     if (await playbook.signedIn(request, response, url, session)) return;
     if (await startRoutes.signedIn(request, response, url, session)) return;
@@ -564,6 +581,9 @@ export function createApp(options: AppOptions) {
 
   const starts = createStarts({ db, fire: options.fire ?? createFire({ fetchImpl }), key: options.startKey ?? (() => null), now });
 
+  const live = options.live ?? createLive({ log });
+  const liveRoute = createLiveRoute({ config, live, contentSecurityPolicy: SECURITY_HEADERS["Content-Security-Policy"] ?? "", send });
+
   const door = createDoor({
     config,
     db,
@@ -572,7 +592,7 @@ export function createApp(options: AppOptions) {
     fetchImpl,
     secure,
     contentSecurityPolicy: SECURITY_HEADERS["Content-Security-Policy"] ?? "",
-    live: options.live ?? createLive({ log }),
+    live,
     send,
     redirect,
     readBody,

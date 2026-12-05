@@ -13,7 +13,7 @@ import type { Db } from "./db.js";
 import type { Granted } from "./github-app.js";
 import { createGithubCopy, storeItems } from "./github-copy.js";
 import { fakeGithub, issue, labelsOf, type Stored } from "./testing/fake-github.js";
-import { OWNER, start, STRANGER, testDatabase, textOf, type Running } from "./testing/harness.js";
+import { listen, OWNER, start, STRANGER, testDatabase, textOf, type Running } from "./testing/harness.js";
 
 /**
  * The agent door, end to end, with the official MCP client: it finds the
@@ -1408,5 +1408,83 @@ describe("the call log", () => {
     expect(await count("agent_call_details")).toBe(DETAILS_KEPT_MOST);
     const oldest = (await db.query<{ id: number; lowest: number }>("select (select min(call_id) from console.agent_call_details) as id, (select min(id) from console.agent_calls where at = $1) as lowest", [later])).rows[0];
     expect(Number(oldest?.id)).toBe(Number(oldest?.lowest) + 40);
+  });
+});
+
+describe("pages that update by themselves", () => {
+  const stream = async (areas: string, account = OWNER) => {
+    const browser = (running as Running).browser();
+    await browser.signIn(account);
+    return { browser, live: await listen((running as Running).origin, browser, `/live?areas=${areas}`) };
+  };
+
+  it("tells an open Agents page of a check-in within two seconds, and nothing of a read or a refused call", async () => {
+    await console_([issue(6)]);
+    const { client } = await connected();
+    const { live } = await stream("agents");
+    expect(live.response.headers.get("content-type")).toBe("text/event-stream; charset=utf-8");
+    const other = await stream("pulls");
+    // What signing in took, as forms, is not this test's.
+    await live.drop();
+    await other.live.drop();
+    await call(client, "get_issue", { number: 6, comments: false });
+    // Refused: no such priority.
+    expect((await call(client, "set_priority", { number: 6, priority: "P9" })).isError).toBe(true);
+    const asked = performance.now();
+    await call(client, "check_in", { issue: 6, state: "working" });
+    const heard = await live.next("changed");
+    // The first word the page hears is the check-in's: the read and the refusal said nothing.
+    expect(heard?.data).toEqual({ areas: ["agents"], issue: 6 });
+    expect((heard?.at ?? Infinity) - asked).toBeLessThan(2_000);
+    // A page that shows only pull requests is not told.
+    expect(await other.live.next("changed", 300)).toBeNull();
+    await live.close();
+    await other.live.close();
+  });
+
+  it("tells a page of a person's change made from another tab, and of a new agent session", async () => {
+    await console_([issue(6)]);
+    const { live } = await stream("agents");
+    await connected();
+    // Connecting is a person's yes in the browser, then the client's `initialize`: a new session on the Agents page.
+    expect((await live.next("changed"))?.data).toMatchObject({ areas: ["agents"] });
+    expect((await live.next("changed"))?.data).toEqual({ areas: ["agents"] });
+    await live.drop();
+    const browser = (running as Running).browser();
+    await browser.signIn(OWNER);
+    const page = await (await browser.get("/settings/gateway")).text();
+    expect((await browser.post("/settings/connections/1/end", { csrf: csrfOf(page) })).status).toBe(303);
+    expect((await live.next("changed"))?.data).toMatchObject({ areas: ["agents"] });
+    // A form the console refuses changed nothing.
+    expect((await browser.post("/settings/connections/1/end", { csrf: "wrong" })).status).toBe(403);
+    expect(await live.next("changed", 300)).toBeNull();
+    await live.close();
+  });
+
+  it("is for a signed-in person on the allowlist only, read again for every word sent", async () => {
+    const second = { id: 5151, login: "octo-second" };
+    const allowlist = [OWNER, second];
+    await console_([issue(6)], undefined, allowlist);
+    // The other person's agent keeps calling after the one watching leaves the allowlist.
+    const { client } = await connected("Account B", "registered", second);
+    const signedOut = await fetch(`${running?.origin}/live?areas=agents`, { redirect: "manual" });
+    expect(signedOut.status).toBe(303);
+    const { live } = await stream("agents");
+    await call(client, "check_in", { issue: 6, state: "working" });
+    expect(await live.next("changed")).not.toBeNull();
+    allowlist.splice(0, 1);
+    expect((await call(client, "check_in", { issue: 6, state: "done" })).isError).toBe(false);
+    expect(await live.next("changed", 300)).toBeNull();
+    await live.close();
+  });
+
+  it("marks a page fetched by address as live, and not one that sits under a dialog", async () => {
+    await console_([issue(6)]);
+    const browser = (running as Running).browser();
+    await browser.signIn(OWNER);
+    expect(await (await browser.get("/agents")).text()).toContain('<main class="pane" data-live-areas="agents,plans,talk,issues">');
+    expect(await (await browser.get("/")).text()).toContain('data-live-areas="agents,plans,talk,issues,pulls,health,playbook"');
+    // Under a dialog, a form is being filled in. (A form's answer is in playbook.spec.ts.)
+    expect(await (await browser.get("/work/new")).text()).not.toContain("data-live-areas");
   });
 });

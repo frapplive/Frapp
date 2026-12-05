@@ -9,7 +9,9 @@ import { askedByLine, closedBy, copyState, createGithubCopy, DROP_AT_MOST, named
 import { loadGithubSecrets } from "./secrets.js";
 import { copyLines } from "./http/pages.js";
 import { pullAnswers } from "./testing/fake-github.js";
-import { OWNER, READ_ONLY, type Running, start, testDatabase } from "./testing/harness.js";
+import { announce, areasForCopy } from "./changes.js";
+import { createLive } from "./live.js";
+import { listen, OWNER, READ_ONLY, type Running, start, testDatabase } from "./testing/harness.js";
 
 const { privateKey: PEM, publicKey: PUBLIC } = generateKeyPairSync("rsa", {
   modulusLength: 2048,
@@ -703,6 +705,30 @@ describe("a delivery", () => {
   });
 });
 
+describe("telling the open pages", () => {
+  it("tells them after a catch-up read, and after a delivery whose read failed, so neither is left to a reload", async () => {
+    const db = await database();
+    const github = fakeGithub([issue(5, minute(9))]);
+    const told: boolean[] = [];
+    const copy = createGithubCopy({ db, app: github.app, now: () => NOON, log: () => {}, changed: ({ items }) => told.push(items) });
+    await copy.refresh();
+    expect(told).toEqual([true]);
+    github.fail(() => new Error("GitHub is down"));
+    const { settled } = await copy.deliver({ id: "fails-1", event: "issues", payload: { action: "edited", issue: { number: 5 } } });
+    await settled;
+    // The failure is on Health, and what was stored before it is news too.
+    expect(told).toEqual([true, true]);
+  });
+
+  it("carries on when telling them throws", async () => {
+    const db = await database();
+    const github = fakeGithub([issue(5, minute(9))]);
+    const copy = createGithubCopy({ db, app: github.app, now: () => NOON, log: () => {}, changed: () => { throw new Error("no pages"); } });
+    await expect(copy.refresh()).resolves.toBe("full");
+    expect(await numbers(db)).toEqual([5]);
+  });
+});
+
 describe("the route GitHub posts to", () => {
   const sign = (body: string, secret = SECRET) => `sha256=${createHmac("sha256", secret).update(body).digest("hex")}`;
   const post = (origin: string, body: string, headers: Record<string, string>) =>
@@ -725,6 +751,36 @@ describe("the route GitHub posts to", () => {
     // GitHub sending it again gets a plain 200 and nothing is read twice.
     const again = await post(origin, body, { "X-Hub-Signature-256": sign(body), "X-GitHub-Event": "issues", "X-GitHub-Delivery": "abc-1" });
     expect(again.status).toBe(200);
+  });
+
+  it("tells the open pages once what a delivery named is stored, so a page that fetches itself finds it", async () => {
+    const db = await database();
+    const github = fakeGithub([issue(5, minute(9))]);
+    const live = createLive();
+    // As main.ts wires it.
+    const copy = createGithubCopy({ db, app: github.app, now: () => NOON, log: () => {}, changed: ({ items }) => announce(live, areasForCopy(items)) });
+    running = await start({ db, copy: () => ({ webhookSecret: SECRET, copy, app: github.app }), live });
+    const browser = running.browser();
+    await browser.signIn(OWNER);
+    const issues = await listen(running.origin, browser, "/live?areas=issues");
+    const pulls = await listen(running.origin, browser, "/live?areas=pulls");
+    const body = JSON.stringify({ action: "opened", issue: { number: 5 } });
+    const sent = performance.now();
+    expect((await post(running.origin, body, { "X-Hub-Signature-256": sign(body), "X-GitHub-Event": "issues", "X-GitHub-Delivery": "live-1" })).status).toBe(202);
+    const heard = await issues.next("changed");
+    expect(heard?.data).toEqual({ areas: ["issues"] });
+    expect((heard?.at ?? Infinity) - sent).toBeLessThan(2_000);
+    // Stored before it was told: the row is there the moment the page hears.
+    expect(await numbers(db)).toEqual([5]);
+    await pulls.drop();
+    // A place in the merge queue changing reaches a page of pull requests.
+    const queued = JSON.stringify({ action: "checks_requested", merge_group: { head_ref: "refs/heads/gh-readonly-queue/main/pr-5-abc" } });
+    expect((await post(running.origin, queued, { "X-Hub-Signature-256": sign(queued), "X-GitHub-Event": "merge_group", "X-GitHub-Delivery": "live-2" })).status).toBe(202);
+    expect((await pulls.next("changed"))?.data).toEqual({ areas: ["pulls"] });
+    // Checks and the queue alone are not news to a page of issues.
+    expect(await issues.next("changed", 300)).toBeNull();
+    await issues.close();
+    await pulls.close();
   });
 
   it("refuses an unsigned or wrongly signed delivery before reading what it says", async () => {

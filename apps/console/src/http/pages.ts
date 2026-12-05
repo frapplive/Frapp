@@ -1,3 +1,4 @@
+import { areasForPage } from "../changes.js";
 import type { ConsoleConfig } from "../config.js";
 import { dayIn, ZONE } from "../day.js";
 import { BACKUP_LATE_HOURS } from "../backup.js";
@@ -176,6 +177,10 @@ const FIND_DIALOG =
   `<span class="mid"><span class="kbd">&#8629;</span>Open</span></div>` +
   `</dialog>`;
 
+/** Says nothing while the pane is live; "Reconnecting" and then "Not live" when its stream is down. */
+const LIVE_STATE =
+  `<span class="lv mid" data-page-live hidden title="This page is not updating by itself. It catches up when the connection is back, or reload it."><span class="dot" aria-hidden="true"></span><span></span></span>`;
+
 /**
  * The signed-in window: the sidebar, and one pane. `header` is what sits in
  * the pane's top row, starting with its `h1`. `over` is a dialog drawn over
@@ -189,6 +194,9 @@ export function shell(current: SectionPath, session: Session, pageTitle: string,
       `<a class="rw${item.path === current ? " on" : ""}" href="${item.path}"${item.path === current ? ' aria-current="page"' : ""}>${icon(item.icon)}${item.title}</a>`,
   ).join("");
   const signOut = post(session, "/auth/logout", `<button class="mi" type="submit">Sign out</button>`);
+  // The pane fetches itself again when something it shows changes (changes.ts, script.ts). Not under a dialog,
+  // which is a form being filled in.
+  const live = over ? "" : ` data-live-areas="${areasForPage(current).join(",")}"`;
   return document(
     `${pageTitle} · Frapp Console`,
     `<nav class="sd glass" aria-label="Console"${behind}>` +
@@ -199,7 +207,7 @@ export function shell(current: SectionPath, session: Session, pageTitle: string,
       `<div class="mid me">${face(session.login, false)}<div class="bx"><div class="tt el">${escapeHtml(session.login)}</div></div>` +
       menu("Your menu", icon("more", "dots"), `<a class="mi" href="/settings">Settings</a>${signOut}`, { up: true }) +
       `</div></nav>` +
-      `<main class="pane"${behind}><div class="hd">${header}</div><div class="col">${body}</div></main>` +
+      `<main class="pane"${behind}${live}><div class="hd">${header}${live ? LIVE_STATE : ""}</div><div class="col">${body}</div></main>` +
       over +
       FIND_DIALOG,
     { script: true },

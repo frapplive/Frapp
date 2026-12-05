@@ -67,7 +67,16 @@ interface ApiIssue {
   pull_request?: unknown;
 }
 
-export function createGithub({ fetchImpl = fetch, now = () => new Date() }: { fetchImpl?: typeof fetch; now?: () => Date } = {}): Github {
+export function createGithub({
+  fetchImpl = fetch,
+  now = () => new Date(),
+  loaded = () => {},
+}: {
+  fetchImpl?: typeof fetch;
+  now?: () => Date;
+  /** Called when a read has landed, so a page that was shown the answer before it can fetch itself again (changes.ts). */
+  loaded?: () => void;
+} = {}): Github {
   async function get<T>(path: string): Promise<T> {
     const response = await fetchImpl(`${GITHUB_API}${path}`, {
       headers: githubHeaders(),
@@ -138,6 +147,11 @@ export function createGithub({ fetchImpl = fetch, now = () => new Date() }: { fe
         } finally {
           checkedAt = now().getTime();
           running = null;
+        }
+        try {
+          loaded();
+        } catch {
+          // Word to the pages is never the reader's trouble.
         }
         return state;
       })();
