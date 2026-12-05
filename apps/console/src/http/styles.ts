@@ -116,7 +116,9 @@ svg.dots{stroke-width:3}
 a.tb,a.r{font-weight:400;color:inherit}
 a.tb:hover,a.r:hover{background:var(--held);color:inherit}
 .wk{--cols:16px 52px minmax(0,1fr) 150px 120px 86px 110px 96px}
-.pl{--cols:16px 52px minmax(0,1fr) 130px 110px 110px 96px}
+.pl{--cols:16px 52px minmax(0,1fr) 120px 128px 132px 112px 120px 76px}
+.why{display:none}
+.bad{color:var(--bad)}.add{color:var(--ok)}.del{color:var(--bad)}
 .ttl{display:flex;align-items:center;gap:8px;min-width:0}
 .who{display:flex;align-items:center;gap:6px;min-width:0}
 .note{font-size:13px;color:var(--mut2);padding:0 4px}
@@ -295,11 +297,15 @@ select.chip.pk:focus-visible{outline:3px solid rgba(255,255,255,.7);outline-offs
 .lg a{font-weight:400;color:inherit}
 .lg a:hover{color:var(--acc)}
 
+@media (max-width:1500px){
+  .pl{--cols:16px 52px minmax(0,1fr) 128px 132px 112px 120px 76px}
+  .pl .x-on{display:none}
+}
 @media (max-width:1180px){
   .wk{--cols:16px 52px minmax(0,1fr) 120px 96px}
   .wk .x-epic,.wk .x-pr,.wk .x-ask{display:none}
-  .pl{--cols:16px 52px minmax(0,1fr) 110px 96px}
-  .pl .x-on,.pl .x-pr{display:none}
+  .pl{--cols:16px 52px minmax(0,1fr) 128px 132px 76px}
+  .pl .x-on,.pl .x-ch,.pl .x-ask{display:none}
   .tlh,.tlr{grid-template-columns:240px minmax(0,1fr)}
   .g21{grid-template-columns:minmax(0,1fr)}
   .lg{--cols:160px minmax(0,130px) minmax(0,1fr) 80px minmax(0,1fr)}
@@ -320,7 +326,12 @@ select.chip.pk:focus-visible{outline:3px solid rgba(255,255,255,.7);outline-offs
   .dlg.new .ft .fx{flex:1 1 100%}
   .col{padding:2px 12px 16px}
   .wk,.pl{--cols:16px 52px minmax(0,1fr)}
-  .wk .x-on,.wk .x-when,.pl .x-ask,.pl .x-when{display:none}
+  .wk .x-on,.wk .x-when,.pl .x-ck,.pl .x-rv,.pl .x-when{display:none}
+  .pl .tb:not(.th){padding-top:6px;padding-bottom:6px}
+  .pl .ttl{flex-direction:column;align-items:flex-start;gap:0}
+  .pl .ttl>*{max-width:100%}
+  .pl .why{display:block}
+  .pl .tt.el{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
   .sd .acts{padding:0;flex:1 1 100%;order:1}
   .sd .acts .fx{display:block}
   .hd{flex-wrap:wrap;padding:10px 12px;row-gap:6px}

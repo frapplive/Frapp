@@ -25,8 +25,11 @@ import {
   type Item,
   type Linked,
   type PullBoard,
+  conflictsOf,
+  type PullFacts,
   type PullRow,
   type PullState,
+  type Readiness,
   type Roadmap,
   type RoadmapNode,
   type Section,
@@ -424,13 +427,56 @@ export function roadmapPage(session: Session, map: Roadmap, readAt: Date | null,
 
 // ── Pull requests ────────────────────────────────────────────────────────────
 
+/** A pull request's way to a merge as a status symbol: what it is, and the first reason when it is not ready. */
+const READY_WORD: Record<Readiness["state"], string> = { ready: "Ready to merge", queued: "In the merge queue", not_ready: "Not ready" };
+const readySymbol = (ready: Readiness) =>
+  ready.state === "ready"
+    ? status("ok", READY_WORD.ready)
+    : ready.state === "queued"
+      ? status("run", READY_WORD.queued)
+      : status(ready.stopped ? "bad" : "wt", `Not ready: ${ready.reasons[0] ?? ""}`);
+
+/** The check runs on its newest commit, in a few words, for the list; its page says the same in a row of its own. */
+function checksWords(facts: PullFacts | null): { words: string; tone: "" | "bad" | "fa" } {
+  const checks = facts?.checks;
+  if (!checks) return { words: facts ? "Not read" : "", tone: "fa" };
+  if (checks.failed > 0) return { words: `${count(checks.failed)} of ${count(checks.total)} failed`, tone: "bad" };
+  if (checks.running > 0) return { words: `${count(checks.passed)} of ${count(checks.total)}, running`, tone: "" };
+  if (checks.total === 0) return { words: "Not started", tone: "fa" };
+  return { words: `${count(checks.passed)} of ${count(checks.total)}`, tone: "" };
+}
+
+const REVIEW_WORD: Record<NonNullable<PullFacts["review"]>, string> = { approved: "Approved", changes_requested: "Changes asked for", none: "None yet" };
+
+/** Lines added and removed, the way a diff writes them. */
+const changes = (facts: PullFacts) => `<span class="add">+${count(facts.additions)}</span> <span class="del">\u2212${count(facts.deletions)}</span>`;
+
 function pullRow(pull: PullRow, now: Date): string {
+  const facts = pull.facts;
+  const open = pull.state === "open" || pull.state === "draft";
+  const checks = open ? checksWords(facts) : { words: "", tone: "" };
+  // The Review column is the board's: what stands between it and a merge on the review side, a conflict included,
+  // so the title keeps its width. Auto-merge is on its page only: agents here turn it on for nearly every pull request.
+  const conflicts = open && facts !== null && conflictsOf(facts);
+  const review = !open
+    ? { words: "", tone: "" }
+    : facts?.review === "changes_requested"
+      ? { words: REVIEW_WORD.changes_requested, tone: " bad" }
+      : conflicts
+        ? { words: `Conflicts with ${escapeHtml(facts?.baseRef ?? "main")}`, tone: " bad" }
+        : facts?.review === "approved"
+          ? { words: REVIEW_WORD.approved, tone: "" }
+          : { words: facts ? (facts.review ? REVIEW_WORD.none : "Not read") : "", tone: " fa" };
+  // A narrow screen drops the columns, so the reason goes under the title there.
+  const why = pull.ready?.state === "not_ready" && pull.ready.reasons[0] ? `<span class="why fa sm el">${escapeHtml(pull.ready.reasons.join(". "))}</span>` : "";
   return (
-    `<a class="tb" href="/work/pulls/${pull.number}">${status(PULL_SYMBOL[pull.state], PULL_WORD[pull.state])}` +
+    `<a class="tb" href="/work/pulls/${pull.number}">${pull.ready ? readySymbol(pull.ready) : status(PULL_SYMBOL[pull.state], PULL_WORD[pull.state])}` +
     `<span class="mono mu">#${pull.number}</span>` +
-    `<span class="ttl"><span class="tt el">${escapeHtml(pull.title)}</span></span>` +
+    `<span class="ttl"><span class="tt el">${escapeHtml(pull.title)}</span>${why}</span>` +
     person(pull.author, " x-on") +
-    (pull.closes.length ? `<span class="mono x-pr el">${pull.closes.map((issue) => `#${issue}`).join(" ")}</span>` : `<span class="fa x-pr">None</span>`) +
+    `<span class="x-ck num el${checks.tone ? ` ${checks.tone}` : ""}">${escapeHtml(checks.words)}</span>` +
+    `<span class="x-rv el${review.tone}">${review.words}</span>` +
+    `<span class="x-ch mono">${facts ? changes(facts) : ""}</span>` +
     person(pull.askedBy, " x-ask") +
     `<span class="fa x-when">${escapeHtml(ago(pull.mergedAt ?? pull.changedAt, now))}</span></a>`
   );
@@ -441,10 +487,14 @@ function pullsBody(board: PullBoard, now: Date): string {
   const group = (title: string, pulls: PullRow[], total: number, empty: string) =>
     `<section class="st"><div class="sec">${title} <span class="n">${count(total)}</span>${total > pulls.length ? `<span class="fa sm tail">The newest ${pulls.length}</span>` : ""}</div>` +
     `<div class="grp">${pulls.length ? pulls.map((pull) => pullRow(pull, now)).join("") : emptyRow(empty)}</div></section>`;
+  const of = (state: Readiness["state"]) => board.open.filter((pull) => pull.ready?.state === state);
+  const [ready, queued, notReady] = [of("ready"), of("queued"), of("not_ready")];
   return (
     `<div class="pl stack">` +
-    `<div class="tb th" aria-hidden="true"><span></span><span></span><span>Pull request</span><span class="x-on">Opened by</span><span class="x-pr">Closes</span><span class="x-ask">Asked by</span><span class="x-when">Changed</span></div>` +
-    group("Open", board.open, board.open.length, "No pull request is open.") +
+    `<div class="tb th" aria-hidden="true"><span></span><span></span><span>Pull request</span><span class="x-on">Opened by</span><span class="x-ck">Checks</span><span class="x-rv">Review</span><span class="x-ch">Changes</span><span class="x-ask">Asked by</span><span class="x-when">Changed</span></div>` +
+    group(READY_WORD.ready, ready, ready.length, board.open.length ? "None is ready to merge." : "No pull request is open.") +
+    (queued.length ? group(READY_WORD.queued, queued, queued.length, "") : "") +
+    (notReady.length ? group(READY_WORD.not_ready, notReady, notReady.length, "") : "") +
     (board.drafts.length ? group("Drafts", board.drafts, board.drafts.length, "") : "") +
     group(`Merged in the last ${MERGED_DAYS} days`, board.merged, board.mergedTotal, "Nothing was merged this week.") +
     `</div>`
@@ -523,6 +573,52 @@ function priorityMenu(item: Item, session: Session): string {
   );
 }
 
+/**
+ * An open pull request's way to a merge, as on the Pull board: one row each
+ * for its checks, its review, its base branch and the merge queue, under the
+ * one thing they add up to. Merging itself stays on GitHub.
+ */
+function mergeSection(item: Item, now: Date): string {
+  const facts = item.facts;
+  const row = (symbol: string, name: string, words: string) =>
+    `<div class="r d">${symbol}<div class="bx"><div class="tt">${name}</div><div class="mt">${words}</div></div></div>`;
+  if (!facts) return section("Merging", row(status("idle", "Not read yet"), "Not read from GitHub yet", "Its checks and review are read within a few minutes of a change."));
+  const base = escapeHtml(facts.baseRef ?? "main");
+  const checks = facts.checks;
+  const failed = checks && checks.failed > 0 ? `: ${escapeHtml(checks.failedNames.join(", "))}${checks.failed > checks.failedNames.length ? " and more" : ""}` : "";
+  const checksRow = !checks
+    ? row(status("idle", "Not read"), "Checks", "Not read")
+    : checks.failed > 0
+      ? row(status("bad", "Failed"), "Checks", `${count(checks.failed)} of ${count(checks.total)} failed${failed}`)
+      : checks.running > 0
+        ? row(status("run", "Running"), "Checks", `${count(checks.passed)} of ${count(checks.total)} passed, the rest running`)
+        : checks.total === 0
+          ? row(status("idle", "Not started"), "Checks", "Not started")
+          : row(status("ok", "Passed"), "Checks", `${count(checks.passed)} of ${count(checks.total)} passed`);
+  const reviewRow =
+    facts.review === "approved"
+      ? row(status("ok", "Approved"), "Review", "Approved")
+      : facts.review === "changes_requested"
+        ? row(status("bad", "Changes asked for"), "Review", "Changes asked for")
+        : row(status("idle", facts.review ? "None yet" : "Not read"), "Review", facts.review ? "None yet" : "Not read");
+  const conflicts = conflictsOf(facts);
+  const baseRow = conflicts
+    ? row(status("bad", "Conflict"), `Into ${base}`, `Conflicts with ${base}`)
+    : facts.mergeable === null
+      ? row(status("idle", "Not known yet"), `Into ${base}`, "GitHub has not said whether it conflicts")
+      : row(status(facts.mergeableState === "behind" ? "wt" : "ok", "No conflict"), `Into ${base}`, facts.mergeableState === "behind" ? `No conflict, behind ${base}` : "No conflict");
+  const byItself = facts.autoMerge ? "GitHub merges it once it may" : "";
+  const queueRow =
+    facts.inQueue === null
+      ? row(status("idle", "Not read"), "Merge queue", "Not read")
+      : facts.inQueue
+        ? row(status("run", "In the queue"), "Merge queue", "In the queue")
+        : row(status("idle", "Not in the queue"), "Merge queue", byItself || "Not in the queue");
+  const title = item.ready ? READY_WORD[item.ready.state] : "Draft";
+  const read = `<div class="r d"><span class="fa sm">Read from GitHub ${escapeHtml(agoInline(facts.readAt, now))}</span></div>`;
+  return section(title, checksRow + reviewRow + baseRow + queueRow + read);
+}
+
 function itemBody(item: Item, comments: Comments | null, now: Date, acts: ItemActs): string {
   const editable = acts.write.can && !item.isPull && isOpen(item.state);
   const closed = item.closedAt ? `, ${item.state === "merged" ? "merged" : "closed"} ${agoInline(item.closedAt, now)}` : "";
@@ -554,6 +650,7 @@ function itemBody(item: Item, comments: Comments | null, now: Date, acts: ItemAc
   const state =
     `<div class="r">${stateSymbol(item)}<div class="bx"><div class="tt">${wordOf(item)}</div>` +
     `<div class="mt">Changed ${escapeHtml(agoInline(item.changedAt, now))}</div></div>${toBacklog}</div>`;
+  const merge = item.isPull && (item.state === "open" || item.state === "draft") ? mergeSection(item, now) : "";
   const linked = item.isPull
     ? section("Closes", item.linked.length ? item.linked.map(linkedRow).join("") : emptyRow("It names no issue."))
     : section("Pull requests", item.linked.length ? item.linked.map(linkedRow).join("") : emptyRow("None yet."), item.linked.length ? { count: item.linked.length } : {});
@@ -570,6 +667,10 @@ function itemBody(item: Item, comments: Comments | null, now: Date, acts: ItemAc
         : "") +
     `<dt>Asked by</dt><dd>${person(item.askedBy)}</dd>` +
     (item.isPull ? "" : `<dt>On it</dt><dd>${on || `<span class="fa">No one yet</span>`}</dd>`) +
+    (item.facts?.headRef ? `<dt>Branch</dt><dd><span class="mono el" title="${escapeHtml(item.facts.headRef)}">${escapeHtml(item.facts.headRef)}</span></dd>` : "") +
+    (item.facts
+      ? `<dt>Changes</dt><dd><span class="mono">${changes(item.facts)}</span><span class="fa">in ${count(item.facts.files)} ${item.facts.files === 1 ? "file" : "files"}</span></dd>`
+      : "") +
     `<dt>Opened</dt><dd>${escapeHtml(writtenDate(item.createdAt))}</dd>` +
     (item.closedAt ? `<dt>${item.state === "merged" ? "Merged" : "Closed"}</dt><dd>${escapeHtml(writtenDate(item.closedAt))}</dd>` : "") +
     (item.byHand ? `<dt>Done by</dt><dd>A person, by hand</dd>` : "") +
@@ -578,7 +679,7 @@ function itemBody(item: Item, comments: Comments | null, now: Date, acts: ItemAc
   return (
     // An epic is its issues first; what was written about it comes after.
     `<div class="g21"><div class="stack">${problemRow(acts.problem ?? "")}${byline}${children}${description}${acts.notes ?? ""}${commentsSection(item, comments, now, acts)}</div>` +
-    `<div class="stack">${section("State", state)}${acts.agents ?? ""}${linked}` +
+    `<div class="stack">${section("State", state)}${merge}${acts.agents ?? ""}${linked}` +
     `<section class="st"><div class="sec">Details</div><div class="grp pad"><dl class="kv">${facts}</dl></div></section></div></div>`
   );
 }
