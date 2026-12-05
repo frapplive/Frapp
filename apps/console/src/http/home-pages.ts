@@ -178,5 +178,5 @@ export function forYouPage(session: Viewer, waiting: Waiting, now: Date, show?: 
   const back = show ? `<div class="mid fl"><span class="fx"></span><a href="/hub">Everything for you</a></div>` : "";
   const total = waiting.total + cards.total;
   const title = `For you${total > 0 ? ` <span class="n">${count(total)}</span>` : ""}`;
-  return shell("/hub", session, "Hub", heading("Hub"), back + `<div class="sec lead">${title}</div>` + `<div class="stack">${sections || nothing}${show || !beside ? "" : healthTiles(beside.repo, now) + agentsNow(beside.agents, now)}</div>`);
+  return shell("/hub", session, "Hub", heading("Hub", `<span class="fx"></span><a class="btn gh sm" href="/hub/dev">#dev</a>`), back + `<div class="sec lead">${title}</div>` + `<div class="stack">${sections || nothing}${show || !beside ? "" : healthTiles(beside.repo, now) + agentsNow(beside.agents, now)}</div>`);
 }

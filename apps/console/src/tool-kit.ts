@@ -160,6 +160,8 @@ export interface Tool {
   description: string;
   /** False for a tool that only reads. */
   writes: boolean;
+  /** True for a tool whose texts are what people wrote (the Hub's): the call log keeps none of them. */
+  private?: boolean;
   inputSchema: ReturnType<typeof schemaOf>;
   /** The number a call is about, read from its arguments without running it. */
   targetOf(sent: unknown): number | null;
@@ -173,6 +175,8 @@ export function tool<const S extends Shape>(definition: {
   title: string;
   description: string;
   writes: boolean;
+  /** The call log keeps none of the texts this tool is sent or answers. */
+  private?: true;
   input: S;
   /** The argument that names the issue the call is about. */
   about?: keyof S & string;

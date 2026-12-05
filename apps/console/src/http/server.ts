@@ -52,6 +52,7 @@ import {
 } from "./work-pages.js";
 import { createStartRoutes } from "./start-http.js";
 import { createCardRoutes } from "./card-http.js";
+import { createHubRoutes } from "./hub-http.js";
 import { stallOf, stalledNow } from "../stalls.js";
 import { monthSpend } from "../manager/spend.js";
 import { createLiveRoute } from "./live-http.js";
@@ -549,6 +550,7 @@ export function createApp(options: AppOptions) {
     if (await playbook.signedIn(request, response, url, session)) return;
     if (await startRoutes.signedIn(request, response, url, session)) return;
     if (await cardRoutes.signedIn(request, response, url, session)) return;
+    if (await hubRoutes.signedIn(request, response, url, session)) return;
     if (path === STALL_SETTINGS_PATH && method === "POST") return saveStallSettings(request, response, session);
     const filing = method === "POST" ? FILE_ERROR_PATH.exec(path) : null;
     if (filing) return fileErrorAct(request, response, session, filing[1] as string);
@@ -801,6 +803,8 @@ export function createApp(options: AppOptions) {
     requireCsrf,
     showIssue: (response, session, status, found, problem) => showItem(response, session, status, found, { problem }),
   });
+
+  const hubRoutes = createHubRoutes({ db, starts, now, send, redirect, requireCsrf });
 
   const cardRoutes = createCardRoutes({
     config,

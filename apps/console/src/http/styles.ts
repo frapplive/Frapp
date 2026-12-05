@@ -239,6 +239,13 @@ details[open]>summary .cv{transform:rotate(90deg)}
 .cm{display:flex;gap:10px;padding:12px 14px;border-top:1px solid var(--line);align-items:flex-start}
 .cm:first-child{border-top:0}
 .by{display:flex;align-items:baseline;gap:4px 8px;margin-bottom:4px;flex-wrap:wrap}
+.hb-th{border-top:1px solid var(--line)}
+.hb-th:first-child{border-top:0}
+.hb-th .cm{border-top:0}
+.hb-rp{padding-left:52px}
+.hb-tx{margin:0;font-size:14px;line-height:20px;white-space:pre-wrap;overflow-wrap:anywhere}
+.hb-st{display:flex;gap:8px;align-items:center;padding:0 14px 12px 52px;font-size:13px;color:var(--mut)}
+.hb-st>span:nth-child(2){flex:1;min-width:0}
 .fin{border-top:1px solid var(--line)}
 .fin:first-child{border-top:0}
 .fin>summary{border-top:0}
@@ -385,6 +392,7 @@ select.chip.pk:focus-visible{outline:3px solid rgba(255,255,255,.7);outline-offs
   .sd{position:static;width:auto;margin:12px 12px 0;flex-direction:row;flex-wrap:wrap;align-items:center;gap:4px}
   .sd .top{padding:0 8px 0 4px}
   .sd .top span:last-child{display:none}
+  .hb-rp,.hb-st{padding-left:28px}
   .sd .fx{display:none}
   .rw{height:36px;padding:0 10px;font-size:14px}
   .rw svg{display:none}

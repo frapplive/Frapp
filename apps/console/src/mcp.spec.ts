@@ -12,6 +12,7 @@ import { TOOLS } from "./tools.js";
 import type { Db } from "./db.js";
 import type { Granted } from "./github-app.js";
 import { createGithubCopy, storeItems } from "./github-copy.js";
+import { postMessage } from "./hub.js";
 import { fakeGithub, issue, labelsOf, type Stored } from "./testing/fake-github.js";
 import { listen, OWNER, start, STRANGER, testDatabase, textOf, type Running } from "./testing/harness.js";
 
@@ -514,11 +515,11 @@ describe("the tools", () => {
     await console_();
     const { client } = await connected();
     const { tools } = await client.listTools();
-    expect(tools.map((tool) => tool.name)).toEqual(["whoami", "check_in", "list_board", "list_pulls", "find_issues", "get_issue", "create_issue", "add_comment", "set_priority", "set_state", "close_issue", "reopen_issue", "find_lessons", "add_lesson", "confirm_lesson", "dispute_lesson", "list_graduates", "waiting_on", "list_agents", "post_note", "read_notes", "send_message", "read_inbox", "list_calls", "get_call", "list_accounts", "start_agent", "post_plan", "get_plan", "report_gap", "list_starts", "list_cards", "answer_card", "list_errors"]);
+    expect(tools.map((tool) => tool.name)).toEqual(["whoami", "check_in", "list_board", "list_pulls", "find_issues", "get_issue", "create_issue", "add_comment", "set_priority", "set_state", "close_issue", "reopen_issue", "find_lessons", "add_lesson", "confirm_lesson", "dispute_lesson", "list_graduates", "waiting_on", "list_agents", "post_note", "read_notes", "send_message", "read_inbox", "read_channel", "post_reply", "get_start", "list_calls", "get_call", "list_accounts", "start_agent", "post_plan", "get_plan", "report_gap", "list_starts", "list_cards", "answer_card", "list_errors"]);
     for (const tool of tools) {
       expect(tool.name.length).toBeLessThanOrEqual(64);
       expect(tool.title).toBeTruthy();
-      expect(tool.annotations?.readOnlyHint).toBe(!["check_in", "create_issue", "add_comment", "set_priority", "set_state", "close_issue", "reopen_issue", "add_lesson", "confirm_lesson", "dispute_lesson", "post_note", "send_message", "read_inbox", "start_agent", "post_plan", "report_gap", "answer_card"].includes(tool.name));
+      expect(tool.annotations?.readOnlyHint).toBe(!["check_in", "create_issue", "add_comment", "set_priority", "set_state", "close_issue", "reopen_issue", "add_lesson", "confirm_lesson", "dispute_lesson", "post_note", "send_message", "read_inbox", "post_reply", "get_start", "start_agent", "post_plan", "report_gap", "answer_card"].includes(tool.name));
       expect(tool.annotations?.destructiveHint).toBe(false);
       expect(tool.inputSchema).toMatchObject({ type: "object", additionalProperties: false });
     }
@@ -1077,6 +1078,21 @@ describe("the call log", () => {
     const quiet = await kept(db, "c.quiet");
     expect(quiet.map((row) => row.method)).toEqual(expect.arrayContaining(["request", "token", "initialize", "notifications/initialized"]));
     expect(JSON.parse(quiet.find((row) => row.method === "initialize")?.result ?? "")).toEqual({ protocolVersion: "2025-11-25", serverInfo: expect.objectContaining({ name: "frapp-console" }) });
+  });
+
+  it("keeps none of what a Hub tool was sent or answered, called or refused", async () => {
+    const { db } = await console_();
+    const { client } = await connected();
+    const asked = await postMessage(db, { githubId: OWNER.id, login: OWNER.login }, { channel: "dev", text: "a question only people should read" }, NOON);
+    await client.callTool({ name: "read_channel", arguments: { channel: "dev" } });
+    // Refused: this session was started for no message. Its arguments are still logged, blanked.
+    await client.callTool({ name: "post_reply", arguments: { message: asked.id, text: "an answer only people should read" } });
+    const all = JSON.stringify((await db.query("select c.*, d.* from console.agent_calls c left join console.agent_call_details d on d.call_id = c.id")).rows);
+    expect(all).not.toContain("only people should read");
+    const [read] = await kept(db, "c.tool = 'read_channel'");
+    expect(JSON.parse(read?.result ?? "")).toMatchObject({ channel: "dev", messages: [{ id: asked.id, text: "[not recorded]" }] });
+    const [reply] = await kept(db, "c.tool = 'post_reply'");
+    expect(JSON.parse(reply?.arguments ?? "")).toEqual({ message: asked.id, text: "[not recorded]" });
   });
 
   it("never records a token, a code or an Authorization header, whatever a client sends", async () => {

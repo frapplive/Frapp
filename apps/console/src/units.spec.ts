@@ -216,6 +216,7 @@ describe("migrations", () => {
         "console.github_items",
         "console.github_pulls",
         "console.github_sync",
+        "console.hub_messages",
         "console.included_sweeps",
         "console.lesson_verdicts",
         "console.lessons",

@@ -19,6 +19,7 @@ import type { Db } from "./db.js";
 import { NotValid } from "./github-act.js";
 import { holdsSecret } from "./secret-shapes.js";
 import { stallSettings } from "./settings.js";
+import type { AnyKind } from "./starts.js";
 import { pullOf, sessionKey, stateSentence, type StateSentence } from "./agent-state.js";
 import { pullsFor, workOn, type Linked, type PullAt } from "./work.js";
 
@@ -389,7 +390,7 @@ export interface WorkingAgent extends SeenAgent {
   /** The newest plan this session posted, whatever became of it. */
   ownPlan: { id: number; state: "waiting" | "built" | "replaced" } | null;
   /** What the console started it for, matched by its session's link. */
-  kind: "plan" | "build" | "test" | null;
+  kind: AnyKind | null;
   /** The number of the start that made it, matched the same way. Null for a session the console did not start, or one that checked in with no link. */
   start: number | null;
   /** What is true of its work, as one sentence (agent-state.ts). */
@@ -421,7 +422,7 @@ export async function withWork(db: Db, seen: readonly SeenAgent[], now: Date): P
         )
       : Promise.resolve({ rows: [] }),
     links.length
-      ? db.query<{ id: string | number; kind: "plan" | "build" | "test"; session_url: string }>(
+      ? db.query<{ id: string | number; kind: AnyKind; session_url: string }>(
           "select id, kind, session_url from console.agent_starts where session_url = any($1::text[]) or substring(session_url from 'session_[A-Za-z0-9]+') = any($1::text[]) order by id desc",
           [links],
         )
@@ -439,7 +440,7 @@ export async function withWork(db: Db, seen: readonly SeenAgent[], now: Date): P
     if (plan.state === "waiting" && !waiting.has(key)) waiting.set(key, { id: Number(plan.id), card: plan.card === null ? null : Number(plan.card) });
     if (plan.by_session && !own.has(plan.by_session)) own.set(plan.by_session, { id: Number(plan.id), state: plan.state });
   }
-  const made = new Map<string, { id: number; kind: "plan" | "build" | "test" }>();
+  const made = new Map<string, { id: number; kind: AnyKind }>();
   for (const start of started.rows) {
     const key = sessionKey(start.session_url);
     if (!made.has(key)) made.set(key, { id: Number(start.id), kind: start.kind });
