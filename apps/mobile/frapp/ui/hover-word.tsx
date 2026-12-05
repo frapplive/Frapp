@@ -21,13 +21,9 @@ import {
   size,
   space,
   text,
+  timing,
 } from "../theme";
 import { Layer } from "./layer";
-
-/** How long a word stays up after the tap that asked for it. */
-const WORD_MILLISECONDS = 2400;
-/** With a second line to read, longer. */
-const DETAIL_MILLISECONDS = 4000;
 
 type Box = { x: number; y: number; width: number; height: number };
 type Shown = { word: string; detail?: string; at: Box };
@@ -106,7 +102,7 @@ export function useHoverWord(): {
     if (!shown) return;
     const timer = setTimeout(
       () => setShown(null),
-      shown.detail ? DETAIL_MILLISECONDS : WORD_MILLISECONDS,
+      shown.detail ? timing.hoverWordDetailShown : timing.hoverWordShown,
     );
     return () => clearTimeout(timer);
   }, [shown]);

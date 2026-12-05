@@ -159,6 +159,11 @@
   --spacing-icon: 20px;
   --spacing-icon-small: 16px;
   --spacing-icon-large: 24px;
+  --spacing-icon-tiny: 14px;
+  --spacing-remove-button: 20px;
+  --spacing-event-dot: 8px;
+  --spacing-attachment: 64px;
+  --spacing-swatch: 64px;
   --spacing-face-small: 24px;
   --spacing-face: 28px;
   --spacing-face-medium: 36px;

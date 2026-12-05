@@ -27,6 +27,7 @@ import {
   type CalculateViewLocation,
   type GroupedVirtuosoHandle,
 } from "react-virtuoso";
+import { space, type as typeRoles } from "@repo/theme/tokens";
 import {
   EMOJI_COLUMNS,
   FREQUENT_EMOJI_HEADING,
@@ -118,9 +119,11 @@ function layout(sections: { emojis: string[] }[]) {
 /**
  * The height of a section's name, which stays over the top of the list:
  * Virtuoso counts a line as in view once its top passes the list's top, so
- * a line under the name would stay hidden as the arrows reach it.
+ * a line under the name would stay hidden as the arrows reach it. Worked out
+ * from what draws the name (its `fr:pt-2`, a caption's line, its `fr:pb-1`),
+ * so the two can't drift.
  */
-const SECTION_NAME_PX = 32;
+const SECTION_NAME_HEIGHT = space[2] + typeRoles.caption.lineHeight + space[1];
 
 const belowSectionName: CalculateViewLocation = ({
   itemTop,
@@ -129,7 +132,7 @@ const belowSectionName: CalculateViewLocation = ({
   viewportBottom,
   locationParams,
 }) => {
-  if (itemTop < viewportTop + SECTION_NAME_PX) {
+  if (itemTop < viewportTop + SECTION_NAME_HEIGHT) {
     return { ...locationParams, align: "start" };
   }
   if (itemBottom > viewportBottom) return { ...locationParams, align: "end" };

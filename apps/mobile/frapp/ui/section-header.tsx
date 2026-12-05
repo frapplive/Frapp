@@ -119,7 +119,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: space[2],
-    minHeight: space[7],
+    minHeight: size.controlSmall,
     paddingHorizontal: size.screenInset,
   },
   fold: {

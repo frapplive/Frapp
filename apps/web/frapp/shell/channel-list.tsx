@@ -329,7 +329,7 @@ export function ChannelList({
           }
           className={cn(SECTION_BUTTON_CLASS, FOCUS_CLASS)}
         >
-          <Chevron aria-hidden="true" className="fr:size-3 fr:shrink-0" />
+          <Chevron aria-hidden="true" className="fr:size-icon-tiny fr:shrink-0" />
           <span aria-hidden="true" className="fr:truncate">
             <EmojiText text={section.label} />
           </span>
@@ -466,7 +466,7 @@ function ChannelScroller({
           )}
         >
           {moreUnreadLabel(below.length)}
-          <ArrowDown aria-hidden="true" className="fr:size-3.5" />
+          <ArrowDown aria-hidden="true" className="fr:size-icon-tiny" />
         </button>
       ) : null}
     </div>

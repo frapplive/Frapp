@@ -3,6 +3,7 @@
 import * as RadixToast from "@radix-ui/react-toast";
 import { useSyncExternalStore } from "react";
 import { X } from "lucide-react";
+import { timing } from "@repo/theme/tokens";
 import { CONTROL_WORDS } from "@repo/validation";
 import { cn } from "./cn";
 import { FOCUS_CLASS } from "./focus";
@@ -61,8 +62,6 @@ function subscribe(listener: () => void) {
   };
 }
 
-const TOAST_DURATION_MS = 5000;
-
 /** Mounted once, by the Window. */
 export function Toaster() {
   const shown = useSyncExternalStore(
@@ -71,7 +70,7 @@ export function Toaster() {
     () => null,
   );
   return (
-    <RadixToast.Provider duration={TOAST_DURATION_MS} swipeDirection="down">
+    <RadixToast.Provider duration={timing.toast} swipeDirection="down">
       {shown ? (
         <RadixToast.Root
           key={shown.id}
