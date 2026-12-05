@@ -13,7 +13,7 @@ import {
   releaseNoteGroups,
   releaseNoteVersion,
 } from "@repo/validation";
-import { useRouter } from "expo-router";
+import { usePathname, useRouter } from "expo-router";
 import { FrappThemeProvider } from "@/lib/theme";
 import { WELCOME_DUE_STORAGE_KEY } from "@/lib/onboarding/welcome-due";
 import {
@@ -301,6 +301,35 @@ describe("WhatsNewHost", () => {
       await vi.advanceTimersByTimeAsync(WHATS_NEW_OPEN_DELAY_MS + 10);
     });
     expect(values.get(WHATS_NEW_SEEN_STORAGE_KEY)).toBe("2000-01-01#1");
+  });
+
+  it("sits out under the new Frapp's routes: it neither opens nor records (#6697)", async () => {
+    values.set(WHATS_NEW_SEEN_STORAGE_KEY, "2000-01-01#1");
+    // The new Frapp's shell opens What's new in its own look there.
+    vi.mocked(usePathname).mockReturnValue("/x/chat");
+    try {
+      const tree = await mount();
+      expect(present).not.toHaveBeenCalled();
+      expect(shown(tree)).toEqual([]);
+      expect(values.get(WHATS_NEW_SEEN_STORAGE_KEY)).toBe("2000-01-01#1");
+      expect(account.record).not.toHaveBeenCalled();
+      // Back in today's app, it checks, and the entry shows once.
+      vi.mocked(usePathname).mockReturnValue("/");
+      await act(async () => {
+        tree.update(
+          <FrappThemeProvider>
+            <WhatsNewHost />
+          </FrappThemeProvider>,
+        );
+      });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(WHATS_NEW_OPEN_DELAY_MS + 10);
+      });
+      expect(present).toHaveBeenCalledTimes(1);
+      expect(values.get(WHATS_NEW_SEEN_STORAGE_KEY)).toBe(NEWEST_ID);
+    } finally {
+      vi.mocked(usePathname).mockReturnValue("/");
+    }
   });
 
   describe("across devices (#4043)", () => {

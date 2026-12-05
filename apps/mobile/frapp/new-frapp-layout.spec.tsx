@@ -25,6 +25,9 @@ vi.mock("@/frapp/shell/frapp-shell", () => ({ FrappShell: "FrappShell" }));
 vi.mock("@/frapp/shell/status-pills", () => ({ StatusPills: "StatusPills" }));
 vi.mock("@/frapp/ui/provider", () => ({ FrappUi: "FrappUi" }));
 vi.mock("@/frapp/gate/app-gate", () => ({ AppGate: "AppGate" }));
+vi.mock("@/frapp/shell/whats-new-host", () => ({
+  WhatsNewHost: "WhatsNewHost",
+}));
 
 import NewFrappLayout, {
   unstable_settings,
@@ -76,6 +79,10 @@ describe("the new Frapp's route guard on the phone", () => {
     const shell = drawn.root.findByType("FrappShell" as never);
     const gate = shell.findByType("AppGate" as never);
     expect(gate.findAllByType("Stack" as never)).toHaveLength(1);
+    // What's new opens by itself only once the gate is open, so it decides
+    // nothing while the gate is still deciding (#6697).
+    expect(gate.findAllByType("WhatsNewHost" as never)).toHaveLength(1);
+    expect(drawn.root.findAllByType("WhatsNewHost" as never)).toHaveLength(1);
   });
 
   it("opens the stack on the tabs, so a link to a pushed screen has them under it", () => {

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   RELEASE_NOTE_PLACES,
-  SHELL_WORDS,
+  WHATS_NEW_HOST_WORDS,
   formatReleaseNoteDate,
   releaseNoteArea,
   releaseNoteChangesByDate,
@@ -20,11 +20,6 @@ import { FOCUS_CLASS } from "../ui/focus";
 
 /** The notes themselves: never opened over. */
 const SUPPRESSED_PREFIXES = ["/whats-new"] as const;
-
-export const WHATS_NEW_HOST_WORDS = {
-  title: SHELL_WORDS.whatsNew,
-  seeAll: "See all updates",
-} as const;
 
 const SEE_ALL_CLASS =
   "fr:self-start fr:rounded-control fr:text-label fr:font-semibold fr:text-accent-text";

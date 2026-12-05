@@ -57,6 +57,15 @@ export const SHELL_WORDS = {
   ask: "Frapp Intelligence",
 } as const;
 
+/**
+ * What's new opening by itself in the new Frapp: its title and its one way
+ * to the full list, the same words in web's dialog and the phone's sheet.
+ */
+export const WHATS_NEW_HOST_WORDS = {
+  title: SHELL_WORDS.whatsNew,
+  seeAll: "See all updates",
+} as const;
+
 export type ShellAccess = {
   /** The member's permissions in the open chapter. */
   permissions: readonly string[] | null | undefined;
