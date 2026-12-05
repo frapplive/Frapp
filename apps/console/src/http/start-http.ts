@@ -14,6 +14,7 @@ import type { Db } from "../db.js";
 import type { Session } from "../sessions.js";
 import { NotStarted, notStartable, START_KINDS, type StartKind, type Starts } from "../starts.js";
 import { item as readItem, type Item } from "../work.js";
+import { openGaps, reachOf, startWarnings } from "../gaps.js";
 import { ACCOUNTS_PATH, ADDRESS_PATH, SETUP_PATH, accountsPage, isSetupStep, issueAgents, setupDialog, setupHref, type SetupStep } from "./start-pages.js";
 
 export interface StartHost {
@@ -36,7 +37,7 @@ export function createStartRoutes(host: StartHost) {
   const showAccounts = async (response: ServerResponse, session: Session, status: number, shown: { problem?: string; setup?: { label: string; step?: SetupStep; typedUrl?: string; problem?: string } } = {}) => {
     const setup = shown.setup;
     // The setup's last step shows this person's newest test in that account; asked beside the page's own reads.
-    const [accounts, made, lastTest] = await Promise.all([starts.accounts(), starts.recent(), setup ? starts.lastTest(session, setup.label) : null]);
+    const [accounts, made, lastTest, gaps, reach] = await Promise.all([starts.accounts(), starts.recent(), setup ? starts.lastTest(session, setup.label) : null, openGaps(db), reachOf(db)]);
     const canStore = starts.canStore();
     const account = setup ? accounts.find((one) => one.githubId === session.githubId && one.label === setup.label) : undefined;
     // An account that is not this person's opens no setup. What was refused there is still said, on the page.
@@ -56,14 +57,18 @@ export function createStartRoutes(host: StartHost) {
             ...(setup.problem ? { problem: setup.problem } : {}),
           })
         : "";
-    send(response, status, accountsPage(session, { accounts, starts: made, canStore, now: now(), ...(problem ? { problem } : {}) }, over));
+    send(response, status, accountsPage(session, { accounts, starts: made, canStore, now: now(), gaps, reach, ...(problem ? { problem } : {}) }, over));
   };
 
   return {
     /** The part of an issue's page about agents. */
     async forIssue(session: Session, found: Item, agents: readonly WorkingAgent[] = []): Promise<string> {
       const [accounts, made, plan] = await Promise.all([starts.accounts(), starts.forIssue(found.number), starts.planFor(found.number)]);
-      return issueAgents(session, found.number, { refusal: notStartable(found), accounts, starts: made, plan, agents }, now());
+      const refusal = notStartable(found);
+      // Before a press, what each account that could be started is said to lack for this issue (gaps.ts). A warning, never a refusal.
+      const words = `${found.title}\n${found.body ?? ""}\n${plan ? ((await starts.plan(plan.id))?.body ?? "") : ""}`;
+      const warnings = refusal ? [] : (await Promise.all(accounts.filter((account) => account.ready).map((account) => startWarnings(db, account, found.number, words)))).flat();
+      return issueAgents(session, found.number, { refusal, accounts, starts: made, plan, agents, warnings }, now());
     },
 
     async signedIn(request: IncomingMessage, response: ServerResponse, url: URL, session: Session): Promise<boolean> {

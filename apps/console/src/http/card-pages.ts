@@ -10,6 +10,7 @@
  */
 
 import { answerOf, ANSWER_MOST, mayAnswer, type Answerer, type Card } from "../cards.js";
+import { fixPlace, mayGrant, type Gap } from "../gaps.js";
 import type { Session } from "../sessions.js";
 import { hrefOf } from "../work.js";
 import { markdown } from "./markdown.js";
@@ -96,6 +97,37 @@ export interface NeedsYou {
   said?: string | undefined;
   open: readonly Card[];
   answered: { total: number; cards: readonly Card[] };
+  /** What agents reported they could not reach (gaps.ts), every account's, newest report first. */
+  gaps?: readonly Gap[];
+}
+
+export const GAPS_PATH = `${CARDS_PATH}/gaps`;
+
+/**
+ * One gap: who cannot reach what, for which issue, how often it was said,
+ * and where it is put right. Its account's person, or the owner, presses
+ * "Granted" once it is; anyone else reads it.
+ */
+function gapRow(gap: Gap, session: Session, person: Drawn["person"], now: Date): string {
+  const reports = gap.reports > 1 ? ` · ${count(gap.reports)} reports, the newest ${escapeHtml(agoInline(gap.lastAt, now))}` : ` · ${escapeHtml(agoInline(gap.lastAt, now))}`;
+  const issue = gap.issue !== null ? ` · <a href="${hrefOf({ isPull: false, number: gap.issue })}">Issue <span class="mono">#${gap.issue}</span></a>` : "";
+  const grant = mayGrant(gap, person)
+    ? post(session, `${GAPS_PATH}/${gap.id}/granted`, `<button class="btn gh sm" type="submit" aria-label="Granted: ${escapeHtml(gap.label)} can reach ${escapeHtml(gap.what)}">Granted</button>`, " data-once")
+    : "";
+  return (
+    `<div class="r t top" id="gap-${gap.id}">${status(gap.couldGoOn ? "wt" : "bad", gap.couldGoOn ? "Went on without it" : "Stopped by it")}` +
+    `<div class="bx"><div class="tt">${escapeHtml(gap.label)} cannot reach ${escapeHtml(gap.what)}</div>` +
+    `<div class="mt">Needed for: ${escapeHtml(gap.neededFor)}</div>` +
+    `<div class="mt">${escapeHtml(fixPlace(gap.kind))}</div>` +
+    `<div class="mt mid gap"><span class="who">${face(gap.label, true, true)}</span><span>${escapeHtml(gap.kind)}${issue}${reports}</span></div></div>` +
+    `${grant}</div>`
+  );
+}
+
+/** "Can't reach": the open gaps under the cards. Nothing when there are none. */
+function gapsSection(gaps: readonly Gap[], session: Session, person: Drawn["person"], now: Date): string {
+  if (!gaps.length) return "";
+  return `<section class="st" id="gaps"><div class="sec">Can't reach <span class="n">${count(gaps.length)}</span></div><div class="grp">${gaps.map((gap) => gapRow(gap, session, person, now)).join("")}</div></section>`;
 }
 
 export function needsYouPage(session: Session, data: NeedsYou, drawn: Omit<Drawn, "session" | "from">): string {
@@ -110,7 +142,8 @@ export function needsYouPage(session: Session, data: NeedsYou, drawn: Omit<Drawn
       `</details>`
     : "";
   const said = data.said ? `<div class="grp"><div class="r" role="alert">${status("bad", "Not done")}<span class="fx">${escapeHtml(data.said)}</span></div></div>` : "";
-  return shell("/needs-you", session, "Needs you", heading("Needs you"), `<div class="mid fl"><span class="fx"></span><a href="/hub">Everything for you</a></div>${said}${lead}<div class="stack">${waiting}${folded}</div>`);
+  const gaps = gapsSection(data.gaps ?? [], session, drawn.person, drawn.now);
+  return shell("/needs-you", session, "Needs you", heading("Needs you"), `<div class="mid fl"><span class="fx"></span><a href="/hub">Everything for you</a></div>${said}${lead}<div class="stack">${waiting}${gaps}${folded}</div>`);
 }
 
 /** Home's first section: the reader's own cards, the first few, and the way to the rest. Nothing when none waits. */

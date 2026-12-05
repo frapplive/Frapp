@@ -14,7 +14,7 @@
 import type { Live } from "./live.js";
 
 /** The kinds of thing a page shows that change while it is open. */
-export const AREAS = ["agents", "plans", "cards", "talk", "issues", "pulls", "health", "playbook"] as const;
+export const AREAS = ["agents", "plans", "cards", "gaps", "talk", "issues", "pulls", "health", "playbook"] as const;
 export type Area = (typeof AREAS)[number];
 
 /** What one announcement carries. */
@@ -37,7 +37,9 @@ export function announce(live: Live, areas: readonly Area[], issue?: number | nu
 const TRACKER: readonly Area[] = ["issues", "pulls", "agents"];
 const BY_TOOL: Record<string, readonly Area[]> = {
   // What an agent is on, and how far along, is the Agents page. Starting also hands it lessons, which counts them.
-  check_in: ["agents", "playbook"],
+  check_in: ["agents", "playbook", "gaps"],
+  // What an agent could not reach waits on a person (gaps.ts).
+  report_gap: ["gaps", "agents"],
   post_plan: ["plans", "cards", "agents"],
   // A card answered with a yes starts a build, which is a start and a plan built.
   answer_card: ["cards", "plans", "agents"],
@@ -73,15 +75,15 @@ export const areasForCopy = (items: boolean): readonly Area[] => (items ? ["issu
 /** What each place's pages show. The Hub's "For you" gathers a little of everything. Every page also listens for the sidebar's own counts and agents (pages.ts). */
 const BY_PAGE: Record<string, readonly Area[]> = {
   "/hub": AREAS,
-  "/needs-you": ["cards", "plans", "agents", "issues"],
+  "/needs-you": ["cards", "gaps", "plans", "agents", "issues"],
   // A pull request going green or merging changes what an agent's row says (agent-state.ts).
-  "/agents": ["agents", "plans", "talk", "issues", "pulls"],
+  "/agents": ["agents", "gaps", "plans", "talk", "issues", "pulls"],
   "/issues": ["issues", "pulls", "plans", "talk", "agents"],
   "/roadmap": ["issues", "pulls"],
   "/pulls": ["issues", "pulls", "agents"],
   "/playbook": ["playbook"],
   "/health": ["health", "issues", "pulls"],
-  "/settings": ["agents", "plans"],
+  "/settings": ["agents", "gaps", "plans"],
   "/settings/gateway": ["agents"],
   "/find": ["issues", "pulls"],
 };

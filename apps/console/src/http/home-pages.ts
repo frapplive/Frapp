@@ -8,6 +8,7 @@
  */
 
 import type { WorkingAgent } from "../agent-talk.js";
+import { fixPlace, type Gap } from "../gaps.js";
 import type { Loaded, RepoHealth } from "../github.js";
 import { WAITING_ALONE, WAITING_KINDS, WAITING_WORD, type AgentsNow, type Waiting, type WaitingKind } from "../home.js";
 import { hrefOf, type IssueRow, type PullRow } from "../work.js";
@@ -46,7 +47,19 @@ function agentRow(agent: WorkingAgent, now: Date): string {
   );
 }
 
-const ISSUE_SYMBOL: Record<Exclude<WaitingKind, "merge" | "agents">, string> = {
+/** A gap opens on "Needs you", where it is granted. */
+const gapRow = (gap: Gap, now: Date) =>
+  row(
+    `/needs-you#gap-${gap.id}`,
+    status(gap.couldGoOn ? "wt" : "bad", "Can't reach"),
+    `${gap.label} cannot reach ${gap.what}`,
+    gap.reports > 1 ? `<span class="chip">${count(gap.reports)} reports</span>` : "",
+    `${gap.issue !== null ? `Issue ${number(gap.issue)} · ` : ""}${escapeHtml(gap.neededFor)} · ${escapeHtml(fixPlace(gap.kind))}`,
+    gap.lastAt,
+    now,
+  );
+
+const ISSUE_SYMBOL: Record<Exclude<WaitingKind, "merge" | "agents" | "gaps">, string> = {
   incidents: status("bad", "Open incident"),
   by_hand: status("wt", "Done by hand"),
   triage: status("dr", "Triage, no priority"),
@@ -127,6 +140,7 @@ export function forYouPage(session: Viewer, waiting: Waiting, now: Date, show?: 
     (show ? "" : cards.html) +
     (one("merge") ? kindSection("merge", waiting.merge, pullRow, now, show === "merge") : "") +
     (one("agents") ? kindSection("agents", waiting.agents, agentRow, now, show === "agents") : "") +
+    (one("gaps") ? kindSection("gaps", waiting.gaps, gapRow, now, show === "gaps") : "") +
     (one("incidents") ? kindSection("incidents", waiting.incidents, issueRow("incidents"), now, show === "incidents") : "") +
     (one("by_hand") ? kindSection("by_hand", waiting.by_hand, issueRow("by_hand"), now, show === "by_hand") : "") +
     (one("triage") ? kindSection("triage", waiting.triage, issueRow("triage"), now, show === "triage") : "");

@@ -190,6 +190,8 @@ describe("migrations", () => {
           "where n.nspname in ('console', 'console_meta') and c.relkind = 'r' order by 1",
       );
       expect(rows.map((row) => row.name)).toEqual([
+        "console.access_gaps",
+        "console.account_reach",
         "console.agent_call_details",
         "console.agent_calls",
         "console.agent_cards",

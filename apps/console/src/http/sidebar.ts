@@ -1,6 +1,6 @@
 /**
  * What the sidebar shows that changes (pages.ts `Sidebar`): how many
- * decision cards wait on the person, the Hub's "For you" count, how many
+ * decision cards and access gaps wait on the person, the Hub's "For you" count, how many
  * pull requests are ready to merge, and the agents at work. The server reads
  * it once for each page it draws. Everything here is the console's own
  * database: no GitHub call holds a page for it.
@@ -42,7 +42,8 @@ export async function readSidebar({ db, cards }: SidebarSource, person: Person, 
     needsPerson: agent.summary.who === "owner" ? person.owner : agent.summary.who === "person" && (person.owner || agent.githubId === person.githubId),
   }));
   return {
-    needsYou: open.length,
+    // "Needs you" holds the person's cards and what their accounts could not reach (card-pages.ts).
+    needsYou: open.length + waiting.gaps.total,
     hub: waiting.total + open.length,
     pulls,
     agents: running.slice(0, SIDEBAR_AGENTS),

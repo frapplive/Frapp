@@ -8,6 +8,7 @@
  */
 
 import { answerOf, planCard, startedTheBuild, type Card } from "./cards.js";
+import { fixPlace, GAP_KINDS, gapSentence, NEEDED_FOR_MOST, reportGap, startWarnings, WHAT_MOST } from "./gaps.js";
 import type { Acts } from "./github-act.js";
 import { NotValid } from "./github-act.js";
 import { NotStarted, notStartable, START_KINDS, STARTS_AN_HOUR, type Account, type Plan, type StartRow, type Starts } from "./starts.js";
@@ -106,7 +107,8 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
     about: "issue",
     async run(context, args) {
       const desk = starts(context);
-      const refusal = notStartable(await target(context, args.issue));
+      const found = await target(context, args.issue);
+      const refusal = notStartable(found);
       if (refusal) throw new NotStarted(refusal);
       if (args.kind === "build" && !args.plan) {
         const waiting = await desk.planFor(args.issue);
@@ -122,6 +124,9 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
         by: { githubId: context.caller.githubId, login: context.caller.login },
         agent: { connectionId: context.caller.connectionId, label: context.caller.label, session: context.session?.id ?? null },
       });
+      // A warning, never a refusal: what the issue's words say it needs that the account has said it cannot reach (gaps.ts).
+      const words = `${found.title}\n${found.body ?? ""}\n${args.kind === "build" && args.plan ? ((await desk.plan(args.plan))?.body ?? "") : ""}`;
+      const warnings = await startWarnings(context.db, { githubId: started.accountGithubId, label: started.account }, started.issue ?? args.issue, words).catch(() => []);
       return {
         start: started.id,
         kind: started.kind,
@@ -130,6 +135,7 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
         person: started.accountLogin,
         // A session's page opens only for the Claude account it runs in, so only that account's person is given it.
         ...(started.sessionUrl && started.accountGithubId === context.caller.githubId ? { session_url: started.sessionUrl } : {}),
+        ...(warnings.length ? { warnings } : {}),
         next: started.kind === "plan" ? "The agent posts its plan as a comment on the issue and stops. list_accounts shows it under plans_waiting." : "The agent reads the plan with get_plan, checks in on the issue and opens a pull request.",
       };
     },
@@ -203,6 +209,41 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
         state: plan.state,
         text: plan.body,
         ...(card ? { card: { question: card.question, ...answerOf(card), answered_by: card.answeredBy, answered_at: card.answeredAt?.toISOString() ?? null, started_the_build: startedTheBuild(card), note: cardNote(card, plan.state) } } : {}),
+      };
+    },
+  }),
+  tool({
+    name: "report_gap",
+    title: "Say what you could not reach",
+    description:
+      "Call this the moment something you need is not there: a connector is missing, a call is denied, a host is refused, a tool or command is not installed, a secret is not set, or a repository is out of reach. Call it before you work around it or stop. The console shows the account's person one flag for it (the same gap from many sessions is one flag), naming where it is put right, so it does not go unheard. Name the thing, never a secret's value.",
+    writes: true,
+    input: {
+      kind: { type: "string", description: "What is missing: a connector, a permission, a network host, a tool or command, a secret, or a repository.", enum: GAP_KINDS },
+      what: { type: "string", description: 'Its short name: "Sentry", "api.example.com", "gh", "INFISICAL_SERVICE_TOKEN", "frapplive/other-repo". Never a token or a value.', max: WHAT_MOST },
+      needed_for: { type: "string", description: "One line on what you needed it for.", max: NEEDED_FOR_MOST },
+      could_go_on: { type: "boolean", description: "True when you can carry on without it (more slowly, or with less proof); false when it stops you." },
+      issue: { type: "integer", description: "The issue it was needed for. Left out, the issue this session checked in on.", min: 1, optional: true },
+    },
+    about: "issue",
+    async run(context, args) {
+      const issue = args.issue ?? context.session?.workingOn ?? null;
+      const { gap, already } = await reportGap(
+        context.db,
+        { githubId: context.caller.githubId, login: context.caller.login, label: context.caller.label },
+        { kind: args.kind, what: args.what, neededFor: args.needed_for, couldGoOn: args.could_go_on, issue, session: context.session?.id ?? null },
+        context.now,
+      );
+      return {
+        reported: true,
+        gap: gap.id,
+        reports: gap.reports,
+        already_flagged: already,
+        person_sees: gapSentence(gap),
+        fixed_in: fixPlace(gap.kind),
+        next: args.could_go_on
+          ? "Carry on without it, and say in your pull request or report what you could not check because of it."
+          : 'Check in as "blocked" with a note naming it, and stop: a person grants it, and the next session can go on.',
       };
     },
   }),

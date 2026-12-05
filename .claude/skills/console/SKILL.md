@@ -28,10 +28,11 @@ issue you named, your tracker changes, your lessons. An agent that never calls i
 | When | Call | Why |
 | ---- | ---- | --- |
 | Before anything else | `whoami` | Who you act for, the connection's name, and whether the console can write to GitHub now |
-| You know the issue | `check_in` with `state: "starting"`, the `issue`, your `branch` | The Agents page shows it, every later call is logged under that issue, and the answer carries the lessons that fit it |
+| You know the issue | `check_in` with `state: "starting"`, the `issue`, your `branch`, and `connectors`: the names of the connectors (MCP servers) this session has | The Agents page shows it, every later call is logged under that issue, and the answer carries the lessons that fit it. The connector names tell the console what your account can reach |
 | Before you plan | Read those `lessons`; `find_lessons` for anything unfamiliar | Someone already took the wrong turn |
 | You begin building | `set_state` to `in_progress`, `check_in` with `working` | The board and the Agents page agree with what is true |
-| You are stuck on a person or another agent | `check_in` with `blocked`, and a comment on the issue saying on what | "Blocked" with no reason helps nobody |
+| Something you need is not there: a connector is missing, a call is denied, a host is refused, a tool is not installed, a secret is not set, a repository is out of reach | `report_gap` with its `kind`, `what` (a name, never a value), `needed_for` and `could_go_on`, before you work around it or stop | The account's person sees one flag naming what to grant and where; a gap nobody reports goes unheard for months |
+| You are stuck on a person or another agent | `check_in` with `blocked`, a `note`, and a comment on the issue saying on what | "Blocked" with no reason helps nobody. A blocked check-in with no gap reported is answered with a reminder |
 | The pull request is open | `set_state` to `in_review`, `check_in` with `waiting_for_review` | |
 | You stop, for any reason | `confirm_lesson` or `dispute_lesson` for each lesson you put to the test, `add_lesson` for what you learned, then `check_in` with `done` | The next agent starts from where you ended |
 

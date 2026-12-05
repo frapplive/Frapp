@@ -5,6 +5,7 @@
  */
 import type { ConsoleConfig } from "./config.js";
 import type { Db } from "./db.js";
+import { gapSentence } from "./gaps.js";
 import { NotValid } from "./github-act.js";
 import { githubUrl } from "./github.js";
 import { personFor, waitingOn, WAITING_ALONE, WAITING_KINDS, WAITING_WORD, type WaitingKind } from "./home.js";
@@ -25,7 +26,7 @@ export const waitingOnTool = (rowOf: (issue: IssueRow) => object) =>
     name: "waiting_on",
     title: "Read what waits on a person",
     description:
-      "What is waiting on one person now, and nothing else: pull requests to merge (only the owner merges), agents of theirs whose work waits on them (blocked, a plan waiting for a yes, or saying it is done with no pull request found), open incidents, issues done by hand, and issues in triage with no priority. An issue waits on whoever is assigned to it; with nobody assigned and no agent account holding it, on the owner. Each kind says how many wait in all and lists its first rows. Leave `who` out for the person this connection acts for.",
+      "What is waiting on one person now, and nothing else: pull requests to merge (only the owner merges), agents of theirs whose work waits on them (blocked, a plan waiting for a yes, or saying it is done with no pull request found), what their accounts' agents reported they could not reach (a connector, a permission, a host), open incidents, issues done by hand, and issues in triage with no priority. An issue waits on whoever is assigned to it; with nobody assigned and no agent account holding it, on the owner. Each kind says how many wait in all and lists its first rows. Leave `who` out for the person this connection acts for.",
     writes: false,
     input: {
       who: { type: "string", description: "A GitHub login that can sign in to the console, or that person's name. The person this connection acts for when left out.", max: 80, optional: true },
@@ -57,6 +58,17 @@ export const waitingOnTool = (rowOf: (issue: IssueRow) => object) =>
           branch: agent.branch,
           session_link: agent.sessionLink,
           checked_in: agent.checkedInAt?.toISOString() ?? null,
+        })),
+        gaps: waiting.gaps.rows.map((gap) => ({
+          account: gap.label,
+          kind: gap.kind,
+          what: gap.what,
+          needed_for: gap.neededFor,
+          issue: gap.issue,
+          could_go_on: gap.couldGoOn,
+          reports: gap.reports,
+          last_reported: gap.lastAt.toISOString(),
+          says: gapSentence(gap),
         })),
         incidents: waiting.incidents.rows.map((issue) => ({ ...rowOf(issue), ...link(issue.number, false) })),
         by_hand: waiting.by_hand.rows.map((issue) => ({ ...rowOf(issue), ...link(issue.number, false) })),

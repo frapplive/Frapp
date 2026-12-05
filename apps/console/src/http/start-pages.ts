@@ -8,6 +8,7 @@
 
 import { rowsOf, type WorkingAgent } from "../agent-talk.js";
 import { isQuiet } from "../agent-state.js";
+import type { Gap, Reach } from "../gaps.js";
 import { REPOSITORY } from "../github.js";
 import type { Session } from "../sessions.js";
 import { failureWords, STARTS_AN_HOUR, TASK_PROMPT, type Account, type Plan, type StartRow } from "../starts.js";
@@ -83,8 +84,23 @@ interface AccountsData {
   /** False while the console holds no key to seal a token with. */
   canStore: boolean;
   now: Date;
+  /** What agents reported they could not reach, and what each account last said it can (gaps.ts). */
+  gaps?: readonly Gap[];
+  reach?: readonly Reach[];
   /** Why a start asked for from this page was not made. */
   problem?: string;
+}
+
+/** Under an account's row: what its newest session said it can reach, and each open gap with where it is put right. */
+function reachLines(account: Account, data: AccountsData): string {
+  const same = (one: { githubId: number; label: string }) => one.githubId === account.githubId && one.label === account.label;
+  const reach = data.reach?.find(same);
+  const gaps = (data.gaps ?? []).filter(same);
+  const can = reach
+    ? `<div class="mt">Can reach: ${reach.connectors.length ? escapeHtml(reach.connectors.join(", ")) : "no connectors"} <span class="fa sm">${escapeHtml(agoInline(reach.sentAt, data.now))}</span></div>`
+    : `<div class="mt mu">Can reach: not reported yet</div>`;
+  const cannot = gaps.map((gap) => `<div class="mt"><a href="/needs-you#gap-${gap.id}">Cannot reach ${escapeHtml(gap.what)}</a> · ${escapeHtml(gap.kind)}${gap.reports > 1 ? ` · ${gap.reports} reports` : ""}</div>`).join("");
+  return can + cannot;
 }
 
 /** `over` is the setup, when it is open: it is drawn over this page, which then takes no click. */
@@ -107,7 +123,7 @@ export function accountsPage(session: Session, data: AccountsData, over = ""): s
           : "";
       return (
         `<div class="r t">${face(account.label, false, true)}<div class="bx"><div class="tt el">${escapeHtml(account.label)}</div>` +
-        `<div class="mt el">${escapeHtml(account.login)} · ${escapeHtml(state)}</div></div>` +
+        `<div class="mt el">${escapeHtml(account.login)} · ${escapeHtml(state)}</div>${reachLines(account, data)}</div>` +
         status(account.ready ? "ok" : "off", account.ready ? "Can be started" : "No start address") +
         setUp +
         (items ? menu(`More for ${account.label}`, icon("more", "dots"), items) : "") +
@@ -242,6 +258,8 @@ export interface IssueAgents {
   plan: Plan | null;
   /** The sessions at work on it (on an epic, on anything under it), started from the console or checked in by themselves. */
   agents: readonly WorkingAgent[];
+  /** What an account that could be started is said to lack for this issue (gaps.ts `startWarnings`): said before a press, never a refusal. */
+  warnings?: readonly string[];
 }
 
 /**
@@ -296,5 +314,8 @@ export function issueAgents(session: Session, number: number, data: IssueAgents,
       : "";
   const total = agents.length + loose.length + (plan ? 1 : 0);
   const rows = plan + agents.map((agent) => agentRow(agent, now, true)).join("") + loose.map((start) => startRow(session, start, now, { withIssue: false })).join("");
-  return `<section class="st"><div class="sec">Agents${total ? ` <span class="n">${total}</span>` : ""}<span class="tail mid">${control}</span></div><div class="grp">${rows || emptyRow("None started.")}</div></section>`;
+  const warned = data.warnings?.length
+    ? `<div class="grp">${data.warnings.map((words) => `<div class="r" role="note">${status("wt", "Before you start")}<span class="fx">${escapeHtml(words)}</span></div>`).join("")}</div>`
+    : "";
+  return `<section class="st"><div class="sec">Agents${total ? ` <span class="n">${total}</span>` : ""}<span class="tail mid">${control}</span></div>${warned}<div class="grp">${rows || emptyRow("None started.")}</div></section>`;
 }

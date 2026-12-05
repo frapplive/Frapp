@@ -14,6 +14,9 @@
  * - An open incident, an issue done by hand, and an issue in triage with no
  *   priority each wait on whoever is assigned; with nobody assigned and no
  *   agent account holding it (a `claimed:` label), on the owner.
+ * - A gap an agent reported (gaps.ts: a connector, a permission, a host it
+ *   could not reach) waits on the person whose account it is, who alone
+ *   can grant it. One row per account and thing, with how many reports.
  * - A decision card (cards.ts) waits on whoever may answer it; Home draws
  *   those itself, above these, and names their issues here so an agent
  *   waiting on the same answer is not counted a second time.
@@ -23,15 +26,17 @@ import { agentsSeen } from "./agent-door.js";
 import { rowsOf, withWork, type WorkingAgent } from "./agent-talk.js";
 import type { ConsoleConfig } from "./config.js";
 import type { Db } from "./db.js";
+import { openGaps, type Gap } from "./gaps.js";
 import { byChange, byPriorityThenChange, copyRead, openIssues, pullBoard, ROWS_ALONE, type IssueRow, type PullRow } from "./work.js";
 
-export const WAITING_KINDS = ["merge", "agents", "incidents", "by_hand", "triage"] as const;
+export const WAITING_KINDS = ["merge", "agents", "gaps", "incidents", "by_hand", "triage"] as const;
 export type WaitingKind = (typeof WAITING_KINDS)[number];
 
 /** What each kind is called, on the page and to an agent. */
 export const WAITING_WORD: Record<WaitingKind, string> = {
   merge: "Pull requests to merge",
   agents: "Agents",
+  gaps: "Can't reach",
   incidents: "Incidents",
   by_hand: "By hand",
   triage: "Triage, no priority",
@@ -76,6 +81,7 @@ export interface Waiting {
   readAt: Date | null;
   merge: Group<PullRow>;
   agents: Group<WorkingAgent>;
+  gaps: Group<Gap>;
   incidents: Group<IssueRow>;
   by_hand: Group<IssueRow>;
   triage: Group<IssueRow>;
@@ -88,11 +94,12 @@ export interface Waiting {
  * `alone` names one kind to read at length.
  */
 export async function waitingOn(db: Db, person: Person, now: Date, alone?: WaitingKind, carded: ReadonlySet<number> = new Set()): Promise<Waiting> {
-  const [issues, pulls, agents, read] = await Promise.all([
+  const [issues, pulls, agents, read, gaps] = await Promise.all([
     openIssues(db),
     person.owner ? pullBoard(db, now).then((board) => board.open.filter((pull) => pull.ready?.state === "ready")) : Promise.resolve([] as PullRow[]),
     agentsSeen(db, new Date(now.getTime() - AGENT_WAITS_DAYS * 86_400_000), AGENTS_MOST, { githubId: person.githubId, states: AGENT_WAITS }).then((seen) => withWork(db, seen, now)),
     copyRead(db),
+    openGaps(db, { githubId: person.githubId }),
   ]);
   const login = person.login.toLowerCase();
   // Assignees are logins, which is all GitHub's list of issues gives. An issue an agent account has claimed is in hand: it waits on nobody.
@@ -110,6 +117,7 @@ export async function waitingOn(db: Db, person: Person, now: Date, alone?: Waiti
       "agents",
       rowsOf(agents).filter((agent) => agent.summary.who === "person" && !(agent.planWaiting && agent.workingOn !== null && carded.has(agent.workingOn))),
     ),
+    gaps: group("gaps", gaps),
     incidents: group("incidents", mine.filter((issue) => issue.incident).sort(byChange)),
     // A parked issue is held on purpose: it waits on nobody until it is taken off hold.
     by_hand: group("by_hand", mine.filter((issue) => issue.byHand && !issue.incident && issue.state !== "parked").sort(byPriorityThenChange)),

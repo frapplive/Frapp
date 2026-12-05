@@ -8,6 +8,8 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 
 import type { Cards } from "../cards.js";
 import type { ConsoleConfig } from "../config.js";
+import type { Db } from "../db.js";
+import { gap, grantGap, mayGrant, openGaps } from "../gaps.js";
 import { NotAllowed, NotValid } from "../github-act.js";
 import { personFor } from "../home.js";
 import type { Session } from "../sessions.js";
@@ -16,6 +18,7 @@ import { CARDS_PATH, HOME_CARDS, homeCards, needsYouPage, type CardsFrom } from 
 
 export interface CardHost {
   config: Pick<ConsoleConfig, "allowlist">;
+  db: Db;
   cards: Cards;
   now(): Date;
   send(response: ServerResponse, status: number, body: string): void;
@@ -29,11 +32,11 @@ export interface CardHost {
 export const HOME_MOST = 500;
 
 export function createCardRoutes(host: CardHost) {
-  const { config, cards, now, send, redirect } = host;
+  const { config, db, cards, now, send, redirect } = host;
 
   const showList = async (response: ServerResponse, session: Session, status: number, problem?: { card: number; words: string }, said?: string) => {
-    const [open, answered] = await Promise.all([cards.open(), cards.answered()]);
-    send(response, status, needsYouPage(session, { open, answered, said }, { person: personFor(config, session), now: now(), problem }));
+    const [open, answered, gaps] = await Promise.all([cards.open(), cards.answered(), openGaps(db)]);
+    send(response, status, needsYouPage(session, { open, answered, said, gaps }, { person: personFor(config, session), now: now(), problem }));
   };
 
   return {
@@ -49,6 +52,25 @@ export function createCardRoutes(host: CardHost) {
       const posting = request.method === "POST";
       if (path === CARDS_PATH && !posting) {
         await showList(response, session, 200);
+        return true;
+      }
+      // "Granted" on a gap (gaps.ts): its account's person or the owner says it can now be reached.
+      const granting = /^\/needs-you\/gaps\/(\d{1,12})\/granted$/.exec(path);
+      if (granting && posting) {
+        await host.requireCsrf(request, session);
+        const person = personFor(config, session);
+        const found = await gap(db, Number(granting[1]));
+        if (!found) {
+          await showList(response, session, 404, undefined, "That gap is not one the console knows.");
+          return true;
+        }
+        if (!mayGrant(found, person)) {
+          await showList(response, session, 403, undefined, `${found.login}, whose account it is, or the owner marks this granted.`);
+          return true;
+        }
+        // Already granted, or seen granted by a check-in: either way it has gone from the list.
+        await grantGap(db, found.id, { login: person.login }, now());
+        redirect(response, CARDS_PATH);
         return true;
       }
       const answering = /^\/needs-you\/(\d{1,12})\/answer$/.exec(path);

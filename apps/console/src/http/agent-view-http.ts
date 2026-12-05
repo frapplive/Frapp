@@ -4,6 +4,7 @@
  * issue's page is told about the agents and notes on it.
  */
 
+import { openGaps } from "../gaps.js";
 import type { IncomingMessage, ServerResponse } from "node:http";
 
 import { calls } from "../call-log.js";
@@ -65,7 +66,7 @@ export function createAgentViews(host: ViewHost) {
       const path = url.pathname;
       const posting = request.method === "POST";
       if (path === "/agents" && !posting) {
-        send(response, 200, agentsPage(session, await agentsAtWork(db, now()), now(), url.searchParams.get("view") === "epic" ? "epic" : "groups"));
+        send(response, 200, agentsPage(session, await agentsAtWork(db, now()), now(), url.searchParams.get("view") === "epic" ? "epic" : "groups", await openGaps(db)));
         return true;
       }
       const one = /^\/agents\/([A-Za-z0-9_-]{43})(\/message)?$/.exec(path);

@@ -678,6 +678,7 @@ export function createApp(options: AppOptions) {
 
   const cardRoutes = createCardRoutes({
     config,
+    db,
     cards,
     now,
     send,

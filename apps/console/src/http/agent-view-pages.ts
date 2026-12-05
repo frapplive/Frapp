@@ -10,6 +10,7 @@
  * here; the agent is handed the message with its next call.
  */
 
+import type { Gap } from "../gaps.js";
 import type { Call, Outcome } from "../call-log.js";
 import type { AgentRow, Message, Note, NoteKind, WorkingAgent } from "../agent-talk.js";
 import { rowsOf, TEXT_MOST } from "../agent-talk.js";
@@ -49,8 +50,10 @@ const workTitle = (agent: WorkingAgent) => agent.work?.title ?? agent.title ?? (
  * when it last called. `narrow` is the row on an issue's own page, which
  * already says what the work is: the sentence leads there, whole.
  */
-export function agentRow(agent: WorkingAgent & Partial<Pick<AgentRow, "stages">>, now: Date, narrow = false): string {
+export function agentRow(agent: WorkingAgent & Partial<Pick<AgentRow, "stages">> & { cannotReach?: string }, now: Date, narrow = false): string {
   const stages = agent.stages ? ` · ${agent.stages}` : "";
+  // What its account reported it cannot reach (gaps.ts), said in the state line of a row that needs a person.
+  const gap = agent.cannotReach ? ` · ${agent.cannotReach}` : "";
   if (narrow) {
     return (
       `<a class="r t ag" href="${rowHref(agent)}">${stateSymbol(agent)}` +
@@ -62,7 +65,7 @@ export function agentRow(agent: WorkingAgent & Partial<Pick<AgentRow, "stages">>
   return (
     `<a class="r t ag" href="${rowHref(agent)}">${stateSymbol(agent)}` +
     `<div class="bx"><div class="ttl"><span class="tt${agent.workingOn === null ? " mu" : ""} el">${escapeHtml(workTitle(agent))}</span>${agent.workingOn === null ? "" : `<span class="mono mu">#${agent.workingOn}</span>`}</div>` +
-    `<div class="mt mid gap">${account(agent.label)}<span class="el">${escapeHtml(stateWord(agent))}<span class="x-for">${escapeHtml(stages)} · for ${escapeHtml(agent.login)}</span> · <span class="x-for">last call </span>${escapeHtml(agoInline(agent.lastSeenAt, now))}</span></div></div>` +
+    `<div class="mt mid gap">${account(agent.label)}<span class="el">${escapeHtml(stateWord(agent))}${escapeHtml(gap)}<span class="x-for">${escapeHtml(stages)} · for ${escapeHtml(agent.login)}</span> · <span class="x-for">last call </span>${escapeHtml(agoInline(agent.lastSeenAt, now))}</span></div></div>` +
     `${icon("open", "cv")}</a>`
   );
 }
@@ -79,8 +82,13 @@ export type AgentsView = "groups" | "epic";
  * stuck, and, folded, what finished. "By epic" is the second view: the same
  * rows that are not finished, under the epic each is working for.
  */
-export function agentsPage(session: Session, agents: readonly WorkingAgent[], now: Date, view: AgentsView = "groups"): string {
+export function agentsPage(session: Session, agents: readonly WorkingAgent[], now: Date, view: AgentsView = "groups", gaps: readonly Gap[] = []): string {
   const rows = rowsOf(agents);
+  /** "Cannot reach Sentry, gh": the open gaps of an agent's account, for a row in "Needs you". */
+  const cannotReach = (row: AgentRow) => {
+    const what = gaps.filter((gap) => gap.githubId === row.githubId && gap.label === row.label).map((gap) => gap.what);
+    return what.length ? { ...row, cannotReach: `Cannot reach ${what.join(", ")}` } : row;
+  };
   const toggle =
     `<span class="seg" role="group" aria-label="View">` +
     `<a href="/agents"${view === "groups" ? ' class="on" aria-current="page"' : ""}>What needs to happen</a>` +
@@ -95,7 +103,8 @@ export function agentsPage(session: Session, agents: readonly WorkingAgent[], no
         const in_ = of(group);
         // "Stuck" says nothing when nothing is.
         if (group === "stuck" && in_.length === 0) return "";
-        return section(GROUP_TITLE[group], in_.length ? in_.map((row) => agentRow(row, now)).join("") : emptyRow(GROUP_EMPTY[group]), { count: in_.length });
+        const drawn = in_.map((row) => agentRow(group === "needs_you" ? cannotReach(row) : row, now));
+        return section(GROUP_TITLE[group], in_.length ? drawn.join("") : emptyRow(GROUP_EMPTY[group]), { count: in_.length });
       })
       .join("") +
     (finished.length

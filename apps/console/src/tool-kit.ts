@@ -21,12 +21,16 @@ type Plain =
   | { type: "boolean"; description: string; optional?: true };
 /** A list of objects, each of plain fields. `most` bounds how many are read. */
 type Listed = { type: "list"; description: string; of: Record<string, Plain>; most: number; optional?: true };
-type Field = Plain | Listed;
+/** A list of short texts. `most` bounds how many, `max` each one's length. */
+type Strings = { type: "strings"; description: string; most: number; max: number; optional?: true };
+type Field = Plain | Listed | Strings;
 type Shape = Record<string, Field>;
 
 type ValueOf<F> = F extends { type: "list"; of: infer O extends Record<string, Plain> }
   ? Parsed<O>[]
-  : F extends { type: "string"; enum: readonly (infer E)[] }
+  : F extends { type: "strings" }
+    ? string[]
+    : F extends { type: "string"; enum: readonly (infer E)[] }
     ? E
     : F extends { type: "string" }
       ? string
@@ -41,6 +45,10 @@ function schemaOf(shape: Shape): { type: "object"; properties: Record<string, Re
   for (const [name, field] of Object.entries(shape)) {
     if (field.type === "list") {
       properties[name] = { type: "array", description: field.description, items: schemaOf(field.of), maxItems: field.most };
+      continue;
+    }
+    if (field.type === "strings") {
+      properties[name] = { type: "array", description: field.description, items: { type: "string", maxLength: field.max }, maxItems: field.most };
       continue;
     }
     properties[name] = {
@@ -78,6 +86,16 @@ export function parseArguments<S extends Shape>(shape: S, sent: unknown, within 
       if (!Array.isArray(value)) throw new NotValid(`"${name}" is not a list.`);
       if (value.length > field.most) throw new NotValid(`"${name}" is too long: the most is ${field.most}.`);
       parsed[bare] = value.map((one, index) => parseArguments(field.of, one, `${name} ${index + 1}`));
+      continue;
+    }
+    if (field.type === "strings") {
+      if (!Array.isArray(value)) throw new NotValid(`"${name}" is not a list.`);
+      if (value.length > field.most) throw new NotValid(`"${name}" is too long: the most is ${field.most}.`);
+      for (const [index, one] of value.entries()) {
+        if (typeof one !== "string") throw new NotValid(`"${name} ${index + 1}" is not text.`);
+        if (one.length > field.max) throw new NotValid(`"${name} ${index + 1}" is too long: the most is ${field.max} characters.`);
+      }
+      parsed[bare] = value;
       continue;
     }
     if (field.type === "string") {
