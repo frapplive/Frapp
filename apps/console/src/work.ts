@@ -776,7 +776,7 @@ export async function item(db: Db, number: number): Promise<Item | null> {
   );
   const row = rows[0];
   if (!row) return null;
-  const [parent, children, linked] = await Promise.all([
+  const [parent, children, linked, pulls] = await Promise.all([
     row.parent_number === null
       ? Promise.resolve({ rows: [] as LinkedRecord[] })
       : db.query<LinkedRecord>(`select ${LINKED_COLUMNS} from console.github_items where number = $1`, [row.parent_number]),
@@ -788,8 +788,8 @@ export async function item(db: Db, number: number): Promise<Item | null> {
       : db.query<LinkedRecord>(`select ${LINKED_COLUMNS} from console.github_items where is_pull and closes @> $1::jsonb order by number desc`, [
           JSON.stringify([number]),
         ]),
+    row.is_pull ? Promise.resolve([] as PullAt[]) : pullsFor(db, { issues: [number] }),
   ]);
-  const pulls = row.is_pull ? [] : await pullsFor(db, { issues: [number] });
   const labels = names(row.labels);
   const authorName = nameOf(row.author_login, await ownNames(db));
   const asked = row.is_pull ? ((await pullAskers(db, [row])).get(row.number) ?? authorName) : (row.asked_by ?? authorName);
@@ -870,16 +870,11 @@ export interface PullAt {
   state: PullState;
   /** The issues its body says it closes. */
   closes: number[];
-  /** Its body says it does only part of these: "Part of #12". */
-  partOf: number[];
   mergedAt: Date | null;
   /** The branch it is made from, when its details were ever read. */
   headRef: string | null;
   facts: PullFacts | null;
 }
-
-/** "Part of #12": the issues a pull request's body says it does only some of. */
-export const partOfIn = (body: string | null | undefined): number[] => [...(body ?? "").matchAll(/\bpart of\s+#(\d+)/gi)].map((match) => Number(match[1]));
 
 /**
  * The pull requests made from any of these branches or saying they close any
@@ -887,8 +882,8 @@ export const partOfIn = (body: string | null | undefined): number[] => [...(body
  */
 export async function pullsFor(db: Db, { issues = [], branches = [] }: { issues?: readonly number[]; branches?: readonly string[] }): Promise<PullAt[]> {
   if (issues.length === 0 && branches.length === 0) return [];
-  const { rows } = await db.query<PullRecord & { body: string | null }>(
-    `select i.number, i.title, i.state, i.draft, i.merged_at, i.author_login, i.asked_by, i.closes, i.updated_at, i.body, ${FACT_COLUMNS} ` +
+  const { rows } = await db.query<PullRecord>(
+    `select i.number, i.title, i.state, i.draft, i.merged_at, i.author_login, i.asked_by, i.closes, i.updated_at, ${FACT_COLUMNS} ` +
       "from console.github_items i left join console.github_pulls p on p.number = i.number where i.is_pull and (" +
       "(p.head_ref is not null and p.head_ref = any($2::text[])) or " +
       "(i.closes <> '[]'::jsonb and exists (select 1 from jsonb_array_elements_text(i.closes) c where c::int = any($1::int[])))) order by i.number desc",
@@ -899,7 +894,6 @@ export async function pullsFor(db: Db, { issues = [], branches = [] }: { issues?
     title: row.title,
     state: pullStateOf(row),
     closes: row.closes,
-    partOf: partOfIn(row.body),
     mergedAt: row.merged_at ? new Date(row.merged_at) : null,
     headRef: row.head_ref,
     facts: factsOf(row),

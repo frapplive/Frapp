@@ -375,7 +375,6 @@ export async function conversation(db: Db, sessionId: string, limit = 50): Promi
 
 /** An agent with what the console's copy of GitHub knows of its work. */
 export interface WorkingAgent extends SeenAgent {
-  startedAt: Date | null;
   /** What it checked in on, as the copy holds it. */
   work: Linked | null;
   /** The epic above that issue, or the issue itself when it is an epic. */
@@ -384,7 +383,7 @@ export interface WorkingAgent extends SeenAgent {
   pull: Linked | null;
   /** The same pull request with its way to a merge. */
   pullAt: PullAt | null;
-  /** A plan on its issue that waits for a yes, and the card it was posted with while that is open. */
+  /** A plan its account posted on its issue that waits for a yes, and the card it was posted with while that is open. */
   planWaiting: { id: number; card: number | null } | null;
   /** The newest plan this session posted, whatever became of it. */
   ownPlan: { id: number; state: "waiting" | "built" | "replaced" } | null;
@@ -402,7 +401,7 @@ type PlanState = "waiting" | "built" | "replaced";
  * epic, the pull request (by branch, then by the issue it closes), the plans
  * on the issue and the session's own, and the start that made it.
  */
-export async function withWork(db: Db, seen: readonly (SeenAgent & { startedAt?: Date | null })[], now: Date): Promise<WorkingAgent[]> {
+export async function withWork(db: Db, seen: readonly SeenAgent[], now: Date): Promise<WorkingAgent[]> {
   const issues = [...new Set(seen.flatMap((agent) => (agent.workingOn === null ? [] : [agent.workingOn])))];
   const branches = [...new Set(seen.flatMap((agent) => (agent.branch ? [agent.branch] : [])))];
   const ids = seen.map((agent) => agent.id);
@@ -411,8 +410,8 @@ export async function withWork(db: Db, seen: readonly (SeenAgent & { startedAt?:
     workOn(db, issues),
     pullsFor(db, { issues, branches }),
     seen.length
-      ? db.query<{ id: string | number; issue: number; state: PlanState; by_session: string | null; card: string | number | null }>(
-          "select p.id, p.issue, p.state, p.by_session, (select c.id from console.agent_cards c where c.plan_id = p.id and c.state = 'open' order by c.id desc limit 1) as card " +
+      ? db.query<{ id: string | number; issue: number; state: PlanState; by_session: string | null; by_github_id: string | number; by_label: string; card: string | number | null }>(
+          "select p.id, p.issue, p.state, p.by_session, p.by_github_id, p.by_label, (select c.id from console.agent_cards c where c.plan_id = p.id and c.state = 'open' order by c.id desc limit 1) as card " +
             "from console.agent_plans p where (p.issue = any($1::int[]) and p.state = 'waiting') or p.by_session = any($2::text[]) order by p.id desc",
           [issues, ids],
         )
@@ -421,19 +420,22 @@ export async function withWork(db: Db, seen: readonly (SeenAgent & { startedAt?:
       ? db.query<{ kind: "plan" | "build" | "test"; session_url: string }>("select kind, session_url from console.agent_starts where session_url = any($1::text[]) order by id desc", [links])
       : Promise.resolve({ rows: [] }),
   ]);
-  const waiting = new Map<number, { id: number; card: number | null }>();
+  const waiting = new Map<string, { id: number; card: number | null }>();
   const own = new Map<string, { id: number; state: PlanState }>();
   // Newest first, so the first one met is the one kept.
+  // A waiting plan is its own account's to wait on: another account's plan on the same issue is answered by that account's person (cards.ts `mayAnswer`).
+  const planKey = (issue: number, githubId: number, label: string) => `${issue}:${githubId}:${label}`;
   for (const plan of plans.rows) {
-    if (plan.state === "waiting" && !waiting.has(plan.issue)) waiting.set(plan.issue, { id: Number(plan.id), card: plan.card === null ? null : Number(plan.card) });
+    const key = planKey(plan.issue, Number(plan.by_github_id), plan.by_label);
+    if (plan.state === "waiting" && !waiting.has(key)) waiting.set(key, { id: Number(plan.id), card: plan.card === null ? null : Number(plan.card) });
     if (plan.by_session && !own.has(plan.by_session)) own.set(plan.by_session, { id: Number(plan.id), state: plan.state });
   }
   const kinds = new Map<string, "plan" | "build" | "test">();
   for (const start of started.rows) if (!kinds.has(start.session_url)) kinds.set(start.session_url, start.kind);
   return seen.map((agent) => {
     const on = agent.workingOn === null ? undefined : found.get(agent.workingOn);
-    const pullAt = pullOf(pulls, { branch: agent.branch, issue: agent.workingOn });
-    const planWaiting = agent.workingOn === null ? null : (waiting.get(agent.workingOn) ?? null);
+    const pullAt = pullOf(pulls, { branch: agent.branch, issue: agent.workingOn, since: agent.startedAt });
+    const planWaiting = agent.workingOn === null ? null : (waiting.get(planKey(agent.workingOn, agent.githubId, agent.label)) ?? null);
     const ownPlan = own.get(agent.id) ?? null;
     // A session that posted a plan is a plan session, whatever started it.
     const kind = (agent.sessionLink ? kinds.get(agent.sessionLink) : undefined) ?? (ownPlan ? "plan" : null);
@@ -443,7 +445,6 @@ export async function withWork(db: Db, seen: readonly (SeenAgent & { startedAt?:
     );
     return {
       ...agent,
-      startedAt: agent.startedAt ?? null,
       work: on?.self ?? null,
       epic: on?.epic ?? null,
       pull: pullAt ? { number: pullAt.number, title: pullAt.title, isPull: true, state: pullAt.state } : (on?.pull ?? null),
@@ -501,9 +502,8 @@ export async function agentsOn(db: Db, issues: readonly number[], now: Date): Pr
   );
 }
 
-/** One session by its id, however long ago it last called. */
-export async function agentById(db: Db, id: string, now: Date): Promise<WorkingAgent | null> {
-  if (!/^[A-Za-z0-9_-]{43}$/.test(id)) return null;
+/** Sessions by a condition on `s` (agent_sessions) and `c` (its connection), newest call first, however long ago they called. */
+async function sessionsWhere(db: Db, where: string, values: unknown[], limit: number): Promise<SeenAgent[]> {
   const { rows } = await db.query<{
     id: string;
     client_name: string | null;
@@ -522,44 +522,40 @@ export async function agentById(db: Db, id: string, now: Date): Promise<WorkingA
     label: string;
   }>(
     "select s.id, s.client_name, s.client_version, s.protocol_version, s.working_on, s.branch, s.session_link, s.state, s.started_at, s.last_seen_at, s.checked_in_at, s.note, c.github_id, c.github_login, c.label " +
-      "from console.agent_sessions s join console.agent_connections c on c.id = s.connection_id where s.id = $1",
-    [id],
+      `from console.agent_sessions s join console.agent_connections c on c.id = s.connection_id where ${where} order by s.last_seen_at desc limit ${Math.max(1, Math.min(limit, 100))}`,
+    values,
   );
-  const row = rows[0];
-  if (!row) return null;
-  const [agent] = await withWork(db, [
-    {
-      id: row.id,
-      clientName: row.client_name,
-      clientVersion: row.client_version,
-      protocol: row.protocol_version,
-      workingOn: row.working_on,
-      branch: row.branch,
-      sessionLink: row.session_link,
-      state: row.state,
-      title: null,
-      githubId: Number(row.github_id),
-      login: row.github_login,
-      label: row.label,
-      lastSeenAt: new Date(row.last_seen_at),
-      checkedInAt: row.checked_in_at ? new Date(row.checked_in_at) : null,
-      note: row.note,
-      startedAt: new Date(row.started_at),
-    },
-  ], now);
+  return rows.map((row) => ({
+    id: row.id,
+    clientName: row.client_name,
+    clientVersion: row.client_version,
+    protocol: row.protocol_version,
+    workingOn: row.working_on,
+    branch: row.branch,
+    sessionLink: row.session_link,
+    state: row.state,
+    title: null,
+    githubId: Number(row.github_id),
+    login: row.github_login,
+    label: row.label,
+    lastSeenAt: new Date(row.last_seen_at),
+    checkedInAt: row.checked_in_at ? new Date(row.checked_in_at) : null,
+    note: row.note,
+    startedAt: new Date(row.started_at),
+  }));
+}
+
+/** One session by its id, however long ago it last called. */
+export async function agentById(db: Db, id: string, now: Date): Promise<WorkingAgent | null> {
+  if (!/^[A-Za-z0-9_-]{43}$/.test(id)) return null;
+  const [agent] = await withWork(db, await sessionsWhere(db, "s.id = $1", [id], 1), now);
   return agent ?? null;
 }
 
 /** The other sessions on the same issue in the same account as this one, newest first: a build's plan session before it. */
 export async function sameWork(db: Db, agent: WorkingAgent, now: Date, limit = 10): Promise<WorkingAgent[]> {
   if (agent.workingOn === null) return [];
-  const { rows } = await db.query<{ id: string }>(
-    "select s.id from console.agent_sessions s join console.agent_connections c on c.id = s.connection_id " +
-      "where s.working_on = $1 and c.github_id = $2 and c.label = $3 and s.id <> $4 order by s.last_seen_at desc limit $5",
-    [agent.workingOn, agent.githubId, agent.label, agent.id, limit],
-  );
-  const found = await Promise.all(rows.map((row) => agentById(db, row.id, now)));
-  return found.filter((one): one is WorkingAgent => one !== null);
+  return withWork(db, await sessionsWhere(db, "s.working_on = $1 and c.github_id = $2 and c.label = $3 and s.id <> $4", [agent.workingOn, agent.githubId, agent.label, agent.id], limit), now);
 }
 
 /** Removes notes and messages past their keep. */

@@ -444,7 +444,13 @@ export interface CheckIn {
 }
 
 export async function checkIn(db: Db, sessionId: string, said: CheckIn, now = new Date()): Promise<void> {
-  await db.query("update console.agent_sessions set working_on = $2, branch = $3, session_link = $4, state = $5, checked_in_at = $6, note = $7 where id = $1", [
+  // A check-in on the same issue that leaves out the branch or the link keeps the ones it gave before: the last
+  // "waiting for review" usually names neither, and the branch is what ties the session to its pull request.
+  await db.query(
+    "update console.agent_sessions set branch = case when $3::text is null and working_on is not distinct from $2::int then branch else $3::text end, " +
+      "session_link = case when $4::text is null and working_on is not distinct from $2::int then session_link else $4::text end, " +
+      "working_on = $2, state = $5, checked_in_at = $6, note = $7 where id = $1",
+    [
     sessionId,
     said.issue,
     said.branch,
@@ -452,7 +458,8 @@ export async function checkIn(db: Db, sessionId: string, said: CheckIn, now = ne
     said.state,
     now,
     said.note ?? null,
-  ]);
+    ],
+  );
 }
 
 // ── Who is at work ───────────────────────────────────────────────────────────
@@ -469,6 +476,7 @@ export interface SeenAgent extends AgentSession {
   checkedInAt: Date | null;
   /** The one line its last check-in gave, if any. */
   note: string | null;
+  startedAt: Date;
 }
 
 /**
@@ -492,8 +500,9 @@ export async function agentsSeen(db: Db, since: Date, limit = 100, of?: { github
     label: string;
     title: string | null;
     note: string | null;
+    started_at: Date | string;
   }>(
-    "select s.id, s.client_name, s.client_version, s.protocol_version, s.working_on, s.branch, s.session_link, s.state, s.last_seen_at, s.checked_in_at, s.note, c.github_id, c.github_login, c.label, i.title " +
+    "select s.id, s.client_name, s.client_version, s.protocol_version, s.working_on, s.branch, s.session_link, s.state, s.last_seen_at, s.checked_in_at, s.note, s.started_at, c.github_id, c.github_login, c.label, i.title " +
       "from console.agent_sessions s join console.agent_connections c on c.id = s.connection_id left join console.github_items i on i.number = s.working_on " +
       // A session that only ever said hello is a client looking at the tool list, not an agent at work.
       "where s.last_seen_at >= $1 and exists (select 1 from console.agent_calls k where k.session_id = s.id and k.method = 'tools/call') " +
@@ -517,6 +526,7 @@ export async function agentsSeen(db: Db, since: Date, limit = 100, of?: { github
     lastSeenAt: new Date(row.last_seen_at),
     checkedInAt: row.checked_in_at ? new Date(row.checked_in_at) : null,
     note: row.note,
+    startedAt: new Date(row.started_at),
   }));
 }
 

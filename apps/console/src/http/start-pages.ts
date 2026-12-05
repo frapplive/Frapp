@@ -34,14 +34,16 @@ const KIND_WORD: Record<StartRow["kind"], string> = { test: "Test", plan: "Plan"
 /**
  * A start's mark follows the work, not the call (#6875 item 11): Anthropic
  * taking the start is not the plan being done. A start whose session has not
- * checked in is "Starting"; one that never did is said so once it is quiet.
+ * checked in is "Starting", and plainly "Started" once it is long past.
  * Once its session checks in, its issue's page shows that session's own row
  * instead. A test start is done when it is started.
  */
 function startMark(start: StartRow, now: Date): string {
   if (start.outcome === "failed") return status("bad", "Not started");
-  if (start.outcome === "asked" || start.kind === "test") return start.outcome === "asked" ? status("run", "Starting") : status("ok", "Started");
-  return isQuiet(start.at, now) ? status("idle", "Never checked in") : status("run", "Starting");
+  if (start.outcome === "asked") return status("run", "Starting");
+  if (start.kind === "test") return status("ok", "Started");
+  // Long since started with no session on the page: whatever it did is no longer known here, so it is neither working nor done.
+  return isQuiet(start.at, now) ? status("idle", "Started") : status("run", "Starting");
 }
 
 /** One start, as a row: what it was for, where, who asked, and how far it got. */
@@ -244,11 +246,11 @@ export interface IssueAgents {
 
 /**
  * Whether a start made this session: by the link Anthropic answered with,
- * else by its account and issue for a session that checked in on it after
- * the start was made.
+ * else by its account and issue for a session that began after the start
+ * was made.
  */
 const madeBy = (start: StartRow, agent: WorkingAgent) =>
-  start.sessionUrl && agent.sessionLink ? start.sessionUrl === agent.sessionLink : agent.label === start.account && agent.workingOn === start.issue && (agent.startedAt ?? agent.lastSeenAt) >= start.at;
+  start.sessionUrl && agent.sessionLink ? start.sessionUrl === agent.sessionLink : agent.label === start.account && agent.workingOn === start.issue && agent.startedAt >= start.at;
 
 /**
  * An issue's one Agents section (#6875 item 3): a row for each agent on it,

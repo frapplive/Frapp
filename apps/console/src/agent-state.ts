@@ -64,13 +64,24 @@ export interface StateFacts {
  * the branch the session checked in with (which ties a session to its pull
  * request even when the body never names the issue), then one whose body
  * says it closes the issue. Of several, the open one, else the newest.
+ *
+ * Of the ones that only name the issue, a closed or merged one counts only
+ * when it merged after the session started (`since`): an earlier attempt's
+ * pull request, closed or merged before this session began, says nothing
+ * about this session's work.
  */
-export function pullOf(pulls: readonly PullAt[], on: { branch: string | null; issue: number | null }): PullAt | null {
+export function pullOf(pulls: readonly PullAt[], on: { branch: string | null; issue: number | null; since?: Date | null }): PullAt | null {
   const best = (found: readonly PullAt[]) => found.find((pull) => pull.state === "open" || pull.state === "draft") ?? [...found].sort((a, b) => b.number - a.number)[0] ?? null;
   const byBranch = on.branch ? pulls.filter((pull) => pull.headRef === on.branch) : [];
   if (byBranch.length) return best(byBranch);
   const issue = on.issue;
-  return issue === null ? null : best(pulls.filter((pull) => pull.closes.includes(issue)));
+  if (issue === null) return null;
+  const since = on.since ?? null;
+  return best(
+    pulls.filter(
+      (pull) => pull.closes.includes(issue) && (pull.state === "open" || pull.state === "draft" || (pull.state === "merged" && since !== null && pull.mergedAt !== null && pull.mergedAt >= since)),
+    ),
+  );
 }
 
 const isOpenPull = (pull: PullAt | null) => pull?.state === "open" || pull?.state === "draft";
@@ -119,8 +130,9 @@ export const isQuiet = (lastSeenAt: Date, now: Date) => now.getTime() - lastSeen
  * closed, its issue closed, it checked in as done, it was a plan session
  * whose plan was built or replaced, or it has been quiet for `QUIET_HOURS`
  * with no open pull request. A row that waits on a person (a plan waiting
- * for a yes, a green pull request waiting on the merge, a blocked agent)
- * never counts as finished, however long it has been quiet.
+ * for a yes, a green pull request waiting on the merge, a blocked agent, one
+ * that says it is done with no pull request found) never counts as
+ * finished, however long it has been quiet.
  */
 export function isFinished(facts: StateFacts, now: Date): boolean {
   return stateSentence(facts, now).finished;
@@ -145,8 +157,9 @@ export function stateSentence(facts: StateFacts, now: Date): StateSentence {
   if (facts.state === "done") return sentence("Done", "ok", "good", null, true, quiet);
   // A plan session is finished once its plan was built or replaced: the build is its own session.
   if (facts.ownPlan && facts.ownPlan.state !== "waiting") return sentence(`Plan ${facts.ownPlan.id} ${facts.ownPlan.state === "built" ? "built" : "replaced"}`, "ok", "good", null, true, quiet);
-  // From here no pull request of its work is open, so a quiet session is finished.
-  if (facts.state === "waiting_for_review") return sentence("Says it is done; no pull request found", "wt", "warn", quiet ? null : "person", quiet, quiet);
+  // It says it is done and nothing shows it: a person has to look, however long it has been quiet.
+  if (facts.state === "waiting_for_review") return sentence("Says it is done; no pull request found", "wt", "warn", "person", false, quiet);
+  // From here no pull request of its work is open and nothing waits on a person, so a quiet session is finished.
   if (quiet) return sentence(facts.state ? "Stopped calling" : "Has not checked in", "idle", "plain", null, true, quiet);
   if (facts.state === "working") return sentence(facts.kind === "plan" ? "Writing the plan" : facts.kind === "build" ? "Building" : "Working", "run", "plain", "agent", false, quiet);
   if (facts.state === "starting") return sentence("Starting", "run", "plain", "agent", false, quiet);

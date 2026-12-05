@@ -137,12 +137,22 @@ const WORKING_MINUTES = 45;
 
 /**
  * For a session `g`: its work is not over. The same facts `isFinished`
- * (agent-state.ts) reads, as SQL; starts.spec.ts runs both on the same cases.
+ * (agent-state.ts) reads from `pullOf`, as SQL: its issue is not closed, and
+ * the pull request its state is read from has not merged or closed. That is
+ * the one made from its branch when there is one (the open one of those, else
+ * the newest); else one that closes its issue, where a merged one counts
+ * only when it merged after the session started. agent-state.spec.ts runs
+ * both on the same cases.
  */
+const BRANCH_PULL = "console.github_items q join console.github_pulls d on d.number = q.number where q.is_pull and g.branch is not null and d.head_ref = g.branch";
 export const WORK_NOT_OVER =
   "not exists (select 1 from console.github_items w where w.number = g.working_on and not w.is_pull and w.state <> 'open') " +
-  "and not exists (select 1 from console.github_items q left join console.github_pulls d on d.number = q.number where q.is_pull and q.state <> 'open' " +
-  "and ((g.branch is not null and d.head_ref = g.branch) or q.closes @> to_jsonb(array[g.working_on])))";
+  // Its branch's pull request: over when none of them is open and one is merged or closed.
+  `and not (exists (select 1 from ${BRANCH_PULL}) and not exists (select 1 from ${BRANCH_PULL} and q.state = 'open')) ` +
+  // No pull request from its branch: over when none closing its issue is open and one merged after it started.
+  `and not (not exists (select 1 from ${BRANCH_PULL}) ` +
+  "and not exists (select 1 from console.github_items o where o.is_pull and o.state = 'open' and o.closes @> to_jsonb(array[g.working_on])) " +
+  "and exists (select 1 from console.github_items m where m.is_pull and m.merged_at >= g.started_at and m.closes @> to_jsonb(array[g.working_on])))";
 
 export const START_KINDS = ["plan", "build"] as const;
 export type StartKind = (typeof START_KINDS)[number];

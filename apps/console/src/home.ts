@@ -138,6 +138,7 @@ export interface AgentsNow extends Group<WorkingAgent> {
  */
 export async function agentsNow(db: Db, since: Date, person: Person, now: Date): Promise<AgentsNow> {
   const seen = rowsOf(await withWork(db, await agentsSeen(db, since), now)).filter((agent) => !agent.summary.finished);
-  const agents = seen.filter((agent) => !(agent.githubId === person.githubId && agent.summary.who === "person"));
+  // Left out only what `waitingOn` lists above: the reader's own, in a state it reads, that wait on them.
+  const agents = seen.filter((agent) => !(agent.githubId === person.githubId && agent.summary.who === "person" && AGENT_WAITS.some((state) => state === agent.state)));
   return { total: agents.length, rows: agents.slice(0, WAITING_FIRST), above: seen.length - agents.length };
 }

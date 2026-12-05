@@ -11,10 +11,11 @@ import { MCP_PATH } from "./agent-door.js";
 import { isFinished, pullOf, QUIET_HOURS, stateSentence, type StateFacts } from "./agent-state.js";
 import { agentsAtWork } from "./agent-talk.js";
 import { closeOnMerge, MERGE_GRACE_MINUTES, mergedToClose } from "./close-on-merge.js";
+import { createActs } from "./github-act.js";
 import type { Db } from "./db.js";
 import { storeItems } from "./github-copy.js";
 import { WORK_NOT_OVER } from "./starts.js";
-import { issue, type Stored } from "./testing/fake-github.js";
+import { fakeGithub, issue, labelsOf, type Stored } from "./testing/fake-github.js";
 import { OWNER, start, testDatabase, textOf, type Running } from "./testing/harness.js";
 import type { PullAt, PullFacts } from "./work.js";
 
@@ -49,7 +50,6 @@ const pullAt = (number: number, over: Partial<PullAt> = {}): PullAt => ({
   title: `Pull ${number}`,
   state: "open",
   closes: [1],
-  partOf: [],
   mergedAt: null,
   headRef: "claude/work",
   facts: facts(),
@@ -108,6 +108,13 @@ describe("the state sentence", () => {
     expect(pullOf(pulls, { branch: "claude/none", issue: 2 })).toBeNull();
     // Of two that close the issue, the open one.
     expect(pullOf([pullAt(12, { state: "closed" }), pullAt(11)], { branch: null, issue: 1 })?.number).toBe(11);
+    // An earlier attempt's pull request says nothing about a session that began after it: closed, or merged before it started.
+    const started = hoursAgo(1);
+    expect(pullOf([pullAt(5, { state: "closed", headRef: "old" })], { branch: "claude/new", issue: 1, since: started })).toBeNull();
+    expect(pullOf([pullAt(5, { state: "merged", mergedAt: hoursAgo(30), headRef: "old" })], { branch: null, issue: 1, since: started })).toBeNull();
+    expect(pullOf([pullAt(5, { state: "merged", mergedAt: hoursAgo(0.5), headRef: "old" })], { branch: null, issue: 1, since: started })?.number).toBe(5);
+    // So a new session beside an old closed pull request is at work, not finished.
+    expect(said({ kind: "build", pull: pullOf([pullAt(5, { state: "closed", headRef: "old" })], { branch: "claude/new", issue: 1, since: started }) }).words).toBe("Building");
   });
 
   it("is finished when nothing more is expected, and never while it waits on a person", () => {
@@ -124,6 +131,8 @@ describe("the state sentence", () => {
     expect([green.finished, green.words]).toEqual([false, "Waiting on the owner's merge of #7"]);
     expect(isFinished(at({ lastSeenAt: quiet, planWaiting: { id: 3 } }), NOON)).toBe(false);
     expect(isFinished(at({ lastSeenAt: quiet, state: "blocked" }), NOON)).toBe(false);
+    // Says it is done and nothing shows it: a person has to look, however quiet it is.
+    expect(stateSentence(at({ lastSeenAt: quiet, state: "waiting_for_review" }), NOON)).toMatchObject({ finished: false, group: "needs_you", who: "person" });
     // Quiet with failed checks: stuck, not finished.
     expect(stateSentence(at({ lastSeenAt: quiet, pull: pullAt(7, { facts: facts({ checks: { total: 2, passed: 1, failed: 1, running: 0, failedNames: ["lint"] } }) }) }), NOON).group).toBe("stuck");
   });
@@ -195,18 +204,29 @@ describe("the account's work, counted in SQL", () => {
       issue(2, { state: "closed", state_reason: "completed", closed_at: "2026-12-05T12:00:00Z" }),
       issue(3, { labelled: ["in-review"] }),
       issue(4, { labelled: ["in-review"] }),
-      merged(30, "Fixes #3"),
+      issue(5, { labelled: ["in-progress"] }),
+      issue(6, { labelled: ["in-progress"] }),
+      merged(30, "Fixes #3", new Date(NOON.getTime() - 60_000)),
       merged(40, "A change with no keyword"),
       pull(10, { body: "Fixes #1" }),
+      // #5: an earlier attempt, closed without merging, and an older merge before the session began.
+      pull(50, { body: "Fixes #5", state: "closed", closed_at: "2026-12-04T12:00:00Z" }),
+      merged(51, "Fixes #5", hoursAgo(30)),
+      // #6: the session's own branch has an open pull request; an older one that closed #6 merged after it began.
+      pull(60, { body: "Fixes #6" }),
+      merged(61, "Fixes #6", new Date(NOON.getTime() - 60_000)),
     ]);
     await held(db, 10, "claude/one");
     await held(db, 40, "claude/four");
+    await held(db, 60, "claude/six");
     const cases = [
       await seat(db, "A", "a", "working", 0.1, 1, "claude/one"),
       await seat(db, "B", "b", "working", 0.1, 2),
       await seat(db, "C", "c", "working", 0.1, 3),
       // Tied to its merged pull request by its branch alone.
       await seat(db, "D", "d", "working", 0.1, 4, "claude/four"),
+      await seat(db, "E", "e", "working", 0.1, 5, "claude/five"),
+      await seat(db, "F", "f", "working", 0.1, 6, "claude/six"),
     ];
     const { rows } = await db.query<{ id: string }>(`select g.id from console.agent_sessions g where ${WORK_NOT_OVER} order by g.id`);
     const sql = new Set(rows.map((row) => row.id));
@@ -215,7 +235,7 @@ describe("the account's work, counted in SQL", () => {
       const agent = agents.find((one) => one.id === id);
       expect({ id: id[0], over: !sql.has(id) }).toEqual({ id: id[0], over: agent?.summary.finished });
     }
-    expect([...sql].map((id) => id[0])).toEqual(["a"]);
+    expect([...sql].map((id) => id[0])).toEqual(["a", "e", "f"]);
   });
 });
 
@@ -240,8 +260,27 @@ describe("closing an issue on merge", () => {
       // Already closed.
       issue(6, { labelled: ["in-review"], state: "closed", closed_at: "2026-12-05T12:00:00Z" }),
       merged(17, "Fixes #6"),
+      // An incident, and a parked issue, stay with their owner.
+      issue(7, { labelled: ["in-review", "incident"] }),
+      merged(18, "Fixes #7"),
+      issue(8, { labelled: ["in-review", "parked"] }),
+      merged(19, "Fixes #8"),
+      // Merged into another branch, as a stacked pull request is: not on main yet.
+      issue(9, { labelled: ["in-review"] }),
+      merged(20, "Fixes #9"),
+      // "part of #10" is not "Part of #1".
+      issue(10, { labelled: ["in-review"] }),
+      merged(21, "Fixes #10, part of #100"),
     ]);
-    expect(await mergedToClose(db, NOON)).toEqual([{ issue: 1, pull: 11 }]);
+    for (const number of [11, 12, 13, 15, 16, 17, 18, 19, 21]) await held(db, number, `claude/${number}`);
+    await db.query("insert into console.github_pulls (number, head_sha, head_ref, base_ref, mergeable_state, item_updated_at, read_at) values (20, $1, 'claude/20', 'claude/below', 'clean', $2, $2)", [
+      "b".repeat(40),
+      NOON,
+    ]);
+    expect(await mergedToClose(db, NOON)).toEqual([
+      { issue: 1, pull: 11 },
+      { issue: 10, pull: 21 },
+    ]);
     expect(MERGE_GRACE_MINUTES).toBeGreaterThan(1);
     const asked: [number, number][] = [];
     const closed = await closeOnMerge({
@@ -254,9 +293,40 @@ describe("closing an issue on merge", () => {
         },
       },
     });
-    expect([closed, asked]).toEqual([[1], [[1, 11]]]);
+    expect([closed, asked]).toEqual([
+      [1, 10],
+      [
+        [1, 11],
+        [10, 21],
+      ],
+    ]);
     // A failure is the next pass's to try again, and stops nothing else.
     expect(await closeOnMerge({ db, now: NOON, acts: { closeForMerge: () => Promise.reject(new Error("GitHub said no")) } })).toEqual([]);
+  });
+
+  it("closes as done with one comment, after reading GitHub again, and leaves alone what GitHub says is no longer in review", async () => {
+    const items = [issue(1, { labelled: ["in-review"] }), issue(2, { labelled: ["in-progress"] }), issue(3, { labelled: ["in-review", "parked"] })];
+    const db = await copied(items);
+    const github = fakeGithub(items);
+    const acts = createActs({ db, app: github.app, now: () => NOON });
+    expect(await acts.closeForMerge(1, 11)).toBe(true);
+    expect([github.issues.get(1)?.state, github.issues.get(1)?.state_reason]).toEqual(["closed", "completed"]);
+    expect(github.comments.get(1)?.map((comment) => comment.body)).toEqual(["Pull request #11 merged, so this issue is closed as done.\n\n_The Frapp console, by itself_"]);
+    // Closed first, then said: a close GitHub refuses leaves no comment behind.
+    expect(github.sent.map((write) => write.method)).toEqual(["PATCH", "POST"]);
+    // A second pass finds it closed and does nothing.
+    expect(await acts.closeForMerge(1, 11)).toBe(false);
+    expect(github.comments.get(1)).toHaveLength(1);
+    for (const number of [2, 3]) {
+      expect(await acts.closeForMerge(number, 11)).toBe(false);
+      expect(github.issues.get(number)?.state).toBe("open");
+    }
+    expect(labelsOf(github.issues.get(3))).toEqual(["in-review", "parked"]);
+    github.state.refuse = 502;
+    const refused = fakeGithub([issue(4, { labelled: ["in-review"] })]);
+    refused.state.refuse = 502;
+    await expect(createActs({ db, app: refused.app, now: () => NOON }).closeForMerge(4, 11)).rejects.toThrow();
+    expect(refused.comments.get(4)).toBeUndefined();
   });
 });
 
@@ -415,12 +485,22 @@ describe("the tools", () => {
     const a = await agent(db, "Account A");
     const b = await agent(db, "Account B");
     expect((await call(a, "check_in", { issue: 1, state: "blocked", note: "Which migration number?\nThe next line is dropped into one." })).isError).toBe(false);
-    await call(b, "check_in", { issue: 2, state: "waiting_for_review" });
+    // Its pull request is found by its branch, so its merge before this session began still counts.
+    await held(db, 20, "claude/b");
+    await call(b, "check_in", { issue: 2, state: "waiting_for_review", branch: "claude/b" });
     const listed = (await call(a, "list_agents")).value?.agents as Record<string, unknown>[];
     const byConnection = new Map(listed.map((one) => [one.connection, one]));
     expect(byConnection.get("Account A")).toMatchObject({ state: "blocked", summary: "Blocked: Which migration number? The next line is dropped into one.", finished: false });
     expect(byConnection.get("Account B")).toMatchObject({ state: "waiting_for_review", summary: "#20 merged", finished: true });
-    // A note is one line of at most 200 characters.
+    // A note is one line of at most 200 characters, and anything shaped like a token is blanked before it is kept.
     expect((await call(a, "check_in", { issue: 1, state: "blocked", note: "x".repeat(201) })).isError).toBe(true);
+    await call(a, "check_in", { issue: 1, state: "blocked", note: `The key is ghp_${"A1b2".repeat(9)} now` });
+    const { rows } = await db.query<{ note: string }>("select s.note from console.agent_sessions s join console.agent_connections c on c.id = s.connection_id where c.label = 'Account A'");
+    expect(rows[0]?.note).toBe("The key is [hidden] now");
+    // A later check-in on the same issue that names no branch keeps the one it gave: it ties the session to its pull request.
+    await call(b, "check_in", { issue: 2, state: "working", branch: "claude/two" });
+    await call(b, "check_in", { issue: 2, state: "waiting_for_review" });
+    const { rows: branch } = await db.query<{ branch: string | null }>("select s.branch from console.agent_sessions s join console.agent_connections c on c.id = s.connection_id where c.label = 'Account B'");
+    expect(branch[0]?.branch).toBe("claude/two");
   });
 });

@@ -298,8 +298,9 @@ export function createActs({ db, app, now = () => new Date(), log = () => {} }: 
         await keep(issue);
         return false;
       }
-      await app.send("POST", `/issues/${number}/comments`, { body: `Pull request #${pull} merged, so this issue is closed as done.\n\n_The Frapp console, by itself_` });
+      // Closed first: a close that fails leaves no comment behind, so the next pass cannot say it twice.
       await edit(number, { state: "closed", state_reason: "completed" });
+      await app.send("POST", `/issues/${number}/comments`, { body: `Pull request #${pull} merged, so this issue is closed as done.\n\n_The Frapp console, by itself_` });
       await noted("issue_closed_on_merge", CONSOLE_ACTOR, { number, pull });
       return true;
     },
