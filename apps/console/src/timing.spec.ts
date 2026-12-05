@@ -28,6 +28,7 @@ import {
 import {
   createTimings,
   metered,
+  once,
   meteredDb,
   pathPattern,
   serverTiming,
@@ -80,6 +81,17 @@ async function console_(
     NOON,
   );
   await db.query("update console.github_sync set last_read_at = $1", [NOON]);
+  // One agent at work on issue 1, so the reads that run per agent (its plans, its starts) are counted too.
+  const { rows } = await db.query<{ id: number }>(
+    "insert into console.agent_connections (github_id, github_login, label, client_id) values ($1, $2, 'Account A', 'client') returning id",
+    [OWNER.id, OWNER.login],
+  );
+  const at = new Date(NOON.getTime() - 5 * 60_000);
+  await db.query(
+    "insert into console.agent_sessions (id, connection_id, started_at, last_seen_at, working_on, state, checked_in_at) values ($1, $2, $3, $3, 1, 'working', $3)",
+    ["a".repeat(43), rows[0]?.id, at],
+  );
+  await db.query("insert into console.agent_calls (at, session_id, method, tool, outcome) values ($1, $2, 'tools/call', 'check_in', 'ok')", [at, "a".repeat(43)]);
   const app: GithubApp = { ...READ_ONLY, get };
   const copy = createGithubCopy({ db, app, now: () => NOON, log: () => {} });
   running = await start({
@@ -125,13 +137,13 @@ const PAGES = [
  * A page that grows past its number fails here: look at what it reads before raising it.
  */
 const QUERIES_MOST: Record<(typeof PAGES)[number], number> = {
-  "/hub": 23,
-  "/needs-you": 26,
-  "/issues": 26,
-  "/issues/1": 34,
-  "/pulls": 20,
-  "/agents": 23,
-  "/health": 25,
+  "/hub": 31,
+  "/needs-you": 30,
+  "/issues": 30,
+  "/issues/1": 42,
+  "/pulls": 24,
+  "/agents": 31,
+  "/health": 29,
 };
 
 describe("the meter", () => {
@@ -159,6 +171,14 @@ describe("the meter", () => {
     expect(serverTiming(meter)).toMatch(
       /^total;dur=[\d.]+, db;dur=[\d.]+;desc="3 queries", gh;dur=0$/,
     );
+  });
+
+  it("shares a read made twice in a request that only reads, and never in one that writes", async () => {
+    let reads = 0;
+    const read = () => once("board", async () => ++reads);
+    await metered(async () => expect([await read(), await read()]).toEqual([1, 1]), { reading: true });
+    await metered(async () => expect([await read(), await read()]).toEqual([2, 3]));
+    expect(await read()).toBe(4);
   });
 
   it("keeps the slowest pages with their median, worst and queries, and the database round trip", () => {
@@ -291,7 +311,7 @@ describe("queries per page", () => {
         table,
         [
           `sidebar alone: owner ${sidebar}, anyone else ${await sidebarQueries(STRANGER)}`,
-          "| page | queries | without sidebar | HTML |",
+          "| page | queries | less the sidebar read alone | HTML |",
           "| --- | --- | --- | --- |",
           ...rows,
         ].join("\n") + "\n",
