@@ -36,6 +36,16 @@ const CHIP_PICKED_CLASS =
 
 export type ChipTone = keyof typeof CHIP_TONE_CLASSES;
 
+/**
+ * A picked chip's X is drawn one symbol big (20) inside a 26 chip, under the
+ * smallest control. A box that draws nothing, centred on it, takes the press
+ * across the smallest control's size (32), and across the touch size (44)
+ * where the pointer is a finger. The box is the button's own `::before`, so
+ * a press on it is a press on the X.
+ */
+export const CHIP_REMOVE_REACH_CLASS =
+  "fr:relative fr:before:absolute fr:before:top-1/2 fr:before:left-1/2 fr:before:size-control-small fr:before:-translate-1/2 fr:pointer-coarse:before:size-touch";
+
 export function Chip({
   tone = "plain",
   lead,
@@ -98,6 +108,7 @@ export function Chip({
           onClick={onRemove}
           className={cn(
             "fr:grid fr:size-icon fr:cursor-pointer fr:place-items-center fr:rounded-full fr:text-text-muted fr:transition-colors fr:hover:bg-fill-active fr:hover:text-text",
+            CHIP_REMOVE_REACH_CLASS,
             FOCUS_CLASS,
           )}
         >
