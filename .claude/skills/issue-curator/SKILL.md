@@ -28,8 +28,10 @@ the harness's GitHub tools, no product code, comment once. On top of that:
   get_labels` before each write; if `suggestion` is absent, skip and log it. This routine applies
   the gate to organizational writes too (re-label, split): it owns only `suggestion` issues.
   Planning items and anything else a human filed are read-only. Link to them freely. Epics are
-  the exception: attach to, split and edit them as any agent may
-  ([`github-pm.md` → Ownership boundary](../../../docs/ci-cd/github-pm.md#ownership-boundary-organize-broadly-destroy-narrowly)).
+  the exception: you may attach a suggestion to an epic, file a split as an epic's sub-issues, and
+  edit an epic's body, within
+  [`github-pm.md` → Epics are open to routines](../../../docs/ci-cd/github-pm.md#epics-are-open-to-routines)
+  (never closing one). Re-parenting issues you don't own is triage's job.
 - When a suggestion duplicates a non-`suggestion` issue, close your suggestion as `duplicate`
   with `duplicate_of` the other one. Leave the other issue alone, apart from at most one
   back-reference comment.

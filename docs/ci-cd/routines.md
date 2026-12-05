@@ -65,8 +65,8 @@ point here instead of restating these rules. Policy detail:
    allowed only on issues labeled `suggestion`, because routines own only what agents filed;
    human-filed and planning issues are read-only to them for these actions. Confirm the label with
    `issue_read get_labels` before each such write; if it's absent, skip and log. Epics are the
-   exception: a routine may create, re-parent and re-body them like any agent, but closes one only
-   with its proof ([`github-pm.md` → Ownership boundary](github-pm.md#ownership-boundary-organize-broadly-destroy-narrowly)).
+   exception for re-bodying and structure, not for closing:
+   [`github-pm.md` → Epics are open to routines](github-pm.md#epics-are-open-to-routines).
 3. **No product code (the Hygiene Scan phase excepted) and no feature PRs.** Repo writes are at most one PR
    per run, never merged by the routine (a human merge is what licenses an unattended write), and
    confined to a path allowlist:

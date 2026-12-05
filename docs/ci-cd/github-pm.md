@@ -565,12 +565,13 @@ correctly refuse every body edit instead of silently corrupting bodies.
 
 ## Ownership boundary (organize broadly, destroy narrowly)
 
-Unchanged in substance from the Linear era. The backlog routines split writes into two classes:
+Unchanged in substance from the Linear era, apart from the epic rule at the end of this section
+(2026-11-26). The backlog routines split writes into two classes:
 
 - **Destructive writes** — close, mark-duplicate, re-body (including adding an Agent brief) — are
   allowed **only** on issues carrying the **`suggestion`** label, confirmed by a pre-write label
   read (`issue_read get_labels`), else SKIP. Human-filed work is never closed or re-bodied by a
-  routine.
+  routine, except an epic's body ([below](#epics-are-open-to-routines)).
 - **Organizational writes** — priority labels, `area:*`, `Blocked by #N` lines, promoting
   Triage → Backlog — are the triage routine's job **on any `triage` item**, whoever filed it, and
   `/next`'s on an issue a human named, which it promotes as it claims it, and a chat session's on
@@ -581,12 +582,23 @@ Unchanged in substance from the Linear era. The backlog routines split writes in
   **human-set priority is never overwritten**; routines correct obviously-wrong priorities only on
   `suggestion`-owned issues.
 
-**Epics are open to routines** (Paul, 2026-11-26, #3789: "routines can edit epics as needed.
-routines are agents at the end of the day."). A routine may create an epic, attach and detach
-sub-issues, re-parent an issue, and edit an epic's body, the same as any agent session; the
-`suggestion` gate above does not apply to these epic writes. Closing an epic still needs its
-proof ([What is guarded is closing an epic](#labels-and-priority-lean-taxonomy)), a decision of
-Paul's recorded in an epic is not rewritten, and a decision only he can make still goes to him.
+### Epics are open to routines
+
+Paul, 2026-11-26, #3789: "routines can edit epics as needed. routines are agents at the end of the
+day." This is the one canonical statement of the rule; the routine skills and
+[`routines.md`](routines.md#shared-ownership-boundary-all-routines) link here.
+
+- **Allowed on any epic, whoever filed it:** create an epic, attach any issue to an epic it
+  clearly belongs to, detach one that doesn't fit, re-parent an issue, and edit an epic's body
+  (scope, slice list, `Blocked by #N` lines). The `suggestion` gate does not apply to these
+  writes, and they are not re-bucketing.
+- **Not covered:** closing. Editing is not closing, so closing a human-filed epic stays outside
+  what a routine does: when an epic looks finished, a routine says so in its report and leaves the
+  close to a person or a PR. (A PR's `Fixes #<epic>` is governed by
+  [What is guarded is closing an epic](#labels-and-priority-lean-taxonomy).)
+- **Still Paul's:** a decision of his recorded in an epic's body is kept as written, and a change
+  only he can decide (see [`AGENTS.md` § ADR discipline](../../AGENTS.md#adr-discipline)) goes to
+  him per `file-follow-up`, not into the epic.
 
 ## No platform caps
 
