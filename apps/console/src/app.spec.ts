@@ -66,10 +66,11 @@ describe("GitHub sign-in", () => {
     expect([signedIn.status, signedIn.headers.get("location")]).toEqual([303, "/"]);
     expect(browser.cookies.has("console_pkce")).toBe(false);
     const expected: Record<string, string> = {
-      "/": "Nothing has been copied from GitHub yet.",
+      "/hub": "Nothing has been copied from GitHub yet.",
       "/agents": "No agent has called in the last day.",
       "/issues": "Nothing has been copied from GitHub yet",
-      "/hub": "No messages.",
+      "/roadmap": "Nothing has been copied from GitHub yet",
+      "/pulls": "Nothing has been copied from GitHub yet",
       "/health": "test-release",
       "/settings": "octo-owner",
     };

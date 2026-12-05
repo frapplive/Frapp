@@ -514,8 +514,11 @@ describe("the Needs you page", () => {
     const pressed = await teammate?.post("/needs-you/1/answer", { csrf: csrfOf(html), option: "1" });
     expect(pressed?.status).toBe(403);
     expect(textOf((await pressed?.text()) ?? "")).toContain("or by the owner");
-    // Home counts only what the reader can answer.
-    expect(textOf((await (await teammate?.get("/hub"))?.text()) ?? "")).not.toContain("Needs you");
+    // "For you" and the sidebar count only what the reader can answer.
+    const hub = (await (await teammate?.get("/hub"))?.text()) ?? "";
+    expect(textOf(hub.replace(/<nav[\s\S]*?<\/nav>/, ""))).not.toContain("Needs you");
+    expect(hub).toContain('<a class="rw" href="/needs-you"><svg');
+    expect(hub).toContain('<span class="el">Needs you</span></a>');
   });
 
   it("puts the reader's cards at the top of Home, answerable there, and counts them in what waits", async () => {
