@@ -1071,13 +1071,13 @@ export function Layers({ say }: { say: Say }) {
       <Dialog
         open={asking}
         onClose={() => setAsking(false)}
-        title="Remove Cole Hartman?"
-        line="He loses his roles and his place in every channel."
+        title="Remove Sam Example from Test Chapter?"
+        line="They lose their roles and their place in every channel."
         actions={
           <>
             <Button
               size="small"
-              label="Keep him"
+              label="Keep them"
               onPress={() => setAsking(false)}
             />
             <Button
