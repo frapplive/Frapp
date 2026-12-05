@@ -1,6 +1,10 @@
 import { mixHex, type ContrastPair, type Paint } from "@repo/color";
 import { accent, color, glass, size, space, wash } from "../theme";
-import { WASH_FADE_FLOOR } from "./wash";
+import {
+  SEARCH_FLOOR_ON_WASH,
+  SECTION_HEADER_INK,
+  WASH_FADE_STOPS,
+} from "./on-wash";
 
 /**
  * The phone's text over the wash and over glass, measured (#6679). Text on
@@ -37,15 +41,41 @@ export const WASH_DEPTHS = {
     SMALLEST_STATUS_BAR + size.paneHeaderCompact + space[7],
 } as const;
 
+/** The ground's opacity a fraction of the way down, between `Wash`'s stops. */
+function fadeAt(down: number): number {
+  for (let index = 1; index < WASH_FADE_STOPS.length; index += 1) {
+    const from = WASH_FADE_STOPS[index - 1]!;
+    const to = WASH_FADE_STOPS[index]!;
+    if (down <= to.offset) {
+      const span = to.offset - from.offset;
+      const along = span === 0 ? 1 : (down - from.offset) / span;
+      return from.opacity + (to.opacity - from.opacity) * along;
+    }
+  }
+  return 1;
+}
+
+/** A text colour's token name, read back from the colour a component draws. */
+function tokenOf(paint: string): TextToken {
+  const names = {
+    text: color.text,
+    textMuted: color.textMuted,
+    textFaint: color.textFaint,
+  } as const;
+  const found = (Object.keys(names) as (keyof typeof names)[]).find(
+    (name) => names[name] === paint,
+  );
+  if (!found) throw new Error(`Not a text colour this list knows: ${paint}`);
+  return found;
+}
+
 /**
  * The wash at a depth, at its strongest: each base stop under each blob at
  * the blob's full opacity (a blob is a radial fade, strongest at its centre),
  * then the ground the fade has laid over it by then (`wash.tsx`).
  */
 function washAt(depth: number): Paint[][] {
-  const fade =
-    WASH_FADE_FLOOR +
-    (1 - WASH_FADE_FLOOR) * Math.min(1, depth / wash.heightPhone);
+  const fade = fadeAt(Math.min(1, depth / wash.heightPhone));
   return wash.base.flatMap((stop) =>
     wash.blobs.map((blob) => [
       stop,
@@ -78,31 +108,46 @@ for (const [depth, points] of Object.entries(WASH_DEPTHS)) {
     const on = `the wash, ${depth}`;
     add("A header's title", "text", color.text, on, backdrop);
     add(
-      "A header title's chevron, a section's fold mark",
+      "A header's chevron, a section's fold mark",
       "textMuted",
       color.textMuted,
       on,
       backdrop,
     );
-    add("A section header's title", "textMuted", color.textMuted, on, backdrop);
-    add("A section header's count", "textMuted", color.textMuted, on, backdrop);
+    // Read from the component, so a role change there is measured here.
+    add(
+      "A section header's title",
+      tokenOf(SECTION_HEADER_INK.title),
+      SECTION_HEADER_INK.title,
+      on,
+      backdrop,
+    );
+    add(
+      "A section header's count",
+      tokenOf(SECTION_HEADER_INK.count),
+      SECTION_HEADER_INK.count,
+      on,
+      backdrop,
+    );
+    // A section header's action, in the default chapter colour.
+    add("A section header's link", "accentText", accent.text, on, backdrop);
   }
 }
 
-// A search field in a header: its own solid floor, then its light.
-const searchField = [color.pane, color.fillField];
+// A search field on the wash (`onWash`): its own solid floor, then its light.
+const searchField = [SEARCH_FLOOR_ON_WASH, color.fillField];
 add(
   "A search field's typed text",
   "text",
   color.text,
-  "a search field",
+  "a search field on the wash",
   searchField,
 );
 add(
   "A search field's placeholder and symbol",
   "textFaint",
   color.textFaint,
-  "a search field",
+  "a search field on the wash",
   searchField,
 );
 
@@ -140,5 +185,5 @@ export const PHONE_CONTRAST_PAIRS: readonly PhoneContrastPair[] = pairs;
  */
 export const PHONE_CONTRAST_EXEMPT: Readonly<Record<string, string>> = {
   textOff:
-    "Only on something that can't be used: a disabled segment, menu row or link.",
+    "On something that can't be used (a disabled segment, menu row or link), and, until issue 6924, a quiet button that is held back or pending, which is still pressable and so should not be exempt.",
 };

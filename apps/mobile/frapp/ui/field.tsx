@@ -16,6 +16,7 @@ import {
 } from "react-native";
 import { CONTROL_WORDS } from "@repo/validation";
 import { color, opacity, radius, size, space, text } from "../theme";
+import { SEARCH_FLOOR_ON_WASH } from "./on-wash";
 import { useAccent } from "./provider";
 import { Symbol } from "./symbol";
 
@@ -197,9 +198,17 @@ export function SearchField({
   size: step = "base",
   autoFocus = false,
   disabled = false,
+  onWash = false,
 }: {
   value: string;
   onChange: (value: string) => void;
+  /**
+   * The field sits straight on the wash (a search screen's header), so it
+   * stands on a solid `pane` floor: there its placeholder and symbol
+   * measured 3.1:1 (#6679). On a pane or a sheet it keeps its plain light,
+   * which already reads.
+   */
+  onWash?: boolean;
   /** What it searches: "Find a name". */
   placeholder?: string;
   /** Its name for a screen reader, when the placeholder isn't it. */
@@ -214,14 +223,17 @@ export function SearchField({
     <View
       style={[
         styles.search,
+        onWash && styles.searchOnWash,
         step === "small" && styles.searchSmall,
         value !== "" && styles.searchHas,
         focused && { borderColor: accent.text },
         disabled && styles.disabled,
       ]}
     >
-      {/* The field's light over its solid floor (see `styles.search`). */}
-      <View pointerEvents="none" style={styles.searchFill} />
+      {onWash ? (
+        // The field's light, over its floor.
+        <View pointerEvents="none" style={styles.searchFill} />
+      ) : null}
       <Symbol name="search" tint={color.textFaint} />
       <TextInput
         accessibilityLabel={label ?? placeholder}
@@ -286,12 +298,9 @@ const styles = StyleSheet.create({
     borderRadius: radius.field,
     borderWidth: 1,
     borderColor: color.lineStrong,
-    // A solid floor under the field's light: a search field sits straight
-    // on the wash in a search screen's header, where its placeholder and
-    // symbol measured 3.1:1 (#6679). On the floor they read as on a pane.
-    backgroundColor: color.pane,
-    overflow: "hidden",
+    backgroundColor: color.fillField,
   },
+  searchOnWash: { backgroundColor: SEARCH_FLOOR_ON_WASH, overflow: "hidden" },
   searchFill: {
     ...StyleSheet.absoluteFill,
     backgroundColor: color.fillField,

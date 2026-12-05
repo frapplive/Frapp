@@ -123,11 +123,10 @@ faceTint.forEach((tint, index) =>
 for (const backdrop of glassBackdrops()) {
   const stack = [...backdrop, glass.fill, glass.sheen];
   add("A label on glass", "text", color.text, "glass, over the wash", stack);
-  add("A quiet label on glass", "text-muted", color.textMuted, "glass, over the wash", stack);
-  // The channel list's section headings (#6679): `text-faint` measured 4.18
-  // to 4.43 here, so they read in the quiet label's role, as the phone's
-  // section titles do.
-  add("A section heading in the sidebar", "text-muted", color.textMuted, "glass, over the wash", stack);
+  // The channel list's section headings are quiet labels (#6679):
+  // `text-faint` measured 4.18 to 4.43 here, so they read in this role, as
+  // the phone's section titles do.
+  add("A quiet label on glass, a section heading in the sidebar", "text-muted", color.textMuted, "glass, over the wash", stack);
   // The shell's sidebar (#6447): its rows under the pointer and open, the
   // page that is open, and the connection mark beside the bell.
   add("A sidebar row under the pointer", "text", color.text, "hover on glass", [...stack, color.fillHover]);

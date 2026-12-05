@@ -284,4 +284,19 @@ describe("layers (#6679)", () => {
     };
     expect(pairRatio(pair)).toBeCloseTo(21, 5);
   });
+
+  it("composites the text's own alpha onto the surface", () => {
+    const half = {
+      what: "",
+      textToken: "t",
+      on: "",
+      text: "rgba(255, 255, 255, 0.5)",
+      stack: ["#000000"],
+    };
+    expect(pairRatio(half)).toBeCloseTo(
+      contrastRatio({ r: 127.5, g: 127.5, b: 127.5 }, { r: 0, g: 0, b: 0 }),
+      5,
+    );
+    expect(pairRatio(half)).toBeLessThan(6);
+  });
 });

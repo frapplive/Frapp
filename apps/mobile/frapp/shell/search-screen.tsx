@@ -184,6 +184,7 @@ export function SearchScreen() {
           field={
             <SearchField
               autoFocus
+              onWash
               value={typed}
               onChange={setTyped}
               placeholder={searchPlaceholder(chapter?.name)}

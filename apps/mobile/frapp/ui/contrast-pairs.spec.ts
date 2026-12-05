@@ -22,6 +22,15 @@ describe("the phone's text over the wash and over glass clears 4.5:1", () => {
     expect(PHONE_CONTRAST_PAIRS.length).toBeGreaterThan(20);
   });
 
+  it.each([
+    "the wash, the top of the wash",
+    "a search field on the wash",
+    "blur glass, over mid-grey content",
+    "tinted glass, over light content",
+  ])("measures text on %s", (surface) => {
+    expect(PHONE_CONTRAST_PAIRS.some((pair) => pair.on === surface)).toBe(true);
+  });
+
   it.each(PHONE_CONTRAST_PAIRS.map((pair) => [label(pair), pair] as const))(
     "%s",
     (_, pair) => {
