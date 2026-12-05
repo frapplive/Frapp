@@ -1548,6 +1548,47 @@ describe("AuthSessionProvider — OAuth", () => {
     expect(mockState.signInWithOAuthCalls).toHaveLength(1);
   });
 
+  it.each([
+    ["apple", "ERR_REQUEST_UNKNOWN"],
+    ["google", "-1"],
+  ] as const)(
+    "reports a native %s sheet that gave out, then goes on to the browser",
+    async (provider, code) => {
+      reportAuthFailure.mockClear();
+      const sdkError = Object.assign(new Error("native"), { code });
+      const nativeSignIn =
+        provider === "apple"
+          ? mockAppleAuth.signInWithNativeApple
+          : mockGoogleAuth.signInWithNativeGoogle;
+      nativeSignIn.mockImplementationOnce((async (
+        _supabase: unknown,
+        _onProviderRejected?: (error: unknown) => void,
+        onSheetFailed?: (error: unknown) => void,
+      ) => {
+        onSheetFailed?.(sdkError);
+        return "unavailable";
+      }) as never);
+      const { result } = renderHook(() => useAuthSession(), { wrapper });
+      await waitFor(() =>
+        expect(result.current.status).toBe("unauthenticated"),
+      );
+
+      await act(async () => {
+        await result.current
+          .signInWithOAuthProvider(provider)
+          .catch(() => undefined);
+      });
+      expect(reportAuthFailure).toHaveBeenCalledWith({
+        flow: "oauth_start",
+        screen: "/sign-in",
+        provider,
+        code: "native_sheet_failed",
+        error: sdkError,
+      });
+      expect(mockState.signInWithOAuthCalls).toHaveLength(1);
+    },
+  );
+
   it("reports a browser return that didn't become a session once, as auth_callback, not again as oauth_start", async () => {
     reportAuthFailure.mockClear();
     mockState.authSessionResult = {

@@ -240,8 +240,62 @@ describe("native sign-in failures", () => {
     expect(r!.tags.auth_provider).toBe("apple");
     expect(r!.tags.auth_native_code).toBe("ERR_REQUEST_UNKNOWN");
     expect(r!.tags.auth_error_code).toBeUndefined();
-    expect(r!.tags.auth_failure_kind).toBe("unknown");
-    expect(r!.fingerprint).toEqual(["signed-out-auth", "oauth_start", "unknown", "apple"]);
+    expect(r!.tags.auth_failure_kind).toBe("native");
+    // The native code names the failure (#6881): never `failed (unknown)`.
+    expect(r!.error.message).toBe("oauth_start failed (ERR_REQUEST_UNKNOWN)");
+    expect(r!.level).toBe("error");
+    expect(r!.fingerprint).toEqual([
+      "signed-out-auth",
+      "oauth_start",
+      "ERR_REQUEST_UNKNOWN",
+      "apple",
+    ]);
+  });
+
+  it("gives each native code its own issue", () => {
+    const report = (code: string) =>
+      buildAuthFailureReport({
+        flow: "oauth_start",
+        screen: "/sign-in",
+        provider: "google",
+        error: Object.assign(new Error("Unable to finish sign-in. Retry in a moment."), {
+          cause: Object.assign(new Error("native"), { code }),
+        }),
+      })!;
+    expect(report("-1").fingerprint).toEqual(["signed-out-auth", "oauth_start", "-1", "google"]);
+    expect(report("8").fingerprint).toEqual(["signed-out-auth", "oauth_start", "8", "google"]);
+    expect(report("8").error.message).toBe("oauth_start failed (8)");
+  });
+
+  it("reports a native sheet that gave out under the caller's code, with the SDK's code as a tag", () => {
+    const r = buildAuthFailureReport({
+      flow: "oauth_start",
+      screen: "/sign-in",
+      provider: "apple",
+      code: "native_sheet_failed",
+      error: Object.assign(new Error("The authorization attempt failed for an unknown reason"), {
+        code: "ERR_REQUEST_UNKNOWN",
+      }),
+    });
+    expect(r!.level).toBe("error");
+    expect(r!.error.message).toBe("oauth_start failed (native_sheet_failed)");
+    expect(r!.tags.auth_error_code).toBe("native_sheet_failed");
+    expect(r!.tags.auth_native_code).toBe("ERR_REQUEST_UNKNOWN");
+    expect(r!.fingerprint).toEqual([
+      "signed-out-auth",
+      "oauth_start",
+      "native_sheet_failed",
+      "apple",
+    ]);
+  });
+
+  it("reports no native failure while offline, under either name", () => {
+    const sdkError = Object.assign(new Error("native"), { code: "ERR_REQUEST_FAILED" });
+    const base = { flow: "oauth_start", screen: "/sign-in", provider: "apple" } as const;
+    expect(buildAuthFailureReport({ ...base, error: sdkError }, false)).toBeNull();
+    expect(
+      buildAuthFailureReport({ ...base, code: "native_sheet_failed", error: sdkError }, false),
+    ).toBeNull();
   });
 
   it("keeps Google's numeric status code from the wrapper's cause, as the app reports it", () => {
@@ -255,7 +309,7 @@ describe("native sign-in failures", () => {
       }),
     });
     expect(r!.tags.auth_native_code).toBe("7");
-    expect(r!.fingerprint).toEqual(["signed-out-auth", "oauth_start", "unknown", "google"]);
+    expect(r!.fingerprint).toEqual(["signed-out-auth", "oauth_start", "7", "google"]);
   });
 
   it("counts a stale OAuth return as an expected refusal (FRAPP-WEB-K)", () => {

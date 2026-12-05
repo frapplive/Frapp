@@ -9,6 +9,7 @@ import type { GoogleSignInModule } from "./google-auth-types";
 import { createIsolatedModule } from "./isolated-module";
 import {
   isProviderConfigRejection,
+  type OnNativeSheetFailed,
   type OnProviderRejected,
 } from "./native-id-token";
 
@@ -23,9 +24,10 @@ import {
  *
  * The browser flow stays the fallback: on web, in Expo Go (which does not ship
  * this native module), in a binary built before the package landed, when a
- * client ID is missing, on an iOS binary without the client's URL scheme, and
+ * client ID is missing, on an iOS binary without the client's URL scheme,
  * when Google or Supabase refuses the configuration (see
- * `isConfigurationError` / `isProviderConfigRejection`). A member who hits a
+ * `isConfigurationError` / `isProviderConfigRejection`), and when the SDK
+ * gives out with no reason (`isSheetFailure`, #6881). A member who hits a
  * misconfiguration still signs in; the warning is for us.
  */
 
@@ -110,6 +112,7 @@ export type NativeGoogleResult = "completed" | "cancelled" | "unavailable";
 export async function signInWithNativeGoogle(
   supabase: Pick<SupabaseClient, "auth">,
   onProviderRejected?: OnProviderRejected,
+  onSheetFailed?: OnNativeSheetFailed,
 ): Promise<NativeGoogleResult> {
   const clientIds = googleClientIds();
   if (!clientIds) return "unavailable";
@@ -145,6 +148,14 @@ export async function signInWithNativeGoogle(
         "Native Google sign-in is not usable on this build; using browser Google sign-in.",
         error,
       );
+      return "unavailable";
+    }
+    if (isSheetFailure(code)) {
+      console.warn(
+        "Native Google sign-in gave out; using browser Google sign-in.",
+        error,
+      );
+      onSheetFailed?.(error);
       return "unavailable";
     }
     // The SDK's own messages ("RNGoogleSignIn: Unknown error…", an Android
@@ -208,4 +219,23 @@ function isConfigurationError(
     code === "SIGN_IN_ERROR" ||
     code === statusCodes.PLAY_SERVICES_NOT_AVAILABLE
   );
+}
+
+/**
+ * The SDK giving out with no reason of the member's, where the browser flow
+ * (which uses neither Google's iOS SDK nor Play services) is still worth
+ * trying. Before #6881 these threw, and Google was a dead end on that phone
+ * (FRAPP-MOBILE-1Q). Read from `@react-native-google-signin/google-signin`
+ * 16.2.0, which rejects with the platform's own number as a string:
+ *
+ * - `"-1"`: iOS `kGIDSignInErrorCodeUnknown` (`RNGoogleSignin.mm`
+ *   `rejectWithSigninError`, "Unknown error in google sign in.").
+ * - `"8"`: Android `CommonStatusCodes.INTERNAL_ERROR`, which the module also
+ *   uses for a failure that carried no `ApiException` (`Utils.java`).
+ *
+ * A network error (Android `"7"`) is not here: the browser needs the network
+ * too, so it keeps the retry copy below.
+ */
+function isSheetFailure(code: string | undefined): boolean {
+  return code === "-1" || code === "8";
 }

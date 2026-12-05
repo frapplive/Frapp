@@ -704,7 +704,8 @@ export function AuthSessionProvider({
     async (provider: OAuthProvider) => {
       // Each failure below is reported once, here, as `oauth_start` with the
       // error it came from (#3832). A native token Supabase refused for setup
-      // reasons is reported too, before the browser fallback, so one attempt
+      // reasons, and a native sheet that gave out (#6881), are reported too,
+      // before the browser fallback, so one attempt
       // can send two reports, or one for a sign-in that then worked. A return that reached the app but didn't
       // become a session was already reported by `createSessionFromUrl` as
       // `auth_callback`, so its rethrow is not reported again. A cancel is
@@ -730,15 +731,37 @@ export function AuthSessionProvider({
           error,
         });
       };
+      // The native sheet gave out with no reason (Apple's
+      // `ERR_REQUEST_UNKNOWN`, Google's `-1` or `8`) and the member goes on to
+      // the browser flow (#6881). Reported under the app's own code, with the
+      // SDK's code on `auth_native_code`, so it is counted even when the
+      // browser then signs them in.
+      const nativeFailed = (error: unknown) => {
+        reportAuthFailure({
+          flow: "oauth_start",
+          screen: "/sign-in",
+          provider,
+          code: "native_sheet_failed",
+          error,
+        });
+      };
       if (!supabase) throw startFailed(new Error(NOT_CONFIGURED_MESSAGE));
       setCallbackError(null);
 
       let native: "completed" | "cancelled" | "unavailable" = "unavailable";
       try {
         if (provider === "apple") {
-          native = await signInWithNativeApple(supabase, nativeRefused);
+          native = await signInWithNativeApple(
+            supabase,
+            nativeRefused,
+            nativeFailed,
+          );
         } else if (provider === "google") {
-          native = await signInWithNativeGoogle(supabase, nativeRefused);
+          native = await signInWithNativeGoogle(
+            supabase,
+            nativeRefused,
+            nativeFailed,
+          );
         }
       } catch (error) {
         throw startFailed(error);
