@@ -96,6 +96,8 @@ export async function fail(db: Db, reservation: Reservation, { sent }: { sent: b
 export interface MonthSpend {
   /** Settled costs and open reservations this month, in dollars. */
   spentUsd: number;
+  /** The same in whole cents, rounded down by Postgres from the exact sum, for showing. */
+  spentCents: number;
   /** Calls this month that reached Anthropic, or may have. */
   calls: number;
 }
@@ -103,10 +105,10 @@ export interface MonthSpend {
 /** This month's spend, for Health. */
 export async function monthSpend(db: Db, now: Date): Promise<MonthSpend> {
   const { from, to } = monthOf(now);
-  const { rows } = await db.query<{ spent: string | number | null; calls: string | number }>(
-    `select coalesce(sum(${COUNTED}), 0)::text as spent, count(*) filter (where state <> 'failed' or cost_usd > 0) as calls ` +
+  const { rows } = await db.query<{ spent: string | number | null; cents: string | number; calls: string | number }>(
+    `select coalesce(sum(${COUNTED}), 0)::text as spent, floor(coalesce(sum(${COUNTED}), 0) * 100)::bigint as cents, count(*) filter (where state <> 'failed' or cost_usd > 0) as calls ` +
       "from console.manager_calls where asked_at >= $1 and asked_at < $2",
     [from, to],
   );
-  return { spentUsd: Number(rows[0]?.spent ?? 0), calls: Number(rows[0]?.calls ?? 0) };
+  return { spentUsd: Number(rows[0]?.spent ?? 0), spentCents: Number(rows[0]?.cents ?? 0), calls: Number(rows[0]?.calls ?? 0) };
 }

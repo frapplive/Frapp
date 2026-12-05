@@ -172,7 +172,13 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
       console.error(JSON.stringify({ event: "github_copy_waiting", reason: reason(error) }));
     }
   };
-  // The manager's key is looked for on the same beat, so storing or removing it needs no restart.
+  setTimeout(() => void keepCopy(), 5_000).unref();
+  setInterval(() => void keepCopy(), 300_000).unref();
+
+  // The manager's key is looked for every five minutes too, on a timer of its
+  // own so a long copy of GitHub never holds it up: storing or removing it
+  // needs no restart. A refused read keeps the key held before, and Health
+  // shows the refusal beside the spend.
   const keepManagerKey = async () => {
     try {
       const found = await loadManagerKey({ projectId: config.gcpProjectId, env });
@@ -180,17 +186,13 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
       managerKey = found;
       managerBlocked = null;
     } catch (error) {
-      // The reason names the secret and the refusal, never a value. The key held before is kept.
+      // The reason names the secret and the refusal, never a value.
       managerBlocked = reason(error).slice(0, 300);
       console.error(JSON.stringify({ event: "manager_key_blocked", reason: managerBlocked }));
     }
   };
-  const everyFiveMinutes = async () => {
-    await keepCopy();
-    await keepManagerKey();
-  };
-  setTimeout(() => void everyFiveMinutes(), 5_000).unref();
-  setInterval(() => void everyFiveMinutes(), 300_000).unref();
+  setTimeout(() => void keepManagerKey(), 5_000).unref();
+  setInterval(() => void keepManagerKey(), 300_000).unref();
 
   const stop = (signal: string) => {
     console.log(JSON.stringify({ event: "stopping", signal }));

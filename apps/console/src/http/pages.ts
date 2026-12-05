@@ -357,7 +357,7 @@ interface HealthView {
   manager: ManagerHealth | null;
 }
 
-type ManagerHealth = { on: false; blocked: string | null } | ({ on: true } & MonthSpend);
+type ManagerHealth = { on: false; blocked: string | null } | ({ on: true; blocked: string | null } & MonthSpend);
 
 const shortSha = (sha: string) => (/^[0-9a-f]{40}$/.test(sha) ? sha.slice(0, 7) : sha);
 
@@ -379,16 +379,19 @@ function backupLine(lastBackup: HealthView["lastBackup"], now: Date): string {
   return line(late ? status("bad", "Late") : status("ok", "Made"), "Last backup", escapeHtml(writtenDate(lastBackup)));
 }
 
-/** The manager's spend against its cap, or why it is off. */
+/** The manager's spend against its cap, or why it is off. A refused read while a key is held is said beside the spend. */
 function managerLine(manager: ManagerHealth): string {
   if (!manager.on) {
     return manager.blocked
       ? line(status("bad", "Can't read key"), "Manager", `Off: ${escapeHtml(manager.blocked)}`)
       : line(status("idle", "Off"), "Manager", "Off (no key stored)");
   }
-  // Cents, rounded down: $39.999 reads $39.99, never a $40.00 that is not yet the cap.
-  const spent = `$${(Math.floor(manager.spentUsd * 100) / 100).toFixed(2)} of $${MONTHLY_CAP_USD} this month · <span class="num">${manager.calls}</span> ${manager.calls === 1 ? "call" : "calls"}`;
-  return manager.spentUsd >= MONTHLY_CAP_USD ? line(status("wt", "At the cap"), "Manager", `At the cap: ${spent}`) : line(status("ok", "On"), "Manager", spent);
+  // Whole cents rounded down by Postgres from the exact sum: $39.999 reads $39.99, never a $40.00 that is not yet the cap.
+  const dollars = `${Math.floor(manager.spentCents / 100)}.${String(manager.spentCents % 100).padStart(2, "0")}`;
+  const spent = `$${dollars} of $${MONTHLY_CAP_USD} this month · <span class="num">${manager.calls}</span> ${manager.calls === 1 ? "call" : "calls"}`;
+  const refused = manager.blocked ? `. Can't re-read the key, still using the one read before: ${escapeHtml(manager.blocked)}` : "";
+  if (manager.spentUsd >= MONTHLY_CAP_USD) return line(status("wt", "At the cap"), "Manager", `At the cap: ${spent}${refused}`);
+  return manager.blocked ? line(status("wt", "Can't re-read key"), "Manager", spent + refused) : line(status("ok", "On"), "Manager", spent);
 }
 
 /** The console's copy of GitHub: whether it exists, how current it is, and when GitHub last called. */

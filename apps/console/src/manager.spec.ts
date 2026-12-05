@@ -73,6 +73,9 @@ describe("the cap", () => {
     await expect(reserve(db, { ...CENT, maxOutputTokens: 1 }, NOW)).rejects.toThrow(OverCap);
   });
 
+  // PGlite has one connection and runs transactions one after another, so this
+  // proves the sum-then-insert is one step, not that the advisory lock holds
+  // on the machine's pool of five; the lock is what makes it so there.
   it("counts an open reservation, and lets exactly one of two calls at the edge through", async () => {
     const db = await database();
     await spent(db, "39.98");
@@ -83,6 +86,41 @@ describe("the cap", () => {
     expect(both.filter((one) => one.status === "rejected" && one.reason instanceof OverCap)).toHaveLength(1);
   });
 
+  it("takes the spend lock before it sums the month, inside the transaction that inserts", async () => {
+    const db = await database();
+    const seen: string[] = [];
+    const watched: Db = {
+      ...db,
+      transaction: (work) =>
+        db.transaction((tx) =>
+          work({
+            ...tx,
+            query: (text, params) => {
+              seen.push(text.split(" ").slice(0, 2).join(" "));
+              return tx.query(text, params);
+            },
+          }),
+        ),
+    };
+    await reserve(watched, CENT, NOW);
+    expect(seen).toEqual(["select pg_advisory_xact_lock($1::bigint)", "select coalesce(sum(coalesce(cost_usd,", "insert into"]);
+  });
+
+  it("counts months in UTC whatever zone the machine is in", () => {
+    // Node reads the zone from this variable each time it changes; a test-only setting, not configuration.
+    const env: Record<string, string | undefined> = process.env;
+    const ZONE = "TZ";
+    const zone = env[ZONE];
+    env[ZONE] = "America/New_York";
+    try {
+      // 03:00 UTC on December 1 is still November 30 in New York.
+      expect(monthOf(new Date("2026-12-01T03:00:00Z")).from.toISOString()).toBe("2026-12-01T00:00:00.000Z");
+    } finally {
+      if (zone === undefined) delete env[ZONE];
+      else env[ZONE] = zone;
+    }
+  });
+
   it("starts again each calendar month in UTC", async () => {
     const db = await database();
     await spent(db, "40", new Date("2026-11-30T23:59:59Z"));
@@ -90,7 +128,7 @@ describe("the cap", () => {
     expect(monthOf(new Date("2026-12-31T23:59:59Z")).to.toISOString()).toBe("2027-01-01T00:00:00.000Z");
     await expect(reserve(db, CENT, new Date("2026-11-30T23:59:59Z"))).rejects.toThrow(OverCap);
     await reserve(db, CENT, new Date("2026-12-01T00:00:00Z"));
-    expect(await monthSpend(db, NOW)).toEqual({ spentUsd: 0.01, calls: 1 });
+    expect(await monthSpend(db, NOW)).toEqual({ spentUsd: 0.01, spentCents: 1, calls: 1 });
   });
 
   it("settles at the real cost, keeps the worst case for a call that may have been sent, and gives back one that never left", async () => {
@@ -109,7 +147,7 @@ describe("the cap", () => {
     ]);
     // A settled call is not settled twice, and one given back is not counted as a call.
     await settle(db, b, { inputTokens: 0, outputTokens: 0 }, NOW);
-    expect(await monthSpend(db, NOW)).toEqual({ spentUsd: 0.017, calls: 2 });
+    expect(await monthSpend(db, NOW)).toEqual({ spentUsd: 0.017, spentCents: 1, calls: 2 });
   });
 });
 
@@ -172,6 +210,22 @@ describe("callManager", () => {
       { state: "failed", kept: true },
       { state: "failed", kept: false },
     ]);
+  });
+
+  it("keeps an answer already paid for when its row cannot be settled, and the model's error when its row cannot be failed", async () => {
+    const db = await database();
+    // A database that takes the reservation and then refuses every later write.
+    let writes = 0;
+    const flaky: Db = {
+      ...db,
+      query: (text, params) => (/^update console\.manager_calls/.test(text) && ++writes > 0 ? Promise.reject(new Error("database gone")) : db.query(text, params)),
+    };
+    const answered = await callManager({ db: flaky, key: "k", model: fakeModel(() => ({ text: "kept", inputTokens: 1, outputTokens: 1 })), ask: ASK, reason: "test", now: () => NOW });
+    expect(answered.text).toBe("kept");
+    await expect(callManager({ db: flaky, key: "k", model: fakeModel(() => new Error("model said no")), ask: ASK, reason: "test", now: () => NOW })).rejects.toThrow("model said no");
+    // Both rows stay reserved at their worst case, which counts more, never less.
+    const { rows: stored } = await db.query<{ state: string }>("select state from console.manager_calls");
+    expect(stored.map((row) => row.state)).toEqual(["reserved", "reserved"]);
   });
 
   it("writes no prompt, answer or key to any table", async () => {
@@ -245,6 +299,19 @@ describe("Health's manager line", () => {
     expect(await health(running)).toContain("Manager $12.34 of $40 this month · 1 call");
     await spent(db, "27.655");
     expect(await health(running)).toContain("Manager At the cap: $40.00 of $40 this month · 2 calls");
+  });
+
+  it("shows whole cents exactly, where floating point would lose one", async () => {
+    const db = await database();
+    running = await start({ db, now: () => NOW, manager: () => ({ on: true, blocked: null }) });
+    await spent(db, "0.29");
+    expect(await health(running)).toContain("Manager $0.29 of $40 this month · 1 call");
+  });
+
+  it("says a refused read beside the spend while a key read before is still held", async () => {
+    const db = await database();
+    running = await start({ db, now: () => NOW, manager: () => ({ on: true, blocked: "Secret Manager answered HTTP 403 for MANAGER_ANTHROPIC_API_KEY in p." }) });
+    expect(await health(running)).toContain("Manager $0.00 of $40 this month · 0 calls. Can't re-read the key, still using the one read before: Secret Manager answered HTTP 403");
   });
 });
 

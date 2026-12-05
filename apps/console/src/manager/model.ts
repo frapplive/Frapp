@@ -78,9 +78,13 @@ export async function callManager({
   try {
     answer = await model.complete(ask, key);
   } catch (error) {
-    await fail(db, reservation, { sent: !(error instanceof NeverSent) }, now());
+    // The model's error is the one that matters. If the row cannot be
+    // updated it stays reserved at its worst case, which counts more, never less.
+    await fail(db, reservation, { sent: !(error instanceof NeverSent) }, now()).catch(() => {});
     throw error;
   }
-  await settle(db, reservation, answer, now());
+  // An answer already paid for is not thrown away because its row could not
+  // be settled; the row then keeps its worst case for the month, as above.
+  await settle(db, reservation, answer, now()).catch(() => {});
   return answer;
 }

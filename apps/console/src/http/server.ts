@@ -510,7 +510,7 @@ export function createApp(options: AppOptions) {
         data.health.granted = await grantedSoon(connected.app);
       } else data.health.copyBlocked = options.copyBlocked?.() ?? null;
       const manager = options.manager?.() ?? { on: false, blocked: null };
-      data.health.manager = manager.on ? { on: true, ...(await monthSpend(db, now())) } : { on: false, blocked: manager.blocked };
+      data.health.manager = manager.on ? { on: true, blocked: manager.blocked, ...(await monthSpend(db, now())) } : { on: false, blocked: manager.blocked };
     }
     return send(response, 200, sectionPage(section.path, session, config, data));
   }
