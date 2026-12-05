@@ -6,6 +6,7 @@
  * own: a family imports it, and the list imports the family.
  */
 
+import type { ConsoleConfig } from "./config.js";
 import type { AgentSession, Caller } from "./agent-door.js";
 import type { Db } from "./db.js";
 import { NotValid, type Acts, type Asker } from "./github-act.js";
@@ -86,6 +87,8 @@ export interface ToolContext {
   session: AgentSession | null;
   now: Date;
   publicUrl: string;
+  /** Who can sign in to the console, the owner first. */
+  people: ConsoleConfig["allowlist"];
   /** The same acts the console's buttons call; null while the console is not connected to GitHub. */
   acts: Acts | null;
   /** Whether a change can be made now, and if not, why. */

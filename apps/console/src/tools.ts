@@ -18,6 +18,7 @@ import { githubUrl, REPOSITORY } from "./github.js";
 import { ReadOnly, tool, type Tool, type ToolContext } from "./tool-kit.js";
 import { agentTools } from "./tools-agents.js";
 import { callTools } from "./tools-calls.js";
+import { waitingOnTool } from "./tools-home.js";
 import {
   conflictsOf,
   find,
@@ -400,7 +401,7 @@ const TRACKER: Tool[] = [
 ];
 
 /** Every tool the console serves, in the order a client is shown them. */
-export const TOOLS: readonly Tool[] = [...TRACKER, ...callTools(tool), ...agentTools({ target: (context, number) => target(context, number), writer })];
+export const TOOLS: readonly Tool[] = [...TRACKER, tool(waitingOnTool(rowOf)), ...callTools(tool), ...agentTools({ target: (context, number) => target(context, number), writer })];
 
 const BY_NAME = new Map(TOOLS.map((one) => [one.name, one]));
 export const toolNamed = (name: string) => BY_NAME.get(name) ?? null;

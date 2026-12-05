@@ -45,6 +45,7 @@ export function ago(date: Date, now: Date): string {
 export const agoInline = (date: Date, now: Date) => ago(date, now).replace(/^(Yesterday|Just now)$/, (text) => text.toLowerCase());
 
 const ICONS = {
+  home: "M4 11l8-7 8 7v8a1 1 0 01-1 1h-4v-6h-6v6H5a1 1 0 01-1-1z",
   agents: "M12 3v4M6 7h12a2 2 0 012 2v8a2 2 0 01-2 2H6a2 2 0 01-2-2V9a2 2 0 012-2zM9 12.5v1.5M15 12.5v1.5",
   work: "M4 6h10M4 12h10M4 18h6M15 17l2 2 4-4.5",
   hub: "M5 5h14a1 1 0 011 1v9a1 1 0 01-1 1h-7l-4 3.5V16H5a1 1 0 01-1-1V6a1 1 0 011-1z",
@@ -77,6 +78,7 @@ export const TAB_ICON =
   `<path d="${ICONS.mark}" transform="translate(2 2) scale(1.1667)" fill="none" stroke="#0b0a0d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
 export const SECTIONS = [
+  { path: "/", title: "Home", icon: "home" },
   { path: "/agents", title: "Agents", icon: "agents" },
   { path: "/work", title: "Work", icon: "work" },
   { path: "/hub", title: "Hub", icon: "hub" },
@@ -396,8 +398,8 @@ export interface PageData {
 
 const NEVER: Loaded<never> = { data: null, syncedAt: null, problem: null };
 
-/** The three sections that are one page each here. Work is several, in `work-pages.ts`; Agents is in `agent-pages.ts`. */
-export function sectionPage(path: Exclude<SectionPath, "/work" | "/agents">, session: Session, config: ConsoleConfig, data: PageData): string {
+/** The three sections that are one page each here. Home is in `home-pages.ts`; Work is several, in `work-pages.ts`; Agents is in `agent-pages.ts`. */
+export function sectionPage(path: Exclude<SectionPath, "/" | "/work" | "/agents">, session: Session, config: ConsoleConfig, data: PageData): string {
   const title = SECTIONS.find((candidate) => candidate.path === path)?.title ?? "Console";
   const page = (body: string) => shell(path, session, title, heading(title), body);
   if (path === "/health") return page(healthBody(data.health, data.repo ?? NEVER, data.now));
