@@ -588,7 +588,7 @@ describe("the Work pages", () => {
     expect(html).toContain('<a class="tlr sub more" href="/work/issues/10">');
   });
 
-  it("list pull requests: open, drafts, and the week's merges", async () => {
+  it("list pull requests: open by whether they can merge, drafts, and the week's merges", async () => {
     const at = "2026-12-03T17:00:00Z";
     const { page } = await signedIn([
       ...board,
@@ -596,12 +596,13 @@ describe("the Work pages", () => {
       pull(42, { title: "Merged yesterday", ...closed("completed", at), pull_request: { merged_at: at }, updated_at: "2026-12-04T16:59:00Z" }),
     ]);
     const { html, text } = await page("/work/pulls");
-    expect(text).toContain("Open 1");
-    expect(text).toMatch(/#40 Sign-in O octo-author #11 P Paul/);
+    // Its checks and review have not been read (github-pulls.spec.ts covers a copy that has them), and the row says so.
+    expect(text).toContain("Ready to merge 0 None is ready to merge.");
+    expect(text).toMatch(/Not ready 1 #40 Sign-in Not read from GitHub yet O octo-author P Paul/);
     expect(text).toContain("Drafts 1");
     expect(text).toContain("Merged in the last 7 days 1");
     // A merged pull request says when it merged, not when it was last touched.
-    expect(text).toMatch(/#42 Merged yesterday O octo-author None O octo-author Yesterday/);
+    expect(text).toMatch(/#42 Merged yesterday O octo-author O octo-author Yesterday/);
     expect(html).toContain('<a class="tb" href="/work/pulls/40">');
     expect(html).toContain('href="https://github.com/frapplive/Frapp/pulls"');
   });
