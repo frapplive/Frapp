@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { color, opacity, size, space, text } from "../theme";
 import { useAccent } from "./provider";
 import { Symbol } from "./symbol";
-import { touchReach } from "./touch";
+import { SMALL_SYMBOL_REACH, touchReach } from "./touch";
 
 const TITLE = text("label", "semibold");
 const LINK = {
@@ -17,7 +17,6 @@ const LINK = {
  * a link of one short word ("Done").
  */
 const FOLD_REACH = touchReach(TITLE.lineHeight ?? 0, { sideways: space[2] });
-const CHEVRON_REACH = touchReach(size.iconSmall, { width: size.iconSmall });
 const LINK_REACH = {
   label: touchReach(LINK.label.lineHeight ?? 0, { sideways: space[3] }),
   meta: touchReach(LINK.meta.lineHeight ?? 0, { sideways: space[3] }),
@@ -75,7 +74,7 @@ export function SectionHeader({
             accessibilityRole="button"
             accessibilityLabel={title}
             accessibilityState={{ expanded: !folded }}
-            hitSlop={CHEVRON_REACH}
+            hitSlop={SMALL_SYMBOL_REACH}
             onPress={() => onFoldedChange(!folded)}
           >
             <Symbol

@@ -30,3 +30,11 @@ export function touchReach(
   const across = Math.max(width === undefined ? 0 : short(width), sideways);
   return { top: upDown, bottom: upDown, left: across, right: across };
 }
+
+/**
+ * The reach of a control that is one small symbol and nothing else: the
+ * chevron a title's door or a section's fold ends with.
+ */
+export const SMALL_SYMBOL_REACH = touchReach(size.iconSmall, {
+  width: size.iconSmall,
+});

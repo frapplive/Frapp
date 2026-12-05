@@ -128,10 +128,26 @@ function answers(node: Node): number | null {
   const { top, bottom } = reach(node);
   return drawn + top + bottom;
 }
-/** The same across, for a control whose width its style sets. */
-function answersAcross(node: Node): number {
+/**
+ * How wide a control is drawn, where that can be read: the `width` its
+ * style sets, or, for a control that is one symbol and nothing else, the
+ * symbol. `null` for a control as wide as its words or its row.
+ */
+function drawnWidth(node: Node): number | null {
+  const own = style(node);
+  if (typeof own.width === "number") return own.width;
+  const inside = hostChildren(node);
+  if (inside.length === 1 && isHost(inside[0], "Feather")) {
+    return num(inside[0].props.size) || null;
+  }
+  return null;
+}
+/** How many points, side to side, answer a touch, where the width is read. */
+function answersAcross(node: Node): number | null {
+  const drawn = drawnWidth(node);
+  if (drawn === null) return null;
   const { left, right } = reach(node);
-  return num(style(node).width) + left + right;
+  return drawn + left + right;
 }
 
 let tree: ReactTestRenderer | undefined;
@@ -272,6 +288,7 @@ describe("a control drawn under 44 answers a touch across 44", () => {
     const chevron = pressable("Bylaws", "button");
     expect(drawnHeight(chevron)).toBe(16);
     expect(answers(chevron)).toBeGreaterThanOrEqual(size.touch);
+    expect(answersAcross(chevron)).toBeGreaterThanOrEqual(size.touch);
   });
 
   it.each([
@@ -360,6 +377,7 @@ describe("a section title that folds", () => {
       const fold = pressable("People", "button");
       expect(fold.props.accessibilityState).toEqual({ expanded });
       expect(answers(fold)).toBeGreaterThanOrEqual(size.touch);
+      expect(answersAcross(fold)).toBeGreaterThanOrEqual(size.touch);
       act(() => fold.props.onPress());
       expect(onFoldedChange).toHaveBeenCalledWith(!folded);
     },
@@ -379,7 +397,10 @@ describe("a section title that folds", () => {
 
 /**
  * The guard: every control the gallery draws. A new control drawn under 44
- * with no reach, or one whose height this can't read, fails here.
+ * tall with no reach, or one whose height this can't read, fails here. So
+ * does a narrow one (a round button, a lone symbol) that doesn't reach 44
+ * across. A control as wide as its words has no width to read, and its
+ * sideways reach is checked by name above.
  */
 describe("the gallery, every control on it", () => {
   const name = (node: Node) =>
@@ -388,7 +409,7 @@ describe("the gallery, every control on it", () => {
     }"`;
 
   it.each(["Controls", "Lists", "Forms", "Layers"])(
-    "%s: nothing answers a touch across less than 44",
+    "%s: nothing answers a touch across less than 44, up and down or side to side",
     async (view) => {
       await draw(<Gallery />);
       act(() =>
@@ -407,7 +428,14 @@ describe("the gallery, every control on it", () => {
       const short = all
         .filter((node) => (answers(node) ?? size.touch) < size.touch)
         .map((node) => `${name(node)}: ${answers(node)}`);
-      expect({ unread, short }).toEqual({ unread: [], short: [] });
+      const narrow = all
+        .filter((node) => (answersAcross(node) ?? size.touch) < size.touch)
+        .map((node) => `${name(node)}: ${answersAcross(node)}`);
+      expect({ unread, short, narrow }).toEqual({
+        unread: [],
+        short: [],
+        narrow: [],
+      });
     },
   );
 });

@@ -11,10 +11,7 @@ import { color, opacity, size, space, text } from "../theme";
 import { IconButton } from "./button";
 import { type MenuEntry, MoreMenu } from "./menu";
 import { Symbol } from "./symbol";
-import { touchReach } from "./touch";
-
-/** The title door's chevron is one small symbol; a touch answers across 44. */
-const CHEVRON_REACH = touchReach(size.iconSmall, { width: size.iconSmall });
+import { SMALL_SYMBOL_REACH } from "./touch";
 
 type HeaderProps = {
   /**
@@ -142,7 +139,7 @@ export function Header({
                 accessibilityRole="button"
                 accessibilityLabel={titleLabel ?? title}
                 onPress={onTitle}
-                hitSlop={CHEVRON_REACH}
+                hitSlop={SMALL_SYMBOL_REACH}
               >
                 <Symbol name="expand" size="small" tint={color.textMuted} />
               </Pressable>

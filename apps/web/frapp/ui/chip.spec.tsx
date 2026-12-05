@@ -27,20 +27,30 @@ describe("a picked chip's remove button", () => {
 
   it("answers a pointer across the smallest control, through a box of its own that draws nothing", () => {
     const all = classes(drawn());
-    // The box is the button's `::before`, centred on it.
+    // The box is the button's `::before`, centred on it up and down.
     expect(all).toEqual(
       expect.arrayContaining([
         "fr:relative",
         "fr:before:absolute",
         "fr:before:top-1/2",
-        "fr:before:left-1/2",
-        "fr:before:-translate-1/2",
+        "fr:before:-translate-y-1/2",
         "fr:before:size-control-small",
       ]),
     );
     // Nothing paints it: no fill, edge or shadow on the box.
     expect(
       all.filter((name) => /before:(bg|border|shadow|ring)/.test(name)),
+    ).toEqual([]);
+  });
+
+  it("ends at the chip's own edge, so it takes no press meant for what is beside the chip", () => {
+    const remove = drawn();
+    // The box's right edge is the chip's padding edge: out by the chip's
+    // own right padding, and it grows from there back over the words.
+    expect(classes(remove)).toContain("fr:before:-right-1");
+    expect(classes(remove.parentElement!)).toContain("fr:pr-1");
+    expect(
+      classes(remove).filter((name) => /before:(-?left|-?inset)/.test(name)),
     ).toEqual([]);
   });
 

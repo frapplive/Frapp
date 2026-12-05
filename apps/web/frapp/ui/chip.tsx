@@ -38,13 +38,18 @@ export type ChipTone = keyof typeof CHIP_TONE_CLASSES;
 
 /**
  * A picked chip's X is drawn one symbol big (20) inside a 26 chip, under the
- * smallest control. A box that draws nothing, centred on it, takes the press
- * across the smallest control's size (32), and across the touch size (44)
- * where the pointer is a finger. The box is the button's own `::before`, so
- * a press on it is a press on the X.
+ * smallest control. A box that draws nothing takes the press across the
+ * smallest control's size (32), and across the touch size (44) where the
+ * pointer is a finger. The box is the button's own `::before`, so a press on
+ * it is a press on the X.
+ *
+ * The box ends at the chip's own right edge (the chip's `pr-1`) and grows
+ * back over the chip's words, which take no press of their own, so it never
+ * reaches sideways into what sits beside the chip (the next chip, the field
+ * people type in). Up and down it is centred, and stands past the chip.
  */
-export const CHIP_REMOVE_REACH_CLASS =
-  "fr:relative fr:before:absolute fr:before:top-1/2 fr:before:left-1/2 fr:before:size-control-small fr:before:-translate-1/2 fr:pointer-coarse:before:size-touch";
+const CHIP_REMOVE_REACH_CLASS =
+  "fr:relative fr:before:absolute fr:before:top-1/2 fr:before:-right-1 fr:before:size-control-small fr:before:-translate-y-1/2 fr:pointer-coarse:before:size-touch";
 
 export function Chip({
   tone = "plain",
