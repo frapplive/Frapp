@@ -171,6 +171,9 @@ Who or what a row is about.
 A circle is a person; a rounded square is a thing or a place.
 It draws a photo, else the person's initials on their own tint, else a thing's symbol.
 With neither a name nor a picture it draws the bare shape, never a made-up identity (P2.4).
+A person who is not around is away (#6680): `away` takes the shared word (`awayWordFor`: Idle, Do Not Disturb, Invisible or Offline; Online and presence not yet loaded are not away).
+Their fill and photo fade at `opacity.away`, their initials stay at full strength so they still read at 4.5:1 on every surface a face sits on (the contrast list measures each), and the word joins the name a screen reader hears ("Maya Kim, Idle").
+No board draws another member's away face, so the fade is ours. Your own row at the foot of the sidebar keeps a full-strength face with your status in a word under your name, as R10MenuB and R9bStatus draw it (away, the word comes before your own line: "Idle · At practice"); only the collapsed rail, which has no room for the word, dims your face. Both forms put the word in the button's name ("Jordan Hale, Idle, your menu"), since a button's name replaces what is inside it.
 
 ### StatusSymbol
 
@@ -278,6 +281,7 @@ Its buttons are compact and on the right, and it opens on the first thing to do,
 
 `Field` gives a control its label and its error; `TextField`, `TextArea`, `SearchField`, `DateField` and `TimeField` are the controls.
 - An error shows on leaving the field or on submit, never while typing (P4.5).
+- A screen reader hears an error once, when it appears, on web and on both phones, and again with the control when it lands there ([#6682](https://github.com/frapplive/Frapp/issues/6682)). On the phone only a `TextField` and a `TextArea` say it on landing so far; the date, the time and the search field there don't read their `Field` yet ([#6906](https://github.com/frapplive/Frapp/issues/6906)).
 - No helper line under a control whose label already says it (P1.2).
 - A date or a time is picked, never typed into a native input, and reads in full words (P7.6, principle 9).
 
@@ -325,6 +329,15 @@ It is still, with no shimmer, and nothing jumps when the content lands.
 For something that has left the screen ("Deleted"), with at most one action, usually Undo.
 A change that can show where it happened shows there, not in a toast (P4.7).
 
+It leaves by itself after five seconds.
+On web it waits while it is under the pointer or focused, and a `lasting` one stays until its Close is pressed: for an outcome nobody could piece together later.
+
+On the phone a screen reader is told its line and that its action is there: "Deleted. Undo available."
+Web's announcement is its toast library's own, the line and then the action's name.
+On the phone, with VoiceOver or TalkBack on, a toast that has an action does not leave by itself: it stays until its action is pressed, it is dismissed, or a new toast replaces it, and it carries a Dismiss control (and answers VoiceOver's two-finger scrub) for that.
+It stays through a move to another screen too, so a screen that offers an action in a toast makes sure the action still makes sense from anywhere, or takes its toast down when it leaves.
+Without a screen reader the phone shows no Dismiss; on Android a toast with an action stays as long as the person's "Time to take action" setting asks, and never less than five seconds.
+
 ## On the phone
 
 The phone has every component above, under the same name.
@@ -333,7 +346,7 @@ These are the ones only it has.
 ### FrappUi
 
 The provider every new phone screen sits inside.
-It hands a screen the tokens and the chapter's colour by role, and knows whether the person asked their device for less transparency or less motion.
+It hands a screen the tokens and the chapter's colour by role, and knows whether the person asked their device for less transparency or less motion, and whether a screen reader is on.
 A screen reads the chapter's colour from it, never from the chapter's record.
 
 ### Screen

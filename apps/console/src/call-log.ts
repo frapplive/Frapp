@@ -17,7 +17,7 @@
  */
 
 import type { Db } from "./db.js";
-import { withoutSecretShapes } from "./secret-shapes.js";
+import { NOT_RECORDED, withoutSecretShapes } from "./secret-shapes.js";
 
 /** A row is kept this long. */
 export const CALLS_KEPT_DAYS = 180;
@@ -47,7 +47,6 @@ export const isQuiet = (call: { method: string; outcome: Outcome; reason?: strin
   call.method !== "tools/call" && (call.outcome === "ok" || EXPECTED_REASONS.has(call.reason ?? ""));
 
 const SECRET_KEY = /authorization|cookie|token(?!_type)|secret|password|verifier|^code$/i;
-const NOT_RECORDED = "[not recorded]";
 /**
  * What only a log needs to know: a header or a value in an address whose
  * name says it is a secret, whatever the value looks like. The name is kept

@@ -2,7 +2,7 @@
 
 import * as Avatar from "@radix-ui/react-avatar";
 import type { ReactNode } from "react";
-import { faceInitials } from "@repo/validation";
+import { faceInitials, faceLabel } from "@repo/validation";
 import { cn } from "./cn";
 
 /**
@@ -15,8 +15,11 @@ import { cn } from "./cn";
  * new tree is the member's stable slot in the `faceTint` tokens (#6515). A
  * thing with no picture shows its symbol (`children`) on a neutral tile.
  *
- * `away` dims a person who is not around. With no name, no photo and no
- * symbol it draws the bare shape: the loading look, never a made-up identity.
+ * `away` is the word for a person who is not around ("Idle", "Offline",
+ * from `awayWordFor`): the fill and the photo fade, the letters stay at full
+ * strength so they still read at 4.5:1 (#6680), and the word joins the name
+ * a screen reader hears. With no name, no photo and no symbol it draws the
+ * bare shape: the loading look, never a made-up identity.
  */
 const FACE_SIZE_CLASSES = {
   small: "fr:size-face-small fr:text-caption",
@@ -39,7 +42,7 @@ export function Face({
   tint,
   shape = "person",
   size = "base",
-  away = false,
+  away = null,
   className,
   children,
 }: {
@@ -51,29 +54,46 @@ export function Face({
   tint?: { fill: string; text: string } | null;
   shape?: FaceShape;
   size?: FaceSize;
-  away?: boolean;
+  /** The word for a person who is not around; none means they are. */
+  away?: string | null;
   className?: string;
   /** A thing's symbol, shown when it has no picture. */
   children?: ReactNode;
 }) {
   const initials = faceInitials(name);
+  const fill = tint && !children ? tint.fill : null;
   return (
     <Avatar.Root
       role="img"
-      aria-label={name ?? undefined}
+      aria-label={faceLabel(name, away)}
       style={
         tint && !children
-          ? { backgroundColor: tint.fill, color: tint.text }
+          ? away
+            ? { color: tint.text }
+            : { backgroundColor: tint.fill, color: tint.text }
           : undefined
       }
       className={cn(
-        "fr:relative fr:grid fr:shrink-0 fr:place-items-center fr:overflow-hidden fr:bg-fill-active fr:font-bold fr:text-text-muted fr:select-none",
+        "fr:relative fr:grid fr:shrink-0 fr:place-items-center fr:overflow-hidden fr:font-bold fr:text-text-muted fr:select-none",
+        !away && !fill && "fr:bg-fill-active",
         FACE_SIZE_CLASSES[size],
         FACE_SHAPE_CLASSES[shape],
-        away && "fr:opacity-away",
         className,
       )}
     >
+      {away ? (
+        // Away fades the picture, never the letters: a faded root took the
+        // initials under 3.5:1 (#6680).
+        <span
+          aria-hidden="true"
+          data-face-fill=""
+          style={fill ? { backgroundColor: fill } : undefined}
+          className={cn(
+            "fr:absolute fr:inset-0 fr:opacity-away",
+            !fill && "fr:bg-fill-active",
+          )}
+        />
+      ) : null}
       {src ? (
         <Avatar.Image
           src={src}
@@ -81,13 +101,16 @@ export function Face({
           // A face is a person, not a file: dragging it lifts a ghost of
           // the picture out of the row (#6721).
           draggable={false}
-          className="fr:absolute fr:inset-0 fr:size-full fr:object-cover"
+          className={cn(
+            "fr:absolute fr:inset-0 fr:size-full fr:object-cover",
+            away && "fr:opacity-away",
+          )}
         />
       ) : null}
       <Avatar.Fallback
         aria-hidden="true"
         delayMs={src ? 300 : 0}
-        className="fr:grid fr:place-items-center fr:[&>svg]:size-icon"
+        className="fr:relative fr:grid fr:place-items-center fr:[&>svg]:size-icon"
       >
         {children ?? initials}
       </Avatar.Fallback>

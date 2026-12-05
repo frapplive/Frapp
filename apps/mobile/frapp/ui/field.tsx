@@ -2,10 +2,13 @@ import {
   createContext,
   type ReactNode,
   useContext,
+  useEffect,
   useId,
+  useRef,
   useState,
 } from "react";
 import {
+  AccessibilityInfo,
   Platform,
   Pressable,
   StyleSheet,
@@ -16,6 +19,7 @@ import {
 } from "react-native";
 import { CONTROL_WORDS } from "@repo/validation";
 import { color, opacity, radius, size, space, text } from "../theme";
+import { SEARCH_FLOOR_ON_WASH } from "./on-wash";
 import { useAccent } from "./provider";
 import { Symbol } from "./symbol";
 
@@ -23,6 +27,8 @@ type FieldControl = {
   /** Ties the control to its label for a screen reader (Android). */
   labelId: string;
   label: string;
+  /** What is wrong, while it stands: a screen reader hears it with the label. */
+  error: string | null;
   invalid: boolean;
 };
 
@@ -40,6 +46,12 @@ export function useFieldControl(): FieldControl | null {
  *
  * Pass `error` only once the member has left the field or pressed the
  * form's commit: an error never shows while they are still typing (P4.5).
+ *
+ * A screen reader hears an error once, as it appears or changes its words
+ * (#6682). It is announced by hand because iOS has no live region, and the
+ * Android one is left off so TalkBack doesn't say it twice. An error already
+ * standing when the screen opens isn't read out unasked: the control says it
+ * when a screen reader lands there (`useControl`).
  */
 export function Field({
   label,
@@ -51,18 +63,30 @@ export function Field({
   children: ReactNode;
 }) {
   const labelId = useId();
+  const standing = error || null;
+  const announced = useRef(standing);
+  useEffect(() => {
+    if (standing === announced.current) return;
+    announced.current = standing;
+    // Queued, so the errors one submit shows are each heard: on iPhone a
+    // plain announcement cuts off the one before it. Android has no such
+    // option and takes it as a plain announcement.
+    if (standing) {
+      AccessibilityInfo.announceForAccessibilityWithOptions(standing, {
+        queue: true,
+      });
+    }
+  }, [standing]);
   return (
-    <FieldContext value={{ labelId, label, invalid: Boolean(error) }}>
+    <FieldContext
+      value={{ labelId, label, error: standing, invalid: standing !== null }}
+    >
       <View style={styles.field}>
         <Text nativeID={labelId} style={styles.fieldLabel}>
           {label}
         </Text>
         {children}
-        {error ? (
-          <Text style={styles.fieldError} accessibilityLiveRegion="polite">
-            {error}
-          </Text>
-        ) : null}
+        {standing ? <Text style={styles.fieldError}>{standing}</Text> : null}
       </View>
     </FieldContext>
   );
@@ -107,15 +131,22 @@ function entryPaint(accent: ReturnType<typeof useAccent>) {
 /**
  * The three things every text control shares: the focus edge in the
  * chapter's colour, the error edge from its `Field`, and its name for a
- * screen reader.
+ * screen reader. While an error stands the name carries it ("Major, Add your
+ * major"): iOS has no way to tie a description to a control, and a hint can
+ * be turned off in VoiceOver. A name the screen passes itself replaces the
+ * label's, and still carries the error.
  */
-function useControl(props: Pick<TextInputProps, "onFocus" | "onBlur">) {
+function useControl(
+  props: Pick<TextInputProps, "onFocus" | "onBlur" | "accessibilityLabel">,
+) {
   const accent = useAccent();
   const field = useFieldControl();
   const [focused, setFocused] = useState(false);
+  const name = props.accessibilityLabel ?? field?.label;
   return {
     accent,
-    field,
+    label: field?.error && name ? `${name}, ${field.error}` : name,
+    labelId: field?.labelId,
     edge: field?.invalid
       ? styles.invalid
       : focused
@@ -141,9 +172,9 @@ export function TextField({
   const control = useControl(props);
   return (
     <TextInput
-      accessibilityLabel={control.field?.label}
-      accessibilityLabelledBy={control.field?.labelId}
+      accessibilityLabelledBy={control.labelId}
       {...props}
+      accessibilityLabel={control.label}
       editable={!disabled}
       {...entryPaint(control.accent)}
       onFocus={control.onFocus}
@@ -166,9 +197,9 @@ export function TextArea({
   const control = useControl(props);
   return (
     <TextInput
-      accessibilityLabel={control.field?.label}
-      accessibilityLabelledBy={control.field?.labelId}
+      accessibilityLabelledBy={control.labelId}
       {...props}
+      accessibilityLabel={control.label}
       multiline
       textAlignVertical="top"
       editable={!disabled}
@@ -197,9 +228,17 @@ export function SearchField({
   size: step = "base",
   autoFocus = false,
   disabled = false,
+  onWash = false,
 }: {
   value: string;
   onChange: (value: string) => void;
+  /**
+   * The field sits straight on the wash (a search screen's header), so it
+   * stands on a solid `pane` floor: there its placeholder and symbol
+   * measured 3.1:1 (#6679). On a pane or a sheet it keeps its plain light,
+   * which already reads.
+   */
+  onWash?: boolean;
   /** What it searches: "Find a name". */
   placeholder?: string;
   /** Its name for a screen reader, when the placeholder isn't it. */
@@ -214,12 +253,17 @@ export function SearchField({
     <View
       style={[
         styles.search,
+        onWash && styles.searchOnWash,
         step === "small" && styles.searchSmall,
         value !== "" && styles.searchHas,
         focused && { borderColor: accent.text },
         disabled && styles.disabled,
       ]}
     >
+      {onWash ? (
+        // The field's light, over its floor.
+        <View pointerEvents="none" style={styles.searchFill} />
+      ) : null}
       <Symbol name="search" tint={color.textFaint} />
       <TextInput
         accessibilityLabel={label ?? placeholder}
@@ -262,7 +306,7 @@ const styles = StyleSheet.create({
     paddingVertical: 0,
     borderRadius: radius.control,
     borderWidth: 1,
-    borderColor: color.lineStrong,
+    borderColor: color.fieldEdge,
     backgroundColor: color.fillField,
     ...text("body"),
     color: color.text,
@@ -286,11 +330,16 @@ const styles = StyleSheet.create({
     paddingRight: space[2],
     borderRadius: radius.field,
     borderWidth: 1,
-    borderColor: color.lineStrong,
+    borderColor: color.fieldEdge,
+    backgroundColor: color.fillField,
+  },
+  searchOnWash: { backgroundColor: SEARCH_FLOOR_ON_WASH, overflow: "hidden" },
+  searchFill: {
+    ...StyleSheet.absoluteFill,
     backgroundColor: color.fillField,
   },
   searchSmall: { height: size.control },
-  searchHas: { borderColor: color.controlEdge },
+  searchHas: { borderColor: color.controlMark },
   searchInput: {
     flex: 1,
     height: "100%",

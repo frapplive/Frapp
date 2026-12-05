@@ -94,7 +94,7 @@ const styles = StyleSheet.create({
     paddingVertical: space[1.5],
     borderRadius: radius.field,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: color.controlEdge,
+    borderColor: color.fieldEdge,
     backgroundColor: color.pane,
   },
   field: {

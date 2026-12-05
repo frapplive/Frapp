@@ -293,6 +293,8 @@ const KNOWN_GROUPS = [
   "opacity",
   "motion",
   "curve",
+  "timing",
+  "float",
   "scrollbar",
 ];
 /** The glass keys that are colours, and the name `frapp.css` gives each. */
@@ -312,7 +314,7 @@ const KNOWN_GLASS = [
   "sheenStop",
   "scrimBlur",
 ];
-const KNOWN_WASH = ["base", "baseMiddle", "angle", "blobs", "blobBlur", "height", "heightPhone"];
+const KNOWN_WASH = ["base", "baseMiddle", "angle", "blobs", "blobsPhone", "blobBlur", "height", "heightPhone"];
 
 function checkKnown(tokens) {
   const unknown = (what, keys, known) => {
@@ -483,13 +485,16 @@ function buildMotionGlassWash({ tokens, comments, cssVars, stamp }) {
   const table = (head, rows) => [row(head), row(head.map(() => "---")), ...rows.map(row)].join("\n");
   // A table cell is one line, and a pipe would end it.
   const note = (block, key) => describe(comments, block, key).note.replace(/\|/g, "\\|");
-  const { glass, wash, motion, curve, scrollbar } = tokens;
-  const shown = (value) =>
-    Array.isArray(value)
-      ? value
-          .map((item) => (typeof item === "object" ? `\`${item.color}\` at ${item.opacity}` : `\`${item}\``))
-          .join(", ")
-      : `\`${value}\``;
+  const { glass, wash, motion, curve, timing, float, scrollbar } = tokens;
+  // A wash blob is a colour at an opacity; a phone blob names one of those by
+  // its place, with where it sits.
+  const item = (entry) =>
+    typeof entry !== "object"
+      ? `\`${entry}\``
+      : "blob" in entry
+        ? `blob ${entry.blob} at ${entry.opacity}, centre ${entry.cx} ${entry.cy}, reach ${entry.r}`
+        : `\`${entry.color}\` at ${entry.opacity}`;
+  const shown = (value) => (Array.isArray(value) ? value.map(item).join(", ") : `\`${value}\``);
   return [
     "# Motion, glass and the wash",
     "",
@@ -520,6 +525,24 @@ function buildMotionGlassWash({ tokens, comments, cssVars, stamp }) {
         note("curve", key),
         `\`${cssVar(`--ease-${cssKey(key)}`)}\``,
       ]),
+    ),
+    "",
+    "## Waits",
+    "",
+    comments.timing.leadBlock,
+    "",
+    table(
+      ["Token", "Value", "For"],
+      Object.entries(timing).map(([key, value]) => [`\`timing.${key}\``, `${value}ms`, note("timing", key)]),
+    ),
+    "",
+    "## Floating layers",
+    "",
+    comments.float.leadBlock,
+    "",
+    table(
+      ["Token", "Value", "For"],
+      Object.entries(float).map(([key, value]) => [`\`float.${key}\``, `${value}px`, note("float", key)]),
     ),
     "",
     "## Glass",

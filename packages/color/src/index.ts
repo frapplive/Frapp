@@ -153,6 +153,74 @@ export function pickAccessibleColor(
   return null;
 }
 
+// ── Layers ───────────────────────────────────────────────────────────────────
+
+/**
+ * A colour as the theme tokens write it (`#rrggbb` or `rgb[a](…)`), or one
+ * at an extra alpha (a wash blob drawn at its opacity).
+ */
+export type Paint = string | { paint: string; alpha: number };
+
+/**
+ * One text-on-surface pair: what is read, its text colour, and the surface
+ * under it as a stack of paints, bottom first. Web's and the phone's contrast
+ * lists are both lists of these, measured by {@link pairRatio} (#6679).
+ */
+export type ContrastPair<Token extends string = string> = {
+  /** What a person is reading: "A row's meta line". */
+  what: string;
+  textToken: Token;
+  text: Paint;
+  /** The surface's name, as a list prints it. */
+  on: string;
+  /** Bottom first. The first must be opaque. */
+  stack: readonly Paint[];
+};
+
+const WHITE: Rgb = { r: 255, g: 255, b: 255 };
+
+/** A paint's colour and alpha. Throws on a string the tokens never write. */
+export function parsePaint(layer: Paint): { rgb: Rgb; alpha: number } {
+  if (typeof layer !== "string") {
+    // A paint drawn at an opacity: its own alpha, times the layer's (#6907).
+    const { rgb, alpha } = parsePaint(layer.paint);
+    return { rgb, alpha: alpha * layer.alpha };
+  }
+  const hex = /^#([0-9a-f]{6})$/i.exec(layer)?.[1];
+  if (hex) {
+    const n = Number.parseInt(hex, 16);
+    return { rgb: { r: n >> 16, g: (n >> 8) & 255, b: n & 255 }, alpha: 1 };
+  }
+  const parts = /^rgba?\(([^)]+)\)$/.exec(layer)?.[1]?.split(",").map(Number);
+  if (!parts || parts.length < 3 || parts.some(Number.isNaN)) {
+    throw new Error(`Not a paint the tokens write: ${layer}`);
+  }
+  const [r = 0, g = 0, b = 0, alpha = 1] = parts;
+  return { rgb: { r, g, b }, alpha };
+}
+
+/** `top` composited over an opaque colour, the way a browser or a phone does it. */
+export function paintOver(top: Paint, under: Rgb): Rgb {
+  const { rgb, alpha } = parsePaint(top);
+  const mix = (a: number, b: number) => a * alpha + b * (1 - alpha);
+  return {
+    r: mix(rgb.r, under.r),
+    g: mix(rgb.g, under.g),
+    b: mix(rgb.b, under.b),
+  };
+}
+
+/** A stack, bottom first, composited to the one colour the eye gets. */
+export function flattenPaints(stack: readonly Paint[]): Rgb {
+  return stack.reduce<Rgb>((under, paint) => paintOver(paint, under), WHITE);
+}
+
+/** A pair's measured contrast ratio, exact. */
+export function pairRatio(pair: ContrastPair): number {
+  const surface = flattenPaints(pair.stack);
+  return contrastRatio(paintOver(pair.text, surface), surface);
+}
+
 // ── Mixing ───────────────────────────────────────────────────────────────────
 
 /** Linear blend: `ratio` 0 returns `a`, 1 returns `b`. Unparseable inputs contribute black. */

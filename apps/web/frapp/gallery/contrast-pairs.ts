@@ -1,5 +1,9 @@
-import { contrastRatio, type Rgb } from "@repo/color";
-import { accent, color, faceTint, glass, wash } from "@repo/theme/tokens";
+import {
+  pairRatio,
+  type ContrastPair as ColorContrastPair,
+  type Paint,
+} from "@repo/color";
+import { accent, color, faceTint, glass, opacity, wash } from "@repo/theme/tokens";
 
 /**
  * The text-on-surface pairs the new components draw, and so the pairs the
@@ -15,9 +19,10 @@ import { accent, color, faceTint, glass, wash } from "@repo/theme/tokens";
  *
  * A surface is a stack, bottom first, because most of the new look is white
  * at an alpha over something: a hovered row is `fillHover` over `raised`
- * over nothing; a label on glass is the glass fill over the wash.
+ * over nothing; a label on glass is the glass fill over the wash. The
+ * compositing is `@repo/color`'s, shared with the phone's own list
+ * (`apps/mobile/frapp/ui/contrast-pairs.ts`).
  */
-type Paint = string | { paint: string; alpha: number };
 
 /** A text colour by the name its class carries (`fr:text-<name>`). */
 type TextToken =
@@ -34,53 +39,9 @@ type TextToken =
   | "accent-on-primary"
   | "on-face";
 
-export type ContrastPair = {
-  /** What a person is reading: "A row's meta line". */
-  what: string;
-  textToken: TextToken;
-  text: Paint;
-  /** The surface's name, as the gallery prints it. */
-  on: string;
-  /** Bottom first. The first must be opaque. */
-  stack: readonly Paint[];
-};
+export type ContrastPair = ColorContrastPair<TextToken>;
 
-const WHITE: Rgb = { r: 255, g: 255, b: 255 };
-
-function parse(layer: Paint): { rgb: Rgb; alpha: number } {
-  if (typeof layer !== "string") {
-    return { rgb: parse(layer.paint).rgb, alpha: layer.alpha };
-  }
-  const paint = layer;
-  const hex = /^#([0-9a-f]{6})$/i.exec(paint)?.[1];
-  if (hex) {
-    const n = Number.parseInt(hex, 16);
-    return { rgb: { r: n >> 16, g: (n >> 8) & 255, b: n & 255 }, alpha: 1 };
-  }
-  const parts = /^rgba?\(([^)]+)\)$/.exec(paint)?.[1]?.split(",").map(Number);
-  if (!parts || parts.length < 3 || parts.some(Number.isNaN)) {
-    throw new Error(`Not a paint the tokens write: ${paint}`);
-  }
-  const [r = 0, g = 0, b = 0, alpha = 1] = parts;
-  return { rgb: { r, g, b }, alpha };
-}
-
-function over(top: Paint, under: Rgb): Rgb {
-  const { rgb, alpha } = parse(top);
-  const mix = (a: number, b: number) => a * alpha + b * (1 - alpha);
-  return { r: mix(rgb.r, under.r), g: mix(rgb.g, under.g), b: mix(rgb.b, under.b) };
-}
-
-/** A stack composited to the one colour the eye gets. */
-function flatten(stack: readonly Paint[]): Rgb {
-  return stack.reduce<Rgb>((under, paint) => over(paint, under), WHITE);
-}
-
-/** The pair's measured ratio. */
-export function pairRatio(pair: ContrastPair): number {
-  const surface = flatten(pair.stack);
-  return contrastRatio(over(pair.text, surface), surface);
-}
+export { pairRatio };
 
 /** The lightest thing glass can sit on: each wash stop under each blob. */
 function glassBackdrops(): readonly Paint[][] {
@@ -139,6 +100,8 @@ add("A toast's action", "accent-text", accent.text, "float", SOLID.float);
 add("Typed text in a popover's field", "text", color.text, "a field on float", [color.float, color.fillField]);
 add("A placeholder in a popover's field", "text-faint", color.textFaint, "a field on float", [color.float, color.fillField]);
 add("A chip that is on, inside a popover", "accent-text", accent.text, "the chapter's tint", [accent.subtleBg]);
+add("A day outside the month, in the date picker", "text-faint", color.textFaint, "float", SOLID.float);
+add("A day outside the month, under the pointer", "text-faint", color.textFaint, "hover on float", [color.float, color.fillHover]);
 
 // Buttons.
 add("The main button", "on-main-button", color.onMainButton, "the main button", [color.mainButton]);
@@ -158,11 +121,32 @@ faceTint.forEach((tint, index) =>
   add("Initials", "on-face", tint.text, `face tint ${index + 1}`, [tint.fill]),
 );
 
+// An away face (#6680): its fill fades at `opacity.away`, so what it sits on
+// shows through, and its letters stay at full strength. Faces sit in rows on
+// a solid pane, under the pointer or held, and on the sidebar's glass.
+const awayFill = (fill: string): Paint => ({ paint: fill, alpha: opacity.away });
+const FACE_GROUNDS: Record<string, readonly Paint[]> = {
+  ...SOLID,
+  "hover on pane": [...SOLID.pane, color.fillHover],
+  "hover on raised": [...SOLID.raised, color.fillHover],
+  "pressed on pane": [...SOLID.pane, color.fillActive],
+  "pressed on raised": [...SOLID.raised, color.fillActive],
+};
+for (const [name, stack] of Object.entries(FACE_GROUNDS)) {
+  faceTint.forEach((tint, index) =>
+    add("Initials, away", "on-face", tint.text, `face tint ${index + 1}, faded, on ${name}`, [...stack, awayFill(tint.fill)]),
+  );
+  add("Initials, away, with no tint", "text-muted", color.textMuted, `the neutral face, faded, on ${name}`, [...stack, awayFill(color.fillActive)]);
+}
+
 // Glass: a label on chrome, over the lightest the wash gets, under the sheen.
 for (const backdrop of glassBackdrops()) {
   const stack = [...backdrop, glass.fill, glass.sheen];
   add("A label on glass", "text", color.text, "glass, over the wash", stack);
-  add("A quiet label on glass", "text-muted", color.textMuted, "glass, over the wash", stack);
+  // The channel list's section headings are quiet labels (#6679):
+  // `text-faint` measured 4.18 to 4.43 here, so they read in this role, as
+  // the phone's section titles do.
+  add("A quiet label on glass, a section heading in the sidebar", "text-muted", color.textMuted, "glass, over the wash", stack);
   // The shell's sidebar (#6447): its rows under the pointer and open, the
   // page that is open, and the connection mark beside the bell.
   add("A sidebar row under the pointer", "text", color.text, "hover on glass", [...stack, color.fillHover]);
@@ -173,6 +157,11 @@ for (const backdrop of glassBackdrops()) {
   add("The sidebar row of the open page", "accent-text", accent.text, "the held lens on glass", [...stack, color.held]);
   add("The connection mark, offline", "bad", color.bad, "glass, over the wash", stack);
   add("The connection mark, slow", "warn", color.warn, "glass, over the wash", stack);
+  // Your face in the collapsed sidebar, away (#6680). The rail's button has
+  // no fill of its own; the full row's face never fades.
+  faceTint.forEach((tint, index) =>
+    add("Initials, away", "on-face", tint.text, `face tint ${index + 1}, faded, on glass`, [...stack, awayFill(tint.fill)]),
+  );
 }
 
 export const CONTRAST_PAIRS: readonly ContrastPair[] = pairs;
@@ -183,7 +172,7 @@ export const CONTRAST_PAIRS: readonly ContrastPair[] = pairs;
  */
 export const CONTRAST_EXEMPT: Readonly<Record<string, string>> = {
   "text-off":
-    "Only on something that can't be used: a disabled control, a quiet button that is held back, a day outside the month.",
+    "Only on something that can't be used: a disabled control, a quiet button that is held back, a day the date picker won't take (before its min or after its max).",
   transparent:
     "Never read as text: an emoji's own characters under its Noto image (`ui/emoji.tsx`), kept for copying and screen readers, with the image drawn over them.",
 };

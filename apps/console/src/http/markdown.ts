@@ -59,7 +59,7 @@ function inline(source: string, held: string[] = [], label = false): string {
   text = text.replace(/<(https?:\/\/[^>\s\uE000\uE001]+)>/g, (_, href: string) => hold(anchor(href, escape(href))));
   text = text.replace(/(^|[\s(])(https?:\/\/[^\s<\uE000\uE001]*[^\s<\uE000\uE001.,;:!?)\]'"])/g, (_, before: string, href: string) => before + hold(anchor(href, escape(href))));
   // "#6608" opens that issue or pull request in the console.
-  text = text.replace(/(^|[\s(])#(\d{1,7})\b/g, (_, before: string, number: string) => before + (label ? `#${number}` : hold(`<a class="mono" href="/work/issues/${number}">#${number}</a>`)));
+  text = text.replace(/(^|[\s(])#(\d{1,7})\b/g, (_, before: string, number: string) => before + (label ? `#${number}` : hold(`<a class="mono" href="/issues/${number}">#${number}</a>`)));
   text = escape(text)
     .replace(/\*\*(?=\S)(.+?)(?<=\S)\*\*/g, "<strong>$1</strong>")
     .replace(/(^|[^\w*])\*(?=\S)([^*]+?)(?<=\S)\*(?![\w*])/g, "$1<em>$2</em>")

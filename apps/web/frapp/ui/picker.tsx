@@ -77,7 +77,7 @@ export function PickerPill({
       className={cn(
         PILL_CLASS,
         PILL_SIZE_CLASSES[size],
-        "fr:border-line-strong fr:bg-fill-field",
+        "fr:border-field-edge fr:bg-fill-field",
         empty ? "fr:border-dashed fr:text-text-muted" : "fr:text-text",
         FOCUS_CLASS,
         className,

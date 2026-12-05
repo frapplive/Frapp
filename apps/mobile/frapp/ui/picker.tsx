@@ -255,7 +255,7 @@ const styles = StyleSheet.create({
     paddingRight: space[2.5],
     borderRadius: radius.button,
     borderWidth: 1,
-    borderColor: color.lineStrong,
+    borderColor: color.fieldEdge,
     backgroundColor: color.fillField,
   },
   pillSmall: {

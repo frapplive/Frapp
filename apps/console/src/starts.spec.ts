@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 
+import { createCards } from "./cards.js";
 import type { Db } from "./db.js";
 import { createActs } from "./github-act.js";
 import { storeItems } from "./github-copy.js";
@@ -68,6 +69,10 @@ function fakeFire(answer: () => Fired = () => ({ ok: true, sessionId: "session_0
   };
   return { fire, fired };
 }
+
+/** An account the console has seen nothing of, as list_accounts says it. */
+const NOTHING = { starts: { plan: 0, build: 0, test: 0, failed: 0 }, sessions: 0, tool_calls: 0, hours_at_work: 0 };
+const NO_USAGE = { today: NOTHING, last_7_days: NOTHING };
 
 const owner = { githubId: OWNER.id, login: OWNER.login };
 const other = { githubId: STRANGER.id, login: STRANGER.login };
@@ -442,6 +447,7 @@ describe("the tools for starting agents", () => {
       comments: () => Promise.resolve(null),
       commented: () => {},
       starts: withStarts ? starts : null,
+      cards: withStarts ? createCards({ db, starts, now: () => clock }) : null,
     });
     const run = async (name: string, sessionId: string | null, args: Record<string, unknown> = {}) => (await toolNamed(name)?.run(context(sessionId), args))?.result as Record<string, unknown>;
     return { db, github, starts, fired, context, run };
@@ -452,8 +458,8 @@ describe("the tools for starting agents", () => {
 
     expect(await run("list_accounts", "hub")).toEqual({
       accounts: [
-        { name: "Account A", person: OWNER.login, can_be_started: true, working_on: [], started_in_the_last_hour: 0, room_this_hour: STARTS_AN_HOUR },
-        { name: "Account B", person: OWNER.login, can_be_started: false, working_on: [], started_in_the_last_hour: 0, room_this_hour: 0 },
+        { name: "Account A", person: OWNER.login, can_be_started: true, working_on: [], started_in_the_last_hour: 0, room_this_hour: STARTS_AN_HOUR, usage: NO_USAGE, limit: null },
+        { name: "Account B", person: OWNER.login, can_be_started: false, working_on: [], started_in_the_last_hour: 0, room_this_hour: 0, usage: NO_USAGE, limit: null },
       ],
       plans_waiting: [],
     });
@@ -672,63 +678,65 @@ describe("the pages for starting agents", () => {
     await connection(db, OWNER, "Account B");
 
     // With no account that can be started, the control is greyed and leads to where one is set up.
-    const none = await read("/work/issues/1");
+    const none = await read("/issues/1");
     expect(none.html).toContain('class="btn gh sm off" href="/settings/accounts"');
     const starts = createStarts({ db, fire: fakeFire().fire, key: () => KEY, now: () => clock });
     await starts.setAddress(owner, "Account A", URL_A, TOKEN_A);
 
-    const page = await read("/work/issues/1");
+    const page = await read("/issues/1");
     expect(page.text).toContain("Agents Start an agent");
     expect(page.text).toContain("Plan it, any free account");
     expect(page.text).toContain("Plan it in Account A");
     expect(page.text).not.toContain("Plan it in Account B");
     expect(page.text).toContain("None started.");
     // A closed issue has nothing to start.
-    expect((await read("/work/issues/2")).text).not.toContain("Start an agent");
+    expect((await read("/issues/2")).text).not.toContain("Start an agent");
 
     // A build is refused on the page while no plan waits.
-    const early = await post("/work/issues/1/start", { kind: "build", account: "" });
+    const early = await post("/issues/1/start", { kind: "build", account: "" });
     expect(early.status).toBe(409);
     expect(textOf(await early.text())).toContain("No plan is waiting on #1. Start with a plan.");
-    expect((await post("/work/issues/2/start", { kind: "plan", account: "" })).status).toBe(409);
+    expect((await post("/issues/2/start", { kind: "plan", account: "" })).status).toBe(409);
     expect(fired).toHaveLength(0);
 
-    const planned = await post("/work/issues/1/start", { kind: "plan", account: `${OWNER.id}:Account A` });
-    expect([planned.status, planned.headers.get("location")]).toEqual([303, "/work/issues/1"]);
+    const planned = await post("/issues/1/start", { kind: "plan", account: `${OWNER.id}:Account A` });
+    expect([planned.status, planned.headers.get("location")]).toEqual([303, "/issues/1"]);
     expect(JSON.parse(fired[0]?.text ?? "{}")).toMatchObject({ kind: "plan", issue: 1, account: "Account A" });
-    expect((await read("/work/issues/1")).text).toContain("Plan Account A · by octo-owner");
+    expect((await read("/issues/1")).text).toContain("Plan Account A · by octo-owner");
 
     // The agent posts its plan; the page then offers the build.
     await session(db, a, "p".repeat(43), 1, "waiting_for_review");
     await starts.planPosted(1, "The plan.", { ...owner, label: "Account A", session: "p".repeat(43) });
-    const waiting = await read("/work/issues/1");
-    expect(waiting.text).toContain("Plan posted Account A");
+    const waiting = await read("/issues/1");
+    expect(waiting.text).toMatch(/Plan \d+ waits for a yes/);
+    // Anthropic taking the start is not the plan being done: no start on the page wears the check.
+    expect(waiting.html).not.toContain('aria-label="Started"');
     expect(waiting.text).toContain("Build the plan, any free account");
     expect(waiting.text).toContain("Plan it again");
     // The press is a yes to the plan the page showed: one posted since is not built by it.
     const shown = Number(/name="plan" value="(\d+)"/.exec(waiting.html)?.[1]);
     const newer = await starts.planPosted(1, "Another plan.", { ...owner, label: "Account A", session: "q".repeat(43) });
-    const stale = await post("/work/issues/1/start", { kind: "build", account: "", plan: String(shown) });
+    const stale = await post("/issues/1/start", { kind: "build", account: "", plan: String(shown) });
     expect(stale.status).toBe(409);
     expect(textOf(await stale.text())).toContain("A newer plan was posted on #1. Read it before it is built.");
-    const built = await post("/work/issues/1/start", { kind: "build", account: "", plan: String(newer) });
+    const built = await post("/issues/1/start", { kind: "build", account: "", plan: String(newer) });
     expect(built.status).toBe(303);
     expect(JSON.parse(fired[1]?.text ?? "{}")).toMatchObject({ kind: "build", issue: 1, plan: newer });
-    const done = await read("/work/issues/1");
-    expect(done.text).not.toContain("Plan posted");
+    const done = await read("/issues/1");
+    expect(done.text).not.toMatch(/waits for a yes/);
     expect(done.text).toContain("Build Account A · by octo-owner");
 
     // What Anthropic refuses comes back on the issue's page as a sentence.
-    expect((await post("/work/issues/1/start", { kind: "ship", account: "" })).status).toBe(409);
-    expect((await post("/work/issues/1/start", { kind: "plan", account: "", csrf: "guessed" })).status).toBe(403);
-    expect((await app_.browser().post("/work/issues/1/start", { kind: "plan", account: "" })).status).toBe(401);
+    expect((await post("/issues/1/start", { kind: "ship", account: "" })).status).toBe(409);
+    expect((await post("/issues/1/start", { kind: "plan", account: "", csrf: "guessed" })).status).toBe(403);
+    expect((await app_.browser().post("/issues/1/start", { kind: "plan", account: "" })).status).toBe(401);
   });
 
   it("say what Anthropic answered when it starts nothing", async () => {
     const { db, post, read } = await app(undefined, () => ({ ok: false, reason: "http_401" }));
     await connection(db, OWNER, "Account A");
     expect((await post("/settings/accounts/address", { label: "Account A", url: URL_A, token: TOKEN_A })).status).toBe(303);
-    const refused = await post("/work/issues/1/start", { kind: "plan", account: "" });
+    const refused = await post("/issues/1/start", { kind: "plan", account: "" });
     expect(refused.status).toBe(502);
     expect(textOf(await refused.text())).toContain("Anthropic did not take the token.");
     expect((await post("/settings/accounts/test", { label: "Account A" })).status).toBe(303);

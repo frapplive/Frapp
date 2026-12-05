@@ -38,8 +38,8 @@ export function UnreadCount({ count }: { count: number }) {
 
 const styles = StyleSheet.create({
   dot: {
-    width: size.unreadDot,
-    height: size.unreadDot,
+    width: size.dot,
+    height: size.dot,
     borderRadius: radius.full,
     backgroundColor: color.mainButton,
   },

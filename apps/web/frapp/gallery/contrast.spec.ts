@@ -106,3 +106,41 @@ describe("every text colour a component uses is measured", () => {
     },
   );
 });
+
+/**
+ * #6679: the sidebar's section headings sit on glass over the wash, where
+ * `text-faint` measured 4.18 to 4.43. The colour the heading's class draws
+ * is read from the component, so a heading put back in a colour no glass
+ * pair measures fails here.
+ */
+describe("the sidebar's section headings are measured where they sit", () => {
+  const source = readFileSync(
+    path.resolve(__dirname, "../shell/channel-list.tsx"),
+    "utf8",
+  );
+  const classes =
+    /const SECTION_BUTTON_CLASS =\s*"([^"]+)"/.exec(source)?.[1] ?? "";
+  // Its resting colour: a bare `fr:text-<name>` that is neither a type role
+  // nor alignment (the hover colour carries a variant prefix).
+  const drawn = classes
+    .split(/\s+/)
+    .map((name) => /^fr:text-([a-z0-9-]+)$/.exec(name)?.[1])
+    .find(
+      (name): name is string =>
+        !!name && !TYPE_ROLES.has(name) && !TEXT_LAYOUT.test(name),
+    );
+
+  it("finds the heading's colour", () => {
+    expect(drawn).toBeTruthy();
+  });
+
+  it("measures that colour on glass over the wash", () => {
+    const onGlass = CONTRAST_PAIRS.filter(
+      (pair) =>
+        pair.on === "glass, over the wash" &&
+        pair.textToken === drawn &&
+        pair.what.includes("section heading"),
+    );
+    expect(onGlass.length).toBeGreaterThan(0);
+  });
+});

@@ -389,8 +389,8 @@ export async function endConnection(db: Db, id: number, githubId: number, now = 
 
 // ── Sessions ─────────────────────────────────────────────────────────────────
 
-/** How far along an agent says it is. */
-export const CHECK_IN_STATES = ["starting", "working", "blocked", "waiting_for_review", "done"] as const;
+/** How far along an agent says it is. `limit_hit`: its account reached a usage limit and it stopped (usage.ts). */
+export const CHECK_IN_STATES = ["starting", "working", "blocked", "waiting_for_review", "done", "limit_hit"] as const;
 type CheckInState = (typeof CHECK_IN_STATES)[number];
 
 /** One MCP session, and what its agent last said it is working on. */
@@ -431,22 +431,35 @@ export async function sessionFor(db: Db, caller: Caller, id: string | undefined,
   return row ? { id: row.id, clientName: row.client_name, clientVersion: row.client_version, protocol: row.protocol_version, workingOn: row.working_on, branch: row.branch, sessionLink: row.session_link, state: row.state } : null;
 }
 
+/** The most a check-in's note holds (migrations/0010). */
+export const NOTE_MOST = 200;
+
 export interface CheckIn {
   issue: number | null;
   branch: string | null;
   sessionLink: string | null;
   state: CheckInState;
+  /** One line on what it waits for, shown after "Blocked". */
+  note?: string | null;
 }
 
 export async function checkIn(db: Db, sessionId: string, said: CheckIn, now = new Date()): Promise<void> {
-  await db.query("update console.agent_sessions set working_on = $2, branch = $3, session_link = $4, state = $5, checked_in_at = $6 where id = $1", [
+  // A check-in on the same issue that leaves out the branch or the link keeps the ones it gave before: the last
+  // "waiting for review" usually names neither, and the branch is what ties the session to its pull request.
+  await db.query(
+    "update console.agent_sessions set branch = case when $3::text is null and working_on is not distinct from $2::int then branch else $3::text end, " +
+      "session_link = case when $4::text is null and working_on is not distinct from $2::int then session_link else $4::text end, " +
+      "working_on = $2, state = $5, checked_in_at = $6, note = $7 where id = $1",
+    [
     sessionId,
     said.issue,
     said.branch,
     said.sessionLink,
     said.state,
     now,
-  ]);
+    said.note ?? null,
+    ],
+  );
 }
 
 // ── Who is at work ───────────────────────────────────────────────────────────
@@ -461,6 +474,9 @@ export interface SeenAgent extends AgentSession {
   label: string;
   lastSeenAt: Date;
   checkedInAt: Date | null;
+  /** The one line its last check-in gave, if any. */
+  note: string | null;
+  startedAt: Date;
 }
 
 /**
@@ -483,8 +499,10 @@ export async function agentsSeen(db: Db, since: Date, limit = 100, of?: { github
     github_login: string;
     label: string;
     title: string | null;
+    note: string | null;
+    started_at: Date | string;
   }>(
-    "select s.id, s.client_name, s.client_version, s.protocol_version, s.working_on, s.branch, s.session_link, s.state, s.last_seen_at, s.checked_in_at, c.github_id, c.github_login, c.label, i.title " +
+    "select s.id, s.client_name, s.client_version, s.protocol_version, s.working_on, s.branch, s.session_link, s.state, s.last_seen_at, s.checked_in_at, s.note, s.started_at, c.github_id, c.github_login, c.label, i.title " +
       "from console.agent_sessions s join console.agent_connections c on c.id = s.connection_id left join console.github_items i on i.number = s.working_on " +
       // A session that only ever said hello is a client looking at the tool list, not an agent at work.
       "where s.last_seen_at >= $1 and exists (select 1 from console.agent_calls k where k.session_id = s.id and k.method = 'tools/call') " +
@@ -507,6 +525,8 @@ export async function agentsSeen(db: Db, since: Date, limit = 100, of?: { github
     label: row.label,
     lastSeenAt: new Date(row.last_seen_at),
     checkedInAt: row.checked_in_at ? new Date(row.checked_in_at) : null,
+    note: row.note,
+    startedAt: new Date(row.started_at),
   }));
 }
 

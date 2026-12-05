@@ -2,6 +2,7 @@
 
 import * as Tooltip from "@radix-ui/react-tooltip";
 import { createContext, useContext, type ReactNode } from "react";
+import { float, timing } from "@repo/theme/tokens";
 import { useLayerHost } from "./layer-host";
 
 /**
@@ -22,7 +23,10 @@ const HoverWordsContext = createContext(false);
 export function HoverWords({ children }: { children: ReactNode }) {
   return (
     <HoverWordsContext value={true}>
-      <Tooltip.Provider delayDuration={400} skipDelayDuration={200}>
+      <Tooltip.Provider
+        delayDuration={timing.hoverWordDelay}
+        skipDelayDuration={timing.hoverWordSkip}
+      >
         {children}
       </Tooltip.Provider>
     </HoverWordsContext>
@@ -60,8 +64,8 @@ export function HoverWord({
       <Tooltip.Portal container={host}>
         <Tooltip.Content
           side={side}
-          sideOffset={6}
-          collisionPadding={8}
+          sideOffset={float.offset}
+          collisionPadding={float.hoverWordEdge}
           className="fr:pointer-events-none fr:z-toast fr:max-w-hover-word fr:rounded-control fr:border fr:border-line-strong fr:bg-float fr:px-3 fr:py-2 fr:font-sans fr:text-meta fr:font-semibold fr:text-text fr:shadow-bar"
         >
           {word}

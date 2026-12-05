@@ -46,7 +46,7 @@ export function UnreadDot({ className }: { className?: string }) {
     <span
       aria-hidden="true"
       className={cn(
-        "fr:size-unread-dot fr:shrink-0 fr:rounded-full fr:bg-main-button",
+        "fr:size-dot fr:shrink-0 fr:rounded-full fr:bg-main-button",
         className,
       )}
     />
