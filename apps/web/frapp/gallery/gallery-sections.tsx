@@ -557,6 +557,7 @@ function Menus() {
 function Dialogs() {
   const [ask, setAsk] = useState(false);
   const [remove, setRemove] = useState(false);
+  const [member, setMember] = useState(false);
   return (
     <Samples>
       <Sample label="a short question">
@@ -594,6 +595,21 @@ function Dialogs() {
               >
                 Delete
               </Button>
+            </>
+          }
+        />
+      </Sample>
+      <Sample label="a title long enough to wrap">
+        <Button size="small" onClick={() => setMember(true)}>Remove Sam Example?</Button>
+        <Dialog
+          open={member}
+          onOpenChange={setMember}
+          title="Remove Sam Example from Test Chapter?"
+          line="They lose their roles and their place in every channel."
+          actions={
+            <>
+              <Button size="small" onClick={() => setMember(false)}>Keep them</Button>
+              <Button size="small" variant="danger" onClick={() => setMember(false)}>Remove</Button>
             </>
           }
         />

@@ -31,7 +31,7 @@ import {
   UNSAVED_CHANGES_WORDS,
 } from "@repo/validation";
 import { errorCopy } from "@repo/hooks/error-copy";
-import { accent, color, faceTint, scrollbar } from "@/frapp/theme";
+import { accent, color, faceTint, scrollbar, text } from "@/frapp/theme";
 import { Button, IconButton, NewButton } from "@/frapp/ui/button";
 import { Chip } from "@/frapp/ui/chip";
 import { DateField, formatTimeLabel, TimeField } from "@/frapp/ui/date-field";
@@ -993,6 +993,27 @@ describe("where a toast lives", () => {
       "passive-layer",
     ]);
     expect(layers[1]!.props.accessibilityElementsHidden).toBe(false);
+  });
+});
+
+describe("a dialog's title", () => {
+  it("is set in the heading role, as on web (#6677)", async () => {
+    await draw(
+      <Dialog
+        open
+        title="Remove Sam Example from Test Chapter?"
+        actions={<Button label="Keep them" onPress={vi.fn()} />}
+        onClose={vi.fn()}
+      />,
+    );
+    const title = tree!.root
+      .findAllByType(Text)
+      .find(
+        (node) =>
+          [node.props.children].flat().join("") ===
+          "Remove Sam Example from Test Chapter?",
+      )!;
+    expect(flat(title.props.style)).toMatchObject(text("heading"));
   });
 });
 
