@@ -15,6 +15,7 @@ import { copyState, type GithubCopy } from "../github-copy.js";
 import { createGithub, type Github } from "../github.js";
 import type { Secrets } from "../secrets.js";
 import { countSessions, createSession, endSession, endSessionsOf, findSession, sameToken, SESSION_HOURS, type Session } from "../sessions.js";
+import { MARK_ICO, MARK_PNG, MARK_TOUCH_PNG } from "../mark-raster.js";
 import { createDoor } from "./agent-http.js";
 import { cookie, parseCookies } from "./cookies.js";
 import { copiedAmong, copyRead, find, hrefOf, issueBoard, issueChoices, item as readItem, nameFor, pullBoard, related, roadmap, type FindKind, type Item } from "../work.js";
@@ -96,11 +97,17 @@ const MAX_HOOK_BYTES = 2 * 1024 * 1024;
 const HOOKS_AT_ONCE = 4;
 /** The shape of GitHub's signature header; anything else is refused before a byte of the body is read. */
 const HOOK_SIGNATURE = /^sha256=[0-9a-f]{64}$/;
-const etagOf = (text: string) => `"${createHash("sha256").update(text).digest("base64url").slice(0, 16)}"`;
-const ASSETS: Record<string, { body: string; type: string; etag: string }> = {
+const etagOf = (body: string | Buffer) => `"${createHash("sha256").update(body).digest("base64url").slice(0, 16)}"`;
+const ASSETS: Record<string, { body: string | Buffer; type: string; etag: string }> = {
   "/assets/console.css": { body: STYLES, type: "text/css; charset=utf-8", etag: etagOf(STYLES) },
   "/assets/console.js": { body: SCRIPT, type: "text/javascript; charset=utf-8", etag: etagOf(SCRIPT) },
   "/assets/mark.svg": { body: TAB_ICON, type: "image/svg+xml", etag: etagOf(TAB_ICON) },
+  // The same mark for what cannot draw an SVG: a list of connectors in Claude, a crawler that keeps sites' icons.
+  "/assets/mark.png": { body: MARK_PNG, type: "image/png", etag: etagOf(MARK_PNG) },
+  // A phone's home screen: square and with nothing see-through, because the phone rounds it and paints black where it can see through.
+  "/assets/mark-touch.png": { body: MARK_TOUCH_PNG, type: "image/png", etag: etagOf(MARK_TOUCH_PNG) },
+  // Asked for by address alone, before any page has been read.
+  "/favicon.ico": { body: MARK_ICO, type: "image/x-icon", etag: etagOf(MARK_ICO) },
 };
 /** How many comments one page shows, and how long an item's comments are kept before GitHub is asked again. */
 const COMMENT_ROWS = 100;
@@ -186,7 +193,7 @@ export function createApp(options: AppOptions) {
   function send(
     response: ServerResponse,
     status: number,
-    body: string,
+    body: string | Buffer,
     headers: Record<string, string | string[]> = {},
     type = "text/html; charset=utf-8",
   ) {
@@ -357,8 +364,7 @@ export function createApp(options: AppOptions) {
     // The agent door: what Claude's servers call, and the documents that tell them how to sign in.
     if (await door.open(request, response, path)) return;
     if (path === "/hooks/github") return hook(request, response);
-    // A browser asks for /favicon.ico on its own before it has read a page: it gets the same mark.
-    const asset = ASSETS[path === "/favicon.ico" ? "/assets/mark.svg" : path];
+    const asset = ASSETS[path];
     if (asset && reading) {
       const headers = { ETag: asset.etag, "Cache-Control": "no-cache" };
       if (request.headers["if-none-match"] === asset.etag) return send(response, 304, "", headers);
