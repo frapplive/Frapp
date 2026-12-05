@@ -21,6 +21,15 @@ const BLOBS = [
 ] as const;
 
 /**
+ * How much of the ground is over the wash at its very top, before the fade
+ * takes it the rest of the way down. A floor, so quiet text drawn straight
+ * on the wash (a header's chevron, a section's title) clears 4.5:1 even
+ * where the colour is strongest: without it `textMuted` measured 4.32:1 at
+ * the top (#6679). `contrast-pairs.ts` measures the wash with this.
+ */
+export const WASH_FADE_FLOOR = 0.06;
+
+/**
  * Frapp's colour wash: the field of colour at the top of a screen, behind
  * the glass chrome, fading out downwards into the ground. Only this
  * component draws with the wash tokens. It takes no touches and reads as
@@ -67,7 +76,11 @@ export function Wash() {
             </RadialGradient>
           ))}
           <LinearGradient id="frapp-wash-fade" x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0.1" stopColor={color.ground} stopOpacity={0} />
+            <Stop
+              offset="0"
+              stopColor={color.ground}
+              stopOpacity={WASH_FADE_FLOOR}
+            />
             <Stop offset="1" stopColor={color.ground} stopOpacity={1} />
           </LinearGradient>
         </Defs>

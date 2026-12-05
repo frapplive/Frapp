@@ -129,7 +129,9 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   title: { ...text("label", "semibold"), color: color.textMuted },
-  count: { ...text("label"), color: color.textFaint, flexShrink: 1 },
+  // Muted, not faint: a section header sits straight on the wash, where
+  // `textFaint` measured under 4.5:1 (#6679, `contrast-pairs.ts`).
+  count: { ...text("label"), color: color.textMuted, flexShrink: 1 },
   action: { marginLeft: "auto" },
   link: { ...text("label", "semibold") },
   linkMeta: { ...text("meta", "semibold") },

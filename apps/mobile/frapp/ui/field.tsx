@@ -220,6 +220,8 @@ export function SearchField({
         disabled && styles.disabled,
       ]}
     >
+      {/* The field's light over its solid floor (see `styles.search`). */}
+      <View pointerEvents="none" style={styles.searchFill} />
       <Symbol name="search" tint={color.textFaint} />
       <TextInput
         accessibilityLabel={label ?? placeholder}
@@ -284,6 +286,14 @@ const styles = StyleSheet.create({
     borderRadius: radius.field,
     borderWidth: 1,
     borderColor: color.lineStrong,
+    // A solid floor under the field's light: a search field sits straight
+    // on the wash in a search screen's header, where its placeholder and
+    // symbol measured 3.1:1 (#6679). On the floor they read as on a pane.
+    backgroundColor: color.pane,
+    overflow: "hidden",
+  },
+  searchFill: {
+    ...StyleSheet.absoluteFill,
     backgroundColor: color.fillField,
   },
   searchSmall: { height: size.control },

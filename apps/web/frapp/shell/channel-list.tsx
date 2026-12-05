@@ -97,7 +97,7 @@ const CHANNEL_ROW_CLASSES = {
 } as const;
 
 const SECTION_BUTTON_CLASS =
-  "fr:mt-1.5 fr:flex fr:h-chip fr:w-full fr:shrink-0 fr:cursor-pointer fr:items-center fr:gap-1.5 fr:rounded-chip fr:border-0 fr:bg-transparent fr:pr-3 fr:pl-2.5 fr:text-left fr:text-small fr:font-semibold fr:text-text-faint fr:hover:text-text";
+  "fr:mt-1.5 fr:flex fr:h-chip fr:w-full fr:shrink-0 fr:cursor-pointer fr:items-center fr:gap-1.5 fr:rounded-chip fr:border-0 fr:bg-transparent fr:pr-3 fr:pl-2.5 fr:text-left fr:text-small fr:font-semibold fr:text-text-muted fr:hover:text-text";
 
 /**
  * The channel list in the sidebar (R6Side, at four sizes): a chapter on day

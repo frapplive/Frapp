@@ -1,0 +1,87 @@
+import { readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+import { AA_NORMAL, pairRatio } from "@repo/color";
+import {
+  PHONE_CONTRAST_EXEMPT,
+  PHONE_CONTRAST_PAIRS,
+  type PhoneContrastPair,
+} from "./contrast-pairs";
+
+/**
+ * #6679: the phone's text over the wash and over glass clears 4.5:1,
+ * measured with the same compositing as web's list (`@repo/color`). The
+ * second half keeps the list from going stale: every `color.text*` a
+ * `frapp/ui` component names is measured here or exempt with its reason.
+ */
+const label = (pair: PhoneContrastPair) =>
+  `${pair.what}: ${pair.textToken} on ${pair.on}`;
+
+describe("the phone's text over the wash and over glass clears 4.5:1", () => {
+  it("has pairs to measure", () => {
+    expect(PHONE_CONTRAST_PAIRS.length).toBeGreaterThan(20);
+  });
+
+  it.each(PHONE_CONTRAST_PAIRS.map((pair) => [label(pair), pair] as const))(
+    "%s",
+    (_, pair) => {
+      expect(pairRatio(pair)).toBeGreaterThanOrEqual(AA_NORMAL);
+    },
+  );
+
+  // Blurred glass over near-white content measures 2.5:1 for a tab's label
+  // before the system dims anything; only a real phone can say what it
+  // reads at (#3545).
+  it.todo("a tab's label on blurred glass over near-white content (#3545)");
+});
+
+function sources(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const file = path.join(dir, entry.name);
+    if (entry.isDirectory()) return sources(file);
+    return /\.tsx?$/.test(entry.name) &&
+      !/\.spec\.tsx?$/.test(entry.name) &&
+      entry.name !== "contrast-pairs.ts"
+      ? [file]
+      : [];
+  });
+}
+
+function textColoursUsed(): Map<string, string> {
+  const used = new Map<string, string>();
+  for (const file of sources(__dirname)) {
+    const source = readFileSync(file, "utf8");
+    for (const match of source.matchAll(/\bcolor\.(text[A-Za-z]*)\b/g)) {
+      const name = match[1] ?? "";
+      if (!used.has(name)) used.set(name, path.basename(file));
+    }
+  }
+  return used;
+}
+
+describe("every text colour a phone component uses is measured", () => {
+  const measured = new Set<string>(
+    PHONE_CONTRAST_PAIRS.map((pair) => pair.textToken),
+  );
+  const used = textColoursUsed();
+
+  it("finds the components' text colours", () => {
+    expect(used.has("text")).toBe(true);
+    expect(used.has("textMuted")).toBe(true);
+  });
+
+  it.each([...used])("color.%s (first in %s)", (name) => {
+    expect(
+      measured.has(name) || name in PHONE_CONTRAST_EXEMPT,
+      `color.${name} is drawn but no pair in contrast-pairs.ts measures it. ` +
+        "Add the pair it is read on, or exempt it with its reason.",
+    ).toBe(true);
+  });
+
+  it.each(Object.keys(PHONE_CONTRAST_EXEMPT))(
+    "the exempt colour %s is still used",
+    (name) => {
+      expect(used.has(name)).toBe(true);
+    },
+  );
+});
