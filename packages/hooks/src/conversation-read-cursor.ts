@@ -33,10 +33,17 @@ import {
  *
  * `onUnreadError` reports a Mark unread the server refused, in each app's
  * own toast.
+ *
+ * `active` is whether the conversation is the one in front. Web's is
+ * whenever it is mounted. The phone's screen stays mounted under one pushed
+ * over it, so it passes its focus: it claims and stamps on focus and
+ * releases and stamps on blur, as `claimViewedChannel` asks of a phone
+ * thread (focus, not mount).
  */
 export function useConversationReadCursor(
   channelId: string,
   onUnreadError: (error: unknown) => void,
+  active = true,
 ) {
   const markReadMutation = useMarkChannelRead();
   const stamp = markReadMutation.mutate;
@@ -48,6 +55,7 @@ export function useConversationReadCursor(
     arrival: UnreadArrival | null;
   } | null>(null);
   useEffect(() => {
+    if (!active) return;
     let current = true;
     releaseChannelUnread(channelId);
     stampAsync({ id: channelId, previous: true })
@@ -69,7 +77,7 @@ export function useConversationReadCursor(
       release.current = null;
       if (!isChannelHeldUnread(channelId)) stamp(channelId);
     };
-  }, [channelId, stamp, stampAsync]);
+  }, [channelId, active, stamp, stampAsync]);
   const markRead = useCallback(() => {
     releaseChannelUnread(channelId);
     stamp(channelId);

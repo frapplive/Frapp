@@ -1,4 +1,9 @@
-import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import {
+  act,
+  create,
+  type ReactTestInstance,
+  type ReactTestRenderer,
+} from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 type Channel = {
@@ -162,23 +167,46 @@ describe("the phone's channel list", () => {
     ).toHaveLength(61);
   });
 
-  it("marks what is new with a dot, and what addresses the member with a count", async () => {
+  /** The unread marks on a channel's row, by its name. */
+  const marksOf = (name: string) => {
+    const row = tree!.root.findAll(
+      (node) =>
+        (node.type as unknown) === "Pressable" &&
+        String(node.props.accessibilityLabel ?? "").startsWith(name),
+    )[0];
+    // The row's marks sit in its trailing column, a sibling of the press.
+    const rowView = row!.parent!.parent!;
+    return {
+      dots: rowView.findAll((node) => node.props.testID === "unread-dot")
+        .length,
+      count:
+        rowView
+          .findAll((node) => node.props.testID === "unread-count")
+          .map((node) => screenTextOf(node))[0] ?? null,
+    };
+  };
+  const screenTextOf = (node: ReactTestInstance) =>
+    node
+      .findAll((each) => (each.type as unknown) === "Text")
+      .map((each) => each.children.join(""))
+      .join("");
+
+  it("marks what is new with a dot, and only what addresses the member with a count", async () => {
     state.unread = [
       { channel_id: "a", unread_count: 3, mention_count: 0 },
-      { channel_id: "b", unread_count: 2, mention_count: 2 },
+      { channel_id: "b", unread_count: 5, mention_count: 2 },
     ];
     await draw();
-    const names = labels();
-    expect(names.find((label) => label.startsWith("general,"))).toBeTruthy();
-    expect(names.find((label) => label.startsWith("rides,"))).toBeTruthy();
-    // The count is drawn; the dot is not text.
-    expect(screenText(tree!)).toContain("2");
+    expect(marksOf("general")).toEqual({ dots: 1, count: null });
+    expect(marksOf("rides")).toEqual({ dots: 0, count: "2" });
   });
 
   it("draws no unread mark when the counts couldn't be read", async () => {
     state.unread = undefined as never;
     await draw();
     expect(labels()).toEqual([CHANNEL_LIST_WORDS.channels, "general", "rides"]);
+    expect(marksOf("general")).toEqual({ dots: 0, count: null });
+    expect(marksOf("rides")).toEqual({ dots: 0, count: null });
   });
 
   it("folds a category from its heading, and keeps what is unread in it", async () => {

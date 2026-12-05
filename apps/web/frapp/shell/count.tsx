@@ -1,3 +1,4 @@
+import { countLabel } from "@repo/validation";
 import { cn } from "../ui/cn";
 
 const COUNT_SIZE_CLASSES = {
@@ -6,11 +7,8 @@ const COUNT_SIZE_CLASSES = {
 } as const;
 
 /** A count past this reads "99+": it stops growing (P5.5). */
-const COUNT_CAP = 99;
-
-export function countLabel(count: number): string {
-  return count > COUNT_CAP ? `${COUNT_CAP}+` : String(count);
-}
+// One rule with the phone's counts (#6851).
+export { countLabel };
 
 /**
  * A count on a sidebar row: how many things there address you (the boards'

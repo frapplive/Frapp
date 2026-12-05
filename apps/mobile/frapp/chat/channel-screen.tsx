@@ -1,10 +1,14 @@
-import { useCallback, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useIsFocused } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AUDIT_LOG_COMPOSER_NOTE } from "@repo/chat-core/audit-log-copy";
 import { loadedReachesCursor } from "@repo/chat-core/deleted";
 import { decorateThread } from "@repo/chat-core/grouping";
+import {
+  CHANNEL_UNAVAILABLE_BODY,
+  CHANNEL_UNAVAILABLE_TITLE,
+} from "@repo/chat-core/join-denied";
 import type { ChatMessage } from "@repo/chat-core/types";
 import {
   resolveAuthorAvatar,
@@ -51,10 +55,13 @@ type ScreenChannel = {
  *
  * Everything under it is today's chat, not a copy of it: the open channel's
  * messages, realtime and outbox (`useChatChannel`), the block list, and the
- * read cursor and "New" line (`useConversationReadCursor`, the hook web's
- * new chat reads too). Its connection goes to the app-wide pill while it is
- * the screen in front, so the conversation draws no pill of its own
- * (realtime-resilience rule 5).
+ * read cursor and "New" line (`useConversationReadCursor`, one hook with
+ * web's new chat). The screen stays mounted under one pushed over it, so
+ * the read cursor and the connection follow its focus, not its mount: it is
+ * the viewed channel, and its connection is the app-wide pill's, only while
+ * it is the screen in front (realtime-resilience rule 5). A channel the
+ * member can no longer read says so in place of its messages and composer
+ * (rule 8, as today's thread does).
  */
 export function ChannelScreen({ channelId }: { channelId: string }) {
   const insets = useSafeAreaInsets();
@@ -129,6 +136,7 @@ function Conversation({ channel }: { channel: ScreenChannel }) {
   const { markRead, stamped } = useConversationReadCursor(
     channel.id,
     onUnreadError,
+    focused,
   );
   const mark = useConversationOpenMark(channel.id, stamped);
 
@@ -156,8 +164,40 @@ function Conversation({ channel }: { channel: ScreenChannel }) {
   const { loadOlder: pageOlder } = chat;
   const loadOlder = useCallback(() => void pageOlder(), [pageOlder]);
 
+  // A loaded window whose every message was deleted draws no rows, so no
+  // list is there to reach its end and ask for older ones: ask here, page by
+  // page, until a message to draw arrives or the history runs out, as
+  // today's thread does.
+  const onlyDeletedLoaded =
+    rows.length === 0 && thread.heldCount === 0 && chat.messages.length > 0;
+  const pagingOn =
+    onlyDeletedLoaded &&
+    chat.hasOlder &&
+    !chat.isLoadingOlder &&
+    !chat.olderError;
+  useEffect(() => {
+    if (pagingOn) loadOlder();
+  }, [pagingOn, loadOlder]);
+
+  // Each send takes the list to the newest first (`Timeline`'s `follow`).
+  const [follow, setFollow] = useState(0);
+  const { send, draft } = chat;
+  const sendDraft = useCallback(() => {
+    setFollow((count) => count + 1);
+    void send(draft);
+  }, [send, draft]);
+
+  if (chat.unavailable) {
+    return (
+      <View style={styles.unavailable} accessibilityRole="alert">
+        <Text style={styles.unavailableTitle}>{CHANNEL_UNAVAILABLE_TITLE}</Text>
+        <Text style={styles.unavailableBody}>{CHANNEL_UNAVAILABLE_BODY}</Text>
+      </View>
+    );
+  }
+
   const body =
-    chat.messages.length === 0 ? (
+    rows.length === 0 && thread.heldCount === 0 ? (
       chat.loadError ? (
         <View style={styles.inset}>
           <ErrorCard
@@ -167,7 +207,9 @@ function Conversation({ channel }: { channel: ScreenChannel }) {
             onRetry={chat.reload}
           />
         </View>
-      ) : chat.isLoading ? (
+      ) : chat.isLoading ||
+        pagingOn ||
+        (onlyDeletedLoaded && chat.isLoadingOlder) ? (
         <Waiting />
       ) : (
         <View style={styles.fill}>
@@ -186,10 +228,14 @@ function Conversation({ channel }: { channel: ScreenChannel }) {
         // Whether the loaded window reaches the read cursor is read off every
         // loaded message: a deleted one isn't drawn, but it still proves the
         // window reaches back that far.
-        hasOlder={chat.hasOlder && !loadedReachesCursor(chat.messages, mark)}
+        hasOlder={chat.hasOlder}
+        olderMayHoldCursor={
+          chat.hasOlder && !loadedReachesCursor(chat.messages, mark)
+        }
         isLoadingOlder={chat.isLoadingOlder}
         olderError={chat.olderError}
         loadOlder={loadOlder}
+        follow={follow}
       />
     );
 
@@ -204,7 +250,7 @@ function Conversation({ channel }: { channel: ScreenChannel }) {
             placeholder={COMPOSER_WORDS.channelPlaceholder(channel.name)}
             draft={chat.draft}
             onDraft={chat.setDraft}
-            onSend={() => void chat.send(chat.draft)}
+            onSend={sendDraft}
             canSend={chat.canSend}
             error={chat.sendError}
           />
@@ -218,6 +264,22 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: color.ground },
   fill: { flex: 1 },
   inset: { paddingHorizontal: size.screenInset },
+  unavailable: {
+    flex: 1,
+    justifyContent: "center",
+    gap: space[1],
+    paddingHorizontal: size.screenInset,
+  },
+  unavailableTitle: {
+    ...text("title"),
+    color: color.text,
+    textAlign: "center",
+  },
+  unavailableBody: {
+    ...text("body"),
+    color: color.textMuted,
+    textAlign: "center",
+  },
   refusal: {
     ...text("meta"),
     color: color.textMuted,

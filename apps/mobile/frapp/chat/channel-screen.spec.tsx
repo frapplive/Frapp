@@ -6,9 +6,12 @@ const state = vi.hoisted(() => ({
   channels: undefined as Record<string, unknown>[] | undefined,
   chat: {} as Record<string, unknown>,
   held: 0,
+  hideDeleted: false,
   mark: null as { lastReadAt: string; count: number } | null,
   markRead: vi.fn(),
   reported: [] as unknown[],
+  /** Whether the read cursor was told the conversation is in front. */
+  cursorActive: [] as boolean[],
 }));
 
 vi.mock("react-native", async () => {
@@ -51,7 +54,12 @@ vi.mock("@repo/hooks", async () => {
       avatarFor: () => null,
       avatarTintFor: () => null,
     }),
-    useConversationReadCursor: () => ({
+    useConversationReadCursor: (
+      _channelId: string,
+      _onError: unknown,
+      active: boolean,
+    ) => ({
+      ...(state.cursorActive.push(active), {}),
       markRead: state.markRead,
       markUnread: vi.fn(),
       stamped: null,
@@ -68,7 +76,9 @@ vi.mock("@/lib/chat/use-chat-channel", () => ({
 vi.mock("@/lib/chat/use-thread-block-list", () => ({
   useThreadBlockList: (messages: ChatMessage[]) => ({
     thread: {
-      rows: messages.map((message) => ({ message, visibility: "visible" })),
+      rows: messages
+        .filter((message) => !(state.hideDeleted && message.is_deleted))
+        .map((message) => ({ message, visibility: "visible" })),
       heldCount: state.held,
     },
   }),
@@ -79,10 +89,20 @@ import {
   COMPOSER_WORDS,
   MESSAGE_WORDS,
 } from "@repo/validation";
+import * as expoRouter from "expo-router";
+import {
+  CHANNEL_UNAVAILABLE_BODY,
+  CHANNEL_UNAVAILABLE_TITLE,
+} from "@repo/chat-core/join-denied";
 import { NEW_MESSAGES_DIVIDER_LABEL } from "@repo/hooks/new-messages";
 import { ChannelScreen } from "@/frapp/chat/channel-screen";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
+
+const { __blur: blur, __refocus: refocus } = expoRouter as unknown as {
+  __blur: () => void;
+  __refocus: () => void;
+};
 
 let sequence = 0;
 function message(
@@ -123,8 +143,10 @@ describe("a channel on the phone", () => {
       { id: "ch1", name: "general", type: "TEXT", can_post: true },
     ];
     state.held = 0;
+    state.hideDeleted = false;
     state.mark = null;
     state.reported = [];
+    state.cursorActive = [];
     state.chat = {
       messages: [
         message("u1", "Who's driving Friday?", "2026-12-04T18:00:00Z"),
@@ -188,9 +210,17 @@ describe("a channel on the phone", () => {
     expect(count("Sam Rivera")).toBe(1);
   });
 
-  it("reports its connection to the app-wide pill", async () => {
+  it("is the viewed channel, and reports its connection, only while in front", async () => {
     await draw();
-    expect(state.reported).toContain("live");
+    expect(state.reported.at(-1)).toBe("live");
+    expect(state.cursorActive.at(-1)).toBe(true);
+    // Something is pushed over it: it stays mounted, but goes quiet.
+    act(() => blur());
+    expect(state.reported.at(-1)).toBeNull();
+    expect(state.cursorActive.at(-1)).toBe(false);
+    act(() => refocus());
+    expect(state.reported.at(-1)).toBe("live");
+    expect(state.cursorActive.at(-1)).toBe(true);
   });
 
   it("sends the draft from the composer, and greys Send while it is empty", async () => {
@@ -240,13 +270,28 @@ describe("a channel on the phone", () => {
     // Your own message is never what is new to you.
     state.chat = { ...state.chat, viewerId: "u9" };
     await draw();
-    const line = tree!.root.findAll(
-      (node) =>
-        node.props.accessibilityLabel === NEW_MESSAGES_DIVIDER_LABEL &&
-        (node.type as unknown) === "View",
-    );
-    expect(line.length).toBeGreaterThan(0);
-    expect(screenText(tree!)).toContain(MESSAGE_WORDS.newDivider);
+    // The line sits right above the one message after the cursor, and Sam's
+    // name heads it again as a new run.
+    const text = screenText(tree!);
+    expect(text).toContain(MESSAGE_WORDS.newDivider);
+    const lines = text.split("\n");
+    const at = lines.indexOf(MESSAGE_WORDS.newDivider);
+    // Under it: Sam's face, then Sam's name, starting the run anew.
+    expect(lines.slice(at + 1, at + 3)).toContain("Sam Rivera");
+    // The stand-in list draws its cells in data order, newest first; each
+    // cell draws its line above its message. So the line comes right
+    // before the newest message's cell, and the older ones follow it.
+    const newest = lines.indexOf("Count me in");
+    expect(newest).toBeGreaterThan(at);
+    expect(newest - at).toBeLessThanOrEqual(4);
+    expect(lines.indexOf("I can take four")).toBeGreaterThan(newest);
+    expect(
+      tree!.root.findAll(
+        (node) =>
+          node.props.accessibilityLabel === NEW_MESSAGES_DIVIDER_LABEL &&
+          (node.type as unknown) === "View",
+      ),
+    ).toHaveLength(1);
   });
 
   it("says why a member can't post, in place of the composer", async () => {
@@ -278,5 +323,45 @@ describe("a channel on the phone", () => {
     expect(screenText(tree!)).toContain(CHANNEL_VIEW_WORDS.olderFailed);
     await press(CHANNEL_VIEW_WORDS.tryAgain);
     expect(state.chat.loadOlder).toHaveBeenCalled();
+  });
+
+  it("keeps paging older history after the first page reaches the read cursor", async () => {
+    // A few unread: the loaded page reaches back past the cursor, which only
+    // settles where the New line goes, never whether scrolling up pages.
+    state.mark = { lastReadAt: "2026-12-04T18:02:00Z", count: 1 };
+    state.chat = { ...state.chat, viewerId: "u9", hasOlder: true };
+    await draw();
+    const list = tree!.root.find(
+      (node) => node.props.inverted === true && "onEndReached" in node.props,
+    );
+    await act(async () => list.props.onEndReached());
+    expect(state.chat.loadOlder).toHaveBeenCalledTimes(1);
+  });
+
+  it("pages back past a first page that is all deleted", async () => {
+    state.chat = {
+      ...state.chat,
+      hasOlder: true,
+      messages: [
+        message("u1", "gone", "2026-12-04T18:00:00Z", { is_deleted: true }),
+      ],
+    };
+    // The block list leaves deleted messages out, as the real one does.
+    state.hideDeleted = true;
+    await draw();
+    expect(state.chat.loadOlder).toHaveBeenCalled();
+    expect(screenText(tree!)).not.toContain(CHANNEL_VIEW_WORDS.empty);
+  });
+
+  it("says a channel the member can no longer read is gone, with no composer", async () => {
+    state.chat = { ...state.chat, unavailable: true };
+    await draw();
+    const text = screenText(tree!);
+    expect(text).toContain(CHANNEL_UNAVAILABLE_TITLE);
+    expect(text).toContain(CHANNEL_UNAVAILABLE_BODY);
+    expect(text).not.toContain("Count me in");
+    expect(
+      tree!.root.findAll((node) => (node.type as unknown) === "TextInput"),
+    ).toEqual([]);
   });
 });

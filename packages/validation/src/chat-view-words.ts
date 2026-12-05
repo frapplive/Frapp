@@ -197,6 +197,11 @@ export function moreUnreadLabel(count: number): string {
   return `${count} more unread`;
 }
 
+/** A count as a badge draws it, on both apps: "7", "99+". */
+export function countLabel(count: number): string {
+  return count > 99 ? "99+" : String(count);
+}
+
 /** "Show all 61": back from Unread only to the whole list. */
 export function showAllLabel(count: number): string {
   return `Show all ${count}`;

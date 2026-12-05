@@ -92,8 +92,10 @@ export const SHELL_PATHS = {
 } as const;
 
 /**
- * The path of one channel's conversation, `/x/channel?channel=<id>`: the
- * same parameter a chat link carries, so a link and a row open it alike.
+ * The path of one channel's conversation, `/x/channel?channel=<id>`, named
+ * by the parameter a chat link carries. Only the Chat tab's rows open it so
+ * far: a chat link still opens today's thread (`app/(app)/chat.tsx`) until a
+ * later step of #6851 points it here.
  */
 export function channelPath(channelId: string): string {
   return `${SHELL_PATHS.channel}?${CHAT_LINK_CHANNEL_PARAM}=${encodeURIComponent(channelId)}`;

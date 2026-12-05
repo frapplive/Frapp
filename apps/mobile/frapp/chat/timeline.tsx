@@ -61,9 +61,11 @@ export function Timeline({
   mark,
   onMarkRead,
   hasOlder,
+  olderMayHoldCursor,
   isLoadingOlder,
   olderError,
   loadOlder,
+  follow,
 }: {
   channelId: string;
   /** The conversation's name, for a screen reader: "Brothers". */
@@ -76,11 +78,22 @@ export function Timeline({
   /** What the unread count said as the conversation opened. */
   mark: NewMessagesMark | null;
   onMarkRead: () => void;
-  /** Older history may hold the read cursor (`loadedReachesCursor`). */
+  /** Older history may exist: scrolling up pages it. */
   hasOlder: boolean;
+  /**
+   * Older history may hold the read cursor, for the "New" line alone: false
+   * once the loaded window reaches back past it (`loadedReachesCursor`),
+   * while scrolling up still pages on.
+   */
+  olderMayHoldCursor: boolean;
   isLoadingOlder: boolean;
   olderError: boolean;
   loadOlder: () => void;
+  /**
+   * Changes each time the member sends: the list goes to the newest first,
+   * so their own message never lands out of sight, as today's chat does.
+   */
+  follow: number;
 }) {
   // Newest first: the inverted list's order.
   const items = useMemo(() => [...rows].reverse(), [rows]);
@@ -120,7 +133,7 @@ export function Timeline({
     channelKey: channelId,
     mark,
     rows: newRows,
-    hasOlder,
+    hasOlder: olderMayHoldCursor,
     isLoadingOlder,
     olderError,
     scrollToRow,
@@ -130,38 +143,46 @@ export function Timeline({
 
   // The rows on screen, oldest first. FlatList refuses a new
   // `onViewableItemsChanged` after mount, so the pair is made once and
-  // reads the latest report and row count through refs; an older page
-  // landing past the top moves no row on screen but shifts every
-  // oldest-first index, so the range is reported again when the count
-  // changes.
+  // reads the latest report and rows through refs. The rows on screen are
+  // kept by key, not index: a page landing at either end (older history
+  // above, a new message below while the member reads back) keeps the same
+  // rows on screen, so the list reports nothing, yet shifts their indices.
+  // Each change of rows finds them again by key and reports afresh.
   const reportRef = useRef(unread.reportRange);
-  const countRef = useRef(rows.length);
-  const viewableRef = useRef<{ newest: number; oldest: number } | null>(null);
+  const rowsRef = useRef(rows);
+  const viewableRef = useRef<{ newest: string; oldest: string } | null>(null);
   const [report] = useState(() => () => {
     const viewable = viewableRef.current;
     if (!viewable) return;
-    const count = countRef.current;
-    reportRef.current(count - 1 - viewable.oldest, count - 1 - viewable.newest);
+    const current = rowsRef.current;
+    const indexOf = (key: string) =>
+      current.findIndex((item) => item.row.message.client_message_id === key);
+    const first = indexOf(viewable.oldest);
+    const last = indexOf(viewable.newest);
+    if (first >= 0 && last >= 0) reportRef.current(first, last);
   });
   useEffect(() => {
     reportRef.current = unread.reportRange;
-    countRef.current = rows.length;
+    rowsRef.current = rows;
     report();
-  }, [unread.reportRange, rows.length, report]);
+  }, [unread.reportRange, rows, report]);
   const [viewability] = useState(() => ({
     viewabilityConfig: { itemVisiblePercentThreshold: 50 },
     onViewableItemsChanged: ({
       viewableItems,
     }: {
-      viewableItems: { index: number | null }[];
+      viewableItems: { index: number | null; key: string }[];
     }) => {
-      const indices = viewableItems.flatMap(({ index }) =>
-        typeof index === "number" ? [index] : [],
+      const shown = viewableItems.filter(
+        (entry): entry is { index: number; key: string } =>
+          typeof entry.index === "number",
       );
-      if (indices.length === 0) return;
+      if (shown.length === 0) return;
+      // Newest first on the inverted list: the lowest index is the newest.
+      const ordered = [...shown].sort((a, b) => a.index - b.index);
       viewableRef.current = {
-        newest: Math.min(...indices),
-        oldest: Math.max(...indices),
+        newest: ordered[0]!.key,
+        oldest: ordered[ordered.length - 1]!.key,
       };
       report();
     },
@@ -188,6 +209,16 @@ export function Timeline({
     },
     [dividerKey, kit],
   );
+
+  // The member sent: back to the newest, at once, before their message
+  // lands (`maintainVisibleContentPosition` would otherwise hold them
+  // where they were reading).
+  const followed = useRef(follow);
+  useEffect(() => {
+    if (followed.current === follow) return;
+    followed.current = follow;
+    listRef.current?.scrollToOffset({ offset: 0, animated: false });
+  }, [follow, listRef]);
 
   const onEndReached = useCallback(() => {
     if (hasOlder && !isLoadingOlder && !olderError) loadOlder();

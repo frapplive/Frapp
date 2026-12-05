@@ -1,37 +1,37 @@
 import { StyleSheet, Text, View } from "react-native";
-import { radius, size, space, text } from "../theme";
-import { useAccent } from "../ui/provider";
+import { countLabel } from "@repo/validation";
+import { color, radius, size, space, text } from "../theme";
 
 /**
- * Something new in a channel: a dot in the chapter's colour, as web's
- * sidebar draws it (R6Side). Decorative: the row says it in words.
+ * Something new in a channel: a dot in the main button's colour, as web's
+ * sidebar and the phone's bell draw it (R6Side). Never the chapter's
+ * colour, which marks only what is selected, on or a link. Decorative: the
+ * row says it in words.
  */
 export function UnreadDot() {
-  const accent = useAccent();
   return (
     <View
+      testID="unread-dot"
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
-      style={[styles.dot, { backgroundColor: accent.primary }]}
+      style={styles.dot}
     />
   );
 }
 
 /**
- * How many messages address the member (a mention): a count in the
- * chapter's colour, as web's sidebar draws it. Decorative, as the dot.
+ * How many messages address the member (a mention): a count, as web's
+ * sidebar draws it (`countLabel`, one rule with web). Decorative, as the dot.
  */
 export function UnreadCount({ count }: { count: number }) {
-  const accent = useAccent();
   return (
     <View
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
-      style={[styles.count, { backgroundColor: accent.primary }]}
+      testID="unread-count"
+      style={styles.count}
     >
-      <Text style={[styles.countText, { color: accent.onPrimary }]}>
-        {count > 99 ? "99+" : count}
-      </Text>
+      <Text style={styles.countText}>{countLabel(count)}</Text>
     </View>
   );
 }
@@ -41,6 +41,7 @@ const styles = StyleSheet.create({
     width: size.unreadDot,
     height: size.unreadDot,
     borderRadius: radius.full,
+    backgroundColor: color.mainButton,
   },
   count: {
     minWidth: size.countSmall,
@@ -49,6 +50,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: space[1.5],
     alignItems: "center",
     justifyContent: "center",
+    backgroundColor: color.mainButton,
   },
-  countText: { ...text("small", "bold") },
+  countText: { ...text("small", "bold"), color: color.onMainButton },
 });
