@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { sweepDoor } from "./agent-door.js";
 import { sweepTalk } from "./agent-talk.js";
 import { backUpIfDue, restoreDatabase, storeFor } from "./backup.js";
+import { closeIncluded } from "./close-included.js";
 import { closeOnMerge } from "./close-on-merge.js";
 import { loadConfig } from "./config.js";
 import { bootHint, connect, isLocalDatabase } from "./db.js";
@@ -74,6 +75,32 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
       console.error(JSON.stringify({ event: "close_on_merge_failed", reason: error instanceof Error ? error.message : String(error) }));
     } finally {
       closing = false;
+    }
+  };
+  // What the console closes by itself after a merge: the open pull requests the merge already included (close-included.ts).
+  // A merge that arrives while a sweep runs is swept straight after it, not left for the next change.
+  let sweeping = false;
+  let sweepAgain = false;
+  const closeIncludedPulls = async () => {
+    if (!acts || !copy) return;
+    if (sweeping) {
+      sweepAgain = true;
+      return;
+    }
+    sweeping = true;
+    try {
+      do {
+        sweepAgain = false;
+        const swept = await closeIncluded({ db, app: copy.app, acts, now: new Date(), log: (line) => console.error(line) });
+        if (swept.length) {
+          for (const { merged, closed } of swept) console.log(JSON.stringify({ event: "closed_included", merged, pulls: closed }));
+          announce(live, ["pulls", "issues", "agents"]);
+        }
+      } while (sweepAgain);
+    } catch (error) {
+      console.error(JSON.stringify({ event: "close_included_failed", reason: error instanceof Error ? error.message : String(error) }));
+    } finally {
+      sweeping = false;
     }
   };
   // Claims nobody works on any more are flagged, then given back to the board (stalls.ts). Without GitHub it only flags.
@@ -148,8 +175,11 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
         // What the copy stores reaches the open pages that show it (changes.ts).
         const changed = ({ items }: { items: boolean }) => {
           announce(live, areasForCopy(items));
-          // A pull request that merged may have left its issue open.
-          if (items) void closeMerged();
+          // A pull request that merged may have left its issue open, and the pull requests it included open.
+          if (items) {
+            void closeMerged();
+            void closeIncludedPulls();
+          }
         };
         copy = { webhookSecret: found.webhookSecret, copy: createGithubCopy({ db, app, changed }), app };
         acts = createActs({ db, app, log: (line) => console.error(line) });

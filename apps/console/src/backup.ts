@@ -55,7 +55,10 @@ const SCHEMA = "console";
  * are copied; its stalled claims (src/stalls.ts) are not, since they are
  * worked out again from the copy of GitHub and the sessions by the next
  * hourly pass. When each account last hit its usage limit
- * (src/usage.ts) is copied: a person's mark is not worked out again.
+ * (src/usage.ts) is copied: a person's mark is not worked out again. The
+ * merges swept for the pull requests they included (src/close-included.ts)
+ * are not: a restored console at worst sweeps the last day's merges once
+ * more, and closes nothing twice.
  */
 const LEFT_OUT: ReadonlySet<string> = new Set([
   "sessions",
@@ -69,6 +72,7 @@ const LEFT_OUT: ReadonlySet<string> = new Set([
   "agent_call_details",
   "agent_start_addresses",
   "stalls",
+  "included_sweeps",
 ]);
 const FORMAT = 1;
 /** The most the backed-up tables may take on disk (rows, indexes and all) for a copy to be built in memory. */
