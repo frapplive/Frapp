@@ -171,6 +171,8 @@ export interface Account {
   lastStartAt: Date | null;
   /** The issues its agents have lately said they are working on. */
   working: number[];
+  /** While this is ahead, the account is at its usage limit and no agent is started in it (usage.ts). */
+  limitUntil: Date | null;
 }
 
 export interface StartRow {
@@ -377,6 +379,8 @@ export const TASK_PROMPT = [
   "",
   'If kind is "test": call whoami, then check_in with state "done", and stop.',
   "",
+  'If you are told this account has reached a usage limit, call check_in with state "limit_hit" and, when a reset time is shown, "resets_at" as an ISO 8601 time, then stop.',
+  "",
   "Whenever something you need is not there (a connector is missing, a call is denied, a host is refused, a tool is not installed, a secret is not set, a repository is out of reach), call report_gap before you work around it or stop.",
   "",
   "If the console's tools are missing, or the payload names no kind, say so in one line and stop.",
@@ -401,9 +405,10 @@ export function createStarts({ db, fire, key, now = () => new Date() }: { db: Db
       started: string | number;
       last_start: Stamp | null;
       working: (number | null)[] | null;
+      limit_until: Stamp | null;
     }>(
       // One row for each person and name among the open connections; a name connected twice is still one account.
-      "select c.github_id, c.github_login, c.label, a.set_at, " +
+      "select c.github_id, c.github_login, c.label, a.set_at, l.until as limit_until, " +
         `(select count(*) from console.agent_starts s where s.account_github_id = c.github_id and s.account_label = c.label and s.created_at >= $1 and ${COUNTED}) as started, ` +
         "(select max(s.created_at) from console.agent_starts s where s.account_github_id = c.github_id and s.account_label = c.label) as last_start, " +
         "(select array_agg(distinct g.working_on) from console.agent_sessions g join console.agent_connections k on k.id = g.connection_id " +
@@ -412,6 +417,7 @@ export function createStarts({ db, fire, key, now = () => new Date() }: { db: Db
         `and ${WORK_NOT_OVER}) as working ` +
         "from (select distinct github_id, github_login, label from console.agent_connections where revoked_at is null) c " +
         "left join console.agent_start_addresses a on a.github_id = c.github_id and a.label = c.label " +
+        "left join console.account_limits l on l.github_id = c.github_id and l.label = c.label " +
         "order by c.github_login, c.label",
       [hourAgo(), new Date(now().getTime() - WORKING_MINUTES * 60_000)],
     );
@@ -427,6 +433,7 @@ export function createStarts({ db, fire, key, now = () => new Date() }: { db: Db
         room: Math.max(0, STARTS_AN_HOUR - started),
         lastStartAt: row.last_start ? date(row.last_start) : null,
         working: (row.working ?? []).filter((number): number is number => number !== null).sort((a, b) => a - b),
+        limitUntil: row.limit_until ? date(row.limit_until) : null,
       };
     });
   }
@@ -436,7 +443,13 @@ export function createStarts({ db, fire, key, now = () => new Date() }: { db: Db
     return rows[0] ? toPlan(rows[0]) : null;
   };
 
-  /** The account a start goes to: the one named, or the ready one whose agents are at work on the fewest issues, then the one with the most room. */
+  /** True while someone has said the account is at its usage limit and when that lifts, and it has not yet. */
+  const limited = (account: Account) => account.limitUntil !== null && account.limitUntil.getTime() > now().getTime();
+
+  /**
+   * The account a start goes to: the one named, or the ready one whose agents are at work on the fewest issues, then the one with the most room.
+   * An account at its usage limit is passed over, and refused when named.
+   */
   async function choose(ask: StartAsk, from: Db): Promise<Account> {
     const all = await accounts(from);
     if (ask.account) {
@@ -445,10 +458,13 @@ export function createStarts({ db, fire, key, now = () => new Date() }: { db: Db
       if (!named) throw new NotStarted("No connected Claude account has that name.");
       if (!named.ready) throw new NotStarted(`${named.label} has no start address yet. Its person stores one in Settings.`);
       if (!named.room) throw new NotStarted(`${named.label} has started ${STARTS_AN_HOUR} agents in the last hour, which is the most for one account.`);
+      if (limited(named)) throw new NotStarted(`${named.label} is at its usage limit until ${named.limitUntil?.toISOString()}. Start in another account, or once it lifts.`);
       return named;
     }
-    const ready = all.filter((account) => account.ready);
-    if (!ready.length) throw new NotStarted("No Claude account can be started yet. A start address is stored in Settings.");
+    const startable = all.filter((account) => account.ready);
+    if (!startable.length) throw new NotStarted("No Claude account can be started yet. A start address is stored in Settings.");
+    const ready = startable.filter((account) => !limited(account));
+    if (!ready.length) throw new NotStarted("Every Claude account that can be started is at its usage limit. Starting agents shows when each lifts.");
     const preferred = ask.prefer ? ready.find((account) => account.githubId === ask.prefer?.githubId && account.label === ask.prefer.label && account.room > 0) : undefined;
     if (preferred) return preferred;
     const open = ready.filter((account) => account.room > 0).sort((a, b) => a.working.length - b.working.length || b.room - a.room || (a.lastStartAt?.getTime() ?? 0) - (b.lastStartAt?.getTime() ?? 0));

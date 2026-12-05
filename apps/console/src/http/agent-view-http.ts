@@ -5,6 +5,7 @@
  */
 
 import { openGaps } from "../gaps.js";
+import { connectedUsage } from "../usage.js";
 import type { IncomingMessage, ServerResponse } from "node:http";
 
 import { calls } from "../call-log.js";
@@ -66,7 +67,9 @@ export function createAgentViews(host: ViewHost) {
       const path = url.pathname;
       const posting = request.method === "POST";
       if (path === "/agents" && !posting) {
-        send(response, 200, agentsPage(session, await agentsAtWork(db, now()), now(), url.searchParams.get("view") === "epic" ? "epic" : "groups", await openGaps(db)));
+        const view = url.searchParams.get("view") === "epic" ? "epic" : "groups";
+        const [agents, gaps, usage] = await Promise.all([agentsAtWork(db, now()), openGaps(db), connectedUsage(db, now())]);
+        send(response, 200, agentsPage(session, agents, now(), view, gaps, usage));
         return true;
       }
       const one = /^\/agents\/([A-Za-z0-9_-]{43})(\/message)?$/.exec(path);

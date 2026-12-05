@@ -1,0 +1,273 @@
+/**
+ * How much each connected Claude account has been used (#6878), from what
+ * the console already holds: the starts it made (console.agent_starts), the
+ * calls its agents made through the door (console.agent_calls), and what an
+ * agent or a person said about the account's usage limit
+ * (console.account_limits, migrations/0013).
+ *
+ * The console cannot see inside a Claude account, so these are not
+ * Anthropic's numbers: they are the work the console saw. An account is a
+ * person and a connection's name, the key starting uses (starts.ts
+ * `accounts`), so the calls of a connection that was revoked still count
+ * under its account.
+ *
+ * Two windows: today, from midnight in the owner's time zone (day.ts), and
+ * the last seven days, today included. "Hours at work" is, for each session,
+ * its last call less its first inside the window, summed, so a session that
+ * ran across midnight counts whole in the seven days and in two pieces on
+ * the days.
+ */
+
+import type { Db } from "./db.js";
+import { dayIn, dayStart } from "./day.js";
+
+/** The days a strip shows, today included. */
+export const USAGE_DAYS = 7;
+
+export interface UsageWindow {
+  starts: { plan: number; build: number; test: number; failed: number };
+  sessions: number;
+  /** Tool calls: what an agent asked the console to do, not the handshakes around them. */
+  calls: number;
+  hours: number;
+}
+
+export interface AccountLimit {
+  hitAt: Date;
+  /** When the limit lifts, if anyone said. */
+  until: Date | null;
+  /** Who said so: a person's login, or the connection's name. */
+  by: string;
+  byAgent: boolean;
+}
+
+export interface AccountUsage {
+  githubId: number;
+  label: string;
+  today: UsageWindow;
+  lastSevenDays: UsageWindow;
+  /** One entry for each of the seven days, oldest first: the day as the tracker writes it, and its tool calls. */
+  days: { day: string; calls: number; hours: number }[];
+  limit: AccountLimit | null;
+}
+
+const keyOf = (githubId: number | string, label: string) => `${Number(githubId)}\n${label}`;
+
+const emptyWindow = (): UsageWindow => ({ starts: { plan: 0, build: 0, test: 0, failed: 0 }, sessions: 0, calls: 0, hours: 0 });
+
+/** Hours to one decimal place, as a page and a tool both show them. */
+const tenths = (hours: number) => Math.round(hours * 10) / 10;
+
+/**
+ * The midnights the seven days begin at, oldest first. Each one is worked
+ * out from the day itself, so a day the clocks change is 23 or 25 hours long.
+ */
+export function dayStarts(now: Date): Date[] {
+  const starts = [dayStart(now)];
+  while (starts.length < USAGE_DAYS) {
+    const later = starts[0] as Date;
+    // Noon of the day before is inside that day, whatever the clocks did.
+    starts.unshift(dayStart(new Date(later.getTime() - 12 * 3_600_000)));
+  }
+  return starts;
+}
+
+/** Whether an account is at its limit now: someone said when it lifts, and that is still ahead. */
+export const atLimit = (limit: Pick<AccountLimit, "until"> | null, now: Date) => Boolean(limit?.until && limit.until.getTime() > now.getTime());
+
+/**
+ * The usage of every account that has an open connection, made a start or
+ * made a call in the last seven days, keyed by `usageKey`. Three reads, one
+ * per table, whatever the number of accounts.
+ */
+export async function accountUsage(db: Db, now: Date): Promise<Map<string, AccountUsage>> {
+  const bounds = dayStarts(now);
+  const since = bounds[0] as Date;
+  const todayIndex = USAGE_DAYS - 1;
+
+  const [calls, starts, limits] = await Promise.all([
+    // One row per account, session and day: the day's tool calls and its first and last call of any kind.
+    db.query<{ github_id: string | number; label: string; session_id: string; day: string | number; calls: string | number; first_at: Date | string; last_at: Date | string }>(
+      "select k.github_id, k.label, c.session_id, " +
+        "(select count(*) from unnest($2::timestamptz[]) as b(t) where b.t <= c.at) - 1 as day, " +
+        "count(*) filter (where c.method = 'tools/call') as calls, min(c.at) as first_at, max(c.at) as last_at " +
+        "from console.agent_calls c join console.agent_connections k on k.id = c.connection_id " +
+        "where c.at >= $1 and c.at <= $3 and c.session_id is not null " +
+        "group by k.github_id, k.label, c.session_id, day",
+      [since, bounds, now],
+    ),
+    db.query<{ account_github_id: string | number; account_label: string; kind: "test" | "plan" | "build"; outcome: string; reason: string | null; created_at: Date | string }>(
+      "select account_github_id, account_label, kind, outcome, reason, created_at from console.agent_starts where created_at >= $1 and created_at <= $2",
+      [since, now],
+    ),
+    db.query<{ github_id: string | number; label: string; hit_at: Date | string; until: Date | string | null; set_by_login: string; by_agent: boolean }>(
+      "select github_id, label, hit_at, until, set_by_login, by_agent from console.account_limits",
+    ),
+  ]);
+
+  const usage = new Map<string, AccountUsage>();
+  const entry = (githubId: number | string, label: string): AccountUsage => {
+    const key = keyOf(githubId, label);
+    let found = usage.get(key);
+    if (!found) {
+      found = {
+        githubId: Number(githubId),
+        label,
+        today: emptyWindow(),
+        lastSevenDays: emptyWindow(),
+        days: bounds.map((bound) => ({ day: dayIn(bound), calls: 0, hours: 0 })),
+        limit: null,
+      };
+      usage.set(key, found);
+    }
+    return found;
+  };
+  const dayOf = (at: Date) => {
+    let index = 0;
+    for (let i = 0; i < bounds.length; i++) if ((bounds[i] as Date).getTime() <= at.getTime()) index = i;
+    return index;
+  };
+
+  // Sessions: the span inside each window, from the first call it made there to its last.
+  const spans = new Map<string, { account: AccountUsage; first: number; last: number; todayFirst: number | null; todayLast: number | null }>();
+  for (const row of calls.rows) {
+    const account = entry(row.github_id, row.label);
+    const day = Math.max(0, Math.min(todayIndex, Number(row.day)));
+    const first = new Date(row.first_at).getTime();
+    const last = new Date(row.last_at).getTime();
+    const counted = Number(row.calls);
+    const slot = account.days[day];
+    if (slot) {
+      slot.calls += counted;
+      slot.hours += (last - first) / 3_600_000;
+    }
+    account.lastSevenDays.calls += counted;
+    if (day === todayIndex) account.today.calls += counted;
+    const key = `${keyOf(row.github_id, row.label)}\n${row.session_id}`;
+    const span = spans.get(key) ?? { account, first, last, todayFirst: null, todayLast: null };
+    span.first = Math.min(span.first, first);
+    span.last = Math.max(span.last, last);
+    if (day === todayIndex) {
+      span.todayFirst = Math.min(span.todayFirst ?? first, first);
+      span.todayLast = Math.max(span.todayLast ?? last, last);
+    }
+    spans.set(key, span);
+  }
+  for (const span of spans.values()) {
+    span.account.lastSevenDays.sessions += 1;
+    span.account.lastSevenDays.hours += (span.last - span.first) / 3_600_000;
+    if (span.todayFirst !== null && span.todayLast !== null) {
+      span.account.today.sessions += 1;
+      span.account.today.hours += (span.todayLast - span.todayFirst) / 3_600_000;
+    }
+  }
+
+  // Starts, counted the way an account's hour counts them (starts.ts `COUNTED`): one Anthropic turned away is a failure, one that never answered may have started.
+  for (const row of starts.rows) {
+    const account = entry(row.account_github_id, row.account_label);
+    const failed = row.outcome === "failed" && row.reason !== "no_answer";
+    const today = dayOf(new Date(row.created_at)) === todayIndex;
+    for (const window of today ? [account.today, account.lastSevenDays] : [account.lastSevenDays]) {
+      if (failed) window.starts.failed += 1;
+      else window.starts[row.kind] += 1;
+    }
+  }
+
+  for (const row of limits.rows) {
+    entry(row.github_id, row.label).limit = {
+      hitAt: new Date(row.hit_at),
+      until: row.until === null ? null : new Date(row.until),
+      by: row.set_by_login,
+      byAgent: row.by_agent,
+    };
+  }
+
+  for (const account of usage.values()) {
+    account.today.hours = tenths(account.today.hours);
+    account.lastSevenDays.hours = tenths(account.lastSevenDays.hours);
+    for (const day of account.days) day.hours = tenths(day.hours);
+  }
+  return usage;
+}
+
+export const usageKey = (account: { githubId: number; label: string }) => keyOf(account.githubId, account.label);
+
+/** An account with nothing in the seven days, so every account shows the same shape. */
+export function noUsage(account: { githubId: number; label: string }, now: Date): AccountUsage {
+  return {
+    githubId: account.githubId,
+    label: account.label,
+    today: emptyWindow(),
+    lastSevenDays: emptyWindow(),
+    days: dayStarts(now).map((bound) => ({ day: dayIn(bound), calls: 0, hours: 0 })),
+    limit: null,
+  };
+}
+
+/** One account's usage, or none. */
+export const usageOf = (all: ReadonlyMap<string, AccountUsage>, account: { githubId: number; label: string }, now: Date) => all.get(usageKey(account)) ?? noUsage(account, now);
+
+/** The most ahead a reset time may be: a weekly limit lifts within the week. */
+const LIMIT_AHEAD_DAYS = 8;
+
+/** A reset time an agent or a person gave, or why it is not one. */
+export function resetTime(text: string, now: Date): Date | string {
+  const at = new Date(text);
+  if (!/^\d{4}-\d{2}-\d{2}T/.test(text) || Number.isNaN(at.getTime())) return '"resets_at" is not a time. Give it as ISO 8601, such as 2026-12-05T18:00:00Z.';
+  if (at.getTime() <= now.getTime()) return '"resets_at" has already passed.';
+  if (at.getTime() > now.getTime() + LIMIT_AHEAD_DAYS * 86_400_000) return `"resets_at" is more than ${LIMIT_AHEAD_DAYS} days ahead.`;
+  return at;
+}
+
+/** Records that an account hit its limit: told by one of its agents, or marked by its person. A newer report replaces the older. */
+export async function markLimit(db: Db, account: { githubId: number; label: string }, said: { until: Date | null; by: string; byAgent: boolean }, now: Date): Promise<void> {
+  await db.query(
+    "insert into console.account_limits (github_id, label, hit_at, until, set_by_login, by_agent) values ($1, $2, $3, $4, $5, $6) " +
+      "on conflict (github_id, label) do update set hit_at = excluded.hit_at, until = excluded.until, set_by_login = excluded.set_by_login, by_agent = excluded.by_agent",
+    [account.githubId, account.label, now, said.until, said.by, said.byAgent],
+  );
+}
+
+/** A person says their account's limit has lifted. The row stays, so the page still says when it was last hit. */
+export async function clearLimit(db: Db, account: { githubId: number; label: string }, by: string, now: Date): Promise<boolean> {
+  const { rows } = await db.query(
+    "update console.account_limits set until = $3, set_by_login = $4, by_agent = false where github_id = $1 and label = $2 and (until is null or until > $3) returning 1",
+    [account.githubId, account.label, now, by],
+  );
+  return rows.length > 0;
+}
+
+/** The numbers as a tool returns them. */
+export function usageForTool(usage: AccountUsage, now: Date) {
+  const windowOf = (window: UsageWindow) => ({
+    starts: window.starts,
+    sessions: window.sessions,
+    tool_calls: window.calls,
+    hours_at_work: window.hours,
+  });
+  return {
+    usage: { today: windowOf(usage.today), last_7_days: windowOf(usage.lastSevenDays) },
+    limit: usage.limit
+      ? {
+          hit_at: usage.limit.hitAt.toISOString(),
+          until: usage.limit.until?.toISOString() ?? null,
+          at_limit_now: atLimit(usage.limit, now),
+          said_by: usage.limit.byAgent ? `an agent (${usage.limit.by})` : usage.limit.by,
+        }
+      : null,
+  };
+}
+
+/** Every account with an open connection, with its usage, in the order Starting agents lists them. */
+export async function connectedUsage(db: Db, now: Date): Promise<{ githubId: number; login: string; label: string; usage: AccountUsage }[]> {
+  const [{ rows }, usage] = await Promise.all([
+    db.query<{ github_id: string | number; github_login: string; label: string }>(
+      "select distinct github_id, github_login, label from console.agent_connections where revoked_at is null order by github_login, label",
+    ),
+    accountUsage(db, now),
+  ]);
+  return rows.map((row) => {
+    const account = { githubId: Number(row.github_id), label: row.label };
+    return { ...account, login: row.github_login, usage: usageOf(usage, account, now) };
+  });
+}

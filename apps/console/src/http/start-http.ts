@@ -15,6 +15,8 @@ import type { Session } from "../sessions.js";
 import { NotStarted, notStartable, START_KINDS, type StartKind, type Starts } from "../starts.js";
 import { item as readItem, type Item } from "../work.js";
 import { openGaps, reachOf, readKnown, startWarnings, startWords } from "../gaps.js";
+import { accountUsage, clearLimit, markLimit } from "../usage.js";
+import { LIMIT_CLEAR_PATH, LIMIT_HOURS, LIMIT_PATH } from "./usage-pages.js";
 import { ACCOUNTS_PATH, ADDRESS_PATH, SETUP_PATH, accountsPage, isSetupStep, issueAgents, setupDialog, setupHref, type SetupStep } from "./start-pages.js";
 
 export interface StartHost {
@@ -37,7 +39,14 @@ export function createStartRoutes(host: StartHost) {
   const showAccounts = async (response: ServerResponse, session: Session, status: number, shown: { problem?: string; setup?: { label: string; step?: SetupStep; typedUrl?: string; problem?: string } } = {}) => {
     const setup = shown.setup;
     // The setup's last step shows this person's newest test in that account; asked beside the page's own reads.
-    const [accounts, made, lastTest, gaps, reach] = await Promise.all([starts.accounts(), starts.recent(), setup ? starts.lastTest(session, setup.label) : null, openGaps(db), reachOf(db)]);
+    const [accounts, made, lastTest, gaps, reach, usage] = await Promise.all([
+      starts.accounts(),
+      starts.recent(),
+      setup ? starts.lastTest(session, setup.label) : null,
+      openGaps(db),
+      reachOf(db),
+      accountUsage(db, now()),
+    ]);
     const canStore = starts.canStore();
     const account = setup ? accounts.find((one) => one.githubId === session.githubId && one.label === setup.label) : undefined;
     // An account that is not this person's opens no setup. What was refused there is still said, on the page.
@@ -57,7 +66,7 @@ export function createStartRoutes(host: StartHost) {
             ...(setup.problem ? { problem: setup.problem } : {}),
           })
         : "";
-    send(response, status, accountsPage(session, { accounts, starts: made, canStore, now: now(), gaps, reach, ...(problem ? { problem } : {}) }, over));
+    send(response, status, accountsPage(session, { accounts, starts: made, canStore, now: now(), gaps, reach, usage, ...(problem ? { problem } : {}) }, over));
   };
 
   return {
@@ -111,6 +120,29 @@ export function createStartRoutes(host: StartHost) {
         const form = await host.requireCsrf(request, session);
         const label = form.get("label") ?? "";
         if (await starts.removeAddress(session, label)) await audit(db, "agent_start_address_removed", session, { account: label });
+        redirect(response, ACCOUNTS_PATH);
+        return true;
+      }
+      if ((path === LIMIT_PATH || path === LIMIT_CLEAR_PATH) && posting) {
+        const form = await host.requireCsrf(request, session);
+        const label = form.get("label") ?? "";
+        // A person marks only their own account: one of their open connections, by name.
+        const own = (await starts.accounts()).find((account) => account.githubId === session.githubId && account.label === label);
+        if (!own) {
+          await showAccounts(response, session, 403, { problem: "That is not one of your connected Claude accounts." });
+          return true;
+        }
+        if (path === LIMIT_CLEAR_PATH) {
+          if (await clearLimit(db, own, session.login, now())) await audit(db, "account_limit_cleared", session, { account: label });
+        } else {
+          const hours = Number(form.get("hours") ?? "");
+          if (!(LIMIT_HOURS as readonly number[]).includes(hours)) {
+            await showAccounts(response, session, 400, { problem: "Pick how long the account is at its limit." });
+            return true;
+          }
+          await markLimit(db, own, { until: new Date(now().getTime() + hours * 3_600_000), by: session.login, byAgent: false }, now());
+          await audit(db, "account_limit_marked", session, { account: label, hours });
+        }
         redirect(response, ACCOUNTS_PATH);
         return true;
       }

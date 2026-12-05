@@ -154,6 +154,8 @@ export function stateSentence(facts: StateFacts, now: Date): StateSentence {
     const note = facts.note ? firstLine(facts.note) : "";
     return sentence(note ? `Blocked: ${note}` : "Blocked", "wt", "warn", "person", false, quiet);
   }
+  // Its account ran out of room: nothing more comes of this session, and a person picks the work up in another account or after the reset.
+  if (facts.state === "limit_hit") return sentence("Stopped at its account's usage limit", "wt", "warn", "person", false, quiet);
   if (facts.planWaiting) return sentence(`Plan ${facts.planWaiting.id} waits for a yes`, "wt", "plain", "person", false, quiet);
   if (pull && isOpenPull(pull)) {
     const open = openPullState(pull);

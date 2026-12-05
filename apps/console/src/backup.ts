@@ -54,7 +54,8 @@ const SCHEMA = "console";
  * with the plans they ask about. The console's settings (src/settings.ts)
  * are copied; its stalled claims (src/stalls.ts) are not, since they are
  * worked out again from the copy of GitHub and the sessions by the next
- * hourly pass.
+ * hourly pass. When each account last hit its usage limit
+ * (src/usage.ts) is copied: a person's mark is not worked out again.
  */
 const LEFT_OUT: ReadonlySet<string> = new Set([
   "sessions",

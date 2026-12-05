@@ -19,6 +19,7 @@ import { BOARD_STATES, isPriority, KINDS, NotValid, PRIORITIES, type Acts } from
 import { CONNECTOR_NAME_SENT_MOST, CONNECTORS_MOST, CONNECTORS_SENT_MOST, recordReach, reportedLately } from "./gaps.js";
 import { githubUrl, REPOSITORY } from "./github.js";
 import { withoutSecretShapes } from "./secret-shapes.js";
+import { markLimit, resetTime } from "./usage.js";
 import { stallOf, stallsOf, type Stall } from "./stalls.js";
 import { ReadOnly, tool, type Tool, type ToolContext } from "./tool-kit.js";
 import { handedAtStart, PLAYBOOK } from "./tools-playbook.js";
@@ -155,7 +156,17 @@ const TRACKER: Tool[] = [
     writes: true,
     input: {
       issue: { ...NUMBER, description: "The issue or pull request you are working on. Leave out when the work has none yet.", optional: true },
-      state: { type: "string", description: "How far along the work is.", enum: CHECK_IN_STATES },
+      state: {
+        type: "string",
+        description: 'How far along the work is. "limit_hit" when you are told this account has reached a usage limit: say when it resets with "resets_at", then stop.',
+        enum: CHECK_IN_STATES,
+      },
+      resets_at: {
+        type: "string",
+        description: 'With "limit_hit": when the limit lifts, as ISO 8601 (2026-12-05T18:00:00Z), if you were shown it. The console starts no agent in this account until then.',
+        max: 40,
+        optional: true,
+      },
       branch: { type: "string", description: "The git branch the work is on.", max: 200, optional: true },
       session_link: { type: "string", description: "A link to this Claude session, starting https://claude.ai/, so a person can open it.", max: 300, optional: true },
       note: {
@@ -180,7 +191,14 @@ const TRACKER: Tool[] = [
       if (args.issue !== undefined && !(await readItem(context.db, args.issue))) throw new NotValid(`The console's copy of GitHub has no #${args.issue}.`);
       if (args.session_link !== undefined && !/^https:\/\/claude\.ai\/[\w\-./?=&%#:]*$/.test(args.session_link)) throw new NotValid('"session_link" is not a link to claude.ai.');
       if (args.branch !== undefined && !/^[\w\-./]+$/.test(args.branch)) throw new NotValid('"branch" is not a branch name.');
+      if (args.resets_at !== undefined && args.state !== "limit_hit") throw new NotValid('"resets_at" goes with the state "limit_hit".');
+      const resets = args.resets_at === undefined ? null : resetTime(args.resets_at, context.now);
+      if (typeof resets === "string") throw new NotValid(resets);
       await checkIn(context.db, context.session.id, { issue: args.issue ?? null, branch: args.branch ?? null, sessionLink: args.session_link ?? null, state: args.state, note }, context.now);
+      // Said on the account, not only the session, so a later check-in does not erase when its limit was hit (usage.ts).
+      if (args.state === "limit_hit") {
+        await markLimit(context.db, { githubId: context.caller.githubId, label: context.caller.label }, { until: resets, by: context.caller.label, byAgent: true }, context.now);
+      }
       // An agent that is starting is handed what the agents before it learned (playbook.ts).
       // The check-in is saved by now, so a failure to read lessons must not make it look as if it was not.
       const handed =

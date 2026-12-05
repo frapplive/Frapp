@@ -70,6 +70,10 @@ function fakeFire(answer: () => Fired = () => ({ ok: true, sessionId: "session_0
   return { fire, fired };
 }
 
+/** An account the console has seen nothing of, as list_accounts says it. */
+const NOTHING = { starts: { plan: 0, build: 0, test: 0, failed: 0 }, sessions: 0, tool_calls: 0, hours_at_work: 0 };
+const NO_USAGE = { today: NOTHING, last_7_days: NOTHING };
+
 const owner = { githubId: OWNER.id, login: OWNER.login };
 const other = { githubId: STRANGER.id, login: STRANGER.login };
 const refusal = async (work: Promise<unknown>) => {
@@ -454,8 +458,8 @@ describe("the tools for starting agents", () => {
 
     expect(await run("list_accounts", "hub")).toEqual({
       accounts: [
-        { name: "Account A", person: OWNER.login, can_be_started: true, working_on: [], started_in_the_last_hour: 0, room_this_hour: STARTS_AN_HOUR },
-        { name: "Account B", person: OWNER.login, can_be_started: false, working_on: [], started_in_the_last_hour: 0, room_this_hour: 0 },
+        { name: "Account A", person: OWNER.login, can_be_started: true, working_on: [], started_in_the_last_hour: 0, room_this_hour: STARTS_AN_HOUR, usage: NO_USAGE, limit: null },
+        { name: "Account B", person: OWNER.login, can_be_started: false, working_on: [], started_in_the_last_hour: 0, room_this_hour: 0, usage: NO_USAGE, limit: null },
       ],
       plans_waiting: [],
     });
