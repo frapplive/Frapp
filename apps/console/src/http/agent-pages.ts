@@ -60,6 +60,24 @@ export function connectPage(session: Session, client: Client, request: ConnectRe
   );
 }
 
+/** How long the page that says a connection was made is shown before the browser goes back to Claude. */
+const CONNECTED_SECONDS = 2;
+
+/**
+ * What a person sees once they have pressed Connect: that the connection was
+ * made, under which name and for whom. Their browser then goes back to
+ * Claude with the code by itself; the button is the same address, for a
+ * browser that does not follow the page there.
+ */
+export function connectedPage(session: Session, client: Client, label: string, location: string): string {
+  return door(
+    "Connected",
+    `<p class="mu">${escapeHtml(client.name)} is connected as ${escapeHtml(label)}, acting for ${escapeHtml(session.login)}.</p>` +
+      `<a class="btn" href="${escapeHtml(location)}">Back to ${escapeHtml(client.name)}</a>`,
+    `<meta http-equiv="refresh" content="${CONNECTED_SECONDS};url=${escapeHtml(location)}">`,
+  );
+}
+
 // ── The gateway ──────────────────────────────────────────────────────────────
 
 export interface GatewayData {

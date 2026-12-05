@@ -19,6 +19,7 @@ import type { Outcome } from "./call-log.js";
 import type { Db } from "./db.js";
 import { NotAllowed, NotValid, refusalWords } from "./github-act.js";
 import { GithubRefused } from "./github-app.js";
+import { MARK_PNG_SIZE } from "./mark-raster.js";
 import { INSTRUCTIONS, ReadOnly, TOOLS, toolNamed, type ToolContext } from "./tools.js";
 
 /** The protocol versions answered, newest first. A client asking for another is offered the newest. */
@@ -65,6 +66,8 @@ export interface McpAnswer {
 export interface McpHost {
   db: Db;
   release: string;
+  /** The console's own address, which its icons are served from. */
+  publicUrl: string;
   /** What a tool runs with, for this caller and session. */
   context(caller: Caller, session: AgentSession | null, now: Date): Promise<ToolContext>;
   log(line: string): void;
@@ -158,7 +161,17 @@ export async function answerMcp(host: McpHost, caller: Caller, sessionHeader: st
     const client = typeof params_.clientInfo === "object" && params_.clientInfo !== null ? (params_.clientInfo as { name?: unknown; version?: unknown }) : {};
     const text = (value: unknown) => (typeof value === "string" && value ? value.slice(0, 80) : null);
     const sessionId = await openSession(host.db, caller, { name: text(client.name), version: text(client.version), protocol: version }, now);
-    const serverInfo = { name: "frapp-console", title: "Frapp Console", version: host.release };
+    const serverInfo = {
+      name: "frapp-console",
+      title: "Frapp Console",
+      version: host.release,
+      websiteUrl: host.publicUrl,
+      // What a client may show beside the server's name. PNG first: every client that shows icons draws one.
+      icons: [
+        { src: `${host.publicUrl}/assets/mark.png`, mimeType: "image/png", sizes: [`${MARK_PNG_SIZE}x${MARK_PNG_SIZE}`] },
+        { src: `${host.publicUrl}/assets/mark.svg`, mimeType: "image/svg+xml", sizes: ["any"] },
+      ],
+    };
     return {
       status: 200,
       body: result(id, {
@@ -170,7 +183,7 @@ export async function answerMcp(host: McpHost, caller: Caller, sessionHeader: st
       sessionId,
       session: { id: sessionId, clientName: text(client.name), clientVersion: text(client.version), protocol: version, workingOn: null, branch: null, sessionLink: null, state: null },
       // The instructions are the same for every client, so the log keeps what differs.
-      logged: { ...plain(), answered: { protocolVersion: version, serverInfo } },
+      logged: { ...plain(), answered: { protocolVersion: version, serverInfo: { name: serverInfo.name, title: serverInfo.title, version: serverInfo.version } } },
     };
   }
   if (method === "ping") return { status: 200, body: result(id, {}), session, logged: { ...plain(), answered: {} } };

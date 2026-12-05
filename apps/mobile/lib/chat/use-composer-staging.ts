@@ -58,6 +58,7 @@ import {
   withMentionPick,
   mentionPicksIn,
   taskTokensAsLabels,
+  withNewTaskPick,
   withTaskPicksApplied,
   type MentionPick,
   type TaskMentionPick,
@@ -106,51 +107,6 @@ function withoutKey<T>(
   const next = { ...map };
   delete next[key];
   return next;
-}
-
-/**
- * How many times `label` stands whole in `text`, by the bounds
- * `withTaskPicksApplied` swaps a label at: after the start or whitespace,
- * before the end, whitespace or punctuation.
- */
-export function wholeLabelCount(text: string, label: string): number {
-  let count = 0;
-  for (let from = text.indexOf(label); from >= 0;) {
-    const before = from === 0 ? "" : text.charAt(from - 1);
-    const after = text.charAt(from + label.length);
-    if (
-      (!before || /\s/u.test(before)) &&
-      (!after || /[\s.,;:!?)\]]/u.test(after))
-    ) {
-      count += 1;
-    }
-    from = text.indexOf(label, from + 1);
-  }
-  return count;
-}
-
-/**
- * `picks` with `pick` added. A label the text held whole before this pick
- * keeps its picks; ones past that count are left over from labels deleted
- * since (picked, erased, picked again as another task), and the newest of
- * them stand.
- */
-function withNewTaskPick(
-  picks: readonly TaskMentionPick[],
-  text: string,
-  pick: TaskMentionPick,
-): TaskMentionPick[] {
-  let keep = wholeLabelCount(text, pick.label);
-  const kept: TaskMentionPick[] = [];
-  for (let i = picks.length - 1; i >= 0; i--) {
-    const earlier = picks[i]!;
-    if (earlier.label === pick.label) {
-      if (keep === 0) continue;
-      keep -= 1;
-    }
-    kept.unshift(earlier);
-  }
-  return [...kept, pick];
 }
 
 /** Applies `change` to a channel's open edit, if it is still that message's. */

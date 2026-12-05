@@ -41,7 +41,7 @@ const CLAUDE_CALLBACKS: readonly string[] = ["https://claude.ai/api/mcp/auth_cal
 /** The only hosts a client's description of itself is read from. */
 const CLIENT_HOSTS: ReadonlySet<string> = new Set(["claude.ai", "claude.com"]);
 
-const CODE_SECONDS = 300;
+export const CODE_SECONDS = 300;
 const ACCESS_SECONDS = 3600;
 const REFRESH_DAYS = 60;
 /** A refresh token already traded still works this long, for a client whose first try got no answer. */
