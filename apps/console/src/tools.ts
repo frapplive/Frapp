@@ -14,6 +14,7 @@
 import { checkIn, CHECK_IN_STATES } from "./agent-door.js";
 import { ReadOnly, tool, type Tool, type ToolContext } from "./tool-kit.js";
 import { callTools } from "./tools-calls.js";
+import { waitingOnTool } from "./tools-home.js";
 import { BOARD_STATES, isPriority, KINDS, NotValid, PRIORITIES, type Acts } from "./github-act.js";
 import { githubUrl, REPOSITORY } from "./github.js";
 import {
@@ -398,7 +399,7 @@ const TRACKER: Tool[] = [
 ];
 
 /** Every tool the console serves, in the order a client is shown them. */
-export const TOOLS: readonly Tool[] = [...TRACKER, ...callTools(tool)];
+export const TOOLS: readonly Tool[] = [...TRACKER, tool(waitingOnTool(rowOf)), ...callTools(tool)];
 
 const BY_NAME = new Map(TOOLS.map((one) => [one.name, one]));
 export const toolNamed = (name: string) => BY_NAME.get(name) ?? null;

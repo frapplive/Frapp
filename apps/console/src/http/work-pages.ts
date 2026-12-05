@@ -54,7 +54,7 @@ export const symbolOf = (linked: Pick<Linked, "isPull" | "state">): Symbol =>
 export const wordOf = (linked: Pick<Linked, "isPull" | "state">) => (linked.isPull ? PULL_WORD[linked.state as PullState] : STATE_WORD[linked.state as WorkState]);
 const stateSymbol = (linked: Pick<Linked, "isPull" | "state">) => status(symbolOf(linked), wordOf(linked));
 
-const PRIORITY_WORD: Record<string, string> = { P1: "Urgent", P2: "High", P3: "Normal", P4: "Low" };
+export const PRIORITY_WORD: Record<string, string> = { P1: "Urgent", P2: "High", P3: "Normal", P4: "Low" };
 
 type Tab = "issues" | "roadmap" | "pulls";
 const TABS: { tab: Tab; href: string; title: string }[] = [

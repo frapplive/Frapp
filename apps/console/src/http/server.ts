@@ -17,7 +17,9 @@ import { createLive, type Live } from "../live.js";
 import type { Secrets } from "../secrets.js";
 import { countSessions, createSession, endSession, endSessionsOf, findSession, sameToken, SESSION_HOURS, type Session } from "../sessions.js";
 import { MARK_ICO, MARK_PNG, MARK_TOUCH_PNG } from "../mark-raster.js";
+import { personFor, waitingOn } from "../home.js";
 import { createDoor } from "./agent-http.js";
+import { homePage, parseShow } from "./home-pages.js";
 import { cookie, parseCookies } from "./cookies.js";
 import { copiedAmong, copyRead, find, hrefOf, issueBoard, issueChoices, item as readItem, nameFor, pullBoard, related, roadmap, type FindKind, type Item } from "../work.js";
 import { messagePage, notAvailablePage, sectionPage, SECTIONS, signInPage, TAB_ICON, type PageData } from "./pages.js";
@@ -264,7 +266,7 @@ export function createApp(options: AppOptions) {
     await audit(db, "sign_in", account);
     // Someone who came to connect a Claude account goes back to that page.
     const next = door.afterSignIn(request);
-    redirect(response, next?.location ?? "/agents", [
+    redirect(response, next?.location ?? "/", [
       cookie(SESSION_COOKIE, id, { maxAgeSeconds: SESSION_HOURS * 3600, secure }),
       clear(PKCE_COOKIE),
       ...(next?.cookies ?? []),
@@ -404,10 +406,13 @@ export function createApp(options: AppOptions) {
       await audit(db, "sign_out", session);
       return redirect(response, "/", [clear(SESSION_COOKIE)]);
     }
-    if (path === "/") return redirect(response, "/agents");
+    if (path === "/") {
+      const show = parseShow(url.searchParams);
+      return send(response, 200, homePage(session, await waitingOn(db, personFor(config, session), now(), show), now(), show));
+    }
     if (path === "/work" || path.startsWith("/work/") || path === "/find" || path === "/find.json") return work(response, session, url);
     const section = SECTIONS.find((candidate) => candidate.path === path);
-    if (!section || section.path === "/work" || section.path === "/agents") throw new HttpError(404, "There is no such page.");
+    if (!section || section.path === "/" || section.path === "/work" || section.path === "/agents") throw new HttpError(404, "There is no such page.");
     const data: PageData = {
       now: now(),
       health: {
