@@ -483,7 +483,7 @@ Reads the `NEXT_PUBLIC_*` references:
 
 ### apps/console (the developer console)
 
-Not in this Infisical project. The console has an Infisical project of its own with the two values it cannot run without, `DATABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`, and three for its GitHub App, `GITHUB_APP_CLIENT_ID`, `GITHUB_APP_PRIVATE_KEY` and `GITHUB_WEBHOOK_SECRET` (the owner created the App on 2026-12-04). All of them reach the console's machine through Secret Manager. What they are and how they are read: [the developer console guide § Secrets](../../guides/developer-console.md#secrets).
+Not in this Infisical project. The console has an Infisical project of its own with the two values it cannot run without, `DATABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`, and three for its GitHub App, `GITHUB_APP_CLIENT_ID`, `GITHUB_APP_PRIVATE_KEY` and `GITHUB_WEBHOOK_SECRET` (the owner created the App on 2026-12-04). One more is optional: `MANAGER_ANTHROPIC_API_KEY`, the Anthropic key for the console's manager (#6877), which is off without it. It is not the member API's `ANTHROPIC_API_KEY`. All of them reach the console's machine through Secret Manager. What they are and how they are read: [the developer console guide § Secrets](../../guides/developer-console.md#secrets).
 
 ### apps/mobile (Expo — EAS)
 

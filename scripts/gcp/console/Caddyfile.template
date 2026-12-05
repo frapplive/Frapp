@@ -4,6 +4,26 @@
 #
 # Caddy holds port 443 with a certificate it gets and renews by itself, and
 # passes everything to the console, which listens on this machine only.
+#
+# While the console restarts for a deploy nothing listens on 8080 for a few
+# seconds. Caddy holds each request that arrives then, trying to connect
+# every quarter second for up to 30 seconds, instead of answering 502
+# (#6886). It retries only a connection that could not be made, so no
+# request reaches the console twice. The console waits for GitHub before it
+# listens (src/github-link.ts, at most 10 seconds), well inside the 30.
+#
+# A retry has to send the request's body again, and Go closes the body when
+# the first try fails to connect, so a POST (every agent call) came back 502
+# without `request_buffers`: Caddy reads the body first and sends that copy.
+# 2MB is the largest body the console takes (a GitHub delivery, MAX_HOOK_BYTES
+# in src/http/server.ts); an agent call is at most 256KB.
+(console) {
+	reverse_proxy 127.0.0.1:8080 {
+		lb_try_duration 30s
+		lb_try_interval 250ms
+		request_buffers 2MiB
+	}
+}
 
 @@HOST@@ {
 	@@TLS@@
@@ -17,7 +37,7 @@
 	handle @agent {
 		@anthropic remote_ip @@AGENT_RANGES@@
 		handle @anthropic {
-			reverse_proxy 127.0.0.1:8080
+			import console
 		}
 		handle {
 			abort
@@ -25,6 +45,6 @@
 	}
 
 	handle {
-		reverse_proxy 127.0.0.1:8080
+		import console
 	}
 }

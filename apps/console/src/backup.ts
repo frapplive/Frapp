@@ -55,7 +55,15 @@ const SCHEMA = "console";
  * are copied; its stalled claims (src/stalls.ts) are not, since they are
  * worked out again from the copy of GitHub and the sessions by the next
  * hourly pass. When each account last hit its usage limit
- * (src/usage.ts) is copied: a person's mark is not worked out again.
+ * (src/usage.ts) is copied: a person's mark is not worked out again. The
+ * merges swept for the pull requests they included (src/close-included.ts)
+ * are not: a restored console at worst sweeps the last day's merges once
+ * more, and closes nothing twice. The manager's calls (src/manager/spend.ts)
+ * are copied: they are small, hold counts and money only, and are the record
+ * the monthly cap is summed from, so a restored console must not start the
+ * month at $0.
+ * Nor are the keys that make a write safe to send again (src/tool-keys.ts):
+ * each lives a day, and only matters to a call still being retried.
  */
 const LEFT_OUT: ReadonlySet<string> = new Set([
   "sessions",
@@ -69,6 +77,11 @@ const LEFT_OUT: ReadonlySet<string> = new Set([
   "agent_call_details",
   "agent_start_addresses",
   "stalls",
+  "included_sweeps",
+  // Read from Sentry again within minutes (sentry.ts); a link to an issue is found again in the GitHub copy.
+  "sentry_errors",
+  "sentry_sync",
+  "tool_keys",
 ]);
 const FORMAT = 1;
 /** The most the backed-up tables may take on disk (rows, indexes and all) for a copy to be built in memory. */

@@ -90,13 +90,19 @@ describe("cookies and pages", () => {
     expect(writtenDate(new Date("2026-12-04T18:30:00Z"))).toBe("December 4, 2026 at 1:30 PM Eastern");
   });
 
-  it("gives a person the first letter of their name, and an agent's account the first letter of its last word", () => {
+  it("gives a person the first letter of their name, and an agent's account two letters and its name", () => {
     const letter = (html: string) => />([^<]*)<\/span>$/.exec(html)?.[1];
     expect(letter(face("pdcarlson"))).toBe("P");
-    // Accounts are named alike up to the last word, so that is the one that tells them apart.
-    expect(["Account A", "Account B", "Paul Personal", "Frapp Devs Admin", " laptop  "].map((name) => letter(face(name, true, true)))).toEqual(["A", "B", "P", "A", "L"]);
+    expect(face("pdcarlson")).toContain('aria-hidden="true"');
+    // An account's mark is the initials of its name's first two words (marks.spec.ts has the whole rule).
+    expect(["Account A", "Account B", "Burner Account", "Frapp Devs Admin", " laptop  "].map((name) => letter(face(name, true, true)))).toEqual(["AA", "AB", "BA", "FD", "LA"]);
     expect(face("Account A", true, true)).toContain('class="av s2 sq ');
-    expect(letter(face("", true, true))).toBe("");
+    // The square's title says whose it is. Beside its written name it is not said again; standing alone, the name is what is said.
+    expect(face(`Account "A"`, true, true)).toContain('aria-hidden="true" title="Account &quot;A&quot;"');
+    expect(face(`Account "A"`, true, true, true)).toContain('role="img" aria-label="Account &quot;A&quot;" title="Account &quot;A&quot;"');
+    expect(letter(face("", true, true))).toBe("?");
+    // The colour is the name's, the same on every page.
+    expect(/ c\d/.exec(face("Burner Account", true, true))?.[0]).toBe(/ c\d/.exec(face("Burner Account", false, true))?.[0]);
   });
 
   it("compares tokens whole", () => {
@@ -210,11 +216,17 @@ describe("migrations", () => {
         "console.github_items",
         "console.github_pulls",
         "console.github_sync",
+        "console.hub_messages",
+        "console.included_sweeps",
         "console.lesson_verdicts",
         "console.lessons",
+        "console.manager_calls",
+        "console.sentry_errors",
+        "console.sentry_sync",
         "console.sessions",
         "console.settings",
         "console.stalls",
+        "console.tool_keys",
         "console_meta.migrations",
       ]);
       for (const row of rows) {

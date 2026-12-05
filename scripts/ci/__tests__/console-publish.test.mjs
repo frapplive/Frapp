@@ -65,6 +65,8 @@ describe("publishing", () => {
       sha: RELEASE,
       sha256: pointer.sha256,
       object: `releases/${RELEASE}.tar.gz`,
+      // What the updater's settle window counts from.
+      publishedAt: now,
     });
     // The archive holds the build at its top level, which is how the updater unpacks it.
     const listing = execFileSync("tar", ["-tzf", join(saved, `${RELEASE}.tar.gz`)], { encoding: "utf8" });

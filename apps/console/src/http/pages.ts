@@ -6,7 +6,9 @@ import type { Granted } from "../github-app.js";
 import { FULL_COPY_HOURS, type CopyState } from "../github-copy.js";
 import { githubUrl, type Deploy, type Incident, type Loaded, type RepoHealth } from "../github.js";
 import { MARK_PNG_SIZE } from "../mark-raster.js";
+import { markOf } from "./marks.js";
 import type { Session } from "../sessions.js";
+import { MONTHLY_CAP_USD, type MonthSpend } from "../manager/spend.js";
 import { HOURS_LEAST, HOURS_MOST, type StallSettings } from "../settings.js";
 
 const ESCAPES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
@@ -150,16 +152,22 @@ export type Viewer = Session & { sidebar?: Sidebar };
 /**
  * The same face colour for the same name, every time. A circle is a person,
  * with the first letter of their name. A rounded square is an agent's
- * account, with the first letter of its name's last word: accounts are named
- * alike up to there ("Account A" and "Account B", "Paul Personal" and "Paul
- * Work"), so that word is what tells them apart.
+ * account, with two letters from its name that tell it from the other
+ * connected accounts (marks.ts): "Burner Account" is BA and "Frapp Devs
+ * Admin" is FD. The square carries the account's full name as its title.
+ * `alone` is for a square with no name written beside it: the name is then
+ * also what a screen reader says, where otherwise it would be said twice.
  */
-export function face(name: string, small = true, square = false): string {
+export function face(name: string, small = true, square = false, alone = false): string {
   let sum = 0;
   for (const character of name) sum = (sum + character.charCodeAt(0)) % 6;
-  const from = square ? (name.trim().split(/\s+/).at(-1) ?? "") : name;
-  return `<span class="av${small ? " s2" : ""}${square ? " sq" : ""} c${sum + 1}" aria-hidden="true">${escapeHtml([...from].slice(0, 1).join("").toUpperCase())}</span>`;
+  const classes = `av${small ? " s2" : ""}${square ? " sq" : ""} c${sum + 1}`;
+  if (square) return `<span class="${classes}" ${alone ? `role="img" aria-label="${escapeHtml(name)}"` : 'aria-hidden="true"'} title="${escapeHtml(name)}">${escapeHtml(markOf(name))}</span>`;
+  return `<span class="${classes}" aria-hidden="true">${escapeHtml([...name].slice(0, 1).join("").toUpperCase())}</span>`;
 }
+
+/** "start 14 · ", leading the row of an agent the console started: the number a person can say (#6880). Nothing for a session it did not start. */
+export const startLead = (agent: { start: number | null }) => (agent.start === null ? "" : `start ${agent.start} · `);
 
 export type Symbol = "ok" | "wt" | "bad" | "run" | "idle" | "dr" | "mg" | "off";
 
@@ -240,7 +248,7 @@ const LIVE_STATE =
 /** The sidebar's own part of what a page listens to: its counts and its agents change on every page. */
 // Plans are announced with "cards" and "agents" too. A pull request's checks ("pulls" alone) are left out on purpose:
 // they land many times an hour while CI runs, so the ready count catches up on the next page instead.
-const SIDEBAR_AREAS = ["agents", "cards", "gaps", "stalls"] as const;
+const SIDEBAR_AREAS = ["agents", "cards", "gaps", "stalls", "errors"] as const;
 
 /** How many agents the sidebar lists before it says how many more. */
 export const SIDEBAR_AGENTS = 8;
@@ -354,7 +362,14 @@ interface HealthView {
   incidentsCopied: ReadonlySet<number>;
   /** What GitHub granted the console's App; null when it is not connected or GitHub has not said. */
   granted: Granted | null;
+  /** The manager (#6877): off with why, or this month's spend; null where the page did not read it. */
+  manager: ManagerHealth | null;
+  /** Sentry's lines under This console, and the "New errors" group, already drawn (error-pages.ts). */
+  sentry?: string;
+  errors?: string;
 }
+
+type ManagerHealth = { on: false; blocked: string | null } | ({ on: true; blocked: string | null } & MonthSpend);
 
 const shortSha = (sha: string) => (/^[0-9a-f]{40}$/.test(sha) ? sha.slice(0, 7) : sha);
 
@@ -374,6 +389,21 @@ function backupLine(lastBackup: HealthView["lastBackup"], now: Date): string {
   if (!lastBackup) return line(status("wt", "None yet"), "Last backup", "None yet");
   const late = now.getTime() - lastBackup.getTime() > BACKUP_LATE_HOURS * 3_600_000;
   return line(late ? status("bad", "Late") : status("ok", "Made"), "Last backup", escapeHtml(writtenDate(lastBackup)));
+}
+
+/** The manager's spend against its cap, or why it is off. A refused read while a key is held is said beside the spend. */
+function managerLine(manager: ManagerHealth): string {
+  if (!manager.on) {
+    return manager.blocked
+      ? line(status("bad", "Can't read key"), "Manager", `Off: ${escapeHtml(manager.blocked)}`)
+      : line(status("idle", "Off"), "Manager", "Off (no key stored)");
+  }
+  // Whole cents rounded down by Postgres from the exact sum: $39.999 reads $39.99, never a $40.00 that is not yet the cap.
+  const dollars = `${Math.floor(manager.spentCents / 100)}.${String(manager.spentCents % 100).padStart(2, "0")}`;
+  const spent = `$${dollars} of $${MONTHLY_CAP_USD} this month · <span class="num">${manager.calls}</span> ${manager.calls === 1 ? "call" : "calls"}`;
+  const refused = manager.blocked ? `. Can't re-read the key, still using the one read before: ${escapeHtml(manager.blocked)}` : "";
+  if (manager.spentUsd >= MONTHLY_CAP_USD) return line(status("wt", "At the cap"), "Manager", `At the cap: ${spent}${refused}`);
+  return manager.blocked ? line(status("wt", "Can't re-read key"), "Manager", spent + refused) : line(status("ok", "On"), "Manager", spent);
 }
 
 /** The console's copy of GitHub: whether it exists, how current it is, and when GitHub last called. */
@@ -449,6 +479,8 @@ function healthBody(health: HealthView, loaded: Loaded<RepoHealth>, now: Date): 
     backupLine(health.lastBackup, now) +
     copyLines(health.copy, now, health.copyBlocked) +
     (health.copy ? grantedLine(health.granted) : "") +
+    (health.manager ? managerLine(health.manager) : "") +
+    (health.sentry ?? "") +
     line(status("idle", "Count"), "Signed-in sessions", `<span class="num">${health.sessions}</span>`);
 
   const incidents = repo
@@ -470,6 +502,7 @@ function healthBody(health: HealthView, loaded: Loaded<RepoHealth>, now: Date): 
   return (
     `<div class="g21"><div class="stack">` +
     section("Incidents", incidents, repo ? { count: repo.incidents.length } : {}) +
+    (health.errors ?? "") +
     section("This console", consoleRows) +
     `</div><div class="stack">` +
     section("Deploys", deploys) +

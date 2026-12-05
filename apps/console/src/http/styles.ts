@@ -248,6 +248,13 @@ details[open]>summary .cv{transform:rotate(90deg)}
 .cm{display:flex;gap:10px;padding:12px 14px;border-top:1px solid var(--line);align-items:flex-start}
 .cm:first-child{border-top:0}
 .by{display:flex;align-items:baseline;gap:4px 8px;margin-bottom:4px;flex-wrap:wrap}
+.hb-th{border-top:1px solid var(--line)}
+.hb-th:first-child{border-top:0}
+.hb-th .cm{border-top:0}
+.hb-rp{padding-left:52px}
+.hb-tx{margin:0;font-size:14px;line-height:20px;white-space:pre-wrap;overflow-wrap:anywhere}
+.hb-st{display:flex;gap:8px;align-items:center;padding:0 14px 12px 52px;font-size:13px;color:var(--mut)}
+.hb-st>span:nth-child(2){flex:1;min-width:0}
 .fin{border-top:1px solid var(--line)}
 .fin:first-child{border-top:0}
 .fin>summary{border-top:0}
@@ -346,6 +353,8 @@ select.chip.pk:focus-visible{outline:3px solid rgba(255,255,255,.7);outline-offs
 .code.wrap{white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px}
 .wr{white-space:pre-wrap;overflow-wrap:anywhere}
 .dlg.su{width:min(600px,calc(100vw - 24px))}
+.dlg.new .hd{flex-wrap:nowrap}
+.dlg.new .hd h2{padding:10px 0}
 .dlg h3{font-size:15px;font-weight:600;line-height:22px}
 .stp{list-style:none;display:flex;gap:6px;margin:0;padding:0 22px 18px;flex:none}
 .stp li{flex:1;min-width:0}
@@ -399,6 +408,7 @@ select.chip.pk:focus-visible{outline:3px solid rgba(255,255,255,.7);outline-offs
   .sd{position:static;width:auto;margin:12px 12px 0;flex-direction:row;flex-wrap:wrap;align-items:center;gap:4px}
   .sd .top{padding:0 8px 0 4px}
   .sd .top span:last-child{display:none}
+  .hb-rp,.hb-st{padding-left:28px}
   .sd .fx{display:none}
   .rw{height:36px;padding:0 10px;font-size:14px}
   .rw svg{display:none}
@@ -447,6 +457,9 @@ select.chip.pk:focus-visible{outline:3px solid rgba(255,255,255,.7);outline-offs
   .ag .mt{margin-top:2px}
   .ag .op,.sr .op{width:32px;padding:0}
   .ag .x-lbl,.ag .x-for,.ag .who .el,.sr .x-lbl{display:none}
+  .ac{flex-wrap:wrap;row-gap:4px;padding-bottom:10px}
+  .ac .bx{flex:1 1 calc(100% - 40px)}
+  .ac .bx+.s,.ac .bx+.ubar+.s{margin-left:auto}
   .lg .x-sym{display:block}
   .tl{--cols:minmax(0,1fr) 60px 40px}
   .tl .x-what{display:none}

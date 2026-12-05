@@ -14,7 +14,7 @@
 import type { Live } from "./live.js";
 
 /** The kinds of thing a page shows that change while it is open. */
-export const AREAS = ["agents", "plans", "cards", "gaps", "stalls", "talk", "issues", "pulls", "health", "playbook"] as const;
+export const AREAS = ["agents", "plans", "cards", "gaps", "stalls", "talk", "issues", "pulls", "health", "playbook", "errors"] as const;
 export type Area = (typeof AREAS)[number];
 
 /** What one announcement carries. */
@@ -48,6 +48,10 @@ const BY_TOOL: Record<string, readonly Area[]> = {
   send_message: ["talk", "agents"],
   post_note: ["talk", "agents"],
   read_inbox: ["talk", "agents"],
+  // A reply in the Hub is talk; the Hub's pages listen to everything.
+  post_reply: ["talk", "agents"],
+  // A test's get_start marks its account as running the current prompt, which Settings shows.
+  get_start: ["agents"],
   create_issue: TRACKER,
   add_comment: TRACKER,
   set_priority: TRACKER,
@@ -82,7 +86,7 @@ const BY_PAGE: Record<string, readonly Area[]> = {
   "/roadmap": ["issues", "pulls"],
   "/pulls": ["issues", "pulls", "agents"],
   "/playbook": ["playbook"],
-  "/health": ["health", "issues", "pulls"],
+  "/health": ["health", "errors", "issues", "pulls"],
   "/settings": ["agents", "gaps", "plans", "stalls"],
   "/settings/gateway": ["agents"],
   "/find": ["issues", "pulls"],

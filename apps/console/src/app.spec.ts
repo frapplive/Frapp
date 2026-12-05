@@ -225,7 +225,7 @@ describe("the health route and the agent door", () => {
     running = await start();
     const response = await fetch(`${running.origin}/healthz`);
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ ok: true, release: "test-release", database: "reachable" });
+    expect(await response.json()).toEqual({ ok: true, release: "test-release", database: "reachable", github: "not_configured" });
   });
 
   it("answers 503 when the database is not", async () => {
@@ -241,7 +241,7 @@ describe("the health route and the agent door", () => {
     clock = new Date("2026-12-04T12:00:06Z");
     const response = await fetch(`${running.origin}/healthz`);
     expect(response.status).toBe(503);
-    expect(await response.json()).toEqual({ ok: false, release: "test-release", database: "unreachable" });
+    expect(await response.json()).toEqual({ ok: false, release: "test-release", database: "unreachable", github: "not_configured" });
     // The process itself still answers, which is what the machine's updater asks before a restart.
     const alive = await fetch(`${running.origin}/livez`);
     expect(alive.status).toBe(200);

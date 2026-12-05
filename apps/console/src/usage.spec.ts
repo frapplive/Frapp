@@ -6,7 +6,7 @@ import { createActs } from "./github-act.js";
 import { storeItems } from "./github-copy.js";
 import { createStarts, NotStarted, sealKey, type Fire } from "./starts.js";
 import { fakeGithub, issue } from "./testing/fake-github.js";
-import { OWNER, start, STRANGER, testDatabase, textOf, type Running } from "./testing/harness.js";
+import { csrfOf, OWNER, type Running, start, STRANGER, testDatabase, textOf } from "./testing/harness.js";
 import type { ToolContext } from "./tool-kit.js";
 import { toolNamed } from "./tools.js";
 import { limitControl, limitLine } from "./http/usage-pages.js";
@@ -109,11 +109,13 @@ describe("an account's usage", () => {
     await startRow(db, OWNER, "Account A", "build", "2026-12-04T13:30:00Z", "failed", "http_429");
     await startRow(db, OWNER, "Account A", "build", "2026-12-04T13:40:00Z", "failed", "no_answer");
     await startRow(db, OWNER, "Account A", "test", "2026-12-02T13:00:00Z");
+    // An @Claude answer from the Hub is a start like any other.
+    await startRow(db, OWNER, "Account A", "answer", "2026-12-04T13:50:00Z");
 
     const usage = await accountUsage(db, NOON);
     const accountA = usage.get(usageKey({ githubId: OWNER.id, label: "Account A" }));
-    expect(accountA?.today).toEqual({ starts: { plan: 1, build: 1, test: 0, failed: 1 }, sessions: 2, calls: 4, hours: 1.5 });
-    expect(accountA?.lastSevenDays).toEqual({ starts: { plan: 1, build: 1, test: 1, failed: 1 }, sessions: 3, calls: 7, hours: 4.5 });
+    expect(accountA?.today).toEqual({ starts: { plan: 1, build: 1, test: 0, answer: 1, failed: 1 }, sessions: 2, calls: 4, hours: 1.5 });
+    expect(accountA?.lastSevenDays).toEqual({ starts: { plan: 1, build: 1, test: 1, answer: 1, failed: 1 }, sessions: 3, calls: 7, hours: 4.5 });
     expect(accountA?.days.map((day) => [day.day, day.calls])).toEqual([
       ["2026-11-28", 0],
       ["2026-11-29", 0],
@@ -204,8 +206,8 @@ describe("an account at its usage limit", () => {
     expect(accounts[0]).toMatchObject({
       name: "Account A",
       usage: {
-        today: { starts: { plan: 1, build: 0, test: 0, failed: 0 }, sessions: 1, tool_calls: 2, hours_at_work: 1 },
-        last_7_days: { starts: { plan: 1, build: 0, test: 0, failed: 1 }, sessions: 2, tool_calls: 4, hours_at_work: 3 },
+        today: { starts: { plan: 1, build: 0, test: 0, answer: 0, failed: 0 }, sessions: 1, tool_calls: 2, hours_at_work: 1 },
+        last_7_days: { starts: { plan: 1, build: 0, test: 0, answer: 0, failed: 1 }, sessions: 2, tool_calls: 4, hours_at_work: 3 },
       },
     });
   });
@@ -268,7 +270,6 @@ describe("an account at its usage limit", () => {
 });
 
 describe("the usage on the pages", () => {
-  const csrfOf = (html: string) => /name="csrf" value="([^"]+)"/.exec(html)?.[1] ?? "";
 
   it("shows each account's usage on the Agents page and Starting agents, and lets a person mark only their own account at its limit", async () => {
     const db = await database();
