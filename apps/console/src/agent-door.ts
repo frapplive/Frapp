@@ -389,8 +389,8 @@ export async function endConnection(db: Db, id: number, githubId: number, now = 
 
 // ── Sessions ─────────────────────────────────────────────────────────────────
 
-/** How far along an agent says it is. */
-export const CHECK_IN_STATES = ["starting", "working", "blocked", "waiting_for_review", "done"] as const;
+/** How far along an agent says it is. `limit_hit`: its account reached a usage limit and it stopped (usage.ts). */
+export const CHECK_IN_STATES = ["starting", "working", "blocked", "waiting_for_review", "done", "limit_hit"] as const;
 type CheckInState = (typeof CHECK_IN_STATES)[number];
 
 /** One MCP session, and what its agent last said it is working on. */

@@ -11,8 +11,9 @@ import { answerOf, planCard, startedTheBuild, type Card } from "./cards.js";
 import { fixPlace, GAP_KINDS, gapSentence, NEEDED_FOR_MOST, readKnown, reportGap, startWarnings, startWords, waitsOn, WHAT_MOST } from "./gaps.js";
 import type { Acts } from "./github-act.js";
 import { NotValid } from "./github-act.js";
-import { NotStarted, notStartable, START_KINDS, STARTS_AN_HOUR, type Account, type Plan, type StartRow, type Starts } from "./starts.js";
+import { isLimited, NotStarted, notStartable, START_KINDS, STARTS_AN_HOUR, type Account, type Plan, type StartRow, type Starts } from "./starts.js";
 import { tool, type Tool, type ToolContext } from "./tool-kit.js";
+import { accountUsage, usageForTool, usageOf, type AccountUsage } from "./usage.js";
 import type { Item } from "./work.js";
 
 /** What this family borrows from the tracker's tools, handed over so this file does not import the list it is part of. */
@@ -32,13 +33,14 @@ const starts = (context: ToolContext): Starts => {
   return context.starts;
 };
 
-const accountOf = (account: Account) => ({
+const accountOf = (account: Account, usage: AccountUsage, now: Date) => ({
   name: account.label,
   person: account.login,
-  can_be_started: account.ready,
+  can_be_started: account.ready && !isLimited(account, now),
   working_on: account.working,
   started_in_the_last_hour: account.startedLastHour,
   room_this_hour: account.ready ? account.room : 0,
+  ...usageForTool(usage, now),
 });
 
 const startOf = (start: StartRow) => ({
@@ -79,14 +81,16 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
     name: "list_accounts",
     title: "The Claude accounts and what each is doing",
     description:
-      `The Claude accounts connected to the console: whether an agent can be started in each, which issues its agents have said they are working on, and how many more starts it takes this hour (the most is ${STARTS_AN_HOUR}). Also the plans waiting for a yes, each with its number for get_plan and start_agent.`,
+      `The Claude accounts connected to the console: whether an agent can be started in each, which issues its agents have said they are working on, and how many more starts it takes this hour (the most is ${STARTS_AN_HOUR}). ` +
+      "Each also has the work the console saw in it today and in the last 7 days (starts, sessions, tool calls, hours at work) and when it last hit its usage limit: to pick an account yourself, take one that is not at its limit and has done the least lately. " +
+      "Also the plans waiting for a yes, each with its number for get_plan and start_agent.",
     writes: false,
     input: {},
     async run(context) {
       const desk = starts(context);
-      const [accounts, plans] = await Promise.all([desk.accounts(), desk.plansWaiting()]);
+      const [accounts, plans, usage] = await Promise.all([desk.accounts(), desk.plansWaiting(), accountUsage(context.db, context.now)]);
       return {
-        accounts: accounts.map(accountOf),
+        accounts: accounts.map((account) => accountOf(account, usageOf(usage, account, context.now), context.now)),
         plans_waiting: plans.map((plan) => ({ plan: plan.id, issue: plan.issue, title: plan.title, by: plan.byLabel, posted: plan.postedAt.toISOString() })),
       };
     },
