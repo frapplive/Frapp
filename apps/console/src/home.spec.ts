@@ -225,6 +225,72 @@ describe("Home", () => {
     expect((await page("/?show=nonsense")).text).toContain("Triage, no priority 1");
   });
 
+  it("shows Health as three tiles and the agents that called in the last day, each with the way to its own page", async () => {
+    const { db, page } = await signedIn(TRACKER);
+    if (!running) throw new Error("not started");
+    running.providers.repository.deployments = {
+      staging: [{ sha: "a".repeat(40), created_at: "2026-12-04T16:38:00Z" }],
+      production: [{ sha: "b".repeat(40), created_at: "2026-12-03T12:00:00Z" }],
+    };
+    running.providers.repository.aheadBy = 12;
+    running.providers.repository.runs = [{ head_sha: "c".repeat(40), status: "completed", conclusion: "success", updated_at: "2026-12-04T16:50:00Z" }];
+    await agent(db, OTHER, "w", "working", 3, 33);
+    await agent(db, OWNER, "b", "blocked", 9, 30);
+    await agent(db, OTHER, "old", "working", 60 * 30, 31);
+    const home = await page("/");
+    expect(home.html).toContain('<a href="/health">All of Health</a>');
+    expect(home.text).toContain("Staging Deployed 22m ago");
+    expect(home.text).toContain("Production 12 commits behind main");
+    expect(home.text).toContain("Main Checks passing");
+    // Everyone's agents, none that last called more than a day ago, and not the reader's blocked one: that is a row above already.
+    expect(home.text).toContain("Agents now 1");
+    expect(home.text.split("Account B · Blocked")).toHaveLength(2);
+    expect(home.html).toContain('<a href="/agents">All agents</a>');
+    expect(home.text).toContain("Account W · Working · #33");
+    expect(home.text).not.toContain("Account OLD");
+    // One kind at length is only that kind.
+    const alone = await page("/?show=by_hand");
+    for (const absent of ["All of Health", "Agents now"]) expect(alone.text).not.toContain(absent);
+  });
+
+  it("keeps the last Health it read when GitHub cannot be read, and says how old it is", async () => {
+    const db = await copied(TRACKER);
+    let clock = NOON;
+    running = await start({ db, now: () => clock, allowlist: [OWNER, OTHER] });
+    running.providers.repository.deployments = { staging: [{ sha: "a".repeat(40), created_at: "2026-12-04T16:38:00Z" }] };
+    const browser = running.browser();
+    await browser.signIn(OWNER);
+    const read = async () => textOf(await (await browser.get("/")).text());
+    expect(await read()).toContain("Staging Deployed 22m ago");
+    // Two hours on, the kept answer is too old to show unasked, and GitHub now refuses.
+    running.providers.repository.failWith = 503;
+    clock = new Date(NOON.getTime() + 2 * 3_600_000);
+    const later = await read();
+    expect(later).toContain("Staging Deployed 2h ago");
+    expect(later).toContain("GitHub could not be read just now. Read 2h ago.");
+  });
+
+  it("says GitHub could not be read when no read has ever worked", async () => {
+    const db = await copied(TRACKER);
+    running = await start({ db, now: () => NOON, allowlist: [OWNER, OTHER] });
+    running.providers.repository.failWith = 503;
+    const browser = running.browser();
+    await browser.signIn(OWNER);
+    const home = textOf(await (await browser.get("/")).text());
+    expect(home).toContain("Health All of Health GitHub could not be read just now.");
+    expect(home).toContain("Waiting on you");
+  });
+
+  it("says so where there is no deploy, no run and no agent", async () => {
+    const { page } = await signedIn(TRACKER);
+    const home = await page("/");
+    expect(home.text).toContain("Staging No deploy found");
+    expect(home.text).toContain("Production No deploy found");
+    expect(home.text).toContain("Main No run found");
+    expect(home.text).toContain("Agents now 0");
+    expect(home.text).toContain("No agent has called in the last day.");
+  });
+
   it("escapes a title", async () => {
     const { page } = await signedIn([issue(30, { title: "<img src=x onerror=alert(1)>", labelled: ["triage"] })]);
     const home = await page("/");
