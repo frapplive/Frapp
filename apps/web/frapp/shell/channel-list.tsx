@@ -28,6 +28,7 @@ import {
   addressedCount,
   arrangeChannelSidebar,
   countsLookUnread,
+  foldAllWrites,
   foldSectionLabel,
   groupChannelsByCategory,
   landingChannelId,
@@ -77,8 +78,8 @@ export function showAllLabel(count: number): string {
 }
 
 /**
- * A fold or a filter that didn't save. The hook has already gone back to
- * what is saved; this says so, in today's words.
+ * A fold or a filter that didn't save: the hook re-reads what is saved,
+ * and this says so, in today's words.
  */
 const SAVE_FAILED = {
   onError: () =>
@@ -171,16 +172,23 @@ export function ChannelList({
     [channelsQuery.data],
   );
 
+  // Every section before the pins and filters arrange it: Unfold all reads
+  // it, so a section a filter hides doesn't stay folded out of sight.
+  const inputSections = useMemo(
+    () =>
+      sidebarSections(
+        groupChannelsByCategory(
+          listed,
+          (categoriesQuery.data ?? []) as { id: string; name: string }[],
+        ),
+        { channels: CHANNEL_LIST_WORDS.channels, direct: "" },
+      ).filter((section) => section.key !== "direct"),
+    [listed, categoriesQuery.data],
+  );
+
   const arranged = useMemo(() => {
-    const grouped = groupChannelsByCategory(
-      listed,
-      (categoriesQuery.data ?? []) as { id: string; name: string }[],
-    );
     return arrangeChannelSidebar({
-      sections: sidebarSections(grouped, {
-        channels: CHANNEL_LIST_WORDS.channels,
-        direct: "",
-      }).filter((section) => section.key !== "direct"),
+      sections: inputSections,
       pinnedIds: preferences.pinnedIds,
       collapsed: preferences.collapsed,
       filters: preferences.filters,
@@ -191,8 +199,7 @@ export function ChannelList({
       quietsPlainUnread: quiets,
     });
   }, [
-    listed,
-    categoriesQuery.data,
+    inputSections,
     preferences,
     openChannelId,
     unread,
@@ -231,14 +238,16 @@ export function ChannelList({
             ) : (
               <ChevronRight aria-hidden="true" />
             ),
+            // One rule with legacy web and the phone (`foldAllWrites`): Fold
+            // all folds the headings drawn, Unfold all every folded section.
             onSelect: () => {
-              for (const section of foldable) {
-                if (section.collapsed === allFolded) {
-                  setCollapsed.mutate({
-                    sectionKey: section.key,
-                    collapsed: !allFolded,
-                  });
-                }
+              for (const sectionKey of foldAllWrites({
+                drawn: arranged.sections,
+                all: inputSections,
+                collapsed: preferences.collapsed,
+                fold: !allFolded,
+              })) {
+                setCollapsed.mutate({ sectionKey, collapsed: !allFolded });
               }
             },
           } satisfies MenuEntry,
