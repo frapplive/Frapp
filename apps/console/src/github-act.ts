@@ -126,7 +126,7 @@ const SAME_ISSUE_MS = 60_000;
 
 /** A line break is the only control character a person means; the rest are dropped, and line ends are made one kind. */
 // eslint-disable-next-line no-control-regex
-const clean = (text: string) => text.replace(/\r\n?/g, "\n").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "");
+export const clean = (text: string) => text.replace(/\r\n?/g, "\n").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "");
 
 function checked(text: string, what: string, most: number, { empty = false }: { empty?: boolean } = {}): string {
   const value = clean(text).trim();

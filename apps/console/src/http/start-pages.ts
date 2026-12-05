@@ -1,10 +1,12 @@
 /**
  * The pages for starting agents (src/starts.ts): Settings, Starting agents
- * (which Claude accounts can be started, the form that stores an account's
- * start address, and what has been started), and the part of an issue's page
- * that starts an agent on it.
+ * (which Claude accounts can be started and what has been started), the
+ * setup that opens over it and takes an account from nothing to a test
+ * start one step at a time, and the part of an issue's page that starts an
+ * agent on it.
  */
 
+import { REPOSITORY } from "../github.js";
 import type { Session } from "../sessions.js";
 import { failureWords, STARTS_AN_HOUR, TASK_PROMPT, type Account, type Plan, type StartRow } from "../starts.js";
 import { hrefOf } from "../work.js";
@@ -12,10 +14,19 @@ import { agoInline, emptyRow, escapeHtml, face, heading, icon, menu, post, secti
 
 export const ACCOUNTS_PATH = "/settings/accounts";
 export const ADDRESS_PATH = `${ACCOUNTS_PATH}/address`;
+export const SETUP_PATH = `${ACCOUNTS_PATH}/setup`;
+/** Where a person makes the scheduled task, in their own Claude account. */
+const TASKS_URL = "https://claude.ai/code/routines";
+
+/** The setup's steps, in order, as its progress names them. */
+const SETUP_STEPS = ["Task", "Trigger", "Start address", "Test"] as const;
+export type SetupStep = 1 | 2 | 3 | 4;
+export const isSetupStep = (value: number): value is SetupStep => Number.isInteger(value) && value >= 1 && value <= SETUP_STEPS.length;
+export const setupHref = (label: string, step?: SetupStep) => `${SETUP_PATH}?${new URLSearchParams({ label, ...(step ? { step: String(step) } : {}) }).toString()}`;
+/** The same address, as it is written into a page. */
+const setupLink = (label: string, step?: SetupStep) => escapeHtml(setupHref(label, step));
 
 const KIND_WORD: Record<StartRow["kind"], string> = { test: "Test", plan: "Plan", build: "Build" };
-
-const addressHref = (label: string) => `${ADDRESS_PATH}?${new URLSearchParams({ label }).toString()}`;
 
 /** One start, as a row: what it was for, where, who asked, and whether Anthropic started it. */
 function startRow(session: Session, start: StartRow, now: Date, { withIssue = true }: { withIssue?: boolean } = {}): string {
@@ -39,6 +50,15 @@ function startRow(session: Session, start: StartRow, now: Date, { withIssue = tr
   );
 }
 
+/** Said wherever a token would be stored, while the console holds no key to seal one with. */
+const NO_KEY = "A token can't be kept until the console is connected to GitHub.";
+
+/** The prompt a person saves on the scheduled task, under a heading that holds its copy button. */
+const promptSection = (title: string, frame: (code: string) => string) =>
+  `<section class="st"><div class="sec">${title}` +
+  `<button class="ib cp tail" type="button" data-copy="${escapeHtml(TASK_PROMPT)}" aria-label="Copy the prompt" title="Copy the prompt">${icon("copy")}</button></div>` +
+  `${frame(`<code>${escapeHtml(TASK_PROMPT)}</code>`)}</section>`;
+
 interface AccountsData {
   accounts: readonly Account[];
   starts: readonly StartRow[];
@@ -49,7 +69,8 @@ interface AccountsData {
   problem?: string;
 }
 
-export function accountsPage(session: Session, data: AccountsData): string {
+/** `over` is the setup, when it is open: it is drawn over this page, which then takes no click. */
+export function accountsPage(session: Session, data: AccountsData, over = ""): string {
   const header = `<a class="ib bk" href="/settings" aria-label="Back to settings" title="Back to settings">${icon("back")}</a>` + heading("Starting agents");
   const rows = data.accounts
     .map((account) => {
@@ -58,28 +79,27 @@ export function accountsPage(session: Session, data: AccountsData): string {
       const state = account.ready
         ? `${account.startedLastHour} of ${STARTS_AN_HOUR} started this hour${account.working.length ? ` · on ${account.working.map((number) => `#${number}`).join(", ")}` : ""}`
         : "No start address";
-      const items = !own
-        ? ""
-        : `<a class="mi" href="${addressHref(account.label)}">${account.ready ? "Replace the start address" : "Set the start address"}</a>` +
-          (account.ready
-            ? post(session, `${ACCOUNTS_PATH}/test`, `<input type="hidden" name="label" value="${escapeHtml(account.label)}"><button class="mi" type="submit">Start a test agent</button>`, " data-once") +
-              post(session, `${ACCOUNTS_PATH}/remove`, `<input type="hidden" name="label" value="${escapeHtml(account.label)}"><button class="mi" type="submit">Remove the start address</button>`, " data-once")
-            : "");
+      // An account with no start address has one thing to do, so it is on the row; the rest are rare and sit in the menu.
+      const setUp = own && !account.ready ? `<a class="btn gh sm" href="${setupLink(account.label)}">Set up</a>` : "";
+      const items =
+        own && account.ready
+          ? post(session, `${ACCOUNTS_PATH}/test`, `<input type="hidden" name="label" value="${escapeHtml(account.label)}"><button class="mi" type="submit">Start a test agent</button>`, " data-once") +
+            `<a class="mi" href="${setupLink(account.label, 3)}">Replace the start address</a>` +
+            post(session, `${ACCOUNTS_PATH}/remove`, `<input type="hidden" name="label" value="${escapeHtml(account.label)}"><button class="mi" type="submit">Remove the start address</button>`, " data-once")
+          : "";
       return (
         `<div class="r t">${face(account.label, false, true)}<div class="bx"><div class="tt el">${escapeHtml(account.label)}</div>` +
         `<div class="mt el">${escapeHtml(account.login)} · ${escapeHtml(state)}</div></div>` +
         status(account.ready ? "ok" : "off", account.ready ? "Can be started" : "No start address") +
+        setUp +
         (items ? menu(`More for ${account.label}`, icon("more", "dots"), items) : "") +
         `</div>`
       );
     })
     .join("");
-  const blocked = data.canStore ? "" : `<div class="grp"><div class="r" role="alert">${status("wt", "Waiting")}<span class="fx">A token can't be kept until the console is connected to GitHub.</span></div></div>`;
-  const prompt =
-    `<section class="st"><div class="sec">The task's prompt` +
-    `<button class="ib cp tail" type="button" data-copy="${escapeHtml(TASK_PROMPT)}" aria-label="Copy the prompt" title="Copy the prompt">${icon("copy")}</button></div>` +
-    `<div class="grp pad md"><pre class="wr"><code>${escapeHtml(TASK_PROMPT)}</code></pre></div></section>`;
-  const refused = data.problem ? `<div class="grp"><div class="r" role="alert">${status("bad", "Not started")}<span class="fx">${escapeHtml(data.problem)}</span></div></div>` : "";
+  const blocked = data.canStore ? "" : `<div class="grp"><div class="r" role="alert">${status("wt", "Waiting")}<span class="fx">${NO_KEY}</span></div></div>`;
+  const prompt = promptSection("The task's prompt", (code) => `<div class="grp pad md"><pre class="wr">${code}</pre></div>`);
+  const refused = data.problem ? `<div class="grp"><div class="r" role="alert">${status("bad", "Not done")}<span class="fx">${escapeHtml(data.problem)}</span></div></div>` : "";
   const body =
     blocked +
     refused +
@@ -87,28 +107,112 @@ export function accountsPage(session: Session, data: AccountsData): string {
     section("Claude accounts", rows || emptyRow("No Claude account is connected."), { count: data.accounts.length, link: `<a href="/settings/gateway">The gateway</a>` }) +
     section("Started", data.starts.map((start) => startRow(session, start, data.now)).join("") || emptyRow("Nothing has been started."), data.starts.length ? { count: data.starts.length } : {}) +
     `</div><div class="stack">${prompt}</div></div>`;
-  return shell("/settings", session, "Starting agents", header, body);
+  return shell("/settings", session, "Starting agents", header, body, over);
 }
 
-/** The form that stores one account's start address. What was typed as the token is never sent back. */
-export function addressPage(session: Session, label: string, typed: { url: string; problem?: string } = { url: "" }): string {
-  const header = `<a class="ib bk" href="${ACCOUNTS_PATH}" aria-label="Back to starting agents" title="Back to starting agents">${icon("back")}</a>` + heading(`Start address for ${label}`);
-  const form = post(
-    session,
-    ADDRESS_PATH,
-    `<input type="hidden" name="label" value="${escapeHtml(label)}">` +
-      `<label class="lbl" for="url">The task's address</label>` +
-      `<span class="fld"><input id="url" name="url" type="url" required maxlength="200" autocomplete="off" spellcheck="false" placeholder="https://api.anthropic.com/v1/claude_code/routines/…/fire" value="${escapeHtml(typed.url)}"></span>` +
-      `<label class="lbl" for="token">The task's token</label>` +
-      `<span class="fld"><input id="token" name="token" type="password" required maxlength="420" autocomplete="off" spellcheck="false" placeholder="sk-ant-oat01-…"></span>` +
-      (typed.problem ? `<p class="say" role="alert">${status("bad", "Not saved")}<span>${escapeHtml(typed.problem)}</span></p>` : "") +
-      `<div class="mid two"><a class="btn gh" href="${ACCOUNTS_PATH}">Cancel</a><button class="btn" type="submit">Save</button></div>`,
-    ` class="cn wd" data-once`,
+export interface SetupData {
+  /** The account being set up: one of this person's own connections, by name. */
+  label: string;
+  step: SetupStep;
+  /** True once a start address is stored for it. */
+  ready: boolean;
+  /** False while the console holds no key to seal a token with. */
+  canStore: boolean;
+  /** Its newest test start, if one was made. */
+  lastTest: StartRow | null;
+  now: Date;
+  /** The address as it was typed, when it was not saved. What was typed as the token is never sent back. */
+  typedUrl?: string;
+  /** Why the address was not saved, or the test not started. */
+  problem?: string;
+}
+
+/**
+ * Setting an account up, as its own dialog over Starting agents: one step a
+ * screen. The first two happen on Claude, where the console cannot see, so
+ * they only say what to pick there. The third takes the two values Claude
+ * hands back, the token first because Claude shows it first and only once.
+ * The fourth starts a test agent and shows what came of it.
+ */
+export function setupDialog(session: Session, data: SetupData): string {
+  const { label, step } = data;
+  const tested = data.lastTest?.outcome === "started";
+  // A step on Claude counts as done once the setup has moved past it; the two the console can see, when it sees them.
+  const done = (at: SetupStep) => (at === 4 ? tested : at === 3 ? data.ready : data.ready || at < step);
+  const progress =
+    `<ol class="stp" aria-label="Steps">` +
+    SETUP_STEPS.map((name, index) => {
+      const at = (index + 1) as SetupStep;
+      const mark = done(at) && at !== step ? status("ok", "Done") : `<span class="n" aria-hidden="true">${at}</span>`;
+      return `<li><a class="${at === step ? "on" : done(at) ? "dn" : ""}" href="${setupLink(label, at)}"${at === step ? ' aria-current="step"' : ""}>${mark}<span class="el">${name}</span></a></li>`;
+    }).join("") +
+    `</ol>`;
+  const back = step > 1 ? `<a class="btn gh" href="${setupLink(label, (step - 1) as SetupStep)}">Back</a>` : "";
+  const next = `<a class="btn" href="${setupLink(label, (step + 1) as SetupStep)}">Next</a>`;
+  const problem = data.problem ? `<p class="say" role="alert">${status("bad", "Not done")}<span>${escapeHtml(data.problem)}</span></p>` : "";
+  const fact = (name: string, value: string, more = "") => `<dt>${name}</dt><dd><span>${value}</span>${more ? `<span class="fa">${more}</span>` : ""}</dd>`;
+  const hidden = `<input type="hidden" name="label" value="${escapeHtml(label)}">`;
+
+  let inner: string;
+  if (step === 1) {
+    inner =
+      `<div class="dbd"><h3>Make a scheduled task</h3><dl class="kv">` +
+      fact("On Claude", `<a href="${TASKS_URL}" target="_blank" rel="noreferrer">claude.ai/code/routines</a>`, `signed in to ${escapeHtml(label)}`) +
+      fact("Press", "New task", "then Set up manually, if a menu opens") +
+      `</dl>` +
+      promptSection("Its prompt", (code) => `<pre class="code wrap pr">${code}</pre>`) +
+      `</div><div class="ft"><span class="fx"></span>${next}</div>`;
+  } else if (step === 2) {
+    inner =
+      `<div class="dbd"><h3>Give it a repository and an API trigger</h3><dl class="kv">` +
+      fact("Repository", escapeHtml(REPOSITORY)) +
+      fact("Trigger", "API") +
+      fact("Connectors", "The console's connector stays on", "under Advanced settings") +
+      fact("Then", "Create") +
+      `</dl></div><div class="ft"><span class="fx"></span>${back}${next}</div>`;
+  } else if (step === 3) {
+    inner = post(
+      session,
+      ADDRESS_PATH,
+      hidden +
+        `<div class="dbd"><h3>Paste what Claude hands back</h3>` +
+        (data.canStore ? "" : `<p class="say" role="alert">${status("wt", "Waiting")}<span>${NO_KEY}</span></p>`) +
+        `<div class="fd"><label class="lbl" for="token">Token</label>` +
+        `<span class="fld"><input id="token" name="token" type="password" required maxlength="420" autocomplete="off" spellcheck="false" placeholder="sk-ant-oat01-…" autofocus data-ask></span>` +
+        `<p class="note">${data.ready ? "Regenerate, in the task's Edit dialog, makes a new one. The one stored here then stops working." : "Shown once, in the API token dialog, as soon as the task is created."}</p></div>` +
+        `<div class="fd"><label class="lbl" for="url">Address</label>` +
+        `<span class="fld"><input id="url" name="url" type="url" required maxlength="200" autocomplete="off" spellcheck="false" placeholder="https://api.anthropic.com/v1/claude_code/routines/…/fire" value="${escapeHtml(data.typedUrl ?? "")}"></span>` +
+        `<p class="note">The Fire URL, in the task's Edit dialog under its API trigger.</p></div>` +
+        problem +
+        `</div><div class="ft"><span class="fx sm fa">Kept sealed, sent only to Anthropic, never shown again</span>${back}` +
+        `<button class="btn${data.canStore ? "" : " off"}" type="submit"${data.canStore ? "" : " disabled"}>Save</button></div>`,
+      " data-once",
+    );
+  } else {
+    const test = (words: string, main: boolean) =>
+      post(
+        session,
+        `${ACCOUNTS_PATH}/test`,
+        `${hidden}<input type="hidden" name="from" value="setup">` + `<button class="btn${main ? "" : " gh"}${data.ready ? "" : " off"}" type="submit"${data.ready ? "" : " disabled"}>${words}</button>`,
+        " data-once",
+      );
+    inner =
+      `<div class="dbd"><h3>Start a test agent</h3>` +
+      `<div class="grp">${data.lastTest ? startRow(session, data.lastTest, data.now, { withIssue: false }) : emptyRow(data.ready ? "None started yet." : "It has no start address yet.")}</div>` +
+      problem +
+      `</div><div class="ft"><span class="fx"></span>${back}` +
+      (tested ? `${test("Test again", false)}<a class="btn" href="${ACCOUNTS_PATH}">Done</a>` : test("Start a test agent", true)) +
+      `</div>`;
+  }
+  return (
+    `<div class="scrim" aria-hidden="true"></div>` +
+    `<div class="dlg new su" role="dialog" aria-modal="true" aria-labelledby="set-up">` +
+    `<div class="hd"><h2 id="set-up" class="el">Set up ${escapeHtml(label)}</h2><span class="fx"></span>` +
+    `<a class="ib" href="${ACCOUNTS_PATH}" aria-label="Close" title="Close" data-esc>${icon("close")}</a></div>` +
+    progress +
+    inner +
+    `</div>`
   );
-  const body =
-    `<section class="st"><div class="sec">Address and token</div><div class="grp pad">${form}</div>` +
-    `<p class="note">The token is kept sealed, is sent only to Anthropic, and is not shown again.</p></section>`;
-  return shell("/settings", session, `Start address for ${label}`, header, body);
 }
 
 export interface IssueAgents {
