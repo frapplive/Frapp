@@ -12,6 +12,7 @@ import { TOOLS } from "./tools.js";
 import type { Db } from "./db.js";
 import type { Granted } from "./github-app.js";
 import { createGithubCopy, storeItems } from "./github-copy.js";
+import { postMessage } from "./hub.js";
 import { fakeGithub, issue, labelsOf, type Stored } from "./testing/fake-github.js";
 import { listen, OWNER, start, STRANGER, testDatabase, textOf, type Running } from "./testing/harness.js";
 
@@ -1077,6 +1078,21 @@ describe("the call log", () => {
     const quiet = await kept(db, "c.quiet");
     expect(quiet.map((row) => row.method)).toEqual(expect.arrayContaining(["request", "token", "initialize", "notifications/initialized"]));
     expect(JSON.parse(quiet.find((row) => row.method === "initialize")?.result ?? "")).toEqual({ protocolVersion: "2025-11-25", serverInfo: expect.objectContaining({ name: "frapp-console" }) });
+  });
+
+  it("keeps none of what a Hub tool was sent or answered, called or refused", async () => {
+    const { db } = await console_();
+    const { client } = await connected();
+    const asked = await postMessage(db, { githubId: OWNER.id, login: OWNER.login }, { channel: "dev", text: "a question only people should read" }, NOON);
+    await client.callTool({ name: "read_channel", arguments: { channel: "dev" } });
+    // Refused: this session was started for no message. Its arguments are still logged, blanked.
+    await client.callTool({ name: "post_reply", arguments: { message: asked.id, text: "an answer only people should read" } });
+    const all = JSON.stringify((await db.query("select c.*, d.* from console.agent_calls c left join console.agent_call_details d on d.call_id = c.id")).rows);
+    expect(all).not.toContain("only people should read");
+    const [read] = await kept(db, "c.tool = 'read_channel'");
+    expect(JSON.parse(read?.result ?? "")).toMatchObject({ channel: "dev", messages: [{ id: asked.id, text: "[not recorded]" }] });
+    const [reply] = await kept(db, "c.tool = 'post_reply'");
+    expect(JSON.parse(reply?.arguments ?? "")).toEqual({ message: asked.id, text: "[not recorded]" });
   });
 
   it("never records a token, a code or an Authorization header, whatever a client sends", async () => {

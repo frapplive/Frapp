@@ -42,7 +42,8 @@ const KIND_WORD: Record<StartRow["kind"], string> = { test: "Test", plan: "Plan"
 function startMark(start: StartRow, now: Date): string {
   if (start.outcome === "failed") return status("bad", "Not started");
   if (start.outcome === "asked") return status("run", "Starting");
-  if (start.kind === "test") return status("ok", "Started");
+  // A test and an answer have no issue page to say more: once started, that is all there is to show here.
+  if (start.kind === "test" || start.kind === "answer") return status("ok", "Started");
   // Long since started with no session on the page: whatever it did is no longer known here, so it is neither working nor done.
   return isQuiet(start.at, now) ? status("idle", "Started") : status("run", "Starting");
 }

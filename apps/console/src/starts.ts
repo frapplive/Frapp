@@ -672,8 +672,8 @@ export function createStarts({ db, fire, key, now = () => new Date() }: { db: Db
     planFor: (issue) => planFor(issue),
     async steps(id, caller, session) {
       return db.transaction(async (tx) => {
-        const { rows } = await tx.query<{ kind: AnyKind; issue: number | null; message: string | number | null; account_github_id: string | number; account_label: string; bound_session: string | null; outcome: string }>(
-          "select kind, issue, message, account_github_id, account_label, bound_session, outcome from console.agent_starts where id = $1 for update",
+        const { rows } = await tx.query<{ kind: AnyKind; issue: number | null; message: string | number | null; account_github_id: string | number; account_label: string; bound_session: string | null; created_at: Stamp }>(
+          "select kind, issue, message, account_github_id, account_label, bound_session, created_at from console.agent_starts where id = $1 for update",
           [id],
         );
         const row = rows[0];
@@ -685,7 +685,8 @@ export function createStarts({ db, fire, key, now = () => new Date() }: { db: Db
           if (!row.bound_session) await tx.query("update console.agent_starts set bound_session = $2 where id = $1", [id, session]);
         }
         if (row.kind === "test") {
-          await tx.query("update console.agent_start_addresses set prompt_seen_at = $3 where github_id = $1 and label = $2", [caller.githubId, caller.label, now()]);
+          // Only a test made since the address was last stored speaks for the task it names now: an older one ran in a task that may since have been replaced.
+          await tx.query("update console.agent_start_addresses set prompt_seen_at = $3 where github_id = $1 and label = $2 and set_at <= $4", [caller.githubId, caller.label, now(), date(row.created_at)]);
         }
         const messageId = row.message === null ? null : Number(row.message);
         const channel = messageId === null ? null : ((await tx.query<{ channel: string }>("select channel from console.hub_messages where id = $1", [messageId])).rows[0]?.channel ?? null);

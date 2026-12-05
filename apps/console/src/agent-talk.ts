@@ -19,6 +19,7 @@ import type { Db } from "./db.js";
 import { NotValid } from "./github-act.js";
 import { holdsSecret } from "./secret-shapes.js";
 import { stallSettings } from "./settings.js";
+import type { AnyKind } from "./starts.js";
 import { pullOf, stateSentence, type StateSentence } from "./agent-state.js";
 import { pullsFor, workOn, type Linked, type PullAt } from "./work.js";
 
@@ -389,7 +390,7 @@ export interface WorkingAgent extends SeenAgent {
   /** The newest plan this session posted, whatever became of it. */
   ownPlan: { id: number; state: "waiting" | "built" | "replaced" } | null;
   /** What the console started it for, matched by its session's link. */
-  kind: "plan" | "build" | "test" | "answer" | null;
+  kind: AnyKind | null;
   /** What is true of its work, as one sentence (agent-state.ts). */
   summary: StateSentence;
 }
@@ -418,7 +419,7 @@ export async function withWork(db: Db, seen: readonly SeenAgent[], now: Date): P
         )
       : Promise.resolve({ rows: [] }),
     links.length
-      ? db.query<{ kind: "plan" | "build" | "test" | "answer"; session_url: string }>("select kind, session_url from console.agent_starts where session_url = any($1::text[]) order by id desc", [links])
+      ? db.query<{ kind: AnyKind; session_url: string }>("select kind, session_url from console.agent_starts where session_url = any($1::text[]) order by id desc", [links])
       : Promise.resolve({ rows: [] }),
     // "Stuck" is the stalled-claim rule's flag time (stalls.ts), read once for every row.
     stallSettings(db),
@@ -433,7 +434,7 @@ export async function withWork(db: Db, seen: readonly SeenAgent[], now: Date): P
     if (plan.state === "waiting" && !waiting.has(key)) waiting.set(key, { id: Number(plan.id), card: plan.card === null ? null : Number(plan.card) });
     if (plan.by_session && !own.has(plan.by_session)) own.set(plan.by_session, { id: Number(plan.id), state: plan.state });
   }
-  const kinds = new Map<string, "plan" | "build" | "test" | "answer">();
+  const kinds = new Map<string, AnyKind>();
   for (const start of started.rows) if (!kinds.has(start.session_url)) kinds.set(start.session_url, start.kind);
   return seen.map((agent) => {
     const on = agent.workingOn === null ? undefined : found.get(agent.workingOn);

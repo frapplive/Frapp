@@ -221,6 +221,21 @@ describe("the saved prompt", () => {
   });
 });
 
+describe("a test start", () => {
+  it("made before the address was stored again does not prove the new task's prompt", async () => {
+    const { starts, run, tick } = await desk();
+    const old = await starts.start({ kind: "test", issue: null, account: { githubId: OWNER.id, label: "Account A" }, by: owner });
+    tick(60);
+    await starts.setAddress(owner, "Account A", URL_A, TOKEN_A);
+    await run("get_start", "tester", { start: old.id });
+    expect((await starts.accounts())[0]?.promptSeenAt).toBeNull();
+    // A test made since is the proof.
+    const fresh = await starts.start({ kind: "test", issue: null, account: { githubId: OWNER.id, label: "Account A" }, by: owner });
+    await run("get_start", "tester", { start: fresh.id });
+    expect((await starts.accounts())[0]?.promptSeenAt).not.toBeNull();
+  });
+});
+
 describe("the call log", () => {
   it("keeps none of what a Hub tool was sent or answered", () => {
     expect(toolNamed("read_channel")?.private).toBe(true);
@@ -295,6 +310,32 @@ describe("the #dev page", () => {
     expect(textOf(shown)).toContain("Two console pull requests merged.");
     expect(textOf(shown)).toContain("answered in 83 s");
     expect(textOf(shown)).not.toContain("Claude is on it");
+  });
+
+  it("never starts an @Claude in someone else's account, and Settings says whether a task runs the current prompt", async () => {
+    const db = await testDatabase();
+    open.push(db);
+    await connection(db, OWNER, "Account A");
+    const fake = fakeFire();
+    running = await start({ db, now: () => NOON, allowlist: [OWNER, STRANGER], fire: fake.fire, startKey: () => KEY });
+    const starts = createStarts({ db, fire: fake.fire, key: () => KEY, now: () => NOON });
+    await starts.setAddress(owner, "Account A", URL_A, TOKEN_A);
+
+    const owners = running.browser();
+    await owners.signIn(OWNER);
+    expect(textOf(await (await owners.get("/settings/accounts")).text())).toContain("Store the new prompt, then run a test");
+    const test = await starts.start({ kind: "test", issue: null, account: { githubId: OWNER.id, label: "Account A" }, by: owner });
+    await starts.steps(test.id, { githubId: OWNER.id, label: "Account A" }, "tester");
+    expect(textOf(await (await owners.get("/settings/accounts")).text())).toContain("Runs the current prompt");
+    const firedBefore = fake.fired.length;
+
+    // The owner's account is ready and proven, and still a stranger's @Claude does not run in it.
+    const theirs = running.browser();
+    await theirs.signIn(STRANGER);
+    const csrf = csrfOf(await (await theirs.get("/hub/dev")).text());
+    expect((await theirs.post("/hub/dev", { csrf, text: "@Claude spend the owner's hour" })).status).toBe(303);
+    expect(fake.fired.length).toBe(firedBefore);
+    expect(textOf(await (await theirs.get("/hub/dev")).text())).toContain(NO_ACCOUNT);
   });
 
   it("says why when the writer has no account it can start, and keeps what was typed when a message is refused", async () => {

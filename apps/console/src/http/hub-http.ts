@@ -7,6 +7,7 @@
 
 import type { IncomingMessage, ServerResponse } from "node:http";
 
+import { TEXT_MOST } from "../agent-talk.js";
 import { audit } from "../audit.js";
 import type { Db } from "../db.js";
 import { NotValid } from "../github-act.js";
@@ -25,8 +26,8 @@ export interface HubHost {
   requireCsrf(request: IncomingMessage, session: Session, limit?: number): Promise<URLSearchParams>;
 }
 
-/** A message is at most 4,000 characters; this bounds what is read to find out. */
-const MAX_MESSAGE_BYTES = 32_768;
+/** A message is at most 4,000 characters, which form-encoded can be 9 bytes each (a 3-byte character, percent-encoded); this bounds what is read to find out. */
+const MAX_MESSAGE_BYTES = 65_536;
 /** The words on a message whose writer has no account the console can start. */
 export const NO_ACCOUNT = "You have no Claude account the console can start yet. Settings → Starting agents.";
 
@@ -60,8 +61,9 @@ export function createHubRoutes(host: HubHost) {
       await markAnswer(db, id, { startId: started.id });
       await audit(db, "agent_started", session, { start: started.id, kind: "answer", message: id, account: started.account });
     } catch (error) {
+      // The message is already kept, so it says what came of its @Claude whatever went wrong; an unexpected failure is then still a failure.
+      await markAnswer(db, id, { problem: error instanceof NotStarted ? error.message : "The console could not start an answer. Ask again in a new message." });
       if (!(error instanceof NotStarted)) throw error;
-      await markAnswer(db, id, { problem: error.message });
     }
   }
 
@@ -83,7 +85,7 @@ export function createHubRoutes(host: HubHost) {
         id = (await postMessage(db, { githubId: session.githubId, login: session.login }, { channel, text: typed }, now())).id;
       } catch (error) {
         if (!(error instanceof NotValid)) throw error;
-        await show(response, session, channel, 422, { problem: error.message, draft: typed.slice(0, 4_000) });
+        await show(response, session, channel, 422, { problem: error.message, draft: typed.slice(0, TEXT_MOST) });
         return true;
       }
       if (asksClaude(typed)) await ask(session, id);

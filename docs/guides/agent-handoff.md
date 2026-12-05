@@ -116,4 +116,4 @@ Needs a person: none | <the exact ask, and whether only the owner can answer>
 Brief gaps: <what was unclear or missing>
 ```
 
-The agent never picks a Hub channel. The console picks it from the issue's epic, and an issue with no epic, or an epic with no channel, goes to the general developer channel (owner, 2026-12-05; [#6866](https://github.com/frapplive/Frapp/issues/6866)). Until the Hub has channels, the owner's project chat reads the same events with `read_inbox`, `waiting_on` and `list_calls`, so nothing an agent does changes when they arrive.
+The agent never picks a Hub channel. The console picks it from the issue's epic, and an issue with no epic, or an epic with no channel, goes to the general developer channel (owner, 2026-12-05; [#6866](https://github.com/frapplive/Frapp/issues/6866)). Until the Hub has a channel per epic (it has only `#dev` so far, [#6866](https://github.com/frapplive/Frapp/issues/6866) step 1), the owner's project chat reads the same events with `read_inbox`, `waiting_on` and `list_calls`, so nothing an agent does changes when they arrive.

@@ -1,9 +1,10 @@
 /**
- * The Hub's channels (#6866): people write in a channel, reply under a
- * message, and an `@Claude` in a message starts an agent in a Claude account
- * that answers under it (starts.ts, kind `answer`).
+ * The Hub's channels (#6866): people write in a channel, and an `@Claude`
+ * in a message starts an agent in a Claude account that answers under it
+ * (starts.ts, kind `answer`). Replies are one level deep; in step 1 only an
+ * answering agent writes one, and a person's reply box comes with step 2.
  *
- * Step 1 is one channel, `dev`, and a page that reloads to update. These
+ * Step 1 is one channel, `dev`. These
  * rows hold what was written, so `readText` refuses a text shaped like a
  * token or a key before it is stored. Nothing here reads GitHub or the
  * members' data.

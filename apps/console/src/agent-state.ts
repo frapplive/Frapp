@@ -15,6 +15,7 @@
 
 import type { Symbol } from "./http/pages.js";
 import { DEFAULT_FLAG_HOURS } from "./settings.js";
+import type { AnyKind } from "./starts.js";
 import { conflictsOf, readinessOf, type PullAt, type PullState, type WorkState } from "./work.js";
 
 /**
@@ -59,7 +60,7 @@ export interface StateFacts {
   /** The newest plan this session posted, whatever became of it. */
   ownPlan: { id: number; state: "waiting" | "built" | "replaced" } | null;
   /** What the console started it for, when it was started from the console. */
-  kind: "plan" | "build" | "test" | "answer" | null;
+  kind: AnyKind | null;
   /** The flag time as set (settings.ts); `QUIET_HOURS` when left out. */
   quietHours?: number;
 }

@@ -2,13 +2,15 @@
  * The Hub's channel page (#6866 step 1): a channel's messages, oldest first,
  * each with its replies under it, and one box to write in. A message that
  * asked `@Claude` says where its answer stands; a reply from an agent says
- * the account it ran in and how long the answer took. The page reloads to
- * update; live updates and the channel list come in later steps.
+ * the account it ran in and how long the answer took. An open page fetches
+ * itself again when a person posts or an agent replies (changes.ts: the Hub
+ * listens to every area); the channel list comes in a later step.
  *
  * What people wrote is shown as plain text, escaped, never as markdown.
  */
 
 import { TEXT_MOST } from "../agent-talk.js";
+import { ZONE } from "../day.js";
 import type { HubMessage, Thread } from "../hub.js";
 import { failureWords, type StartRow } from "../starts.js";
 import { ago, escapeHtml, face, heading, kindMark, post, shell, status, writtenDate, type Viewer } from "./pages.js";
@@ -26,8 +28,9 @@ export interface ChannelData {
   draft?: string;
 }
 
-/** "14:02": the time of day, in the owner's time zone, as the rest of the console writes dates. */
-const clock = (at: Date) => new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", timeZone: "America/New_York" }).format(at);
+/** "2:02 PM": the time of day, in the owner's time zone, as the rest of the console writes dates. */
+const CLOCK = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", timeZone: ZONE });
+const clock = (at: Date) => CLOCK.format(at);
 
 const stamp = (at: Date, now: Date) => `<span class="fa sm" title="${escapeHtml(writtenDate(at))}">${escapeHtml(ago(at, now))}</span>`;
 
@@ -72,7 +75,7 @@ export function channelPage(session: Viewer, data: ChannelData): string {
     hubChannelPath(data.channel),
     (data.problem ? `<p class="say" role="alert">${status("bad", "Not sent")}<span>${escapeHtml(data.problem)}</span></p>` : "") +
       `<textarea class="ta" name="text" rows="3" required maxlength="${TEXT_MOST}" placeholder="Message #${escapeHtml(data.channel)}. Write @Claude to ask Claude." aria-label="Message #${escapeHtml(data.channel)}">${escapeHtml(data.draft ?? "")}</textarea>` +
-      `<div class="mid"><span class="mt fx">An @Claude starts an agent in your own Claude account. It answers here in about a minute or two. Reload to see it.</span><button class="btn sm" type="submit">Send</button></div>`,
+      `<div class="mid"><span class="mt fx">An @Claude starts an agent in your own Claude account. It answers here, usually in a minute or two.</span><button class="btn sm" type="submit">Send</button></div>`,
     ' class="cmf" data-once',
   );
   const messages = data.threads.length ? data.threads.map((thread) => threadHtml(thread, data)).join("") : `<div class="r"><span class="mu">No messages yet. Say hello.</span></div>`;
