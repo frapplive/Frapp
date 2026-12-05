@@ -33,6 +33,7 @@ import {
   useTaskMentionLabelFor,
   type GifToSend,
 } from "@repo/hooks";
+import { forwardFailureBody } from "@repo/hooks/forward-destinations";
 import {
   askMentionQuestion,
   COMPOSER_WORDS,
@@ -69,6 +70,12 @@ import { useStagedFiles, type StagedFile } from "./staged-files";
  * Over it, a strip says what the next send does: answer a message (its
  * sender and words), or change your own (with a check to save). Your draft
  * is kept per conversation while you edit, and comes back after.
+ *
+ * A message picked to forward here (#6524) waits in the same strip, with a
+ * remove. What is written under it is its note, with every rule the field
+ * has (`@`, `+`, emoji), and Send forwards the two together; it can go with
+ * no note at all. A forward carries no photos, GIF or card, so the plus
+ * steps aside while one waits. Removing it, or Escape, forwards nothing.
  *
  * The plus at the field's start (R6Composer, #6450 step 3b) adds a Photo or
  * a GIF. Photos, and a file pasted or dropped on the conversation, go up at
@@ -121,7 +128,12 @@ export type ComposerCreate = {
 };
 export type ComposerTarget =
   | { kind: "reply"; messageId: string; name: string; text: string }
-  | { kind: "edit"; messageId: string; text: string };
+  | { kind: "edit"; messageId: string; text: string }
+  /**
+   * A message waiting to be forwarded here: who wrote it, where they can be
+   * named, and its one line (`forwardTargetLine`).
+   */
+  | { kind: "forward"; messageId: string; name: string | null; text: string };
 
 export function Composer({
   placeholder,
@@ -131,6 +143,7 @@ export function Composer({
   onCancelTarget,
   onSend,
   onSaveEdit,
+  onForward,
   onTyping,
   className = "fr:px-pane-pad fr:pt-3.5 fr:pb-5",
   hold = null,
@@ -168,6 +181,15 @@ export function Composer({
   onSaveEdit: (
     messageId: string,
     text: string,
+    mentionPicks: MentionPick[],
+  ) => Promise<void>;
+  /**
+   * Forwards `target`'s message here with the note written under it, which
+   * may be empty. Rejects to keep the message and the note waiting.
+   */
+  onForward?: (
+    messageId: string,
+    note: string,
     mentionPicks: MentionPick[],
   ) => Promise<void>;
   onTyping: () => void;
@@ -241,6 +263,7 @@ export function Composer({
   const [needsSaid, setNeedsSaid] = useState(false);
   if (!needs && needsSaid) setNeedsSaid(false);
   const editing = target?.kind === "edit" ? target : null;
+  const forwarding = target?.kind === "forward" ? target : null;
   // While editing, the field holds the message being changed; the draft
   // waits underneath.
   const [editText, setEditText] = useState("");
@@ -267,18 +290,21 @@ export function Composer({
   }
   const refreshTaskMentions = useRefreshTaskMentionsAfterSend();
   const text = editing ? editText : draft;
-  // Photos and GIFs join a new message or a reply, never an edit, and not
-  // while nothing can be sent.
-  const takesPhotos = Boolean(uploadTo) && !editing && !hold && !busy;
+  // Photos and GIFs join a new message or a reply, never an edit or a
+  // forward, and not while nothing can be sent.
+  const wordsOnly = Boolean(editing) || Boolean(forwarding);
+  const takesPhotos = Boolean(uploadTo) && !wordsOnly && !hold && !busy;
   const takesGif =
-    Boolean(onSendGif) && gifs.available && !editing && !hold && !busy;
+    Boolean(onSendGif) && gifs.available && !wordsOnly && !hold && !busy;
   // A picker that closed because GIFs went away (a thread went offline)
   // doesn't come back on its own when they return.
   if (!takesGif && pickingGif) setPickingGif(false);
-  // Waiting above the field: kept while editing, drawn again after.
-  const files = editing ? [] : staged.files;
-  const uploading = !editing && staged.uploading;
-  const empty = text.trim().length === 0 && files.length === 0;
+  // Waiting above the field: kept while editing or forwarding, drawn again
+  // after.
+  const files = wordsOnly ? [] : staged.files;
+  const uploading = !wordsOnly && staged.uploading;
+  // A forward goes with or without a note.
+  const empty = !forwarding && text.trim().length === 0 && files.length === 0;
   // Send can't be pressed: held, nothing written, a photo still going up,
   // or an edit still saving.
   const blocked =
@@ -366,6 +392,22 @@ export function Composer({
     const shown = text.trim();
     // Each task picked from the `+` list goes out as its token.
     const sent = mention.bodyFor(shown);
+    if (forwarding) {
+      if (!onForward) return;
+      setSaving(true);
+      void onForward(forwarding.messageId, sent, mention.picksFor(shown))
+        .then(() => {
+          refreshTaskMentions(sent);
+          onDraftChange("");
+          mention.clearPicks();
+          onCancelTarget();
+        })
+        // Still waiting, with why it didn't go, in the words today's
+        // Forward says it in.
+        .catch((error: unknown) => setHeld(forwardFailureBody(error)))
+        .finally(() => setSaving(false));
+      return;
+    }
     if (onSend(sent, staged.ready, mention.picksFor(shown)) !== false) {
       refreshTaskMentions(sent);
       onDraftChange("");
@@ -474,7 +516,7 @@ export function Composer({
   // The forms' rows, by the shared model. Never while editing, held or
   // waiting on a send, as Photo and GIF aren't.
   const createRows =
-    create && !editing && !hold && !busy
+    create && !wordsOnly && !hold && !busy
       ? plusMenuModel({
           ...create.context,
           replying: target?.kind === "reply",
@@ -693,18 +735,22 @@ export function Composer({
         <div className="fr:mb-2 fr:flex fr:items-start fr:gap-2 fr:pl-4">
           <div className="fr:min-w-0 fr:flex-1 fr:border-l-2 fr:border-line-strong fr:pl-2">
             <p className="fr:m-0 fr:text-meta fr:text-text-muted">
-              {target.kind === "reply" ? (
+              {target.kind === "edit" ? (
+                COMPOSER_WORDS.editing
+              ) : target.name === null ? (
+                COMPOSER_WORDS.forwarding
+              ) : (
                 <>
-                  {COMPOSER_WORDS.replyingTo}{" "}
+                  {target.kind === "reply"
+                    ? COMPOSER_WORDS.replyingTo
+                    : COMPOSER_WORDS.forwardingFrom}{" "}
                   <span className="fr:font-semibold fr:text-text">
                     {target.name}
                   </span>
                 </>
-              ) : (
-                COMPOSER_WORDS.editing
               )}
             </p>
-            {target.kind === "reply" ? (
+            {target.kind !== "edit" ? (
               <p className="fr:m-0 fr:truncate fr:text-meta fr:text-text-faint">
                 <EmojiText text={target.text} />
               </p>
@@ -714,7 +760,9 @@ export function Composer({
             label={
               target.kind === "reply"
                 ? COMPOSER_WORDS.stopReplying
-                : COMPOSER_WORDS.stopEditing
+                : target.kind === "forward"
+                  ? COMPOSER_WORDS.stopForwarding
+                  : COMPOSER_WORDS.stopEditing
             }
             size="small"
             onClick={onCancelTarget}

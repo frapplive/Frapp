@@ -1020,6 +1020,15 @@ WhatsApp marks the copy "Forwarded".
   Removing the staged quote, or leaving, forwards nothing.
   Shawn (`shawnatomklein-eng`) asked for it; it changes the picker-with-comment flow recorded above (#4864/#4907).
   Legacy UI is frozen to bug fixes during the UI cutover, so it is built in the new chat (cutover Stage 2, #6450) on web and phone, and the Where bullet above describes the app until that ships (what is sent, below, doesn't change).
+  - Changed in #6524 by shawnatomklein-eng, 2026-12-05: the new chat on web is built this way (behind the preview switch until the flip; the Where bullet above still describes today's app).
+    Forward leads the sharing rows of a message's More menu, before Copy link, in a conversation and in a thread, on the viewer's own messages too.
+    It opens Forward to: a search over the same destinations (`@repo/hooks/forward-destinations`), with no message field and no Send. Picking one is the commit.
+    The conversation picked opens with the message waiting above its composer, named by its author and one line of it (`forwardTargetLine`), with a remove. Picking the conversation the message is in stages it there without leaving.
+    The note is the composer's own text, so `@` and `+` work as in any message and a person picked is sent as `mention_picks`; a draft already waiting in that conversation becomes the note. Send forwards the two together, and it may go with no note.
+    A forward carries no photos, GIF or card, so the composer's plus steps aside while one waits.
+    Removing it, Escape, or leaving the conversation forwards nothing: the message is held in memory for the moment between the picker and the conversation (`@repo/chat-core/staged-forward`), one at a time, and any other conversation opening lets it go.
+    A forward that fails stays waiting with its note, with why under the field in the picker's own words (`forwardFailureBody`); Send again reuses its idempotency key until the note changes. Offline it is held with a line saying so, since a forward has no outbox.
+    The phone's new chat gets the same from the same shared modules with its press-and-hold sheet (cutover step 4, #6851): #6895.
 - **What is sent.**
   `POST /v1/channels/messages/{messageId}/forward` with `channel_id`, an optional `content` and the comment's `mention_picks` creates one ordinary text message in the destination, sent by the forwarder.
   Its `content` is the comment, which may be empty, and its `forwarded_from` is a snapshot of the original: `message_id`, `channel_id`, `sender_id`, `author_name`, `content`, `gif`, `attachment_count`, `created_at` and `deleted`.

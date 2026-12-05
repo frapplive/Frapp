@@ -2,7 +2,11 @@ import { describe, expect, it } from "vitest";
 import { forwardedFromOf, type ChatMessage } from "./types";
 import type { BlockState } from "./blocks";
 import { TOMBSTONE_TEXT } from "./block-copy";
-import { forwardPreviewOf, forwardTargetOf } from "./forward";
+import {
+  forwardPreviewOf,
+  forwardTargetLine,
+  forwardTargetOf,
+} from "./forward";
 
 const VIEWER = "11111111-1111-4111-8111-111111111111";
 const ALICE = "22222222-2222-4222-8222-222222222222";
@@ -104,5 +108,37 @@ describe("forwardTargetOf", () => {
 
   it("draws the message's own copy", () => {
     expect(forwardTargetOf(message(), true, READY, VIEWER)?.hidden).toBeNull();
+  });
+});
+
+describe("forwardTargetLine (#6524)", () => {
+  it("reads as a reply's quote does: the words on one line, without their markdown", () => {
+    const target = forwardTargetOf(
+      message({ content: "**van** leaves\nat six" }),
+      true,
+      READY,
+      VIEWER,
+    )!;
+    expect(forwardTargetLine(target)).toBe("van leaves at six");
+  });
+
+  it("names a message with no words by what it carries", () => {
+    const files = forwardTargetOf(
+      message({ content: "", attachment_count: 2 }),
+      true,
+      READY,
+      VIEWER,
+    )!;
+    expect(forwardTargetLine(files)).toBe("2 attachments");
+  });
+
+  it("says the block placeholder, never the words, where the copy is hidden", () => {
+    const target = forwardTargetOf(
+      message({ content: "", forwarded_from: inner }),
+      true,
+      { ...READY, ids: new Set([BOB]) },
+      VIEWER,
+    )!;
+    expect(forwardTargetLine(target)).toBe(TOMBSTONE_TEXT);
   });
 });

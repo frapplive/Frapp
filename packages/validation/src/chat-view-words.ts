@@ -27,6 +27,8 @@ export const MESSAGE_MENU_WORDS = {
   unpin: "Unpin",
   markUnread: "Mark unread from here",
   copyLink: "Copy link",
+  /** Asks where, then opens that conversation with the message waiting (#6524). */
+  forward: "Forward",
   /** Opens when to be reminded of the message; only you see it (R6Menu). */
   remindMe: "Remind me",
   /** The last row under Remind me: your own day and time. */
@@ -224,6 +226,17 @@ export const COMPOSER_WORDS = {
   editing: "Editing your message",
   stopEditing: "Stop editing",
   saveEdit: "Save",
+  /**
+   * The strip over the field while a message waits to be forwarded here
+   * (#6524): "Forwarding a message from Maya Kim", or the first alone where
+   * its author can't be named.
+   */
+  forwarding: "Forwarding a message",
+  forwardingFrom: "Forwarding a message from",
+  stopForwarding: "Don't forward",
+  /** Under the field while a forward waits offline: it has no outbox. */
+  forwardOffline:
+    "You're offline. You can forward this once you're back online.",
   /** Said in place of the field where the member can't post (R15Messages). */
   readOnly: (name: string) => `Only some roles post in # ${name}`,
   /**
