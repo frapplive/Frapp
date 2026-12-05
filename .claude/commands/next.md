@@ -36,6 +36,14 @@ your last action before responding. The Exits table lists every run-ending situa
 there, the run isn't ending. An issue left silently In Progress is blocked for every other session
 until its lease expires.
 
+**Check in with the console where the session has it.** When the session's tools include the Frapp
+console's `check_in` ([`AGENTS.md` § Work tracking](../../AGENTS.md#work-tracking)), call it once
+the claim is verified (`working`, with the issue, the branch and this session's link), when the PR
+opens (`waiting_for_review`), and when the run ends or releases (`done`, or `blocked`). A batch
+checks in on the member it is building. It tells the owner's Agents page what this session is on
+and holds nothing: the claim is still the comment, and every Phase 0 write still goes through the
+GitHub tools.
+
 **One coherent unit per invocation.** One branch, one coherent, revertible PR; what varies is how
 many issues it closes. Batch only when every member independently clears §0.2, would be a
 shippable PR by itself, and the set reads as one change: same root cause, same subsystem, or

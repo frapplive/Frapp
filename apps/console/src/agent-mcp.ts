@@ -19,6 +19,7 @@ import { inboxFor } from "./agent-talk.js";
 import type { Db } from "./db.js";
 import { NotAllowed, NotValid, refusalWords } from "./github-act.js";
 import { GithubRefused } from "./github-app.js";
+import { MARK_PNG_SIZE } from "./mark-raster.js";
 import { ReadOnly, type ToolContext } from "./tool-kit.js";
 import { INSTRUCTIONS, TOOLS, toolNamed } from "./tools.js";
 
@@ -56,6 +57,8 @@ export interface McpAnswer {
 export interface McpHost {
   db: Db;
   release: string;
+  /** The console's own address, which its icons are served from. */
+  publicUrl: string;
   /** What a tool runs with, for this caller and session. */
   context(caller: Caller, session: AgentSession | null, now: Date): Promise<ToolContext>;
   log(line: string): void;
@@ -163,7 +166,17 @@ export async function answerMcp(host: McpHost, caller: Caller, sessionHeader: st
       body: result(id, {
         protocolVersion: version,
         capabilities: { tools: { listChanged: false } },
-        serverInfo: { name: "frapp-console", title: "Frapp Console", version: host.release },
+        serverInfo: {
+          name: "frapp-console",
+          title: "Frapp Console",
+          version: host.release,
+          websiteUrl: host.publicUrl,
+          // What a client may show beside the server's name. PNG first: every client that shows icons draws one.
+          icons: [
+            { src: `${host.publicUrl}/assets/mark.png`, mimeType: "image/png", sizes: [`${MARK_PNG_SIZE}x${MARK_PNG_SIZE}`] },
+            { src: `${host.publicUrl}/assets/mark.svg`, mimeType: "image/svg+xml", sizes: ["any"] },
+          ],
+        },
         instructions: INSTRUCTIONS,
       }),
       sessionId,

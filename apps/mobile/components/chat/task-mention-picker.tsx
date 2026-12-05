@@ -1,29 +1,16 @@
 import { useMemo } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import {
-  useCurrentChapter,
   useTaskMentionOptions,
   taskMentionFacts,
   type TaskMentionOption,
 } from "@repo/hooks";
-import { isModuleEnabled, TASK_MENTION_NO_MATCH } from "@repo/validation";
+import { TASK_MENTION_NO_MATCH } from "@repo/validation";
 import type { SignetTokens } from "@repo/theme/signet";
 import { CheckGlyph } from "@/components/tasks/task-glyphs";
 import { useFrappTheme } from "@/lib/theme";
 import { taskCheckboxStyles } from "@/components/tasks/task-row";
 import { createMentionListStyles, MENTION_AVATAR_SIZE } from "./mention-picker";
-
-/**
- * Whether the composer's `+` offers tasks: the chapter has Tasks on. Off
- * until the chapter is read, so `+` never opens a list that then vanishes.
- */
-export function useTaskMentionsOn(): boolean {
-  const chapter = useCurrentChapter();
-  return (
-    chapter.data !== undefined &&
-    isModuleEnabled(chapter.data?.enabled_modules, "tasks")
-  );
-}
 
 /**
  * The `+` list (#6485, `spec/behavior/chat/README.md` § Mentioning a task):

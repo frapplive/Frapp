@@ -1,28 +1,27 @@
 /** @vitest-environment jsdom */
-import type { ReactNode } from "react";
+import { createElement, type ReactNode } from "react";
 import { renderHook } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { describe, expect, it, vi } from "vitest";
-import { taskMentionKeys } from "@repo/hooks";
 
-vi.mock("@repo/hooks", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@repo/hooks")>()),
+vi.mock("./use-frapp-client", () => ({
   useActiveChapterId: () => "chapter-1",
+  useFrappClient: () => ({}),
 }));
 
-import { useTaskMentionLabelFor } from "./task-mention-chip";
+import { taskMentionKeys, useTaskMentionLabelFor } from "./task-mentions";
 
 /**
- * #6509: the phone's edit box shows each task mention in the words its chip
- * draws, read from the chip's own cache under the active chapter.
+ * #6509: an edit box shows each task mention in the words its chip draws,
+ * read from the chip's own cache under the active chapter, on the phone and
+ * in the new web chat (#6450 step 3e).
  */
 describe("useTaskMentionLabelFor", () => {
   function labelFor(seed: (client: QueryClient) => void) {
     const client = new QueryClient();
     seed(client);
-    const wrapper = ({ children }: { children: ReactNode }) => (
-      <QueryClientProvider client={client}>{children}</QueryClientProvider>
-    );
+    const wrapper = ({ children }: { children: ReactNode }) =>
+      createElement(QueryClientProvider, { client }, children);
     return renderHook(() => useTaskMentionLabelFor(), { wrapper }).result
       .current;
   }

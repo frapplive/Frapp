@@ -4,6 +4,7 @@ import { BACKUP_LATE_HOURS } from "../backup.js";
 import type { Granted } from "../github-app.js";
 import { FULL_COPY_HOURS, type CopyState } from "../github-copy.js";
 import { githubUrl, type Deploy, type Incident, type Loaded, type RepoHealth } from "../github.js";
+import { MARK_PNG_SIZE } from "../mark-raster.js";
 import type { Session } from "../sessions.js";
 
 const ESCAPES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
@@ -85,11 +86,18 @@ export const SECTIONS = [
 
 export type SectionPath = (typeof SECTIONS)[number]["path"];
 
-/** The same face colour for the same name, every time. A circle is a person; a rounded square is an agent's account. */
+/**
+ * The same face colour for the same name, every time. A circle is a person,
+ * with the first letter of their name. A rounded square is an agent's
+ * account, with the first letter of its name's last word: accounts are named
+ * alike up to there ("Account A" and "Account B", "Paul Personal" and "Paul
+ * Work"), so that word is what tells them apart.
+ */
 export function face(name: string, small = true, square = false): string {
   let sum = 0;
   for (const character of name) sum = (sum + character.charCodeAt(0)) % 6;
-  return `<span class="av${small ? " s2" : ""}${square ? " sq" : ""} c${sum + 1}" aria-hidden="true">${escapeHtml((square ? name.slice(-1) : name.slice(0, 1)).toUpperCase())}</span>`;
+  const from = square ? (name.trim().split(/\s+/).at(-1) ?? "") : name;
+  return `<span class="av${small ? " s2" : ""}${square ? " sq" : ""} c${sum + 1}" aria-hidden="true">${escapeHtml([...from].slice(0, 1).join("").toUpperCase())}</span>`;
 }
 
 export type Symbol = "ok" | "wt" | "bad" | "run" | "idle" | "dr" | "mg" | "off";
@@ -98,13 +106,16 @@ export type Symbol = "ok" | "wt" | "bad" | "run" | "idle" | "dr" | "mg" | "off";
 export const status = (kind: Symbol, word: string) =>
   `<span class="s ${kind}" role="img" aria-label="${escapeHtml(word)}" title="${escapeHtml(word)}"></span>`;
 
-function document(title: string, body: string, { script = false, door = false }: { script?: boolean; door?: boolean } = {}): string {
+function document(title: string, body: string, { script = false, door = false, head = "" }: { script?: boolean; door?: boolean; head?: string } = {}): string {
   return (
     `<!doctype html><html lang="en"><head><meta charset="utf-8">` +
     `<meta name="viewport" content="width=device-width, initial-scale=1">` +
     `<meta name="robots" content="noindex">` +
-    `<title>${escapeHtml(title)}</title><link rel="icon" href="/assets/mark.svg" type="image/svg+xml"><link rel="stylesheet" href="/assets/console.css">` +
+    `<title>${escapeHtml(title)}</title><link rel="icon" href="/assets/mark.svg" type="image/svg+xml">` +
+    `<link rel="icon" href="/assets/mark.png" type="image/png" sizes="${MARK_PNG_SIZE}x${MARK_PNG_SIZE}"><link rel="apple-touch-icon" href="/assets/mark-touch.png">` +
+    `<link rel="stylesheet" href="/assets/console.css">` +
     (script ? `<script src="/assets/console.js" defer></script>` : "") +
+    head +
     `</head><body><div class="wash${door ? " all" : ""}" aria-hidden="true"><i></i><i></i><i></i></div>${body}</body></html>`
   );
 }
@@ -114,11 +125,11 @@ function document(title: string, body: string, { script = false, door = false }:
  * one thing to do. It is a tool's door, so it carries no description of the
  * tool; a line of text appears only when there is something to know.
  */
-export function door(title: string, inner: string): string {
+export function door(title: string, inner: string, head = ""): string {
   return document(
     title,
     `<main class="door"><span class="mk" aria-hidden="true">${icon("mark")}</span><h1>${escapeHtml(title)}</h1>${inner}</main>`,
-    { door: true },
+    { door: true, head },
   );
 }
 
@@ -181,7 +192,7 @@ export function shell(current: SectionPath, session: Session, pageTitle: string,
       `<div class="mid acts"><a class="fld" href="/find" data-find="all">${icon("find")}<span class="fx">Find</span><span class="kbd" aria-hidden="true">/</span></a></div>` +
       nav +
       `<span class="fx"></span>` +
-      `<div class="mid me">${face(session.login, false)}<div class="bx"><div class="tt el">${escapeHtml(session.login)}</div><div class="mt">Owner</div></div>` +
+      `<div class="mid me">${face(session.login, false)}<div class="bx"><div class="tt el">${escapeHtml(session.login)}</div></div>` +
       menu("Your menu", icon("more", "dots"), `<a class="mi" href="/settings">Settings</a>${signOut}`, { up: true }) +
       `</div></nav>` +
       `<main class="pane"${behind}><div class="hd">${header}</div><div class="col">${body}</div></main>` +

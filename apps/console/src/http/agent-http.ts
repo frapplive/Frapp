@@ -13,8 +13,10 @@
  * behind the console's own sign-in.
  */
 
-import { dayStart } from "../day.js";
+import { randomBytes } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
+
+import { dayStart } from "../day.js";
 
 import {
   approve,
@@ -22,6 +24,7 @@ import {
   callerFor,
   CALLS_KEPT_DAYS,
   calls,
+  CODE_SECONDS,
   CONNECT_PATH,
   connections,
   createClients,
@@ -48,11 +51,14 @@ import { isAllowed, type ConsoleConfig } from "../config.js";
 import type { Db } from "../db.js";
 import type { Acts } from "../github-act.js";
 import type { Session } from "../sessions.js";
-import { connectPage, gatewayPage, nextLabel, parseCallFilter } from "./agent-pages.js";
+import { connectPage, connectedPage, gatewayPage, nextLabel, parseCallFilter } from "./agent-pages.js";
 import { createAgentViews } from "./agent-view-http.js";
 import { cookie, parseCookies } from "./cookies.js";
 import { messagePage, signInPage } from "./pages.js";
 import type { Comments, Writing } from "./work-pages.js";
+
+/** Where a person lands once a connection is made. */
+const CONNECTED_PATH = `${CONNECT_PATH}/made`;
 
 /** What the door needs of the server it sits in. */
 export interface DoorHost {
@@ -102,6 +108,7 @@ export function createDoor(host: DoorHost) {
   const mcpHost: McpHost = {
     db,
     release: config.release,
+    publicUrl: config.publicUrl,
     log,
     async context(caller, session, at) {
       // An item's comments as a page reads them, less the case where they could not be read.
@@ -238,6 +245,19 @@ export function createDoor(host: DoorHost) {
     return { request, client };
   }
 
+  /**
+   * What a Connected page will show, kept from the moment a connection is
+   * made until its page is opened once, and no longer than the code in it
+   * lasts. The form's answer is a redirect to that page, so a reload or the
+   * Back button asks for the page again and never sends the form again,
+   * which would make a second code. Kept in memory: the code is stored
+   * nowhere else in a form that can be read back, and a restart inside the
+   * few seconds this lives leaves the person on the gateway page, where the
+   * new connection shows.
+   */
+  const made = new Map<string, { githubId: number; client: Client; label: string; location: string; until: number }>();
+  const MADE_AT_MOST = 50;
+
   /** The connect page is the one page whose form leads off the console: to the address the code goes back to. */
   const leadingTo = (request: ConnectRequest) => ({
     "Content-Security-Policy": host.contentSecurityPolicy.replace("form-action 'self'", `form-action 'self' ${new URL(request.redirectUri).origin}`),
@@ -312,6 +332,18 @@ export function createDoor(host: DoorHost) {
         host.redirect(response, "/settings/gateway");
         return true;
       }
+      if (path === CONNECTED_PATH && !posting) {
+        const key = url.searchParams.get("made") ?? "";
+        const kept = made.get(key);
+        // Shown once, to the person who made it, while its code still works. Anything else lands where the connection is listed.
+        if (!kept || kept.githubId !== session.githubId || kept.until < now().getTime()) {
+          host.redirect(response, "/settings/gateway");
+          return true;
+        }
+        if (request.method === "GET") made.delete(key);
+        send(response, 200, connectedPage(session, kept.client, kept.label, kept.location));
+        return true;
+      }
       if (path !== CONNECT_PATH) return false;
 
       if (!posting) {
@@ -343,7 +375,11 @@ export function createDoor(host: DoorHost) {
       }
       const code = await approve(db, session, label, found.client, found.request, now());
       await audit(db, "agent_connected", session, { label, client: found.client.name });
-      host.redirect(response, returnTo(found.request, config.publicUrl, { code }));
+      // The person is told it was made before their browser goes back to Claude, on a page of its own (see `made`).
+      const key = randomBytes(32).toString("base64url");
+      for (const [old, kept] of made) if (kept.until < now().getTime() || made.size >= MADE_AT_MOST) made.delete(old);
+      made.set(key, { githubId: session.githubId, client: found.client, label, location: returnTo(found.request, config.publicUrl, { code }), until: now().getTime() + CODE_SECONDS * 1000 });
+      host.redirect(response, `${CONNECTED_PATH}?made=${key}`);
       return true;
     },
   };
