@@ -13,7 +13,7 @@ import { createActs, isPriority, NotAllowed, NotValid, refusalWords, type Acts, 
 import { signedByGithub, type GithubApp, type Granted } from "../github-app.js";
 import { copyState, type GithubCopy } from "../github-copy.js";
 import { createGithub, type Github, type Loaded, type RepoHealth } from "../github.js";
-import { announce, AREAS } from "../changes.js";
+import { announce, AREAS, onAnnounce } from "../changes.js";
 import { createLive, type Live } from "../live.js";
 import type { Secrets } from "../secrets.js";
 import { countSessions, createSession, endSession, endSessionsOf, findSession, sameToken, SESSION_HOURS, type Session } from "../sessions.js";
@@ -28,7 +28,7 @@ import { itemTalk } from "./agent-view-http.js";
 import { createPlaybook } from "./playbook-http.js";
 import { cookie, parseCookies } from "./cookies.js";
 import { copiedAmong, copyRead, find, hrefOf, issueBoard, issueChoices, item as readItem, nameFor, pullBoard, related, roadmap, type FindKind, type Item } from "../work.js";
-import { messagePage, notAvailablePage, sectionPage, signInPage, STALL_SETTINGS_PATH, TAB_ICON, type PageData, type Viewer } from "./pages.js";
+import { messagePage, notAvailablePage, sectionPage, SIDEBAR_AREAS, signInPage, STALL_SETTINGS_PATH, TAB_ICON, type PageData, type Sidebar, type Viewer } from "./pages.js";
 import { parseHours, setStallHours, stallSettings } from "../settings.js";
 import { setAccountMarks } from "./marks.js";
 import { readSidebar } from "./sidebar.js";
@@ -59,6 +59,7 @@ import { createLiveRoute } from "./live-http.js";
 import { fileError, NoSuchError, newErrors, sentryState, SENTRY_SIGNATURE, signedBySentry, type Sentry } from "../sentry.js";
 import { ERRORS_ALL, ERRORS_FIRST, errorsSection, FILE_ERROR_PATH, sentryLines } from "./error-pages.js";
 import type { GithubState } from "../github-link.js";
+import { createTimings, currentMeter, logFields, metered, meteredDb, onGithub, pathPattern, serverTiming, type Meter, type Timings } from "../timing.js";
 
 export interface AppOptions {
   config: ConsoleConfig;
@@ -97,6 +98,12 @@ export interface AppOptions {
   sentry?: () => Sentry | null;
   /** Why Sentry's secrets could not be read although something may be stored; else null. */
   sentryBlocked?: () => string | null;
+  /** Where each request's time is kept for Health (timing.ts); made here when not given. */
+  timings?: Timings;
+  /** How long a person's sidebar is kept between pages, unless something it shows changes first. A test that writes the database behind the console's back sets 0. */
+  sidebarKeptMs?: number;
+  /** How often the database round trip is sampled for Health, between the samples Health and the machine's probe take; 0 for none. */
+  roundTripEveryMs?: number;
 }
 
 /**
@@ -171,6 +178,12 @@ const ASSETS: Record<string, { body: string | Buffer; type: string; etag: string
 const COMMENT_ROWS = 100;
 const COMMENTS_FRESH_MS = 60_000;
 const COMMENTS_KEPT = 50;
+/** The longest an item's page waits for its comments when none are kept, before it says they are loading. */
+const COMMENTS_WAIT_MS = 600;
+/** How often the database round trip is sampled for Health. */
+const ROUND_TRIP_EVERY_MS = 30_000;
+/** How long one person's sidebar is kept, unless a change it shows is announced first. */
+const SIDEBAR_KEPT_MS = 5_000;
 
 class HttpError extends Error {
   constructor(
@@ -206,7 +219,10 @@ async function readForm(request: IncomingMessage, limit = MAX_FORM_BYTES): Promi
  * deploy ends its access at once, not when its session runs out.
  */
 export function createApp(options: AppOptions) {
-  const { config, db, databaseVerified } = options;
+  const { config, databaseVerified } = options;
+  // Every call counts against the request it runs for (timing.ts), whichever piece of the server makes it.
+  const db = meteredDb(options.db);
+  const timings = options.timings ?? createTimings();
   const fetchImpl = options.fetchImpl ?? fetch;
   const now = options.now ?? (() => new Date());
   const log = options.log ?? ((line: string) => console.log(line));
@@ -228,13 +244,14 @@ export function createApp(options: AppOptions) {
 
   let healthAt = 0;
   let healthy = false;
-  async function databaseReachable(): Promise<boolean> {
+  async function databaseReachable(fresh = false): Promise<boolean> {
     const at = now().getTime();
-    if (at - healthAt < HEALTH_CACHE_MS) return healthy;
+    if (!fresh && at - healthAt < HEALTH_CACHE_MS) return healthy;
     let timer: NodeJS.Timeout | undefined;
     try {
+      const sent = performance.now();
       await Promise.race([
-        db.query("select 1"),
+        db.query("select 1").then(() => timings.roundTrip(performance.now() - sent)),
         new Promise((_, reject) => {
           timer = setTimeout(() => reject(new Error("timed out")), 3_000);
         }),
@@ -249,6 +266,10 @@ export function createApp(options: AppOptions) {
     return healthy;
   }
 
+  // Sampled between looks, so Health's round trip is not only the moments someone opened it. The timer holds no process open.
+  const roundTripEveryMs = options.roundTripEveryMs ?? ROUND_TRIP_EVERY_MS;
+  if (roundTripEveryMs > 0) setInterval(() => void databaseReachable(true), roundTripEveryMs).unref();
+
   function send(
     response: ServerResponse,
     status: number,
@@ -256,7 +277,8 @@ export function createApp(options: AppOptions) {
     headers: Record<string, string | string[]> = {},
     type = "text/html; charset=utf-8",
   ) {
-    response.writeHead(status, { ...SECURITY_HEADERS, "Content-Type": type, ...headers });
+    const meter = currentMeter();
+    response.writeHead(status, { ...SECURITY_HEADERS, "Content-Type": type, ...(meter ? { "Server-Timing": serverTiming(meter) } : {}), ...headers });
     // Only a page that was asked for by address fetches itself again when something changes (script.ts): one
     // that answers a form would be asked for again with a GET its address may not answer, or answer differently.
     const fetchable = response.req.method === "GET" || typeof body !== "string" ? body : body.replace(LIVE_ATTRIBUTE, "");
@@ -576,7 +598,8 @@ export function createApp(options: AppOptions) {
       now: now(),
       health: {
         release: config.release,
-        databaseReachable: await databaseReachable(),
+        // Health reads a fresh round trip each time it is opened, beside the ones sampled between.
+        databaseReachable: await databaseReachable(path === "/health"),
         databaseVerified,
         startedAt,
         sessions: await countSessions(db, now()),
@@ -596,21 +619,32 @@ export function createApp(options: AppOptions) {
     // GitHub is read only for the page that shows it, and a slow or failing
     // GitHub shows the last answer instead of holding the page.
     if (section.path === "/health") {
-      data.repo = await github.health();
-      data.health.incidentsCopied = await copiedAmong(db, data.repo.data?.incidents.map((incident) => incident.number) ?? []);
-      if (options.backups) data.health.lastBackup = await lastBackupAt(db);
+      // Like the Hub, Health waits on GitHub only briefly (`healthSoon`): past that it shows the last answer, and the read lands for the next look.
+      // Everything else it shows is independent, so it is read together.
       const connected = options.copy?.() ?? null;
-      if (connected) {
-        data.health.copy = await copyState(db);
-        data.health.granted = await grantedSoon(connected.app);
-      } else data.health.copyBlocked = options.copyBlocked?.() ?? null;
       const manager = options.manager?.() ?? { on: false, blocked: null };
-      data.health.manager = manager.on ? { on: true, blocked: manager.blocked, ...(await monthSpend(db, now())) } : { on: false, blocked: manager.blocked };
       const sentry = options.sentry?.() ?? null;
-      const state = sentry ? await sentryState(db) : null;
-      data.health.sentry = sentryLines(state, sentry ? null : (options.sentryBlocked?.() ?? null), Boolean(sentry?.clientSecret), now());
       const all = url.searchParams.get("errors") === "all";
-      data.health.errors = errorsSection(session, await newErrors(db, now(), all ? ERRORS_ALL : ERRORS_FIRST), await writing(), now(), all, state !== null);
+      const [repo, lastBackup, copied, granted, spend, state, errors, write] = await Promise.all([
+        healthSoon(),
+        options.backups ? lastBackupAt(db) : ("off" as const),
+        connected ? copyState(db) : null,
+        connected ? grantedSoon(connected.app) : null,
+        manager.on ? monthSpend(db, now()) : null,
+        sentry ? sentryState(db) : null,
+        newErrors(db, now(), all ? ERRORS_ALL : ERRORS_FIRST),
+        writing(),
+      ]);
+      data.repo = repo;
+      data.health.incidentsCopied = await copiedAmong(db, repo.data?.incidents.map((incident) => incident.number) ?? []);
+      data.health.lastBackup = lastBackup;
+      data.health.copy = copied;
+      data.health.granted = granted;
+      if (!connected) data.health.copyBlocked = options.copyBlocked?.() ?? null;
+      data.health.manager = spend ? { on: true, blocked: manager.blocked, ...spend } : { on: false, blocked: manager.blocked };
+      data.health.sentry = sentryLines(state, sentry ? null : (options.sentryBlocked?.() ?? null), Boolean(sentry?.clientSecret), now());
+      data.health.errors = errorsSection(session, errors, write, now(), all, state !== null);
+      data.health.speed = timings.read();
     }
     return send(response, 200, sectionPage(section.path, session, config, data));
   }
@@ -650,9 +684,9 @@ export function createApp(options: AppOptions) {
     if (kept && now().getTime() - kept.at < COMMENTS_FRESH_MS) return kept.comments;
     let comments: Comments;
     try {
-      const { body } = await connected.app.get<{ user?: { login?: string } | null; body?: string | null; created_at: string }[]>(
+      const { body } = await onGithub(connected.app.get<{ user?: { login?: string } | null; body?: string | null; created_at: string }[]>(
         `/issues/${number}/comments?per_page=${COMMENT_ROWS}`,
-      );
+      ));
       if (!Array.isArray(body)) throw new Error("GitHub's list of comments was not a list.");
       comments = {
         comments: body.map((comment): Comment => {
@@ -680,6 +714,44 @@ export function createApp(options: AppOptions) {
   }
 
   /**
+   * An item's comments for its page, which never waits long on GitHub (#6947):
+   * comments kept within the minute are shown at once; older ones are shown at
+   * once too and read again behind the page; with none kept, the page waits at
+   * most `COMMENTS_WAIT_MS`, then says they are loading. A read that lands
+   * after its page was sent tells the page to fetch itself again. An agent's
+   * get_issue still waits for them (`commentsOf`).
+   */
+  const commentsReading = new Map<number, Promise<Comments | null>>();
+  /** Items whose page was sent without their newest comments, and is told to fetch itself again once they land. */
+  const commentsOwed = new Set<number>();
+  function commentsSoon(number: number, total: number): Promise<Comments | null> {
+    const kept = commentsKept.get(number);
+    if (kept && now().getTime() - kept.at < COMMENTS_FRESH_MS) return Promise.resolve(kept.comments);
+    let reading = commentsReading.get(number);
+    if (!reading) {
+      reading = commentsOf(number, total).finally(() => {
+        commentsReading.delete(number);
+        if (commentsOwed.delete(number)) announce(live, ["talk"], number);
+      });
+      commentsReading.set(number, reading);
+    }
+    if (kept) {
+      commentsOwed.add(number);
+      return Promise.resolve(kept.comments);
+    }
+    let timer: NodeJS.Timeout | undefined;
+    return Promise.race([
+      reading,
+      new Promise<Comments>((resolve) => {
+        timer = setTimeout(() => {
+          commentsOwed.add(number);
+          resolve({ loading: true });
+        }, COMMENTS_WAIT_MS);
+      }),
+    ]).finally(() => clearTimeout(timer));
+  }
+
+  /**
    * What GitHub granted the App, without holding a page for it. The answer is
    * kept by the App, so this waits only while GitHub has never answered, and
    * then for one view in each `GRANTED_RETRY_MS`: the views between are told
@@ -694,22 +766,24 @@ export function createApp(options: AppOptions) {
    */
   async function healthSoon(): Promise<Loaded<RepoHealth>> {
     let timer: NodeJS.Timeout | undefined;
-    return Promise.race([
+    return onGithub(Promise.race([
       github.health(),
       new Promise<Loaded<RepoHealth>>((resolve) => {
         timer = setTimeout(() => resolve({ data: null, syncedAt: null, problem: null }), HEALTH_WAIT_MS);
       }),
-    ]).finally(() => clearTimeout(timer));
+    ]).finally(() => clearTimeout(timer)));
   }
   async function grantedSoon(app: GithubApp): Promise<Granted | null> {
     const wait = now().getTime() - grantedWaitedAt >= GRANTED_RETRY_MS ? GRANTED_WAIT_MS : 0;
     let timer: NodeJS.Timeout | undefined;
-    const granted = await Promise.race([
-      app.allowed(),
-      new Promise<null>((resolve) => {
-        timer = setTimeout(() => resolve(null), wait);
-      }),
-    ]).finally(() => clearTimeout(timer));
+    const granted = await onGithub(
+      Promise.race([
+        app.allowed(),
+        new Promise<null>((resolve) => {
+          timer = setTimeout(() => resolve(null), wait);
+        }),
+      ]).finally(() => clearTimeout(timer)),
+    );
     if (granted === null && wait > 0) grantedWaitedAt = now().getTime();
     return granted;
   }
@@ -737,7 +811,28 @@ export function createApp(options: AppOptions) {
 
   const starts = createStarts({ db, fire: options.fire ?? createFire({ fetchImpl }), key: options.startKey ?? (() => null), now });
   const cards = createCards({ db, starts, now });
-  const sidebar = (session: Session) => readSidebar({ db, cards }, personFor(config, session), now());
+  /**
+   * The sidebar, kept per person for a few seconds and dropped the moment
+   * anything it shows is announced as changed (below). Every page and every
+   * live refetch draws it, so tabs that fetch themselves again at once after
+   * one change share one read, and a read already on its way is shared too.
+   */
+  const sidebarKeptMs = options.sidebarKeptMs ?? SIDEBAR_KEPT_MS;
+  const sidebarsKept = new Map<string, { at: number; read: Promise<Sidebar> }>();
+  const sidebar = (session: Session) => {
+    const person = personFor(config, session);
+    const key = `${person.githubId}:${person.owner}`;
+    const at = performance.now();
+    const kept = sidebarsKept.get(key);
+    if (kept && at - kept.at < sidebarKeptMs) return kept.read;
+    const read = readSidebar({ db, cards }, person, now());
+    if (sidebarKeptMs > 0) {
+      sidebarsKept.set(key, { at, read });
+      // A read that failed is asked again by the next page.
+      read.catch(() => sidebarsKept.get(key)?.read === read && sidebarsKept.delete(key));
+    }
+    return read;
+  };
 
   /** Home: what waits on the person, their decision cards first. One kind at length is only that kind; the whole page also looks at Health and the agents. */
   async function showHome(response: ServerResponse, session: Session, status: number, show?: WaitingKind, problem?: { card: number; words: string }) {
@@ -752,6 +847,9 @@ export function createApp(options: AppOptions) {
   }
 
   const live = options.live ?? createLive({ log });
+  onAnnounce(live, (change) => {
+    if (change.areas.some((area) => (SIDEBAR_AREAS as readonly string[]).includes(area))) sidebarsKept.clear();
+  });
   const liveRoute = createLiveRoute({ config, live, contentSecurityPolicy: SECURITY_HEADERS["Content-Security-Policy"] ?? "", send });
 
   const door = createDoor({
@@ -787,16 +885,22 @@ export function createApp(options: AppOptions) {
   };
 
   const showItem = async (response: ServerResponse, session: Session, status: number, found: Item, said: { problem?: string; draft?: string } = {}) => {
-    const talk = await itemTalk(db, found, now());
+    // What the page reads is independent, so it is read together; only the Agents section waits on the talk it draws.
+    const [talk, comments, write, stall] = await Promise.all([
+      itemTalk(db, found, now()),
+      found.comments > 0 ? commentsSoon(found.number, found.comments) : null,
+      writing(),
+      found.isPull ? null : stallOf(db, found.number),
+    ]);
     send(
       response,
       status,
-      itemPage(session, found, found.comments > 0 ? await commentsOf(found.number, found.comments) : null, now(), await writing(), {
+      itemPage(session, found, comments, now(), write, {
         ...said,
         notes: talk.notes,
         // One Agents section: what was started on the issue and the agents at work on it, with the way to start the next (start-pages.ts).
         agents: found.isPull ? "" : await startRoutes.forIssue(session, found, talk.agents),
-        stall: found.isPull ? null : await stallOf(db, found.number),
+        stall,
       }),
     );
   };
@@ -956,7 +1060,7 @@ export function createApp(options: AppOptions) {
     return showItem(response, session, 200, found);
   }
 
-  return async function handle(request: IncomingMessage, response: ServerResponse) {
+  async function handle(request: IncomingMessage, response: ServerResponse, meter: Meter) {
     const started = Date.now();
     try {
       await route(request, response);
@@ -972,14 +1076,18 @@ export function createApp(options: AppOptions) {
       }
     }
     // The path only: a query string can carry a sign-in code.
-    log(
-      JSON.stringify({
-        event: "request",
-        method: request.method,
-        path: (request.url ?? "/").split("?")[0],
-        status: response.statusCode,
-        ms: Date.now() - started,
-      }),
-    );
-  };
+    const path = (request.url ?? "/").split("?")[0] ?? "/";
+    // A page fetched again because something changed says so (script.ts), so Health can tell it from a click.
+    const live = request.headers["x-console-live"] === "1";
+    const ms = Date.now() - started;
+    log(JSON.stringify({ event: "request", method: request.method, path, status: response.statusCode, ms, ...logFields(meter), ...(live ? { live } : {}) }));
+    // Health's table is of pages: what a person, or their open tab, waits on. Not a stream, a file or a machine's probe.
+    if (request.method === "GET" && String(response.getHeader("content-type") ?? "").startsWith("text/html") && !path.endsWith("/stream")) {
+      timings.record({ path: pathPattern(path), ms, queries: meter.queries, live });
+    }
+  }
+
+  // Each request runs in its own meter, which the database and GitHub calls made for it add to.
+  return (request: IncomingMessage, response: ServerResponse) =>
+    metered((meter) => handle(request, response, meter), { reading: request.method === "GET" || request.method === "HEAD" });
 }
