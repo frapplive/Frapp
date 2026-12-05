@@ -4,6 +4,7 @@ import { useNewFrappPreview } from "@repo/hooks";
 import { FrappFonts } from "@/frapp/fonts";
 import { AppGate } from "@/frapp/gate/app-gate";
 import { FrappShell } from "@/frapp/shell/frapp-shell";
+import { StatusPills } from "@/frapp/shell/status-pills";
 import { NEW_FRAPP_SCREEN } from "@/frapp/shell/stack";
 import { FrappUi } from "@/frapp/ui/provider";
 
@@ -21,8 +22,9 @@ export const unstable_settings = { anchor: "(tabs)" };
  *
  * `FrappUi` is the new tree's provider: the chapter's colour, the member's
  * accessibility settings, the new tree's own face paint, and the layer its
- * sheets, menus and dialogs draw in. `AppGate` holds every new screen until
- * the account may see it (`resolveAppGate`, the rule web's gate reads too).
+ * sheets, menus and dialogs draw in. The status pills go in its `over`, so
+ * they stay seen and heard over an open sheet or menu (#6700). `AppGate`
+ * holds every new screen until the account may see it (`resolveAppGate`, the rule web's gate reads too).
  *
  * Going there pops down to the tabs under this route (`dismissTo`), never
  * `<Redirect>`, which replaces this route with the tabs and so stacks a
@@ -40,7 +42,7 @@ export default function NewFrappLayout() {
   if (!on) return null;
   return (
     <FrappFonts>
-      <FrappUi>
+      <FrappUi over={<StatusPills />}>
         <FrappShell>
           <AppGate>
             <Stack screenOptions={NEW_FRAPP_SCREEN} />

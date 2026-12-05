@@ -74,11 +74,20 @@ function useReduceTransparency(): boolean {
  * tree's own face paint (#6515), and holds the layer every sheet, menu,
  * dialog and toast draws in.
  *
+ * `over` is drawn over every screen and every layer (`LayerHost`'s `over`):
+ * the shell's status pills.
+ *
  * The chapter's palette comes through `useChapterAccent` in `@repo/hooks`,
  * so the phone parses nothing itself and needs no dependency of its own on
  * the accent engine's package.
  */
-export function FrappUi({ children }: { children: ReactNode }) {
+export function FrappUi({
+  children,
+  over,
+}: {
+  children: ReactNode;
+  over?: ReactNode;
+}) {
   const stored = useChapterAccent();
   const reduceTransparency = useReduceTransparency();
   const reduceMotion = useReduceMotion();
@@ -93,7 +102,7 @@ export function FrappUi({ children }: { children: ReactNode }) {
   return (
     <UiContext value={ui}>
       <FacePaint>
-        <LayerHost>{children}</LayerHost>
+        <LayerHost over={over}>{children}</LayerHost>
       </FacePaint>
     </UiContext>
   );

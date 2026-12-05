@@ -289,6 +289,13 @@ Indicator behavior:
   It used to be a full-width tinted band in flow, which pushed every screen, an open
   sheet included, down by a line. Only the pill takes touches. A tap on its label
   opens the sentence in place, and a tap again closes it.
+- **The new Frapp on the phone** (behind the preview switch, #6447): its own pill at the
+  top of the window, in the new tokens (`apps/mobile/frapp/shell/status-pills.tsx`), beside
+  the recording pill; today's pill steps aside under `/x`. It is drawn in the new tree's
+  layer host's `over` slot (`frapp/ui/layer.tsx`), after every sheet, menu and dialog and
+  never hidden from a screen reader, which is the new tree's form of "mounted after the
+  sheet provider" (#6700). A press on its label opens the sentence in place, and it has a
+  Dismiss control on the same rule as today's pill, below.
 - 200ms slide-down animation. **Mobile ships the 200ms as an opacity transition, not a
   translate** — the duration is the spec's, the motion is not. Opacity alone runs on the
   native driver (it shared the JS driver with a height collapse until the pill stopped
@@ -296,7 +303,8 @@ Indicator behavior:
   placement forces a fade, so a later pass may make it a real slide.
 - Auto-dismisses when state improves
 - On mobile the member can dismiss it (it reappears if what it says hasn't changed after
-  30s, and at once when it says something new). A dismissed pill fades out and
+  30s, and at once when it says something new). Today's pill and the new Frapp's read the
+  rule from one place, `apps/mobile/lib/connection/use-indicator-dismissal.ts`. A dismissed pill fades out and
   unmounts, and it took no layout space to begin with. Web dropped its dismiss control
   with the move into the top bar (2026-11-06).
 - Announced, not merely drawn: `accessibilityRole="alert"` +

@@ -33,7 +33,20 @@ type Layers = {
 
 const LayerContext = createContext<Layers | null>(null);
 
-export function LayerHost({ children }: { children: ReactNode }) {
+/**
+ * `over` is what stays over everything, an open sheet, menu or dialog
+ * included: the connection and recording pills. It is drawn after every
+ * layer and never hidden from a screen reader, so a member with a sheet open
+ * still sees, and still hears, that the phone is offline or recording. It
+ * takes no touches outside what it draws.
+ */
+export function LayerHost({
+  children,
+  over,
+}: {
+  children: ReactNode;
+  over?: ReactNode;
+}) {
   // Insertion order is drawing order: the layer opened last is on top.
   const [layers, setLayers] = useState<ReadonlyMap<string, Entry>>(
     () => new Map(),
@@ -93,6 +106,11 @@ export function LayerHost({ children }: { children: ReactNode }) {
             </View>
           );
         })}
+        {over ? (
+          <View style={styles.layer} pointerEvents="box-none" testID="over">
+            {over}
+          </View>
+        ) : null}
       </View>
     </LayerContext>
   );

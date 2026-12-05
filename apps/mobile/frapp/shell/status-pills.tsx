@@ -3,12 +3,19 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useGlobalSearchParams, usePathname, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useOpenChatTransport } from "@repo/hooks/open-chat-transport";
-import { MEETING_RECORDER_COPY, connectionIndicator } from "@repo/validation";
+import {
+  CONNECTION_DISMISS_HINT,
+  CONTROL_WORDS,
+  MEETING_RECORDER_COPY,
+  connectionIndicator,
+} from "@repo/validation";
 import { useConnection } from "@/lib/connection/use-connection";
+import { useIndicatorDismissal } from "@/lib/connection/use-indicator-dismissal";
 import { recorderMeetingId } from "@/lib/minutes/recorder/machine";
 import { recordingBarView } from "@/lib/minutes/recorder/row-view";
 import { useMeetingRecorder } from "@/lib/minutes/recorder/session";
 import { color, layer, opacity, radius, size, space, text } from "../theme";
+import { IconButton } from "../ui/button";
 
 /** Where the minutes of a meeting open today; meetings' own stage rebuilds it. */
 const MINUTES_PATH = "/minutes-details";
@@ -28,7 +35,15 @@ const MINUTES_PATH = "/minutes-details";
  * sentence in place (a press again closes it), which is its name for a
  * screen reader: the phone's form of web's connection mark and the
  * sentence it opens (`spec/ui/resilience/connection-state.md`
- * § One indicator).
+ * § One indicator). It can be dismissed, by the rule today's pill reads
+ * (`useIndicatorDismissal`): it comes back after 30 seconds if it still has
+ * the same thing to say, and at once when it has something new. A dismissed
+ * pill is unmounted, so a screen reader doesn't reach it either. The
+ * recording pill has no dismiss: the notice shows for as long as it records.
+ *
+ * The layout mounts them in the provider's `over`, so they stay drawn, and
+ * reachable by a screen reader, over an open sheet, menu or dialog, as
+ * today's pills are mounted after the sheet provider (#6700).
  *
  * A press on the recording opens that meeting's minutes, where the controls
  * are. That is today's screen until meetings are rebuilt (Stage 3), the
@@ -48,6 +63,8 @@ export function StatusPills() {
   const [openFor, setOpenFor] = useState<string | null>(null);
   const said = connection?.description ?? null;
   const sentenceOpen = said !== null && openFor === said;
+  const { dismissed, dismiss } = useIndicatorDismissal(said);
+  const showsConnection = connection !== null && !dismissed;
   const recording = recordingBarView(state);
   const meetingId = recorderMeetingId(state);
   const openId = Array.isArray(params.id) ? params.id[0] : params.id;
@@ -55,39 +72,56 @@ export function StatusPills() {
     recording !== null &&
     meetingId !== null &&
     !(pathname === MINUTES_PATH && openId === meetingId);
-  if (!connection && !showsRecording) return null;
+  if (!showsConnection && !showsRecording) return null;
 
   return (
     <View
       pointerEvents="box-none"
       style={[styles.overlay, { top: insets.top + space[1] }]}
     >
-      {connection ? (
-        <Pressable
+      {showsConnection ? (
+        // Announced rather than merely drawn: the row is the live region,
+        // so the sentence and its Dismiss are read together.
+        <View
           accessibilityRole="alert"
           accessibilityLiveRegion="polite"
-          accessibilityLabel={connection.description}
-          accessibilityState={{ expanded: sentenceOpen }}
-          onPress={() => setOpenFor(sentenceOpen ? null : said)}
-          style={({ pressed }) => [
+          style={[
             styles.pill,
+            styles.pillWithClose,
             sentenceOpen && styles.pillOpen,
-            pressed && styles.pressed,
           ]}
         >
-          <View
-            style={[
-              styles.dot,
-              connection.tone === "danger" ? styles.dotBad : styles.dotWarn,
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={connection.description}
+            accessibilityState={{ expanded: sentenceOpen }}
+            onPress={() => setOpenFor(sentenceOpen ? null : said)}
+            style={({ pressed }) => [
+              styles.labelPress,
+              pressed && styles.pressed,
             ]}
-          />
-          <Text
-            style={[styles.words, sentenceOpen && styles.sentence]}
-            numberOfLines={sentenceOpen ? undefined : 1}
           >
-            {sentenceOpen ? connection.description : connection.label}
-          </Text>
-        </Pressable>
+            <View
+              style={[
+                styles.dot,
+                connection.tone === "danger" ? styles.dotBad : styles.dotWarn,
+              ]}
+            />
+            <Text
+              style={[styles.words, sentenceOpen && styles.sentence]}
+              numberOfLines={sentenceOpen ? undefined : 1}
+            >
+              {sentenceOpen ? connection.description : connection.label}
+            </Text>
+          </Pressable>
+          <IconButton
+            symbol="close"
+            label={CONTROL_WORDS.dismiss}
+            hint={CONNECTION_DISMISS_HINT}
+            size="small"
+            onPress={dismiss}
+          />
+        </View>
       ) : null}
       {showsRecording ? (
         <Pressable
@@ -136,6 +170,14 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: color.lineStrong,
     backgroundColor: color.float,
+  },
+  // The Dismiss sits at the pill's end, so the pill's padding there is its own.
+  pillWithClose: { paddingRight: 0 },
+  labelPress: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space[2],
+    flexShrink: 1,
   },
   // Open on its sentence: a rounded panel, since the words wrap.
   pillOpen: { borderRadius: radius.group, paddingVertical: space[2] },
