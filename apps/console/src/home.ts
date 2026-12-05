@@ -56,7 +56,7 @@ export const WAITING_ALONE = ROWS_ALONE;
 /** An agent's check-in stops counting once its session has been silent this long. */
 const AGENT_WAITS_DAYS = 7;
 
-const AGENT_WAITS = ["blocked", "waiting_for_review"] as const;
+const AGENT_WAITS = ["blocked", "waiting_for_review", "limit_hit"] as const;
 /** More sessions of one person's than could wait at once; the count is of these. */
 const AGENTS_MOST = 500;
 

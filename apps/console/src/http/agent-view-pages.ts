@@ -21,6 +21,8 @@ import { markdown } from "./markdown.js";
 import { ago, agoInline, emptyRow, escapeHtml, face, heading, icon, kindMark, menu, post, section, shell, status, writtenDate, type Symbol } from "./pages.js";
 import { CARDS_PATH } from "./card-pages.js";
 import { symbolOf, wordOf } from "./work-pages.js";
+import { usageSection } from "./usage-pages.js";
+import type { AccountUsage } from "../usage.js";
 
 const NOTE_WORD: Record<NoteKind, string> = { progress: "Progress", question: "Question", finding: "Finding", handoff: "Handoff" };
 const OUTCOME_WORD: Record<Outcome, string> = { ok: "Done", refused: "Refused", invalid: "Not valid", failed: "Failed" };
@@ -82,7 +84,14 @@ export type AgentsView = "groups" | "epic";
  * stuck, and, folded, what finished. "By epic" is the second view: the same
  * rows that are not finished, under the epic each is working for.
  */
-export function agentsPage(session: Session, agents: readonly WorkingAgent[], now: Date, view: AgentsView = "groups", gaps: readonly Gap[] = []): string {
+export function agentsPage(
+  session: Session,
+  agents: readonly WorkingAgent[],
+  now: Date,
+  view: AgentsView = "groups",
+  gaps: readonly Gap[] = [],
+  usage: readonly { login: string; label: string; usage: AccountUsage }[] = [],
+): string {
   const rows = rowsOf(agents);
   /** "Cannot reach Sentry, gh": the open gaps of an agent's account, for a row in "Needs you". */
   const cannotReach = (row: AgentRow) => {
@@ -97,7 +106,9 @@ export function agentsPage(session: Session, agents: readonly WorkingAgent[], no
   if (view === "epic") return shell("/agents", session, "Agents", header, byEpic(rows.filter((row) => !row.summary.finished), now));
   const of = (group: Group) => rows.filter((row) => row.summary.group === group);
   const finished = of("finished");
+  // What each account has done today and this week leads (usage.ts), so a person sees an account near its limit before starting more in it.
   const body =
+    (usage.length ? usageSection(usage, now) : "") +
     (["needs_you", "working", "stuck"] as const)
       .map((group) => {
         const in_ = of(group);

@@ -19,6 +19,7 @@ import { BOARD_STATES, isPriority, KINDS, NotValid, PRIORITIES, type Acts } from
 import { CONNECTOR_NAME_SENT_MOST, CONNECTORS_MOST, CONNECTORS_SENT_MOST, recordReach, reportedLately } from "./gaps.js";
 import { githubUrl, REPOSITORY } from "./github.js";
 import { withoutSecretShapes } from "./secret-shapes.js";
+import { markLimit, resetTime } from "./usage.js";
 import { stallOf, stallsOf, type Stall } from "./stalls.js";
 import { ReadOnly, tool, type Tool, type ToolContext } from "./tool-kit.js";
 import { handedAtStart, PLAYBOOK } from "./tools-playbook.js";
@@ -155,7 +156,17 @@ const TRACKER: Tool[] = [
     writes: true,
     input: {
       issue: { ...NUMBER, description: "The issue or pull request you are working on. Leave out when the work has none yet.", optional: true },
-      state: { type: "string", description: "How far along the work is.", enum: CHECK_IN_STATES },
+      state: {
+        type: "string",
+        description: 'How far along the work is. "limit_hit" when you are told this account has reached a usage limit: say when it resets with "resets_at", then stop.',
+        enum: CHECK_IN_STATES,
+      },
+      resets_at: {
+        type: "string",
+        description: 'With "limit_hit": when the limit lifts, if you were shown it, as ISO 8601 with Z or an offset (2026-12-05T18:00:00Z, 2026-12-05T13:00:00-05:00). The console starts no agent in this account until then.',
+        max: 40,
+        optional: true,
+      },
       branch: { type: "string", description: "The git branch the work is on.", max: 200, optional: true },
       session_link: { type: "string", description: "A link to this Claude session, starting https://claude.ai/, so a person can open it.", max: 300, optional: true },
       note: {
@@ -180,7 +191,14 @@ const TRACKER: Tool[] = [
       if (args.issue !== undefined && !(await readItem(context.db, args.issue))) throw new NotValid(`The console's copy of GitHub has no #${args.issue}.`);
       if (args.session_link !== undefined && !/^https:\/\/claude\.ai\/[\w\-./?=&%#:]*$/.test(args.session_link)) throw new NotValid('"session_link" is not a link to claude.ai.');
       if (args.branch !== undefined && !/^[\w\-./]+$/.test(args.branch)) throw new NotValid('"branch" is not a branch name.');
+      if (args.resets_at !== undefined && args.state !== "limit_hit") throw new NotValid('"resets_at" goes with the state "limit_hit".');
+      const resets = args.resets_at === undefined ? null : resetTime(args.resets_at, context.now);
+      if (typeof resets === "string") throw new NotValid(resets);
       await checkIn(context.db, context.session.id, { issue: args.issue ?? null, branch: args.branch ?? null, sessionLink: args.session_link ?? null, state: args.state, note }, context.now);
+      // Said on the account, not only the session, so a later check-in does not erase when its limit was hit (usage.ts).
+      if (args.state === "limit_hit") {
+        await markLimit(context.db, { githubId: context.caller.githubId, label: context.caller.label }, { until: resets, by: context.caller.label, byAgent: true }, context.now);
+      }
       // An agent that is starting is handed what the agents before it learned (playbook.ts).
       // The check-in is saved by now, so a failure to read lessons must not make it look as if it was not.
       const handed =
@@ -488,6 +506,7 @@ export const INSTRUCTIONS =
   "Every call is logged with who made it, what it sent and what came back, never with a token; list_calls and get_call read that log, so you can see what other agents did. " +
   "The playbook is what agents here learned: read the lessons check_in hands you when you start, say whether each one you tested held, and add what the next agent would otherwise learn again. " +
   "When something you need is not there (a connector is missing, a call is denied, a host is refused, a tool is not installed, a secret is not set, a repository is out of reach), call report_gap before you work around it or stop, so the person who can grant it is told. On your first check_in, send the names of your connectors as \"connectors\". " +
+  'If you are told your account has reached a usage limit, call check_in with state "limit_hit" (and "resets_at" when a reset time is shown), then stop. ' +
   "Agents can be started in the connected Claude accounts with start_agent: a plan first, and a build only once a person has said yes to that plan. " +
   "A plan reaches a person as a card with a few options (list_cards); answer_card passes on the answer a person gave, and is never your own yes. " +
   "Merging, production and secrets are not tools here: those stay with a person.";
