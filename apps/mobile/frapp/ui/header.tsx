@@ -9,6 +9,7 @@ import {
 } from "@repo/validation";
 import { color, opacity, size, space, text } from "../theme";
 import { IconButton } from "./button";
+import { emojiText } from "./emoji";
 import { type MenuEntry, MoreMenu } from "./menu";
 import { Symbol } from "./symbol";
 
@@ -99,6 +100,13 @@ export function Header({
     lead === "back" && styles.titleLed,
     lead === "close" && styles.titleForm,
   ];
+  // The role the title is set in, for an emoji in it (a channel's name).
+  const titleRole =
+    lead === "back"
+      ? "display"
+      : lead === "close"
+        ? "displaySmall"
+        : "displayLarge";
   const trails = search || filter || (more && more.length > 0) || action;
   return (
     <View>
@@ -129,10 +137,11 @@ export function Header({
             >
               <Text
                 accessibilityRole="header"
+                accessibilityLabel={title}
                 numberOfLines={1}
                 style={[styles.doorTitle, titleStyle]}
               >
-                {title}
+                {emojiText(title, titleRole)}
               </Text>
               <Pressable
                 accessibilityRole="button"
@@ -147,10 +156,11 @@ export function Header({
         ) : title ? (
           <Text
             accessibilityRole="header"
+            accessibilityLabel={title}
             numberOfLines={1}
             style={[styles.title, titleStyle]}
           >
-            {title}
+            {emojiText(title, titleRole)}
           </Text>
         ) : (
           <View style={styles.fill} />

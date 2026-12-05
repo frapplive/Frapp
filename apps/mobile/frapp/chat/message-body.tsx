@@ -16,7 +16,9 @@ import Markdown, { defaultUrlTransform, type Components } from "react-markdown";
 import remarkBreaks from "remark-breaks";
 import { isOpenableHref } from "@repo/chat-core/links";
 import {
+  MESSAGE_EMOJI_ELEMENT,
   MESSAGE_RENDER_ELEMENTS,
+  emojiOf,
   isElement,
   layOutMessageBody,
   remarkBareUrls,
@@ -24,12 +26,15 @@ import {
   remarkMentionChips,
   remarkMessageTitles,
   remarkTaskMentions,
+  rehypeEmojiImages,
   skipsMarkdownParse,
   textOf,
   type HastNode,
 } from "@repo/chat-core/markdown";
+import type { TypeRoleName } from "@repo/theme/tokens";
 import { MESSAGE_WORDS } from "@repo/validation";
 import { color, font, italicFont, monoFont, text } from "../theme";
+import { Emoji } from "../ui/emoji";
 import { useAccent } from "../ui/provider";
 import { openBodyLink } from "./open-link";
 import { TaskPill } from "./task-pill";
@@ -40,8 +45,8 @@ import { TaskPill } from "./task-pill";
  * title) and the same chips for the people and roles a message really
  * pinged as web's `MessageBody` draws (#6450). The rules all live in
  * `@repo/chat-core/markdown`, which web and today's phone chat read too, so
- * a message reads the same everywhere. Emoji stay the system's until the
- * Noto set arrives with the picker (step 4b).
+ * a message reads the same everywhere. Each emoji in the words draws as its
+ * Noto image, as on web (#6735), and never inside code.
  *
  * **The whole body is one `Text`.** Bold, italic, code and links are `Text`s
  * nested in it, so "Edited" sits on its last line and a screen reader reads
@@ -98,6 +103,9 @@ type Flow = Omit<ParsedBody, "body">;
 
 const ALLOWED = new Set(MESSAGE_RENDER_ELEMENTS);
 
+/** The words' own elements, and the one an emoji becomes (#6735). */
+const RENDERED = [...MESSAGE_RENDER_ELEMENTS, MESSAGE_EMOJI_ELEMENT];
+
 /**
  * Shapes the parsed tree for one `Text` with the layout web shares
  * (`layOutMessageBody`), and reads off what the row needs. It runs last.
@@ -149,8 +157,13 @@ export function parseMessageBody(
       remarkBreaks,
       [remarkMentionChips, { content, chips }],
     ],
-    rehypePlugins: [[rehypeTextFlow, { flow, source: flatten ? "" : content }]],
-    allowedElements: MESSAGE_RENDER_ELEMENTS,
+    rehypePlugins: [
+      // The flow reads the row's label and links off the words first; an
+      // emoji's element still holds its characters, so nothing spoken changes.
+      [rehypeTextFlow, { flow, source: flatten ? "" : content }],
+      rehypeEmojiImages,
+    ],
+    allowedElements: RENDERED,
     unwrapDisallowed: true,
     components: COMPONENTS,
   });
@@ -202,10 +215,11 @@ function Emphasis({
  * bold, so italic in a title takes the bold italic.
  */
 function Title({
-  style,
+  role,
   children,
 }: {
-  style?: StyleProp<TextStyle>;
+  /** The role the title is set in; the body's own size without one. */
+  role?: "heading" | "title";
   children?: ReactNode;
 }) {
   const around = useContext(EmphasisContext);
@@ -213,11 +227,11 @@ function Title({
     () => ({ bold: true, italic: around.italic }),
     [around],
   );
-  return (
+  const title = (
     <EmphasisContext.Provider value={value}>
       <Text
         style={[
-          style,
+          role && styles[role],
           { fontFamily: around.italic ? italicFont.bold : font.semibold },
         ]}
       >
@@ -225,6 +239,30 @@ function Title({
       </Text>
     </EmphasisContext.Provider>
   );
+  return role ? (
+    <RoleContext.Provider value={role}>{title}</RoleContext.Provider>
+  ) : (
+    title
+  );
+}
+
+/**
+ * The type role of the words being drawn, which an emoji in them is sized
+ * by: the body's, or a typed title's.
+ */
+const RoleContext = createContext<TypeRoleName>("body");
+
+/** Only `rehypeEmojiImages` makes this element: an emoji in the words. */
+function EmojiElement({
+  node,
+  children,
+}: {
+  node?: unknown;
+  children?: ReactNode;
+}) {
+  const role = useContext(RoleContext);
+  const emoji = emojiOf(node as HastNode | undefined);
+  return emoji ? <Emoji emoji={emoji} role={role} /> : <>{children}</>;
 }
 
 /**
@@ -261,8 +299,8 @@ function Link({ link, children }: { link: BodyLink; children?: ReactNode }) {
 
 const COMPONENTS: Components = {
   p: ({ children }) => <>{children}</>,
-  h1: ({ children }) => <Title style={styles.h1}>{children}</Title>,
-  h2: ({ children }) => <Title style={styles.h2}>{children}</Title>,
+  h1: ({ children }) => <Title role="heading">{children}</Title>,
+  h2: ({ children }) => <Title role="title">{children}</Title>,
   h3: ({ children }) => <Title>{children}</Title>,
   strong: ({ children }) => <Emphasis bold>{children}</Emphasis>,
   em: ({ children }) => <Emphasis italic>{children}</Emphasis>,
@@ -276,6 +314,7 @@ const COMPONENTS: Components = {
     </Text>
   ),
   br: () => "\n",
+  [MESSAGE_EMOJI_ELEMENT]: EmojiElement,
   mark: ({ children }) => <Mention>{children}</Mention>,
   // Only `remarkTaskMentions` makes a `data`: a task's pill.
   data: ({ value, children }) =>
@@ -339,8 +378,8 @@ export function runLinkAction(links: BodyLink[], name: string): boolean {
 
 const styles = StyleSheet.create({
   body: { ...text("body"), color: color.text },
-  h1: text("heading"),
-  h2: text("title"),
+  heading: text("heading"),
+  title: text("title"),
   link: { textDecorationLine: "underline" },
   // Web's code: the meta size in the platform's monospace, on the fill that
   // sets it apart.

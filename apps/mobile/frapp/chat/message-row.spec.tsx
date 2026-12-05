@@ -34,6 +34,7 @@ import {
   taskMentionToken,
 } from "@repo/validation";
 import { accent, color, font, italicFont, monoFont } from "@/frapp/theme";
+import { emojiImageUrl } from "@/frapp/ui/emoji";
 import { screenText } from "@/test/screen-text";
 import { MessageRow, type RowKit } from "./message-row";
 
@@ -191,6 +192,23 @@ describe("a message on the phone, in the new look", () => {
     );
     expect(label).not.toContain("*");
     expect(label).not.toContain("http");
+  });
+
+  it("draws each emoji in the words as its Noto image, at a typed title's size too, and never in code", () => {
+    const drawn = draw(message("# Win 🏆\nnice 🎉 **👍🏽** `🙂`"));
+    const drawnImages = drawn.root.findAllByType("ExpoImage" as never);
+    expect(drawnImages.map((image) => image.props.source)).toEqual(
+      ["🏆", "🎉", "👍🏽"].map(emojiImageUrl),
+    );
+    const widths = drawnImages.map(
+      (image) => Object.assign({}, ...[image.props.style].flat()).width,
+    );
+    expect(widths[0]).toBeGreaterThan(widths[1]);
+    expect(styleOf(drawn, "🙂").fontFamily).toBe(monoFont);
+    // The row is still named with the characters themselves.
+    const label = drawn.root.findAllByProps({ accessible: true })[0]!.props
+      .accessibilityLabel as string;
+    expect(label).toContain("Win 🏆 nice 🎉 👍🏽 🙂");
   });
 
   it("links a bare address and a named one, in the chapter's colour", () => {

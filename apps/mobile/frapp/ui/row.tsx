@@ -7,6 +7,7 @@ import {
 } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { color, radius, size, space, text } from "../theme";
+import { emojiText } from "./emoji";
 import { type MenuEntry, useThingMenu } from "./menu";
 
 /**
@@ -103,7 +104,7 @@ export function Row({
             emphasis === "read" && styles.titleRead,
           ]}
         >
-          {title}
+          {emojiText(title, "bodyLarge")}
         </Text>
         {meta ? (
           <Text numberOfLines={1} style={styles.meta}>

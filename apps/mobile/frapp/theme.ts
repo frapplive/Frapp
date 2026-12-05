@@ -36,6 +36,7 @@ export {
   accent,
   color,
   curve,
+  emoji,
   eventTypeColor,
   faceTint,
   glass,

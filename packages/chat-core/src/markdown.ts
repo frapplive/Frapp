@@ -21,6 +21,11 @@ export {
   type HastNode,
 } from "./markdown-flow";
 import { exceedsParseBudget } from "./markdown-parse-budget";
+export {
+  MESSAGE_EMOJI_ELEMENT,
+  emojiOf,
+  rehypeEmojiImages,
+} from "./markdown-emoji";
 export { remarkMentionChips } from "./markdown-mentions";
 export { remarkTaskMentions } from "./markdown-task-mentions";
 

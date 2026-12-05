@@ -75,6 +75,7 @@ vi.mock("@repo/hooks", async () => {
 
 import { CHANNEL_LIST_WORDS, showAllLabel } from "@repo/validation";
 import { ChannelList } from "@/frapp/chat/channel-list";
+import { emojiImageUrl } from "@/frapp/ui/emoji";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
 
@@ -149,6 +150,17 @@ describe("the phone's channel list", () => {
     expect(labels()).toEqual([CHANNEL_LIST_WORDS.channels, "general", "rides"]);
     await press("rides");
     expect(onOpen).toHaveBeenCalledWith("b");
+  });
+
+  it("draws an emoji in a channel's name as its Noto image, and names the row with the characters", async () => {
+    state.channels = [channel("a", "🎉-socials")];
+    await draw();
+    expect(
+      tree!.root
+        .findAllByType("ExpoImage" as never)
+        .map((image) => image.props.source),
+    ).toEqual([emojiImageUrl("🎉")]);
+    expect(labels()).toContain("🎉-socials");
   });
 
   it("draws every channel of a member's 9 and an exec's 61, by category", async () => {
