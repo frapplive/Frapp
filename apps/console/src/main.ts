@@ -12,6 +12,7 @@ import { createGithubApp, type GithubApp } from "./github-app.js";
 import { createGithubCopy, sweepDeliveries, type GithubCopy } from "./github-copy.js";
 import { createGithub, REPOSITORY } from "./github.js";
 import { createApp } from "./http/server.js";
+import { announce } from "./changes.js";
 import { createLive } from "./live.js";
 import { migrate, readMigrations } from "./migrate.js";
 import { loadGithubSecrets, loadSecrets } from "./secrets.js";
@@ -101,7 +102,9 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
         if (!found) return;
         // Throws for a private key Node cannot read.
         const app = createGithubApp({ secrets: found, repository: REPOSITORY });
-        copy = { webhookSecret: found.webhookSecret, copy: createGithubCopy({ db, app }), app };
+        // What the copy stores reaches the open pages that show it (changes.ts).
+        const changed = ({ items }: { items: boolean }) => announce(live, items ? ["issues", "pulls", "health", "agents"] : ["pulls", "health"]);
+        copy = { webhookSecret: found.webhookSecret, copy: createGithubCopy({ db, app, changed }), app };
         startKey = sealKey(found.privateKey);
         console.log(JSON.stringify({ event: "github_app_configured" }));
       } catch (error) {

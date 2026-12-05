@@ -8,12 +8,14 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 
 import { connections } from "../agent-door.js";
+import { announce, areasForTool } from "../changes.js";
 import { callDetail, calls, callsAfter, countsAsRefused, doorSummary, matches, newestCallId, record, type Call, type CallFilter, type CallRecord } from "../call-log.js";
 import { isAllowed, type ConsoleConfig } from "../config.js";
 import { dayStart } from "../day.js";
 import type { Db } from "../db.js";
 import type { Live, LiveEvent } from "../live.js";
 import type { Session } from "../sessions.js";
+import { toolNamed } from "../tools.js";
 import { gatewayPage } from "./agent-pages.js";
 import { callDetailPart, callPage, callRow, GATEWAY, parseCallFilter, parseId, STREAM_PATH } from "./call-pages.js";
 import { messagePage } from "./pages.js";
@@ -51,6 +53,15 @@ export function createCallLog(host: CallLogHost) {
     },
   });
 
+  /** What a call changed, told to the pages that show it. Only a call that was answered: a refusal changed nothing. */
+  const changedBy = (call: CallRecord) => {
+    if (call.outcome !== "ok") return;
+    // A new session is a new row on the Agents page.
+    if (call.method === "initialize") return announce(live, ["agents"]);
+    if (call.method !== "tools/call" || !call.tool || !toolNamed(call.tool)?.writes) return;
+    announce(live, areasForTool(call.tool), call.target);
+  };
+
   // Rows are written one after another, so the order they are told to the pages in is the order of their ids:
   // a page, and a browser coming back with the last id it saw, can then take "after this one" at its word.
   let written: Promise<void> = Promise.resolve();
@@ -65,6 +76,9 @@ export function createCallLog(host: CallLogHost) {
         } catch (error) {
           log(JSON.stringify({ event: "call_not_logged", reason: (error as Error).message }));
         }
+        // Every call passes here, so this is where an agent's change reaches the open pages: after the call has
+        // answered, so a page that fetches itself on hearing it reads the new state.
+        changedBy(call);
       });
       return written;
     },

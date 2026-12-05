@@ -1,0 +1,25 @@
+import { describe, expect, it } from "vitest";
+
+import { AREAS, areasForPage, areasForTool, parseAreas } from "./changes.js";
+import { SECTIONS } from "./http/pages.js";
+import { TOOLS } from "./tools.js";
+
+describe("what changes reach which pages", () => {
+  it("names what every tool that writes changes, so a new one is thought about rather than refreshing everything", () => {
+    const unnamed = TOOLS.filter((tool) => tool.writes && areasForTool(tool.name) === AREAS).map((tool) => tool.name);
+    expect(unnamed).toEqual([]);
+    // One it does not know still reaches every page.
+    expect(areasForTool("a_tool_from_tomorrow")).toEqual(AREAS);
+  });
+
+  it("gives every section's pages something to listen to", () => {
+    for (const section of SECTIONS) expect(areasForPage(section.path).length, section.path).toBeGreaterThan(0);
+    expect(areasForPage("/agents")).toContain("agents");
+    expect(areasForPage("/work")).toEqual(expect.arrayContaining(["issues", "pulls"]));
+  });
+
+  it("reads the areas a page asks for, and drops words it does not know", () => {
+    expect(parseAreas("agents,pulls,nonsense, issues")).toEqual(["agents", "issues", "pulls"]);
+    expect(parseAreas(null)).toEqual([]);
+  });
+});
