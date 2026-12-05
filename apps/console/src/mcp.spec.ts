@@ -535,13 +535,20 @@ describe("the tools", () => {
       undefined,
       [OWNER, other],
     );
+    // The copy has read #5's details: nothing stops it, so it waits on a merge.
+    await db.query(
+      "insert into console.github_pulls (number, head_sha, head_ref, base_ref, additions, deletions, changed_files, mergeable, mergeable_state, auto_merge, " +
+        "checks_total, checks_passed, checks_failed, checks_running, failed_checks, review, in_queue, item_updated_at, read_at) " +
+        "values (5, $1, 'branch', 'main', 1, 1, 1, true, 'clean', false, 30, 30, 0, 0, '[]'::jsonb, 'none', false, $2, $2)",
+      ["a".repeat(40), NOON],
+    );
     const { client } = await connected();
     await call(client, "check_in", { issue: 7, state: "blocked" });
     type Answer = { who: string; merges: boolean; total: number; waiting: { kind: string; total: number; rows: Record<string, unknown>[] }[] };
     const mine = (await call(client, "waiting_on")).value as Answer;
     expect([mine.who, mine.merges, mine.total]).toEqual([OWNER.login, true, 4]);
     expect(mine.waiting.map((kind) => [kind.kind, kind.total])).toEqual([["merge", 1], ["agents", 1], ["incidents", 1], ["by_hand", 1], ["triage", 0]]);
-    expect(mine.waiting[0]?.rows[0]).toMatchObject({ number: 5, checks: null, console_url: `${(running as Running).origin}/work/pulls/5` });
+    expect(mine.waiting[0]?.rows[0]).toMatchObject({ number: 5, console_url: `${(running as Running).origin}/work/pulls/5` });
     expect(mine.waiting[1]?.rows[0]).toMatchObject({ connection: "Account A", state: "blocked", working_on: 7 });
     // By name or by login, and one kind alone.
     const theirs = (await call(client, "waiting_on", { who: "other", kind: "triage" })).value as Answer;

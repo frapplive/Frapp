@@ -29,6 +29,9 @@ async function copied(items: Stored[]) {
   open.push(db);
   if (items.length > 0) await storeItems(db, items, NOON);
   await db.query("update console.github_sync set last_read_at = $1", [NOON]);
+  // The tracker below: #10 can merge, #13 has failed checks, and #14's details have not been read.
+  if (items.some((one) => one.number === 10)) await held(db, 10);
+  if (items.some((one) => one.number === 13)) await held(db, 13, "blocked", 2);
   return db;
 }
 
@@ -49,12 +52,24 @@ async function agent(db: Db, who: { id: number; login: string }, id: string, sta
   await db.query("insert into console.agent_calls (at, session_id, method, tool, outcome) values ($1, $2, 'tools/call', 'check_in', 'ok')", [at, id]);
 }
 
+
+/** What the copy holds about a pull request once its details are read: `clean` with every check passed is ready to merge. */
+const held = (db: Db, number: number, state = "clean", failed = 0) =>
+  db.query(
+    "insert into console.github_pulls (number, head_sha, head_ref, base_ref, additions, deletions, changed_files, mergeable, mergeable_state, auto_merge, " +
+      "checks_total, checks_passed, checks_failed, checks_running, failed_checks, review, in_queue, item_updated_at, read_at) " +
+      "values ($1, $2, 'branch', 'main', 1, 1, 1, true, $3, false, 30, $4, $5, 0, '[]'::jsonb, 'none', false, $6, $6)",
+    [number, "a".repeat(40), state, 30 - failed, failed, NOON],
+  );
+
 const numbers = (rows: readonly { number: number }[]) => rows.map((row) => row.number);
 
 /** One of each thing that can wait, and beside each the things that look like it and do not. */
 const TRACKER = [
   pull(10, { updated_at: "2026-12-04T16:30:00Z", body: "Fixes #30\n\nAsked by: Paul" }),
   pull(11, { draft: true }),
+  pull(13, { title: "Pull 13, checks failed" }),
+  pull(14, { title: "Pull 14, not read yet" }),
   pull(12, { state: "closed", closed_at: "2026-12-01T12:00:00Z" }),
   issue(20, { title: "Staging is drifting", labelled: ["incident", "P1"], ...assigned(OWNER.login) }),
   issue(21, { title: "[human] Rotate the key", labelled: ["P2", "triage"] }),
@@ -69,7 +84,7 @@ const TRACKER = [
 ];
 
 describe("what waits on a person", () => {
-  it("is, for the owner, every open pull request that is not a draft, and whatever nobody is assigned to", async () => {
+  it("is, for the owner, every pull request that is ready to merge, and whatever nobody is assigned to", async () => {
     const db = await copied(TRACKER);
     const waiting = await waitingOn(db, personFor(PEOPLE, OWNER_IS), NOON);
     expect(numbers(waiting.merge.rows)).toEqual([10]);
@@ -167,7 +182,7 @@ describe("Home", () => {
     expect(home.html.indexOf('href="/"')).toBeLessThan(home.html.indexOf('href="/agents"'));
     expect(home.text).toContain("Waiting on you 6");
     expect(home.text).toContain("Pull requests to merge 1");
-    expect(home.text).toContain("Pull request #10 · Checks not known · Asked by Paul");
+    expect(home.text).toContain("Pull request #10 · Ready to merge · Asked by Paul");
     expect(home.html).toContain('<a class="r t" href="/work/pulls/10">');
     expect(home.text).toContain("Account A · Blocked · #33");
     expect(home.html).toContain('<a class="r t" href="/work/issues/33">');
@@ -178,7 +193,7 @@ describe("Home", () => {
     expect(home.text).not.toContain("[human]");
     expect(home.text).toContain("Triage, no priority 1");
     // Nothing that does not wait: no draft, no parked issue, nothing ranked, nothing of someone else's.
-    for (const absent of ["Pull 11", "Held for now", "Already ranked", "Odd, and theirs", "Add a label", "Open session"]) expect(home.text).not.toContain(absent);
+    for (const absent of ["Pull 11", "Pull 13", "Pull 14", "Held for now", "Already ranked", "Odd, and theirs", "Add a label", "Open session"]) expect(home.text).not.toContain(absent);
   });
 
   it("leaves out a kind with nothing waiting, and says so in one line when nothing waits at all", async () => {

@@ -45,8 +45,6 @@ export const waitingOnTool = (rowOf: (issue: IssueRow) => object) =>
           title: pull.title,
           asked_by: pull.askedBy,
           closes: pull.closes,
-          // Whether its checks passed is not in the console's copy yet.
-          checks: null,
           changed: pull.changedAt.toISOString(),
           ...link(pull.number, true),
         })),

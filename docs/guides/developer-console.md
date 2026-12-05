@@ -38,7 +38,7 @@ Both tables have row level security on and no grants, and the project's Data API
 
 **Home** (`/`, where signing in lands) holds only what waits on the person signed in, each a row that opens the thing, and one line when nothing does ([#6835](https://github.com/frapplive/Frapp/issues/6835); [`src/home.ts`](../../apps/console/src/home.ts)). It reads the copy and the agents' check-ins, never GitHub. Five kinds can wait:
 
-- **Pull requests to merge**: every open pull request that is not a draft, for the owner alone, because only the owner merges. The owner is the first account in `allowlist.json`, known by its id like every account there. A row says "Checks not known" until the copy holds a pull request's checks ([#6801](https://github.com/frapplive/Frapp/issues/6801)); after that the list should narrow to the ones that can merge.
+- **Pull requests to merge**: the pull requests the Pull requests tab calls Ready to merge (`readinessOf`, below), for the owner alone, because only the owner merges. One that is not ready, in the merge queue already, or not yet read from GitHub waits on nobody here. The owner is the first account in `allowlist.json`, known by its id like every account there.
 - **Agents**: sessions that called through one of this person's connections and last checked in as blocked or waiting for review, for seven days after their last call.
 - **Incidents**, **By hand** (`[human]` issues, parked ones left out) and **Triage, no priority**: each waits on whoever is assigned to it, and on the owner when nobody is and no agent account has claimed it (a `claimed:` label means it is in hand). An issue is listed under one kind only, in that order.
 

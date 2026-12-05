@@ -20,14 +20,13 @@ const row = (href: string, symbol: string, title: string, chips: string, about: 
   `<a class="r t" href="${href}">${symbol}<div class="bx"><div class="ttl"><span class="tt el">${escapeHtml(title)}</span>${chips}</div>` +
   `<div class="mt el">${about}</div></div>${when(at, now)}</a>`;
 
-/** Whether its checks passed is not in the copy yet (#6801): the row says so instead of guessing. */
 const pullRow = (pull: PullRow, now: Date) =>
   row(
     hrefOf({ isPull: true, number: pull.number }),
-    status("wt", "Open, checks not known"),
+    status("ok", "Ready to merge"),
     pull.title,
     "",
-    `Pull request ${number(pull.number)} · Checks not known · Asked by ${escapeHtml(pull.askedBy)}`,
+    `Pull request ${number(pull.number)} · Ready to merge · Asked by ${escapeHtml(pull.askedBy)}`,
     pull.changedAt,
     now,
   );

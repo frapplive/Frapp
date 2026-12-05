@@ -5,9 +5,10 @@
  * Who is waited on is decided by four plain rules, from what the console
  * already holds:
  *
- * - A pull request that is open and not a draft waits on a merge, and only
- *   the owner merges (the first account on the allowlist, known by its
- *   GitHub id like every account there).
+ * - A pull request that is ready to merge (`readinessOf` in src/work.ts:
+ *   checks passed, no conflict, nothing asked for, not already in the merge
+ *   queue) waits on a merge, and only the owner merges (the first account
+ *   on the allowlist, known by its GitHub id like every account there).
  * - An agent that checked in as blocked or waiting for review waits on the
  *   person whose connection it called through.
  * - An open incident, an issue done by hand, and an issue in triage with no
@@ -85,7 +86,7 @@ export interface Waiting {
 export async function waitingOn(db: Db, person: Person, now: Date, alone?: WaitingKind): Promise<Waiting> {
   const [issues, pulls, agents, read] = await Promise.all([
     openIssues(db),
-    person.owner ? pullBoard(db, now).then((board) => board.open) : Promise.resolve([] as PullRow[]),
+    person.owner ? pullBoard(db, now).then((board) => board.open.filter((pull) => pull.ready?.state === "ready")) : Promise.resolve([] as PullRow[]),
     agentsSeen(db, new Date(now.getTime() - AGENT_WAITS_DAYS * 86_400_000), AGENTS_MOST, { githubId: person.githubId, states: AGENT_WAITS }),
     copyRead(db),
   ]);
