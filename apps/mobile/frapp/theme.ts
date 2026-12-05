@@ -1,10 +1,13 @@
-import type { TextStyle, ViewStyle } from "react-native";
+import { Platform, type TextStyle, type ViewStyle } from "react-native";
 import { Figtree_300Light } from "@expo-google-fonts/figtree/300Light";
 import { Figtree_400Regular } from "@expo-google-fonts/figtree/400Regular";
+import { Figtree_400Regular_Italic } from "@expo-google-fonts/figtree/400Regular_Italic";
 import { Figtree_500Medium } from "@expo-google-fonts/figtree/500Medium";
 import { Figtree_600SemiBold } from "@expo-google-fonts/figtree/600SemiBold";
 import { Figtree_700Bold } from "@expo-google-fonts/figtree/700Bold";
+import { Figtree_700Bold_Italic } from "@expo-google-fonts/figtree/700Bold_Italic";
 import {
+  monoFontFace,
   radius as tokenRadius,
   shadow,
   shapeOverrides,
@@ -81,6 +84,8 @@ export const fontFaces = {
   Figtree_500Medium,
   Figtree_600SemiBold,
   Figtree_700Bold,
+  Figtree_400Regular_Italic,
+  Figtree_700Bold_Italic,
 };
 
 export const font: Record<FontWeightToken, keyof typeof fontFaces> = {
@@ -90,6 +95,20 @@ export const font: Record<FontWeightToken, keyof typeof fontFaces> = {
   semibold: "Figtree_600SemiBold",
   bold: "Figtree_700Bold",
 };
+
+/**
+ * The italic faces, for emphasis typed into a message: a static face has no
+ * slant to switch on, so italic is a family of its own, as a weight is.
+ * Two weights, the ones a message's words are set in.
+ */
+export const italicFont: Record<"regular" | "bold", keyof typeof fontFaces> = {
+  regular: "Figtree_400Regular_Italic",
+  bold: "Figtree_700Bold_Italic",
+};
+
+/** Code in a message: the platform's own monospace (`monoFontFace`). */
+export const monoFont: string =
+  Platform.OS === "ios" ? monoFontFace.ios : monoFontFace.other;
 
 /**
  * A type role as a text style: `text("body")`, or `text("body", "bold")`
