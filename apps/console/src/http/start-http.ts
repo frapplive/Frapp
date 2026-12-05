@@ -32,11 +32,14 @@ export function createStartRoutes(host: StartHost) {
 
   /** Starting agents, with one account's setup open over it when `setup` names one of this person's own. */
   const showAccounts = async (response: ServerResponse, session: Session, status: number, shown: { problem?: string; setup?: { label: string; step?: SetupStep; typedUrl?: string; problem?: string } } = {}) => {
-    const [accounts, made] = await Promise.all([starts.accounts(), starts.recent()]);
-    const canStore = starts.canStore();
     const setup = shown.setup;
+    // The setup's last step shows this person's newest test in that account; asked beside the page's own reads.
+    const [accounts, made, lastTest] = await Promise.all([starts.accounts(), starts.recent(), setup ? starts.lastTest(session, setup.label) : null]);
+    const canStore = starts.canStore();
     const account = setup ? accounts.find((one) => one.githubId === session.githubId && one.label === setup.label) : undefined;
-    if (setup && !account) return redirect(response, ACCOUNTS_PATH);
+    // An account that is not this person's opens no setup. What was refused there is still said, on the page.
+    if (setup && !account && !setup.problem) return redirect(response, ACCOUNTS_PATH);
+    const problem = shown.problem ?? (account ? undefined : setup?.problem);
     const over =
       setup && account
         ? setupDialog(session, {
@@ -45,13 +48,13 @@ export function createStartRoutes(host: StartHost) {
             step: setup.step ?? (account.ready ? 4 : 1),
             ready: account.ready,
             canStore,
-            lastTest: await starts.lastTest(session, account.label),
+            lastTest,
             now: now(),
             ...(setup.typedUrl ? { typedUrl: setup.typedUrl } : {}),
             ...(setup.problem ? { problem: setup.problem } : {}),
           })
         : "";
-    send(response, status, accountsPage(session, { accounts, starts: made, canStore, now: now(), ...(shown.problem ? { problem: shown.problem } : {}) }, over));
+    send(response, status, accountsPage(session, { accounts, starts: made, canStore, now: now(), ...(problem ? { problem } : {}) }, over));
   };
 
   return {

@@ -57,6 +57,17 @@ export const SCRIPT = `(() => {
       if (event.key === "Escape" && !(find && find.open)) window.location.assign(leave.href);
     });
   }
+  // A typed token is kept nowhere and Claude shows it once, so leaving with one typed asks first (the browser's own question).
+  const unkept = document.querySelector("input[data-ask]");
+  if (unkept && unkept.form) {
+    let sending = false;
+    unkept.form.addEventListener("submit", () => {
+      sending = true;
+    });
+    window.addEventListener("beforeunload", (event) => {
+      if (!sending && unkept.value) event.preventDefault();
+    });
+  }
   // New issue: the open issues whose titles look like the one being typed.
   const title = document.querySelector("input[data-related]");
   const related = document.getElementById("related");

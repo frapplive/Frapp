@@ -50,6 +50,15 @@ function startRow(session: Session, start: StartRow, now: Date, { withIssue = tr
   );
 }
 
+/** Said wherever a token would be stored, while the console holds no key to seal one with. */
+const NO_KEY = "A token can't be kept until the console is connected to GitHub.";
+
+/** The prompt a person saves on the scheduled task, under a heading that holds its copy button. */
+const promptSection = (title: string, frame: (code: string) => string) =>
+  `<section class="st"><div class="sec">${title}` +
+  `<button class="ib cp tail" type="button" data-copy="${escapeHtml(TASK_PROMPT)}" aria-label="Copy the prompt" title="Copy the prompt">${icon("copy")}</button></div>` +
+  `${frame(`<code>${escapeHtml(TASK_PROMPT)}</code>`)}</section>`;
+
 interface AccountsData {
   accounts: readonly Account[];
   starts: readonly StartRow[];
@@ -88,12 +97,9 @@ export function accountsPage(session: Session, data: AccountsData, over = ""): s
       );
     })
     .join("");
-  const blocked = data.canStore ? "" : `<div class="grp"><div class="r" role="alert">${status("wt", "Waiting")}<span class="fx">A token can't be kept until the console is connected to GitHub.</span></div></div>`;
-  const prompt =
-    `<section class="st"><div class="sec">The task's prompt` +
-    `<button class="ib cp tail" type="button" data-copy="${escapeHtml(TASK_PROMPT)}" aria-label="Copy the prompt" title="Copy the prompt">${icon("copy")}</button></div>` +
-    `<div class="grp pad md"><pre class="wr"><code>${escapeHtml(TASK_PROMPT)}</code></pre></div></section>`;
-  const refused = data.problem ? `<div class="grp"><div class="r" role="alert">${status("bad", "Not started")}<span class="fx">${escapeHtml(data.problem)}</span></div></div>` : "";
+  const blocked = data.canStore ? "" : `<div class="grp"><div class="r" role="alert">${status("wt", "Waiting")}<span class="fx">${NO_KEY}</span></div></div>`;
+  const prompt = promptSection("The task's prompt", (code) => `<div class="grp pad md"><pre class="wr">${code}</pre></div>`);
+  const refused = data.problem ? `<div class="grp"><div class="r" role="alert">${status("bad", "Not done")}<span class="fx">${escapeHtml(data.problem)}</span></div></div>` : "";
   const body =
     blocked +
     refused +
@@ -154,9 +160,7 @@ export function setupDialog(session: Session, data: SetupData): string {
       fact("On Claude", `<a href="${TASKS_URL}" target="_blank" rel="noreferrer">claude.ai/code/routines</a>`, `signed in to ${escapeHtml(label)}`) +
       fact("Press", "New task", "then Set up manually, if a menu opens") +
       `</dl>` +
-      `<section class="st"><div class="sec">Its prompt` +
-      `<button class="ib cp tail" type="button" data-copy="${escapeHtml(TASK_PROMPT)}" aria-label="Copy the prompt" title="Copy the prompt">${icon("copy")}</button></div>` +
-      `<pre class="code wrap pr"><code>${escapeHtml(TASK_PROMPT)}</code></pre></section>` +
+      promptSection("Its prompt", (code) => `<pre class="code wrap pr">${code}</pre>`) +
       `</div><div class="ft"><span class="fx"></span>${next}</div>`;
   } else if (step === 2) {
     inner =
@@ -172,9 +176,9 @@ export function setupDialog(session: Session, data: SetupData): string {
       ADDRESS_PATH,
       hidden +
         `<div class="dbd"><h3>Paste what Claude hands back</h3>` +
-        (data.canStore ? "" : `<p class="say" role="alert">${status("wt", "Waiting")}<span>A token can't be kept until the console is connected to GitHub.</span></p>`) +
+        (data.canStore ? "" : `<p class="say" role="alert">${status("wt", "Waiting")}<span>${NO_KEY}</span></p>`) +
         `<div class="fd"><label class="lbl" for="token">Token</label>` +
-        `<span class="fld"><input id="token" name="token" type="password" required maxlength="420" autocomplete="off" spellcheck="false" placeholder="sk-ant-oat01-…" autofocus></span>` +
+        `<span class="fld"><input id="token" name="token" type="password" required maxlength="420" autocomplete="off" spellcheck="false" placeholder="sk-ant-oat01-…" autofocus data-ask></span>` +
         `<p class="note">${data.ready ? "Regenerate, in the task's Edit dialog, makes a new one. The one stored here then stops working." : "Shown once, in the API token dialog, as soon as the task is created."}</p></div>` +
         `<div class="fd"><label class="lbl" for="url">Address</label>` +
         `<span class="fld"><input id="url" name="url" type="url" required maxlength="200" autocomplete="off" spellcheck="false" placeholder="https://api.anthropic.com/v1/claude_code/routines/…/fire" value="${escapeHtml(data.typedUrl ?? "")}"></span>` +

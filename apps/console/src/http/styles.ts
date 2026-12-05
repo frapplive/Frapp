@@ -274,7 +274,7 @@ select.chip.pk:focus-visible{outline:3px solid rgba(255,255,255,.7);outline-offs
 .door .btn svg{width:17px;height:17px}
 .say{display:flex;gap:8px;align-items:center;font-size:13.5px;color:var(--mut)}
 .cn{display:flex;flex-direction:column;align-items:stretch;gap:8px;width:min(320px,100%);text-align:left}
-.cn .lbl{font-size:12.5px;font-weight:600;color:var(--mut)}
+.cn .lbl,.fd .lbl{font-size:12.5px;font-weight:600;color:var(--mut)}
 .cn .two{gap:8px;margin-top:10px}
 .cn .two .btn{flex:1;margin-top:0}
 .cn .say{margin-top:2px;align-items:flex-start}
@@ -323,7 +323,7 @@ select.chip.pk:focus-visible{outline:3px solid rgba(255,255,255,.7);outline-offs
 .stp .n{width:16px;height:16px;border-radius:50%;flex:none;display:grid;place-items:center;font-size:10.5px;line-height:1;background:rgba(255,255,255,.1)}
 .stp a.on .n{background:var(--acc-solid);color:#0b0a0d}
 .fd{display:flex;flex-direction:column;gap:6px}
-.fd .lbl{font-size:12.5px;font-weight:600;color:var(--mut);padding:0 4px}
+.fd .lbl{padding:0 4px}
 .fd .fld{flex:none}
 .su .kv{padding:0 4px}
 .su .kv dd .fa{flex:1 1 100%;font-size:12.5px;margin-top:-4px}
