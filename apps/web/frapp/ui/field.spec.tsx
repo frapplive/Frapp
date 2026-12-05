@@ -11,6 +11,25 @@ import { Field, SearchField, TextArea, TextField } from "./field";
  * the way people expect.
  */
 describe("Field", () => {
+  it("edges every field at rest with field-edge, which clears 3:1 (#6684)", () => {
+    render(
+      <>
+        <TextField aria-label="One" />
+        <TextArea aria-label="Two" />
+        <SearchField label="Empty" value="" onChange={vi.fn()} />
+        <SearchField label="Held" value="mar" onChange={vi.fn()} />
+      </>,
+    );
+    expect(screen.getByLabelText("One")).toHaveClass("fr:border-field-edge");
+    expect(screen.getByLabelText("Two")).toHaveClass("fr:border-field-edge");
+    expect(screen.getByLabelText("Empty").closest("div")).toHaveClass(
+      "fr:border-field-edge",
+    );
+    expect(screen.getByLabelText("Held").closest("div")).toHaveClass(
+      "fr:border-control-mark",
+    );
+  });
+
   it("names its control with its label", () => {
     render(
       <Field label="Major">

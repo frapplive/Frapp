@@ -109,7 +109,7 @@ export function Field({
 }
 
 const FIELD_CLASS =
-  "fr:w-full fr:min-w-0 fr:rounded-control fr:border fr:border-line-strong fr:bg-fill-field fr:font-sans fr:text-text fr:outline-none fr:transition-colors fr:placeholder:text-text-faint fr:hover:border-control-edge fr:focus:border-accent-text fr:focus:ring-3 fr:focus:ring-accent-subtle-bg fr:disabled:cursor-default fr:disabled:opacity-disabled fr:disabled:hover:border-line-strong fr:aria-invalid:border-bad-edge";
+  "fr:w-full fr:min-w-0 fr:rounded-control fr:border fr:border-field-edge fr:bg-fill-field fr:font-sans fr:text-text fr:outline-none fr:transition-colors fr:placeholder:text-text-faint fr:hover:border-control-mark fr:focus:border-accent-text fr:focus:ring-3 fr:focus:ring-accent-subtle-bg fr:disabled:cursor-default fr:disabled:opacity-disabled fr:disabled:hover:border-field-edge fr:aria-invalid:border-bad-edge";
 
 /**
  * What is typed starts at the one in-control inset at every size (#6706),
@@ -251,7 +251,7 @@ export function SearchField({
     <div
       className={cn(
         "fr:flex fr:min-w-0 fr:items-center fr:gap-2.5 fr:rounded-field fr:border fr:bg-fill-field fr:pr-1.5 fr:transition-colors fr:focus-within:border-accent-text fr:focus-within:ring-3 fr:focus-within:ring-accent-subtle-bg fr:has-[:disabled]:opacity-disabled",
-        value ? "fr:border-control-edge" : "fr:border-line-strong",
+        value ? "fr:border-control-mark" : "fr:border-field-edge",
         SEARCH_SIZE_CLASSES[size],
         className,
       )}
