@@ -167,6 +167,27 @@ describe("NetworkBanner dismissal and the opened sentence", () => {
     expect(screenText(tree)).toContain("Offline");
   });
 
+  it("shows again at once when the same thing comes back after something else", () => {
+    connection.state = "OFFLINE";
+    const tree = render(<NetworkBanner />);
+    act(() => dismiss(tree));
+    expect(tree.toJSON()).toBeNull();
+    // Recovered, then offline again: the same element, so no remount.
+    const again = (state: typeof connection.state) => {
+      connection.state = state;
+      act(() =>
+        tree.update(
+          <FrappThemeProvider>
+            <NetworkBanner />
+          </FrappThemeProvider>,
+        ),
+      );
+    };
+    again("ONLINE");
+    again("OFFLINE");
+    expect(screenText(tree)).toContain("Offline");
+  });
+
   it("comes back after 30s if what it says hasn't changed", () => {
     vi.useFakeTimers();
     try {
