@@ -25,6 +25,7 @@ import { handedAtStart, PLAYBOOK } from "./tools-playbook.js";
 import { agentTools } from "./tools-agents.js";
 import { callTools } from "./tools-calls.js";
 import { CARD_TOOLS } from "./tools-cards.js";
+import { ERROR_TOOLS } from "./tools-errors.js";
 import { waitingOnTool } from "./tools-home.js";
 import { TALK_TOOLS } from "./tools-talk.js";
 import {
@@ -470,7 +471,7 @@ const TRACKER: Tool[] = [
 ];
 
 /** Every tool the console serves, in the order a client is shown them. */
-export const TOOLS: readonly Tool[] = [...TRACKER, ...PLAYBOOK, tool(waitingOnTool(rowOf)), ...TALK_TOOLS, ...callTools(tool), ...agentTools({ target: (context, number) => target(context, number), writer }), ...CARD_TOOLS];
+export const TOOLS: readonly Tool[] = [...TRACKER, ...PLAYBOOK, tool(waitingOnTool(rowOf)), ...TALK_TOOLS, ...callTools(tool), ...agentTools({ target: (context, number) => target(context, number), writer }), ...CARD_TOOLS, ...ERROR_TOOLS];
 
 const BY_NAME = new Map(TOOLS.map((one) => [one.name, one]));
 export const toolNamed = (name: string) => BY_NAME.get(name) ?? null;
@@ -490,4 +491,5 @@ export const INSTRUCTIONS =
   "When something you need is not there (a connector is missing, a call is denied, a host is refused, a tool is not installed, a secret is not set, a repository is out of reach), call report_gap before you work around it or stop, so the person who can grant it is told. On your first check_in, send the names of your connectors as \"connectors\". " +
   "Agents can be started in the connected Claude accounts with start_agent: a plan first, and a build only once a person has said yes to that plan. " +
   "A plan reaches a person as a card with a few options (list_cards); answer_card passes on the answer a person gave, and is never your own yes. " +
+  "New errors from Sentry are list_errors, so nobody needs to paste one. " +
   "Merging, production and secrets are not tools here: those stay with a person.";

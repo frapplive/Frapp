@@ -211,6 +211,8 @@ describe("migrations", () => {
         "console.github_sync",
         "console.lesson_verdicts",
         "console.lessons",
+        "console.sentry_errors",
+        "console.sentry_sync",
         "console.sessions",
         "console.settings",
         "console.stalls",

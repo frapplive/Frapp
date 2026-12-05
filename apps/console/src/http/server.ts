@@ -53,6 +53,8 @@ import { createStartRoutes } from "./start-http.js";
 import { createCardRoutes } from "./card-http.js";
 import { stallOf, stalledNow } from "../stalls.js";
 import { createLiveRoute } from "./live-http.js";
+import { fileError, NoSuchError, newErrors, sentryState, SENTRY_SIGNATURE, signedBySentry, type Sentry } from "../sentry.js";
+import { FILE_ERROR_PATH } from "./error-pages.js";
 
 export interface AppOptions {
   config: ConsoleConfig;
@@ -83,6 +85,10 @@ export interface AppOptions {
   fire?: Fire;
   /** The key start tokens are sealed with, or null while the console holds no secret to make it from. */
   startKey?: () => Buffer | null;
+  /** The console's reader of Sentry (sentry.ts) once its token is stored, else null. Asked on each use, as `copy` is. */
+  sentry?: () => Sentry | null;
+  /** Why Sentry's secrets could not be read although something may be stored; else null. */
+  sentryBlocked?: () => string | null;
 }
 
 /**
@@ -388,6 +394,77 @@ export function createApp(options: AppOptions) {
     return plain(taken ? 202 : 200);
   }
 
+  /**
+   * A delivery from Sentry's internal integration (sentry.ts). Let in by its
+   * signature alone, under the same bounds as GitHub's: no signature of the
+   * right shape or a stated length over the cap, no read; a few bodies at
+   * once. It answers before any reading of Sentry, inside Sentry's one
+   * second: the delivery only names an issue for the queue to read. The log
+   * names the request and the action, never the body.
+   */
+  async function sentryHook(request: IncomingMessage, response: ServerResponse) {
+    const plain = (status: number, headers: Record<string, string> = {}) => send(response, status, "", headers, "text/plain");
+    const unread = (status: number) => plain(status, { Connection: "close" });
+    if (request.method !== "POST") return send(response, 405, "", { Allow: "POST", Connection: "close" }, "text/plain");
+    const sentry = options.sentry?.() ?? null;
+    const secret = sentry?.clientSecret ?? null;
+    if (!sentry || !secret) return unread(503);
+    const header = (name: string) => {
+      const value = request.headers[name];
+      return typeof value === "string" ? value : undefined;
+    };
+    const signature = header("sentry-hook-signature");
+    if (!SENTRY_SIGNATURE.test(signature ?? "")) {
+      log(JSON.stringify({ event: "sentry_hook_refused", reason: "no signature" }));
+      return unread(401);
+    }
+    if (Number(header("content-length") ?? 0) > MAX_HOOK_BYTES) return unread(413);
+    if (hooksBeingRead >= HOOKS_AT_ONCE) return unread(503);
+    let body: Buffer;
+    hooksBeingRead += 1;
+    try {
+      body = await readBody(request, MAX_HOOK_BYTES);
+    } finally {
+      hooksBeingRead -= 1;
+    }
+    if (!signedBySentry(secret, body, signature)) {
+      log(JSON.stringify({ event: "sentry_hook_refused", reason: "signature" }));
+      return plain(401);
+    }
+    let payload: { action?: unknown } | undefined;
+    try {
+      payload = JSON.parse(body.toString("utf8")) as { action?: unknown };
+    } catch {
+      payload = undefined;
+    }
+    const resource = header("sentry-hook-resource");
+    if (!resource || payload === undefined) {
+      log(JSON.stringify({ event: "sentry_hook_refused", reason: "a signed delivery that could not be read" }));
+      return plain(400);
+    }
+    const { taken } = sentry.deliver(resource.slice(0, 40), payload);
+    log(JSON.stringify({ event: "sentry_delivery", request: (header("request-id") ?? "").slice(0, 100), resource: resource.slice(0, 40), action: typeof payload?.action === "string" ? payload.action.slice(0, 40) : null, taken }));
+    return plain(taken ? 202 : 200);
+  }
+
+  /** "File and plan it" on a new error: the issue that holds it, filed only when none does (sentry.ts `fileError`), and its page, where the start menu is. */
+  async function fileErrorAct(request: IncomingMessage, response: ServerResponse, session: Session, sentryId: string) {
+    await requireCsrf(request, session);
+    const connected = options.copy?.() ?? null;
+    if (!connected) throw new HttpError(403, "The console is not connected to GitHub, so nothing can be filed from here.");
+    const asker: Asker = { githubId: session.githubId, login: session.login, name: await askerName(session) };
+    try {
+      const { number, filed } = await fileError(db, actsOf(connected.app), asker, sentryId);
+      log(JSON.stringify({ event: filed ? "sentry_error_filed" : "sentry_error_linked", number }));
+      return redirect(response, hrefOf({ isPull: false, number }));
+    } catch (error) {
+      if (error instanceof NoSuchError) throw new HttpError(404, error.message);
+      if (error instanceof NotValid) throw new HttpError(422, error.message);
+      log(JSON.stringify({ event: "write_failed", what: "sentry_error_filed", reason: (error as Error).message }));
+      return send(response, 502, messagePage("Not filed", refusalWords(error)));
+    }
+  }
+
   async function route(request: IncomingMessage, response: ServerResponse) {
     const method = request.method ?? "GET";
     const url = new URL(request.url ?? "/", config.publicUrl);
@@ -412,6 +489,7 @@ export function createApp(options: AppOptions) {
     // The agent door: what Claude's servers call, and the documents that tell them how to sign in.
     if (await door.open(request, response, path)) return;
     if (path === "/hooks/github") return hook(request, response);
+    if (path === "/hooks/sentry") return sentryHook(request, response);
     const asset = ASSETS[path];
     if (asset && reading) {
       const headers = { ETag: asset.etag, "Cache-Control": "no-cache" };
@@ -461,6 +539,8 @@ export function createApp(options: AppOptions) {
     if (await startRoutes.signedIn(request, response, url, session)) return;
     if (await cardRoutes.signedIn(request, response, url, session)) return;
     if (path === STALL_SETTINGS_PATH && method === "POST") return saveStallSettings(request, response, session);
+    const filing = method === "POST" ? FILE_ERROR_PATH.exec(path) : null;
+    if (filing) return fileErrorAct(request, response, session, filing[1] as string);
     if (method === "POST") {
       if (path !== "/auth/logout") return act(request, response, session, path);
       await requireCsrf(request, session);
@@ -505,6 +585,10 @@ export function createApp(options: AppOptions) {
         data.health.copy = await copyState(db);
         data.health.granted = await grantedSoon(connected.app);
       } else data.health.copyBlocked = options.copyBlocked?.() ?? null;
+      const sentry = options.sentry?.() ?? null;
+      data.health.sentry = { state: sentry ? await sentryState(db) : null, blocked: sentry ? null : (options.sentryBlocked?.() ?? null), webhook: Boolean(sentry?.clientSecret) };
+      const all = url.searchParams.get("errors") === "all";
+      data.health.errors = { ...(await newErrors(db, now(), all ? 100 : 5)), all, write: await writing() };
     }
     return send(response, 200, sectionPage(section.path, session, config, data));
   }

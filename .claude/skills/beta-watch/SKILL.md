@@ -360,6 +360,13 @@ Follow [`file-follow-up`](../file-follow-up/SKILL.md) under its
   marker lines in that comment.
 - Unlike the other `fp=beta-watch/` issues, a `dev-channel` one is a person's and is never yours
   to close.
+- The Frapp console files Sentry errors too, when a person presses "File and plan it" on Health
+  ([`developer-console.md` § New errors from Sentry](../../../docs/guides/developer-console.md#new-errors-from-sentry)).
+  Its issue is titled `Sentry <short id>: …`, opens with that person's `Asked by:` line, and carries
+  the same `fp=beta-watch/sentry/<short id>` marker. So before filing a Sentry issue, search the
+  short id itself in titles and bodies, open and closed, as well as the marker, and comment on what
+  you find instead of filing another. One with an `Asked by:` line is a person's, like a
+  `dev-channel` one: never re-body or close it.
 - Add the new issue under the beta epic [#2558](https://github.com/frapplive/Frapp/issues/2558)
   when it is P1 or P2.
 

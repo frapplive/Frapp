@@ -10,5 +10,6 @@
   "0009_cards.sql": "68604a71e9e8c33c4f2d0b19efc7966d8264b4b7af7d47e92fa44d07ba6eac06",
   "0010_agent_session_note.sql": "cb9b678e0c3ad3681c3a37d3290b3dd87dcbc696744e0cad95af779d4043e05e",
   "0011_agent_gaps.sql": "ac6af0e21bd16a16a04c3bf8e86f8362e3af7534c940ff6a04fa96afe8a0598e",
-  "0012_settings_and_stalls.sql": "df6d32b1279b6ffb8ccd96759490aebdcba93ec5d1c5bc661f5fca79825fe2a5"
+  "0012_settings_and_stalls.sql": "df6d32b1279b6ffb8ccd96759490aebdcba93ec5d1c5bc661f5fca79825fe2a5",
+  "0013_new_errors.sql": "5164ebac44240bfe8198efd23ebdcee05c95956d9a61e6a0734ed3740eb60ee8"
 }
