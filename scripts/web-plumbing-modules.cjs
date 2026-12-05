@@ -146,6 +146,9 @@ const WEB_PLUMBING_MODULES = [
   "standing/standing-doors",
   "tasks/task-links",
   "as-array",
+  // Which desktop shell the API client names in `X-Client-Version` (#6611):
+  // `frapp-client-provider` sets it on the one client both trees share.
+  "desktop/client-version",
 ];
 
 module.exports = { WEB_PLUMBING_MODULES };

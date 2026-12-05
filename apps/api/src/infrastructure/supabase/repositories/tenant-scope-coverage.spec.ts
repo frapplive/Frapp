@@ -53,6 +53,8 @@ const TENANT_SCOPE_BACKLOG: Record<string, string> = {
     'chat_push_dispatches is a global idempotency ledger keyed by chat message id (#2846), like stripe_webhook_events; it has no chapter column.',
   'supabase-api-wake.repository.ts':
     "api_wake is one row holding the API's own address (#6123); it has no chapter column.",
+  'supabase-member-app-seen.repository.ts':
+    'member_app_seen is per-member and chapter-independent (#6611), like user_settings; written only through record_member_app_seen.',
   'supabase-staging-app-build.repository.ts':
     'staging_app_builds lists Frapp Staging binaries (#6487), app-wide release data with no chapter column.',
   'supabase-chat-thread.repository.ts':

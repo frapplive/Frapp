@@ -21,7 +21,9 @@ export interface FrappClientConfig {
    * (#2526): `<ios|android>/<version>+<build>`. A store binary can't be
    * updated from here, so this header is how the API tells builds apart, and
    * `GET /v1/client-policy` reads it to decide whether a build is still
-   * served. Mobile native builds set it; web and Expo Go leave it unset.
+   * served. Mobile native builds set it; Expo Go leaves it unset. The web app
+   * sets `desktop-<mac|windows|linux>/<version>` inside the desktop app
+   * (#6611), which the policy doesn't govern, and nothing in a browser.
    */
   clientVersion?: string;
   /**

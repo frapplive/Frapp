@@ -83,10 +83,46 @@ export function parseClientVersionHeader(
 }
 
 /**
+ * The desktop app's shell, as the web app it loads reports it in the same
+ * header (#6611): `desktop-<platform>/<version>`, e.g. `desktop-windows/0.4.1`.
+ * The platforms are the web app's names for them (`DesktopPlatform` in
+ * `apps/web/lib/desktop/get-the-desktop-app.ts`). Kept apart from
+ * {@link CLIENT_PLATFORMS} on purpose: those are the store binaries the
+ * minimum and `GET /v1/client-policy` govern, and
+ * {@link parseClientVersionHeader} reads a desktop value as no header at all,
+ * so the policy answers "supported" and analytics labels it `web`, as before.
+ */
+export const DESKTOP_CLIENT_PREFIX = 'desktop-';
+export const DESKTOP_PLATFORMS = ['mac', 'windows', 'linux'] as const;
+export type DesktopPlatform = (typeof DESKTOP_PLATFORMS)[number];
+
+export interface DesktopClientVersion extends VersionWithBuild {
+  platform: DesktopPlatform;
+}
+
+/** `desktop-windows/0.4.1` → parts, or null for anything else. */
+export function parseDesktopVersionHeader(
+  raw: string | string[] | undefined,
+): DesktopClientVersion | null {
+  if (typeof raw !== 'string' || raw.length > MAX_HEADER_LENGTH) return null;
+  const slash = raw.indexOf('/');
+  if (slash === -1) return null;
+  const name = raw.slice(0, slash).trim().toLowerCase();
+  if (!name.startsWith(DESKTOP_CLIENT_PREFIX)) return null;
+  const platform = name.slice(DESKTOP_CLIENT_PREFIX.length);
+  if (!(DESKTOP_PLATFORMS as readonly string[]).includes(platform)) {
+    return null;
+  }
+  const parsed = parseVersionWithBuild(raw.slice(slash + 1));
+  return parsed ? { platform: platform as DesktopPlatform, ...parsed } : null;
+}
+
+/**
  * The build as the request log records it (#2507): the parsed value written
  * back out, never the raw header, so a caller can't put free text into the log
- * through it. `invalid` is a header that was sent but doesn't parse. Absent
- * (`undefined`) is no header at all, which is the web dashboard and anything
+ * through it. A desktop shell's value (#6611) is written the same way.
+ * `invalid` is a header that was sent but doesn't parse. Absent (`undefined`)
+ * is no header at all, which is the web dashboard in a browser and anything
  * older than #2526.
  */
 export function clientVersionForLog(
@@ -94,10 +130,17 @@ export function clientVersionForLog(
 ): string | undefined {
   if (raw === undefined) return undefined;
   const parsed = parseClientVersionHeader(raw);
-  if (!parsed) return 'invalid';
-  const [major, minor, patch] = parsed.version;
-  const build = parsed.build === null ? '' : `+${parsed.build}`;
-  return `${parsed.platform}/${major}.${minor}.${patch}${build}`;
+  if (parsed) return `${parsed.platform}/${formatVersionWithBuild(parsed)}`;
+  const desktop = parseDesktopVersionHeader(raw);
+  if (desktop) {
+    return `${DESKTOP_CLIENT_PREFIX}${desktop.platform}/${formatVersionWithBuild(desktop)}`;
+  }
+  return 'invalid';
+}
+
+function formatVersionWithBuild({ version, build }: VersionWithBuild): string {
+  const [major, minor, patch] = version;
+  return `${major}.${minor}.${patch}${build === null ? '' : `+${build}`}`;
 }
 
 export function isClientPlatform(value: string): value is ClientPlatform {

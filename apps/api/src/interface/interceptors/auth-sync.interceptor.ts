@@ -9,6 +9,8 @@ import { Observable } from 'rxjs';
 import { tap } from 'rxjs/operators';
 import { AuthService } from '../../application/services/auth.service';
 import { TimeZoneSyncService } from '../../application/services/time-zone-sync.service';
+import { AppSeenService } from '../../application/services/app-seen.service';
+import { requestAppSeen } from '../http/request-app';
 import { TIME_ZONE_HEADER } from '#domain/constants/time-zone-header';
 import { InFlightLookups } from '../../infrastructure/supabase/in-flight-lookups';
 import { logThrowable } from '../../infrastructure/observability/log-throwable';
@@ -74,6 +76,7 @@ export class AuthSyncInterceptor implements NestInterceptor {
   constructor(
     private readonly authService: AuthService,
     private readonly timeZones: TimeZoneSyncService,
+    private readonly appsSeen: AppSeenService,
   ) {}
 
   async intercept(
@@ -119,7 +122,7 @@ export class AuthSyncInterceptor implements NestInterceptor {
       // Never on a DELETE: account deletion is one, and an upsert racing its
       // `anonymize_user` could recreate the settings row it just removed.
       if (request.method !== 'DELETE') {
-        this.timeZones.record(id, request.headers?.[TIME_ZONE_HEADER]);
+        this.recordClient(id, request);
       }
     } else if (request.locallyVerifiedAuthId && request.appUser) {
       // A read whose token was verified locally (#5043) carries no Auth user
@@ -127,13 +130,20 @@ export class AuthSyncInterceptor implements NestInterceptor {
       // the next request checked with Auth does. `ChapterGuard`, which every
       // such route has, already resolved the row; the time zone is still
       // recorded (a read, so never a DELETE).
-      this.timeZones.record(
-        request.appUser.id,
-        request.headers?.[TIME_ZONE_HEADER],
-      );
+      this.recordClient(request.appUser.id, request);
     }
 
     return next.handle().pipe(tap());
+  }
+
+  /**
+   * Fire-and-forget, and never on a DELETE (the callers check): the zone
+   * the device reports, and which app it is, on which version, today
+   * (#6611). The request waits on neither.
+   */
+  private recordClient(userId: string, request: RequestContext): void {
+    this.timeZones.record(userId, request.headers?.[TIME_ZONE_HEADER]);
+    this.appsSeen.record(userId, requestAppSeen(request));
   }
 
   private syncInBackground(

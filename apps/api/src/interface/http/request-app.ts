@@ -5,7 +5,9 @@ import {
 import {
   CLIENT_VERSION_HEADER,
   parseClientVersionHeader,
+  parseDesktopVersionHeader,
 } from '#domain/constants/client-version';
+import type { AppSeen } from '#domain/entities';
 import { getHeaderValue } from '../types/request-context.types';
 import type { RequestContext } from '../types/request-context.types';
 import type { AnalyticsAppVersion } from '../../application/services/analytics.service';
@@ -65,16 +67,68 @@ export function requestAppVersion(
   const raw = request.headers[CLIENT_VERSION_HEADER];
   const parsed = parseClientVersionHeader(raw);
   if (!parsed || typeof raw !== 'string') return undefined;
-  // The version as the client wrote it, not the parsed parts re-joined: the
-  // SDK sends `nativeApplicationVersion` unpadded, so `0.13` must stay `0.13`
-  // here too or one build splits into two `$app_version` values. The parse
-  // above has already limited it to digits and dots.
-  const version = raw
+  return {
+    version: versionAsSent(raw),
+    build: parsed.build === null ? null : String(parsed.build),
+  };
+}
+
+/**
+ * Which app sent this request, its kind of device and its version, for
+ * `member_app_seen` (#6611), or null for a request from no app this can
+ * place (a server-side Next.js call, Expo Go, a script):
+ *
+ *  - `mobile` when `X-Client-Version` parses as a store build, with its
+ *    platform, version and build.
+ *  - `desktop` when it parses as the desktop shell's value, which the web
+ *    app inside the shell sends (`desktop-windows/0.4.1`). Checked before
+ *    `Origin`, since the shell loads the hosted dashboard and sends its
+ *    `Origin` too.
+ *  - `web` when `Origin` is the dashboard's, with no platform or version.
+ *
+ * A label, not an authority, like `requestApp`: a member who forges the
+ * header only mislabels their own row.
+ */
+export function requestAppSeen(
+  request: Pick<RequestContext, 'headers'>,
+): AppSeen | null {
+  const raw = request.headers[CLIENT_VERSION_HEADER];
+  if (typeof raw === 'string') {
+    const phone = parseClientVersionHeader(raw);
+    if (phone) {
+      return {
+        app: 'mobile',
+        platform: phone.platform,
+        version: versionAsSent(raw),
+        build: phone.build,
+      };
+    }
+    const desktop = parseDesktopVersionHeader(raw);
+    if (desktop) {
+      return {
+        app: 'desktop',
+        platform: desktop.platform,
+        version: versionAsSent(raw),
+        build: desktop.build,
+      };
+    }
+  }
+  const origin = getHeaderValue(request.headers, 'origin');
+  if (origin && DASHBOARD_ORIGINS.has(origin)) {
+    return { app: 'web', platform: null, version: null, build: null };
+  }
+  return null;
+}
+
+/**
+ * The version as the client wrote it, not the parsed parts re-joined: the
+ * SDK sends `nativeApplicationVersion` unpadded, so `0.13` must stay `0.13`
+ * here too or one build splits into two `$app_version` values. Only for a
+ * header that has already parsed, which limits it to digits and dots.
+ */
+function versionAsSent(raw: string): string {
+  return raw
     .slice(raw.indexOf('/') + 1)
     .split('+')[0]
     .trim();
-  return {
-    version,
-    build: parsed.build === null ? null : String(parsed.build),
-  };
 }

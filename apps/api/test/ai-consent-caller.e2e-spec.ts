@@ -8,6 +8,7 @@ import {
 import { AiConsentService } from '../src/application/services/ai/ai-consent.service';
 import { AuthService } from '../src/application/services/auth.service';
 import { TimeZoneSyncService } from '../src/application/services/time-zone-sync.service';
+import { AppSeenService } from '../src/application/services/app-seen.service';
 import { SupabaseAuthGuard } from '../src/interface/guards/supabase-auth.guard';
 import { ChapterGuard } from '../src/interface/guards/chapter.guard';
 import { PermissionsGuard } from '../src/interface/guards/permissions.guard';
@@ -72,6 +73,7 @@ describe('/v1/ai/consent resolves the caller without a chapter (#4308)', () => {
           useValue: { syncUser: jest.fn().mockResolvedValue({ id: 'user-1' }) },
         },
         { provide: TimeZoneSyncService, useValue: { record: jest.fn() } },
+        { provide: AppSeenService, useValue: { record: jest.fn() } },
       ],
     })
       .overrideGuard(SupabaseAuthGuard)

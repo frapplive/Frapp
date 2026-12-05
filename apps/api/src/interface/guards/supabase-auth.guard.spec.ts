@@ -19,6 +19,7 @@ import { ChapterGuard } from './chapter.guard';
 import { AuthSyncInterceptor } from '../interceptors/auth-sync.interceptor';
 import type { AuthService } from '../../application/services/auth.service';
 import type { TimeZoneSyncService } from '../../application/services/time-zone-sync.service';
+import type { AppSeenService } from '../../application/services/app-seen.service';
 import { of } from 'rxjs';
 import {
   runWithRequestReads,
@@ -476,6 +477,7 @@ describe('SupabaseAuthGuard', () => {
           syncUser: jest.fn().mockResolvedValue({ id: 'row-1' }),
         } as unknown as AuthService,
         { record: jest.fn() } as unknown as TimeZoneSyncService,
+        { record: jest.fn() } as unknown as AppSeenService,
       );
       const request = {
         supabaseUser: { id: authId, email: 'a@example.com' },

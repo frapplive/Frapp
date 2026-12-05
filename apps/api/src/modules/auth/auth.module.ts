@@ -6,6 +6,9 @@ import { USER_REPOSITORY } from '#domain/repositories/user.repository.interface'
 import { TimeZoneSyncService } from '../../application/services/time-zone-sync.service';
 import { SupabaseUserSettingsRepository } from '../../infrastructure/supabase/repositories/supabase-user-settings.repository';
 import { USER_SETTINGS_REPOSITORY } from '#domain/repositories/notification.repository.interface';
+import { AppSeenService } from '../../application/services/app-seen.service';
+import { SupabaseMemberAppSeenRepository } from '../../infrastructure/supabase/repositories/supabase-member-app-seen.repository';
+import { MEMBER_APP_SEEN_REPOSITORY } from '#domain/repositories/member-app-seen.repository.interface';
 
 @Module({
   providers: [
@@ -16,11 +19,17 @@ import { USER_SETTINGS_REPOSITORY } from '#domain/repositories/notification.repo
     LegalAcceptanceService,
     { provide: USER_REPOSITORY, useClass: SupabaseUserRepository },
     // Every module that uses `AuthSyncInterceptor` imports this one, and the
-    // interceptor records the caller's `x-time-zone` through it.
+    // interceptor records the caller's `x-time-zone` through the first and
+    // which app it is through the second (#6611).
     TimeZoneSyncService,
     {
       provide: USER_SETTINGS_REPOSITORY,
       useClass: SupabaseUserSettingsRepository,
+    },
+    AppSeenService,
+    {
+      provide: MEMBER_APP_SEEN_REPOSITORY,
+      useClass: SupabaseMemberAppSeenRepository,
     },
   ],
   exports: [
@@ -28,6 +37,7 @@ import { USER_SETTINGS_REPOSITORY } from '#domain/repositories/notification.repo
     LegalAcceptanceService,
     USER_REPOSITORY,
     TimeZoneSyncService,
+    AppSeenService,
   ],
 })
 export class AuthModule {}

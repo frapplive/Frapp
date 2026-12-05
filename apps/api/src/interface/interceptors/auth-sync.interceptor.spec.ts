@@ -1,9 +1,11 @@
 import { CallHandler, ExecutionContext } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { of } from 'rxjs';
+import { PRODUCTION_APP_ORIGIN } from '@repo/validation';
 import { AuthSyncInterceptor } from './auth-sync.interceptor';
 import { AuthService } from '../../application/services/auth.service';
 import { TimeZoneSyncService } from '../../application/services/time-zone-sync.service';
+import { AppSeenService } from '../../application/services/app-seen.service';
 
 describe('AuthSyncInterceptor', () => {
   // The memo is process-wide, so every case uses its own sessions.
@@ -12,6 +14,7 @@ describe('AuthSyncInterceptor', () => {
   let interceptor: AuthSyncInterceptor;
   let mockAuthService: jest.Mocked<Pick<AuthService, 'syncUser'>>;
   let mockTimeZones: jest.Mocked<Pick<TimeZoneSyncService, 'record'>>;
+  let mockAppsSeen: jest.Mocked<Pick<AppSeenService, 'record'>>;
 
   const mockCallHandler: CallHandler = {
     handle: () => of({ result: 'ok' }),
@@ -44,12 +47,14 @@ describe('AuthSyncInterceptor', () => {
       syncUser: jest.fn(),
     };
     mockTimeZones = { record: jest.fn() };
+    mockAppsSeen = { record: jest.fn() };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         AuthSyncInterceptor,
         { provide: AuthService, useValue: mockAuthService },
         { provide: TimeZoneSyncService, useValue: mockTimeZones },
+        { provide: AppSeenService, useValue: mockAppsSeen },
       ],
     }).compile();
 
@@ -119,6 +124,63 @@ describe('AuthSyncInterceptor', () => {
     await new Promise<void>((resolve) => {
       result$.subscribe({ complete: resolve });
     });
+  });
+
+  // #6611: which app the request came from, beside the zone, both
+  // fire-and-forget.
+  it.each([
+    [
+      'the desktop app',
+      {
+        'x-client-version': 'desktop-windows/0.4.1',
+        origin: PRODUCTION_APP_ORIGIN,
+      },
+      { app: 'desktop', platform: 'windows', version: '0.4.1', build: null },
+    ],
+    [
+      'the phone app',
+      { 'x-client-version': 'ios/0.13+19' },
+      { app: 'mobile', platform: 'ios', version: '0.13', build: 19 },
+    ],
+    [
+      'the dashboard',
+      { origin: PRODUCTION_APP_ORIGIN },
+      { app: 'web', platform: null, version: null, build: null },
+    ],
+  ])('records which app %s is', async (_label, headers, seen) => {
+    mockAuthService.syncUser.mockResolvedValue({ id: 'user-1' });
+    const request = {
+      supabaseUser: { id: auth('auth-123'), email: 'a@example.com' },
+      method: 'GET',
+      headers,
+    };
+    const ctx = {
+      switchToHttp: () => ({ getRequest: () => request }),
+    } as unknown as ExecutionContext;
+
+    await interceptor.intercept(ctx, mockCallHandler);
+
+    expect(mockAppsSeen.record).toHaveBeenCalledWith('user-1', seen);
+  });
+
+  it('records neither the zone nor the app on a DELETE', async () => {
+    mockAuthService.syncUser.mockResolvedValue({ id: 'user-1' });
+    const request = {
+      supabaseUser: { id: auth('auth-123'), email: 'a@example.com' },
+      method: 'DELETE',
+      headers: {
+        'x-time-zone': 'America/Chicago',
+        'x-client-version': 'ios/0.13+19',
+      },
+    };
+    const ctx = {
+      switchToHttp: () => ({ getRequest: () => request }),
+    } as unknown as ExecutionContext;
+
+    await interceptor.intercept(ctx, mockCallHandler);
+
+    expect(mockTimeZones.record).not.toHaveBeenCalled();
+    expect(mockAppsSeen.record).not.toHaveBeenCalled();
   });
 
   it('should use empty string for email when supabaseUser email is null', async () => {
@@ -369,6 +431,7 @@ describe('AuthSyncInterceptor', () => {
       const other = new AuthSyncInterceptor(
         mockAuthService as unknown as AuthService,
         mockTimeZones as unknown as TimeZoneSyncService,
+        mockAppsSeen as unknown as AppSeenService,
       );
       const session = { id: auth('auth-1'), email: 'a@example.com' };
 
