@@ -11,9 +11,9 @@ import { answerOf, planCard, startedTheBuild, type Card } from "./cards.js";
 import { fixPlace, GAP_KINDS, gapSentence, NEEDED_FOR_MOST, readKnown, reportGap, startWarnings, startWords, waitsOn, WHAT_MOST } from "./gaps.js";
 import type { Acts } from "./github-act.js";
 import { NotValid } from "./github-act.js";
-import { NotStarted, notStartable, START_KINDS, STARTS_AN_HOUR, type Account, type Plan, type StartRow, type Starts } from "./starts.js";
+import { isLimited, NotStarted, notStartable, START_KINDS, STARTS_AN_HOUR, type Account, type Plan, type StartRow, type Starts } from "./starts.js";
 import { tool, type Tool, type ToolContext } from "./tool-kit.js";
-import { accountUsage, atLimit, usageForTool, usageOf, type AccountUsage } from "./usage.js";
+import { accountUsage, usageForTool, usageOf, type AccountUsage } from "./usage.js";
 import type { Item } from "./work.js";
 
 /** What this family borrows from the tracker's tools, handed over so this file does not import the list it is part of. */
@@ -36,7 +36,7 @@ const starts = (context: ToolContext): Starts => {
 const accountOf = (account: Account, usage: AccountUsage, now: Date) => ({
   name: account.label,
   person: account.login,
-  can_be_started: account.ready && !atLimit(usage.limit, now),
+  can_be_started: account.ready && !isLimited(account, now),
   working_on: account.working,
   started_in_the_last_hour: account.startedLastHour,
   room_this_hour: account.ready ? account.room : 0,

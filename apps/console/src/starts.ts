@@ -154,6 +154,9 @@ export const WORK_NOT_OVER =
   "and not exists (select 1 from console.github_items o where o.is_pull and o.state = 'open' and o.closes @> to_jsonb(array[g.working_on])) " +
   "and exists (select 1 from console.github_items m where m.is_pull and m.merged_at >= g.started_at and m.closes @> to_jsonb(array[g.working_on])))";
 
+/** True while someone has said the account is at its usage limit and when that lifts, and it has not yet (usage.ts). The one rule for it. */
+export const isLimited = (account: Pick<Account, "limitUntil">, now: Date) => account.limitUntil !== null && account.limitUntil.getTime() > now.getTime();
+
 export const START_KINDS = ["plan", "build"] as const;
 export type StartKind = (typeof START_KINDS)[number];
 
@@ -443,8 +446,7 @@ export function createStarts({ db, fire, key, now = () => new Date() }: { db: Db
     return rows[0] ? toPlan(rows[0]) : null;
   };
 
-  /** True while someone has said the account is at its usage limit and when that lifts, and it has not yet. */
-  const limited = (account: Account) => account.limitUntil !== null && account.limitUntil.getTime() > now().getTime();
+  const limited = (account: Account) => isLimited(account, now());
 
   /**
    * The account a start goes to: the one named, or the ready one whose agents are at work on the fewest issues, then the one with the most room.
@@ -458,7 +460,8 @@ export function createStarts({ db, fire, key, now = () => new Date() }: { db: Db
       if (!named) throw new NotStarted("No connected Claude account has that name.");
       if (!named.ready) throw new NotStarted(`${named.label} has no start address yet. Its person stores one in Settings.`);
       if (!named.room) throw new NotStarted(`${named.label} has started ${STARTS_AN_HOUR} agents in the last hour, which is the most for one account.`);
-      if (limited(named)) throw new NotStarted(`${named.label} is at its usage limit until ${named.limitUntil?.toISOString()}. Start in another account, or once it lifts.`);
+      // A test start goes on: it is how a person checks a start address they just stored, and makes one short session.
+      if (ask.kind !== "test" && limited(named)) throw new NotStarted(`${named.label} is at its usage limit until ${named.limitUntil?.toISOString()}. Start in another account, or once it lifts.`);
       return named;
     }
     const startable = all.filter((account) => account.ready);

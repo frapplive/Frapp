@@ -163,7 +163,7 @@ const TRACKER: Tool[] = [
       },
       resets_at: {
         type: "string",
-        description: 'With "limit_hit": when the limit lifts, as ISO 8601 (2026-12-05T18:00:00Z), if you were shown it. The console starts no agent in this account until then.',
+        description: 'With "limit_hit": when the limit lifts, if you were shown it, as ISO 8601 with Z or an offset (2026-12-05T18:00:00Z, 2026-12-05T13:00:00-05:00). The console starts no agent in this account until then.',
         max: 40,
         optional: true,
       },
@@ -506,6 +506,7 @@ export const INSTRUCTIONS =
   "Every call is logged with who made it, what it sent and what came back, never with a token; list_calls and get_call read that log, so you can see what other agents did. " +
   "The playbook is what agents here learned: read the lessons check_in hands you when you start, say whether each one you tested held, and add what the next agent would otherwise learn again. " +
   "When something you need is not there (a connector is missing, a call is denied, a host is refused, a tool is not installed, a secret is not set, a repository is out of reach), call report_gap before you work around it or stop, so the person who can grant it is told. On your first check_in, send the names of your connectors as \"connectors\". " +
+  'If you are told your account has reached a usage limit, call check_in with state "limit_hit" (and "resets_at" when a reset time is shown), then stop. ' +
   "Agents can be started in the connected Claude accounts with start_agent: a plan first, and a build only once a person has said yes to that plan. " +
   "A plan reaches a person as a card with a few options (list_cards); answer_card passes on the answer a person gave, and is never your own yes. " +
   "Merging, production and secrets are not tools here: those stay with a person.";

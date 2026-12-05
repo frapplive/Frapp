@@ -20,6 +20,7 @@
 
 import type { Db } from "./db.js";
 import { dayIn, dayStart } from "./day.js";
+import { isLimited } from "./starts.js";
 
 /** The days a strip shows, today included. */
 export const USAGE_DAYS = 7;
@@ -72,8 +73,15 @@ export function dayStarts(now: Date): Date[] {
   return starts;
 }
 
+/** A limit reported with no reset time is shown as current this long, the shortest window Claude's limits reset in; after it, as last hit. */
+export const NO_RESET_HOURS = 5;
+
+/** A limit reported lately with no reset time: shown, never blocking. */
+export const recentNoReset = (limit: Pick<AccountLimit, "until" | "hitAt"> | null, now: Date) =>
+  Boolean(limit && !limit.until && now.getTime() - limit.hitAt.getTime() < NO_RESET_HOURS * 3_600_000);
+
 /** Whether an account is at its limit now: someone said when it lifts, and that is still ahead. */
-export const atLimit = (limit: Pick<AccountLimit, "until"> | null, now: Date) => Boolean(limit?.until && limit.until.getTime() > now.getTime());
+export const atLimit = (limit: Pick<AccountLimit, "until"> | null, now: Date) => isLimited({ limitUntil: limit?.until ?? null }, now);
 
 /**
  * The usage of every account that has an open connection, made a start or
@@ -213,17 +221,26 @@ const LIMIT_AHEAD_DAYS = 8;
 /** A reset time an agent or a person gave, or why it is not one. */
 export function resetTime(text: string, now: Date): Date | string {
   const at = new Date(text);
-  if (!/^\d{4}-\d{2}-\d{2}T/.test(text) || Number.isNaN(at.getTime())) return '"resets_at" is not a time. Give it as ISO 8601, such as 2026-12-05T18:00:00Z.';
+  // With its zone: a time with none would be read as the server's, which is not the zone the agent was shown it in.
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?(Z|[+-]\d{2}:\d{2})$/.test(text) || Number.isNaN(at.getTime()))
+    return '"resets_at" is not a time with its zone. Give it as ISO 8601 with Z or an offset, such as 2026-12-05T18:00:00Z or 2026-12-05T13:00:00-05:00.';
   if (at.getTime() <= now.getTime()) return '"resets_at" has already passed.';
   if (at.getTime() > now.getTime() + LIMIT_AHEAD_DAYS * 86_400_000) return `"resets_at" is more than ${LIMIT_AHEAD_DAYS} days ahead.`;
   return at;
 }
 
+const KEEP = "excluded.by_agent and account_limits.until > excluded.hit_at and (excluded.until is null or excluded.until < account_limits.until)";
+
 /** Records that an account hit its limit: told by one of its agents, or marked by its person. A newer report replaces the older. */
 export async function markLimit(db: Db, account: { githubId: number; label: string }, said: { until: Date | null; by: string; byAgent: boolean }, now: Date): Promise<void> {
   await db.query(
     "insert into console.account_limits (github_id, label, hit_at, until, set_by_login, by_agent) values ($1, $2, $3, $4, $5, $6) " +
-      "on conflict (github_id, label) do update set hit_at = excluded.hit_at, until = excluded.until, set_by_login = excluded.set_by_login, by_agent = excluded.by_agent",
+      // An agent's report never shortens a limit still ahead (a person's mark, or an earlier reset time): it keeps that until, and who said it.
+      // A person's own mark replaces whatever was there.
+      "on conflict (github_id, label) do update set hit_at = excluded.hit_at, " +
+      `until = case when ${KEEP} then account_limits.until else excluded.until end, ` +
+      `set_by_login = case when ${KEEP} then account_limits.set_by_login else excluded.set_by_login end, ` +
+      `by_agent = case when ${KEEP} then account_limits.by_agent else excluded.by_agent end`,
     [account.githubId, account.label, now, said.until, said.by, said.byAgent],
   );
 }

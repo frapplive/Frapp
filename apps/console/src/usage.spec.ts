@@ -9,7 +9,9 @@ import { fakeGithub, issue } from "./testing/fake-github.js";
 import { OWNER, start, STRANGER, testDatabase, textOf, type Running } from "./testing/harness.js";
 import type { ToolContext } from "./tool-kit.js";
 import { toolNamed } from "./tools.js";
-import { accountUsage, dayStarts, markLimit, resetTime, usageKey } from "./usage.js";
+import { limitControl, limitLine } from "./http/usage-pages.js";
+import type { Session } from "./sessions.js";
+import { accountUsage, clearLimit, dayStarts, markLimit, resetTime, usageKey } from "./usage.js";
 
 /**
  * How much each Claude account has been used (#6878): counted from the calls,
@@ -127,7 +129,10 @@ describe("an account's usage", () => {
 
   it("takes a reset time only as a time that is ahead, and not by more than a week and a day", () => {
     expect(resetTime("2026-12-04T23:00:00Z", NOON)).toEqual(new Date("2026-12-04T23:00:00Z"));
+    expect(resetTime("2026-12-04T18:00:00-05:00", NOON)).toEqual(new Date("2026-12-04T23:00:00Z"));
     expect(resetTime("tomorrow", NOON)).toMatch(/not a time/);
+    // With no zone it would be read as the server's: refused.
+    expect(resetTime("2026-12-04T23:00:00", NOON)).toMatch(/not a time with its zone/);
     expect(resetTime("2026-12-04T10:00:00Z", NOON)).toMatch(/already passed/);
     expect(resetTime("2026-12-20T10:00:00Z", NOON)).toMatch(/more than 8 days/);
   });
@@ -187,6 +192,60 @@ describe("an account at its usage limit", () => {
     expect(((await run("list_accounts")).accounts as Record<string, unknown>[])[0]).toMatchObject({ limit: { at_limit_now: true } });
   });
 
+  it("hands list_accounts the same numbers the pages show, from the calls and starts seeded", async () => {
+    const { db, run, context } = await desk();
+    await call(db, context.caller.connectionId, "s-today", "2026-12-04T14:00:00Z");
+    await call(db, context.caller.connectionId, "s-today", "2026-12-04T15:00:00Z");
+    await call(db, context.caller.connectionId, "s-before", "2026-12-01T15:00:00Z");
+    await call(db, context.caller.connectionId, "s-before", "2026-12-01T17:00:00Z");
+    await startRow(db, OWNER, "Account A", "plan", "2026-12-04T13:00:00Z");
+    await startRow(db, OWNER, "Account A", "build", "2026-12-02T13:00:00Z", "failed", "http_429");
+    const accounts = (await run("list_accounts")).accounts as Record<string, unknown>[];
+    expect(accounts[0]).toMatchObject({
+      name: "Account A",
+      usage: {
+        today: { starts: { plan: 1, build: 0, test: 0, failed: 0 }, sessions: 1, tool_calls: 2, hours_at_work: 1 },
+        last_7_days: { starts: { plan: 1, build: 0, test: 0, failed: 1 }, sessions: 2, tool_calls: 4, hours_at_work: 3 },
+      },
+    });
+  });
+
+  it("is never shortened by an agent's report, and a person's mark replaces it", async () => {
+    const { db, run } = await desk();
+    const accountA = { githubId: OWNER.id, label: "Account A" };
+    const limitOf = async () => (await accountUsage(db, NOON)).get(usageKey(accountA))?.limit;
+    await markLimit(db, accountA, { until: new Date("2026-12-05T17:00:00Z"), by: OWNER.login, byAgent: false }, NOON);
+
+    // No reset time, then an earlier one: the person's 24 hours stand, and say who set them.
+    await run("check_in", { state: "limit_hit" });
+    expect(await limitOf()).toMatchObject({ until: new Date("2026-12-05T17:00:00Z"), by: OWNER.login, byAgent: false });
+    await run("check_in", { state: "limit_hit", resets_at: "2026-12-04T19:00:00Z" });
+    expect(await limitOf()).toMatchObject({ until: new Date("2026-12-05T17:00:00Z"), byAgent: false });
+    // A later one is taken.
+    await run("check_in", { state: "limit_hit", resets_at: "2026-12-06T17:00:00Z" });
+    expect(await limitOf()).toMatchObject({ until: new Date("2026-12-06T17:00:00Z"), by: "Account A", byAgent: true });
+    // A person's mark replaces it, shorter or not.
+    await markLimit(db, accountA, { until: new Date("2026-12-04T18:00:00Z"), by: OWNER.login, byAgent: false }, NOON);
+    expect(await limitOf()).toMatchObject({ until: new Date("2026-12-04T18:00:00Z"), byAgent: false });
+  });
+
+  it("shows a limit with no reset time for five hours, then as last hit", async () => {
+    const { db } = await desk();
+    const accountA = { githubId: OWNER.id, label: "Account A" };
+    await markLimit(db, accountA, { until: null, by: "Account A", byAgent: true }, NOON);
+    const usage = (await accountUsage(db, NOON)).get(usageKey(accountA));
+    if (!usage) throw new Error("no usage");
+    expect(limitLine(usage, new Date(NOON.getTime() + 3_600_000))).toBe("Hit its usage limit 1h ago, reset time not known · reported by Account A");
+    expect(limitLine(usage, new Date(NOON.getTime() + 6 * 3_600_000))).toMatch(/^Last hit its usage limit/);
+    const viewer = { csrfToken: "token" } as Session;
+    expect(limitControl(viewer, "Account A", usage, new Date(NOON.getTime() + 3_600_000))).toContain('action="/settings/accounts/limit/clear"');
+    expect(limitControl(viewer, "Account A", usage, new Date(NOON.getTime() + 6 * 3_600_000))).toContain('action="/settings/accounts/limit"');
+    // Its person can say it lifted, and a second press changes nothing.
+    expect(await clearLimit(db, accountA, OWNER.login, NOON)).toBe(true);
+    expect(await clearLimit(db, accountA, OWNER.login, NOON)).toBe(false);
+    expect((await accountUsage(db, NOON)).get(usageKey(accountA))?.limit).toMatchObject({ until: NOON, by: OWNER.login, byAgent: false });
+  });
+
   it("is passed over by a start that names no account, and refuses one that names it", async () => {
     const { db, starts } = await desk();
     await markLimit(db, { githubId: OWNER.id, label: "Account A" }, { until: new Date("2026-12-04T23:00:00Z"), by: OWNER.login, byAgent: false }, NOON);
@@ -199,9 +258,11 @@ describe("an account at its usage limit", () => {
 
     await markLimit(db, { githubId: OWNER.id, label: "Account B" }, { until: new Date("2026-12-04T23:00:00Z"), by: OWNER.login, byAgent: false }, NOON);
     await expect(starts.start({ kind: "test", issue: null, account: null, by: { githubId: OWNER.id, login: OWNER.login } })).rejects.toThrow(/Every Claude account that can be started is at its usage limit/);
+    // A test in a named account still goes: it is how a person checks an address they just stored.
+    expect(await starts.start({ kind: "test", issue: null, account: { githubId: OWNER.id, label: "Account A" }, by: { githubId: OWNER.id, login: OWNER.login } })).toMatchObject({ account: "Account A" });
 
     // A limit with no reset time said blocks nothing: nobody knows when it lifts.
-    await markLimit(db, { githubId: OWNER.id, label: "Account B" }, { until: null, by: "Account B", byAgent: true }, NOON);
+    await markLimit(db, { githubId: OWNER.id, label: "Account B" }, { until: null, by: OWNER.login, byAgent: false }, NOON);
     expect(await starts.start({ kind: "test", issue: null, account: null, by: { githubId: OWNER.id, login: OWNER.login } })).toMatchObject({ account: "Account B" });
   });
 });
@@ -215,9 +276,11 @@ describe("the usage on the pages", () => {
     await connection(db, STRANGER, "Account B");
     await call(db, a, "s-today", "2026-12-04T14:00:00Z");
     await call(db, a, "s-today", "2026-12-04T15:30:00Z");
+    await call(db, a, "s-before", "2026-12-02T15:00:00Z");
     await startRow(db, OWNER, "Account A", "plan", "2026-12-04T13:00:00Z");
 
-    running = await start({ db, now: () => NOON, allowlist: [OWNER, STRANGER], startKey: () => KEY });
+    let clock = NOON;
+    running = await start({ db, now: () => clock, allowlist: [OWNER, STRANGER], startKey: () => KEY });
     const browser = running.browser();
     await browser.signIn(OWNER);
     const read = async (path: string) => {
@@ -229,9 +292,9 @@ describe("the usage on the pages", () => {
     const agents = await read("/agents");
     expect(agents.status).toBe(200);
     expect(agents.text).toContain("Claude accounts 2");
-    expect(agents.text).toContain("Account A for octo-owner Today 1 start · 1 session · 2 calls · 1.5 h 7 days 1 start · 1 session · 2 calls · 1.5 h");
+    expect(agents.text).toContain("Account A for octo-owner Today 1 start · 1 session · 2 calls · 1.5 h 7 days 1 start · 2 sessions · 3 calls · 1.5 h");
     expect(agents.text).toContain("Account B for octo-stranger Today 0 starts · 0 sessions · 0 calls · 0 h");
-    expect(agents.html).toContain('aria-label="Tool calls a day: 2026-11-28 0 calls, 2026-11-29 0 calls, 2026-11-30 0 calls, 2026-12-01 0 calls, 2026-12-02 0 calls, 2026-12-03 0 calls, 2026-12-04 2 calls"');
+    expect(agents.html).toContain('aria-label="Tool calls a day: 2026-11-28 0 calls, 2026-11-29 0 calls, 2026-11-30 0 calls, 2026-12-01 0 calls, 2026-12-02 1 call, 2026-12-03 0 calls, 2026-12-04 2 calls"');
 
     const before = await read("/settings/accounts");
     expect(before.text).toContain("Today 1 start · 1 session · 2 calls · 1.5 h");
@@ -250,12 +313,21 @@ describe("the usage on the pages", () => {
     const marked = await read("/settings/accounts");
     expect(marked.text).toContain("At its usage limit until Dec 4, 17:00 · marked by octo-owner just now");
     expect(marked.html).toContain('action="/settings/accounts/limit/clear"');
+    // The Agents page reuses what it read for half a minute.
+    clock = new Date(NOON.getTime() + 60_000);
     expect((await read("/agents")).text).toContain("At its usage limit until Dec 4, 17:00");
 
     expect((await browser.post("/settings/accounts/limit/clear", { csrf, label: "Account A" })).status).toBe(303);
     const cleared = await read("/settings/accounts");
-    expect(cleared.text).toContain("Last hit its usage limit just now");
+    expect(cleared.text).toContain("Last hit its usage limit");
     expect(cleared.html).not.toContain('action="/settings/accounts/limit/clear"');
+
+    // On an issue's page, an account at its limit is offered but cannot be pressed.
+    await createStarts({ db, fire: () => Promise.resolve({ ok: false, reason: "http_500" }), key: () => KEY, now: () => clock }).setAddress({ githubId: OWNER.id, login: OWNER.login }, "Account A", URL_A, TOKEN_A);
+    await markLimit(db, { githubId: OWNER.id, label: "Account A" }, { until: new Date("2026-12-04T23:00:00Z"), by: OWNER.login, byAgent: false }, clock);
+    const issuePage = (await read("/issues/1")).html;
+    expect(issuePage).toMatch(/<button class="mi off" type="submit" name="account" value="[^"]*:Account A" disabled>Plan it in Account A \(at its limit\)<\/button>/);
+    expect(issuePage).toContain('<button class="mi off" type="submit" name="account" value="" disabled>Plan it, any free account</button>');
     const { rows } = await db.query<{ action: string }>("select action from console.audit_log where action like 'account_limit%' order by id");
     expect(rows.map((row) => row.action)).toEqual(["account_limit_marked", "account_limit_cleared"]);
   });

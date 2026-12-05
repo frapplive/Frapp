@@ -82,6 +82,8 @@ describe("the state sentence", () => {
       [{ state: "waiting_for_review" }, "Says it is done; no pull request found", "needs_you", "person"],
       [{ state: "blocked", note: "Which migration number?" }, "Blocked: Which migration number?", "needs_you", "person"],
       [{ state: "limit_hit" }, "Stopped at its account's usage limit", "needs_you", "person"],
+      // What is still to happen of its work comes first: the plan it posted waits for a yes all the same.
+      [{ state: "limit_hit", planWaiting: { id: 37 } }, "Plan 37 waits for a yes", "needs_you", "person"],
       [{ state: "blocked" }, "Blocked", "needs_you", "person"],
       [{ state: "waiting_for_review", planWaiting: { id: 37 } }, "Plan 37 waits for a yes", "needs_you", "person"],
       [{ kind: "plan" }, "Writing the plan", "working", "agent"],

@@ -45,8 +45,18 @@ export async function itemTalk(db: Db, found: Item, now: Date): Promise<{ agents
   return { agents, notes: notesSection(written, now, numbers.length > 1) };
 }
 
+/** How long the Agents page reuses the accounts' usage: it re-renders on every agent call, and the numbers are read by the day. */
+const USAGE_FRESH_MS = 30_000;
+
 export function createAgentViews(host: ViewHost) {
   const { db, now, send } = host;
+  let usageRead: { at: number; rows: Awaited<ReturnType<typeof connectedUsage>> } | null = null;
+  const usageNow = async () => {
+    const at = now().getTime();
+    if (usageRead && at - usageRead.at >= 0 && at - usageRead.at < USAGE_FRESH_MS) return usageRead.rows;
+    usageRead = { at, rows: await connectedUsage(db, now()) };
+    return usageRead.rows;
+  };
 
   async function view(response: ServerResponse, session: Session, id: string, status: number, said: { problem?: string; draft?: string } = {}): Promise<boolean> {
     const agent = await agentById(db, id, now());
@@ -68,7 +78,7 @@ export function createAgentViews(host: ViewHost) {
       const posting = request.method === "POST";
       if (path === "/agents" && !posting) {
         const view = url.searchParams.get("view") === "epic" ? "epic" : "groups";
-        const [agents, gaps, usage] = await Promise.all([agentsAtWork(db, now()), openGaps(db), connectedUsage(db, now())]);
+        const [agents, gaps, usage] = await Promise.all([agentsAtWork(db, now()), openGaps(db), usageNow()]);
         send(response, 200, agentsPage(session, agents, now(), view, gaps, usage));
         return true;
       }

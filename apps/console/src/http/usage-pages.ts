@@ -9,7 +9,7 @@
 
 import { ZONE } from "../day.js";
 import type { Session } from "../sessions.js";
-import { atLimit, type AccountUsage, type UsageWindow } from "../usage.js";
+import { atLimit, recentNoReset, type AccountUsage, type UsageWindow } from "../usage.js";
 import { agoInline, count, emptyRow, escapeHtml, face, post, section } from "./pages.js";
 
 export const LIMIT_PATH = "/settings/accounts/limit";
@@ -53,7 +53,7 @@ export function limitLine(usage: AccountUsage, now: Date): string {
   const who = limit.byAgent ? `reported by ${limit.by}` : `marked by ${limit.by}`;
   if (atLimit(limit, now) && limit.until) return `At its usage limit until ${clock(limit.until)} · ${who} ${agoInline(limit.hitAt, now)}`;
   // Nobody said when it lifts, and it was said lately: shown as hit, with no time.
-  if (!limit.until) return `Hit its usage limit ${agoInline(limit.hitAt, now)}, reset time not known · ${who}`;
+  if (recentNoReset(limit, now)) return `Hit its usage limit ${agoInline(limit.hitAt, now)}, reset time not known · ${who}`;
   return `Last hit its usage limit ${agoInline(limit.hitAt, now)}`;
 }
 
@@ -88,7 +88,7 @@ export function usageLines(usage: AccountUsage, now: Date): string {
 /** For a person's own account: mark it at its limit for a while, or say the limit has lifted. */
 export function limitControl(session: Session, label: string, usage: AccountUsage, now: Date): string {
   const hidden = `<input type="hidden" name="label" value="${escapeHtml(label)}">`;
-  if (atLimit(usage.limit, now) || (usage.limit && !usage.limit.until)) {
+  if (atLimit(usage.limit, now) || recentNoReset(usage.limit, now)) {
     return post(session, LIMIT_CLEAR_PATH, `${hidden}<button class="btn gh sm" type="submit">Its limit has lifted</button>`, ' class="ulim" data-once');
   }
   const options = LIMIT_HOURS.map((value) => `<option value="${value}"${value === 5 ? " selected" : ""}>${value < 24 ? plural(value, "hour") : plural(value / 24, "day")}</option>`).join("");

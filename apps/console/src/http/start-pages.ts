@@ -11,11 +11,11 @@ import { isQuiet } from "../agent-state.js";
 import type { Gap, Reach } from "../gaps.js";
 import { REPOSITORY } from "../github.js";
 import type { Session } from "../sessions.js";
-import { failureWords, STARTS_AN_HOUR, TASK_PROMPT, type Account, type Plan, type StartRow } from "../starts.js";
+import { failureWords, isLimited, STARTS_AN_HOUR, TASK_PROMPT, type Account, type Plan, type StartRow } from "../starts.js";
 import { hrefOf } from "../work.js";
 import { agentRow } from "./agent-view-pages.js";
 import { limitControl, usageBars, usageLines } from "./usage-pages.js";
-import { atLimit, usageOf, type AccountUsage } from "../usage.js";
+import { usageOf, type AccountUsage } from "../usage.js";
 import { agoInline, emptyRow, escapeHtml, face, heading, icon, menu, post, section, shell, status } from "./pages.js";
 
 export const ACCOUNTS_PATH = "/settings/accounts";
@@ -114,7 +114,7 @@ export function accountsPage(session: Session, data: AccountsData, over = ""): s
     .map((account) => {
       const own = account.githubId === session.githubId;
       const usage = data.usage ? usageOf(data.usage, account, data.now) : null;
-      const limited = atLimit(usage?.limit ?? null, data.now);
+      const limited = isLimited(account, data.now);
       // Whether it can be started is the symbol; the words are what the symbol cannot say.
       const state = account.ready
         ? `${account.startedLastHour} of ${STARTS_AN_HOUR} started this hour${account.working.length ? ` · on ${account.working.map((number) => `#${number}`).join(", ")}` : ""}`
@@ -290,6 +290,8 @@ export function issueAgents(session: Session, number: number, data: IssueAgents,
   if (data.refusal && !data.starts.length && !data.agents.length) return "";
   const kind = data.plan ? "build" : "plan";
   const ready = data.accounts.filter((account) => account.ready);
+  // An account with no room this hour, or at its usage limit, is offered but cannot be pressed: the start would be refused.
+  const full = (account: Account) => !account.room || isLimited(account, now);
   const action = `/issues/${number}/start`;
   const choice = (value: string, words: string, full: boolean) =>
     `<button class="mi${full ? " off" : ""}" type="submit" name="account" value="${escapeHtml(value)}"${full ? " disabled" : ""}>${escapeHtml(words)}</button>`;
@@ -304,12 +306,12 @@ export function issueAgents(session: Session, number: number, data: IssueAgents,
           `<input type="hidden" name="kind" value="${kind}">` +
             // The yes is to the plan on this page: a newer one posted since is not built by this press.
             (data.plan ? `<input type="hidden" name="plan" value="${data.plan.id}">` : "") +
-            choice("", `${verb}, any free account`, ready.every((account) => !account.room)) +
-            ready.map((account) => choice(`${account.githubId}:${account.label}`, `${verb} in ${account.label}`, !account.room)).join(""),
+            choice("", `${verb}, any free account`, ready.every(full)) +
+            ready.map((account) => choice(`${account.githubId}:${account.label}`, `${verb} in ${account.label}${isLimited(account, now) ? " (at its limit)" : ""}`, full(account))).join(""),
           " data-once",
         ) +
         // A plan can be asked for again while one waits: the new one replaces it.
-        (kind === "build" ? post(session, action, `<input type="hidden" name="kind" value="plan">${choice("", "Plan it again", ready.every((account) => !account.room))}`, " data-once") : "") +
+        (kind === "build" ? post(session, action, `<input type="hidden" name="kind" value="plan">${choice("", "Plan it again", ready.every(full))}`, " data-once") : "") +
         `</div></details>`
       : `<a class="btn gh sm off" href="${ACCOUNTS_PATH}" title="No Claude account can be started yet">Start an agent</a>`;
   const agents = rowsOf(data.agents);

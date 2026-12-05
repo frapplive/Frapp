@@ -12,7 +12,7 @@ import type { WorkingAgent } from "../agent-talk.js";
 import { audit } from "../audit.js";
 import type { Db } from "../db.js";
 import type { Session } from "../sessions.js";
-import { NotStarted, notStartable, START_KINDS, type StartKind, type Starts } from "../starts.js";
+import { isLimited, NotStarted, notStartable, START_KINDS, type StartKind, type Starts } from "../starts.js";
 import { item as readItem, type Item } from "../work.js";
 import { openGaps, reachOf, readKnown, startWarnings, startWords } from "../gaps.js";
 import { accountUsage, clearLimit, markLimit } from "../usage.js";
@@ -76,7 +76,7 @@ export function createStartRoutes(host: StartHost) {
       const refusal = notStartable(found);
       // Before a press, what each account that could be started is said to lack for this issue (gaps.ts). A warning, never a refusal:
       // read once for every account, and a failure to read it shows the page without it.
-      const ready = accounts.filter((account) => account.ready);
+      const ready = accounts.filter((account) => account.ready && !isLimited(account, now()));
       const warnings =
         refusal || !ready.length
           ? []
