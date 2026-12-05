@@ -71,7 +71,7 @@ function openCard(card: Card, drawn: Drawn): string {
     problem +
     answers +
     `<p class="mt">Recommended because: ${escapeHtml(card.reason)}</p>` +
-    `<div class="mt mid gap">${status("wt", "Waiting for an answer")}<span class="who">${face(card.byLabel, true, true)}</span>` +
+    `<div class="mt mid gap">${status("wt", "Waiting for an answer")}<span class="who">${face(card.byLabel, true, true, true)}</span>` +
     `<span>Waiting · ${escapeHtml(card.byLabel)} asks · ${issueLink(card)} · ${escapeHtml(agoInline(card.askedAt, drawn.now))}</span></div>` +
     plan +
     `</article>`
@@ -157,7 +157,7 @@ function gapRow(gap: Gap, session: Session, person: Drawn["person"], now: Date):
     `<div class="bx"><div class="tt">${escapeHtml(gap.label)} cannot reach ${escapeHtml(gap.what)}</div>` +
     `<div class="mt">Needed for: ${escapeHtml(gap.neededFor)}</div>` +
     `<div class="mt">${escapeHtml(fixPlace(gap.kind))}</div>` +
-    `<div class="mt mid gap"><span class="who">${face(gap.label, true, true)}</span><span>${escapeHtml(gap.kind)}${issue}${reports}</span></div></div>` +
+    `<div class="mt mid gap"><span class="who">${face(gap.label, true, true, true)}</span><span>${escapeHtml(gap.kind)}${issue}${reports}</span></div></div>` +
     `${grant}</div>`
   );
 }

@@ -630,7 +630,10 @@ describe("the pages for starting agents", () => {
     expect(after.text).toContain(`Account A octo-owner · 0 of ${STARTS_AN_HOUR} started this hour`);
     expect(after.html).toContain('aria-label="Can be started"');
     expect(after.html).not.toContain(">Set up</a>");
-    expect(after.html).toContain('<a class="mi" href="/settings/accounts/setup?label=Account+A&amp;step=3">Replace the start address</a>');
+    // Replacing is on the row; removing is in the menu, and opens a dialog that asks for the name.
+    expect(after.html).toContain('<a class="btn gh sm" href="/settings/accounts/replace?label=Account+A">Replace</a>');
+    expect(after.html).toContain('<a class="mi" href="/settings/accounts/remove?label=Account+A">Remove the start address</a>');
+    expect(after.text).toContain("Address stored just now");
     expect(after.html).not.toContain("sk-ant");
     expect(after.html).not.toContain("trig_01ABCDEFGHJKLMNOPQRSTUVW");
     expect((await read("/settings")).text).toContain("1 Claude account can be started");
@@ -649,7 +652,8 @@ describe("the pages for starting agents", () => {
     expect((await read("/settings/accounts/setup?label=Account+A&step=3")).text).toContain("The one stored here then stops working.");
     const started = await read("/settings/accounts");
     expect(started.text).toContain("Started 1");
-    expect(started.text).toContain("Test Account A · by octo-owner");
+    // A start is shown with its number, the one a person can say.
+    expect(started.text).toContain("Test start 1 · Account A · by octo-owner");
     // The session's page opens only for the account's own person, who is the one signed in here.
     expect(started.html).toContain('href="https://claude.ai/code/session_01"');
 
@@ -662,11 +666,11 @@ describe("the pages for starting agents", () => {
     const second = app_.browser();
     await second.signIn(STRANGER);
     const theirs = await (await second.get("/settings/accounts")).text();
-    expect(textOf(theirs)).toContain("Test Account A · by octo-owner");
+    expect(textOf(theirs)).toContain("Test start 1 · Account A · by octo-owner");
     expect(theirs).not.toContain("claude.ai/code/session_01");
     expect(theirs).not.toContain("label=Account+A");
 
-    expect((await post("/settings/accounts/remove", { label: "Account A" })).status).toBe(303);
+    expect((await post("/settings/accounts/remove", { label: "Account A", typed: "Account A" })).status).toBe(303);
     expect((await read("/settings/accounts")).text).toContain("Account A octo-owner · No start address");
     // A change without the form's token is refused.
     expect((await post("/settings/accounts/test", { label: "Account A", csrf: "guessed" })).status).toBe(403);
@@ -702,7 +706,7 @@ describe("the pages for starting agents", () => {
     const planned = await post("/issues/1/start", { kind: "plan", account: `${OWNER.id}:Account A` });
     expect([planned.status, planned.headers.get("location")]).toEqual([303, "/issues/1"]);
     expect(JSON.parse(fired[0]?.text ?? "{}")).toMatchObject({ kind: "plan", issue: 1, account: "Account A" });
-    expect((await read("/issues/1")).text).toContain("Plan Account A · by octo-owner");
+    expect((await read("/issues/1")).text).toContain("Plan start 1 · Account A · by octo-owner");
 
     // The agent posts its plan; the page then offers the build.
     await session(db, a, "p".repeat(43), 1, "waiting_for_review");
@@ -724,12 +728,129 @@ describe("the pages for starting agents", () => {
     expect(JSON.parse(fired[1]?.text ?? "{}")).toMatchObject({ kind: "build", issue: 1, plan: newer });
     const done = await read("/issues/1");
     expect(done.text).not.toMatch(/waits for a yes/);
-    expect(done.text).toContain("Build Account A · by octo-owner");
+    expect(done.text).toContain("Build start 2 · Account A · by octo-owner");
 
     // What Anthropic refuses comes back on the issue's page as a sentence.
     expect((await post("/issues/1/start", { kind: "ship", account: "" })).status).toBe(409);
     expect((await post("/issues/1/start", { kind: "plan", account: "", csrf: "guessed" })).status).toBe(403);
     expect((await app_.browser().post("/issues/1/start", { kind: "plan", account: "" })).status).toBe(401);
+  });
+
+  it("tell accounts apart by their marks, and say an agent's start by its number", async () => {
+    const { db, post, read } = await app();
+    // Two names that end in a word with the same initial, which the old one-letter mark drew alike.
+    const burner = await connection(db, OWNER, "Burner Account");
+    await connection(db, OWNER, "Frapp Devs Admin");
+    // A later account whose initials are taken keeps its first letter and takes the next free one.
+    await connection(db, STRANGER, "Beta Access");
+    const mark = (html: string, name: string) => new RegExp(` title="${name}">([^<]*)<`).exec(html)?.[1];
+    const page = await read("/settings/accounts");
+    expect([mark(page.html, "Burner Account"), mark(page.html, "Frapp Devs Admin"), mark(page.html, "Beta Access")]).toEqual(["BA", "FD", "BE"]);
+
+    const saved = await post("/settings/accounts/address", { label: "Burner Account", url: URL_A, token: TOKEN_A });
+    expect(saved.status).toBe(303);
+    expect((await post("/issues/1/start", { kind: "plan", account: `${OWNER.id}:Burner Account` })).status).toBe(303);
+    // Before its session checks in, the start is its own row, with its number.
+    expect((await read("/issues/1")).text).toContain("Plan start 1 · Burner Account · by octo-owner");
+    // The session checks in with its own link, which carries the same session id as the one Anthropic answered with.
+    const id = "s".repeat(43);
+    await session(db, burner, id, 1);
+    await db.query("update console.agent_sessions set session_link = $2 where id = $1", [id, "https://claude.ai/code/session_01?from=check-in"]);
+    await db.query("insert into console.agent_calls (session_id, connection_id, method, tool, outcome, at) values ($1, $2, 'tools/call', 'check_in', 'ok', $3)", [id, burner, clock]);
+    for (const path of ["/issues/1", "/agents", "/hub"]) expect((await read(path)).text, path).toContain("start 1 · ");
+    // The session's row stands in for the start's own on the issue's page: the two links are the same session.
+    expect((await read("/issues/1")).text).not.toContain("Plan start 1 · Burner Account");
+    // The plan it posts is said by its number on its page.
+    const plan = await createStarts({ db, fire: fakeFire().fire, key: () => KEY, now: () => clock }).planPosted(1, "The plan.", { ...owner, label: "Burner Account", session: id });
+    const own = await read(`/agents/${id}`);
+    expect(own.text).toContain("Start start 1");
+    expect(own.text).toContain(`Plan plan ${plan}`);
+    expect(own.html).toContain('title="Burner Account">BA<');
+    // A session the console did not start says no number.
+    const loose = "t".repeat(43);
+    await session(db, burner, loose, 2);
+    expect((await read(`/agents/${loose}`)).text).not.toContain("Start start");
+
+    // A session that gave no link is tied to its start by its account and issue: its row on the issue's page
+    // stands in for the start's own, and keeps the number.
+    await db.query("update console.agent_sessions set session_link = null where id = $1", [id]);
+    const unlinked = await read("/issues/1");
+    expect(unlinked.text).toContain("start 1 · #1");
+    expect(unlinked.text).not.toContain("Plan start 1 · Burner Account");
+
+    // An account keeps its mark when its own oldest connection is ended while a newer one of its is open,
+    // and gives it up only when none is.
+    const again = await connection(db, OWNER, "Burner Account");
+    await db.query("update console.agent_connections set revoked_at = $2 where id = $1", [burner, clock]);
+    const kept = await read("/settings/accounts");
+    expect([mark(kept.html, "Burner Account"), mark(kept.html, "Beta Access")]).toEqual(["BA", "BE"]);
+    await db.query("update console.agent_connections set revoked_at = $2 where id = $1", [again, clock]);
+    expect(mark((await read("/settings/accounts")).html, "Beta Access")).toBe("BA");
+  });
+
+  it("replace a start address in one press, and remove one only for its typed name", async () => {
+    const { db, post, read, running: app_ } = await app();
+    await connection(db, OWNER, "Burner Account");
+    await connection(db, STRANGER, "Laptop");
+    const audited = async () => (await db.query<{ action: string }>("select action from console.audit_log where action like 'agent_start_address%' order by id")).rows.map((row) => row.action);
+
+    // An account with no address has none to replace or remove: both dialogs lead back to the page.
+    expect((await app_.browser().get("/settings/accounts/replace?label=Burner+Account")).status).toBe(303);
+    const none = await post("/settings/accounts/remove", { label: "Burner Account", typed: "Burner Account" });
+    expect([none.status, none.headers.get("location")]).toEqual([303, "/settings/accounts"]);
+    expect((await post("/settings/accounts/address", { label: "Burner Account", url: URL_A, token: TOKEN_A })).status).toBe(303);
+
+    // Replace: one small form over the page, the same two fields, and no confirm.
+    const dialog = await read("/settings/accounts/replace?label=Burner+Account");
+    expect(dialog.status).toBe(200);
+    expect(dialog.html).toContain('role="dialog" aria-modal="true" aria-labelledby="replace"');
+    expect(dialog.text).toContain("Replace the start address of Burner Account");
+    expect(dialog.text).toContain("The one stored just now is overwritten.");
+    expect(dialog.html).not.toContain('class="stp"');
+    // Another person's account opens nothing.
+    expect((await read("/settings/accounts/replace?label=Laptop")).html).not.toContain('role="dialog"');
+    clock = new Date(NOON.getTime() + 2 * 3_600_000);
+    const replaced = await post("/settings/accounts/address", { label: "Burner Account", url: URL_B, token: TOKEN_B, from: "replace" });
+    expect([replaced.status, replaced.headers.get("location")]).toEqual([303, "/settings/accounts"]);
+    const { rows } = await db.query<{ url: string }>("select url from console.agent_start_addresses where label = 'Burner Account'");
+    expect(rows).toEqual([{ url: URL_B }]);
+    clock = new Date(NOON.getTime() + 4 * 3_600_000);
+    expect((await read("/settings/accounts")).text).toContain("Address stored 2h ago");
+    // What is refused comes back in the same dialog, with the address and never the token.
+    const refused = await post("/settings/accounts/address", { label: "Burner Account", url: "https://example.com/fire", token: TOKEN_A, from: "replace" });
+    expect(refused.status).toBe(400);
+    const again = await refused.text();
+    expect(again).toContain('aria-labelledby="replace"');
+    expect(again).toContain('value="https://example.com/fire"');
+    expect(again).not.toContain(TOKEN_A);
+
+    // A refusal is still said when the address is gone by the time the form is sent (removed in another tab):
+    // it is not answered like a save.
+    await db.query("delete from console.agent_start_addresses");
+    const gone = await post("/settings/accounts/address", { label: "Burner Account", url: "https://example.com/fire", token: TOKEN_A, from: "replace" });
+    expect(gone.status).toBe(400);
+    expect(textOf(await gone.text())).toContain("That is not a task's start address.");
+    expect((await post("/settings/accounts/address", { label: "Burner Account", url: URL_B, token: TOKEN_B, from: "replace" })).status).toBe(303);
+
+    // Remove: the dialog names the account, says what stops, and asks for the name.
+    const asking = await read("/settings/accounts/remove?label=Burner+Account");
+    expect(asking.text).toContain("Remove the start address of Burner Account");
+    expect(asking.text).toContain("Agents can no longer be started in Burner Account.");
+    expect(asking.html).toContain('data-match="Burner Account"');
+    // The server is the guard: no name, or another one, removes nothing.
+    for (const typed of [undefined, "", "burner account", "Burner", "Laptop"]) {
+      const kept = await post("/settings/accounts/remove", { label: "Burner Account", ...(typed === undefined ? {} : { typed }) });
+      expect(kept.status, String(typed)).toBe(400);
+      expect(textOf(await kept.text())).toContain("Type Burner Account exactly to remove its start address.");
+    }
+    expect((await read("/settings/accounts")).html).toContain('aria-label="Can be started"');
+    expect(await audited()).toEqual(["agent_start_address_set", "agent_start_address_set", "agent_start_address_set"]);
+    // Nor does the right name without the form's token.
+    expect((await post("/settings/accounts/remove", { label: "Burner Account", typed: "Burner Account", csrf: "guessed" })).status).toBe(403);
+    const removed = await post("/settings/accounts/remove", { label: "Burner Account", typed: " Burner Account " });
+    expect([removed.status, removed.headers.get("location")]).toEqual([303, "/settings/accounts"]);
+    expect((await read("/settings/accounts")).text).toContain("Burner Account octo-owner · No start address");
+    expect(await audited()).toEqual(["agent_start_address_set", "agent_start_address_set", "agent_start_address_set", "agent_start_address_removed"]);
   });
 
   it("say what Anthropic answered when it starts nothing", async () => {

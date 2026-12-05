@@ -19,7 +19,7 @@ import type { Db } from "./db.js";
 import { NotValid } from "./github-act.js";
 import { holdsSecret } from "./secret-shapes.js";
 import { stallSettings } from "./settings.js";
-import { pullOf, stateSentence, type StateSentence } from "./agent-state.js";
+import { pullOf, sessionKey, stateSentence, type StateSentence } from "./agent-state.js";
 import { pullsFor, workOn, type Linked, type PullAt } from "./work.js";
 
 export const NOTE_KINDS = ["progress", "question", "finding", "handoff"] as const;
@@ -390,6 +390,8 @@ export interface WorkingAgent extends SeenAgent {
   ownPlan: { id: number; state: "waiting" | "built" | "replaced" } | null;
   /** What the console started it for, matched by its session's link. */
   kind: "plan" | "build" | "test" | null;
+  /** The number of the start that made it, matched the same way. Null for a session the console did not start, or one that checked in with no link. */
+  start: number | null;
   /** What is true of its work, as one sentence (agent-state.ts). */
   summary: StateSentence;
 }
@@ -406,7 +408,8 @@ export async function withWork(db: Db, seen: readonly SeenAgent[], now: Date): P
   const issues = [...new Set(seen.flatMap((agent) => (agent.workingOn === null ? [] : [agent.workingOn])))];
   const branches = [...new Set(seen.flatMap((agent) => (agent.branch ? [agent.branch] : [])))];
   const ids = seen.map((agent) => agent.id);
-  const links = [...new Set(seen.flatMap((agent) => (agent.sessionLink ? [agent.sessionLink] : [])))];
+  // A session and its start are matched by the session id both links carry (agent-state.ts `sessionKey`).
+  const links = [...new Set(seen.flatMap((agent) => (agent.sessionLink ? [sessionKey(agent.sessionLink)] : [])))];
   const [found, pulls, plans, started, settings] = await Promise.all([
     workOn(db, issues),
     pullsFor(db, { issues, branches }),
@@ -418,7 +421,10 @@ export async function withWork(db: Db, seen: readonly SeenAgent[], now: Date): P
         )
       : Promise.resolve({ rows: [] }),
     links.length
-      ? db.query<{ kind: "plan" | "build" | "test"; session_url: string }>("select kind, session_url from console.agent_starts where session_url = any($1::text[]) order by id desc", [links])
+      ? db.query<{ id: string | number; kind: "plan" | "build" | "test"; session_url: string }>(
+          "select id, kind, session_url from console.agent_starts where session_url = any($1::text[]) or substring(session_url from 'session_[A-Za-z0-9]+') = any($1::text[]) order by id desc",
+          [links],
+        )
       : Promise.resolve({ rows: [] }),
     // "Stuck" is the stalled-claim rule's flag time (stalls.ts), read once for every row.
     stallSettings(db),
@@ -433,15 +439,19 @@ export async function withWork(db: Db, seen: readonly SeenAgent[], now: Date): P
     if (plan.state === "waiting" && !waiting.has(key)) waiting.set(key, { id: Number(plan.id), card: plan.card === null ? null : Number(plan.card) });
     if (plan.by_session && !own.has(plan.by_session)) own.set(plan.by_session, { id: Number(plan.id), state: plan.state });
   }
-  const kinds = new Map<string, "plan" | "build" | "test">();
-  for (const start of started.rows) if (!kinds.has(start.session_url)) kinds.set(start.session_url, start.kind);
+  const made = new Map<string, { id: number; kind: "plan" | "build" | "test" }>();
+  for (const start of started.rows) {
+    const key = sessionKey(start.session_url);
+    if (!made.has(key)) made.set(key, { id: Number(start.id), kind: start.kind });
+  }
   return seen.map((agent) => {
     const on = agent.workingOn === null ? undefined : found.get(agent.workingOn);
     const pullAt = pullOf(pulls, { branch: agent.branch, issue: agent.workingOn, since: agent.startedAt });
     const planWaiting = agent.workingOn === null ? null : (waiting.get(planKey(agent.workingOn, agent.githubId, agent.label)) ?? null);
     const ownPlan = own.get(agent.id) ?? null;
     // A session that posted a plan is a plan session, whatever started it.
-    const kind = (agent.sessionLink ? kinds.get(agent.sessionLink) : undefined) ?? (ownPlan ? "plan" : null);
+    const madeIt = agent.sessionLink ? made.get(sessionKey(agent.sessionLink)) : undefined;
+    const kind = madeIt?.kind ?? (ownPlan ? "plan" : null);
     const summary = stateSentence(
       { state: agent.state, note: agent.note, lastSeenAt: agent.lastSeenAt, issueState: on?.self.state ?? null, pull: pullAt, planWaiting, ownPlan, kind, quietHours: settings.flagHours },
       now,
@@ -455,6 +465,7 @@ export async function withWork(db: Db, seen: readonly SeenAgent[], now: Date): P
       planWaiting,
       ownPlan,
       kind,
+      start: madeIt?.id ?? null,
       summary,
     };
   });
