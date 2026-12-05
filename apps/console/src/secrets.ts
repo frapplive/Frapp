@@ -1,4 +1,5 @@
 import type { GithubAppSecrets } from "./github-app.js";
+import type { SentrySecrets } from "./sentry.js";
 
 /**
  * The two values the console cannot run without (the GitHub App's three,
@@ -106,4 +107,34 @@ export async function loadGithubSecrets({
     if (error instanceof SecretMissing) return null;
     throw error;
   }
+}
+
+/**
+ * What reads Sentry (sentry.ts), or null while its token is not stored: the
+ * console runs without it, and Health says Sentry is not connected.
+ * `SENTRY_API_TOKEN` reads; `SENTRY_CLIENT_SECRET` is stored only where
+ * Sentry sends a webhook, and checks its deliveries. Neither is the API's own
+ * `SENTRY_AUTH_TOKEN`, which uploads releases from another Infisical project.
+ * Any other failure (Secret Manager down, access refused) throws.
+ */
+export async function loadSentrySecrets({
+  projectId,
+  env = process.env,
+  fetchImpl = fetch,
+}: {
+  projectId: string;
+  env?: NodeJS.ProcessEnv;
+  fetchImpl?: typeof fetch;
+}): Promise<SentrySecrets | null> {
+  if (env.DATABASE_URL && env.SUPABASE_PUBLISHABLE_KEY) {
+    return env.SENTRY_API_TOKEN ? { apiToken: env.SENTRY_API_TOKEN, clientSecret: env.SENTRY_CLIENT_SECRET || null } : null;
+  }
+  const token = await metadataToken(fetchImpl);
+  const optional = (name: string) =>
+    accessSecret(projectId, name, token, fetchImpl).catch((error: unknown) => {
+      if (error instanceof SecretMissing) return null;
+      throw error;
+    });
+  const [apiToken, clientSecret] = await Promise.all([optional("SENTRY_API_TOKEN"), optional("SENTRY_CLIENT_SECRET")]);
+  return apiToken ? { apiToken, clientSecret } : null;
 }

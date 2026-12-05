@@ -68,6 +68,9 @@ const LEFT_OUT: ReadonlySet<string> = new Set([
   "agent_call_details",
   "agent_start_addresses",
   "stalls",
+  // Read from Sentry again within minutes (sentry.ts); a link to an issue is found again in the GitHub copy.
+  "sentry_errors",
+  "sentry_sync",
 ]);
 const FORMAT = 1;
 /** The most the backed-up tables may take on disk (rows, indexes and all) for a copy to be built in memory. */

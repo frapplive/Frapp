@@ -17,7 +17,8 @@ import { createApp } from "./http/server.js";
 import { announce, areasForCopy } from "./changes.js";
 import { createLive } from "./live.js";
 import { migrate, readMigrations } from "./migrate.js";
-import { loadGithubSecrets, loadSecrets } from "./secrets.js";
+import { loadGithubSecrets, loadSecrets, loadSentrySecrets } from "./secrets.js";
+import { createSentry, type Sentry, type SentrySecrets } from "./sentry.js";
 import { sealKey, sweepStarts } from "./starts.js";
 import { sweepSessions } from "./sessions.js";
 import { sweepStalls } from "./stalls.js";
@@ -100,8 +101,25 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
   let copyBlocked: string | null = null;
   // The key start tokens are sealed with (starts.ts), made from the App's private key once that is stored.
   let startKey: Buffer | null = null;
+  // The reader of Sentry (sentry.ts), once its token is stored, and why it could not be read when that failed.
+  let sentry: Sentry | null = null;
+  let sentryBlocked: string | null = null;
   const server = createServer(
-    createApp({ config, secrets, db, databaseVerified, font, github, backups: store !== null, copy: () => copy, copyBlocked: () => copyBlocked, startKey: () => startKey, live }),
+    createApp({
+      config,
+      secrets,
+      db,
+      databaseVerified,
+      font,
+      github,
+      backups: store !== null,
+      copy: () => copy,
+      copyBlocked: () => copyBlocked,
+      startKey: () => startKey,
+      live,
+      sentry: () => sentry,
+      sentryBlocked: () => sentryBlocked,
+    }),
   );
   // A slow or silent client must not hold a connection open for long.
   server.requestTimeout = 30_000;
@@ -171,6 +189,35 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
   };
   setTimeout(() => void keepCopy(), 5_000).unref();
   setInterval(() => void keepCopy(), 300_000).unref();
+
+  // Sentry: look for its token every five minutes until it is stored, so storing it needs no restart; once
+  // connected, read every minute (every five where it sends a webhook, which is checked here every minute too).
+  let sentryLookedAt = -Infinity;
+  let sentrySecrets: SentrySecrets | null = null;
+  const keepSentry = async () => {
+    // Looked for again every five minutes even once connected, so a client secret stored after the token, or a
+    // rotated value, is taken without a restart.
+    if (Date.now() - sentryLookedAt >= 300_000) {
+      sentryLookedAt = Date.now();
+      try {
+        const found = await loadSentrySecrets({ projectId: config.gcpProjectId, env });
+        sentryBlocked = null;
+        const same = found && sentrySecrets && found.apiToken === sentrySecrets.apiToken && found.clientSecret === sentrySecrets.clientSecret;
+        if (found && !same) {
+          sentrySecrets = found;
+          sentry = createSentry({ db, secrets: found, changed: () => announce(live, ["errors", "health"]), log: (line) => console.error(line) });
+          console.log(JSON.stringify({ event: "sentry_configured", webhook: found.clientSecret !== null }));
+        }
+      } catch (error) {
+        // The reasons name a secret and what was wrong with it, never a value.
+        sentryBlocked = reason(error).slice(0, 300);
+        console.error(JSON.stringify({ event: "sentry_blocked", reason: sentryBlocked }));
+      }
+    }
+    await sentry?.tick().catch((error: unknown) => console.error(JSON.stringify({ event: "sentry_read_failed", reason: reason(error) })));
+  };
+  setTimeout(() => void keepSentry(), 10_000).unref();
+  setInterval(() => void keepSentry(), 60_000).unref();
 
   const stop = (signal: string) => {
     console.log(JSON.stringify({ event: "stopping", signal }));
