@@ -264,8 +264,11 @@ describe("a face", () => {
     });
     expect(inkOf("EB")).toBe(faceTint[2].text);
     // Drawn first, so the letters sit on top of the fade.
-    const children = face.findByType("View" as never).props.children as unknown[];
-    const drawn = children.flat().filter(Boolean) as { props: { testID?: string } }[];
+    const children = face.findByType("View" as never).props
+      .children as unknown[];
+    const drawn = children.flat().filter(Boolean) as {
+      props: { testID?: string };
+    }[];
     expect(drawn[0]?.props.testID).toBe("face-fill");
     expect(drawn.length).toBeGreaterThan(1);
   });
@@ -349,7 +352,12 @@ describe("a row", () => {
         onOpen={vi.fn()}
         menu={[
           { label: "Remove", icon: "delete", danger: true, onSelect: vi.fn() },
-          { label: "Officer", icon: "people", checked: true, onSelect: vi.fn() },
+          {
+            label: "Officer",
+            icon: "people",
+            checked: true,
+            onSelect: vi.fn(),
+          },
           { label: "Message", icon: "message", onSelect: vi.fn() },
         ]}
       />,

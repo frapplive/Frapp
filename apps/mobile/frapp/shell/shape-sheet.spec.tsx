@@ -175,6 +175,32 @@ describe("the phone's corners-and-spacing sheet", () => {
     expect(state.choose).toHaveBeenCalledWith("crisp");
   });
 
+  it("saves the set in force when the account holds another", async () => {
+    // Drawn in Soft; the account went to Crisp on another device. Picking
+    // Soft here is a real pick, not the one already made.
+    state.account = "crisp";
+    await draw();
+    await open();
+    await press(option("Soft"));
+    expect(state.choose).toHaveBeenCalledWith("soft");
+    expect(state.save).toHaveBeenCalledWith({ shape: "soft" });
+  });
+
+  it("saves a pick made before the settings read answers, even this phone's own set", async () => {
+    state.account = undefined;
+    await draw();
+    await open();
+    await press(option("Soft"));
+    expect(state.choose).toHaveBeenCalledWith("soft");
+  });
+
+  it("reads a set this build doesn't know as Soft", async () => {
+    state.account = "sharp";
+    await draw();
+    await open();
+    expect(checked()).toEqual(["Soft. Panes 20, controls 12"]);
+  });
+
   it("says to reopen Frapp when it couldn't start itself again", async () => {
     state.outcome = "saved";
     await draw();

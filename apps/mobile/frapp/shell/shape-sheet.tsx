@@ -1,6 +1,7 @@
 import { type ReactElement, useState } from "react";
 import { useUpdateUserSettings, useUserSettings } from "@repo/hooks";
 import {
+  parseShape,
   SHAPE_SET_ORDER,
   shapeSets,
   type ShapeSetName,
@@ -24,13 +25,17 @@ export function useShapeSwitch(): { entry: MenuEntry; sheet: ReactElement } {
   const { mutateAsync } = useUpdateUserSettings();
   // What the account holds; until the read answers, this phone's copy.
   const [kept] = useState(readShape);
-  const picked: ShapeSetName = settings.data?.shape ?? kept;
+  // Parsed, as web's is: a name from a newer build reads as Soft.
+  const account = settings.data?.shape;
+  const picked: ShapeSetName = parseShape(account ?? kept);
 
   const choose = (next: ShapeSetName) => {
     setOpen(false);
-    // Nothing to do only when it is both the account's and drawn; a pick
-    // made elsewhere, or one the app never restarted for, is drawn now.
-    if (next === picked && next === SHAPE_IN_FORCE) return;
+    // Nothing to do only when the account is known to hold it and it is
+    // drawn. A pick made elsewhere, or one the app never restarted for, is
+    // drawn now; and while the settings read hasn't answered, this phone's
+    // copy says nothing about the account, so the pick is saved.
+    if (account === next && next === SHAPE_IN_FORCE) return;
     void chooseShape(next, (shape) => mutateAsync({ shape })).then(
       (outcome) => {
         if (outcome === "notSaved") toast({ line: SHAPE_WORDS.notSaved });

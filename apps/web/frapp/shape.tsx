@@ -23,9 +23,11 @@ import { toast } from "./ui/toast";
  * reload.
  *
  * This browser also keeps a copy in local storage. It is only a cache: the
- * settings read answers after the first paint, and without the copy a
- * member on a tighter set would see Soft flash first on every load. The
- * account's answer always wins, and rewrites the copy.
+ * preview gate can open the page before the settings read has answered, and
+ * without the copy a member on a tighter set would see Soft first on every
+ * load. (The server sends no page under the gate, so nothing is painted
+ * before this runs.) The account's answer always wins, and rewrites the
+ * copy.
  */
 
 export const SHAPE_STORAGE_KEY = "frapp_shape";
@@ -98,9 +100,13 @@ export function useShape(): [ShapeSetName, (next: ShapeSetName) => void] {
   const copy = useSyncExternalStore(subscribe, readCopy, () => null);
   const set = parseShape(saved ?? copy);
 
+  // Only when the account's value changes here, never because the copy
+  // did. Another tab's write arrives as a `storage` event, and a tab that
+  // answered it by writing its own (older) settings read back would have
+  // the two tabs overwriting each other without end.
   useEffect(() => {
-    if (saved && saved !== copy) writeCopy(saved);
-  }, [saved, copy]);
+    if (saved && saved !== readCopy()) writeCopy(saved);
+  }, [saved]);
 
   const choose = useCallback(
     (next: ShapeSetName) => {

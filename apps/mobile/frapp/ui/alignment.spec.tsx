@@ -115,15 +115,14 @@ describe("a sheet's one edge", () => {
       size.screenInset,
     );
     // An option, and the line the search box sits in.
-    expect(drawn(pressable("Role 1")).paddingHorizontal).toBe(
-      size.screenInset,
-    );
+    expect(drawn(pressable("Role 1")).paddingHorizontal).toBe(size.screenInset);
     const search = hosts("TextInput")[0]!;
     const insets = hosts("View")
-      .filter((node) =>
-        tree!.root
-          .findAll((inner) => inner.props === node.props)[0]!
-          .findAll((inner) => inner.props === search.props).length > 0,
+      .filter(
+        (node) =>
+          tree!.root
+            .findAll((inner) => inner.props === node.props)[0]!
+            .findAll((inner) => inner.props === search.props).length > 0,
       )
       .map((node) => drawn(node).paddingHorizontal)
       .filter((value) => value !== undefined);
@@ -148,9 +147,9 @@ describe("a menu that opens as a sheet", () => {
       </LongPress>,
     );
     act(() =>
-      (
-        pressable("Bylaws").props.onLongPress as (event: unknown) => void
-      )({ nativeEvent: { pageX: 10, pageY: 10 } }),
+      (pressable("Bylaws").props.onLongPress as (event: unknown) => void)({
+        nativeEvent: { pageX: 10, pageY: 10 },
+      }),
     );
     expect(drawn(pressable("Copy link")).paddingHorizontal).toBe(
       size.screenInset,
@@ -158,8 +157,7 @@ describe("a menu that opens as a sheet", () => {
     const head = tree!.root
       .findAllByType(Text)
       .find(
-        (node) =>
-          [node.props.children].flat().join("") === "Bylaws, the file",
+        (node) => [node.props.children].flat().join("") === "Bylaws, the file",
       )!;
     expect(drawn(head.parent as unknown as Node).paddingHorizontal).toBe(
       size.screenInset,

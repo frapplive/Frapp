@@ -116,6 +116,46 @@ describe("the member's set on web", () => {
     );
   });
 
+  it("draws the account's set even when the copy can't be rewritten", async () => {
+    window.localStorage.setItem(SHAPE_STORAGE_KEY, "crisp");
+    account = { shape: "balanced" };
+    // A full or refused store: the old copy stays readable.
+    const refuse = vi
+      .spyOn(Storage.prototype, "setItem")
+      .mockImplementation(() => {
+        throw new Error("quota");
+      });
+    try {
+      const { container } = draw();
+      await waitFor(() =>
+        expect(style(container)).toContain("--fr-radius-pane: 14px;"),
+      );
+      expect(window.localStorage.getItem(SHAPE_STORAGE_KEY)).toBe("crisp");
+    } finally {
+      refuse.mockRestore();
+    }
+  });
+
+  it("leaves the copy alone when another tab writes it, so two tabs never overwrite each other", async () => {
+    account = { shape: "balanced" };
+    const { container } = draw();
+    await waitFor(() =>
+      expect(window.localStorage.getItem(SHAPE_STORAGE_KEY)).toBe("balanced"),
+    );
+    // Another tab saved Crisp: this tab's settings read is still Balanced.
+    act(() => {
+      window.localStorage.setItem(SHAPE_STORAGE_KEY, "crisp");
+      window.dispatchEvent(
+        new StorageEvent("storage", { key: SHAPE_STORAGE_KEY }),
+      );
+    });
+    await act(async () => {
+      await new Promise((done) => setTimeout(done, 20));
+    });
+    expect(window.localStorage.getItem(SHAPE_STORAGE_KEY)).toBe("crisp");
+    expect(style(container)).toContain("--fr-radius-pane: 14px;");
+  });
+
   it("draws Soft over a tighter copy once the account says Soft", async () => {
     window.localStorage.setItem(SHAPE_STORAGE_KEY, "crisp");
     const { container } = draw();

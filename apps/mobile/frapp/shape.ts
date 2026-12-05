@@ -1,7 +1,8 @@
 import { useEffect } from "react";
 import { DevSettings } from "react-native";
 import * as SecureStore from "expo-secure-store";
-import { useUserSettings } from "@repo/hooks";
+import { useIsMutating } from "@tanstack/react-query";
+import { updateUserSettingsMutationKey, useUserSettings } from "@repo/hooks";
 import { parseShape, type ShapeSetName } from "@repo/theme/tokens";
 
 /**
@@ -87,10 +88,22 @@ export async function chooseShape(
  * and drawn the next time Frapp opens. It never restarts the app: a screen
  * that redrew itself under someone's thumb would be worse than one open in
  * the old set.
+ *
+ * It waits while a settings save is in flight. A save writes its value into
+ * the settings read at once, before the account has taken it, and a copy
+ * written from that would outlive a save that then failed, or one still
+ * waiting for a connection when Frapp is closed: the next open would draw a
+ * set the account never held. `chooseShape` keeps a pick made here itself,
+ * after the save.
  */
 export function useShapeFollow(): void {
   const saved = useUserSettings().data?.shape;
+  const saving =
+    useIsMutating({ mutationKey: updateUserSettingsMutationKey }) > 0;
   useEffect(() => {
-    if (saved && saved !== readShape()) void keepShape(saved);
-  }, [saved]);
+    if (saving || !saved) return;
+    // Parsed, as the start-up read is: a name from a newer build is Soft.
+    const set = parseShape(saved);
+    if (set !== readShape()) void keepShape(set);
+  }, [saved, saving]);
 }

@@ -5,10 +5,19 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const settings = vi.hoisted(() => ({
   data: undefined as { shape: string } | undefined,
+  /** Settings saves in flight. */
+  saving: 0,
 }));
 const reload = vi.hoisted(() => vi.fn());
 vi.mock("react-native", () => ({ DevSettings: { reload } }));
+vi.mock("@tanstack/react-query", () => ({
+  useIsMutating: (filter: { mutationKey: readonly string[] }) =>
+    filter.mutationKey.join("/") === "settings/update-user-settings"
+      ? settings.saving
+      : 0,
+}));
 vi.mock("@repo/hooks", () => ({
+  updateUserSettingsMutationKey: ["settings", "update-user-settings"],
   useUserSettings: () => ({ data: settings.data }),
 }));
 
@@ -25,6 +34,7 @@ describe("the phone's copy of the member's set", () => {
     vi.mocked(SecureStore.setItemAsync).mockClear();
     reload.mockReset();
     settings.data = undefined;
+    settings.saving = 0;
   });
   afterEach(() => {
     delete store.getItem;
@@ -125,6 +135,31 @@ describe("the phone's copy of the member's set", () => {
       settings.data = { shape: "balanced" };
       await act(async () => tree!.update(createElement(Follow)));
       expect(SecureStore.setItemAsync).not.toHaveBeenCalled();
+    });
+
+    it("waits out a save in flight, whose value the account hasn't taken yet", async () => {
+      keeps("soft");
+      // A pick's optimistic value, while its save is unanswered.
+      settings.data = { shape: "crisp" };
+      settings.saving = 1;
+      await draw();
+      expect(SecureStore.setItemAsync).not.toHaveBeenCalled();
+
+      // The save failed and was taken back: still nothing to write.
+      settings.data = { shape: "soft" };
+      settings.saving = 0;
+      await act(async () => tree!.update(createElement(Follow)));
+      expect(SecureStore.setItemAsync).not.toHaveBeenCalled();
+    });
+
+    it("keeps a set this build doesn't know as Soft", async () => {
+      keeps("crisp");
+      settings.data = { shape: "sharp" };
+      await draw();
+      expect(SecureStore.setItemAsync).toHaveBeenCalledWith(
+        "frapp_shape",
+        "soft",
+      );
     });
 
     it("goes back to Soft when the account says so", async () => {
