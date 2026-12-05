@@ -4,7 +4,7 @@ import * as RadixContext from "@radix-ui/react-context-menu";
 import * as RadixDropdown from "@radix-ui/react-dropdown-menu";
 import { Check, ChevronRight, Ellipsis } from "lucide-react";
 import type { ReactNode } from "react";
-import { CONTROL_WORDS } from "@repo/validation";
+import { CONTROL_WORDS, menuOrder } from "@repo/validation";
 import { cn } from "./cn";
 import { IconButton } from "./icon-button";
 import { useLayerHost } from "./layer-host";
@@ -73,7 +73,11 @@ function EntryBody({ entry }: { entry: Exclude<MenuEntry, "separator"> }) {
         aria-hidden="true"
         className={cn(
           "fr:grid fr:size-icon fr:shrink-0 fr:place-items-center fr:[&>svg]:size-4.5",
-          entry.danger ? "fr:text-bad" : "fr:text-text-muted",
+          entry.danger
+            ? "fr:text-bad"
+            : entry.disabled
+              ? "fr:text-text-off"
+              : "fr:text-text-muted",
         )}
       >
         {entry.icon}
@@ -133,7 +137,9 @@ function MenuRows({
   // Both families' parts take the same props; one set of names keeps the
   // rows below written once.
   const Parts = MENU_PARTS[kind] as typeof RadixDropdown;
-  return entries.map((entry, index) =>
+  // Destructive rows last under a line, whatever order they came in: one
+  // list draws in one order on web and on the phone (#6446, #6681).
+  return menuOrder(entries).map((entry, index) =>
     entry === "separator" ? (
       <Parts.Separator
         key={entryKey(entry, index)}

@@ -1,0 +1,72 @@
+import { act, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { Copy, Pencil, Trash2 } from "lucide-react";
+import { describe, expect, it, vi } from "vitest";
+import { ContextMenu, MoreMenu, moreEntry, type MenuEntry } from "./menu";
+
+/**
+ * One list draws in one order on web and on the phone (#6446's contract,
+ * #6681): destructive rows last under a line, whatever order they came in.
+ */
+const GIVEN: MenuEntry[] = [
+  { label: "Delete", icon: <Trash2 />, danger: true, onSelect: vi.fn() },
+  { label: "Rename", icon: <Pencil />, onSelect: vi.fn() },
+  { label: "Copy", icon: <Copy />, onSelect: vi.fn() },
+];
+
+/** The menu's rows and lines, top to bottom. */
+const drawn = (menu: HTMLElement) =>
+  Array.from(menu.querySelectorAll('[role="menuitem"], [role="separator"]')).map(
+    (node) => (node.getAttribute("role") === "separator" ? "line" : node.textContent),
+  );
+
+describe("a menu's order", () => {
+  it("under its button, the destructive row comes last under a line", async () => {
+    const user = userEvent.setup();
+    render(<MoreMenu label="More for Spring budget" entries={GIVEN} />);
+    await user.click(screen.getByRole("button", { name: "More for Spring budget" }));
+    expect(drawn(await screen.findByRole("menu"))).toEqual([
+      "Rename",
+      "Copy",
+      "line",
+      "Delete",
+    ]);
+  });
+
+  it("on right click, the same", async () => {
+    const user = userEvent.setup();
+    render(
+      <ContextMenu entries={GIVEN} label="More for Spring budget">
+        <div>Spring budget</div>
+      </ContextMenu>,
+    );
+    await user.pointer({ keys: "[MouseRight]", target: screen.getByText("Spring budget") });
+    expect(drawn(await screen.findByRole("menu"))).toEqual([
+      "Rename",
+      "Copy",
+      "line",
+      "Delete",
+    ]);
+  });
+
+  it("inside More, the same", async () => {
+    const user = userEvent.setup();
+    render(
+      <MoreMenu
+        label="More for Spring budget"
+        entries={[
+          { label: "Pin", icon: <Pencil />, onSelect: vi.fn() },
+          moreEntry(GIVEN),
+        ]}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: "More for Spring budget" }));
+    const more = await screen.findByRole("menuitem", { name: "More" });
+    act(() => more.focus());
+    await user.keyboard("{ArrowRight}");
+    await waitFor(() => expect(screen.getAllByRole("menu")).toHaveLength(2));
+    const second = screen.getAllByRole("menu")[1]!;
+    expect(drawn(second)).toEqual(["Rename", "Copy", "line", "Delete"]);
+    expect(within(second).getByRole("menuitem", { name: "Delete" })).toBeInTheDocument();
+  });
+});

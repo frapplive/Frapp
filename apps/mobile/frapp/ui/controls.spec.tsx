@@ -21,7 +21,6 @@ import { GlassTabBar } from "@/frapp/ui/glass-tab-bar";
 import {
   LongPress,
   type MenuEntry,
-  menuOrder,
   menuPosition,
   MoreMenu,
 } from "@/frapp/ui/menu";
@@ -201,37 +200,6 @@ describe("a greyed main action", () => {
 });
 
 describe("the menu", () => {
-  const entry = (label: string, danger = false): MenuEntry => ({
-    label,
-    icon: "copy",
-    danger,
-    onSelect: vi.fn(),
-  });
-  const names = (entries: readonly MenuEntry[]) =>
-    entries.map((each) => (each === "separator" ? "line" : each.label));
-
-  it("puts destructive rows last under a line, whatever order they came in", () => {
-    expect(
-      names(menuOrder([entry("delete", true), entry("reply"), entry("copy")])),
-    ).toEqual(["reply", "copy", "line", "delete"]);
-  });
-
-  it("draws no line that divides nothing", () => {
-    expect(
-      names(
-        menuOrder([
-          "separator",
-          entry("reply"),
-          "separator",
-          "separator",
-          entry("report"),
-          "separator",
-        ]),
-      ),
-    ).toEqual(["reply", "line", "report"]);
-    expect(names(menuOrder([entry("delete", true)]))).toEqual(["delete"]);
-  });
-
   it("a row that can't be done right now does nothing and stays open", async () => {
     const forward = vi.fn();
     await draw(
