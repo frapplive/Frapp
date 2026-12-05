@@ -19,9 +19,10 @@ import { countSessions, createSession, endSession, endSessionsOf, findSession, s
 import { createFire, createStarts, type Fire } from "../starts.js";
 import { MARK_ICO, MARK_PNG, MARK_TOUCH_PNG } from "../mark-raster.js";
 import { agentsNow, personFor, waitingOn } from "../home.js";
-import { AGENTS_SEEN_HOURS } from "./agent-pages.js";
+import { AGENTS_SEEN_HOURS } from "../agent-talk.js";
 import { createDoor } from "./agent-http.js";
 import { homePage, parseShow } from "./home-pages.js";
+import { itemTalk } from "./agent-view-http.js";
 import { createPlaybook } from "./playbook-http.js";
 import { cookie, parseCookies } from "./cookies.js";
 import { copiedAmong, copyRead, find, hrefOf, issueBoard, issueChoices, item as readItem, nameFor, pullBoard, related, roadmap, type FindKind, type Item } from "../work.js";
@@ -594,15 +595,19 @@ export function createApp(options: AppOptions) {
     return send(response, status, newIssuePage(session, board, now(), write, choices, asker, form, problem));
   };
 
-  const showItem = async (response: ServerResponse, session: Session, status: number, found: Item, said: { problem?: string; draft?: string } = {}) =>
+  const showItem = async (response: ServerResponse, session: Session, status: number, found: Item, said: { problem?: string; draft?: string } = {}) => {
+    const talk = await itemTalk(db, found, now());
     send(
       response,
       status,
       itemPage(session, found, found.comments > 0 ? await commentsOf(found.number, found.comments) : null, now(), await writing(), {
         ...said,
-        agents: found.isPull ? "" : await startRoutes.forIssue(session, found),
+        ...talk,
+        // Starting an agent on the issue (start-pages.ts), then the agents already on it (agent-view-pages.ts).
+        agents: (found.isPull ? "" : await startRoutes.forIssue(session, found)) + (talk.agents ?? ""),
       }),
     );
+  };
 
   const startRoutes = createStartRoutes({
     db,

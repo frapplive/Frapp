@@ -1,4 +1,5 @@
 import { TimeZoneSyncService } from '../../application/services/time-zone-sync.service';
+import { AppSeenService } from '../../application/services/app-seen.service';
 import { TestingModule } from '@nestjs/testing';
 import { ExecutionContext } from '@nestjs/common';
 import { GUARDS_METADATA, ROUTE_ARGS_METADATA } from '@nestjs/common/constants';
@@ -50,6 +51,7 @@ describe('InviteController', () => {
           useValue: mockAuthService,
         },
         { provide: TimeZoneSyncService, useValue: { record: jest.fn() } },
+        { provide: AppSeenService, useValue: { record: jest.fn() } },
       ],
     }).compile();
 

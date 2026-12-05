@@ -40,6 +40,7 @@ import {
   sealAiText,
   type AiTextKeyRing,
 } from '#domain/utils/ai-text-cipher';
+import { rememberBounded } from '#domain/utils/bounded-memo';
 
 /** What a link is looked up by: the sha256 of its token, hex. */
 export function calendarFeedTokenHash(token: string): string {
@@ -258,12 +259,12 @@ export class CalendarFeedService implements OnApplicationBootstrap {
    * request. Oldest first out once {@link RENDER_CACHE_MAX} links are held.
    */
   private remember(hash: string, ics: string, now: Date): void {
-    this.rendered.delete(hash);
-    if (this.rendered.size >= RENDER_CACHE_MAX) {
-      const oldest = this.rendered.keys().next().value;
-      if (oldest !== undefined) this.rendered.delete(oldest);
-    }
-    this.rendered.set(hash, { ics, until: now.getTime() + RENDER_TTL_MS });
+    rememberBounded(
+      this.rendered,
+      hash,
+      { ics, until: now.getTime() + RENDER_TTL_MS },
+      RENDER_CACHE_MAX,
+    );
   }
 
   private async itemsFor(

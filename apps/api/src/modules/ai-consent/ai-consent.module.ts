@@ -24,7 +24,7 @@ import { ROLE_REPOSITORY } from '#domain/repositories/role.repository.interface'
  */
 @Module({
   // `AuthSyncInterceptor` resolves the caller on the chapter-less sheet
-  // routes; it needs `AuthService` and `TimeZoneSyncService`.
+  // routes; it needs `AuthService`, `TimeZoneSyncService` and `AppSeenService`.
   imports: [AuthModule],
   controllers: [AiConsentController, AiChapterSettingsController],
   providers: [

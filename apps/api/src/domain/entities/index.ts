@@ -55,6 +55,7 @@ export * from './meeting-minutes-request.entity';
 export * from './meeting-next-agenda-item.entity';
 export * from './meeting-no-minutes.entity';
 export * from './meeting.entity';
+export * from './member-app-seen.entity';
 export * from './member-nudge.entity';
 export * from './member.entity';
 export * from './new-frapp-preview.entity';

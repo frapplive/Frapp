@@ -1,19 +1,15 @@
 /**
  * The pages about agents: the screen where a person lets a Claude account
  * in, the gateway (its address, who is connected, the tools, and the log of
- * every call), and the Agents page's list of sessions at work.
+ * every call). The Agents page is in agent-view-pages.ts.
  */
 
-import { MCP_PATH, type Client, type Connection, type ConnectRequest, type SeenAgent } from "../agent-door.js";
+import { MCP_PATH, type Client, type Connection, type ConnectRequest } from "../agent-door.js";
 import { CALLS_KEPT_DAYS, DETAILS_KEPT_DAYS, type CallFilter, type CallPage, type DoorSummary } from "../call-log.js";
 import type { Session } from "../sessions.js";
 import { TOOLS } from "../tools.js";
-import { hrefOf } from "../work.js";
-import { callsSection, GATEWAY, logHref } from "./call-pages.js";
+import { callsSection, logHref } from "./call-pages.js";
 import { agoInline, count, door, emptyRow, escapeHtml, face, heading, icon, menu, post, section, shell, status, type Symbol } from "./pages.js";
-
-/** An agent's account: a rounded square, where a person is a circle. */
-const account = (name: string, extra = "") => `<span class="who${extra}">${face(name, true, true)}<span class="el">${escapeHtml(name)}</span></span>`;
 
 // ── Letting a Claude account in ──────────────────────────────────────────────
 
@@ -153,35 +149,3 @@ export function gatewayPage(session: Session, data: GatewayData): string {
 export const STATE_WORD: Record<string, string> = { starting: "Starting", working: "Working", blocked: "Blocked", waiting_for_review: "Waiting for review", done: "Done" };
 export const STATE_SYMBOL: Record<string, Symbol> = { starting: "run", working: "run", blocked: "wt", waiting_for_review: "dr", done: "ok" };
 
-/** How long a session stays on the Agents page after its last call. */
-export const AGENTS_SEEN_HOURS = 24;
-
-export function agentsPage(session: Session, agents: readonly SeenAgent[], now: Date): string {
-  const rows = agents
-    .map((agent) => {
-      const word = agent.state ? (STATE_WORD[agent.state] ?? "Calling") : "Has not checked in";
-      const on =
-        agent.workingOn === null
-          ? `<span class="tt mu el">No issue named</span>`
-          : `<a class="tt el" href="${hrefOf({ isPull: false, number: agent.workingOn })}">${escapeHtml(agent.title ?? `Issue ${agent.workingOn}`)}</a><span class="mono mu">#${agent.workingOn}</span>`;
-      const open = agent.sessionLink
-        ? `<a class="btn gh sm op" href="${escapeHtml(agent.sessionLink)}" rel="noreferrer" title="Open session">${icon("out")}<span class="x-lbl">Open session</span></a>`
-        : "";
-      return (
-        `<div class="r t ag">${status(agent.state ? (STATE_SYMBOL[agent.state] ?? "idle") : "idle", word)}` +
-        `<div class="bx"><div class="ttl">${on}</div>` +
-        `<div class="mt mid gap">${account(agent.label)}<span class="el">${escapeHtml(word)}<span class="x-for"> · for ${escapeHtml(agent.login)}</span> · <span class="x-for">last call </span>${escapeHtml(agoInline(agent.lastSeenAt, now))}</span></div></div>` +
-        open +
-        menu(
-          `More for this session`,
-          icon("more", "dots"),
-          (agent.workingOn === null ? "" : `<a class="mi" href="${hrefOf({ isPull: false, number: agent.workingOn })}">Open #${agent.workingOn}</a>`) +
-            `<a class="mi" href="${logHref({}, { session: agent.id })}">Its calls</a>`,
-        ) +
-        `</div>`
-      );
-    })
-    .join("");
-  const body = section("Sessions", rows || emptyRow("No agent has called in the last day."), { count: agents.length, link: `<a href="${GATEWAY}">The gateway</a>` });
-  return shell("/agents", session, "Agents", heading("Agents"), body);
-}
