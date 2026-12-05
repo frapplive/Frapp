@@ -15,6 +15,7 @@
  */
 
 import { openSession, sessionFor, type AgentSession, type Caller } from "./agent-door.js";
+import { inboxFor } from "./agent-talk.js";
 import type { Outcome } from "./call-log.js";
 import type { Db } from "./db.js";
 import { NotAllowed, NotValid, refusalWords } from "./github-act.js";
@@ -81,7 +82,24 @@ const result = (id: Id, value: unknown) => ({ jsonrpc: "2.0", id, result: value 
 const failure = (id: Id | null, code: number, message: string) => ({ jsonrpc: "2.0", id, error: { code, message } });
 
 /** A tool's answer as the protocol carries it: one block of text, which is JSON for anything but a refusal. */
-const said = (text: string, isError = false) => ({ content: [{ type: "text", text }], isError });
+const said = (text: string, isError = false, inbox: string | null = null) => ({ content: [{ type: "text", text }, ...(inbox ? [{ type: "text", text: inbox }] : [])], isError });
+
+/**
+ * What is unread for the session that called, as a second block of text on
+ * the answer to any tool. This is the one way an agent hears another:
+ * nothing can be pushed into a running session, so its messages ride on
+ * whatever it asks next. Never a reason for the call itself to fail.
+ */
+async function inboxBlock(host: McpHost, session: AgentSession | null, tool: string, now: Date): Promise<string | null> {
+  if (!session) return null;
+  try {
+    const inbox = await inboxFor(host.db, session.id, tool, now);
+    return inbox ? JSON.stringify(inbox) : null;
+  } catch (error) {
+    host.log(JSON.stringify({ event: "inbox_failed", reason: (error as Error).message }));
+    return null;
+  }
+}
 
 const listed = TOOLS.map((tool) => ({
   name: tool.name,
@@ -201,7 +219,7 @@ export async function answerMcp(host: McpHost, caller: Caller, sessionHeader: st
     const text = JSON.stringify(answer.result);
     return {
       status: 200,
-      body: result(id, said(text)),
+      body: result(id, said(text, false, await inboxBlock(host, session, tool.name, now))),
       session,
       logged: { ...about, target: answer.target ?? about.target, outcome: "ok", reason: null, answered: text, toolMs: performance.now() - began },
     };
@@ -209,9 +227,11 @@ export async function answerMcp(host: McpHost, caller: Caller, sessionHeader: st
     // Each of these is the tool's answer, which the agent reads and can act on: not a fault of the protocol.
     const toolMs = performance.now() - began;
     const reasonOf = (error as Error).message;
+    // A refused call still carries the inbox: an agent whose calls are failing may be the one being told why.
+    const inbox = await inboxBlock(host, session, tool.name === "check_in" ? "" : tool.name, now);
     const answer = (words: string, outcome: Outcome, reason: string): McpAnswer => ({
       status: 200,
-      body: result(id, said(words, true)),
+      body: result(id, said(words, true, inbox)),
       session,
       // A refusal's words are the answer itself; a failure's cause is kept beside what the agent was told.
       logged: { ...about, outcome, reason, answered: words, error: outcome === "failed" ? reasonOf : null, toolMs },

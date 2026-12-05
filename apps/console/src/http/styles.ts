@@ -214,7 +214,7 @@ details[open]>summary .cv{transform:rotate(90deg)}
 .md th{color:var(--mut);font-weight:600}
 .cm{display:flex;gap:10px;padding:12px 14px;border-top:1px solid var(--line);align-items:flex-start}
 .cm:first-child{border-top:0}
-.by{display:flex;align-items:baseline;gap:8px;margin-bottom:4px}
+.by{display:flex;align-items:baseline;gap:4px 8px;margin-bottom:4px;flex-wrap:wrap}
 .fin{border-top:1px solid var(--line)}
 .fin:first-child{border-top:0}
 .fin>summary{border-top:0}

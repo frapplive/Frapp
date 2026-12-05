@@ -17,7 +17,6 @@ import { randomBytes } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 
 import {
-  agentsSeen,
   approve,
   authorizationServer,
   callerFor,
@@ -47,7 +46,8 @@ import type { Db } from "../db.js";
 import type { Acts } from "../github-act.js";
 import type { Session } from "../sessions.js";
 import type { Starts } from "../starts.js";
-import { AGENTS_SEEN_HOURS, agentsPage, connectPage, connectedPage, nextLabel } from "./agent-pages.js";
+import { connectPage, connectedPage, nextLabel } from "./agent-pages.js";
+import { createAgentViews } from "./agent-view-http.js";
 import { createCallLog } from "./call-http.js";
 import { cookie, parseCookies } from "./cookies.js";
 import { messagePage, signInPage } from "./pages.js";
@@ -99,6 +99,7 @@ const CONNECT_TOO_LONG = "That request is longer than the console takes. Start t
 export function createDoor(host: DoorHost) {
   const { config, db, now, log, send } = host;
   const clients = createClients({ fetchImpl: host.fetchImpl, now });
+  const views = createAgentViews(host);
   const NEXT_COOKIE = host.secure ? "__Host-console_next" : "console_next";
   const clearNext = cookie(NEXT_COOKIE, "", { maxAgeSeconds: 0, secure: host.secure });
   const json = (response: ServerResponse, status: number, body: unknown, headers: Record<string, string> = {}) =>
@@ -356,11 +357,8 @@ export function createDoor(host: DoorHost) {
     async signedIn(request: IncomingMessage, response: ServerResponse, url: URL, session: Session): Promise<boolean> {
       const path = url.pathname;
       const posting = request.method === "POST";
-      if (path === "/agents" && !posting) {
-        const since = new Date(now().getTime() - AGENTS_SEEN_HOURS * 3_600_000);
-        send(response, 200, agentsPage(session, await agentsSeen(db, since), now()));
-        return true;
-      }
+      // The Agents page and each agent's own page (agent-view-http.ts).
+      if (await views.signedIn(request, response, url, session)) return true;
       if (!posting && (await callLog.signedIn(request, response, url, session))) return true;
       const ending = /^\/settings\/connections\/(\d{1,12})\/end$/.exec(path);
       if (ending && posting) {
