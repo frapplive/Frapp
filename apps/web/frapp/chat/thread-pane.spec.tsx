@@ -419,6 +419,29 @@ describe("the thread pane", () => {
     expect(screen.getByText(SIDE_PANE_WORDS.noReplies)).toBeInTheDocument();
   });
 
+  it("offers Forward in a reply's More, and hands the message to the conversation's picker (#6524)", async () => {
+    const forward = vi.fn();
+    pane({ tools: tools({ forward }) });
+    const reply = screen
+      .getAllByRole("listitem")
+      .find((item) => item.dataset.messageId === "r1")!;
+    await userEvent.click(
+      within(reply).getByRole("button", { name: MESSAGE_MENU_WORDS.menuLabel }),
+    );
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: CONTROL_WORDS.more }),
+    );
+    await userEvent.keyboard("{ArrowRight}");
+    await userEvent.click(
+      await screen.findByRole("menuitem", {
+        name: MESSAGE_MENU_WORDS.forward,
+      }),
+    );
+    expect(forward).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "r1" }),
+    );
+  });
+
   it("asks before a reply is deleted, and deletes it from the thread", async () => {
     const remove = vi.fn(async () => undefined);
     pane({ tools: tools({ remove }) });

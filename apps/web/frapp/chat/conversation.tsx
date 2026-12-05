@@ -5,6 +5,7 @@ import { ChevronLeft, Pin, Search, Users, X } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { randomClientId } from "@repo/api-sdk";
 import { AUDIT_LOG_COMPOSER_NOTE } from "@repo/chat-core/audit-log-copy";
+import { mergeServerRow } from "@repo/chat-core/cache";
 import {
   forwardTargetLine,
   forwardTargetOf,
@@ -29,7 +30,9 @@ import { typingLabel } from "@repo/chat-core/typing-label";
 import {
   chatMessagesKey,
   reactionActionType,
+  type ChannelCache,
   type ChatMessage,
+  type RawChatMessage,
 } from "@repo/chat-core/types";
 import { loadedReachesCursor } from "@repo/chat-core/deleted";
 import { useQueryClient } from "@tanstack/react-query";
@@ -53,7 +56,11 @@ import {
   useViewerUserId,
 } from "@repo/hooks";
 import { errorCopy } from "@repo/hooks/error-copy";
-import type { ForwardDestination } from "@repo/hooks/forward-destinations";
+import {
+  FORWARD_DONE_ANNOUNCEMENT,
+  FORWARD_UNAVAILABLE_BODY,
+  type ForwardDestination,
+} from "@repo/hooks/forward-destinations";
 import { HIDE_CONVERSATION_FAILED_TITLE } from "@repo/hooks/hide-conversation";
 import { useReportOpenChatTransport } from "@repo/hooks/open-chat-transport";
 import {
@@ -422,6 +429,14 @@ export function Conversation({
   // is held for the moment it takes to open (`staged-forward`); the
   // conversation is keyed by its channel, so this one takes it as it mounts.
   const waitToForward = (waiting: ForwardTarget) => {
+    // The picker offers what `can_post` doesn't refuse; this conversation
+    // has a composer only where the member may post. Where the two differ
+    // there is nowhere for the message to wait, and it says so rather than
+    // dropping it unseen.
+    if (!canPost) {
+      toast({ line: FORWARD_UNAVAILABLE_BODY });
+      return;
+    }
     const { sender_id, author_name } = waiting.preview;
     setTarget({
       kind: "forward",
@@ -1074,7 +1089,7 @@ export function Conversation({
               }
               // A failure rejects: the composer keeps the message and the
               // note waiting, and says why under the field.
-              await forwardSend({
+              const row = await forwardSend({
                 messageId,
                 channelId,
                 content: note,
@@ -1082,6 +1097,17 @@ export function Conversation({
                 clientMessageId: forwardKey.current.key,
               });
               forwardKey.current = null;
+              // In the timeline at once, as the phone's Forward puts it;
+              // the Realtime echo merges by id, so it never doubles.
+              queryClient.setQueryData<ChannelCache>(
+                chatMessagesKey(channelId),
+                (cache) =>
+                  cache
+                    ? mergeServerRow(cache, row as unknown as RawChatMessage)
+                    : cache,
+              );
+              // The strip going is all a screen reader would otherwise get.
+              toast({ line: FORWARD_DONE_ANNOUNCEMENT });
             }}
             // A forward has no outbox to wait in.
             hold={

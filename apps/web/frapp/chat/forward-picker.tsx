@@ -17,6 +17,7 @@ import {
 import { cn } from "../ui/cn";
 import { Dialog } from "../ui/dialog";
 import { EmojiText } from "../ui/emoji";
+import { ErrorCard } from "../ui/states";
 import {
   OPTION_EMPTY_CLASS,
   OPTION_LIST_CLASS,
@@ -105,13 +106,17 @@ function Destinations({
     () => filterForwardDestinations(destinations, query),
     [destinations, query],
   );
-  const empty = channels.isPending
-    ? null
-    : destinations.length === 0
-      ? FORWARD_NO_DESTINATIONS
-      : shown.length === 0
-        ? FORWARD_NO_MATCHES
-        : null;
+  // A list that couldn't be read is said as that, with a way to read it
+  // again, never as nowhere to post.
+  const failed = channels.isError && !Array.isArray(channels.data);
+  const empty =
+    channels.isPending || failed
+      ? null
+      : destinations.length === 0
+        ? FORWARD_NO_DESTINATIONS
+        : shown.length === 0
+          ? FORWARD_NO_MATCHES
+          : null;
   return (
     // The match is the shared rule's, not cmdk's, so the same letters leave
     // the same conversations here and on the phone, in the same order.
@@ -121,8 +126,9 @@ function Destinations({
       label={FORWARD_SHEET_TITLE}
       className="fr:overflow-hidden fr:rounded-group fr:border fr:border-line fr:outline-none"
     >
+      {/* No `autoFocus`: the dialog puts the focus on its first field itself,
+          after noting what to give it back to. */}
       <Command.Input
-        autoFocus
         value={query}
         onValueChange={setQuery}
         placeholder={FORWARD_SEARCH_PLACEHOLDER}
@@ -131,6 +137,14 @@ function Destinations({
       {/* The list keeps its height as the search narrows it, so the dialog
           doesn't jump under the pointer (P4.2). */}
       <Command.List className={cn(OPTION_LIST_CLASS, "fr:h-picker-list")}>
+        {failed ? (
+          <ErrorCard
+            error={channels.error}
+            retrying={channels.isFetching}
+            onRetry={() => void channels.refetch()}
+            className="fr:m-2"
+          />
+        ) : null}
         {empty ? (
           <p role="status" className={OPTION_EMPTY_CLASS}>
             {empty}

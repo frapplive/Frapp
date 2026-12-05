@@ -1,5 +1,6 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useEffect, useRef, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   FORWARD_NO_DESTINATIONS,
@@ -18,11 +19,22 @@ import { ForwardPicker } from "./forward-picker";
 const page = vi.hoisted(() => ({
   channels: [] as unknown[],
   pending: false,
+  failed: false,
+  refetch: vi.fn(),
 }));
 
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
-  useChannels: () => ({ data: page.channels, isPending: page.pending }),
+  useChannels: () => ({
+    data: page.failed ? undefined : page.channels,
+    isPending: page.pending,
+    isError: page.failed,
+    error: page.failed
+      ? Object.assign(new Error("no answer"), { status: 503 })
+      : null,
+    isFetching: false,
+    refetch: page.refetch,
+  }),
   useMemberDisplayNames: () => ({
     byId: { u1: "Elias Brandt", u2: "Maya Kim" },
   }),
@@ -32,6 +44,8 @@ beforeEach(() => {
   // cmdk scrolls its highlighted row into view, which jsdom doesn't have.
   Element.prototype.scrollIntoView = vi.fn();
   page.pending = false;
+  page.failed = false;
+  page.refetch = vi.fn();
   page.channels = [
     { id: "c1", name: "general", type: "PUBLIC" },
     { id: "c2", name: "rides", type: "PUBLIC" },
@@ -127,5 +141,48 @@ describe("Forward to (#6524)", () => {
     expect(within(dialog()).getByRole("status")).toHaveTextContent(
       FORWARD_NO_DESTINATIONS,
     );
+  });
+
+  it("says the list couldn't be read, with a way to read it again, never that there is nowhere to post", async () => {
+    page.failed = true;
+    open();
+    expect(within(dialog()).queryByText(FORWARD_NO_DESTINATIONS)).toBeNull();
+    await userEvent.click(within(dialog()).getByRole("button"));
+    expect(page.refetch).toHaveBeenCalledOnce();
+  });
+
+  it("leaves the focus where the pick put it, and gives it back to what opened it on a close without one", async () => {
+    const user = userEvent.setup();
+    // A pick hands the focus on as the conversation does to its composer:
+    // in an effect of the render that closes the picker.
+    function Opened() {
+      const [shown, setShown] = useState(false);
+      const [picked, setPicked] = useState(0);
+      const composer = useRef<HTMLInputElement>(null);
+      useEffect(() => {
+        if (picked) composer.current?.focus();
+      }, [picked]);
+      return (
+        <>
+          <button onClick={() => setShown(true)}>opener</button>
+          <input ref={composer} aria-label="composer" />
+          <ForwardPicker
+            open={shown}
+            viewerId="u1"
+            onPick={() => setPicked((count) => count + 1)}
+            onClose={() => setShown(false)}
+          />
+        </>
+      );
+    }
+    render(<Opened />);
+    const opener = screen.getByRole("button", { name: "opener" });
+    await user.click(opener);
+    await user.keyboard("{Enter}");
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(screen.getByLabelText("composer")).toHaveFocus();
+    await user.click(opener);
+    await user.keyboard("{Escape}");
+    await vi.waitFor(() => expect(opener).toHaveFocus());
   });
 });

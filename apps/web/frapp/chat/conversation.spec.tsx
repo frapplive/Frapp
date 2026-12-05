@@ -17,7 +17,15 @@ import {
   stageForward,
   takeStagedForward,
 } from "@repo/chat-core/staged-forward";
-import { normalizeRow, type ChatMessage } from "@repo/chat-core/types";
+import {
+  chatMessagesKey,
+  normalizeRow,
+  type ChatMessage,
+} from "@repo/chat-core/types";
+import {
+  FORWARD_DONE_ANNOUNCEMENT,
+  FORWARD_UNAVAILABLE_BODY,
+} from "@repo/hooks/forward-destinations";
 import {
   HIDE_CONVERSATION_FAILED_TITLE,
   HIDE_CONVERSATION_LABEL,
@@ -80,6 +88,7 @@ const page = vi.hoisted(() => ({
     async () => ({}),
   ),
   offline: false,
+  setQueryData: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({
@@ -87,7 +96,10 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => page.params,
 }));
 vi.mock("@tanstack/react-query", () => ({
-  useQueryClient: () => ({ refetchQueries: vi.fn() }),
+  useQueryClient: () => ({
+    refetchQueries: vi.fn(),
+    setQueryData: page.setQueryData,
+  }),
 }));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
@@ -364,6 +376,7 @@ beforeEach(() => {
   page.composer = null;
   page.forward = vi.fn(async () => ({}));
   page.offline = false;
+  page.setQueryData = vi.fn();
   // Nothing waits from the spec before.
   takeStagedForward("none");
   document.cookie = "frapp_chat_members_hidden=0; Path=/";
@@ -1057,6 +1070,70 @@ describe("Forward is pick, then go (#6524)", () => {
       mentionPicks: [pick],
       clientMessageId: expect.any(String),
     });
+  });
+
+  it("puts the forwarded message in the timeline as it lands, and says Forwarded", async () => {
+    const row = { id: "f1", channel_id: "c1" };
+    page.forward = vi.fn(async () => row);
+    render(<Conversation channel={CHANNEL} />);
+    await forward("fyi");
+    expect(page.setQueryData).toHaveBeenCalledWith(
+      chatMessagesKey("c1"),
+      expect.any(Function),
+    );
+    expect(page.toast).toHaveBeenCalledWith({
+      line: FORWARD_DONE_ANNOUNCEMENT,
+    });
+  });
+
+  it("says so, rather than dropping it unseen, where the conversation that opens has no composer", () => {
+    stageForward("c1", {
+      messageId: "m9",
+      preview: {} as never,
+      hidden: null,
+    });
+    render(
+      <Conversation channel={{ ...CHANNEL, is_read_only: true }} />,
+    );
+    expect(page.toast).toHaveBeenCalledWith({
+      line: FORWARD_UNAVAILABLE_BODY,
+    });
+  });
+
+  it("doesn't name the author of a copy the member's block list hides", () => {
+    stageForward("c1", {
+      messageId: "m9",
+      preview: {
+        message_id: "m9",
+        channel_id: "c7",
+        sender_id: "u2",
+        author_name: null,
+        content: "",
+        gif: null,
+        attachment_count: 0,
+        created_at: "2026-11-28T19:02:00Z",
+        deleted: false,
+        sender_blocked: true,
+      },
+      hidden: "Message from a blocked member",
+    });
+    render(<Conversation channel={CHANNEL} />);
+    expect(target()).toEqual({
+      kind: "forward",
+      messageId: "m9",
+      name: null,
+      text: "Message from a blocked member",
+    });
+  });
+
+  it("forwards the same message with the same note again as a new forward, once the first has landed", async () => {
+    render(<Conversation channel={CHANNEL} />);
+    await forward("fyi");
+    await forward("fyi");
+    const keys = page.forward.mock.calls.map(
+      ([input]) => input.clientMessageId,
+    );
+    expect(keys[1]).not.toBe(keys[0]);
   });
 
   it("sends the same forward again under one key after a lost answer, and a changed note under a new one", async () => {

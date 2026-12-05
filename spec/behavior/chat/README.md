@@ -1027,6 +1027,8 @@ WhatsApp marks the copy "Forwarded".
     The note is the composer's own text, so `@` and `+` work as in any message and a person picked is sent as `mention_picks`; a draft already waiting in that conversation becomes the note. Send forwards the two together, and it may go with no note.
     A forward carries no photos, GIF or card, so the composer's plus steps aside while one waits.
     Removing it, Escape, or leaving the conversation forwards nothing: the message is held in memory for the moment between the picker and the conversation (`@repo/chat-core/staged-forward`), one at a time, and any other conversation opening lets it go.
+    While the forward is on its way the field and the remove wait for its answer, so a remove pressed then never looks like a cancel the request didn't hear. When it lands the row joins the timeline at once and a toast says Forwarded.
+    A note over a message's limit is held with the API's own too-long line before anything is sent.
     A forward that fails stays waiting with its note, with why under the field in the picker's own words (`forwardFailureBody`); Send again reuses its idempotency key until the note changes. Offline it is held with a line saying so, since a forward has no outbox.
     The phone's new chat gets the same from the same shared modules with its press-and-hold sheet (cutover step 4, #6851): #6895.
 - **What is sent.**

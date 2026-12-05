@@ -35,10 +35,13 @@ import {
 } from "@repo/hooks";
 import { forwardFailureBody } from "@repo/hooks/forward-destinations";
 import {
+  apiTextLength,
   askMentionQuestion,
+  CHAT_MESSAGE_CONTENT_MAX_LENGTH,
   COMPOSER_WORDS,
   CREATE_CARD_WORDS,
   taskTokensAsLabels,
+  tooLongRefusal,
   type MentionPick,
   type TaskMentionPick,
 } from "@repo/validation";
@@ -290,6 +293,17 @@ export function Composer({
   }
   const refreshTaskMentions = useRefreshTaskMentionsAfterSend();
   const text = editing ? editText : draft;
+  // A forward on its way: the field and the strip wait for its answer, as
+  // today's Forward can't be closed while its request is out. Otherwise a
+  // remove pressed then would look like a cancel the request never heard,
+  // and words written meanwhile would be emptied with the note.
+  const forwardOut = saving && target?.kind === "forward";
+  // Giving up a reply, an edit or a forward takes its line with it.
+  const cancelTarget = () => {
+    if (forwardOut) return;
+    setHeld(null);
+    onCancelTarget();
+  };
   // Photos and GIFs join a new message or a reply, never an edit or a
   // forward, and not while nothing can be sent.
   const wordsOnly = Boolean(editing) || Boolean(forwarding);
@@ -394,6 +408,14 @@ export function Composer({
     const sent = mention.bodyFor(shown);
     if (forwarding) {
       if (!onForward) return;
+      // Said here, in the API's own words for a field past its limit: its
+      // refusal would read as the message itself being unforwardable.
+      if (apiTextLength(sent) > CHAT_MESSAGE_CONTENT_MAX_LENGTH) {
+        setHeld(
+          tooLongRefusal("your message", CHAT_MESSAGE_CONTENT_MAX_LENGTH),
+        );
+        return;
+      }
       setSaving(true);
       void onForward(forwarding.messageId, sent, mention.picksFor(shown))
         .then(() => {
@@ -449,7 +471,7 @@ export function Composer({
       submit();
     } else if (event.key === "Escape" && target) {
       event.preventDefault();
-      onCancelTarget();
+      cancelTarget();
     }
   };
 
@@ -648,8 +670,8 @@ export function Composer({
         ref={field}
         rows={1}
         value={text}
-        readOnly={busy}
-        aria-busy={busy || undefined}
+        readOnly={busy || forwardOut}
+        aria-busy={busy || forwardOut || undefined}
         aria-label={placeholder}
         placeholder={placeholder}
         onChange={(event: ChangeEvent<HTMLTextAreaElement>) => {
@@ -765,7 +787,8 @@ export function Composer({
                   : COMPOSER_WORDS.stopEditing
             }
             size="small"
-            onClick={onCancelTarget}
+            aria-disabled={forwardOut || undefined}
+            onClick={cancelTarget}
           >
             <X aria-hidden="true" />
           </IconButton>
