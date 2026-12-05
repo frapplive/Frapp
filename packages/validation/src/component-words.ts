@@ -116,6 +116,19 @@ export function faceInitials(name: string | null | undefined): string {
     .join("");
 }
 
+/**
+ * What a screen reader hears for a face: the name, and the away word when
+ * the person is not around ("Maya Kim, Idle"; #6680). No name, no label:
+ * the bare shape says nothing rather than a made-up identity.
+ */
+export function faceLabel(
+  name: string | null | undefined,
+  away: string | null | undefined,
+): string | undefined {
+  if (!name) return undefined;
+  return away ? `${name}, ${away}` : name;
+}
+
 /** The close of a page's header, named for its page: "Close Calendar". */
 export function closeLabel(title: string): string {
   return `${CONTROL_WORDS.close} ${title}`;
