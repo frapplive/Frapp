@@ -465,7 +465,10 @@ select.chip.pk:focus-visible{outline:3px solid rgba(255,255,255,.7);outline-offs
   .ac .bx{flex:1 1 calc(100% - 40px)}
   .ac .bx+.s,.ac .bx+.ubar+.s{margin-left:auto}
   .ac>.ra{flex:1 1 100%;flex-wrap:wrap;row-gap:6px;margin-left:28px}
-  .ac>.av:first-child~.ra{margin-left:40px}
+  /* A Hub composer's hint keeps the width, and Send goes under it at the right. */
+  .cmb{flex-wrap:wrap;row-gap:8px}
+  .cmb .fx{flex:1 1 100%}
+  .cmb .btn{margin-left:auto}
   .lg .x-sym{display:block}
   .tl{--cols:minmax(0,1fr) 60px 40px}
   .tl .x-what{display:none}

@@ -652,8 +652,8 @@ function pullStrip(item: Item, now: Date, acts: ItemActs): string {
           ? post(acts.session, `${hrefOf(item)}/close`, `<button class="btn gh sm" type="submit" name="reason" value="completed">Close issue</button>`)
           : "";
       return (
-        `<div class="r">${status("wt", "Merged, issue still open")}<a class="fx el" href="${href}" rel="noreferrer">#${pull.number} merged, issue still open</a>` +
-        `${close}</div>`
+        `<div class="r${close ? " ac" : ""}">${status("wt", "Merged, issue still open")}<a class="bx el" href="${href}" rel="noreferrer">#${pull.number} merged, issue still open</a>` +
+        `${close ? `<div class="ra">${close}</div>` : ""}</div>`
       );
     }
     const symbol: Symbol = pull.state === "merged" ? "mg" : pull.state === "closed" ? "off" : openPullState(pull).symbol;
@@ -734,16 +734,18 @@ function itemBody(item: Item, comments: Comments | null, now: Date, acts: ItemAc
   );
 }
 
-/** The issue's stall, under its state: flagged and since when, or released and when. */
 /** "Releases itself in 23 hours": when the hourly pass gives a flagged claim back, if nothing happens on it first. */
 export function releaseWords(stall: Pick<Stall, "releaseAt">, now: Date): string {
-  const hours = Math.floor((stall.releaseAt.getTime() - now.getTime()) / 3_600_000);
-  // The pass runs hourly, so a claim due now, or under an hour away, goes at its next run.
+  const left = stall.releaseAt.getTime() - now.getTime();
+  // Past its time and still here: the pass gives back at most ten an hour, and only once GitHub is connected and takes it, so no time is promised.
+  if (left <= 0) return "Due for release";
+  const hours = Math.floor(left / 3_600_000);
   if (hours < 1) return "Releases itself within the hour";
   if (hours < 48) return `Releases itself in ${count(hours)} ${hours === 1 ? "hour" : "hours"}`;
   return `Releases itself in ${count(Math.floor(hours / 24))} days`;
 }
 
+/** The issue's stall, under its state: flagged and since when, or released and when. */
 function stallRow(stall: Stall | null, now: Date): string {
   if (!stall) return "";
   if (stall.releasedAt)
