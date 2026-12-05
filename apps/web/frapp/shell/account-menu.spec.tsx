@@ -7,6 +7,7 @@ const state = vi.hoisted(() => ({
   previewOn: true,
   pending: false,
   unread: false,
+  status: "online" as "online" | "idle" | "dnd" | "invisible",
   mutate: vi.fn<(on: boolean, callbacks?: Callbacks) => void>(),
 }));
 const toast = vi.hoisted(() => vi.fn());
@@ -34,7 +35,7 @@ vi.mock("@repo/hooks", async () => {
     }),
     useMemberAvatarPaint: () => () => null,
     useNewFrappPreview: () => ({ data: { on: state.previewOn } }),
-    useOwnStatusAt: () => ({ status: "online", line: null }),
+    useOwnStatusAt: () => ({ status: state.status, line: null }),
     useSetNewFrappPreview: () => ({
       mutate: state.mutate,
       isPending: state.pending,
@@ -205,5 +206,39 @@ describe("your menu", () => {
       "--fr-radius-button: 8px;",
     );
     window.localStorage.removeItem(SHAPE_STORAGE_KEY);
+  });
+});
+
+/** Away on your own face (#6680): the rail dims it and says it. */
+describe("your face when you are away", () => {
+  afterEach(() => {
+    state.status = "online";
+  });
+
+  it("the rail dims your face and says your status in its name", () => {
+    state.status = "idle";
+    render(<AccountMenu form="rail" onOpen={vi.fn()} />);
+    const button = screen.getByRole("button", {
+      name: "Jordan Hale, Idle, your menu",
+    });
+    expect(button.querySelector("[data-face-fill]")).not.toBeNull();
+  });
+
+  it("the full row keeps your face whole, with the word under your name", () => {
+    state.status = "dnd";
+    render(<AccountMenu form="full" onOpen={vi.fn()} />);
+    const button = screen.getByRole("button", {
+      name: "Jordan Hale, your menu",
+    });
+    expect(button.querySelector("[data-face-fill]")).toBeNull();
+    expect(button).toHaveTextContent("Do Not Disturb");
+  });
+
+  it("online is not away, in the rail either", () => {
+    render(<AccountMenu form="rail" onOpen={vi.fn()} />);
+    const button = screen.getByRole("button", {
+      name: "Jordan Hale, your menu",
+    });
+    expect(button.querySelector("[data-face-fill]")).toBeNull();
   });
 });

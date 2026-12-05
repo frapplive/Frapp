@@ -22,8 +22,12 @@ type FaceProps = {
   shape?: FaceShape;
   /** 24, 28, 36 or 40, as web's. */
   size?: FaceSize;
-  /** Not around: dimmed. */
-  away?: boolean;
+  /**
+   * The word for a person who is not around ("Idle", "Offline", from
+   * `awayWordFor`); none means they are. The fill and the photo fade, the
+   * letters stay at full strength (#6680), and the word joins the name.
+   */
+  away?: string | null;
   /** A thing's symbol, shown when it has no picture. */
   symbol?: SymbolName;
 };
@@ -48,28 +52,38 @@ export function Face({
   tint,
   shape = "person",
   size: step = "base",
-  away = false,
+  away = null,
   symbol,
 }: FaceProps) {
   const initials = faceInitials(name);
   const painted = tint && !symbol && !src;
+  const fill = painted ? tint.fill : color.fillActive;
   return (
     <View
       accessible={Boolean(name)}
       accessibilityRole="image"
-      accessibilityLabel={name ?? undefined}
+      accessibilityLabel={
+        name ? (away ? `${name}, ${away}` : name) : undefined
+      }
       style={[
         styles.face,
         SIZE[step],
         shape === "thing" && styles.thing,
-        painted && { backgroundColor: tint.fill },
-        away && styles.away,
+        !away && { backgroundColor: fill },
       ]}
     >
+      {away ? (
+        // Away fades the picture, never the letters: a faded face took the
+        // initials under 3.5:1 (#6680).
+        <View
+          testID="face-fill"
+          style={[styles.photo, styles.away, { backgroundColor: fill }]}
+        />
+      ) : null}
       {src ? (
         <Image
           source={{ uri: src }}
-          style={styles.photo}
+          style={[styles.photo, away && styles.away]}
           contentFit="cover"
           accessibilityElementsHidden
           importantForAccessibility="no"
@@ -100,7 +114,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     overflow: "hidden",
     borderRadius: radius.full,
-    backgroundColor: color.fillActive,
   },
   thing: { borderRadius: radius.tile },
   away: { opacity: opacity.away },

@@ -11,6 +11,7 @@ import {
   useMemberDisplayNames,
 } from "@repo/hooks";
 import { SIDE_PANE_WORDS } from "@repo/validation";
+import { awayWordFor } from "@repo/hooks/presence-status";
 import { useChapterPresenceContext } from "@/lib/providers/chapter-presence-provider";
 import { Face } from "../ui/face";
 import { SearchField } from "../ui/field";
@@ -129,9 +130,9 @@ export function MembersPane({
                   <ul className="fr:m-0 fr:list-none fr:p-0">
                     {group.rows.map((row) => {
                       const title = channelMemberTitle(row, group.label);
-                      const away =
-                        presence.isReady &&
-                        presence.statusOf(row.userId) !== "online";
+                      const away = awayWordFor(
+                        presence.isReady ? presence.statusOf(row.userId) : null,
+                      );
                       return (
                         <li
                           key={row.userId}

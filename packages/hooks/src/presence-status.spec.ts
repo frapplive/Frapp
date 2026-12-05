@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import {
+  awayWordFor,
   IDLE_AFTER_MS,
   PRESENCE_HEARTBEAT_MS,
   presenceLabel,
@@ -93,6 +94,21 @@ describe("presenceLabel", () => {
     expect(presenceLabel("offline")).toBe("Offline");
     expect(presenceLabel("dnd")).toBe("Do Not Disturb");
     expect(presenceLabel("invisible")).toBe("Invisible");
+  });
+});
+
+describe("awayWordFor", () => {
+  test("Online and a status not yet known are not away", () => {
+    expect(awayWordFor("online")).toBeNull();
+    expect(awayWordFor(null)).toBeNull();
+    expect(awayWordFor(undefined)).toBeNull();
+  });
+
+  test("every other status is away, in its shared word", () => {
+    expect(awayWordFor("idle")).toBe("Idle");
+    expect(awayWordFor("dnd")).toBe("Do Not Disturb");
+    expect(awayWordFor("invisible")).toBe("Invisible");
+    expect(awayWordFor("offline")).toBe("Offline");
   });
 });
 

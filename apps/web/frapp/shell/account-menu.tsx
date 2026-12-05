@@ -32,6 +32,7 @@ import {
   shapeSetDetail,
   TERMS_PROMPT_COPY,
 } from "@repo/validation";
+import { awayWordFor } from "@repo/hooks/presence-status";
 import { signOutCurrentSession } from "@/lib/auth/session";
 import { useWhatsNewUnread } from "@/lib/whats-new";
 import { currentAppPathFor, writeNewFrappCookie } from "../preview.js";
@@ -220,16 +221,23 @@ export function AccountMenu({
       : []),
   ];
 
-  const face = (
+  // The full row draws your face at full strength with your status in a
+  // word under your name (R10MenuB, R9bStatus). The rail has no room for
+  // the word, so there the face dims and says it (#6680).
+  const face = (away: string | null) => (
     <Face
       name={name || null}
       src={user?.avatar_url}
       tint={user?.id ? paint(user.id, null) : null}
       size="medium"
-      away={status === "idle" || status === "invisible"}
+      away={away}
     />
   );
   const label = name ? `${name}, your menu` : "Your menu";
+  // The button's name replaces its face's, so the rail's carries the word.
+  const railAway = awayWordFor(status);
+  const railLabel =
+    name && railAway ? `${name}, ${railAway}, your menu` : label;
 
   return (
     <Menu
@@ -251,10 +259,10 @@ export function AccountMenu({
         form === "rail" ? (
           <button
             type="button"
-            aria-label={label}
+            aria-label={railLabel}
             className={cn(ACCOUNT_RAIL_BUTTON_CLASS, FOCUS_CLASS)}
           >
-            {face}
+            {face(railAway)}
           </button>
         ) : (
           <button
@@ -262,7 +270,7 @@ export function AccountMenu({
             aria-label={label}
             className={cn(ACCOUNT_BUTTON_CLASS, FOCUS_CLASS)}
           >
-            {face}
+            {face(null)}
             <span className="fr:min-w-0 fr:flex-1">
               <span className="fr:block fr:truncate fr:text-body fr:font-semibold">
                 {name}

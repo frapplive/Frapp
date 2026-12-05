@@ -31,7 +31,7 @@ import {
   UNSAVED_CHANGES_WORDS,
 } from "@repo/validation";
 import { errorCopy } from "@repo/hooks/error-copy";
-import { accent, color, faceTint, scrollbar } from "@/frapp/theme";
+import { accent, color, faceTint, opacity, scrollbar } from "@/frapp/theme";
 import { Button, IconButton, NewButton } from "@/frapp/ui/button";
 import { Chip } from "@/frapp/ui/chip";
 import { DateField, formatTimeLabel, TimeField } from "@/frapp/ui/date-field";
@@ -238,6 +238,27 @@ describe("a face", () => {
     const thing = tree!.root.findByProps({ accessibilityLabel: "general" });
     expect(flat(thing.props.style).backgroundColor).toBe(color.fillActive);
     expect(thing.findByType("Feather" as never).props.name).toBe("hash");
+  });
+
+  it("away fades the fill, never the letters, and says the word (#6680)", async () => {
+    await draw(<Face name="Elias Brandt" tint={faceTint[2]} away="Idle" />);
+    const face = tree!.root.findByProps({
+      accessibilityLabel: "Elias Brandt, Idle",
+    });
+    expect(flat(face.props.style).opacity).toBeUndefined();
+    expect(flat(face.props.style).backgroundColor).toBeUndefined();
+    const fill = tree!.root.findByProps({ testID: "face-fill" });
+    expect(flat(fill.props.style)).toMatchObject({
+      backgroundColor: faceTint[2].fill,
+      opacity: opacity.away,
+    });
+    expect(inkOf("EB")).toBe(faceTint[2].text);
+  });
+
+  it("is not away with no word", async () => {
+    await draw(<Face name="Elias Brandt" tint={faceTint[2]} away={null} />);
+    tree!.root.findByProps({ accessibilityLabel: "Elias Brandt" });
+    expect(tree!.root.findAllByProps({ testID: "face-fill" })).toEqual([]);
   });
 });
 

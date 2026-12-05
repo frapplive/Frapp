@@ -170,6 +170,9 @@ Who or what a row is about.
 A circle is a person; a rounded square is a thing or a place.
 It draws a photo, else the person's initials on their own tint, else a thing's symbol.
 With neither a name nor a picture it draws the bare shape, never a made-up identity (P2.4).
+A person who is not around is away (#6680): `away` takes the shared word (`awayWordFor`: Idle, Do Not Disturb, Invisible or Offline; Online and presence not yet loaded are not away).
+Their fill and photo fade at `opacity.away`, their initials stay at full strength so they still read at 4.5:1 on every surface a face sits on (the contrast list measures each), and the word joins the name a screen reader hears ("Maya Kim, Idle").
+No board draws another member's away face, so the fade is ours. Your own row at the foot of the sidebar keeps a full-strength face with your status in a word under your name, as R10MenuB and R9bStatus draw it; only the collapsed rail, which has no room for the word, dims your face and puts the word in its button's name.
 
 ### StatusSymbol
 

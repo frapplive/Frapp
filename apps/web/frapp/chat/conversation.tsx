@@ -59,6 +59,7 @@ import {
   PLUS_MENU_CREATE_ROWS,
   plusCreateForms,
 } from "@repo/chat-core/plus-menu";
+import { awayWordFor } from "@repo/hooks/presence-status";
 import { useChapterPresenceContext } from "@/lib/providers/chapter-presence-provider";
 import { useNetwork } from "@/lib/providers/network-provider";
 import type { ChatChannel } from "@/lib/chat/chat-channel";
@@ -793,7 +794,9 @@ export function Conversation({
                     src={names.avatarFor(other)}
                     tint={names.avatarTintFor(other)}
                     size="medium"
-                    away={presence.statusOf(other) !== "online"}
+                    away={awayWordFor(
+                      presence.isReady ? presence.statusOf(other) : null,
+                    )}
                   />
                 ) : null}
                 {group ? (
