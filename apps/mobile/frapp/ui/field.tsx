@@ -2,10 +2,13 @@ import {
   createContext,
   type ReactNode,
   useContext,
+  useEffect,
   useId,
+  useRef,
   useState,
 } from "react";
 import {
+  AccessibilityInfo,
   Platform,
   Pressable,
   StyleSheet,
@@ -23,6 +26,8 @@ type FieldControl = {
   /** Ties the control to its label for a screen reader (Android). */
   labelId: string;
   label: string;
+  /** What is wrong, while it stands: a screen reader hears it with the label. */
+  error: string | null;
   invalid: boolean;
 };
 
@@ -40,6 +45,12 @@ export function useFieldControl(): FieldControl | null {
  *
  * Pass `error` only once the member has left the field or pressed the
  * form's commit: an error never shows while they are still typing (P4.5).
+ *
+ * A screen reader hears an error once, as it appears or changes its words
+ * (#6682). It is announced by hand because iOS has no live region, and the
+ * Android one is left off so TalkBack doesn't say it twice. An error already
+ * standing when the screen opens isn't read out unasked: the control says it
+ * when a screen reader lands there (`useControl`).
  */
 export function Field({
   label,
@@ -51,18 +62,30 @@ export function Field({
   children: ReactNode;
 }) {
   const labelId = useId();
+  const standing = error || null;
+  const announced = useRef(standing);
+  useEffect(() => {
+    if (standing === announced.current) return;
+    announced.current = standing;
+    // Queued, so the errors one submit shows are each heard: on iPhone a
+    // plain announcement cuts off the one before it. Android has no such
+    // option and takes it as a plain announcement.
+    if (standing) {
+      AccessibilityInfo.announceForAccessibilityWithOptions(standing, {
+        queue: true,
+      });
+    }
+  }, [standing]);
   return (
-    <FieldContext value={{ labelId, label, invalid: Boolean(error) }}>
+    <FieldContext
+      value={{ labelId, label, error: standing, invalid: standing !== null }}
+    >
       <View style={styles.field}>
         <Text nativeID={labelId} style={styles.fieldLabel}>
           {label}
         </Text>
         {children}
-        {error ? (
-          <Text style={styles.fieldError} accessibilityLiveRegion="polite">
-            {error}
-          </Text>
-        ) : null}
+        {standing ? <Text style={styles.fieldError}>{standing}</Text> : null}
       </View>
     </FieldContext>
   );
@@ -107,15 +130,22 @@ function entryPaint(accent: ReturnType<typeof useAccent>) {
 /**
  * The three things every text control shares: the focus edge in the
  * chapter's colour, the error edge from its `Field`, and its name for a
- * screen reader.
+ * screen reader. While an error stands the name carries it ("Major, Add your
+ * major"): iOS has no way to tie a description to a control, and a hint can
+ * be turned off in VoiceOver. A name the screen passes itself replaces the
+ * label's, and still carries the error.
  */
-function useControl(props: Pick<TextInputProps, "onFocus" | "onBlur">) {
+function useControl(
+  props: Pick<TextInputProps, "onFocus" | "onBlur" | "accessibilityLabel">,
+) {
   const accent = useAccent();
   const field = useFieldControl();
   const [focused, setFocused] = useState(false);
+  const name = props.accessibilityLabel ?? field?.label;
   return {
     accent,
-    field,
+    label: field?.error && name ? `${name}, ${field.error}` : name,
+    labelId: field?.labelId,
     edge: field?.invalid
       ? styles.invalid
       : focused
@@ -141,9 +171,9 @@ export function TextField({
   const control = useControl(props);
   return (
     <TextInput
-      accessibilityLabel={control.field?.label}
-      accessibilityLabelledBy={control.field?.labelId}
+      accessibilityLabelledBy={control.labelId}
       {...props}
+      accessibilityLabel={control.label}
       editable={!disabled}
       {...entryPaint(control.accent)}
       onFocus={control.onFocus}
@@ -166,9 +196,9 @@ export function TextArea({
   const control = useControl(props);
   return (
     <TextInput
-      accessibilityLabel={control.field?.label}
-      accessibilityLabelledBy={control.field?.labelId}
+      accessibilityLabelledBy={control.labelId}
       {...props}
+      accessibilityLabel={control.label}
       multiline
       textAlignVertical="top"
       editable={!disabled}

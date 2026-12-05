@@ -51,6 +51,47 @@ describe("Field", () => {
     expect(input).toHaveAccessibleDescription("Add your name");
   });
 
+  it("keeps a polite live region on the page before any error, so one that appears is announced (#6682)", () => {
+    const { container, rerender } = render(
+      <Field label="Name">
+        <TextField />
+      </Field>,
+    );
+    const region = container.querySelector("[aria-live]");
+    expect(region).toHaveAttribute("aria-live", "polite");
+    expect(region).toBeEmptyDOMElement();
+
+    rerender(
+      <Field label="Name" error="Add your name">
+        <TextField />
+      </Field>,
+    );
+    // The same region, now holding the error: not a new one added with it.
+    expect(container.querySelector("[aria-live]")).toBe(region);
+    expect(region).toHaveTextContent("Add your name");
+    expect(container.querySelectorAll("[aria-live]")).toHaveLength(1);
+
+    rerender(
+      <Field label="Name" error="Use 40 letters or fewer">
+        <TextField />
+      </Field>,
+    );
+    expect(region).toHaveTextContent("Use 40 letters or fewer");
+    expect(screen.getByLabelText("Name")).toHaveAccessibleDescription(
+      "Use 40 letters or fewer",
+    );
+
+    rerender(
+      <Field label="Name">
+        <TextField />
+      </Field>,
+    );
+    expect(region).toBeEmptyDOMElement();
+    expect(screen.getByLabelText("Name")).not.toHaveAttribute(
+      "aria-describedby",
+    );
+  });
+
   it("is a plain text input by default, never a native date or time", () => {
     render(<TextField aria-label="Where" />);
     expect(screen.getByLabelText("Where")).toHaveAttribute("type", "text");

@@ -41,6 +41,8 @@ export const reactNativeStub = {
   // asserting on it clears it itself (`clearMocks` is off, see the config).
   AccessibilityInfo: {
     announceForAccessibility: vi.fn(),
+    // The queued form: a field's error, which can arrive with others.
+    announceForAccessibilityWithOptions: vi.fn(),
     // An overlay moves a screen reader's focus onto itself as it appears
     // (spec/ui/mobile/patterns.md § Overlays).
     sendAccessibilityEvent: vi.fn(),
