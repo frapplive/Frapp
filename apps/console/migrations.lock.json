@@ -12,5 +12,6 @@
   "0011_agent_gaps.sql": "ac6af0e21bd16a16a04c3bf8e86f8362e3af7534c940ff6a04fa96afe8a0598e",
   "0012_settings_and_stalls.sql": "df6d32b1279b6ffb8ccd96759490aebdcba93ec5d1c5bc661f5fca79825fe2a5",
   "0013_account_limits.sql": "0591d746835622f4bf6e3dfb27bfcc4529653682facb8c2acccc61ce704e8205",
-  "0014_included_sweeps.sql": "fc09168a6a8975f18efcc5257135d7a6e1c527585a37e9c3d52b1582a9af6b64"
+  "0014_included_sweeps.sql": "fc09168a6a8975f18efcc5257135d7a6e1c527585a37e9c3d52b1582a9af6b64",
+  "0015_manager_spend.sql": "bc9873c093ddf1ad676247299db4f4f1c1f7f69788b857a6f949a1620c1e774d"
 }

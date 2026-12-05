@@ -18,7 +18,7 @@ import { createApp } from "./http/server.js";
 import { announce, areasForCopy } from "./changes.js";
 import { createLive } from "./live.js";
 import { migrate, readMigrations } from "./migrate.js";
-import { loadGithubSecrets, loadSecrets } from "./secrets.js";
+import { loadGithubSecrets, loadManagerKey, loadSecrets } from "./secrets.js";
 import { sealKey, sweepStarts } from "./starts.js";
 import { sweepSessions } from "./sessions.js";
 import { sweepStalls } from "./stalls.js";
@@ -127,8 +127,11 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
   let copyBlocked: string | null = null;
   // The key start tokens are sealed with (starts.ts), made from the App's private key once that is stored.
   let startKey: Buffer | null = null;
+  // The manager's Anthropic key (#6877), held in memory only; null keeps the manager off. Its first use is step 2.
+  let managerKey: string | null = null;
+  let managerBlocked: string | null = null;
   const server = createServer(
-    createApp({ config, secrets, db, databaseVerified, font, github, backups: store !== null, copy: () => copy, copyBlocked: () => copyBlocked, startKey: () => startKey, live }),
+    createApp({ config, secrets, db, databaseVerified, font, github, backups: store !== null, copy: () => copy, copyBlocked: () => copyBlocked, startKey: () => startKey, manager: () => ({ on: managerKey !== null, blocked: managerBlocked }), live }),
   );
   // A slow or silent client must not hold a connection open for long.
   server.requestTimeout = 30_000;
@@ -201,6 +204,25 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
   };
   setTimeout(() => void keepCopy(), 5_000).unref();
   setInterval(() => void keepCopy(), 300_000).unref();
+
+  // The manager's key is looked for every five minutes too, on a timer of its
+  // own so a long copy of GitHub never holds it up: storing or removing it
+  // needs no restart. A refused read keeps the key held before, and Health
+  // shows the refusal beside the spend.
+  const keepManagerKey = async () => {
+    try {
+      const found = await loadManagerKey({ projectId: config.gcpProjectId, env });
+      if ((found !== null) !== (managerKey !== null)) console.log(JSON.stringify({ event: found ? "manager_key_stored" : "manager_key_removed" }));
+      managerKey = found;
+      managerBlocked = null;
+    } catch (error) {
+      // The reason names the secret and the refusal, never a value.
+      managerBlocked = reason(error).slice(0, 300);
+      console.error(JSON.stringify({ event: "manager_key_blocked", reason: managerBlocked }));
+    }
+  };
+  setTimeout(() => void keepManagerKey(), 5_000).unref();
+  setInterval(() => void keepManagerKey(), 300_000).unref();
 
   const stop = (signal: string) => {
     console.log(JSON.stringify({ event: "stopping", signal }));

@@ -213,6 +213,7 @@ describe("migrations", () => {
         "console.included_sweeps",
         "console.lesson_verdicts",
         "console.lessons",
+        "console.manager_calls",
         "console.sessions",
         "console.settings",
         "console.stalls",

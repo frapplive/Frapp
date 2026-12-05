@@ -58,7 +58,10 @@ const SCHEMA = "console";
  * (src/usage.ts) is copied: a person's mark is not worked out again. The
  * merges swept for the pull requests they included (src/close-included.ts)
  * are not: a restored console at worst sweeps the last day's merges once
- * more, and closes nothing twice.
+ * more, and closes nothing twice. The manager's calls (src/manager/spend.ts)
+ * are copied: they are small, hold counts and money only, and are the record
+ * the monthly cap is summed from, so a restored console must not start the
+ * month at $0.
  */
 const LEFT_OUT: ReadonlySet<string> = new Set([
   "sessions",
