@@ -1,10 +1,17 @@
 /** @vitest-environment jsdom */
 import React from "react";
 import { act } from "react";
-import { create, type ReactTestRenderer } from "react-test-renderer";
+import {
+  create,
+  type ReactTestInstance,
+  type ReactTestRenderer,
+} from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { Text } from "react-native";
 import { useGlobalSearchParams, usePathname, useRouter } from "expo-router";
+import { CONNECTION_DISMISS_HINT, CONTROL_WORDS } from "@repo/validation";
 import type { RecorderState } from "@/lib/minutes/recorder/machine";
+import { INDICATOR_REAPPEAR_AFTER_MS } from "@/lib/connection/use-indicator-dismissal";
 
 const session = vi.hoisted(() => ({
   state: { phase: "idle", refusal: null } as unknown,
@@ -16,8 +23,16 @@ const connection = vi.hoisted(() => ({ state: "ONLINE" }));
 vi.mock("@/lib/connection/use-connection", () => ({
   useConnection: () => ({ state: connection.state }),
 }));
+vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
+vi.mock("@repo/hooks", () => ({ useChapterAccent: () => null }));
+vi.mock("@/frapp/face-paint", () => ({
+  FacePaint: ({ children }: { children: React.ReactNode }) => children,
+}));
 
 import { StatusPills } from "@/frapp/shell/status-pills";
+import { Menu } from "@/frapp/ui/menu";
+import { FrappUi } from "@/frapp/ui/provider";
+import { Sheet } from "@/frapp/ui/sheet";
 import { screenText } from "@/test/screen-text";
 
 const RECORDING: RecorderState = {
@@ -46,6 +61,7 @@ describe("the new Frapp's status pills", () => {
     act(() => tree?.unmount());
     tree = undefined;
     vi.mocked(usePathname).mockReturnValue("/");
+    vi.useRealTimers();
   });
 
   const draw = () => {
@@ -54,8 +70,25 @@ describe("the new Frapp's status pills", () => {
     });
     return tree!;
   };
+  /** Each pill's own press: the connection's label, the recording. */
   const pills = () =>
-    tree!.root.findAll((node) => (node.type as unknown) === "Pressable");
+    tree!.root.findAll(
+      (node) =>
+        (node.type as unknown) === "Pressable" &&
+        node.props.accessibilityLabel !== CONTROL_WORDS.dismiss,
+    );
+  const dismissButtons = () =>
+    tree!.root.findAll(
+      (node) =>
+        (node.type as unknown) === "Pressable" &&
+        node.props.accessibilityLabel === CONTROL_WORDS.dismiss,
+    );
+  const liveRegions = () =>
+    tree!.root.findAll(
+      (node) =>
+        typeof node.type === "string" &&
+        node.props.accessibilityLiveRegion === "polite",
+    );
 
   it("draws nothing while the connection is fine and nothing records", () => {
     expect(draw().toJSON()).toBeNull();
@@ -70,8 +103,9 @@ describe("the new Frapp's status pills", () => {
     expect(pill!.props.accessibilityLabel).toBe(
       "You're offline. Showing cached data.",
     );
-    expect(pill!.props.accessibilityLiveRegion).toBe("polite");
     expect(pill!.props.accessibilityState).toEqual({ expanded: false });
+    expect(liveRegions()).toHaveLength(1);
+    expect(liveRegions()[0]!.props.accessibilityRole).toBe("alert");
 
     act(() => pills()[0]!.props.onPress());
     expect(screenText(tree!)).toBe("You're offline. Showing cached data.");
@@ -105,5 +139,120 @@ describe("the new Frapp's status pills", () => {
     connection.state = "OFFLINE";
     draw();
     expect(pills()).toHaveLength(2);
+  });
+
+  it("lets the connection pill be dismissed, and brings it back after 30 seconds", () => {
+    vi.useFakeTimers();
+    connection.state = "OFFLINE";
+    draw();
+    const [dismiss] = dismissButtons();
+    expect(dismiss!.props.accessibilityHint).toBe(CONNECTION_DISMISS_HINT);
+    act(() => dismiss!.props.onPress());
+    // Unmounted, not hidden: a screen reader can't reach it either.
+    expect(tree!.toJSON()).toBeNull();
+    expect(liveRegions()).toHaveLength(0);
+
+    act(() => vi.advanceTimersByTime(INDICATOR_REAPPEAR_AFTER_MS - 1));
+    expect(tree!.toJSON()).toBeNull();
+    act(() => vi.advanceTimersByTime(1));
+    expect(screenText(tree!)).toBe("Offline");
+  });
+
+  it("shows a dismissed pill again at once when it has something new to say", () => {
+    vi.useFakeTimers();
+    connection.state = "OFFLINE";
+    draw();
+    act(() => dismissButtons()[0]!.props.onPress());
+    expect(tree!.toJSON()).toBeNull();
+    connection.state = "DEGRADED";
+    act(() => tree!.update(<StatusPills />));
+    expect(screenText(tree!)).toBe("Slow connection");
+  });
+
+  it("gives the recording pill no dismiss: it shows for as long as it records", () => {
+    session.state = RECORDING;
+    draw();
+    expect(dismissButtons()).toHaveLength(0);
+  });
+
+  describe("over an open sheet or menu", () => {
+    /** Every node above `node`, nearest first. */
+    const ancestors = (node: ReactTestInstance) => {
+      const up: ReactTestInstance[] = [];
+      for (let at = node.parent; at; at = at.parent) up.push(at);
+      return up;
+    };
+    const hiddenFromReader = (node: ReactTestInstance) =>
+      ancestors(node).some(
+        (above) =>
+          above.props.accessibilityElementsHidden === true ||
+          above.props.importantForAccessibility === "no-hide-descendants",
+      );
+    /** The host's own children, in drawing order. */
+    const drawn = () => {
+      const screen = tree!.root.findByProps({ testID: "layer-host-screen" });
+      return screen.parent!.children as ReactTestInstance[];
+    };
+
+    const drawIn = (layer: React.ReactNode) => {
+      session.state = RECORDING;
+      connection.state = "OFFLINE";
+      act(() => {
+        tree = create(
+          <FrappUi over={<StatusPills />}>
+            <Text>The screen</Text>
+            {layer}
+          </FrappUi>,
+        );
+      });
+    };
+
+    const expectOverTheLayer = () => {
+      // The screen under the layer is hidden from a screen reader; the pills
+      // are not, and draw after the layer.
+      const screen = tree!.root.findByProps({ testID: "layer-host-screen" });
+      expect(screen.props.accessibilityElementsHidden).toBe(true);
+      const over = tree!.root.findByProps({ testID: "over" });
+      // Seen and heard, but not pressed: the layer's own controls keep their
+      // taps, and nothing opens over a layer still open underneath.
+      expect(over.props.pointerEvents).toBe("none");
+      const inOver = over.findAll(
+        (node) => (node.type as unknown) === "Pressable",
+      );
+      // The connection's label, its Dismiss, and the recording.
+      expect(inOver).toHaveLength(3);
+      for (const pressable of inOver) {
+        expect(hiddenFromReader(pressable)).toBe(false);
+      }
+      const order = drawn().map((node) => node.props.testID);
+      expect(order).toEqual(["layer-host-screen", "layer", "over"]);
+    };
+
+    it("takes touches again once no layer is up", () => {
+      drawIn(null);
+      expect(
+        tree!.root.findByProps({ testID: "over" }).props.pointerEvents,
+      ).toBe("box-none");
+    });
+
+    it("stays drawn and reachable over a sheet", () => {
+      drawIn(
+        <Sheet open onClose={vi.fn()} label="New">
+          <Text>In the sheet</Text>
+        </Sheet>,
+      );
+      expectOverTheLayer();
+    });
+
+    it("stays drawn and reachable over a menu", () => {
+      drawIn(
+        <Menu
+          at={{ x: 10, y: 10 }}
+          entries={[{ label: "Copy", icon: "close", onSelect: vi.fn() }]}
+          onClose={vi.fn()}
+        />,
+      );
+      expectOverTheLayer();
+    });
   });
 });

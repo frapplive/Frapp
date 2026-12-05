@@ -16,7 +16,7 @@ describe("what changes reach which pages", () => {
   it("gives every section's pages something to listen to", () => {
     for (const section of SECTIONS) expect(areasForPage(section.path).length, section.path).toBeGreaterThan(0);
     expect(areasForPage("/agents")).toContain("agents");
-    expect(areasForPage("/work")).toEqual(expect.arrayContaining(["issues", "pulls"]));
+    expect(areasForPage("/issues")).toEqual(expect.arrayContaining(["issues", "pulls"]));
   });
 
   it("says when a read of Health has landed, so a page shown the answer before it can fetch itself again", async () => {

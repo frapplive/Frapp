@@ -18,6 +18,10 @@ type Member = {
   tier_rank: number | null;
 };
 const members = vi.hoisted(() => ({ data: [] as Member[] | undefined }));
+const presence = vi.hoisted(() => ({
+  isReady: true,
+  away: new Set<string>(),
+}));
 
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
@@ -37,12 +41,16 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
 }));
 vi.mock("@/lib/providers/chapter-presence-provider", () => ({
   useChapterPresenceContext: () => ({
-    isReady: true,
-    statusOf: () => "online",
+    isReady: presence.isReady,
+    statusOf: (id: string) => (presence.away.has(id) ? "idle" : "online"),
   }),
 }));
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  presence.isReady = true;
+  presence.away.clear();
+});
 
 function member(id: string, officer: boolean): Member {
   return officer
@@ -97,6 +105,18 @@ describe("the members pane", () => {
       screen.getByRole("button", { name: closeLabel(SIDE_PANE_WORDS.members) }),
     );
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it("dims an away member's face and says the word, never before presence loads (#6680)", () => {
+    members.data = [member("a", true), member("b", false)];
+    presence.away.add("b");
+    render(<MembersPane channelId="c1" onClose={vi.fn()} />);
+    expect(screen.getByRole("img", { name: "Name b, Idle" })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Name a" })).toBeInTheDocument();
+    cleanup();
+    presence.isReady = false;
+    render(<MembersPane channelId="c1" onClose={vi.fn()} />);
+    expect(screen.getByRole("img", { name: "Name b" })).toBeInTheDocument();
   });
 
   it("draws the list's shape while it loads", () => {

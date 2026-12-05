@@ -120,7 +120,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: size.controlInset,
     borderRadius: radius.field,
     borderWidth: 1,
-    borderColor: color.controlEdge,
+    borderColor: color.fieldEdge,
     backgroundColor: color.fillField,
   },
   askPressed: { opacity: opacity.pressed },

@@ -176,18 +176,21 @@ describe("Home", () => {
     const { db, page, first } = await signedIn(TRACKER);
     expect(first.headers.get("location")).toBe("/");
     await agent(db, OWNER, "a", "blocked", 5, 33);
-    const home = await page("/");
+    const home = await page("/hub");
     expect(home.status).toBe(200);
-    expect(home.html).toMatch(/<a class="rw on" href="\/" aria-current="page">/);
-    expect(home.html.indexOf('href="/"')).toBeLessThan(home.html.indexOf('href="/agents"'));
-    expect(home.text).toContain("Waiting on you 6");
+    expect(home.html).toMatch(/<a class="rw on" href="\/hub" aria-current="page">/);
+    expect(home.html.indexOf('href="/hub"')).toBeLessThan(home.html.indexOf('href="/issues"'));
+    expect(home.text).toContain("For you 6");
     expect(home.text).toContain("Pull requests to merge 1");
+    // The sidebar counts what "For you" counts, and the pull requests ready to merge.
+    expect(home.html).toContain('<span class="el">Hub</span><span class="ct" title="6">6</span>');
+    expect(home.html).toContain('<span class="el">Pull requests</span><span class="ct" title="1">1</span>');
     expect(home.text).toContain("Pull request #10 · Ready to merge · Asked by Paul");
-    expect(home.html).toContain('<a class="r t" href="/work/pulls/10">');
+    expect(home.html).toContain('<a class="r t" href="/pulls/10">');
     expect(home.text).toContain("Account A · Blocked · #33");
-    expect(home.html).toContain('<a class="r t" href="/work/issues/33">');
+    expect(home.html).toContain('<a class="r t" href="/issues/33">');
     expect(home.html).toContain('title="Open incident"');
-    expect(home.html).toContain('<a class="r t" href="/work/issues/20">');
+    expect(home.html).toContain('<a class="r t" href="/issues/20">');
     // The `[human]` tag is a symbol, not part of the title; only Urgent and High get a chip.
     expect(home.text).toContain("Check on a phone Urgent");
     expect(home.text).not.toContain("[human]");
@@ -198,14 +201,14 @@ describe("Home", () => {
 
   it("leaves out a kind with nothing waiting, and says so in one line when nothing waits at all", async () => {
     const { page } = await signedIn([issue(33, { labelled: ["P2"] }), issue(30, { labelled: ["triage"] })], OTHER);
-    const home = await page("/");
+    const home = await page("/hub");
     expect(home.text).toContain("Nothing is waiting on you.");
     for (const absent of ["Pull requests to merge", "Incidents", "By hand", "Triage, no priority"]) expect(home.text).not.toContain(absent);
   });
 
   it("says nothing has been copied, not that nothing waits, before the first copy", async () => {
     const { page } = await signedIn([]);
-    const home = await page("/");
+    const home = await page("/hub");
     expect(home.text).toContain("Nothing has been copied from GitHub yet.");
     expect(home.text).not.toContain("Nothing is waiting on you.");
   });
@@ -213,16 +216,16 @@ describe("Home", () => {
   it("opens one kind at length, and reads any other address as the whole page", async () => {
     const many = Array.from({ length: WAITING_FIRST + 2 }, (_, index) => issue(100 + index, { title: `[human] Step ${index}` }));
     const { page } = await signedIn([...many, issue(30, { labelled: ["triage"] })]);
-    const home = await page("/");
-    expect(home.html).toContain(`<a href="/?show=by_hand">Show all ${WAITING_FIRST + 2}</a>`);
+    const home = await page("/hub");
+    expect(home.html).toContain(`<a href="/hub?show=by_hand">Show all ${WAITING_FIRST + 2}</a>`);
     expect(home.text).not.toContain(`Step ${WAITING_FIRST + 1}`);
-    const alone = await page("/?show=by_hand");
+    const alone = await page("/hub?show=by_hand");
     for (let index = 0; index < WAITING_FIRST + 2; index++) expect(alone.text).toContain(`Step ${index} `);
-    expect(alone.text).toContain("All of Home");
+    expect(alone.text).toContain("Everything for you");
     expect(alone.text).not.toContain("Triage, no priority");
     expect(parseShow(new URLSearchParams("show=by_hand"))).toBe("by_hand");
     expect(parseShow(new URLSearchParams("show=<script>"))).toBeUndefined();
-    expect((await page("/?show=nonsense")).text).toContain("Triage, no priority 1");
+    expect((await page("/hub?show=nonsense")).text).toContain("Triage, no priority 1");
   });
 
   it("shows Health as three tiles and the agents that called in the last day, each with the way to its own page", async () => {
@@ -237,7 +240,7 @@ describe("Home", () => {
     await agent(db, OTHER, "w", "working", 3, 33);
     await agent(db, OWNER, "b", "blocked", 9, 30);
     await agent(db, OTHER, "old", "working", 60 * 30, 31);
-    const home = await page("/");
+    const home = await page("/hub");
     expect(home.html).toContain('<a href="/health">All of Health</a>');
     expect(home.text).toContain("Staging Deployed 22m ago");
     expect(home.text).toContain("Production 12 commits behind main");
@@ -249,7 +252,7 @@ describe("Home", () => {
     expect(home.text).toContain("Account W · Working · #33");
     expect(home.text).not.toContain("Account OLD");
     // One kind at length is only that kind.
-    const alone = await page("/?show=by_hand");
+    const alone = await page("/hub?show=by_hand");
     for (const absent of ["All of Health", "Agents now"]) expect(alone.text).not.toContain(absent);
   });
 
@@ -260,7 +263,7 @@ describe("Home", () => {
     running.providers.repository.deployments = { staging: [{ sha: "a".repeat(40), created_at: "2026-12-04T16:38:00Z" }] };
     const browser = running.browser();
     await browser.signIn(OWNER);
-    const read = async () => textOf(await (await browser.get("/")).text());
+    const read = async () => textOf(await (await browser.get("/hub")).text());
     expect(await read()).toContain("Staging Deployed 22m ago");
     // Two hours on, the kept answer is too old to show unasked, and GitHub now refuses.
     running.providers.repository.failWith = 503;
@@ -276,14 +279,14 @@ describe("Home", () => {
     running.providers.repository.failWith = 503;
     const browser = running.browser();
     await browser.signIn(OWNER);
-    const home = textOf(await (await browser.get("/")).text());
+    const home = textOf(await (await browser.get("/hub")).text());
     expect(home).toContain("Health All of Health GitHub could not be read just now.");
-    expect(home).toContain("Waiting on you");
+    expect(home).toContain("For you");
   });
 
   it("says so where there is no deploy, no run and no agent", async () => {
     const { page } = await signedIn(TRACKER);
-    const home = await page("/");
+    const home = await page("/hub");
     expect(home.text).toContain("Staging No deploy found");
     expect(home.text).toContain("Production No deploy found");
     expect(home.text).toContain("Main No run found");
@@ -293,7 +296,7 @@ describe("Home", () => {
 
   it("escapes a title", async () => {
     const { page } = await signedIn([issue(30, { title: "<img src=x onerror=alert(1)>", labelled: ["triage"] })]);
-    const home = await page("/");
+    const home = await page("/hub");
     expect(home.html).not.toContain("<img src=x");
     expect(home.html).toContain("&lt;img src=x onerror=alert(1)&gt;");
   });

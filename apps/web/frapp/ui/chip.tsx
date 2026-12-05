@@ -36,6 +36,21 @@ const CHIP_PICKED_CLASS =
 
 export type ChipTone = keyof typeof CHIP_TONE_CLASSES;
 
+/**
+ * A picked chip's X is drawn one symbol big (20) inside a 26 chip, under the
+ * smallest control. A box that draws nothing takes the press across the
+ * smallest control's size (32), and across the touch size (44) where the
+ * pointer is a finger. The box is the button's own `::before`, so a press on
+ * it is a press on the X.
+ *
+ * The box ends at the chip's own right edge (the chip's `pr-1`) and grows
+ * back over the chip's words, which take no press of their own, so it never
+ * reaches sideways into what sits beside the chip (the next chip, the field
+ * people type in). Up and down it is centred, and stands past the chip.
+ */
+const CHIP_REMOVE_REACH_CLASS =
+  "fr:relative fr:before:absolute fr:before:top-1/2 fr:before:-right-1 fr:before:size-control-small fr:before:-translate-y-1/2 fr:pointer-coarse:before:size-touch";
+
 export function Chip({
   tone = "plain",
   lead,
@@ -97,11 +112,12 @@ export function Chip({
           aria-label={removeLabel}
           onClick={onRemove}
           className={cn(
-            "fr:grid fr:size-5 fr:cursor-pointer fr:place-items-center fr:rounded-full fr:text-text-muted fr:transition-colors fr:hover:bg-fill-active fr:hover:text-text",
+            "fr:grid fr:size-icon fr:cursor-pointer fr:place-items-center fr:rounded-full fr:text-text-muted fr:transition-colors fr:hover:bg-fill-active fr:hover:text-text",
+            CHIP_REMOVE_REACH_CLASS,
             FOCUS_CLASS,
           )}
         >
-          <X aria-hidden="true" className="fr:size-3.5" />
+          <X aria-hidden="true" className="fr:size-icon-small" />
         </button>
       ) : null}
     </span>
@@ -143,7 +159,7 @@ export function EventDot({
     <i
       aria-hidden="true"
       className={cn(
-        "fr:block fr:size-2 fr:shrink-0 fr:rounded-full",
+        "fr:block fr:size-dot fr:shrink-0 fr:rounded-full",
         EVENT_COLOR_CLASSES[type],
       )}
     />

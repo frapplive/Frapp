@@ -119,6 +119,27 @@ export default [
       ],
     },
   },
+  // New-tree files that predate one of #6685's rules, held back because an
+  // open PR was rewriting them; #6911 moves each onto its token and removes
+  // it here. Every other rule still applies. This list only shrinks.
+  ...Object.entries(
+    groupByFile({
+      // #6911 (after #6907): the face's fallback wait.
+      numberProp: ["frapp/ui/face.tsx"],
+      // #6911 (after #6908, #6901): a field's glyphs and target, the date
+      // field's day cell.
+      sizeStep: ["frapp/ui/field.tsx", "frapp/ui/date-field.tsx"],
+    }),
+  ).map(([file, except]) => ({
+    files: [file],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...webUiSyntaxExcept(["moreMenu"]),
+        ...newTreeWebSyntaxExcept(except),
+      ],
+    },
+  })),
   // Files that predate a rule, grandfathered from that rule alone until the
   // issue beside them lands; every other UI rule still applies. This list only
   // shrinks: never add a file to pass lint.

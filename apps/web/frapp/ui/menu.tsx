@@ -4,7 +4,8 @@ import * as RadixContext from "@radix-ui/react-context-menu";
 import * as RadixDropdown from "@radix-ui/react-dropdown-menu";
 import { Check, ChevronRight, Ellipsis } from "lucide-react";
 import type { ReactNode } from "react";
-import { CONTROL_WORDS } from "@repo/validation";
+import { float } from "@repo/theme/tokens";
+import { CONTROL_WORDS, menuOrder } from "@repo/validation";
 import { cn } from "./cn";
 import { IconButton } from "./icon-button";
 import { useLayerHost } from "./layer-host";
@@ -72,8 +73,12 @@ function EntryBody({ entry }: { entry: Exclude<MenuEntry, "separator"> }) {
       <span
         aria-hidden="true"
         className={cn(
-          "fr:grid fr:size-icon fr:shrink-0 fr:place-items-center fr:[&>svg]:size-4.5",
-          entry.danger ? "fr:text-bad" : "fr:text-text-muted",
+          "fr:grid fr:size-icon fr:shrink-0 fr:place-items-center fr:[&>svg]:size-icon",
+          entry.disabled
+            ? "fr:text-text-off"
+            : entry.danger
+              ? "fr:text-bad"
+              : "fr:text-text-muted",
         )}
       >
         {entry.icon}
@@ -87,7 +92,7 @@ function EntryBody({ entry }: { entry: Exclude<MenuEntry, "separator"> }) {
         ) : null}
       </span>
       {entry.checked ? (
-        <Check aria-hidden="true" className="fr:size-icon-small fr:shrink-0" />
+        <Check aria-hidden="true" className="fr:size-icon fr:shrink-0" />
       ) : null}
       {entry.trailing ? (
         <span className="fr:flex fr:shrink-0 fr:text-small fr:text-text-faint fr:[&>svg]:size-icon-small">
@@ -133,7 +138,9 @@ function MenuRows({
   // Both families' parts take the same props; one set of names keeps the
   // rows below written once.
   const Parts = MENU_PARTS[kind] as typeof RadixDropdown;
-  return entries.map((entry, index) =>
+  // Destructive rows last under a line, whatever order they came in: one
+  // list draws in one order on web and on the phone (#6446, #6681).
+  return menuOrder(entries).map((entry, index) =>
     entry === "separator" ? (
       <Parts.Separator
         key={entryKey(entry, index)}
@@ -157,8 +164,8 @@ function MenuRows({
         </Parts.SubTrigger>
         <Parts.Portal container={host}>
           <Parts.SubContent
-            sideOffset={8}
-            collisionPadding={12}
+            sideOffset={float.submenuOffset}
+            collisionPadding={float.edge}
             className={MENU_CLASS}
           >
             <MenuRows entries={entry.submenu} kind={kind} />
@@ -224,8 +231,8 @@ export function Menu({
         <RadixDropdown.Content
           align={align}
           side={side}
-          sideOffset={6}
-          collisionPadding={12}
+          sideOffset={float.offset}
+          collisionPadding={float.edge}
           aria-label={label}
           className={MENU_CLASS}
           onCloseAutoFocus={onCloseAutoFocus}
@@ -262,7 +269,7 @@ export function ContextMenu({
       <RadixContext.Trigger asChild>{children}</RadixContext.Trigger>
       <RadixContext.Portal container={host}>
         <RadixContext.Content
-          collisionPadding={12}
+          collisionPadding={float.edge}
           aria-label={label}
           className={MENU_CLASS}
         >

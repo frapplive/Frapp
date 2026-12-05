@@ -40,7 +40,7 @@ export const TALK_TOOLS: Tool[] = [
     name: "list_agents",
     title: "See who is working on what",
     description:
-      "Every agent session that called the console lately: the connection it runs under and who that acts for, the issue it checked in on, that issue's epic, its state, its branch and its pull request. Read it before you start, so two agents do not take the same work, and to find who to ask about an issue.",
+      "Every agent session that called the console lately: the connection it runs under and who that acts for, the issue it checked in on, that issue's epic, its state (the word it checked in with, and `summary`: what is true of its pull request now and who acts next), whether it is finished, its branch and its pull request. Read it before you start, so two agents do not take the same work, and to find who to ask about an issue.",
     writes: false,
     input: {
       epic: { type: "integer", description: "Only agents on this epic or on an issue under it, at any depth.", min: 1, optional: true },
@@ -59,6 +59,9 @@ export const TALK_TOOLS: Tool[] = [
           working_on: linkedOf(agent.work) ?? (agent.workingOn === null ? null : { number: agent.workingOn }),
           epic: linkedOf(agent.epic),
           state: agent.state,
+          summary: agent.summary.words,
+          finished: agent.summary.finished,
+          ...(agent.note ? { note: agent.note } : {}),
           branch: agent.branch,
           pull_request: linkedOf(agent.pull),
           checked_in: agent.checkedInAt?.toISOString() ?? null,

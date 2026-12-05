@@ -55,7 +55,7 @@ beforeEach(() => {
     "fetch",
     vi.fn(async () => ({ status: answer.status, ok: answer.status < 400, redirected: answer.redirected ?? false, text: async () => `<!doctype html><html><head><title>New</title></head><body>${answer.html}</body></html>` })),
   );
-  Object.defineProperty(win, "location", { configurable: true, value: { href: "http://console.test/work/issues/6", reload } });
+  Object.defineProperty(win, "location", { configurable: true, value: { href: "http://console.test/issues/6", reload } });
 });
 afterEach(() => {
   vi.useRealTimers();

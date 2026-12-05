@@ -1,7 +1,8 @@
 /**
  * Word that something a page shows has changed, so an open page fetches
  * itself again instead of waiting for a reload. This is the one place a
- * change is announced and the one place that says which pages care.
+ * change is announced, and it says which pages care; every page also
+ * listens for the sidebar's own areas (`SIDEBAR_AREAS`, http/pages.ts).
  *
  * What is sent is small on purpose: the kinds of thing that changed, never
  * the thing itself. A page that hears its kind asks the server for its own
@@ -13,7 +14,7 @@
 import type { Live } from "./live.js";
 
 /** The kinds of thing a page shows that change while it is open. */
-export const AREAS = ["agents", "plans", "talk", "issues", "pulls", "health", "playbook"] as const;
+export const AREAS = ["agents", "plans", "cards", "gaps", "stalls", "talk", "issues", "pulls", "health", "playbook"] as const;
 export type Area = (typeof AREAS)[number];
 
 /** What one announcement carries. */
@@ -36,8 +37,12 @@ export function announce(live: Live, areas: readonly Area[], issue?: number | nu
 const TRACKER: readonly Area[] = ["issues", "pulls", "agents"];
 const BY_TOOL: Record<string, readonly Area[]> = {
   // What an agent is on, and how far along, is the Agents page. Starting also hands it lessons, which counts them.
-  check_in: ["agents", "playbook"],
-  post_plan: ["plans", "agents"],
+  check_in: ["agents", "playbook", "gaps"],
+  // What an agent could not reach waits on a person (gaps.ts).
+  report_gap: ["gaps", "agents"],
+  post_plan: ["plans", "cards", "agents"],
+  // A card answered with a yes starts a build, which is a start and a plan built.
+  answer_card: ["cards", "plans", "agents"],
   start_agent: ["plans", "agents"],
   // Talk also moves the dot that says an agent needs someone.
   send_message: ["talk", "agents"],
@@ -67,15 +72,20 @@ export const areasForTool = (name: string): readonly Area[] => BY_TOOL[name] ?? 
  */
 export const areasForCopy = (items: boolean): readonly Area[] => (items ? ["issues", "pulls", "health", "agents"] : ["pulls", "health"]);
 
-/** What each section's pages show. Home gathers a little of everything. */
+/** What each place's pages show. The Hub's "For you" gathers a little of everything. Every page also listens for the sidebar's own counts and agents (pages.ts). */
 const BY_PAGE: Record<string, readonly Area[]> = {
-  "/": AREAS,
-  "/agents": ["agents", "plans", "talk", "issues"],
-  "/work": ["issues", "pulls", "plans", "talk", "agents"],
-  "/hub": ["agents", "plans", "talk"],
+  "/hub": AREAS,
+  "/needs-you": ["cards", "gaps", "stalls", "plans", "agents", "issues"],
+  // A pull request going green or merging changes what an agent's row says (agent-state.ts).
+  "/agents": ["agents", "gaps", "plans", "talk", "issues", "pulls"],
+  "/issues": ["issues", "pulls", "plans", "talk", "agents", "stalls"],
+  "/roadmap": ["issues", "pulls"],
+  "/pulls": ["issues", "pulls", "agents"],
   "/playbook": ["playbook"],
   "/health": ["health", "issues", "pulls"],
-  "/settings": ["agents", "plans"],
+  "/settings": ["agents", "gaps", "plans", "stalls"],
+  "/settings/gateway": ["agents"],
+  "/find": ["issues", "pulls"],
 };
 
 /** The areas a page in a section listens to. A section this does not know listens to everything. */

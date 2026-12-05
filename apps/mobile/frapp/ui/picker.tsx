@@ -5,12 +5,18 @@ import { nothingMatchesLine } from "@repo/validation";
 import { selectionHaptic } from "@/lib/haptics";
 import { color, opacity, radius, scrollbar, size, space, text } from "../theme";
 import { SearchField } from "./field";
-import { useAccent } from "./provider";
 import { Sheet } from "./sheet";
 import { EmptyLine } from "./states";
 import { Symbol } from "./symbol";
+import { touchReach } from "./touch";
 
 export type PickerSize = "base" | "small";
+
+/** The pill is drawn 32 or 26; a touch answers across 44 at either size. */
+const PILL_REACH = {
+  base: touchReach(size.controlSmall, { sideways: space[1.5] }),
+  small: touchReach(size.chip, { sideways: space[1.5] }),
+} as const;
 
 type PickerPillProps = {
   /** The current value's own label, or `null` when nothing is picked. */
@@ -30,9 +36,10 @@ type PickerPillProps = {
 };
 
 /**
- * The pill every picker shows its value on: the value and a chevron, or a
- * dashed pill with its placeholder while nothing is picked (the boards'
- * `.chip.pk`; R9bPhones' status, "Online").
+ * The pill every picker shows its value on: the value and a chevron. While
+ * nothing is picked it is the same pill, dashed, with its placeholder in
+ * muted words and the chevron kept (the boards' `.chip.pk` and
+ * `.chip.pk.mty`; R9bPhones' status, "Online"), as on web (#6681).
  */
 export function PickerPill({
   shown,
@@ -52,7 +59,7 @@ export function PickerPill({
       accessibilityLabel={label ? `${label}, ${words}` : words}
       accessibilityState={{ expanded: held, disabled }}
       disabled={disabled}
-      hitSlop={space[1.5]}
+      hitSlop={PILL_REACH[step]}
       onPress={onPress}
       style={({ pressed }) => [
         styles.pill,
@@ -171,7 +178,6 @@ export function PickerList<T extends string>({
   options: readonly PickerOption<T>[];
   onPick: (value: T) => void;
 }) {
-  const accent = useAccent();
   const [query, setQuery] = useState("");
   const searches = options.length > PICKER_SEARCH_PAST;
   const shown = useMemo(
@@ -232,7 +238,9 @@ export function PickerList<T extends string>({
                       </Text>
                     ) : null}
                   </View>
-                  {picked ? <Symbol name="check" tint={accent.text} /> : null}
+                  {picked ? (
+                    <Symbol name="check" size="small" tint={color.text} />
+                  ) : null}
                 </Pressable>
               );
             }}
@@ -254,7 +262,7 @@ const styles = StyleSheet.create({
     paddingRight: space[2.5],
     borderRadius: radius.button,
     borderWidth: 1,
-    borderColor: color.lineStrong,
+    borderColor: color.fieldEdge,
     backgroundColor: color.fillField,
   },
   pillSmall: {

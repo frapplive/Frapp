@@ -514,11 +514,11 @@ describe("the tools", () => {
     await console_();
     const { client } = await connected();
     const { tools } = await client.listTools();
-    expect(tools.map((tool) => tool.name)).toEqual(["whoami", "check_in", "list_board", "list_pulls", "find_issues", "get_issue", "create_issue", "add_comment", "set_priority", "set_state", "close_issue", "reopen_issue", "find_lessons", "add_lesson", "confirm_lesson", "dispute_lesson", "list_graduates", "waiting_on", "list_agents", "post_note", "read_notes", "send_message", "read_inbox", "list_calls", "get_call", "list_accounts", "start_agent", "post_plan", "get_plan", "list_starts"]);
+    expect(tools.map((tool) => tool.name)).toEqual(["whoami", "check_in", "list_board", "list_pulls", "find_issues", "get_issue", "create_issue", "add_comment", "set_priority", "set_state", "close_issue", "reopen_issue", "find_lessons", "add_lesson", "confirm_lesson", "dispute_lesson", "list_graduates", "waiting_on", "list_agents", "post_note", "read_notes", "send_message", "read_inbox", "list_calls", "get_call", "list_accounts", "start_agent", "post_plan", "get_plan", "report_gap", "list_starts", "list_cards", "answer_card"]);
     for (const tool of tools) {
       expect(tool.name.length).toBeLessThanOrEqual(64);
       expect(tool.title).toBeTruthy();
-      expect(tool.annotations?.readOnlyHint).toBe(!["check_in", "create_issue", "add_comment", "set_priority", "set_state", "close_issue", "reopen_issue", "add_lesson", "confirm_lesson", "dispute_lesson", "post_note", "send_message", "read_inbox", "start_agent", "post_plan"].includes(tool.name));
+      expect(tool.annotations?.readOnlyHint).toBe(!["check_in", "create_issue", "add_comment", "set_priority", "set_state", "close_issue", "reopen_issue", "add_lesson", "confirm_lesson", "dispute_lesson", "post_note", "send_message", "read_inbox", "start_agent", "post_plan", "report_gap", "answer_card"].includes(tool.name));
       expect(tool.annotations?.destructiveHint).toBe(false);
       expect(tool.inputSchema).toMatchObject({ type: "object", additionalProperties: false });
     }
@@ -550,8 +550,8 @@ describe("the tools", () => {
     type Answer = { who: string; merges: boolean; total: number; waiting: { kind: string; total: number; rows: Record<string, unknown>[] }[] };
     const mine = (await call(client, "waiting_on")).value as Answer;
     expect([mine.who, mine.merges, mine.total]).toEqual([OWNER.login, true, 4]);
-    expect(mine.waiting.map((kind) => [kind.kind, kind.total])).toEqual([["merge", 1], ["agents", 1], ["incidents", 1], ["by_hand", 1], ["triage", 0]]);
-    expect(mine.waiting[0]?.rows[0]).toMatchObject({ number: 5, console_url: `${(running as Running).origin}/work/pulls/5` });
+    expect(mine.waiting.map((kind) => [kind.kind, kind.total])).toEqual([["merge", 1], ["agents", 1], ["gaps", 0], ["stalled", 0], ["incidents", 1], ["by_hand", 1], ["triage", 0]]);
+    expect(mine.waiting[0]?.rows[0]).toMatchObject({ number: 5, console_url: `${(running as Running).origin}/pulls/5` });
     expect(mine.waiting[1]?.rows[0]).toMatchObject({ connection: "Account A", state: "blocked", working_on: 7 });
     // By name or by login, and one kind alone.
     const theirs = (await call(client, "waiting_on", { who: "other", kind: "triage" })).value as Answer;
@@ -598,7 +598,7 @@ describe("the tools", () => {
         { by: 'Claude ("Account A", for Paul)', text: "Found it." },
       ],
       url: "https://github.com/frapplive/Frapp/issues/6",
-      console_url: `${running?.origin}/work/issues/6`,
+      console_url: `${running?.origin}/issues/6`,
     });
     expect((await call(client, "get_issue", { number: 6, comments: false })).value).not.toHaveProperty("comments");
     const missing = await call(client, "get_issue", { number: 999 });
@@ -636,7 +636,7 @@ describe("the tools", () => {
         closes: [11],
         merging: { state: "ready", why_not: [], checks: { passed: 30, failed: 0, running: 0, of: 30 }, review: "none", conflicts: false, in_merge_queue: false, branch: "claude/branch-40", into: "main", additions: 212, deletions: 38, files: 9 },
         url: "https://github.com/frapplive/Frapp/pull/40",
-        console_url: `${running?.origin}/work/pulls/40`,
+        console_url: `${running?.origin}/pulls/40`,
       },
     ]);
     expect(pulls.in_merge_queue).toEqual([]);
@@ -702,7 +702,7 @@ describe("the tools", () => {
     // The page a person opens shows what the agent did, at once.
     const browser = running.browser();
     await browser.signIn(OWNER);
-    expect(textOf(await (await browser.get("/work/issues/7")).text())).toContain("Send button is cut off");
+    expect(textOf(await (await browser.get("/issues/7")).text())).toContain("Send button is cut off");
 
     // The audit log names the person and the connection, and never what was written.
     const { rows: audits } = await db.query<{ action: string; actor_login: string; detail: Record<string, unknown> }>(
@@ -851,7 +851,7 @@ describe("what an agent is working on", () => {
     ]);
     for (const [args, says] of [
       [{ issue: 99, state: "working" }, "The console's copy of GitHub has no #99."],
-      [{ state: "napping" }, '"state" is not one of: starting, working, blocked, waiting_for_review, done.'],
+      [{ state: "napping" }, '"state" is not one of: starting, working, blocked, waiting_for_review, done, limit_hit.'],
       [{ state: "working", session_link: "https://evil.example/x" }, '"session_link" is not a link to claude.ai.'],
       [{ state: "working", branch: "a b; rm" }, '"branch" is not a branch name.'],
     ] as const) {
@@ -1482,9 +1482,9 @@ describe("pages that update by themselves", () => {
     await console_([issue(6)]);
     const browser = (running as Running).browser();
     await browser.signIn(OWNER);
-    expect(await (await browser.get("/agents")).text()).toContain('<main class="pane" data-live-areas="agents,plans,talk,issues">');
-    expect(await (await browser.get("/")).text()).toContain('data-live-areas="agents,plans,talk,issues,pulls,health,playbook"');
+    expect(await (await browser.get("/agents")).text()).toContain('<main class="pane" data-live-areas="agents,gaps,plans,talk,issues,pulls,cards,stalls">');
+    expect(await (await browser.get("/hub")).text()).toContain('data-live-areas="agents,plans,cards,gaps,stalls,talk,issues,pulls,health,playbook"');
     // Under a dialog, a form is being filled in. (A form's answer is in playbook.spec.ts.)
-    expect(await (await browser.get("/work/new")).text()).not.toContain("data-live-areas");
+    expect(await (await browser.get("/issues/new")).text()).not.toContain("data-live-areas");
   });
 });

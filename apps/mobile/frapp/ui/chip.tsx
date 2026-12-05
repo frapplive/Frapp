@@ -3,8 +3,16 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { color, eventTypeColor, radius, size, space, text } from "../theme";
 import { useAccent } from "./provider";
 import { Symbol } from "./symbol";
+import { touchReach } from "./touch";
 
 export type ChipTone = "plain" | "on" | "ok";
+
+/**
+ * A chip is drawn 26 tall and its X 20 across; a touch answers across 44.
+ * A chip that toggles keeps a sideways reach, for one short word ("All").
+ */
+const TOGGLE_REACH = touchReach(size.chip, { sideways: space[2] });
+const REMOVE_REACH = touchReach(size.icon, { width: size.icon });
 
 type ChipProps = {
   label: string;
@@ -72,7 +80,7 @@ export function Chip({
         accessibilityRole="button"
         accessibilityLabel={label}
         accessibilityState={{ selected: pressed }}
-        hitSlop={space[2]}
+        hitSlop={TOGGLE_REACH}
         onPress={onPress}
         style={({ pressed: down }) => [
           styles.chip,
@@ -91,7 +99,7 @@ export function Chip({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={removeLabel}
-          hitSlop={space[3]}
+          hitSlop={REMOVE_REACH}
           onPress={onRemove}
           style={({ pressed: down }) => [styles.remove, down && styles.down]}
         >
@@ -144,11 +152,15 @@ const styles = StyleSheet.create({
   down: { backgroundColor: color.fillActive },
   label: { ...text("meta", "semibold") },
   remove: {
-    width: space[5],
-    height: space[5],
+    width: size.icon,
+    height: size.icon,
     borderRadius: radius.full,
     alignItems: "center",
     justifyContent: "center",
   },
-  dot: { width: space[2], height: space[2], borderRadius: radius.full },
+  dot: {
+    width: size.dot,
+    height: size.dot,
+    borderRadius: radius.full,
+  },
 });

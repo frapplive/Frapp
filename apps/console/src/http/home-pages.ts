@@ -1,18 +1,20 @@
 /**
- * Home: the console's first page. It leads with what waits on the person
- * signed in (src/home.ts), each a row that opens the thing, and one line
- * when nothing does. Under that, two short looks at pages of their own:
+ * The Hub's "For you": the console's first page, and what Home was until
+ * the sidebar was laid out again (#6861). It leads with what waits on the
+ * person signed in (src/home.ts), each a row that opens the thing, and one
+ * line when nothing does. Under that, two short looks at pages of their own:
  * Health as three tiles, and the agents that have called in the last day.
+ * The Hub becomes a team chat in #6866, and this list is rebuilt there.
  */
 
-import type { SeenAgent } from "../agent-door.js";
+import type { WorkingAgent } from "../agent-talk.js";
+import { fixPlace, type Gap } from "../gaps.js";
 import type { Loaded, RepoHealth } from "../github.js";
+import type { Stall } from "../stalls.js";
 import { WAITING_ALONE, WAITING_KINDS, WAITING_WORD, type AgentsNow, type Waiting, type WaitingKind } from "../home.js";
-import type { Session } from "../sessions.js";
 import { hrefOf, type IssueRow, type PullRow } from "../work.js";
-import { STATE_SYMBOL, STATE_WORD } from "./agent-pages.js";
 import { PRIORITY_WORD } from "./work-pages.js";
-import { agoInline, CHECK_SYMBOL, count, emptyRow, escapeHtml, face, heading, section, shell, status } from "./pages.js";
+import { agoInline, CHECK_SYMBOL, count, emptyRow, escapeHtml, face, heading, section, shell, status, type Viewer } from "./pages.js";
 
 /** The kind the address asks to read at length; anything else is the whole page. */
 export const parseShow = (query: URLSearchParams): WaitingKind | undefined => WAITING_KINDS.find((kind) => kind === query.get("show"));
@@ -35,18 +37,46 @@ const pullRow = (pull: PullRow, now: Date) =>
   );
 
 /** The row opens what the agent is on. A session's own link opens only for the Claude account that owns it, so it is not offered. */
-function agentRow(agent: SeenAgent, now: Date): string {
-  const word = agent.state ? (STATE_WORD[agent.state] ?? "Calling") : "Has not checked in";
+function agentRow(agent: WorkingAgent, now: Date): string {
+  const word = agent.summary.words;
   return (
-    `<a class="r t" href="${agent.workingOn === null ? "/agents" : hrefOf({ isPull: false, number: agent.workingOn })}">${status(agent.state ? (STATE_SYMBOL[agent.state] ?? "idle") : "idle", word)}` +
+    `<a class="r t" href="${agent.workingOn === null ? "/agents" : hrefOf({ isPull: false, number: agent.workingOn })}">${status(agent.summary.symbol, word)}` +
     `<div class="bx"><div class="ttl"><span class="tt el${agent.workingOn === null ? " mu" : ""}">${escapeHtml(agent.workingOn === null ? "No issue named" : (agent.title ?? `Issue ${agent.workingOn}`))}</span></div>` +
-    `<div class="mt mid gap"><span class="who">${face(agent.label, true, true)}</span><span class="el">${escapeHtml(agent.label)} · ${word}` +
+    `<div class="mt mid gap"><span class="who">${face(agent.label, true, true)}</span><span class="el">${escapeHtml(agent.label)} · ${escapeHtml(word)}` +
     (agent.workingOn === null ? "" : ` · ${number(agent.workingOn)}`) +
     `</span></div></div>${when(agent.checkedInAt ?? agent.lastSeenAt, now)}</a>`
   );
 }
 
-const ISSUE_SYMBOL: Record<Exclude<WaitingKind, "merge" | "agents">, string> = {
+/** A gap opens on "Needs you", where it is granted. */
+const gapRow = (gap: Gap, now: Date) =>
+  row(
+    `/needs-you#gap-${gap.id}`,
+    status(gap.couldGoOn ? "wt" : "bad", "Can't reach"),
+    `${gap.label} cannot reach ${gap.what}`,
+    gap.reports > 1 ? `<span class="chip">${count(gap.reports)} reports</span>` : "",
+    `${gap.issue !== null ? `Issue ${number(gap.issue)} · ` : ""}${escapeHtml(gap.neededFor)} · ${escapeHtml(fixPlace(gap.kind))}`,
+    gap.lastAt,
+    now,
+  );
+
+/** A stalled claim opens on "Needs you", where it is released or given to another agent. */
+const stalledRow = (stall: Stall, now: Date) =>
+  row(
+    `/needs-you#stall-${stall.number}`,
+    status("wt", "Stalled"),
+    stall.title ?? `Issue ${stall.number}`,
+    "",
+    `Issue ${number(stall.number)} · ${stallWords(stall, now)}`,
+    stall.lastActivityAt,
+    now,
+  );
+
+/** "No activity for 4 hours, last was Account A": what a stalled row says. */
+export const stallWords = (stall: Pick<Stall, "lastActivityAt" | "lastBy">, now: Date) =>
+  `No activity for ${count(Math.max(0, Math.floor((now.getTime() - stall.lastActivityAt.getTime()) / 3_600_000)))} hours${stall.lastBy ? `, last was ${escapeHtml(stall.lastBy)}` : ""}`;
+
+const ISSUE_SYMBOL: Record<Exclude<WaitingKind, "merge" | "agents" | "gaps" | "stalled">, string> = {
   incidents: status("bad", "Open incident"),
   by_hand: status("wt", "Done by hand"),
   triage: status("dr", "Triage, no priority"),
@@ -70,7 +100,7 @@ function kindSection<Row>(kind: WaitingKind, group: { total: number; rows: Row[]
     group.total > group.rows.length
       ? alone
         ? `<span class="fa sm tail">The first ${WAITING_ALONE}</span>`
-        : `<a href="/?show=${kind}">Show all ${count(group.total)}</a>`
+        : `<a href="/hub?show=${kind}">Show all ${count(group.total)}</a>`
       : "";
   return (
     `<section class="st"><div class="sec">${WAITING_WORD[kind]} <span class="n">${count(group.total)}</span>${more}</div>` +
@@ -108,17 +138,27 @@ const agentsNow = (agents: AgentsNow, now: Date) =>
     link: `<a href="/agents">All agents</a>`,
   });
 
-/** What Home shows under the waiting rows. */
+/** The decision cards that wait on the reader (card-pages.ts), already drawn, and how many there are. */
+export interface HomeCards {
+  html: string;
+  total: number;
+}
+
+/** What "For you" shows under the waiting rows. */
 export interface HomeBeside {
   repo: Loaded<RepoHealth>;
   agents: AgentsNow;
 }
 
-export function homePage(session: Session, waiting: Waiting, now: Date, show?: WaitingKind, beside?: HomeBeside): string {
+export function forYouPage(session: Viewer, waiting: Waiting, now: Date, show?: WaitingKind, beside?: HomeBeside, cards: HomeCards = { html: "", total: 0 }): string {
   const one = (kind: WaitingKind) => !show || show === kind;
   const sections =
+    // A question an agent waits on comes before everything else that waits.
+    (show ? "" : cards.html) +
     (one("merge") ? kindSection("merge", waiting.merge, pullRow, now, show === "merge") : "") +
     (one("agents") ? kindSection("agents", waiting.agents, agentRow, now, show === "agents") : "") +
+    (one("gaps") ? kindSection("gaps", waiting.gaps, gapRow, now, show === "gaps") : "") +
+    (one("stalled") ? kindSection("stalled", waiting.stalled, stalledRow, now, show === "stalled") : "") +
     (one("incidents") ? kindSection("incidents", waiting.incidents, issueRow("incidents"), now, show === "incidents") : "") +
     (one("by_hand") ? kindSection("by_hand", waiting.by_hand, issueRow("by_hand"), now, show === "by_hand") : "") +
     (one("triage") ? kindSection("triage", waiting.triage, issueRow("triage"), now, show === "triage") : "");
@@ -126,7 +166,8 @@ export function homePage(session: Session, waiting: Waiting, now: Date, show?: W
   const nothing = waiting.copied
     ? `<div class="grp"><div class="r">${status("ok", "Nothing waiting")}<span class="mu">Nothing is waiting on you.</span></div></div>`
     : `<div class="grp">${emptyRow("Nothing has been copied from GitHub yet.")}</div>`;
-  const back = show ? `<div class="mid fl"><span class="fx"></span><a href="/">All of Home</a></div>` : "";
-  const title = `Waiting on you${waiting.total > 0 ? ` <span class="n">${count(waiting.total)}</span>` : ""}`;
-  return shell("/", session, "Home", heading("Home"), back + `<div class="sec lead">${title}</div>` + `<div class="stack">${sections || nothing}${show || !beside ? "" : healthTiles(beside.repo, now) + agentsNow(beside.agents, now)}</div>`);
+  const back = show ? `<div class="mid fl"><span class="fx"></span><a href="/hub">Everything for you</a></div>` : "";
+  const total = waiting.total + cards.total;
+  const title = `For you${total > 0 ? ` <span class="n">${count(total)}</span>` : ""}`;
+  return shell("/hub", session, "Hub", heading("Hub"), back + `<div class="sec lead">${title}</div>` + `<div class="stack">${sections || nothing}${show || !beside ? "" : healthTiles(beside.repo, now) + agentsNow(beside.agents, now)}</div>`);
 }

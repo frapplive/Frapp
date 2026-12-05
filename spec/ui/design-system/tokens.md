@@ -30,8 +30,8 @@ Neither app has a token file of its own: Stage 0 gave each app one (`apps/web/fr
 ## What each group is for
 
 - **Surfaces** step up by luminance: `ground` (the window), `pane` (anything read), `raised` (a group, a card, a dialog, a sheet), `held` (selected or held down), `float` (a menu or a popover). Text and lines are white at an alpha, so they sit correctly on all of them.
-- **Lines and fills.** `line` edges a pane and rules rows; `line-strong` edges a floating layer, a field or a picture; `control-edge` outlines a quiet button; `control-mark` rings an empty check. `fill-field`, `fill-hover` and `fill-active` are the three washes a control takes.
-- **Text** has four levels: `text`, `text-muted` (meta lines, section titles), `text-faint` (counts, timestamps, placeholders), `text-off` (cannot be used).
+- **Lines and fills.** `line` edges a pane and rules rows; `line-strong` edges a floating layer or a picture; `field-edge` edges a text field, a search field, a picker or the composer at rest; `control-edge` outlines a quiet button; `control-mark` rings an empty check, and edges a field under the pointer or a search that holds a value. `fill-field`, `fill-hover` and `fill-active` are the three washes a control takes.
+- **Text** has four levels: `text`, `text-muted` (meta lines, section titles), `text-faint` (counts, timestamps, placeholders), `text-off` (cannot be used). `text-faint` clears 4.5:1 only on a solid surface, so text over glass or straight on the wash takes `text-muted` or stronger: the sidebar's section headings and the phone's section header counts do (#6679). Web's list in `apps/web/frapp/gallery/contrast-pairs.ts` and the phone's in `apps/mobile/frapp/ui/contrast-pairs.ts` measure each.
 - **Status** is `ok`, `warn`, `bad`, drawn as a symbol's colour, each with a wash and an edge for the rare boxed state.
 - **The chapter's colour** (`accent-*`) marks only what is selected, on or a link, plus the chapter's mark. Its seven roles come from the accent engine ([`accent-engine.md`](accent-engine.md)) at runtime; the defaults are the house gold run through the same engine. Web's shell sets a chapter's palette on its own element, and each class reads it there (the theme's accent block is `@theme inline` for that reason). The phone's provider (`FrappUi`, `apps/mobile/frapp/ui/provider.tsx`) reads the palette through `useChapterAccent` in `@repo/hooks` and hands the roles to components as `useAccent()`, so a phone component reads a role from there and never from the token module; the default shows only while no palette is loaded or stored (#6446).
 - **The main button** is white (`main-button`). The states no board draws are tokens too: a filled button under the pointer, held down, and held back (`main-button-off`, a solid grey and not an opacity, so a button that stays focusable keeps a whole focus ring). **House gold** only where Frapp speaks as itself.
@@ -78,6 +78,7 @@ Each was lifted onto a scale; anything within a pixel or two of a step took the 
 | Channel row 31 (a long list) | `nav-row-dense` 32 | |
 | White lines at 8%, 9% and 10% | `line` 9% | |
 | White edges at 12% to 20% | `line-strong` 16% | |
+| A field's edge, `.fld` at white 18% (about 1.75:1) | `field-edge` 36% | A step away from the boards, not a rounding: a field's edge clears 3:1 on every surface, as [foundations.md § A control's edge clears 3:1](foundations.md#3-borders--hairlines) asks. The boards' value fell short (#6684, 2026-12-05). |
 | White fills at 4.5% to 6% | `fill-hover` 5% | |
 | White fills at 7% to 14% | `fill-active` 10% | |
 | Text at 60% to 82% white (sidebar rows, icon buttons, tab labels) | `text-muted` 66%, or `text` when it is the thing being read | Four text levels, not nine. |

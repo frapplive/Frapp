@@ -182,4 +182,93 @@ describe("native Apple auth", () => {
     ).rejects.toBe(refusal);
     expect(onProviderRejected).not.toHaveBeenCalled();
   });
+
+  const appleRejecting = (code: string) => ({
+    isAvailableAsync: async () => true,
+    signInAsync: async () => {
+      throw Object.assign(new Error("native"), { code });
+    },
+    AppleAuthenticationScope: { FULL_NAME: "FULL_NAME", EMAIL: "EMAIL" },
+  });
+
+  it.each([
+    "ERR_REQUEST_UNKNOWN",
+    "ERR_REQUEST_FAILED",
+    "ERR_REQUEST_NOT_HANDLED",
+    "ERR_INVALID_RESPONSE",
+    "ERR_REQUEST_NOT_INTERACTIVE",
+  ])(
+    "falls back to the browser, and says so, when the sheet gives out with %s",
+    async (code) => {
+      vi.spyOn(Platform, "OS", "get").mockReturnValue("ios");
+      vi.spyOn(console, "warn").mockImplementation(() => {});
+      setAppleAuthLoaderForTests(() => appleRejecting(code));
+      const signInWithIdToken = vi.fn();
+      const onProviderRejected = vi.fn();
+      const onSheetFailed = vi.fn();
+
+      await expect(
+        signInWithNativeApple(
+          { auth: { signInWithIdToken } } as never,
+          onProviderRejected,
+          onSheetFailed,
+        ),
+      ).resolves.toBe("unavailable");
+      expect(onSheetFailed).toHaveBeenCalledTimes(1);
+      expect(onSheetFailed).toHaveBeenCalledWith(
+        expect.objectContaining({ code }),
+      );
+      expect(onProviderRejected).not.toHaveBeenCalled();
+      expect(signInWithIdToken).not.toHaveBeenCalled();
+    },
+  );
+
+  it("stays silent when the member cancels the sheet", async () => {
+    vi.spyOn(Platform, "OS", "get").mockReturnValue("ios");
+    setAppleAuthLoaderForTests(() => appleRejecting("ERR_REQUEST_CANCELED"));
+    const onSheetFailed = vi.fn();
+
+    await expect(
+      signInWithNativeApple({ auth: {} } as never, undefined, onSheetFailed),
+    ).resolves.toBe("cancelled");
+    expect(onSheetFailed).not.toHaveBeenCalled();
+  });
+
+  it("still throws a sheet error it does not know", async () => {
+    vi.spyOn(Platform, "OS", "get").mockReturnValue("ios");
+    setAppleAuthLoaderForTests(() => appleRejecting("ERR_INVALID_SCOPE"));
+    const onSheetFailed = vi.fn();
+
+    await expect(
+      signInWithNativeApple({ auth: {} } as never, undefined, onSheetFailed),
+    ).rejects.toMatchObject({ code: "ERR_INVALID_SCOPE" });
+    expect(onSheetFailed).not.toHaveBeenCalled();
+  });
+
+  it("does not take a Supabase refusal for a sheet failure", async () => {
+    vi.spyOn(Platform, "OS", "get").mockReturnValue("ios");
+    setAppleAuthLoaderForTests(() => ({
+      isAvailableAsync: async () => true,
+      signInAsync: async () => ({
+        identityToken: "jwt-token",
+        email: null,
+        fullName: null,
+      }),
+      AppleAuthenticationScope: { FULL_NAME: "FULL_NAME", EMAIL: "EMAIL" },
+    }));
+    // Even one that carries a sheet code: only `signInAsync`'s throw counts.
+    const refusal = { message: "Database error", code: "ERR_REQUEST_UNKNOWN" };
+    const onSheetFailed = vi.fn();
+
+    await expect(
+      signInWithNativeApple(
+        {
+          auth: { signInWithIdToken: vi.fn(async () => ({ error: refusal })) },
+        } as never,
+        undefined,
+        onSheetFailed,
+      ),
+    ).rejects.toBe(refusal);
+    expect(onSheetFailed).not.toHaveBeenCalled();
+  });
 });

@@ -115,6 +115,14 @@ export interface ConnectionIndicator {
 }
 
 /**
+ * What dismissing the phone's connection pill does, for a screen reader: the
+ * hint on its Dismiss control, in today's pill and the new tree's. Web's pill
+ * has no dismiss (`spec/ui/resilience/connection-state.md` § One indicator).
+ */
+export const CONNECTION_DISMISS_HINT =
+  "Hides this message. It returns if the connection has not recovered.";
+
+/**
  * The single connection indicator on both surfaces
  * (`spec/ui/resilience/connection-state.md` § One indicator).
  *

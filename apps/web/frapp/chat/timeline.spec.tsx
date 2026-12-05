@@ -88,6 +88,7 @@ const KIT: RowKit = {
   discard: vi.fn(),
   jumpTo: vi.fn(),
   receiptOf: () => null,
+  albumOfferOf: () => null,
   act: null,
   memberCount: null,
 };
