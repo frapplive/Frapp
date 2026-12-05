@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useIsFocused } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -64,7 +70,6 @@ type ScreenChannel = {
  * (rule 8, as today's thread does).
  */
 export function ChannelScreen({ channelId }: { channelId: string }) {
-  const insets = useSafeAreaInsets();
   const channels = useChannels();
   const channel = useMemo(
     () =>
@@ -75,16 +80,16 @@ export function ChannelScreen({ channelId }: { channelId: string }) {
   );
   const name = channel?.name ?? "";
   return (
-    <View style={styles.screen}>
-      <Wash />
-      <View style={{ paddingTop: insets.top }}>
+    <ConversationFrame
+      header={
         <Header
           lead="back"
           backTo={CHANNEL_LIST_WORDS.list}
           title={name}
           thing={name || undefined}
         />
-      </View>
+      }
+    >
       {channel ? (
         <Conversation key={channel.id} channel={channel} />
       ) : channels.data === undefined ? (
@@ -103,6 +108,29 @@ export function ChannelScreen({ channelId }: { channelId: string }) {
       ) : (
         <EmptyLine line={CHANNEL_VIEW_WORDS.gone} />
       )}
+    </ConversationFrame>
+  );
+}
+
+/**
+ * A conversation's screen: the ground and the wash, the header inside the
+ * safe area, then the conversation filling the rest. Not `Screen`, whose
+ * content is one scroll view: a conversation is its own inverted list with
+ * the composer at its foot.
+ */
+function ConversationFrame({
+  header,
+  children,
+}: {
+  header: ReactNode;
+  children: ReactNode;
+}) {
+  const insets = useSafeAreaInsets();
+  return (
+    <View style={styles.screen}>
+      <Wash />
+      <View style={{ paddingTop: insets.top }}>{header}</View>
+      {children}
     </View>
   );
 }
