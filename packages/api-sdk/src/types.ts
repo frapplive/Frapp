@@ -12114,6 +12114,27 @@ export interface components {
              */
             check: "zone" | "screen" | "other_screen" | "no_location" | "not_open" | "closed";
         };
+        MintedCheckInTokenDto: {
+            /** @description The signed token for the current 30-second window. It is also inside `qrPayload`; a member's phone sends it back as `token` on check-in. */
+            token: string;
+            /**
+             * @description The short code a member can type instead of scanning: three letters or digits, a dash, two digits.
+             * @example 4KQ-88
+             */
+            manualCode: string;
+            /**
+             * Format: uri
+             * @description What the host screen draws as the QR: an `https://…/check-in` link the phone's camera opens.
+             */
+            qrPayload: string;
+            /**
+             * Format: date-time
+             * @description When this token stops being the current one, on the server's clock. It stays redeemable for a further window or more after that.
+             */
+            expiresAt: string;
+            /** @description Milliseconds until the token rotates, measured when it was minted. The host screen counts down from when it sent the request, on its own clock, so a phone's clock being off doesn't matter. */
+            rotatesInMs: number;
+        };
         EventAttendanceDto: {
             /** Format: uuid */
             id: string;
@@ -24828,7 +24849,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["MintedCheckInTokenDto"];
+                };
             };
             /** @description Error */
             default: {

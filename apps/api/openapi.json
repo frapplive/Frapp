@@ -9918,7 +9918,14 @@
         ],
         "responses": {
           "200": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MintedCheckInTokenDto"
+                }
+              }
+            }
           },
           "default": {
             "description": "Error",
@@ -38139,6 +38146,41 @@
         },
         "required": [
           "check"
+        ]
+      },
+      "MintedCheckInTokenDto": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "description": "The signed token for the current 30-second window. It is also inside `qrPayload`; a member's phone sends it back as `token` on check-in."
+          },
+          "manualCode": {
+            "type": "string",
+            "example": "4KQ-88",
+            "description": "The short code a member can type instead of scanning: three letters or digits, a dash, two digits."
+          },
+          "qrPayload": {
+            "type": "string",
+            "format": "uri",
+            "description": "What the host screen draws as the QR: an `https://…/check-in` link the phone's camera opens."
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When this token stops being the current one, on the server's clock. It stays redeemable for a further window or more after that."
+          },
+          "rotatesInMs": {
+            "type": "number",
+            "description": "Milliseconds until the token rotates, measured when it was minted. The host screen counts down from when it sent the request, on its own clock, so a phone's clock being off doesn't matter."
+          }
+        },
+        "required": [
+          "token",
+          "manualCode",
+          "qrPayload",
+          "expiresAt",
+          "rotatesInMs"
         ]
       },
       "EventAttendanceDto": {

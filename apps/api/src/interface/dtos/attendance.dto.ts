@@ -24,6 +24,7 @@ import {
   CHECK_IN_SCREEN_CHECKS,
   type CheckInScreenCheck,
 } from '#domain/utils/check-in-screen';
+import type { MintedCheckInToken } from '#domain/utils/check-in-token';
 
 /**
  * Self check-in payload.
@@ -128,6 +129,48 @@ export class CheckInScreenResultDto {
       "How presence is checked for this event: `zone` (its drawn zone), `screen` (this screen knows where it is; members must be within 100 yards of it or of another located screen, plus both phones' accuracy up to 50 m each), `other_screen` (this screen can't tell where it is, but another officer's can, so members must be near that one), `no_location` (no screen could tell where it is, so the code is required but distance isn't checked), or `not_open` / `closed` (outside the check-in window; nothing was stored).",
   })
   check: CheckInScreenCheck;
+}
+
+/**
+ * The rotating check-in code for the host display (s22), as
+ * `GET /v1/events/:eventId/attendance/check-in-token` returns it. Every field
+ * is required so the shipped-build contract check (`check:api-breaking:shipped`)
+ * reports renaming or dropping one as breaking: installed phones draw the QR
+ * and the countdown from them.
+ */
+export class MintedCheckInTokenDto implements MintedCheckInToken {
+  @ApiProperty({
+    description:
+      "The signed token for the current 30-second window. It is also inside `qrPayload`; a member's phone sends it back as `token` on check-in.",
+  })
+  token: string;
+
+  @ApiProperty({
+    example: '4KQ-88',
+    description:
+      'The short code a member can type instead of scanning: three letters or digits, a dash, two digits.',
+  })
+  manualCode: string;
+
+  @ApiProperty({
+    format: 'uri',
+    description:
+      "What the host screen draws as the QR: an `https://…/check-in` link the phone's camera opens.",
+  })
+  qrPayload: string;
+
+  @ApiProperty({
+    format: 'date-time',
+    description:
+      "When this token stops being the current one, on the server's clock. It stays redeemable for a further window or more after that.",
+  })
+  expiresAt: string;
+
+  @ApiProperty({
+    description:
+      "Milliseconds until the token rotates, measured when it was minted. The host screen counts down from when it sent the request, on its own clock, so a phone's clock being off doesn't matter.",
+  })
+  rotatesInMs: number;
 }
 
 export class UpdateAttendanceDto {

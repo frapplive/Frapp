@@ -17,6 +17,7 @@ import {
   selectOwnAttendance,
   type AttendanceRowStatus,
   type DeviceInstant,
+  type MintedCheckInTokenResult,
 } from "@repo/hooks";
 import {
   attendanceFieldsOf,
@@ -224,34 +225,25 @@ const isFiniteNumber = (value: unknown): value is number =>
 
 /**
  * The s22 mint result (`useMintCheckInToken`: the response and when it was
- * asked for). Narrowed for the same `never`-inference reason as the event
- * payloads above — and with a second motive: a partially-formed response
- * must not render a QR of `undefined`, which encodes cleanly and scans to
- * nothing. Every field or nothing.
+ * asked for). The response is typed from the contract (#3445), but a 2xx can
+ * still arrive empty or partial, and a QR of `undefined` encodes cleanly and
+ * scans to nothing. So every field or nothing. `requestedAt` is this
+ * device's own stamp and needs no check.
  */
-export function selectMintedToken(data: unknown): MintedCheckInToken | null {
-  if (!isRecord(data) || !isRecord(data.response)) return null;
-  const { response, requestedAt } = data;
+export function selectMintedToken(
+  data: MintedCheckInTokenResult | undefined,
+): MintedCheckInToken | null {
+  const response: unknown = data?.response;
+  if (!data || !isRecord(response)) return null;
   const qrPayload = str(response, "qrPayload");
   const manualCode = str(response, "manualCode");
   const rotatesInMs = response.rotatesInMs;
-  if (
-    !qrPayload ||
-    !manualCode ||
-    !isFiniteNumber(rotatesInMs) ||
-    !isRecord(requestedAt) ||
-    !isFiniteNumber(requestedAt.monotonic) ||
-    !isFiniteNumber(requestedAt.wall)
-  ) {
-    return null;
-  }
+  if (!qrPayload || !manualCode || !isFiniteNumber(rotatesInMs)) return null;
+  const { monotonic, wall } = data.requestedAt;
   return {
     qrPayload,
     manualCode,
-    requestedAt: {
-      monotonic: requestedAt.monotonic,
-      wall: requestedAt.wall,
-    },
+    requestedAt: { monotonic, wall },
     rotatesInMs,
   };
 }
