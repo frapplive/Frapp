@@ -394,10 +394,11 @@ rest.
 
 Run the second verify (§0.6) before the first file write. Then check whether an open PR from another
 session or user touches the same screen ([AGENTS.md § Autonomous PR lifecycle](../../AGENTS.md#autonomous-pr-lifecycle-cloud-sessions)).
-If one does and the overlap is heavy, release the claim (`AGENT-RELEASE` `screen-busy`, naming that PR; see [Exits](#exits)) and return to Phase 0;
-if it's small enough to settle at merge, go ahead and say so in the PR.
+If one does, stack on it: branch from its head and open your PR against its branch
+([AGENTS.md § Stacked pull requests](../../AGENTS.md#stacked-pull-requests)). Release the claim (`AGENT-RELEASE` `screen-busy`, naming that PR; see [Exits](#exits))
+only when stacking can't work, such as a PR below that is about to be closed; if the overlap is small enough to settle at merge, go ahead against `main` and say so in the PR.
 
-Branch from `main` as `claude/<slug>`; in a harness-managed cloud session, the session's assigned
+Branch from `main` (or from the head of the PR you stack on) as `claude/<slug>`; in a harness-managed cloud session, the session's assigned
 branch always wins. That branch is the **unit branch**. Make focused commits locally and don't
 push yet: the pre-push gate owns the first push (Phase 3). Name the branch in a heartbeat on the first commit, because local work is
 invisible to the reclaim rules and the comment stream is your only liveness beacon.
@@ -557,7 +558,7 @@ and the run ends only when every still-held member has its exit action.
 | Issue underspecified | `AGENT-RELEASE` `blocked-discovered`, remove `in-progress` **and** add **`triage`** back (keep a priority label), with an explanation |
 | Already shipped | Close as `completed`, `AGENT-RELEASE` `superseded` |
 | Lost the race | `AGENT-RELEASE` `lost-race`, **labels untouched** — a batch shrinks and continues |
-| Another open PR overlaps the screen heavily | `AGENT-RELEASE` `screen-busy` naming that PR, remove `in-progress` (→ Backlog) |
+| Another open PR overlaps the screen and stacking on it can't work | `AGENT-RELEASE` `screen-busy` naming that PR, remove `in-progress` (→ Backlog) |
 | Batch member vetoed / blocked | Release **that member** per its row above (a veto's question travels in the release comment + end-of-run report, never a mid-batch ask); the rest continues |
 | Batch member superseded by a live `AGENT-RECLAIM` | Excise per §0.5's coherence rule — its commits stay out of your push; if the batch no longer coheres, release the rest per their rows |
 | Context nearly exhausted, work exists | `AGENT-HANDOFF` `session-ending`, labels untouched, claim left live |

@@ -515,6 +515,9 @@ export function readinessOf(facts: PullFacts | null): Readiness {
   const stops: string[] = [];
   const waits: string[] = [];
   if (conflictsOf(facts)) stops.push(`Conflicts with ${base}`);
+  // A stacked pull request runs no CI and would merge into the branch below it, never reaching main, so it waits
+  // until GitHub retargets it (AGENTS.md § Stacked pull requests).
+  if (base !== "main") waits.push(`Stacked on ${base}: waits until it targets main`);
   const checks = facts.checks;
   if (checks && checks.failed > 0) stops.push(`${checks.failed} of ${checks.total} checks failed`);
   else if (checks && checks.running > 0) waits.push(`Checks running, ${checks.passed} of ${checks.total} passed`);

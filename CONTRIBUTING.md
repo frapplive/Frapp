@@ -25,9 +25,9 @@ feature/xyz ──PR──▶ main (staging) ──manual dispatch──▶ prod
 ### Rules
 
 - **Never commit directly** to `main`. All changes go through PRs.
-- **Feature branches** are created from `main` and target `main` via PR.
-- **A PR's base is `main`, or the branch of the open PR it is stacked on** (enforced by
-  `pr-base-guard.yml`). A stacked PR runs no CI and is never merged until GitHub retargets it
+- **Feature branches** are created from `main` and target `main` via PR, unless they stack on an open PR (next rule).
+- **A PR's base is `main`, or the branch of the open PR it is stacked on** (checked by
+  `pr-base-guard.yml`, not a required check). A stacked PR runs no CI and is never merged until GitHub retargets it
   to `main`: [`AGENTS.md` § Stacked pull requests](AGENTS.md#stacked-pull-requests). Why:
   [`pr-babysitting.md`](docs/ci-cd/pr-babysitting.md#ci-branch-filters-a-pr-runs-ci-only-against-main)
   (incidents #1120, #1123–#1125).

@@ -211,6 +211,14 @@ describe("whether a pull request can merge", () => {
     expect(readinessOf(facts({ review: "approved" })).state).toBe("ready");
   });
 
+  it("is never ready while it is stacked on another branch, whose merge would not reach main", () => {
+    expect(readinessOf(facts({ baseRef: "claude/below" }))).toEqual({
+      state: "not_ready",
+      reasons: ["Stacked on claude/below: waits until it targets main"],
+      stopped: false,
+    });
+  });
+
   it("is in the queue once GitHub has a queue branch for it, whatever else is true", () => {
     expect(readinessOf(facts({ inQueue: true, mergeableState: "blocked" }))).toEqual({ state: "queued", reasons: [], stopped: false });
   });
@@ -232,7 +240,7 @@ describe("whether a pull request can merge", () => {
     expect(why({ mergeableState: "behind" })).toEqual({ state: "not_ready", reasons: ["Behind main"], stopped: false });
     expect(
       why({ mergeable: false, mergeableState: "dirty", baseRef: "release", review: "changes_requested", checks: { total: 30, passed: 20, failed: 0, running: 10, failedNames: [] } }),
-    ).toEqual({ state: "not_ready", reasons: ["Conflicts with release", "Changes asked for", "Checks running, 20 of 30 passed"], stopped: true });
+    ).toEqual({ state: "not_ready", reasons: ["Conflicts with release", "Changes asked for", "Stacked on release: waits until it targets main", "Checks running, 20 of 30 passed"], stopped: true });
   });
 
   it("is not ready while its checks have not started", () => {

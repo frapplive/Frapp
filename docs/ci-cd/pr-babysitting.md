@@ -49,17 +49,22 @@ Why this and not the alternatives:
 - **Widening `ci.yml`'s filter to all branches** would make CI *run* on a stacked PR, but
   running CI was never the actual protection — GitHub would still show MERGED, and the
   commits would still not be on `main`. It also re-runs the full matrix (Docker build
-  included) on every stacked push, for PRs that must not be merged at all. Wrong lever,
+  included) on every stacked push, for PRs that must not be merged until they retarget to
+  `main`, when the filter picks them up anyway. Wrong lever,
   real cost.
 - **A scheduled sweep for "MERGED but not an ancestor of `main`"** detects the damage after
   it is done and needs its own alert-issue plumbing and a window to be wrong about. The
-  guard refuses the PR before anyone can press the button.
+  guard marks a mistargeted PR before anyone can press the button.
 
 Known limit, deliberately not papered over: a red check does not *block* a merge unless it
 is a required check, and branch protection on `main` cannot make a check required on a PR
 whose base is a feature branch. So the guard converts a **silent** failure into a **loud**
 one — a PR that used to carry zero checks now carries one red X — but a determined merge
-can still override it. Making `PR base guard / base-branch` required on `main` is a
+can still override it. Since #7032 a stacked PR (base = an open PR's head) carries one
+**green** check with a "Stacked on #N" notice instead, so for that case the protection is the
+rule (never merge or queue a PR whose base is not `main`) and the console, which never lists
+such a PR as ready to merge. If the PR below is closed unmerged, the stacked PR's green check
+stays until its next push. Making `PR base guard / base-branch` required on `main` is a
 branch-protection change and is tracked separately; it is not what closes this gap.
 
 **There used to be a sibling check here, and it is worth knowing why it is gone.**
@@ -73,9 +78,11 @@ enforces the same "only main-derived code reaches production" rule at the point 
 actually matters. `pr-base-guard` is unaffected and still the only workflow that sees a
 feature-base PR.
 
-Verifying the guard: it is pure shell over one payload field, so it is exercised by the
-incident bases directly — `main` exits 0; `cursor/...` (the incidents' feature-branch bases), `main-ish`, `release/1.0`, and an
-empty ref all exit 1 (fails closed on anything unrecognised). `production` now exits 1 too,
+Verifying the guard: `scripts/ci/__tests__/pr-base-guard.test.mjs` runs its step under bash
+with a stub `gh`. `main` exits 0 without calling `gh`; a base that is an open PR's head exits 0
+with the "Stacked on #N" notice; a base no open PR has (`main-ish`, `release/1.0`, an empty
+ref, or the incidents' `cursor/...` bases once nothing stacks on them) exits 1, and so does a
+failed `gh` read, whatever it printed (fails closed). `production` now exits 1 too,
 which is correct: since #1340 a PR targeting it is a mistake. It also passed on its own PR
 (#1132, check run `base-branch`), which is the end-to-end proof that a no-`branches`
 workflow does fire.

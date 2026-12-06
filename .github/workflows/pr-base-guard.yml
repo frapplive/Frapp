@@ -12,7 +12,7 @@ name: PR base guard
 #
 # This job is the missing signal: it runs on every PR regardless of base, so a
 # PR that would otherwise have zero checks now has exactly one, and that one
-# turns red the moment the base is not `main`.
+# turns red the moment the base is neither `main` nor an open PR's branch.
 #
 # Since #1340 `main` is the only long-lived branch. Since #7032 a PR may also
 # be stacked: its base is the head branch of another OPEN PR, and it waits there
@@ -60,11 +60,13 @@ jobs:
           set -euo pipefail
           below=""
           if [ "$BASE_REF" != "main" ]; then
-            # The open PR whose head is this PR's base, if there is one. A
-            # failed read leaves `below` empty, which keeps the job red: the
-            # guard fails closed.
+            # The open PR whose head is this PR's base, if there is one. On an
+            # HTTP error `gh api` prints the error body to stdout, so anything
+            # but a number is discarded: a failed read keeps the job red, and
+            # the guard fails closed.
             below=$(gh api -X GET "repos/$REPO/pulls" -f state=open \
-              -f head="$OWNER:$BASE_REF" --jq '.[0].number // empty' || true)
+              -f head="$OWNER:$BASE_REF" --jq '.[0].number // empty' 2>/dev/null || true)
+            [[ "$below" =~ ^[0-9]+$ ]] || below=""
           fi
           case "$BASE_REF" in
             main)
@@ -72,8 +74,9 @@ jobs:
               ;;
             *)
               if [ -n "$below" ]; then
-                echo "::notice title=Stacked on #$below::Base is #$below's branch. CI, Docs checks and Links do not run until #$below merges and GitHub retargets this PR to main. Never queue it before then."
-                echo "Stacked on #$below. See AGENTS.md § Stacked pull requests."
+                echo "::notice title=Stacked on #$below::Stacked on #$below: no CI until it retargets to main; never queue it."
+                echo "Stacked on #$below: no CI until it retargets to main; never queue it."
+                echo "CI, Docs checks and Links run once #$below merges and GitHub retargets this PR to main. See AGENTS.md § Stacked pull requests."
                 exit 0
               fi
               echo "::error title=PR targets the wrong base::Base is '$BASE_REF', not 'main'."
@@ -90,9 +93,11 @@ jobs:
 
           Fix: retarget this PR's base to `main` (Edit -> base branch), or to
           the branch of the open PR it is stacked on. If the PR below it was
-          closed without merging, retarget to `main` and merge `main` in. The
-          `production` branch was retired in #1340, and production is deployed
-          from `main` by the `Deploy production` workflow.
+          closed without merging, this branch still holds that PR's commits:
+          cherry-pick only this PR's own commits onto current `origin/main`
+          and open them against `main` instead. The `production` branch was
+          retired in #1340, and production is deployed from `main` by the
+          `Deploy production` workflow.
 
           Background: docs/ci-cd/pr-babysitting.md
           § "CI branch filters: a PR runs CI only against main"
