@@ -1,0 +1,79 @@
+import type { BlockState } from "@repo/chat-core/blocks";
+import type { ChatDensity } from "@repo/chat-core/density";
+import type { ChatMessage } from "@repo/chat-core/types";
+import type { Flair } from "./flair";
+
+/** What every row of one conversation shares, made once by the screen. */
+export type RowKit = {
+  viewerId: string | null;
+  /**
+   * How the conversation draws its rows (`useChatDensity`): this phone's
+   * pick, or the channel's own, or Cozy in an Always-formal channel.
+   */
+  density: ChatDensity;
+  /**
+   * The sender's name, picture and initials' colour, and the colour of the
+   * role that marks their name (`roleColorFor`: their highest-ranked
+   * coloured role, already checked for contrast), or `null` for the plain
+   * text colour. `flair` is false for a post no member wrote.
+   */
+  authorOf: (message: ChatMessage) => {
+    name: string;
+    src: string | null;
+    tint: { fill: string; text: string } | null;
+    roleColor: string | null;
+    flair: boolean;
+  };
+  /** The Holiday season's flair, read once for the conversation. */
+  flair: Flair;
+  /**
+   * Whether the member can react here: not where they can't post (a
+   * read-only or archived channel, the audit log), as on web.
+   */
+  canReact: boolean;
+  /**
+   * The viewer's block list as the thread reads it (`useThreadBlockList`):
+   * a blocked member's reaction is never drawn, and while the list is
+   * loading only the viewer's own are (`visibleReactions`).
+   */
+  blockState: BlockState;
+  /** Adds the member's reaction with `emoji`, or takes theirs back. */
+  toggleReaction: (message: ChatMessage, emoji: string) => void;
+  retry: (message: ChatMessage) => void;
+  discard: (message: ChatMessage) => void;
+  /**
+   * Opens the message's press-and-hold sheet (`MessageSheet`, #6978), on a
+   * row that offers one (`canOpenMessageActions`). Left out where the screen
+   * hosts no sheet.
+   */
+  openActions?: (message: ChatMessage) => void;
+  /** The message whose sheet is open: it stays lit above the sheet. */
+  heldId?: string | null;
+  /**
+   * A person's name by id: the faces on a thread's summary and a card's,
+   * and whom a task is for now.
+   */
+  nameOf: (userId: string) => string;
+  /**
+   * Opens a message's thread, pushed over the conversation (#6979). Absent
+   * where threads aren't offered (a direct conversation, the audit log) and
+   * inside a thread, where a reply holds no thread of its own.
+   */
+  openThread?: ((message: ChatMessage) => void) | null;
+  /**
+   * Answers a card: a poll's vote (`useChatChannel().act`, ADR-11). `null`
+   * where no card may be answered: the audit log.
+   */
+  act:
+    | ((
+        message: ChatMessage,
+        actionType: string,
+        payload: Record<string, unknown>,
+      ) => void)
+    | null;
+  /**
+   * How many can read the conversation, for a poll's "24 of 47 voted";
+   * `null` while that isn't known.
+   */
+  memberCount: number | null;
+};

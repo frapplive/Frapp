@@ -37,6 +37,15 @@ type SheetProps = {
   title?: string;
   /** What the sheet is, for a screen reader, when it has no title: "New". */
   label?: string;
+  /**
+   * How tall it stands. `fit` (the default) is as tall as what is in it, up
+   * to 85% of the screen. `short` stands at about 37%, where the keyboard
+   * would be, so what was pressed stays in view above it (a message's
+   * press-and-hold, R6Phones); `tall` stands at 85% whatever is in it, for a
+   * list that fills it (the emoji picker). Either way what is in it
+   * scrolls.
+   */
+  height?: "fit" | "short" | "tall";
   children: ReactNode;
 };
 
@@ -50,7 +59,14 @@ type SheetProps = {
  * button, a screen reader's escape gesture, or Done when it has a title. It
  * carries no Cancel and no Save: picking is the commit (rulebook § 4).
  */
-export function Sheet({ open, onClose, title, label, children }: SheetProps) {
+export function Sheet({
+  open,
+  onClose,
+  title,
+  label,
+  height = "fit",
+  children,
+}: SheetProps) {
   const insets = useSafeAreaInsets();
   const { reduceMotion } = useUi();
   // Over the keyboard the sheet's foot rests on it: the home indicator's
@@ -107,6 +123,7 @@ export function Sheet({ open, onClose, title, label, children }: SheetProps) {
         <Animated.View
           style={[
             styles.sheet,
+            height !== "fit" && HEIGHT[height],
             {
               paddingBottom: typing
                 ? space[2]
@@ -188,6 +205,14 @@ export function QuickActions({ actions }: { actions: readonly QuickAction[] }) {
     </View>
   );
 }
+
+/** The heights a sheet may stand at besides fitting what is in it. */
+const HEIGHT = StyleSheet.create({
+  // About where a phone's keyboard reaches (R6Phones; Paul, 2026-11-18:
+  // a message's options "should just replace the keyboard").
+  short: { height: "37%" },
+  tall: { height: "85%" },
+});
 
 const styles = StyleSheet.create({
   scrim: {

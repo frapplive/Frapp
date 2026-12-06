@@ -28,7 +28,9 @@ export type ComposerSend = {
  * (`useChatChannel().draft`), so it survives leaving and coming back.
  *
  * Offline it stays open: a message goes to the outbox and is sent when the
- * connection is back (realtime-resilience rule 6).
+ * connection is back (realtime-resilience rule 6). A thread's reply has no
+ * outbox, so there the screen passes `hold`: the line says why, and Send
+ * waits while the field still takes words (web's `hold`).
  *
  * `@` mentions a person or a role and `+` links an event, task or document
  * (#6996, step 4h), in a list floating over the bar (`MentionList`); the
@@ -45,6 +47,8 @@ export function Composer({
   mentions,
   draftPicks,
   onDraftPicksChange,
+  hold = null,
+  onTyping,
 }: {
   /** "Message # Brothers". */
   placeholder: string;
@@ -61,6 +65,10 @@ export function Composer({
   /** The draft's `@` and `+` picks, kept with its words. */
   draftPicks?: DraftPicks;
   onDraftPicksChange?: (change: (held: DraftPicks) => DraftPicks) => void;
+  /** Why Send waits (a thread's reply, offline), or `null`. */
+  hold?: string | null;
+  /** Each keystroke, for who-is-typing (a thread's). */
+  onTyping?: () => void;
 }) {
   const accent = useAccent();
   const field = useRef<TextInput>(null);
@@ -83,12 +91,17 @@ export function Composer({
     list.clearPicks();
   };
   const empty = draft.trim().length === 0;
-  const ready = canSend && !empty;
+  const ready = canSend && !empty && !hold;
   return (
     <View style={styles.wrap}>
       {error ? (
         <Text accessibilityRole="alert" style={styles.error}>
           {error}
+        </Text>
+      ) : null}
+      {hold ? (
+        <Text accessibilityRole="alert" style={styles.hold}>
+          {hold}
         </Text>
       ) : null}
       {list.open ? (
@@ -99,6 +112,10 @@ export function Composer({
           ref={field}
           value={draft}
           {...list.fieldProps}
+          onChangeText={(body) => {
+            list.fieldProps.onChangeText(body);
+            if (body) onTyping?.();
+          }}
           placeholder={placeholder}
           placeholderTextColor={color.textFaint}
           accessibilityLabel={placeholder}
@@ -136,6 +153,7 @@ const styles = StyleSheet.create({
     gap: space[1],
   },
   error: { ...text("small"), color: color.bad },
+  hold: { ...text("small"), color: color.textMuted },
   bar: {
     flexDirection: "row",
     alignItems: "flex-end",

@@ -111,6 +111,8 @@ export const reactNativeStub = {
   // needs the rows inside the screen's own tree swaps in `RenderingFlatList`
   // below.
   FlatList: "FlatList",
+  // The emoji picker's grid (#6978); `RenderingSectionList` below draws it.
+  SectionList: "SectionList",
   ActivityIndicator: "ActivityIndicator",
   // Nothing in the app opens one (patterns.md § Overlays; lint refuses the
   // import). Kept so the overlay specs can check that nothing renders one
@@ -187,4 +189,33 @@ export function RenderingFlatList<T>(props: {
       ? Footer
       : React.createElement(Footer as React.ComponentType);
   return React.createElement("FlatList", props, ...rows, footer);
+}
+
+/**
+ * A `SectionList` that draws every section's name and items, unwindowed,
+ * inside a host `SectionList` node carrying the list's props: the
+ * `RenderingFlatList` of a sectioned list. Opt-in per spec, as that one is.
+ */
+export function RenderingSectionList<T, S extends { data: readonly T[] }>(props: {
+  sections: readonly S[];
+  renderItem?: (info: { item: T; index: number; section: S }) => React.ReactNode;
+  renderSectionHeader?: (info: { section: S }) => React.ReactNode;
+  keyExtractor?: (item: T, index: number) => string;
+}) {
+  const { sections, renderItem, renderSectionHeader, keyExtractor } = props;
+  const drawn = sections.flatMap((section, at) => [
+    React.createElement(
+      React.Fragment,
+      { key: `section-${at}` },
+      renderSectionHeader ? renderSectionHeader({ section }) : null,
+    ),
+    ...section.data.map((item, index) =>
+      React.createElement(
+        React.Fragment,
+        { key: keyExtractor ? keyExtractor(item, index) : `${at}-${index}` },
+        renderItem ? renderItem({ item, index, section }) : null,
+      ),
+    ),
+  ]);
+  return React.createElement("SectionList", props, ...drawn);
 }

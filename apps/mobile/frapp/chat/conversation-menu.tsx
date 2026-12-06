@@ -1,0 +1,213 @@
+import { useState } from "react";
+import { router } from "expo-router";
+import {
+  HIDE_CONVERSATION_CONFIRM_ACTION,
+  HIDE_CONVERSATION_CONFIRM_BODY,
+  HIDE_CONVERSATION_FAILED_TITLE,
+  HIDE_CONVERSATION_LABEL,
+  hideConversationConfirmTitle,
+  useLeaveChannel,
+  useNotificationLevel,
+  useSetChannelPinned,
+  useSidebarPinsKnown,
+  useSidebarPreferences,
+} from "@repo/hooks";
+import { errorCopy } from "@repo/hooks/error-copy";
+import {
+  CONTROL_WORDS,
+  CONVERSATION_MENU_WORDS,
+  SIDE_PANE_WORDS,
+  type ChannelNotificationPick,
+} from "@repo/validation";
+import { Button } from "../ui/button";
+import { Dialog } from "../ui/dialog";
+import type { MenuEntry } from "../ui/menu";
+import { PickerList } from "../ui/picker";
+import { Sheet } from "../ui/sheet";
+import { toast } from "../ui/toast";
+import { TABS } from "../shell/places";
+
+/** What a direct conversation's three dots may offer, and what each row does. */
+type ConversationMenuInput = {
+  /** A group is left; a one-to-one is hidden. */
+  group: boolean;
+  /** Already hidden from the member's list: Hide isn't offered again. */
+  hidden: boolean;
+  /** How it notifies you, once that has been read. */
+  notify: { known: boolean; nowLabel: string | null };
+  /** Pinned to the top of the member's list, `null` until their pins are read. */
+  pinnedToTop: boolean | null;
+  on: {
+    /** Opens the sheet of levels. */
+    notify: () => void;
+    pinToTop: (pinned: boolean) => void;
+    /** Asks first: Leave for a group, Hide for a one-to-one. */
+    leave: () => void;
+  };
+};
+
+/**
+ * A direct conversation's own menu on the phone, in the order web's
+ * `conversationMenu` lists it (R15Messages, "A group conversation"; R6DMs):
+ * how it notifies you with what that is now, whether it sits at the top of
+ * your list, then the way out under a line. A group is left, in red,
+ * because nobody can be added back; a one-to-one is only hidden from your
+ * own list.
+ *
+ * Web's first two rows, People and Pinned messages, open screens the phone
+ * builds in later steps (4c and 4d of #6851), so they aren't offered until
+ * then: a row that opens nothing is never shown. Notifications opens a
+ * sheet of its levels, where web opens a submenu.
+ */
+function conversationMenu(input: ConversationMenuInput): MenuEntry[] {
+  const { group, notify, on } = input;
+  const rows: MenuEntry[] = [
+    {
+      label: SIDE_PANE_WORDS.notifications,
+      icon: "notifications",
+      detail: notify.nowLabel ?? undefined,
+      disabled: !notify.known,
+      onSelect: on.notify,
+    },
+  ];
+  if (input.pinnedToTop !== null) {
+    const pinned = input.pinnedToTop;
+    rows.push({
+      label: pinned
+        ? CONVERSATION_MENU_WORDS.unpinFromTop
+        : CONVERSATION_MENU_WORDS.pinToTop,
+      // Not the pin: that symbol is a message's.
+      icon: pinned ? "unpinFromTop" : "pinToTop",
+      onSelect: () => on.pinToTop(!pinned),
+    });
+  }
+  if (group) {
+    rows.push("separator", {
+      label: CONVERSATION_MENU_WORDS.leave,
+      icon: "leave",
+      danger: true,
+      onSelect: on.leave,
+    });
+  } else if (!input.hidden) {
+    rows.push("separator", {
+      label: HIDE_CONVERSATION_LABEL,
+      icon: "hide",
+      onSelect: on.leave,
+    });
+  }
+  return rows;
+}
+
+/**
+ * A direct conversation's menu, wired: its rows for the header's More, and
+ * what they open (the sheet of notification levels, the question before it
+ * leaves the list) to draw beside the screen. Leaving goes back to
+ * Messages, as web's does. A channel (`null`) has none: no rows, and
+ * nothing to draw.
+ */
+export function useConversationMenu(
+  conversation: {
+    id: string;
+    type: string;
+    hidden?: boolean;
+    /** As Messages names it: the other person, or the group. */
+    title: string;
+  } | null,
+): { entries: MenuEntry[]; node: React.ReactNode } {
+  const channel = conversation ?? { id: "", type: "", title: "" };
+  const channelId = channel.id;
+  const group = channel.type === "GROUP_DM";
+  const notify = useNotificationLevel(channelId, () =>
+    toast({ line: SIDE_PANE_WORDS.notificationsFailed }),
+  );
+  const { pinnedIds } = useSidebarPreferences();
+  const pinsKnown = useSidebarPinsKnown();
+  const pinToTop = useSetChannelPinned({
+    onError: () => toast({ line: SIDE_PANE_WORDS.pinToTopFailed }),
+  }).mutate;
+  const leave = useLeaveChannel().mutate;
+  const [picking, setPicking] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+
+  const entries = !conversation
+    ? []
+    : conversationMenu({
+        group,
+        hidden: channel.hidden === true,
+        notify,
+        pinnedToTop: pinsKnown ? pinnedIds.has(channelId) : null,
+        on: {
+          notify: () => setPicking(true),
+          pinToTop: (pinned) => pinToTop({ channelId, pinned }),
+          leave: () => setLeaving(true),
+        },
+      });
+
+  const leaveNow = () =>
+    leave(channelId, {
+      // It has left the member's list: Messages shows the list again.
+      onSuccess: () => router.dismissTo(TABS.messages.path),
+      onError: (error) =>
+        toast({
+          line: group
+            ? errorCopy(error, CONVERSATION_MENU_WORDS.leaveFailed)
+            : HIDE_CONVERSATION_FAILED_TITLE,
+        }),
+    });
+
+  const node = (
+    <>
+      <Sheet
+        open={picking}
+        onClose={() => setPicking(false)}
+        title={SIDE_PANE_WORDS.notifications}
+      >
+        <PickerList<ChannelNotificationPick>
+          value={notify.picked}
+          options={notify.levels}
+          onPick={(level) => {
+            setPicking(false);
+            if (level !== notify.picked) notify.pick(level);
+          }}
+        />
+      </Sheet>
+      <Dialog
+        open={leaving}
+        onClose={() => setLeaving(false)}
+        title={
+          group
+            ? CONVERSATION_MENU_WORDS.leaveTitle
+            : hideConversationConfirmTitle(channel.title)
+        }
+        line={
+          group
+            ? CONVERSATION_MENU_WORDS.leaveLine
+            : HIDE_CONVERSATION_CONFIRM_BODY
+        }
+        actions={
+          <>
+            <Button
+              size="base"
+              label={CONTROL_WORDS.cancel}
+              onPress={() => setLeaving(false)}
+            />
+            <Button
+              size="base"
+              variant={group ? "danger" : "main"}
+              label={
+                group
+                  ? CONVERSATION_MENU_WORDS.leave
+                  : HIDE_CONVERSATION_CONFIRM_ACTION
+              }
+              onPress={() => {
+                setLeaving(false);
+                leaveNow();
+              }}
+            />
+          </>
+        }
+      />
+    </>
+  );
+  return { entries, node: conversation ? node : null };
+}

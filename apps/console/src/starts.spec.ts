@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+
 import { afterEach, describe, expect, it } from "vitest";
 
 import { createCards } from "./cards.js";
@@ -5,7 +7,7 @@ import type { Db } from "./db.js";
 import { createActs } from "./github-act.js";
 import { storeItems } from "./github-copy.js";
 import { setupDialog } from "./http/start-pages.js";
-import { createFire, createStarts, isStartToken, isStartUrl, NotStarted, notStartable, PROMPT_VERSION, sealKey, START_STEPS, startText, STARTS_AN_HOUR, sweepStarts, TASK_PROMPT, type Fire, type Fired } from "./starts.js";
+import { createFire, createStarts, isStartToken, isStartUrl, NotStarted, notStartable, PROMPT_VERSION, promptCurrent, promptWords, sealKey, START_STEPS, startText, STARTS_AN_HOUR, sweepStarts, TASK_PROMPT, type Fire, type Fired } from "./starts.js";
 import { fakeGithub, issue, type Stored } from "./testing/fake-github.js";
 import { OWNER, start, STRANGER, testDatabase, textOf, type Running } from "./testing/harness.js";
 import type { ToolContext } from "./tool-kit.js";
@@ -245,6 +247,26 @@ describe("the call that starts a session", () => {
     for (const word of ["ccr/auto_merge -f merge_method=squash", "merge-async", "report_gap"]) expect(START_STEPS.build).toContain(word);
     expect(START_STEPS.plan).not.toContain("merge");
   });
+
+  it("cannot change its words without a new version, so every account's out-of-date notice appears by itself on the deploy (#6986)", () => {
+    // The sha256 of each version's TASK_PROMPT. Edited the prompt's text? Raise PROMPT_VERSION in starts.ts and add the new hash here:
+    // every account's person is then told, on Needs you, to paste it.
+    const PROMPT_HASHES: Record<number, string> = {
+      1: "ce1523437bb2196039a9b9199cc1d5b8e0ba64ea169e98c68ba1242aef41c552",
+    };
+    const hash = createHash("sha256").update(TASK_PROMPT).digest("hex");
+    expect(hash, `TASK_PROMPT changed: raise PROMPT_VERSION (now ${PROMPT_VERSION}) and record ${hash} for it in PROMPT_HASHES`).toBe(PROMPT_HASHES[PROMPT_VERSION]);
+  });
+
+  it("is current, by one rule, once a start reported this version or a higher one", () => {
+    expect(promptCurrent({ promptVersion: PROMPT_VERSION })).toEqual({ current: true, has: PROMPT_VERSION, now: PROMPT_VERSION });
+    expect(promptCurrent({ promptVersion: PROMPT_VERSION + 1 }).current).toBe(true);
+    expect(promptCurrent({ promptVersion: null })).toEqual({ current: false, has: null, now: PROMPT_VERSION });
+    // Raising the version makes every account on the old one out of date.
+    expect(promptCurrent({ promptVersion: PROMPT_VERSION }, PROMPT_VERSION + 1)).toEqual({ current: false, has: PROMPT_VERSION, now: PROMPT_VERSION + 1 });
+    expect(promptWords({ current: false, has: 1, now: 2 })).toBe("has version 1, current is 2");
+    expect(promptWords({ current: false, has: null, now: 2 })).toBe("has not reported a version");
+  });
 });
 
 describe("starting", () => {
@@ -469,8 +491,8 @@ describe("the tools for starting agents", () => {
 
     expect(await run("list_accounts", "hub")).toEqual({
       accounts: [
-        { name: "Account A", person: OWNER.login, can_be_started: true, working_on: [], started_in_the_last_hour: 0, room_this_hour: STARTS_AN_HOUR, usage: NO_USAGE, limit: null },
-        { name: "Account B", person: OWNER.login, can_be_started: false, working_on: [], started_in_the_last_hour: 0, room_this_hour: 0, usage: NO_USAGE, limit: null },
+        { name: "Account A", person: OWNER.login, can_be_started: true, working_on: [], started_in_the_last_hour: 0, room_this_hour: STARTS_AN_HOUR, prompt_current: false, prompt_version: null, current_prompt_version: PROMPT_VERSION, usage: NO_USAGE, limit: null },
+        { name: "Account B", person: OWNER.login, can_be_started: false, working_on: [], started_in_the_last_hour: 0, room_this_hour: 0, prompt_current: false, prompt_version: null, current_prompt_version: PROMPT_VERSION, usage: NO_USAGE, limit: null },
       ],
       plans_waiting: [],
     });
@@ -664,7 +686,8 @@ describe("the pages for starting agents", () => {
     expect(last.html).not.toContain("trig_01ABCDEFGHJKLMNOPQRSTUVW");
     const after = await read("/settings/accounts");
     expect(after.text).toContain(`Account A octo-owner · 0 of ${STARTS_AN_HOUR} started this hour`);
-    expect(after.html).toContain('aria-label="Can be started"');
+    // Stored, but no start has reported the current prompt yet: one symbol says so (#6986).
+    expect(after.html).toContain('aria-label="Out of date"');
     expect(after.html).not.toContain(">Set up</a>");
     // Replacing is on the row; removing is in the menu, and opens a dialog that asks for the name.
     expect(after.html).toContain('<a class="btn gh sm" href="/settings/accounts/replace?label=Account+A">Replace</a>');
@@ -944,7 +967,7 @@ describe("the pages for starting agents", () => {
       expect(kept.status, String(typed)).toBe(400);
       expect(textOf(await kept.text())).toContain("Type Burner Account exactly to remove its start address.");
     }
-    expect((await read("/settings/accounts")).html).toContain('aria-label="Can be started"');
+    expect((await read("/settings/accounts")).html).toContain('aria-label="Out of date"');
     expect(await audited()).toEqual(["agent_start_address_set", "agent_start_address_set", "agent_start_address_set"]);
     // Nor does the right name without the form's token.
     expect((await post("/settings/accounts/remove", { label: "Burner Account", typed: "Burner Account", csrf: "guessed" })).status).toBe(403);

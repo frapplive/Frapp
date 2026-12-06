@@ -25,10 +25,9 @@ import { recordRecentEmoji } from "./recent-emoji";
  * The member's emoji choices on this phone (#6735), the twin of web's
  * `frapp/chat/emoji-choices.ts` over the same storage keys and the same
  * shared rules: the emoji they use most (`@repo/chat-core/emoji-frequent`),
- * which fill the quick reactions, and their skin tone. What reads and
- * records them on the phone comes with its picker sheet and quick row
- * (#6967, #6968); the picker's Frequently used list and the tone's setter
- * are added there.
+ * which fill the quick reactions and the picker's Frequently used row, and
+ * their skin tone, which the picker sets (`frapp/chat/emoji-picker.tsx`,
+ * #6978).
  *
  * AsyncStorage, read once and best-effort, as the recents are
  * (`./recent-emoji`): a storage error reads as a new member's (the four
@@ -103,15 +102,32 @@ function frequentSnapshot(): readonly string[] {
   return ranked.list;
 }
 
+/**
+ * How many emoji the phone's press-and-hold row offers before its +: up to
+ * six of the member's frequent emoji (Paul's pick on #6735, 2026-12-03;
+ * web's hover toolbar keeps four). A new member sees the four defaults.
+ */
+export const PHONE_QUICK_ROW = 6;
+
 let quick: { from: readonly string[]; list: readonly string[] } | null = null;
 
 function quickSnapshot(): readonly string[] {
   const from = frequentSnapshot();
-  if (quick?.from !== from) quick = { from, list: quickReactionsFrom(from) };
+  if (quick?.from !== from) {
+    quick = { from, list: quickReactionsFrom(from, PHONE_QUICK_ROW) };
+  }
   return quick.list;
 }
 
-/** The quick reactions: the member's top four, else the four defaults. */
+/** The member's emoji, most used first: the picker's Frequently used row. */
+export function useFrequentEmoji(): readonly string[] {
+  return useSyncExternalStore(subscribe, frequentSnapshot, frequentSnapshot);
+}
+
+/**
+ * The press-and-hold row's quick reactions: the member's top six, topped up
+ * from the four defaults while they have fewer (`PHONE_QUICK_ROW`).
+ */
 export function useQuickReactions(): readonly string[] {
   return useSyncExternalStore(subscribe, quickSnapshot, quickSnapshot);
 }
@@ -142,6 +158,21 @@ const toneSnapshot = () => tone;
 /** The member's skin tone, 0 (the default yellow) until they pick one. */
 export function useSkinTone(): SkinTone {
   return useSyncExternalStore(subscribe, toneSnapshot, toneSnapshot);
+}
+
+/**
+ * The member's pick of skin tone, for every emoji that takes one. Written
+ * best-effort; it lands on top of the stored read, as a use does.
+ */
+export function chooseSkinTone(next: SkinTone): void {
+  void hydrate().then(() => {
+    tone = next;
+    notify();
+    if (readFailed) return;
+    AsyncStorage.setItem(SKIN_TONE_STORAGE_KEY, String(next)).catch(() => {
+      /* Best-effort: the tone holds until the app restarts. */
+    });
+  });
 }
 
 /** Test seam: back to a fresh process. */
