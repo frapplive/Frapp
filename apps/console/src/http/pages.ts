@@ -278,7 +278,8 @@ const LIVE_STATE =
 // they land many times an hour while CI runs, so the ready count catches up on the next page instead (the server's
 // few seconds of a kept sidebar are dropped by any change, that one included).
 // "talk" redraws the Hub's number when a message mentions or answers someone, and "issues" Health's dot when an incident opens (#7076).
-export const SIDEBAR_AREAS = ["agents", "cards", "gaps", "stalls", "errors", "talk", "issues"] as const;
+// New errors ("errors") are in no count since #7076, so a Sentry change no longer redraws every page.
+export const SIDEBAR_AREAS = ["agents", "cards", "gaps", "stalls", "talk", "issues"] as const;
 
 /** How many agents the sidebar lists before it says how many more. */
 export const SIDEBAR_AGENTS = 8;

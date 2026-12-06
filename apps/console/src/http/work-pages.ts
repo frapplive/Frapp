@@ -42,6 +42,7 @@ import { releaseWords, type NowLine } from "../issue-now.js";
 import { FIX_LABEL, FIXING_WORD, fixingPhrase, type FixJob } from "../fix-jobs.js";
 import type { FixView } from "../fixes.js";
 import { markdown } from "./markdown.js";
+import { STALLS_PATH } from "./card-pages.js";
 import { ago, agoInline, count, emptyRow, escapeHtml, face, heading, icon, investigateParts, kindMark, menu, post, section, shell, status, writtenDate, type Symbol } from "./pages.js";
 
 const STATE_SYMBOL: Record<WorkState, Symbol> = {
@@ -770,9 +771,9 @@ function itemBody(item: Item, comments: Comments | null, now: Date, acts: ItemAc
   const stalled = acts.stall && !acts.stall.releasedAt ? acts.stall : null;
   const board = `On the board: ${wordOf(item)}, changed ${escapeHtml(agoInline(item.changedAt, now))}`;
   const state = stalled
-    ? stallRow(stalled, now) + `<div class="r d${toBacklog ? " ac" : ""}"><span class="fx fa sm">${board}</span>${toBacklog ? `<div class="ra">${toBacklog}</div>` : ""}</div>`
+    ? stallRow(stalled, now, acts) + `<div class="r d${toBacklog ? " ac" : ""}"><span class="fx fa sm">${board}</span>${toBacklog ? `<div class="ra">${toBacklog}</div>` : ""}</div>`
     : `<div class="r${toBacklog ? " ac" : ""}">${stateSymbol(item)}<span class="fx">${board}</span>${toBacklog ? `<div class="ra">${toBacklog}</div>` : ""}</div>` +
-      stallRow(acts.stall ?? null, now);
+      stallRow(acts.stall ?? null, now, acts);
   const merge = item.isPull && (item.state === "open" || item.state === "draft") ? mergeSection(item, now, acts) : "";
   const linked = item.isPull
     ? section("Closes", item.linked.length ? item.linked.map(linkedRow).join("") : emptyRow("It names no issue."))
@@ -862,16 +863,21 @@ function confirmRow(item: Item, acts: ItemActs): string {
  * own page since the Inbox stopped listing stalls (#7076); the address is the one the Inbox's rows posted to (card-http.ts).
  */
 const releaseButton = (number: number, session: Session) =>
-  post(session, `/inbox/stalls/${number}/release`, `<button class="btn gh sm" type="submit" aria-label="Release #${number}">Release it</button>`, " data-once");
+  post(session, `${STALLS_PATH}/${number}/release`, `<button class="btn gh sm" type="submit" aria-label="Release #${number}">Release it</button>`, " data-once");
 
-/** The issue's stall, under its state: flagged and since when, or released and when. The Now line above holds the press that releases it. */
-function stallRow(stall: Stall | null, now: Date): string {
+/**
+ * The issue's stall, under its state: flagged and since when, or released and when. A flagged one carries "Release it"
+ * here unless the Now line above already does: that line leads with an open pull request or a live agent instead.
+ */
+function stallRow(stall: Stall | null, now: Date, acts: ItemActs): string {
   if (!stall) return "";
   if (stall.releasedAt)
     return `<div class="r">${status("idle", "Released")}<div class="bx"><div class="tt">Released ${escapeHtml(agoInline(stall.releasedAt, now))}</div><div class="mt">Nobody had worked on it for the release time, so it went back on the board.</div></div></div>`;
+  const press = acts.now?.action?.kind === "stall" ? "" : releaseButton(stall.number, acts.session);
   return (
-    `<div class="r">${status("wt", "Stalled")}<div class="bx"><div class="tt">Stalled since ${escapeHtml(agoInline(stall.stalledSince, now))}</div>` +
-    `<div class="mt">No activity since ${escapeHtml(agoInline(stall.lastActivityAt, now))}${stall.lastBy ? `, last was ${escapeHtml(stall.lastBy)}` : ""}. ${releaseWords(stall, now)}.</div></div></div>`
+    `<div class="r${press ? " ac" : ""}">${status("wt", "Stalled")}<div class="bx"><div class="tt">Stalled since ${escapeHtml(agoInline(stall.stalledSince, now))}</div>` +
+    `<div class="mt">No activity since ${escapeHtml(agoInline(stall.lastActivityAt, now))}${stall.lastBy ? `, last was ${escapeHtml(stall.lastBy)}` : ""}. ${releaseWords(stall, now)}.</div></div>` +
+    `${press ? `<div class="ra">${press}</div>` : ""}</div>`
   );
 }
 

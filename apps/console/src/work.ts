@@ -316,7 +316,8 @@ export async function issueBoard(db: Db, filter: IssueFilter = {}): Promise<Issu
   );
 
   const narrowed = Boolean(filter.priority || filter.area || inEpic || filter.askedBy || filter.onIt);
-  // A parked issue is held on purpose, so it is not waiting on anyone's hands (home.ts reads By hand the same way).
+  // A parked issue is held on purpose, so it is not waiting on anyone's hands. Unlike home.ts's `by_hand` kind, an incident done
+  // by hand is listed too: this view is every [human] issue, while home.ts files an incident under Incidents alone.
   const handIssues = kept.filter((issue) => issue.byHand && issue.state !== "parked").sort(byPriorityThenChange);
   const sections = SECTIONS.filter((state) => !filter.show || filter.show === state).map((state) => {
     const rows = kept.filter((issue) => issue.state === state).sort(state === "backlog" ? byPriorityThenChange : byChange);

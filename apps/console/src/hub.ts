@@ -290,18 +290,22 @@ export async function followsAnswer(db: Db, githubId: number, channel: string, n
  * new rather than every mention since the Hub began.
  */
 export const UNMARKED_HOURS = 24;
+/** The oldest message the Hub's number ever counts, read or not: it bounds the read to recent rows (`hub_messages_created_idx`). */
+export const UNREAD_DAYS = 30;
 
 /**
- * Records that `githubId` has been shown `channel` up to message `id`: the
- * channel page calls it as it is drawn, and again on every live refetch of
- * an open page. It only moves forward, so an older page drawn late does not
- * bring back what a newer one already cleared. True when the mark moved.
+ * Records that `githubId` has opened `channel`: the mark moves to the
+ * channel's newest message, a reply under an older thread included, so
+ * nothing they could not be shown keeps the number up. The channel page
+ * calls it as it is drawn, and on a live refetch while its tab is in view.
+ * It only moves forward. True when the mark moved.
  */
-export async function markRead(db: Db, githubId: number, channel: string, id: number, now = new Date()): Promise<boolean> {
+export async function markRead(db: Db, githubId: number, channel: string, now = new Date()): Promise<boolean> {
   const { rows } = await db.query(
-    "insert into console.hub_reads (github_id, channel, read_id, read_at) values ($1, $2, $3, $4) " +
+    "insert into console.hub_reads (github_id, channel, read_id, read_at) " +
+      "select $1, $2, max(id), $3 from console.hub_messages where channel = $2 having max(id) is not null " +
       "on conflict (github_id, channel) do update set read_id = excluded.read_id, read_at = excluded.read_at where console.hub_reads.read_id < excluded.read_id returning read_id",
-    [githubId, channel, id, now],
+    [githubId, channel, now],
   );
   return rows.length > 0;
 }
@@ -311,23 +315,25 @@ const loginPattern = (login: string) => login.replace(/[^A-Za-z0-9]/g, (characte
 
 /**
  * The Hub's sidebar number for one person (#7076): the messages, in any
- * channel, written after the newest one they were shown there (`markRead`)
- * that are meant for them. A message is meant for them when it mentions
- * `@login` as a word (in any case, not inside an e-mail address or a longer
- * name, as `ASKS_CLAUDE` reads `@Claude`), or is a reply under one of their
- * own top-level messages. An agent's answer counts; their own messages never
- * do. Any other unread message gets no number.
+ * channel, written after their read mark there (`markRead`) and in the last
+ * UNREAD_DAYS, that are meant for them. A message is meant for them when it
+ * mentions `@login` as a word (in any case, not inside an e-mail address or a
+ * longer name, as `ASKS_CLAUDE` reads `@Claude`), in its text or an answer's
+ * For you and Details parts, or is a reply under one of their own top-level
+ * messages. An agent's answer counts; their own messages never do. Any
+ * other unread message gets no number.
  */
 export async function unreadForYou(db: Db, person: { githubId: number; login: string }, now = new Date()): Promise<number> {
   const mention = `(^|[^[:alnum:]_@.])@${loginPattern(person.login)}($|[^[:alnum:]_-])`;
   const { rows } = await db.query<{ n: string | number }>(
     "select count(*) as n from console.hub_messages m " +
       "left join console.hub_reads r on r.github_id = $1 and r.channel = m.channel " +
-      "where ((r.read_id is null and m.created_at >= $3) or m.id > r.read_id) " +
+      "where m.created_at >= $4 and ((r.read_id is null and m.created_at >= $3) or m.id > r.read_id) " +
       // Their own messages, as a person; an agent acting for them writes with no github_id, and its answer is for them.
       "and m.github_id is distinct from $1 " +
-      "and (m.body ~* $2 or (m.reply_to is not null and exists (select 1 from console.hub_messages t where t.id = m.reply_to and t.github_id = $1)))",
-    [person.githubId, mention, new Date(now.getTime() - UNMARKED_HOURS * 3_600_000)],
+      "and (m.body ~* $2 or coalesce(array_to_string(m.needs_you, ' '), '') ~* $2 or coalesce(m.details, '') ~* $2 " +
+      "or (m.reply_to is not null and exists (select 1 from console.hub_messages t where t.id = m.reply_to and t.github_id = $1)))",
+    [person.githubId, mention, new Date(now.getTime() - UNMARKED_HOURS * 3_600_000), new Date(now.getTime() - UNREAD_DAYS * 86_400_000)],
   );
   return Number(rows[0]?.n ?? 0);
 }

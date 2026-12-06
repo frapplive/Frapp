@@ -37,6 +37,8 @@ export interface StartHost {
   requireCsrf(request: IncomingMessage, session: Session): Promise<URLSearchParams>;
   /** Shows an issue's page with a sentence saying what was not done, or with a start it asks about first. */
   showIssue(response: ServerResponse, session: Session, status: number, found: Item, said: { problem?: string; confirm?: Confirm }): Promise<void>;
+  /** Whether this GitHub account is the owner (home.ts `personFor`): a gap's row links to the Inbox only for whoever it waits on. */
+  isOwner(githubId: number): boolean;
 }
 
 const isKind = (value: string): value is StartKind => (START_KINDS as readonly string[]).includes(value);
@@ -96,7 +98,7 @@ export function createStartRoutes(host: StartHost) {
         : "";
     // What was refused outside a dialog is said in the frame's notice line; a dialog says its own.
     const viewer: Viewer = refusedFor(session, problem);
-    send(response, status, accountsPage(viewer, { accounts, starts: made, canStore, now: now(), gaps, reach, usage }, over));
+    send(response, status, accountsPage(viewer, { accounts, starts: made, canStore, now: now(), gaps, reach, usage, reader: { githubId: session.githubId, owner: host.isOwner(session.githubId) } }, over));
   };
 
   return {
@@ -112,7 +114,7 @@ export function createStartRoutes(host: StartHost) {
       // Starts that reached a session since gone from the issue are neither on their way nor "did not check in".
       const { answered, planAt } = await answeredStarts(db, starts, found.number, agents, made, at);
       const live = liveWork(found.number, agents, made, at, planAt, answered);
-      // An open incident (#7059): "Investigate", its investigation under way, or its finding, by the one rule the Inbox draws with.
+      // An open incident (#7059): "Investigate", its investigation under way, or its finding, by the one rule Health draws with too (investigations.ts).
       const incident = found.labels.includes("incident") && !found.isPull && !["done", "dropped"].includes(found.state);
       const investigate = incident ? investigateView({ number: found.number, incident, open: true }, (await incidentFacts(db, [found.number], at)).get(found.number)) : null;
       // Before a press, what each account that could be started is said to lack for this issue (gaps.ts), once per connector. A warning,

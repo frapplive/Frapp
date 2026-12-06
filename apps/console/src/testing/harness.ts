@@ -191,7 +191,7 @@ export interface Running {
 }
 
 interface Browser {
-  get(path: string): Promise<Response>;
+  get(path: string, headers?: Record<string, string>): Promise<Response>;
   post(path: string, form: Record<string, string>, headers?: Record<string, string>): Promise<Response>;
   cookies: Map<string, string>;
   /** Walks the whole sign-in for an account, as GitHub and Supabase would. */
@@ -265,8 +265,8 @@ export async function start(
     const cookieHeader = () => [...cookies].map(([name, value]) => `${name}=${value}`).join("; ");
     const self: Browser = {
       cookies,
-      async get(path) {
-        return remember(await fetch(origin + path, { redirect: "manual", headers: { Cookie: cookieHeader() } }));
+      async get(path, headers = {}) {
+        return remember(await fetch(origin + path, { redirect: "manual", headers: { ...headers, Cookie: cookieHeader() } }));
       },
       async post(path, form, headers = { Origin: origin }) {
         return remember(

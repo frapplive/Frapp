@@ -470,6 +470,27 @@ describe("the pages", () => {
     expect(await (await browser.get("/issues/1")).text()).not.toContain('action="/inbox/stalls/1/release"');
   });
 
+  it("offers Release it under the state when the Now line leads with the open pull request, and says a refused release on the issue's page (#7076)", async () => {
+    const items = [quietIssue(1, ["in-progress", "P2"], { title: "Quiet work" }), pull(20, "Fixes #1")];
+    const db = await copied(items);
+    await session(db, "Account A", 1, QUIET, "working", "claude/one");
+    await held(db, 20, "claude/one", { failed: 1 });
+    await sweepStalls({ db, acts: null, now: after(4) });
+    // Not connected to GitHub, so the press is refused.
+    running = await start({ db, now: () => after(4), allowlist: [OWNER, STRANGER] });
+    const browser = running.browser();
+    await browser.signIn(STRANGER);
+    const html = await (await browser.get("/issues/1")).text();
+    // One press on the page, in the State block, since the Now line speaks of the pull request.
+    expect(html.match(/action="\/inbox\/stalls\/1\/release"/g)).toHaveLength(1);
+    expect(html).toMatch(/<div class="r ac"><span class="s wt"[^>]*><\/span><div class="bx"><div class="tt">Stalled since[\s\S]*?<div class="ra"><form method="post" action="\/inbox\/stalls\/1\/release"/);
+    const refused = await browser.post("/inbox/stalls/1/release", { csrf: csrfOf(html) });
+    expect(refused.status).toBe(403);
+    const page = await refused.text();
+    expect(page).toContain("<title>#1 Quiet work");
+    expect(textOf(page)).toContain("The console is not connected to GitHub, so nothing can be released from here.");
+  });
+
   it("lets the owner set the two times on Settings, and shows them to anyone else without a form", async () => {
     const { db, browser } = await signedIn([quietIssue(1, ["in-progress", "P2"])]);
     const html = await (await browser.get("/settings")).text();

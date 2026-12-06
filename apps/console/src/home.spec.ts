@@ -254,13 +254,17 @@ describe("the old Hub landing (#6948)", () => {
     const inbox = await page("/inbox");
     // The ready pull request and the blocked agent: each a row that opens where its one press is.
     expect(inbox.html).toContain('<section class="st" id="merge">');
-    expect(inbox.html).toContain('<a class="r t" href="/pulls/10" id="merge-10">');
+    expect(inbox.html).toContain('<div class="r t ac" id="merge-10">');
+    expect(inbox.html).toContain('<a class="tt el" href="/pulls/10">Pull 10</a>');
+    // Merging is never the console's: the row's press opens GitHub.
+    expect(inbox.html).toContain('href="https://github.com/frapplive/Frapp/pull/10" target="_blank" rel="noreferrer" aria-label="Merge #10 on GitHub"');
     expect(inbox.html).toContain('<section class="st" id="agents">');
-    expect(inbox.html).toContain('<a class="r t" href="/agents/a" id="agent-a">');
+    // The agent is drawn as the Agents page draws it (agent-view-pages.ts `agentRow`).
+    expect(inbox.html).toMatch(/<section class="st" id="agents">[\s\S]*?<a class="r t ag" href="\/agents\/a">/);
     // Incidents, by hand, triage and stalled claims live elsewhere now.
     for (const gone of ['id="incidents"', 'id="by_hand"', 'id="triage"', 'id="stalled"', "/issues/20/investigate"]) expect(inbox.html).not.toContain(gone);
     for (const absent of ["Check on a phone", "Something odd", "Staging is drifting"]) expect(inbox.text).not.toContain(absent);
-    const rows = inbox.html.match(/ id="(?:merge|agent|gap|prompt)-[^"]+"|<article class="cd/g) ?? [];
+    const rows = inbox.html.match(/ id="(?:merge|gap|prompt)-[^"]+"|<a class="r t ag" |<article class="cd/g) ?? [];
     expect(rows).toHaveLength(2);
     expect(inbox.html).toMatch(/<span class="el">Inbox<\/span><span class="ct" title="2">2<\/span>/);
     // The owner's ready pull request is an Inbox row, so the Pull requests row carries no number for them.

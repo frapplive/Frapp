@@ -986,6 +986,7 @@ export function createApp(options: AppOptions) {
     redirect,
     requireCsrf,
     showIssue: (response, session, status, found, said) => showItem(response, session, status, found, said),
+    isOwner: (githubId) => config.allowlist[0]?.id === githubId,
   });
 
   const hubRoutes = createHubRoutes({
@@ -998,7 +999,10 @@ export function createApp(options: AppOptions) {
     people: () => config.allowlist.map((account) => account.login),
     // "agents" too: the sidebar's Hub row turns while the person's own answer start is on its way (#7024), and every page's sidebar listens for agents.
     changed: () => announce(live, ["talk", "agents"]),
-    readMoved: () => sidebarsKept.clear(),
+    readMoved: (githubId) => {
+      sidebarsKept.delete(`${githubId}:true`);
+      sidebarsKept.delete(`${githubId}:false`);
+    },
     log,
   });
 
@@ -1015,6 +1019,7 @@ export function createApp(options: AppOptions) {
     send,
     redirect,
     requireCsrf,
+    showIssue: (response, session, status, found, said) => showItem(response, session, status, found, said),
   });
 
   /**

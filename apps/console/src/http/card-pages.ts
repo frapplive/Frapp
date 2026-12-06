@@ -25,10 +25,11 @@
 import { answerOf, ANSWER_MOST, mayAnswer, type Answerer, type Card, type ChangeState, type PlanChange } from "../cards.js";
 import { fixPlace, mayGrant, type Gap } from "../gaps.js";
 import type { Session } from "../sessions.js";
-import type { WorkingAgent } from "../agent-talk.js";
 import { promptCurrent, promptWords, type PromptAccount } from "../starts.js";
 import type { InboxKind, Waiting } from "../home.js";
 import { hrefOf, type PullRow } from "../work.js";
+import { githubUrl } from "../github.js";
+import { agentRow } from "./agent-view-pages.js";
 import { markdown } from "./markdown.js";
 import { agoInline, count, emptyRow, escapeHtml, face, heading, icon, post, shell, status } from "./pages.js";
 import { accountAnchor, copyPrompt, TASKS_URL } from "./prompt-pages.js";
@@ -283,22 +284,15 @@ function promptRow(account: PromptAccount, session: Session): string {
 /** "Out-of-date prompt": the reader's accounts whose task needs the new prompt pasted. Nothing when none does. */
 const promptsSection = (accounts: Waiting["prompt"], session: Session) => rowsSection("prompt", "Out-of-date prompt", accounts, (account) => promptRow(account, session));
 
-/** One pull request ready to merge: it opens the pull request, where the one press is. */
+/**
+ * One pull request ready to merge: its title opens it in the console, and the one press, merging or queueing it, is
+ * on GitHub, which the button beside it opens. The console never merges (developer-console.md).
+ */
 function mergeRow(pull: PullRow, now: Date): string {
   return (
-    `<a class="r t" href="${hrefOf({ isPull: true, number: pull.number })}" id="merge-${pull.number}">${status("ok", "Ready to merge")}` +
-    `<div class="bx"><div class="tt el">${escapeHtml(pull.title)}</div><div class="mt el">Pull request <span class="mono">#${pull.number}</span> · ${escapeHtml(pull.author)}</div></div>` +
-    `<span class="fa sm">${escapeHtml(agoInline(pull.changedAt, now))}</span></a>`
-  );
-}
-
-/** One agent waiting on the reader: it opens the agent, where its question is answered. */
-function agentRow(agent: WorkingAgent, now: Date): string {
-  const on = agent.workingOn === null ? "No issue named" : `Issue <span class="mono">#${agent.workingOn}</span>${agent.title ? ` · ${escapeHtml(agent.title)}` : ""}`;
-  return (
-    `<a class="r t" href="/agents/${escapeHtml(agent.id)}" id="agent-${escapeHtml(agent.id)}">${status(agent.summary.symbol, agent.summary.words)}` +
-    `<div class="bx"><div class="tt el">${escapeHtml(agent.label)} · ${escapeHtml(agent.summary.words)}</div><div class="mt el">${on}</div></div>` +
-    `<span class="fa sm">${escapeHtml(agoInline(agent.lastSeenAt, now))}</span></a>`
+    `<div class="r t ac" id="merge-${pull.number}">${status("ok", "Ready to merge")}` +
+    `<div class="bx"><a class="tt el" href="${hrefOf({ isPull: true, number: pull.number })}">${escapeHtml(pull.title)}</a><div class="mt el">Pull request <span class="mono">#${pull.number}</span> · ${escapeHtml(pull.author)} · ${escapeHtml(agoInline(pull.changedAt, now))}</div></div>` +
+    `<div class="ra"><a class="btn gh sm" href="${githubUrl(pull.number, true)}" target="_blank" rel="noreferrer" aria-label="Merge #${pull.number} on GitHub">${icon("out")}<span>Merge on GitHub</span></a></div></div>`
   );
 }
 

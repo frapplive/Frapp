@@ -1006,13 +1006,31 @@ describe("the Hub's number (#7076)", () => {
     // The other person was mentioned once, and has no message of theirs answered.
     expect(await unreadForYou(db, other, NOON)).toBe(1);
 
-    // Reading the channel up to a message clears what came before it, and the mark never moves back.
-    expect(await markRead(db, owner.githubId, "dev", last.id, NOON)).toBe(true);
+    // Opening the channel clears all of it, and opening it again with nothing new moves nothing.
+    expect(last.id).toBeGreaterThan(mine.id);
+    expect(await markRead(db, owner.githubId, "dev", NOON)).toBe(true);
     expect(await unreadForYou(db, owner, NOON)).toBe(0);
-    expect(await markRead(db, owner.githubId, "dev", mine.id, NOON)).toBe(false);
-    expect(await unreadForYou(db, owner, NOON)).toBe(0);
+    expect(await markRead(db, owner.githubId, "dev", NOON)).toBe(false);
     await postMessage(db, other, { channel: "dev", text: `@${OWNER.login} one more` }, NOON);
     expect(await unreadForYou(db, owner, NOON)).toBe(1);
+    // A third person named in an answer's For you or Details part is counted too.
+    const third = { githubId: 777, login: "octo-third" };
+    await postMessage(db, agent, { channel: "dev", text: "Done.", replyTo: mine.id, needsYou: ["@octo-third approves the deploy"], details: `Ask @${STRANGER.login} too.` }, NOON);
+    expect(await unreadForYou(db, third, NOON)).toBe(1);
+    expect(await unreadForYou(db, other, NOON)).toBe(2);
+  });
+
+  it("is cleared by opening the channel even for a reply under a thread too old to be drawn", async () => {
+    const db = await testDatabase();
+    open.push(db);
+    const agent = { login: OWNER.login, connectionId: await connection(db, OWNER, "Account A"), label: "Account A", sessionId: null };
+    const old = await postMessage(db, owner, { channel: "dev", text: "An old question" }, NOON);
+    for (let index = 0; index < 51; index++) await postMessage(db, other, { channel: "dev", text: `Chat ${index}` }, NOON);
+    await postMessage(db, agent, { channel: "dev", text: "Answered at last.", replyTo: old.id }, NOON);
+    expect(await unreadForYou(db, owner, NOON)).toBe(1);
+    expect((await readChannel(db, "dev")).some((thread) => thread.id === old.id)).toBe(false);
+    await markRead(db, owner.githubId, "dev", NOON);
+    expect(await unreadForYou(db, owner, NOON)).toBe(0);
   });
 
   it("counts a day back for someone who has never opened the channel", async () => {
@@ -1036,5 +1054,34 @@ describe("the Hub's number (#7076)", () => {
     const hub = await (await browser.get("/hub/dev")).text();
     expect(hub).toContain('<span class="el">Hub</span></a>');
     expect(await (await browser.get("/issues")).text()).toContain('<span class="el">Hub</span></a>');
+  });
+
+  it("is not cleared by a live refetch while the tab is out of view, and drops on the next page once the mark moves, with sidebars kept", async () => {
+    const db = await testDatabase();
+    open.push(db);
+    running = await start({ db, now: () => NOON, allowlist: [OWNER, STRANGER], sidebarKeptMs: 60_000 });
+    const browser = running.browser();
+    await browser.signIn(OWNER);
+    await postMessage(db, other, { channel: "dev", text: `@${OWNER.login} have a look` }, NOON);
+    const counted = '<span class="el">Hub</span><span class="ct" title="1">1</span>';
+    expect(await (await browser.get("/issues")).text()).toContain(counted);
+    // The page's script fetched itself again while its tab was hidden: nothing is marked read.
+    await browser.get("/hub/dev", { "X-Console-Live": "1", "X-Console-Hidden": "1" });
+    expect(await unreadForYou(db, owner, NOON)).toBe(1);
+    // In view, the mark moves, and the reader's kept sidebar is dropped, so the next page draws the number cleared.
+    await browser.get("/hub/dev", { "X-Console-Live": "1" });
+    expect(await unreadForYou(db, owner, NOON)).toBe(0);
+    expect(await (await browser.get("/issues")).text()).toContain('<span class="el">Hub</span></a>');
+  });
+
+  it("is redrawn on every page: each page listens for talk and issues, and not for new errors", async () => {
+    const db = await testDatabase();
+    open.push(db);
+    running = await start({ db, now: () => NOON, allowlist: [OWNER, STRANGER] });
+    const browser = running.browser();
+    await browser.signIn(OWNER);
+    const areas = /data-live-areas="([^"]+)"/.exec(await (await browser.get("/settings")).text())?.[1]?.split(",") ?? [];
+    expect(areas).toEqual(expect.arrayContaining(["talk", "issues", "cards", "agents"]));
+    expect(areas).not.toContain("errors");
   });
 });
