@@ -319,8 +319,9 @@ describe('councilSeed', () => {
       .filter((r) => r.is_system)
       .map((r) => r.system_key);
     expect(system).toEqual(['PRESIDENT', 'MEMBER', 'EVERYONE']);
+    // Pingable by default, as every seeded role is (#7107).
     expect(
       seed.roles.find((r) => r.system_key === 'EVERYONE')?.mentionable,
-    ).toBe(false);
+    ).toBeUndefined();
   });
 });

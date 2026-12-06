@@ -2254,8 +2254,8 @@ The rules (`ChatMentionService`, `apps/api/src/application/services/chat-mention
   A token naming a role the sender may not ping is consumed and reaches nobody; it never falls through to a member who shares a prefix with it.
 - **`@everyone` reaches every member of the chapter** (#4191, [`rbac.md` § The Everyone role](../rbac.md#the-everyone-role)).
   It is the Everyone role's mention: the resolver and the pickers name that role `everyone` whatever its row says, and expand it to every member on the roster, not only the rows that hold it.
-  Its switch starts off, so by default only officers (`channels:manage`, `roles:manage` or `*`) see it in the picker and can send it; a member's typed `@everyone` is consumed and reaches nobody, as above.
-  A chapter that wants every member able to use it turns the switch on from the role's page.
+  Its switch starts on, so any member can use it, as on Discord; a chapter that wants it officers-only (`channels:manage`, `roles:manage` or `*`) turns the switch off from the role's page, and then a member's typed `@everyone` is consumed and reaches nobody, as above.
+  Changed 2026-12-06 by Paul ([#7107](https://github.com/frapplive/Frapp/issues/7107)): it started off until then, which no chapter chose, and a member's `@Brothers` was silently dropped because the members' tier follows the Actives role's switch, which had started off too. "That's a setting that we can personally choose, not a setting fixed by the code."
   No other role, tier or group may be named so that it reads as `@everyone`.
 - **`@here` reaches the members who are online right now** (added 2026-11-12, Paul: "can we implement an @here role ping?"; modeled on Slack's and Discord's `@here`).
   Online means on the chapter's presence topic now: anyone with web or the app open, whether their dot reads Online, Idle or Do Not Disturb, as Discord's `@here` reaches every member who isn't offline.
@@ -2265,7 +2265,7 @@ The rules (`ChatMentionService`, `apps/api/src/application/services/chat-mention
   a DND member's push arrives silent (`notifications.md` § Do Not Disturb).
   An Invisible member publishes no presence and is not reached, as on Discord.
   A send's `@here` always reaches its sender, whatever the presence read says, so their own row lights up (Paul, 2026-11-13: "that should ping me too"); a sender's own message never pushes to them, counts on their badge, or reads as addressed to them in a catch-up.
-  It follows the Everyone role's switch, as Discord's one permission covers `@everyone` and `@here`: officers only until a chapter turns it on, and officers only in a chapter with no Everyone role.
+  It follows the Everyone role's switch, as Discord's one permission covers `@everyone` and `@here`: open to every member until a chapter turns it off (since 2026-12-06, #7107), and officers only in a chapter with no Everyone role.
   It is reserved: a body's `@here` never falls through to a member whose name starts that way, reaches nobody when the roles can't be read, and nobody but the sender when nobody else is online or the roster can't be read (a refused join, or none within 3 seconds), which is logged.
   An edit does not read presence again: `@here` keeps the members the earlier body's `@here` reached (its mentions less the ones it named otherwise), so an edit pings nobody new, and adding `@here` in an edit reaches nobody.
   It is no role, so `GET /v1/channels/mention-roles` leaves it out and both clients add its picker row after `@everyone`'s (`withHereMention` in `@repo/validation`).

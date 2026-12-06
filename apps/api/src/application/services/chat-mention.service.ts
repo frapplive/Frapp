@@ -606,7 +606,7 @@ export function mentionRoleViews(
       // The Everyone role is `@everyone` (#4191): it reaches every member of
       // the chapter, not only the members whose rows hold it, and it is named
       // as Discord writes it. Whether the sender may use it is still the
-      // role's own switch, which is off for Everyone until a chapter opens it.
+      // role's own switch: on by default, and a chapter may turn it off (#7107).
       const everyone = isEveryoneRole(role);
       const memberIds = everyone
         ? members.map((member) => member.user_id)
