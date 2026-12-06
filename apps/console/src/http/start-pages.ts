@@ -122,7 +122,7 @@ function reachLines(account: Account, data: AccountsData): string {
   const can = reach
     ? `<div class="mt">Can reach: ${reach.connectors.length ? escapeHtml(reach.connectors.join(", ")) : "no connectors"} <span class="fa sm">${escapeHtml(agoInline(reach.sentAt, data.now))}</span></div>`
     : `<div class="mt mu">Can reach: not reported yet</div>`;
-  const cannot = gaps.map((gap) => `<div class="mt"><a href="/needs-you#gap-${gap.id}">Cannot reach ${escapeHtml(gap.what)}</a> · ${escapeHtml(gap.kind)}${gap.reports > 1 ? ` · ${gap.reports} reports` : ""}</div>`).join("");
+  const cannot = gaps.map((gap) => `<div class="mt"><a href="/inbox#gap-${gap.id}">Cannot reach ${escapeHtml(gap.what)}</a> · ${escapeHtml(gap.kind)}${gap.reports > 1 ? ` · ${gap.reports} reports` : ""}</div>`).join("");
   return can + cannot;
 }
 

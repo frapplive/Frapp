@@ -2,7 +2,7 @@
  * What every page that speaks of an account's saved prompt shares (#6986):
  * the control that copies it, where the task is made, and the id of an
  * account's row on Starting agents. A leaf, importing no other page, so
- * Needs you (card-pages.ts) and Starting agents (start-pages.ts) both read it
+ * Inbox (card-pages.ts) and Starting agents (start-pages.ts) both read it
  * without a cycle.
  */
 

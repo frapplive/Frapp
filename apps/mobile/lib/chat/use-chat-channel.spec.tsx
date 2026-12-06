@@ -377,6 +377,50 @@ describe("a confirmed send asks for a hint (#6299)", () => {
   });
 });
 
+describe("send() with keepDraft: words written elsewhere (#6989)", () => {
+  it("sends them as their own message and leaves the composer's draft", async () => {
+    mocks.sendMessage.mockImplementation(async () => ({}));
+    const { result } = renderChannel();
+    await waitFor(() => expect(result.current.canSend).toBe(true));
+    act(() => result.current.setDraft("Half a thought"));
+
+    let queued: boolean | undefined;
+    await act(async () => {
+      queued = await result.current.send(" Rides at six? ", {
+        keepDraft: true,
+      });
+    });
+
+    expect(queued).toBe(true);
+    expect(mocks.sendMessage).toHaveBeenCalledTimes(1);
+    expect(mocks.sendMessage.mock.calls[0]![1]).toMatchObject({
+      content: "Rides at six?",
+      keepDraft: true,
+    });
+    expect(result.current.draft).toBe("Half a thought");
+    expect(result.current.sendError).toBeNull();
+  });
+
+  it("rejects when they can't be queued, with the draft untouched", async () => {
+    mocks.sendMessage.mockImplementation(async () => {
+      throw new Error("storage full");
+    });
+    const { result } = renderChannel();
+    await waitFor(() => expect(result.current.canSend).toBe(true));
+    act(() => result.current.setDraft("Half a thought"));
+
+    let failure: unknown;
+    await act(async () => {
+      failure = await result.current
+        .send("Rides at six?", { keepDraft: true })
+        .catch((error: unknown) => error);
+    });
+
+    expect(failure).toBeInstanceOf(Error);
+    expect(result.current.draft).toBe("Half a thought");
+  });
+});
+
 describe("send() failure", () => {
   it("restores the composer text and surfaces the error", async () => {
     // Mobile supplies no toast, so chat-core's failure toasts are silent no-ops
@@ -2342,7 +2386,9 @@ describe("the picks in a draft (#6844)", () => {
 
     const { result } = renderChannel();
 
-    await waitFor(() => expect(result.current.draft).toBe("see +Book the venue"));
+    await waitFor(() =>
+      expect(result.current.draft).toBe("see +Book the venue"),
+    );
     expect(result.current.draftPicks).toEqual(PICKS);
   });
 
@@ -2468,7 +2514,11 @@ describe("the picks in a draft (#6844)", () => {
     await waitFor(() => expect(result.current.canSend).toBe(true));
 
     await act(async () => {
-      result.current.restoreDraftFor("channel-elsewhere", "+Book the venue", PICKS);
+      result.current.restoreDraftFor(
+        "channel-elsewhere",
+        "+Book the venue",
+        PICKS,
+      );
     });
 
     await waitFor(() =>

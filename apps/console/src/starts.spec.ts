@@ -250,7 +250,7 @@ describe("the call that starts a session", () => {
 
   it("cannot change its words without a new version, so every account's out-of-date notice appears by itself on the deploy (#6986)", () => {
     // The sha256 of each version's TASK_PROMPT. Edited the prompt's text? Raise PROMPT_VERSION in starts.ts and add the new hash here:
-    // every account's person is then told, on Needs you, to paste it.
+    // every account's person is then told, in the Inbox, to paste it.
     const PROMPT_HASHES: Record<number, string> = {
       1: "ce1523437bb2196039a9b9199cc1d5b8e0ba64ea169e98c68ba1242aef41c552",
     };
@@ -817,7 +817,7 @@ describe("the pages for starting agents", () => {
     const top = frozen.text.indexOf("Stalled: Account B, no activity for 25 hours.");
     expect(top).toBeGreaterThan(-1);
     expect(top).toBeLessThan(frozen.text.indexOf("opened this"));
-    expect(frozen.html).toContain('href="/needs-you#stall-5">Release or start another</a>');
+    expect(frozen.html).toContain('href="/inbox#stall-5">Release or start another</a>');
     expect(frozen.html).not.toContain('class="s run"');
     // The State block: Stalled leads, and the board's label is a small fact under it, never with the running symbol.
     const state = frozen.text.slice(frozen.text.indexOf("State Stalled"));

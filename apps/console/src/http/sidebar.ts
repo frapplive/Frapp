@@ -23,7 +23,7 @@ export interface SidebarSource {
 
 /**
  * The sidebar for `person` at `now`. It lists the Agents page's first two
- * groups, "Needs you" then "Working" (agent-state.ts), one row per issue per
+ * groups, "Waiting on you" then "Working" (agent-state.ts), one row per issue per
  * account, so its count is theirs and never every session seen. The dot
  * says something waits on a person, and shows only to whoever can act on it.
  */
@@ -52,9 +52,9 @@ export async function readSidebar({ db, cards }: SidebarSource, person: Person, 
     needsPerson: agent.summary.who === "owner" ? person.owner : agent.summary.who === "person" && (person.owner || agent.githubId === person.githubId),
   }));
   return {
-    // "Needs you" holds the person's cards, what their accounts could not reach, their stalled claims, their accounts on an old prompt, and the incidents,
+    // "Inbox" holds the person's cards, what their accounts could not reach, their stalled claims, their accounts on an old prompt, and the incidents,
     // by-hand issues and unranked triage that wait on them (card-pages.ts).
-    needsYou: open.length + waiting.gaps.total + waiting.stalled.total + waiting.prompt.total + waiting.incidents.total + waiting.by_hand.total + waiting.triage.total,
+    inbox: open.length + waiting.gaps.total + waiting.stalled.total + waiting.prompt.total + waiting.incidents.total + waiting.by_hand.total + waiting.triage.total,
     hub: waiting.total + open.length,
     // Until the newest start stops counting as on its way, when the row's symbol stops turning by itself (script.ts `data-until`).
     hubAnswering: asked ? new Date(asked.getTime() + live) : null,

@@ -501,13 +501,18 @@ over it, since the phone has no room for web's pane beside the conversation (#69
 thread summary opens the thread, the channel's title opens its details, with its members under
 them, #7038), a search inside the
 conversation (`/x/channel-search`) from the header's search and its pinned messages
-(`/x/channel-pinned`) from its More (#6993), and #6720 adds Appearance
+(`/x/channel-pinned`) from its More (#6993), New message (`/x/new-message`, #6989) from the pencil
+in Messages' header and the plus's Message tile, and #6720 adds Appearance
 (`/x/appearance`); every other page (the four places behind the chapter's page, your Settings,
-What's new, Frapp Intelligence, and whatever a tile of the plus starts) is a placeholder with a way
-back that says "Not built yet." The Chat tab holds the chapter's channel list under the shell's
+What's new, Frapp Intelligence, and whatever else a tile of the plus starts) is a placeholder with a
+way back that says "Not built yet." The Chat tab holds the chapter's channel list under the shell's
 header, and the Messages tab the member's direct conversations, as web's Messages lists them
 (`frapp/chat/messages-list.tsx`, #6981); a direct conversation opens in the same `/x/channel`
-screen, with the way back to Messages and its own three dots. Where each thing opens is one table,
+screen, with the way back to Messages and its own three dots. New message
+(`frapp/chat/new-message-screen.tsx`) is web's pane as a screen: who it is to, then the message, by
+the same rules and words, with the draft kept for the pencil
+(`@repo/chat-core/first-message`, one module for both apps); sending opens the conversation in its
+place. Where each thing opens is one table,
 `apps/mobile/frapp/shell/places.ts`. A link to a channel or a direct conversation tapped in a
 message's words there opens `/x/channel` on it, at the message it names (`frapp/chat/message-jump.ts`,
 #6993, by web's jump rules in `@repo/chat-core/jump`). Every other link leaves the app as it does today, a web page

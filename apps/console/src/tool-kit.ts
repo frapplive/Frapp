@@ -24,11 +24,15 @@ type Plain =
 type Listed = { type: "list"; description: string; of: Record<string, Plain>; most: number; optional?: true };
 /** A list of short texts. `most` bounds how many, `max` each one's length. */
 type Strings = { type: "strings"; description: string; most: number; max: number; optional?: true };
-type Field = Plain | Listed | Strings;
+/** One object of plain fields. */
+type Grouped = { type: "object"; description: string; of: Record<string, Plain>; optional?: true };
+type Field = Plain | Listed | Strings | Grouped;
 type Shape = Record<string, Field>;
 
 type ValueOf<F> = F extends { type: "list"; of: infer O extends Record<string, Plain> }
   ? Parsed<O>[]
+  : F extends { type: "object"; of: infer O extends Record<string, Plain> }
+  ? Parsed<O>
   : F extends { type: "strings" }
     ? string[]
     : F extends { type: "string"; enum: readonly (infer E)[] }
@@ -46,6 +50,10 @@ function schemaOf(shape: Shape): { type: "object"; properties: Record<string, Re
   for (const [name, field] of Object.entries(shape)) {
     if (field.type === "list") {
       properties[name] = { type: "array", description: field.description, items: schemaOf(field.of), maxItems: field.most };
+      continue;
+    }
+    if (field.type === "object") {
+      properties[name] = { ...schemaOf(field.of), description: field.description };
       continue;
     }
     if (field.type === "strings") {
@@ -87,6 +95,10 @@ export function parseArguments<S extends Shape>(shape: S, sent: unknown, within 
       if (!Array.isArray(value)) throw new NotValid(`"${name}" is not a list.`);
       if (value.length > field.most) throw new NotValid(`"${name}" is too long: the most is ${field.most}.`);
       parsed[bare] = value.map((one, index) => parseArguments(field.of, one, `${name} ${index + 1}`));
+      continue;
+    }
+    if (field.type === "object") {
+      parsed[bare] = parseArguments(field.of, value, name);
       continue;
     }
     if (field.type === "strings") {
