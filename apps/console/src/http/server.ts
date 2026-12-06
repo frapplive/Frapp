@@ -192,6 +192,7 @@ const SHOWN_AT: Record<WaitingKind, string> = {
   agents: "/agents",
   gaps: "/needs-you#gaps",
   stalled: "/needs-you#stalled",
+  prompt: "/needs-you#prompt",
   errors: "/health",
   incidents: "/needs-you#incidents",
   by_hand: "/needs-you#by_hand",

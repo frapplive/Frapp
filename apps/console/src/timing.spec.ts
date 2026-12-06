@@ -140,11 +140,13 @@ const QUERIES_MOST: Record<(typeof PAGES)[number], number> = {
   // The Hub's channel (#6948), measured when it replaced the old landing.
   "/hub/dev": 26,
   "/needs-you": 30,
-  "/issues": 30,
+  // One more each for the sidebar's Needs you count, which reads the accounts for an out-of-date saved prompt (#6986);
+  // a page that reads them too (the Hub, Needs you) shares that one read.
+  "/issues": 31,
   "/issues/1": 42,
-  "/pulls": 24,
-  "/agents": 31,
-  "/health": 29,
+  "/pulls": 25,
+  "/agents": 32,
+  "/health": 30,
 };
 
 describe("the meter", () => {

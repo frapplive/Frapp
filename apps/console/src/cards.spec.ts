@@ -523,7 +523,8 @@ describe("the Needs you page", () => {
     const { run, browser, fired } = await app();
     for (const number of [1, 2]) await run("post_plan", `planner-${number}`, { issue: number, plan: "The plan." });
     const html = await (await browser.get("/needs-you")).text();
-    expect(html).toMatch(/<span class="el">Needs you<\/span><span class="ct"[^>]*>2<\/span>/);
+    // Two cards, and Account A, whose task has not reported the current prompt yet (#6986).
+    expect(html).toMatch(/<span class="el">Needs you<\/span><span class="ct"[^>]*>3<\/span>/);
     // The Hub is the channel now (#6948): an answer sent from a page Home drew before lands on Needs you.
     const pressed = await browser.post("/needs-you/2/answer", { csrf: csrfOf(html), from: "home", option: "1" });
     expect([pressed.status, pressed.headers.get("location")]).toEqual([303, "/needs-you"]);

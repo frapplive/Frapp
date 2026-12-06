@@ -550,7 +550,7 @@ describe("the tools", () => {
     type Answer = { who: string; merges: boolean; total: number; waiting: { kind: string; total: number; rows: Record<string, unknown>[] }[] };
     const mine = (await call(client, "waiting_on")).value as Answer;
     expect([mine.who, mine.merges, mine.total]).toEqual([OWNER.login, true, 4]);
-    expect(mine.waiting.map((kind) => [kind.kind, kind.total])).toEqual([["merge", 1], ["agents", 1], ["gaps", 0], ["stalled", 0], ["errors", 0], ["incidents", 1], ["by_hand", 1], ["triage", 0]]);
+    expect(mine.waiting.map((kind) => [kind.kind, kind.total])).toEqual([["merge", 1], ["agents", 1], ["gaps", 0], ["stalled", 0], ["prompt", 0], ["errors", 0], ["incidents", 1], ["by_hand", 1], ["triage", 0]]);
     expect(mine.waiting[0]?.rows[0]).toMatchObject({ number: 5, console_url: `${(running as Running).origin}/pulls/5` });
     expect(mine.waiting[1]?.rows[0]).toMatchObject({ connection: "Account A", state: "blocked", working_on: 7 });
     // By name or by login, and one kind alone.

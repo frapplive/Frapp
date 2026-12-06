@@ -362,11 +362,11 @@ describe("the #dev page", () => {
 
     const owners = running.browser();
     await owners.signIn(OWNER);
-    expect(textOf(await (await owners.get("/settings/accounts")).text())).toContain("Store the new prompt, then run a test");
+    expect(textOf(await (await owners.get("/settings/accounts")).text())).toContain("Saved prompt has not reported a version");
     // A test from a prompt that reports no version proves it calls get_start, not that it is the current one.
     const old = await starts.start({ kind: "test", issue: null, account: { githubId: OWNER.id, label: "Account A" }, by: owner });
     await starts.steps(old.id, { githubId: OWNER.id, label: "Account A" }, "tester");
-    expect(textOf(await (await owners.get("/settings/accounts")).text())).toContain("Store the new prompt, then run a test");
+    expect(textOf(await (await owners.get("/settings/accounts")).text())).toContain("Saved prompt has not reported a version");
     const test = await starts.start({ kind: "test", issue: null, account: { githubId: OWNER.id, label: "Account A" }, by: owner });
     await starts.steps(test.id, { githubId: OWNER.id, label: "Account A" }, "tester", PROMPT_VERSION);
     expect(textOf(await (await owners.get("/settings/accounts")).text())).toContain("Runs the current prompt");
@@ -608,7 +608,7 @@ describe("why @Claude cannot answer", () => {
   it("names each reason once, with where it is put right, and the day a limit lifts when it is not today", () => {
     expect(cannotAnswer([account()], owner, NOON)).toBeNull();
     expect(cannotAnswer([], owner, NOON)?.href).toBe("/settings/accounts");
-    expect(cannotAnswer([account({ promptSeenAt: null })], owner, NOON)?.words).toBe("@Claude can't answer you: Account A's task runs an older prompt.");
+    expect(cannotAnswer([account({ promptSeenAt: null, promptVersion: null })], owner, NOON)?.words).toBe("@Claude can't answer you: Account A's task runs an older prompt, which has not reported a version.");
     expect(cannotAnswer([account({ limitUntil: new Date("2026-12-05T23:00:00Z") })], owner, NOON)?.words).toBe("@Claude can't answer you until 6:00 PM: Account A is at its usage limit.");
     expect(cannotAnswer([account({ limitUntil: new Date("2026-12-08T14:00:00Z") })], owner, NOON)?.words).toMatch(/until December 8(,| at) 9:00 AM: Account A is at its usage limit\./);
     expect(cannotAnswer([account({ room: 0 })], owner, NOON)?.words).toBe("@Claude can't answer you this hour: Account A has made its most starts for the hour.");
