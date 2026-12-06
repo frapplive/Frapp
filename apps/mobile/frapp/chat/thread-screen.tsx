@@ -302,7 +302,7 @@ function Thread({
           {thread.hasOlder ? (
             <View style={styles.earlier}>
               <Button
-                size="small"
+                size="base"
                 variant="quiet"
                 label={SIDE_PANE_WORDS.earlierReplies}
                 pending={thread.isLoadingOlder}
