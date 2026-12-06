@@ -21,7 +21,7 @@
 import { isLive, LIVE_MINUTES } from "../agent-state.js";
 import { TEXT_MOST } from "../agent-talk.js";
 import { dayIn, ZONE } from "../day.js";
-import { asksClaude, type HubMessage, type Thread } from "../hub.js";
+import { asksClaude, type HubMessage, type NextStep, type Thread } from "../hub.js";
 import { failureWords, type StartRow } from "../starts.js";
 import { hrefOf, type Linked } from "../work.js";
 import { escapeHtml, face, heading, icon, kindMark, post, shell, status, writtenDate, type Viewer } from "./pages.js";
@@ -54,6 +54,12 @@ export interface CannotAnswer {
   link: string;
 }
 
+/** What an issue offered as a next step may offer on its card: why no agent can start on it, and the plan waiting on it. */
+export interface NextIssue {
+  refusal: string | null;
+  plan: number | null;
+}
+
 export interface ChannelData {
   channel: string;
   threads: readonly Thread[];
@@ -65,6 +71,10 @@ export interface ChannelData {
   people: ReadonlySet<string>;
   /** Why the reader's `@Claude` would not be answered now; null when it would. */
   cannot: CannotAnswer | null;
+  /** While the reader's next message would follow Claude's answer to them (hub.ts `followsAnswer`): the seconds left. Else null. */
+  followLeft?: number | null;
+  /** For each issue an answer offers as a next step: what its card may offer. One missing offers only Open. */
+  nextFor?: ReadonlyMap<number, NextIssue>;
   now: Date;
   /** What was typed in a message that was refused; why is the frame's notice line (notice.ts). */
   draft?: string;
@@ -247,7 +257,7 @@ const clockSince = (since: Date, now: Date) =>
 function answerLine(one: Thread, data: ChannelData, viewer: Viewer): string {
   if (one.replies.some((reply) => reply.label !== null)) return "";
   // A message whose start never ran (the process stopped first) says so once a start would long have been recorded.
-  if (!one.answer && !(asksClaude(one.text) && data.now.getTime() - one.at.getTime() > UNRECORDED_MS)) return "";
+  if (!one.answer && !((asksClaude(one.text) || one.follows !== null) && data.now.getTime() - one.at.getTime() > UNRECORDED_MS)) return "";
   const start = one.answer?.startId == null ? undefined : data.answers.get(one.id);
   // Asked again only by its writer, only while their account can answer, and not while the start before still counts; the server checks the same.
   const again =
@@ -272,7 +282,7 @@ function answerLine(one: Thread, data: ChannelData, viewer: Viewer): string {
  * the one the page has read. Then its parts (#7024): the answer itself, "Needs you" when it
  * names what the asker has to do, and "Details" folded shut.
  */
-function reply(one: HubMessage, under: HubMessage, data: ChannelData): string {
+function reply(one: HubMessage, under: HubMessage, data: ChannelData, viewer: Viewer): string {
   const newest = data.answers.get(under.id);
   const start = newest && newest.id === one.startId ? newest : undefined;
   const took = start && one.label !== null ? ` · answered in ${Math.max(0, Math.round((one.at.getTime() - start.at.getTime()) / 1000))} s` : "";
@@ -281,11 +291,43 @@ function reply(one: HubMessage, under: HubMessage, data: ChannelData): string {
     ? `<div class="hb-nd"><div class="hb-lb">Needs you</div><ul>${one.needsYou.map((line) => `<li>${words(line, data)}</li>`).join("")}</ul></div>`
     : "";
   const details = one.details ? `<details class="hb-dt"><summary>Details</summary>${detailsHtml(one.details, data)}</details>` : "";
+  const next = one.label !== null && one.next?.length ? `<div class="hb-nx" role="group" aria-label="Next">${one.next.map((step) => nextCard(step, data, viewer)).join("")}</div>` : "";
   return (
     `<div class="hb-rp" id="m${one.id}">${face(author(one), true, one.label !== null)}<div class="bx">` +
     `<div class="by"><span class="tt">${escapeHtml(author(one))}</span>${meta}${time(one.at)}</div>` +
-    `${textHtml(one.text, data)}${needs}${details}</div></div>`
+    `${textHtml(one.text, data)}${needs}${next}${details}</div></div>`
   );
+}
+
+/**
+ * One thing to do next under an answer (part 2 of #7024), as Jasper offers
+ * options under its answer: a card with one main button and a quiet way out.
+ * An issue's card shows the issue as a row, why it is next, and "Start a
+ * plan", which posts to the issue page's own start (so its checks, its
+ * confirm while an agent is live and its hourly room all hold), or "Read the
+ * plan" when one waits; a closed issue, or one no agent is started on, offers
+ * only Open. A question's card posts it as the reader's own `@Claude`. Only
+ * the issue's number and the words come from the agent: every address,
+ * button and label here is the console's. No card ever offers a build.
+ */
+export function nextCard(step: NextStep, data: Pick<ChannelData, "channel" | "linked" | "people" | "nextFor">, viewer: Viewer): string {
+  if ("ask" in step)
+    return (
+      `<div class="nx"><p class="nx-tx">${escapeHtml(step.ask)}</p><div class="nx-go">` +
+      post(viewer, hubChannelPath(data.channel), `<input type="hidden" name="text" value="${escapeHtml(`@Claude ${step.ask}`)}"><button class="btn sm" type="submit">Ask</button>`, ' class="inl" data-once') +
+      `</div></div>`
+    );
+  const linked = data.linked.get(step.issue);
+  const href = linked ? hrefOf(linked) : `/issues/${step.issue}`;
+  const head = linked ? rowRef(linked) : `<a class="ref-row" href="${href}"><span class="mono">#${step.issue}</span></a>`;
+  const facts = linked && !linked.isPull ? data.nextFor?.get(step.issue) : undefined;
+  const open = `<a class="lk" href="${href}">Open</a>`;
+  const main = !facts || facts.refusal
+    ? ""
+    : facts.plan !== null
+      ? `<a class="btn sm" href="${href}#agents">Read the plan</a>`
+      : post(viewer, `${href}/start`, `<input type="hidden" name="kind" value="plan"><input type="hidden" name="account" value=""><button class="btn sm" type="submit">Start a plan</button>`, ' class="inl" data-once');
+  return `<div class="nx">${head}<p class="nx-tx">${words(step.why, data)}</p><div class="nx-go">${main}${open}</div></div>`;
 }
 
 /** One message's line: its words, then its time, quiet, at the line's end. */
@@ -308,7 +350,7 @@ export function messagesHtml(data: ChannelData, viewer: Viewer): string {
       html += `<div class="hg">${face(author(one), false, one.label !== null)}<div class="bx"><div class="by"><span class="tt">${escapeHtml(author(one))}</span></div>`;
       open = true;
     }
-    html += line(one, data) + one.replies.map((under) => reply(under, one, data)).join("") + answerLine(one, data, viewer);
+    html += line(one, data) + one.replies.map((under) => reply(under, one, data, viewer)).join("") + answerLine(one, data, viewer);
     last = one;
   }
   return html + (open ? `</div></div>` : "");
@@ -320,13 +362,15 @@ const cannotLine = (cannot: CannotAnswer | null) =>
 
 export function channelPage(session: Viewer, data: ChannelData): string {
   const name = `#${data.channel}`;
+  // While the reader's next message would follow Claude's answer, the composer says so (part 2 of #7024); script.ts counts the window down.
+  const following = data.followLeft != null && data.followLeft > 0;
   const composer = post(
     session,
     hubChannelPath(data.channel),
-    `<div class="cmp-box"><textarea class="cmp-in" name="text" rows="1" required maxlength="${TEXT_MOST}" placeholder="Message ${escapeHtml(name)}" aria-label="Message ${escapeHtml(name)}" enterkeyhint="send" autocomplete="off">${escapeHtml(data.draft ?? "")}</textarea>` +
+    `<span class="cmp-to" data-chat-to title="Claude will answer this"${following ? "" : " hidden"}>${face("Claude", true, true)}Claude</span><div class="cmp-box"><textarea class="cmp-in" name="text" rows="1" required maxlength="${TEXT_MOST}" placeholder="${following ? "Reply to Claude" : `Message ${escapeHtml(name)}`}" data-placeholder="Message ${escapeHtml(name)}" aria-label="Message ${escapeHtml(name)}" enterkeyhint="send" autocomplete="off">${escapeHtml(data.draft ?? "")}</textarea>` +
       `<button class="cmp-go" type="submit" aria-label="Send" title="Send">${icon("send")}</button></div>` +
       `<div class="cmp-menu" role="listbox" aria-label="Suggestions" hidden></div>`,
-    ` class="cmp" data-chat-composer data-people="${escapeHtml([...data.people].join(" "))}"`,
+    ` class="cmp" data-chat-composer data-people="${escapeHtml([...data.people].join(" "))}"${following ? ` data-follow-left="${data.followLeft}"` : ""}`,
   );
   const body =
     `<div class="chat" data-chat>` +

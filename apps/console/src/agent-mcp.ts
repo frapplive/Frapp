@@ -104,11 +104,18 @@ async function inboxBlock(host: McpHost, session: AgentSession | null, tool: str
   }
 }
 
-/** The keys a private tool carries what was written under: a message's text, and an answer's other parts (#7024). */
-const WRITTEN = new Set(["text", "needs_you", "details"]);
+/** The keys a private tool carries what was written under: a message's text, and an answer's other parts (#7024), its next steps among them. */
+const WRITTEN = new Set(["text", "needs_you", "details", "next"]);
 
-/** A written value blanked: a text, or each text of a list of them. */
-const blanked = (one: unknown): unknown => (typeof one === "string" ? NOT_RECORDED : Array.isArray(one) ? one.map(blanked) : one);
+/** A written value blanked: a text, or each text of a list of them or of the objects in one (a next step's why and ask); its numbers stay. */
+const blanked = (one: unknown, depth = 0): unknown =>
+  typeof one === "string" || depth > 4
+    ? NOT_RECORDED
+    : Array.isArray(one)
+      ? one.map((each) => blanked(each, depth + 1))
+      : typeof one === "object" && one !== null
+        ? Object.fromEntries(Object.entries(one).map(([key, each]) => [key, blanked(each, depth + 1)]))
+        : one;
 
 /**
  * What the log keeps of a private tool's arguments or answer (tool-kit.ts

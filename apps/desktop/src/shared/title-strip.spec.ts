@@ -1,5 +1,5 @@
 import { color, size } from "@repo/theme/tokens";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { WINDOW_BACKGROUND } from "./offline-page";
 import {
   appViewBounds,
@@ -7,7 +7,9 @@ import {
   arrowsInset,
   TITLE_STRIP_HEIGHT,
   titleStripHtml,
+  keepViewFitted,
   titleStripWindowOptions,
+  VIEW_REFIT_DELAY_MS,
   WINDOW_BUTTON_GLYPH,
 } from "./title-strip";
 
@@ -18,6 +20,65 @@ describe("the window's title strip", () => {
       y: TITLE_STRIP_HEIGHT,
       width: 1200,
       height: 800 - TITLE_STRIP_HEIGHT,
+    });
+  });
+
+  describe("keeping the view fitted (12-06: a page left taller than its window)", () => {
+    const emitter = () => {
+      const listeners = new Map<string, Array<() => void>>();
+      return {
+        on(event: string, listener: () => void) {
+          listeners.set(event, [...(listeners.get(event) ?? []), listener]);
+        },
+        off(event: string, listener: () => void) {
+          listeners.set(event, (listeners.get(event) ?? []).filter((each) => each !== listener));
+        },
+        emit(event: string) {
+          for (const listener of listeners.get(event) ?? []) listener();
+        },
+      };
+    };
+    const setUp = () => {
+      const win = emitter();
+      const displays = emitter();
+      const fit = vi.fn();
+      const pending: Array<() => void> = [];
+      const stop = keepViewFitted(win, displays, fit, (run, ms) => {
+        expect(ms).toBe(VIEW_REFIT_DELAY_MS);
+        pending.push(run);
+      });
+      const settle = () => pending.splice(0).forEach((run) => run());
+      return { win, displays, fit, settle, stop };
+    };
+
+    it("fits at once, and again once the size has settled", () => {
+      const { fit, settle } = setUp();
+      expect(fit).toHaveBeenCalledTimes(1);
+      settle();
+      expect(fit).toHaveBeenCalledTimes(2);
+    });
+
+    it.each(["resize", "maximize", "unmaximize", "restore", "show", "moved", "leave-full-screen"])(
+      "fits again on %s, not only on resize",
+      (event) => {
+        const { win, fit, settle } = setUp();
+        settle();
+        fit.mockClear();
+        win.emit(event);
+        settle();
+        expect(fit).toHaveBeenCalledTimes(2);
+      },
+    );
+
+    it("fits again when a display's scale changes, and stops listening when the window closes", () => {
+      const { displays, fit, settle, stop } = setUp();
+      settle();
+      fit.mockClear();
+      displays.emit("display-metrics-changed");
+      expect(fit).toHaveBeenCalledTimes(1);
+      stop();
+      displays.emit("display-metrics-changed");
+      expect(fit).toHaveBeenCalledTimes(1);
     });
   });
 
