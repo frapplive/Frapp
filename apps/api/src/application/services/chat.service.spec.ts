@@ -53,6 +53,7 @@ describe('ChatService', () => {
   let mockTierRepo: ChatServiceFixture['mockTierRepo'];
   let mockCategoryRepo: ChatServiceFixture['mockCategoryRepo'];
   let mockUserRepo: ChatServiceFixture['mockUserRepo'];
+  let linkPreviews: ChatServiceFixture['linkPreviews'];
   beforeEach(async () => {
     ({
       service,
@@ -73,6 +74,7 @@ describe('ChatService', () => {
       mockTierRepo,
       mockCategoryRepo,
       mockUserRepo,
+      linkPreviews,
     } = await createChatServiceFixture());
   });
 
@@ -2497,6 +2499,25 @@ describe('ChatService', () => {
   });
 
   describe('sendMessage', () => {
+    it('wakes the link preview sweep with the stored text (#6061 step 5)', async () => {
+      mockChannelRepo.findById.mockResolvedValue(baseChannel);
+      mockMessageRepo.create.mockResolvedValue({
+        ...baseMessage,
+        content: 'read https://example.com/a',
+      });
+
+      await service.sendMessage({
+        chapter_id: 'ch-1',
+        channel_id: 'ch-chan-1',
+        sender_id: 'user-1',
+        content: 'read https://example.com/a',
+      });
+
+      expect(linkPreviews.wake).toHaveBeenCalledWith(
+        'read https://example.com/a',
+      );
+    });
+
     describe('U+FFFC, the "OBJ" box (#4346)', () => {
       it('saves the text with each one turned into a space', async () => {
         mockChannelRepo.findById.mockResolvedValue(baseChannel);
@@ -3958,6 +3979,29 @@ describe('ChatService', () => {
       );
     });
 
+    it('wakes the link preview sweep on a retry whose first insert committed (#6061 step 5)', async () => {
+      const clientId = '33333333-3333-3333-3333-333333333333';
+      mockMessageRepo.create.mockRejectedValue(
+        new ChatMessageDuplicateError('ch-chan-1', 'user-1', clientId),
+      );
+      mockMessageRepo.findByClientMessageId.mockResolvedValue({
+        ...baseMessage,
+        content: 'read https://example.com/a',
+      });
+
+      await service.sendMessage({
+        chapter_id: 'ch-1',
+        channel_id: 'ch-chan-1',
+        sender_id: 'user-1',
+        content: 'read https://example.com/a',
+        client_message_id: clientId,
+      });
+
+      expect(linkPreviews.wake).toHaveBeenCalledWith(
+        'read https://example.com/a',
+      );
+    });
+
     it('answers a retry of a since-deleted card with its tombstone, repairing nothing (#1575)', async () => {
       const clientId = '44444444-4444-4444-4444-444444444444';
       mockMessageRepo.create.mockRejectedValue(
@@ -4243,6 +4287,45 @@ describe('ChatService', () => {
         service.editMessage('msg-1', 'ch-1', 'user-1', 'now with text'),
       ).rejects.toThrow('A GIF cannot be edited');
       expect(mockMessageRepo.update).not.toHaveBeenCalled();
+    });
+
+    it('wakes the link preview sweep with the edited text (#6061 step 5)', async () => {
+      mockMessageRepo.findById.mockResolvedValue(baseMessage);
+      mockMessageRepo.update.mockResolvedValue({
+        ...baseMessage,
+        content: 'now https://example.com/b',
+      });
+
+      await service.editMessage(
+        'msg-1',
+        'ch-1',
+        'user-1',
+        'now https://example.com/b',
+      );
+
+      expect(linkPreviews.wake).toHaveBeenCalledWith(
+        'now https://example.com/b',
+      );
+    });
+
+    it('costs no wake when an edit keeps the links as they were', async () => {
+      mockMessageRepo.findById.mockResolvedValue({
+        ...baseMessage,
+        content: 'see https://example.com/b',
+      });
+      mockMessageRepo.update.mockResolvedValue({
+        ...baseMessage,
+        content: 'look at https://example.com/b',
+      });
+
+      await service.editMessage(
+        'msg-1',
+        'ch-1',
+        'user-1',
+        'look at https://example.com/b',
+      );
+
+      expect(linkPreviews.wake).not.toHaveBeenCalled();
     });
 
     it('saves an edit with U+FFFC turned into a space, and refuses one left blank (#4346)', async () => {
