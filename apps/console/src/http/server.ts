@@ -31,6 +31,8 @@ import { messagePage, notAvailablePage, sectionPage, signInPage, STALL_SETTINGS_
 import { parseHours, setStallHours, stallSettings } from "../settings.js";
 import { setAccountMarks } from "./marks.js";
 import { readSidebar } from "./sidebar.js";
+import { metricsPage } from "./metrics-pages.js";
+import { periodOf, readMetrics } from "../metrics.js";
 import { SCRIPT } from "./script.js";
 import { STYLES } from "./styles.js";
 import {
@@ -613,6 +615,7 @@ export function createApp(options: AppOptions) {
     // The Hub is the #dev channel (#6948). The old landing's "Show all" links (`/?show=triage`, `/hub?show=triage`) go where that kind now lives.
     if (path === "/" || path === "/hub") return redirect(response, shownAt(url.searchParams.get("show")) ?? (path === "/" ? "/hub" : hubChannelPath(CHANNELS[0] as string)));
     if (WORK_PATH.test(path)) return work(response, session, url);
+    if (path === "/metrics") return send(response, 200, metricsPage(session, await readMetrics(db, periodOf(url.searchParams.get("days")), now())));
     if (path !== "/health" && path !== "/settings") throw new HttpError(404, "There is no such page.");
     const section = { path } as const;
     const data: PageData = {

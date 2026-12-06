@@ -1,0 +1,9 @@
+/** How a value is written into a page. pages.ts re-exports these; the chart kit (charts.ts) takes them from here, since pages.ts draws charts too. */
+
+const ESCAPES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+
+/** Every value that reaches a page goes through this. */
+export const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (character) => ESCAPES[character] ?? character);
+
+/** A number as a page writes it: 6,694. */
+export const count = (value: number) => value.toLocaleString("en-US");

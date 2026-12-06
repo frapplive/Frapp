@@ -10,6 +10,7 @@
 import { ZONE } from "../day.js";
 import type { Session } from "../sessions.js";
 import { atLimit, recentNoReset, type AccountUsage, type UsageWindow } from "../usage.js";
+import { barsInline } from "./charts.js";
 import { agoInline, count, emptyRow, escapeHtml, face, post, section } from "./pages.js";
 
 export const LIMIT_PATH = "/settings/accounts/limit";
@@ -58,23 +59,12 @@ export function limitLine(usage: AccountUsage, now: Date): string {
   return `Last hit its usage limit ${agoInline(limit.hitAt, now)}`;
 }
 
-/** The seven days' tool calls as bars, oldest on the left: a day with none is a short grey tick. */
-export function usageBars(usage: AccountUsage): string {
-  const most = Math.max(1, ...usage.days.map((day) => day.calls));
-  const width = 8;
-  const gap = 4;
-  const tall = 28;
-  const bars = usage.days
-    .map((day, index) => {
-      const x = index * (width + gap);
-      if (!day.calls) return `<rect class="z" x="${x}" y="${tall - 2}" width="${width}" height="2" rx="1" fill="currentColor"/>`;
-      const high = Math.max(3, Math.round((day.calls / most) * tall));
-      return `<rect x="${x}" y="${tall - high}" width="${width}" height="${high}" rx="2" fill="currentColor"><title>${escapeHtml(day.day)}: ${escapeHtml(plural(day.calls, "call"))}</title></rect>`;
-    })
-    .join("");
-  const said = usage.days.map((day) => `${day.day} ${plural(day.calls, "call")}`).join(", ");
-  return `<svg class="ubar" width="${usage.days.length * (width + gap) - gap}" height="${tall}" viewBox="0 0 ${usage.days.length * (width + gap) - gap} ${tall}" role="img" aria-label="Tool calls a day: ${escapeHtml(said)}">${bars}</svg>`;
-}
+/** The seven days' tool calls as bars, oldest on the left, drawn by the chart kit: a day with none is a short grey tick. */
+export const usageBars = (usage: AccountUsage): string =>
+  barsInline(
+    usage.days.map((day) => ({ day: day.day, value: day.calls })),
+    { word: "tool calls", className: "ubar" },
+  );
 
 /** The lines under an account's name: today, the 7 days, and its limit. */
 export function usageLines(usage: AccountUsage, now: Date): string {

@@ -295,7 +295,7 @@ describe("the usage on the pages", () => {
     expect(agents.text).toContain("Claude accounts 2");
     expect(agents.text).toContain("Account A for octo-owner Today 1 start · 1 session · 2 calls · 1.5 h 7 days 1 start · 2 sessions · 3 calls · 1.5 h");
     expect(agents.text).toContain("Account B for octo-stranger Today 0 starts · 0 sessions · 0 calls · 0 h");
-    expect(agents.html).toContain('aria-label="Tool calls a day: 2026-11-28 0 calls, 2026-11-29 0 calls, 2026-11-30 0 calls, 2026-12-01 0 calls, 2026-12-02 1 call, 2026-12-03 0 calls, 2026-12-04 2 calls"');
+    expect(agents.html).toContain('aria-label="3 tool calls over 7 days; most on Dec 4 (2). Nov 28 0, Nov 29 0, Nov 30 0, Dec 1 0, Dec 2 1, Dec 3 0, Dec 4 2"');
 
     const before = await read("/settings/accounts");
     expect(before.text).toContain("Today 1 start · 1 session · 2 calls · 1.5 h");

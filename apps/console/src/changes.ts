@@ -99,6 +99,8 @@ const BY_PAGE: Record<string, readonly Area[]> = {
   "/issues": ["issues", "pulls", "plans", "talk", "agents", "stalls"],
   "/roadmap": ["issues", "pulls"],
   "/pulls": ["issues", "pulls", "agents"],
+  // Counts by day: a merge, a closed issue or a start moves them. Tool calls land too often to redraw for each.
+  "/metrics": ["issues", "pulls", "agents"],
   "/playbook": ["playbook"],
   "/health": ["health", "errors", "issues", "pulls"],
   "/settings": ["agents", "gaps", "plans", "stalls"],
