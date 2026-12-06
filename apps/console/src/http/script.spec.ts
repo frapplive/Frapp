@@ -324,6 +324,35 @@ describe("the Hub's channel (#6948)", () => {
     expect(doc.querySelectorAll(".fail")).toHaveLength(0);
   });
 
+  it("says at once that Claude is being asked under a message that asks it, with a clock that counts, and nothing under one that does not (#7024)", async () => {
+    run(channel(""));
+    type("just a note to the team");
+    key({ key: "Enter" });
+    const plain = doc.querySelector("[data-local]") as HTMLElement;
+    expect(plain.querySelector("[data-asking]")).toBeNull();
+    type("@Claude what is next?");
+    key({ key: "Enter" });
+    const asked = [...doc.querySelectorAll("[data-local]")].at(-1) as HTMLElement;
+    const line = asked.querySelector("[data-asking]") as HTMLElement;
+    expect(line.textContent).toBe("Asking Claude \u00b7 0:00");
+    expect(line.querySelector(".s.run")?.getAttribute("aria-label")).toBe("Asking Claude");
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(line.textContent).toBe("Asking Claude \u00b7 0:03");
+    // A failed send is not being asked: the line goes, and Retry and Delete stay.
+    reply = { status: 422, json: { problem: "No." } };
+    type("@claude again");
+    key({ key: "Enter" });
+    await vi.advanceTimersByTimeAsync(0);
+    const failed = [...doc.querySelectorAll("[data-local]")].at(-1) as HTMLElement;
+    expect(failed.querySelector("[data-asking]")).toBeNull();
+    expect(failed.textContent).toContain("Not sent: No.");
+    // An e-mail address is not an @Claude.
+    reply = { status: 201, json: { id: 9 } };
+    type("write to a@claude.ai");
+    key({ key: "Enter" });
+    expect(([...doc.querySelectorAll("[data-local]")].at(-1) as HTMLElement).querySelector("[data-asking]")).toBeNull();
+  });
+
   it("swaps in new messages while something is typed, and keeps the draft and a message still being sent", async () => {
     const source = run(channel(`<div class="ml" id="m1">old</div>`));
     source.emit("open", {}, 1);

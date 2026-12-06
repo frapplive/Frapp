@@ -91,23 +91,43 @@ export function numbersIn(text: string): number[] {
   return [...text.matchAll(TOKEN)].map((match) => match[2] as string).filter((token) => token.startsWith("#")).map((token) => Number(token.slice(1)));
 }
 
-/** An issue or pull request as a pill: its state, its number, and its title cut short, opening its console page. */
-export const pill = (linked: Linked) =>
-  `<a class="pil" href="${hrefOf(linked)}" title="${escapeHtml(`${wordOf(linked)}: ${linked.title}`)}">${status(symbolOf(linked), wordOf(linked))}<span class="mono">#${linked.number}</span><span class="el">${escapeHtml(linked.title)}</span></a>`;
+/** The words a reference carries for a reader who cannot see its symbol, and in its tooltip: "Open: the title". */
+const refWords = (linked: Linked) => `${wordOf(linked)}: ${linked.title}`;
 
-/** One token drawn: a mention, a pill, or, when it is neither, the text it was. */
-function token(text: string, data: Pick<ChannelData, "linked" | "people">): string {
+/**
+ * An issue or pull request inside a sentence (#7024): its state symbol and
+ * its number, on the text's own line height, with no box. Its state word and
+ * title are in its tooltip and its accessible name. It opens its console page.
+ */
+export const inlineRef = (linked: Linked) =>
+  `<a class="ref" href="${hrefOf(linked)}" title="${escapeHtml(refWords(linked))}" aria-label="${escapeHtml(`#${linked.number}, ${refWords(linked)}`)}">${status(symbolOf(linked), wordOf(linked))}<span class="mono">#${linked.number}</span></a>`;
+
+/**
+ * An issue or pull request that is a line of its own: a row with its symbol,
+ * number and title cut with an ellipsis, as GitHub draws a reference alone
+ * on a list line and Plain draws one in a list.
+ */
+export const rowRef = (linked: Linked) =>
+  `<a class="ref-row" href="${hrefOf(linked)}" title="${escapeHtml(refWords(linked))}">${status(symbolOf(linked), wordOf(linked))}<span class="mono">#${linked.number}</span><span class="el">${escapeHtml(linked.title)}</span></a>`;
+
+/** A line whose only content is one #number: alone, or as a list line (`- #1`, `* #1`, `1. #1`), with punctuation after it at most. */
+const ROW_LINE = /^\s*(?:[-*\u2022]\s+|\d{1,3}[.)]\s+)?#(\d{1,9})[.,;:]?\s*$/;
+
+type Said = Pick<ChannelData, "linked" | "people">;
+
+/** One token drawn: a mention, a reference, or, when it is neither, the text it was. */
+function token(text: string, data: Said): string {
   if (text.startsWith("#")) {
     const linked = data.linked.get(Number(text.slice(1)));
-    return linked ? pill(linked) : escapeHtml(text);
+    return linked ? inlineRef(linked) : escapeHtml(text);
   }
   const name = text.slice(1).toLowerCase();
   if (name === "claude") return `<span class="mn">@Claude</span>`;
   return data.people.has(name) ? `<span class="mn">${escapeHtml(text)}</span>` : escapeHtml(text);
 }
 
-/** A message's words: escaped, with its mentions and known #numbers drawn. */
-export function words(text: string, data: Pick<ChannelData, "linked" | "people">): string {
+/** One line's words, escaped, with its mentions and known #numbers drawn inline. */
+function inlineWords(text: string, data: Said): string {
   let html = "";
   let at = 0;
   for (const match of text.matchAll(TOKEN)) {
@@ -117,6 +137,102 @@ export function words(text: string, data: Pick<ChannelData, "linked" | "people">
   }
   return html + escapeHtml(text.slice(at));
 }
+
+/**
+ * A message's words: escaped, with its mentions and known #numbers drawn. A
+ * line that is one known #number alone is a row; anywhere else a #number is
+ * small, inside its sentence. A row is a block, so the line breaks around it
+ * are left out: the text is drawn with its own line breaks kept.
+ */
+export function words(text: string, data: Said): string {
+  const lines = text.split("\n").map((line) => {
+    const alone = ROW_LINE.exec(line);
+    const linked = alone ? data.linked.get(Number(alone[1])) : undefined;
+    return linked ? { html: rowRef(linked), row: true } : { html: inlineWords(line, data), row: false };
+  });
+  return lines.map((line, index) => (index > 0 && !line.row && !(lines[index - 1] as { row: boolean }).row ? "\n" : "") + line.html).join("");
+}
+
+/** A message longer than this many lines or characters shows its first part and "Show more" (#7024), as Obvious and Slack do. */
+export const FOLD_LINES = 8;
+export const FOLD_CHARACTERS = 700;
+
+/**
+ * Where a long text is cut: at the last line break inside the first
+ * `FOLD_LINES` lines and `FOLD_CHARACTERS` characters, else the last
+ * sentence's end, else the last space. Null when it is short enough to show whole.
+ */
+export function foldAt(text: string): number | null {
+  const breaks = [...text.matchAll(/\n/g)].map((match) => match.index ?? 0);
+  if (breaks.length < FOLD_LINES && text.length <= FOLD_CHARACTERS) return null;
+  const most = Math.min(FOLD_CHARACTERS, breaks[FOLD_LINES - 1] ?? Infinity);
+  const head = text.slice(0, most);
+  // A cut too near the start would fold nearly everything, so each kind of cut must keep a third of what may show.
+  const floor = most / 3;
+  const line = head.trimEnd().lastIndexOf("\n");
+  if (line > floor) return line;
+  const sentence = Math.max(...[". ", "? ", "! ", ".\n"].map((end) => head.lastIndexOf(end)));
+  if (sentence > floor) return sentence + 1;
+  const space = head.lastIndexOf(" ");
+  return space > floor ? space : most;
+}
+
+/** A message's text as it is drawn: whole, or its first part with the rest behind "Show more", which needs no script. */
+export function textHtml(text: string, data: Said): string {
+  const cut = foldAt(text);
+  if (cut === null) return `<p class="hb-tx">${words(text, data)}</p>`;
+  return (
+    `<div class="tx"><p class="hb-tx">${words(text.slice(0, cut).trimEnd(), data)}</p>` +
+    `<details class="more"><summary>Show more</summary><p class="hb-tx">${words(text.slice(cut).replace(/^\s+/, ""), data)}</p></details></div>`
+  );
+}
+
+/** A list line in an answer's details: `- `, `* ` or `1. `, and what follows it. */
+const LIST_LINE = /^\s*(?:([-*\u2022])|(\d{1,3})[.)])\s+(.*)$/;
+
+/**
+ * An answer's details (#7024): paragraphs, and lines starting `- ` or `1. `
+ * as list rows (a list line that is one #number is a reference row).
+ */
+export function detailsHtml(text: string, data: Said): string {
+  let html = "";
+  let list: { ordered: boolean; items: string[] } | null = null;
+  let paragraph: string[] = [];
+  const endList = () => {
+    if (list) html += `<${list.ordered ? "ol" : "ul"}>${list.items.map((item) => `<li>${item}</li>`).join("")}</${list.ordered ? "ol" : "ul"}>`;
+    list = null;
+  };
+  const endParagraph = () => {
+    if (paragraph.length) html += `<p class="hb-tx">${words(paragraph.join("\n"), data)}</p>`;
+    paragraph = [];
+  };
+  for (const line of text.split("\n")) {
+    const item = LIST_LINE.exec(line);
+    if (item) {
+      endParagraph();
+      const ordered = item[2] !== undefined;
+      if (list && (list as { ordered: boolean }).ordered !== ordered) endList();
+      list ??= { ordered, items: [] };
+      (list as { items: string[] }).items.push(words(item[3] as string, data));
+    } else if (!line.trim()) {
+      endParagraph();
+      endList();
+    } else {
+      endList();
+      paragraph.push(line);
+    }
+  }
+  endParagraph();
+  endList();
+  return html;
+}
+
+/** "0:12", "4:05": how long an answer has been on its way, which the page's script keeps counting from `data-since`. */
+export const elapsed = (since: Date, now: Date) => {
+  const seconds = Math.max(0, Math.floor((now.getTime() - since.getTime()) / 1000));
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+};
+const clockSince = (since: Date, now: Date) => `<span class="clk" data-since="${since.getTime()}">${elapsed(since, now)}</span>`;
 
 /** Where a message's `@Claude` stands while no reply is under it, in one quiet line: being answered, or not, and Ask again when it can be. */
 function answerLine(one: Thread, data: ChannelData, viewer: Viewer): string {
@@ -136,22 +252,33 @@ function answerLine(one: Thread, data: ChannelData, viewer: Viewer): string {
   // It spins only while an answer can still be on its way (#6950): past that it is said as waiting, not as work.
   if (!isLive(start.at, data.now)) return `<div class="hb-st" role="status">${status("wt", "No answer yet")}<span>No answer yet · ${escapeHtml(start.account)}</span>${again}</div>`;
   const until = new Date(start.at.getTime() + LIVE_MINUTES * 60_000);
-  return `<div class="hb-st" role="status">${status("run", "Answering", until)}<span>Answering · ${escapeHtml(start.account)}</span></div>`;
+  return `<div class="hb-st" role="status">${status("run", "Answering", until)}<span>Answering · ${escapeHtml(start.account)} · ${clockSince(start.at, data.now)}</span></div>`;
 }
 
-/** An agent's reply, under the message it answers: its account, for whom, and how long the answer took. */
+/**
+ * An agent's reply, under the message it answers: its account, for whom, and
+ * how long the answer took, counted from when its start was made (not from
+ * when the question was written, which can be hours before an answer was
+ * started). Then its parts (#7024): the answer itself, "Needs you" when it
+ * names what the asker has to do, and "Details" folded shut.
+ */
 function reply(one: HubMessage, under: HubMessage, data: ChannelData): string {
-  const took = Math.max(0, Math.round((one.at.getTime() - under.at.getTime()) / 1000));
-  const meta = one.label === null ? "" : `<span class="fa sm">for ${escapeHtml(one.login)} · answered in ${took} s</span>`;
+  const start = data.answers.get(under.id);
+  const took = start && one.label !== null ? ` · answered in ${Math.max(0, Math.round((one.at.getTime() - start.at.getTime()) / 1000))} s` : "";
+  const meta = one.label === null ? "" : `<span class="fa sm">for ${escapeHtml(one.login)}${took}</span>`;
+  const needs = one.needsYou?.length
+    ? `<div class="hb-nd"><div class="hb-lb">Needs you</div><ul>${one.needsYou.map((line) => `<li>${words(line, data)}</li>`).join("")}</ul></div>`
+    : "";
+  const details = one.details ? `<details class="hb-dt"><summary>Details</summary>${detailsHtml(one.details, data)}</details>` : "";
   return (
     `<div class="hb-rp" id="m${one.id}">${face(author(one), true, one.label !== null)}<div class="bx">` +
     `<div class="by"><span class="tt">${escapeHtml(author(one))}</span>${meta}${time(one.at)}</div>` +
-    `<p class="hb-tx">${words(one.text, data)}</p></div></div>`
+    `${textHtml(one.text, data)}${needs}${details}</div></div>`
   );
 }
 
 /** One message's line: its words, then its time, quiet, at the line's end. */
-const line = (one: Thread, data: ChannelData) => `<div class="ml" id="m${one.id}"><p class="hb-tx">${words(one.text, data)}</p>${time(one.at)}</div>`;
+const line = (one: Thread, data: ChannelData) => `<div class="ml" id="m${one.id}">${textHtml(one.text, data)}${time(one.at)}</div>`;
 
 /** The messages, oldest first, in runs: a day divider where the day changes, and one name and face over a person's messages close together. */
 export function messagesHtml(data: ChannelData, viewer: Viewer): string {

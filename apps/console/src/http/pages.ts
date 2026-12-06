@@ -142,6 +142,8 @@ export interface Sidebar {
   needsYou: number;
   /** What else waits on this person (home.ts). Until #6948's unread count, the Hub's number. */
   hub: number;
+  /** While one of this person's own `@Claude` messages waits on its answer: when that start stops counting as on its way (#7024). */
+  hubAnswering?: Date | null;
   /** Open pull requests ready to merge. */
   pulls: number;
   /** The agents that need a person or are working (agent-state.ts groups), the first few of them. */
@@ -270,8 +272,8 @@ export const SIDEBAR_AREAS = ["agents", "cards", "gaps", "stalls", "errors"] as 
 /** How many agents the sidebar lists before it says how many more. */
 export const SIDEBAR_AGENTS = 8;
 
-const placeRow = (title: string, path: string, iconName: keyof typeof ICONS, current: Where, total?: number, extra = "") =>
-  `<a class="rw${extra}${path === current ? " on" : ""}" href="${path}"${path === current ? ' aria-current="page"' : ""}>${icon(iconName)}<span class="el">${title}</span>` +
+const placeRow = (title: string, path: string, iconName: keyof typeof ICONS, current: Where, total?: number, extra = "", mark = "") =>
+  `<a class="rw${extra}${path === current ? " on" : ""}" href="${path}"${path === current ? ' aria-current="page"' : ""}>${icon(iconName)}<span class="el">${title}</span>${mark}` +
   (total ? `<span class="ct" title="${total}">${total > 99 ? "99+" : total}</span>` : "") +
   `</a>`;
 
@@ -294,7 +296,18 @@ function agentRow(agent: SidebarAgent, current: Where): string {
 function sidebarNav(current: Where, sidebar: Sidebar | undefined): string {
   const places =
     placeRow("Needs you", "/needs-you", "inbox", current, sidebar?.needsYou) +
-    SECTIONS.map((item) => placeRow(item.title, item.path, item.icon, current, item.path === "/hub" ? sidebar?.hub : item.path === "/pulls" ? sidebar?.pulls : undefined)).join("") +
+    SECTIONS.map((item) =>
+      placeRow(
+        item.title,
+        item.path,
+        item.icon,
+        current,
+        item.path === "/hub" ? sidebar?.hub : item.path === "/pulls" ? sidebar?.pulls : undefined,
+        "",
+        // An answer on its way to the person's own @Claude turns on the Hub's row, as Remote says "Thinking" in its chat list.
+        item.path === "/hub" && sidebar?.hubAnswering ? status("run", "Claude is answering you", sidebar.hubAnswering) : "",
+      ),
+    ).join("") +
     placeRow("Agents", "/agents", "agents", current, sidebar ? sidebar.agents.length + sidebar.moreAgents : undefined, " phone");
   const agents = sidebar?.agents ?? [];
   const listed =

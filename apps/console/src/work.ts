@@ -762,7 +762,7 @@ const toLinked = (record: LinkedRecord): Linked => ({
   state: record.is_pull ? pullStateOf(record) : stateOf(record),
 });
 
-/** The issues and pull requests the copy holds among `numbers`, in one read: what a Hub message's #1234 pills show (#6948). */
+/** The issues and pull requests the copy holds among `numbers`, in one read: what a Hub message's #1234 references show (#6948, #7024). */
 export async function linkedMany(db: Db, numbers: readonly number[]): Promise<Map<number, Linked>> {
   if (!numbers.length) return new Map();
   const { rows } = await db.query<LinkedRecord>(`select ${LINKED_COLUMNS} from console.github_items where number = any($1::int[])`, [[...new Set(numbers)]]);

@@ -1,3 +1,4 @@
+import { ASKS_CLAUDE } from "../hub.js";
 import { TOKEN } from "./hub-pages.js";
 /**
  * The console's one script, served from its own address and nowhere else.
@@ -21,6 +22,7 @@ import { TOKEN } from "./hub-pages.js";
  * can leave the composer alone (`inComposer`, `chatSwap`).
  */
 const CHAT = `  const CHAT_TOKEN = ${JSON.stringify(TOKEN.source)};
+  const CHAT_ASKS = ${JSON.stringify(ASKS_CLAUDE.source)};
 ` + String.raw`
   // ── The Hub's channel (#6948): the composer, sending without a reload, the @ and # lists, and the log's scroll. ──
   // Every page without a channel skips all of it; the channel's form still posts without the script.
@@ -64,6 +66,35 @@ const CHAT = `  const CHAT_TOKEN = ${JSON.stringify(TOKEN.source)};
     if (follow) chatToBottom();
     else if (scroller) scroller.scrollTop = top;
     return true;
+  }
+  // An answer's clock (hub-pages.ts elapsed) counts on from data-since, once a second, on every line that has one (#7024).
+  function chatClocks() {
+    for (const clock of document.querySelectorAll(".clk[data-since]")) {
+      const seconds = Math.max(0, Math.floor((Date.now() - Number(clock.dataset.since)) / 1000));
+      clock.textContent = Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
+    }
+  }
+  if (chatLog) window.setInterval(chatClocks, 1000);
+  // The line under a message that asks Claude, drawn the moment it is sent: the server's own copy, swapped in once the start
+  // is recorded, says which account answers (hub-pages.ts answerLine), as Remote and Manus say they are working at once.
+  function askingLine() {
+    const row = document.createElement("div");
+    row.className = "hb-st";
+    row.setAttribute("role", "status");
+    row.dataset.asking = "";
+    const mark = document.createElement("span");
+    mark.className = "s run";
+    mark.setAttribute("role", "img");
+    mark.setAttribute("aria-label", "Asking Claude");
+    mark.title = "Asking Claude";
+    const said = document.createElement("span");
+    const clock = document.createElement("span");
+    clock.className = "clk";
+    clock.dataset.since = String(Date.now());
+    clock.textContent = "0:00";
+    said.append("Asking Claude \u00b7 ", clock);
+    row.append(mark, said);
+    return row;
   }
   if (chat && chatLog && composer && field) {
     const people = (composer.dataset.people || "").split(" ").filter(Boolean);
@@ -231,6 +262,8 @@ const CHAT = `  const CHAT_TOKEN = ${JSON.stringify(TOKEN.source)};
     const me = document.querySelector("nav.sd .me .tt");
     const myFace = document.querySelector("nav.sd .me .av");
     const failed = (item, words, text) => {
+      const asking = item.querySelector("[data-asking]");
+      if (asking) asking.remove();
       item.classList.remove("pend");
       item.classList.add("fail");
       const row = document.createElement("div");
@@ -286,6 +319,7 @@ const CHAT = `  const CHAT_TOKEN = ${JSON.stringify(TOKEN.source)};
       words.textContent = text;
       line.append(words);
       body.append(by, line);
+      if (new RegExp(CHAT_ASKS, "i").test(text)) body.append(askingLine());
       item.append(face, body);
       const none = chatLog.querySelector(".hb-none");
       if (none) none.remove();
