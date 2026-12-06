@@ -63,16 +63,15 @@ import { EmptyLine, ErrorCard, Skeleton, SkeletonLine } from "../ui/states";
 import { toast } from "../ui/toast";
 import { Count, UnreadDot } from "./count";
 
-// The list's words are shared with the phone's (#6851), so the two can't drift.
-export { CHANNEL_LIST_WORDS, moreUnreadLabel, showAllLabel };
-
 /**
  * A fold or a filter that didn't save: the hook re-reads what is saved,
  * and this says so, in today's words.
  */
 const SAVE_FAILED = {
   onError: () =>
-    toast({ line: `${SIDEBAR_SAVE_FAILED_TITLE}. ${SIDEBAR_SAVE_FAILED_BODY}` }),
+    toast({
+      line: `${SIDEBAR_SAVE_FAILED_TITLE}. ${SIDEBAR_SAVE_FAILED_BODY}`,
+    }),
 };
 
 /** A channel, as far as the list reads it. */
@@ -187,14 +186,7 @@ export function ChannelList({
       mutedChannelIds: muted,
       quietsPlainUnread: quiets,
     });
-  }, [
-    inputSections,
-    preferences,
-    openChannelId,
-    unread,
-    muted,
-    quiets,
-  ]);
+  }, [inputSections, preferences, openChannelId, unread, muted, quiets]);
 
   const foldable = arranged.sections.filter(
     (section) => section.key !== "pinned",
@@ -329,7 +321,10 @@ export function ChannelList({
           }
           className={cn(SECTION_BUTTON_CLASS, FOCUS_CLASS)}
         >
-          <Chevron aria-hidden="true" className="fr:size-icon-small fr:shrink-0" />
+          <Chevron
+            aria-hidden="true"
+            className="fr:size-icon-small fr:shrink-0"
+          />
           <span aria-hidden="true" className="fr:truncate">
             <EmojiText text={section.label} />
           </span>

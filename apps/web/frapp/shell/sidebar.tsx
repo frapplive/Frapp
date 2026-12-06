@@ -24,6 +24,7 @@ import {
   useMyPermissions,
 } from "@repo/hooks";
 import {
+  CHANNEL_LIST_WORDS,
   SHELL_PLACE_NAMES,
   SHELL_WORDS,
   isDirectChannel,
@@ -40,12 +41,12 @@ import { IconButton } from "../ui/icon-button";
 import { Menu } from "../ui/menu";
 import { Popover } from "../ui/popover";
 import { AccountMenu } from "./account-menu";
-import { CHANNEL_LIST_WORDS, ChannelList } from "./channel-list";
+import { ChannelList } from "./channel-list";
 import { ChapterButton } from "./chapter-button";
 import { ConnectionMark } from "./connection-mark";
 import { Count } from "./count";
 import { RestartToUpdate } from "./restart-to-update";
-import { PLACE_PATHS, type ShellRowId } from "./pages";
+import { PAGE_PATHS, PLACE_PATHS, type ShellRowId } from "./pages";
 
 /** A place's symbol and address. Its name is `SHELL_PLACE_NAMES`. */
 const PLACES: Record<
@@ -179,7 +180,7 @@ export function Sidebar({
           <div className="fr:grid fr:size-control fr:place-items-center">
             <ChapterButton
               form="rail"
-              onOpenSettings={() => onNavigate("/settings")}
+              onOpenSettings={() => onNavigate(PLACE_PATHS.chapterSettings)}
             />
           </div>
           <ConnectionMark />
@@ -187,7 +188,7 @@ export function Sidebar({
           <IconButton
             label={SHELL_WORDS.new}
             aria-pressed={newOpen}
-            onClick={() => onNavigate("/ask")}
+            onClick={() => onNavigate(PAGE_PATHS.ask)}
           >
             <Plus aria-hidden="true" />
           </IconButton>
@@ -204,7 +205,7 @@ export function Sidebar({
           <div className="fr:flex fr:h-12 fr:shrink-0 fr:items-center fr:gap-2.5 fr:px-2">
             <ChapterButton
               form="full"
-              onOpenSettings={() => onNavigate("/settings")}
+              onOpenSettings={() => onNavigate(PLACE_PATHS.chapterSettings)}
             />
             <span className="fr:flex-1" />
             <ConnectionMark />
@@ -214,7 +215,7 @@ export function Sidebar({
             <Button
               variant={newOpen ? "quietOn" : "quiet"}
               className="fr:flex-1"
-              onClick={() => onNavigate("/ask")}
+              onClick={() => onNavigate(PAGE_PATHS.ask)}
             >
               <Plus aria-hidden="true" className="fr:size-icon-small" />
               {SHELL_WORDS.new}

@@ -12,7 +12,7 @@ import { isLive, isQuiet, LIVE_MINUTES, madeBy } from "../agent-state.js";
 import { warningLead, warningParts, type Gap, type Reach, type WarningLine } from "../gaps.js";
 import { REPOSITORY } from "../github.js";
 import type { Session } from "../sessions.js";
-import { failureWords, isLimited, STARTS_AN_HOUR, TASK_PROMPT, type Account, type Plan, type StartRow } from "../starts.js";
+import { failureWords, isLimited, PROMPT_VERSION, STARTS_AN_HOUR, TASK_PROMPT, type Account, type Plan, type StartRow } from "../starts.js";
 import { hrefOf } from "../work.js";
 import { agentRow } from "./agent-view-pages.js";
 import { limitControl, usageBars, usageLines } from "./usage-pages.js";
@@ -132,11 +132,11 @@ function reachLines(account: Account, data: AccountsData): string {
 }
 
 /**
- * Whether the account's task runs the current prompt, which a test start
- * proves (its agent calls get_start). The Hub's answers start only in one that does.
+ * Whether the account's task runs the current prompt, which any start proves
+ * (its agent passes the prompt's version on get_start).
  */
 const promptLine = (account: Account) =>
-  account.promptSeenAt
+  account.promptVersion !== null && account.promptVersion >= PROMPT_VERSION
     ? `<div class="mt">Runs the current prompt</div>`
     : `<div class="mt">Store the new prompt, then run a test</div>`;
 
@@ -331,6 +331,7 @@ export function setupDialog(session: Session, data: SetupData): string {
       `<div class="dbd"><h3>Make a scheduled task</h3><dl class="kv">` +
       fact("On Claude", `<a href="${TASKS_URL}" target="_blank" rel="noreferrer">claude.ai/code/routines</a>`, `signed in to ${escapeHtml(label)}`) +
       fact("Press", "New task", "then Set up manually, if a menu opens") +
+      fact("Prompt", `Version ${PROMPT_VERSION}`, "not expected to change again") +
       `</dl>` +
       promptSection("Its prompt", (code) => `<pre class="code wrap pr">${code}</pre>`) +
       `</div><div class="ft"><span class="fx"></span>${next}</div>`;

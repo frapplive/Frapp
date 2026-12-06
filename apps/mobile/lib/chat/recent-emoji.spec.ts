@@ -33,10 +33,17 @@ describe("recent emoji on mobile", () => {
     expect(setItem).toHaveBeenCalledWith(RECENT_EMOJI_STORAGE_KEY, "🎉 🔥 👍");
   });
 
-  it("starts a list when storage is empty or unreadable", async () => {
-    getItem.mockRejectedValue(new Error("storage"));
+  it("starts a list when storage is empty", async () => {
+    getItem.mockResolvedValue(null);
     recordRecentEmoji("🔥");
     await settle();
     expect(setItem).toHaveBeenCalledWith(RECENT_EMOJI_STORAGE_KEY, "🔥");
+  });
+
+  it("never writes over a stored list it couldn't read", async () => {
+    getItem.mockRejectedValue(new Error("storage"));
+    recordRecentEmoji("🔥");
+    await settle();
+    expect(setItem).not.toHaveBeenCalled();
   });
 });

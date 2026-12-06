@@ -11,15 +11,12 @@ import {
 } from "@repo/theme/tokens";
 import { SHAPE_WORDS } from "@repo/validation";
 import { useShape } from "../shape";
-import { CHAT_PATH, shellPage } from "../shell/pages";
+import { CHAT_PATH, PAGE_PATHS, shellPage } from "../shell/pages";
 import { cn } from "../ui/cn";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
-
-/** The page's address, without the `/x` the new tree lives under. */
-export const APPEARANCE_PATH = "/settings/appearance";
 
 /**
  * One width for every set's drawing, so the three names start on one edge
@@ -182,7 +179,7 @@ export function AppearanceSettings() {
  * which then holds `AppearanceSettings` as one of its pages.
  */
 export function AppearancePage() {
-  const page = shellPage(APPEARANCE_PATH);
+  const page = shellPage(PAGE_PATHS.appearance);
   const router = useRouter();
   return (
     <Pane>

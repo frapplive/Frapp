@@ -25,23 +25,25 @@ import {
   MEMBER_STATUS_LABEL,
   type MemberStatus,
 } from "@repo/hooks/member-status";
-import { SHELL_WORDS, TERMS_PROMPT_COPY } from "@repo/validation";
+import {
+  PREVIEW_WORDS,
+  SHELL_WORDS,
+  TERMS_PROMPT_COPY,
+} from "@repo/validation";
 import { awayWordFor } from "@repo/hooks/presence-status";
 import { signOutCurrentSession } from "@/lib/auth/session";
 import { useWhatsNewUnread } from "@/lib/whats-new";
 import { currentAppPathFor, writeNewFrappCookie } from "../preview.js";
 import { SIGN_IN_PATH } from "../routes";
-import { APPEARANCE_PATH } from "../settings/appearance";
 import { cn } from "../ui/cn";
 import { Face } from "../ui/face";
 import { FOCUS_CLASS } from "../ui/focus";
 import { Menu, type MenuEntry } from "../ui/menu";
 import { toast } from "../ui/toast";
 import { UnreadDot } from "./count";
+import { PAGE_PATHS } from "./pages";
 
 export const ACCOUNT_MENU_WORDS = {
-  /** Leaves the preview. Goes with the preview switch, at the flip. */
-  leavePreview: "Back to the current Frapp",
   statusFailed: "Your status didn't change. Check your connection.",
   /** Under What's new while an entry waits to be read. */
   whatsNewUnread: "New since you last looked",
@@ -161,19 +163,19 @@ export function AccountMenu({
     {
       label: SHELL_WORDS.profile,
       icon: <User aria-hidden="true" />,
-      onSelect: () => onOpen("/profile"),
+      onSelect: () => onOpen(PAGE_PATHS.profile),
     },
     {
       label: SHELL_WORDS.settings,
       icon: <SlidersHorizontal aria-hidden="true" />,
-      onSelect: () => onOpen("/settings"),
+      onSelect: () => onOpen(PAGE_PATHS.settings),
     },
     // Your corners and spacing (#6720). A row of its own until Settings'
     // window is built and holds the page (#6456).
     {
       label: SHELL_WORDS.appearance,
       icon: <Palette aria-hidden="true" />,
-      onSelect: () => onOpen(APPEARANCE_PATH),
+      onSelect: () => onOpen(PAGE_PATHS.appearance),
     },
     "separator",
     {
@@ -182,7 +184,7 @@ export function AccountMenu({
       // Entries this browser stood down from showing (`WhatsNewHost`).
       detail: whatsNewUnread ? ACCOUNT_MENU_WORDS.whatsNewUnread : undefined,
       trailing: whatsNewUnread ? <UnreadDot /> : undefined,
-      onSelect: () => onOpen("/whats-new"),
+      onSelect: () => onOpen(PAGE_PATHS.whatsNew),
     },
     {
       label: SHELL_WORDS.signOut,
@@ -193,7 +195,7 @@ export function AccountMenu({
       ? [
           "separator" as const,
           {
-            label: ACCOUNT_MENU_WORDS.leavePreview,
+            label: PREVIEW_WORDS.leave,
             icon: <Undo2 aria-hidden="true" />,
             disabled: setPreview.isPending,
             onSelect: leavePreview,

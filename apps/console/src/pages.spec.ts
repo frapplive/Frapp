@@ -245,6 +245,20 @@ describe("the screens someone sees without the console around them", () => {
   });
 });
 
+describe("a full-height screen on a phone", () => {
+  // A phone browser's `100vh` is the screen with its bars hidden, so a page
+  // sized by it is taller than what shows and scrolls (the sign-in page did).
+  // `100dvh` is the part that shows; `100vh` stays first for older browsers.
+  it("sizes by the part of the screen that shows, wherever it sizes by the screen", () => {
+    const declarations = STYLES.match(/(?:min|max)-height:[^;}]*100vh[^;}]*/g) ?? [];
+    expect(declarations.length).toBeGreaterThan(0);
+    for (const declaration of declarations) {
+      expect(STYLES).toContain(`${declaration};${declaration.replace("100vh", "100dvh")}`);
+    }
+    expect(/(?:^|\n)\.door\{([^}]*)\}/.exec(STYLES)?.[1]).toContain("min-height:100dvh");
+  });
+});
+
 describe("how long ago", () => {
   it("is said the way a person would, in the owner's time zone", () => {
     const at = (iso: string) => ago(new Date(iso), NOON);

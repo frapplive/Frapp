@@ -63,7 +63,7 @@ const BY_TOOL: Record<string, readonly Area[]> = {
   read_inbox: ["talk", "agents"],
   // A reply in the Hub is talk; the Hub's pages listen to everything.
   post_reply: ["talk", "agents"],
-  // A test's get_start marks its account as running the current prompt, which Settings shows.
+  // A test's get_start, or any start's that reports the prompt's version, marks which prompt its account runs, which Settings shows.
   get_start: ["agents"],
   create_issue: TRACKER,
   add_comment: TRACKER,

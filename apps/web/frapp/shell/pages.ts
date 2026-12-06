@@ -1,4 +1,8 @@
-import { SHELL_WORDS, type ShellPlace } from "@repo/validation";
+import {
+  SHELL_PLACE_NAMES,
+  SHELL_WORDS,
+  type ShellPlace,
+} from "@repo/validation";
 
 /**
  * The new shell's pages: every page the shell opens, with the name its
@@ -52,25 +56,81 @@ export const PLACE_PATHS = {
   chapterSettings: "/settings",
 } as const satisfies Record<ShellPlace, string>;
 
+/**
+ * Where the pages that are none of the member's places open: the ones a
+ * menu or a button leads to. Settings shares its address with Chapter
+ * settings, as today: one page holds both until Settings' stage (3F, #6456).
+ */
+export const PAGE_PATHS = {
+  ask: "/ask",
+  profile: "/profile",
+  settings: PLACE_PATHS.chapterSettings,
+  /**
+   * A page of Settings with an address of its own (#6720): your menu opens
+   * it until Settings' window is built and holds it (#6456).
+   */
+  appearance: "/settings/appearance",
+  whatsNew: "/whats-new",
+} as const;
+
+/** Each page's title is the shared word the phone shows for it too (#6671). */
 export const SHELL_PAGES: readonly ShellPage[] = [
-  { path: CHAT_PATH, title: "Chat", row: null, closes: false },
-  { path: "/messages", title: "Messages", row: "messages", closes: false },
-  { path: "/events", title: "Calendar", row: "calendar", closes: true },
-  { path: "/documents", title: "Resources", row: "resources", closes: true },
-  { path: "/members", title: "Directory", row: "more", closes: true },
-  { path: "/rush", title: "Recruitment", row: "more", closes: true },
-  { path: "/ask", title: "Frapp Intelligence", row: null, closes: true },
-  { path: "/profile", title: "Profile", row: null, closes: true },
-  { path: "/settings", title: "Settings", row: null, closes: true },
-  // A page of Settings with an address of its own (#6720): your menu opens
-  // it until Settings' window is built (#6456).
+  { path: CHAT_PATH, title: SHELL_WORDS.chat, row: null, closes: false },
   {
-    path: "/settings/appearance",
+    path: PLACE_PATHS.messages,
+    title: SHELL_PLACE_NAMES.messages,
+    row: "messages",
+    closes: false,
+  },
+  {
+    path: PLACE_PATHS.calendar,
+    title: SHELL_PLACE_NAMES.calendar,
+    row: "calendar",
+    closes: true,
+  },
+  {
+    path: PLACE_PATHS.resources,
+    title: SHELL_PLACE_NAMES.resources,
+    row: "resources",
+    closes: true,
+  },
+  {
+    path: PLACE_PATHS.directory,
+    title: SHELL_PLACE_NAMES.directory,
+    row: "more",
+    closes: true,
+  },
+  {
+    path: PLACE_PATHS.recruitment,
+    title: SHELL_PLACE_NAMES.recruitment,
+    row: "more",
+    closes: true,
+  },
+  { path: PAGE_PATHS.ask, title: SHELL_WORDS.ask, row: null, closes: true },
+  {
+    path: PAGE_PATHS.profile,
+    title: SHELL_WORDS.profile,
+    row: null,
+    closes: true,
+  },
+  {
+    path: PAGE_PATHS.settings,
+    title: SHELL_WORDS.settings,
+    row: null,
+    closes: true,
+  },
+  {
+    path: PAGE_PATHS.appearance,
     title: SHELL_WORDS.appearance,
     row: null,
     closes: true,
   },
-  { path: "/whats-new", title: "What's new", row: null, closes: true },
+  {
+    path: PAGE_PATHS.whatsNew,
+    title: SHELL_WORDS.whatsNew,
+    row: null,
+    closes: true,
+  },
 ];
 
 /**

@@ -1,3 +1,4 @@
+import { ASK_COPY } from "./ask";
 import { isModuleEnabled } from "./module-enablement";
 import { can, canAll, canAny, canCreateChannel } from "./permissions";
 import type { TenantKind } from "./tenant-slug";
@@ -56,7 +57,7 @@ export const SHELL_WORDS = {
   /** The phone's tab for channels; web has the channel list in its place. */
   chat: "Chat",
   /** The assistant's name, on its page and its doors. */
-  ask: "Frapp Intelligence",
+  ask: ASK_COPY.name,
 } as const;
 
 /**
@@ -206,10 +207,8 @@ export function newCountLabel(count: number): string {
 }
 
 /*
- * From here down the phone's shell reads these words (#6447). Web's shell
- * still types its own copy of the ones it also says (`PLACEHOLDER_LINE`,
- * `APP_GATE_WORDS`, `SWITCH_CHAPTER_FAILED`, `askAboutLabel`,
- * `PREVIEW_WORDS.leave`) until #6671 moves it onto these.
+ * From here down the phone's shell reads these words (#6447), and web's
+ * shell reads the ones it also says (#6671).
  */
 
 /** The line a page shows until its stage of the cutover builds it. */
@@ -238,7 +237,7 @@ export const SWITCH_CHAPTER_FAILED =
 
 /** "Ask Frapp Intelligence about "banquet"", the row a search always ends on. */
 export function askAboutLabel(query: string): string {
-  return `Ask Frapp Intelligence about "${query.trim()}"`;
+  return `Ask ${ASK_COPY.name} about "${query.trim()}"`;
 }
 
 /**

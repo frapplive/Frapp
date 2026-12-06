@@ -36,6 +36,7 @@ import {
 } from "@repo/hooks";
 import {
   SEARCH_WORDS,
+  askAboutLabel,
   can,
   hasShellPlace,
   isTenantKind,
@@ -51,6 +52,7 @@ import { useLayerHost } from "../ui/layer-host";
 import { OPTION_ROW_CLASS } from "../ui/picker";
 import { FLOAT_ENTER_CLASS } from "../ui/popover";
 import { ErrorCard } from "../ui/states";
+import { PAGE_PATHS, PLACE_PATHS } from "./pages";
 
 /** The kinds search finds, in the order its chips and its results show. */
 const KINDS: readonly { group: FindGroup; label: string; icon: LucideIcon }[] =
@@ -60,11 +62,6 @@ const KINDS: readonly { group: FindGroup; label: string; icon: LucideIcon }[] =
     { group: "Members", label: SEARCH_WORDS.people, icon: User },
     { group: "Events", label: SEARCH_WORDS.events, icon: CalendarDays },
   ];
-
-/** "Ask Frapp Intelligence about "banquet"". */
-export function askAboutLabel(query: string): string {
-  return `Ask Frapp Intelligence about "${query.trim()}"`;
-}
 
 /**
  * The dialog's surface: a solid floating layer, above the scrim, near the
@@ -246,8 +243,8 @@ export function FindDialog({
       return;
     }
     close();
-    if (target.type === "member") onNavigate("/members");
-    else if (target.type === "event") onNavigate("/events");
+    if (target.type === "member") onNavigate(PLACE_PATHS.directory);
+    else if (target.type === "event") onNavigate(PLACE_PATHS.calendar);
   };
 
   const mayAsk = !council && can("ai:use", permissions);
@@ -446,7 +443,7 @@ export function FindDialog({
                   value="ask-frapp-intelligence"
                   onSelect={() => {
                     close();
-                    onNavigate("/ask");
+                    onNavigate(PAGE_PATHS.ask);
                   }}
                   className={cn(
                     OPTION_ROW_CLASS,
