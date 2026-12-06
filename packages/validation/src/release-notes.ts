@@ -130,6 +130,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
     ],
     phone: [
       "Sign in with Apple or Google now tries your browser when the phone's own sheet won't open.",
+      "A chat message you left unsent still links its task and reaches the right person after you reopen the app.",
     ],
   },
   {
