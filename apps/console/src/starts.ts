@@ -24,7 +24,7 @@ import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from "node:cr
 
 import type { Actor } from "./audit.js";
 import type { Db } from "./db.js";
-import type { FixJob } from "./fixes.js";
+import type { FixJob } from "./fix-jobs.js";
 import { NotValid } from "./github-act.js";
 
 /** The most an agent's Hub answer itself holds (#7024): read first, in about three sentences. post_reply checks it with words that say what to move, and the answer steps name it. */

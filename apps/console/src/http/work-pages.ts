@@ -39,7 +39,8 @@ import {
 } from "../work.js";
 import { checksWords as checksSaid, openPullState } from "../agent-state.js";
 import { releaseWords, type NowLine } from "../issue-now.js";
-import { FIX_LABEL, FIXING_WORD, fixingPhrase, type FixJob, type FixView } from "../fixes.js";
+import { FIX_LABEL, FIXING_WORD, fixingPhrase, type FixJob } from "../fix-jobs.js";
+import type { FixView } from "../fixes.js";
 import { markdown } from "./markdown.js";
 import { ago, agoInline, count, emptyRow, escapeHtml, face, heading, icon, kindMark, menu, post, section, shell, status, writtenDate, type Symbol } from "./pages.js";
 
