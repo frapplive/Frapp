@@ -18,7 +18,7 @@
 import { isLive, LIVE_MINUTES } from "../agent-state.js";
 import { TEXT_MOST } from "../agent-talk.js";
 import { dayIn, ZONE } from "../day.js";
-import type { HubMessage, Thread } from "../hub.js";
+import { asksClaude, type HubMessage, type Thread } from "../hub.js";
 import { failureWords, type StartRow } from "../starts.js";
 import { hrefOf, type Linked } from "../work.js";
 import { escapeHtml, face, heading, icon, kindMark, post, shell, status, writtenDate, type Viewer } from "./pages.js";
@@ -33,6 +33,16 @@ export const askAgainPath = (channel: string, id: number) => `${hubChannelPath(c
  * the console imports no member package.
  */
 export const GROUPING_WINDOW_MS = 5 * 60_000;
+
+/**
+ * True while a message's start still holds back another for it: on its way, or failed with no answer from the
+ * fire endpoint, which starts.ts still counts for ten minutes (`COUNTED`). An Ask again then would only be refused.
+ */
+export const stillCounts = (start: Pick<StartRow, "at" | "outcome" | "reason"> | undefined, now: Date) =>
+  !!start && isLive(start.at, now) && (start.outcome !== "failed" || start.reason === "no_answer");
+
+/** An `@Claude` with nothing recorded this long after it was written was never started (its process stopped first). */
+const UNRECORDED_MS = 2 * 60_000;
 
 /** Why an `@Claude` from the reader would not be answered now, and where that is put right. Null when it would be. */
 export interface CannotAnswer {
@@ -74,7 +84,7 @@ const author = (one: HubMessage) => one.label ?? one.login;
 const writer = (one: HubMessage) => `${one.label === null ? "p" : "a"}:${one.login.toLowerCase()}:${one.label ?? ""}`;
 
 /** A token in what was typed: an `@name` or a `#number`, not inside a word, an e-mail address or an entity (`&#39;`). Found before escaping, so an escape's own `#` is never one. */
-const TOKEN = /(^|[^\w@.&])(@[A-Za-z0-9][A-Za-z0-9-]{0,38}|#\d{1,9})(?![\w-])/g;
+export const TOKEN = /(^|[^\w@.&])(@[A-Za-z0-9][A-Za-z0-9-]{0,38}|#\d{1,9})(?![\w-])/g;
 
 /** The #numbers a message's text names, for the one read that finds them all. */
 export function numbersIn(text: string): number[] {
@@ -110,15 +120,17 @@ export function words(text: string, data: Pick<ChannelData, "linked" | "people">
 
 /** Where a message's `@Claude` stands while no reply is under it, in one quiet line: being answered, or not, and Ask again when it can be. */
 function answerLine(one: Thread, data: ChannelData, viewer: Viewer): string {
-  if (!one.answer || one.replies.some((reply) => reply.label !== null)) return "";
-  const start = one.answer.startId === null ? undefined : data.answers.get(one.id);
-  // Asked again only by its writer, and only while their account can answer; the server checks the same.
+  if (one.replies.some((reply) => reply.label !== null)) return "";
+  // A message whose start never ran (the process stopped first) says so once a start would long have been recorded.
+  if (!one.answer && !(asksClaude(one.text) && data.now.getTime() - one.at.getTime() > UNRECORDED_MS)) return "";
+  const start = one.answer?.startId == null ? undefined : data.answers.get(one.id);
+  // Asked again only by its writer, only while their account can answer, and not while the start before still counts; the server checks the same.
   const again =
-    one.githubId === viewer.githubId && data.cannot === null
+    one.githubId === viewer.githubId && data.cannot === null && !stillCounts(start, data.now)
       ? post(viewer, askAgainPath(data.channel, one.id), `<button class="lk" type="submit">Ask again</button>`, ' class="inl" data-once')
       : "";
-  if (one.answer.problem || !start)
-    return `<div class="hb-st" role="status" title="${escapeHtml(one.answer.problem ?? "")}">${status("idle", "Not answered")}<span>Not answered</span>${again}</div>`;
+  if (!one.answer || one.answer.problem || !start)
+    return `<div class="hb-st" role="status" title="${escapeHtml(one.answer?.problem ?? "")}">${status("idle", "Not answered")}<span>Not answered</span>${again}</div>`;
   if (start.outcome === "failed")
     return `<div class="hb-st" role="status">${status("idle", "Not started")}<span>Not started: ${escapeHtml(failureWords(start.reason ?? "no_answer"))}</span>${again}</div>`;
   // It spins only while an answer can still be on its way (#6950): past that it is said as waiting, not as work.

@@ -155,7 +155,7 @@ const MAX_WRITE_BYTES = 1024 * 1024;
 const GRANTED_RETRY_MS = 30_000;
 /** The longest a page waits to learn what the App may do. */
 const GRANTED_WAIT_MS = 1_500;
-/** How long Home waits for a read of Health that is on its way, before it shows the tiles as not loaded. */
+/** How long Health waits for a read of GitHub that is on its way, before it shows the answer it kept. */
 const HEALTH_WAIT_MS = 1_500;
 /** GitHub caps a delivery at 25 MB; what the console subscribes to is a few hundred KB at most. A larger one is refused, and the catch-up read finds its change. */
 const MAX_HOOK_BYTES = 2 * 1024 * 1024;
@@ -783,10 +783,9 @@ export function createApp(options: AppOptions) {
    */
   let grantedWaitedAt = -Infinity;
   /**
-   * Health for Home, which is where signing in lands and otherwise reads only
-   * the database: it takes the kept answer, and waits at most `HEALTH_WAIT_MS`
-   * for a read that is on its way. Past that the tiles say they are not loaded,
-   * and the read lands for the next look.
+   * Health's read of GitHub: it takes the kept answer, and waits at most
+   * `HEALTH_WAIT_MS` for a read that is on its way. Past that the page shows
+   * what it kept, and the read lands for the next look.
    */
   async function healthSoon(): Promise<Loaded<RepoHealth>> {
     let timer: NodeJS.Timeout | undefined;

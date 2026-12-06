@@ -502,7 +502,7 @@ const incidentRow = (incident: Incident, now: Date, copied: boolean) =>
   `<a class="r t" ${copied ? `href="/issues/${incident.number}"` : `href="${githubUrl(incident.number)}" rel="noreferrer"`}>${status("bad", "Open incident")}<div class="bx"><div class="tt el">${escapeHtml(incident.title)}</div>` +
   `<div class="mt el">Changed ${escapeHtml(agoInline(incident.changedAt, now))} · <span class="mono">#${incident.number}</span></div></div></a>`;
 
-/** How the checks on main are drawn, on Health and on Home. */
+/** How the checks on main are drawn on Health. */
 const CHECK_SYMBOL = { passing: status("ok", "Passing"), failing: status("bad", "Failing"), running: status("run", "Running") } as const;
 
 function healthBody(health: HealthView, loaded: Loaded<RepoHealth>, now: Date): string {

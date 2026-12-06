@@ -142,8 +142,8 @@ async function readWaitingOn(db: Db, person: Person, now: Date): Promise<AllWait
     person.owner ? pullBoard(db, now).then((board) => board.open.filter((pull) => pull.ready?.state === "ready")) : Promise.resolve([] as PullRow[]),
     agentsSeen(db, new Date(now.getTime() - AGENT_WAITS_DAYS * 86_400_000), AGENTS_MOST, { githubId: person.githubId, states: AGENT_WAITS }).then((seen) => withWork(db, seen, now)),
     copyRead(db),
-    openGaps(db).then((all) => all.filter((one) => waitsOnPerson(one, person))),
-    stalledNow(db).then((all) => all.filter((one) => stallWaitsOn(one, person))),
+    once("openGaps", () => openGaps(db)).then((all) => all.filter((one) => waitsOnPerson(one, person))),
+    once("stalledNow", () => stalledNow(db)).then((all) => all.filter((one) => stallWaitsOn(one, person))),
     person.owner ? newTodayUnfiled(db, now) : Promise.resolve([] as SentryError[]),
   ]);
   const login = person.login.toLowerCase();

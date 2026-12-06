@@ -12,6 +12,7 @@ import type { Db } from "../db.js";
 import { gap, grantGap, mayGrant, openGaps } from "../gaps.js";
 import { NotAllowed, NotValid, refusalWords, type Acts, type Asker } from "../github-act.js";
 import { personFor, waitingOn } from "../home.js";
+import { once } from "../timing.js";
 import type { Session } from "../sessions.js";
 import { NotStarted } from "../starts.js";
 import { releaseOne, stalledNow } from "../stalls.js";
@@ -39,7 +40,7 @@ export function createCardRoutes(host: CardHost) {
 
   const showList = async (response: ServerResponse, session: Session, status: number, problem?: { card: number; words: string }, said?: string) => {
     const person = personFor(config, session);
-    const [open, answered, gaps, stalls, waiting] = await Promise.all([cards.open(), cards.answered(), openGaps(db), stalledNow(db), waitingOn(db, person, now(), ISSUE_KINDS)]);
+    const [open, answered, gaps, stalls, waiting] = await Promise.all([cards.open(), cards.answered(), once("openGaps", () => openGaps(db)), once("stalledNow", () => stalledNow(db)), waitingOn(db, person, now(), ISSUE_KINDS)]);
     send(response, status, needsYouPage(session, { open, answered, said, gaps, stalls, waiting }, { person, now: now(), problem }));
   };
 

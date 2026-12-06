@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { withoutTexts } from "./agent-mcp.js";
 import type { Db } from "./db.js";
 import { NOT_RECORDED } from "./secret-shapes.js";
-import { answeringAccount, NO_ACCOUNT } from "./http/hub-http.js";
+import { answeringAccount, cannotAnswer, NO_ACCOUNT } from "./http/hub-http.js";
 import { storeItems } from "./github-copy.js";
 import { asksClaude, markAnswer, message, postMessage, readChannel, readThread } from "./hub.js";
 import { issue } from "./testing/fake-github.js";
@@ -521,7 +521,97 @@ describe("the Hub as a chat (#6948)", () => {
     const theirs = running?.browser();
     await theirs?.signIn(STRANGER);
     const theirCsrf = csrfOf((await (await theirs?.get("/hub/dev"))?.text()) ?? "");
-    expect((await theirs?.post(`/hub/dev/${kept.id}/ask`, { csrf: theirCsrf }))?.status).toBe(409);
+    const refused = await theirs?.post(`/hub/dev/${kept.id}/ask`, { csrf: theirCsrf });
+    expect(refused?.status).toBe(409);
+    // Refused for being someone else's, before anything about the stranger's own account is asked.
+    expect(textOf((await refused?.text()) ?? "")).toContain("Only the person who wrote it asks again.");
     expect(fake.fired.length).toBe(before + 1);
+  });
+});
+
+describe("asking again (#6948 review)", () => {
+  async function owned(fire: Fire) {
+    const db = await testDatabase();
+    open.push(db);
+    const connectionId = await connection(db, OWNER, "Account A");
+    let clock = NOON;
+    running = await start({ db, now: () => clock, allowlist: [OWNER, STRANGER], fire, startKey: () => KEY });
+    const starts = createStarts({ db, fire: fakeFire().fire, key: () => KEY, now: () => clock });
+    await starts.setAddress(owner, "Account A", URL_A, TOKEN_A);
+    const test = await starts.start({ kind: "test", issue: null, account: { githubId: OWNER.id, label: "Account A" }, by: owner });
+    await starts.steps(test.id, { githubId: OWNER.id, label: "Account A" }, "tester", PROMPT_VERSION);
+    const browser = running.browser();
+    await browser.signIn(OWNER);
+    const csrf = csrfOf(await (await browser.get("/hub/dev")).text());
+    return { db, starts, browser, csrf, connectionId, at: (when: Date) => (clock = when) };
+  }
+
+  it("refuses a second press while the first start is still being made", async () => {
+    let letGo: (fired: Fired) => void = () => {};
+    const slow: Fire = () => new Promise<Fired>((resolve) => (letGo = resolve));
+    const { db, browser, csrf } = await owned(slow);
+    const kept = await postMessage(db, owner, { channel: "dev", text: "@Claude once more" }, NOON);
+    await markAnswer(db, kept.id, { problem: "Account A's task runs an older prompt." });
+    expect((await browser.post(`/hub/dev/${kept.id}/ask`, { csrf })).status).toBe(303);
+    expect((await browser.post(`/hub/dev/${kept.id}/ask`, { csrf })).status).toBe(409);
+    letGo({ ok: true, sessionId: "session_01", sessionUrl: "https://claude.ai/code/session_01" });
+    await behindSettled();
+  });
+
+  it("is not offered, and is refused, once Claude has replied or while a start that got no answer still counts", async () => {
+    const fake = fakeFire(() => ({ ok: false, reason: "no_answer" }));
+    const { db, browser, csrf, at } = await owned(fake.fire);
+    const kept = await postMessage(db, owner, { channel: "dev", text: "@Claude did Anthropic answer?" }, NOON);
+    await browser.post("/hub/dev", { csrf, text: "warm" });
+    expect((await browser.post(`/hub/dev/${kept.id}/ask`, { csrf })).status).toBe(303);
+    await behindSettled();
+    let page = textOf(await (await browser.get("/hub/dev")).text());
+    expect(page).toContain("Not started: Anthropic did not answer");
+    expect(page).not.toContain("Ask again");
+    expect((await browser.post(`/hub/dev/${kept.id}/ask`, { csrf })).status).toBe(409);
+    // Past the ten minutes it is offered again.
+    at(new Date(NOON.getTime() + 11 * 60_000));
+    page = textOf(await (await browser.get("/hub/dev")).text());
+    expect(page).toContain("Ask again");
+    // Once an agent has replied, nothing is asked again.
+    await db.query("insert into console.hub_messages (channel, body, reply_to, github_login, connection_id, label, created_at) select 'dev', 'Here.', $1, $2, id, 'Account A', $3 from console.agent_connections limit 1", [kept.id, OWNER.login, new Date(NOON.getTime() + 11 * 60_000)]);
+    expect(textOf(await (await browser.get("/hub/dev")).text())).not.toContain("Ask again");
+    const refused = await browser.post(`/hub/dev/${kept.id}/ask`, { csrf });
+    expect(textOf(await refused.text())).toContain("Claude has already answered it.");
+  });
+
+  it("offers it on an @Claude whose start was never recorded, once a start would long have been", async () => {
+    const { db, browser, at } = await owned(fakeFire().fire);
+    await postMessage(db, owner, { channel: "dev", text: "@Claude cut off by a deploy" }, NOON);
+    expect(textOf(await (await browser.get("/hub/dev")).text())).not.toContain("Not answered");
+    at(new Date(NOON.getTime() + 3 * 60_000));
+    expect(textOf(await (await browser.get("/hub/dev")).text())).toContain("Not answered Ask again");
+  });
+});
+
+describe("why @Claude cannot answer", () => {
+  const account = (over: Partial<Account> = {}): Account => ({
+    githubId: OWNER.id,
+    login: OWNER.login,
+    label: "Account A",
+    ready: true,
+    setAt: NOON,
+    startedLastHour: 0,
+    room: 5,
+    lastStartAt: null,
+    working: [],
+    limitUntil: null,
+    promptSeenAt: NOON,
+    promptVersion: PROMPT_VERSION,
+    ...over,
+  });
+  it("names each reason once, with where it is put right, and the day a limit lifts when it is not today", () => {
+    expect(cannotAnswer([account()], owner, NOON)).toBeNull();
+    expect(cannotAnswer([], owner, NOON)?.href).toBe("/settings/accounts");
+    expect(cannotAnswer([account({ promptSeenAt: null })], owner, NOON)?.words).toBe("@Claude can't answer you: Account A's task runs an older prompt.");
+    expect(cannotAnswer([account({ limitUntil: new Date("2026-12-05T23:00:00Z") })], owner, NOON)?.words).toBe("@Claude can't answer you until 6:00 PM: Account A is at its usage limit.");
+    expect(cannotAnswer([account({ limitUntil: new Date("2026-12-08T14:00:00Z") })], owner, NOON)?.words).toMatch(/until December 8(,| at) 9:00 AM: Account A is at its usage limit\./);
+    expect(cannotAnswer([account({ room: 0 })], owner, NOON)?.words).toBe("@Claude can't answer you this hour: Account A has made its most starts for the hour.");
+    expect(cannotAnswer([account({ promptSeenAt: null })], owner, NOON)?.href).toMatch(/^\/settings\/accounts#account-/);
   });
 });

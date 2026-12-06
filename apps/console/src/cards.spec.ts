@@ -512,7 +512,7 @@ describe("the Needs you page", () => {
     const pressed = await teammate?.post("/needs-you/1/answer", { csrf: (await teammate?.csrf()) ?? "", option: "1" });
     expect(pressed?.status).toBe(403);
     expect(textOf((await pressed?.text()) ?? "")).toContain("or by the owner");
-    // "For you" and the sidebar count only what the reader can answer.
+    // The sidebar counts only what the reader can answer.
     const hub = (await (await teammate?.get("/hub/dev"))?.text()) ?? "";
     expect(textOf(hub.replace(/<nav[\s\S]*?<\/nav>/, ""))).not.toContain("Needs you");
     expect(hub).toContain('<a class="rw" href="/needs-you"><svg');

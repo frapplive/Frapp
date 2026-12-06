@@ -216,6 +216,8 @@ describe("the old Hub landing (#6948)", () => {
     for (const absent of ["Held for now", "Already ranked", "Odd, and theirs", "Everything for you"]) expect(needs.text).not.toContain(absent);
     // The sidebar still counts what waits, and the pull requests ready to merge.
     expect(needs.html).toContain('<span class="el">Pull requests</span><span class="ct" title="1">1</span>');
+    // Needs you's own count takes in the sections it now draws.
+    expect(needs.html).toMatch(/<span class="el">Needs you<\/span><span class="ct"[^>]*>[1-9]/);
   });
 
   it("shows every one of a kind on Needs you, not only the first few", async () => {

@@ -16,19 +16,18 @@
 
 import type { IncomingMessage, ServerResponse } from "node:http";
 
-import { isLive } from "../agent-state.js";
 import { TEXT_MOST } from "../agent-talk.js";
 import { audit } from "../audit.js";
-import { ZONE } from "../day.js";
+import { dayIn, ZONE } from "../day.js";
 import type { Db } from "../db.js";
 import { afterAnswer } from "../drain.js";
 import { NotValid } from "../github-act.js";
-import { asksClaude, channelExists, markAnswer, message, postMessage, readChannel } from "../hub.js";
+import { asksClaude, channelExists, markAnswer, message, postMessage, readChannel, readThread } from "../hub.js";
 import type { Session } from "../sessions.js";
-import { isLimited, NotStarted, type Account, type Starts } from "../starts.js";
+import { isLimited, NotStarted, type Account, type StartRow, type Starts } from "../starts.js";
 import { linkedMany } from "../work.js";
 import { accountAnchor } from "./start-pages.js";
-import { channelPage, hubChannelPath, numbersIn, type CannotAnswer } from "./hub-pages.js";
+import { channelPage, hubChannelPath, numbersIn, stillCounts, type CannotAnswer } from "./hub-pages.js";
 import type { Viewer } from "./pages.js";
 
 export interface HubHost {
@@ -67,8 +66,10 @@ export function answeringAccount(accounts: readonly Account[], who: { githubId: 
   return own.find((account) => free(account) && account.room > 0) ?? own.find(free) ?? own[0] ?? null;
 }
 
-/** "6:00 PM" or "December 6 at 6:00 PM": when a limit lifts, as the reader's day says it. */
-const LIFTS = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", timeZone: ZONE });
+const DAY_AT = new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: ZONE });
+const TIME_AT = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", timeZone: ZONE });
+/** "6:00 PM" today, else "December 6, 6:00 PM": when a limit lifts. */
+const lifts = (at: Date, now: Date) => (dayIn(at) === dayIn(now) ? TIME_AT : DAY_AT).format(at);
 
 /**
  * Why an `@Claude` from this person would not be answered now, said once by
@@ -82,7 +83,7 @@ export function cannotAnswer(accounts: readonly Account[], who: { githubId: numb
   const fix = `${ACCOUNTS_PATH}#${accountAnchor(account)}`;
   if (account.promptSeenAt === null) return { words: `@Claude can't answer you: ${account.label}'s task runs an older prompt.`, href: fix, link: "Update it" };
   if (isLimited(account, now) && account.limitUntil)
-    return { words: `@Claude can't answer you until ${LIFTS.format(account.limitUntil)}: ${account.label} is at its usage limit.`, href: fix, link: "See the account" };
+    return { words: `@Claude can't answer you until ${lifts(account.limitUntil, now)}: ${account.label} is at its usage limit.`, href: fix, link: "See the account" };
   if (account.room <= 0) return { words: `@Claude can't answer you this hour: ${account.label} has made its most starts for the hour.`, href: fix, link: "See the account" };
   return null;
 }
@@ -104,29 +105,44 @@ export function createHubRoutes(host: HubHost) {
 
   /** Starts the answer to a message that asked `@Claude`, and records on the message what came of it. */
   async function ask(session: Session, id: number) {
-    const account = answeringAccount(await starts.accounts(), session, now());
-    if (!account) return markAnswer(db, id, { problem: NO_ACCOUNT });
+    let started: Awaited<ReturnType<Starts["start"]>>;
     try {
-      const started = await starts.start({ kind: "answer", issue: null, message: id, account: { githubId: account.githubId, label: account.label }, by: session });
-      await markAnswer(db, id, { startId: started.id });
-      await audit(db, "agent_started", session, { start: started.id, kind: "answer", message: id, account: started.account });
+      const account = answeringAccount(await starts.accounts(), session, now());
+      if (!account) return await markAnswer(db, id, { problem: NO_ACCOUNT });
+      started = await starts.start({ kind: "answer", issue: null, message: id, account: { githubId: account.githubId, label: account.label }, by: session });
     } catch (error) {
-      // The message is already kept, so it says what came of its @Claude whatever went wrong.
-      await markAnswer(db, id, { problem: error instanceof NotStarted ? error.message : "The console could not start an answer." });
+      // The message is already kept, so it says what came of its @Claude whatever went wrong. A start that was made and
+      // failed (the fire endpoint refused, or did not answer), or one made before that still counts, stays linked, so the
+      // page says why from it and holds Ask again back for as long as starts.ts would refuse one.
+      const [newest] = (await starts.forMessages([id]).catch(() => new Map<number, StartRow>())).values();
+      if (error instanceof NotStarted && newest) await markAnswer(db, id, { startId: newest.id });
+      else await markAnswer(db, id, { problem: error instanceof NotStarted ? error.message : "The console could not start an answer." });
       if (!(error instanceof NotStarted)) throw error;
+      return;
     }
+    // Made: recorded on the message before anything else can fail, so a start that runs is never shown as not asked.
+    await markAnswer(db, id, { startId: started.id });
+    await audit(db, "agent_started", session, { start: started.id, kind: "answer", message: id, account: started.account });
   }
 
+  /** The messages whose start is being made in this process, so a second Ask again meanwhile is refused. */
+  const asking = new Set<number>();
+
   /** Asks after the post has been answered, and tells the open pages once it is known what came of it. */
-  const askAfter = (session: Session, id: number) =>
-    afterAnswer(() =>
+  const askAfter = (session: Session, id: number) => {
+    asking.add(id);
+    return afterAnswer(() =>
       ask(session, id)
         .catch((error: unknown) => {
           // Recorded on the message already; logged so an unexpected failure is seen.
           host.log(JSON.stringify({ event: "hub_answer_failed", message: id, reason: error instanceof Error ? error.message.slice(0, 200) : "unknown" }));
         })
-        .finally(() => host.changed()),
+        .finally(() => {
+          asking.delete(id);
+          host.changed();
+        }),
     );
+  };
 
   const wantsJson = (request: IncomingMessage) => (request.headers.accept ?? "").includes("application/json");
   const json = (response: ServerResponse, status: number, body: unknown) => send(response, status, JSON.stringify(body), {}, "application/json");
@@ -142,12 +158,10 @@ export function createHubRoutes(host: HubHost) {
       if (wantsJson(request)) return json(response, 422, { problem: error.message });
       return show(response, session, channel, 422, { problem: error.message, draft: typed.slice(0, TEXT_MOST) });
     }
-    // Answered first; the start, which can take seconds, is made after.
-    response.once("finish", () => {
-      if (asksClaude(typed)) void askAfter(session, id);
-    });
-    if (wantsJson(request)) return json(response, 201, { id, href: `${hubChannelPath(channel)}#m${id}` });
-    redirect(response, `${hubChannelPath(channel)}#m${id}`);
+    // Answered first; the start, which can take seconds, is made after (afterAnswer runs it on a later tick), and whether or not the browser is still there.
+    if (wantsJson(request)) json(response, 201, { id, href: `${hubChannelPath(channel)}#m${id}` });
+    else redirect(response, `${hubChannelPath(channel)}#m${id}`);
+    if (asksClaude(typed)) void askAfter(session, id);
   }
 
   /** "Ask again" on a message whose `@Claude` was not answered: its writer, once their account can answer, and not while an answer is on its way. */
@@ -158,15 +172,15 @@ export function createHubRoutes(host: HubHost) {
     const refuse = (problem: string) => (wantsJson(request) ? json(response, 409, { problem }) : show(response, session, channel, 409, { problem }));
     if (!found || found.channel !== channel || found.replyTo !== null || !asksClaude(found.text)) return refuse("That message did not ask @Claude.");
     if (found.githubId !== session.githubId) return refuse("Only the person who wrote it asks again.");
+    const thread = await readThread(db, id);
+    if (thread?.replies.some((reply) => reply.label !== null)) return refuse("Claude has already answered it.");
     const why = cannotAnswer(await starts.accounts(), session, now());
     if (why) return refuse(why.words);
-    if (found.answer?.startId != null) {
-      const [start] = (await starts.forMessages([id])).values();
-      if (start && start.outcome !== "failed" && isLive(start.at, now())) return refuse("It is already asked, and its answer is on its way.");
-    }
-    response.once("finish", () => void askAfter(session, id));
-    if (wantsJson(request)) return json(response, 202, { id });
-    redirect(response, back);
+    const [start] = found.answer?.startId != null ? (await starts.forMessages([id])).values() : [undefined];
+    if (asking.has(id) || stillCounts(start, now())) return refuse("It is already asked, and its answer is on its way.");
+    if (wantsJson(request)) json(response, 202, { id });
+    else redirect(response, back);
+    void askAfter(session, id);
   }
 
   return {

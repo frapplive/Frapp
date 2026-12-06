@@ -278,7 +278,7 @@ export async function underEpic(db: Db, epic: number): Promise<number[]> {
   return [epic, ...under(epic, rows)];
 }
 
-/** Every open issue that is work, as a row. The board and Home both start here. */
+/** Every open issue that is work, as a row. The board and what waits on a person (home.ts) both start here. */
 export async function openIssues(db: Db): Promise<IssueRow[]> {
   const [{ rows: records }, pulls, own] = await Promise.all([
     db.query<IssueRecord>(`select ${ISSUE_COLUMNS} from ${ISSUE_FROM} where not i.is_pull and i.state = 'open'`),

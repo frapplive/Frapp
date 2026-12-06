@@ -44,8 +44,9 @@ export async function readSidebar({ db, cards }: SidebarSource, person: Person, 
     needsPerson: agent.summary.who === "owner" ? person.owner : agent.summary.who === "person" && (person.owner || agent.githubId === person.githubId),
   }));
   return {
-    // "Needs you" holds the person's cards, what their accounts could not reach, and their stalled claims (card-pages.ts).
-    needsYou: open.length + waiting.gaps.total + waiting.stalled.total,
+    // "Needs you" holds the person's cards, what their accounts could not reach, their stalled claims, and the incidents,
+    // by-hand issues and unranked triage that wait on them (card-pages.ts).
+    needsYou: open.length + waiting.gaps.total + waiting.stalled.total + waiting.incidents.total + waiting.by_hand.total + waiting.triage.total,
     hub: waiting.total + open.length,
     pulls,
     agents: running.slice(0, SIDEBAR_AGENTS),

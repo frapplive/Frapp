@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -289,5 +290,16 @@ describe("when a stalled claim releases itself", () => {
     expect(releaseWords(at(0), NOON)).toBe("Due for release");
     expect(releaseWords(at(-3), NOON)).toBe("Due for release");
     expect(releaseWords(at(130), NOON)).toBe("Releases itself in 5 days");
+  });
+});
+
+describe("the boxes that send on Ctrl+Enter or Cmd+Enter (#6948)", () => {
+  it("are marked for the script: a message to an agent, an issue comment, a card's own answer and a lesson", () => {
+    for (const file of ["agent-view-pages.ts", "work-pages.ts", "card-pages.ts", "playbook-pages.ts"]) {
+      const source = readFileSync(new URL(`./http/${file}`, import.meta.url), "utf8");
+      expect(source, file).toMatch(/<textarea[^>]*data-send-keys/);
+    }
+    // The issue's description is long-form: no send key.
+    expect(readFileSync(new URL("./http/work-pages.ts", import.meta.url), "utf8")).toMatch(/<textarea class="ta" name="text" rows="7"(?![^>]*data-send-keys)/);
   });
 });

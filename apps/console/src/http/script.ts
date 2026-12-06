@@ -1,3 +1,4 @@
+import { TOKEN } from "./hub-pages.js";
 /**
  * The console's one script, served from its own address and nowhere else.
  * It adds what a page cannot do by itself: the Find menu over any page, its
@@ -19,7 +20,8 @@
  * second escaping, and run inside the one script so the live refresh below
  * can leave the composer alone (`inComposer`, `chatSwap`).
  */
-const CHAT = String.raw`
+const CHAT = `  const CHAT_TOKEN = ${JSON.stringify(TOKEN.source)};
+` + String.raw`
   // ── The Hub's channel (#6948): the composer, sending without a reload, the @ and # lists, and the log's scroll. ──
   // Every page without a channel skips all of it; the channel's form still posts without the script.
   const chat = document.querySelector("[data-chat]");
@@ -75,7 +77,8 @@ const CHAT = String.raw`
     marks.setAttribute("aria-hidden", "true");
     box.insertBefore(marks, field);
     box.classList.add("hl");
-    const TOKEN = /(^|[^\w@.&])(@[A-Za-z0-9][A-Za-z0-9-]{0,38}|#\d{1,9})(?![\w-])/g;
+    // The server's own pattern (hub-pages.ts TOKEN), put in when the script is built, so typing and the sent message agree.
+    const TOKEN = new RegExp(CHAT_TOKEN, "g");
     // Found in what was typed and put in as text nodes, as the server draws a sent message (hub-pages.ts): nothing typed becomes markup.
     const draw = () => {
       const text = field.value;
@@ -292,8 +295,8 @@ const CHAT = String.raw`
       form.set("text", text);
       try {
         const response = await fetch(composer.action, { method: "POST", body: form, headers: { Accept: "application/json" }, credentials: "same-origin" });
-        // Signed out: a whole load says so, and the words are lost only if the person leaves the box.
-        if (response.status === 401 || response.redirected) return window.location.reload();
+        // Signed out: the words stay, with Retry, so nothing typed is lost to a reload.
+        if (response.status === 401 || response.redirected) return failed(item, "You are signed out. Sign in again in another tab, then press Retry.", text);
         const answer = await response.json().catch(() => ({}));
         if (!response.ok) return failed(item, answer.problem || "The console could not keep it. Try again.", text);
         item.classList.remove("pend");
@@ -734,7 +737,8 @@ ${CHAT}  // A form that writes is sent once: a second press while GitHub answers
     };
     const settle = () => {
       if (busy()) return;
-      if (gone) return window.location.reload();
+      // A draft in the Hub's composer is not lost to a whole load: it waits until the box is empty or sent.
+      if (gone) return field && field.value ? undefined : window.location.reload();
       if (!held) return;
       const next = held;
       held = null;
