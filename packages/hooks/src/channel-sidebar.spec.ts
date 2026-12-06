@@ -7,6 +7,7 @@ import {
   arrangeChannelSidebar,
   channelListFilterMenu,
   compareLatestFirst,
+  orderConversations,
   countsLookUnread,
   foldAllWrites,
   foldSectionLabel,
@@ -841,5 +842,43 @@ describe("threads under their channel (#5277, #5300)", () => {
     ).toBeUndefined();
     const counts = new Map();
     expect(withUnreadThreadChannels(counts, new Set())).toBe(counts);
+  });
+});
+
+describe("orderConversations", () => {
+  type Row = { id: string; at?: string; title: string; pinned?: boolean };
+  const by = {
+    latestAt: (row: Row) => row.at,
+    title: (row: Row) => row.title,
+    pinned: (row: Row) => !!row.pinned,
+  };
+
+  it("lists the newest first, and pinned ones ahead of the rest", () => {
+    const rows: Row[] = [
+      { id: "old", at: "2026-12-01T10:00:00Z", title: "Ada" },
+      { id: "new", at: "2026-12-03T10:00:00Z", title: "Bo" },
+      {
+        id: "pinned-old",
+        at: "2026-11-01T10:00:00Z",
+        title: "Cy",
+        pinned: true,
+      },
+      { id: "quiet", title: "Di" },
+    ];
+    expect(orderConversations(rows, by).map((row) => row.id)).toEqual([
+      "pinned-old",
+      "new",
+      "old",
+      "quiet",
+    ]);
+  });
+
+  it("leaves the list it was given as it was", () => {
+    const rows: Row[] = [
+      { id: "a", at: "2026-12-01T10:00:00Z", title: "Ada" },
+      { id: "b", at: "2026-12-02T10:00:00Z", title: "Bo" },
+    ];
+    orderConversations(rows, by);
+    expect(rows.map((row) => row.id)).toEqual(["a", "b"]);
   });
 });
