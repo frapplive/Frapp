@@ -13,8 +13,7 @@
 import { isLive, LIVE_MINUTES, QUIET_HOURS } from "./agent-state.js";
 import type { Db } from "./db.js";
 import { fixingPhrase, isFixJob, type FixJob } from "./fix-jobs.js";
-import type { Queue } from "./queue.js";
-import { NotStarted } from "./starts.js";
+import { NotStarted, type Placed, type QueueAsk } from "./starts.js";
 import { conflictsOf, item, type PullFacts, type PullState } from "./work.js";
 
 /** A pull request as the rule reads it. */
@@ -211,7 +210,7 @@ export async function builderOf(db: Db, target: Pick<PullKey, "headRef" | "close
 /** Everything the press and the tool share: the checks, then the start queue (queue.ts). Answers what came of it, or throws NotStarted with the reason. */
 export async function startFix(
   db: Db,
-  queue: Pick<Queue, "add">,
+  queue: { add: (ask: QueueAsk) => Promise<Placed> },
   number: number,
   by: { githubId: number; login: string },
   now: Date,

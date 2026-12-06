@@ -27,11 +27,12 @@ import { markAnswer } from "./hub.js";
 import { incidentTarget, investigateRefusal } from "./investigations.js";
 import { atATime } from "./settings.js";
 import { edge, reopenCard } from "./queue-rows.js";
-import { COUNTED, kindWord, NotStarted, notStartable, SAME_START_MINUTES, STEPS_ONLY, type StartAsk, type Started, type Starts, WORK_NOT_OVER } from "./starts.js";
+import { COUNTED, kindWord, NotStarted, notStartable, SAME_START_MINUTES, STEPS_ONLY, type Placed, type QueueAsk, type QueueKind, type StartAsk, type Started, type Starts, WORK_NOT_OVER } from "./starts.js";
+import { markLimit } from "./usage.js";
+
+export type { Placed, QueueAsk, QueueKind };
 import { item as readItem } from "./work.js";
 
-/** The kinds that queue: every kind but a test. */
-export type QueueKind = "plan" | "build" | "answer" | "chore" | "investigate";
 
 export type QueueState = "needs_yes" | "waiting" | "held" | "starting" | "started" | "refused" | "removed";
 
@@ -44,15 +45,7 @@ const RUNNING_DAYS = 3;
 /** Rows are added one at a time, so two presses cannot both pass the double-press check. Any number; it names the lock. */
 const QUEUE_LOCK = 67_680_029;
 
-/** A start asked of the queue: a start, with where it goes in the line and what it waits for. */
-export interface QueueAsk extends StartAsk {
-  kind: QueueKind;
-  /** Waits until this issue is closed, or a pull request that closes it merged. */
-  after?: number | null;
-}
 
-/** What came of adding a row: started at once, or waiting with its place in line (1 is next). */
-export type Placed = { state: "started"; row: number; started: Started } | { state: "waiting"; row: number; place: number; reason: string | null };
 
 /** One row of the line, as a page or a tool shows it. */
 export interface QueueRow {
@@ -357,6 +350,9 @@ export function createQueue({
         }
         if (error.noRoom) {
           await db.query("update console.agent_queue set state = 'waiting', reason = $2, changed_at = $3 where id = $1", [id, error.message.slice(0, 400), now()]);
+          // Anthropic's own 429: the account is marked at its limit for the hour (usage.ts, as its agent would mark it; a person's
+          // mark still ahead is kept), so the next pass chooses another account, not it again.
+          if (error.code === "http_429" && error.account) await markLimit(db, error.account, { until: new Date(now().getTime() + 3_600_000), by: "console", byAgent: true }, now());
           if (!next.named) full[steps ? "steps" : "any"] = true;
         } else {
           await refused(row, error);

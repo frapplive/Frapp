@@ -19,8 +19,7 @@ import { FINDING_HOURS, investigateView, type IncidentKey, type IncidentLive, ty
 
 export { FINDING_HOURS, investigateView, type IncidentKey, type IncidentLive, type InvestigateView };
 // COUNTED: what counts as an investigation asked for, the same rule a second press is refused by, so the row and the press agree.
-import type { Placed, Queue } from "./queue.js";
-import { COUNTED, NotStarted } from "./starts.js";
+import { COUNTED, NotStarted, type Placed, type QueueAsk } from "./starts.js";
 
 /** Parked by its owner, or a person's to do by hand (work.ts `isByHand`): the holds notStartable keeps. */
 const heldBy = (title: string, labels: { name?: string }[] | null) => {
@@ -122,7 +121,7 @@ export async function investigateRefusal(db: Db, target: IncidentKey | null, num
 /** Everything the press and the tool share: the checks, then the start queue (queue.ts). Answers what came of it, or throws NotStarted with the reason. */
 export async function startInvestigation(
   db: Db,
-  queue: Pick<Queue, "add">,
+  queue: { add: (ask: QueueAsk) => Promise<Placed> },
   number: number,
   by: { githubId: number; login: string },
   now: Date,

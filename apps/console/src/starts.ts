@@ -28,7 +28,6 @@ import type { Db } from "./db.js";
 import type { FixJob } from "./fix-jobs.js";
 import { NotValid } from "./github-act.js";
 import { lineUpBuild, lineUpGivenBack } from "./queue-rows.js";
-import { markLimit } from "./usage.js";
 
 /** The most an agent's Hub answer itself holds (#7024): read first, in about three sentences. post_reply checks it with words that say what to move, and the answer steps name it. */
 export const ANSWER_MOST = 400;
@@ -414,6 +413,8 @@ export class NotStarted extends Error {
     readonly code = "not_started",
     readonly failed = false,
     readonly noRoom = false,
+    /** For a start Anthropic refused: the account it was sent to. */
+    readonly account: { githubId: number; label: string } | null = null,
   ) {
     super(message);
   }
@@ -474,6 +475,19 @@ export interface StartAsk {
   job?: FixJob | null;
   mayQueue?: boolean;
 }
+
+/** The kinds the start queue takes (queue.ts): every kind but a test. */
+export type QueueKind = "plan" | "build" | "answer" | "chore" | "investigate";
+
+/** A start asked of the start queue: a start, with what it waits for. */
+export interface QueueAsk extends StartAsk {
+  kind: QueueKind;
+  /** Waits until this issue is closed, or a pull request that closes it merged. */
+  after?: number | null;
+}
+
+/** What came of adding a start to the queue: started at once, or waiting with its place in line (1 is next). */
+export type Placed = { state: "started"; row: number; started: Started } | { state: "waiting"; row: number; place: number; reason: string | null };
 
 export interface Started {
   id: number;
@@ -889,10 +903,8 @@ export function createStarts({ db, fire, key, now = () => new Date() }: { db: Db
     const fired = await fire(url, token, startText({ id, kind: ask.kind, issue: ask.issue, plan: waiting?.id ?? null, account: account.label, by: ask.by.login }));
     if (!fired.ok) {
       await db.query("update console.agent_starts set outcome = 'failed', reason = $2 where id = $1", [id, fired.reason]);
-      // Anthropic's own limit for the account is room, not the start: the queue tries it again later. The account is marked at its limit
-      // for the hour (usage.ts, as its agent would mark it; a person's mark still ahead is kept), so the next pass chooses another, not it again.
-      if (fired.reason === "http_429") await markLimit(db, account, { until: new Date(now().getTime() + 3_600_000), by: "console", byAgent: true }, now());
-      throw new NotStarted(failureWords(fired.reason), fired.reason, true, fired.reason === "http_429");
+      // Anthropic's own limit for the account is room, not the start: the queue keeps it waiting and marks the account (queue.ts).
+      throw new NotStarted(failureWords(fired.reason), fired.reason, true, fired.reason === "http_429", { githubId: account.githubId, label: account.label });
     }
     await db.query("update console.agent_starts set outcome = 'started', reason = null, session_id = $2, session_url = $3 where id = $1", [id, fired.sessionId, fired.sessionUrl]);
     if (waiting) {
