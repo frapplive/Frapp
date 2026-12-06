@@ -7,6 +7,8 @@ import type {
 } from '../database.types';
 import type {
   ChatScheduledMessagePatch,
+  ChatScheduledUploadScope,
+  ChatScheduledUploads,
   IChatScheduledMessageRepository,
   NewChatScheduledMessage,
 } from '#domain/repositories/chat-scheduled-message.repository.interface';
@@ -19,6 +21,8 @@ import { SupabaseQueryError } from '../supabase-query-error';
 const TABLE = 'chat_scheduled_messages';
 /** The tail `chatPreviewPathFor` gives every photo's preview copy. */
 const PREVIEW_SUFFIX = '/preview/preview.jpg';
+/** PostgREST's `max_rows`: a longer read is cut there without an error. */
+const PAGE_SIZE = 1000;
 
 /**
  * Scheduled chat messages (#4956). The table has RLS on and no policies; the
@@ -140,6 +144,35 @@ export class SupabaseChatScheduledMessageRepository implements IChatScheduledMes
     return (await this.findForAuthor(chapterId, userId, id))
       ? { outcome: 'held' }
       : { outcome: 'missing' };
+  }
+
+  async findWithUploads(
+    scope: ChatScheduledUploadScope,
+  ): Promise<ChatScheduledUploads[]> {
+    const rows: ChatScheduledUploads[] = [];
+    for (let from = 0; ; from += PAGE_SIZE) {
+      let query = this.supabase
+        .from(TABLE)
+        .select('id, chapter_id, attachments')
+        .filter('attachments', 'neq', '[]');
+      if ('userId' in scope) {
+        // Every chapter on purpose: account deletion takes all of them.
+        query = query.eq('user_id', scope.userId);
+      } else {
+        query = query.eq('chapter_id', scope.chapterId);
+        query =
+          'channelId' in scope
+            ? query.eq('channel_id', scope.channelId)
+            : query.eq('member_id', scope.memberId);
+      }
+      const { data, error } = await query
+        .order('id', { ascending: true })
+        .range(from, from + PAGE_SIZE - 1);
+      if (error) throw new SupabaseQueryError(error);
+      const page = (data ?? []) as ChatScheduledUploads[];
+      rows.push(...page);
+      if (page.length < PAGE_SIZE) return rows;
+    }
   }
 
   async findPathsInUse(

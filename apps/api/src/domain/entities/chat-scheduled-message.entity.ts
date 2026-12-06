@@ -45,7 +45,10 @@ export interface ChatScheduledMessage {
   /**
    * Files already uploaded for it (#4971), as the live send's claims. Empty
    * for a text message. `ChatScheduledMessageService.remove` deletes them from
-   * storage with the row; a row removed by a cascade leaves them (#2197).
+   * storage with the row. So do member removal, account deletion and channel
+   * delete, whose cascades take the row (#5017,
+   * `ChatAttachmentService.discardCascadedUploads`); a delete with no API
+   * step around it leaves them (#2197).
    */
   attachments: ChatScheduledAttachment[];
   /** The message it quotes (#4971); dropped at send time if that is gone. */

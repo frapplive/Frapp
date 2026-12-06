@@ -308,6 +308,9 @@ import { CHAT_SCHEDULED_MESSAGE_REPOSITORY } from '#domain/repositories/chat-sch
     ChatBookmarkService,
     // The task chip's read, `GET /v1/tasks/mentions` (TaskModule, #6485).
     TaskMentionService,
+    // Member removal and account deletion discard the uploads of the
+    // scheduled messages their cascades take (#5017).
+    ChatAttachmentService,
   ],
 })
 export class ChatModule {}

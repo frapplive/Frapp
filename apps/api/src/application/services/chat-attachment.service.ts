@@ -29,8 +29,11 @@ import type {
 } from '#domain/entities/chat.entity';
 import {
   CHAT_SCHEDULED_MESSAGE_REPOSITORY,
+  type ChatScheduledUploadScope,
+  type ChatScheduledUploads,
   type IChatScheduledMessageRepository,
 } from '#domain/repositories/chat-scheduled-message.repository.interface';
+import type { ChatScheduledAttachment } from '#domain/entities/chat-scheduled-message.entity';
 import { STORAGE_PROVIDER } from '#domain/adapters/storage.interface';
 import type { IStorageProvider } from '#domain/adapters/storage.interface';
 import {
@@ -916,7 +919,63 @@ export class ChatAttachmentService {
     scheduledMessageId: string,
     attachments: readonly { storage_path: string; content_type: string }[],
   ): Promise<void> {
-    const context = { chapterId, scheduledMessageId };
+    await this.discardUnsent(chapterId, attachments, scheduledMessageId, {
+      chapterId,
+      scheduledMessageId,
+    });
+  }
+
+  /**
+   * The scheduled rows in `scope` that hold uploads, read before a delete
+   * whose cascade takes them, for {@link discardCascadedUploads} after it.
+   * **Throws on a failed read**: the caller hasn't deleted anything yet, so
+   * refusing is retryable, where going ahead would strand the files for good.
+   */
+  scheduledUploadsIn(
+    scope: ChatScheduledUploadScope,
+  ): Promise<ChatScheduledUploads[]> {
+    return this.scheduledRepo.findWithUploads(scope);
+  }
+
+  /**
+   * The same discard for scheduled messages a cascade has just deleted
+   * (#5017): an officer removed the author, the author deleted their account,
+   * or the channel was deleted. The caller read the rows
+   * ({@link IChatScheduledMessageRepository.findWithUploads}) before the
+   * delete and passes them here after it commits, so a delete that fails
+   * leaves every file its rows still name. One check per chapter, under the
+   * same guards and the same best effort: nothing thrown, unanswerable reads
+   * keep. `reason` only labels the log lines.
+   */
+  async discardCascadedUploads(
+    rows: readonly ChatScheduledUploads[],
+    reason: string,
+  ): Promise<void> {
+    const byChapter = new Map<string, ChatScheduledAttachment[]>();
+    for (const row of rows) {
+      const attachments = byChapter.get(row.chapter_id) ?? [];
+      attachments.push(...row.attachments);
+      byChapter.set(row.chapter_id, attachments);
+    }
+    for (const [chapterId, attachments] of byChapter) {
+      // The rows are gone, so none is excluded: a scheduled row that still
+      // names a file is one the cascade didn't take.
+      await this.discardUnsent(chapterId, attachments, null, {
+        chapterId,
+        reason,
+        scheduledMessageIds: rows
+          .filter((row) => row.chapter_id === chapterId)
+          .map((row) => row.id),
+      });
+    }
+  }
+
+  private async discardUnsent(
+    chapterId: string,
+    attachments: readonly { storage_path: string; content_type: string }[],
+    excludingId: string | null,
+    context: Record<string, unknown>,
+  ): Promise<void> {
     const candidates = uniqueObjects(
       attachments.flatMap((attachment) => {
         const original = {
@@ -942,11 +1001,7 @@ export class ChatAttachmentService {
           await this.attachmentRepo.findSharedObjects(candidates, null),
         ),
         ...objectKeys(await this.reportRepo.findHeldObjects(chapterId)),
-        ...(await this.namedByScheduled(
-          chapterId,
-          candidates,
-          scheduledMessageId,
-        )),
+        ...(await this.namedByScheduled(chapterId, candidates, excludingId)),
       ]);
     } catch (error) {
       logThrowable(

@@ -321,6 +321,35 @@ describe('SupabaseChatScheduledMessageRepository — tenant scope', () => {
     ).resolves.toEqual([SHARED_PREVIEW, SHARED_PATH]);
   });
 
+  // #5017: what a cascade is about to take. Only rows holding uploads.
+  it('findWithUploads reads a channel’s rows with uploads, inside the chapter', async () => {
+    const rows = await harness.expectTenantScoped(CHAPTER_A, () =>
+      repo.findWithUploads({ chapterId: CHAPTER_A, channelId: CHANNEL_A }),
+    );
+    expect(rows.map((r) => r.id)).toEqual([ROW_A_OTHERS]);
+    expect(rows[0]).toMatchObject({
+      chapter_id: CHAPTER_A,
+      attachments: [{ storage_path: SHARED_PATH }],
+    });
+  });
+
+  it('findWithUploads reads one membership’s rows with uploads, inside the chapter', async () => {
+    const rows = await harness.expectTenantScoped(CHAPTER_A, () =>
+      repo.findWithUploads({ chapterId: CHAPTER_A, memberId: 'member-1' }),
+    );
+    expect(rows.map((r) => r.id)).toEqual([ROW_A_OTHERS]);
+  });
+
+  it('findWithUploads reads a user’s rows with uploads in every chapter', async () => {
+    const rows = await repo.findWithUploads({ userId: USER_A });
+    expect(rows.map((r) => r.id).sort()).toEqual(
+      [ROW_A_OTHERS, ROW_B_OTHERS].sort(),
+    );
+    await expect(
+      repo.findWithUploads({ userId: USER_SHARED }),
+    ).resolves.toEqual([]);
+  });
+
   it('findDue reads due, unheld pending rows from every chapter, never a failed one', async () => {
     const rows = await repo.findDue(NOW, 10);
     expect(rows.map((r) => r.id).sort()).toEqual(

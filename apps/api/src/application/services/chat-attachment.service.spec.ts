@@ -1607,6 +1607,88 @@ describe('ChatAttachmentService', () => {
       );
     });
 
+    describe('discardCascadedUploads (#5017)', () => {
+      const photo = {
+        storage_path: original,
+        filename: 'a.jpg',
+        content_type: 'image/jpeg',
+      };
+      const otherChapterPdf = {
+        storage_path: 'chapters/ch-2/chat/ch-chan-9/c/minutes.pdf',
+        filename: 'minutes.pdf',
+        content_type: 'application/pdf',
+      };
+
+      it('deletes the uploads of rows a cascade took, checking each chapter once', async () => {
+        await attachments.discardCascadedUploads(
+          [
+            { id: 's-1', chapter_id: 'ch-1', attachments: [photo] },
+            { id: 's-2', chapter_id: 'ch-2', attachments: [otherChapterPdf] },
+          ],
+          'account-deleted',
+        );
+
+        // The rows are gone, so no row is excluded from the check.
+        expect(mockScheduledRepo.findPathsInUse).toHaveBeenCalledWith(
+          'ch-1',
+          [original, preview],
+          null,
+        );
+        expect(mockScheduledRepo.findPathsInUse).toHaveBeenCalledWith(
+          'ch-2',
+          [otherChapterPdf.storage_path],
+          null,
+        );
+        expect(mockReportRepo.findHeldObjects).toHaveBeenCalledWith('ch-1');
+        expect(mockReportRepo.findHeldObjects).toHaveBeenCalledWith('ch-2');
+        expect(mockStorageProvider.deleteFiles).toHaveBeenCalledWith('chat', [
+          original,
+          preview,
+        ]);
+        expect(mockStorageProvider.deleteFiles).toHaveBeenCalledWith('chat', [
+          otherChapterPdf.storage_path,
+        ]);
+      });
+
+      it('keeps what a surviving scheduled message or a report still names', async () => {
+        mockScheduledRepo.findPathsInUse.mockResolvedValue([original]);
+        mockReportRepo.findHeldObjects.mockResolvedValue([
+          { bucket: 'chat', storage_path: preview },
+        ]);
+
+        await attachments.discardCascadedUploads(
+          [{ id: 's-1', chapter_id: 'ch-1', attachments: [photo] }],
+          'member-removed',
+        );
+
+        expect(mockStorageProvider.deleteFiles).not.toHaveBeenCalled();
+      });
+
+      it('keeps everything when it cannot tell, and does not throw', async () => {
+        mockAttachmentRepo.findSharedObjects.mockRejectedValue(
+          new Error('down'),
+        );
+        jest
+          .spyOn(Logger.prototype, 'warn')
+          .mockImplementation(() => undefined);
+
+        await expect(
+          attachments.discardCascadedUploads(
+            [{ id: 's-1', chapter_id: 'ch-1', attachments: [photo] }],
+            'channel-deleted',
+          ),
+        ).resolves.toBeUndefined();
+        expect(mockStorageProvider.deleteFiles).not.toHaveBeenCalled();
+      });
+
+      it('does nothing for no rows', async () => {
+        await attachments.discardCascadedUploads([], 'channel-deleted');
+
+        expect(mockAttachmentRepo.findSharedObjects).not.toHaveBeenCalled();
+        expect(mockStorageProvider.deleteFiles).not.toHaveBeenCalled();
+      });
+    });
+
     it('takes the preview with the original even when this row never named it (a forward of the photo)', async () => {
       mockAttachmentRepo.findByMessage.mockResolvedValue([
         { ...photoRow, preview_storage_path: null },

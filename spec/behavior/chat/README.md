@@ -1418,7 +1418,7 @@ _(Added 2026-11-14, [#4956](https://github.com/pdcarlson/Frapp/issues/4956). Sha
   Deleting a scheduled message deletes its uploads from storage, except any a posted message or another scheduled message also names, or a report holds as evidence, or when the API can't tell, which keeps them.
   The other way round too: deleting a posted message, or releasing a report's evidence, keeps a file a scheduled message still names.
   A failed message keeps its files until it is edited back in line or deleted.
-  A scheduled message removed by a cascade (the author leaves the chapter, the channel is deleted) leaves its uploads in storage, unreferenced, as an abandoned live upload does.
+  A scheduled message removed with its author's membership (an officer removes them, or they delete their account) or with its channel goes the same way: the API reads its uploads before that delete and deletes them, under the same checks, once the delete has gone through, best effort (#5017; [`data-retention.md`](../data-retention.md) for account deletion). The read failing refuses the removal or the channel delete, retryably, so its files are never stranded. A delete with no API step around it (an empty imported Discord channel the import purge drops, a chapter deleted when its setup failed) still leaves them in storage, unreferenced, as an abandoned live upload does.
   The files can't be changed by an edit; the text can, and may be emptied when there are files.
 - **Quotes.**
   The quote is checked when it is scheduled by the live send's rules (a timeline message in the same channel).

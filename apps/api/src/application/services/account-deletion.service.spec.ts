@@ -1,9 +1,10 @@
 import * as Sentry from '@sentry/nestjs';
 import { Test, TestingModule } from '@nestjs/testing';
-import { BadGatewayException, NotFoundException } from '@nestjs/common';
+import { BadGatewayException, Logger, NotFoundException } from '@nestjs/common';
 import { AccountDeletionService } from './account-deletion.service';
 import { AnalyticsService } from './analytics.service';
 import { RbacService } from './rbac.service';
+import { ChatAttachmentService } from './chat-attachment.service';
 import { ReportRetentionService } from './report-retention.service';
 import { USER_REPOSITORY } from '#domain/repositories/user.repository.interface';
 import type { IUserRepository } from '#domain/repositories/user.repository.interface';
@@ -67,6 +68,10 @@ describe('AccountDeletionService', () => {
   let mockAuthAdmin: jest.Mocked<IAuthAdminProvider>;
   let mockAnalytics: { forgetUser: jest.Mock };
   let mockRbacService: { flagIfPresidentRemoved: jest.Mock };
+  let mockChatAttachments: {
+    scheduledUploadsIn: jest.Mock;
+    discardCascadedUploads: jest.Mock;
+  };
   let callOrder: string[];
 
   beforeEach(async () => {
@@ -127,6 +132,13 @@ describe('AccountDeletionService', () => {
     mockRbacService = {
       flagIfPresidentRemoved: jest.fn().mockResolvedValue(undefined),
     };
+    // No scheduled messages with uploads unless a case says so (#5017).
+    mockChatAttachments = {
+      scheduledUploadsIn: jest.fn().mockResolvedValue([]),
+      discardCascadedUploads: jest.fn(async () => {
+        callOrder.push('discardScheduledUploads');
+      }),
+    };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -137,6 +149,7 @@ describe('AccountDeletionService', () => {
         { provide: AUTH_ADMIN_PROVIDER, useValue: mockAuthAdmin },
         { provide: AnalyticsService, useValue: mockAnalytics },
         { provide: RbacService, useValue: mockRbacService },
+        { provide: ChatAttachmentService, useValue: mockChatAttachments },
         // The real service, not a mock: it shares `mockStorage`, so the
         // report sweep's prefixes and its position relative to the scrub are
         // asserted against the code that actually runs in production.
@@ -180,6 +193,7 @@ describe('AccountDeletionService', () => {
       'listReports',
       'deleteFiles',
       'anonymize',
+      'discardScheduledUploads',
       'forgetUser',
       'deleteAuthUser',
       'anonymize',
@@ -188,6 +202,47 @@ describe('AccountDeletionService', () => {
     // the first scan; the main pass must not (retries stay cheap).
     expect(mockUserRepo.anonymize).toHaveBeenNthCalledWith(1, 'user-1');
     expect(mockUserRepo.anonymize).toHaveBeenLastCalledWith('user-1', true);
+  });
+
+  // #5017: `anonymize_user` deletes the memberships, and the cascade takes
+  // the user's scheduled messages in every chapter with them.
+  it("discards the uploads of the user's scheduled messages, read before the scrub", async () => {
+    mockUserRepo.findById.mockResolvedValue(liveUser);
+    const scheduled = [
+      { id: 'sched-1', chapter_id: 'chapter-a', attachments: [] },
+    ];
+    mockChatAttachments.scheduledUploadsIn.mockImplementation(async () => {
+      callOrder.push('readScheduledUploads');
+      return scheduled;
+    });
+
+    await service.deleteAccount('user-1');
+
+    expect(mockChatAttachments.scheduledUploadsIn).toHaveBeenCalledWith({
+      userId: 'user-1',
+    });
+    expect(mockChatAttachments.discardCascadedUploads).toHaveBeenCalledWith(
+      scheduled,
+      'account-deleted',
+    );
+    expect(callOrder.indexOf('readScheduledUploads')).toBeLessThan(
+      callOrder.indexOf('anonymize'),
+    );
+    expect(callOrder.indexOf('anonymize')).toBeLessThan(
+      callOrder.indexOf('discardScheduledUploads'),
+    );
+  });
+
+  it('changes nothing when it cannot read the scheduled messages, so the client retries', async () => {
+    mockUserRepo.findById.mockResolvedValue(liveUser);
+    mockChatAttachments.scheduledUploadsIn.mockRejectedValue(new Error('down'));
+    jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+
+    await expect(service.deleteAccount('user-1')).rejects.toBeInstanceOf(
+      BadGatewayException,
+    );
+    expect(mockUserRepo.anonymize).not.toHaveBeenCalled();
+    expect(mockChatAttachments.discardCascadedUploads).not.toHaveBeenCalled();
   });
 
   it('still succeeds when the post-auth-deletion convergence scrub fails', async () => {
