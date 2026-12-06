@@ -1,0 +1,12 @@
+{
+  "data": [
+    { "timestamp": "2026-12-06T22:40:00.000Z", "route": "/", "vercel_function_invocation_ttfb_ms_p50": 41.61 },
+    { "timestamp": "2026-12-06T22:40:00.000Z", "route": "/events", "vercel_function_invocation_ttfb_ms_p50": 120 },
+    { "timestamp": "2026-12-06T22:45:00.000Z", "route": "/", "vercel_function_invocation_ttfb_ms_p50": 38.75 },
+    { "timestamp": "2026-12-06T22:45:00.000Z", "route": "/events", "vercel_function_invocation_ttfb_ms_p50": null }
+  ],
+  "summary": [
+    { "route": "/", "vercel_function_invocation_ttfb_ms_p50": 40.71 },
+    { "route": "/events", "vercel_function_invocation_ttfb_ms_p50": 120 }
+  ]
+}

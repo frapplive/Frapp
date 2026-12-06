@@ -299,6 +299,23 @@ An error Sentry opens in `frapp-api`, `frapp-web` or `frapp-mobile`, or one that
 2. In the console's Infisical project, Production: store the token as `SENTRY_API_TOKEN`, and the Client Secret as `SENTRY_CLIENT_SECRET` (left out with an org auth token). Within five minutes Health's Sentry line reads **Current**.
 3. Test: a test error on staging (or the integration's test notification, if it sends an `issue`) shows under Health › New errors within a minute.
 
+## Speed data
+
+How fast the app answers and how often it fails, read by the console itself for Metrics ([#7111](https://github.com/frapplive/Frapp/issues/7111); [`src/speed.ts`](../../apps/console/src/speed.ts)). Built so far: the collector and its tables, and a line on Health. The Metrics page that draws them comes next.
+
+- **What is read, every five minutes** (30 seconds after each five-minute mark, one request at a time, a pass still running skipping the next):
+  - **API:** the `frapp-api` project's transactions in Sentry's traces (`GET https://sentry.io/api/0/organizations/frapp-live/events/`, dataset `spans`), by route, for `staging` and `production`, with `SENTRY_API_TOKEN` ([§ New errors from Sentry](#new-errors-from-sentry)). Calls, p50 and p95 of the duration, and a second read for answers whose status is 5xx. 4xx is not counted as failed: it is the caller's mistake (a 404, a sign-in that ran out), not the app broken.
+  - **Web:** the web app's server responses on Vercel (`POST https://api.vercel.com/v2/observability/query`, function invocations, time to first byte), by route, with `VERCEL_READ_TOKEN`. Staging and production are told apart by hostname (`app.staging.frapp.live`, `app.frapp.live`): staging is a branch of Vercel's `preview` environment, which also holds every pull request's preview. Three reads per range: calls by route and status, p50, p95.
+  - Per pass: the last closed five-minute window, and each of 1 h, 6 h, 24 h and 7 d. That is 44 requests, 20 to Sentry and 24 to Vercel. Each refuses redirects (the token never follows one to another host) and gives up after 10 seconds.
+- **What is kept:** `console.speed_windows` (one row per route per five-minute window, the chart's points, kept 31 days and pruned hourly), `console.speed_summaries` (each range's provider figures for the 50 most costly routes by calls × p95, replaced on each pass, so a tile shows the exact p95 over the range and never an average of five-minute ones), and `console.speed_reads` (how each source's last read went). Route names and numbers only: never a request, a user, a token or a response body. A failed read keeps the console's own words for the status. All three tables are left out of the nightly backup, because the next pass reads them again.
+- **On Health:** a **Speed data** line under the Console chip, per source: when it last read, behind (three passes missed), not reading because a key is not stored (named, grey, like the manager's missing key), or failing with the provider's status.
+- **Not read:** the database's query times. The console holds no role on staging or production, so it cannot read `pg_stat_statements`. Reading them would need a Supabase Management API token on the console, a new and wider credential, which is the owner's call.
+
+### Connecting Vercel (the owner, by hand)
+
+1. vercel.com, the Frapp team: **Account Settings → Tokens → Create Token**. Name it `Frapp console speed`, scope it to the Frapp team, and set the expiry you want. It worked when Vercel shows the token once.
+2. In the console's Infisical project, Production: store it as `VERCEL_READ_TOKEN`. Within five minutes Health's Speed data line shows Web (Vercel) as read.
+
 ## How a change reaches the machine
 
 Nobody logs in to the machine to deploy, and nothing in GitHub can.
@@ -367,7 +384,9 @@ Two more read Sentry ([§ New errors from Sentry](#new-errors-from-sentry)), loo
 | `SENTRY_API_TOKEN` | The token of the `Frapp console` internal integration in Sentry (or an org auth token, where the integration is refused): reads issues |
 | `SENTRY_CLIENT_SECRET` | That integration's Client Secret, which signs its webhook deliveries. Left out where there is no webhook |
 
-All of them live in the console's own Infisical project (the manager's key once the owner makes it), environment Production, and a GCP Secret Manager sync copies them to `frapp-console` (owner's pick, 2026-12-04; set up that day with the first two). Add or change a value in Infisical, never in Secret Manager, as for every other app secret ([`SECRETS_MANAGEMENT.md`](../internal/environment/SECRETS_MANAGEMENT.md)). The console reads a changed value at its next restart; the three GitHub values are the exception the first time they are stored, because the console looks for them every five minutes until it has them, and so are the manager's key and the two Sentry values, which it looks for every five minutes always. The member API's `ANTHROPIC_API_KEY` is never set on this machine; the only Anthropic key here is `MANAGER_ANTHROPIC_API_KEY`, for the manager.
+One more reads Vercel for speed data and stands alone: `VERCEL_READ_TOKEN`, a Vercel token scoped to the Frapp team, used only for `POST /v2/observability/query` ([§ Speed data](#speed-data)). Without it the web's speed is not read and Health names it; nothing else changes. The console looks for it every five minutes, so storing or removing it needs no restart. `SENTRY_API_TOKEN` also reads the API's speed.
+
+All of them live in the console's own Infisical project (the manager's key once the owner makes it), environment Production, and a GCP Secret Manager sync copies them to `frapp-console` (owner's pick, 2026-12-04; set up that day with the first two). Add or change a value in Infisical, never in Secret Manager, as for every other app secret ([`SECRETS_MANAGEMENT.md`](../internal/environment/SECRETS_MANAGEMENT.md)). The console reads a changed value at its next restart; the three GitHub values are the exception the first time they are stored, because the console looks for them every five minutes until it has them, and so are the manager's key, the two Sentry values and the Vercel token, which it looks for every five minutes always. The member API's `ANTHROPIC_API_KEY` is never set on this machine; the only Anthropic key here is `MANAGER_ANTHROPIC_API_KEY`, for the manager.
 
 The connection to the database is encrypted. How is decided in the server alone: a `sslmode` in the stored URL is dropped before it reaches the driver, which would otherwise let it replace the server's setting. It is also verified against Supabase's certificate authority only when a release carries `supabase-ca.crt` beside `server.mjs`; no release does yet, and until one does the server reports the database as not verified.
 

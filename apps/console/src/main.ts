@@ -21,10 +21,11 @@ import { createApp } from "./http/server.js";
 import { announce, areasForCopy } from "./changes.js";
 import { createLive } from "./live.js";
 import { migrate, readMigrations } from "./migrate.js";
-import { loadGithubSecrets, loadManagerKey, loadSecrets, loadSentrySecrets } from "./secrets.js";
+import { loadGithubSecrets, loadManagerKey, loadSecrets, loadSentrySecrets, loadVercelToken } from "./secrets.js";
 import { createSentry, type Sentry, type SentrySecrets } from "./sentry.js";
 import { giveBack, sealKey, sweepStarts } from "./starts.js";
 import { sweepSessions } from "./sessions.js";
+import { pruneSpeed, speedPass, WINDOW_MS } from "./speed.js";
 import { sweepStalls } from "./stalls.js";
 import { probePass, pruneUptime } from "./uptime.js";
 
@@ -201,6 +202,7 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
     await sweepTalk(db).catch((error: unknown) => console.error(JSON.stringify({ event: "sweep_failed", reason: reason(error) })));
     await sweepKeys(db).catch((error: unknown) => console.error(JSON.stringify({ event: "sweep_failed", reason: reason(error) })));
     await pruneUptime(db).catch((error: unknown) => console.error(JSON.stringify({ event: "sweep_failed", reason: reason(error) })));
+    await pruneSpeed(db).catch((error: unknown) => console.error(JSON.stringify({ event: "sweep_failed", reason: reason(error) })));
     await stalls();
     if (!store) return;
     try {
@@ -316,6 +318,40 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
       void keepUptime();
     }, untilNextMinute()).unref();
   nextUptime();
+
+  // Speed data (speed.ts, #7111): every five minutes on the five-minute mark, read how fast the API (Sentry, with
+  // the token `keepSentry` holds) and the web app (Vercel) answer. The Vercel token is looked for on each pass, so
+  // storing it needs no restart; a refused look keeps the token held before. A pass still running skips the next.
+  let vercelToken: string | null = null;
+  let speedRunning = false;
+  const keepSpeed = async () => {
+    if (speedRunning) return;
+    speedRunning = true;
+    try {
+      try {
+        const found = await loadVercelToken({ projectId: config.gcpProjectId, env });
+        if ((found !== null) !== (vercelToken !== null)) console.log(JSON.stringify({ event: found ? "vercel_token_stored" : "vercel_token_removed" }));
+        vercelToken = found;
+      } catch (error) {
+        // The reason names the secret and the refusal, never a value.
+        console.error(JSON.stringify({ event: "vercel_token_blocked", reason: reason(error).slice(0, 300) }));
+      }
+      const changed = await speedPass(db, { sentry: sentrySecrets?.apiToken ?? null, vercel: vercelToken }, { log: (line) => console.error(line) });
+      if (changed) announce(live, ["health"]);
+    } catch (error) {
+      console.error(JSON.stringify({ event: "speed_failed", reason: reason(error) }));
+    } finally {
+      speedRunning = false;
+    }
+  };
+  // A little after the mark, so the window that just closed has reached the providers.
+  const untilNextWindow = () => WINDOW_MS - (Date.now() % WINDOW_MS) + 30_000;
+  const nextSpeed = () =>
+    setTimeout(() => {
+      nextSpeed();
+      void keepSpeed();
+    }, untilNextWindow()).unref();
+  nextSpeed();
 
   const stop = (signal: string) => {
     console.log(JSON.stringify({ event: "stopping", signal }));

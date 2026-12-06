@@ -1,0 +1,18 @@
+{
+  "data": [
+    { "timestamp": "2026-12-06T22:40:00.000Z", "route": "/", "http_status": "200", "vercel_function_invocation_count_sum": 4 },
+    { "timestamp": "2026-12-06T22:40:00.000Z", "route": "/", "http_status": "307", "vercel_function_invocation_count_sum": 2 },
+    { "timestamp": "2026-12-06T22:40:00.000Z", "route": "/events", "http_status": "500", "vercel_function_invocation_count_sum": 1 },
+    { "timestamp": "2026-12-06T22:40:00.000Z", "route": "/events", "http_status": "200", "vercel_function_invocation_count_sum": 8 },
+    { "timestamp": "2026-12-06T22:45:00.000Z", "route": "/", "http_status": "200", "vercel_function_invocation_count_sum": 3 },
+    { "timestamp": "2026-12-06T22:45:00.000Z", "route": "/events", "http_status": "200", "vercel_function_invocation_count_sum": null }
+  ],
+  "summary": [
+    { "route": "/", "http_status": "200", "vercel_function_invocation_count_sum": 7 },
+    { "route": "/", "http_status": "307", "vercel_function_invocation_count_sum": 2 },
+    { "route": "/events", "http_status": "200", "vercel_function_invocation_count_sum": 8 },
+    { "route": "/events", "http_status": "500", "vercel_function_invocation_count_sum": 1 }
+  ],
+  "statistics": { "bytesRead": 194342833, "rowsRead": 2691845, "dbTimeSeconds": 0.335 },
+  "query": { "case": "snake", "groupBy": ["route", "http_status"], "granularity": { "minutes": 5 } }
+}

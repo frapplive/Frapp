@@ -80,8 +80,8 @@ export async function loadSecrets({
 /**
  * Optional values from Secret Manager: all of them, or null when any one is
  * not stored, so half a setup never half works. Any other failure (Secret
- * Manager down, access refused) throws. Shared by the GitHub App's three and
- * the manager's key.
+ * Manager down, access refused) throws. Shared by the GitHub App's three,
+ * the manager's key and the Vercel token.
  */
 async function loadOptional<const N extends readonly string[]>(
   projectId: string,
@@ -170,4 +170,22 @@ export async function loadSentrySecrets({
     });
   const [apiToken, clientSecret] = await Promise.all([optional("SENTRY_API_TOKEN"), optional("SENTRY_CLIENT_SECRET")]);
   return apiToken ? { apiToken, clientSecret } : null;
+}
+
+/**
+ * The Vercel token speed data reads with (#7111, speed.ts), or null while
+ * none is stored: the web's speed is then not read, and Health names the
+ * missing secret. A read-only token, made for this use only.
+ */
+export async function loadVercelToken({
+  projectId,
+  env = process.env,
+  fetchImpl = fetch,
+}: {
+  projectId: string;
+  env?: NodeJS.ProcessEnv;
+  fetchImpl?: typeof fetch;
+}): Promise<string | null> {
+  if (fromEnvironment(env)) return env.VERCEL_READ_TOKEN || null;
+  return (await loadOptional(projectId, ["VERCEL_READ_TOKEN"] as const, fetchImpl))?.VERCEL_READ_TOKEN ?? null;
 }

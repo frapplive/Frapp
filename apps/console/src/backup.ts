@@ -88,6 +88,10 @@ const LEFT_OUT: ReadonlySet<string> = new Set([
   "hub_reads",
   // Up to 31 days of uptime checks, about 140,000 rows (uptime.ts): a restored console starts its strips again.
   "uptime_checks",
+  // Speed data (speed.ts): read again from Sentry and Vercel every five minutes.
+  "speed_windows",
+  "speed_summaries",
+  "speed_reads",
 ]);
 const FORMAT = 1;
 /** The most the backed-up tables may take on disk (rows, indexes and all) for a copy to be built in memory. */

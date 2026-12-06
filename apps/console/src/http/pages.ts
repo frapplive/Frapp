@@ -13,6 +13,7 @@ import type { Session } from "../sessions.js";
 import { MONTHLY_CAP_USD, type MonthSpend } from "../manager/spend.js";
 import { HOURS_LEAST, HOURS_MOST, type StallSettings } from "../settings.js";
 import type { Timings } from "../timing.js";
+import type { SpeedRead } from "../speed.js";
 import type { UptimeRow } from "../uptime.js";
 import { statusChips, uptimeSection } from "./uptime-pages.js";
 import { newOnce } from "../once.js";
@@ -451,6 +452,8 @@ interface HealthView {
   silent?: string;
   /** Each service's uptime (#7071, uptime.ts), for the chips and the Uptime card; left out, the console's chip alone is drawn, grey. */
   uptime?: readonly UptimeRow[];
+  /** How each speed source's last read went (#7111, speed.ts `speedReads`); left out, no "Speed data" line. */
+  speedReads?: readonly SpeedRead[];
 }
 
 type Speed = ReturnType<Timings["read"]>;
@@ -521,6 +524,48 @@ function managerLine(manager: ManagerHealth): string {
   const used = meter({ used: manager.spentCents, of: MONTHLY_CAP_USD * 100, said: `$${dollars} of the $${MONTHLY_CAP_USD} monthly cap spent` });
   if (manager.spentUsd >= MONTHLY_CAP_USD) return line(status("wt", "At the cap"), "Manager", `At the cap: ${spent}${refused}${used}`);
   return manager.blocked ? line(status("wt", "Can't re-read key"), "Manager", spent + refused + used) : line(status("ok", "On"), "Manager", spent + used);
+}
+
+const SPEED_SOURCE = { api: "API (Sentry)", web: "Web (Vercel)" } as const;
+/** A pass every five minutes; three missed in a row is behind. */
+const SPEED_BEHIND_MS = 15 * 60_000 + 60_000;
+
+/**
+ * "Speed data" (#7111): per source, its last good read, or why it is not reading: a key not stored (by name) or the
+ * provider's refusal. Red when a source is failing, amber when one is behind, grey while a key is not stored (as the
+ * manager's missing key is, so it never opens the console's chip by itself), green when both read.
+ */
+export function speedDataLine(reads: readonly SpeedRead[], now: Date): string {
+  if (!reads.length) return line(status("idle", "Not read yet"), "Speed data", "Not read yet");
+  const RANK = { ok: 0, idle: 1, wt: 2, bad: 3 } as const;
+  let worst: keyof typeof RANK = "ok";
+  const worse = (kind: keyof typeof RANK) => {
+    if (RANK[kind] > RANK[worst]) worst = kind;
+  };
+  const parts = (["api", "web"] as const).map((source) => {
+    const mine = reads.filter((read) => read.source === source);
+    const unstored = (read: SpeedRead) => /^[A-Z_]+ not stored$/.test(read.reason ?? "");
+    const missing = mine.find((read) => !read.ok && unstored(read));
+    const failing = mine.find((read) => !read.ok && !unstored(read));
+    if (failing) {
+      worse("bad");
+      return `${SPEED_SOURCE[source]} failing in ${failing.env}: ${escapeHtml(failing.reason ?? "")}`;
+    }
+    if (missing) {
+      worse("idle");
+      return `${SPEED_SOURCE[source]} not reading: <span class="mono">${escapeHtml((missing.reason ?? "").replace(/ not stored$/, ""))}</span> not stored`;
+    }
+    if (!mine.length) {
+      worse("idle");
+      return `${SPEED_SOURCE[source]} not read yet`;
+    }
+    const oldest = mine.reduce((a, b) => (a.at < b.at ? a : b));
+    const behind = now.getTime() - oldest.at.getTime() > SPEED_BEHIND_MS;
+    if (behind) worse("wt");
+    return `${SPEED_SOURCE[source]} ${behind ? "behind, " : ""}read ${escapeHtml(agoInline(oldest.at, now))}`;
+  });
+  const WORD = { ok: "Current", idle: "Not reading", wt: "Behind", bad: "Failing" } as const;
+  return line(status(worst, WORD[worst]), "Speed data", parts.join(" · "));
 }
 
 /** The console's copy of GitHub: whether it exists, how current it is, and when GitHub last called. */
@@ -626,6 +671,7 @@ function healthBody(health: HealthView, loaded: Loaded<RepoHealth>, now: Date, s
     (health.copy ? grantedLine(health.granted) : "") +
     (health.manager ? managerLine(health.manager) : "") +
     (health.sentry ?? "") +
+    (health.speedReads ? speedDataLine(health.speedReads, now) : "") +
     (health.silent ?? "") +
     line(status("idle", "Count"), "Signed-in sessions", `<span class="num">${health.sessions}</span>`);
 

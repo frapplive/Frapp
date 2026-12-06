@@ -72,6 +72,7 @@ import type { GithubState } from "../github-link.js";
 import { claimOnce, OutcomeUnknown, outcomeOf, Replayed, StillWorking, type Claimed } from "../once.js";
 import { again, done, refusedFor, noticeOf } from "./notice.js";
 import { createTimings, currentMeter, detached, logFields, metered, meteredDb, onGithub, pathPattern, serverTiming, walls, type Meter, type Timings } from "../timing.js";
+import { speedReads } from "../speed.js";
 import { uptimeView } from "../uptime.js";
 
 export interface AppOptions {
@@ -703,7 +704,7 @@ export function createApp(options: AppOptions) {
       const manager = options.manager?.() ?? { on: false, blocked: null };
       const sentry = options.sentry?.() ?? null;
       const all = url.searchParams.get("errors") === "all";
-      const [repo, lastBackup, copied, granted, spend, state, errors, write, accounts, uptime] = await Promise.all([
+      const [repo, lastBackup, copied, granted, spend, state, errors, write, accounts, uptime, speed] = await Promise.all([
         healthSoon(),
         options.backups ? lastBackupAt(db) : ("off" as const),
         connected ? copyState(db) : null,
@@ -714,6 +715,7 @@ export function createApp(options: AppOptions) {
         writing(),
         starts.accounts(),
         uptimeView(db, now()),
+        speedReads(db),
       ]);
       // A line for each account not picking up starts (#7087).
       data.health.silent = silentLines(accounts);
@@ -730,6 +732,7 @@ export function createApp(options: AppOptions) {
       data.health.errors = errorsSection(session, errors, write, now(), all, state !== null);
       data.health.speed = timings.read();
       data.health.uptime = uptime;
+      data.health.speedReads = speed;
     }
     return send(response, 200, sectionPage(section.path, session, config, data));
   }
