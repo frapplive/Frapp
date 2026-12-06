@@ -410,9 +410,9 @@ const SEEDED_ROLES = [
     // It keeps the `MEMBER` key, so every lookup of "the Member role" (the
     // semester rollover's promotion, presidency's floor, the tier reorder's
     // floor) finds it, and its starting tier, so actives rank where members
-    // did. A chapter renames it ("Brothers"). `@Actives` reaches nearly the
-    // whole chapter, so it starts officers-only, as `@everyone` does, and the
-    // Members tier follows its switch.
+    // did. A chapter renames it ("Brothers"). Any member may ping it, and
+    // the Members tier follows its switch, which a chapter turns off from
+    // the role page (Paul, 2026-12-06: as on Discord; #7107).
     name: ACTIVE_ROLE_NAME,
     system_key: SystemRoleKeys.MEMBER,
     starting_tier: 3,
@@ -420,7 +420,6 @@ const SEEDED_ROLES = [
     is_system: true,
     display_order: 5,
     color: null,
-    mentionable: false,
   },
   {
     name: 'New Member',
@@ -451,7 +450,8 @@ const SEEDED_ROLES = [
     // The Everyone role (2026-11-21): every member holds it, whatever else
     // they hold, and it gives only what anyone in the chapter may do. Outside
     // the tiers, so it ranks below all of them and no tier lends it more.
-    // Not mentionable: `@everyone` is officers-only until a chapter opens it.
+    // Any member may use `@everyone` and `@here`, as on Discord, until a
+    // chapter switches it off (Paul, 2026-12-06; #7107).
     name: EVERYONE_ROLE_NAME,
     system_key: SystemRoleKeys.EVERYONE,
     starting_tier: null,
@@ -459,7 +459,6 @@ const SEEDED_ROLES = [
     is_system: true,
     display_order: 8,
     color: null,
-    mentionable: false,
   },
   {
     // Moderator (#6334): an assignable role a chapter gives to someone who
