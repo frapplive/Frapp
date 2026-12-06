@@ -11,8 +11,10 @@ import { Symbol } from "../ui/symbol";
  * (`useChatChannel().draft`), so it survives leaving and coming back.
  *
  * Offline it stays open: a message goes to the outbox and is sent when the
- * connection is back (realtime-resilience rule 6). The plus, `@` and `+`
- * come in their own steps (4g, 4h).
+ * connection is back (realtime-resilience rule 6). A thread's reply has no
+ * outbox, so there the screen passes `hold`: the line says why, and Send
+ * waits while the field still takes words (web's `hold`). The plus, `@` and
+ * `+` come in their own steps (4g, 4h).
  */
 export function Composer({
   placeholder,
@@ -21,6 +23,8 @@ export function Composer({
   onSend,
   canSend,
   error,
+  hold = null,
+  onTyping,
 }: {
   /** "Message # Brothers". */
   placeholder: string;
@@ -32,10 +36,14 @@ export function Composer({
   canSend: boolean;
   /** A send the outbox refused, in plain words. */
   error: string | null;
+  /** Why Send waits (a thread's reply, offline), or `null`. */
+  hold?: string | null;
+  /** Each keystroke, for who-is-typing (a thread's). */
+  onTyping?: () => void;
 }) {
   const accent = useAccent();
   const empty = draft.trim().length === 0;
-  const ready = canSend && !empty;
+  const ready = canSend && !empty && !hold;
   return (
     <View style={styles.wrap}>
       {error ? (
@@ -43,10 +51,18 @@ export function Composer({
           {error}
         </Text>
       ) : null}
+      {hold ? (
+        <Text accessibilityRole="alert" style={styles.hold}>
+          {hold}
+        </Text>
+      ) : null}
       <View style={styles.bar}>
         <TextInput
           value={draft}
-          onChangeText={onDraft}
+          onChangeText={(body) => {
+            onDraft(body);
+            if (body) onTyping?.();
+          }}
           placeholder={placeholder}
           placeholderTextColor={color.textFaint}
           accessibilityLabel={placeholder}
@@ -84,6 +100,7 @@ const styles = StyleSheet.create({
     gap: space[1],
   },
   error: { ...text("small"), color: color.bad },
+  hold: { ...text("small"), color: color.textMuted },
   bar: {
     flexDirection: "row",
     alignItems: "flex-end",

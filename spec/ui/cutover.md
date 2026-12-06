@@ -496,7 +496,10 @@ stack that opens on a tab navigator (`app/(app)/(frapp)/x/(tabs)/`): Chat at `/x
 new Frapp opens, then Calendar, Messages and Profile, on the glass tab bar with the plus. What each
 holds, and who sees it, is the same section of `surfaces.md`. The shell's own pushed screens are
 the chapter's page, Search and Notifications, and the pilot adds a channel's conversation
-(`/x/channel`, #6851) and #6720 adds Appearance (`/x/appearance`); every other page (the four places behind the chapter's page, your Settings,
+(`/x/channel`, #6851), with a thread (`/x/thread`) and the channel's members (`/x/members`) pushed
+over it, since the phone has no room for web's pane beside the conversation (#6979: a message's
+thread summary opens the thread, the channel's title opens its members), and #6720 adds Appearance
+(`/x/appearance`); every other page (the four places behind the chapter's page, your Settings,
 What's new, Frapp Intelligence, and whatever a tile of the plus starts) is a placeholder with a way
 back that says "Not built yet." The Chat tab holds the chapter's channel list under the shell's
 header, and the Messages tab the member's direct conversations, as web's Messages lists them

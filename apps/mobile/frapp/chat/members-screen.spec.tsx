@@ -1,0 +1,201 @@
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+/**
+ * A channel's members on the phone (#6979), pushed over the channel: web's
+ * `MembersPane` (`apps/web/frapp/chat/members-pane.spec.tsx`) as a screen.
+ * The grouping itself is `groupChannelMembersByTier`, specified where it
+ * lives; these pin what the screen draws from it, in web's words.
+ */
+type Member = {
+  user_id: string;
+  role_rank: number | null;
+  title: string | null;
+  tier_id: string | null;
+  tier_name: string | null;
+  tier_rank: number | null;
+};
+const state = vi.hoisted(() => ({
+  members: [] as Member[] | undefined,
+  isError: false,
+  refetch: vi.fn(),
+}));
+
+vi.mock("react-native", async () => {
+  const { reactNativeStub } = await import("@/test/react-native-stub");
+  return reactNativeStub;
+});
+vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
+vi.mock("@/frapp/face-paint", () => ({
+  FacePaint: ({ children }: { children: React.ReactNode }) => children,
+}));
+vi.mock("@repo/hooks", async () => {
+  const names = await vi.importActual<
+    typeof import("@repo/hooks/display-names")
+  >("@repo/hooks/display-names");
+  const members = await vi.importActual<
+    typeof import("@repo/hooks/channel-members")
+  >("@repo/hooks/channel-members");
+  const groups = await vi.importActual<
+    typeof import("@repo/hooks/use-channel-member-groups")
+  >("@repo/hooks/use-channel-member-groups");
+  return {
+    ...names,
+    ...members,
+    ...groups,
+    useChapterAccent: () => null,
+    useCurrentChapter: () => ({ data: undefined }),
+    useChannels: () => ({
+      data: [{ id: "c1", name: "general", type: "TEXT" }],
+      isError: false,
+      isFetching: false,
+      refetch: vi.fn(),
+    }),
+  };
+});
+// The shared grouping hook reads these two from their own modules.
+vi.mock("@repo/hooks/use-chat", () => ({
+  useChannelMembers: () => ({
+    data: state.members,
+    isError: state.isError,
+    isFetching: false,
+    error: state.isError ? new Error("down") : null,
+    refetch: state.refetch,
+  }),
+}));
+vi.mock("@repo/hooks/use-members", () => ({
+  useMemberDisplayNames: () => ({
+    byId: Object.fromEntries(
+      (state.members ?? []).map((m) => [m.user_id, `Name ${m.user_id}`]),
+    ),
+    avatarFor: () => null,
+    avatarTintFor: () => null,
+  }),
+}));
+
+import { CHANNEL_VIEW_WORDS, SIDE_PANE_WORDS } from "@repo/validation";
+import { MembersScreen } from "@/frapp/chat/members-screen";
+import { FrappUi } from "@/frapp/ui/provider";
+import {
+  PRESENCE_NOT_READY,
+  setChapterPresence,
+} from "@/lib/presence/presence-store";
+import { screenText } from "@/test/screen-text";
+
+function member(id: string, officer: boolean): Member {
+  return officer
+    ? {
+        user_id: id,
+        role_rank: 1,
+        title: "President",
+        tier_id: "t1",
+        tier_name: "Exec board",
+        tier_rank: 1,
+      }
+    : {
+        user_id: id,
+        role_rank: null,
+        title: null,
+        tier_id: null,
+        tier_name: null,
+        tier_rank: null,
+      };
+}
+
+describe("a channel's members on the phone", () => {
+  let tree: ReactTestRenderer | undefined;
+  beforeEach(() => {
+    vi.clearAllMocks();
+    state.members = [];
+    state.isError = false;
+    setChapterPresence(PRESENCE_NOT_READY);
+  });
+  afterEach(() => {
+    act(() => tree?.unmount());
+    tree = undefined;
+    setChapterPresence(PRESENCE_NOT_READY);
+  });
+
+  const draw = async () => {
+    await act(async () => {
+      tree = create(
+        <FrappUi>
+          <MembersScreen channelId="c1" />
+        </FrappUi>,
+      );
+    });
+    return tree!;
+  };
+  const labelled = (label: string) =>
+    tree!.root.findAll((node) => node.props.accessibilityLabel === label);
+  const field = () =>
+    tree!.root.findAll(
+      (node) =>
+        (node.type as unknown) === "TextInput" &&
+        typeof node.props.placeholder === "string",
+    );
+
+  it("is titled Members, with the way back to its channel", async () => {
+    state.members = [member("a", true)];
+    await draw();
+    const text = screenText(tree!);
+    expect(text).toContain(SIDE_PANE_WORDS.members);
+    expect(labelled("Back to # general").length).toBeGreaterThan(0);
+  });
+
+  it("groups readers by tier with their count, and an officer's title under their name", async () => {
+    state.members = [member("a", true), member("b", false)];
+    await draw();
+    const lines = screenText(tree!).split("\n");
+    const exec = lines.indexOf("Exec board");
+    expect(exec).toBeGreaterThanOrEqual(0);
+    expect(lines.slice(exec)).toEqual(
+      expect.arrayContaining(["Name a", "President", "Name b"]),
+    );
+    expect(lines.indexOf("Name a")).toBeLessThan(lines.indexOf("Name b"));
+    // Two readers fit on screen: no search field.
+    expect(field()).toHaveLength(0);
+  });
+
+  it("offers a search past twelve readers, and says when no one matches", async () => {
+    state.members = Array.from({ length: 13 }, (_, index) =>
+      member(`m${index}`, false),
+    );
+    await draw();
+    const [input] = field();
+    expect(input!.props.placeholder).toBe(SIDE_PANE_WORDS.searchMembers(13));
+    await act(async () => input!.props.onChangeText("zzz"));
+    expect(screenText(tree!)).toContain(SIDE_PANE_WORDS.noMemberMatch);
+  });
+
+  it("fades an away member's face and says the word, never before presence loads", async () => {
+    state.members = [member("a", true), member("b", false)];
+    await draw();
+    // Presence hasn't loaded: nobody is away.
+    expect(labelled("Name b")).not.toHaveLength(0);
+    expect(labelled("Name b, Idle")).toHaveLength(0);
+    act(() =>
+      setChapterPresence({
+        isReady: true,
+        statusOf: (id) => (id === "b" ? "idle" : "online"),
+        lineOf: () => null,
+      }),
+    );
+    expect(labelled("Name b, Idle")).not.toHaveLength(0);
+    expect(labelled("Name a, Idle")).toHaveLength(0);
+  });
+
+  it("draws the list's shape while it loads", async () => {
+    state.members = undefined;
+    await draw();
+    expect(labelled(SIDE_PANE_WORDS.membersLoading)).not.toHaveLength(0);
+  });
+
+  it("says the members didn't load, with a way to try again", async () => {
+    state.members = undefined;
+    state.isError = true;
+    await draw();
+    expect(screenText(tree!)).toContain(SIDE_PANE_WORDS.membersFailed);
+    expect(screenText(tree!)).not.toContain(CHANNEL_VIEW_WORDS.gone);
+  });
+});

@@ -13,10 +13,7 @@ import {
   isOwnMessage,
   showsEditedMarker,
 } from "@repo/chat-core/message-actions";
-import {
-  emojiFromActionType,
-  type ChatMessage,
-} from "@repo/chat-core/types";
+import { emojiFromActionType, type ChatMessage } from "@repo/chat-core/types";
 import { formatClockShort } from "@repo/formatting";
 import { useMentionChips } from "@repo/hooks/mention-chips";
 import { MESSAGE_WORDS } from "@repo/validation";
@@ -76,6 +73,14 @@ export type RowKit = {
   toggleReaction: (message: ChatMessage, emoji: string) => void;
   retry: (message: ChatMessage) => void;
   discard: (message: ChatMessage) => void;
+  /** A person's name by id: the faces on a thread's summary. */
+  nameOf?: (userId: string) => string;
+  /**
+   * Opens a message's thread, pushed over the conversation (#6979). Absent
+   * where threads aren't offered (a direct conversation, the audit log) and
+   * inside a thread, where a reply holds no thread of its own.
+   */
+  openThread?: ((message: ChatMessage) => void) | null;
 };
 
 /**
@@ -108,6 +113,11 @@ export type RowKit = {
  * element to a screen reader, so the reactions are read in its label and
  * each chip is also an action on it. Long-press, the + that opens the
  * picker, and cards come in later steps (4b, #6735's e2, 4f).
+ *
+ * A message others replied to carries its thread's summary under it (web's
+ * `ThreadSummary`, R6Chat): who answered, how many, and when last. A tap
+ * pushes the thread (#6979); to a screen reader it is read in the row's
+ * label and is one of the row's actions.
  */
 export const MessageRow = memo(function MessageRow({
   message,
@@ -154,19 +164,27 @@ export const MessageRow = memo(function MessageRow({
       quiet
         ? []
         : reactionEntries(
-            visibleReactions(message.reactions ?? {}, kit.blockState, kit.viewerId),
+            visibleReactions(
+              message.reactions ?? {},
+              kit.blockState,
+              kit.viewerId,
+            ),
           ),
     [quiet, message.reactions, kit.blockState, kit.viewerId],
   );
   const reactionsOn = kit.canReact && message._status === "confirmed";
+  // A blocked member's row is one line: no way into their thread from it,
+  // as web's row draws none.
+  const replies = tombstone ? null : threadReplies(message, kit);
   const rowActions = useMemo(() => {
     const all = [
       ...(actions ?? []),
+      ...(replies ? [threadAction(replies.count)] : []),
       ...(reactionsOn ? reactionActions(reactions) : []),
       ...(seeReactions && reactions.length > 0 ? [SEE_REACTIONS_ACTION] : []),
     ];
     return all.length ? all : undefined;
-  }, [actions, reactionsOn, reactions, seeReactions]);
+  }, [actions, replies, reactionsOn, reactions, seeReactions]);
   const { density } = kit;
   const bubbles = density === "bubbles";
   const compact = density === "compact";
@@ -262,6 +280,9 @@ export const MessageRow = memo(function MessageRow({
         seeReactions={seeReactions}
       />
     ) : null;
+  const summary = replies ? (
+    <ThreadSummary message={message} replies={replies} kit={kit} own={own} />
+  ) : null;
   // The face's own box, so the hat sits on the face wherever the face
   // sits in its gutter (Bubbles puts it at the foot).
   const face = (
@@ -301,6 +322,7 @@ export const MessageRow = memo(function MessageRow({
             </View>
           ) : null}
           {reactionRow}
+          {summary}
           {failedLine}
         </View>
       </>
@@ -315,6 +337,7 @@ export const MessageRow = memo(function MessageRow({
           {byline}
           {drawn}
           {reactionRow}
+          {summary}
           {failedLine}
         </View>
       </>
@@ -333,6 +356,7 @@ export const MessageRow = memo(function MessageRow({
         ...reactions.map(({ emoji, users }) =>
           MESSAGE_WORDS.reactedWith(users.length, emoji),
         ),
+        replies ? replies.spoken : null,
         sending ? MESSAGE_WORDS.sending : null,
         failed ? MESSAGE_WORDS.notSent : null,
       ]
@@ -344,6 +368,10 @@ export const MessageRow = memo(function MessageRow({
           ? (event: AccessibilityActionEvent) => {
               const name = event.nativeEvent.actionName;
               if (links?.length && runLinkAction(links, name)) return;
+              if (name === OPEN_THREAD_ACTION) {
+                kit.openThread?.(message);
+                return;
+              }
               if (name === SEE_REACTIONS_ACTION.name) {
                 // The sheet opens on the first emoji's tab, with the rest a
                 // swipe away, as a long-press on that chip would.
@@ -369,6 +397,87 @@ export const MessageRow = memo(function MessageRow({
     </View>
   );
 });
+
+/** A message's thread as its summary draws it. */
+type ThreadReplies = { count: number; last: string; spoken: string };
+
+/**
+ * The thread under a message, or `null` when there is none to show: no
+ * replies yet, or nowhere to open it (web draws its summary on the same
+ * terms).
+ */
+function threadReplies(
+  message: ChatMessage,
+  kit: RowKit,
+): ThreadReplies | null {
+  const thread = message.thread;
+  if (!kit.openThread || !thread || thread.reply_count <= 0) return null;
+  const last = thread.last_reply_at
+    ? formatClockShort(thread.last_reply_at)
+    : "";
+  const count = MESSAGE_WORDS.replies(thread.reply_count);
+  return {
+    count: thread.reply_count,
+    last,
+    spoken: last ? `${count}, ${MESSAGE_WORDS.lastReplyAt(last)}` : count,
+  };
+}
+
+const OPEN_THREAD_ACTION = "open-thread";
+
+/** The summary as an action on the row, named by its count as web's button is. */
+function threadAction(count: number) {
+  return { name: OPEN_THREAD_ACTION, label: MESSAGE_WORDS.replies(count) };
+}
+
+/**
+ * The replies a message started (web's `ThreadSummary`, R6Chat): up to three
+ * of who answered, how many in the chapter's colour, and when last. A press
+ * pushes the thread (#6979).
+ */
+function ThreadSummary({
+  message,
+  replies,
+  kit,
+  own,
+}: {
+  message: ChatMessage;
+  replies: ThreadReplies;
+  kit: RowKit;
+  /** The viewer's own bubble: the summary sits right, under it. */
+  own: boolean;
+}) {
+  const accent = useAccent();
+  const senders = message.thread?.recent_sender_ids.slice(0, 3) ?? [];
+  return (
+    <Pressable
+      testID="thread-summary"
+      accessibilityRole="button"
+      accessibilityLabel={replies.spoken}
+      hitSlop={SUMMARY_REACH}
+      onPress={() => kit.openThread?.(message)}
+      style={({ pressed }) => [
+        styles.summary,
+        own && styles.summaryOwn,
+        pressed && styles.chipDown,
+      ]}
+    >
+      <View style={styles.summaryFaces}>
+        {senders.map((id, index) => (
+          <View key={id} style={index > 0 && styles.summaryFaceTucked}>
+            <Face name={kit.nameOf?.(id) ?? ""} size="small" />
+          </View>
+        ))}
+      </View>
+      <Text numberOfLines={1} style={styles.summaryText}>
+        <Text style={[styles.summaryCount, { color: accent.text }]}>
+          {MESSAGE_WORDS.replies(replies.count)}
+        </Text>
+        {replies.last ? ` ${MESSAGE_WORDS.lastReplyAt(replies.last)}` : null}
+      </Text>
+    </Pressable>
+  );
+}
 
 /** One emoji's reaction on a message: who reacted, in stored order. */
 type ReactionEntry = {
@@ -425,6 +534,9 @@ function runReactionAction(
  * side so neighbours don't steal each other's taps.
  */
 const CHIP_REACH = touchReach(size.chip, { sideways: space[0.5] });
+
+/** The summary is drawn a small control tall; a touch answers across 44. */
+const SUMMARY_REACH = touchReach(size.controlSmall);
 
 /**
  * The reactions under a message (R6Chat, web's `Reactions`): a round chip
@@ -579,6 +691,26 @@ const styles = StyleSheet.create({
     color: color.text,
     fontVariant: ["tabular-nums"],
   },
+  summary: {
+    flexDirection: "row",
+    alignItems: "center",
+    alignSelf: "flex-start",
+    gap: space[2],
+    height: size.controlSmall,
+    marginTop: space[1.5],
+    paddingLeft: space[1],
+    paddingRight: space[3],
+    borderRadius: radius.button,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: color.line,
+    backgroundColor: color.fillHover,
+    maxWidth: "100%",
+  },
+  summaryOwn: { alignSelf: "flex-end" },
+  summaryFaces: { flexDirection: "row" },
+  summaryFaceTucked: { marginLeft: -space[1] },
+  summaryText: { ...text("meta"), color: color.textMuted, flexShrink: 1 },
+  summaryCount: text("meta", "semibold"),
   failed: {
     flexDirection: "row",
     alignItems: "center",

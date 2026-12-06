@@ -572,12 +572,16 @@ export function messageCanStartThread(message: {
  * Whether the viewer is offered a composer inside a thread (#3785). A
  * read-only channel refuses timeline posts but takes thread replies from any
  * member who can read it (`spec/behavior/chat/README.md` § Message threads),
- * so its `can_post: false` doesn't close the thread. The server still decides
- * (an archived channel and the audit log refuse a thread reply).
+ * so its `can_post: false` doesn't close the thread. The audit log never
+ * takes one, whatever its row says, so a caller that passes `is_audit_log`
+ * gets no composer there (#6979). The server still decides (an archived
+ * channel refuses a thread reply too).
  */
 export function channelAllowsThreadReplies(channel: {
   can_post?: boolean | null;
   is_read_only?: boolean | null;
+  is_audit_log?: boolean | null;
 }): boolean {
+  if (channel.is_audit_log === true) return false;
   return channel.can_post !== false || channel.is_read_only === true;
 }

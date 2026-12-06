@@ -1,13 +1,6 @@
-import {
-  type ReactNode,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useState,
-} from "react";
+import { useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import { useIsFocused } from "expo-router";
+import { useIsFocused, useRouter } from "expo-router";
 import {
   NavigationContext,
   NavigationRouteContext,
@@ -15,28 +8,19 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AUDIT_LOG_COMPOSER_NOTE } from "@repo/chat-core/audit-log-copy";
 import { loadedReachesCursor } from "@repo/chat-core/deleted";
-import {
-  FORMAL_CHAT_DENSITY,
-  syncLockedChannels,
-} from "@repo/chat-core/density";
+import { FORMAL_CHAT_DENSITY } from "@repo/chat-core/density";
 import { decorateThread } from "@repo/chat-core/grouping";
 import {
   CHANNEL_UNAVAILABLE_BODY,
   CHANNEL_UNAVAILABLE_TITLE,
 } from "@repo/chat-core/join-denied";
-import { reactionActionType, type ChatMessage } from "@repo/chat-core/types";
+import { channelAllowsThreads } from "@repo/chat-core/message-actions";
+import type { ChatMessage } from "@repo/chat-core/types";
 import {
   conversationTitle,
-  resolveAuthorAvatar,
-  resolveAuthorLabel,
-  useChannels,
-  useChapterRoster,
   useConversationOpenMark,
   useConversationReadCursor,
-  useHanukkahCandles,
-  useHolidayFlair,
   useMemberDisplayNames,
-  useMentionRoles,
   useViewerUserId,
 } from "@repo/hooks";
 import { errorCopy } from "@repo/hooks/error-copy";
@@ -48,7 +32,7 @@ import {
   COMPOSER_WORDS,
   isDirectChannel,
   MESSAGES_PAGE_WORDS,
-  SYSTEM_SENDER_ID,
+  SIDE_PANE_WORDS,
 } from "@repo/validation";
 import { postRefusalHint, selectPostCapability } from "@/lib/chat/channel-list";
 import { type StackRoute, screenBelowName } from "@/lib/back-target";
@@ -56,34 +40,25 @@ import { useChatDensity } from "@/lib/chat/chat-density";
 import { useChatChannel } from "@/lib/chat/use-chat-channel";
 import { useThreadBlockList } from "@/lib/chat/use-thread-block-list";
 import { KeyboardAvoidingArea } from "@/lib/keyboard";
-import type { TabKey } from "../shell/places";
+import { membersPath, threadPath, type TabKey } from "../shell/places";
 import { color, size, space, text } from "../theme";
 import { Header } from "../ui/header";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { EmptyLine, ErrorCard } from "../ui/states";
 import { toast } from "../ui/toast";
-import { Wash } from "../ui/wash";
 import { ChatBackground, useConversationBackground } from "./chat-background";
 import { Composer } from "./composer";
 import { useConversationMenu } from "./conversation-menu";
 import type { RowKit } from "./message-row";
 import { OverBackgroundContext } from "./over-background";
+import { reactionToggle, useMentionTargets, useRowPeople } from "./row-people";
+import {
+  ChannelMissing,
+  ConversationFrame,
+  type ScreenChannel,
+  useScreenChannel,
+  Waiting,
+} from "./screen-channel";
 import { Timeline } from "./timeline";
-
-type ScreenChannel = {
-  id: string;
-  name: string;
-  type: string;
-  can_post?: boolean;
-  is_read_only?: boolean;
-  is_audit_log?: boolean;
-  archived_at?: string | null;
-  /** Always formal (#3787): everyone sees it in Cozy. */
-  display_locked?: boolean | null;
-  /** A direct conversation's people, which name it. */
-  member_ids?: string[] | null;
-  /** A direct conversation the member hid from Messages. */
-  hidden?: boolean;
-};
 
 /**
  * One channel on the phone (#6851, the phone's half of R6Chat), pushed over
@@ -108,16 +83,15 @@ type ScreenChannel = {
  * name is the one Messages shows (`conversationTitle`), its way back is to
  * Messages, and its header has the conversation's own three dots
  * (`useConversationMenu`).
+ *
+ * A channel's title is the door to its members, pushed over it (#6979), as
+ * iMessage, WhatsApp and Slack open a conversation's people from its name
+ * (Paul's pick; web has a Members button beside the pane). A direct
+ * conversation's title opens nothing, as web offers it no Members.
  */
 export function ChannelScreen({ channelId }: { channelId: string }) {
-  const channels = useChannels();
-  const channel = useMemo(
-    () =>
-      ((channels.data ?? []) as ScreenChannel[]).find(
-        (entry) => entry.id === channelId,
-      ) ?? null,
-    [channels.data, channelId],
-  );
+  const router = useRouter();
+  const { channel, channels } = useScreenChannel(channelId);
   const viewerId = useViewerUserId();
   const { byId } = useMemberDisplayNames();
   const direct = channel !== null && isDirectChannel(channel);
@@ -132,11 +106,7 @@ export function ChannelScreen({ channelId }: { channelId: string }) {
   const menu = useConversationMenu(
     channel && direct ? { ...channel, title: name } : null,
   );
-  // Which channels are Always formal, for the density every row reads
-  // (`resolveChannelDensity`). Today's chat copies them from its own list.
-  useEffect(() => {
-    if (channels.data) syncLockedChannels(channels.data as ScreenChannel[]);
-  }, [channels.data]);
+  const hasMembers = channel !== null && !direct;
   return (
     <ConversationFrame
       header={
@@ -146,6 +116,10 @@ export function ChannelScreen({ channelId }: { channelId: string }) {
           title={name}
           thing={name || undefined}
           more={menu.entries}
+          onTitle={
+            hasMembers ? () => router.push(membersPath(channelId)) : undefined
+          }
+          titleLabel={SIDE_PANE_WORDS.members}
         />
       }
     >
@@ -157,21 +131,8 @@ export function ChannelScreen({ channelId }: { channelId: string }) {
           title={name}
           direct={direct}
         />
-      ) : channels.data === undefined ? (
-        channels.isError ? (
-          <View style={styles.inset}>
-            <ErrorCard
-              title={CHANNEL_LIST_WORDS.failed}
-              error={channels.error}
-              retrying={channels.isFetching}
-              onRetry={() => void channels.refetch()}
-            />
-          </View>
-        ) : (
-          <Waiting />
-        )
       ) : (
-        <EmptyLine line={CHANNEL_VIEW_WORDS.gone} />
+        <ChannelMissing channels={channels} />
       )}
     </ConversationFrame>
   );
@@ -201,39 +162,6 @@ function useBackTo(direct: boolean): string | undefined {
   return undefined;
 }
 
-/**
- * A conversation's screen: the ground and the wash, the header inside the
- * safe area, then the conversation filling the rest. Not `Screen`, whose
- * content is one scroll view: a conversation is its own inverted list with
- * the composer at its foot.
- */
-function ConversationFrame({
-  header,
-  children,
-}: {
-  header: ReactNode;
-  children: ReactNode;
-}) {
-  const insets = useSafeAreaInsets();
-  return (
-    <View style={styles.screen}>
-      <Wash />
-      <View style={{ paddingTop: insets.top }}>{header}</View>
-      {children}
-    </View>
-  );
-}
-
-function Waiting() {
-  return (
-    <Skeleton label={CHANNEL_VIEW_WORDS.loading}>
-      <SkeletonRow />
-      <SkeletonRow width="long" />
-      <SkeletonRow />
-    </Skeleton>
-  );
-}
-
 function Conversation({
   channel,
   title,
@@ -246,15 +174,10 @@ function Conversation({
 }) {
   const insets = useSafeAreaInsets();
   const focused = useIsFocused();
+  const router = useRouter();
   const chat = useChatChannel(channel.id);
   const viewerId = chat.viewerId;
-  const {
-    nameFor,
-    avatarFor,
-    avatarTintFor,
-    roleColorFor,
-    isPending: namesPending,
-  } = useMemberDisplayNames();
+  const people = useRowPeople();
   const { retry, discard, react, unreact, reactionError, clearReactionError } =
     chat;
 
@@ -284,12 +207,6 @@ function Conversation({
   const { thread, blockState } = useThreadBlockList(chat.messages, viewerId);
   const rows = useMemo(() => decorateThread(thread.rows), [thread.rows]);
 
-  // The Holiday season's flair (#6149), read once here for every row. Not
-  // until the chapter's names have loaded, as in today's chat: a hat beside
-  // a name that is about to change belongs to nobody.
-  const flairOn = useHolidayFlair() && !namesPending;
-  const candles = useHanukkahCandles();
-
   // This phone's pick, the channel's own, or Cozy when it is Always formal.
   // The channel's own flag is read here too, so its first frame is already
   // formal before the locks are copied into the shared store.
@@ -307,41 +224,35 @@ function Conversation({
   // fill over it (`OverBackgroundContext` says why).
   const background = useConversationBackground(channel.id);
 
+  // A thread is pushed over the conversation, which stays mounted under it,
+  // so coming back finds the list where it was (#6979). Web's rule for where
+  // threads are offered: not a direct conversation, not the audit log. 4b's
+  // press-and-hold "Reply in a thread" calls the same `kit.openThread`.
+  const threads = channelAllowsThreads(channel);
+  const channelId = channel.id;
+  const openThread = useCallback(
+    (message: ChatMessage) => router.push(threadPath(channelId, message.id)),
+    [router, channelId],
+  );
+
   const kit = useMemo<RowKit>(
     () => ({
       viewerId,
       density,
-      authorOf: (message: ChatMessage) => ({
-        name: resolveAuthorLabel(message, nameFor, null),
-        src: resolveAuthorAvatar(message, avatarFor, undefined),
-        tint: message.sender_id ? avatarTintFor(message.sender_id) : null,
-        roleColor: message.sender_id ? roleColorFor(message.sender_id) : null,
-        // A post the system wrote gets none, as in today's chat.
-        flair: message.sender_id !== SYSTEM_SENDER_ID,
-      }),
-      flair: { on: flairOn, candles },
+      ...people,
+      openThread: threads ? openThread : null,
       canReact,
       blockState,
-      // As web's: a chip joins or leaves a reaction already there, and isn't
-      // counted toward the member's frequent emoji (only a pick from the
-      // quick row or the picker is, `frapp-ui.md` § Emoji picker).
-      toggleReaction: (message, emoji) => {
-        const reactors = message.reactions[reactionActionType(emoji)] ?? [];
-        const mine = !!viewerId && reactors.includes(viewerId);
-        void (mine ? unreact(message.id, emoji) : react(message.id, emoji));
-      },
+      toggleReaction: reactionToggle(viewerId, react, unreact),
       retry: (message) => void retry(message.client_message_id),
       discard: (message) => void discard(message.client_message_id),
     }),
     [
       viewerId,
       density,
-      nameFor,
-      avatarFor,
-      avatarTintFor,
-      roleColorFor,
-      flairOn,
-      candles,
+      people,
+      threads,
+      openThread,
       canReact,
       blockState,
       react,
@@ -351,19 +262,7 @@ function Conversation({
     ],
   );
 
-  // Who the conversation's `@` words could have addressed, which a row's
-  // chips are read against (`useMentionChips`): the chapter's names and its
-  // roles, chapter-wide, since a message's names are resolved chapter-wide.
-  // The roster is the read `useMemberDisplayNames` already makes.
-  const mentionRoster = useChapterRoster().data;
-  const mentionRoles = useMentionRoles().data;
-  const mentionTargets = useMemo(
-    () => ({
-      members: mentionRoster,
-      roleNames: mentionRoles?.map((role) => role.name),
-    }),
-    [mentionRoster, mentionRoles],
-  );
+  const mentionTargets = useMentionTargets();
 
   const { loadOlder: pageOlder } = chat;
   const loadOlder = useCallback(() => void pageOlder(), [pageOlder]);
@@ -476,7 +375,6 @@ function Conversation({
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: color.ground },
   fill: { flex: 1 },
   inset: { paddingHorizontal: size.screenInset },
   unavailable: {
