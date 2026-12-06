@@ -69,6 +69,7 @@ jest.mock('@sentry/nestjs', () => ({
 }));
 
 import * as Sentry from '@sentry/nestjs';
+import { buildChapterConfigFromArchetype } from '@repo/org-archetypes';
 
 import { Test, TestingModule } from '@nestjs/testing';
 import {
@@ -2132,6 +2133,120 @@ describe('ChapterConfigService — trailing getConfig cannot fail a committed PA
       '--accent-primary': '#C49A3A',
       '--signet-accent-primary': '#C49A3A',
     });
+  });
+
+  // #1981: the fallback used to keep the old archetype's catalog and only
+  // swap `archetype_meta`, so an `ifc` → `nphc` PATCH answered with IFC's
+  // budget threshold. It now composes from the stored inputs the way a
+  // successful re-read does.
+  it('composes the new archetype seed when the trailing read fails after an org_archetype PATCH', async () => {
+    const seedMock = jest.mocked(buildChapterConfigFromArchetype);
+    const ifcSeed = seedMock.getMockImplementation()!;
+    seedMock.mockImplementation((key: string) => {
+      const ifc = ifcSeed(key);
+      if (key !== 'nphc') return ifc;
+      return {
+        ...ifc,
+        archetype: 'nphc',
+        vocabulary: { recruitment: 'Intake', pledge: 'Aspirant' },
+        workflows: [
+          {
+            key: 'wf_budget_approval',
+            label: 'Budget approval',
+            enabled: true,
+            threshold: 100,
+            units: 'USD',
+          },
+          { key: 'wf_task_confirm', label: 'Task confirm', enabled: true },
+          { key: 'wf_nphc_only', label: 'NPHC only', enabled: true },
+        ],
+      } as ReturnType<typeof buildChapterConfigFromArchetype>;
+    });
+    try {
+      // A stored override on a key both catalogs share, which must survive the
+      // archetype change exactly as it does on a re-read.
+      const repos = makeRepos(
+        [{ key: 'wf_task_confirm', enabled: false, threshold: null }],
+        CONFIGURED_DUES,
+        {},
+        null,
+        null,
+        { readErrorOnCall: { chapters: 2 }, trailingReadError: TRAILING },
+      );
+      const service = await buildService(repos);
+
+      const result = await service.patchConfig(CHAPTER_ID, 'user-1', {
+        org_archetype: 'nphc',
+        // Validated against the leading (IFC) catalog, and still wins over
+        // the new seed's enabled default.
+        workflows: [{ key: 'wf_budget_approval', enabled: false }],
+      });
+
+      expect(repos.chapterUpdate).toHaveBeenCalledWith(
+        CHAPTER_ID,
+        expect.objectContaining({ org_archetype: 'nphc' }),
+      );
+      expect(result.org_archetype).toBe('nphc');
+      expect(result.workflows).toEqual([
+        {
+          key: 'wf_budget_approval',
+          label: 'Budget approval',
+          enabled: false,
+          // The upsert carried the IFC threshold it was validated against,
+          // which is what the stored row now holds and a re-read returns.
+          threshold: 500,
+          units: 'USD',
+        },
+        {
+          key: 'wf_task_confirm',
+          label: 'Task confirm',
+          enabled: false,
+          threshold: undefined,
+          units: undefined,
+        },
+        {
+          key: 'wf_nphc_only',
+          label: 'NPHC only',
+          enabled: true,
+          threshold: undefined,
+          units: undefined,
+        },
+      ]);
+      expect(result.vocabulary).toEqual({
+        recruitment: 'Intake',
+        pledge: 'Aspirant',
+      });
+
+      // The same response a successful re-read of what was written gives.
+      const repos2 = makeRepos(
+        [
+          { key: 'wf_task_confirm', enabled: false, threshold: null },
+          { key: 'wf_budget_approval', enabled: false, threshold: 500 },
+        ],
+        CONFIGURED_DUES,
+        {},
+      );
+      const reread = await buildService(repos2);
+      repos2.chapterRepo.findById.mockImplementation(() =>
+        Promise.resolve({
+          id: CHAPTER_ID,
+          org_archetype: 'nphc',
+          enabled_modules: {},
+          vocabulary: {},
+          branding: {},
+          theme_palette: {},
+          beta_config: { enabled: true, style: 'sidebar_pill' },
+          analytics_opt_out: false,
+          default_invite_role_id: null,
+          birthday_channel_id: null,
+        }),
+      );
+      const fresh = await reread.getConfig(CHAPTER_ID);
+      expect(result.workflows).toEqual(fresh.workflows);
+      expect(result.vocabulary).toEqual(fresh.vocabulary);
+    } finally {
+      seedMock.mockImplementation(ifcSeed);
+    }
   });
 
   it('still fails closed when the first dues read fails (call 1)', async () => {
