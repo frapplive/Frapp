@@ -185,6 +185,9 @@ function Thread({
           notSent(error),
         ),
       discard: (message: ChatMessage) => discard(message.client_message_id),
+      // A card in a thread is drawn but not answered here yet (#7036).
+      act: null,
+      memberCount: null,
     }),
     [
       viewerId,

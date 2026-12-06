@@ -219,7 +219,8 @@ A screen reader hears each emoji's name: the field points at the highlighted opt
 Frequent emoji fade as they age (half again every 14 days, `@repo/chat-core/emoji-frequent`), so this week's emoji overtake last month's. A browser with recents from before starts from them.
 A pick is sent in the spelling the message's chips already use (`canonicalEmoji`).
 The skin-tone rule (`@repo/chat-core/emoji-skin`) is held to every toned image Noto draws.
-On the phone, the reactions under a message are in: a round chip per emoji, drawn in Noto with its count, the chapter's colour where the member's own is among them, and a tap adds theirs or takes it back (#6735, step e1). As on web, a chip joins or leaves a reaction already there and isn't counted toward the member's frequent emoji; a blocked member's reaction is never drawn. The phone keeps the member's frequent emoji and skin tone under the same keys and rules as web (`apps/mobile/lib/chat/emoji-choices.ts`), ready for its sheet and quick row. The phone's tall sheet (opened from the chips' +) and its press-and-hold row (up to six frequent emoji and +) come next, from the same `@repo/chat-core` modules.
+On the phone, the reactions under a message are in: a round chip per emoji, drawn in Noto with its count, the chapter's colour where the member's own is among them, and a tap adds theirs or takes it back (#6735, step e1). As on web, a chip joins or leaves a reaction already there and isn't counted toward the member's frequent emoji; a blocked member's reaction is never drawn. The phone keeps the member's frequent emoji and skin tone under the same keys and rules as web (`apps/mobile/lib/chat/emoji-choices.ts`).
+A press and hold on a message opens its sheet (#6978, R6Phones), headed by up to six of the member's frequent emoji (Paul's pick on #6735; web's toolbar keeps four, and a new member sees the same four defaults) and Add a reaction, which opens the picker as a tall sheet (`apps/mobile/frapp/chat/emoji-picker.tsx`): the search with the skin tone at its end, "Frequently used" and every group eight to a line under names that stay on screen, and the section symbols along the foot. No footer names the emoji in hand, since a touch picks at once, and there are no keys. A pick from either counts as a use only when it adds a reaction, and is sent in the chips' spelling (`reactionPick` in `@repo/chat-core/reaction-spelling`, which web's toolbar reads too). The chips' own + comes with #6735's step e2.
 
 ### Chip
 
@@ -234,7 +235,7 @@ An event, a poll or a task posted in a conversation, drawn inside its message un
 `CardShell` is the frame: the raised surface with a hairline edge and group corners, no wider than a dialog (`max-w-dialog`, 420), with an event type's colour as a stripe down the left (`plain` for a type with none).
 Inside it, in order: `CardType` (the type line, "Event · Brotherhood"), `CardTitle` (the member's own words), `CardLine` (facts or a state, quiet), and `CardLink` (where the card goes for what it doesn't do itself: Open event, Open task).
 It is the one place a box goes around content in a list: a card is a thing someone posted, not a row, so "A row is never wrapped in a card" (§ Row) doesn't reach it.
-Web only so far: the phone gets it with its new chat (#6450 step 4), worded from `@repo/chat-core/card-lines`.
+Web and the phone draw the same parts, lines and words (`apps/web/frapp/ui/message-card.tsx`, `apps/mobile/frapp/ui/message-card.tsx`; the phone's since #6994), worded from `@repo/chat-core/card-lines` and `CHAT_CARD_WORDS`. Where each card goes is in [`spec/behavior/chat/README.md`](../../behavior/chat/README.md).
 
 ## Choosing
 
@@ -396,6 +397,7 @@ Its main action greys the way `Button` does until it can be done.
 For one short pick or one action over what is under it, and for the plus (`QuickActions`).
 Several sections to fill in is a pushed screen, not a sheet.
 A tap outside, a drag down or Android's back closes it.
+It fits what is in it, up to 85% of the screen. `height="short"` stands it at 37%, where the keyboard would be, so the thing pressed stays in view above it (a message's press and hold, R6Phones; Paul, 2026-11-29: "if this could be shorter"); `height="tall"` stands it at 85% for a list that fills it (the emoji picker).
 
 ### LongPress
 

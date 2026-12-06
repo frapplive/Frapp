@@ -11,6 +11,11 @@ import {
 } from "react";
 import { Star } from "lucide-react";
 import {
+  GIF_GLYPH,
+  gifColumns,
+  gifTileHeight,
+} from "@repo/chat-core/gif-layout";
+import {
   useGifFavorites,
   useGifSearch,
   useToggleGifFavorite,
@@ -94,24 +99,25 @@ export function GifPicker({
   );
 }
 
-/** The board's GIF symbol: the letters in a frame, as no picture says "GIF". */
+/**
+ * The board's GIF symbol: the letters in a frame, as no picture says "GIF".
+ * Its shape is `@repo/chat-core/gif-layout`'s, which the phone draws too.
+ */
 export function GifSymbol({ className }: { className?: string }) {
   return (
     <svg
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth={1.7}
+      strokeWidth={GIF_GLYPH.strokeWidth}
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
       className={className}
     >
-      <path d="M3.5 6h17v12h-17z" />
-      <path d="M9.5 10.3H7.3v3.4h2.2v-1.4" />
-      <path d="M12.3 10.3v3.4" />
-      <path d="M17 10.3h-2.2v3.4" />
-      <path d="M14.8 12.2h1.7" />
+      {GIF_GLYPH.paths.map((d) => (
+        <path key={d} d={d} />
+      ))}
     </svg>
   );
 }
@@ -291,24 +297,18 @@ function GifScroller({
   );
 }
 
-/** Each GIF goes in the shorter column, so the two stay level. */
-function intoColumns(results: readonly GifResult[]): GifResult[][] {
-  const columns: GifResult[][] = [[], []];
-  const heights = [0, 0];
-  for (const gif of results) {
-    const column = heights[0]! <= heights[1]! ? 0 : 1;
-    columns[column]!.push(gif);
-    heights[column]! += tileHeight(gif) + space[2];
-  }
-  return columns;
-}
+/**
+ * A tile is held between a row's height and one and a half photos', in
+ * the columns both apps lay out (`@repo/chat-core/gif-layout`).
+ */
+const TILE_BOUNDS = {
+  min: size.row,
+  max: size.photo * 1.5,
+  gap: space[2],
+};
 
-/** A tile's height at its own shape, held between a row's and a photo's. */
-function tileHeight(gif: GifResult): number {
-  const { width, height } = gif.preview;
-  const natural = (TILE_WIDTH * height) / Math.max(width, 1);
-  return Math.round(Math.min(Math.max(natural, size.row), size.photo * 1.5));
-}
+const tileHeight = (gif: GifResult) =>
+  gifTileHeight(gif, TILE_WIDTH, TILE_BOUNDS);
 
 function GifColumns({
   results,
@@ -323,7 +323,10 @@ function GifColumns({
   onStar: (gif: GifResult) => void;
   onPick: (gif: GifResult) => void;
 }) {
-  const columns = useMemo(() => intoColumns(results), [results]);
+  const columns = useMemo(
+    () => gifColumns(results, TILE_WIDTH, TILE_BOUNDS),
+    [results],
+  );
   return (
     // The last results stay while the next search loads, dimmed in place,
     // so the grid never flashes empty.

@@ -569,6 +569,19 @@ export function messageCanStartThread(message: {
 }
 
 /**
+ * Whether a message opens a thread: one that already has replies, or one
+ * that can start one (`messageCanStartThread`). Only a confirmed message,
+ * never a reply inside a thread. One rule for web's menu, toolbar and
+ * summary, and the phone's press-and-hold "Reply in a thread".
+ */
+export function opensThread(message: ChatMessage): boolean {
+  if (message._status !== "confirmed" || message.thread_root_id) return false;
+  return (
+    (message.thread?.reply_count ?? 0) > 0 || messageCanStartThread(message)
+  );
+}
+
+/**
  * Whether the viewer is offered a composer inside a thread (#3785). A
  * read-only channel refuses timeline posts but takes thread replies from any
  * member who can read it (`spec/behavior/chat/README.md` § Message threads),

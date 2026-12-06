@@ -422,6 +422,48 @@ export function taskCardControls(input: {
 }
 
 /**
+ * What the new look's task card (R6Cards, web and the phone) offers from
+ * the card itself, from `taskCardControls`: Start, Mark done and Confirm as
+ * one press, and Open task for whatever takes more than a press.
+ *
+ * - Mark done is one press only when the task asks for no proof and wasn't
+ *   sent back (the assignee then answers the officer); otherwise the task's
+ *   page takes the proof or the reply.
+ * - The card draws no photo or link, so a completion with proof to look at
+ *   is confirmed on the task's page, where the proof is.
+ * - An officer can reach a task the card offers them nothing on (to edit
+ *   it) until its points are paid; beside a press it would be a second
+ *   action.
+ *
+ * Nothing at all while Tasks is off for the chapter.
+ */
+export function taskCardPresses(input: {
+  live: LiveTask | null;
+  isAssignee: boolean;
+  canManage: boolean;
+  tasksOff: boolean;
+}): { start: boolean; complete: boolean; confirm: boolean; onPage: boolean } {
+  const { live, isAssignee, canManage, tasksOff } = input;
+  const controls = tasksOff
+    ? []
+    : taskCardControls({ live, isAssignee, canManage });
+  const atOnce =
+    live !== null && live.proof_kind === "none" && !isSentBack(live);
+  const start = controls.includes("start");
+  const complete = controls.includes("complete") && atOnce;
+  const confirm = controls.includes("confirm") && live?.proof_kind === "none";
+  const onPage =
+    controls.includes("reject") ||
+    (controls.includes("complete") && !atOnce) ||
+    (!tasksOff &&
+      canEditCardTask({ live, canManage }) &&
+      !start &&
+      !complete &&
+      !confirm);
+  return { start, complete, confirm, onPage };
+}
+
+/**
  * Whether a completion can still be sent back (#4635), for a `tasks:manage`
  * holder: marked done, and not yet paid, or signed off as it was marked
  * because it needed no sign-off (`taskSignedOffAutomatically`), where nothing
