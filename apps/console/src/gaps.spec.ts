@@ -269,15 +269,14 @@ describe("Granted", () => {
     const agent = await session(await account(db, "Account B", OTHER));
     await call(agent, "report_gap", SENTRY);
 
-    // The owner's sidebar does not count another person's gap, but the owner may grant it.
-    const stranger = await signedIn(OWNER);
-    const listed = await (await stranger.get("/inbox")).text();
-    expect(listed).toContain('action="/inbox/gaps/1/granted"');
-    // A row's action: on a phone it drops under the words (#6945).
-    expect(listed).toMatch(/<div class="r t top ac" id="gap-1">[\s\S]*?<div class="ra"><form method="post" action="\/inbox\/gaps\/1\/granted"/);
+    // The Inbox lists only what waits on its reader (#7076), so the owner's does not show another person's gap.
+    const owner = await signedIn(OWNER);
+    expect(await (await owner.get("/inbox")).text()).not.toContain('id="gap-1"');
 
     const person = await signedIn(OTHER);
     const page = await (await person.get("/inbox")).text();
+    // A row's action: on a phone it drops under the words (#6945).
+    expect(page).toMatch(/<div class="r t top ac" id="gap-1">[\s\S]*?<div class="ra"><form method="post" action="\/inbox\/gaps\/1\/granted"/);
     expect((await person.post("/inbox/gaps/1/granted", {})).status).toBe(403);
     const granted = await person.post("/inbox/gaps/1/granted", { csrf: csrfOf(page) });
     expect(granted.status).toBe(303);

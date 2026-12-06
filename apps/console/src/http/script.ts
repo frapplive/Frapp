@@ -989,6 +989,7 @@ ${CHAT}  // ── Every press shows it is working, and is sent once (#7022). �
       swap(next);
       lapses();
     };
+    let missed = false;
     const load = async () => {
       if (loading) {
         more = true;
@@ -996,7 +997,11 @@ ${CHAT}  // ── Every press shows it is working, and is sent once (#7022). �
       }
       loading = true;
       try {
-        const response = await fetch(window.location.href, { headers: { Accept: "text/html", "X-Console-Live": "1" }, credentials: "same-origin", cache: "no-store" });
+        // Out of view, the page says so: the Hub then does not count what it draws as read (#7076), and the page reads
+        // itself again once it is back in view.
+        const hidden = document.visibilityState !== "visible";
+        if (hidden) missed = true;
+        const response = await fetch(window.location.href, { headers: { Accept: "text/html", "X-Console-Live": "1", ...(hidden ? { "X-Console-Hidden": "1" } : {}) }, credentials: "same-origin", cache: "no-store" });
         // A blip on the console's side: the next change, or the stream coming back, asks again.
         if (response.status >= 500) return;
         // Signed out, or the page has gone: a whole load shows which, once nothing the person is doing would be lost.
@@ -1063,7 +1068,8 @@ ${CHAT}  // ── Every press shows it is working, and is sent once (#7022). �
         return;
       }
       if (!stream.live()) stream.start();
-      else if (hiddenAt && Date.now() - hiddenAt > 30000) refresh();
+      else if (missed || (hiddenAt && Date.now() - hiddenAt > 30000)) refresh();
+      missed = false;
       hiddenAt = 0;
     };
     document.addEventListener("visibilitychange", wake);

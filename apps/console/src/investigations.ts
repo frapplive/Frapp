@@ -7,8 +7,8 @@
  * the kinds of fix (START_STEPS.investigate, starts.ts). A code fix then
  * builds only on a person's pick.
  *
- * One rule decides the button for the Inbox's incidents, the dashboard's
- * incidents, an incident's own page and the `investigate` tool, so they
+ * One rule decides the button for Health's incidents, an incident's own
+ * page and the `investigate` tool, so they
  * cannot disagree: `investigateView` draws what `investigateRefusal` allows.
  */
 

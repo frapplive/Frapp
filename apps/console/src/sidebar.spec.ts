@@ -190,8 +190,8 @@ describe("the addresses", () => {
     const { browser } = await signedIn();
     const home = await browser.get("/");
     expect([home.status, home.headers.get("location")]).toEqual([303, "/hub"]);
-    // The old landing's "Show all" links go where that kind lives now (#6948).
-    expect((await browser.get("/?show=triage")).headers.get("location")).toBe("/inbox#triage");
+    // The old landing's "Show all" links go where that kind lives now (#6948; Issues since #7076).
+    expect((await browser.get("/?show=triage")).headers.get("location")).toBe("/issues?show=triage");
     expect((await browser.get("/hub")).headers.get("location")).toBe("/hub/dev");
     const hub = await browser.get("/hub/dev");
     expect(hub.status).toBe(200);

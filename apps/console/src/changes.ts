@@ -96,7 +96,8 @@ export const areasForCopy = (items: boolean): readonly Area[] => (items ? ["issu
 const BY_PAGE: Record<string, readonly Area[]> = {
   // The Hub is its channel (#6948): messages and replies are talk, an answer's start is an agent's, and a #1234 reference shows its issue's or pull request's state.
   "/hub": ["talk", "agents", "issues", "pulls"],
-  "/inbox": ["cards", "gaps", "stalls", "plans", "agents", "issues"],
+  // "pulls" since the owner's ready pull requests are its rows (#7076): one whose checks just went green appears at once.
+  "/inbox": ["cards", "gaps", "stalls", "plans", "agents", "issues", "pulls"],
   // A pull request going green or merging changes what an agent's row says (agent-state.ts).
   "/agents": ["agents", "gaps", "plans", "talk", "issues", "pulls"],
   "/issues": ["issues", "pulls", "plans", "talk", "agents", "stalls"],
