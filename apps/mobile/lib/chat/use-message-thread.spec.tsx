@@ -24,6 +24,8 @@ const mocks = vi.hoisted(() => ({
   sendThreadReply: vi.fn(async () => ({ error: null })),
   backfillThreadReplies: vi.fn(async () => undefined),
   statusListeners: new Set<(status: string) => void>(),
+  /** Each `onThreadReply` listener's removal, to prove the hook calls it. */
+  replyRemovals: [] as ReturnType<typeof vi.fn>[],
 }));
 
 vi.mock("@repo/hooks", () => ({
@@ -40,7 +42,11 @@ vi.mock("@repo/chat-core/realtime-manager", () => ({
       mocks.statusListeners.add(listener);
       return () => mocks.statusListeners.delete(listener);
     },
-    onThreadReply: () => () => undefined,
+    onThreadReply: () => {
+      const remove = vi.fn();
+      mocks.replyRemovals.push(remove);
+      return remove;
+    },
     getTypingUsers: () => Object.freeze([]),
     subscribeTyping: () => () => undefined,
     emitTyping: vi.fn(),
@@ -90,6 +96,35 @@ describe("useMessageThread on the phone (#4297)", () => {
         queryKey: ["chat-followed-threads", "c1"],
       }),
     );
+  });
+});
+
+/**
+ * Leaving a thread removes its listener and touches nothing else on the
+ * channel's topic (realtime-resilience rules 1 and 2): the thread screen
+ * is pushed and popped over its channel (#6979), so a listener left behind
+ * would pile up, one per visit.
+ */
+describe("useMessageThread's listener on the phone", () => {
+  it("removes its reply listener when the thread is left", async () => {
+    mocks.replyRemovals.length = 0;
+    mocks.fetchThread.mockResolvedValue({
+      root: ROOT,
+      follow_state: null,
+      last_read_at: null,
+    });
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    );
+    const { unmount } = renderHook(() => useMessageThread("c1", "root", "me"), {
+      wrapper,
+    });
+    expect(mocks.replyRemovals.length).toBeGreaterThan(0);
+    unmount();
+    for (const remove of mocks.replyRemovals) expect(remove).toHaveBeenCalled();
   });
 });
 

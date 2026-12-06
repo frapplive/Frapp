@@ -229,12 +229,11 @@ export function Conversation({
     is_read_only: channel.is_read_only,
   });
   const threads = channelAllowsThreads(channel);
-  const canReplyInThread =
-    !isAuditLog &&
-    channelAllowsThreadReplies({
-      can_post: channel.can_post,
-      is_read_only: channel.is_read_only,
-    });
+  const canReplyInThread = channelAllowsThreadReplies({
+    can_post: channel.can_post,
+    is_read_only: channel.is_read_only,
+    is_audit_log: isAuditLog,
+  });
 
   // The pane beside: a thread the address names, else the one asked for
   // from the header (Search, Pinned, the channel's details), else Members

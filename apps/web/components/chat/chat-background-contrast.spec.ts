@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { ROLE_COLOR_PALETTE } from "@repo/validation";
 import {
   CHAT_BACKGROUND_PAINTS,
   chatBackgroundPhotoWorstPixel,
@@ -21,6 +22,12 @@ import {
  * so no upload can push the thread below AA. Paul's P1 #3826 is about dim
  * text, so this guards the same failure. The accent text varies by chapter,
  * so it is measured against every seeded chapter colour.
+ *
+ * A sender's name is drawn in their role's colour, so every palette colour
+ * is measured too. A custom colour is covered by holding every pixel no
+ * brighter than `cardHover`, where `isPaintableRoleColor` already requires
+ * AA; this look's pixels are held to it in
+ * `packages/chat-core/src/chat-backgrounds.spec.ts` (#6971).
  */
 const TEXT_TOKENS = {
   foreground: TEXT.foreground,
@@ -40,6 +47,12 @@ function assertAllTextAA(pixel: string, label: string) {
     expect(
       ratio(accent, pixel),
       `accent text (${seed}) on ${label}`,
+    ).toBeGreaterThanOrEqual(AA_TEXT);
+  }
+  for (const swatch of ROLE_COLOR_PALETTE) {
+    expect(
+      ratio(swatch.hex, pixel),
+      `a ${swatch.label} name on ${label}`,
     ).toBeGreaterThanOrEqual(AA_TEXT);
   }
 }

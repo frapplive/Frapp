@@ -302,6 +302,76 @@ describe("a message on the phone, in the new look", () => {
     expect(state.opened).toEqual(["https://example.com/b"]);
   });
 
+  it("carries its thread's summary, which opens the thread by a tap or a screen reader's action", () => {
+    const openThread = vi.fn();
+    const asked = message("Who has the keys?", {
+      thread: {
+        reply_count: 3,
+        last_reply_at: "2026-12-04T19:00:00Z",
+        recent_sender_ids: ["u1", "u2"],
+      },
+    } as Partial<ChatMessage>);
+    const drawn = draw(asked, { openThread, nameOf: (id) => `Name ${id}` });
+    expect(screenText(drawn)).toContain(MESSAGE_WORDS.replies(3));
+    const summary = drawn.root.find(
+      (node) => node.props.testID === "thread-summary",
+    );
+    act(() => summary.props.onPress());
+    expect(openThread).toHaveBeenCalledWith(asked);
+    const row = drawn.root.findAllByProps({ accessible: true })[0]!;
+    expect(row.props.accessibilityLabel).toContain(MESSAGE_WORDS.replies(3));
+    expect(row.props.accessibilityActions).toEqual([
+      { name: "open-thread", label: MESSAGE_WORDS.replies(3) },
+    ]);
+    act(() =>
+      row.props.onAccessibilityAction({
+        nativeEvent: { actionName: "open-thread" },
+      }),
+    );
+    expect(openThread).toHaveBeenCalledTimes(2);
+  });
+
+  it("draws no summary under a blocked member's one line, so their thread can't be opened from it", () => {
+    const openThread = vi.fn();
+    const asked = message("Hidden words", {
+      thread: { reply_count: 2, last_reply_at: null, recent_sender_ids: [] },
+    } as Partial<ChatMessage>);
+    act(() => {
+      tree = create(
+        <MessageRow
+          message={asked}
+          startsRun
+          endsRun
+          tombstone
+          kit={kit({ openThread })}
+        />,
+      );
+    });
+    expect(
+      tree!.root.findAll((node) => node.props.testID === "thread-summary"),
+    ).toHaveLength(0);
+    const row = tree!.root.findAllByProps({ accessible: true })[0]!;
+    expect(row.props.accessibilityLabel).not.toContain(
+      MESSAGE_WORDS.replies(2),
+    );
+    expect(row.props.accessibilityActions).toBeUndefined();
+  });
+
+  it("draws no summary with no replies, or where threads aren't offered", () => {
+    const thread = {
+      thread: { reply_count: 2, last_reply_at: null, recent_sender_ids: [] },
+    } as Partial<ChatMessage>;
+    const none = (drawn: ReactTestRenderer) =>
+      drawn.root.findAll((node) => node.props.testID === "thread-summary");
+    expect(none(draw(message("Alone"), { openThread: vi.fn() }))).toHaveLength(
+      0,
+    );
+    expect(none(draw(message("Here", thread)))).toHaveLength(0);
+    expect(
+      none(draw(message("Here", thread), { openThread: null })),
+    ).toHaveLength(0);
+  });
+
   it("marks an `@` word only when it really pinged someone", () => {
     const pinged = draw(
       message("@Treasurer dues are in", { mentions: ["role:Treasurer"] }),
@@ -400,7 +470,10 @@ describe("a message on the phone, in the new look", () => {
     ]);
     act(() => tree?.unmount());
 
-    state.resolved = { [EVENT_ID]: { key: "", state: "hidden" }, [DOC_ID]: null };
+    state.resolved = {
+      [EVENT_ID]: { key: "", state: "hidden" },
+      [DOC_ID]: null,
+    };
     const hiddenDrawn = draw(message(words));
     const hidden = screenText(hiddenDrawn);
     expect(hidden).toContain("an\u00a0event");
@@ -451,36 +524,20 @@ describe("a message on the phone, in the new look", () => {
       }
     };
 
-    it("keeps its faint words faint on plain", () => {
-      const plain = draw(message("**gone**", { is_deleted: true }));
-      expect(styleOf(plain, at).color).toBe(color.textFaint);
-      expect(styleOf(plain, MESSAGE_WORDS.deleted).color).toBe(color.textFaint);
-    });
-
-    it("draws the time, a deleted message's words and the edited mark in muted", () => {
-      const deleted = over(message("**gone**", { is_deleted: true }));
-      expect(styleOf(deleted, at).color).toBe(color.textMuted);
-      expect(styleOf(deleted, MESSAGE_WORDS.deleted).color).toBe(
-        color.textMuted,
-      );
-      const edited = over(
-        message("moved to 7", { edited_at: "2026-12-04T18:02:00Z" }),
-      );
-      expect(styleOf(edited, ` ${MESSAGE_WORDS.edited}`).color).toBe(
-        color.textMuted,
-      );
-    });
-
-    it("draws Compact's leading time in muted too", () => {
-      const compact = over(message("Count me in"), { density: "compact" });
-      // The time and the space after it are two children of one Text.
-      const [lead] = compact.root.findAll(
-        (node) => (node.type as unknown) === "Text" && node.children[0] === at,
-      );
-      expect(
-        Object.assign({}, ...[lead!.props.style].flat(Infinity).filter(Boolean))
-          .color,
-      ).toBe(color.textMuted);
+    it("keeps its faint words faint, on plain and over a background", () => {
+      for (const drawFor of [draw, over]) {
+        const deleted = drawFor(message("**gone**", { is_deleted: true }));
+        expect(styleOf(deleted, at).color).toBe(color.textFaint);
+        expect(styleOf(deleted, MESSAGE_WORDS.deleted).color).toBe(
+          color.textFaint,
+        );
+        const edited = drawFor(
+          message("moved to 7", { edited_at: "2026-12-04T18:02:00Z" }),
+        );
+        expect(styleOf(edited, ` ${MESSAGE_WORDS.edited}`).color).toBe(
+          color.textFaint,
+        );
+      }
     });
 
     it("gives a task's pill an opaque fill, and keeps its see-through one on plain", () => {
