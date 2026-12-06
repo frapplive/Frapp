@@ -2,14 +2,12 @@
 
 import { useId, useRef } from "react";
 import { Check } from "lucide-react";
-import { isCardClosed } from "@repo/chat-core/card-closing";
 import { pollCardFacts } from "@repo/chat-core/card-lines";
 import {
   castPollVote,
+  pollCardVoting,
   pollOptionPercent,
-  pollsGateReason,
   POLL_VOTE_ACTION_TYPE,
-  tallyPollVotes,
   type PendingPollPicks,
   type PollPayload,
 } from "@repo/chat-core/polls";
@@ -65,15 +63,14 @@ export function PollCard({
   const reasonId = useId();
   const questionId = useId();
 
-  const tally = tallyPollVotes(message, payload.options, kit.viewerId);
-  const closed = isCardClosed(payload, now);
-  const confirmed = message._status === "confirmed";
   const act = kit.act;
-  const canVote =
-    confirmed && !closed && !!kit.viewerId && gate === "on" && act !== null;
-  const reason = pollsGateReason(gate, {
-    isClosed: closed,
-    isConfirmed: confirmed,
+  const { tally, canVote, reason } = pollCardVoting({
+    message,
+    payload,
+    viewerId: kit.viewerId,
+    gate,
+    now,
+    canAnswer: act !== null,
   });
   const mine = new Set(tally.myVotes);
 

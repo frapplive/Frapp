@@ -298,6 +298,39 @@ export function tallyPollVotes(
 }
 
 /**
+ * Where a poll card (R6Cards, web's and the phone's new chat) stands for
+ * this viewer: the tally, whether it is closed, whether a press votes, and
+ * why not (`pollsGateReason`). Nobody votes on a closed poll, a message
+ * still sending, without a viewer, while Polls is off for the chapter (or
+ * not yet known to be on), or where nothing may be answered (`canAnswer`
+ * false: the audit log).
+ */
+export function pollCardVoting(input: {
+  message: ChatMessage;
+  payload: PollPayload;
+  viewerId: string | null;
+  gate: PollsGate;
+  now: number;
+  canAnswer: boolean;
+}): {
+  tally: PollTally;
+  closed: boolean;
+  canVote: boolean;
+  reason: string | null;
+} {
+  const { message, payload, viewerId, gate, now, canAnswer } = input;
+  const tally = tallyPollVotes(message, payload.options, viewerId);
+  const closed = isCardClosed(payload, now);
+  const confirmed = message._status === "confirmed";
+  return {
+    tally,
+    closed,
+    canVote: confirmed && !closed && !!viewerId && gate === "on" && canAnswer,
+    reason: pollsGateReason(gate, { isClosed: closed, isConfirmed: confirmed }),
+  };
+}
+
+/**
  * The picks a member's last tap on a multi-choice card asked for, while the
  * card may not show them yet. A vote isn't optimistic: the card redraws from
  * the API's answer (`actOnCard`), and each tap sends the member's whole list,

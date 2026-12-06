@@ -30,6 +30,11 @@ const state = vi.hoisted(() => ({
   >(),
   markUnread: vi.fn(),
   copied: [] as string[],
+  /** The channel's members `useChannelMembers` read, and whether it ran. */
+  members: undefined as unknown[] | undefined,
+  membersEnabled: [] as boolean[],
+  /** The kit each card was drawn with (`MessageCard` is stood in for). */
+  cardKits: [] as Array<Record<string, unknown>>,
   /** What `useChatBackground` resolved for the channel, by channel id. */
   background: {} as Record<string, { paint: string; photo_url: null }>,
   /** A direct conversation's menu (#6981). */
@@ -121,6 +126,10 @@ vi.mock("@repo/hooks", async () => {
     useHolidayFlair: () => state.flairOn,
     useHanukkahCandles: () => null,
     useChapterRoster: () => ({ data: [] }),
+    useChannelMembers: (_id: string, options?: { enabled?: boolean }) => {
+      state.membersEnabled.push(options?.enabled ?? true);
+      return { data: state.members };
+    },
     useMentionRoles: () => ({ data: [{ name: "Treasurer" }] }),
     useNowDate: () => new Date("2026-12-05T12:00:00Z"),
     useTaskMention: () => ({ data: undefined }),
@@ -165,6 +174,12 @@ vi.mock("@/frapp/ui/toast", async () => ({
     "@/frapp/ui/toast",
   )),
   toast: (message: { line: string }) => state.toasts.push(message.line),
+}));
+vi.mock("./message-card", () => ({
+  MessageCard: ({ kit }: { kit: Record<string, unknown> }) => {
+    state.cardKits.push(kit);
+    return null;
+  },
 }));
 vi.mock("@/lib/chat/use-chat-channel", () => ({
   useChatChannel: () => state.chat,
@@ -292,6 +307,9 @@ describe("a channel on the phone", () => {
     state.toasts = [];
     state.background = {};
     state.pinnedIds = new Set();
+    state.members = undefined;
+    state.membersEnabled = [];
+    state.cardKits = [];
     state.chat = {
       messages: [
         message("u1", "Who's driving Friday?", "2026-12-04T18:00:00Z"),
@@ -321,6 +339,9 @@ describe("a channel on the phone", () => {
       clearReactionError: vi.fn(),
       setPinned: vi.fn(async () => undefined),
       remove: vi.fn(async () => undefined),
+      act: vi.fn(async () => undefined),
+      actionError: null,
+      clearActionError: vi.fn(),
     };
     state.permissions = [];
     state.saved = new Set();
@@ -354,6 +375,81 @@ describe("a channel on the phone", () => {
     screenText(tree!)
       .split("\n")
       .filter((line) => line === words).length;
+
+  describe("a card's answers", () => {
+    const POLL = {
+      question: "formal date",
+      options: [
+        { id: "a", label: "april 11" },
+        { id: "b", label: "april 18" },
+      ],
+    };
+    const withPoll = () =>
+      (state.chat.messages as ChatMessage[]).push(
+        message("u1", "formal date", "2026-12-04T18:06:00Z", {
+          kind: "poll",
+          payload: POLL,
+          actions: [],
+        } as Partial<ChatMessage>),
+      );
+    const lastKit = () => state.cardKits[state.cardKits.length - 1]!;
+
+    it("sends a vote through the channel's own act, and counts its readers", async () => {
+      state.members = [{}, {}, {}];
+      withPoll();
+      await draw();
+      const kit = lastKit();
+      expect(kit.memberCount).toBe(3);
+      const poll = (state.chat.messages as ChatMessage[]).at(-1)!;
+      (kit.act as (m: ChatMessage, t: string, p: object) => void)(
+        poll,
+        "vote",
+        { option_id: "a" },
+      );
+      expect(state.chat.act).toHaveBeenCalledWith(poll.id, "vote", {
+        option_id: "a",
+      });
+    });
+
+    it("answers nothing in the audit log", async () => {
+      state.channels = [
+        {
+          id: "ch1",
+          name: "audit-log",
+          type: "TEXT",
+          can_post: false,
+          is_audit_log: true,
+        },
+      ];
+      withPoll();
+      await draw();
+      expect(lastKit().act).toBeNull();
+    });
+
+    it("counts a direct conversation's own people, without reading members", async () => {
+      state.channels = [
+        {
+          id: "ch1",
+          name: "Sam",
+          type: "DM",
+          can_post: true,
+          member_ids: ["u1", "u2"],
+        },
+      ];
+      state.members = [{}, {}, {}, {}];
+      withPoll();
+      await draw();
+      expect(lastKit().memberCount).toBe(2);
+      expect(state.membersEnabled.every((on) => on === false)).toBe(true);
+    });
+
+    it("says when a vote didn't go through, once", async () => {
+      state.chat.actionError = "This poll is closed.";
+      await draw();
+      expect(state.toasts).toEqual(["This poll is closed."]);
+      expect(state.chat.clearActionError).toHaveBeenCalledTimes(1);
+    });
+  });
 
   it("draws one name for each run of a sender's messages", async () => {
     await draw();

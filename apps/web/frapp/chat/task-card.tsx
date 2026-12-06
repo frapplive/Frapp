@@ -3,13 +3,11 @@
 import { taskCardFacts } from "@repo/chat-core/card-lines";
 import type { TaskPayload } from "@repo/chat-core/cards";
 import {
-  canEditCardTask,
   canReadCardTask,
   cardTaskDue,
-  isSentBack,
   readLiveTask,
   TASK_ACTION_LABELS,
-  taskCardControls,
+  taskCardPresses,
   taskDueLine,
   taskStatusLabel,
   useConfirmTask,
@@ -20,7 +18,6 @@ import {
   useUpdateTaskStatus,
   viewerIsCardAssignee,
   subtaskProgress,
-  type LiveTask,
 } from "@repo/hooks";
 import { errorCopy } from "@repo/hooks/error-copy";
 import { can, CHAT_CARD_WORDS, isModuleEnabled } from "@repo/validation";
@@ -95,27 +92,12 @@ export function TaskCard({
     payload.assignee_user_id,
     live,
   );
-  const controls = tasksOff
-    ? []
-    : taskCardControls({ live, isAssignee: assigneeNow, canManage });
-  const atOnce = live !== null && completesAtOnce(live);
-  const start = controls.includes("start");
-  const complete = controls.includes("complete") && atOnce;
-  // The card draws no photo or link, so a completion with proof to look at
-  // is confirmed on the task's page, where the proof is (Open task: the
-  // controls then include Send back).
-  const confirm = controls.includes("confirm") && live?.proof_kind === "none";
-  // An officer can reach a task the card offers them nothing on (to edit
-  // it, as today's card's pencil does) until its points are paid; the card
-  // itself edits nothing. Beside a press it would be a second action.
-  const onPage =
-    controls.includes("reject") ||
-    (controls.includes("complete") && !atOnce) ||
-    (!tasksOff &&
-      canEditCardTask({ live, canManage }) &&
-      !start &&
-      !complete &&
-      !confirm);
+  const { start, complete, confirm, onPage } = taskCardPresses({
+    live,
+    isAssignee: assigneeNow,
+    canManage,
+    tasksOff,
+  });
 
   // Task changes are paid, even from chat, which is free (#841): held while
   // the chapter loads, refused with the reason on a lapsed chapter or
@@ -237,13 +219,4 @@ export function TaskCard({
       </div>
     </CardShell>
   );
-}
-
-/**
- * Whether Mark done is one press: the task asks for no proof, and it wasn't
- * sent back (the assignee then answers the officer). Otherwise the task's
- * page takes the proof or the reply.
- */
-function completesAtOnce(live: LiveTask): boolean {
-  return live.proof_kind === "none" && !isSentBack(live);
 }
