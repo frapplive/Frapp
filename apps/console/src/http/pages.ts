@@ -443,10 +443,13 @@ const ms = (value: number) => `${value < 10 ? value.toFixed(1) : Math.round(valu
  * the event loop's delay ride along as data (#7074) for #7071's bars to draw.
  */
 function speedSection(speed: Speed): string {
-  const loop = speed.loopDelayP99Ms === null ? "" : ` data-loop-p99-ms="${speed.loopDelayP99Ms}"`;
-  const trip = speed.roundTrip
-    ? `<div class="r d"${loop}><span class="lb">One database round trip</span><span class="va"><span class="big num">${ms(speed.roundTrip.median)}</span> <span class="mu sm num">now ${ms(speed.roundTrip.latest)} · ${speed.roundTrip.samples} samples</span></span></div>`
-    : emptyRow("No round trip sampled yet.");
+  // On the first row whatever it is, so the loop's delay is there before a round trip is sampled too.
+  const loop = speed.loop ? ` data-loop-p99-ms="${speed.loop.p99Ms}" data-loop-max-ms="${speed.loop.maxMs}"` : "";
+  const trip = (
+    speed.roundTrip
+      ? `<div class="r d"><span class="lb">One database round trip</span><span class="va"><span class="big num">${ms(speed.roundTrip.median)}</span> <span class="mu sm num">now ${ms(speed.roundTrip.latest)} · ${speed.roundTrip.samples} samples</span></span></div>`
+      : emptyRow("No round trip sampled yet.")
+  ).replace(/^<div class="r( d)?"/, (opening) => opening + loop);
   const pages = speed.slowest.length
     ? speed.slowest
         .map(

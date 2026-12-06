@@ -1170,6 +1170,9 @@ export function createApp(options: AppOptions) {
         send(response, 503, messagePage("Unavailable", "The console can't reach its database right now."));
       }
     }
+    // The request's split is read before the settle below: that write comes after the answer and is not the page's time.
+    const fields = logFields(meter);
+    const split = walls(meter);
     // The form's one-time value, settled now that its work has ended, however the answer reached the browser, or did not.
     const claimed = claims.get(request);
     if (claimed) {
@@ -1182,12 +1185,11 @@ export function createApp(options: AppOptions) {
     // A page fetched again because something changed says so (script.ts), so Health can tell it from a click.
     const live = request.headers["x-console-live"] === "1";
     const ms = Date.now() - started;
-    log(JSON.stringify({ event: "request", method: request.method, path, status: response.statusCode, ms, ...logFields(meter), ...(live ? { live } : {}) }));
+    log(JSON.stringify({ event: "request", method: request.method, path, status: response.statusCode, ms, ...fields, ...(live ? { live } : {}) }));
     // Health's table is of pages: what a person, or their open tab, waits on. Not a stream, a file or a machine's probe.
     // Only a signed-in person's: a stranger's requests would push them out and put words of the stranger's choosing on Health.
     if (meter.signedIn && meter.page && request.method === "GET" && !path.endsWith("/stream")) {
-      const { db: dbWallMs, other: otherMs } = walls(meter);
-      timings.record({ path: pathPattern(path), ms, queries: meter.queries, waves: meter.waves, dbWallMs, otherMs, live });
+      timings.record({ path: pathPattern(path), ms, queries: meter.queries, waves: meter.waves, dbWallMs: split.db, otherMs: split.other, live });
     }
   }
 

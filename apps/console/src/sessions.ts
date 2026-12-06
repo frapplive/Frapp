@@ -47,7 +47,7 @@ export async function findSession(
   db: Db,
   id: string,
   now = new Date(),
-  touch: (write: () => Promise<unknown>) => void = (write) => void write(),
+  touch: (write: () => Promise<unknown>) => void = (write) => void write().catch(() => {}),
 ): Promise<Session | null> {
   if (!/^[A-Za-z0-9_-]{43}$/.test(id)) return null;
   const { rows } = await db.query<SessionRow>(

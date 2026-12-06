@@ -36,6 +36,7 @@ import {
   end,
   logFields,
   walls,
+  watchEventLoop,
 } from "./timing.js";
 import { findSession, createSession } from "./sessions.js";
 
@@ -230,14 +231,16 @@ describe("the meter", () => {
   });
 
   it("keeps the slowest pages with their median, worst and queries, and the database round trip", () => {
-    const timings = createTimings({ most: 4 });
+    let loop: { p99Ms: number; maxMs: number } | null = null;
+    const timings = createTimings({ most: 4, loop: () => loop });
     expect(timings.read()).toEqual({
       slowest: [],
       requests: 0,
       liveShare: null,
       roundTrip: null,
-      loopDelayP99Ms: null,
+      loop: null,
     });
+    loop = { p99Ms: 1.5, maxMs: 30 };
     const split = (waves: number, dbWallMs: number, otherMs: number) => ({ waves, dbWallMs, otherMs });
     timings.record({ path: "/hub", ms: 10, queries: 4, ...split(2, 6, 4), live: false });
     timings.record({ path: "/issues/:n", ms: 50, queries: 9, ...split(5, 40, 10), live: true });
@@ -255,8 +258,29 @@ describe("the meter", () => {
       requests: 4,
       liveShare: 0.5,
       roundTrip: { median: 5, latest: 40, samples: 3 },
-      loopDelayP99Ms: null,
+      loop: { p99Ms: 1.5, maxMs: 30 },
     });
+  });
+
+  it("shows a held event loop in the window it was held in, less the watch's own tick (#7074)", async () => {
+    const watch = watchEventLoop({ windowMs: 300, resolution: 10 });
+    try {
+      expect(watch.read()).toBeNull();
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      const until = performance.now() + 120;
+      while (performance.now() < until) {
+        // Holds the loop, as a background job would.
+      }
+      await new Promise((resolve) => setTimeout(resolve, 260));
+      const held = watch.read();
+      expect(held?.maxMs).toBeGreaterThan(80);
+      expect(held?.maxMs).toBeLessThan(1_000);
+      // A free loop's next window reads near nothing: the 10 ms tick itself is taken off.
+      await new Promise((resolve) => setTimeout(resolve, 320));
+      expect(watch.read()?.p99Ms).toBeLessThan(15);
+    } finally {
+      watch.stop();
+    }
   });
 
   it("reads a session without a write, and moves last_seen_at at most once a minute (#7074)", async () => {
@@ -484,5 +508,39 @@ describe("what #6947 changed", () => {
     expect(again).toMatch(/<div class="r d" data-waves="\d+" data-db-wall-ms="[\d.]+" data-other-ms="[\d.]+"><span class="lb mono el">\/health</);
     expect(again).not.toContain("strangers-words");
     expect(html).toMatch(/Speed/);
+  });
+
+  it("carries the event loop's delay on Speed's first row, sampled round trip or not", async () => {
+    const db = await testDatabase();
+    open.push(db);
+    running = await start({ db, now: () => NOON, timings: createTimings({ loop: () => ({ p99Ms: 2.5, maxMs: 40 }) }) });
+    const browser = running.browser();
+    await browser.signIn(OWNER);
+    const html = await (await browser.get("/health")).text();
+    expect(html).toMatch(/<div class="r( d)?" data-loop-p99-ms="2.5" data-loop-max-ms="40">/);
+  });
+
+  it("counts the database waits a page makes, and leaves the once-a-minute session write out of the page", async () => {
+    const db = await testDatabase();
+    open.push(db);
+    let clock = NOON;
+    running = await start({ db, now: () => clock });
+    const browser = running.browser();
+    await browser.signIn(OWNER);
+    const seen = async () => new Date((await db.query<{ last_seen_at: Date }>("select last_seen_at from console.sessions")).rows[0]?.last_seen_at as Date).getTime();
+    clock = new Date(NOON.getTime() + 30_000);
+    const within = timingOf(await browser.get("/issues"));
+    expect(await seen()).toBe(NOON.getTime());
+    expect(within.queries).toBeGreaterThan(0);
+    expect(Number(/(\d+) waves/.exec(within.header)?.[1])).toBeGreaterThan(0);
+    clock = new Date(NOON.getTime() + 61_000);
+    const after = timingOf(await browser.get("/issues"));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(await seen()).toBe(clock.getTime());
+    // The write went out on its own: the page counted the same queries as a next one that makes no write.
+    clock = new Date(NOON.getTime() + 62_000);
+    const steady = timingOf(await browser.get("/issues"));
+    expect(await seen()).toBe(NOON.getTime() + 61_000);
+    expect(after.queries).toBe(steady.queries);
   });
 });

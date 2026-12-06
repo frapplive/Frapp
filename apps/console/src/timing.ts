@@ -93,12 +93,12 @@ export const currentMeter = (): Meter | undefined => meters.getStore();
 type Kind = "db" | "gh";
 
 /** One wait of `kind` begins: a first one in flight opens its span, and a first query opens a wave. */
-export function begin(meter: Meter, kind: Kind): void {
+export function begin(meter: Meter, kind: Kind, query = true): void {
   const at = meter.clock();
   const flight = meter.inFlight;
   if (flight.db + flight.gh === 0) flight.busySince = at;
   if (kind === "db") {
-    meter.queries += 1;
+    if (query) meter.queries += 1;
     if (flight.db === 0) {
       flight.dbSince = at;
       meter.waves += 1;
@@ -124,10 +124,10 @@ export function end(meter: Meter, kind: Kind): void {
   if (flight.db + flight.gh === 0) meter.busyMs += at - flight.busySince;
 }
 
-async function counted<T>(kind: Kind, work: () => Promise<T>): Promise<T> {
+async function counted<T>(kind: Kind, work: () => Promise<T>, query = true): Promise<T> {
   const meter = meters.getStore();
   if (!meter) return work();
-  begin(meter, kind);
+  begin(meter, kind, query);
   try {
     return await work();
   } finally {
@@ -160,8 +160,9 @@ export function meteredDb(db: Db): Db {
   return {
     query: (text, params) => counted("db", () => db.query(text, params)),
     exec: (sql) => counted("db", () => db.exec(sql)),
-    // The statements inside count one by one; the transaction itself is not a round trip of its own.
-    transaction: (work) => db.transaction((tx) => work(meteredDb(tx))),
+    // The whole transaction is database time (the wait for a connection, `begin`, `commit`), so it opens a span
+    // without counting a query; the statements inside count one by one, in that span.
+    transaction: (work) => counted("db", () => db.transaction((tx) => work(meteredDb(tx))), false),
     close: () => db.close(),
   };
 }
@@ -230,8 +231,8 @@ export interface Timings {
     requests: number;
     liveShare: number | null;
     roundTrip: { median: number; latest: number; samples: number } | null;
-    /** The event loop's delay at the 99th percentile since the process started, or null where it is not watched. */
-    loopDelayP99Ms: number | null;
+    /** The event loop's delay over the last full window, or null before the first window has ended. */
+    loop: LoopDelay | null;
   };
 }
 
@@ -242,25 +243,51 @@ export const median = (values: readonly number[]) => {
   return sorted.length % 2 ? (sorted[middle] as number) : ((sorted[middle - 1] as number) + (sorted[middle] as number)) / 2;
 };
 
-let watched: ReturnType<typeof monitorEventLoopDelay> | undefined;
-/**
- * The process's event loop delay, watched once for the process: a background
- * job (the GitHub copy, a backup) holding the loop shows here, where it holds
- * up pages. Its timer holds no process open.
- */
-function eventLoop() {
-  if (!watched) {
-    watched = monitorEventLoopDelay({ resolution: 20 });
-    watched.enable();
-  }
-  return watched;
+/** The event loop's delay over the last full window: its 99th percentile and its worst, in milliseconds. */
+export interface LoopDelay {
+  p99Ms: number;
+  maxMs: number;
 }
 
+/**
+ * Watches the event loop's delay in windows of `windowMs`: a background job
+ * (the GitHub copy, a backup) holding the loop shows in the window it held it
+ * in, where it held up pages, and is not drowned by the process's whole life.
+ * Node's histogram counts each whole tick, the `resolution` included, so that
+ * is taken off. Its timers hold no process open.
+ */
+export function watchEventLoop({ windowMs = 60_000, resolution = 20 } = {}): { read(): LoopDelay | null; stop(): void } {
+  const histogram = monitorEventLoopDelay({ resolution });
+  histogram.enable();
+  let last: LoopDelay | null = null;
+  const beyond = (ns: number) => round(Math.max(0, ns / 1e6 - resolution));
+  const timer = setInterval(() => {
+    if (histogram.count > 0) last = { p99Ms: beyond(histogram.percentile(99)), maxMs: beyond(histogram.max) };
+    histogram.reset();
+  }, windowMs);
+  timer.unref();
+  return {
+    read: () => last,
+    stop() {
+      clearInterval(timer);
+      histogram.disable();
+    },
+  };
+}
+
+let processLoop: ReturnType<typeof watchEventLoop> | undefined;
+/** The process's own event loop, watched once however many servers it runs. */
+const eventLoop = () => (processLoop ??= watchEventLoop()).read();
+
 /** The last `most` requests and `samplesMost` round trips, in memory: a restart starts them again. */
-export function createTimings({ most = 500, samplesMost = 60, rows = 8, watchLoop = true } = {}): Timings {
+export function createTimings({
+  most = 500,
+  samplesMost = 60,
+  rows = 8,
+  loop = eventLoop,
+}: { most?: number; samplesMost?: number; rows?: number; loop?: () => LoopDelay | null } = {}): Timings {
   const kept: Timed[] = [];
   const samples: number[] = [];
-  const loop = watchLoop ? eventLoop() : null;
   return {
     record(timed) {
       kept.push(timed);
@@ -291,8 +318,7 @@ export function createTimings({ most = 500, samplesMost = 60, rows = 8, watchLoo
         requests: kept.length,
         liveShare: kept.length ? kept.filter((one) => one.live).length / kept.length : null,
         roundTrip: samples.length ? { median: round(median(samples)), latest: round(samples[samples.length - 1] as number), samples: samples.length } : null,
-        // Nanoseconds; no sample yet reads as zero.
-        loopDelayP99Ms: loop && loop.count > 0 ? round(loop.percentile(99) / 1e6) : null,
+        loop: loop(),
       };
     },
   };
