@@ -547,7 +547,8 @@ describe("the Work pages", () => {
     expect(cut.text).toContain("Backlog 30 Show all 30");
     expect(cut.html).toContain('<a href="/issues?show=backlog">Show all 30</a>');
     const whole = await page("/issues?show=backlog");
-    expect(whole.text).not.toContain("Triage");
+    // No Triage section: only its view link, with its number (#7076).
+    expect(whole.html).not.toContain('<div class="sec">Triage');
     expect(whole.html).toContain('<a href="/issues">All sections</a>');
     expect(whole.html.match(/<a class="tb" /g)).toHaveLength(30);
   });

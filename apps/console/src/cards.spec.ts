@@ -205,14 +205,14 @@ describe("the card a plan is posted with", () => {
   it("is given to the plans that were already waiting when cards arrived", async () => {
     const { db, cards } = await desk();
     // The database as it was the night before: no cards table, one plan waiting and one built.
-    // 0023 and 0027 add to the cards table, so they run again after it; 0027's columns on starts go too, since it adds them once.
-    await db.exec("drop table console.agent_cards; alter table console.agent_starts drop column taken_at, drop column given_back_at; delete from console_meta.migrations where name in ('0009_cards.sql', '0023_plan_card_facts.sql', '0027_silent_accounts.sql');");
+    // 0023 and 0028 add to the cards table, so they run again after it; 0028's columns on starts go too, since it adds them once.
+    await db.exec("drop table console.agent_cards; alter table console.agent_starts drop column taken_at, drop column given_back_at; delete from console_meta.migrations where name in ('0009_cards.sql', '0023_plan_card_facts.sql', '0028_silent_accounts.sql');");
     const { rows } = await db.query<{ id: number }>(
       "insert into console.agent_plans (issue, body, by_github_id, by_login, by_label, by_session) values (1, 'Waited through the night.', $1, $2, 'Account A', 'planner') returning id",
       [OWNER.id, OWNER.login],
     );
     await db.query("insert into console.agent_plans (issue, body, by_github_id, by_login, by_label, state) values (2, 'Built already.', $1, $2, 'Account A', 'built')", [OWNER.id, OWNER.login]);
-    expect(await migrate(db, readMigrations(MIGRATIONS))).toEqual(["0009_cards.sql", "0023_plan_card_facts.sql", "0027_silent_accounts.sql"]);
+    expect(await migrate(db, readMigrations(MIGRATIONS))).toEqual(["0009_cards.sql", "0023_plan_card_facts.sql", "0028_silent_accounts.sql"]);
     const now = await cards.open();
     expect(now).toHaveLength(1);
     expect(now[0]).toMatchObject({ issue: 1, planId: Number(rows[0]?.id), byLabel: "Account A", bySession: "planner", question: "Build the plan for #1?" });
@@ -665,6 +665,12 @@ describe("the Inbox page", () => {
     const teammate = running?.browser();
     await teammate?.signIn(STRANGER);
     const html = (await (await teammate?.get("/inbox"))?.text()) ?? "";
+    // Not theirs to answer, so folded away under "Waiting on others", and not counted (#7076).
+    const others = /<details class="cdn st" id="others">[\s\S]*?<\/details>/.exec(html)?.[0] ?? "";
+    expect(textOf(others)).toContain("Waiting on others 1");
+    expect(others).toContain('id="card-1"');
+    expect(html.slice(0, html.indexOf('id="others"'))).not.toContain('id="card-1"');
+    expect(html).toContain('<span class="el">Inbox</span></a>');
     expect(html).toContain('<div class="opt off rec">');
     expect(html).not.toContain('name="option"');
     expect(textOf(html)).toContain(`${OWNER.login}, whose account asked, or the owner answers this.`);

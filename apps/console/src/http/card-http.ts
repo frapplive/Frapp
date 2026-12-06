@@ -9,15 +9,14 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Cards } from "../cards.js";
 import type { ConsoleConfig } from "../config.js";
 import type { Db } from "../db.js";
-import { gap, grantGap, mayGrant, openGaps } from "../gaps.js";
+import { gap, grantGap, mayGrant } from "../gaps.js";
 import { NotAllowed, NotValid, refusalWords, type Acts, type Asker } from "../github-act.js";
-import { personFor, waitingOn } from "../home.js";
-import { investigateViews } from "../investigations.js";
-import { once } from "../timing.js";
+import { INBOX_KINDS, personFor, waitingOn } from "../home.js";
 import type { Session } from "../sessions.js";
 import { NotStarted } from "../starts.js";
-import { releaseOne, stalledNow } from "../stalls.js";
-import { CARDS_PATH, ISSUE_KINDS, inboxPage } from "./card-pages.js";
+import { releaseOne } from "../stalls.js";
+import { hrefOf, item as readItem, type Item } from "../work.js";
+import { CARDS_PATH, inboxPage } from "./card-pages.js";
 import { again, done, refusedFor } from "./notice.js";
 import type { Viewer } from "./pages.js";
 
@@ -33,6 +32,8 @@ export interface CardHost {
   acts(): Acts | null;
   /** The name the tracker knows a person by, for what is signed on GitHub. */
   askerName(who: { githubId: number; login: string }): Promise<string>;
+  /** An issue's own page, drawn again with what was not done: where "Release it" is pressed (#7076). */
+  showIssue(response: ServerResponse, session: Session, status: number, found: Item, said: { problem?: string }): Promise<void>;
 }
 
 /** More cards than could wait on one person at once; the sidebar counts these. */
@@ -43,12 +44,13 @@ export function createCardRoutes(host: CardHost) {
 
   const showList = async (response: ServerResponse, session: Session, status: number, problem?: { card: number; words: string }, said?: string) => {
     const person = personFor(config, session);
-    const [open, answered, gaps, stalls, waiting] = await Promise.all([cards.open(), cards.answered(), once("openGaps", () => openGaps(db)), once("stalledNow", () => stalledNow(db)), waitingOn(db, person, now(), [...ISSUE_KINDS, "prompt"])]);
+    // The same reads, with the same carded agents left out, as the sidebar's number (sidebar.ts), so the two agree.
+    const [open, answered, all] = await Promise.all([cards.open(CARDS_MOST, person), cards.answered(), person.owner ? null : cards.open()]);
+    const mine = new Set(open.map((card) => card.id));
+    const waiting = await waitingOn(db, person, now(), INBOX_KINDS, new Set(open.map((card) => card.issue)));
     // What was not done outside one card is the frame's notice line (notice.ts); a card's own refusal is said on the card.
     const viewer: Viewer = refusedFor(session, said);
-    // Every open incident in the Inbox can be investigated from its row (#7059).
-    const investigations = await investigateViews(db, waiting.incidents.rows.map((issue) => ({ number: issue.number, incident: true, open: true })), now());
-    send(response, status, inboxPage(viewer, { open, answered, gaps, stalls, prompts: waiting.prompt.rows, waiting, investigations }, { person, now: now(), problem }));
+    send(response, status, inboxPage(viewer, { open, answered, waiting, ...(all ? { others: all.filter((card) => !mine.has(card.id)) } : {}) }, { person, now: now(), problem }));
   };
 
   return {
@@ -80,27 +82,33 @@ export function createCardRoutes(host: CardHost) {
         redirect(response, done(CARDS_PATH, "granted"));
         return true;
       }
-      // "Release it" on a stalled claim (stalls.ts): anyone signed in gives it back to the board now.
+      // "Release it" on a stalled claim (stalls.ts), pressed on the issue's own page (#7076): anyone signed in gives it back to
+      // the board now, and the person lands back on that page, with what was not done said there.
       const releasing = /^\/(?:inbox|needs-you)\/stalls\/(\d{1,9})\/release$/.exec(path);
       if (releasing && posting) {
         await host.requireCsrf(request, session);
+        const number = Number(releasing[1]);
+        const refuse = async (status: number, problem: string) => {
+          const found = await readItem(db, number);
+          if (found) await host.showIssue(response, session, status, found, { problem });
+          else await showList(response, session, status, undefined, problem);
+        };
         const acts = host.acts();
         if (!acts) {
-          await showList(response, session, 403, undefined, "The console is not connected to GitHub, so nothing can be released from here.");
+          await refuse(403, "The console is not connected to GitHub, so nothing can be released from here.");
           return true;
         }
         const asker: Asker = { githubId: session.githubId, login: session.login, name: await host.askerName(session) };
-        const number = Number(releasing[1]);
         let released: boolean;
         try {
-          // False when it was no longer held: somebody took it up, or released it, meanwhile. Either way it has gone from the list.
+          // False when it was no longer held: somebody took it up, or released it, meanwhile. Either way it is no longer stalled.
           released = await releaseOne(db, acts, asker, number, now());
         } catch (error) {
-          if (error instanceof NotAllowed || error instanceof NotValid) await showList(response, session, 409, undefined, error.message);
-          else await showList(response, session, 502, undefined, refusalWords(error));
+          if (error instanceof NotAllowed || error instanceof NotValid) await refuse(409, error.message);
+          else await refuse(502, refusalWords(error));
           return true;
         }
-        const to = done(CARDS_PATH, "released", { n: number });
+        const to = done(hrefOf({ isPull: false, number }), "released", { n: number });
         redirect(response, released ? to : again(to));
         return true;
       }

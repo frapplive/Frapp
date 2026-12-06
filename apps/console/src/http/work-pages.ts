@@ -42,7 +42,7 @@ import { releaseWords, type NowLine } from "../issue-now.js";
 import { FIX_LABEL, FIXING_WORD, fixingPhrase, type FixJob } from "../fix-jobs.js";
 import type { FixView } from "../fixes.js";
 import { markdown } from "./markdown.js";
-import { ago, agoInline, count, emptyRow, escapeHtml, face, heading, icon, investigateParts, kindMark, menu, post, section, shell, status, writtenDate, type Symbol } from "./pages.js";
+import { ago, agoInline, count, emptyRow, escapeHtml, face, heading, icon, investigateParts, kindMark, menu, post, section, shell, STALLS_PATH, status, writtenDate, type Symbol } from "./pages.js";
 
 const STATE_SYMBOL: Record<WorkState, Symbol> = {
   in_review: "wt",
@@ -149,7 +149,7 @@ export function parseFilter(query: URLSearchParams): IssueFilter {
     ...(epic !== undefined ? { epic } : {}),
     ...(text("asked") ? { askedBy: text("asked") } : {}),
     ...(text("on") ? { onIt: text("on") } : {}),
-    ...((SECTIONS as readonly string[]).includes(show) ? { show: show as Section } : {}),
+    ...((SECTIONS as readonly string[]).includes(show) ? { show: show as Section } : show === "by_hand" ? { show: "by_hand" as const } : {}),
   };
 }
 
@@ -207,7 +207,7 @@ function onItCell(issue: IssueRow): string {
 function issueRow(issue: IssueRow, now: Date, stalled = false): string {
   const chips =
     (issue.incident ? `<span class="chip bad">Incident</span>` : "") +
-    // Held with no activity past the flag time (stalls.ts): "Inbox" says what to do about it.
+    // Held with no activity past the flag time (stalls.ts): its own page releases it.
     (stalled ? `<span class="chip">Stalled</span>` : "") +
     (issue.priority === "P1" || issue.priority === "P2" ? `<span class="chip">${PRIORITY_WORD[issue.priority]}</span>` : "") +
     (issue.byHand ? `<span class="chip">By hand</span>` : "") +
@@ -232,8 +232,26 @@ const EMPTY: Record<Section, string> = {
   parked: "Nothing is parked.",
 };
 
+/**
+ * Issues' two views, By hand and Triage, as links with their numbers (#7076): what waits on someone's hands, or on a
+ * priority, is found here, and neither has a badge in the sidebar. The one in force is marked, and pressing it again
+ * goes back to every section.
+ */
+function viewLinks(board: IssueBoard, filter: IssueFilter): string {
+  const link = (show: "by_hand" | "triage", word: string) => {
+    const on = filter.show === show;
+    return `<a class="chip${on ? " on" : ""}" href="${workHref(filter, { show: on ? null : show })}"${on ? ' aria-current="true"' : ""}>${word} <span class="n">${count(board.views[show])}</span></a>`;
+  };
+  return `<nav class="mid fl iv" aria-label="Issue views">${link("by_hand", "By hand")}${link("triage", "Triage")}</nav>`;
+}
+
 function issuesBody(board: IssueBoard, filter: IssueFilter, now: Date, stalled: ReadonlySet<number>): string {
   if (!board.copied) return notCopied();
+  const hand = board.byHand;
+  const byHand = hand
+    ? `<section class="st"><div class="sec">By hand <span class="n">${count(hand.total)}</span>${hand.total > hand.rows.length ? `<span class="fa sm tail">The first ${ROWS_ALONE}</span>` : ""}</div>` +
+      `<div class="grp">${hand.rows.length ? hand.rows.map((row) => issueRow(row, now, stalled.has(row.number))).join("") : emptyRow("Nothing waits to be done by hand.")}</div></section>`
+    : "";
   const sections = board.sections
     .map(({ state, total, rows }) => {
       const more =
@@ -249,9 +267,11 @@ function issuesBody(board: IssueBoard, filter: IssueFilter, now: Date, stalled: 
     })
     .join("");
   return (
+    viewLinks(board, filter) +
     filterChips(board, filter) +
     `<div class="wk stack">` +
     `<div class="tb th" aria-hidden="true"><span></span><span></span><span>Issue</span><span class="x-epic">Epic</span><span class="x-on">On it</span><span class="x-pr">Pull request</span><span class="x-ask">Asked by</span><span class="x-when">Changed</span></div>` +
+    byHand +
     sections +
     `</div>`
   );
@@ -750,9 +770,9 @@ function itemBody(item: Item, comments: Comments | null, now: Date, acts: ItemAc
   const stalled = acts.stall && !acts.stall.releasedAt ? acts.stall : null;
   const board = `On the board: ${wordOf(item)}, changed ${escapeHtml(agoInline(item.changedAt, now))}`;
   const state = stalled
-    ? stallRow(stalled, now) + `<div class="r d${toBacklog ? " ac" : ""}"><span class="fx fa sm">${board}</span>${toBacklog ? `<div class="ra">${toBacklog}</div>` : ""}</div>`
+    ? stallRow(stalled, now, acts) + `<div class="r d${toBacklog ? " ac" : ""}"><span class="fx fa sm">${board}</span>${toBacklog ? `<div class="ra">${toBacklog}</div>` : ""}</div>`
     : `<div class="r${toBacklog ? " ac" : ""}">${stateSymbol(item)}<span class="fx">${board}</span>${toBacklog ? `<div class="ra">${toBacklog}</div>` : ""}</div>` +
-      stallRow(acts.stall ?? null, now);
+      stallRow(acts.stall ?? null, now, acts);
   const merge = item.isPull && (item.state === "open" || item.state === "draft") ? mergeSection(item, now, acts) : "";
   const linked = item.isPull
     ? section("Closes", item.linked.length ? item.linked.map(linkedRow).join("") : emptyRow("It names no issue."))
@@ -789,7 +809,7 @@ function itemBody(item: Item, comments: Comments | null, now: Date, acts: ItemAc
   );
 }
 
-/** Said where the release time is said (Inbox, the State block); made in issue-now.ts with the Now line. */
+/** Said where the release time is said (the State block); made in issue-now.ts with the Now line. */
 export { releaseWords };
 
 /** Who acts next, said after the Now line's sentence. */
@@ -809,7 +829,7 @@ function nowRow(item: Item, acts: ItemActs, toBacklog: string): string {
     : action.kind === "card"
       ? `<a class="btn sm" href="${escapeHtml(action.href ?? "/inbox")}">Answer plan ${action.plan}</a>`
       : action.kind === "stall"
-        ? `<a class="btn gh sm" href="/inbox#stall-${item.number}">Release or start another</a>`
+        ? releaseButton(item.number, acts.session) + `<a class="btn gh sm" href="#agents">Start another agent</a>`
         : action.kind === "start"
           ? `<a class="btn gh sm" href="#agents">Start an agent</a>`
           : action.kind === "investigate"
@@ -837,14 +857,26 @@ function confirmRow(item: Item, acts: ItemActs): string {
   );
 }
 
-/** The issue's stall, under its state: flagged and since when, or released and when. */
-function stallRow(stall: Stall | null, now: Date): string {
+/**
+ * "Release it" on a stalled claim (stalls.ts): anyone signed in gives it back to the board now. It sits on the issue's
+ * own page since the Inbox stopped listing stalls (#7076); the address is the one the Inbox's rows posted to (card-http.ts).
+ */
+const releaseButton = (number: number, session: Session) =>
+  post(session, `${STALLS_PATH}/${number}/release`, `<button class="btn gh sm" type="submit" aria-label="Release #${number}">Release it</button>`, " data-once");
+
+/**
+ * The issue's stall, under its state: flagged and since when, or released and when. A flagged one carries "Release it"
+ * here unless the Now line above already does: that line leads with an open pull request or a live agent instead.
+ */
+function stallRow(stall: Stall | null, now: Date, acts: ItemActs): string {
   if (!stall) return "";
   if (stall.releasedAt)
     return `<div class="r">${status("idle", "Released")}<div class="bx"><div class="tt">Released ${escapeHtml(agoInline(stall.releasedAt, now))}</div><div class="mt">Nobody had worked on it for the release time, so it went back on the board.</div></div></div>`;
+  const press = acts.now?.action?.kind === "stall" ? "" : releaseButton(stall.number, acts.session);
   return (
-    `<div class="r">${status("wt", "Stalled")}<div class="bx"><div class="tt">Stalled since ${escapeHtml(agoInline(stall.stalledSince, now))}</div>` +
-    `<div class="mt">No activity since ${escapeHtml(agoInline(stall.lastActivityAt, now))}${stall.lastBy ? `, last was ${escapeHtml(stall.lastBy)}` : ""}. ${releaseWords(stall, now)}. <a href="/inbox#stall-${stall.number}">Release it or start another agent</a></div></div></div>`
+    `<div class="r${press ? " ac" : ""}">${status("wt", "Stalled")}<div class="bx"><div class="tt">Stalled since ${escapeHtml(agoInline(stall.stalledSince, now))}</div>` +
+    `<div class="mt">No activity since ${escapeHtml(agoInline(stall.lastActivityAt, now))}${stall.lastBy ? `, last was ${escapeHtml(stall.lastBy)}` : ""}. ${releaseWords(stall, now)}.</div></div>` +
+    `${press ? `<div class="ra">${press}</div>` : ""}</div>`
   );
 }
 

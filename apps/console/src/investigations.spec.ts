@@ -404,7 +404,7 @@ describe("the Now line on an incident's page", () => {
 });
 
 describe("the button on the pages", () => {
-  it("shows on the Inbox's incidents and the incident's page, starts one investigation per press, and then reads Investigating, then Finding ready", async () => {
+  it("shows on the incident's page, not the Inbox, starts one investigation per press, and then reads Investigating, then Finding ready", async () => {
     const db = await copied([incidentItem(20), incidentItem(21)]);
     const fake = fakeFire();
     running = await start({ db, now: () => NOON, allowlist: [OWNER, STRANGER], fire: fake.fire, startKey: () => KEY });
@@ -420,39 +420,35 @@ describe("the button on the pages", () => {
     await connection(db, OWNER, "Account A");
     await ready(db, starts, "Account A");
 
+    // Incidents are Health's since #7076, with a red dot in the sidebar; the Inbox lists none.
     const inbox = await read("/inbox");
-    expect(inbox.html).toContain('action="/issues/20/investigate"');
-    expect(inbox.html).toContain('action="/issues/21/investigate"');
-    // The form sits beside the row's link, never inside it, in a row that wraps on a phone.
-    expect(inbox.html).toMatch(/<div class="r t ac" id="incident-20"><span class="s bad"[^>]*><\/span><div class="bx"><div class="ttl"><a class="tt el" href="\/issues\/20">Alert 20<\/a>[^]*?<div class="ra"><form method="post" action="\/issues\/20\/investigate"/);
+    expect(inbox.html).not.toContain("/investigate");
+    expect(inbox.html).toContain('<span class="sbd bad" role="img" aria-label="Open incident"');
     expect((await read("/issues/20")).html).toContain('action="/issues/20/investigate"');
 
-    const answer = await browser.post("/issues/20/investigate", { csrf, back: "/inbox" });
+    const answer = await browser.post("/issues/20/investigate", { csrf, back: "/issues/20" });
     expect(answer.status).toBe(303);
     const location = answer.headers.get("location") ?? "/";
-    expect(location).toMatch(/^\/inbox\?done=investigate_started&start=\d+$/);
+    expect(location).toMatch(/^\/issues\/20\?done=investigate_started&start=\d+$/);
     expect(fake.fired).toHaveLength(1);
     const landed = await read(location);
     expect(landed.text).toContain("Investigating #20 in Account A");
     expect(landed.html).not.toContain('action="/issues/20/investigate"');
-    expect(landed.html).toMatch(/<div class="r t ac" id="incident-20"><span class="s run" role="img" aria-label="Investigating"/);
-    expect(landed.html).toContain('action="/issues/21/investigate"');
-    const page = await read("/issues/20");
-    expect(page.html).not.toContain('action="/issues/20/investigate"');
-    expect(page.text).toContain("Account A's agent is investigating it");
+    expect(landed.text).toContain("Account A's agent is investigating it");
+    expect((await read("/issues/21")).html).toContain('action="/issues/21/investigate"');
 
     // A second press starts nothing and says why.
-    const second = await browser.post("/issues/20/investigate", { csrf, back: "/inbox" });
+    const second = await browser.post("/issues/20/investigate", { csrf, back: "/issues/20" });
     expect(second.status).toBe(409);
     expect(textOf(await second.text())).toContain("Account A's agent is already investigating #20.");
     expect(fake.fired).toHaveLength(1);
 
-    // Its session takes the start and posts its finding: the row links to the card.
+    // Its session takes the start and posts its finding: the finding is a card in the Inbox, which counts it.
     const id = Number(new URL(location, "http://console").searchParams.get("start"));
     await db.query("update console.agent_starts set bound_session = $2 where id = $1", [id, SESSION_I]);
     const found = await plan(db, 20, SESSION_I, NOON);
     const after = await read("/inbox");
-    expect(after.html).toContain(`<a class="btn gh sm" href="/inbox#card-${found.card}">Finding ready</a>`);
+    expect(after.html).toContain(`id="card-${found.card}"`);
     expect(after.html).not.toContain('action="/issues/20/investigate"');
   });
 });
