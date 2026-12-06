@@ -11,6 +11,7 @@ import {
   Users,
 } from "lucide-react";
 import type { ReactNode } from "react";
+import type { NotificationLevelOption } from "@repo/hooks/channel-notification-level";
 import {
   HIDE_CONVERSATION_CONFIRM_ACTION,
   HIDE_CONVERSATION_CONFIRM_BODY,
@@ -26,7 +27,6 @@ import {
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import type { MenuEntry } from "../ui/menu";
-import type { NotificationLevelOption } from "./notification-level";
 
 const LEVEL_ICONS: Record<ChannelNotificationPick, ReactNode> = {
   follow: <SlidersHorizontal />,

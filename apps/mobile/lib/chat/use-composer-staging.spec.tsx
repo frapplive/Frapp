@@ -2,7 +2,7 @@
 import { MemberFacingError } from "@repo/hooks/error-copy";
 import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { taskMentionToken } from "@repo/validation";
+import { taskMentionToken, type DraftPicks } from "@repo/validation";
 import {
   emptyCache,
   mergeServerRow,
@@ -970,5 +970,109 @@ describe("useComposerStaging — editing a message that mentions a task (#6509)"
     const { result } = setup({ byId: withBody(body) });
     act(() => result.current.startEdit("m2"));
     expect(result.current.value).toBe(body);
+  });
+});
+
+/**
+ * The draft's picks live in the channel's draft record (#6844), handed in
+ * as `draftPicks` and written back through `setDraftPicks`, as
+ * `useChatChannel` does it.
+ */
+describe("useComposerStaging — picks kept with the channel's draft (#6844)", () => {
+  const TASK = "4b6f1c2e-8a1d-4f3b-9c2a-1e2d3c4b5a69";
+  const VENUE = { task_id: TASK, label: "+Book the venue" };
+  const VENUE_LINK = { kind: "task" as const, id: TASK, label: VENUE.label };
+  const JANE = { user_id: "u-jane", label: "Jane Doe" };
+  const NONE: DraftPicks = { people: [], links: [] };
+
+  /** The hook over each channel's record of picks, as the channel hook keeps them. */
+  function kept(overrides: Partial<ComposerStagingInput> = {}) {
+    const records = new Map<string, DraftPicks>();
+    const first = overrides.channelId ?? "chan-1";
+    records.set(first, overrides.draftPicks ?? NONE);
+    let channel = first;
+    const view = setup({
+      ...overrides,
+      draftPicks: records.get(first),
+      setDraftPicks: (change) => {
+        records.set(channel, change(records.get(channel) ?? NONE));
+      },
+    });
+    let shown = view.input;
+    /** Renders again, as a state change in the channel hook would. */
+    const refresh = (more: Partial<ComposerStagingInput> = {}) => {
+      shown = { ...shown, ...more };
+      channel = shown.channelId ?? channel;
+      view.rerender({ ...shown, draftPicks: records.get(channel) ?? NONE });
+    };
+    return { ...view, refresh, picks: () => records.get(channel) ?? NONE };
+  }
+
+  it("sends the token for a draft whose words and picks came back from storage", () => {
+    // A fresh screen after a restart: nothing was picked in this hook.
+    const { result, input } = kept({
+      draft: "@Jane Doe +Book the venue please",
+      draftPicks: { people: [JANE], links: [VENUE_LINK] },
+    });
+
+    act(() => result.current.submit());
+
+    expect(input.send).toHaveBeenCalledWith(
+      `@Jane Doe ${taskMentionToken(TASK)} please`,
+      {
+        replyToId: null,
+        mentionPicks: [JANE],
+        restoreText: "@Jane Doe +Book the venue please",
+      },
+    );
+    // And the `+` after it is that pick, not a new search.
+    expect(result.current.taskPickLabels).toEqual(["+Book the venue"]);
+  });
+
+  it("writes a pick into the record rather than keeping it on the screen", () => {
+    const { result, picks } = kept({ draft: "+Book the venue " });
+
+    act(() => {
+      result.current.addTaskPick(VENUE);
+      result.current.addMentionPick(JANE);
+    });
+
+    expect(picks()).toEqual({ people: [JANE], links: [VENUE_LINK] });
+  });
+
+  it("carries no pick from one channel into the next", () => {
+    const { result, input, refresh, picks } = kept({
+      draft: "+Book the venue",
+    });
+    act(() => result.current.addTaskPick(VENUE));
+    expect(picks().links).toEqual([VENUE_LINK]);
+
+    // The screen is handed #dues in place, whose record holds nothing; the
+    // same words typed there by hand mention no task.
+    refresh({ channelId: "chan-2", draft: "+Book the venue" });
+    act(() => result.current.submit());
+
+    expect(input.send).toHaveBeenCalledWith("+Book the venue", {
+      replyToId: null,
+      mentionPicks: [],
+    });
+  });
+
+  it("leaves the record alone for a pick made in an edit", () => {
+    const { result, picks, input } = kept({ draft: "the draft" });
+    act(() => result.current.startEdit("m2"));
+    act(() => result.current.onChangeText("@Jane Doe +Book the venue"));
+    act(() => {
+      result.current.addMentionPick(JANE);
+      result.current.addTaskPick(VENUE);
+    });
+    expect(picks()).toEqual(NONE);
+
+    act(() => result.current.submit());
+    expect(input.edit).toHaveBeenCalledWith(
+      "m2",
+      `@Jane Doe ${taskMentionToken(TASK)}`,
+      [JANE],
+    );
   });
 });

@@ -24,10 +24,15 @@ const state = vi.hoisted(() => ({
   optionsAsked: [] as boolean[],
   members: [] as { user_id: string }[] | undefined,
 }));
-vi.mock("@repo/hooks", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@repo/hooks")>()),
+// `useNotificationLevel` reads these inside `@repo/hooks`, so they are
+// mocked where it imports them from.
+vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-chat")>()),
   useChannelNotificationPreferences: () => ({ data: state.preferences }),
   useSetChannelNotificationLevel: () => ({ mutate: state.setLevel }),
+}));
+vi.mock("@repo/hooks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks")>()),
   useSidebarPreferences: () => ({ pinnedIds: state.pinned }),
   useSidebarPinsKnown: () => state.pinsKnown,
   useSetChannelPinned: () => ({ mutate: state.setPinned }),

@@ -56,6 +56,8 @@ import {
   useSidebarPreferences,
   useUnbookmarkMessage,
   useViewerUserId,
+  conversationTitle,
+  useNotificationLevel,
 } from "@repo/hooks";
 import { errorCopy } from "@repo/hooks/error-copy";
 import {
@@ -123,7 +125,6 @@ import {
 import { useKeptCreateKinds } from "./create-drafts";
 import { CreatePane } from "./create-pane";
 import { conversationMenu, LeaveConversationDialog } from "./conversation-menu";
-import { conversationTitle } from "./conversation-title";
 import { DeleteMessageDialog } from "./delete-dialog";
 import { DetailsPane } from "./details-pane";
 import { takeFirstMessage } from "./first-message";
@@ -131,7 +132,6 @@ import { ForwardPicker } from "./forward-picker";
 import { MembersPane } from "./members-pane";
 import { useMessageJump, type JumpNotice } from "./message-jump";
 import { messageMenu } from "./message-menu";
-import { useNotificationLevel } from "./notification-level";
 import { opensThread, type RowKit } from "./message-row";
 import { PinnedPane } from "./pinned-pane";
 import { RemindDialog } from "./remind-dialog";
@@ -410,7 +410,9 @@ export function Conversation({
   }, [channelId, send]);
 
   // A direct conversation's own three dots.
-  const notify = useNotificationLevel(channelId);
+  const notify = useNotificationLevel(channelId, () =>
+    toast({ line: SIDE_PANE_WORDS.notificationsFailed }),
+  );
   const { pinnedIds } = useSidebarPreferences();
   const pinsKnown = useSidebarPinsKnown();
   const pinToTop = useSetChannelPinned({
@@ -1203,7 +1205,8 @@ export function Conversation({
             }
             create={create}
             mentions={mentions}
-            draftKey={channelId}
+            draftPicks={chat.draftPicks}
+            onDraftPicksChange={chat.setDraftPicks}
           />
         ) : (
           <ComposerClosed

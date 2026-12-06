@@ -426,17 +426,32 @@ export function mentionPicksIn(
  * reads as no picks, which resolves the body by name as before.
  */
 export function readMentionPicks(value: unknown): MentionPick[] {
+  return readPickEntries(value, "user_id")
+    .slice(0, MAX_MENTION_PICKS)
+    .map(({ id, label }) => ({ user_id: id, label }));
+}
+
+/**
+ * A stored list of picks read defensively, for any kind of pick: every entry
+ * that is an object with a non-empty string under `idKey` and a non-empty
+ * string `label`, in order, and nothing else. Not a list reads as none. The
+ * one reader behind {@link readMentionPicks} and a draft's stored task picks
+ * (`draftPicksFrom`), so the two can't come to read the same shape two ways.
+ */
+export function readPickEntries(
+  value: unknown,
+  idKey: string,
+): { id: string; label: string }[] {
   if (!Array.isArray(value)) return [];
-  const picks: MentionPick[] = [];
-  for (const entry of value) {
-    if (picks.length >= MAX_MENTION_PICKS) break;
+  const entries: { id: string; label: string }[] = [];
+  for (const entry of value as unknown[]) {
     if (!entry || typeof entry !== "object") continue;
-    const { user_id: userId, label } = entry as Record<string, unknown>;
-    if (typeof userId !== "string" || typeof label !== "string") continue;
-    if (!userId || !label) continue;
-    picks.push({ user_id: userId, label });
+    const { [idKey]: id, label } = entry as Record<string, unknown>;
+    if (typeof id !== "string" || typeof label !== "string") continue;
+    if (!id || !label) continue;
+    entries.push({ id, label });
   }
-  return picks;
+  return entries;
 }
 
 /**

@@ -1,10 +1,14 @@
 import { useMemo, type ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import {
+  FILTER_CHANNELS_LABEL,
+  FILTER_CHANNELS_ON_LABEL,
   NO_MATCHING_CHANNELS,
+  SIDEBAR_SAVE_FAILED_LINE,
   UNREAD_ONLY_LABEL,
   addressedCount,
   arrangeChannelSidebar,
+  channelListFilterMenu,
   countsLookUnread,
   groupChannelsByCategory,
   quietsPlainUnread,
@@ -20,6 +24,7 @@ import {
   useSetSidebarFilter,
   useSetSidebarSectionCollapsed,
   useSidebarPreferences,
+  type ChannelListFilterKind,
 } from "@repo/hooks";
 import {
   CHANNEL_LIST_WORDS,
@@ -27,11 +32,30 @@ import {
   showAllLabel,
 } from "@repo/validation";
 import { color, size, space } from "../theme";
+import { IconButton } from "../ui/button";
+import { Menu, type MenuEntry, useMenu } from "../ui/menu";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
-import { Symbol } from "../ui/symbol";
+import { Symbol, type SymbolName } from "../ui/symbol";
+import { toast } from "../ui/toast";
 import { UnreadCount, UnreadDot } from "./unread-marks";
+
+/**
+ * A fold or a filter that didn't save: the hook re-reads what is saved,
+ * and this says so, in web's words.
+ */
+const SAVE_FAILED = {
+  onError: () => toast({ line: SIDEBAR_SAVE_FAILED_LINE }),
+};
+
+/** Each filter entry's glyph (the entries are `channelListFilterMenu`'s). */
+const FILTER_SYMBOL: Record<ChannelListFilterKind, SymbolName> = {
+  unread_only: "unread",
+  hide_muted: "channel",
+  fold_all: "open",
+  unfold_all: "expand",
+};
 
 /** A channel, as far as the list reads it. */
 export type ListedChannel = {
@@ -59,6 +83,10 @@ export type ListedChannel = {
  * mention), a dot where there is something new, and nothing where the
  * counts could not be read: unknown is never drawn as read (P5.9). Direct
  * messages are not here; they are the Messages tab.
+ *
+ * Unread only, Hide muted and Fold all are under the filter symbol at the
+ * right end of the line over the list, the entries, order and words of
+ * web's (#6980). The symbol wears the chapter's colour while a filter is on.
  */
 export function ChannelList({
   onOpen,
@@ -77,8 +105,9 @@ export function ChannelList({
     return (channelId: string) => quietsPlainUnread(stylingMuted, channelId);
   }, [levels.data]);
   const preferences = useSidebarPreferences();
-  const setFilter = useSetSidebarFilter();
-  const setCollapsed = useSetSidebarSectionCollapsed();
+  const setFilter = useSetSidebarFilter(SAVE_FAILED);
+  const setCollapsed = useSetSidebarSectionCollapsed(SAVE_FAILED);
+  const filterMenu = useMenu();
 
   const listed = useMemo(
     () =>
@@ -88,29 +117,74 @@ export function ChannelList({
     [channelsQuery.data],
   );
 
-  const arranged = useMemo(() => {
-    const grouped = groupChannelsByCategory(
-      listed,
-      (categoriesQuery.data ?? []) as { id: string; name: string }[],
-    );
-    return arrangeChannelSidebar({
-      sections: sidebarSections(grouped, {
-        channels: CHANNEL_LIST_WORDS.channels,
-        direct: "",
-      }).filter((section) => section.key !== "direct"),
-      pinnedIds: preferences.pinnedIds,
-      collapsed: preferences.collapsed,
-      filters: preferences.filters,
-      activeChannelId: null,
-      titleOf: (channel) => channel.name,
-      unreadByChannelId: unread,
-      mutedChannelIds: muted,
-      quietsPlainUnread: quiets,
-    });
-  }, [listed, categoriesQuery.data, preferences, unread, muted, quiets]);
+  // Every section before the pins and filters arrange it: Unfold all reads
+  // it, so a section a filter hides doesn't stay folded out of sight.
+  const inputSections = useMemo(
+    () =>
+      sidebarSections(
+        groupChannelsByCategory(
+          listed,
+          (categoriesQuery.data ?? []) as { id: string; name: string }[],
+        ),
+        { channels: CHANNEL_LIST_WORDS.channels, direct: "" },
+      ).filter((section) => section.key !== "direct"),
+    [listed, categoriesQuery.data],
+  );
+
+  const arranged = useMemo(
+    () =>
+      arrangeChannelSidebar({
+        sections: inputSections,
+        pinnedIds: preferences.pinnedIds,
+        collapsed: preferences.collapsed,
+        filters: preferences.filters,
+        activeChannelId: null,
+        titleOf: (channel) => channel.name,
+        unreadByChannelId: unread,
+        mutedChannelIds: muted,
+        quietsPlainUnread: quiets,
+      }),
+    [inputSections, preferences, unread, muted, quiets],
+  );
+
+  // The entries and their rule are shared with web
+  // (`channelListFilterMenu`); only the glyphs are the phone's.
+  const filterRule = channelListFilterMenu({
+    drawn: arranged.sections,
+    all: inputSections,
+    collapsed: preferences.collapsed,
+    filters: preferences.filters,
+    setFilter: (change) => setFilter.mutate(change),
+    setCollapsed: (write) => setCollapsed.mutate(write),
+  });
+  const listMenu: MenuEntry[] = filterRule.entries.map((entry) =>
+    entry === "separator"
+      ? entry
+      : {
+          label: entry.label,
+          icon: FILTER_SYMBOL[entry.kind],
+          checked: entry.checked,
+          onSelect: entry.onSelect,
+        },
+  );
+  const filtersOn = filterRule.filtersOn;
+  const head = (
+    <View style={styles.head}>
+      <View style={styles.rule} />
+      <IconButton
+        symbol="filter"
+        size="base"
+        label={filtersOn ? FILTER_CHANNELS_ON_LABEL : FILTER_CHANNELS_LABEL}
+        tone={filtersOn ? "on" : "plain"}
+        held={filterMenu.at !== null}
+        onPress={filterMenu.openAt}
+      />
+      <Menu at={filterMenu.at} entries={listMenu} onClose={filterMenu.close} />
+    </View>
+  );
 
   if (channelsQuery.data === undefined) {
-    return channelsQuery.isError ? (
+    const body = channelsQuery.isError ? (
       <View style={styles.inset}>
         <ErrorCard
           title={CHANNEL_LIST_WORDS.failed}
@@ -126,10 +200,21 @@ export function ChannelList({
         <SkeletonRow lead="none" size="compact" width="long" />
       </Skeleton>
     );
+    return (
+      <View style={styles.list}>
+        {head}
+        {body}
+      </View>
+    );
   }
 
   if (listed.length === 0) {
-    return <EmptyLine line={CHANNEL_LIST_WORDS.none} />;
+    return (
+      <View style={styles.list}>
+        {head}
+        <EmptyLine line={CHANNEL_LIST_WORDS.none} />
+      </View>
+    );
   }
 
   const unreadOnly = preferences.filters.unreadOnly;
@@ -209,15 +294,18 @@ export function ChannelList({
   }
 
   return (
-    <View
-      accessibilityRole="list"
-      accessibilityLabel={CHANNEL_LIST_WORDS.list}
-      style={styles.list}
-    >
-      {blocks}
-      {arranged.emptiedByFilters ? (
-        <EmptyLine line={NO_MATCHING_CHANNELS} />
-      ) : null}
+    <View style={styles.list}>
+      {head}
+      <View
+        accessibilityRole="list"
+        accessibilityLabel={CHANNEL_LIST_WORDS.list}
+        style={styles.list}
+      >
+        {blocks}
+        {arranged.emptiedByFilters ? (
+          <EmptyLine line={NO_MATCHING_CHANNELS} />
+        ) : null}
+      </View>
     </View>
   );
 }
@@ -226,4 +314,16 @@ const styles = StyleSheet.create({
   list: { gap: space[2] },
   section: { gap: space[1] },
   inset: { paddingHorizontal: size.screenInset },
+  head: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space[1],
+    paddingLeft: size.screenInset,
+    paddingRight: space[1],
+  },
+  rule: {
+    flex: 1,
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: color.line,
+  },
 });

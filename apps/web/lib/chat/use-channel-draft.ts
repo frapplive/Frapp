@@ -29,9 +29,18 @@
  * (1) is why `setDraft` has no channel guard around `setDraftState`, (2) is why
  * `draft` is *masked* rather than cleared while there is no channel, and (3) is
  * `typedFor`.
+ *
+ * ## The picks ride with the words (#6844)
+ *
+ * A draft's `@` and `+` picks (`DraftPicks`) are held here beside its text and
+ * written in the same Dexie row by the same debounced save, restored in the
+ * same step, and cleared in the same step. A `+Title` label whose pick was
+ * lost would send as plain words that link nothing, so there is no moment
+ * where one is kept and the other is not.
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { NO_DRAFT_PICKS, type DraftPicks } from "@repo/validation";
 import { clearDraft, loadDraft, saveDraft } from "./offline-queue";
 import { useChatDraftScope } from "./chat-scope";
 
@@ -44,6 +53,14 @@ export interface ChannelDraft {
   /** Record what the member has typed, with or without a channel. */
   setDraft: (body: string) => void;
   /**
+   * The `@` and `+` picks the draft holds, stored and restored with its text.
+   * A composer that keeps no picks beside its text (the legacy one, whose
+   * picks are chips) ignores them.
+   */
+  picks: DraftPicks;
+  /** Record a pick made or spent; saved with the text. */
+  setPicks: (picks: DraftPicks) => void;
+  /**
    * Drop a debounced save that has not fired yet.
    *
    * Called before a send, so a write scheduled from the last keystroke cannot
@@ -52,7 +69,8 @@ export interface ChannelDraft {
   cancelPendingSave: () => void;
   /**
    * Forget the draft once a send has committed — memory and Dexie — unless
-   * the member has started a new message since (#4141).
+   * the member has started a new message since (#4141). The picks go with
+   * the text, and stay with it in that case.
    *
    * `sent` is the text that went out. The composer empties itself the moment
    * Send is pressed, and the POST this follows can take a while on a slow
@@ -66,6 +84,7 @@ export interface ChannelDraft {
 
 export function useChannelDraft(channelId: string | null): ChannelDraft {
   const [draftState, setDraftState] = useState("");
+  const [picksState, setPicksState] = useState<DraftPicks>(NO_DRAFT_PICKS);
   /*
     Whose drafts these are (#2226). A draft row's primary key is
     `[userId+channelId]`, so without a resolved scope there is no key to read or
@@ -116,6 +135,8 @@ export function useChannelDraft(channelId: string | null): ChannelDraft {
    * older value would throw all of that away and move their caret.
    */
   const latest = useRef("");
+  /** The same mirror for the picks, which are settled and saved with it. */
+  const latestPicks = useRef<DraftPicks>(NO_DRAFT_PICKS);
   /**
    * Bumped whenever something invalidates an in-flight Dexie restore.
    *
@@ -162,7 +183,7 @@ export function useChannelDraft(channelId: string | null): ChannelDraft {
     let cancelled = false;
     const epoch = restoreEpoch.current;
     loadDraft(scope, channelId)
-      .then((body) => {
+      .then(({ body, picks: savedPicks }) => {
         if (cancelled) return;
         // A send (or an explicit cancel) happened while this was in flight;
         // whatever was on disk when it started is no longer what the composer
@@ -179,6 +200,8 @@ export function useChannelDraft(channelId: string | null): ChannelDraft {
         if (typedFor.current !== channelId) {
           latest.current = body;
           setDraftState(body);
+          latestPicks.current = savedPicks;
+          setPicksState(savedPicks);
           return;
         }
         if (!claimedFromShell) return;
@@ -219,8 +242,16 @@ export function useChannelDraft(channelId: string | null): ChannelDraft {
           latest.current = settled;
           setDraftState(settled);
         }
+        // The saved words are kept whole, so their picks are too. The shell
+        // has no `@` or `+` list, so there is nothing picked to set them
+        // against.
+        if (body) {
+          latestPicks.current = savedPicks;
+          setPicksState(savedPicks);
+        }
         if (settled && settled !== body) {
-          void saveDraft(scope, channelId, settled).catch(() => {
+          const settledPicks = latestPicks.current;
+          void saveDraft(scope, channelId, settled, settledPicks).catch(() => {
             // Best-effort, exactly like every other write here: a draft that
             // could not be persisted is not worth breaking the channel for.
           });
@@ -269,10 +300,41 @@ export function useChannelDraft(channelId: string | null): ChannelDraft {
     }
   }, []);
 
+  /**
+   * Schedules the one debounced write of the text and its picks, as they
+   * stand now. Read here rather than when the timer fires: by then the
+   * mirrors may hold another channel's restored draft.
+   */
+  const scheduleSave = useCallback(
+    (forChannelId: string) => {
+      cancelPendingSave();
+      if (!scope) return;
+      const body = latest.current;
+      const picks = latestPicks.current;
+      saveTimer.current = setTimeout(() => {
+        // `.catch` and not a bare `void`: `db.drafts.put` rejects under storage
+        // pressure and in Safari's private mode, and an unhandled rejection
+        // here reaches Sentry as an unhandled error once per typing burst,
+        // carrying no channel context and describing nothing anyone can act on.
+        void saveDraft(scope, forChannelId, body, picks).catch(() => {
+          // Best-effort. The draft is still in memory; losing the write is not
+          // worth an error report.
+        });
+      }, SAVE_DEBOUNCE_MS);
+    },
+    [scope, cancelPendingSave],
+  );
+
   const setDraft = useCallback(
     (body: string) => {
       latest.current = body;
       setDraftState(body);
+      // No words, no picks: whatever emptied the draft spent them too, so a
+      // pick never outlives its words into the next message.
+      if (!body && latestPicks.current !== NO_DRAFT_PICKS) {
+        latestPicks.current = NO_DRAFT_PICKS;
+        setPicksState(NO_DRAFT_PICKS);
+      }
       if (!channelId) {
         // The composer shell, mid cold load. There is nothing to attribute the
         // text to yet and nothing to persist it under; the effect above claims
@@ -291,20 +353,24 @@ export function useChannelDraft(channelId: string | null): ChannelDraft {
         channel. The text belongs to this channel; only the write has to wait.
       */
       typedFor.current = channelId;
-      cancelPendingSave();
-      if (!scope) return;
-      saveTimer.current = setTimeout(() => {
-        // `.catch` and not a bare `void`: `db.drafts.put` rejects under storage
-        // pressure and in Safari's private mode, and an unhandled rejection
-        // here reaches Sentry as an unhandled error once per typing burst,
-        // carrying no channel context and describing nothing anyone can act on.
-        void saveDraft(scope, channelId, body).catch(() => {
-          // Best-effort. The draft is still in memory; losing the write is not
-          // worth an error report.
-        });
-      }, SAVE_DEBOUNCE_MS);
+      scheduleSave(channelId);
     },
-    [channelId, scope, cancelPendingSave],
+    [channelId, scheduleSave],
+  );
+
+  const setPicks = useCallback(
+    (next: DraftPicks) => {
+      latestPicks.current = next;
+      setPicksState(next);
+      // Only a mounted composer has a list to pick from, so there is a
+      // channel; a pick is the member's own act in it, as a keystroke is, and
+      // one that changed no text (a handle confirmed as written) still has to
+      // reach the row.
+      if (!channelId) return;
+      typedFor.current = channelId;
+      scheduleSave(channelId);
+    },
+    [channelId, scheduleSave],
   );
 
   const clearAfterSend = useCallback(
@@ -320,6 +386,8 @@ export function useChannelDraft(channelId: string | null): ChannelDraft {
       if (current && current !== sent.trim()) return;
       latest.current = "";
       setDraftState("");
+      latestPicks.current = NO_DRAFT_PICKS;
+      setPicksState(NO_DRAFT_PICKS);
       if (!channelId) return;
       if (!scope) {
         /*
@@ -343,5 +411,15 @@ export function useChannelDraft(channelId: string | null): ChannelDraft {
     [channelId, scope],
   );
 
-  return { draft, setDraft, cancelPendingSave, clearAfterSend };
+  // Masked with the text: no channel, no draft, no picks.
+  const picks = channelId ? picksState : NO_DRAFT_PICKS;
+
+  return {
+    draft,
+    setDraft,
+    picks,
+    setPicks,
+    cancelPendingSave,
+    clearAfterSend,
+  };
 }

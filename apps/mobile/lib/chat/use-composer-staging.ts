@@ -25,6 +25,12 @@
  * the same staged reply, inside one render, is a duplicate of the send already
  * carrying it: it neither sends nor puts the reply back.
  *
+ * **The draft's picks are the draft's (#6844).** The members and tasks picked
+ * into a draft live in the channel's draft record beside its words
+ * (`draftPicks`, from `useChatChannel`), so they are per channel, come back
+ * with the words after a restart, and go when the words are sent. An edit's
+ * picks are its own and end with it.
+ *
  * **An edit never touches the draft.** The composer shows the message being
  * edited in place of the draft, and the draft, persisted per channel, is still
  * there when the edit is saved or cancelled. An edit closes when its message
@@ -57,9 +63,13 @@ import { resolveAuthorLabel } from "@repo/hooks";
 import {
   withMentionPick,
   mentionPicksIn,
+  NO_DRAFT_PICKS,
+  taskPicksOf,
   taskTokensAsLabels,
   withNewTaskPick,
+  withTaskPicks,
   withTaskPicksApplied,
+  type DraftPicks,
   type MentionPick,
   type TaskMentionPick,
 } from "@repo/validation";
@@ -130,6 +140,13 @@ export interface ComposerStagingInput {
   blockState: BlockState;
   draft: string;
   setDraft: (body: string) => void;
+  /**
+   * The picks in the draft, kept where its words are (`useChatChannel`'s
+   * `draftPicks`). A composer whose draft is kept nowhere (a thread's reply)
+   * leaves both out, and its picks live and end with the screen.
+   */
+  draftPicks?: DraftPicks;
+  setDraftPicks?: (change: (held: DraftPicks) => DraftPicks) => void;
   /**
    * Whether a photo is staged, which makes an empty draft a message (an
    * attachment-only send is a real one).
@@ -257,6 +274,8 @@ export function useComposerStaging({
   blockState,
   draft,
   setDraft,
+  draftPicks: keptPicks,
+  setDraftPicks: keepPicks,
   hasAttachments,
   taskLabelFor,
   send,
@@ -270,7 +289,7 @@ export function useComposerStaging({
   // staged or half-typed in #general is still there if they come back to it
   // before the thread is closed. Going back closes the thread (it is popped
   // off the stack), which drops both; the typed text itself is a draft and
-  // outlives that (`draft-store.ts`).
+  // outlives that, with the picks in it (`draft-store.ts`).
   const [replies, setReplies] = useState<
     Readonly<Record<string, StagedTarget>>
   >({});
@@ -292,44 +311,30 @@ export function useComposerStaging({
    * put back a reply the first tap already sent.
    */
   const replyInFlightRef = useRef<StagedTarget | null>(null);
-  // The members picked into this composer (#3835), newest first and one per
-  // label: a re-pick of a label replaces the member it named. Shared by the
-  // draft and an open edit, and never emptied by a send or a save: each
-  // takes the picks its own text still writes (`mentionPicksIn`), so saving
-  // an edit leaves the draft's picks, and a send or save that fails and is
-  // tried again still carries them.
-  const picksRef = useRef<MentionPick[]>([]);
-  const addMentionPick = useCallback((pick: MentionPick) => {
-    picksRef.current = withMentionPick(picksRef.current, pick);
-  }, []);
+  // The draft's picks: the channel's own, kept with its words, or this
+  // screen's where nothing keeps the draft.
+  const [ownPicks, setOwnPicks] = useState<DraftPicks>(NO_DRAFT_PICKS);
+  const kept = keptPicks !== undefined && keepPicks !== undefined;
+  const draftPicks = kept ? keptPicks : ownPicks;
+  const setDraftPicks = kept ? keepPicks : setOwnPicks;
+  // The members picked while an edit was open (#3835), newest first and one
+  // per label. An edit reads these ahead of the draft's, and they are never
+  // stored: an edit ends with the screen.
+  const editPicksRef = useRef<MentionPick[]>([]);
   const picksFor = useCallback(
-    (text: string) => mentionPicksIn(text, picksRef.current),
-    [],
+    (text: string) => mentionPicksIn(text, draftPicks.people),
+    [draftPicks],
   );
-  // The tasks picked into this composer (#6485), every pick in the order
-  // made, shared by the draft and an open edit like the member picks. Never
-  // one per label: two copies of a group task share a title, and each pick
-  // sends its own token (`withTaskPicksApplied`). A pick whose label went out
-  // in a send is dropped once that send is queued; one still in the text (a
-  // failed send's words coming back) stays. Mirrored into state so the
-  // composer can tell a picked label from a new `+` search.
-  const taskPicksRef = useRef<TaskMentionPick[]>([]);
-  const [taskPickLabels, setTaskPickLabels] = useState<readonly string[]>([]);
-  const setTaskPicks = useCallback((next: TaskMentionPick[]) => {
-    taskPicksRef.current = next;
-    setTaskPickLabels([...new Set(next.map((pick) => pick.label))]);
-  }, []);
+  // The tasks picked into the draft (#6485), every pick in the order made.
+  // Never one per label: two copies of a group task share a title, and each
+  // pick sends its own token (`withTaskPicksApplied`).
   const bodyFor = useCallback(
-    (text: string) => withTaskPicksApplied(text, taskPicksRef.current),
-    [],
+    (text: string) => withTaskPicksApplied(text, taskPicksOf(draftPicks)),
+    [draftPicks],
   );
-  const dropSentTaskPicks = useCallback(
-    (sent: string) => {
-      setTaskPicks(
-        taskPicksRef.current.filter((pick) => !sent.includes(pick.label)),
-      );
-    },
-    [setTaskPicks],
+  const taskPickLabels = useMemo(
+    () => [...new Set(taskPicksOf(draftPicks).map((pick) => pick.label))],
+    [draftPicks],
   );
 
   const activeReply = (channelId && replies[channelId]) || null;
@@ -358,9 +363,25 @@ export function useComposerStaging({
         );
         return;
       }
-      setTaskPicks(withNewTaskPick(taskPicksRef.current, draft, pick));
+      setDraftPicks((held) =>
+        withTaskPicks(held, withNewTaskPick(taskPicksOf(held), draft, pick)),
+      );
     },
-    [activeEdit, draft, setTaskPicks],
+    [activeEdit, draft, setDraftPicks],
+  );
+
+  const addMentionPick = useCallback(
+    (pick: MentionPick) => {
+      if (activeEdit) {
+        editPicksRef.current = withMentionPick(editPicksRef.current, pick);
+        return;
+      }
+      setDraftPicks((held) => ({
+        ...held,
+        people: withMentionPick(held.people, pick),
+      }));
+    },
+    [activeEdit, setDraftPicks],
   );
 
   const cancelReply = useCallback(() => {
@@ -481,7 +502,13 @@ export function useComposerStaging({
       );
       savingRef.current.add(messageId);
       setSavingIds(new Set(savingRef.current));
-      void edit(messageId, content, picksFor(content))
+      // The edit's own picks first, then the draft's, as one label is one
+      // member and the first pick for it wins (`mentionPicksIn`).
+      const editPicks = mentionPicksIn(content, [
+        ...editPicksRef.current,
+        ...draftPicks.people,
+      ]);
+      void edit(messageId, content, editPicks)
         .then(() => {
           onSent?.(content);
           // Only the edit this save was for: the member may have cancelled it
@@ -537,13 +564,12 @@ export function useComposerStaging({
       replyToId: staged?.messageId ?? null,
       mentionPicks: picksFor(sent),
       // A send that fails puts back the words the member typed, labels and
-      // all, not the tokens, and the picks stay for the next try.
+      // all, not the tokens, and their picks with them.
       ...(body !== sent ? { restoreText: sent } : {}),
     }).then((dispatched) => {
-      if (dispatched) {
-        dropSentTaskPicks(sent);
-        onSent?.(body);
-      }
+      if (dispatched) onSent?.(body);
+      // Where nothing else keeps the draft, its picks are spent here.
+      if (dispatched && !kept) setOwnPicks(NO_DRAFT_PICKS);
       if (!staged) return;
       if (replyInFlightRef.current === staged) replyInFlightRef.current = null;
       if (!dispatched) {
@@ -568,7 +594,8 @@ export function useComposerStaging({
     sendInFlight,
     picksFor,
     bodyFor,
-    dropSentTaskPicks,
+    draftPicks,
+    kept,
   ]);
 
   // While an edit is open its own picks are the ones its text can hold, so
