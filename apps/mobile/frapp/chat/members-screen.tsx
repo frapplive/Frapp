@@ -108,6 +108,7 @@ export function MembersScreen({ channelId }: { channelId: string }) {
       header={
         <Header
           lead="back"
+          backTo={channel ? `# ${channel.name}` : undefined}
           title={channel ? `# ${channel.name}` : SIDE_PANE_WORDS.members}
         />
       }

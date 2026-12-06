@@ -86,11 +86,7 @@ vi.mock("@repo/hooks/use-members", () => ({
   }),
 }));
 
-import {
-  CHANNEL_VIEW_WORDS,
-  CONTROL_WORDS,
-  SIDE_PANE_WORDS,
-} from "@repo/validation";
+import { CHANNEL_VIEW_WORDS, SIDE_PANE_WORDS } from "@repo/validation";
 import { MembersScreen } from "@/frapp/chat/members-screen";
 import { FrappUi } from "@/frapp/ui/provider";
 import {
@@ -154,12 +150,12 @@ describe("a channel's members on the phone", () => {
         typeof node.props.placeholder === "string",
     );
 
-  it("is titled with its channel, with a way back, and Members is a section counting its readers", async () => {
+  it("is titled with its channel, with the way back to it, and Members is a section counting its readers", async () => {
     state.members = [member("a", true), member("b", false)];
     await draw();
     const lines = screenText(tree!).split("\n");
     expect(lines[0]).toBe("# general");
-    expect(labelled(CONTROL_WORDS.back).length).toBeGreaterThan(0);
+    expect(labelled("Back to # general").length).toBeGreaterThan(0);
     const section = lines.indexOf(SIDE_PANE_WORDS.members);
     expect(section).toBeGreaterThan(0);
     expect(lines[section + 1]).toBe("2");

@@ -183,6 +183,8 @@ export function useMessageActions(input: MessageActionsInput): {
       // Web's condition (`conversation.tsx`): where threads are offered.
       canThread: !!openThread && opensThread(acting),
       // Web's condition (`conversation.tsx`): a message that is still there.
+      // A deleted one has no sheet today (`canOpenMessageActions`), so this
+      // only holds the two apps to one rule if that ever changes.
       canRemind: !acting.is_deleted,
       canClosePoll: false,
       canForward: actions.canForward,

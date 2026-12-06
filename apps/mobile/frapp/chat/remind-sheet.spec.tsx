@@ -14,13 +14,17 @@ vi.mock("react-native", async () => {
 vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
 vi.mock("@repo/hooks", () => ({ useChapterAccent: () => null }));
 
-import { MESSAGE_REMINDER_PRESETS } from "@repo/hooks/use-message-reminders";
+import {
+  MESSAGE_REMINDER_MAX_AHEAD_DAYS,
+  MESSAGE_REMINDER_PRESETS,
+} from "@repo/hooks/use-message-reminders";
 import {
   CONTROL_WORDS,
   MESSAGE_MENU_WORDS,
   REMINDER_WORDS,
 } from "@repo/validation";
 import { RemindSheet, RemindTimesSheet } from "@/frapp/chat/remind-sheet";
+import { DateField, TimeField } from "@/frapp/ui/date-field";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
 
@@ -135,6 +139,28 @@ describe("the reminder sheet", () => {
     act(() => pressable(REMINDER_WORDS.set).props.onPress());
     expect(onPick).not.toHaveBeenCalled();
     expect(screenText(tree!)).toMatch(/already passed/);
+  });
+
+  it("offers today through a year out, and no day before or after", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 10, 14, 15, 0));
+    await draw(<RemindSheet open onClose={vi.fn()} onPick={vi.fn()} />);
+    const day = tree!.root.findByType(DateField);
+    expect(day.props.min).toBe("2026-11-14");
+    expect(MESSAGE_REMINDER_MAX_AHEAD_DAYS).toBe(365);
+    expect(day.props.max).toBe("2027-11-14");
+  });
+
+  it("holds Set until there is both a day and a time, and says why", async () => {
+    const onPick = vi.fn();
+    await draw(<RemindSheet open onClose={vi.fn()} onPick={onPick} />);
+    expect(pressable(REMINDER_WORDS.set).props.accessibilityHint).toBeUndefined();
+    act(() => tree!.root.findByType(TimeField).props.onChange(""));
+    expect(pressable(REMINDER_WORDS.set).props.accessibilityHint).toBe(
+      REMINDER_WORDS.needsBoth,
+    );
+    act(() => pressable(REMINDER_WORDS.set).props.onPress());
+    expect(onPick).not.toHaveBeenCalled();
   });
 
   it("closes with Cancel", async () => {

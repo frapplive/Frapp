@@ -165,7 +165,8 @@ export function ChannelScreen({
           onTitle={
             hasMembers ? () => router.push(membersPath(channelId)) : undefined
           }
-          titleLabel={SIDE_PANE_WORDS.members}
+          // Web's name for the same door, its three dots (#7038).
+          titleLabel={SIDE_PANE_WORDS.detailsOf(`# ${name}`)}
           titleCue="open"
         />
       }

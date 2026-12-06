@@ -908,7 +908,9 @@ describe("a channel on the phone", () => {
         vi.useRealTimers();
       });
 
-      it("isn't offered on a deleted message, which has nothing to hold", async () => {
+      it("has no way in on a deleted message, which can't be held at all", async () => {
+        // `canOpenMessageActions` refuses a deleted row before the sheet's
+        // rows are worked out, so this pins the way in, not `canRemind`.
         const messages = state.chat.messages as ChatMessage[];
         state.chat.messages = messages.map((message) =>
           message.id === "m3" ? { ...message, is_deleted: true } : message,
@@ -917,10 +919,8 @@ describe("a channel on the phone", () => {
         const holdable = pressables().filter(
           (node) => typeof node.props.onLongPress === "function",
         );
-        // The two messages still there can be held; the deleted one can't.
         expect(holdable).toHaveLength(messages.length - 1);
         await expect(holdOn("Count me in")).rejects.toThrow();
-        expect(rows()).not.toContain(MESSAGE_MENU_WORDS.remindMe);
       });
     });
 
@@ -1332,7 +1332,7 @@ describe("a channel on the phone", () => {
 
   it("opens the channel's members from its title, and a direct conversation's title opens nothing", async () => {
     await draw();
-    await press(SIDE_PANE_WORDS.members);
+    await press(SIDE_PANE_WORDS.detailsOf("# general"));
     expect(vi.mocked(expoRouter.useRouter)().push).toHaveBeenCalledWith(
       "/x/members?channel=ch1",
     );
@@ -1341,7 +1341,7 @@ describe("a channel on the phone", () => {
     await draw();
     expect(
       pressables().filter(
-        (node) => node.props.accessibilityLabel === SIDE_PANE_WORDS.members,
+        (node) => node.props.accessibilityLabel === SIDE_PANE_WORDS.detailsOf("# general"),
       ),
     ).toHaveLength(0);
   });
