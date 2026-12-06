@@ -136,6 +136,13 @@ describe("notes", () => {
     expect((await call(a.client, "read_notes", { since: "yesterday" })).text).toBe('"since" is not a date and time.');
   });
 
+  it("can be left on a pull request, which the tracker's own tools refuse", async () => {
+    const { db } = await console_();
+    const a = await agent(db, "Account A");
+    const noted = await call(a.client, "post_note", { issue: 40, kind: "progress", text: "Checks are running." });
+    expect(noted.value).toMatchObject({ noted: true, issue: 40 });
+  });
+
   it("never store something shaped like a token or a key, and a call's own row holds no written word", async () => {
     const { db } = await console_();
     const a = await agent(db, "Account A");

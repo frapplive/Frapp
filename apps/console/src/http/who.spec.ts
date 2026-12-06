@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { face } from "./pages.js";
 import { account, person } from "./who.js";
 
-/** The one who-chip every page draws (#6876). Every name here is made up. */
+/** The shared who-chip (#6876). Every name here is made up. */
 
 describe("who-chip", () => {
   it("draws a person as a circle and escapes the name", () => {

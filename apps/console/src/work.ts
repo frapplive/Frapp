@@ -42,7 +42,7 @@ export const isPriority = (value: string): value is Priority => (PRIORITIES as r
 /**
  * Where an open issue can be put on the board. The Backlog is the one without
  * a label. `parked` is not one of these: it is the owner's hold, a label that
- * sits on top of a state. Only `park` adds it, for the owner alone, and nothing removes it.
+ * sits on top of a state. Only `park` in github-act.ts adds it, for the owner alone, and the console never removes it.
  */
 export const BOARD_STATES = ["triage", "backlog", "in_progress", "in_review"] as const;
 export type BoardState = (typeof BOARD_STATES)[number];

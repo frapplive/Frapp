@@ -193,7 +193,7 @@ function filterChips(board: IssueBoard, filter: IssueFilter): string {
   return `<div class="mid fl">${chips}<span class="fx"></span>${clear}${back}</div>`;
 }
 
-/** Labels the page already says another way: a state label by the symbol, the hold and `human` by their chips. A `claimed:` label is said by "On it". */
+/** Labels left off the Labels row: the state labels (the symbol says the state), `parked` and `human`, as before. A `claimed:` label is said by "On it". */
 const HIDDEN_LABELS: ReadonlySet<string> = new Set([...STATE_LABELS, "parked", "human"]);
 
 /** Who is on an issue: the person assigned, else the agent account that claimed it. */
