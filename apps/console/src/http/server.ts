@@ -138,9 +138,11 @@ const WORK_PATH = /^\/(?:issues|roadmap|pulls|find|find\.json)$|^\/issues\/(?:ne
 /**
  * Where an address from before the sidebar was laid out again (#6861) is
  * now: Work's tabs became places of their own. Links to them sit in GitHub
- * comments, notes and old tool answers, so they keep landing.
+ * comments, notes and old tool answers, so they keep landing. "Needs you"
+ * became the Inbox (#7054), so `/needs-you` and anything under it does too.
  */
 export function movedFrom(path: string): string | null {
+  if (path === "/needs-you" || path.startsWith("/needs-you/")) return `/inbox${path.slice("/needs-you".length)}`;
   if (path === "/work") return "/issues";
   if (path === "/work/roadmap") return "/roadmap";
   if (path === "/work/pulls") return "/pulls";
@@ -197,13 +199,13 @@ const SIDEBAR_KEPT_MS = 5_000;
 const SHOWN_AT: Record<WaitingKind, string> = {
   merge: "/pulls",
   agents: "/agents",
-  gaps: "/needs-you#gaps",
-  stalled: "/needs-you#stalled",
-  prompt: "/needs-you#prompt",
+  gaps: "/inbox#gaps",
+  stalled: "/inbox#stalled",
+  prompt: "/inbox#prompt",
   errors: "/health",
-  incidents: "/needs-you#incidents",
-  by_hand: "/needs-you#by_hand",
-  triage: "/needs-you#triage",
+  incidents: "/inbox#incidents",
+  by_hand: "/inbox#by_hand",
+  triage: "/inbox#triage",
 };
 const shownAt = (show: string | null) => {
   const kind = WAITING_KINDS.find((one) => one === show);

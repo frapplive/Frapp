@@ -341,8 +341,8 @@ describe("the pages", () => {
     const browser = await signedIn();
     // First, what needs to happen: the blocked agent needs a person, the one on #11 is working.
     const grouped = textOf(await (await browser.get("/agents")).text());
-    expect(grouped.indexOf("Needs you 1")).toBeGreaterThan(-1);
-    expect(grouped.indexOf("Needs you 1")).toBeLessThan(grouped.indexOf("Working 2"));
+    expect(grouped.indexOf("Waiting on you 1")).toBeGreaterThan(-1);
+    expect(grouped.indexOf("Waiting on you 1")).toBeLessThan(grouped.indexOf("Working 2"));
     const list = await (await browser.get("/agents?view=epic")).text();
     const text = textOf(list);
     // By epic: the epic's group first, then what is under no epic, then what names no issue.

@@ -84,6 +84,11 @@ export type ComposerTarget = {
  * photos already waiting are kept and drawn again after. While it is on
  * its way the field and the remove wait for the answer; one that fails
  * stays, with why under the strip.
+ *
+ * A new message's composer (#6989) says what its send still `needs`
+ * (someone to send it to) once Send is pressed without it, and waits
+ * `busy`, dimmed with its words still in it, while the conversation starts:
+ * web's two, in web's words.
  */
 export function Composer({
   placeholder,
@@ -96,6 +101,8 @@ export function Composer({
   draftPicks,
   onDraftPicksChange,
   hold = null,
+  needs = null,
+  busy = false,
   onTyping,
   attach = null,
   target = null,
@@ -119,6 +126,16 @@ export function Composer({
   onDraftPicksChange?: (change: (held: DraftPicks) => DraftPicks) => void;
   /** Why Send waits (a thread's reply, offline), or `null`. */
   hold?: string | null;
+  /**
+   * What a send still needs that the member can give (someone to send it
+   * to, in a new message). Send is grey, and a press says it over the box.
+   */
+  needs?: string | null;
+  /**
+   * The send is on its way and the box waits for it, dimmed in place with
+   * its words still in it (P4.2): nothing can be written or sent meanwhile.
+   */
+  busy?: boolean;
   /** Each keystroke, for who-is-typing (a thread's). */
   onTyping?: () => void;
   /** What the plus adds (`useComposerAttach`); without it, no plus. */
@@ -168,7 +185,15 @@ export function Composer({
     draftPicks,
     onDraftPicksChange,
   });
+  // Said over the box once Send was pressed without it, until it is met.
+  const [needsSaid, setNeedsSaid] = useState(false);
+  if (!needs && needsSaid) setNeedsSaid(false);
   const send = () => {
+    if (busy) return;
+    if (needs) {
+      setNeedsSaid(true);
+      return;
+    }
     // As web's: the words trimmed, then each `+` label as its token.
     const shown = draft.trim();
     if (forwarding) {
@@ -213,7 +238,7 @@ export function Composer({
   const [pickingGif, setPickingGif] = useState(false);
   // Photos and GIFs join a message only when one can be sent, and never a
   // forward.
-  const takes = attach !== null && canSend && !hold && !forwarding;
+  const takes = attach !== null && canSend && !hold && !busy && !forwarding;
   const photos = takes ? attach.photos : [];
   const gif = takes ? attach.gif : null;
   // A picker that closed because GIFs went away doesn't come back on its
@@ -225,12 +250,18 @@ export function Composer({
   // A forward goes with or without a note.
   const empty =
     !forwarding && draft.trim().length === 0 && photos.length === 0;
-  const ready = canSend && !empty && !hold && !uploading && !saving;
-  const reason = empty
-    ? COMPOSER_WORDS.nothingToSend
-    : uploading
-      ? COMPOSER_WORDS.stillUploading
-      : undefined;
+  const ready =
+    canSend && !empty && !hold && !needs && !uploading && !busy && !saving;
+  const reason =
+    hold ??
+    needs ??
+    (empty
+      ? COMPOSER_WORDS.nothingToSend
+      : uploading
+        ? COMPOSER_WORDS.stillUploading
+        : undefined);
+  // A press on a grey Send says what it needs; any other grey Send is off.
+  const sendOff = !ready && !(needs && !hold && !busy);
 
   const entries: MenuEntry[] = takes
     ? [
@@ -274,6 +305,11 @@ export function Composer({
       {hold ? (
         <Text accessibilityRole="alert" style={styles.hold}>
           {hold}
+        </Text>
+      ) : null}
+      {!hold && needs && needsSaid ? (
+        <Text accessibilityRole="alert" style={styles.hold}>
+          {needs}
         </Text>
       ) : null}
       {list.open ? (
@@ -363,17 +399,17 @@ export function Composer({
           placeholder={placeholder}
           placeholderTextColor={color.textFaint}
           accessibilityLabel={placeholder}
-          accessibilityState={{ busy: forwardOut }}
-          editable={!forwardOut}
           multiline
-          style={styles.field}
+          editable={!busy && !forwardOut}
+          accessibilityState={{ busy: busy || forwardOut }}
+          style={[styles.field, busy && styles.fieldBusy]}
         />
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={COMPOSER_WORDS.send}
           accessibilityHint={reason}
           accessibilityState={{ disabled: !ready }}
-          disabled={!ready}
+          disabled={sendOff}
           onPress={send}
           style={[
             styles.send,
@@ -462,6 +498,7 @@ const styles = StyleSheet.create({
     maxHeight: size.fieldArea,
     paddingVertical: space[1.5],
   },
+  fieldBusy: { opacity: opacity.disabled },
   send: {
     width: size.controlSmall,
     height: size.controlSmall,

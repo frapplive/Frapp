@@ -8,7 +8,7 @@
  */
 
 import { liveOn, liveWords, sameKindOnItsWay } from "./issue-now.js";
-import { answerOf, planCard, startedTheBuild, type Card } from "./cards.js";
+import { answerOf, CHANGE_STATES, describePlanCard, planCard, planFacts, startedTheBuild, WHERE, type Card } from "./cards.js";
 import { fixPlace, GAP_KINDS, gapSentence, NEEDED_FOR_MOST, readKnown, reportGap, startWarnings, startWords, waitsOn, warningLines, warningSentence, WHAT_MOST } from "./gaps.js";
 import type { Acts } from "./github-act.js";
 import { NotValid } from "./github-act.js";
@@ -168,7 +168,7 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
     keyed: true,
     title: "Post your plan for an issue",
     description:
-      'For an agent that was started to plan: post the plan as a comment on the issue, and record that it waits for a yes. Say what you will change and where, how you will prove it works, what you are unsure of, and what you will not touch. The plan reaches a person as a card they answer in one press, so give the choices you see as "options" (2 to 4, such as "Build it as written", "Build step 1 only", "Hold: needs a decision on X"), one of them recommended, with "recommended_because", and "builds" true on each one that is a yes. Leave them out and the card offers "Build it" and "Hold". A person can always type their own answer. Then check in as waiting_for_review and stop: a build is started separately, by a person or the session they speak to.',
+      'For an agent that was started to plan: post the plan as a comment on the issue, and record that it waits for a yes. Say what you will change and where, how you will prove it works, what you are unsure of, and what you will not touch. The plan reaches a person as a card they answer in one press, so give the choices you see as "options" (2 to 4, such as "Build it as written", "Build step 1 only", "Hold: needs a decision on X"), one of them recommended, with "recommended_because", and "builds" true on each one that is a yes. Leave them out and the card offers "Build it" and "Hold". A person can always type their own answer. So a person sees what a yes changes without reading the plan, give "outcome" (the headline), "changes" (before → after rows) and "you_will_see"; and "pull" or "size". Then check in as waiting_for_review and stop: a build is started separately, by a person or the session they speak to.',
     writes: true,
     input: {
       issue: { type: "integer", description: "The issue's number.", min: 1 },
@@ -187,6 +187,33 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
         },
       },
       recommended_because: { type: "string", description: "One line on why the recommended option is the one you recommend. Needed with options.", max: 1000, optional: true },
+      outcome: { type: "string", description: 'What is true once the work lands, in one plain line of 100 characters at most: "Bring Hub answers part 2 up to date with main, then land it". Not a question. The card\'s headline, and needed for changes, you_will_see, pull and size to show.', max: 100, optional: true },
+      changes: {
+        type: "list",
+        description: "What changes, one row per thing, its state now and after: at most 6. Each of what, now and after is a short label of 40 characters at most, never a sentence. For a fix-up, the pull request's conflict, checks, migration, queue; for new work, the pieces a person sees.",
+        most: 6,
+        optional: true,
+        of: {
+          what: { type: "string", description: 'The thing that changes: "Checks", "Message list". A short label, never a sentence.', max: 40 },
+          now: { type: "string", description: 'Its state now: "2 failed", "Windows bar with arrows". A short label, not why.', max: 40 },
+          after: { type: "string", description: 'Its state after: "All pass", "Thin bar, only on hover". A short label, not how.', max: 40 },
+          now_state: { type: "string", description: "The symbol drawn for now, when the state is one of these.", enum: CHANGE_STATES, optional: true },
+          after_state: { type: "string", description: "The symbol drawn for after.", enum: CHANGE_STATES, optional: true },
+        },
+      },
+      you_will_see: { type: "strings", description: "What a person will see once it lands: at most 3 lines of about eight words (60 characters).", most: 3, max: 60, optional: true },
+      pull: { type: "integer", description: "The pull request the plan works on. Left out, the card shows the open one that closes the issue, if any.", min: 1, optional: true },
+      size: {
+        type: "object",
+        description: "For work not yet in a pull request: how big it will be. A pull request's own files and lines are read from GitHub.",
+        optional: true,
+        of: {
+          files: { type: "integer", description: "About how many files change.", min: 0, max: 10_000, optional: true },
+          lines: { type: "integer", description: "About how many lines change.", min: 0, max: 1_000_000, optional: true },
+          migrations: { type: "integer", description: "How many migrations it adds.", min: 0, max: 100, optional: true },
+          where: { type: "string", description: "Who sees it: console (the developer console only) or members (the members' app).", enum: WHERE, optional: true },
+        },
+      },
     },
     about: "issue",
     async run(context, args) {
@@ -199,15 +226,23 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
       const words = args.plan.trim();
       // Checked before the comment is made: a card that is refused leaves nothing behind on the issue.
       const card = planCard(found.number, { question: args.question, options: args.options, reason: args.recommended_because });
+      const facts = planFacts({ outcome: args.outcome, changes: args.changes, you_will_see: args.you_will_see, pull: args.pull, size: args.size });
       await acts.comment(context.asker, found.number, `${PLAN_HEADING}\n\n${words}`);
       context.commented(found.number);
       // The words are kept here too: a yes is to this text, not to whatever comment says it is a plan.
       const plan = await desk.planPosted(found.number, words, { githubId: context.caller.githubId, login: context.caller.login, label: context.caller.label, session: context.session?.id ?? null }, card);
+      // The plan, its comment and its card are made; a failure here leaves the card in the layout without them, so the
+      // post is not reported as failed (a second post would make a second plan).
+      const factsKept = await describePlanCard(context.db, plan, facts).then(
+        () => true,
+        () => false,
+      );
       return {
         issue: found.number,
         plan,
         state: "waiting",
         card: { question: card.question, options: card.options.map((option) => option.label) },
+        ...(factsKept ? {} : { facts_kept: false, facts_note: "The card was posted without its outcome, changes and size: they could not be stored. Its question and options show." }),
         next: "Check in as waiting_for_review and stop. Do not start the build yourself.",
       };
     },

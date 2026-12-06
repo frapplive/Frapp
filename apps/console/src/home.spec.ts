@@ -233,13 +233,13 @@ describe("the old Hub landing (#6948)", () => {
     const expected: Record<string, string> = {
       merge: "/pulls",
       agents: "/agents",
-      gaps: "/needs-you#gaps",
-      stalled: "/needs-you#stalled",
-      prompt: "/needs-you#prompt",
+      gaps: "/inbox#gaps",
+      stalled: "/inbox#stalled",
+      prompt: "/inbox#prompt",
       errors: "/health",
-      incidents: "/needs-you#incidents",
-      by_hand: "/needs-you#by_hand",
-      triage: "/needs-you#triage",
+      incidents: "/inbox#incidents",
+      by_hand: "/inbox#by_hand",
+      triage: "/inbox#triage",
     };
     for (const [kind, where] of Object.entries(expected)) {
       expect((await page(`/hub?show=${kind}`)).location).toBe(where);
@@ -248,9 +248,9 @@ describe("the old Hub landing (#6948)", () => {
     expect((await page("/hub?show=<script>")).location).toBe("/hub/dev");
   });
 
-  it("moves incidents, issues done by hand and triage with no priority to Needs you, each a row that opens it", async () => {
+  it("moves incidents, issues done by hand and triage with no priority to Inbox, each a row that opens it", async () => {
     const { page } = await signedIn(TRACKER);
-    const needs = await page("/needs-you");
+    const needs = await page("/inbox");
     expect(needs.html).toContain('<section class="st" id="incidents">');
     expect(needs.html).toContain('title="Open incident"');
     expect(needs.html).toContain('<a class="r t" href="/issues/20">');
@@ -261,14 +261,14 @@ describe("the old Hub landing (#6948)", () => {
     for (const absent of ["Held for now", "Already ranked", "Odd, and theirs", "Everything for you"]) expect(needs.text).not.toContain(absent);
     // The sidebar still counts what waits, and the pull requests ready to merge.
     expect(needs.html).toContain('<span class="el">Pull requests</span><span class="ct" title="1">1</span>');
-    // Needs you's own count takes in the sections it now draws.
-    expect(needs.html).toMatch(/<span class="el">Needs you<\/span><span class="ct"[^>]*>[1-9]/);
+    // the Inbox's own count takes in the sections it now draws.
+    expect(needs.html).toMatch(/<span class="el">Inbox<\/span><span class="ct"[^>]*>[1-9]/);
   });
 
-  it("draws an out-of-date prompt on Needs you as a row that does the job, counts it, and says it on Starting agents", async () => {
+  it("draws an out-of-date prompt in the Inbox as a row that does the job, counts it, and says it on Starting agents", async () => {
     const { db, page } = await signedIn([]);
     await accounts(db);
-    const needs = await page("/needs-you");
+    const needs = await page("/inbox");
     expect(needs.html).toContain('<section class="st" id="prompt">');
     expect(needs.text).toContain("Out-of-date prompt 1");
     expect(needs.text).toContain("Account B · Saved prompt is out of date");
@@ -282,7 +282,7 @@ describe("the old Hub landing (#6948)", () => {
     expect(row).toContain('href="https://claude.ai/code/routines"');
     expect(row).toContain('action="/settings/accounts/test"');
     expect(row).not.toMatch(/Dismiss/i);
-    expect(needs.html).toMatch(/<span class="el">Needs you<\/span><span class="ct" title="1">1<\/span>/);
+    expect(needs.html).toMatch(/<span class="el">Inbox<\/span><span class="ct" title="1">1<\/span>/);
     // Starting agents shows every account, and says it with the row's one state symbol.
     const settings = await page("/settings/accounts");
     expect(settings.text).toContain("Saved prompt has not reported a version");
@@ -301,23 +301,23 @@ describe("the old Hub landing (#6948)", () => {
     expect(row).not.toContain('name="from"');
   });
 
-  it("shows every one of a kind on Needs you, not only the first few", async () => {
+  it("shows every one of a kind in the Inbox, not only the first few", async () => {
     const many = Array.from({ length: WAITING_FIRST + 2 }, (_, index) => issue(100 + index, { title: `[human] Step ${index}` }));
     const { page } = await signedIn([...many, issue(30, { labelled: ["triage"] })]);
-    const needs = await page("/needs-you");
+    const needs = await page("/inbox");
     for (let index = 0; index < WAITING_FIRST + 2; index++) expect(needs.text).toContain(`Step ${index} `);
     expect(needs.text).toContain(`By hand ${WAITING_FIRST + 2}`);
   });
 
   it("leaves out a kind with nothing waiting on the reader", async () => {
     const { page } = await signedIn([issue(33, { labelled: ["P2"] }), issue(30, { labelled: ["triage"] })], OTHER);
-    const needs = await page("/needs-you");
+    const needs = await page("/inbox");
     for (const absent of ["Incidents", "By hand", "Triage, no priority"]) expect(needs.text).not.toContain(absent);
   });
 
   it("escapes a title", async () => {
     const { page } = await signedIn([issue(30, { title: "<img src=x onerror=alert(1)>", labelled: ["triage"] })]);
-    const needs = await page("/needs-you");
+    const needs = await page("/inbox");
     expect(needs.html).not.toContain("<img src=x");
     expect(needs.html).toContain("&lt;img src=x onerror=alert(1)&gt;");
   });

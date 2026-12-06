@@ -36,7 +36,7 @@ const callsHref = (agent: Pick<WorkingAgent, "id">) => `/settings/gateway?sessio
 const stateWord = (agent: WorkingAgent) => agent.summary.words;
 const stateSymbol = (agent: WorkingAgent) => status(agent.summary.symbol, stateWord(agent), agent.summary.until);
 
-/** Where a row opens: a plan waiting for a yes opens its card in the "Needs you" inbox, which is where it is answered; anything else the agent's page. */
+/** Where a row opens: a plan waiting for a yes opens its card in the Inbox, which is where it is answered; anything else the agent's page. */
 const rowHref = (agent: WorkingAgent) => (agent.planWaiting?.card ? `${CARDS_PATH}#card-${agent.planWaiting.card}` : agentHref(agent));
 
 /** An agent's account: a rounded square, where a person is a circle. */
@@ -73,7 +73,7 @@ export function agentRow(agent: WorkingAgent & Partial<Pick<AgentRow, "stages">>
   );
 }
 
-const GROUP_TITLE: Record<Group, string> = { needs_you: "Needs you", working: "Working", stuck: "Stuck", finished: "Finished today" };
+const GROUP_TITLE: Record<Group, string> = { needs_you: "Waiting on you", working: "Working", stuck: "Stuck", finished: "Finished today" };
 const GROUP_EMPTY: Record<Exclude<Group, "finished">, string> = { needs_you: "Nothing waits on a person.", working: "No agent is working.", stuck: "None." };
 
 export type AgentsView = "groups" | "epic";
@@ -94,7 +94,7 @@ export function agentsPage(
   usage: readonly { login: string; label: string; usage: AccountUsage }[] = [],
 ): string {
   const rows = rowsOf(agents);
-  /** "Cannot reach Sentry, gh": the open gaps of an agent's account, for a row in "Needs you". */
+  /** "Cannot reach Sentry, gh": the open gaps of an agent's account, for a row in "Waiting on you". */
   const cannotReach = (row: AgentRow) => {
     const what = gaps.filter((gap) => gap.githubId === row.githubId && gap.label === row.label).map((gap) => gap.what);
     return what.length ? { ...row, cannotReach: `Cannot reach ${what.join(", ")}` } : row;
