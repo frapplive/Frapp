@@ -700,7 +700,7 @@ export function Composer({
           </IconButton>
         }
       />
-      <HoverWord word={reason}>
+      <HoverWord word={reason} steady>
         <button
           type="button"
           aria-label={editing ? COMPOSER_WORDS.saveEdit : COMPOSER_WORDS.send}

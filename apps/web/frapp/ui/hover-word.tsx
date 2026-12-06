@@ -39,6 +39,7 @@ export function HoverWord({
   side = "bottom",
   open,
   onOpenChange,
+  steady = false,
   children,
 }: {
   /** What the control is or what the status says. Nothing shows without it. */
@@ -52,13 +53,25 @@ export function HoverWord({
    */
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
+  /**
+   * Keep the word's machinery around the control even while there is no
+   * word, so a word that comes and goes doesn't remount the control (and
+   * drop its focus, #6830). For a control whose word can clear: a greyed
+   * main action's reason. Left out, a control with no word stays bare.
+   */
+  steady?: boolean;
   /** The control. It must take a ref and spread its props. */
   children: ReactNode;
 }) {
   const provided = useContext(HoverWordsContext);
   const host = useLayerHost();
-  if (!word) return children;
-  const tip = (
+  if (!word && !steady) return children;
+  const tip = !word ? (
+    // The same tree with nothing in it to show, held shut.
+    <Tooltip.Root open={false}>
+      <Tooltip.Trigger asChild>{children}</Tooltip.Trigger>
+    </Tooltip.Root>
+  ) : (
     <Tooltip.Root open={open} onOpenChange={onOpenChange}>
       <Tooltip.Trigger asChild>{children}</Tooltip.Trigger>
       <Tooltip.Portal container={host}>

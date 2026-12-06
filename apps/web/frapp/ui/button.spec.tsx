@@ -169,3 +169,69 @@ describe("a greyed main action", () => {
     expect(button).not.toHaveAccessibleDescription();
   });
 });
+
+/**
+ * A reason that comes or goes leaves the same button in place, so one that
+ * has keyboard focus keeps it (#6830): the task card's Start, Done and
+ * Reopen take their reason from a hold that can clear while the chapter
+ * loads, under a person resting on them.
+ */
+describe("a greyable button whose reason comes or goes", () => {
+  function Create({ unmet }: { unmet: string | null }) {
+    return (
+      <HoverWords>
+        <Button variant="main" unmet={unmet} onClick={onCreate}>
+          Create event
+        </Button>
+      </HoverWords>
+    );
+  }
+  const onCreate = vi.fn();
+
+  it("stays the same button, with focus, when a reason arrives", () => {
+    const { rerender } = render(<Create unmet={null} />);
+    const button = screen.getByRole("button", { name: "Create event" });
+    button.focus();
+    rerender(<Create unmet={REASON} />);
+    const greyed = screen.getByRole("button", { name: "Create event" });
+    expect(greyed).toBe(button);
+    expect(document.activeElement).toBe(button);
+    expect(greyed).toHaveAttribute("aria-disabled", "true");
+    expect(greyed).toHaveAccessibleDescription(REASON);
+  });
+
+  it("stays the same button, with focus, when its reason clears", async () => {
+    onCreate.mockClear();
+    const { rerender } = render(<Create unmet={REASON} />);
+    const button = screen.getByRole("button", { name: "Create event" });
+    button.focus();
+    rerender(<Create unmet={null} />);
+    const met = screen.getByRole("button", { name: "Create event" });
+    expect(met).toBe(button);
+    expect(document.activeElement).toBe(button);
+    expect(met).not.toHaveAttribute("aria-disabled");
+    await userEvent.setup().click(met);
+    expect(onCreate).toHaveBeenCalledTimes(1);
+  });
+
+  it("met, shows no word on hover or focus", async () => {
+    const user = userEvent.setup();
+    render(<Create unmet={null} />);
+    const button = screen.getByRole("button", { name: "Create event" });
+    await user.hover(button);
+    await user.tab();
+    expect(document.activeElement).toBe(button);
+    // Past the word's 400 ms, so a word that was coming would be here.
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+    expect(button).not.toHaveAccessibleDescription();
+  });
+
+  it("a button that is never greyed carries no tooltip", () => {
+    drawn(<Button>Cancel</Button>);
+    // A tooltip's trigger marks its state; a bare button has none.
+    expect(screen.getByRole("button", { name: "Cancel" })).not.toHaveAttribute(
+      "data-state",
+    );
+  });
+});
