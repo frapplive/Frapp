@@ -38,6 +38,7 @@ import {
   type ScreenChannel,
 } from "./screen-channel";
 import { Composer, type ComposerSend } from "./composer";
+import { useThreadGifAttach } from "./composer-attach";
 import { useComposerMentions } from "./composer-mentions";
 import { MessageRow, type RowKit } from "./message-row";
 import { reactionToggle, useMentionTargets, useRowPeople } from "./row-people";
@@ -62,7 +63,8 @@ const AT_END_WITHIN = 80;
  * channel, which stays mounted under it and so keeps its place. The words
  * and the order are web's `ThreadPane`'s: the first message, a line with how
  * many replied, "Load earlier replies", the replies, who is typing, and a
- * composer that replies in it. Its More holds Follow or Stop following.
+ * composer that replies in it, whose plus opens the GIF picker (#7037).
+ * Its More holds Follow or Stop following.
  *
  * Today's thread underneath, not a copy of it: `useMessageThread` (its own
  * cache of replies fed by the open channel's realtime, the read cursor it
@@ -255,6 +257,13 @@ function Thread({
     [viewerId, setDraft, send, notSent],
   );
   const composerMentions = useComposerMentions(channelId);
+  // The plus opens the GIF picker itself (#7037), as web's thread's does. A
+  // GIF reply leaves the draft in place; one that fails stays as a row with
+  // Retry, as a typed reply does.
+  const keepAtEnd = useCallback(() => {
+    atEnd.current = true;
+  }, []);
+  const gifAttach = useThreadGifAttach(thread.sendGif, keepAtEnd, notSent);
 
   let body;
   if (!root && thread.metaError) {
@@ -391,6 +400,7 @@ function Thread({
               error={null}
               hold={isOffline ? SIDE_PANE_WORDS.offline : null}
               onTyping={thread.emitTyping}
+              attach={gifAttach}
             />
           ) : (
             <Text style={styles.refusal}>

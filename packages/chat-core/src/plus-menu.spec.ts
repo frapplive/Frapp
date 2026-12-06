@@ -5,6 +5,8 @@ import {
   PLUS_MENU_PERMISSIONS,
   PLUS_MENU_ROWS,
   plusCreateForms,
+  plusCreateHold,
+  plusCreateRows,
   plusMenuForms,
   plusMenuModel,
   plusMenuShortcut,
@@ -320,5 +322,50 @@ describe("the new look's plus (R6Composer, #6450 step 3c)", () => {
       "unknown",
       "unknown",
     ]);
+  });
+});
+
+describe("the new plus's form rows, shared by both apps (#7037)", () => {
+  const context = {
+    rows: ["poll" as const],
+    forms: [{ command: "poll" as const, roleAllows: true as const }],
+    moduleStatus: "ready" as const,
+    isModuleEnabled: () => true,
+    offline: false,
+    roleRetryHint: "Close this and try again.",
+  };
+
+  it("lists each row with why it is greyed: a reply, then a photo waiting", () => {
+    expect(
+      plusCreateRows(context, { replying: false, photosStaged: 0 }),
+    ).toEqual([{ kind: "poll", label: "Poll", why: null }]);
+    expect(
+      plusCreateRows(context, { replying: true, photosStaged: 0 })[0]!.why,
+    ).toBe("Not while replying");
+    expect(
+      plusCreateRows(context, { replying: false, photosStaged: 2 })[0]!.why,
+    ).toBe("Send the photo first");
+  });
+
+  it("holds a form reached without its row by the same rules", () => {
+    expect(plusCreateHold(context, "poll")).toEqual({
+      loading: false,
+      refused: null,
+    });
+    expect(
+      plusCreateHold(
+        { ...context, forms: [{ command: "poll", roleAllows: "loading" }] },
+        "poll",
+      ),
+    ).toEqual({ loading: true, refused: null });
+    expect(
+      plusCreateHold(
+        { ...context, forms: [{ command: "poll", roleAllows: false }] },
+        "poll",
+      ).refused,
+    ).toBe("Your role can't create polls.");
+    expect(
+      plusCreateHold({ ...context, moduleStatus: "loading" }, "poll").refused,
+    ).toBe("Still loading");
   });
 });

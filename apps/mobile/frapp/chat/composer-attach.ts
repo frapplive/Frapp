@@ -1,11 +1,20 @@
 import { useCallback, useRef } from "react";
-import { PLUS_MENU_RECONNECT, plusMenuModel } from "@repo/chat-core/plus-menu";
+import {
+  PLUS_MENU_CREATE_ROWS,
+  PLUS_MENU_RECONNECT,
+  plusCreateForms,
+  plusMenuModel,
+  type PlusCreateContext,
+} from "@repo/chat-core/plus-menu";
+import type { OutgoingGif } from "@repo/chat-core/types";
 import {
   gifToSend,
   useGifAvailability,
+  useMyPermissions,
   useRequestChatUploadUrl,
   type GifResult,
 } from "@repo/hooks";
+import { type CreateKind, useKeptCreateKinds } from "@repo/hooks/create-drafts";
 import {
   CHAT_PHOTO_LIMIT,
   pickChatPhotos,
@@ -17,17 +26,33 @@ import type {
 } from "@/lib/chat/use-chat-channel";
 import { useConnection } from "@/lib/connection/use-connection";
 import { toast } from "../ui/toast";
+import { useChapterModules } from "./chapter-modules";
+
+/**
+ * The plus's Poll, Event and Task (#7037, step 4g2; web's `ComposerCreate`):
+ * what the shared `plusMenuModel` reads to offer, grey and leave out each
+ * row, which forms hold a kept draft, and what opening one does. The
+ * composer adds `replying` and the photos staged, as web's does.
+ */
+export type ComposerCreate = {
+  context: PlusCreateContext;
+  drafts: ReadonlySet<CreateKind>;
+  onOpen: (kind: CreateKind) => void;
+};
 
 /**
  * What the composer's plus adds to a message (#6995, step 4g): the photos
- * waiting above the field, and the GIF picker. Handed to `Composer` as
- * `attach`; a composer without it draws no plus.
+ * waiting above the field, the GIF picker, and the forms (4g2). Handed to
+ * `Composer` as `attach`; a composer without it draws no plus.
  */
 export type ComposerAttach = {
   /** Photos waiting for the next send, in the order picked. */
   photos: readonly StagedPhoto[];
-  /** Opens the library for as many photos as the message still holds. */
-  pickPhotos: () => void;
+  /**
+   * Opens the library for as many photos as the message still holds;
+   * `null` where the composer takes no photos (a thread's reply).
+   */
+  pickPhotos: (() => void) | null;
   /**
    * Why Photo is greyed, beside its row: offline ("Reconnect first": a
    * photo uploads live, with no outbox behind it), or the message holds no
@@ -45,6 +70,8 @@ export type ComposerAttach = {
     send: (gif: GifResult) => void;
     off: string | null;
   } | null;
+  /** The forms' rows, where this composer offers them (a channel's own). */
+  create: ComposerCreate | null;
 };
 
 /**
@@ -66,11 +93,17 @@ export type ComposerAttach = {
 export function useComposerAttach(
   chat: Pick<
     UseChatChannelResult,
-    "photos" | "addPhotos" | "removePhoto" | "retryPhoto" | "sendGif"
+    | "photos"
+    | "addPhotos"
+    | "removePhoto"
+    | "retryPhoto"
+    | "sendGif"
+    | "viewerId"
   >,
   channelId: string,
   onSent?: () => void,
   takeReply?: () => { replyToId: string; giveBack: () => void } | null,
+  openCreate?: (kind: CreateKind) => void,
 ): ComposerAttach {
   const { isOffline } = useConnection();
   const requestUploadUrl = useRequestChatUploadUrl();
@@ -78,7 +111,9 @@ export function useComposerAttach(
   // Two taps landing in one tick both read the state before it commits, and
   // on Android a second library launch over the first rejects.
   const picking = useRef(false);
-  const { photos, addPhotos, removePhoto, retryPhoto, sendGif } = chat;
+  const { photos, addPhotos, removePhoto, retryPhoto, sendGif, viewerId } =
+    chat;
+  const create = useComposerCreate(viewerId, channelId, openCreate);
   const room = CHAT_PHOTO_LIMIT - photos.length;
   const requestUrl = requestUploadUrl.mutateAsync;
 
@@ -148,5 +183,99 @@ export function useComposerAttach(
           off: isOffline ? PLUS_MENU_RECONNECT : null,
         }
       : null,
+    create,
   };
 }
+
+/**
+ * What the plus's form rows read for one channel, by the context web's
+ * conversation passes: the board's rows (`PLUS_MENU_CREATE_ROWS`), the
+ * member's role (`plusCreateForms`), the chapter's modules and the
+ * connection. Only the forms the phone has built yet are offered
+ * (`PHONE_CREATE_ROWS`). The form screen reads the same, so a form reached
+ * any other way than its row is held by the same rules (#7037).
+ */
+export function usePlusCreateContext(): PlusCreateContext {
+  const { isOffline } = useConnection();
+  const permissionsRead = useMyPermissions();
+  const permissions = permissionsRead.data?.permissions as
+    readonly string[] | undefined;
+  const modules = useChapterModules();
+  return {
+    rows: PLUS_MENU_CREATE_ROWS.filter((row) =>
+      PHONE_CREATE_ROWS.includes(row),
+    ),
+    forms: plusCreateForms(permissions, permissionsRead.isError),
+    moduleStatus: modules.status,
+    isModuleEnabled: modules.isEnabled,
+    offline: isOffline,
+    // Read only by a form reached without its row; the plus draws no
+    // footer, as web's doesn't.
+    roleRetryHint: PHONE_ROLE_RETRY,
+  };
+}
+
+/** What the member does when their role couldn't be read, on the phone. */
+const PHONE_ROLE_RETRY = "Close this and try again.";
+
+/**
+ * The plus's Poll, Event and Task for one channel. Without `onOpen` there
+ * is no form to open, so no rows.
+ */
+function useComposerCreate(
+  viewerId: string | null,
+  channelId: string,
+  onOpen: ((kind: CreateKind) => void) | undefined,
+): ComposerCreate | null {
+  const context = usePlusCreateContext();
+  const drafts = useKeptCreateKinds(viewerId, channelId);
+  if (!onOpen) return null;
+  return { context, drafts, onOpen };
+}
+
+/** The plus's forms built on the phone so far: Event and Task are 4g3. */
+const PHONE_CREATE_ROWS: readonly CreateKind[] = ["poll"];
+
+/**
+ * A thread's reply plus (#7037, step 4g2): a GIF is all it holds, so the
+ * composer's plus opens the picker itself, as web's thread does. The GIF
+ * goes as a reply in the thread (`useMessageThread().sendGif`); one that
+ * didn't send stays as a row with Retry, and `onSent` runs as it goes so
+ * the list keeps to its end. Where this server has no GIF search, nothing:
+ * no plus.
+ */
+export function useThreadGifAttach(
+  sendGif: (gif: OutgoingGif) => Promise<{ error: string | null }>,
+  onSent: () => void,
+  notSent: (error: string | null) => void,
+): ComposerAttach | null {
+  const { isOffline } = useConnection();
+  const gifs = useGifAvailability();
+  const { provider } = gifs;
+  const send = useCallback(
+    (gif: GifResult) => {
+      onSent();
+      void sendGif(gifToSend(gif, provider)).then(({ error }) =>
+        notSent(error),
+      );
+    },
+    [sendGif, provider, onSent, notSent],
+  );
+  if (!gifs.available) return null;
+  return {
+    photos: NO_PHOTOS,
+    pickPhotos: null,
+    photoOff: null,
+    removePhoto: ignore,
+    retryPhoto: ignore,
+    gif: {
+      provider,
+      send,
+      off: isOffline ? PLUS_MENU_RECONNECT : null,
+    },
+    create: null,
+  };
+}
+
+const NO_PHOTOS: readonly StagedPhoto[] = [];
+const ignore = () => undefined;

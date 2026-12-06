@@ -1,3 +1,4 @@
+import type { PlusMenuModuleStatus } from "@repo/chat-core/plus-menu";
 import { pollsGateOf, type PollsGate } from "@repo/chat-core/polls";
 import {
   paidWriteHold,
@@ -7,21 +8,36 @@ import {
 import { useConnection } from "@/lib/connection/use-connection";
 
 /**
- * Whether Polls is on for the chapter, or why that isn't known, and a way
- * to read it again: the one rule web's new chat shares
- * (`useChapterModulesRead` in `@repo/hooks`), with the phone's connection
- * state.
+ * Which of the chapter's modules are on, and where that read stands
+ * (`useChapterModulesRead` in `@repo/hooks`, the one rule web's and the
+ * phone's new chat share), with the phone's connection state: the plus's
+ * rows read the status (#7037), a poll card reads whether Polls is on.
+ * Web's `useChapterModules` is the same hook.
  */
-export function usePollsGate(): { gate: PollsGate; retry: () => void } {
+export function useChapterModules(): {
+  status: PlusMenuModuleStatus;
+  isEnabled: (moduleKey: string) => boolean;
+  /** Whether Polls is on, or why that isn't known (`pollsGateOf`). */
+  pollsGate: PollsGate;
+  retry: () => void;
+} {
   const chapter = useCurrentChapter();
   const read = useChapterModulesRead(chapter, useConnection().isOffline);
   return {
-    gate: pollsGateOf({
+    status: read.status,
+    isEnabled: read.isEnabled,
+    pollsGate: pollsGateOf({
       pollsEnabled: read.pollsEnabled,
       fetchStatus: chapter.fetchStatus,
     }),
     retry: read.retry,
   };
+}
+
+/** Whether Polls is on for the chapter, and a way to read it again. */
+export function usePollsGate(): { gate: PollsGate; retry: () => void } {
+  const { pollsGate, retry } = useChapterModules();
+  return { gate: pollsGate, retry };
 }
 
 /**

@@ -14,6 +14,7 @@ const state = vi.hoisted(() => ({
   blocked: new Set<string>(),
   /** Who the composer's `@` offers (`useMentionPickerSources`). */
   pickerMembers: [] as { user_id: string; display_name: string }[],
+  gifsAvailable: true,
 }));
 
 vi.mock("react-native", async () => {
@@ -32,6 +33,40 @@ vi.mock("@repo/hooks", async () => {
     ...names,
     useChapterAccent: () => null,
     useCurrentChapter: () => ({ data: undefined }),
+    // The reply's plus opens the GIF picker itself (4g2).
+    useGifAvailability: () => ({
+      available: state.gifsAvailable,
+      provider: "KLIPY",
+    }),
+    gifToSend: (gif: { id: string }, provider: string) => ({
+      id: gif.id,
+      provider,
+    }),
+    useGifSearch: () => ({
+      results: [
+        {
+          id: "g1",
+          title: "Wave",
+          preview: { url: "https://gifs.test/g1.webp", width: 1, height: 1 },
+        },
+      ],
+      isLoading: false,
+      isSearching: false,
+      isError: false,
+      hasNextPage: false,
+      isFetchingNextPage: false,
+      isFetchNextPageError: false,
+      fetchNextPage: vi.fn(),
+      refetch: vi.fn(),
+    }),
+    useGifFavorites: () => ({
+      favorites: [],
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+      isStarred: () => false,
+    }),
+    useToggleGifFavorite: () => ({ mutate: vi.fn() }),
     useChannels: () => ({
       data: state.channels,
       isError: false,
@@ -102,6 +137,7 @@ vi.mock("@/lib/chat/use-thread-block-list", () => ({
 
 import {
   COMPOSER_WORDS,
+  GIF_PICKER_WORDS,
   MESSAGE_WORDS,
   SIDE_PANE_WORDS,
 } from "@repo/validation";
@@ -151,6 +187,7 @@ describe("a thread on the phone", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     state.pickerMembers = [];
+    state.gifsAvailable = true;
     sequence = 0;
     state.channels = [
       { id: "ch1", name: "general", type: "TEXT", can_post: true },
@@ -188,7 +225,7 @@ describe("a thread on the phone", () => {
       typingUsers: [],
       setFollow: vi.fn(async () => undefined),
       send: vi.fn(async () => ({ error: null })),
-      sendGif: vi.fn(),
+      sendGif: vi.fn(async () => ({ error: null })),
       retry: vi.fn(async () => ({ error: null })),
       discard: vi.fn(),
       emitTyping: vi.fn(),
@@ -482,5 +519,42 @@ describe("a thread on the phone", () => {
     await draw();
     expect(screenText(tree!)).toContain("Jordan Ellis");
     expect(screenText(tree!)).toMatch(/typing/);
+  });
+
+  it("opens the GIF sheet straight from the reply's plus, and sends the pick in the thread (4g2)", async () => {
+    await draw();
+    // A GIF is all it holds, so there is no menu of one.
+    expect(labelled(COMPOSER_WORDS.add)).toHaveLength(0);
+    await press(COMPOSER_WORDS.sendGif);
+    expect(labelled(GIF_PICKER_WORDS.label)).not.toHaveLength(0);
+    await press(GIF_PICKER_WORDS.send("Wave"));
+    expect(state.thread.sendGif).toHaveBeenCalledWith({
+      id: "g1",
+      provider: "KLIPY",
+    });
+  });
+
+  it("says why a GIF reply didn't send", async () => {
+    state.thread = {
+      ...state.thread,
+      sendGif: vi.fn(async () => ({ error: "No signal." })),
+    };
+    await draw();
+    await press(COMPOSER_WORDS.sendGif);
+    await press(GIF_PICKER_WORDS.send("Wave"));
+    expect(state.toasts).toContain(
+      `${SIDE_PANE_WORDS.replyNotSent} No signal.`,
+    );
+  });
+
+  it("offers no plus offline, or where GIF search isn't set up", async () => {
+    state.offline = true;
+    await draw();
+    expect(labelled(COMPOSER_WORDS.sendGif)).toHaveLength(0);
+    act(() => tree?.unmount());
+    state.offline = false;
+    state.gifsAvailable = false;
+    await draw();
+    expect(labelled(COMPOSER_WORDS.sendGif)).toHaveLength(0);
   });
 });

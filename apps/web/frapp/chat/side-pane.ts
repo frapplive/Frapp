@@ -2,7 +2,7 @@
 
 import { useCallback, useState } from "react";
 import { CHAT_MESSAGE_PARAM, CHAT_THREAD_PARAM } from "@/lib/chat/chat-links";
-import type { CreateKind } from "./create-drafts";
+import type { CreateKind } from "@repo/hooks/create-drafts";
 
 /**
  * The one pane beside a conversation (R6Chat, R6Thread, R15Messages): who is
@@ -19,8 +19,8 @@ export type SidePane =
  * A pane the member opened, for this visit only: from the header, Search,
  * Pinned (from a direct conversation's menu), or the channel's details
  * behind "..."; from the composer's plus, a poll's, an event's or a task's
- * form, whose draft is kept while it is away (`create-drafts.ts`). Not
- * remembered as Members is; a conversation never opens on one.
+ * form, whose draft is kept while it is away (`@repo/hooks/create-drafts`).
+ * Not remembered as Members is; a conversation never opens on one.
  */
 export type AskedPane = "search" | "pinned" | "details" | CreateKind;
 
