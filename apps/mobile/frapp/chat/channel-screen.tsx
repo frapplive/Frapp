@@ -43,7 +43,6 @@ import {
 } from "@repo/validation";
 import { postRefusalHint, selectPostCapability } from "@/lib/chat/channel-list";
 import { useChatDensity } from "@/lib/chat/chat-density";
-import { recordEmojiUse } from "@/lib/chat/emoji-choices";
 import { useChatChannel } from "@/lib/chat/use-chat-channel";
 import { useThreadBlockList } from "@/lib/chat/use-thread-block-list";
 import { KeyboardAvoidingArea } from "@/lib/keyboard";
@@ -202,7 +201,7 @@ function Conversation({ channel }: { channel: ScreenChannel }) {
   );
   const mark = useConversationOpenMark(channel.id, stamped);
 
-  const { thread } = useThreadBlockList(chat.messages, viewerId);
+  const { thread, blockState } = useThreadBlockList(chat.messages, viewerId);
   const rows = useMemo(() => decorateThread(thread.rows), [thread.rows]);
 
   // The Holiday season's flair (#6149), read once here for every row. Not
@@ -238,16 +237,14 @@ function Conversation({ channel }: { channel: ScreenChannel }) {
       }),
       flair: { on: flairOn, candles },
       canReact,
+      blockState,
+      // As web's: a chip joins or leaves a reaction already there, and isn't
+      // counted toward the member's frequent emoji (only a pick from the
+      // quick row or the picker is, `frapp-ui.md` § Emoji picker).
       toggleReaction: (message, emoji) => {
         const reactors = message.reactions[reactionActionType(emoji)] ?? [];
         const mine = !!viewerId && reactors.includes(viewerId);
-        if (mine) {
-          void unreact(message.id, emoji);
-          return;
-        }
-        // Only an add counts toward the member's frequent emoji.
-        recordEmojiUse(emoji);
-        void react(message.id, emoji);
+        void (mine ? unreact(message.id, emoji) : react(message.id, emoji));
       },
       retry: (message) => void retry(message.client_message_id),
       discard: (message) => void discard(message.client_message_id),
@@ -262,6 +259,7 @@ function Conversation({ channel }: { channel: ScreenChannel }) {
       flairOn,
       candles,
       canReact,
+      blockState,
       react,
       unreact,
       retry,

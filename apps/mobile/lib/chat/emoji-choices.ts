@@ -25,19 +25,25 @@ import { recordRecentEmoji } from "./recent-emoji";
  * The member's emoji choices on this phone (#6735), the twin of web's
  * `frapp/chat/emoji-choices.ts` over the same storage keys and the same
  * shared rules: the emoji they use most (`@repo/chat-core/emoji-frequent`),
- * which fill the quick reactions and the picker's first section, and their
- * skin tone.
+ * which fill the quick reactions, and their skin tone. What reads and
+ * records them on the phone comes with its picker sheet and quick row
+ * (#6967, #6968); the picker's Frequently used list and the tone's setter
+ * are added there.
  *
  * AsyncStorage, read once and best-effort, as the recents are
  * (`./recent-emoji`): a storage error reads as a new member's (the four
  * default reactions, no tone), and a failed write keeps the choice until the
  * app restarts. A use waits for the read, then lands on top of what was
- * stored, so a reaction on a cold start doesn't wipe the earlier ones.
+ * stored, so a reaction on a cold start doesn't wipe the earlier ones; and
+ * when the read failed, a use counts for this run but isn't written, so it
+ * can't overwrite a stored list the phone couldn't see.
  */
 const NO_USES: readonly EmojiUse[] = [];
 let uses: readonly EmojiUse[] = NO_USES;
 let tone: SkinTone = 0;
 let hydration: Promise<void> | null = null;
+/** The stored read failed: what this run holds isn't all there is. */
+let readFailed = false;
 const listeners = new Set<() => void>();
 
 function notify() {
@@ -71,7 +77,8 @@ function hydrate(): Promise<void> {
         notify();
       })
       .catch(() => {
-        /* A new member's choices. */
+        // A new member's choices for this run, never written over the store.
+        readFailed = true;
       });
   }
   return hydration;
@@ -118,6 +125,7 @@ export function recordEmojiUse(emoji: string): void {
   void hydrate().then(() => {
     uses = withEmojiUse(uses, emoji, Date.now());
     notify();
+    if (readFailed) return;
     AsyncStorage.setItem(
       FREQUENT_EMOJI_STORAGE_KEY,
       serializeFrequentEmoji(uses),
@@ -141,6 +149,7 @@ export function resetEmojiChoicesForTests(): void {
   uses = NO_USES;
   tone = 0;
   hydration = null;
+  readFailed = false;
   ranked = null;
   quick = null;
   listeners.clear();

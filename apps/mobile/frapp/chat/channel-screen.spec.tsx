@@ -14,8 +14,13 @@ const state = vi.hoisted(() => ({
   cursorActive: [] as boolean[],
   flairOn: false,
   roleColors: {} as Record<string, string>,
-  recorded: [] as string[],
   toasts: [] as string[],
+  blockState: {
+    status: "ready" as const,
+    ids: new Set<string>(),
+    unblocked: new Set<string>(),
+    cleared: new Set<string>(),
+  },
 }));
 
 vi.mock("react-native", async () => {
@@ -88,9 +93,6 @@ vi.mock("@repo/hooks", async () => {
 vi.mock("@repo/hooks/open-chat-transport", () => ({
   useReportOpenChatTransport: (status: unknown) => state.reported.push(status),
 }));
-vi.mock("@/lib/chat/emoji-choices", () => ({
-  recordEmojiUse: (emoji: string) => state.recorded.push(emoji),
-}));
 vi.mock("@/frapp/ui/toast", async () => ({
   ...(await vi.importActual<typeof import("@/frapp/ui/toast")>(
     "@/frapp/ui/toast",
@@ -108,6 +110,7 @@ vi.mock("@/lib/chat/use-thread-block-list", () => ({
         .map((message) => ({ message, visibility: "visible" })),
       heldCount: state.held,
     },
+    blockState: state.blockState,
   }),
 }));
 
@@ -187,7 +190,6 @@ describe("a channel on the phone", () => {
     state.cursorActive = [];
     state.flairOn = false;
     state.roleColors = {};
-    state.recorded = [];
     state.toasts = [];
     state.chat = {
       messages: [
@@ -394,7 +396,7 @@ describe("a channel on the phone", () => {
     expect(screenText(tree!)).toContain("read-only");
   });
 
-  it("adds a reaction on someone else's chip and takes back the member's own, counting only the add", async () => {
+  it("adds a reaction on someone else's chip and takes back the member's own", async () => {
     const reacted = message("u1", "Dues are in", "2026-12-04T18:07:00Z", {
       reactions: { "reaction:👍": ["u1"], "reaction:🎉": ["u2"] },
     } as Partial<ChatMessage>);
@@ -404,7 +406,6 @@ describe("a channel on the phone", () => {
     expect(state.chat.react).toHaveBeenCalledWith(reacted.id, "👍");
     await press(MESSAGE_WORDS.reactedWith(1, "🎉"));
     expect(state.chat.unreact).toHaveBeenCalledWith(reacted.id, "🎉");
-    expect(state.recorded).toEqual(["👍"]);
   });
 
   it("holds the reactions still in a channel the member can't post in", async () => {

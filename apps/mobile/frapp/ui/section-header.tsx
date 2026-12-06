@@ -90,7 +90,10 @@ export function SectionHeader({
           </Pressable>
         </Pressable>
       ) : (
+        // One element to a screen reader, named with the title's characters:
+        // an emoji in it is an image that names nothing.
         <View
+          accessible
           accessibilityRole="header"
           accessibilityLabel={title}
           style={styles.fold}

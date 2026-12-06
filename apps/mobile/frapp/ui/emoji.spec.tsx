@@ -137,10 +137,12 @@ describe("Emoji on the phone", () => {
       expect(images(drawn).map((image) => image.props.source)).toEqual([
         emojiImageUrl("🎉"),
       ]);
-      expect(
-        drawn.root.findByProps({ accessibilityRole: "header" }).props
-          .accessibilityLabel,
-      ).toBe("🎉 Socials");
+      const heading = drawn.root.findByProps({ accessibilityRole: "header" });
+      expect(heading.props.accessibilityLabel).toBe("🎉 Socials");
+      // A View is read by its label only when it is one element.
+      if ((heading.type as unknown) === "View") {
+        expect(heading.props.accessible).toBe(true);
+      }
     }
   });
 

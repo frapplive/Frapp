@@ -7,6 +7,7 @@ import {
   type AccessibilityActionEvent,
 } from "react-native";
 import { TOMBSTONE_TEXT } from "@repo/chat-core/block-copy";
+import { visibleReactions, type BlockState } from "@repo/chat-core/blocks";
 import type { ChatDensity } from "@repo/chat-core/density";
 import {
   isOwnMessage,
@@ -65,6 +66,12 @@ export type RowKit = {
    * read-only or archived channel, the audit log), as on web.
    */
   canReact: boolean;
+  /**
+   * The viewer's block list as the thread reads it (`useThreadBlockList`):
+   * a blocked member's reaction is never drawn, and while the list is
+   * loading only the viewer's own are (`visibleReactions`).
+   */
+  blockState: BlockState;
   /** Adds the member's reaction with `emoji`, or takes theirs back. */
   toggleReaction: (message: ChatMessage, emoji: string) => void;
   retry: (message: ChatMessage) => void;
@@ -143,17 +150,23 @@ export const MessageRow = memo(function MessageRow({
   const flair = kit.flair.on && author.flair;
   const seeReactions = useSeeReactions();
   const reactions = useMemo(
-    () => (quiet ? [] : reactionEntries(message)),
-    [quiet, message],
+    () =>
+      quiet
+        ? []
+        : reactionEntries(
+            visibleReactions(message.reactions ?? {}, kit.blockState, kit.viewerId),
+          ),
+    [quiet, message.reactions, kit.blockState, kit.viewerId],
   );
   const reactionsOn = kit.canReact && message._status === "confirmed";
   const rowActions = useMemo(() => {
     const all = [
       ...(actions ?? []),
       ...(reactionsOn ? reactionActions(reactions) : []),
+      ...(seeReactions && reactions.length > 0 ? [SEE_REACTIONS_ACTION] : []),
     ];
     return all.length ? all : undefined;
-  }, [actions, reactionsOn, reactions]);
+  }, [actions, reactionsOn, reactions, seeReactions]);
   const { density } = kit;
   const bubbles = density === "bubbles";
   const compact = density === "compact";
@@ -242,6 +255,7 @@ export const MessageRow = memo(function MessageRow({
         message={message}
         entries={reactions}
         kit={kit}
+        own={own}
         enabled={reactionsOn}
         seeReactions={seeReactions}
       />
@@ -328,6 +342,13 @@ export const MessageRow = memo(function MessageRow({
           ? (event: AccessibilityActionEvent) => {
               const name = event.nativeEvent.actionName;
               if (links?.length && runLinkAction(links, name)) return;
+              if (name === SEE_REACTIONS_ACTION.name) {
+                // The sheet opens on the first emoji's tab, with the rest a
+                // swipe away, as a long-press on that chip would.
+                const first = reactions[0];
+                if (first) seeReactions?.(message.id, first.action);
+                return;
+              }
               runReactionAction(reactions, name, (emoji) =>
                 kit.toggleReaction(message, emoji),
               );
@@ -359,14 +380,25 @@ type ReactionEntry = {
  * emoji) as today's chips read them; an emoji nobody holds any more is
  * left out.
  */
-function reactionEntries(message: ChatMessage): ReactionEntry[] {
-  return Object.entries(message.reactions ?? {}).flatMap(([action, users]) => {
+function reactionEntries(reactions: ChatMessage["reactions"]): ReactionEntry[] {
+  return Object.entries(reactions).flatMap(([action, users]) => {
     const emoji = emojiFromActionType(action);
-    return emoji && users.length > 0 ? [{ emoji, action, users }] : [];
+    return emoji && Array.isArray(users) && users.length > 0
+      ? [{ emoji, action, users }]
+      : [];
   });
 }
 
 const REACTION_ACTION = "reaction:";
+
+/**
+ * Who reacted, as an action on the row: the row is one element to a screen
+ * reader, so the chips' long-press can't be reached on its own (#6635).
+ */
+const SEE_REACTIONS_ACTION = {
+  name: "see-reactions",
+  label: SEE_WHO_REACTED_A11Y_LABEL,
+};
 
 /** Each chip as an action on the row, named as the chip is. */
 function reactionActions(entries: readonly ReactionEntry[]) {
@@ -402,18 +434,24 @@ function ReactionChips({
   message,
   entries,
   kit,
+  own,
   enabled,
   seeReactions,
 }: {
   message: ChatMessage;
   entries: readonly ReactionEntry[];
   kit: RowKit;
+  /** The viewer's own bubble: a wrapped line of chips sits right too. */
+  own: boolean;
   enabled: boolean;
   seeReactions: SeeReactions | null;
 }) {
   const accent = useAccent();
   return (
-    <View testID="reaction-chips" style={styles.reactions}>
+    <View
+      testID="reaction-chips"
+      style={[styles.reactions, own && styles.reactionsOwn]}
+    >
       {entries.map(({ emoji, action, users }) => {
         const mine = !!kit.viewerId && users.includes(kit.viewerId);
         return (
@@ -423,11 +461,6 @@ function ReactionChips({
             accessibilityRole="button"
             accessibilityLabel={MESSAGE_WORDS.reactedWith(users.length, emoji)}
             accessibilityState={{ selected: mine, disabled: !enabled }}
-            accessibilityActions={
-              seeReactions
-                ? [{ name: "longpress", label: SEE_WHO_REACTED_A11Y_LABEL }]
-                : undefined
-            }
             disabled={!enabled}
             hitSlop={CHIP_REACH}
             onPress={() => kit.toggleReaction(message, emoji)}
@@ -528,6 +561,7 @@ const styles = StyleSheet.create({
     gap: space[1.5],
     marginTop: space[1.5],
   },
+  reactionsOwn: { justifyContent: "flex-end" },
   chip: {
     flexDirection: "row",
     alignItems: "center",

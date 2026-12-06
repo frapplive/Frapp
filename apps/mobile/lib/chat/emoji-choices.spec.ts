@@ -129,8 +129,18 @@ describe("the member's emoji choices on the phone", () => {
     expect(setItem).toHaveBeenCalledWith(RECENT_EMOJI_STORAGE_KEY, "🔥");
   });
 
-  it("still ranks the use for this run when storage can't be read or written", async () => {
+  it("ranks a use for this run but never writes over a store it couldn't read", async () => {
     multiGet.mockRejectedValue(new Error("storage"));
+    getItem.mockRejectedValue(new Error("storage"));
+    recordEmojiUse("🫡");
+    await settle();
+    const seen = await readHooks();
+    expect(seen.quick[0]).toBe("🫡");
+    expect(setItem).not.toHaveBeenCalled();
+  });
+
+  it("keeps the ranking for this run when a write fails", async () => {
+    stored({});
     setItem.mockRejectedValue(new Error("full"));
     recordEmojiUse("🫡");
     await settle();
