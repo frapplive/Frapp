@@ -330,7 +330,7 @@ describe("the usage on the pages", () => {
     await markLimit(db, { githubId: OWNER.id, label: "Account A" }, { until: new Date("2026-12-04T23:00:00Z"), by: OWNER.login, byAgent: false }, clock);
     const issuePage = (await read("/issues/1")).html;
     expect(issuePage).toMatch(/<button class="mi off" type="submit" name="account" value="[^"]*:Account A" disabled>Plan it in Account A \(at its limit\)<\/button>/);
-    expect(issuePage).toContain('<button class="mi off" type="submit" name="account" value="" disabled>Plan it, any free account</button>');
+    expect(issuePage).toContain('<button class="mi" type="submit" name="account" value="">Plan it, any free account (waits in line)</button>');
     const { rows } = await db.query<{ action: string }>("select action from console.audit_log where action like 'account_limit%' order by id");
     expect(rows.map((row) => row.action)).toEqual(["account_limit_marked", "account_limit_cleared"]);
   });

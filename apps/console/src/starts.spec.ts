@@ -625,8 +625,11 @@ describe("a plan comes before a build", () => {
     const starts = createStarts({ db, fire, key: () => KEY, now: () => clock });
     await starts.setAddress(owner, "Account A", URL_A, TOKEN_A);
     await starts.planPosted(1, "The plan.", { ...owner, label: "Account A", session: "planner" });
-    expect(await refusal(starts.start({ kind: "build", issue: 1, account: null, by: owner }))).toMatchObject({ code: "http_429", failed: true });
+    // Anthropic's 429 is room (#7018): the start queue keeps it waiting, and the account is marked at its limit for the hour.
+    expect(await refusal(starts.start({ kind: "build", issue: 1, account: null, by: owner }))).toMatchObject({ code: "http_429", failed: true, noRoom: true });
     expect(await starts.planFor(1)).toMatchObject({ issue: 1 });
+    expect((await db.query("select set_by_login from console.account_limits")).rows).toEqual([{ set_by_login: "console" }]);
+    await db.query("delete from console.account_limits");
     ok = true;
     await starts.start({ kind: "build", issue: 1, account: null, by: owner });
     expect(await starts.planFor(1)).toBeNull();
