@@ -5,9 +5,8 @@ import { useRouter } from "next/navigation";
 import { useRef, type KeyboardEvent } from "react";
 import {
   SHAPE_SET_ORDER,
-  scaleForWeb,
   shapeSets,
-  webSpace,
+  space,
   type ShapeSetName,
 } from "@repo/theme/tokens";
 import { SHAPE_WORDS } from "@repo/validation";
@@ -24,14 +23,13 @@ import { SectionHeader } from "../ui/section-header";
  * whatever padding a set draws inside it. Worked out from the space scale:
  * no size token names a drawing this page alone has.
  */
-const PREVIEW_WIDTH = webSpace[12] + webSpace[12];
+const PREVIEW_WIDTH = space[12] + space[12];
 
 /**
  * A set, drawn: a pane holding a button and a field, in that set's own
  * corners and its own step of spacing. It reads the set's numbers, never
  * the stylesheet's variables, so the three drawings differ whichever set
- * the page itself is drawn in, at web's base scale as the stylesheet draws
- * them (#7025). For the eye only: the row's name and line
+ * the page itself is drawn in. For the eye only: the row's name and line
  * say the same to a screen reader.
  */
 function ShapePreview({ set }: { set: ShapeSetName }) {
@@ -44,21 +42,21 @@ function ShapePreview({ set }: { set: ShapeSetName }) {
         className="fr:flex fr:items-center fr:gap-1.5 fr:border fr:border-line fr:bg-pane"
         style={{
           width: PREVIEW_WIDTH,
-          borderRadius: scaleForWeb(radius.pane),
+          borderRadius: radius.pane,
           // The window's inset is the set's step of spacing at this scale;
           // a pane's own padding would leave no room for what it holds.
-          padding: scaleForWeb(size.windowInset),
+          padding: size.windowInset,
         }}
       >
         <span
           data-part="button"
           className="fr:h-6 fr:w-8 fr:shrink-0 fr:bg-main-button"
-          style={{ borderRadius: scaleForWeb(radius.button) }}
+          style={{ borderRadius: radius.button }}
         />
         <span
           data-part="field"
           className="fr:h-6 fr:min-w-0 fr:flex-1 fr:border fr:border-field-edge fr:bg-fill-field"
-          style={{ borderRadius: scaleForWeb(radius.field) }}
+          style={{ borderRadius: radius.field }}
         />
       </div>
     </div>

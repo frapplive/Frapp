@@ -22,7 +22,7 @@ import {
   type GifResult,
 } from "@repo/hooks";
 import { errorCopy } from "@repo/hooks/error-copy";
-import { webSize, webSpace } from "@repo/theme/tokens";
+import { size, space } from "@repo/theme/tokens";
 import { GIF_PICKER_WORDS } from "@repo/validation";
 import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
@@ -125,7 +125,7 @@ export function GifSymbol({ className }: { className?: string }) {
 type GifTab = "search" | "favorites";
 
 /** Two columns across the popover, inside its inset, with a gap between. */
-const TILE_WIDTH = (webSize.popover - webSpace[3] * 2 - webSpace[2]) / 2;
+const TILE_WIDTH = (size.popover - space[3] * 2 - space[2]) / 2;
 
 function GifPanel({
   provider,
@@ -302,9 +302,9 @@ function GifScroller({
  * the columns both apps lay out (`@repo/chat-core/gif-layout`).
  */
 const TILE_BOUNDS = {
-  min: webSize.row,
-  max: webSize.photo * 1.5,
-  gap: webSpace[2],
+  min: size.row,
+  max: size.photo * 1.5,
+  gap: space[2],
 };
 
 const tileHeight = (gif: GifResult) =>

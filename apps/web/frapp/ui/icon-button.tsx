@@ -41,7 +41,7 @@ const ICON_BUTTON_SIZE_CLASSES = {
   small: "fr:size-control-small",
 } as const satisfies Record<IconButtonSize, string>;
 
-/** An icon button is as tall as a button: `base` (32 on web), or `small` (28). */
+/** An icon button is as tall as a button: `base` (36), or `small` (32). */
 type IconButtonSize = Extract<ControlSize, "base" | "small">;
 
 export type IconButtonProps = Omit<
