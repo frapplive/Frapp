@@ -65,6 +65,7 @@ describeIntegration('One DM per pair against live PostgREST', () => {
       unused,
       unused,
       unused,
+      { wake: () => undefined } as never,
     );
 
     assertOk(

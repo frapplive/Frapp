@@ -170,6 +170,7 @@ export function EventMeetingLists({
       ) : null}
       <EventAttachmentsSection
         attachments={editor.attachments}
+        hidden={editor.attachmentsHidden}
         canEdit={editable}
         documentsOn={documentsOn}
         onChange={(update) => editor.change("attachments", update)}
@@ -939,11 +940,14 @@ function AgendaSuggestions({
  */
 export function EventAttachmentsSection({
   attachments,
+  hidden = 0,
   canEdit,
   documentsOn,
   onChange,
 }: {
   attachments: EventAttachment[];
+  /** Stored attachments this build can't show (`useEventListsEditor`). */
+  hidden?: number;
   canEdit: boolean;
   documentsOn: DocumentsModule;
   onChange: (update: (current: EventAttachment[]) => EventAttachment[]) => void;
@@ -954,6 +958,7 @@ export function EventAttachmentsSection({
       <h3 className={HEADING}>Attachments</h3>
       <FrappLinksEditor
         links={attachments}
+        hidden={hidden}
         canEdit={canEdit}
         documentsOn={documentsOn}
         onChange={onChange}

@@ -42,8 +42,16 @@ export const LINK_PREVIEW_BATCH = 5;
  * in a tick, not all five, and every other chapter's links still move.
  */
 export const LINK_PREVIEW_CANDIDATES = 50;
-/** Gone rows whose image is deleted per tick. */
+/** Gone rows whose image is deleted per read of them. */
 export const LINK_PREVIEW_GONE_BATCH = 20;
+/**
+ * Passes one run may make: a pass that left links waiting, or that a wake
+ * landed in, is followed by another, up to this many, and a gone-row read
+ * that came back full is followed by another, up to this many. Six is what
+ * the old five-second tick made in the 30 seconds between two of today's
+ * ticks, so a backlog drains no slower than it did (#6061 step 5).
+ */
+export const LINK_PREVIEW_MAX_PASSES = 6;
 /**
  * How long a read that broke on the way waits before the next try. Short,
  * because a preview is wanted while the conversation is still on screen.
@@ -58,7 +66,8 @@ const LINK_PREVIEW_WINDOW_MS = 24 * 60 * 60 * 1000;
  * and embeds). The message's Realtime UPDATE echo carries the card to every
  * open chat; until then, and whenever there is no card, the link shows plain.
  *
- * Every five seconds: claim each waiting row with a compare-and-set on its
+ * On each send or edit with a link (`wake`), and every 30 seconds as a
+ * fallback: claim each waiting row with a compare-and-set on its
  * attempt count (so of several API replicas only one reads it), read the
  * page through the guarded fetcher, copy its image into the private `chat`
  * bucket, and store the card only while the message still links that URL.
@@ -70,6 +79,10 @@ const LINK_PREVIEW_WINDOW_MS = 24 * 60 * 60 * 1000;
 export class LinkPreviewSweepService {
   private readonly logger = new Logger(LinkPreviewSweepService.name);
   private running = false;
+  /** A wake came while a sweep was running: sweep once more when it ends. */
+  private sweepAgain = false;
+  /** A tick asked for the gone rows' reap, which the running sweep owes. */
+  private reapWanted = false;
 
   constructor(
     @Inject(CHAT_LINK_PREVIEW_REPOSITORY)
@@ -80,22 +93,76 @@ export class LinkPreviewSweepService {
     private readonly storage: IStorageProvider,
   ) {}
 
-  @ReportedCron(CronExpression.EVERY_5_SECONDS)
+  /**
+   * The fallback tick. A send or edit through the API wakes the sweep at
+   * once (`wake`), and the API runs one instance, so this tick is for what
+   * no wake reaches: a link the server posted itself, a read tried again
+   * after a break, and the images of gone rows. Every 30 seconds rather than
+   * every 5: each tick is two database reads even when nothing waits, and
+   * at 5 seconds that was 24 calls a minute, the most of any scheduled job
+   * (#6061 step 5).
+   */
+  @ReportedCron(CronExpression.EVERY_30_SECONDS)
   async handleLinkPreviewSweep(): Promise<void> {
-    if (this.running) return;
+    await this.runSweep(true);
+  }
+
+  /**
+   * Reads a just-sent or just-edited message's link now instead of at the
+   * next tick. Takes the message's text and does nothing when it holds no
+   * `://` at all, so a plain message costs no read; a text that only looks
+   * like a link costs one read that finds nothing. Never throws: a failed
+   * wake leaves the row for the tick.
+   */
+  wake(text: string | null | undefined): void {
+    if (!text?.includes('://')) return;
+    this.runSweep(false).catch((error: unknown) => {
+      reportCaughtFailure(this.logger, {
+        level: 'warning',
+        site: 'link-preview-wake',
+        message: 'link preview wake failed; the next tick reads it',
+        error,
+      });
+    });
+  }
+
+  /**
+   * One sweep at a time per process. A wake that lands while one is running
+   * asks it to look once more when it ends, since its read may have been
+   * made before the new row was queued; a tick that lands then hands it the
+   * reap, so a busy stretch of wakes never skips the gone rows. A pass that
+   * left links waiting goes again too, so a burst of more than one batch
+   * doesn't wait for the tick.
+   */
+  private async runSweep(reap: boolean): Promise<void> {
+    if (reap) this.reapWanted = true;
+    if (this.running) {
+      this.sweepAgain = true;
+      return;
+    }
     this.running = true;
     try {
-      await this.sweep(Date.now());
-      await this.reapGone();
+      for (let pass = 0; pass < LINK_PREVIEW_MAX_PASSES; pass++) {
+        this.sweepAgain = false;
+        const { more } = await this.sweep(Date.now());
+        if (this.reapWanted) {
+          this.reapWanted = false;
+          await this.reapGone();
+        }
+        if (!more && !this.sweepAgain) break;
+      }
     } finally {
       this.running = false;
     }
   }
 
-  /** One tick's reads. Returns how many it read, carded and found failing. */
+  /**
+   * One pass's reads. Returns how many it read, carded and found failing, and
+   * whether links were left waiting past this pass's batch.
+   */
   async sweep(
     now: number,
-  ): Promise<{ read: number; carded: number; failed: number }> {
+  ): Promise<{ read: number; carded: number; failed: number; more: boolean }> {
     const pending = await this.previews.findPending({
       since: new Date(now - LINK_PREVIEW_WINDOW_MS).toISOString(),
       retryBefore: new Date(now - LINK_PREVIEW_RETRY_AFTER_MS).toISOString(),
@@ -158,7 +225,7 @@ export class LinkPreviewSweepService {
         tags: { reason: [...reasons].sort().join(',') },
       });
     }
-    return tally;
+    return { ...tally, more: pending.length > LINK_PREVIEW_BATCH };
   }
 
   /**
@@ -272,17 +339,30 @@ export class LinkPreviewSweepService {
     }
   }
 
-  /** Deletes the images of gone rows, then the rows. */
+  /**
+   * Deletes the images of gone rows, then the rows: a batch at a time, and
+   * another while each comes back full and wholly reaped, up to
+   * {@link LINK_PREVIEW_MAX_PASSES}, so a channel's worth of gone rows clears
+   * as fast as it did on the five-second tick.
+   */
   async reapGone(): Promise<number> {
-    const gone = await this.previews.findGone(LINK_PREVIEW_GONE_BATCH);
     let reaped = 0;
-    for (const row of gone) {
-      if (row.image_path && !(await this.deleteImages([row.image_path]))) {
-        // Kept, so the next tick tries the delete again.
-        continue;
+    for (let pass = 0; pass < LINK_PREVIEW_MAX_PASSES; pass++) {
+      const gone = await this.previews.findGone(LINK_PREVIEW_GONE_BATCH);
+      let reapedNow = 0;
+      for (const row of gone) {
+        if (row.image_path && !(await this.deleteImages([row.image_path]))) {
+          // Kept, so the next tick tries the delete again.
+          continue;
+        }
+        await this.previews.deleteGone(row.chapter_id, row.message_id);
+        reapedNow += 1;
       }
-      await this.previews.deleteGone(row.chapter_id, row.message_id);
-      reaped += 1;
+      reaped += reapedNow;
+      // A short batch is the last; one with a kept row would read it again.
+      if (gone.length < LINK_PREVIEW_GONE_BATCH || reapedNow < gone.length) {
+        break;
+      }
     }
     return reaped;
   }

@@ -26,6 +26,7 @@ import { CHAT_SCHEDULED_MESSAGE_REPOSITORY } from '#domain/repositories/chat-sch
 import type { ChatChannel, ChatMessage } from '#domain/entities/chat.entity';
 import { memberFixture } from './entity-fixtures';
 import { ChatService } from '../../src/application/services/chat.service';
+import { LinkPreviewSweepService } from '../../src/application/workers/link-preview-sweep.service';
 import { CHAT_THREAD_REPOSITORY } from '#domain/repositories/chat-thread.repository.interface';
 import { USER_REPOSITORY } from '#domain/repositories/user.repository.interface';
 import { ChatMentionService } from '../../src/application/services/chat-mention.service';
@@ -307,6 +308,9 @@ export async function createChatServiceFixture() {
     findDisplayIdentitiesByIds: jest.fn().mockResolvedValue([]),
   };
 
+  // A sent or edited link wakes the preview sweep (#6061 step 5).
+  const mockLinkPreviews = { wake: jest.fn() };
+
   // Defaults: caller is a member of the chapter, channel resolves, no special
   // permissions. Individual tests override to exercise denial paths.
   mockChannelRepo.findById.mockResolvedValue(baseChannel);
@@ -375,11 +379,13 @@ export async function createChatServiceFixture() {
       },
       { provide: CHAT_THREAD_REPOSITORY, useValue: mockThreadRepo },
       { provide: USER_REPOSITORY, useValue: mockUserRepo },
+      { provide: LinkPreviewSweepService, useValue: mockLinkPreviews },
     ],
   }).compile();
 
   return {
     service: module.get(ChatService),
+    linkPreviews: mockLinkPreviews,
     attachments: module.get(ChatAttachmentService),
     notificationPreferences: module.get(ChatNotificationPreferenceService),
     categories: module.get(ChatCategoryService),

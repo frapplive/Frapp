@@ -432,3 +432,107 @@ describe("useEventListsEditor, a stale save (#6483)", () => {
     expect(onFailed).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("useEventListsEditor keeps what this build can't read (#5186)", () => {
+  // The event as a later release stored it: an attachment of a kind this
+  // build doesn't know, between two it does, and an agenda field it doesn't
+  // read. The readers skip both, so the lists the screen holds lack them.
+  const STORED = {
+    id: "evt-1",
+    agenda: [
+      { id: "a", text: "A", done: false, owner_id: "u-1" },
+      { id: "b", text: "B", done: false },
+    ],
+    attachments: [
+      { id: "l1", kind: "link", url: "https://a.example", title: "A" },
+      { id: "t1", kind: "task", task_id: "task-9", title: "Task" },
+      { id: "l2", kind: "link", url: "https://b.example", title: "B" },
+    ],
+  };
+  const READ: EventLists = {
+    agenda: [
+      { id: "a", text: "A", done: false },
+      { id: "b", text: "B", done: false },
+    ],
+    attachments: [
+      { id: "l1", kind: "link", url: "https://a.example", title: "A" },
+      { id: "l2", kind: "link", url: "https://b.example", title: "B" },
+    ],
+  };
+
+  function setupStored(PATCH: ReturnType<typeof vi.fn>) {
+    const queryClient = new QueryClient();
+    queryClient.setQueryData(["events", CHAPTER, "evt-1"], STORED);
+    const Wrapper = createHookWrapper({
+      client: { PATCH },
+      queryClient,
+      chapterId: CHAPTER,
+    });
+    const view = renderHook(() => useEventListsEditor("evt-1", READ), {
+      wrapper: Wrapper,
+    });
+    return { ...view, queryClient };
+  }
+
+  it("sends an attachment of an unknown kind back in its place when another is removed", async () => {
+    const PATCH = vi.fn().mockResolvedValue({ data: {}, error: undefined });
+    const { result } = setupStored(PATCH);
+    act(() =>
+      result.current.change("attachments", (list) =>
+        list.filter((link) => link.id !== "l2"),
+      ),
+    );
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(EVENT_LISTS_SAVE_DELAY_MS);
+    });
+    expect(PATCH.mock.calls[0]?.[1].body.attachments).toEqual([
+      { id: "l1", kind: "link", url: "https://a.example", title: "A" },
+      { id: "t1", kind: "task", task_id: "task-9", title: "Task" },
+    ]);
+  });
+
+  it("keeps them from the row the lists came from while the event's own read hasn't landed", async () => {
+    const PATCH = vi.fn().mockResolvedValue({ data: {}, error: undefined });
+    // A calendar row's copy, with nothing under the event's own key yet.
+    const Wrapper = createHookWrapper({
+      client: { PATCH },
+      queryClient: new QueryClient(),
+      chapterId: CHAPTER,
+    });
+    const { result } = renderHook(
+      () => useEventListsEditor("evt-1", { ...READ, stored: STORED }),
+      { wrapper: Wrapper },
+    );
+    expect(result.current.attachmentsHidden).toBe(1);
+    act(() =>
+      result.current.change("attachments", (list) =>
+        list.filter((link) => link.id !== "l1"),
+      ),
+    );
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(EVENT_LISTS_SAVE_DELAY_MS);
+    });
+    expect(PATCH.mock.calls[0]?.[1].body.attachments).toEqual([
+      { id: "t1", kind: "task", task_id: "task-9", title: "Task" },
+      { id: "l2", kind: "link", url: "https://b.example", title: "B" },
+    ]);
+  });
+
+  it("counts what it keeps, so the Attach picker counts it toward the limit", () => {
+    const { result } = setupStored(vi.fn());
+    expect(result.current.attachmentsHidden).toBe(1);
+  });
+
+  it("keeps an agenda field this build doesn't read on the item it belongs to", async () => {
+    const PATCH = vi.fn().mockResolvedValue({ data: {}, error: undefined });
+    const { result } = setupStored(PATCH);
+    act(() => result.current.change("agenda", check("a")));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(EVENT_LISTS_SAVE_DELAY_MS);
+    });
+    expect(PATCH.mock.calls[0]?.[1].body.agenda).toEqual([
+      { id: "a", text: "A", done: true, owner_id: "u-1" },
+      { id: "b", text: "B", done: false },
+    ]);
+  });
+});
