@@ -25,7 +25,7 @@ import {
   remarkDepthCap,
   remarkMentionChips,
   remarkMessageTitles,
-  remarkTaskMentions,
+  remarkRecordMentions,
   rehypeEmojiImages,
   skipsMarkdownParse,
   textOf,
@@ -38,6 +38,7 @@ import { Emoji } from "../ui/emoji";
 import { useAccent } from "../ui/provider";
 import { OnAccentContext } from "./on-accent";
 import { openBodyLink } from "./open-link";
+import { RecordPill } from "./record-pill";
 import { TaskPill } from "./task-pill";
 
 /**
@@ -68,7 +69,8 @@ export type ParsedBody = {
   empty: boolean;
   /**
    * The words as they are drawn, without their marks, for the row's
-   * screen-reader label: a task reads as "a task", never as its address.
+   * screen-reader label: a task reads as "a task" (an event as "an event",
+   * a document as "a document"), never as its address.
    */
   spoken: string;
   /** What trails the words takes a line of its own (after a code block). */
@@ -158,10 +160,10 @@ export function parseMessageBody(
       // The depth cap goes first: every pass after it recurses once per level.
       [remarkDepthCap, { content, flatten }],
       [remarkMessageTitles, { content }],
-      // A task's address is a URL too, so its pill is lifted out before bare
-      // URLs are linked. On every body, as web's new chat runs it, so the
+      // A task's, an event's or a document's address is a URL too, so its
+      // pill is lifted out before bare URLs are linked. On every body, as web's new chat runs it, so the
       // two draw a pill for the same words.
-      remarkTaskMentions,
+      remarkRecordMentions,
       [remarkBareUrls, { content }],
       remarkBreaks,
       [remarkMentionChips, { content, chips }],
@@ -341,13 +343,17 @@ const COMPONENTS: Components = {
   br: () => "\n",
   [MESSAGE_EMOJI_ELEMENT]: EmojiElement,
   mark: ({ children }) => <Mention>{children}</Mention>,
-  // Only `remarkTaskMentions` makes a `data`: a task's pill.
-  data: ({ value, children }) =>
-    typeof value === "string" && value ? (
-      <TaskPill taskId={value} />
-    ) : (
-      <>{children}</>
-    ),
+  // Only `remarkRecordMentions` makes a `data`: a mentioned record's pill,
+  // its kind in `data-record-mention`.
+  data: ({ value, children, ...rest }) => {
+    const kind = (rest as Record<string, unknown>)["data-record-mention"];
+    if (typeof value !== "string" || !value) return <>{children}</>;
+    if (kind === "task") return <TaskPill taskId={value} />;
+    if (kind === "event" || kind === "document") {
+      return <RecordPill kind={kind} id={value} />;
+    }
+    return <>{children}</>;
+  },
   a: ({ node, children }) => {
     // The same decision `collectLinks` makes, so the row's accessibility
     // actions name exactly the links drawn here.

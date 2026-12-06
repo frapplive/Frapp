@@ -63,6 +63,13 @@ vi.mock("@repo/hooks", async () => {
     useMentionRoles: () => ({ data: [{ name: "Treasurer" }] }),
     useNowDate: () => new Date("2026-12-05T12:00:00Z"),
     useTaskMention: () => ({ data: undefined }),
+    useRecordMention: () => ({ data: undefined }),
+    recordMentionShown: () => ({
+      title: "Event",
+      fact: null,
+      muted: true,
+      opens: false,
+    }),
     taskMentionShown: () => ({
       title: "Task",
       facts: [],

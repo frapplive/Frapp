@@ -86,7 +86,8 @@ export * from "./similar-tasks";
 export * from "./standings";
 export * from "./task-card";
 export * from "./task-link-choices";
-// Mentioning a task in chat with `+` (#6485).
+// Mentioning a task, an event or a document in chat with `+` (#6485, #6843).
+export * from "./record-mentions";
 export * from "./task-mentions";
 export * from "./task-review";
 export * from "./task-views";

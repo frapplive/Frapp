@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
 
 /**
  * A task mentioned in a message (#6485, `spec/behavior/chat/README.md`
- * § Mentioning a task): one inline chip where the body holds the task's
+ * § Mentioning a task, an event or a document): one inline chip where the body holds the task's
  * address, the way Linear and GitHub draw an issue reference inside prose.
  *
  * The body carries no title, so the chip asks for it (`useTaskMention`), as

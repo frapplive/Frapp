@@ -1,4 +1,4 @@
-import { plainTaskMentions, withoutTitleMarkers } from "@repo/validation";
+import { plainRecordMentions, withoutTitleMarkers } from "@repo/validation";
 import { FORWARDED_LABEL } from "./forwarded";
 import type { ChatMessageKind, ForwardedFrom, MessageGif } from "./types";
 
@@ -176,9 +176,10 @@ export type MessagePreviewSource = {
 
 /** One flattened line of a body, or `""`. */
 function previewLine(content: string | null | undefined): string {
-  // A task mention reads "a task", never its title or its address (#6485):
-  // a preview can't tell which readers may see the task.
-  return flattenMarkdown(plainTaskMentions(content ?? ""))
+  // A mentioned record reads "a task", "an event" or "a document", never
+  // its name or its address (#6485, #6843):
+  // a preview can't tell which readers may see the record.
+  return flattenMarkdown(plainRecordMentions(content ?? ""))
     .replace(/\s+/g, " ")
     .trim();
 }

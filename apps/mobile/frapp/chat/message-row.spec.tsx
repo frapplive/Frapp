@@ -5,6 +5,8 @@ import type { ChatMessage } from "@repo/chat-core/types";
 const state = vi.hoisted(() => ({
   opened: [] as string[],
   task: undefined as Record<string, unknown> | null | undefined,
+  /** What `/frapp-links/resolve` answered, by record id. */
+  resolved: {} as Record<string, Record<string, unknown> | null | undefined>,
 }));
 
 vi.mock("react-native", async () => {
@@ -19,7 +21,14 @@ vi.mock("@repo/hooks", async () => {
   const tasks = await vi.importActual<
     typeof import("@repo/hooks/task-mentions")
   >("@repo/hooks/task-mentions");
+  const records = await vi.importActual<
+    typeof import("@repo/hooks/record-mentions")
+  >("@repo/hooks/record-mentions");
   return {
+    recordMentionShown: records.recordMentionShown,
+    useRecordMention: ({ id }: { id: string }) => ({
+      data: state.resolved[id],
+    }),
     taskMentionShown: tasks.taskMentionShown,
     useChapterAccent: () => null,
     useNowDate: () => new Date("2026-12-05T12:00:00Z"),
@@ -31,6 +40,7 @@ import { MentionChipTargetsContext } from "@repo/hooks/mention-chips";
 import {
   MESSAGE_WORDS,
   TASK_MENTION_HIDDEN_LABEL,
+  recordMentionToken,
   taskMentionToken,
 } from "@repo/validation";
 import { CHAT_DENSITY_OPTIONS } from "@repo/chat-core/density";
@@ -141,6 +151,7 @@ describe("a message on the phone, in the new look", () => {
   beforeEach(() => {
     state.opened = [];
     state.task = undefined;
+    state.resolved = {};
   });
   afterEach(() => {
     act(() => tree?.unmount());
@@ -313,6 +324,45 @@ describe("a message on the phone, in the new look", () => {
     expect(screenText(draw(message(taskMentionToken(TASK_ID))))).toContain(
       TASK_MENTION_HIDDEN_LABEL.replace(/ /g, "\u00a0"),
     );
+  });
+
+  it("draws a linked event and document as their names, and a neutral word to a reader who can't open them (#6843)", () => {
+    const EVENT_ID = "33333333-3333-4333-8333-333333333333";
+    const DOC_ID = "44444444-4444-4444-8444-444444444444";
+    const words = `be at ${recordMentionToken("event", EVENT_ID)} and read ${recordMentionToken("document", DOC_ID)}`;
+    state.resolved = {
+      [EVENT_ID]: {
+        key: `event:${EVENT_ID}`,
+        state: "ok",
+        title: "Risk committee meeting",
+        date: "2026-12-08T19:00:00",
+      },
+      [DOC_ID]: {
+        key: `document:${DOC_ID}`,
+        state: "ok",
+        title: "Risk management policy",
+        date: null,
+      },
+    };
+    const shown = draw(message(words));
+    expect(shown.root.findAllByProps({ testID: "event-pill" })).not.toEqual([]);
+    expect(shown.root.findAllByProps({ testID: "document-pill" })).not.toEqual(
+      [],
+    );
+    const read = screenText(shown);
+    // Each nested `Text` is listed on its own line.
+    expect(read).toContain(
+      "Risk committee meeting\n\u00a0· Tuesday,\u00a0December\u00a08",
+    );
+    expect(read).toContain("Risk management policy\n\u00a0· Document");
+    expect(read).not.toContain("http");
+    act(() => tree?.unmount());
+
+    state.resolved = { [EVENT_ID]: { key: "", state: "hidden" }, [DOC_ID]: null };
+    const hidden = screenText(draw(message(words)));
+    expect(hidden).toContain("an\u00a0event");
+    expect(hidden).toContain("Removed\u00a0document");
+    expect(hidden).not.toContain("http");
   });
 
   it("puts Edited after the words, and leaves no line for words that draw nothing", () => {

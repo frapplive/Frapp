@@ -2,11 +2,20 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { TaskMention, TaskMentionOption } from "@repo/hooks";
+import type {
+  DocumentMentionOption,
+  EventMentionOption,
+  TaskMention,
+  TaskMentionOption,
+} from "@repo/hooks";
 import {
   COMPOSER_WORDS,
+  recordMentionSuggestions,
+  recordMentionToken,
   taskMentionSuggestions,
   taskMentionToken,
+  type FrappLinkResolved,
+  type RecordMentionTarget,
 } from "@repo/validation";
 import { Composer, type ComposerTarget } from "./composer";
 import type { ComposerMentions } from "./mention-list";
@@ -22,22 +31,46 @@ import { MessageBody } from "./message-body";
  */
 const state = vi.hoisted(() => ({
   tasksOn: true,
+  eventsOn: false,
+  documentsOn: false,
   tasks: [] as TaskMentionOption[],
+  events: [] as EventMentionOption[],
+  documents: [] as DocumentMentionOption[],
   mention: undefined as TaskMention | null | undefined,
-  labelFor: (() => "+Task") as (taskId: string) => string,
+  /** What `/frapp-links/resolve` answered, by record id. */
+  resolved: {} as Record<string, FrappLinkResolved | null | undefined>,
+  labelFor: (() => "+Task") as (target: RecordMentionTarget) => string,
   refresh: (() => undefined) as (content: string) => void,
   now: new Date(),
 }));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useGifAvailability: () => ({ available: false, provider: "" }),
-  useTaskMentionsOn: () => state.tasksOn,
-  useTaskMentionOptions: (query: string | null) => ({
+  useRecordMentionsOn: () => ({
+    tasks: state.tasksOn,
+    events: state.eventsOn,
+    documents: state.documentsOn,
+    any: state.tasksOn || state.eventsOn || state.documentsOn,
+  }),
+  useRecordMentionOptions: (query: string | null, now: Date) => ({
     options:
-      query === null ? [] : taskMentionSuggestions(state.tasks, query),
+      query === null
+        ? []
+        : recordMentionSuggestions(
+            {
+              tasks: state.tasksOn
+                ? taskMentionSuggestions(state.tasks, query)
+                : [],
+              events: state.eventsOn ? state.events : [],
+              documents: state.documentsOn ? state.documents : [],
+            },
+            query,
+            now,
+          ),
     isLoading: false,
   }),
-  useTaskMentionLabelFor: () => state.labelFor,
+  useRecordMentionLabelFor: () => state.labelFor,
+  useRecordMention: ({ id }: { id: string }) => ({ data: state.resolved[id] }),
   useRefreshTaskMentionsAfterSend: () => state.refresh,
   useTaskMention: () => ({ data: state.mention }),
   useNowDate: () => state.now,
@@ -47,6 +80,8 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
 
 const RIDE = "11111111-1111-4111-8111-111111111111";
 const RISK = "22222222-2222-4222-8222-222222222222";
+const MEETING = "33333333-3333-4333-8333-333333333333";
+const POLICY = "44444444-4444-4444-8444-444444444444";
 
 const task = (
   id: string,
@@ -66,6 +101,19 @@ const task = (
 
 beforeEach(() => {
   state.tasksOn = true;
+  state.eventsOn = false;
+  state.documentsOn = false;
+  state.events = [
+    {
+      id: MEETING,
+      name: "Risk committee meeting",
+      start_time: "2026-12-01T19:00:00",
+    },
+  ];
+  state.documents = [
+    { id: POLICY, title: "Risk management policy", created_at: null },
+  ];
+  state.resolved = {};
   state.tasks = [
     task(RIDE, "Ride list for formal", { assignee_name: "Cole Hartman" }),
     task(RISK, "Risk policy sign-off", { done: true }),
@@ -226,7 +274,8 @@ describe("the composer's + list (R6Composer)", () => {
   });
 
   it("shows an edit's tasks as their labels, and saves an unchanged one as the same token", async () => {
-    state.labelFor = (id) => (id === RIDE ? "+Ride list for formal" : "+Task");
+    state.labelFor = ({ id }) =>
+      id === RIDE ? "+Ride list for formal" : "+Task";
     const onSaveEdit = vi.fn(async () => undefined);
     const user = userEvent.setup();
     render(
@@ -298,6 +347,154 @@ describe("the composer's + list (R6Composer)", () => {
     expect(options()).toEqual(["Ride list for formalCole Hartman"]);
     await user.type(field(), " @ri");
     expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+  });
+});
+
+describe("events and documents in the + list (#6843)", () => {
+  beforeEach(() => {
+    state.eventsOn = true;
+    state.documentsOn = true;
+    state.now = new Date("2026-11-28T12:00:00");
+  });
+
+  it("lists an event with its day, then tasks, then a document, as the board does", async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    await user.type(field(), "read this before saturday +ri");
+    expect(options()).toEqual([
+      "Risk committee meetingTuesday, December 1",
+      "Ride list for formalCole Hartman",
+      "Risk policy sign-offDone",
+      "Risk management policyDocument",
+    ]);
+  });
+
+  it("offers no documents while Chapter Files is off, and no events while Events is", async () => {
+    state.documentsOn = false;
+    const user = userEvent.setup();
+    const first = render(<Harness />);
+    await user.type(field(), "+ris");
+    expect(options()).toEqual([
+      "Risk committee meetingTuesday, December 1",
+      "Risk policy sign-offDone",
+    ]);
+    first.unmount();
+    state.documentsOn = true;
+    state.eventsOn = false;
+    render(<Harness />);
+    await user.type(field(), "+ris");
+    expect(options()).toEqual([
+      "Risk policy sign-offDone",
+      "Risk management policyDocument",
+    ]);
+  });
+
+  it("opens with Tasks off, as long as one kind is on", async () => {
+    state.tasksOn = false;
+    state.documentsOn = false;
+    const user = userEvent.setup();
+    render(<Harness />);
+    await user.type(field(), "+");
+    expect(options()).toEqual(["Risk committee meetingTuesday, December 1"]);
+  });
+
+  it("writes + and the name for each pick, and sends each record's own token", async () => {
+    const onSend = vi.fn();
+    const user = userEvent.setup();
+    render(<Harness onSend={onSend} />);
+    await user.type(field(), "+risk c");
+    await user.keyboard("{Enter}");
+    expect(field().value).toBe("+Risk committee meeting ");
+    await user.type(field(), "see +risk man");
+    await user.keyboard("{Enter}");
+    expect(field().value).toBe(
+      "+Risk committee meeting see +Risk management policy ",
+    );
+    await user.keyboard("{Enter}");
+    expect(onSend).toHaveBeenCalledWith(
+      `${recordMentionToken("event", MEETING)} see ${recordMentionToken("document", POLICY)}`,
+      [],
+      [],
+    );
+  });
+
+  it("shows an edit's event as its label, and saves it as the same token", async () => {
+    state.labelFor = ({ kind }) => (kind === "event" ? "+Formal" : "+Task");
+    const onSaveEdit = vi.fn(async () => undefined);
+    const user = userEvent.setup();
+    const sent = `be at ${recordMentionToken("event", MEETING)}`;
+    render(
+      <Harness
+        onSaveEdit={onSaveEdit}
+        target={{ kind: "edit", messageId: "m1", text: sent }}
+      />,
+    );
+    expect(field().value).toBe("be at +Formal");
+    await user.type(field(), " early");
+    await user.keyboard("{Enter}");
+    expect(onSaveEdit).toHaveBeenCalledWith("m1", `${sent} early`, []);
+  });
+});
+
+describe("a linked event or document in a message (#6843)", () => {
+  const body = (
+    <MessageBody
+      content={`be at ${recordMentionToken("event", MEETING)} and read ${recordMentionToken("document", POLICY)}.`}
+      chips={() => false}
+    />
+  );
+
+  it("draws each as a pill that opens it: the event with its day, the document as Document", () => {
+    state.now = new Date("2026-11-28T12:00:00");
+    state.resolved = {
+      [MEETING]: {
+        key: `event:${MEETING}`,
+        state: "ok",
+        title: "Risk committee meeting",
+        date: "2026-12-01T19:00:00",
+        author: null,
+      },
+      [POLICY]: {
+        key: `document:${POLICY}`,
+        state: "ok",
+        title: "Risk management policy",
+        date: null,
+        author: null,
+      },
+    };
+    render(body);
+    const event = screen.getByRole("link", { name: /Risk committee meeting/ });
+    expect(event).toHaveAttribute("href", `/events?event=${MEETING}`);
+    expect(event.textContent).toBe(
+      "Risk committee meeting\u00a0· Tuesday,\u00a0December\u00a01",
+    );
+    const doc = screen.getByRole("link", { name: /Risk management policy/ });
+    expect(doc).toHaveAttribute("href", `/documents?document=${POLICY}`);
+    expect(doc.textContent).toBe("Risk management policy\u00a0· Document");
+  });
+
+  it("reads a neutral word that opens nothing to a reader without access, and says when one is gone", () => {
+    state.resolved = {
+      [MEETING]: {
+        key: `event:${MEETING}`,
+        state: "hidden",
+        title: null,
+        date: null,
+        author: null,
+      },
+      [POLICY]: null,
+    };
+    const { container } = render(body);
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+    expect(container.textContent).toBe(
+      "be at an event and read Removed document.",
+    );
+    expect(container.textContent).not.toContain("http");
+  });
+
+  it("shows the kind's word while the name is being read, never the address", () => {
+    const { container } = render(body);
+    expect(container.textContent).toBe("be at Event and read Document.");
   });
 });
 

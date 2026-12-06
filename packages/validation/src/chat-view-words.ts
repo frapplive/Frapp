@@ -275,7 +275,7 @@ export const COMPOSER_WORDS = {
    * The list `+` opens over the field (R6Composer, "Linking an event, task
    * or document"; #6450 step 3e): what already exists, to link.
    */
-  linkList: "Tasks to link",
+  linkList: "Events, tasks and documents to link",
 } as const;
 
 /**
