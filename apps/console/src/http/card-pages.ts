@@ -1,5 +1,5 @@
 /**
- * "Needs you": every decision card that waits for an answer (src/cards.ts),
+ * "Inbox": every decision card that waits for an answer (src/cards.ts),
  * from every account, newest first, with the answered ones folded away
  * under a count. Under the cards: what agents could not reach, stalled
  * claims, the reader's accounts whose saved prompt is out of date, and the open incidents, by-hand issues and unranked triage that
@@ -8,9 +8,17 @@
  * A card leads with the one thing that matters, its question, then the
  * answers as buttons: one press answers it. Who asked, on which issue, and
  * the plan's words are smaller and lower.
+ *
+ * A plan posted with what it changes (#7054: `outcome`, `changes`,
+ * `you_will_see`, cards.ts `planFacts`) is drawn as something to look at
+ * instead: what kind of plan and whose, the outcome as the headline, the
+ * issue and pull request, one before → after row per change drawn with the
+ * state symbols, what a person will see, the size as tiles, the answers as
+ * short buttons, and the links. A card without an outcome keeps the layout
+ * above, so the cards posted before still read as they did.
  */
 
-import { answerOf, ANSWER_MOST, mayAnswer, type Answerer, type Card } from "../cards.js";
+import { answerOf, ANSWER_MOST, mayAnswer, type Answerer, type Card, type ChangeState, type PlanChange } from "../cards.js";
 import { fixPlace, mayGrant, type Gap } from "../gaps.js";
 import type { Session } from "../sessions.js";
 import type { Stall } from "../stalls.js";
@@ -22,8 +30,10 @@ import { markdown } from "./markdown.js";
 import { releaseWords } from "../issue-now.js";
 import { agoInline, count, emptyRow, escapeHtml, face, heading, icon, post, shell, status } from "./pages.js";
 import { accountAnchor, copyPrompt, TASKS_URL } from "./prompt-pages.js";
+import { splitMeter } from "./charts.js";
+import type { Symbol } from "./pages.js";
 
-export const CARDS_PATH = "/needs-you";
+export const CARDS_PATH = "/inbox";
 interface Drawn {
   session: Session;
   person: Pick<Answerer, "githubId" | "owner">;
@@ -74,8 +84,123 @@ function openCard(card: Card, drawn: Drawn): string {
   );
 }
 
+
+/** The symbol each state of a change is drawn with, and its word, which is the symbol's name. */
+const CHANGE_SYMBOL: Record<ChangeState, { symbol: Symbol; word: string }> = {
+  conflict: { symbol: "bad", word: "Conflict" },
+  failing: { symbol: "bad", word: "Failing" },
+  running: { symbol: "run", word: "Running" },
+  green: { symbol: "ok", word: "Green" },
+  queued: { symbol: "wt", word: "In the queue" },
+  merged: { symbol: "mg", word: "Merged" },
+  none: { symbol: "off", word: "None" },
+};
+
+/** One side of a change: its symbol when it names a state, then its short label. */
+const side = (label: string, state: ChangeState | null) =>
+  `<span class="cs">${state ? status(CHANGE_SYMBOL[state].symbol, CHANGE_SYMBOL[state].word) : ""}<span class="el">${escapeHtml(label)}</span></span>`;
+
+const changeRow = (change: PlanChange) =>
+  `<li class="cr"><span class="cw el">${escapeHtml(change.what)}</span>${side(change.now, change.nowState)}` +
+  `<span class="ca" role="img" aria-label="becomes">${icon("open")}</span>${side(change.after, change.afterState)}</li>`;
+
+/** A tile: a number, or a short word, over what it counts. */
+const tile = (value: string, word: string, extra = "") => `<div class="cz"><span class="v">${value}</span><span class="w">${escapeHtml(word)}</span>${extra}</div>`;
+
+const WHERE_WORD = { console: "Console only", members: "Members' app" } as const;
+
+/** The size tiles: files, lines (with a meter of added against taken out when a pull request was read), migrations, where. */
+function tiles(card: Card): string {
+  const size = card.facts.size;
+  const pull = card.pull;
+  const read = pull && pull.additions !== null && pull.deletions !== null ? { added: pull.additions, removed: pull.deletions } : null;
+  const files = size?.files ?? pull?.files ?? null;
+  const lines = read ? read.added + read.removed : (size?.lines ?? null);
+  const all = [
+    files !== null ? tile(count(files), files === 1 ? "File" : "Files") : "",
+    lines !== null
+      ? tile(
+          count(lines),
+          "Lines",
+          read ? splitMeter({ added: read.added, removed: read.removed, said: `${count(read.added)} added, ${count(read.removed)} taken out` }) : "",
+        )
+      : "",
+    size?.migrations !== null && size?.migrations !== undefined ? tile(count(size.migrations), size.migrations === 1 ? "Migration" : "Migrations") : "",
+    size?.where ? tile(escapeHtml(WHERE_WORD[size.where]), "Where") : "",
+  ].join("");
+  return all ? `<div class="czs">${all}</div>` : "";
+}
+
+/** A plan's card that says what it changes (#7054), in the issue's eight parts. */
+function factCard(card: Card, drawn: Drawn): string {
+  const can = mayAnswer(card, drawn.person);
+  const action = `${CARDS_PATH}/${card.id}/answer`;
+  const pull = card.pull;
+  const fixUp = pull !== null && !pull.merged && pull.state === "open";
+  // 1. What kind of plan, whose, and when.
+  const kind =
+    `<div class="ck mid gap"><span class="ckk" role="img" aria-label="${fixUp ? "Fix-up plan" : "New work plan"}" title="${fixUp ? "Fix-up plan" : "New work plan"}">${icon(fixUp ? "pulls" : "plus")}</span>` +
+    `${face(card.byLabel, true, true, true)}<span class="fa sm">${escapeHtml(agoInline(card.askedAt, drawn.now))}</span></div>`;
+  // 3. The issue and the pull request.
+  const pullFact = pull
+    ? `<a href="${hrefOf({ isPull: true, number: pull.number })}"><span class="mono">#${pull.number}</span></a>` +
+      (pull.additions !== null && pull.deletions !== null ? ` <span class="add">+${count(pull.additions)}</span> <span class="del">−${count(pull.deletions)}</span>` : "")
+    : "New";
+  const facts =
+    `<dl class="cf"><div><dt>Issue</dt><dd><a href="${hrefOf({ isPull: false, number: card.issue })}"><span class="mono">#${card.issue}</span></a>${card.title ? ` <span class="el">${escapeHtml(card.title)}</span>` : ""}</dd></div>` +
+    `<div><dt>Pull request</dt><dd>${pullFact}</dd></div></dl>`;
+  // 4. Before → after.
+  const changes = card.facts.changes.length ? `<ul class="cc" aria-label="What changes">${card.facts.changes.map(changeRow).join("")}</ul>` : "";
+  // 5. What a person will see.
+  const see = card.facts.youWillSee.length ? `<ul class="cy" aria-label="What you will see">${card.facts.youWillSee.map((line) => `<li>${escapeHtml(line)}</li>`).join("")}</ul>` : "";
+  // 7. The answers: the recommended one first, each its label and one small line.
+  const order = card.options.map((option, index) => ({ option, index })).sort((a, b) => Number(b.option.recommended) - Number(a.option.recommended));
+  const inner = (option: Card["options"][number]) =>
+    `<span class="mid"><span class="tt">${escapeHtml(option.label)}</span>` +
+    (option.recommended ? `<span class="chip on" title="${escapeHtml(card.reason)}">Recommended</span>` : "") +
+    // Said by the console, not by whoever wrote the option: what a press on it does.
+    (option.builds && card.planId !== null ? `<span class="cbm" role="img" aria-label="Starts the build" title="Starts the build">${icon("mark")}</span>` : "") +
+    `</span><span class="mt sm el" title="${escapeHtml(option.effect)}">${escapeHtml(option.effect)}</span>`;
+  const buttons = order
+    .map(({ option, index }) =>
+      can
+        ? `<button class="opt${option.recommended ? " rec" : ""}" type="submit" name="option" value="${index + 1}">${inner(option)}</button>`
+        : `<div class="opt off${option.recommended ? " rec" : ""}">${inner(option)}</div>`,
+    )
+    .join("");
+  const answers = can ? post(drawn.session, action, buttons, ' class="cop" data-once') : `<div class="cop">${buttons}</div><p class="mt">${escapeHtml(card.byLogin)}, whose account asked, or the owner answers this.</p>`;
+  // 8. The links: the plan, the pull request, and the person's own words, each opening in place.
+  const own = can
+    ? `<details class="cx" id="card-own-${card.id}"><summary>Answer in your own words</summary>` +
+      post(
+        drawn.session,
+        action,
+        `<textarea class="ta" name="text" rows="2" data-send-keys required maxlength="${ANSWER_MOST}" aria-label="Your own answer to card ${card.id}"></textarea><button class="btn gh sm" type="submit">Send</button>`,
+        ' class="cel" data-once',
+      ) +
+      `</details>`
+    : "";
+  const plan = card.planBody ? `<details class="cx" id="card-plan-${card.id}"><summary>Read the whole plan</summary><div class="md">${markdown(card.planBody)}</div></details>` : "";
+  const openPull = pull ? `<a class="cxl" href="${hrefOf({ isPull: true, number: pull.number })}">Open the PR</a>` : "";
+  const problem = drawn.problem?.card === card.id ? `<div class="mid gap" role="alert">${status("bad", "Not done")}<span class="fx">${escapeHtml(drawn.problem.words)}</span></div>` : "";
+  return (
+    `<article class="cd cdf" id="card-${card.id}" aria-labelledby="card-q-${card.id}">` +
+    kind +
+    // 2. What is true after, not a question. The question stays as its accessible description.
+    `<h2 class="cq" id="card-q-${card.id}" title="${escapeHtml(card.question)}">${escapeHtml(card.facts.outcome ?? card.question)}</h2>` +
+    problem +
+    facts +
+    changes +
+    see +
+    tiles(card) +
+    answers +
+    `<div class="cl">${plan}${openPull}${own}</div>` +
+    `</article>`
+  );
+}
+
 /** The cards that wait, each answerable where it stands. */
-const openCards = (cards: readonly Card[], drawn: Drawn) => `<div class="cds">${cards.map((card) => openCard(card, drawn)).join("")}</div>`;
+const openCards = (cards: readonly Card[], drawn: Drawn) => `<div class="cds">${cards.map((card) => (card.facts.outcome ? factCard(card, drawn) : openCard(card, drawn))).join("")}</div>`;
 
 /** What an answered card says of its answer, in a line. */
 function answerLine(card: Card): string {
@@ -90,7 +215,7 @@ const answeredRow = (card: Card, now: Date) =>
   `<div class="mt">Answered: ${answerLine(card)}</div>` +
   `<div class="mt">${card.answeredBy ? `${escapeHtml(card.answeredBy)} · ` : ""}${escapeHtml(card.byLabel)} asked · ${issueLink(card)}${card.answeredAt ? ` · ${escapeHtml(agoInline(card.answeredAt, now))}` : ""}</div></div></div>`;
 
-export interface NeedsYou {
+export interface InboxData {
   open: readonly Card[];
   answered: { total: number; cards: readonly Card[] };
   /** What agents reported they could not reach (gaps.ts), every account's, newest report first. */
@@ -227,7 +352,7 @@ function promptsSection(accounts: readonly PromptAccount[], session: Session): s
   return `<section class="st" id="prompt"><div class="sec">Out-of-date prompt <span class="n">${count(accounts.length)}</span></div><div class="grp">${accounts.map((account) => promptRow(account, session)).join("")}</div></section>`;
 }
 
-export function needsYouPage(session: Session, data: NeedsYou, drawn: Omit<Drawn, "session" | "from">): string {
+export function inboxPage(session: Session, data: InboxData, drawn: Omit<Drawn, "session" | "from">): string {
   const lead = `<div class="sec lead">Waiting for an answer${data.open.length ? ` <span class="n">${count(data.open.length)}</span>` : ""}</div>`;
   const waiting = data.open.length
     ? openCards(data.open, { ...drawn, session })
@@ -239,6 +364,6 @@ export function needsYouPage(session: Session, data: NeedsYou, drawn: Omit<Drawn
       `</details>`
     : "";
   const gaps = gapsSection(data.gaps ?? [], session, drawn.person, drawn.now) + stallsSection(data.stalls ?? [], session, drawn.now) + promptsSection(data.prompts ?? [], session);
-  const issues = data.waiting ? ISSUE_KINDS.map((kind) => issueSection(kind, (data.waiting as NonNullable<NeedsYou["waiting"]>)[kind], drawn.now)).join("") : "";
-  return shell("/needs-you", session, "Needs you", heading("Needs you"), `${lead}<div class="stack">${waiting}${gaps}${issues}${folded}</div>`);
+  const issues = data.waiting ? ISSUE_KINDS.map((kind) => issueSection(kind, (data.waiting as NonNullable<InboxData["waiting"]>)[kind], drawn.now)).join("") : "";
+  return shell("/inbox", session, "Inbox", heading("Inbox"), `${lead}<div class="stack">${waiting}${gaps}${issues}${folded}</div>`);
 }

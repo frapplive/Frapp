@@ -19,7 +19,7 @@
  *   newest session blocked; or the newest session waiting for review with a
  *   pull request open. Each says who it waits on instead (agent-state.ts).
  * - **Stalled:** claimed, not waiting, and no activity for the flag time
- *   (`stall_flag_hours`, settings.ts). It shows on "Needs you", on the issue,
+ *   (`stall_flag_hours`, settings.ts). It shows on "Inbox", on the issue,
  *   and in `list_board` and `get_issue`.
  * - **Released:** still stalled at the release time (`stall_release_hours`).
  *   The act (github-act.ts `release`) takes its state and `claimed:` labels

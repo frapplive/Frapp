@@ -11,7 +11,7 @@
  * settings, so on the account's person; a secret, a repository or a
  * permission is a credential or a GitHub setting, which only the owner
  * gives (AGENTS.md), so on the owner. It is counted in what waits on them
- * and shown on "Needs you" (home.ts, http/card-pages.ts).
+ * and shown on "Inbox" (home.ts, http/card-pages.ts).
  *
  * A gap clears when one who can grant it presses "Granted", or by itself
  * when a later session of the same account lists the connector in its

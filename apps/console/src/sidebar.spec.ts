@@ -51,10 +51,10 @@ const sidebarOf = (html: string) => /<div class="nv" data-sidebar>[\s\S]*?<\/nav
 const placesOf = (html: string) => [...sidebarOf(html).matchAll(/<a class="rw[^"]*" href="([^"]+)"/g)].map((match) => match[1]);
 
 describe("the sidebar", () => {
-  it("lists Needs you, then the places in order, then Agents for a phone, and puts Settings, MCP gateway and Playbook in the menu", async () => {
+  it("lists Inbox, then the places in order, then Agents for a phone, and puts Settings, MCP gateway and Playbook in the menu", async () => {
     const { browser } = await signedIn();
     const html = await (await browser.get("/health")).text();
-    expect(placesOf(html)).toEqual(["/needs-you", "/hub", "/issues", "/roadmap", "/pulls", "/metrics", "/health", "/agents"]);
+    expect(placesOf(html)).toEqual(["/inbox", "/hub", "/issues", "/roadmap", "/pulls", "/metrics", "/health", "/agents"]);
     expect(html).toContain('<a class="rw on" href="/health" aria-current="page">');
     const menu = /<details class="menu up">[\s\S]*?<\/details>/.exec(html)?.[0] ?? "";
     // Each with its symbol and then its word, and nothing else: Sign out is on Settings.
@@ -114,7 +114,7 @@ describe("the sidebar", () => {
 
   it("marks the place a page belongs to", async () => {
     const { browser } = await signedIn();
-    for (const path of ["/hub/dev", "/issues", "/roadmap", "/pulls", "/needs-you"]) {
+    for (const path of ["/hub/dev", "/issues", "/roadmap", "/pulls", "/inbox"]) {
       const html = await (await browser.get(path)).text();
       const place = path === "/hub/dev" ? "/hub" : path;
       expect([...sidebarOf(html).matchAll(/<a class="rw on" href="([^"]+)" aria-current="page">/g)].map((match) => match[1]), path).toEqual([place]);
@@ -189,7 +189,7 @@ describe("the addresses", () => {
     const home = await browser.get("/");
     expect([home.status, home.headers.get("location")]).toEqual([303, "/hub"]);
     // The old landing's "Show all" links go where that kind lives now (#6948).
-    expect((await browser.get("/?show=triage")).headers.get("location")).toBe("/needs-you#triage");
+    expect((await browser.get("/?show=triage")).headers.get("location")).toBe("/inbox#triage");
     expect((await browser.get("/hub")).headers.get("location")).toBe("/hub/dev");
     const hub = await browser.get("/hub/dev");
     expect(hub.status).toBe(200);
@@ -207,6 +207,10 @@ describe("the addresses", () => {
       ["/work/issues/6861", "/issues/6861"],
       ["/work/pulls/6900", "/pulls/6900"],
       ["/work/related.json?title=x", "/issues/related.json?title=x"],
+      // "Needs you" became the Inbox (#7054).
+      ["/needs-you", "/inbox"],
+      ["/needs-you?done=answered", "/inbox?done=answered"],
+      ["/needs-you/stalls", "/inbox/stalls"],
     ];
     for (const [from, to] of cases) {
       const response = await browser.get(from);
@@ -216,7 +220,7 @@ describe("the addresses", () => {
 
   it("answer at their new places", async () => {
     const { browser } = await signedIn();
-    for (const path of ["/issues", "/roadmap", "/pulls", "/needs-you", "/find?q=x"]) expect([path, (await browser.get(path)).status]).toEqual([path, 200]);
+    for (const path of ["/issues", "/roadmap", "/pulls", "/inbox", "/find?q=x"]) expect([path, (await browser.get(path)).status]).toEqual([path, 200]);
     expect((await browser.get("/work/nothing")).status).toBe(404);
   });
 
@@ -224,5 +228,7 @@ describe("the addresses", () => {
     expect(movedFrom("/work/issues/12")).toBe("/issues/12");
     expect(movedFrom("/work/issues/12/comment")).toBeNull();
     expect(movedFrom("/issues")).toBeNull();
+    expect(movedFrom("/needs-you/3/answer")).toBe("/inbox/3/answer");
+    expect(movedFrom("/needs-youth")).toBeNull();
   });
 });

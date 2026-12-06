@@ -1,5 +1,5 @@
 /**
- * The routes for decision cards (src/cards.ts): the "Needs you" page, and
+ * The routes for decision cards (src/cards.ts): the "Inbox" page, and
  * the one form that answers a card on it. Every one
  * needs a signed-in person, and an answer checks the form's token first.
  */
@@ -16,7 +16,7 @@ import { once } from "../timing.js";
 import type { Session } from "../sessions.js";
 import { NotStarted } from "../starts.js";
 import { releaseOne, stalledNow } from "../stalls.js";
-import { CARDS_PATH, ISSUE_KINDS, needsYouPage } from "./card-pages.js";
+import { CARDS_PATH, ISSUE_KINDS, inboxPage } from "./card-pages.js";
 import { again, done, refusedFor } from "./notice.js";
 import type { Viewer } from "./pages.js";
 
@@ -45,7 +45,7 @@ export function createCardRoutes(host: CardHost) {
     const [open, answered, gaps, stalls, waiting] = await Promise.all([cards.open(), cards.answered(), once("openGaps", () => openGaps(db)), once("stalledNow", () => stalledNow(db)), waitingOn(db, person, now(), [...ISSUE_KINDS, "prompt"])]);
     // What was not done outside one card is the frame's notice line (notice.ts); a card's own refusal is said on the card.
     const viewer: Viewer = refusedFor(session, said);
-    send(response, status, needsYouPage(viewer, { open, answered, gaps, stalls, prompts: waiting.prompt.rows, waiting }, { person, now: now(), problem }));
+    send(response, status, inboxPage(viewer, { open, answered, gaps, stalls, prompts: waiting.prompt.rows, waiting }, { person, now: now(), problem }));
   };
 
   return {
@@ -57,7 +57,7 @@ export function createCardRoutes(host: CardHost) {
         return true;
       }
       // "Granted" on a gap (gaps.ts): its account's person or the owner says it can now be reached.
-      const granting = /^\/needs-you\/gaps\/(\d{1,12})\/granted$/.exec(path);
+      const granting = /^\/inbox\/gaps\/(\d{1,12})\/granted$/.exec(path);
       if (granting && posting) {
         await host.requireCsrf(request, session);
         const person = personFor(config, session);
@@ -76,7 +76,7 @@ export function createCardRoutes(host: CardHost) {
         return true;
       }
       // "Release it" on a stalled claim (stalls.ts): anyone signed in gives it back to the board now.
-      const releasing = /^\/needs-you\/stalls\/(\d{1,9})\/release$/.exec(path);
+      const releasing = /^\/inbox\/stalls\/(\d{1,9})\/release$/.exec(path);
       if (releasing && posting) {
         await host.requireCsrf(request, session);
         const acts = host.acts();
@@ -99,7 +99,7 @@ export function createCardRoutes(host: CardHost) {
         redirect(response, released ? to : again(to));
         return true;
       }
-      const answering = /^\/needs-you\/(\d{1,12})\/answer$/.exec(path);
+      const answering = /^\/inbox\/(\d{1,12})\/answer$/.exec(path);
       if (!answering || !posting) return false;
       const form = await host.requireCsrf(request, session);
       const id = Number(answering[1]);
