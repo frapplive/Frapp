@@ -261,7 +261,8 @@ export function createStartRoutes(host: StartHost) {
           const live = await liveOn(db, starts, found.number, at);
           // A start of the same kind still on its way would be refused as a second press anyway: that refusal says why, not a confirm it would follow.
           if (live.length && !sameKindOnItsWay(live, kind)) {
-            const fields: Record<string, string> = { kind, account: form.get("account") ?? "", ...(plan !== null ? { plan: String(plan) } : {}) };
+            // `back` rides along, so a start confirmed after a press on the Roadmap still comes back to it.
+            const fields: Record<string, string> = { kind, account: form.get("account") ?? "", ...(plan !== null ? { plan: String(plan) } : {}), ...(back ? { back } : {}) };
             await host.showIssue(response, session, 409, found, { confirm: { words: liveWords(live, at), fields } });
             return true;
           }

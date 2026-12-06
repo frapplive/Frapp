@@ -273,6 +273,21 @@ describe("every POST route a person presses", () => {
   });
 });
 
+describe("a start pressed on the Roadmap (#7068)", () => {
+  it("comes back to the Roadmap view it was pressed on, through the confirm when an agent is live", async () => {
+    const { post } = await desk();
+    const started = await post("/issues/3/start", { kind: "plan", account: `${OWNER.id}:Account A`, back: "/roadmap?tab=quiet" });
+    expect(started.status).toBe(303);
+    expect(started.location).toMatch(/^\/roadmap\?tab=quiet&done=started&start=\d+$/);
+    // An agent is live on #1: the issue's page asks first, and the start it sends again still carries where to come back to.
+    const asked = await post("/issues/1/start", { kind: "plan", account: `${OWNER.id}:Account A`, back: "/roadmap" });
+    expect(asked.status).toBe(409);
+    expect(asked.html).toContain('name="back" value="/roadmap"');
+    const confirmed = await post("/issues/1/start", { kind: "plan", account: `${OWNER.id}:Account A`, back: "/roadmap", again: "1" });
+    expect(confirmed.location).toMatch(/^\/roadmap\?done=started&start=\d+$/);
+  });
+});
+
 describe("the same press received twice", () => {
   it("adds one comment, and sends the second where the first went, saying it was already done", async () => {
     const { post, github } = await desk();

@@ -1100,7 +1100,7 @@ export function createApp(options: AppOptions) {
 
   /**
    * Park on a quiet epic (#7068): the owner's hold, so it drops off the
-   * Roadmap. Only the owner parks (github-act.ts); anyone else is refused
+   * Roadmap. Only the owner parks (github-act.ts `park`); anyone else is refused
    * before GitHub is asked.
    */
   async function parkAct(request: IncomingMessage, response: ServerResponse, session: Session, number: number) {
@@ -1114,7 +1114,7 @@ export function createApp(options: AppOptions) {
     if (!found || found.isPull) throw new HttpError(404, "There is no such epic.");
     const asker: Asker = { githubId: session.githubId, login: session.login, name: await askerName(session) };
     try {
-      await actsOf(connected.app).park(asker, number);
+      await actsOf(connected.app).park(asker, number, true);
     } catch (error) {
       if (error instanceof NotValid) return showRoadmap(response, session, 422, view, error.message);
       log(JSON.stringify({ event: "write_failed", what: "parked", number, reason: (error as Error).message }));

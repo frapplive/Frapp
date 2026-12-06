@@ -10,17 +10,20 @@
  * GitHub anything.
  *
  * An epic is active when, in the last `ACTIVE_DAYS`, an issue under it
- * closed, a pull request closing one was opened, pushed or merged, or an
+ * closed, a pull request closing one was opened, changed (GitHub's
+ * `updated_at`: a push, and also a comment or a review) or merged, or an
  * agent checked in on one. Every other open epic is quiet. An epic its owner
  * has parked is on neither list.
  */
 
+import { LIVE_MINUTES } from "./agent-state.js";
 import { AGENTS_SEEN_HOURS } from "./agent-talk.js";
 import type { Db } from "./db.js";
 import { dayIn, dayStartsFor } from "./day.js";
+import { once } from "./timing.js";
 import { stalledNow } from "./stalls.js";
 import { notStartable } from "./starts.js";
-import { conflictsOf, FACT_COLUMNS, factsOf, isByHand, plainTitle, readinessOf, stateOf, type FactRecord, type Label, type WorkState } from "./work.js";
+import { FACT_COLUMNS, factsOf, isByHand, plainTitle, readinessOf, stateOf, type FactRecord, type Label, type WorkState } from "./work.js";
 
 /** How far back something has to have moved for its epic to be active. */
 export const ACTIVE_DAYS = 7;
@@ -55,7 +58,7 @@ export type NextStep =
   | { kind: "queue"; pulls: number[] }
   /** A plan waits for a person's answer; `card` is its card in Inbox, when it has one. */
   | { kind: "review"; issue: number; card: number | null }
-  /** A pull request that conflicts or whose checks failed. */
+  /** A pull request something has to be done to before it can land (`readinessOf` says it is stopped): a conflict, a failed check, changes asked for. */
   | { kind: "fix"; pull: number; why: string }
   /** The first issue ready to start: nobody on it, no plan waiting, not held. */
   | { kind: "start"; issue: number; title: string }
@@ -73,11 +76,14 @@ export interface EpicSummary {
   agents: string[];
   /** Open pull requests that close an issue under it. */
   pulls: number;
-  /** Pull requests that conflict or failed their checks, and claims flagged as stalled. */
+  /** Pull requests stopped from landing (a conflict, a failed check, changes asked for), and claims flagged as stalled. */
   stuck: number;
   /** How many things moved under it in the last `ACTIVE_DAYS`. */
   moved: number;
-  /** When something last moved under it; the epic's own opening when nothing ever has. */
+  /**
+   * When something last moved under it, as far as the console reads: issues closing at any time, and pull
+   * requests and check-ins from the last `SPARK_DAYS`. The epic's own opening when nothing ever has.
+   */
   lastMovedAt: Date;
   next: NextStep;
 }
@@ -149,7 +155,7 @@ interface Pull {
   closes: number[];
   times: Date[];
   ready: boolean;
-  /** Why it has to be fixed before it can land; null when nothing has to be. */
+  /** Why it has to be fixed before it can land (readinessOf's first reason); null when nothing has to be. */
   broken: string | null;
 }
 
@@ -161,15 +167,18 @@ const OVER = new Set(["done", "limit_hit"]);
 const pullOf = (record: PullRecord): Pull => {
   const open = record.state === "open";
   const facts = factsOf(record);
-  const ready = open && !record.draft && readinessOf(facts).state === "ready";
-  const broken =
-    !open || record.draft || !facts ? null : conflictsOf(facts) ? `#${record.number} conflicts with ${facts.baseRef ?? "main"}` : facts.checks && facts.checks.failed > 0 ? `#${record.number} failed its checks` : null;
+  const readiness = open && !record.draft ? readinessOf(facts) : null;
+  const ready = readiness?.state === "ready";
+  // The same verdict the Pull requests page draws in red, in its words.
+  const broken = readiness?.stopped ? `#${record.number}: ${readiness.reasons[0] ?? "Stopped"}` : null;
+  // Opening and a merge also change `updated_at`: the same moment is one event, not two.
+  const times = [...new Set([record.created_at, record.updated_at, record.merged_at].filter((at): at is Date | string => at !== null).map((at) => new Date(at).getTime()))].map((at) => new Date(at));
   return {
     number: record.number,
     open,
     draft: record.draft,
     closes: record.closes,
-    times: [record.created_at, record.updated_at, record.merged_at].filter((at): at is Date | string => at !== null).map((at) => new Date(at)),
+    times,
     ready,
     broken,
   };
@@ -181,7 +190,7 @@ export async function roadmap(db: Db, now: Date, { all = false }: { all?: boolea
   // Sessions and pull requests older than the sparkline are not read: what moved before then is in the closing dates.
   const reach = new Date(now.getTime() - SPARK_DAYS * DAY_MS);
   const seenSince = now.getTime() - AGENTS_SEEN_HOURS * 3_600_000;
-  const [{ rows }, { rows: pullRows }, { rows: sessionRows }, { rows: planRows }, stalls] = await Promise.all([
+  const [{ rows }, { rows: pullRows }, { rows: sessionRows }, { rows: planRows }, { rows: startRows }, stalls] = await Promise.all([
     db.query<TreeRecord>(
       "select i.number, i.title, i.state, i.state_reason, i.labels, i.assignees, i.parent_number, i.created_at, i.closed_at from console.github_items i " +
         "where not i.is_pull and (i.parent_number is not null or exists (select 1 from console.github_items c where c.parent_number = i.number and not c.is_pull))",
@@ -201,7 +210,13 @@ export async function roadmap(db: Db, now: Date, { all = false }: { all?: boolea
       "select distinct on (p.issue) p.issue, c.id as card from console.agent_plans p " +
         "left join console.agent_cards c on c.plan_id = p.id and c.state = 'open' where p.state = 'waiting' order by p.issue, p.posted_at desc, c.id desc",
     ),
-    stalledNow(db),
+    // A plan or build start made in the last LIVE_MINUTES, not failed, whose session may not have checked in yet: the issue
+    // is taken, as the issue page's live line (issue-now.ts) and the start route's second-press refusal say.
+    db.query<{ issue: number }>("select distinct issue from console.agent_starts where issue is not null and kind in ('plan', 'build') and outcome <> 'failed' and created_at > $1", [
+      new Date(now.getTime() - LIVE_MINUTES * 60_000),
+    ]),
+    // The sidebar and the Inbox read the same stalls in one request (timing.ts).
+    once("stalledNow", () => stalledNow(db)),
   ]);
 
   const byNumber = new Map(rows.map((row) => [row.number, row]));
@@ -230,8 +245,13 @@ export async function roadmap(db: Db, now: Date, { all = false }: { all?: boolea
   }
   const plans = new Map(planRows.map((row) => [Number(row.issue), row.card === null ? null : Number(row.card)]));
   const stalled = new Set(stalls.map((stall) => stall.number));
+  const starting = new Set(startRows.map((row) => Number(row.issue)));
 
-  const days = dayStartsFor(now, SPARK_DAYS).map((start) => dayIn(start));
+  const starts = dayStartsFor(now, SPARK_DAYS);
+  const days = starts.map((start) => dayIn(start));
+  const sparkFrom = (starts[0] as Date).getTime();
+  /** The day a moment fell on, worked out only for one inside the sparkline: formatting a date is the slow part of this page. */
+  const dayOf = (at: Date) => (at.getTime() >= sparkFrom && at <= now ? dayIn(at) : null);
   const week = new Set(days.slice(-7));
 
   /** Every issue under an epic at any depth. GitHub refuses a sub-issue loop, but a copy read in the middle of a move could hold one. */
@@ -278,7 +298,7 @@ export async function roadmap(db: Db, now: Date, { all = false }: { all?: boolea
       counts.total += 1;
       if (state === "done") {
         counts.done += 1;
-        const day = row.closed_at ? dayIn(new Date(row.closed_at)) : null;
+        const day = row.closed_at ? dayOf(new Date(row.closed_at)) : null;
         if (day !== null && finished.has(day)) finished.set(day, (finished.get(day) ?? 0) + 1);
       } else if (state === "in_review") counts.review += 1;
       else if (state === "in_progress") counts.building += 1;
@@ -289,6 +309,7 @@ export async function roadmap(db: Db, now: Date, { all = false }: { all?: boolea
           !labels.some((label) => label.startsWith("claimed:")) &&
           plan === undefined &&
           on.length === 0 &&
+          !starting.has(row.number) &&
           !(pullsOn.get(row.number) ?? []).some((pull) => pull.open) &&
           notStartable({ number: row.number, isPull: false, state, labels, byHand: isByHand(row.title, labels) }) === null;
         if (free) candidates.push({ number: row.number, title: plainTitle(row.title), priority: priorityOf(labels) });
@@ -352,8 +373,17 @@ export async function roadmap(db: Db, now: Date, { all = false }: { all?: boolea
     .sort((a, b) => b.summary.lastMovedAt.getTime() - a.summary.lastMovedAt.getTime() || a.summary.number - b.summary.number);
 
   const weekDays = days.slice(-7);
-  const movingDays = weekDays.map((day) => ({ day, value: active.reduce((sum, one) => sum + one.events.filter((at) => dayIn(at) === day).length, 0) }));
+  const moves = new Map(weekDays.map((day) => [day, 0]));
+  for (const one of active) {
+    for (const at of one.events) {
+      const day = dayOf(at);
+      if (day !== null && moves.has(day)) moves.set(day, (moves.get(day) ?? 0) + 1);
+    }
+  }
+  const movingDays = weekDays.map((day) => ({ day, value: moves.get(day) ?? 0 }));
+  // Finished is done: an epic closed as not planned or a duplicate is not something that shipped.
   const finished = closedTops
+    .filter((row) => stateOf(row) === "done")
     .map((row) => ({ number: row.number, title: plainTitle(row.title), closedAt: row.closed_at ? new Date(row.closed_at) : null }))
     .sort((a, b) => (b.closedAt?.getTime() ?? 0) - (a.closedAt?.getTime() ?? 0) || b.number - a.number);
 

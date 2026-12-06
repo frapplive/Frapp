@@ -49,7 +49,7 @@ type CloseReason = "completed" | "not_planned";
 /**
  * Where an open issue can be put on the board. The Backlog is the one without
  * a label. `parked` is not one of these: it is the owner's hold, a label that
- * sits on top of a state. Only `park` adds it, for the owner, and nothing here removes it.
+ * sits on top of a state. Only `park` adds it, for the owner alone, and nothing here removes it.
  */
 export const BOARD_STATES = ["triage", "backlog", "in_progress", "in_review"] as const;
 type BoardState = (typeof BOARD_STATES)[number];
@@ -147,10 +147,11 @@ export interface Acts {
   release(asker: Asker, number: number, facts: ReleaseFacts): Promise<boolean>;
   /**
    * Parks an open issue (the Roadmap's Park, #7068): adds the owner's hold,
-   * `parked`, and nothing else. The caller lets only the owner do it; an
-   * agent never may. Already parked is not an error.
+   * `parked`, and nothing else. Only the owner parks (`owner` is whether the
+   * asker is the owner, which the caller reads from the allowlist), and an
+   * agent never does. Already parked is not an error.
    */
-  park(asker: Asker, number: number): Promise<void>;
+  park(asker: Asker, number: number, owner: boolean): Promise<void>;
 }
 
 /** What a release says on the issue. */
@@ -327,8 +328,8 @@ export function createActs({ db, app, now = () => new Date(), log = () => {} }: 
       await keepAgain(number);
     },
 
-    async park(asker, number) {
-      if (asker.agent) throw new NotAllowed("Parking is the owner's hold. An agent never parks an issue. Nothing was changed.");
+    async park(asker, number, owner) {
+      if (asker.agent || !owner) throw new NotAllowed("Parking is the owner's hold: only the owner parks an issue. Nothing was changed.");
       const { issue, labels } = await issueNow(number);
       if (issue.state !== "open") throw new NotValid("That issue is closed. Only an open one is parked.");
       if (!labels.includes(PARKED)) await addLabel(number, PARKED);

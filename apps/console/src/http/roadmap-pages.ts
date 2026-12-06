@@ -108,7 +108,8 @@ function nextAction(viewer: Viewer, next: NextStep, back: string): { words: stri
       // The console has no queue route yet (#7020): the button goes to the pull request on GitHub, and says so.
       return one !== null
         ? { words: `<a class="mono" href="/pulls/${one}">#${one}</a> is ready to land`, button: `<a class="btn sm" href="${githubUrl(one, true)}" rel="noreferrer">Queue on GitHub</a>` }
-        : { words: `${count(next.pulls.length)} pull requests are ready to land`, button: `<a class="btn sm" href="/pulls">Queue ${count(next.pulls.length)}</a>` };
+        : // Several: the console has no one place to queue them from yet, so the button opens them where they are listed.
+          { words: `${count(next.pulls.length)} pull requests are ready to land`, button: `<a class="btn sm" href="/pulls">See ${count(next.pulls.length)} ready</a>` };
     }
     case "review":
       return {
@@ -125,7 +126,7 @@ function nextAction(viewer: Viewer, next: NextStep, back: string): { words: stri
           `/issues/${next.issue}/start`,
           `<input type="hidden" name="kind" value="plan"><input type="hidden" name="account" value=""><input type="hidden" name="back" value="${escapeHtml(back)}">` +
             `<button class="btn sm" type="submit" aria-label="Start a plan on #${next.issue}">Start plan</button>`,
-          ' class="inl" data-once',
+          ' class="rinl" data-once',
         ),
       };
     case "none":
@@ -167,7 +168,7 @@ function quietRow(viewer: Viewer, epic: EpicSummary, back: string, now: Date, ca
         viewer,
         `${ROADMAP_PATH}/${epic.number}/park`,
         `<input type="hidden" name="back" value="${escapeHtml(back)}"><button class="btn gh sm" type="submit" aria-label="Park #${epic.number}">Park</button>`,
-        ' class="inl" data-once',
+        ' class="rinl" data-once',
       )
     : "";
   return (
@@ -255,18 +256,18 @@ export const ROADMAP_STYLES = `
 .ecd{display:flex;flex-direction:column;gap:10px;min-width:0;padding:14px;background:var(--card);border:1px solid var(--line);border-radius:14px}
 .ech{display:flex;align-items:baseline;gap:8px;min-width:0}
 .ech .tt{font-size:15px;color:#f5f5f5}
-.sgb{height:8px;border-radius:4px}
-.sgb svg{height:8px}
-.sgb.thin,.sgb.thin svg{height:4px}
+.mtr.sgb{height:8px;border-radius:4px}
+.mtr.sgb svg{height:8px}
+.mtr.sgb.thin,.mtr.sgb.thin svg{height:4px}
 .ecm{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;min-width:0}
 .spk{flex:none;width:164px;height:28px;stroke:none;color:var(--s1)}
 .spk .z{color:var(--line2)}
 .avs{display:inline-flex;gap:2px;margin-right:6px}
 .rmc{gap:0}
 .rnx{display:flex;align-items:center;gap:10px;min-width:0;padding-top:10px;border-top:1px solid var(--line)}
-.rnx .lb{font-size:12px;font-weight:600;color:var(--mut2);text-transform:uppercase;letter-spacing:.04em;flex:none}
+.rnx .lb{margin:0;font-size:12px;font-weight:600;color:var(--mut2);text-transform:uppercase;letter-spacing:.04em;flex:none}
 .rnxw{flex:1 1 auto;min-width:0;display:flex;gap:6px}
-.inl{display:inline-flex}
+.rinl{display:inline-flex}
 .qr .qm{display:flex;align-items:center;gap:10px;margin-top:6px;min-width:0}
 .qr .qm .sgb{width:120px;flex:none}
 .qr .ra{display:flex;gap:8px;flex:none}

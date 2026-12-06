@@ -88,17 +88,18 @@ const details = (db: Db, number: number, { failed = 0, state = "clean" }: { fail
   );
 
 /** A session of a connection named `label`, at work on `on`, last seen at `seen`. */
-async function checkIn(db: Db, label: string, letter: string, on: number, seen: number) {
+async function checkIn(db: Db, label: string, letter: string, on: number, seen: number, state = "working") {
   const { rows } = await db.query<{ id: string | number }>("insert into console.agent_connections (github_id, github_login, label, client_id) values ($1, $2, $3, 'client') returning id", [
     OWNER.id,
     OWNER.login,
     label,
   ]);
-  await db.query("insert into console.agent_sessions (id, connection_id, started_at, last_seen_at, working_on, state, checked_in_at) values ($1, $2, $3, $3, $4, 'working', $3)", [
+  await db.query("insert into console.agent_sessions (id, connection_id, started_at, last_seen_at, working_on, state, checked_in_at) values ($1, $2, $3, $3, $4, $5, $3)", [
     letter.repeat(43),
     Number(rows[0]?.id),
     new Date(seen),
     on,
+    state,
   ]);
 }
 
@@ -419,7 +420,15 @@ describe("the roadmap", () => {
       issue(136, { parent: 130, labelled: ["P1"], title: "[human] Do it by hand" }),
       issue(137, { parent: 130, labelled: ["P1", "incident"] }),
       issue(139, { parent: 130, labelled: ["P1", "triage"] }),
-      issue(138, { parent: 130, labelled: ["P1"], title: "The one to start" }),
+      issue(138, { parent: 130, labelled: ["P1"] }),
+      // Its pull request is open, though neither ready nor stopped: the work is under way.
+      issue(124, { parent: 130, labelled: ["P1"] }),
+      pull(142, { body: "Fixes #124", draft: true }),
+      // An agent started on it a minute ago and has not checked in yet.
+      issue(125, { parent: 130, labelled: ["P1"] }),
+      // Its agent said it is done: nobody is on it now, and as the lowest free P1 it is the one to start.
+      issue(126, { parent: 130, labelled: ["P1"], title: "The one to start" }),
+      issue(145, { parent: 130, labelled: ["P1"] }),
       issue(141, { parent: 130, ...closed("completed", recent) }),
       // Nothing left to start.
       issue(150, { title: "Nothing" }),
@@ -432,12 +441,19 @@ describe("the roadmap", () => {
     const card = await planWaiting(db, 111);
     await planWaiting(db, 103);
     await checkIn(db, "Account B", "b", 135, NOON.getTime() - 60_000);
+    await checkIn(db, "Account C", "c", 126, NOON.getTime() - 120_000, "done");
+    await db.query(
+      "insert into console.agent_starts (account_github_id, account_login, account_label, kind, issue, by_github_id, by_login, outcome, created_at) values ($1, $2, 'Account A', 'plan', 125, $1, $2, 'started', $3)",
+      [OWNER.id, OWNER.login, new Date(NOON.getTime() - 60_000)],
+    );
     const map = await roadmap(db, NOON);
     const next = Object.fromEntries(map.active.map((epic) => [epic.number, epic.next]));
     expect(next[100]).toEqual({ kind: "queue", pulls: [102] });
     expect(next[110]).toEqual({ kind: "review", issue: 111, card });
-    expect(next[120]).toEqual({ kind: "fix", pull: 122, why: "#122 failed its checks" });
-    expect(next[130]).toEqual({ kind: "start", issue: 138, title: "The one to start" });
+    expect(next[120]).toEqual({ kind: "fix", pull: 122, why: "#122: 2 of 10 checks failed" });
+    expect(next[130]).toEqual({ kind: "start", issue: 126, title: "The one to start" });
+    // An agent that said it is done is not on the epic.
+    expect(map.active.find((epic) => epic.number === 130)?.agents).toEqual(["Account B"]);
     expect(next[150]).toEqual({ kind: "none" });
     // Stuck is a pull request to fix; the tiles count across the active epics.
     expect(map.active.find((epic) => epic.number === 110)?.stuck).toBe(1);
@@ -695,26 +711,37 @@ describe("the Work pages", () => {
       pull(42, { body: "Fixes #41", updated_at: recent }),
       issue(50, { title: "Asleep" }),
       issue(51, { parent: 50, labelled: ["P2"] }),
+      issue(70, { title: "Two ready" }),
+      issue(71, { parent: 70 }),
+      issue(72, { parent: 70 }),
+      pull(73, { body: "Fixes #71", updated_at: recent }),
+      pull(74, { body: "Fixes #72", updated_at: recent }),
       issue(60, { title: "Long finished", ...closed("completed", "2026-09-02T12:00:00Z") }),
       issue(61, { parent: 60, ...closed("completed", "2026-09-02T12:00:00Z") }),
     ]);
     await details(db, 22, {});
     await details(db, 42, { state: "dirty" });
+    await details(db, 73, {});
+    await details(db, 74, {});
     const card = await planWaiting(db, 32);
     const { html, text } = await page("/roadmap");
-    expect(text).toContain("Active 4 Quiet 1 Finished 1");
+    expect(text).toContain("Active 5 Quiet 1 Finished 1");
     expect(html).toContain('<a href="/roadmap" class="on" aria-current="page">Active');
     // Every tile is drawn, a 0 as well as the rest; the old chart is gone.
-    expect(text).toContain("4 Epics moving 0 Agents on them 1 Ready to land Queue all 1 Stuck Fix");
+    expect(text).toContain("5 Epics moving 0 Agents on them 3 Ready to land Queue all 1 Stuck Fix");
     expect(html).not.toMatch(/class="(?:trk|tlh|wks|bar)\b/);
     expect(text).toContain("The console #10 1/2");
     expect(html).toContain('aria-label="1 of 2 done, 1 ready"');
     // Each Next button does what it says: start a plan, queue on GitHub, review the plan, fix the pull request.
-    expect(html).toMatch(/<form method="post" action="\/issues\/11\/start" class="inl" data-once>.*?name="kind" value="plan".*?name="back" value="\/roadmap".*?>Start plan<\/button>/);
+    expect(html).toMatch(/<form method="post" action="\/issues\/11\/start" class="rinl" data-once>.*?name="kind" value="plan".*?name="back" value="\/roadmap".*?>Start plan<\/button>/);
     expect(html).toContain('<a class="btn sm" href="https://github.com/frapplive/Frapp/pull/22" rel="noreferrer">Queue on GitHub</a>');
     expect(html).toContain(`<a class="btn sm" href="/inbox#card-${card}">Review plan</a>`);
     expect(html).toContain('<a class="btn sm" href="/pulls/42">Fix</a>');
-    expect(text).toContain("#42 conflicts with main");
+    expect(text).toContain("#42: Conflicts with main");
+    // Several ready: the button says it opens them where they are listed.
+    expect(html).toContain('<a class="btn sm" href="/pulls">See 2 ready</a>');
+    // Stuck is drawn only where there is some.
+    expect(html.match(/class="chip bad"/g)).toHaveLength(1);
 
     const quiet = await page("/roadmap?tab=quiet");
     expect(quiet.text).toContain("Asleep #50");
