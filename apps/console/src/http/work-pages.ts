@@ -549,7 +549,7 @@ function commentsSection(item: Item, comments: Comments | null, now: Date, acts:
     ? post(
         acts.session,
         `${hrefOf(item)}/comment`,
-        `<textarea class="ta" name="text" rows="3" required maxlength="${TEXT_MAX}" placeholder="Comment" aria-label="Comment">${escapeHtml(acts.draft ?? "")}</textarea>` +
+        `<textarea class="ta" name="text" rows="3" data-send-keys required maxlength="${TEXT_MAX}" placeholder="Comment" aria-label="Comment">${escapeHtml(acts.draft ?? "")}</textarea>` +
           `<div class="mid"><span class="fx"></span><button class="btn sm" type="submit">Comment</button></div>`,
         ' class="cmf" data-once',
       )

@@ -239,7 +239,7 @@ export async function newErrors(db: Db, now: Date, most = 100): Promise<{ total:
   return { total: Number(counted.rows[0]?.n ?? 0), rows: rows.map(rowOf) };
 }
 
-/** Errors new today, in the owner's time zone, that no GitHub issue holds yet: what "For you" shows the owner. */
+/** Errors new today, in the owner's time zone, that no GitHub issue holds yet: what waits on the owner (home.ts), shown on Health. */
 export async function newTodayUnfiled(db: Db, now: Date): Promise<SentryError[]> {
   // Two days back covers today in any zone; the day itself is decided below in the owner's.
   const { rows } = await db.query<Row>(

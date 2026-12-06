@@ -245,7 +245,7 @@ export function lessonDialog(session: Session, action: string, back: string, tit
     field(
       name,
       label,
-      `<textarea class="ta" id="l-${name}" name="${name}" rows="3" required maxlength="${LESSON_TEXT_MOST}"${autofocus ? " autofocus" : ""}>${escapeHtml(form[name])}</textarea>`,
+      `<textarea class="ta" id="l-${name}" name="${name}" rows="3" data-send-keys required maxlength="${LESSON_TEXT_MOST}"${autofocus ? " autofocus" : ""}>${escapeHtml(form[name])}</textarea>`,
     );
   const line = (name: "area" | "tool" | "issue", label: string, attributes: string) =>
     field(name, label, `<span class="fld"><input id="l-${name}" name="${name}" autocomplete="off" spellcheck="false" value="${escapeHtml(form[name])}" ${attributes}></span>`);

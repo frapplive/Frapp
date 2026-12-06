@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { MCP_PATH } from "./agent-door.js";
 import type { Db } from "./db.js";
-import { drainable } from "./drain.js";
+import { afterAnswer, drainable } from "./drain.js";
 import { createGithubCopy, storeItems } from "./github-copy.js";
 import { BOOT_WAIT_MS, createGithubLink, type GithubState } from "./github-link.js";
 import { fakeGithub, issue } from "./testing/fake-github.js";
@@ -44,6 +44,36 @@ afterEach(async () => {
 });
 
 describe("a stopping process", () => {
+  it("lets an @Claude's start that a request left running finish before the database is closed (#6948)", async () => {
+    const server = createServer((_request, response) => response.end("ok"));
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const stopping = drainable(server);
+    let letGo: () => void = () => {};
+    let started = false;
+    let finished = false;
+    void afterAnswer(async () => {
+      started = true;
+      await new Promise<void>((resolve) => (letGo = resolve));
+      finished = true;
+    });
+    const closedAfter: boolean[] = [];
+    const exited = new Promise<void>((resolve) =>
+      stopping.drain({
+        after: async () => {
+          closedAfter.push(finished);
+        },
+        exit: () => resolve(),
+        limitMs: 5_000,
+      }),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(started).toBe(true);
+    expect(closedAfter).toEqual([]);
+    letGo();
+    await exited;
+    expect(closedAfter).toEqual([true]);
+  });
+
   it("answers every request it already took, takes no new connection, and exits once they are answered", async () => {
     let exited: number | null = null;
     let closedDatabase = false;
