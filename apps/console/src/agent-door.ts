@@ -471,6 +471,14 @@ export async function checkIn(db: Db, sessionId: string, said: CheckIn, now = ne
     said.note ?? null,
     ],
   );
+  // A check-in whose link names the Claude session a start made has taken that start (#7087, starts.ts `isSilent`), in its own account only.
+  if (said.sessionLink) {
+    await db.query(
+      "update console.agent_starts s set taken_at = $3 where s.taken_at is null and s.outcome = 'started' and s.session_id is not null and s.created_at > $4 and strpos($2::text, s.session_id) > 0 " +
+        "and exists (select 1 from console.agent_sessions g join console.agent_connections k on k.id = g.connection_id where g.id = $1 and k.github_id = s.account_github_id and k.label = s.account_label)",
+      [sessionId, said.sessionLink, now, new Date(now.getTime() - 86_400_000)],
+    );
+  }
 }
 
 // ── Who is at work ───────────────────────────────────────────────────────────

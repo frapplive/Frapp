@@ -23,7 +23,7 @@ import { createLive } from "./live.js";
 import { migrate, readMigrations } from "./migrate.js";
 import { loadGithubSecrets, loadManagerKey, loadSecrets, loadSentrySecrets } from "./secrets.js";
 import { createSentry, type Sentry, type SentrySecrets } from "./sentry.js";
-import { sealKey, sweepStarts } from "./starts.js";
+import { giveBack, sealKey, sweepStarts } from "./starts.js";
 import { sweepSessions } from "./sessions.js";
 import { sweepStalls } from "./stalls.js";
 
@@ -210,6 +210,9 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
   };
   setTimeout(() => void hourly(), 60_000).unref();
   setInterval(() => void hourly(), 3_600_000).unref();
+  // A build that never checked in gives its plan back within a few minutes of GIVE_BACK_MINUTES (#7087), not at the next hour.
+  const giveBackNow = () => void giveBack(db).catch((error: unknown) => console.error(JSON.stringify({ event: "give_back_failed", reason: reason(error) })));
+  setInterval(giveBackNow, 300_000).unref();
 
   // Every five minutes: connect to GitHub if that has become possible, then
   // bring the copy up to date. Deliveries from GitHub do the same within

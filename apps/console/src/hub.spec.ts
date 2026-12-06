@@ -227,6 +227,8 @@ describe("the account an @Claude runs in", () => {
     limitUntil: null,
     promptSeenAt: at,
     promptVersion: 1,
+    lastCheckInAt: null,
+    silentSince: null,
     ...more,
   });
 
@@ -628,6 +630,8 @@ describe("why @Claude cannot answer", () => {
     limitUntil: null,
     promptSeenAt: NOON,
     promptVersion: PROMPT_VERSION,
+    lastCheckInAt: null,
+    silentSince: null,
     ...over,
   });
   it("names each reason once, with where it is put right, and the day a limit lifts when it is not today", () => {
@@ -916,7 +920,7 @@ describe("follow-ups, next steps and the answer reserve (#7024 part 2)", () => {
 
   it("greys out, on an issue's start menu, an account whose only room left is kept for answers", () => {
     const session = { githubId: OWNER.id, login: OWNER.login, name: "Paul", owner: true, csrfToken: "t", expiresAt: NOON };
-    const account = (planRoom: number): Account => ({ githubId: OWNER.id, login: OWNER.login, label: "Account A", ready: true, setAt: NOON, startedLastHour: 7, room: 3, planRoom, lastStartAt: null, working: [], limitUntil: null, promptSeenAt: NOON, promptVersion: PROMPT_VERSION });
+    const account = (planRoom: number): Account => ({ githubId: OWNER.id, login: OWNER.login, label: "Account A", ready: true, setAt: NOON, startedLastHour: 7, room: 3, planRoom, lastStartAt: null, working: [], limitUntil: null, promptSeenAt: NOON, promptVersion: PROMPT_VERSION, lastCheckInAt: null, silentSince: null });
     const menu = (planRoom: number) => issueAgents(session as never, 6948, { refusal: null, accounts: [account(planRoom)], starts: [], plan: null, agents: [] }, NOON);
     expect(menu(0)).toMatch(/value="\d+:Account A" disabled>/);
     expect(menu(1)).not.toMatch(/value="\d+:Account A" disabled>/);

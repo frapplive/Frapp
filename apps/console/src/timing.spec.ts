@@ -155,7 +155,8 @@ const QUERIES_MOST: Record<(typeof PAGES)[number], number> = {
   "/issues/1": 44,
   "/pulls": 26,
   "/agents": 33,
-  "/health": 31,
+  // One more for the accounts not picking up starts (#7087): `readAccounts`, one query, read beside the others.
+  "/health": 32,
 };
 
 describe("the meter", () => {

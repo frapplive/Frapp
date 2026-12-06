@@ -390,7 +390,8 @@ describe("start warnings", () => {
     const agent = await session(token);
     const started = await call(agent, "start_agent", { issue: 11, kind: "plan", account: "Account A" });
     expect(started.value?.warnings).toEqual(["Needs the Sentry connector, by its words. Account A reported that it cannot reach it."]);
-    // #12's words name nothing it lacks; the plan waiting on it does.
+    // #12's words name nothing it lacks; the plan waiting on it does. The plan start's session picked it up (#7087), so the account is not silent an hour on.
+    await db.query("update console.agent_starts set taken_at = created_at");
     clock = new Date(NOON.getTime() + 3_600_000);
     const plan = await desk.planPosted(12, "Read the errors in Sentry first.", { githubId: OWNER.id, login: OWNER.login, label: "Account A", session: null });
     const built = await call(agent, "start_agent", { issue: 12, kind: "build", plan, account: "Account A" });
