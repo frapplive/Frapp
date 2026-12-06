@@ -265,6 +265,9 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
   // connected, read every minute (every five where it sends a webhook, which is checked here every minute too).
   let sentryLookedAt = -Infinity;
   let sentrySecrets: SentrySecrets | null = null;
+  // The token speed data reads the API with (speed.ts): what the last good look found, so a deleted token is let go
+  // at once, while the New errors reader keeps the one it holds as before.
+  let speedSentryToken: string | null = null;
   const keepSentry = async () => {
     // Looked for again every five minutes even once connected, so a client secret stored after the token, or a
     // rotated value, is taken without a restart.
@@ -273,6 +276,7 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
       try {
         const found = await loadSentrySecrets({ projectId: config.gcpProjectId, env });
         sentryBlocked = null;
+        speedSentryToken = found?.apiToken ?? null;
         const same = found && sentrySecrets && found.apiToken === sentrySecrets.apiToken && found.clientSecret === sentrySecrets.clientSecret;
         if (found && !same) {
           sentrySecrets = found;
@@ -323,6 +327,7 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
   // the token `keepSentry` holds) and the web app (Vercel) answer. The Vercel token is looked for on each pass, so
   // storing it needs no restart; a refused look keeps the token held before. A pass still running skips the next.
   let vercelToken: string | null = null;
+  let vercelBlocked: string | null = null;
   let speedRunning = false;
   const keepSpeed = async () => {
     if (speedRunning) return;
@@ -332,11 +337,14 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
         const found = await loadVercelToken({ projectId: config.gcpProjectId, env });
         if ((found !== null) !== (vercelToken !== null)) console.log(JSON.stringify({ event: found ? "vercel_token_stored" : "vercel_token_removed" }));
         vercelToken = found;
+        vercelBlocked = null;
       } catch (error) {
-        // The reason names the secret and the refusal, never a value.
-        console.error(JSON.stringify({ event: "vercel_token_blocked", reason: reason(error).slice(0, 300) }));
+        // The reason names the secret and the refusal, never a value. A token held before is kept.
+        vercelBlocked = reason(error).slice(0, 200);
+        console.error(JSON.stringify({ event: "vercel_token_blocked", reason: vercelBlocked }));
       }
-      const changed = await speedPass(db, { sentry: sentrySecrets?.apiToken ?? null, vercel: vercelToken }, { log: (line) => console.error(line) });
+      const keys = { sentry: speedSentryToken, vercel: vercelToken, blocked: { api: sentryBlocked?.slice(0, 200) ?? null, web: vercelBlocked } };
+      const changed = await speedPass(db, keys, { log: (line) => console.error(line) });
       if (changed) announce(live, ["health"]);
     } catch (error) {
       console.error(JSON.stringify({ event: "speed_failed", reason: reason(error) }));

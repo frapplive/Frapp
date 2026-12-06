@@ -175,7 +175,9 @@ export async function loadSentrySecrets({
 /**
  * The Vercel token speed data reads with (#7111, speed.ts), or null while
  * none is stored: the web's speed is then not read, and Health names the
- * missing secret. A read-only token, made for this use only.
+ * missing secret. Made for this use only; Vercel can't limit a token to
+ * reading, so it can do in the team what its maker can, and the console
+ * sends it only to `POST /v2/observability/query`.
  */
 export async function loadVercelToken({
   projectId,

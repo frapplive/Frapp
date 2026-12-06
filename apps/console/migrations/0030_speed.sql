@@ -38,11 +38,11 @@ create table console.speed_summaries (
   read_at timestamptz not null,
   primary key (source, env, range, route)
 );
-create index speed_summaries_source_env_at_idx on console.speed_summaries (source, env, read_at);
 alter table console.speed_summaries enable row level security;
 revoke all on console.speed_summaries from public;
 
--- How the last read of each source and environment went, for Health. One row each, overwritten.
+-- How the last read of each source and environment went, for Health. One row each, overwritten; four rows at most, so
+-- the primary key is its only index (as the summaries' primary key, led by source and env, is theirs).
 create table console.speed_reads (
   source text not null check (source in ('api', 'web')),
   env text not null check (env in ('staging', 'production')),
@@ -52,6 +52,5 @@ create table console.speed_reads (
   reason text check (length(reason) <= 300),
   primary key (source, env)
 );
-create index speed_reads_source_env_at_idx on console.speed_reads (source, env, at);
 alter table console.speed_reads enable row level security;
 revoke all on console.speed_reads from public;

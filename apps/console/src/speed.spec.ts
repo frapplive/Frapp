@@ -19,6 +19,7 @@ import {
   WEB_HOSTS,
   type RouteSpeed,
 } from "./speed.js";
+import { loadVercelToken } from "./secrets.js";
 import { testDatabase } from "./testing/harness.js";
 
 const fixture = (name: string) => readFileSync(new URL(`./testing/speed/${name}.json`, import.meta.url), "utf8");
@@ -65,6 +66,15 @@ describe("reading Sentry", () => {
     expect(rows[0]).toEqual({ route: "GET /v1/bootstrap", calls: 3703, p50Ms: 196, p95Ms: 1710 });
   });
 
+  it("keeps one row per route when two names trim or cut to the same one, so the store never names a route twice", async () => {
+    const long = `GET /${"x".repeat(250)}`;
+    const rows = sentryRows({ data: [{ transaction: `${long}a`, "count()": 5 }, { transaction: `${long}b`, "count()": 3 }, { transaction: " GET /a ", "count()": 2 }, { transaction: "GET /a", "count()": 1 }] });
+    expect(rows.map((row) => [row.route.length, row.calls])).toEqual([[200, 5], [6, 2]]);
+    const db = await database();
+    await storeWindow(db, "api", "staging", lastWindow(NOW), rows.map((row) => ({ ...row, failed: 0 })));
+    await storeSummary(db, "api", "staging", "1h", rows.map((row) => ({ ...row, failed: 0 })), NOW);
+  });
+
   it("asks the API project's transactions for one environment and range, and counts 5xx from a second read", async () => {
     const { fetchImpl, asked } = provider(sentryAnswers);
     const rows = await readSentry("tok", "staging", { range: "24h" }, fetchImpl);
@@ -77,6 +87,8 @@ describe("reading Sentry", () => {
     expect(timed?.searchParams.getAll("field")).toEqual(["transaction", "count()", "p50(span.duration)", "p95(span.duration)"]);
     expect(broken?.searchParams.get("query")).toBe("is_transaction:true span.status_code:5*");
     expect(asked[0]?.init.redirect).toBe("error");
+    // Every call gives up after 10 seconds.
+    expect(asked.every((one) => one.init.signal instanceof AbortSignal)).toBe(true);
     expect((asked[0]?.init.headers as Record<string, string>).Authorization).toBe("Bearer tok");
     expect(rows.find((row) => row.route === "GET /v1/bootstrap")).toMatchObject({ calls: 3703, failed: 4 });
     expect(rows.find((row) => row.route === "GET /v1/channels/:id")).toMatchObject({ failed: 0 });
@@ -110,12 +122,14 @@ describe("reading Vercel", () => {
     expect(summary).toEqual(
       expect.arrayContaining([
         { route: "/", calls: 9, p50Ms: 41, p95Ms: 852, failed: 0 },
-        { route: "/events", calls: 9, p50Ms: 120, p95Ms: 218, failed: 1 },
+        // A 404 counts as a call, never as failed: only 5xx is the app broken.
+        { route: "/events", calls: 11, p50Ms: 120, p95Ms: 218, failed: 1 },
       ]),
     );
+    expect(asked.every((one) => one.init.signal instanceof AbortSignal)).toBe(true);
     expect(buckets.get("2026-12-06T22:40:00.000Z")).toEqual(expect.arrayContaining([{ route: "/events", calls: 9, p50Ms: 120, p95Ms: 218, failed: 1 }]));
     // A route with no counted call in a bucket is left out of it.
-    expect(buckets.get("2026-12-06T22:45:00.000Z")?.map((row) => row.route)).toEqual(["/"]);
+    expect(buckets.get("2026-12-06T22:45:00.000Z")).toEqual(expect.arrayContaining([{ route: "/events", calls: 2, p50Ms: null, p95Ms: null, failed: 0 }]));
   });
 });
 
@@ -181,12 +195,15 @@ describe("a pass", () => {
     const { fetchImpl, asked } = provider(both);
     await speedPass(db, { sentry: "s-tok", vercel: "v-tok" }, { fetchImpl, now: () => NOW });
     expect(new Set(asked.map((one) => one.url.hostname))).toEqual(new Set(["sentry.io", "api.vercel.com"]));
-    // Per environment: Sentry 2 × (window + 4 ranges), Vercel 3 × 4 ranges.
-    expect(asked).toHaveLength(2 * (10 + 12));
+    // Per environment: Sentry 2 × (3 windows + 4 ranges), Vercel 3 × 4 ranges.
+    expect(asked).toHaveLength(2 * (14 + 12));
     const { rows: summaries } = await db.query<{ n: number }>("select count(*)::int as n from console.speed_summaries where source = 'api' and env = 'staging' and range = '7d'");
     expect(summaries[0]?.n).toBe(5);
     const { rows: windows } = await db.query<{ source: string; at: Date }>("select distinct source, at from console.speed_windows where env = 'staging' order by source, at");
+    // The API's last three windows; the web's closed buckets of the last hour, never the open 22:50 one.
     expect(windows.map((one) => [one.source, new Date(one.at).toISOString()])).toEqual([
+      ["api", "2026-12-06T22:35:00.000Z"],
+      ["api", "2026-12-06T22:40:00.000Z"],
       ["api", "2026-12-06T22:45:00.000Z"],
       ["web", "2026-12-06T22:40:00.000Z"],
       ["web", "2026-12-06T22:45:00.000Z"],
@@ -194,6 +211,49 @@ describe("a pass", () => {
     const reads = await speedReads(db);
     expect(reads.every((read) => read.ok && read.reason === null)).toBe(true);
     expect(speedDataLine(reads, NOW)).toContain('class="s ok"');
+    // Five minutes on, only the last hour is due: Sentry 2 × (3 windows + 1h), Vercel 3 × 1h, per environment.
+    asked.length = 0;
+    await speedPass(db, { sentry: "s-tok", vercel: "v-tok" }, { fetchImpl, now: () => new Date(NOW.getTime() + 300_000) });
+    expect(asked).toHaveLength(2 * (8 + 3));
+    // An hour on, every range is due again.
+    asked.length = 0;
+    await speedPass(db, { sentry: "s-tok", vercel: "v-tok" }, { fetchImpl, now: () => new Date(NOW.getTime() + 3_600_000) });
+    expect(asked).toHaveLength(2 * (14 + 12));
+  });
+
+  it("stores nothing for a source when a read part way fails, leaving the last whole pass's figures", async () => {
+    const db = await database();
+    await storeSummary(db, "api", "staging", "24h", [{ route: "kept", calls: 1, p50Ms: 1, p95Ms: 1, failed: 0 }], new Date(NOW.getTime() - 86_400_000));
+    let sentryCalls = 0;
+    const { fetchImpl } = provider((url) => (++sentryCalls > 8 ? json("{}", 429) : sentryAnswers(url)));
+    await speedPass(db, { sentry: "s-tok", vercel: null }, { fetchImpl, now: () => NOW });
+    const { rows } = await db.query<{ route: string }>("select route from console.speed_summaries where env = 'staging'");
+    expect(rows).toEqual([{ route: "kept" }]);
+    const { rows: windows } = await db.query<{ n: number }>("select count(*)::int as n from console.speed_windows where env = 'staging'");
+    expect(windows[0]?.n).toBe(0);
+    expect((await speedReads(db)).find((read) => read.source === "api" && read.env === "staging")?.reason).toBe("Sentry's rate limit is used up (HTTP 429).");
+  });
+
+  it("says a key could not be read, in red, rather than that it is not stored", async () => {
+    const db = await database();
+    const { fetchImpl, asked } = provider(both);
+    await speedPass(db, { sentry: null, vercel: null, blocked: { web: "Secret Manager answered HTTP 403 for VERCEL_READ_TOKEN in frapp-console." } }, { fetchImpl, now: () => NOW });
+    expect(asked).toHaveLength(0);
+    const reads = await speedReads(db);
+    expect(reads.find((read) => read.source === "web")?.reason).toBe("Can't read VERCEL_READ_TOKEN: Secret Manager answered HTTP 403 for VERCEL_READ_TOKEN in frapp-console.");
+    const html = speedDataLine(reads, NOW);
+    expect(html).toContain('class="s bad"');
+    expect(html).toContain("API (Sentry) not reading");
+  });
+
+  it("calls a store's failure the console's own, and keeps its error in the log only", async () => {
+    const db = await database();
+    const logs: string[] = [];
+    const { fetchImpl } = provider(both);
+    const failing = { ...db, query: (async (text: string, values?: unknown[]) => (/insert into console\.speed_windows/.test(text) ? Promise.reject(new Error("duplicate key value")) : db.query(text, values))) as Db["query"] };
+    await speedPass(failing, { sentry: "s-tok", vercel: null }, { fetchImpl, now: () => NOW, log: (line) => logs.push(line) });
+    expect((await speedReads(db)).find((read) => read.source === "api")?.reason).toBe("The console could not store what it read.");
+    expect(logs.join("\n")).toContain("duplicate key value");
   });
 
   it("keeps a refusal's status, never its body or the token, and stores no rows", async () => {
@@ -243,5 +303,30 @@ describe("Health's line", () => {
     );
     expect(html).toContain('class="s wt"');
     expect(html).toContain("API (Sentry) behind, read");
+  });
+});
+
+describe("the Vercel token", () => {
+  const local = { DATABASE_URL: "postgres://localhost/console", SUPABASE_PUBLISHABLE_KEY: "sb" };
+  const offline = (() => Promise.reject(new Error("a developer's machine is never sent to Google"))) as typeof fetch;
+
+  it("comes from the environment on a developer's machine, and is none when unset or empty", async () => {
+    expect(await loadVercelToken({ projectId: "p", env: local, fetchImpl: offline })).toBeNull();
+    expect(await loadVercelToken({ projectId: "p", env: { ...local, VERCEL_READ_TOKEN: "" }, fetchImpl: offline })).toBeNull();
+    expect(await loadVercelToken({ projectId: "p", env: { ...local, VERCEL_READ_TOKEN: "v" }, fetchImpl: offline })).toBe("v");
+  });
+
+  it("comes from Secret Manager on the machine, reads as none when missing, and throws when Secret Manager fails", async () => {
+    const secretManager = (status: number) =>
+      ((input: string | URL | Request) => {
+        const url = String(input);
+        if (url.startsWith("http://metadata")) return Promise.resolve(Response.json({ access_token: "t" }));
+        if (!url.includes("/secrets/VERCEL_READ_TOKEN/")) return Promise.resolve(new Response("{}", { status: 404 }));
+        if (status !== 200) return Promise.resolve(new Response("{}", { status }));
+        return Promise.resolve(Response.json({ payload: { data: Buffer.from("the-token").toString("base64") } }));
+      }) as typeof fetch;
+    expect(await loadVercelToken({ projectId: "p", env: {}, fetchImpl: secretManager(200) })).toBe("the-token");
+    expect(await loadVercelToken({ projectId: "p", env: {}, fetchImpl: secretManager(404) })).toBeNull();
+    await expect(loadVercelToken({ projectId: "p", env: {}, fetchImpl: secretManager(403) })).rejects.toThrow("Secret Manager answered HTTP 403 for VERCEL_READ_TOKEN");
   });
 });

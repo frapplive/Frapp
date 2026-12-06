@@ -1,5 +1,5 @@
-import type { Db } from "./db.js";
-import { SENTRY_ORG } from "./sentry.js";
+import { pruneBefore, type Db } from "./db.js";
+import { refusalWords, SENTRY_ORG } from "./sentry.js";
 
 /**
  * Speed data for Metrics (#7111): how fast the app answers and how often it
@@ -20,6 +20,10 @@ import { SENTRY_ORG } from "./sentry.js";
  * Calls go one at a time, only to sentry.io and api.vercel.com, refuse
  * redirects (a token never follows one to another host), and give up after
  * 10 seconds. A source whose key is not stored makes no request at all.
+ * The API's last three windows are read again on every pass, so spans that
+ * reach Sentry late, or a pass that failed or was skipped, are made good; the
+ * longer ranges are read less often (`REFRESH_MS`), since `SENTRY_API_TOKEN`
+ * also reads New errors every minute and shares Sentry's rate limit.
  */
 
 export type Source = "api" | "web";
@@ -34,6 +38,10 @@ const RANGE_MS: Record<Range, number> = { "1h": 3_600_000, "6h": 6 * 3_600_000, 
 export const WINDOW_MS = 300_000;
 /** Windows are kept this many days. */
 export const KEPT_DAYS = 31;
+/** The API's closed windows read on every pass, newest last: the one just closed and the two before it. */
+export const WINDOWS_READ = 3;
+/** How stale each range's summary may get before a pass reads it again. */
+export const REFRESH_MS: Record<Range, number> = { "1h": 0, "6h": 15 * 60_000, "24h": 30 * 60_000, "7d": 60 * 60_000 };
 /** The routes kept per range: the most costly by calls × p95. */
 export const TOP_ROUTES = 50;
 /** The most rows asked of a provider in one answer: enough that the top 50 by cost are among them. */
@@ -68,9 +76,12 @@ export interface RouteSpeed {
 /** Thrown for an answer that was not a success. Its message names the provider and status, never the token or the body. */
 export class SpeedRefused extends Error {
   constructor(provider: "Sentry" | "Vercel", readonly status: number) {
-    super(status === 401 || status === 403 ? `${provider} refused the token (HTTP ${status}).` : status === 429 ? `${provider}'s rate limit is used up (HTTP 429).` : `${provider} answered HTTP ${status}.`);
+    super(refusalWords(provider, status));
   }
 }
+
+/** Thrown when what was read could not be stored: the console's own fault, never the provider's. */
+export class StoreFailed extends Error {}
 
 const routeOf = (value: unknown) => (typeof value === "string" && value.trim() ? value.trim().slice(0, ROUTE_MOST) : null);
 const whole = (value: unknown) => {
@@ -109,10 +120,13 @@ const SENTRY_FIELDS = ["transaction", "count()", "p50(span.duration)", "p95(span
 export function sentryRows(body: unknown): { route: string; calls: number; p50Ms: number | null; p95Ms: number | null }[] {
   const data = (body as { data?: unknown } | null)?.data;
   if (!Array.isArray(data)) throw new Error("Sentry's answer had no rows.");
+  // Two names can trim or cut to one route: the first (Sentry's answer is busiest first) is kept, so no insert names a route twice.
+  const seen = new Set<string>();
   return data.flatMap((raw: Record<string, unknown>) => {
     const route = routeOf(raw?.transaction);
     const calls = whole(raw?.["count()"]);
-    if (!route || calls === null) return [];
+    if (!route || calls === null || seen.has(route)) return [];
+    seen.add(route);
     return [{ route, calls, p50Ms: whole(raw["p50(span.duration)"]), p95Ms: whole(raw["p95(span.duration)"]) }];
   });
 }
@@ -260,30 +274,77 @@ export async function storeRead(db: Db, source: Source, env: Env, at: Date, reas
 }
 
 /** Deletes windows older than `KEPT_DAYS`; the hourly job runs it. */
-export async function pruneSpeed(db: Db, now = new Date()): Promise<number> {
-  const { rows } = await db.query<{ n: string | number }>(
-    "with gone as (delete from console.speed_windows where at < $1 returning 1) select count(*) as n from gone",
-    [new Date(now.getTime() - KEPT_DAYS * 86_400_000)],
-  );
-  return Number(rows[0]?.n ?? 0);
+export function pruneSpeed(db: Db, now = new Date()): Promise<number> {
+  return pruneBefore(db, "speed_windows", new Date(now.getTime() - KEPT_DAYS * 86_400_000));
 }
 
 // ── One pass ─────────────────────────────────────────────────────────────────
 
-/** The keys a pass reads with, or null for one not stored. Held in memory only. */
+/**
+ * The keys a pass reads with, or null for one not stored. Held in memory only. `blocked` is why a key could not be
+ * read (Secret Manager refused or did not answer) while none is held, so Health says that and not "not stored".
+ */
 export interface SpeedKeys {
   sentry: string | null;
   vercel: string | null;
+  blocked?: Partial<Record<Source, string | null>>;
 }
 
-/** A failed read's reason: the console's own words for a refusal, never the provider's body or a token. */
-const reasonOf = (error: unknown) => (error instanceof SpeedRefused ? error.message : error instanceof Error && /answer had no rows/.test(error.message) ? error.message : "The provider did not answer.");
+/** A failed read's reason: the console's own words, never the provider's body or a token. */
+function reasonOf(error: unknown): string {
+  if (error instanceof SpeedRefused) return error.message;
+  if (error instanceof StoreFailed) return "The console could not store what it read.";
+  if (error instanceof Error && /answer had no rows/.test(error.message)) return error.message;
+  return "The provider did not answer.";
+}
+
+/** The ranges whose summary is due for a source and environment: never read, or older than its `REFRESH_MS`. */
+async function dueRanges(db: Db, source: Source, env: Env, now: Date): Promise<Range[]> {
+  const { rows } = await db.query<{ range: Range; read_at: Date | string }>(
+    "select range, max(read_at) as read_at from console.speed_summaries where source = $1 and env = $2 group by range",
+    [source, env],
+  );
+  const readAt = new Map(rows.map((row) => [row.range, new Date(row.read_at).getTime()]));
+  return RANGES.filter((range) => !readAt.has(range) || now.getTime() - (readAt.get(range) as number) >= REFRESH_MS[range] - 30_000);
+}
+
+interface Read {
+  windows: { at: Date; rows: RouteSpeed[] }[];
+  summaries: { range: Range; rows: RouteSpeed[] }[];
+}
+
+/** The API's due reads for one environment, all read before anything is stored. */
+async function readApi(token: string, env: Env, ranges: readonly Range[], now: Date, fetchImpl: Fetch): Promise<Read> {
+  const newest = lastWindow(now).getTime();
+  const windows: Read["windows"] = [];
+  for (let back = WINDOWS_READ - 1; back >= 0; back--) {
+    const at = new Date(newest - back * WINDOW_MS);
+    windows.push({ at, rows: await readSentry(token, env, { start: at, end: new Date(at.getTime() + WINDOW_MS) }, fetchImpl) });
+  }
+  const summaries: Read["summaries"] = [];
+  for (const range of ranges) summaries.push({ range, rows: await readSentry(token, env, { range }, fetchImpl) });
+  return { windows, summaries };
+}
+
+/** The web's due reads for one environment. The last hour (always due) carries the chart's windows; only closed ones are kept. */
+async function readWeb(token: string, env: Env, ranges: readonly Range[], now: Date, fetchImpl: Fetch): Promise<Read> {
+  const closedBy = lastWindow(now).getTime();
+  const read: Read = { windows: [], summaries: [] };
+  for (const range of ranges) {
+    const { summary, buckets } = await readVercel(token, env, range, now, fetchImpl);
+    read.summaries.push({ range, rows: summary });
+    if (range !== "1h") continue;
+    for (const [at, rows] of buckets) if (Date.parse(at) <= closedBy) read.windows.push({ at: new Date(at), rows });
+  }
+  return read;
+}
 
 /**
- * One pass: for each source with a key, each environment, read the last closed window and each range's summary,
- * and store them; then record how it went. A source with no key stores only that its key is not stored. A failure
- * stops that source and environment for this pass and keeps what was stored before. Returns whether a read's
- * outcome changed from the one stored, so Health redraws only then.
+ * One pass: for each source with a key, each environment, read the API's last three windows (or the web's last
+ * hour of them) and each due range's summary, and only once every read answered, store them all; then record how it
+ * went. So a refusal part way leaves the tables as the last whole pass left them. A source with no key stores only
+ * that its key is not stored, or could not be read. Returns whether a read's outcome changed from the one stored,
+ * so Health redraws only then.
  */
 export async function speedPass(db: Db, keys: SpeedKeys, { fetchImpl = fetch, now = () => new Date(), log = () => {} }: { fetchImpl?: Fetch; now?: () => Date; log?: (line: string) => void } = {}): Promise<boolean> {
   const { rows: before } = await db.query<{ source: Source; env: Env; ok: boolean; reason: string | null }>("select source, env, ok, reason from console.speed_reads");
@@ -293,35 +354,31 @@ export async function speedPass(db: Db, keys: SpeedKeys, { fetchImpl = fetch, no
     await storeRead(db, source, env, now(), reason);
     if (was.get(`${source}/${env}`) !== `${reason === null}/${reason ?? ""}`) changed = true;
   };
+  const sources = [
+    { source: "api" as const, key: keys.sentry, read: readApi },
+    { source: "web" as const, key: keys.vercel, read: readWeb },
+  ];
   for (const env of ENVS) {
-    // API, from Sentry.
-    if (!keys.sentry) await record("api", env, `${KEY_NAMES.api} not stored`);
-    else {
-      try {
-        const window = lastWindow(now());
-        await storeWindow(db, "api", env, window, await readSentry(keys.sentry, env, { start: window, end: new Date(window.getTime() + WINDOW_MS) }, fetchImpl));
-        for (const range of RANGES) await storeSummary(db, "api", env, range, await readSentry(keys.sentry, env, { range }, fetchImpl), now());
-        await record("api", env, null);
-      } catch (error) {
-        log(JSON.stringify({ event: "speed_read_failed", source: "api", env, reason: reasonOf(error) }));
-        await record("api", env, reasonOf(error));
+    for (const { source, key, read } of sources) {
+      if (!key) {
+        const blocked = keys.blocked?.[source];
+        await record(source, env, blocked ? `Can't read ${KEY_NAMES[source]}: ${blocked}` : `${KEY_NAMES[source]} not stored`);
+        continue;
       }
-    }
-    // Web, from Vercel. The last hour's buckets are the chart's windows; only closed ones are stored.
-    if (!keys.vercel) await record("web", env, `${KEY_NAMES.web} not stored`);
-    else {
       try {
-        const closedBy = lastWindow(now()).getTime();
-        for (const range of RANGES) {
-          const { summary, buckets } = await readVercel(keys.vercel, env, range, now(), fetchImpl);
-          await storeSummary(db, "web", env, range, summary, now());
-          if (range !== "1h") continue;
-          for (const [at, rows] of buckets) if (Date.parse(at) <= closedBy) await storeWindow(db, "web", env, new Date(at), rows);
+        const got = await read(key, env, await dueRanges(db, source, env, now()), now(), fetchImpl);
+        try {
+          for (const window of got.windows) await storeWindow(db, source, env, window.at, window.rows);
+          for (const summary of got.summaries) await storeSummary(db, source, env, summary.range, summary.rows, now());
+        } catch (error) {
+          throw new StoreFailed(error instanceof Error ? error.message : String(error));
         }
-        await record("web", env, null);
+        await record(source, env, null);
       } catch (error) {
-        log(JSON.stringify({ event: "speed_read_failed", source: "web", env, reason: reasonOf(error) }));
-        await record("web", env, reasonOf(error));
+        // The log keeps a store's own error, for whoever looks into it; Health and the table keep the console's words.
+        const detail = error instanceof StoreFailed ? { detail: error.message.slice(0, 300) } : {};
+        log(JSON.stringify({ event: "speed_read_failed", source, env, reason: reasonOf(error), ...detail }));
+        await record(source, env, reasonOf(error));
       }
     }
   }
