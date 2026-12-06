@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { parseHex, relativeLuminance } from "@repo/color";
+import { ROLE_COLOR_SURFACES } from "@repo/validation";
 import {
   chatBackgroundPaintSamples,
   chatBackgroundPaints,
@@ -13,12 +15,13 @@ import {
 const LEGACY_GROUND = "#0B0A0D";
 
 /**
- * The paints moved here from `@repo/theme` in #6851 so both looks could draw
- * them. These are the pixel colours the legacy look's AA guard measured the
- * day before the move, so the move, and any later edit, cannot change what
- * a chapter's picked background looks like without this failing first.
+ * The pixel colours each built-in produces, so no edit can change what a
+ * chapter's picked background looks like without this failing first. Taken
+ * from the legacy look's AA guard the day before the paints moved here from
+ * `@repo/theme` (#6851), with Holiday and Hanukkah dimmed on purpose on
+ * 2026-12-06 so a role's colour stays AA over them (#6971).
  */
-const SAMPLES_BEFORE_THE_MOVE = {
+const SAMPLES = {
   plain: ["#0B0A0D"],
   "gold-glow": ["#0B0A08", "#2D2612", "#1C180D", "#3B3216"],
   midnight: ["#07080C", "#0F1730", "#0B0F1D", "#07080C"],
@@ -36,83 +39,100 @@ const SAMPLES_BEFORE_THE_MOVE = {
     "#0E2219",
     "#0A1912",
     "#07130D",
-    "#201614",
-    "#26231E",
-    "#221B18",
-    "#201614",
-    "#161511",
-    "#1D221C",
-    "#191A16",
-    "#161511",
-    "#2D1717",
-    "#332321",
-    "#2F1C1B",
-    "#2D1717",
-    "#202B25",
-    "#263830",
-    "#23302A",
-    "#202B25",
-    "#362D2C",
-    "#3C3935",
-    "#38322F",
-    "#362D2C",
-    "#2D2C29",
-    "#343833",
-    "#30312D",
-    "#2D2C29",
-    "#422E2E",
-    "#473937",
-    "#443332",
-    "#422E2E",
+    "#181512",
+    "#1E231C",
+    "#1B1A16",
+    "#181512",
+    "#111410",
+    "#18221B",
+    "#141A14",
+    "#111410",
+    "#211614",
+    "#27231E",
+    "#241B18",
+    "#211614",
+    "#18241E",
+    "#1F3129",
+    "#1B2923",
+    "#18241E",
+    "#282523",
+    "#2E322C",
+    "#2B2A26",
+    "#282523",
+    "#222421",
+    "#28312B",
+    "#242A24",
+    "#222421",
+    "#312624",
+    "#36322E",
+    "#332B28",
+    "#312624",
   ],
   hanukkah: [
     "#060B1A",
     "#0C1734",
     "#091127",
     "#060B1A",
-    "#101524",
-    "#15203D",
-    "#131B30",
-    "#101524",
-    "#0C1120",
-    "#121D39",
-    "#0F172D",
-    "#0C1120",
-    "#161B2A",
-    "#1A2542",
-    "#182135",
-    "#161B2A",
-    "#1F2331",
+    "#0D1221",
+    "#131E3A",
+    "#10182D",
+    "#0D1221",
+    "#0A0F1E",
+    "#101B38",
+    "#0D152B",
+    "#0A0F1E",
+    "#111625",
+    "#17223D",
+    "#141C31",
+    "#111625",
+    "#171C2A",
+    "#1D2742",
+    "#1A2236",
+    "#171C2A",
+    "#1E2331",
     "#242E48",
-    "#22293D",
-    "#1F2331",
-    "#282C3A",
-    "#2C3650",
-    "#2B3245",
-    "#282C3A",
-    "#242936",
-    "#2A344D",
-    "#272E42",
-    "#242936",
-    "#2D323F",
-    "#313B55",
-    "#2F3749",
-    "#2D323F",
+    "#21283C",
+    "#1E2331",
+    "#1B202E",
+    "#212B46",
+    "#1E253A",
+    "#1B202E",
+    "#222634",
+    "#27314B",
+    "#242C3F",
+    "#222634",
   ],
 } as const;
 
 describe("chat backgrounds", () => {
   const paints = chatBackgroundPaints(LEGACY_GROUND);
 
-  it("draws every built-in as it was drawn before the paints moved here", () => {
-    expect(Object.keys(paints)).toEqual(Object.keys(SAMPLES_BEFORE_THE_MOVE));
-    for (const [key, samples] of Object.entries(SAMPLES_BEFORE_THE_MOVE)) {
+  it("draws every built-in as it is locked here", () => {
+    expect(Object.keys(paints)).toEqual(Object.keys(SAMPLES));
+    for (const [key, samples] of Object.entries(SAMPLES)) {
       expect(
         chatBackgroundPaintSamples(paints[key as keyof typeof paints]),
         key,
       ).toEqual(samples);
     }
     expect(chatBackgroundPhotoWorstPixelOn(LEGACY_GROUND)).toBe("#28272A");
+  });
+
+  // `isPaintableRoleColor` admits a role colour only if it reads at AA on
+  // every role surface, the brightest being `cardHover`. Light text on a
+  // pixel no brighter than that measures at least as high, so under this
+  // ceiling every colour a role can wear, custom ones too, stays AA as a
+  // sender's name over any built-in (#6971).
+  it("keeps every built-in's brightest pixel at or under cardHover", () => {
+    const luminance = (hex: string) => relativeLuminance(parseHex(hex)!);
+    const ceiling = luminance(ROLE_COLOR_SURFACES.cardHover);
+    for (const key of Object.keys(paints) as (keyof typeof paints)[]) {
+      for (const pixel of chatBackgroundPaintSamples(paints[key])) {
+        expect(luminance(pixel), `${key} ${pixel}`).toBeLessThanOrEqual(
+          ceiling,
+        );
+      }
+    }
   });
 
   it("takes only Plain from the look: its window's colour", () => {

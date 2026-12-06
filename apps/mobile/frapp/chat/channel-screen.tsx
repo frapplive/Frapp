@@ -229,8 +229,8 @@ function Conversation({ channel }: { channel: ScreenChannel }) {
   // As on web: where the member can't post they can't react either.
   const canReact = !refusal;
 
-  // What sits behind the messages. Faint text over it steps up to muted
-  // (`OverBackgroundContext` says why).
+  // What sits behind the messages. A task's pill and code paint an opaque
+  // fill over it (`OverBackgroundContext` says why).
   const background = useConversationBackground(channel.id);
 
   const kit = useMemo<RowKit>(
