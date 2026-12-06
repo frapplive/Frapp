@@ -518,10 +518,10 @@ function senderOf(data: unknown): string {
 }
 
 /**
- * At least how many messages `rows` stand for. The push worker bundles one
- * sender's burst (`burst-bundler.ts`): the first messages in a window push
- * one row each, the next pushes a bundle whose `count` is the window's total
- * so far ("3 new messages", covering those rows too), and later ones write
+ * At least how many messages `rows` stand for. Until 2026-12-06 the push
+ * worker bundled one sender's burst, and rows from then remain: the first
+ * messages in a window pushed one row each, the next pushed a bundle whose `count` is the window's total
+ * so far ("3 new messages", covering those rows too), and later ones wrote
  * no row at all. So per sender, the larger of their row count and their
  * biggest bundle is a floor, never a sum, and the true number can be higher.
  */

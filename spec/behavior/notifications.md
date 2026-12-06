@@ -56,7 +56,7 @@ The desktop app (ADR-29, `apps/desktop`) gets no push either. It is the web dash
 
 Both clients draw the same entries, from `groupNotificationsBySource` in `@repo/hooks/notification-rows` (#3948, 2026-11-13):
 
-- **One entry per conversation.** A channel's chat rows (`data.target.channelId`) collapse into their newest, which the entry draws and opens, with how many messages it stands for under its preview ("14 messages"). The number is a floor: a bundled burst's `data.count` is its window's running total, covering that sender's single rows before it, and later messages in the window write no row (§ Notification Grouping), so per sender it takes the larger of their row count and their biggest bundle, and reads "N+ messages" when a bundle is in the entry. An entry of one row shows no count, since a bundle's own body already says "3 new messages". A thread's replies (`threadRootId`) are their own entry, since they open the thread. A row that mentions the viewer (`data.mentioned`) stands on its own, because it addresses them. Every other row is its own entry. An entry sits under Today or Earlier by its newest row, and is unread while any of its rows is. Slack's Activity, Discord's Inbox and GroupMe's chat list each show one line per conversation; until #3948 fourteen messages in `#general` were fourteen rows.
+- **One entry per conversation.** A channel's chat rows (`data.target.channelId`) collapse into their newest, which the entry draws and opens, with how many messages it stands for under its preview ("14 messages"). The number is a floor where an entry holds a burst bundle written before 2026-12-06 (§ Notification Grouping): a bundled burst's `data.count` is its window's running total, covering that sender's single rows before it, and later messages in the window write no row (§ Notification Grouping), so per sender it takes the larger of their row count and their biggest bundle, and reads "N+ messages" when a bundle is in the entry. An entry of one row shows no count, since a bundle's own body already says "3 new messages". A thread's replies (`threadRootId`) are their own entry, since they open the thread. A row that mentions the viewer (`data.mentioned`) stands on its own, because it addresses them. Every other row is its own entry. An entry sits under Today or Earlier by its newest row, and is unread while any of its rows is. Slack's Activity, Discord's Inbox and GroupMe's chat list each show one line per conversation; until #3948 fourteen messages in `#general` were fourteen rows.
 - **Opening an entry** reads every unread row it stands for and opens the conversation: one row by its `PATCH .../read`, several in one `POST /v1/notifications/read` with their `ids`. Reading only the newest would leave the rest to the channel read, which never clears a thread's rows (web opens a thread entry's channel) and can't run once the member has lost the channel.
 - **Clearing.** A member clears an entry from the list: web's × over the row's time on hover or focus (always shown to a finger), mobile's long press, which asks once ("Clear" or "Cancel") and is a named action to a screen reader. Clearing is `POST /v1/notifications/clear` with the entry's row ids (at most 100), which **deletes** them, scoped to the caller and the active chapter as `POST /v1/notifications/read` is; an id that isn't the caller's in that chapter matches nothing. A conversation's entry also sends its `conversation` (`channelId`, and `threadRootId` for a thread), and the server deletes every other row the caller has in that conversation created by then, leaving rows that mention them (each its own entry): otherwise the conversation's rows past the 50 the list shows, or its read rows hidden under Unread, would bring the entry straight back. The delete pings `notif:<users.id>`, so the member's other devices drop the rows too. A cleared row is gone: there is no archive to bring it back, as Discord's cleared mentions are gone, and no "Clear all" (#3948).
 - **Unread / All.** All by default. Unread leaves read rows out before grouping, so an entry's count is what is still new there; with nothing unread the list says "You're all caught up." A history with no rows at all, under either view, says what will show up there instead (`NOTIFICATIONS_EMPTY_COPY` in `@repo/hooks/notification-rows`, both clients, #5574). The phone draws it as the shared empty state (`components/place-empty-state.tsx`) and offers no Unread / All over it; web's drawer writes it as one line in its dashed box and keeps the views. The choice lives while the list is mounted and is not stored.
@@ -117,8 +117,8 @@ that a Discord import finished or stopped on an error, sent to the admin who set
 `/settings?tab=chat&tool=discord-import` (#3837), and mobile, which has no import page, falls through the same way. Every chat row and push also carries `senderId`, the sending member's
 `users.id`, which the in-app list uses to withhold a blocked member's rows
 ([`chat/README.md`](./chat/README.md#what-a-block-does-and-does-not-hide), #2715). A
-bundled chat burst adds `bundled: true` and `count` (`chat-push-worker.service.ts`
-`buildPayload`). A single-message chat **push** (not a bundle) also carries
+chat row written before 2026-12-06 may carry `bundled: true` and `count`, from a burst
+bundle (§ Notification Grouping); none is written now. A chat **push** also carries
 `messageId`, the `chat_messages.id` it quotes, at the top level of its data beside
 `notificationId`, never inside `target`, so a phone can take the push out of its tray
 when the message is deleted (#4418; the phone does since #4470, [`chat/README.md`](./chat/README.md) § Edit and delete). The in-app row records the same id in its
@@ -225,28 +225,22 @@ Both surfaces, since #564 gave web the category grid. Renamed from "Mobile prefe
 
 ## Notification Grouping
 
-Multiple notifications from the same source are collapsed before they reach the device:
-
-- Chat: "3 new messages in #general" (instead of 3 separate notifications). As shipped the
-  bundled push keeps the title a single push would have (below) and reads body
-  `<N> new messages`; an announcement burst stays URGENT in the `announcements` category.
+- Chat: **every message pushes with its own text**, a quick burst included, and the phone
+  stacks a conversation's pushes together (below), as iMessage and GroupMe do. A member who
+  finds a channel noisy turns it down to mentions or mutes it (§ Chat notification
+  preferences); nothing caps a burst (Paul, 2026-12-06).
 - Events: "2 upcoming events today."
 
-**Bundling happens server-side, in the push worker.** The
-`BurstBundler` (`apps/api/src/application/workers/burst-bundler.ts`) collapses
-3+ messages from the same sender to the same recipient inside a 60s window into a
-single "N new messages" push, and that decision reaches the client only as
-`data.bundled` / `data.count`. Messages past the threshold in the same window
-push nothing, since the bundle covers them, except the first that mentions the
-recipient: it pushes and writes its row on its own, with `mentioned: true`, so a
-mention is never folded into a count written before it (#4359). Only the first
-in the window, so a sender who mentions in every message (a role ping, a run of
-quote-replies) stays capped like any burst; a mention in the threshold message
-itself rides on the bundle row as `mentioned: true`.
+*Earlier, until 2026-12-06:* the push worker's `BurstBundler` collapsed the third message
+from one sender inside 60 s into one "3 new messages" push (`data.bundled`, `data.count`) and
+pushed nothing for the rest of that minute except the first message that mentioned the
+recipient (#4359). Members asked to read each message from the lock screen instead, so it
+was removed. Rows written before then can still carry `data.bundled` and `data.count`, which
+the in-app list still reads (§ The in-app list).
 
 **On the device, a conversation's pushes stack and leave once read.**
 
-- Every chat push (bundled or not, announcements included) carries `threadId`
+- Every chat push (announcements included) carries `threadId`
   `chat:<channelId>`, which `ExpoPushProvider` sends as iOS `aps.thread-id`, so
   Notification Center stacks one channel's pushes together. A DM or group DM is
   its own channel, so a DM stacks per person. Android has no equivalent through

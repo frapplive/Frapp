@@ -136,7 +136,7 @@ describe('ChatPushWorkerService', () => {
 
   /**
    * One worker over this file's shared stubs, with its own claim store. Each
-   * call is a separate instance (its own channel cache, bundler and presence
+   * call is a separate instance (its own channel cache and presence
    * map), which is what the cross-instance claim cases need: two of these
    * behind one claim store are two API processes behind one database.
    */
@@ -315,7 +315,7 @@ describe('ChatPushWorkerService', () => {
       );
     });
 
-    it('records the sender on every row it writes, bundled ones included (#2715)', async () => {
+    it('records the sender on every row it writes, a burst included (#2715)', async () => {
       // The in-app list withholds a member's chat rows from someone who blocks
       // them later, and `senderId` is what it filters on. A row without it is
       // withheld from anyone with a block, so dropping it here would quietly
@@ -338,14 +338,13 @@ describe('ChatPushWorkerService', () => {
       const data = notifyUser.mock.calls.map(
         (c) => (c[2] as { data: Record<string, unknown> }).data,
       );
-      expect(data.some((d) => d.bundled === true)).toBe(true);
-      expect(data.some((d) => d.bundled === undefined)).toBe(true);
+      expect(data).toHaveLength(3);
       for (const d of data) {
         expect(d).toMatchObject({
           target: { screen: 'chat', channelId: CHANNEL.id },
           senderId: 'sender',
         });
-      } // Bundled or not, every push stacks with its channel's others on iOS.
+      } // Every push stacks with its channel's others on iOS.
       for (const call of notifyUser.mock.calls) {
         expect(call[2]).toMatchObject({ threadId: `chat:${CHANNEL.id}` });
       }
@@ -1020,10 +1019,13 @@ describe('ChatPushWorkerService', () => {
     expect(notifyUser).toHaveBeenCalledTimes(0);
   });
 
-  it('bundles a burst into a single push at the threshold', async () => {
+  it('pushes every message of a quick burst with its own text', async () => {
+    // A burst used to collapse at its third message into "3 new messages"
+    // and push nothing for the rest of its minute; members want to read each
+    // message from the lock screen (2026-12-06).
     service.__setChannelForTest(ANNOUNCEMENT_CHANNEL);
     setMembers(['sender', 'a']);
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 5; i++) {
       await service.handleMessage({
         id: `m${i}`,
         channel_id: ANNOUNCEMENT_CHANNEL.id,
@@ -1034,20 +1036,17 @@ describe('ChatPushWorkerService', () => {
         created_at: '',
       });
     }
-    // Push 1 + Push 2 + Bundled push = 3; the 4th is skipped (within bundle).
-    expect(notifyUser).toHaveBeenCalledTimes(3);
-    const bundledCall = notifyUser.mock.calls[2];
-    expect(bundledCall[2]).toEqual(
-      expect.objectContaining({
-        body: '3 new messages',
-        data: expect.objectContaining({ bundled: true, count: 3 }),
-      }),
-    );
-    // A single push is tied to the message it quotes, so deleting the message
-    // deletes its row (#4418); a bundle quotes no one message and is not.
-    expect(notifyUser.mock.calls[0][2]).toMatchObject({ chatMessageId: 'm0' });
-    expect(notifyUser.mock.calls[1][2]).toMatchObject({ chatMessageId: 'm1' });
-    expect(bundledCall[2]).not.toHaveProperty('chatMessageId');
+    expect(notifyUser).toHaveBeenCalledTimes(5);
+    notifyUser.mock.calls.forEach((call, i) => {
+      // Each push is tied to the message it quotes, so deleting the message
+      // deletes its row (#4418).
+      expect(call[2]).toMatchObject({
+        body: `msg ${i}`,
+        chatMessageId: `m${i}`,
+        threadId: `chat:${ANNOUNCEMENT_CHANNEL.id}`,
+      });
+      expect(call[2]).not.toHaveProperty('data.bundled');
+    });
   });
   it('does not push a private channel to a chapter member who is not in it', async () => {
     // The recipient list starts as the whole chapter roster, and `decidePush`
@@ -1930,39 +1929,22 @@ describe('ChatPushWorkerService', () => {
       expect(notifyUser).not.toHaveBeenCalled();
     });
 
-    it('keeps a bundled announcement burst URGENT and in its own category', async () => {
+    it('keeps every message of an announcement burst URGENT and in its own category', async () => {
       service.__setChannelForTest(ANNOUNCEMENT_CHANNEL);
       setMembers(['sender', 'a']);
-      for (let i = 0; i < 3; i++) {
+      for (let i = 0; i < 4; i++) {
         await send(ANNOUNCEMENT_CHANNEL.id, { id: `m${i}` });
       }
-      expect(notifyUser.mock.calls[2][2]).toEqual(
-        expect.objectContaining({
-          title: 'Announcement from Sam Rivera',
-          body: '3 new messages',
-          priority: 'URGENT',
-          category: 'announcements',
-        }),
-      );
-    });
-
-    it('names the sender in a bundled channel push too', async () => {
-      service.__setChannelForTest({
-        ...CHANNEL,
-        id: 'ch-gen',
-        name: 'general',
-      });
-      setMembers(['sender', 'a']);
-      for (let i = 0; i < 3; i++) {
-        await send('ch-gen', { id: `m${i}` });
+      expect(notifyUser).toHaveBeenCalledTimes(4);
+      for (const call of notifyUser.mock.calls) {
+        expect(call[2]).toEqual(
+          expect.objectContaining({
+            title: 'Announcement from Sam Rivera',
+            priority: 'URGENT',
+            category: 'announcements',
+          }),
+        );
       }
-      expect(notifyUser.mock.calls[2][2]).toEqual(
-        expect.objectContaining({
-          title: 'Sam Rivera in #general',
-          body: '3 new messages',
-          data: expect.objectContaining({ bundled: true, count: 3 }),
-        }),
-      );
     });
 
     it('falls back to the old titles when the sender has no name', async () => {
@@ -1979,34 +1961,6 @@ describe('ChatPushWorkerService', () => {
         'New message in #general',
         'New message in #general',
         'New Message',
-        'New Message',
-      ]);
-    });
-
-    it('gives a nameless burst the title a single push has, not a plural one', async () => {
-      service.__setChannelForTest({
-        ...CHANNEL,
-        id: 'ch-gen',
-        name: 'general',
-      });
-      service.__setChannelForTest(ANNOUNCEMENT_CHANNEL);
-      service.__setChannelForTest(DM);
-      setMembers(['nameless', 'alice']);
-      for (const channelId of ['ch-gen', ANNOUNCEMENT_CHANNEL.id, DM.id]) {
-        for (let i = 0; i < 3; i++) {
-          await send(channelId, {
-            id: `${channelId}-${i}`,
-            sender_id: 'nameless',
-          });
-        }
-      }
-      const bundled = notifyUser.mock.calls
-        .map((c) => c[2] as { title: string; data: { bundled?: boolean } })
-        .filter((p) => p.data.bundled)
-        .map((p) => p.title);
-      expect(bundled).toEqual([
-        'New message in #general',
-        'New Announcement',
         'New Message',
       ]);
     });
@@ -2197,23 +2151,6 @@ describe('ChatPushWorkerService', () => {
         }
       });
 
-      it('carries it on a bundled burst too', async () => {
-        withPhoto(SENDER_PHOTO);
-        service.__setChannelForTest(DM);
-        setMembers(['sender', 'alice']);
-        for (let i = 0; i < 4; i++) await send(DM.id, { id: `m${i}` });
-        const bundled = notifyUser.mock.calls
-          .map(
-            (c) =>
-              c[2] as { data: { bundled?: boolean }; communication?: unknown },
-          )
-          .filter((p) => p.data.bundled);
-        expect(bundled.length).toBeGreaterThan(0);
-        for (const payload of bundled) {
-          expect(payload.communication).toMatchObject({ senderId: 'sender' });
-        }
-      });
-
       it('sends none for the system actor or a sender with no name', async () => {
         service.__setChannelForTest(DM);
         setMembers(['sender', 'alice', 'nameless']);
@@ -2295,35 +2232,13 @@ describe('ChatPushWorkerService', () => {
         });
       });
 
-      it('carries the same fields on a bundled burst', async () => {
-        service.__setChannelForTest(DM);
-        setMembers(['sender', 'alice']);
-        // The third message in a burst is the one pushed as the bundle.
-        for (let i = 0; i < 3; i++) {
-          await send(DM.id, {
-            id: `m${i}`,
-            content: i === 2 ? 'hey @alice' : 'hi',
-            mentions: i === 2 ? ['alice'] : [],
-          });
-        }
-        const bundled = dataFor('alice').filter((d) => d.bundled === true);
-        expect(bundled).toHaveLength(1);
-        expect(bundled[0]).toMatchObject({
-          chatKind: 'dm',
-          senderId: 'sender',
-          mentioned: true,
-        });
-      });
-
-      it('still reaches the recipient when a mention is the 4th message of a burst (#4359)', async () => {
+      it('marks only the messages of a burst that mention the recipient (#4359)', async () => {
         service.__setChannelForTest({
           ...CHANNEL,
           id: 'ch-gen',
           name: 'general',
         });
         setMembers(['sender', 'alice', 'bob']);
-        // Both get every message here, so the burst bundles for each; only
-        // Alice is mentioned, in the 4th, after her bundle row was written.
         setPrefs({
           alice: [
             {
@@ -2346,39 +2261,24 @@ describe('ChatPushWorkerService', () => {
             },
           ],
         });
-        // The 5th mentions her again: one mention push per burst, so a
-        // sender pinging in every message stays capped like any burst.
         for (let i = 0; i < 5; i++) {
           await send('ch-gen', {
             id: `m${i}`,
-            content:
-              i === 3
-                ? '@alice can you cover saturday?'
-                : i === 4
-                  ? '@alice and sunday?'
-                  : `msg ${i}`,
-            mentions: i >= 3 ? ['alice'] : [],
+            content: i === 3 ? '@alice can you cover saturday?' : `msg ${i}`,
+            mentions: i === 3 ? ['alice'] : [],
           });
         }
         const alices = dataFor('alice');
-        // 1, 2, the bundle at 3, then the mention on its own; not the 5th.
-        expect(alices).toHaveLength(4);
-        expect(alices[2]).toMatchObject({ bundled: true, count: 3 });
-        expect(alices[2]).not.toHaveProperty('mentioned');
-        expect(alices[3]).toMatchObject({
-          chatKind: 'channel',
-          channelName: 'general',
-          senderId: 'sender',
-          mentioned: true,
+        expect(alices).toHaveLength(5);
+        alices.forEach((d, i) => {
+          if (i === 3) expect(d).toMatchObject({ mentioned: true });
+          else expect(d).not.toHaveProperty('mentioned');
         });
-        expect(alices[3]).not.toHaveProperty('bundled');
         const mentionPush = notifyUser.mock.calls.filter(
           (c) => c[0] === 'alice',
         )[3][2] as { body: string };
         expect(mentionPush.body).toContain('can you cover saturday');
-
-        // Bob was not mentioned: his 4th and 5th stay inside the bundle.
-        expect(dataFor('bob')).toHaveLength(3);
+        expect(dataFor('bob')).toHaveLength(5);
       });
 
       it('names a named group DM and leaves an unnamed one unnamed', async () => {

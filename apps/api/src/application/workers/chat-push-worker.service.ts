@@ -20,7 +20,6 @@ import type { IUserRepository } from '#domain/repositories/user.repository.inter
 import { NotificationService } from '../services/notification.service';
 import { ProfilePhotoUrlService } from '../services/profile-photo-url.service';
 import type { PushCommunication } from '#domain/adapters/notification.interface';
-import { BurstBundler } from './burst-bundler';
 import { CHAT_NOTIFICATION_PREFERENCE_REPOSITORY } from '#domain/repositories/chat-notification-preference.repository.interface';
 import type { IChatNotificationPreferenceRepository } from '#domain/repositories/chat-notification-preference.repository.interface';
 import { CHAT_PUSH_DISPATCH_REPOSITORY } from '#domain/repositories/chat-push-dispatch.repository.interface';
@@ -335,13 +334,13 @@ export function fanOutStartTime(createdAt: string, now: number): Date {
  * instances (a scaled service, or a deploy's overlap) no longer send every
  * push, and persist every notification row, twice.
  *
- * Burst-bundling: 3+ messages from the same sender within 60s collapse
- * into a single bundled push per recipient. The bundler key is
- * `${senderId}:${channelId}:${recipientId}` so bursts in different channels
- * (and to different recipients) don't interact. The bundler is in-process, so
- * with more than one instance a burst's messages can be claimed by different
- * instances and bundle less. That costs extra pushes in a burst, never a
- * duplicate of one message.
+ * **Every message pushes with its own text (2026-12-06).** A quick burst from
+ * one sender used to collapse at its third message into "3 new messages" and
+ * push nothing for the rest of that minute, so members had to open the app to
+ * read it. Now each message pushes on its own, the way a messenger does, and
+ * the phone stacks them by conversation (`threadId` on iOS, MessagingStyle on
+ * Android). A member who finds a channel noisy turns it down to mentions or
+ * mutes it.
  *
  * Sandbox note: the realtime subscription is opened on
  * `OnApplicationBootstrap`. Unit tests invoke `handleMessage` directly with
@@ -375,7 +374,6 @@ export class ChatPushWorkerService
     RealtimeChannel,
     { timer: ReturnType<typeof setTimeout>; status: string }
   >();
-  private readonly bundler = new BurstBundler();
   /** A catch-up is running; another `SUBSCRIBED` meanwhile only asks for a rerun. */
   private catchingUp = false;
   private catchUpAgain = false;
@@ -853,17 +851,6 @@ export class ChatPushWorkerService
       });
       if (decision !== 'send') continue;
 
-      // `sender_id` may be null; `String()` keeps the key well-formed rather than
-      // interpolating `undefined`. Imported rows never get this far (see the
-      // early exit in `handleMessage`), so the null arm is only reachable for a
-      // future null-sender kind.
-      const bundleKey = `${row.sender_id ?? 'none'}:${channel.id}:${recipientId}`;
-      // Past the threshold the bundle covers a burst, but the first later
-      // message that mentions this recipient still pushes on its own, as a
-      // single message with `mentioned: true` (#4359; `BurstBundler.record`).
-      const burst = this.bundler.record(bundleKey, mentioned);
-      if (burst.action === 'skip') continue;
-
       sender ??= this.resolveSender(row.sender_id);
       const payload = this.buildPayload(
         channel,
@@ -871,7 +858,6 @@ export class ChatPushWorkerService
         !copyReaders || copyReaders.has(recipientId)
           ? senderPreview
           : withheldPreview,
-        burst,
         await sender,
         threadRootId,
         mentioned,
@@ -1282,17 +1268,13 @@ export class ChatPushWorkerService
     channel: ChannelRow,
     senderId: string | null,
     preview: string,
-    burst: ReturnType<BurstBundler['record']>,
     pushSender: PushSender | null,
     threadRootId: string | null = null,
     mentioned = false,
     messageId: string | null = null,
   ) {
-    // One predicate for the title, the priority and the category, bundled or
-    // not. A burst of announcements is still announcements: it used to go out
-    // as a NORMAL `chat` push, under the member's Chat switch rather than its
-    // own, which only went unnoticed while `ChatService` pushed every
-    // announcement a second time.
+    // One predicate for the title, the priority and the category, so the
+    // three cannot disagree (#1041).
     //
     // A thread reply is never an announcement: under an announcement any
     // reader may reply in its thread (#3785), so the channel alone would hand
@@ -1312,9 +1294,8 @@ export class ChatPushWorkerService
           }
         : {}),
     };
-    // The sender rides on every chat row, bundled or not, so the in-app list
-    // can withhold a member's rows from someone who blocks them later (#2715).
-    // A bundle is one sender's burst (the bundle key starts with the sender).
+    // The sender rides on every chat row, so the in-app list can withhold a
+    // member's rows from someone who blocks them later (#2715).
     // A thread reply opens its thread; an app that predates threads reads
     // `channelId` and opens the channel, which is still the right place.
     const target = threadRootId
@@ -1324,29 +1305,14 @@ export class ChatPushWorkerService
     // What the in-app list draws a row by (#4346): the kind of conversation,
     // the channel's name where it has a readable one, and whether this
     // message mentioned the recipient. The title says the first two in words,
-    // and a client must not parse a title. Only this message's mention
-    // counts: a bundle's earlier messages were each decided on their own.
+    // and a client must not parse a title.
     const shape = {
       chatKind: chatNotificationKind(channel, isAnnouncement),
       ...readableChannelName(channel),
       ...(mentioned ? { mentioned: true } : {}),
     };
-    if (burst.action === 'bundle') {
-      return {
-        ...shared,
-        body: `${burst.count} new messages`,
-        data: {
-          target,
-          ...sender,
-          ...shape,
-          bundled: true,
-          count: burst.count,
-        },
-      };
-    }
-    // A single push quotes this one message, so its row is tied to it: a
-    // delete of the message deletes the row and an edit rewrites its body
-    // (#4418). A bundle quotes nothing and is not tied to any one message.
+    // A push quotes its one message, so its row is tied to it: a delete of
+    // the message deletes the row and an edit rewrites its body (#4418).
     return {
       ...shared,
       body: preview,
@@ -1379,10 +1345,9 @@ export class ChatPushWorkerService
   }
 
   /**
-   * Every title names the sender when there is a name to give (#2771), bundled
-   * or not, the way a messenger's lock-screen push does. Without one, each
-   * falls back to the wording a single push had before. A bundle takes the
-   * same title as a single push either way; its body carries the count.
+   * Every title names the sender when there is a name to give (#2771), the
+   * way a messenger's lock-screen push does. Without one, it falls back to the
+   * wording a push had before.
    *
    * A DM's `name` is `dm-<uuid>-<uuid>` and an unnamed group DM's is
    * `group-dm-<timestamp>`, both internal, so neither ever reaches a title.
