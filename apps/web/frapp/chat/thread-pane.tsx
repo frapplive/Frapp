@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { BellOff, BellRing } from "lucide-react";
+import type { ComposerTarget } from "@repo/chat-core/composer-target";
 import {
   canChangeMessagePin,
   copyableText,
@@ -39,7 +40,7 @@ import { PaneHeader } from "../ui/pane-header";
 import { scrollWithin } from "../ui/scroll-within";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { toast } from "../ui/toast";
-import { Composer, ComposerClosed, type ComposerTarget } from "./composer";
+import { Composer, ComposerClosed } from "./composer";
 import { useChapterModules } from "./chapter-modules";
 import { ClosePollDialog, closablePoll } from "./close-poll-dialog";
 import { DeleteMessageDialog } from "./delete-dialog";

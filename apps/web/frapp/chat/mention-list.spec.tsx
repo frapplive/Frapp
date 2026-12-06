@@ -10,10 +10,11 @@ import {
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { ComposerTarget } from "@repo/chat-core/composer-target";
 import { COMPOSER_WORDS } from "@repo/validation";
 import { loadDraft } from "@/lib/chat/offline-queue";
 import { useChannelDraft } from "@/lib/chat/use-channel-draft";
-import { Composer, type ComposerTarget } from "./composer";
+import { Composer } from "./composer";
 import type { ComposerMentions } from "./mention-list";
 
 /**
@@ -373,8 +374,9 @@ describe("the composer's @ list (R6Composer)", () => {
       />,
     );
     await user.click(field());
-    await user.keyboard("{End}{Enter}");
-    expect(onSaveEdit).toHaveBeenLastCalledWith("m2", "ask @Cole Hartman", []);
+    // A change, so the save goes out (an unchanged one just closes).
+    await user.keyboard("{End}?{Enter}");
+    expect(onSaveEdit).toHaveBeenLastCalledWith("m2", "ask @Cole Hartman?", []);
   });
 
   it("keeps a draft's picks when an edit is saved in between", async () => {

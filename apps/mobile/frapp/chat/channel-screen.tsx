@@ -22,13 +22,17 @@ import {
   CHANNEL_UNAVAILABLE_BODY,
   CHANNEL_UNAVAILABLE_TITLE,
 } from "@repo/chat-core/join-denied";
+import type { ComposerTarget } from "@repo/chat-core/composer-target";
 import {
   channelAllowsReplies,
   channelAllowsThreads,
+  replyTargetId,
 } from "@repo/chat-core/message-actions";
+import { replyPreviewText } from "@repo/chat-core/reply-preview";
 import type { ChatMessage } from "@repo/chat-core/types";
 import {
   conversationTitle,
+  resolveAuthorLabel,
   useChannelMembers,
   useConversationOpenMark,
   useConversationReadCursor,
@@ -47,6 +51,7 @@ import {
   isDirectChannel,
   MESSAGES_PAGE_WORDS,
   SIDE_PANE_WORDS,
+  type MentionPick,
 } from "@repo/validation";
 import { postRefusalHint, selectPostCapability } from "@/lib/chat/channel-list";
 import { type StackRoute, screenBelowName } from "@/lib/back-target";
@@ -130,6 +135,12 @@ const FIRST_MESSAGE_NOT_QUEUED = "Couldn't queue that message. Try again.";
  * Forward in a message's sheet asks only where (#7028), and the message
  * then waits above the composer of the conversation picked: this one, or
  * one pushed over it (`useForward`).
+ *
+ * Reply and Edit in the sheet (#6990) stage the message above the composer,
+ * as web's conversation does: a reply goes with the next send, and an edit
+ * saves through the channel's own `edit`. One thing waits at a time, so a
+ * reply or an edit gives up a waiting forward, and a forward arriving
+ * replaces either.
  */
 export function ChannelScreen({
   channelId,
@@ -349,6 +360,96 @@ function Conversation({
     canWait: !refusal,
     onLanded: followSend,
   });
+  // Reply and Edit (#6990): what waits above the composer, besides a
+  // forward. A forward arriving takes the strip.
+  const [staged, setStaged] = useState<ComposerTarget | null>(null);
+  const forwardWaiting = forward.target;
+  const [forwardSeen, setForwardSeen] = useState(forwardWaiting);
+  if (forwardWaiting !== forwardSeen) {
+    setForwardSeen(forwardWaiting);
+    if (forwardWaiting) setStaged(null);
+  }
+  const { nameFor } = useMemberDisplayNames();
+  const { cancel: cancelForward } = forward;
+  const startReply = useCallback(
+    (message: ChatMessage) => {
+      cancelForward();
+      setStaged({
+        kind: "reply",
+        messageId: message.id,
+        name: resolveAuthorLabel(message, nameFor, null),
+        text: replyPreviewText(message),
+      });
+    },
+    [cancelForward, nameFor],
+  );
+  const startEdit = useCallback(
+    (message: ChatMessage) => {
+      cancelForward();
+      setStaged({ kind: "edit", messageId: message.id, text: message.content });
+    },
+    [cancelForward],
+  );
+  // A staged message deleted underneath it takes the strip with it.
+  const stagedGone =
+    staged !== null &&
+    chat.messages.some(
+      (message) => message.id === staged.messageId && message.is_deleted,
+    );
+  if (stagedGone) setStaged(null);
+  const target = forward.target ?? staged;
+  // The reply a send carries, at its thread's root (`replyTargetId`), and
+  // the strip it closes. Read off the loaded message, which a reply to a
+  // reply points past.
+  const stagedRef = useRef(staged);
+  useEffect(() => {
+    stagedRef.current = staged;
+  }, [staged]);
+  const messagesRef = useRef(chat.messages);
+  useEffect(() => {
+    messagesRef.current = chat.messages;
+  }, [chat.messages]);
+  const takeReply = useCallback((): ComposerTarget | null => {
+    const waiting = stagedRef.current;
+    if (waiting?.kind !== "reply") return null;
+    stagedRef.current = null;
+    setStaged(null);
+    return waiting;
+  }, []);
+  const replyIdOf = useCallback((waiting: ComposerTarget) => {
+    const message = messagesRef.current.find(
+      (row) => row.id === waiting.messageId,
+    );
+    return message ? replyTargetId(message) : waiting.messageId;
+  }, []);
+  // A GIF goes as the staged reply; one that couldn't queue gives it back.
+  const takeGifReply = useCallback(() => {
+    const waiting = takeReply();
+    return waiting
+      ? {
+          replyToId: replyIdOf(waiting),
+          giveBack: () => setStaged((now) => now ?? waiting),
+        }
+      : null;
+  }, [takeReply, replyIdOf]);
+  // While a forward or an edit is on its way, its strip waits for the
+  // answer: nothing else can be staged over it, so a remove never looks
+  // like a cancel the request didn't hear, and its answer lands on its own
+  // strip.
+  const [out, setOut] = useState(0);
+  const whileOut = useCallback(
+    <T,>(work: Promise<T>) => {
+      setOut((count) => count + 1);
+      return work.finally(() => setOut((count) => count - 1));
+    },
+    [],
+  );
+  const { send: forwardSend } = forward;
+  const sendForward = useCallback(
+    (messageId: string, note: string, mentionPicks: MentionPick[]) =>
+      whileOut(forwardSend(messageId, note, mentionPicks)),
+    [whileOut, forwardSend],
+  );
   const messageActions = useMessageActions({
     channelId: channel.id,
     viewerId,
@@ -367,7 +468,9 @@ function Conversation({
     remove: chat.remove,
     markUnread,
     openThread: threads ? openThread : null,
-    forwardTo: forward.forwardTo,
+    forwardTo: out > 0 ? null : forward.forwardTo,
+    startReply: out > 0 ? null : startReply,
+    startEdit: out > 0 ? null : startEdit,
   });
   const { openActions, heldId } = messageActions;
 
@@ -469,17 +572,34 @@ function Conversation({
 
   // The words go with the people `@` picked and each `+` label as its
   // record's token; the draft's picks are spent with it by the channel.
-  const { send } = chat;
+  // A staged reply goes with it and its strip closes; if the outbox
+  // refuses the send, the reply goes back up with the words.
+  const { send, edit } = chat;
   const sendDraft = useCallback(
     ({ body, mentionPicks, restoreText }: ComposerSend) => {
       setFollow((count) => count + 1);
+      const reply = takeReply();
       void send(body, {
+        replyToId: reply ? replyIdOf(reply) : null,
         mentionPicks: mentionPicks.length > 0 ? mentionPicks : null,
         restoreText,
+      }).then((queued) => {
+        if (!queued && reply) {
+          setStaged((now) => now ?? reply);
+        }
       });
     },
-    [send],
+    [send, takeReply, replyIdOf],
   );
+  const saveEdit = useCallback(
+    (messageId: string, text: string, mentionPicks: MentionPick[]) =>
+      whileOut(edit(messageId, text, mentionPicks)),
+    [edit, whileOut],
+  );
+  const cancelTarget = useCallback(() => {
+    if (forward.target) forward.cancel();
+    else setStaged(null);
+  }, [forward]);
   // The words New message was sent with: this conversation's first send,
   // or its next, through the same outbox as any other. They weren't written
   // in this composer, so a draft waiting in it is left alone. Taken once
@@ -503,7 +623,12 @@ function Conversation({
     });
   }, [channelId, canSend, viewerId, send, setDraft]);
   const composerMentions = useComposerMentions(channel.id);
-  const attach = useComposerAttach(chat, channel.id, followSend);
+  const attach = useComposerAttach(
+    chat,
+    channel.id,
+    followSend,
+    takeGifReply,
+  );
 
   if (chat.unavailable) {
     return (
@@ -590,9 +715,10 @@ function Conversation({
             draftPicks={chat.draftPicks}
             onDraftPicksChange={chat.setDraftPicks}
             attach={attach}
-            target={forward.target}
-            onCancelTarget={forward.cancel}
-            onForward={forward.send}
+            target={target}
+            onCancelTarget={cancelTarget}
+            onForward={sendForward}
+            onSaveEdit={saveEdit}
             hold={forward.hold}
           />
         )}

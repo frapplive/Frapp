@@ -69,7 +69,7 @@ import { ERRORS_ALL, ERRORS_FIRST, errorsSection, FILE_ERROR_PATH, sentryLines }
 import type { GithubState } from "../github-link.js";
 import { claimOnce, OutcomeUnknown, outcomeOf, Replayed, StillWorking, type Claimed } from "../once.js";
 import { again, done, refusedFor, noticeOf } from "./notice.js";
-import { createTimings, currentMeter, detached, logFields, metered, meteredDb, onGithub, pathPattern, serverTiming, type Meter, type Timings } from "../timing.js";
+import { createTimings, currentMeter, detached, logFields, metered, meteredDb, onGithub, pathPattern, serverTiming, walls, type Meter, type Timings } from "../timing.js";
 import { uptimeView } from "../uptime.js";
 
 export interface AppOptions {
@@ -333,7 +333,10 @@ export function createApp(options: AppOptions) {
   async function sessionFor(request: IncomingMessage): Promise<{ id: string; session: Session } | "none" | "refused"> {
     const id = parseCookies(request.headers.cookie).get(SESSION_COOKIE);
     if (!id) return "none";
-    const session = await findSession(db, id, now());
+    // The once-a-minute `last_seen_at` write leaves the request's meter, and the page does not wait on it.
+    const session = await findSession(db, id, now(), (write) =>
+      void detached(write).catch((error: unknown) => log(JSON.stringify({ event: "session_seen_failed", reason: (error as Error).message }))),
+    );
     if (!session) return "none";
     if (!isAllowed(config, session.githubId)) {
       await endSessionsOf(db, session.githubId);
@@ -1177,6 +1180,9 @@ export function createApp(options: AppOptions) {
         send(response, 503, messagePage("Unavailable", "The console can't reach its database right now."));
       }
     }
+    // The request's split is read before the settle below: that write comes after the answer and is not the page's time.
+    const fields = logFields(meter);
+    const split = walls(meter);
     // The form's one-time value, settled now that its work has ended, however the answer reached the browser, or did not.
     const claimed = claims.get(request);
     if (claimed) {
@@ -1189,11 +1195,11 @@ export function createApp(options: AppOptions) {
     // A page fetched again because something changed says so (script.ts), so Health can tell it from a click.
     const live = request.headers["x-console-live"] === "1";
     const ms = Date.now() - started;
-    log(JSON.stringify({ event: "request", method: request.method, path, status: response.statusCode, ms, ...logFields(meter), ...(live ? { live } : {}) }));
+    log(JSON.stringify({ event: "request", method: request.method, path, status: response.statusCode, ms, ...fields, ...(live ? { live } : {}) }));
     // Health's table is of pages: what a person, or their open tab, waits on. Not a stream, a file or a machine's probe.
     // Only a signed-in person's: a stranger's requests would push them out and put words of the stranger's choosing on Health.
     if (meter.signedIn && meter.page && request.method === "GET" && !path.endsWith("/stream")) {
-      timings.record({ path: pathPattern(path), ms, queries: meter.queries, live });
+      timings.record({ path: pathPattern(path), ms, queries: meter.queries, waves: meter.waves, dbWallMs: split.db, otherMs: split.other, live });
     }
   }
 

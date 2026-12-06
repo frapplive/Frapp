@@ -62,6 +62,7 @@ vi.mock("@repo/hooks", async () => {
       any: false,
     }),
     useRecordMentionOptions: () => ({ options: [], isLoading: false }),
+    useRecordMentionLabelFor: () => (target: { id: string }) => target.id,
     useNowDate: () => new Date("2026-12-05T12:00:00Z"),
   };
 });
