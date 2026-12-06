@@ -84,7 +84,9 @@ export type ButtonProps = ComponentPropsWithRef<"button"> & {
   size?: ButtonSize;
   /**
    * Why it can't be pressed yet. Greys it, shows the reason on hover, focus
-   * and a press, and makes it the button's description.
+   * and a press, and makes it the button's description. Pass `null`, not
+   * `undefined`, once it is met, so the button stays one node and keeps its
+   * focus as the reason comes and goes.
    */
   unmet?: string | null;
   /** Its work is in flight: dimmed in place, and a second press does nothing. */
@@ -129,7 +131,14 @@ export function Button({
   const reason = unmet ? (describedBy ?? reasonId) : describedBy;
   return (
     <>
-      <HoverWord word={unmet} open={saying} onOpenChange={sayingChange}>
+      <HoverWord
+        word={unmet}
+        open={saying}
+        onOpenChange={sayingChange}
+        // A button that can be greyed keeps one tree, met or not; one that
+        // never can carries no tooltip at all.
+        steady={unmet !== undefined}
+      >
         <Element
           type={asChild ? undefined : (type ?? "button")}
           aria-disabled={unmet ? true : undefined}

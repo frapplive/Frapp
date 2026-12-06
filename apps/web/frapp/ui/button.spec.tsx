@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -9,7 +10,7 @@ import userEvent from "@testing-library/user-event";
 import { useState, type ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Button } from "./button";
-import { HoverWords } from "./hover-word";
+import { HoverWord, HoverWords } from "./hover-word";
 
 afterEach(cleanup);
 
@@ -167,5 +168,110 @@ describe("a greyed main action", () => {
     expect(onClick).not.toHaveBeenCalled();
     expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
     expect(button).not.toHaveAccessibleDescription();
+  });
+});
+
+/**
+ * A reason that comes or goes leaves the same button in place, so one that
+ * has keyboard focus keeps it (#6830): the task card's Start, Done and
+ * Reopen take their reason from a hold that can clear while the chapter
+ * loads, under a person resting on them.
+ */
+describe("a greyable button whose reason comes or goes", () => {
+  function Create({ unmet }: { unmet: string | null }) {
+    return (
+      <HoverWords>
+        <Button variant="main" unmet={unmet} onClick={onCreate}>
+          Create event
+        </Button>
+      </HoverWords>
+    );
+  }
+  const onCreate = vi.fn();
+
+  it("stays the same button, with focus, when a reason arrives", () => {
+    const { rerender } = render(<Create unmet={null} />);
+    const button = screen.getByRole("button", { name: "Create event" });
+    button.focus();
+    rerender(<Create unmet={REASON} />);
+    const greyed = screen.getByRole("button", { name: "Create event" });
+    expect(greyed).toBe(button);
+    expect(document.activeElement).toBe(button);
+    expect(greyed).toHaveAttribute("aria-disabled", "true");
+    expect(greyed).toHaveAccessibleDescription(REASON);
+  });
+
+  it("stays the same button, with focus, when its reason clears", async () => {
+    onCreate.mockClear();
+    const { rerender } = render(<Create unmet={REASON} />);
+    const button = screen.getByRole("button", { name: "Create event" });
+    button.focus();
+    rerender(<Create unmet={null} />);
+    const met = screen.getByRole("button", { name: "Create event" });
+    expect(met).toBe(button);
+    expect(document.activeElement).toBe(button);
+    expect(met).not.toHaveAttribute("aria-disabled");
+    await userEvent.setup().click(met);
+    expect(onCreate).toHaveBeenCalledTimes(1);
+  });
+
+  it("met, shows no word on hover or focus", async () => {
+    const user = userEvent.setup();
+    render(<Create unmet={null} />);
+    const button = screen.getByRole("button", { name: "Create event" });
+    await user.hover(button);
+    await user.tab();
+    expect(document.activeElement).toBe(button);
+    // Past the word's 400 ms, so a word that was coming would be here.
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+    expect(button).not.toHaveAccessibleDescription();
+  });
+
+  it("met, doesn't close another word that is showing", async () => {
+    render(
+      <HoverWords>
+        <Button variant="main" unmet={REASON}>
+          Create event
+        </Button>
+        <Button unmet={null}>Save draft</Button>
+      </HoverWords>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Create event" }));
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(REASON);
+    // A met button opened an empty tooltip on focus, and an opening tooltip
+    // closes every other one in the window.
+    act(() => screen.getByRole("button", { name: "Save draft" }).focus());
+    expect(screen.getByRole("tooltip")).toHaveTextContent(REASON);
+  });
+
+  it("a word left open when it cleared doesn't come back on its own", async () => {
+    const user = userEvent.setup();
+    function Send({ reason }: { reason: string | null }) {
+      return (
+        <HoverWords>
+          <HoverWord word={reason} steady>
+            <button type="button">Send</button>
+          </HoverWord>
+          <p>the conversation</p>
+        </HoverWords>
+      );
+    }
+    const { rerender } = render(<Send reason="Nothing to send" />);
+    await user.hover(screen.getByRole("button", { name: "Send" }));
+    expect(await screen.findByRole("tooltip")).toBeInTheDocument();
+    rerender(<Send reason={null} />);
+    await user.unhover(screen.getByRole("button", { name: "Send" }));
+    await user.hover(screen.getByText("the conversation"));
+    rerender(<Send reason="Nothing to send" />);
+    expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+  });
+
+  it("a button that is never greyed carries no tooltip", () => {
+    drawn(<Button>Cancel</Button>);
+    // A tooltip's trigger marks its state; a bare button has none.
+    expect(screen.getByRole("button", { name: "Cancel" })).not.toHaveAttribute(
+      "data-state",
+    );
   });
 });

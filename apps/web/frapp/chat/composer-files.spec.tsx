@@ -320,6 +320,26 @@ describe("photos waiting above the field", () => {
     expect(send()).toHaveAttribute("aria-disabled", "false");
   });
 
+  it("keeps Send, and its focus, when the upload it waits for lands (#6830)", async () => {
+    let land: () => void = () => undefined;
+    hooks.put.mockImplementation(
+      () => new Promise<void>((resolve) => (land = resolve)),
+    );
+    render(<Harness />);
+    fireEvent.change(fileInput(), { target: { files: [photo()] } });
+    await screen.findByRole("img", {
+      name: COMPOSER_WORDS.uploading("beach.png"),
+    });
+    const waiting = send();
+    waiting.focus();
+    expect(waiting).toHaveAccessibleDescription(COMPOSER_WORDS.stillUploading);
+    await act(async () => land());
+    await screen.findByRole("img", { name: "beach.png" });
+    expect(send()).toBe(waiting);
+    expect(document.activeElement).toBe(waiting);
+    expect(waiting).toHaveAttribute("aria-disabled", "false");
+  });
+
   it("sends the photos with the words, then empties the row", async () => {
     const onSend = vi.fn();
     const user = userEvent.setup();
