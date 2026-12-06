@@ -34,6 +34,7 @@ issue you named, your tracker changes, your lessons. An agent that never calls i
 | Something you need is not there: a connector is missing, a call is denied, a host is refused, a tool is not installed, a secret is not set, a repository is out of reach | `report_gap` with its `kind`, `what` (a name, never a value), `needed_for` and `could_go_on`, before you work around it or stop | The person who can grant it (the account's person, or the owner for a secret, a repository or a permission) sees one flag naming what to grant and where; a gap nobody reports goes unheard for months. For what only the owner grants, also file a `[human]` issue |
 | You are stuck on a person or another agent | `check_in` with `blocked`, a `note`, and a comment on the issue saying on what | "Blocked" with no reason helps nobody. A blocked check-in with no gap reported is answered with a reminder |
 | The pull request is open | `set_state` to `in_review`, `check_in` with `waiting_for_review` | |
+| Its checks are green, its review threads are settled and it has no conflict | Queue it: `gh api -X PUT repos/frapplive/Frapp/pulls/<n>/ccr/auto_merge -f merge_method=squash`, or `gh api -X PUT repos/frapplive/Frapp/pulls/<n>/merge-async` if that route is refused. If both are refused, `report_gap` and stop | Paul, 2026-12-05: agents "can feel free to queue their pull requests". Only your own pull request; never go around the queue or a failing check; production stays Paul's ([`AGENTS.md` § Operating mindset](../../../AGENTS.md#operating-mindset)) |
 | You stop, for any reason | `confirm_lesson` or `dispute_lesson` for each lesson you put to the test, `add_lesson` for what you learned, then `check_in` with `done` | The next agent starts from where you ended |
 
 An issue you hold goes **stalled** when nothing happens on it for the flag time, and is later
@@ -69,6 +70,12 @@ tracker's own ([`github-pm.md`](../../../docs/ci-cd/github-pm.md),
 - An `incident` issue is never moved or closed by an agent, and a `parked` issue is never moved.
   Comment instead.
 - What you write is public: the repository is. No member's name, no secret.
+
+Give every write a `key` you make up once for that change (`post_plan`, `create_issue`,
+`add_comment`, `post_note`, `send_message`, `start_agent`). When a call's outcome is unknown (a 502,
+"Bad Gateway", a timeout, `not_ready`), send it again with the same key and the same arguments: a
+change already made is not made twice. If the answer says the first call stopped partway, look
+before you make the change again, with a new key.
 
 If `whoami` says `can_write: false`, reading and the playbook still work. Say what is waiting, and
 make the tracker change with the session's own GitHub tools only if it cannot wait.

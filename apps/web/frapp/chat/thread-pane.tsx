@@ -102,6 +102,8 @@ export type ThreadTools = {
    * message, the thread for a reply. Toasts and rejects on failure.
    */
   closePoll: (id: string, root: string | null) => Promise<void>;
+  /** Asks where to forward a message (#6524): the conversation's own picker. */
+  forward: (message: ChatMessage) => void;
   /** Who `@` offers in a reply: the conversation's own (#6450 step 3d). */
   mentions?: ComposerMentions | null;
 };
@@ -229,6 +231,7 @@ export function ThreadPane({
     act,
     memberCount,
     closePoll,
+    forward,
     mentions,
   } = tools;
   const { pollsGate } = useChapterModules();
@@ -262,6 +265,7 @@ export function ThreadPane({
           pollsGate,
           canManageChannels: canManage,
         }),
+        canForward: actions.canForward,
         on: {
           reply: () => undefined,
           thread: () => undefined,
@@ -284,10 +288,12 @@ export function ThreadPane({
           report: () => report(message.id),
           delete: () => setDeleting(message),
           closePoll: () => setClosingPoll(message),
+          forward: () => forward(message),
         },
       });
     },
     [
+      forward,
       pollsGate,
       rootId,
       viewerId,

@@ -12,6 +12,7 @@ import { IconButton } from "./button";
 import { emojiText } from "./emoji";
 import { type MenuEntry, MoreMenu } from "./menu";
 import { Symbol } from "./symbol";
+import { SMALL_SYMBOL_REACH } from "./touch";
 
 type HeaderProps = {
   /**
@@ -146,7 +147,7 @@ export function Header({
                 accessibilityRole="button"
                 accessibilityLabel={titleLabel ?? title}
                 onPress={onTitle}
-                hitSlop={space[2]}
+                hitSlop={SMALL_SYMBOL_REACH}
               >
                 <Symbol name="expand" size="small" tint={color.textMuted} />
               </Pressable>

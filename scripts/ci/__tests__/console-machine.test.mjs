@@ -77,6 +77,14 @@ describe("the agent door", () => {
     }
   });
 
+  it("holds a request while the console restarts instead of answering 502, on every route to it", () => {
+    const caddyfile = read("scripts/gcp/console/Caddyfile.template");
+    assert.match(caddyfile, /\(console\) \{\s+reverse_proxy 127\.0\.0\.1:8080 \{\s+lb_try_duration 30s\s+lb_try_interval 250ms\s+request_buffers 2MiB\s+\}\s+\}/);
+    const code = caddyfile.replace(/^\s*#.*$/gm, "");
+    assert.equal(code.match(/reverse_proxy/g)?.length, 1, "every route goes through the one snippet");
+    assert.equal(code.match(/import console/g)?.length, 2);
+  });
+
   it("reaches the console only on this machine", () => {
     const caddyfile = read("scripts/gcp/console/Caddyfile.template");
     const upstreams = [...caddyfile.matchAll(/reverse_proxy (\S+)/g)].map((match) => match[1]);

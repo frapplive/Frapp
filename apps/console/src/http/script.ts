@@ -2,7 +2,7 @@
  * The console's one script, served from its own address and nowhere else.
  * It adds what a page cannot do by itself: the Find menu over any page, its
  * keys, closing an open menu on a click elsewhere, sending a form that
- * writes only once, a copy button, the related issues under a new issue's title, the
+ * writes only once, a copy button, a button held off until a name is typed, the related issues under a new issue's title, the
  * call log's rows that open and arrive as calls are made, and every other
  * page fetching itself again when what it shows changes. Every
  * page works without it (Find is also a page, `/find`, menus are `details`,
@@ -68,6 +68,19 @@ export const SCRIPT = `(() => {
     window.addEventListener("beforeunload", (event) => {
       if (!sending && unkept.value) event.preventDefault();
     });
+  }
+  // A field that must match a name before its form is sent (removing a start address): the button stays off until it does.
+  // The server checks the same thing, so this only saves a press that would be refused.
+  const match = document.querySelector("input[data-match]");
+  const guarded = match && match.form ? match.form.querySelector("button[type=submit]") : null;
+  if (match && guarded) {
+    const check = () => {
+      const same = match.value.trim() === match.getAttribute("data-match");
+      guarded.disabled = !same;
+      guarded.classList.toggle("off", !same);
+    };
+    match.addEventListener("input", check);
+    check();
   }
   // New issue: the open issues whose titles look like the one being typed.
   const title = document.querySelector("input[data-related]");
@@ -261,6 +274,18 @@ export const SCRIPT = `(() => {
     stream.start();
   }
 
+  // The sidebar's agents scroll with no bar (styles.ts): a fade at the list's foot says more is below, and only then.
+  const fade = () => {
+    const list = document.querySelector("nav.sd .sbl");
+    if (list) list.classList.toggle("more", list.scrollTop + list.clientHeight < list.scrollHeight - 1);
+  };
+  document.addEventListener("scroll", (event) => {
+    if (event.target instanceof Element && event.target.matches("nav.sd .sbl")) fade();
+  }, true);
+  const sideNav = document.querySelector("nav.sd");
+  if (sideNav && typeof window.ResizeObserver === "function") new ResizeObserver(fade).observe(sideNav);
+  fade();
+
   // Every other page is live too: when something it shows changes (changes.ts), it fetches itself again and
   // swaps its pane for the new one, keeping which sections are open, where the person had scrolled, where the
   // keys are, and what they are typing. A page under a dialog, and one that answered a form, carry no areas and
@@ -324,13 +349,23 @@ export const SCRIPT = `(() => {
       // The sidebar's counts and agents (pages.ts) are swapped whole, apart from the pane, unless the keys are in it.
       const side = document.querySelector("nav.sd [data-sidebar]");
       const nextSide = next.querySelector("nav.sd [data-sidebar]");
+      // The fade is this page's own: the fetched list takes it before the two are compared, or they never match.
+      const shownList = side ? side.querySelector(".sbl") : null;
+      const fetchedList = nextSide ? nextSide.querySelector(".sbl") : null;
+      if (shownList && fetchedList) fetchedList.classList.toggle("more", shownList.classList.contains("more"));
       if (side && nextSide && !side.contains(document.activeElement) && !side.isEqualNode(nextSide)) {
         // On a phone the places are a row scrolled sideways: it stays where the person left it.
+        // The agents list stays where it was scrolled to, as well.
         const row = side.querySelector(".sbp");
         const left = row ? row.scrollLeft : 0;
+        const list = side.querySelector(".sbl");
+        const down = list ? list.scrollTop : 0;
         side.replaceWith(nextSide);
         const nextRow = nextSide.querySelector(".sbp");
         if (nextRow) nextRow.scrollLeft = left;
+        const nextList = nextSide.querySelector(".sbl");
+        if (nextList) nextList.scrollTop = down;
+        fade();
       }
       if (!changed) return;
       const after = pane.querySelector(".col");

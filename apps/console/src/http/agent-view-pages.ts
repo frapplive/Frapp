@@ -17,8 +17,9 @@ import { rowsOf, TEXT_MOST } from "../agent-talk.js";
 import type { Group } from "../agent-state.js";
 import type { Session } from "../sessions.js";
 import { hrefOf, type Linked } from "../work.js";
+import type { AnyKind } from "../starts.js";
 import { markdown } from "./markdown.js";
-import { ago, agoInline, emptyRow, escapeHtml, face, heading, icon, kindMark, menu, post, section, shell, status, writtenDate, type Symbol } from "./pages.js";
+import { ago, agoInline, emptyRow, escapeHtml, face, heading, icon, kindMark, menu, post, section, shell, startLead, status, writtenDate, type Symbol } from "./pages.js";
 import { CARDS_PATH } from "./card-pages.js";
 import { symbolOf, wordOf } from "./work-pages.js";
 import { usageSection } from "./usage-pages.js";
@@ -60,14 +61,14 @@ export function agentRow(agent: WorkingAgent & Partial<Pick<AgentRow, "stages">>
     return (
       `<a class="r t ag" href="${rowHref(agent)}">${stateSymbol(agent)}` +
       `<div class="bx"><div class="tt">${escapeHtml(stateWord(agent))}</div>` +
-      `<div class="mt mid gap">${account(agent.label)}<span class="el">${agent.workingOn === null ? "" : `#${agent.workingOn} · `}${escapeHtml(agoInline(agent.lastSeenAt, now))}</span></div></div>` +
+      `<div class="mt mid gap">${account(agent.label)}<span class="el">${startLead(agent)}${agent.workingOn === null ? "" : `#${agent.workingOn} · `}${escapeHtml(agoInline(agent.lastSeenAt, now))}</span></div></div>` +
       `${icon("open", "cv")}</a>`
     );
   }
   return (
     `<a class="r t ag" href="${rowHref(agent)}">${stateSymbol(agent)}` +
     `<div class="bx"><div class="ttl"><span class="tt${agent.workingOn === null ? " mu" : ""} el">${escapeHtml(workTitle(agent))}</span>${agent.workingOn === null ? "" : `<span class="mono mu">#${agent.workingOn}</span>`}</div>` +
-    `<div class="mt mid gap">${account(agent.label)}<span class="el">${escapeHtml(stateWord(agent))}${escapeHtml(gap)}<span class="x-for">${escapeHtml(stages)} · for ${escapeHtml(agent.login)}</span> · <span class="x-for">last call </span>${escapeHtml(agoInline(agent.lastSeenAt, now))}</span></div></div>` +
+    `<div class="mt mid gap">${account(agent.label)}<span class="el">${startLead(agent)}${escapeHtml(stateWord(agent))}${escapeHtml(gap)}<span class="x-for">${escapeHtml(stages)} · for ${escapeHtml(agent.login)}</span> · <span class="x-for">last call </span>${escapeHtml(agoInline(agent.lastSeenAt, now))}</span></div></div>` +
     `${icon("open", "cv")}</a>`
   );
 }
@@ -237,7 +238,7 @@ export function agentViewPage(session: Session, data: AgentViewData): string {
   const state =
     `<div class="r">${stateSymbol(agent)}<div class="bx"><div class="tt">${escapeHtml(stateWord(agent))}</div>` +
     `<div class="mt">Last call ${escapeHtml(agoInline(agent.lastSeenAt, now))}</div></div></div>`;
-  const KIND_WORD = { plan: "Plan session", build: "Build session", test: "Test session" } as const;
+  const KIND_WORD: Record<AnyKind, string> = { plan: "Plan session", build: "Build session", test: "Test session", answer: "Answer session" };
   const earlier = data.earlier?.length
     ? section(
         "Before it on this work",
@@ -258,6 +259,8 @@ export function agentViewPage(session: Session, data: AgentViewData): string {
   const facts =
     `<dt>Connection</dt><dd>${account(agent.label)}</dd>` +
     `<dt>Acting for</dt><dd>${person(agent.login)}</dd>` +
+    (agent.start === null ? "" : `<dt>Start</dt><dd>start ${agent.start}</dd>`) +
+    (agent.ownPlan ? `<dt>Plan</dt><dd>plan ${agent.ownPlan.id}</dd>` : "") +
     (agent.branch ? `<dt>Branch</dt><dd><span class="mono el" title="${escapeHtml(agent.branch)}">${escapeHtml(agent.branch)}</span></dd>` : "") +
     (agent.checkedInAt ? `<dt>Checked in</dt><dd title="${escapeHtml(writtenDate(agent.checkedInAt))}">${escapeHtml(ago(agent.checkedInAt, now))}</dd>` : "") +
     (agent.startedAt ? `<dt>Started</dt><dd>${escapeHtml(writtenDate(agent.startedAt))}</dd>` : "") +

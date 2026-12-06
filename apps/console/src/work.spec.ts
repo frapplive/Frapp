@@ -498,7 +498,7 @@ describe("the Work pages", () => {
     expect(text).toMatch(/#11 Sign-in page High The console O octo-builder #40 P Paul 25m ago/);
     expect(text).toContain("In progress 1");
     // Nobody is assigned, so the agent account that claimed it stands in.
-    expect(text).toMatch(/#12 Health page None B Account B None O octo-author Yesterday/);
+    expect(text).toMatch(/#12 Health page None AB Account B None O octo-author Yesterday/);
     expect(text).toContain("Backlog 2");
     expect(text).toMatch(/#10 The console Epic None No one yet/);
     expect(text).toContain("Triage 1");

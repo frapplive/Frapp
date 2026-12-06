@@ -37,7 +37,7 @@ const hours = (value: number) => `${value.toLocaleString("en-US", { maximumFract
 
 /** "2 starts · 3 sessions · 140 calls · 1.5 h", with the failed starts named when there are any. */
 function windowLine(window: UsageWindow): string {
-  const started = window.starts.plan + window.starts.build + window.starts.test;
+  const started = window.starts.plan + window.starts.build + window.starts.test + window.starts.answer;
   const failed = window.starts.failed ? ` (${count(window.starts.failed)} not started)` : "";
   return `${plural(started, "start")}${failed} · ${plural(window.sessions, "session")} · ${plural(window.calls, "call")} · ${hours(window.hours)}`;
 }

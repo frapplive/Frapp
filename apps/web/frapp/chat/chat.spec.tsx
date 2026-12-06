@@ -4,10 +4,13 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { MessageActions } from "@repo/chat-core/message-actions";
+import { FORWARD_UNAVAILABLE_BODY } from "@repo/hooks/forward-destinations";
 import {
+  CHAT_MESSAGE_CONTENT_MAX_LENGTH,
   COMPOSER_WORDS,
   CONTROL_WORDS,
   MESSAGE_MENU_WORDS,
+  tooLongRefusal,
 } from "@repo/validation";
 import { toastLine } from "../root/toast-bridge";
 import { dismissToast } from "../ui/toast";
@@ -70,6 +73,7 @@ function menu(overrides: Partial<MessageMenuInput> = {}): MenuEntry[] {
     report: vi.fn(),
     delete: vi.fn(),
     closePoll: vi.fn(),
+    forward: vi.fn(),
   };
   return messageMenu({
     own: false,
@@ -83,6 +87,7 @@ function menu(overrides: Partial<MessageMenuInput> = {}): MenuEntry[] {
     canThread: false,
     canRemind: false,
     canClosePoll: false,
+    canForward: false,
     on,
     ...overrides,
   });
@@ -156,6 +161,7 @@ describe("Remind me (R6Menu)", () => {
       canThread: false,
       canRemind: true,
       canClosePoll: false,
+      canForward: false,
       on: {
         reply: vi.fn(),
         thread: vi.fn(),
@@ -170,6 +176,7 @@ describe("Remind me (R6Menu)", () => {
         report: vi.fn(),
         delete: vi.fn(),
         closePoll: vi.fn(),
+        forward: vi.fn(),
       },
     });
     const find = (
@@ -266,11 +273,13 @@ function Harness({
   target = null,
   onSend = vi.fn(),
   onSaveEdit = vi.fn(async () => undefined),
+  onForward,
   onCancelTarget = vi.fn(),
 }: {
   target?: ComposerTarget | null;
   onSend?: (text: string) => void;
   onSaveEdit?: (messageId: string, text: string) => Promise<void>;
+  onForward?: (messageId: string, note: string) => Promise<void>;
   onCancelTarget?: () => void;
 }) {
   const [draft, setDraft] = useState("");
@@ -283,10 +292,176 @@ function Harness({
       onCancelTarget={onCancelTarget}
       onSend={onSend}
       onSaveEdit={onSaveEdit}
+      onForward={onForward}
       onTyping={() => undefined}
     />
   );
 }
+
+describe("a message waiting to be forwarded (#6524)", () => {
+  const WAITING: ComposerTarget = {
+    kind: "forward",
+    messageId: "m7",
+    name: "Elias Brandt",
+    text: "the van leaves at six",
+  };
+
+  it("leads More's sharing rows, before Copy link, on your own message too", () => {
+    const more = (overrides: Partial<MessageMenuInput>) =>
+      rows(menu({ canForward: true, ...overrides })).filter((row) =>
+        row.startsWith("> "),
+      );
+    expect(more({})).toEqual([
+      `> ${MESSAGE_MENU_WORDS.markUnread}`,
+      `> ${MESSAGE_MENU_WORDS.forward}`,
+      `> ${MESSAGE_MENU_WORDS.copyLink}`,
+      "> -",
+      `> ${MESSAGE_MENU_WORDS.report}`,
+      `> ${MESSAGE_MENU_WORDS.delete} (red)`,
+    ]);
+    expect(more({ own: true })).toContain(`> ${MESSAGE_MENU_WORDS.forward}`);
+    // A card or a deleted message can't be forwarded, and isn't offered it.
+    expect(rows(menu()).join()).not.toContain(MESSAGE_MENU_WORDS.forward);
+  });
+
+  it("waits above the field naming who wrote it, and goes with no note at all", async () => {
+    const user = userEvent.setup();
+    const onForward = vi.fn(async () => undefined);
+    const onSend = vi.fn();
+    const onCancelTarget = vi.fn();
+    render(
+      <Harness
+        target={WAITING}
+        onForward={onForward}
+        onSend={onSend}
+        onCancelTarget={onCancelTarget}
+      />,
+    );
+    expect(
+      screen.getByText(COMPOSER_WORDS.forwardingFrom, { exact: false }),
+    ).toHaveTextContent("Elias Brandt");
+    expect(screen.getByText("the van leaves at six")).toBeInTheDocument();
+    expect(screen.getByRole("textbox")).toHaveFocus();
+    const send = screen.getByRole("button", { name: COMPOSER_WORDS.send });
+    // Nothing written is still something to send.
+    expect(send).toHaveAttribute("aria-disabled", "false");
+    await user.click(send);
+    expect(onForward).toHaveBeenCalledWith("m7", "", []);
+    expect(onSend).not.toHaveBeenCalled();
+    await vi.waitFor(() => expect(onCancelTarget).toHaveBeenCalledOnce());
+  });
+
+  it("forwards with the note written in the field, and empties it", async () => {
+    const user = userEvent.setup();
+    const onForward = vi.fn(async () => undefined);
+    render(<Harness target={WAITING} onForward={onForward} />);
+    const box = screen.getByRole("textbox");
+    await user.type(box, " can you drive? {Enter}");
+    expect(onForward).toHaveBeenCalledWith("m7", "can you drive?", []);
+    await vi.waitFor(() => expect(box).toHaveValue(""));
+  });
+
+  it("forwards nothing when it is removed, or on Escape", async () => {
+    const user = userEvent.setup();
+    const onForward = vi.fn(async () => undefined);
+    const onCancelTarget = vi.fn();
+    render(
+      <Harness
+        target={WAITING}
+        onForward={onForward}
+        onCancelTarget={onCancelTarget}
+      />,
+    );
+    await user.click(
+      screen.getByRole("button", { name: COMPOSER_WORDS.stopForwarding }),
+    );
+    await user.type(screen.getByRole("textbox"), "{Escape}");
+    expect(onCancelTarget).toHaveBeenCalledTimes(2);
+    expect(onForward).not.toHaveBeenCalled();
+  });
+
+  it("stays waiting with its note when it couldn't be forwarded, and says why under the field", async () => {
+    const user = userEvent.setup();
+    const onForward = vi.fn(async () => {
+      throw Object.assign(new Error("gone"), { status: 404 });
+    });
+    const onCancelTarget = vi.fn();
+    render(
+      <Harness
+        target={WAITING}
+        onForward={onForward}
+        onCancelTarget={onCancelTarget}
+      />,
+    );
+    const box = screen.getByRole("textbox");
+    await user.type(box, "fyi{Enter}");
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      FORWARD_UNAVAILABLE_BODY,
+    );
+    expect(box).toHaveValue("fyi");
+    expect(onCancelTarget).not.toHaveBeenCalled();
+  });
+
+  it("waits for its answer once sent: nothing can be written, and a remove pressed then removes nothing", async () => {
+    const user = userEvent.setup();
+    let land: () => void = () => undefined;
+    const onForward = vi.fn(
+      () => new Promise<void>((resolve) => (land = resolve)),
+    );
+    const onCancelTarget = vi.fn();
+    render(
+      <Harness
+        target={WAITING}
+        onForward={onForward}
+        onCancelTarget={onCancelTarget}
+      />,
+    );
+    const box = screen.getByRole("textbox");
+    await user.type(box, "fyi{Enter}");
+    expect(box).toHaveAttribute("readonly");
+    await user.click(
+      screen.getByRole("button", { name: COMPOSER_WORDS.stopForwarding }),
+    );
+    await user.keyboard("{Escape}");
+    expect(onCancelTarget).not.toHaveBeenCalled();
+    await act(async () => land());
+    await vi.waitFor(() => expect(onCancelTarget).toHaveBeenCalledOnce());
+    expect(box).not.toHaveAttribute("readonly");
+  });
+
+  it("takes its failure line with it when it is removed", async () => {
+    const user = userEvent.setup();
+    const onForward = vi.fn(async () => {
+      throw Object.assign(new Error("gone"), { status: 404 });
+    });
+    render(<Harness target={WAITING} onForward={onForward} />);
+    await user.type(screen.getByRole("textbox"), "{Enter}");
+    await screen.findByRole("status");
+    await user.click(
+      screen.getByRole("button", { name: COMPOSER_WORDS.stopForwarding }),
+    );
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+
+  it("holds a note longer than a message may be, in the words a post is refused in", async () => {
+    const user = userEvent.setup();
+    const onForward = vi.fn(async () => undefined);
+    render(<Harness target={WAITING} onForward={onForward} />);
+    const box = screen.getByRole("textbox");
+    await user.click(box);
+    await user.paste("x".repeat(CHAT_MESSAGE_CONTENT_MAX_LENGTH + 1));
+    await user.keyboard("{Enter}");
+    expect(onForward).not.toHaveBeenCalled();
+    expect(screen.getByRole("status")).toHaveTextContent(
+      tooLongRefusal("your message", CHAT_MESSAGE_CONTENT_MAX_LENGTH),
+    );
+  });
+
+  it("doesn't name a copy whose author can't be named", () => {
+    render(<Harness target={{ ...WAITING, name: null }} />);
+    expect(screen.getByText(COMPOSER_WORDS.forwarding)).toBeInTheDocument();
+  });
+});
 
 describe("the composer", () => {
   it("holds Send while nothing is written, and says why on a press and to a screen reader", async () => {

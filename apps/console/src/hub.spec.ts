@@ -1,0 +1,385 @@
+import { afterEach, describe, expect, it } from "vitest";
+
+import { withoutTexts } from "./agent-mcp.js";
+import type { Db } from "./db.js";
+import { NOT_RECORDED } from "./secret-shapes.js";
+import { answeringAccount, NO_ACCOUNT } from "./http/hub-http.js";
+import { asksClaude, message, postMessage, readChannel, readThread } from "./hub.js";
+import { createStarts, NotStarted, sealKey, START_STEPS, startText, STARTS_AN_HOUR, TASK_PROMPT, type Account, type Fire, type Fired } from "./starts.js";
+import { csrfOf, OWNER, type Running, start, STRANGER, testDatabase, textOf } from "./testing/harness.js";
+import type { ToolContext } from "./tool-kit.js";
+import { toolNamed } from "./tools.js";
+
+/**
+ * The Hub's channel, step 1 of #6866: people write in `#dev`, and an
+ * `@Claude` starts an answer in the writer's own Claude account, whose agent
+ * reads its start with get_start and replies once with post_reply. Anthropic
+ * is never called: `fire` is a stand-in that records what it was handed.
+ */
+
+const NOON = new Date("2026-12-05T17:00:00Z");
+const URL_A = "https://api.anthropic.com/v1/claude_code/routines/trig_01ABCDEFGHJKLMNOPQRSTUVW/fire";
+const TOKEN_A = "sk-ant-oat01-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+const KEY = sealKey("a secret only the machine holds");
+
+const open: Db[] = [];
+let running: Running | undefined;
+afterEach(async () => {
+  await running?.stop();
+  running = undefined;
+  await Promise.all(open.splice(0).map((db) => db.close()));
+});
+
+const owner = { githubId: OWNER.id, login: OWNER.login };
+const other = { githubId: STRANGER.id, login: STRANGER.login };
+
+async function connection(db: Db, account: { id: number; login: string }, label: string): Promise<number> {
+  const { rows } = await db.query<{ id: string | number }>(
+    "insert into console.agent_connections (github_id, github_login, label, client_id, client_name, last_used_at) values ($1, $2, $3, 'frapp-console', 'Claude', $4) returning id",
+    [account.id, account.login, label, NOON],
+  );
+  return Number(rows[0]?.id);
+}
+
+function fakeFire(answer: () => Fired = () => ({ ok: true, sessionId: "session_01", sessionUrl: "https://claude.ai/code/session_01" })) {
+  const fired: { url: string; token: string; text: string }[] = [];
+  const fire: Fire = (url, token, text) => {
+    fired.push({ url, token, text });
+    return Promise.resolve(answer());
+  };
+  return { fire, fired };
+}
+
+/** A database with Account A connected for the owner and its start address stored, and a desk to start from. */
+async function desk() {
+  const db = await testDatabase();
+  open.push(db);
+  const connectionId = await connection(db, OWNER, "Account A");
+  const { fire, fired } = fakeFire();
+  let clock = NOON;
+  const starts = createStarts({ db, fire, key: () => KEY, now: () => clock });
+  await starts.setAddress(owner, "Account A", URL_A, TOKEN_A);
+  const context = (sessionId: string | null, caller: { githubId: number; login: string; connectionId: number; label: string } = { ...owner, connectionId, label: "Account A" }): ToolContext => ({
+    db,
+    caller,
+    asker: { githubId: caller.githubId, login: caller.login, name: caller.login, agent: caller.label },
+    session: sessionId ? { id: sessionId, clientName: "claude", clientVersion: null, protocol: null, workingOn: null, branch: null, sessionLink: null, state: null } : null,
+    people: [],
+    now: clock,
+    publicUrl: "https://console.example",
+    acts: null,
+    writing: () => Promise.resolve({ can: true, why: "" }),
+    comments: () => Promise.resolve(null),
+    commented: () => {},
+    starts,
+    cards: null,
+  });
+  const run = async (name: string, sessionId: string | null, args: Record<string, unknown>, caller?: Parameters<typeof context>[1]) =>
+    (await toolNamed(name)?.run(context(sessionId, caller), args))?.result as Record<string, unknown>;
+  /** A test start on Account A whose agent called get_start: the account now runs the current prompt. */
+  const proven = async () => {
+    const test = await starts.start({ kind: "test", issue: null, account: { githubId: OWNER.id, label: "Account A" }, by: owner });
+    await run("get_start", "tester", { start: test.id });
+  };
+  return { db, starts, fired, connectionId, context, run, proven, tick: (seconds: number) => (clock = new Date(clock.getTime() + seconds * 1000)) };
+}
+
+const refusal = async (work: Promise<unknown>) => {
+  const error = await work.then(
+    () => null,
+    (thrown: unknown) => thrown,
+  );
+  expect(error).toBeInstanceOf(Error);
+  return (error as Error).message;
+};
+
+describe("a channel", () => {
+  it("keeps messages and replies one level deep, and reads oldest first", async () => {
+    const db = await testDatabase();
+    open.push(db);
+    const first = await postMessage(db, owner, { channel: "dev", text: "  What merged today?  " }, NOON);
+    expect(first.text).toBe("What merged today?");
+    const reply = await postMessage(db, other, { channel: "dev", text: "Two pull requests.", replyTo: first.id }, NOON);
+    const second = await postMessage(db, other, { channel: "dev", text: "Thanks" }, NOON);
+    expect(await refusal(postMessage(db, owner, { channel: "dev", text: "A reply to a reply", replyTo: reply.id }))).toMatch(/one level deep/);
+    expect(await refusal(postMessage(db, owner, { channel: "general", text: "Hello" }))).toMatch(/no channel/);
+    expect(await refusal(postMessage(db, owner, { channel: "dev", text: "   " }))).toMatch(/Nothing was written/);
+
+    const threads = await readChannel(db, "dev");
+    expect(threads.map((thread) => [thread.id, thread.replies.map((one) => one.id)])).toEqual([
+      [first.id, [reply.id]],
+      [second.id, []],
+    ]);
+    expect((await readThread(db, reply.id))?.id).toBe(first.id);
+  });
+
+  it("refuses a text shaped like a secret, and stores nothing", async () => {
+    const db = await testDatabase();
+    open.push(db);
+    expect(await refusal(postMessage(db, owner, { channel: "dev", text: `here: ${TOKEN_A}` }))).toMatch(/token or a key/);
+    expect((await db.query("select 1 from console.hub_messages")).rows).toEqual([]);
+  });
+
+  it("hears @Claude as a word, in any case, and nothing else", () => {
+    for (const text of ["@Claude what changed?", "hey @claude, look", "(@CLAUDE)", "@Claude"]) expect(asksClaude(text)).toBe(true);
+    for (const text of ["claude what changed?", "mail me@claude.ai", "@Claudette", "@claude-bot", "@@claude"]) expect(asksClaude(text)).toBe(false);
+  });
+});
+
+describe("an answer start", () => {
+  it("is refused for an account whose task has not proved it runs the current prompt", async () => {
+    const { db, starts, fired } = await desk();
+    const asked = await postMessage(db, owner, { channel: "dev", text: "@Claude hi" }, NOON);
+    const error = await starts.start({ kind: "answer", issue: null, message: asked.id, account: { githubId: OWNER.id, label: "Account A" }, by: owner }).catch((thrown: unknown) => thrown);
+    expect(error).toBeInstanceOf(NotStarted);
+    expect((error as Error).message).toMatch(/Store the new prompt and run a test start/);
+    expect(fired).toEqual([]);
+  });
+
+  it("carries ids only, is read with get_start's fixed steps, and is one per message for ten minutes", async () => {
+    const { db, starts, fired, run, proven, tick } = await desk();
+    await proven();
+    expect((await starts.accounts())[0]?.promptSeenAt).toEqual(NOON);
+    const asked = await postMessage(db, owner, { channel: "dev", text: "@Claude what changed in the console this week?" }, NOON);
+    const made = await starts.start({ kind: "answer", issue: null, message: asked.id, account: { githubId: OWNER.id, label: "Account A" }, by: owner });
+
+    const handed = JSON.parse(fired.at(-1)?.text ?? "{}") as Record<string, unknown>;
+    // The same keys as every start: what was asked never leaves the console in the payload.
+    expect(Object.keys(handed)).toEqual(Object.keys(JSON.parse(startText({ id: 1, kind: "plan", issue: 1, plan: null, account: "A", by: "b" })) as object));
+    expect(handed).toMatchObject({ start: made.id, kind: "answer", issue: null, plan: null });
+    expect(JSON.stringify(handed)).not.toContain("console this week");
+
+    const steps = await run("get_start", "answerer", { start: made.id });
+    expect(steps).toEqual({ start: made.id, kind: "answer", steps: START_STEPS.answer, issue: null, channel: "dev", message: asked.id });
+
+    expect(await refusal(starts.start({ kind: "answer", issue: null, message: asked.id, account: { githubId: OWNER.id, label: "Account A" }, by: owner }))).toMatch(/last 10 minutes/);
+    tick(11 * 60);
+    await starts.start({ kind: "answer", issue: null, message: asked.id, account: { githubId: OWNER.id, label: "Account A" }, by: owner });
+  });
+
+  it("counts against the account's hour like every start", async () => {
+    const { db, starts, proven } = await desk();
+    await proven();
+    for (let made = 1; made < STARTS_AN_HOUR; made += 1) {
+      const asked = await postMessage(db, owner, { channel: "dev", text: `@Claude question ${made}` }, NOON);
+      await starts.start({ kind: "answer", issue: null, message: asked.id, account: { githubId: OWNER.id, label: "Account A" }, by: owner });
+    }
+    const last = await postMessage(db, owner, { channel: "dev", text: "@Claude one too many" }, NOON);
+    expect(await refusal(starts.start({ kind: "answer", issue: null, message: last.id, account: { githubId: OWNER.id, label: "Account A" }, by: owner }))).toMatch(/in the last hour/);
+  });
+
+  it("is read only from its own account, and taken by one session", async () => {
+    const { db, starts, run, proven } = await desk();
+    await proven();
+    const theirs = await connection(db, STRANGER, "Shawn");
+    const asked = await postMessage(db, owner, { channel: "dev", text: "@Claude hi" }, NOON);
+    const made = await starts.start({ kind: "answer", issue: null, message: asked.id, account: { githubId: OWNER.id, label: "Account A" }, by: owner });
+    expect(await refusal(run("get_start", "theirs", { start: made.id }, { ...other, connectionId: theirs, label: "Shawn" }))).toMatch(/No start \d+ was made in this account/);
+    await run("get_start", "answerer", { start: made.id });
+    expect(await refusal(run("get_start", "another", { start: made.id }))).toMatch(/already taken by another session/);
+    // The same session reading it again is fine.
+    await run("get_start", "answerer", { start: made.id });
+  });
+
+  it("is replied to once, by its own session, under its own message", async () => {
+    const { db, starts, run, proven, tick } = await desk();
+    await proven();
+    const asked = await postMessage(db, owner, { channel: "dev", text: "@Claude hi" }, NOON);
+    const elsewhere = await postMessage(db, owner, { channel: "dev", text: "Another message" }, NOON);
+    const made = await starts.start({ kind: "answer", issue: null, message: asked.id, account: { githubId: OWNER.id, label: "Account A" }, by: owner });
+
+    expect(await refusal(run("post_reply", "answerer", { message: asked.id, text: "Hello" }))).toMatch(/not started to answer/);
+    await run("get_start", "answerer", { start: made.id });
+    expect(await refusal(run("post_reply", "stranger-session", { message: asked.id, text: "Hello" }))).toMatch(/not started to answer/);
+    expect(await refusal(run("post_reply", "answerer", { message: elsewhere.id, text: "Hello" }))).toMatch(/not started to answer/);
+
+    tick(74);
+    const replied = await run("post_reply", "answerer", { message: asked.id, text: "Hello. I read list_pulls." });
+    expect(replied).toMatchObject({ replied: true, channel: "dev" });
+    const reply = await message(db, replied.id as number);
+    expect(reply).toMatchObject({ replyTo: asked.id, label: "Account A", login: OWNER.login });
+    expect(((reply?.at.getTime() ?? 0) - NOON.getTime()) / 1000).toBe(74);
+
+    expect(await refusal(run("post_reply", "answerer", { message: asked.id, text: "Twice" }))).toMatch(/answered it already/);
+    expect(await refusal(run("post_reply", "answerer", { message: replied.id as number, text: "Under a reply" }))).toMatch(/one level deep/);
+  });
+});
+
+describe("the account an @Claude runs in", () => {
+  const at = new Date("2026-12-05T15:00:00Z");
+  const account = (label: string, more: Partial<Account> = {}): Account => ({
+    githubId: OWNER.id,
+    login: OWNER.login,
+    label,
+    ready: true,
+    setAt: at,
+    startedLastHour: 0,
+    room: STARTS_AN_HOUR,
+    lastStartAt: null,
+    working: [],
+    limitUntil: null,
+    promptSeenAt: at,
+    ...more,
+  });
+
+  it("passes over the writer's account that is at its usage limit for one that is not", () => {
+    const limited = account("Account A", { limitUntil: new Date("2026-12-05T18:00:00Z") });
+    expect(answeringAccount([limited, account("Account B")], { githubId: OWNER.id }, at)?.label).toBe("Account B");
+    // Once the limit has lifted, the first is the first again.
+    expect(answeringAccount([limited, account("Account B")], { githubId: OWNER.id }, new Date("2026-12-05T19:00:00Z"))?.label).toBe("Account A");
+    // With nothing else, the limited one is still named, so the start says why it was refused.
+    expect(answeringAccount([limited], { githubId: OWNER.id }, at)?.label).toBe("Account A");
+  });
+});
+
+describe("the saved prompt", () => {
+  it("names get_start for any other kind, and has a test call it", () => {
+    expect(TASK_PROMPT).toContain("For any other kind, call get_start with the payload's start number and follow the steps it answers.");
+    expect(TASK_PROMPT).toContain('If kind is "test": call whoami, then get_start');
+    expect(TASK_PROMPT).toContain("When the payload names an issue, call get_issue");
+  });
+
+  it("is proved again after the address is stored again", async () => {
+    const { starts, proven } = await desk();
+    await proven();
+    expect((await starts.accounts())[0]?.promptSeenAt).not.toBeNull();
+    await starts.setAddress(owner, "Account A", URL_A, TOKEN_A);
+    expect((await starts.accounts())[0]?.promptSeenAt).toBeNull();
+  });
+});
+
+describe("a test start", () => {
+  it("made before the address was stored again does not prove the new task's prompt", async () => {
+    const { starts, run, tick } = await desk();
+    const old = await starts.start({ kind: "test", issue: null, account: { githubId: OWNER.id, label: "Account A" }, by: owner });
+    tick(60);
+    await starts.setAddress(owner, "Account A", URL_A, TOKEN_A);
+    await run("get_start", "tester", { start: old.id });
+    expect((await starts.accounts())[0]?.promptSeenAt).toBeNull();
+    // A test made since is the proof.
+    const fresh = await starts.start({ kind: "test", issue: null, account: { githubId: OWNER.id, label: "Account A" }, by: owner });
+    await run("get_start", "tester", { start: fresh.id });
+    expect((await starts.accounts())[0]?.promptSeenAt).not.toBeNull();
+  });
+});
+
+describe("the call log", () => {
+  it("keeps none of what a Hub tool was sent or answered", () => {
+    expect(toolNamed("read_channel")?.private).toBe(true);
+    expect(toolNamed("post_reply")?.private).toBe(true);
+    expect(withoutTexts({ message: 3, text: "a question" })).toEqual({ message: 3, text: NOT_RECORDED });
+    expect(withoutTexts({ channel: "dev", messages: [{ id: 1, text: "hi", replies: [{ id: 2, text: "hello" }] }] })).toEqual({
+      channel: "dev",
+      messages: [{ id: 1, text: NOT_RECORDED, replies: [{ id: 2, text: NOT_RECORDED }] }],
+    });
+  });
+});
+
+describe("the #dev page", () => {
+
+  it("posts a message, starts an @Claude in the writer's own account, and shows the reply with how long it took", async () => {
+    const db = await testDatabase();
+    open.push(db);
+    let clock = NOON;
+    const connectionId = await connection(db, OWNER, "Account A");
+    const fake = fakeFire();
+    running = await start({ db, now: () => clock, allowlist: [OWNER, STRANGER], fire: fake.fire, startKey: () => KEY });
+    const starts = createStarts({ db, fire: fake.fire, key: () => KEY, now: () => clock });
+    await starts.setAddress(owner, "Account A", URL_A, TOKEN_A);
+    const test = await starts.start({ kind: "test", issue: null, account: { githubId: OWNER.id, label: "Account A" }, by: owner });
+    await starts.steps(test.id, { githubId: OWNER.id, label: "Account A" }, "tester");
+
+    const browser = running.browser();
+    await browser.signIn(OWNER);
+    const hub = await (await browser.get("/hub")).text();
+    expect(hub).toContain('href="/hub/dev"');
+    const page = await (await browser.get("/hub/dev")).text();
+    expect(textOf(page)).toContain("No messages yet");
+    const csrf = csrfOf(page);
+
+    const plain = await browser.post("/hub/dev", { csrf, text: "Morning, all <b>bold</b>" });
+    expect(plain.status).toBe(303);
+    expect(fake.fired.length).toBe(1);
+
+    const asked = await browser.post("/hub/dev", { csrf, text: "@Claude what changed in the console this week?" });
+    expect(asked.status).toBe(303);
+    expect(fake.fired.length).toBe(2);
+    const id = Number(/#m(\d+)$/.exec(asked.headers.get("location") ?? "")?.[1]);
+    let shown = await (await browser.get("/hub/dev")).text();
+    expect(shown).toContain("Morning, all &lt;b&gt;bold&lt;/b&gt;");
+    expect(textOf(shown)).toMatch(/Claude is on it, asked \d{1,2}:\d{2}\s?[AP]M in Account A/);
+
+    const made = await starts.forMessages([id]);
+    const startId = made.get(id)?.id as number;
+    await starts.steps(startId, { githubId: OWNER.id, label: "Account A" }, "answerer");
+    clock = new Date(NOON.getTime() + 83_000);
+    const reply = await toolNamed("post_reply")?.run(
+      {
+        db,
+        caller: { ...owner, connectionId, label: "Account A" },
+        asker: { ...owner, name: "Paul", agent: "Account A" },
+        session: { id: "answerer", clientName: "claude", clientVersion: null, protocol: null, workingOn: null, branch: null, sessionLink: null, state: null },
+        people: [],
+        now: clock,
+        publicUrl: running.origin,
+        acts: null,
+        writing: () => Promise.resolve({ can: true, why: "" }),
+        comments: () => Promise.resolve(null),
+        commented: () => {},
+        starts,
+        cards: null,
+      },
+      { message: id, text: "Two console pull requests merged. I read list_pulls." },
+    );
+    expect(reply?.result).toMatchObject({ replied: true });
+    shown = await (await browser.get("/hub/dev")).text();
+    expect(textOf(shown)).toContain("Two console pull requests merged.");
+    expect(textOf(shown)).toContain("answered in 83 s");
+    expect(textOf(shown)).not.toContain("Claude is on it");
+  });
+
+  it("never starts an @Claude in someone else's account, and Settings says whether a task runs the current prompt", async () => {
+    const db = await testDatabase();
+    open.push(db);
+    await connection(db, OWNER, "Account A");
+    const fake = fakeFire();
+    running = await start({ db, now: () => NOON, allowlist: [OWNER, STRANGER], fire: fake.fire, startKey: () => KEY });
+    const starts = createStarts({ db, fire: fake.fire, key: () => KEY, now: () => NOON });
+    await starts.setAddress(owner, "Account A", URL_A, TOKEN_A);
+
+    const owners = running.browser();
+    await owners.signIn(OWNER);
+    expect(textOf(await (await owners.get("/settings/accounts")).text())).toContain("Store the new prompt, then run a test");
+    const test = await starts.start({ kind: "test", issue: null, account: { githubId: OWNER.id, label: "Account A" }, by: owner });
+    await starts.steps(test.id, { githubId: OWNER.id, label: "Account A" }, "tester");
+    expect(textOf(await (await owners.get("/settings/accounts")).text())).toContain("Runs the current prompt");
+    const firedBefore = fake.fired.length;
+
+    // The owner's account is ready and proven, and still a stranger's @Claude does not run in it.
+    const theirs = running.browser();
+    await theirs.signIn(STRANGER);
+    const csrf = csrfOf(await (await theirs.get("/hub/dev")).text());
+    expect((await theirs.post("/hub/dev", { csrf, text: "@Claude spend the owner's hour" })).status).toBe(303);
+    expect(fake.fired.length).toBe(firedBefore);
+    expect(textOf(await (await theirs.get("/hub/dev")).text())).toContain(NO_ACCOUNT);
+  });
+
+  it("says why when the writer has no account it can start, and keeps what was typed when a message is refused", async () => {
+    const db = await testDatabase();
+    open.push(db);
+    const fake = fakeFire();
+    running = await start({ db, now: () => NOON, allowlist: [OWNER, STRANGER], fire: fake.fire, startKey: () => KEY });
+    const browser = running.browser();
+    await browser.signIn(STRANGER);
+    const csrf = csrfOf(await (await browser.get("/hub/dev")).text());
+    expect((await browser.post("/hub/dev", { csrf, text: "@claude are you there?" })).status).toBe(303);
+    expect(fake.fired).toEqual([]);
+    expect(textOf(await (await browser.get("/hub/dev")).text())).toContain(NO_ACCOUNT);
+
+    const refused = await browser.post("/hub/dev", { csrf, text: `my key ${TOKEN_A}` });
+    expect(refused.status).toBe(422);
+    expect(textOf(await refused.text())).toContain("looks like it holds a token or a key");
+    expect((await browser.post("/hub/dev", { csrf: "guessed", text: "hi" })).status).toBe(403);
+    expect((await browser.get("/hub/general")).status).toBe(404);
+  });
+});

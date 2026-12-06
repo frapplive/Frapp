@@ -64,6 +64,7 @@ Where a board draws a heading a few points inside its group, this ruling postdat
   The composer (48) and the tab bar's plus (the bar's own 62) are sized by what they sit in, not by this scale.
   A `ViewSwitch`, a `Choice` and `Tabs` take the outer height of the `Button` of the same size on the same app (36 and 32 on web, 44 and 36 on the phone): the track is the control, and its segments fill it.
   A field and a search box are 44, or 36 in a dialog; a picker's pill is 32, or 26 in a dense row.
+  On the phone a shared component (`apps/mobile/frapp/ui/`) drawn under 44 still answers a touch across `touch` 44: it takes its reach from `touchReach` (`touch.ts` there), not a hand-written `hitSlop`, and `touch.spec.tsx` fails any control in the gallery that answers a touch across less than 44 up and down, or side to side where it is a narrow one. On web a picked chip's X, drawn 20, answers across `controlSmall` 32, and across 44 under a coarse pointer (#6674).
 - **A control in a row is centred on the row,** and the gap on its right is the row's own `controlInset`.
   What scrolls under the phone's floating bar ends with the bar's room (`Screen` adds it; a screen never does).
 
@@ -111,7 +112,8 @@ One per window, and no other component draws it.
 
 ### PaneHeader
 
-A page's header, in one order: back or the title, the views, search, filter, the "..." menu, the one main action, close.
+A page's header, in one order: back or the title, the views, search, filter, the one main action, the "..." menu, close.
+*Corrected 2026-12-05 ([#6681](https://github.com/frapplive/Frapp/issues/6681)): the "..." menu comes after the main action, as the boards draw it and both apps build it (the [#6445](https://github.com/frapplive/Frapp/issues/6445) contract); this line had them the other way round.*
 A page's actions live here and never on a row of their own under it (P8.1).
 In a narrow pane the title keeps its room and the actions fold first, search and filter to symbols before anything else gives way.
 
@@ -273,6 +275,8 @@ A list a field opens as it is typed (the composer's `@` and `+` lists, `chat/men
 Centred, for a short question: rename, confirm, discard.
 A record, a long form or anything that scrolls is a pane or a page, not a dialog.
 Its buttons are compact and on the right, and it opens on the first thing to do, not a paragraph (P1.5).
+A dialog whose pick hands the focus on keeps it from going back to what opened it (`onCloseAutoFocus`, as `Menu` has): Forward to (`chat/forward-picker.tsx`, #6524) puts the cursor in the composer the message then waits above.
+Forward to is also the one dialog that holds a list, as Search is: a search line over the conversations to pick from, at a fixed height so it never grows, and the pick is the commit.
 
 ## Forms
 

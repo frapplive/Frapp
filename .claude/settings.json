@@ -3,6 +3,8 @@
   "permissions": {
     "allow": [
       "Workflow",
+      "Bash(gh api -X PUT repos/frapplive/Frapp/pulls/*/ccr/auto_merge -f merge_method=squash)",
+      "Bash(gh api -X PUT repos/frapplive/Frapp/pulls/*/merge-async)",
       "mcp__github__subscribe_pr_activity",
       "mcp__github__unsubscribe_pr_activity",
       "mcp__github__get_me",

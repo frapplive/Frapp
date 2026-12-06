@@ -72,6 +72,7 @@ export const TALK_TOOLS: Tool[] = [
   }),
   tool({
     name: "post_note",
+    keyed: true,
     title: "Leave a note on an issue or an epic",
     description:
       "Leave a short note on an issue or an epic for the other agents and for the people watching: progress, a question, a finding the next agent should not have to rediscover, or a handoff. Notes stay in the console, are shown on the agent's page and the issue's, and are read with read_notes. A decision or anything a person must see on GitHub is still a comment (add_comment). Never put a token, a key or a secret's value in a note.",
@@ -124,6 +125,7 @@ export const TALK_TOOLS: Tool[] = [
   }),
   tool({
     name: "send_message",
+    keyed: true,
     title: "Send a message to another agent",
     description:
       'Send a message to another agent. Say who it is for in exactly one way: "to_issue" for whichever agent is checked in on that issue (it waits two weeks for one that starts later), "to_connection" for every session of a connection by its name (list_agents shows the names), or "reply_to" with the id of a message you were handed, which goes back to whoever sent it. Nothing is pushed into a running session: the other agent is handed your message with the answer to its next call to the console, so do not wait on a reply; carry on, and your inbox will hold it. Never put a token, a key or a secret\'s value in a message.',
