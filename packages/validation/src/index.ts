@@ -103,6 +103,8 @@ export * from "./discord-import";
 export * from "./document-file-kind";
 export * from "./document-folders";
 export * from "./document-links";
+// The `@` and `+` picks a chat draft keeps with its words (#6844).
+export * from "./draft-picks";
 export * from "./error-copy";
 // An event's agenda and attachments (#4934): their limits and shapes, which
 // the API enforces and both editors read.
@@ -346,8 +348,6 @@ export * from "./task-extension";
 export * from "./task-follower";
 // Mentioning a task in chat with `+` (#6485).
 export * from "./task-mention";
-// The `@` and `+` picks a chat draft keeps with its words (#6844).
-export * from "./draft-picks";
 // A task's proof kind, its refusal codes and sign-off rules (#4565, #4635).
 export * from "./task-proof";
 export * from "./task-row-facts";
