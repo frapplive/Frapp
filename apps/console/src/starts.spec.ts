@@ -998,6 +998,14 @@ describe("the pages for starting agents", () => {
     expect(textOf(step(false))).toContain("A token can't be kept until the console is connected to GitHub.");
   });
 
+  it("show the setup's prompt with its version, said not to change again", () => {
+    const person = { githubId: OWNER.id, login: OWNER.login, csrfToken: "t", expiresAt: NOON };
+    const task = textOf(setupDialog(person, { label: "Account A", step: 1, ready: false, canStore: true, lastTest: null, now: NOON }));
+    expect(task).toContain(`Version ${PROMPT_VERSION}`);
+    expect(task).toContain("not expected to change again");
+    expect(task).toContain("prompt_version");
+  });
+
   it("say why a test start was not made when the console itself refused it", async () => {
     const { db, post, fired } = await app();
     await connection(db, OWNER, "Account A");
