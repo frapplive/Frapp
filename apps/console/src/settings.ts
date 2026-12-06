@@ -12,6 +12,7 @@
 import { audit, type Actor } from "./audit.js";
 import type { Db } from "./db.js";
 import { NotAllowed, NotValid } from "./github-act.js";
+import { STARTS_AN_HOUR } from "./starts.js";
 
 export interface StallSettings {
   /** An issue held this long with no activity is flagged as stalled. */
@@ -84,7 +85,7 @@ export async function setStallHours(db: Db, by: Actor & { owner: boolean }, hour
 export const DEFAULT_AT_A_TIME = 5;
 /** The fewest and most "At a time" may be set to: the most is one account's hour (starts.ts STARTS_AN_HOUR). */
 export const AT_A_TIME_LEAST = 1;
-export const AT_A_TIME_MOST = 25;
+export const AT_A_TIME_MOST = STARTS_AN_HOUR;
 const AT_A_TIME_KEY = "queue_at_a_time";
 
 const atATimeOf = (value: unknown) => (typeof value === "number" && Number.isInteger(value) && value >= AT_A_TIME_LEAST && value <= AT_A_TIME_MOST ? value : DEFAULT_AT_A_TIME);

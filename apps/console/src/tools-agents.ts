@@ -12,14 +12,14 @@ import { answerOf, CHANGE_STATES, describePlanCard, planCard, planFacts, started
 import { fixPlace, GAP_KINDS, gapSentence, NEEDED_FOR_MOST, readKnown, reportGap, startWarnings, startWords, waitsOn, warningLines, warningSentence, WHAT_MOST } from "./gaps.js";
 import type { Acts } from "./github-act.js";
 import { NotValid } from "./github-act.js";
-import { ACCOUNT_ORDER, ANSWER_RESERVE, isLimited, isSilent, NotStarted, notStartable, promptFields, START_KINDS, STARTS_AN_HOUR, type Account, type Plan, type StartRow, type Starts } from "./starts.js";
+import { ACCOUNT_ORDER, ANSWER_RESERVE, kindWord, isLimited, isSilent, NotStarted, notStartable, promptFields, START_KINDS, STARTS_AN_HOUR, type Account, type Plan, type StartRow, type Starts } from "./starts.js";
 import { notWhileStarting, tool, type Tool, type ToolContext } from "./tool-kit.js";
 import { accountUsage, usageForTool, usageOf, type AccountUsage } from "./usage.js";
 import type { Item } from "./work.js";
 import { FIX_LABEL } from "./fix-jobs.js";
 import { startFix } from "./fixes.js";
 import { investigatesIt, startInvestigation } from "./investigations.js";
-import { kindWord, type Placed, type Queue } from "./queue.js";
+import type { Placed, Queue } from "./queue.js";
 import { atATime } from "./settings.js";
 
 /** What this family borrows from the tracker's tools, handed over so this file does not import the list it is part of. */
@@ -131,7 +131,7 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
     title: "Start an agent on an issue",
     description:
       'Start a new Claude Code session in one of the connected accounts, on one issue. kind "plan" has it read the issue, post a plan and stop. kind "build" has it do the work of the plan waiting on that issue, and is refused when no plan is waiting: starting the build is the yes, so start one only when a person has read that plan and said yes to it, and give its number as "plan". ' +
-      `Leave "account" out to let the console choose: ${ACCOUNT_ORDER.join(", ")} first, then an account that checked in within the hour; one at its usage limit or not picking up starts (silent_since in list_accounts) is passed over, and refused when named. ` +
+      `Leave "account" out to let the console choose: ${ACCOUNT_ORDER.join(", ")} first, then an account that checked in within the hour; one at its usage limit or not picking up starts (silent_since in list_accounts) is passed over; named, the start waits in the start queue until that account can take it (queue_list shows it). When fewer agents are running than the console's \"At a time\" allows, it starts now; otherwise it waits in line and starts on its own (the answer then says waiting and its place). ` +
       'When an agent is live on the issue (it says it is starting or working and called the console in the last few minutes, or a start on it has not checked in yet), the start is refused with who is on it: ask the person you act for, and send again: true only if they want a second agent on it. Your own session does not count. A stalled claim is not live.',
     writes: true,
     input: {
@@ -196,7 +196,8 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
     title: "Add a plan or build to the start queue",
     description:
       'Add a start to the start queue (#7018): the console runs a few agents at a time (the "At a time" setting) and starts the top row of the line whenever a slot frees, Admin first. kind "plan" plans the issue; kind "build" is the yes to the plan waiting on it (give its number as "plan"), so add one only when a person has said yes to that plan. ' +
-      'Give "after" to hold the row until that issue is closed or a pull request that closes it merged. The row goes at the bottom of the line (a build goes to the top); only the owner reorders, holds or removes rows, on the Queue page. When a slot is free it starts at once, as start_agent does. Call it only when the person you act for asked for it.',
+      'Give "after" to hold the row until that issue is closed or a pull request that closes it merged. A plan goes to the bottom of the line; a build takes the place its plan\'s row was given when the plan was posted (right under the plan\'s own start), or the top when it has none. ' +
+      "When a slot is free it starts at once, as start_agent does. Whoever asked, or the owner, can cancel a waiting row with Cancel on Starting agents or the issue's page; reordering and holding are not built yet. Call it only when the person you act for asked for it.",
     writes: true,
     input: {
       issue: { type: "integer", description: "The issue's number.", min: 1 },

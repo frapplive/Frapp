@@ -28,6 +28,7 @@ import type { Db } from "./db.js";
 import type { FixJob } from "./fix-jobs.js";
 import { NotValid } from "./github-act.js";
 import { lineUpBuild, lineUpGivenBack } from "./queue-rows.js";
+import { markLimit } from "./usage.js";
 
 /** The most an agent's Hub answer itself holds (#7024): read first, in about three sentences. post_reply checks it with words that say what to move, and the answer steps name it. */
 export const ANSWER_MOST = 400;
@@ -153,8 +154,8 @@ export const roomFor = (account: Pick<Account, "room" | "planRoom">, kind: AnyKi
 /** Why a plan or build is refused while only the reserve is left. */
 const reserveWords = (label: string) =>
   `${label} has made ${STARTS_AN_HOUR - ANSWER_RESERVE} starts in the last hour; its last ${ANSWER_RESERVE} starts of the hour are kept for Hub answers, so no plan or build starts in it until the hour has room.`;
-/** How long the same kind of start on the same issue is taken for a second press. */
-const SAME_START_MINUTES = 10;
+/** How long the same kind of start on the same issue is taken for a second press. The start queue (queue.ts) refuses one in the same window. */
+export const SAME_START_MINUTES = 10;
 /** A call to Anthropic ends, answered or not, well inside this; a row still marked as asked after it is one the console did not live to finish. */
 const ASKED_SECONDS = 60;
 /** One start is checked and written at a time, so two presses cannot both pass the checks. Any number; it names the lock. */
@@ -222,8 +223,11 @@ export type StartKind = (typeof START_KINDS)[number];
 /** Every kind a start can be: the two on an issue, a test from Settings, an answer to a Hub message, and a mechanical job on a pull request (fixes.ts). */
 export type AnyKind = "test" | "answer" | "chore" | "investigate" | StartKind;
 
+/** A kind's word in a sentence: "a fix", "an investigation", "a plan". */
+export const kindWord = (kind: AnyKind) => (kind === "chore" ? "fix" : kind === "investigate" ? "investigation" : kind);
+
 /** The kinds whose steps are read only from get_start, so they go only to an account whose task runs the current prompt. */
-const STEPS_ONLY = (kind: AnyKind) => kind === "chore" || kind === "investigate";
+export const STEPS_ONLY = (kind: AnyKind) => kind === "chore" || kind === "investigate";
 
 /** What a person does so an account's task runs the current prompt, which names get_start. */
 const NOT_SEEN = "Store the new prompt and run a test start";
@@ -839,7 +843,7 @@ export function createStarts({ db, fire, key, now = () => new Date() }: { db: Db
           `select 1 from console.agent_starts s where s.issue = $1 and s.kind = $2 and ${COUNTED} and s.created_at >= $3 limit 1`,
           [ask.issue, ask.kind, new Date(now().getTime() - SAME_START_MINUTES * 60_000)],
         );
-        if (rows.length) throw new NotStarted(`A ${ask.kind === "chore" ? "fix" : ask.kind === "investigate" ? "investigation" : ask.kind} was asked for on #${ask.issue} in the last ${SAME_START_MINUTES} minutes.`);
+        if (rows.length) throw new NotStarted(`A ${kindWord(ask.kind)} was asked for on #${ask.issue} in the last ${SAME_START_MINUTES} minutes.`);
       }
       const account = await choose(ask, tx);
       // An account whose task runs an older prompt cannot read a kind the prompt does not name.
@@ -885,7 +889,9 @@ export function createStarts({ db, fire, key, now = () => new Date() }: { db: Db
     const fired = await fire(url, token, startText({ id, kind: ask.kind, issue: ask.issue, plan: waiting?.id ?? null, account: account.label, by: ask.by.login }));
     if (!fired.ok) {
       await db.query("update console.agent_starts set outcome = 'failed', reason = $2 where id = $1", [id, fired.reason]);
-      // Anthropic's own limit for the account is room, not the start: the queue tries it again later.
+      // Anthropic's own limit for the account is room, not the start: the queue tries it again later. The account is marked at its limit
+      // for the hour (usage.ts, as its agent would mark it; a person's mark still ahead is kept), so the next pass chooses another, not it again.
+      if (fired.reason === "http_429") await markLimit(db, account, { until: new Date(now().getTime() + 3_600_000), by: "console", byAgent: true }, now());
       throw new NotStarted(failureWords(fired.reason), fired.reason, true, fired.reason === "http_429");
     }
     await db.query("update console.agent_starts set outcome = 'started', reason = null, session_id = $2, session_url = $3 where id = $1", [id, fired.sessionId, fired.sessionUrl]);

@@ -53,3 +53,17 @@ export async function lineUpBuild(tx: Db, plan: number, issue: number, by: { git
 export async function lineUpGivenBack(tx: Db, start: number, now: Date): Promise<void> {
   await tx.query("update console.agent_queue set state = 'needs_yes', start_id = null, reason = 'Its start never checked in, so it needs a yes again.', changed_at = $2 where start_id = $1", [start, now]);
 }
+
+/**
+ * Opens a plan's card again when a yes given on it did not become a build (refused when it reached the top of the line, or
+ * cancelled): the card was answered by that yes, and the plan waits for one again. Only a card whose answer was a yes (an
+ * option that builds, or none: the yes from the issue's page or a tool), as `giveBack` does (starts.ts).
+ */
+export async function reopenCard(tx: Db, plan: number): Promise<void> {
+  await tx.query(
+    "update console.agent_cards set state = 'open', answer_option = null, answer_text = null, answered_by_github_id = null, answered_by_login = null, answered_at = null " +
+      "where id = (select id from console.agent_cards where plan_id = $1 order by id desc limit 1) and state = 'answered' " +
+      "and ((answer_option is null and answer_text is null) or coalesce((options -> answer_option::int ->> 'builds')::boolean, false))",
+    [plan],
+  );
+}
