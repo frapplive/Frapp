@@ -3,9 +3,12 @@ import { afterEach, describe, expect, it } from "vitest";
 import { withoutTexts } from "./agent-mcp.js";
 import type { Db } from "./db.js";
 import { NOT_RECORDED } from "./secret-shapes.js";
-import { answeringAccount, NO_ACCOUNT } from "./http/hub-http.js";
-import { asksClaude, message, postMessage, readChannel, readThread } from "./hub.js";
+import { answeringAccount, cannotAnswer, NO_ACCOUNT } from "./http/hub-http.js";
+import { storeItems } from "./github-copy.js";
+import { asksClaude, markAnswer, message, postMessage, readChannel, readThread } from "./hub.js";
+import { issue } from "./testing/fake-github.js";
 import { createStarts, NotStarted, PROMPT_VERSION, sealKey, START_STEPS, startText, STARTS_AN_HOUR, TASK_PROMPT, type Account, type Fire, type Fired } from "./starts.js";
+import { behindSettled } from "./drain.js";
 import { csrfOf, OWNER, type Running, start, STRANGER, testDatabase, textOf } from "./testing/harness.js";
 import type { ToolContext } from "./tool-kit.js";
 import { toolNamed } from "./tools.js";
@@ -298,23 +301,26 @@ describe("the #dev page", () => {
 
     const browser = running.browser();
     await browser.signIn(OWNER);
-    const hub = await (await browser.get("/hub")).text();
-    expect(hub).toContain('href="/hub/dev"');
+    expect((await browser.get("/hub")).headers.get("location")).toBe("/hub/dev");
     const page = await (await browser.get("/hub/dev")).text();
     expect(textOf(page)).toContain("No messages yet");
     const csrf = csrfOf(page);
 
     const plain = await browser.post("/hub/dev", { csrf, text: "Morning, all <b>bold</b>" });
     expect(plain.status).toBe(303);
+    await behindSettled();
     expect(fake.fired.length).toBe(1);
 
     const asked = await browser.post("/hub/dev", { csrf, text: "@Claude what changed in the console this week?" });
     expect(asked.status).toBe(303);
+    // The start is made after the post is answered (drain.ts `afterAnswer`).
+    await behindSettled();
     expect(fake.fired.length).toBe(2);
     const id = Number(/#m(\d+)$/.exec(asked.headers.get("location") ?? "")?.[1]);
     let shown = await (await browser.get("/hub/dev")).text();
     expect(shown).toContain("Morning, all &lt;b&gt;bold&lt;/b&gt;");
-    expect(textOf(shown)).toMatch(/Claude is on it, asked \d{1,2}:\d{2}\s?[AP]M in Account A/);
+    expect(textOf(shown)).toContain("Answering · Account A");
+    expect(shown).toContain('<span class="mn">@Claude</span>');
 
     const made = await starts.forMessages([id]);
     const startId = made.get(id)?.id as number;
@@ -342,7 +348,7 @@ describe("the #dev page", () => {
     shown = await (await browser.get("/hub/dev")).text();
     expect(textOf(shown)).toContain("Two console pull requests merged.");
     expect(textOf(shown)).toContain("answered in 83 s");
-    expect(textOf(shown)).not.toContain("Claude is on it");
+    expect(textOf(shown)).not.toContain("Answering");
   });
 
   it("never starts an @Claude in someone else's account, and Settings says whether a task runs the current prompt", async () => {
@@ -371,8 +377,11 @@ describe("the #dev page", () => {
     await theirs.signIn(STRANGER);
     const csrf = csrfOf(await (await theirs.get("/hub/dev")).text());
     expect((await theirs.post("/hub/dev", { csrf, text: "@Claude spend the owner's hour" })).status).toBe(303);
+    await behindSettled();
     expect(fake.fired.length).toBe(firedBefore);
-    expect(textOf(await (await theirs.get("/hub/dev")).text())).toContain(NO_ACCOUNT);
+    const page = await (await theirs.get("/hub/dev")).text();
+    expect(page).toContain(`title="${NO_ACCOUNT}"`);
+    expect(textOf(page)).toContain("Not answered");
   });
 
   it("says why when the writer has no account it can start, and keeps what was typed when a message is refused", async () => {
@@ -384,13 +393,225 @@ describe("the #dev page", () => {
     await browser.signIn(STRANGER);
     const csrf = csrfOf(await (await browser.get("/hub/dev")).text());
     expect((await browser.post("/hub/dev", { csrf, text: "@claude are you there?" })).status).toBe(303);
+    await behindSettled();
     expect(fake.fired).toEqual([]);
-    expect(textOf(await (await browser.get("/hub/dev")).text())).toContain(NO_ACCOUNT);
+    const page = await (await browser.get("/hub/dev")).text();
+    // Why is said once, by the composer, not as a red row under the message (#6948).
+    expect(textOf(page).split("can't answer you")).toHaveLength(2);
+    expect(textOf(page)).toContain("@Claude can't answer you yet: you have no Claude account the console can start. Set one up");
+    expect(page).not.toContain('class="s bad"');
+    // Nothing to ask again with: no account can answer.
+    expect(textOf(page)).not.toContain("Ask again");
 
     const refused = await browser.post("/hub/dev", { csrf, text: `my key ${TOKEN_A}` });
     expect(refused.status).toBe(422);
     expect(textOf(await refused.text())).toContain("looks like it holds a token or a key");
     expect((await browser.post("/hub/dev", { csrf: "guessed", text: "hi" })).status).toBe(403);
     expect((await browser.get("/hub/general")).status).toBe(404);
+  });
+});
+
+describe("the Hub as a chat (#6948)", () => {
+  /** How the page's script posts: from the console's own page, asking for JSON. */
+  const JSON_POST = () => ({ Origin: running?.origin ?? "", Accept: "application/json" });
+  /** The owner signed in, with Account A ready and proven, and the start's fire endpoint answered by `fire`. */
+  async function proven(fire: Fire, clock: () => Date = () => NOON) {
+    const db = await testDatabase();
+    open.push(db);
+    await connection(db, OWNER, "Account A");
+    running = await start({ db, now: clock, allowlist: [OWNER, STRANGER], fire, startKey: () => KEY });
+    // The setup's own test start is answered at once, whatever the app's fire does.
+    const starts = createStarts({ db, fire: fakeFire().fire, key: () => KEY, now: clock });
+    await starts.setAddress(owner, "Account A", URL_A, TOKEN_A);
+    const test = await starts.start({ kind: "test", issue: null, account: { githubId: OWNER.id, label: "Account A" }, by: owner });
+    await starts.steps(test.id, { githubId: OWNER.id, label: "Account A" }, "tester", PROMPT_VERSION);
+    const browser = running.browser();
+    await browser.signIn(OWNER);
+    const page = await (await browser.get("/hub/dev")).text();
+    return { db, starts, browser, csrf: csrfOf(page), page };
+  }
+
+  it("answers the script's send in JSON, and a refused one with what went wrong", async () => {
+    const { browser, csrf } = await proven(fakeFire().fire);
+    const sent = await browser.post("/hub/dev", { csrf, text: "From the script" }, JSON_POST());
+    expect(sent.status).toBe(201);
+    const body = (await sent.json()) as { id: number; href: string };
+    expect(body.href).toBe(`/hub/dev#m${body.id}`);
+    const refused = await browser.post("/hub/dev", { csrf, text: `my key ${TOKEN_A}` }, JSON_POST());
+    expect(refused.status).toBe(422);
+    expect(((await refused.json()) as { problem: string }).problem).toMatch(/token or a key/);
+    expect(await (await browser.get("/hub/dev")).text()).toContain("From the script");
+  });
+
+  it("answers a post without waiting on the start, and records what came of it after", async () => {
+    let letGo: (fired: Fired) => void = () => {};
+    const fired: string[] = [];
+    const slow: Fire = (url) => {
+      fired.push(url);
+      return new Promise<Fired>((resolve) => {
+        letGo = resolve;
+      });
+    };
+    const { browser, csrf } = await proven(slow);
+    const began = performance.now();
+    const asked = await browser.post("/hub/dev", { csrf, text: "@Claude is this fast now?" }, JSON_POST());
+    expect(asked.status).toBe(201);
+    expect(performance.now() - began).toBeLessThan(1_000);
+    // The start is still waiting on Anthropic when the post has been answered.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(fired).toHaveLength(1);
+    expect(textOf(await (await browser.get("/hub/dev")).text())).not.toContain("Answering");
+    letGo({ ok: true, sessionId: "session_01", sessionUrl: "https://claude.ai/code/session_01" });
+    await behindSettled();
+    expect(textOf(await (await browser.get("/hub/dev")).text())).toContain("Answering · Account A");
+  });
+
+  it("groups one person's messages a few minutes apart under one name, and marks a new day with its written-out date", async () => {
+    const { db, browser } = await proven(fakeFire().fire);
+    const say = (text: string, at: string, who = owner) => postMessage(db, who, { channel: "dev", text }, new Date(at));
+    await say("first", "2026-12-04T15:00:00Z");
+    await say("second, a minute on", "2026-12-04T15:01:00Z");
+    await say("third, ten minutes on", "2026-12-04T15:11:00Z");
+    await say("someone else", "2026-12-04T15:12:00Z", other);
+    await say("the next day", "2026-12-05T15:00:00Z");
+    const page = await (await browser.get("/hub/dev")).text();
+    expect(page.match(/class="hg"/g)).toHaveLength(4);
+    expect(page.match(/class="ml"/g)).toHaveLength(5);
+    expect(page.match(/class="dd"/g)).toHaveLength(2);
+    expect(textOf(page)).toContain("Friday, December 4");
+    expect(textOf(page)).toContain("Saturday, December 5");
+    expect(textOf(page)).toMatch(/first 10:00 AM second, a minute on 10:01 AM/);
+    // The composer is the last thing in the pane, and the page carries none of the old form's sentence.
+    expect(page.indexOf('placeholder="Message #dev"')).toBeGreaterThan(page.lastIndexOf('class="ml"'));
+    expect(textOf(page)).not.toContain("starts an agent in your own Claude account");
+  });
+
+  it("draws @Claude and a known login as mentions, and a #number the copy knows as a pill, all after escaping", async () => {
+    const { db, browser } = await proven(fakeFire().fire);
+    await storeItems(db, [issue(6948, { title: "Console Hub: the Hub is the chat" })], NOON);
+    await postMessage(db, owner, { channel: "dev", text: `see #6948 and #999999, @${STRANGER.login} and @nobody, <b>&#6948;</b> a@claude.ai` }, NOON);
+    const page = await (await browser.get("/hub/dev")).text();
+    expect(page).toContain('<a class="pil" href="/issues/6948"');
+    expect(page).toContain('<span class="mono">#6948</span><span class="el">Console Hub: the Hub is the chat</span></a>');
+    expect(page).toContain("#999999");
+    expect(page).not.toContain('href="/issues/999999"');
+    expect(page).toContain(`<span class="mn">@${STRANGER.login}</span>`);
+    expect(page).not.toContain('<span class="mn">@nobody</span>');
+    expect(page).toContain("&lt;b&gt;&amp;#6948;&lt;/b&gt;");
+    expect(page).not.toContain('<span class="mn">@claude');
+  });
+
+  it("offers Ask again to the writer once their account can answer, and starts it once", async () => {
+    const fake = fakeFire();
+    const { db, browser, csrf } = await proven(fake.fire);
+    const kept = await postMessage(db, owner, { channel: "dev", text: "@Claude asked while the prompt was old" }, NOON);
+    await markAnswer(db, kept.id, { problem: "Account A's task runs an older prompt." });
+    const page = await (await browser.get("/hub/dev")).text();
+    expect(textOf(page)).toContain("Not answered Ask again");
+    expect(page).not.toContain("can't answer you");
+    const before = fake.fired.length;
+    const again = await browser.post(`/hub/dev/${kept.id}/ask`, { csrf });
+    expect([again.status, again.headers.get("location")]).toEqual([303, `/hub/dev#m${kept.id}`]);
+    await behindSettled();
+    expect(fake.fired.length).toBe(before + 1);
+    expect(textOf(await (await browser.get("/hub/dev")).text())).toContain("Answering · Account A");
+    // On its way: not asked a second time.
+    expect((await browser.post(`/hub/dev/${kept.id}/ask`, { csrf })).status).toBe(409);
+    // Someone else's message is not theirs to ask again.
+    const theirs = running?.browser();
+    await theirs?.signIn(STRANGER);
+    const theirCsrf = csrfOf((await (await theirs?.get("/hub/dev"))?.text()) ?? "");
+    const refused = await theirs?.post(`/hub/dev/${kept.id}/ask`, { csrf: theirCsrf });
+    expect(refused?.status).toBe(409);
+    // Refused for being someone else's, before anything about the stranger's own account is asked.
+    expect(textOf((await refused?.text()) ?? "")).toContain("Only the person who wrote it asks again.");
+    expect(fake.fired.length).toBe(before + 1);
+  });
+});
+
+describe("asking again (#6948 review)", () => {
+  async function owned(fire: Fire) {
+    const db = await testDatabase();
+    open.push(db);
+    const connectionId = await connection(db, OWNER, "Account A");
+    let clock = NOON;
+    running = await start({ db, now: () => clock, allowlist: [OWNER, STRANGER], fire, startKey: () => KEY });
+    const starts = createStarts({ db, fire: fakeFire().fire, key: () => KEY, now: () => clock });
+    await starts.setAddress(owner, "Account A", URL_A, TOKEN_A);
+    const test = await starts.start({ kind: "test", issue: null, account: { githubId: OWNER.id, label: "Account A" }, by: owner });
+    await starts.steps(test.id, { githubId: OWNER.id, label: "Account A" }, "tester", PROMPT_VERSION);
+    const browser = running.browser();
+    await browser.signIn(OWNER);
+    const csrf = csrfOf(await (await browser.get("/hub/dev")).text());
+    return { db, starts, browser, csrf, connectionId, at: (when: Date) => (clock = when) };
+  }
+
+  it("refuses a second press while the first start is still being made", async () => {
+    let letGo: (fired: Fired) => void = () => {};
+    const slow: Fire = () => new Promise<Fired>((resolve) => (letGo = resolve));
+    const { db, browser, csrf } = await owned(slow);
+    const kept = await postMessage(db, owner, { channel: "dev", text: "@Claude once more" }, NOON);
+    await markAnswer(db, kept.id, { problem: "Account A's task runs an older prompt." });
+    expect((await browser.post(`/hub/dev/${kept.id}/ask`, { csrf })).status).toBe(303);
+    expect((await browser.post(`/hub/dev/${kept.id}/ask`, { csrf })).status).toBe(409);
+    letGo({ ok: true, sessionId: "session_01", sessionUrl: "https://claude.ai/code/session_01" });
+    await behindSettled();
+  });
+
+  it("is not offered, and is refused, once Claude has replied or while a start that got no answer still counts", async () => {
+    const fake = fakeFire(() => ({ ok: false, reason: "no_answer" }));
+    const { db, browser, csrf, at } = await owned(fake.fire);
+    const kept = await postMessage(db, owner, { channel: "dev", text: "@Claude did Anthropic answer?" }, NOON);
+    await browser.post("/hub/dev", { csrf, text: "warm" });
+    expect((await browser.post(`/hub/dev/${kept.id}/ask`, { csrf })).status).toBe(303);
+    await behindSettled();
+    let page = textOf(await (await browser.get("/hub/dev")).text());
+    expect(page).toContain("Not started: Anthropic did not answer");
+    expect(page).not.toContain("Ask again");
+    expect((await browser.post(`/hub/dev/${kept.id}/ask`, { csrf })).status).toBe(409);
+    // Past the ten minutes it is offered again.
+    at(new Date(NOON.getTime() + 11 * 60_000));
+    page = textOf(await (await browser.get("/hub/dev")).text());
+    expect(page).toContain("Ask again");
+    // Once an agent has replied, nothing is asked again.
+    await db.query("insert into console.hub_messages (channel, body, reply_to, github_login, connection_id, label, created_at) select 'dev', 'Here.', $1, $2, id, 'Account A', $3 from console.agent_connections limit 1", [kept.id, OWNER.login, new Date(NOON.getTime() + 11 * 60_000)]);
+    expect(textOf(await (await browser.get("/hub/dev")).text())).not.toContain("Ask again");
+    const refused = await browser.post(`/hub/dev/${kept.id}/ask`, { csrf });
+    expect(textOf(await refused.text())).toContain("Claude has already answered it.");
+  });
+
+  it("offers it on an @Claude whose start was never recorded, once a start would long have been", async () => {
+    const { db, browser, at } = await owned(fakeFire().fire);
+    await postMessage(db, owner, { channel: "dev", text: "@Claude cut off by a deploy" }, NOON);
+    expect(textOf(await (await browser.get("/hub/dev")).text())).not.toContain("Not answered");
+    at(new Date(NOON.getTime() + 3 * 60_000));
+    expect(textOf(await (await browser.get("/hub/dev")).text())).toContain("Not answered Ask again");
+  });
+});
+
+describe("why @Claude cannot answer", () => {
+  const account = (over: Partial<Account> = {}): Account => ({
+    githubId: OWNER.id,
+    login: OWNER.login,
+    label: "Account A",
+    ready: true,
+    setAt: NOON,
+    startedLastHour: 0,
+    room: 5,
+    lastStartAt: null,
+    working: [],
+    limitUntil: null,
+    promptSeenAt: NOON,
+    promptVersion: PROMPT_VERSION,
+    ...over,
+  });
+  it("names each reason once, with where it is put right, and the day a limit lifts when it is not today", () => {
+    expect(cannotAnswer([account()], owner, NOON)).toBeNull();
+    expect(cannotAnswer([], owner, NOON)?.href).toBe("/settings/accounts");
+    expect(cannotAnswer([account({ promptSeenAt: null })], owner, NOON)?.words).toBe("@Claude can't answer you: Account A's task runs an older prompt.");
+    expect(cannotAnswer([account({ limitUntil: new Date("2026-12-05T23:00:00Z") })], owner, NOON)?.words).toBe("@Claude can't answer you until 6:00 PM: Account A is at its usage limit.");
+    expect(cannotAnswer([account({ limitUntil: new Date("2026-12-08T14:00:00Z") })], owner, NOON)?.words).toMatch(/until December 8(,| at) 9:00 AM: Account A is at its usage limit\./);
+    expect(cannotAnswer([account({ room: 0 })], owner, NOON)?.words).toBe("@Claude can't answer you this hour: Account A has made its most starts for the hour.");
+    expect(cannotAnswer([account({ promptSeenAt: null })], owner, NOON)?.href).toMatch(/^\/settings\/accounts#account-/);
   });
 });

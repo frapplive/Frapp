@@ -90,7 +90,7 @@ describe("the sidebar", () => {
   it("scrolls only the agents: their rows sit in the list, under its heading", async () => {
     const { db, browser } = await signedIn();
     await agent(db, "Burner Account", sessionId("a"), "working", 5, 6861);
-    const side = sidebarOf(await (await browser.get("/hub")).text());
+    const side = sidebarOf(await (await browser.get("/hub/dev")).text());
     const list = /<div class="sbl">([\s\S]*?)<\/div><\/div><\/div>/.exec(side)?.[1] ?? "";
     expect(list).toContain(`href="/agents/${sessionId("a")}"`);
     expect(list).not.toContain('class="sbh');
@@ -114,9 +114,10 @@ describe("the sidebar", () => {
 
   it("marks the place a page belongs to", async () => {
     const { browser } = await signedIn();
-    for (const path of ["/hub", "/issues", "/roadmap", "/pulls", "/needs-you"]) {
+    for (const path of ["/hub/dev", "/issues", "/roadmap", "/pulls", "/needs-you"]) {
       const html = await (await browser.get(path)).text();
-      expect([...sidebarOf(html).matchAll(/<a class="rw on" href="([^"]+)" aria-current="page">/g)].map((match) => match[1]), path).toEqual([path]);
+      const place = path === "/hub/dev" ? "/hub" : path;
+      expect([...sidebarOf(html).matchAll(/<a class="rw on" href="([^"]+)" aria-current="page">/g)].map((match) => match[1]), path).toEqual([place]);
     }
   });
 
@@ -151,7 +152,7 @@ describe("the sidebar", () => {
       OWNER.login,
       sessionId("c"),
     ]);
-    const side = sidebarOf(await (await browser.get("/hub")).text());
+    const side = sidebarOf(await (await browser.get("/hub/dev")).text());
     const rows = [...side.matchAll(/<a class="sbr" href="\/agents\/(\w+)"[\s\S]*?<\/a>/g)].map((match) => ({ id: match[1]?.[0], text: textOf(match[0]).trim(), dot: match[0].includes('class="sbd"') }));
     // What needs a person comes first, then what is working (agent-state.ts groups).
     expect(rows).toEqual([
@@ -171,14 +172,14 @@ describe("the sidebar", () => {
     await agent(db, "Burner Account", sessionId("a"), "blocked", 5);
     const teammate = (running as Running).browser();
     await teammate.signIn(STRANGER);
-    const side = sidebarOf(await (await teammate.get("/hub")).text());
+    const side = sidebarOf(await (await teammate.get("/hub/dev")).text());
     expect(side).toContain("Burner Account");
     expect(side).not.toContain('class="sbd"');
   });
 
   it("says so when no agent is running", async () => {
     const { browser } = await signedIn();
-    expect(textOf(sidebarOf(await (await browser.get("/hub")).text()))).toContain("None running");
+    expect(textOf(sidebarOf(await (await browser.get("/hub/dev")).text()))).toContain("None running");
   });
 });
 
@@ -187,11 +188,12 @@ describe("the addresses", () => {
     const { browser } = await signedIn();
     const home = await browser.get("/");
     expect([home.status, home.headers.get("location")]).toEqual([303, "/hub"]);
-    // Home's old "Show all" links keep what they asked for.
-    expect((await browser.get("/?show=triage")).headers.get("location")).toBe("/hub?show=triage");
-    const hub = await browser.get("/hub");
+    // The old landing's "Show all" links go where that kind lives now (#6948).
+    expect((await browser.get("/?show=triage")).headers.get("location")).toBe("/needs-you#triage");
+    expect((await browser.get("/hub")).headers.get("location")).toBe("/hub/dev");
+    const hub = await browser.get("/hub/dev");
     expect(hub.status).toBe(200);
-    expect(textOf(await hub.text())).toContain("For you");
+    expect(textOf(await hub.text())).toContain("#dev");
   });
 
   it("move every old Work address to its new place, keeping the query", async () => {

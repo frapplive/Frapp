@@ -4,6 +4,29 @@ import type { Socket } from "node:net";
 /** How long a stopping process gives the calls in flight. Under systemd's TimeoutStopSec (20 s, console.service). */
 export const DRAIN_MS = 8_000;
 
+/** Work a request started and did not wait for (an @Claude's start, hub-http.ts), which a stopping process lets finish. */
+const behind = new Set<Promise<unknown>>();
+
+/**
+ * Runs `work` after its request has been answered, and keeps it where a
+ * drain waits for it (bounded by `limitMs`, like a request in flight). Its
+ * failure is the caller's to record: here it is only let go.
+ */
+export function afterAnswer(work: () => Promise<unknown>): Promise<void> {
+  const running = Promise.resolve()
+    .then(work)
+    .then(
+      () => undefined,
+      () => undefined,
+    );
+  behind.add(running);
+  void running.finally(() => behind.delete(running));
+  return running;
+}
+
+/** Settles once every piece of work started with `afterAnswer` has. */
+export const behindSettled = () => Promise.all([...behind]).then(() => undefined);
+
 export interface Drainable {
   /** Stops the server: see `drainable`. */
   drain(options: {
@@ -52,7 +75,9 @@ export function drainable(server: Server): Drainable {
       draining = true;
       options.before?.();
       server.close(() => {
-        void (options.after?.() ?? Promise.resolve())
+        // An answer's start that a request left running is let finish before the database closes.
+        void behindSettled()
+          .then(() => options.after?.())
           .catch(() => {})
           .finally(() => options.exit(0));
       });

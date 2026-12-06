@@ -1498,7 +1498,7 @@ describe("pages that update by themselves", () => {
     const browser = (running as Running).browser();
     await browser.signIn(OWNER);
     expect(await (await browser.get("/agents")).text()).toContain('<main class="pane" data-live-areas="agents,gaps,plans,talk,issues,pulls,cards,stalls,errors">');
-    expect(await (await browser.get("/hub")).text()).toContain('data-live-areas="agents,plans,cards,gaps,stalls,talk,issues,pulls,health,playbook,errors"');
+    expect(await (await browser.get("/hub/dev")).text()).toContain('data-live-areas="talk,agents,issues,pulls,cards,gaps,stalls,errors"');
     // Under a dialog, a form is being filled in. (A form's answer is in playbook.spec.ts.)
     expect(await (await browser.get("/issues/new")).text()).not.toContain("data-live-areas");
   });

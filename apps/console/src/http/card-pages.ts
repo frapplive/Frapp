@@ -1,8 +1,9 @@
 /**
  * "Needs you": every decision card that waits for an answer (src/cards.ts),
  * from every account, newest first, with the answered ones folded away
- * under a count. Home shows the first few of the reader's own above
- * everything else that waits on them.
+ * under a count. Under the cards: what agents could not reach, stalled
+ * claims, and the open incidents, by-hand issues and unranked triage that
+ * wait on the reader (home.ts), which were the old Hub landing's (#6948).
  *
  * A card leads with the one thing that matters, its question, then the
  * answers as buttons: one press answers it. Who asked, on which issue, and
@@ -13,24 +14,18 @@ import { answerOf, ANSWER_MOST, mayAnswer, type Answerer, type Card } from "../c
 import { fixPlace, mayGrant, type Gap } from "../gaps.js";
 import type { Session } from "../sessions.js";
 import type { Stall } from "../stalls.js";
-import { hrefOf } from "../work.js";
-import { stallWords } from "./home-pages.js";
+import type { Waiting } from "../home.js";
+import { hrefOf, type IssueRow } from "../work.js";
+import { PRIORITY_WORD } from "./work-pages.js";
 import { markdown } from "./markdown.js";
 import { releaseWords } from "../issue-now.js";
 import { agoInline, count, emptyRow, escapeHtml, face, heading, post, shell, status } from "./pages.js";
 
 export const CARDS_PATH = "/needs-you";
-/** How many cards Home shows before it sends the reader to the list. */
-export const HOME_CARDS = 3;
-
-/** Where an answer was sent from, and so where its answer lands. */
-export type CardsFrom = "list" | "home";
-
 interface Drawn {
   session: Session;
   person: Pick<Answerer, "githubId" | "owner">;
   now: Date;
-  from: CardsFrom;
   /** What was not done about one card, said on it. */
   problem?: { card: number; words: string } | undefined;
 }
@@ -41,7 +36,6 @@ const issueLink = (card: Card) => `<a href="${hrefOf({ isPull: false, number: ca
 function openCard(card: Card, drawn: Drawn): string {
   const can = mayAnswer(card, drawn.person);
   const action = `${CARDS_PATH}/${card.id}/answer`;
-  const from = `<input type="hidden" name="from" value="${drawn.from}">`;
   const inner = (option: Card["options"][number]) =>
     `<span class="mid"><span class="tt">${escapeHtml(option.label)}</span>${option.recommended ? `<span class="chip on">Recommended</span>` : ""}</span><span class="mt">${escapeHtml(option.effect)}</span>` +
     // Said by the console, not by whoever wrote the option: what a press on it does.
@@ -55,12 +49,11 @@ function openCard(card: Card, drawn: Drawn): string {
     .join("");
   const problem = drawn.problem?.card === card.id ? `<div class="mid gap" role="alert">${status("bad", "Not done")}<span class="fx">${escapeHtml(drawn.problem.words)}</span></div>` : "";
   const answers = can
-    ? post(drawn.session, action, from + options, ' class="cop" data-once') +
+    ? post(drawn.session, action, options, ' class="cop" data-once') +
       post(
         drawn.session,
         action,
-        from +
-          `<textarea class="ta" name="text" rows="1" required maxlength="${ANSWER_MOST}" placeholder="Something else: your own answer" aria-label="Something else: your own answer to card ${card.id}"></textarea>` +
+        `<textarea class="ta" name="text" rows="1" data-send-keys required maxlength="${ANSWER_MOST}" placeholder="Something else: your own answer" aria-label="Something else: your own answer to card ${card.id}"></textarea>` +
           `<button class="btn gh sm" type="submit">Send</button>`,
         ' class="cel" data-once',
       )
@@ -104,6 +97,38 @@ export interface NeedsYou {
   gaps?: readonly Gap[];
   /** The claims flagged as stalled (stalls.ts), every account's, longest quiet first. */
   stalls?: readonly Stall[];
+  /** The open incidents, by-hand issues and unranked triage that wait on the reader (home.ts), read at length. */
+  waiting?: Pick<Waiting, "incidents" | "by_hand" | "triage">;
+}
+
+/** "No activity for 4 hours, last was Account A": what a stalled row says. */
+const stallWords = (stall: Pick<Stall, "lastActivityAt" | "lastBy">, now: Date) =>
+  `No activity for ${count(Math.max(0, Math.floor((now.getTime() - stall.lastActivityAt.getTime()) / 3_600_000)))} hours${stall.lastBy ? `, last was ${escapeHtml(stall.lastBy)}` : ""}`;
+
+/** The three kinds of issue that wait on the reader, each a section of its own at the foot of the page. */
+export const ISSUE_KINDS = ["incidents", "by_hand", "triage"] as const;
+type IssueKind = (typeof ISSUE_KINDS)[number];
+
+const ISSUE_KIND: Record<IssueKind, { title: string; symbol: string }> = {
+  incidents: { title: "Incidents", symbol: status("bad", "Open incident") },
+  by_hand: { title: "By hand", symbol: status("wt", "Done by hand") },
+  triage: { title: "Triage, no priority", symbol: status("dr", "Triage, no priority") },
+};
+
+const issueRow = (kind: IssueKind, issue: IssueRow, now: Date) =>
+  `<a class="r t" href="${hrefOf({ isPull: false, number: issue.number })}">${ISSUE_KIND[kind].symbol}<div class="bx"><div class="ttl"><span class="tt el">${escapeHtml(issue.title)}</span>` +
+  (issue.priority === "P1" || issue.priority === "P2" ? `<span class="chip">${PRIORITY_WORD[issue.priority]}</span>` : "") +
+  `</div><div class="mt el">Issue <span class="mono">#${issue.number}</span>${issue.areas[0] ? ` · ${escapeHtml(issue.areas[0])}` : ""} · Asked by ${escapeHtml(issue.askedBy)}</div></div>` +
+  `<span class="fa sm">${escapeHtml(agoInline(issue.changedAt, now))}</span></a>`;
+
+/** One kind of issue that waits on the reader. Nothing when none does. */
+function issueSection(kind: IssueKind, group: Waiting[IssueKind], now: Date): string {
+  if (!group.total) return "";
+  const more = group.total > group.rows.length ? `<p class="note">The first ${count(group.rows.length)} of ${count(group.total)}.</p>` : "";
+  return (
+    `<section class="st" id="${kind}"><div class="sec">${ISSUE_KIND[kind].title} <span class="n">${count(group.total)}</span></div>` +
+    `<div class="grp">${group.rows.map((issue) => issueRow(kind, issue, now)).join("")}</div>${more}</section>`
+  );
 }
 
 export const STALLS_PATH = `${CARDS_PATH}/stalls`;
@@ -173,7 +198,7 @@ function gapsSection(gaps: readonly Gap[], session: Session, person: Drawn["pers
 export function needsYouPage(session: Session, data: NeedsYou, drawn: Omit<Drawn, "session" | "from">): string {
   const lead = `<div class="sec lead">Waiting for an answer${data.open.length ? ` <span class="n">${count(data.open.length)}</span>` : ""}</div>`;
   const waiting = data.open.length
-    ? openCards(data.open, { ...drawn, session, from: "list" })
+    ? openCards(data.open, { ...drawn, session })
     : `<div class="grp"><div class="r">${status("ok", "Nothing waiting")}<span class="mu">No card is waiting for an answer.</span></div></div>`;
   const folded = data.answered.total
     ? `<details class="cdn st" id="answered"><summary class="sec">Answered <span class="n">${count(data.answered.total)}</span></summary>` +
@@ -183,12 +208,6 @@ export function needsYouPage(session: Session, data: NeedsYou, drawn: Omit<Drawn
     : "";
   const said = data.said ? `<div class="grp"><div class="r" role="alert">${status("bad", "Not done")}<span class="fx">${escapeHtml(data.said)}</span></div></div>` : "";
   const gaps = gapsSection(data.gaps ?? [], session, drawn.person, drawn.now) + stallsSection(data.stalls ?? [], session, drawn.now);
-  return shell("/needs-you", session, "Needs you", heading("Needs you"), `<div class="mid fl"><span class="fx"></span><a href="/hub">Everything for you</a></div>${said}${lead}<div class="stack">${waiting}${gaps}${folded}</div>`);
-}
-
-/** Home's first section: the reader's own cards, the first few, and the way to the rest. Nothing when none waits. */
-export function homeCards(cards: readonly Card[], total: number, drawn: Omit<Drawn, "from">): string {
-  if (!total) return "";
-  const more = total > cards.length ? `Show all ${count(total)}` : "Answered ones";
-  return `<section class="st"><div class="sec">Needs you <span class="n">${count(total)}</span><a href="${CARDS_PATH}">${more}</a></div>${openCards(cards, { ...drawn, from: "home" })}</section>`;
+  const issues = data.waiting ? ISSUE_KINDS.map((kind) => issueSection(kind, (data.waiting as NonNullable<NeedsYou["waiting"]>)[kind], drawn.now)).join("") : "";
+  return shell("/needs-you", session, "Needs you", heading("Needs you"), `${said}${lead}<div class="stack">${waiting}${gaps}${issues}${folded}</div>`);
 }
