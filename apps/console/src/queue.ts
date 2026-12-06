@@ -498,11 +498,11 @@ export function createQueue({
       }
     },
     async line() {
-      const { rows } = await db.query<QueueRecord>(`select * from (${SELECT}) r where r.state in ('needs_yes', 'waiting', 'held', 'starting') order by r.place`);
+      const { rows } = await db.query<QueueRecord>(`select * from (${SELECT}) r where r.state in ('needs_yes', 'waiting', 'held', 'starting') order by r.position, r.id`);
       return rows.map(toRow);
     },
     async forIssue(issue) {
-      const { rows } = await db.query<QueueRecord>(`select * from (${SELECT}) r where r.issue = $1 and r.state in ('needs_yes', 'waiting', 'held', 'starting') order by r.place`, [issue]);
+      const { rows } = await db.query<QueueRecord>(`select * from (${SELECT}) r where r.issue = $1 and r.state in ('needs_yes', 'waiting', 'held', 'starting') order by r.position, r.id`, [issue]);
       return rows.map(toRow);
     },
     running: runningCount,

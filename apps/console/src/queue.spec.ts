@@ -249,6 +249,100 @@ describe("the start queue", () => {
     expect(fired).toHaveLength(6);
   });
 
+  it("frees a plan's slot once it checks in waiting for review, and keeps a build's while it watches its pull request", async () => {
+    const { queue, plan, starts, fired, checkedIn } = await desk();
+    const first = startedId(await plan(1));
+    for (const number of [2, 3, 4, 5]) await plan(number);
+    expect(await plan(6)).toMatchObject({ state: "waiting" });
+    // A plan's steps end at waiting_for_review: its slot frees.
+    await checkedIn(first, "waiting_for_review", 1);
+    await queue.runOnce();
+    expect(fired).toHaveLength(6);
+    // A build at waiting_for_review is still at work on its pull request.
+    const posted = await starts.planPosted(1, "The plan.", { githubId: OWNER.id, login: OWNER.login, label: "Account A", session: "planner" });
+    const placed = await queue.add({ kind: "build", issue: 1, plan: posted, account: null, by: owner });
+    expect(placed).toMatchObject({ state: "waiting", place: 1 });
+  });
+
+  it("checks a row again when it reaches the top: a parked issue, or an ended connection, is not started", async () => {
+    const { db, queue, plan, fired, checkedIn } = await desk();
+    const first = [];
+    for (const number of [1, 2, 3, 4, 5]) first.push(startedId(await plan(number)));
+    await plan(6);
+    const { rows } = await db.query<{ id: string | number }>("select id from console.agent_connections limit 1");
+    await queue.add({ kind: "plan", issue: 7, account: null, by: owner, agent: { connectionId: Number(rows[0]?.id), label: "Account A", session: "asker" } });
+    await db.query(`update console.github_items set labels = '[{"name":"parked"}]'::jsonb where number = 6`);
+    await db.query("update console.agent_connections set revoked_at = $1", [NOON]);
+    await checkedIn(first[0] ?? 0, "done", 1);
+    await queue.runOnce();
+    expect(fired).toHaveLength(5);
+    expect(await queue.line()).toEqual([]);
+    const { rows: gone } = await db.query<{ issue: number; state: string; reason: string }>("select issue, state, reason from console.agent_queue where issue in (6, 7) order by issue");
+    expect(gone).toEqual([
+      { issue: 6, state: "refused", reason: "#6 is parked by its owner." },
+      { issue: 7, state: "refused", reason: "The connection that asked for it has been ended." },
+    ]);
+  });
+
+  it("gives a cancelled yes back: the build waits for a yes again and its card opens", async () => {
+    const { db, starts, queue, plan } = await desk();
+    for (const number of [1, 2, 3, 4, 5]) await plan(number);
+    const card = { question: "Build it?", options: [{ label: "Build it", effect: "Starts the build.", recommended: true, builds: true }, { label: "Hold", effect: "Starts nothing.", recommended: false, builds: false }], reason: "" };
+    const posted = await starts.planPosted(8, "The plan.", { githubId: OWNER.id, login: OWNER.login, label: "Account A", session: "planner" }, card);
+    await db.query("update console.agent_cards set state = 'answered', answer_option = 0, answered_by_login = $1, answered_at = $2", [OWNER.login, NOON]);
+    const yes = await queue.add({ kind: "build", issue: 8, plan: posted, account: null, by: owner });
+    // A build waiting for a yes has no place: only rows that will start are counted.
+    expect(yes).toMatchObject({ state: "waiting", place: 1 });
+    expect(await queue.cancel(yes.row, { githubId: OWNER.id, login: OWNER.login, owner: false })).toBe(true);
+    expect((await queue.line()).map((row) => [row.kind, row.state, row.place])).toEqual([["build", "needs_yes", null]]);
+    expect((await db.query<{ state: string }>("select state from console.agent_cards")).rows).toEqual([{ state: "open" }]);
+  });
+
+  it("marks an account Anthropic turned away with 429 at its limit, so the next pass does not fire at it again", async () => {
+    const db = await testDatabase();
+    open.push(db);
+    await storeItems(db, [issue(1)], NOON);
+    let calls = 0;
+    const starts = createStarts({ db, fire: () => ((calls += 1), Promise.resolve({ ok: false, reason: "http_429" })), key: () => KEY, now: () => NOON });
+    await db.query("insert into console.agent_connections (github_id, github_login, label, client_id, client_name, last_used_at) values ($1, $2, 'Account A', 'frapp-console', 'Claude', $3)", [OWNER.id, OWNER.login, NOON]);
+    await starts.setAddress(owner, "Account A", URL_A, TOKEN);
+    const queue = createQueue({ db, starts, now: () => NOON });
+    expect(await queue.add({ kind: "plan", issue: 1, account: null, by: owner })).toMatchObject({ state: "waiting" });
+    await queue.runOnce();
+    expect(calls).toBe(1);
+    expect((await db.query("select 1 from console.account_limits where label = 'Account A'")).rows).toHaveLength(1);
+  });
+
+  it("frees a slot when a session goes quiet, or its pull request is merged or in the merge queue, and holds a row after an issue until the pull request closing it merged", async () => {
+    const { db, queue, plan, fired, checkedIn, tick } = await desk();
+    const first = [];
+    for (const number of [1, 2, 3, 4, 5]) first.push(startedId(await plan(number)));
+    expect(await plan(6)).toMatchObject({ state: "waiting" });
+    // Each session checked in working on its issue, on its own branch.
+    for (const [at, start] of first.entries()) {
+      await checkedIn(start, "working", at + 1);
+      await db.query("update console.agent_sessions set branch = $2 where id = $1", [`mcp-${start}`, `claude/${at + 1}`]);
+    }
+    await queue.runOnce();
+    expect(fired).toHaveLength(5);
+    // #1's pull request is in GitHub's merge queue: the work is done but for the merge.
+    await storeItems(db, [issue(21, { title: "Pull 21", pull_request: { merged_at: null }, body: "Fixes #1" } as never)], NOON);
+    await db.query(
+      "insert into console.github_pulls (number, head_sha, head_ref, base_ref, mergeable, mergeable_state, auto_merge, checks_total, checks_passed, checks_failed, checks_running, failed_checks, review, in_queue, item_updated_at, read_at) values (21, $1, 'claude/1', 'main', true, 'clean', true, 1, 1, 0, 0, '[]'::jsonb, 'none', true, $2, $2)",
+      ["a".repeat(40), NOON],
+    );
+    await queue.runOnce();
+    expect(fired).toHaveLength(6);
+    // A row after #9 waits while #9 is open, and goes once a pull request that closes it merged.
+    expect(await plan(7, { after: 9 })).toMatchObject({ state: "waiting" });
+    await storeItems(db, [issue(22, { title: "Pull 22", state: "closed", pull_request: { merged_at: "2026-12-06T16:00:00Z" }, body: "Fixes #9" } as never)], NOON);
+    // #2's session goes quiet past SILENT_SLOT_HOURS: its slot frees too, and the row after #9 starts.
+    tick(SILENT_SLOT_HOURS * 60 + 1);
+    await checkedIn(first[2] ?? 0, "working", 3);
+    await queue.runOnce();
+    expect(fired.map((one) => JSON.parse(one.text).issue)).toContain(7);
+  });
+
   it("runs as many at a time as the owner sets", async () => {
     const { db, queue, plan } = await desk();
     await setAtATime(db, { ...owner, owner: true }, 2, NOON);
