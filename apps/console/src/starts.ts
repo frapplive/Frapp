@@ -129,8 +129,8 @@ const boundTo = (githubId: number, label: string, url: string) => `${githubId}\n
 
 // ── What is stored ───────────────────────────────────────────────────────────
 
-/** How many starts one account takes in an hour. Anthropic's own limit is 30 for a task. */
-export const STARTS_AN_HOUR = 10;
+/** How many starts one account takes in an hour (Paul, 2026-12-06, #7018). Anthropic's own limit is 30 for a task. */
+export const STARTS_AN_HOUR = 25;
 /**
  * The last starts of an account's hour, kept for Hub answers (part 2 of
  * #7024): a plan or build is refused once the hour has STARTS_AN_HOUR -

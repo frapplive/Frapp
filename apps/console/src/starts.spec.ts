@@ -303,7 +303,7 @@ describe("starting", () => {
     clock = new Date(NOON.getTime() + 11 * 60_000);
     expect((await starts.start({ kind: "plan", issue: 1, account: { githubId: OWNER.id, label: "Account B" }, by: owner })).account).toBe("Account B");
 
-    // An account takes ten starts in an hour; then the start goes to the one with room, and then nowhere.
+    // An account takes STARTS_AN_HOUR starts in an hour; then the start goes to the one with room, and then nowhere.
     for (let index = 0; index < STARTS_AN_HOUR - 2; index += 1) await starts.start({ kind: "test", issue: null, account: { githubId: OWNER.id, label: "Account B" }, by: owner });
     expect((await starts.accounts()).find((account) => account.label === "Account B")).toMatchObject({ startedLastHour: STARTS_AN_HOUR, room: 0 });
     expect((await refusal(starts.start({ kind: "test", issue: null, account: { githubId: OWNER.id, label: "Account B" }, by: owner }))).message).toContain("the most for one account");
