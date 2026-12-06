@@ -43,7 +43,9 @@ export type MessageSheetHandlers = Partial<Record<MessageMenuRowId, () => void>>
  * words both apps share. The rows used most come first and the rare ones
  * straight after, then Report and Delete under a line of their own, Delete
  * in red (`menuOrder`). Where web tucks the rare rows behind More, the
- * phone lists them a scroll away, with no line between (R6Phones).
+ * phone lists them a scroll away, with no line between (R6Phones). Forward
+ * is the one row placed apart from web: in the main group, right after
+ * Reply in thread (`forwardIn`, #7028).
  */
 export function messageSheetEntries(
   rows: ReturnType<typeof messageMenuRows>,

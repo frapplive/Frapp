@@ -12,18 +12,9 @@
 
 import { isLive, LIVE_MINUTES, QUIET_HOURS } from "./agent-state.js";
 import type { Db } from "./db.js";
+import { fixingPhrase, isFixJob, type FixJob } from "./fix-jobs.js";
 import { NotStarted, type StartAsk, type Started } from "./starts.js";
 import { conflictsOf, item, type PullFacts, type PullState } from "./work.js";
-
-export const FIX_JOBS = ["fix_conflicts", "fix_ci", "fix_both"] as const;
-export type FixJob = (typeof FIX_JOBS)[number];
-
-/** The button's words. */
-export const FIX_LABEL: Record<FixJob, string> = { fix_conflicts: "Fix conflicts", fix_ci: "Fix CI", fix_both: "Fix conflicts and CI" };
-/** What the row says while the started agent is at it. */
-export const FIXING_WORD: Record<FixJob, string> = { fix_conflicts: "Fixing conflicts", fix_ci: "Fixing CI", fix_both: "Fixing conflicts and CI" };
-
-export const isFixJob = (value: unknown): value is FixJob => typeof value === "string" && (FIX_JOBS as readonly string[]).includes(value);
 
 /** A pull request as the rule reads it. */
 export interface FixPull {
@@ -80,8 +71,6 @@ export function fixView(pull: FixPull, hold: FixHold, live: PullLive | undefined
   return { kind: "fix", job };
 }
 
-/** "fixing conflicts": the words in the middle of a sentence (the notice line, a refusal, an issue's strip). */
-export const fixingPhrase = (job: FixJob) => FIXING_WORD[job].replace(/^F/, "f");
 
 /** One pull request's place among the facts `fixFacts` reads. `closes` is the numbers its body names, as the copy keeps them. */
 export interface PullKey {

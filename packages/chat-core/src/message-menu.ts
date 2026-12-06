@@ -50,6 +50,12 @@ export type MessageMenuRowsInput = {
   canClosePoll: boolean;
   /** A message that can be passed on (`MessageActions.canForward`, #6524). */
   canForward: boolean;
+  /**
+   * Where Forward sits (#7028): `rare` on web, leading More's sharing rows;
+   * `main` on the phone, right after Reply in thread
+   * (`spec/behavior/chat/README.md` § Forward, R6Phones).
+   */
+  forwardIn: "main" | "rare";
 };
 
 /**
@@ -61,9 +67,10 @@ export type MessageMenuRowsInput = {
  * member may do is listed.
  *
  * An open poll's creator, and anyone who manages the channel, find Close
- * poll first among the rare rows (#6804). Forward leads the sharing rows,
- * before Copy link, on the viewer's own messages too
- * (`spec/behavior/chat/README.md` § Forward).
+ * poll first among the rare rows (#6804). On web Forward leads the sharing
+ * rows, before Copy link; on the phone it is a main row, right after Reply
+ * in thread (`forwardIn`, #7028). Either way it is offered on the viewer's
+ * own messages too (`spec/behavior/chat/README.md` § Forward).
  */
 export function messageMenuRows(input: MessageMenuRowsInput): {
   main: MessageMenuRowId[];
@@ -75,6 +82,7 @@ export function messageMenuRows(input: MessageMenuRowsInput): {
   if (own && actions.canEdit) main.push("edit");
   else if (!own && actions.canReply) main.push("reply");
   if (input.canThread) main.push("replyInThread");
+  if (input.canForward && input.forwardIn === "main") main.push("forward");
   if (input.canCopyText) main.push("copyText");
   main.push(input.saved ? "unsave" : "save");
 
@@ -83,7 +91,7 @@ export function messageMenuRows(input: MessageMenuRowsInput): {
   if (input.canPin) rare.push(input.pinned ? "unpin" : "pin");
   if (input.canRemind) rare.push("remindMe");
   if (input.canMarkUnread) rare.push("markUnread");
-  if (input.canForward) rare.push("forward");
+  if (input.canForward && input.forwardIn === "rare") rare.push("forward");
   if (input.canCopyLink) rare.push("copyLink");
 
   const last: MessageMenuRowId[] = [];

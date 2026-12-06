@@ -16,7 +16,8 @@ import { ANSWER_RESERVE, isLimited, NotStarted, notStartable, promptFields, STAR
 import { notWhileStarting, tool, type Tool, type ToolContext } from "./tool-kit.js";
 import { accountUsage, usageForTool, usageOf, type AccountUsage } from "./usage.js";
 import type { Item } from "./work.js";
-import { FIX_LABEL, startFix } from "./fixes.js";
+import { FIX_LABEL } from "./fix-jobs.js";
+import { startFix } from "./fixes.js";
 import { investigatesIt, startInvestigation } from "./investigations.js";
 
 /** What this family borrows from the tracker's tools, handed over so this file does not import the list it is part of. */

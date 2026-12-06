@@ -3,7 +3,7 @@
  * `spec/behavior/chat/README.md` § Forward): Forward asks only where, and
  * the conversation picked opens with the message waiting above its composer.
  * This holds the message for the moment between the picker and that
- * conversation. Web's new chat uses it; the phone's will with #6895.
+ * conversation. Web's new chat uses it, and so does the phone's (#7028).
  *
  * One at a time, in memory, never written to the device. The conversation
  * that opens takes it, once. Any other conversation opening lets it go, so a

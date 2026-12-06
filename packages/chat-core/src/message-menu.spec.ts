@@ -20,6 +20,7 @@ const NONE: MessageMenuRowsInput = {
   canRemind: false,
   canClosePoll: false,
   canForward: false,
+  forwardIn: "rare",
 };
 
 const everything = (own: boolean): MessageMenuRowsInput => ({
@@ -35,6 +36,7 @@ const everything = (own: boolean): MessageMenuRowsInput => ({
   canRemind: true,
   canClosePoll: true,
   canForward: true,
+  forwardIn: "rare",
 });
 
 describe("messageMenuRows", () => {
@@ -52,6 +54,40 @@ describe("messageMenuRows", () => {
       rare: ["closePoll", "pin", "remindMe", "forward", "copyLink"],
       last: ["delete"],
     });
+  });
+
+  it("puts Forward right after Reply in thread on the phone, on your own too (#7028)", () => {
+    expect(
+      messageMenuRows({ ...everything(false), forwardIn: "main" }),
+    ).toEqual({
+      main: ["reply", "replyInThread", "forward", "copyText", "save"],
+      rare: ["closePoll", "pin", "remindMe", "markUnread", "copyLink"],
+      last: ["report", "delete"],
+    });
+    expect(
+      messageMenuRows({ ...everything(true), forwardIn: "main" }).main,
+    ).toEqual(["edit", "replyInThread", "forward", "copyText", "save"]);
+  });
+
+  it("keeps Forward's place where no thread is offered, and lists it once", () => {
+    const rows = messageMenuRows({
+      ...everything(false),
+      canThread: false,
+      forwardIn: "main",
+    });
+    expect(rows.main).toEqual(["reply", "forward", "copyText", "save"]);
+    expect(rows.rare).not.toContain("forward");
+  });
+
+  it("offers no Forward on a message that can't be passed on, wherever it sits", () => {
+    for (const forwardIn of ["main", "rare"] as const) {
+      const rows = messageMenuRows({
+        ...everything(false),
+        canForward: false,
+        forwardIn,
+      });
+      expect([...rows.main, ...rows.rare]).not.toContain("forward");
+    }
   });
 
   it("reads Saved and Pinned back as their undo", () => {
