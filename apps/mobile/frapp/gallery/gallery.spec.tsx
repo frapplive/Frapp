@@ -7,7 +7,10 @@ vi.mock("@repo/hooks", () => ({ useChapterAccent: () => null }));
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
-vi.mock("expo-router", () => ({ useRouter: () => ({ back: vi.fn() }) }));
+const push = vi.hoisted(() => vi.fn());
+vi.mock("expo-router", () => ({
+  useRouter: () => ({ back: vi.fn(), push }),
+}));
 
 import { Gallery } from "@/frapp/gallery/gallery";
 import { scrollbar } from "@/frapp/theme";
@@ -76,6 +79,27 @@ describe("the gallery", () => {
       selected: true,
     });
     expect(texts()).toEqual(expect.arrayContaining(sections));
+  });
+
+  it("opens Appearance from its menu, to try a set on every component (#6720)", async () => {
+    await act(async () => {
+      tree = create(
+        <FrappUi>
+          <Gallery />
+        </FrappUi>,
+      );
+    });
+    const pressable = (label: string) =>
+      tree!.root.find(
+        (node) =>
+          (node.type as unknown) === "Pressable" &&
+          node.props.accessibilityLabel === label,
+      );
+    // A menu opens where the press landed.
+    const at = { nativeEvent: { pageX: 0, pageY: 0 } };
+    await act(async () => pressable("More for Gallery").props.onPress(at));
+    await act(async () => pressable("Appearance").props.onPress(at));
+    expect(push.mock.calls).toEqual([["/x/appearance"]]);
   });
 
   it("scrolls under a light indicator, never the iPhone's black one (#6721)", async () => {

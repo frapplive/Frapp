@@ -101,7 +101,7 @@ describe("Appearance", () => {
     expect(state.save).not.toHaveBeenCalled();
   });
 
-  it("moves and picks with the arrow keys, round the ends", async () => {
+  it("moves between the sets with the keys without saving, and picks with Space or Enter", async () => {
     const user = userEvent.setup();
     render(<AppearanceSettings />);
     await user.tab();
@@ -109,12 +109,43 @@ describe("Appearance", () => {
 
     await user.keyboard("{ArrowDown}");
     expect(screen.getByRole("radio", { name: "Balanced" })).toHaveFocus();
-    expect(state.save.mock.calls.at(-1)![0]).toEqual({ shape: "balanced" });
-
-    // The account hasn't answered in this test, so Soft is still in force.
+    await user.keyboard("{ArrowDown}{ArrowDown}");
+    // Round the end.
+    expect(screen.getByRole("radio", { name: "Soft" })).toHaveFocus();
     await user.keyboard("{ArrowUp}");
     expect(screen.getByRole("radio", { name: "Crisp" })).toHaveFocus();
-    expect(state.save.mock.calls.at(-1)![0]).toEqual({ shape: "crisp" });
+    await user.keyboard("{Home}");
+    expect(screen.getByRole("radio", { name: "Soft" })).toHaveFocus();
+    await user.keyboard("{End}");
+    expect(screen.getByRole("radio", { name: "Crisp" })).toHaveFocus();
+    // Stepping past a set never saved it.
+    expect(state.save).not.toHaveBeenCalled();
+
+    await user.keyboard("{Enter}");
+    expect(state.save.mock.calls).toEqual([
+      [{ shape: "crisp" }, expect.anything()],
+    ]);
+    await user.keyboard("{ArrowUp} ");
+    expect(state.save.mock.calls.at(-1)![0]).toEqual({ shape: "balanced" });
+  });
+
+  it("leaves a key held with a modifier to the browser", async () => {
+    const user = userEvent.setup();
+    render(<AppearanceSettings />);
+    await user.tab();
+    await user.keyboard("{Alt>}{ArrowLeft}{/Alt}{Meta>}{ArrowDown}{/Meta}");
+    expect(screen.getByRole("radio", { name: "Soft" })).toHaveFocus();
+    expect(state.save).not.toHaveBeenCalled();
+  });
+
+  it("draws one check, on the member's pick", () => {
+    state.shape = "balanced";
+    const { container } = render(<AppearanceSettings />);
+    const checks = container.querySelectorAll("[data-picked]");
+    expect(checks).toHaveLength(1);
+    expect(checks[0]!.closest('[role="listitem"]')!.textContent).toContain(
+      "Balanced",
+    );
   });
 
   it("draws each set in its own corners and spacing, whatever set is in force", () => {

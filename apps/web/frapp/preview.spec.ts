@@ -172,16 +172,35 @@ describe("new Frapp preview routing", () => {
       ["/x/messages", "/messages"],
       ["/x/messages/a", "/messages/a"],
       ["/x/gallery", "/gallery"],
+      // An address only the new app has (#6720) goes to today's nearest
+      // page, never on to a 404: Back after leaving, or a link opened in a
+      // browser that isn't previewing.
+      ["/x/settings/appearance", "/preferences"],
+      ["/settings/appearance", "/preferences"],
     ])("without the cookie, %s is sent to %s", (address, sent) => {
       expect(servedFrom(newFrappRedirects(), address, "")).toBe(sent);
     });
 
-    it.each(["/x", "/x/messages"])(
-      "with the cookie on, %s is not sent away",
-      (address) => {
-        expect(servedFrom(newFrappRedirects(), address, ON)).toBeNull();
-      },
-    );
+    it("sends an address only the new app has to today's page when it is marked for today's app", () => {
+      expect(
+        servedFrom(
+          newFrappRedirects(),
+          `/settings/appearance?${CURRENT_APP_PARAM}=0`,
+          ON,
+        ),
+      ).toBe("/preferences");
+      // And leaves today's own Settings alone.
+      expect(servedFrom(newFrappRedirects(), "/settings", "")).toBeNull();
+    });
+
+    it.each([
+      "/x",
+      "/x/messages",
+      "/x/settings/appearance",
+      "/settings/appearance",
+    ])("with the cookie on, %s is not sent away", (address) => {
+      expect(servedFrom(newFrappRedirects(), address, ON)).toBeNull();
+    });
   });
 
   // A DM link, a notification or "New message" names something only today's
@@ -267,7 +286,9 @@ describe("new Frapp preview routing", () => {
   });
 
   it("sends /x back to the real URL without the cookie", () => {
-    expect(newFrappRedirects()).toEqual([
+    // After the redirects for addresses only the new app has.
+    const own = Object.keys(NEW_ADDRESS_ROUTES).length * 3;
+    expect(newFrappRedirects().slice(own)).toEqual([
       expect.objectContaining({
         source: "/x",
         destination: "/",

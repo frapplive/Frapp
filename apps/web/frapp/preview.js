@@ -63,7 +63,10 @@ export const PREVIEW_ONLY_ROUTES = Object.freeze(["/gallery"]);
 /**
  * A member's pages the new app has at an address today's app has no page
  * at, each with today's page that does the nearest job. Leaving the preview
- * from one lands there, not on a 404 (`currentAppPathFor`). Appearance
+ * from one lands there, not on a 404 (`currentAppPathFor`), and so does
+ * the address itself whenever today's app would answer it: without the
+ * cookie (Back after leaving, a link opened in another browser) or marked
+ * for today's app (`newFrappRedirects`). Appearance
  * (#6720) is the first: today's app keeps a member's own settings at
  * `/preferences`. The flip gives each its row in the address table
  * (`every-page-has-an-address.spec.ts` holds the two lists together).
@@ -203,6 +206,23 @@ function missingParams(route) {
  */
 export function newFrappRedirects() {
   return [
+    // First, so `/x/settings/appearance` without the cookie isn't sent to an
+    // address today's app has no page at.
+    ...Object.entries(NEW_ADDRESS_ROUTES).flatMap(([address, lands]) => [
+      {
+        source: `${NEW_FRAPP_PREFIX}${address}`,
+        missing: ON,
+        destination: lands,
+        permanent: false,
+      },
+      { source: address, missing: ON, destination: lands, permanent: false },
+      {
+        source: address,
+        has: [{ type: "query", key: CURRENT_APP_PARAM }],
+        destination: lands,
+        permanent: false,
+      },
+    ]),
     {
       source: NEW_FRAPP_PREFIX,
       missing: ON,

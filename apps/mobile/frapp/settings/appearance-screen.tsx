@@ -8,6 +8,7 @@ import {
   type ShapeSetName,
 } from "@repo/theme/tokens";
 import { SHAPE_WORDS, SHELL_WORDS } from "@repo/validation";
+import { selectionHaptic } from "@/lib/haptics";
 import { chooseShape, readShape, SHAPE_IN_FORCE } from "../shape";
 import { color, size, space, text } from "../theme";
 import { Header } from "../ui/header";
@@ -73,6 +74,8 @@ export function AppearanceScreen() {
     if (account === next && next === SHAPE_IN_FORCE) return;
     if (choosing.current) return;
     choosing.current = true;
+    // The tick a picker's row gives (`../ui/picker`).
+    selectionHaptic();
     void chooseShape(next, (shape) => mutateAsync({ shape }))
       .then((outcome) => {
         if (outcome === "notSaved") toast({ line: SHAPE_WORDS.notSaved });
@@ -95,7 +98,11 @@ export function AppearanceScreen() {
             meta={SHAPE_WORDS.lines[set]}
             current={set === picked}
             trailing={
-              set === picked ? <Symbol name="check" tint={color.text} /> : null
+              set === picked ? (
+                <View testID="shape-picked">
+                  <Symbol name="check" tint={color.text} />
+                </View>
+              ) : null
             }
             onOpen={() => choose(set)}
           />

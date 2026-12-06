@@ -40,7 +40,8 @@ A web page at an address today's app has no page at (Appearance at `/settings/ap
 first) is served by the route above it, so it adds nothing to `NEW_FRAPP_ROUTES`. It still gets its
 line in `SHELL_PAGES`, and it is named in `NEW_ADDRESS_ROUTES` (`preview.js`) with today's page that
 does the nearest job, which is where leaving the preview from it lands (`/preferences` for
-Appearance). The address table lists only pages that draw today, so such a page has no row in
+Appearance), and where the address itself is sent whenever today's app would answer it (no cookie, or
+marked for today's app), so it is never a 404. The address table lists only pages that draw today, so such a page has no row in
 `WEB_ADDRESSES` until the flip; the address walk names it with what the flip owes.
 
 ### The new tree's own root
@@ -452,7 +453,9 @@ the new tree, served at today's address (Calendar at `/events`, Resources at `/d
 Directory at `/members`, Recruitment at `/rush`, New at `/ask`, and `/chat`, `/profile`,
 `/settings`, `/whats-new`), and every page but the gallery, chat, Messages and Appearance
 (`/settings/appearance`, built 2026-12-06, #6720) is a placeholder that
-says "Not built yet." until its stage builds it. Until 2026-12-03 a channel pressed in the list
+says "Not built yet." until its stage builds it. Appearance is the one page there at an address today's
+app does not have: see the paragraph on such pages under
+[§ Where the new tree lives](#where-the-new-tree-lives). Until 2026-12-03 a channel pressed in the list
 opened the chat placeholder, and the shell, not the address, kept which channel.
 Since 2026-12-03 (the Messages pilot's first slice, [#6450](https://github.com/frapplive/Frapp/issues/6450))
 `/chat` and `/messages` are built: a channel opens at `/chat?channel=<id>`, a direct conversation at

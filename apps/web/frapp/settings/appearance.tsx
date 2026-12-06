@@ -83,28 +83,39 @@ const RADIO_CLASS =
  * window can mount it as its Appearance page unchanged when its stage
  * builds it (#6456).
  *
- * The sets are one radio group: Tab reaches the picked one, and the arrow
- * keys move to the next and pick it, as a radio group does.
+ * The sets are one radio group: Tab reaches the picked one, the arrow keys,
+ * Home and End move between them, and Space or Enter picks.
  */
 export function AppearanceSettings() {
   const [shape, setShape] = useShape();
   const radios = useRef(new Map<ShapeSetName, HTMLButtonElement>());
 
+  // The keys only move the focus: Space, Enter or a press picks. A pick
+  // saves to the account and redraws the whole app, so stepping past a set
+  // on the way to another must not save it. A key held with a modifier is
+  // the browser's (Alt and Left is Back).
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    const step =
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)
+      return;
+    const sets = SHAPE_SET_ORDER;
+    const at = sets.findIndex(
+      (set) => radios.current.get(set) === document.activeElement,
+    );
+    if (at === -1) return;
+    const to =
       event.key === "ArrowDown" || event.key === "ArrowRight"
-        ? 1
+        ? (at + 1) % sets.length
         : event.key === "ArrowUp" || event.key === "ArrowLeft"
-          ? -1
-          : 0;
-    if (step === 0) return;
-    event.preventDefault();
-    const count = SHAPE_SET_ORDER.length;
-    const next =
-      SHAPE_SET_ORDER[(SHAPE_SET_ORDER.indexOf(shape) + step + count) % count];
+          ? (at - 1 + sets.length) % sets.length
+          : event.key === "Home"
+            ? 0
+            : event.key === "End"
+              ? sets.length - 1
+              : -1;
+    const next = sets[to];
     if (!next) return;
+    event.preventDefault();
     radios.current.get(next)?.focus();
-    setShape(next);
   };
 
   return (
@@ -148,7 +159,11 @@ export function AppearanceSettings() {
                 meta={SHAPE_WORDS.lines[set]}
                 trailing={
                   picked ? (
-                    <Check aria-hidden="true" className="fr:size-icon" />
+                    <Check
+                      aria-hidden="true"
+                      data-picked=""
+                      className="fr:size-icon"
+                    />
                   ) : null
                 }
               />

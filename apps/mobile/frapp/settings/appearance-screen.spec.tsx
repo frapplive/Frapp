@@ -200,6 +200,31 @@ describe("the phone's Appearance screen", () => {
     expect(picked()).toEqual([NAMES.crisp]);
   });
 
+  it("draws one check, on the member's pick", async () => {
+    state.account = "balanced";
+    await draw();
+    const checks = tree!.root.findAll(
+      (node) =>
+        typeof node.type === "string" && node.props.testID === "shape-picked",
+    );
+    expect(checks).toHaveLength(1);
+    // It is the picked row's own: the row after Soft's, before Crisp's.
+    const order = tree!.root
+      .findAll(
+        (node) =>
+          typeof node.type === "string" &&
+          (node.props.testID === "shape-picked" ||
+            String(node.props.testID).startsWith("shape-preview-")),
+      )
+      .map((node) => node.props.testID);
+    expect(order).toEqual([
+      "shape-preview-soft",
+      "shape-preview-balanced",
+      "shape-picked",
+      "shape-preview-crisp",
+    ]);
+  });
+
   it("marks this phone's copy until the settings read answers", async () => {
     state.account = undefined;
     state.kept = "balanced";
