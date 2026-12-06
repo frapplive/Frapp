@@ -1,5 +1,4 @@
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
-import { Keyboard } from "react-native";
+import { useCallback, useSyncExternalStore } from "react";
 import * as Sentry from "@sentry/react-native";
 import * as Updates from "expo-updates";
 import {
@@ -10,6 +9,7 @@ import {
   subscribeUploadsInFlight,
   uploadsInFlight,
 } from "@/lib/uploads-in-flight";
+import { useKeyboardUp } from "@/lib/use-keyboard-up";
 import { reloadIntoUpdate, updatesEnabled } from "./reload";
 
 /**
@@ -24,18 +24,23 @@ import { reloadIntoUpdate, updatesEnabled } from "./reload";
  * member take it sooner. So dismissing it loses nothing: it stays dismissed
  * for that update, and comes back only when a newer one downloads.
  *
- * The member chooses when, and the pill is only offered when a restart
- * can't cost them anything they can't get back:
+ * The member chooses when; the pill steps aside while a restart would cut
+ * off work in flight:
  *
- * - never while a meeting recording is starting, running, saving or
- *   uploading (`isMeetingRecorderBusy`), or a file is uploading
+ * - while a meeting recording is starting, running, saving or uploading
+ *   (`isMeetingRecorderBusy`), or a file is uploading or being filed
  *   (`lib/uploads-in-flight.ts`), which a restart would drop;
- * - never while the keyboard is up: the member is writing something, and a
- *   pill appearing over it would invite a stray tap. Chat drafts and the
- *   outbox are on disk and survive a restart anyway
- *   (`lib/chat/draft-store.ts`, `lib/chat/outbox-store.ts`);
- * - never in development, Expo Go or an emergency launch, where expo-updates
- *   is off or the last update already failed to start.
+ * - while the keyboard is up (iOS says so as it starts to move): the member
+ *   is writing something, and a pill appearing then would invite a stray
+ *   tap;
+ * - in development, Expo Go or an emergency launch, where expo-updates is off
+ *   or the last update already failed to start.
+ *
+ * What a restart keeps is what a cold launch keeps: a chat draft's words and
+ * the outbox are on disk (`lib/chat/draft-store.ts`,
+ * `lib/chat/outbox-store.ts`). Photos staged in a composer, an open edit or
+ * reply, and a sheet left half filled are not, the same as when iOS ends the
+ * app; so its hint promises nothing about them.
  *
  * It is only for JavaScript that arrives over the air. A build too old for
  * the API is the minimum-version gate's (`components/client-policy-gate.tsx`,
@@ -117,19 +122,6 @@ export function resetRestartToUpdateForTests(): void {
   changed();
 }
 
-function useKeyboardShown(): boolean {
-  const [shown, setShown] = useState(() => Keyboard.isVisible());
-  useEffect(() => {
-    const show = Keyboard.addListener("keyboardDidShow", () => setShown(true));
-    const hide = Keyboard.addListener("keyboardDidHide", () => setShown(false));
-    return () => {
-      show.remove();
-      hide.remove();
-    };
-  }, []);
-  return shown;
-}
-
 export interface RestartToUpdate {
   /** Draw the pill. */
   shown: boolean;
@@ -146,7 +138,7 @@ export function useRestartToUpdate(): RestartToUpdate {
   useMeetingRecorder();
   const uploading =
     useSyncExternalStore(subscribeUploadsInFlight, uploadsInFlight) > 0;
-  const typing = useKeyboardShown();
+  const typing = useKeyboardUp();
   useSyncExternalStore(subscribe, snapshot);
   const waiting = waitingUpdateKey(downloadedUpdate?.updateId);
 

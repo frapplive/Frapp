@@ -738,7 +738,7 @@ export async function pickImages(
  * PUT a picked photo to a freshly minted signed URL. Never throws: a refused
  * mint or a failed PUT comes back as a sentence.
  */
-export async function uploadPickedImage(
+async function uploadPickedImageUntracked(
   image: PickedImage,
   requestUploadUrl: RequestSignedUpload,
   /**
@@ -799,6 +799,16 @@ export async function uploadPickedImage(
   }
 }
 
+/**
+ * The mint, the PUT and the preview copy, as one upload. Counted as an upload until it settles, so Restart to update
+ * waits for it (`lib/uploads-in-flight.ts`, #7103).
+ */
+export function uploadPickedImage(
+  ...args: Parameters<typeof uploadPickedImageUntracked>
+): ReturnType<typeof uploadPickedImageUntracked> {
+  return trackUpload(() => uploadPickedImageUntracked(...args));
+}
+
 /** PUT the file at `uri` to a signed upload URL; true on a 2xx. */
 async function putFile(
   signedUrl: string,
@@ -809,8 +819,7 @@ async function putFile(
   // PUTs a DOM `File`, which React Native has no equivalent of for a
   // `file://` URI. `uploadAsync` with BINARY_CONTENT is the same request
   // — raw bytes, one Content-Type header — made from a URI instead.
-  // Counted while it runs, so Restart to update waits for it (#7103).
-  const response = await trackUpload(() => FileSystem.uploadAsync(signedUrl, uri, {
+  const response = await FileSystem.uploadAsync(signedUrl, uri, {
     httpMethod: "PUT",
     uploadType: FileSystem.FileSystemUploadType.BINARY_CONTENT,
     headers: { "Content-Type": contentType },
@@ -822,26 +831,8 @@ async function putFile(
     // reports a failure the member can retry (s12's pending row does). With
     // photos shrunk first (`PHOTO_MAX_EDGE`) a PUT is a second or two.
     sessionType: FileSystem.FileSystemSessionType.FOREGROUND,
-  }));
+  });
   return response.status >= 200 && response.status < 300;
-}
-
-/**
- * Pick one photo from the library and PUT it to a freshly minted signed URL:
- * the pipeline the profile photo and the chapter logo
- * ({@link pickUploadAndConfirmImage}) share. It is {@link pickImage} then
- * {@link uploadPickedImage}, and like both it never throws. Chat picks several
- * at once ({@link pickChatPhotos}) and uploads each in the background
- * ({@link uploadChatPhoto}); all of them share `launchLibrary`,
- * `preparePickedAsset` and {@link uploadPickedImage}, so a fix to a step there
- * reaches every caller.
- */
-async function pickAndUploadImage(
-  options: ImageUploadOptions,
-): Promise<ImageUploadResult> {
-  const picked = await pickImage(options);
-  if (picked.status !== "picked") return picked;
-  return uploadPickedImage(picked.image, options.requestUploadUrl);
 }
 
 /** How a pick, upload and confirm ended. */
@@ -851,8 +842,8 @@ export type ConfirmedImageResult =
   | { status: "refused"; reason: string };
 
 /**
- * {@link pickAndUploadImage}, then `confirm` the uploaded path: the whole flow
- * for an image that replaces one thing, the profile photo
+ * {@link pickImage}, {@link uploadPickedImage}, then `confirm` the uploaded
+ * path: the whole flow for an image that replaces one thing, the profile photo
  * (`lib/more/profile-photo.ts`) and the chapter logo
  * (`lib/onboarding/chapter-wizard/chapter-logo.ts`). Never rejects; a refused
  * confirm reads as `uploadFailureReason`'s sentence.
@@ -863,14 +854,23 @@ export async function pickUploadAndConfirmImage(
   },
 ): Promise<ConfirmedImageResult> {
   const { confirm, ...upload } = options;
-  const result = await pickAndUploadImage(upload);
-  if (result.status !== "uploaded") return result;
-  try {
-    await confirm(result.image.storagePath);
-    return { status: "updated" };
-  } catch (err) {
-    return { status: "refused", reason: uploadFailureReason(err) };
-  }
+  const picked = await pickImage(upload);
+  if (picked.status !== "picked") return picked;
+  // The upload and its confirm count as one, so Restart to update waits
+  // for the confirm too (#7103).
+  return trackUpload(async () => {
+    const result = await uploadPickedImage(
+      picked.image,
+      upload.requestUploadUrl,
+    );
+    if (result.status !== "uploaded") return result;
+    try {
+      await confirm(result.image.storagePath);
+      return { status: "updated" };
+    } catch (err) {
+      return { status: "refused", reason: uploadFailureReason(err) };
+    }
+  });
 }
 
 /** The most photos one chat pick stages: one message's limit, as on web. */

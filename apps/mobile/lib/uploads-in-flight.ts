@@ -1,12 +1,14 @@
 /**
- * How many file uploads this phone is sending right now: every PUT to a
- * signed upload URL goes through `putFile` in `lib/chat/attachment-upload.ts`
- * (chat photos and files, documents, profile photos, the chapter logo,
- * service proof), which counts itself here.
+ * How many file uploads this phone has in flight: the mint, the PUT and the
+ * preview copy (`uploadPickedImage` in `lib/chat/attachment-upload.ts`, which
+ * every photo and file upload goes through), and, where the upload is filed
+ * by a write right after, that write too: a profile photo or chapter logo's
+ * confirm, a document's, an album's add, a minutes file's.
  *
  * The Restart to update pill reads it (`lib/updates/update-ready.ts`, #7103):
- * a restart drops a PUT in flight, so the pill steps aside until the upload
- * is done. A meeting recording's upload has its own guard,
+ * a restart would drop the upload or leave its bytes unfiled, so the pill
+ * steps aside until it settles. Counts nest, so a flow that wraps an upload
+ * stays counted across both. A meeting recording's upload has its own guard,
  * `isMeetingRecorderBusy`.
  */
 

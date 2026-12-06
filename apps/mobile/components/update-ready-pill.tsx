@@ -26,9 +26,12 @@ import { isNewFrappPath } from "@/components/new-frapp-row";
  *
  * It floats like the connection and recording pills (`network-banner.tsx`,
  * `minutes/recording-bar.tsx`) and takes no layout, so nothing moves when
- * it comes or goes. It sits under whichever of those has something to say.
- * The new Frapp draws its own (`frapp/shell/status-pills.tsx`), from the
- * same state.
+ * it comes or goes. It waits while either of those has something to say,
+ * however that one is drawn (dismissed, opened on its sentence, stepped
+ * aside on its own minutes): the update runs on the next launch anyway, and
+ * one slot at the top can't overlap or leave a gap. The new Frapp stacks its
+ * pills in one column and draws all three (`frapp/shell/status-pills.tsx`),
+ * from the same state.
  */
 const PILL_HEIGHT = 32;
 
@@ -45,15 +48,13 @@ export function UpdateReadyPill() {
   const recording = recordingBarView(useMeetingRecorder().state);
 
   if (!shown || isNewFrappPath(pathname)) return null;
-
-  const above = (connection ? 1 : 0) + (recording ? 1 : 0);
-  const top =
-    insets.top +
-    tokens.spacing.xs +
-    above * (PILL_HEIGHT + tokens.spacing.xs);
+  if (connection !== null || recording !== null) return null;
 
   return (
-    <View style={[styles.overlay, { top }]} pointerEvents="box-none">
+    <View
+      style={[styles.overlay, { top: insets.top + tokens.spacing.xs }]}
+      pointerEvents="box-none"
+    >
       <View style={styles.pill} accessibilityLiveRegion="polite">
         <Pressable
           accessibilityRole="button"

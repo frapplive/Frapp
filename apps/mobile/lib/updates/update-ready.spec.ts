@@ -149,6 +149,21 @@ describe("useRestartToUpdate", () => {
     expect(first.result.current.shown).toBe(true);
   });
 
+  it("offers nothing until an update has downloaded", () => {
+    state.updates.useUpdates.mockReturnValue({
+      isUpdatePending: false,
+      downloadedUpdate: undefined,
+    });
+    const { result } = renderHook(() => useRestartToUpdate());
+    expect(result.current.shown).toBe(false);
+  });
+
+  it("is not offered while a meeting records", () => {
+    state.busy = true;
+    const { result } = renderHook(() => useRestartToUpdate());
+    expect(result.current.shown).toBe(false);
+  });
+
   it("is never offered in an emergency launch", () => {
     state.updates.isEmergencyLaunch = true;
     const { result } = renderHook(() => useRestartToUpdate());
@@ -157,7 +172,8 @@ describe("useRestartToUpdate", () => {
 
   it("steps aside while the keyboard is up", () => {
     const { result } = renderHook(() => useRestartToUpdate());
-    act(() => state.keyboard.get("keyboardDidShow")!());
+    // iOS says so as the keyboard starts to move.
+    act(() => state.keyboard.get("keyboardWillShow")!());
     expect(result.current.shown).toBe(false);
     act(() => state.keyboard.get("keyboardDidHide")!());
     expect(result.current.shown).toBe(true);

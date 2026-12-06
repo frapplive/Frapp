@@ -10,7 +10,7 @@ export const RESTART_TO_UPDATE_WORDS = {
   ready: (version: string) => `Version ${version} is ready.`,
   railLabel: (version: string) => `Restart to update to ${version}`,
   /** The phone's pill, for a screen reader: what a press does. */
-  restartHint: "Restarts Frapp now. Your chat drafts are kept.",
+  restartHint: "Restarts Frapp now.",
   /** The phone's pill's Dismiss, for a screen reader. */
   dismissHint: "The update runs the next time you open Frapp.",
 } as const;

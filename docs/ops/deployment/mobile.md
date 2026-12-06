@@ -776,9 +776,10 @@ window offers to run it now, in the words the desktop app's sidebar uses
 draws it in `components/update-ready-pill.tsx`, the new Frapp beside its other status pills). A
 press reloads behind the same launch screen; Dismiss hides it until a newer update downloads, and
 the update still runs by the two rules above. It is never offered while a meeting recording is
-starting, running, saving or uploading, while a file is uploading (every signed-URL PUT counts
-itself, `lib/uploads-in-flight.ts`), or while the keyboard is up, and never where the rules above
-do nothing. A build too old for the API is the minimum-version gate's (#2526), which covers the
+starting, running, saving or uploading, while a file is uploading or being filed (the upload and
+the write that files it count themselves, `lib/uploads-in-flight.ts`), or while the keyboard is
+up, and never where the rules above do nothing. A restart keeps what a cold launch keeps, as the
+reload on return does. A build too old for the API is the minimum-version gate's (#2526), which covers the
 pill with the store prompt.
 
 #### Watching an update spread

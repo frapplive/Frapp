@@ -34,8 +34,7 @@ vi.mock("@/lib/connection/use-connection", () => ({
 
 import { UpdateReadyPill } from "./update-ready-pill";
 
-// Any state the recording pill shows for; the hook (mocked) owns whether a
-// recording holds the update pill back.
+// Any state the recording pill shows for.
 const RECORDING: RecorderState = {
   phase: "recording",
   subject: { meetingId: "m1", eventName: "Chapter meeting", maxSeconds: 7200 },
@@ -56,12 +55,6 @@ function render(): ReactTestRenderer {
 }
 const pressables = (tree: ReactTestRenderer) =>
   tree.root.findAll((node) => (node.type as unknown) === "Pressable");
-const topOf = (tree: ReactTestRenderer) =>
-  (
-    [tree.root.findAllByType("View" as never)[0]?.props.style].flat(
-      Infinity,
-    ) as { top?: number }[]
-  ).find((style) => style?.top !== undefined)?.top;
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -96,13 +89,12 @@ describe("UpdateReadyPill", () => {
     expect(render().toJSON()).toBeNull();
   });
 
-  it("sits under the connection and recording pills when they show", () => {
-    const alone = topOf(render())!;
+  it("waits while the connection or the recording pill has something to say", () => {
+    expect(render().toJSON()).not.toBeNull();
     connection.state = "OFFLINE";
-    const underOne = topOf(render())!;
+    expect(render().toJSON()).toBeNull();
+    connection.state = "ONLINE";
     session.state = RECORDING;
-    const underTwo = topOf(render())!;
-    expect(underOne).toBeGreaterThan(alone);
-    expect(underTwo - underOne).toBe(underOne - alone);
+    expect(render().toJSON()).toBeNull();
   });
 });
