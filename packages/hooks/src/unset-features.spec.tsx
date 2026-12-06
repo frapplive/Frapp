@@ -7,10 +7,14 @@ const { reads, enabledCalls } = vi.hoisted(() => ({
   enabledCalls: {} as Record<string, boolean | undefined>,
 }));
 
-vi.mock("./use-documents", () => ({
-  useDocuments: (options?: { enabled?: boolean }) => {
+vi.mock("./use-documents", async (importOriginal) => ({
+  documentCountOf: (await importOriginal<typeof import("./use-documents")>())
+    .documentCountOf,
+  // The list the test seeds, answered as `GET /v1/documents/any` would.
+  useHasDocuments: (options?: { enabled?: boolean }) => {
     enabledCalls.documents = options?.enabled;
-    return { data: options?.enabled ? reads.documents : undefined };
+    const list = options?.enabled ? reads.documents : undefined;
+    return { data: list === undefined ? undefined : { any: list.length > 0 } };
   },
 }));
 

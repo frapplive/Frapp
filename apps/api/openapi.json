@@ -19636,6 +19636,43 @@
         ]
       }
     },
+    "/v1/documents/any": {
+      "get": {
+        "operationId": "ChapterDocumentController_any_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentsAnyDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Whether the caller sees at least one document",
+        "tags": [
+          "Documents"
+        ]
+      }
+    },
     "/v1/documents/types": {
       "get": {
         "operationId": "ChapterDocumentController_listTypes_v1",
@@ -46277,6 +46314,18 @@
           "folder"
         ]
       },
+      "DocumentsAnyDto": {
+        "type": "object",
+        "properties": {
+          "any": {
+            "type": "boolean",
+            "description": "True when the caller sees at least one file, as `GET /v1/documents` with no folder, search or minutes would list"
+          }
+        },
+        "required": [
+          "any"
+        ]
+      },
       "DocumentTypeDto": {
         "type": "object",
         "properties": {
@@ -53779,6 +53828,16 @@
             "items": {
               "$ref": "#/components/schemas/ChapterDocumentDto"
             }
+          },
+          "documents_any": {
+            "nullable": true,
+            "description": "As `GET /v1/documents/any`.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DocumentsAnyDto"
+              }
+            ]
           },
           "member_roster": {
             "nullable": true,

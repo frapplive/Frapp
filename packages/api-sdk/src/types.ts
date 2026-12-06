@@ -5861,6 +5861,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/documents/any": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether the caller sees at least one document */
+        get: operations["ChapterDocumentController_any_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/documents/types": {
         parameters: {
             query?: never;
@@ -15018,6 +15035,10 @@ export interface components {
             /** @description Folder name to move them into; null for no folder. */
             folder: string | null;
         };
+        DocumentsAnyDto: {
+            /** @description True when the caller sees at least one file, as `GET /v1/documents` with no folder, search or minutes would list */
+            any: boolean;
+        };
         DocumentTypeDto: {
             id: string;
             chapter_id: string;
@@ -17842,6 +17863,8 @@ export interface components {
             }[] | null;
             /** @description As `GET /v1/documents` with no folder or search. */
             documents?: components["schemas"]["ChapterDocumentDto"][] | null;
+            /** @description As `GET /v1/documents/any`. */
+            documents_any?: components["schemas"]["DocumentsAnyDto"] | null;
             /** @description As `GET /v1/members/roster`. */
             member_roster?: components["schemas"]["MemberRosterEntryDto"][] | null;
             /** @description As `GET /v1/notifications?limit=50`. */
@@ -31252,6 +31275,34 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ChapterDocumentDto"][];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    ChapterDocumentController_any_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentsAnyDto"];
                 };
             };
             /** @description Error */

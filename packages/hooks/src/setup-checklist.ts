@@ -15,7 +15,7 @@ import {
 import { useChapterRoster, useDismissOpsNudge } from "./use-members";
 import { useEvents } from "./use-events";
 import { useGeofences } from "./use-study";
-import { useDocuments } from "./use-documents";
+import { documentCountOf, useHasDocuments } from "./use-documents";
 import { useInvites } from "./use-invites";
 import { useInvoices } from "./use-invoices";
 import { useActiveChapterId } from "./use-frapp-client";
@@ -268,7 +268,8 @@ export function useChapterSetupChecklist(options: SetupChecklistOptions = {}): {
   const invites = useInvites({ enabled: eligible.has("invite") });
   const events = useEvents({ enabled: eligible.has("event") });
   const zones = useGeofences({ enabled: eligible.has("study-zone") });
-  const documents = useDocuments({ enabled: eligible.has("document") });
+  // Whether any exists, not the list: the line is done at one (#7112).
+  const documents = useHasDocuments({ enabled: eligible.has("document") });
   // No user id: an officer who can send dues reads the whole chapter's.
   const invoices = useInvoices(undefined, { enabled: eligible.has("dues") });
 
@@ -281,7 +282,7 @@ export function useChapterSetupChecklist(options: SetupChecklistOptions = {}): {
       event: lengthOf(events.data),
       // Active zones only, the same count that shows Study hours to members.
       "study-zone": activeZoneCount(zones.data),
-      document: lengthOf(documents.data),
+      document: documentCountOf(documents.data),
       dues: lengthOf(invoices.data),
     },
     omit,

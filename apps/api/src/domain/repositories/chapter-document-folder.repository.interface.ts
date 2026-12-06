@@ -24,6 +24,14 @@ export interface IChapterDocumentFolderRepository {
     chapterId: string,
   ): Promise<ChapterDocumentFolder | null>;
   /**
+   * The chapter's folders among `names`; names no folder holds are left out.
+   * One request, so the caller keeps `names` short (#7112).
+   */
+  findByNames(
+    chapterId: string,
+    names: readonly string[],
+  ): Promise<ChapterDocumentFolder[]>;
+  /**
    * Chapter-first, matching `IBackworkProfessorRepository.findByName` and the
    * other chapter-scoped lookups. Both args are `string`; transposing them is
    * a silent miss, not a type error.

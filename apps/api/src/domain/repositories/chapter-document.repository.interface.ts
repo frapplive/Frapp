@@ -13,6 +13,22 @@ export interface ChapterDocumentFilter {
   filesOnly?: boolean;
 }
 
+/**
+ * What deciding whether a viewer sees a file reads of it (`canSeeDocument`),
+ * and its id for paging: the narrow row `ChapterDocumentService.hasVisible`
+ * walks, so asking "is there any" doesn't carry every column of a big drive.
+ */
+export type ChapterDocumentAccessFacts = Pick<
+  ChapterDocument,
+  | 'id'
+  | 'folder'
+  | 'who_can_see'
+  | 'uploaded_by'
+  | 'drive_file_id'
+  | 'drive_link_status'
+  | 'meeting_id'
+>;
+
 export interface IChapterDocumentRepository {
   findById(id: string, chapterId: string): Promise<ChapterDocument | null>;
   /** The chapter's documents among `ids`; ids in another chapter or gone are left out. */
@@ -21,6 +37,15 @@ export interface IChapterDocumentRepository {
     chapterId: string,
     filter?: ChapterDocumentFilter,
   ): Promise<ChapterDocument[]>;
+  /**
+   * One page of the chapter's files (no minutes rows), in id order after
+   * `after`, carrying only what visibility reads (#7112).
+   */
+  findFilePage(
+    chapterId: string,
+    after: string | null,
+    limit: number,
+  ): Promise<ChapterDocumentAccessFacts[]>;
   /** The row that files `storagePath` in the chapter, if any (#3399). */
   findByStoragePath(
     storagePath: string,

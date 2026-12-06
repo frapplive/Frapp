@@ -75,6 +75,20 @@ export class SupabaseChapterDocumentFolderRepository implements IChapterDocument
     return data;
   }
 
+  async findByNames(
+    chapterId: string,
+    names: readonly string[],
+  ): Promise<ChapterDocumentFolder[]> {
+    if (names.length === 0) return [];
+    const { data, error } = await this.supabase
+      .from('chapter_document_folders')
+      .select('*')
+      .eq('chapter_id', chapterId)
+      .in('name', [...names]);
+    if (error) throw new SupabaseQueryError(error);
+    return data ?? [];
+  }
+
   async findByName(
     chapterId: string,
     name: string,

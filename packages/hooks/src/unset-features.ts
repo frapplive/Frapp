@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import { can } from "@repo/validation";
-import { useDocuments } from "./use-documents";
+import { documentCountOf, useHasDocuments } from "./use-documents";
 
 /**
  * Features a member isn't sent to until an officer sets them up
@@ -94,11 +94,6 @@ function needsUnsetFeatureRead(
   );
 }
 
-/** Undefined while a list loads and after its read fails: either way, hide nothing. */
-function lengthOf(data: unknown): number | undefined {
-  return Array.isArray(data) ? data.length : undefined;
-}
-
 /**
  * Only active zones count: a member can study only in those, and a zone with
  * sessions can't be deleted, so a chapter done with zones deactivates them.
@@ -130,16 +125,17 @@ export function selectHiddenUnsetFeatures({
 /**
  * The features to leave out for this viewer, reading a feature's list only
  * when the viewer can't set it up and its module is on.
- * The read shares its cache with the Documents screen.
+ * The documents read asks only whether any exists (`useHasDocuments`).
  */
 export function useHiddenUnsetFeatures(
   permissions: UnsetFeatureInput["permissions"],
   isModuleEnabled: UnsetFeatureInput["isModuleEnabled"],
 ): ReadonlySet<UnsetFeatureKey> {
-  const documents = useDocuments({
+  // Only whether any exists, not the list (#7112).
+  const documents = useHasDocuments({
     enabled: needsUnsetFeatureRead("documents", permissions, isModuleEnabled),
   });
-  const documentCount = lengthOf(documents.data);
+  const documentCount = documentCountOf(documents.data);
   return useMemo(
     () =>
       selectHiddenUnsetFeatures({

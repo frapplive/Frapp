@@ -12,11 +12,11 @@ import {
  * List documents, optionally narrowed to a folder or a title search.
  *
  * `minutes` adds the rows that file meetings' posted minutes (#5949). Only the
- * Documents screens ask: those rows have no file, so a reader that counts the
- * library (the setup checklist, the not-set-up check) or offers its rows as
- * links (the Frapp link picker, which offers minutes as minutes) keeps the
- * files-only list it had, and the read that leaves them out stays batchable
- * on the first screen (`first-screen-batch.ts` skips a read with a query).
+ * Documents screens ask: those rows have no file, so a reader that offers its
+ * rows as links (the Frapp link picker, which offers minutes as minutes)
+ * keeps the files-only list it had, and the read that leaves them out stays
+ * batchable on the first screen (`first-screen-batch.ts` skips a read with a
+ * query). A reader that only counts the library reads `useHasDocuments`.
  *
  * The chapter id is in the key but **not** in an `enabled` gate: the endpoint
  * resolves the chapter from the request header server-side, so the request is
@@ -49,6 +49,42 @@ export function useDocuments(options?: {
     staleTime: 60_000,
     enabled: options?.enabled ?? true,
   });
+}
+
+/**
+ * Whether the viewer sees any document (`GET /v1/documents/any`, #7112), for
+ * the readers that only count the library: the nav's not-set-up check and
+ * the setup checklist. They read the whole list for that until a chapter's
+ * imported Drive made it thousands of rows on every app open. The first
+ * screen's batch fetches it with permissions (`first-screen-batch.ts`).
+ *
+ * Its key sits under `["documents", chapterId]`, so every document write's
+ * invalidation (bare `["documents"]` or the chapter's) re-reads it.
+ */
+export function useHasDocuments(options?: { enabled?: boolean }) {
+  const client = useFrappClient();
+  const chapterId = useActiveChapterId();
+  return useQuery({
+    queryKey: ["documents", chapterId, "any"],
+    queryFn: async ({ signal }) => {
+      const { data, error } = await client.GET("/v1/documents/any", {
+        signal,
+      });
+      if (error) throw error;
+      return data;
+    },
+    staleTime: 60_000,
+    enabled: options?.enabled ?? true,
+  });
+}
+
+/**
+ * `useHasDocuments`' answer as a count the two counting readers take: 1 for
+ * some, 0 for none, undefined while it loads or after its read fails.
+ */
+export function documentCountOf(data: unknown): number | undefined {
+  const any = (data as { any?: unknown } | null | undefined)?.any;
+  return typeof any === "boolean" ? (any ? 1 : 0) : undefined;
 }
 
 /**

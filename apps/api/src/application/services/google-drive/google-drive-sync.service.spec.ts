@@ -171,6 +171,7 @@ describe('GoogleDriveSyncService', () => {
       replaceFile: jest.fn(),
       moveMany: jest.fn(),
       findInFolders: jest.fn().mockResolvedValue([]),
+      findFilePage: jest.fn().mockResolvedValue([]),
       fileMinutes: jest.fn(),
       fileUnfiledMinutes: jest.fn(),
     };
@@ -187,6 +188,7 @@ describe('GoogleDriveSyncService', () => {
       ),
       findById: jest.fn(),
       findByName: jest.fn(),
+      findByNames: jest.fn().mockResolvedValue([]),
       create: jest.fn((data) => {
         if (byName(data.name)) {
           return Promise.reject(

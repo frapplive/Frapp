@@ -93,6 +93,19 @@ import {
 } from './chapter-upload';
 import { stripUploadedPhotoMetadata } from './uploaded-photo-metadata';
 
+/**
+ * `hasVisible`'s pages (#7112): a small first page, since a chapter whose
+ * files are open answers on it, then big ones, so a viewer a large drive
+ * hides almost everything from isn't walked through it a hundred at a time.
+ */
+const HAS_VISIBLE_FIRST_PAGE = 100;
+const HAS_VISIBLE_PAGE = 1000;
+/**
+ * Folder names `hasVisible` reads by name in one request. A page naming more
+ * reads every folder once instead, which also keeps the request's URL short.
+ */
+const FOLDER_NAMES_PER_READ = 50;
+
 /** Ids one `GET /documents/previews` may sign (#4647). */
 const MAX_PREVIEW_IDS = 100;
 /** A preview link's life: an hour, as the viewer's links. */
@@ -365,6 +378,89 @@ export class ChapterDocumentService {
         )
         .map((doc) => doc.id),
     );
+  }
+
+  /**
+   * Whether the member sees at least one file (`GET /documents/any`, #7112):
+   * what the nav's not-set-up check and the setup checklist ask, which used
+   * to read the whole list (`findByChapter`) only to count it. On a chapter
+   * with an imported Drive that was thousands of rows read in serial pages,
+   * every folder, and megabytes back in the bootstrap on every app open.
+   *
+   * It decides each file as `findByChapter` does with no folder, search or
+   * minutes (`canSeeDocument`, files only), so the two never disagree on
+   * "none": it walks the files in id order and stops at the first one the
+   * member sees, reading only the folders those files name. The Drive-copy
+   * rewrite in `seen` changes what a row shows, never whether it is shown,
+   * so it has no part here.
+   */
+  async hasVisible(chapterId: string, userId: string): Promise<boolean> {
+    const lists = new Map<string, readonly string[] | null>();
+    let allFolders = false;
+    let viewer: { value: DocumentViewer; groups: boolean } | null = null;
+    let after: string | null = null;
+    let limit = HAS_VISIBLE_FIRST_PAGE;
+    for (;;) {
+      const page = await this.documentRepo.findFilePage(
+        chapterId,
+        after,
+        limit,
+      );
+      if (page.length === 0) return false;
+      if (page.some((doc) => isOwnUpload(doc, userId))) return true;
+
+      const unread = allFolders
+        ? []
+        : [
+            ...new Set(
+              page.flatMap((doc) =>
+                doc.folder !== null && !lists.has(doc.folder)
+                  ? [doc.folder]
+                  : [],
+              ),
+            ),
+          ];
+      if (unread.length > FOLDER_NAMES_PER_READ) {
+        for (const folder of await this.folderRepo.findByChapter(chapterId)) {
+          lists.set(folder.name, folder.who_can_see ?? null);
+        }
+        allFolders = true;
+      } else if (unread.length > 0) {
+        // A name no folder holds reads as open, as `folderListsByName` has it.
+        for (const name of unread) lists.set(name, null);
+        for (const folder of await this.folderRepo.findByNames(
+          chapterId,
+          unread,
+        )) {
+          lists.set(folder.name, folder.who_can_see ?? null);
+        }
+      }
+
+      const inPlay = listsInPlay([
+        ...page.map((doc) => doc.who_can_see),
+        ...page.map((doc) =>
+          doc.folder !== null ? lists.get(doc.folder) : null,
+        ),
+      ]);
+      if (!inPlay.any) return true;
+      if (viewer === null || (inPlay.groups && !viewer.groups)) {
+        viewer = {
+          value: await this.viewerFor(chapterId, userId, inPlay.groups),
+          groups: inPlay.groups,
+        };
+      }
+      const seer = viewer.value;
+      if (
+        page.some((doc) =>
+          canSeeDocument(doc, lists, seer, NO_READABLE_MINUTES),
+        )
+      ) {
+        return true;
+      }
+      if (page.length < limit) return false;
+      after = page[page.length - 1].id;
+      limit = HAS_VISIBLE_PAGE;
+    }
   }
 
   /**

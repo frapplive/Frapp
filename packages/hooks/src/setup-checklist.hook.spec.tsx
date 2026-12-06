@@ -82,11 +82,14 @@ vi.mock("./use-study", () => ({
     };
   },
 }));
-vi.mock("./use-documents", () => ({
-  useDocuments: (o: { enabled?: boolean }) => {
+vi.mock("./use-documents", async (importOriginal) => ({
+  documentCountOf: (await importOriginal<typeof import("./use-documents")>())
+    .documentCountOf,
+  // The list the test seeds, answered as `GET /v1/documents/any` would.
+  useHasDocuments: (o: { enabled?: boolean }) => {
     enabledCalls.documents = o.enabled;
     return {
-      data: o.enabled ? reads.documents : undefined,
+      data: o.enabled ? { any: reads.documents.length > 0 } : undefined,
       refetch: () => refetched.push("documents"),
     };
   },
